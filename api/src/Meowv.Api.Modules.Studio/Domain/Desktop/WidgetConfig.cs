@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 
+// Retired configs remain registered so stored layouts can be read and filtered.
+
 namespace Meowv.Api.Modules.Studio.Domain.Desktop;
 
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "widgetType")]

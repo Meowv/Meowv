@@ -10,8 +10,6 @@ import StickyNoteWidget from '../widgets/StickyNoteWidget.vue'
 import ItToolsWidget from '../widgets/ItToolsWidget.vue'
 import SystemMonitorWidget from '../widgets/SystemMonitorWidget.vue'
 import WeatherWidget from '../widgets/WeatherWidget.vue'
-import StockWidget from '../widgets/StockWidget.vue'
-import ExchangeRateWidget from '../widgets/ExchangeRateWidget.vue'
 import TrendingWidget from '../widgets/TrendingWidget.vue'
 
 /**
@@ -44,7 +42,6 @@ const config = computed(() => props.item.widgetConfig)
 const TRENDING_LABEL_KEY: Record<string, string> = {
   githubTrending: 'widget.githubTrending',
   bilibiliHot: 'widget.bilibiliHot',
-  xiaohongshuHot: 'widget.xiaohongshuHot',
   weiboHot: 'widget.weiboHot',
   bbcNews: 'widget.bbcNews',
 }
@@ -52,7 +49,6 @@ const TRENDING_LABEL_KEY: Record<string, string> = {
 const TRENDING_ICON: Record<string, string> = {
   githubTrending: '🐙',
   bilibiliHot: '📺',
-  xiaohongshuHot: '📕',
   weiboHot: '🔥',
   bbcNews: '📰',
 }
@@ -60,7 +56,7 @@ const TRENDING_ICON: Record<string, string> = {
 const isTrending = computed(
   () =>
     props.item.widgetType !== undefined &&
-    ['githubTrending', 'bilibiliHot', 'xiaohongshuHot', 'weiboHot', 'bbcNews'].includes(props.item.widgetType),
+    ['githubTrending', 'bilibiliHot', 'weiboHot', 'bbcNews'].includes(props.item.widgetType),
 )
 
 function asType(value: WidgetType | undefined): WidgetType {
@@ -102,14 +98,6 @@ function asType(value: WidgetType | undefined): WidgetType {
 
     <template v-else-if="item.widgetType === 'weather'">
       <WeatherWidget :size="size" :config="config as never" :language="language" :t="t" />
-    </template>
-
-    <template v-else-if="item.widgetType === 'stock'">
-      <StockWidget :size="size" :config="config as never" :t="t" />
-    </template>
-
-    <template v-else-if="item.widgetType === 'exchangeRate'">
-      <ExchangeRateWidget :size="size" :config="config as never" :t="t" />
     </template>
 
     <template v-else-if="isTrending && item.widgetType">

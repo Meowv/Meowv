@@ -210,7 +210,7 @@ export const studioApi = {
       return (await getApiClient().get<TrendingPayload>('/trending/weibo', { anonymous: true, signal })).data
     },
 
-    async list(feed: 'bilibili' | 'xiaohongshu' | 'bbc', signal?: AbortSignal): Promise<TrendingPayload> {
+    async list(feed: 'bilibili' | 'bbc', signal?: AbortSignal): Promise<TrendingPayload> {
       return (await getApiClient().get<TrendingPayload>(`/trending/${feed}`, { anonymous: true, signal })).data
     },
   },

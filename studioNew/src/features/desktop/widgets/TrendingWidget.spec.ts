@@ -105,22 +105,6 @@ it('renders a video cover, creator, plays and duration and opens the video', asy
   expect(windowOpen).toHaveBeenCalledWith('https://www.bilibili.com/video/BV1xx411c7mD', '_blank', 'noopener,noreferrer')
 })
 
-it('shows Xiaohongshu source failure and retries to the ranked topics', async () => {
-  const lookup = vi.spyOn(studioApi.trending, 'list').mockRejectedValueOnce(new ApiError('upstream', 502))
-    .mockResolvedValueOnce({
-      items: [{ title: 'Rednote topic', url: 'https://www.xiaohongshu.com/search_result?keyword=Rednote',
-        score: '120w', rank: 8, tag: '新' }],
-      updatedAt: Date.now(),
-    })
-  const view = open('xiaohongshuHot')
-  await flushPromises()
-  expect(view.get('[role=status]').text()).toBe('widget.trending.unavailable')
-  await view.findAll('button').find(button => button.text() === 'common.retry')!.trigger('click')
-  await flushPromises()
-  expect(lookup).toHaveBeenLastCalledWith('xiaohongshu', expect.any(AbortSignal))
-  expect(view.get('[title="Rednote topic"]').text()).toMatch(/8.*Rednote topic.*新.*120w/)
-})
-
 it('preserves BBC feed branding, attribution and the article link', async () => {
   vi.spyOn(studioApi.trending, 'list').mockResolvedValue({
     items: [{ title: 'Official headline', description: 'Story summary', url: 'https://www.bbc.co.uk/news/articles/example' }],

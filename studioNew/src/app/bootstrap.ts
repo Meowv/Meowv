@@ -8,7 +8,6 @@ import { createStorage, type AsyncStorage } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore, useSettingsStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
-import { configureProviders } from '@/features/providers'
 import { enabledFeatures } from './registry'
 
 export interface BootstrapResult {
@@ -42,7 +41,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     getToken: getSessionToken,
     onUnauthorized: () => { void auth.clearSession().catch(() => {}) },
   }))
-  configureProviders()
 
   // Restoring credentials first is what selects the correct layout on a signed-in reload.
   auth.bind(new ScopedStorage(storage, { serverOrigin, userId: null }))

@@ -24,13 +24,13 @@ const { refresh, state } = useRemoteData(
     const key = queryKey.value
     try {
       const result = await loadTrending(props.kind, { language: props.config?.language, since: props.config?.since }, signal)
-      if (!signal.aborted) lastFeed = { key, data: result.data }
+      if (!signal.aborted) lastFeed = { key, data: result }
       return result
     } catch (error) {
       if (signal.aborted) throw error
       if (lastFeed?.key === key && lastFeed.data.items.length > 0 &&
         Date.now() - lastFeed.data.updatedAt < MAX_STALE_MS) {
-        return { source: 'live' as const, data: { ...lastFeed.data, stale: true } }
+        return { ...lastFeed.data, stale: true }
       }
       throw new Error(props.t('widget.trending.unavailable'))
     }
@@ -52,7 +52,7 @@ onUnmounted(() => {
 const twoColumn = computed(() => props.size === 'large' || props.size === 'xlarge')
 const feed = computed(() => {
   const current = state.value
-  if (current.status === 'ready') return current.data.data
+  if (current.status === 'ready') return current.data
   if ((current.status === 'loading' || current.status === 'empty') && lastFeed?.key === queryKey.value &&
     Date.now() - lastFeed.data.updatedAt < MAX_STALE_MS) return lastFeed.data
   return null
@@ -178,13 +178,13 @@ const updatedText = computed(() => feed.value
           class="aspect-video w-12 shrink-0 rounded bg-white/10 object-cover"
         />
         <span
-          v-if="kind === 'weiboHot' || kind === 'xiaohongshuHot'"
+          v-if="kind === 'weiboHot'"
           class="w-4 shrink-0 text-[9px] leading-snug tabular-nums"
           :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-rose-300' : 'text-white/40'"
         >{{ item.rank ?? index + 1 }}</span>
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-1 leading-snug text-white/85">
-            <span class="text-[11px]" :class="kind === 'bbcNews' || kind === 'bilibiliHot' || kind === 'xiaohongshuHot' ? 'line-clamp-2' : 'truncate'">{{ item.title }}</span>
+            <span class="text-[11px]" :class="kind === 'bbcNews' || kind === 'bilibiliHot' ? 'line-clamp-2' : 'truncate'">{{ item.title }}</span>
             <span v-if="item.tag" class="shrink-0 rounded bg-rose-400/20 px-1 text-[9px] text-rose-200">{{ item.tag }}</span>
           </span>
           <span v-if="item.description" class="block truncate text-[10px] leading-snug text-white/55">{{ item.description }}</span>
@@ -193,7 +193,6 @@ const updatedText = computed(() => feed.value
             <span v-if="item.stars !== undefined">★ {{ countFormatter.format(item.stars) }}</span>
             <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="text-emerald-300">+{{ countFormatter.format(item.gainedStars) }}</span>
             <span v-if="item.heat !== undefined && item.heat > 0">{{ countFormatter.format(item.heat) }}</span>
-            <span v-if="item.score">{{ item.score }}</span>
             <span v-if="item.creator" class="truncate">{{ item.creator }}</span>
             <span v-if="item.views !== undefined">{{ t('widget.trending.views', { count: countFormatter.format(item.views) }) }}</span>
             <span v-if="item.durationSeconds !== undefined">{{ formatDuration(item.durationSeconds) }}</span>

@@ -13,6 +13,7 @@ import {
   findItem,
   insertAt,
   locateItem,
+  omitRetiredWidgets,
   reorderInsideFolderList,
   reorderLayout,
   updateItemInList,
@@ -122,7 +123,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
     layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
-      ? { pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock }
+      ? omitRetiredWidgets({ pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock })
       : fallback
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0

@@ -13,7 +13,7 @@
 /** The four desktop entry kinds. */
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget'
 
-/** The 15 retained widget types. */
+/** Supported desktop widget types. */
 export type WidgetType =
   | 'calendar'
   | 'weather'
@@ -22,12 +22,9 @@ export type WidgetType =
   | 'clock'
   | 'itTools'
   | 'stickyNote'
-  | 'stock'
-  | 'exchangeRate'
   | 'calculator'
   | 'githubTrending'
   | 'bilibiliHot'
-  | 'xiaohongshuHot'
   | 'weiboHot'
   | 'bbcNews'
 
@@ -92,32 +89,6 @@ export interface StickyNoteWidgetConfig {
   color?: StickyNoteColor
 }
 
-export type StockMarket = 'US' | 'HK' | 'CN'
-
-export interface StockItem {
-  /** Yahoo Finance symbol, e.g. `AAPL`, `0700.HK`, `600519.SS`. */
-  symbol: string
-  name: string
-  market: StockMarket
-}
-
-export interface StockWidgetConfig {
-  widgetType: 'stock'
-  watchlist?: StockItem[]
-}
-
-export interface ExchangeRatePair {
-  /** Base currency code, e.g. `USD`. */
-  from: string
-  /** Quote currency code, e.g. `CNY`. */
-  to: string
-}
-
-export interface ExchangeRateWidgetConfig {
-  widgetType: 'exchangeRate'
-  pairs?: ExchangeRatePair[]
-}
-
 export interface CalculatorWidgetConfig {
   widgetType: 'calculator'
 }
@@ -130,10 +101,6 @@ export interface GithubTrendingWidgetConfig {
 
 export interface BilibiliHotWidgetConfig {
   widgetType: 'bilibiliHot'
-}
-
-export interface XiaohongshuHotWidgetConfig {
-  widgetType: 'xiaohongshuHot'
 }
 
 export interface WeiboHotWidgetConfig {
@@ -152,12 +119,9 @@ export type WidgetConfig =
   | ClockWidgetConfig
   | ItToolsWidgetConfig
   | StickyNoteWidgetConfig
-  | StockWidgetConfig
-  | ExchangeRateWidgetConfig
   | CalculatorWidgetConfig
   | GithubTrendingWidgetConfig
   | BilibiliHotWidgetConfig
-  | XiaohongshuHotWidgetConfig
   | WeiboHotWidgetConfig
   | BbcNewsWidgetConfig
 
@@ -170,15 +134,17 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'clock',
   'itTools',
   'stickyNote',
-  'stock',
-  'exchangeRate',
   'calculator',
   'githubTrending',
   'bilibiliHot',
-  'xiaohongshuHot',
   'weiboHot',
   'bbcNews',
 ]
+
+/** Discriminators retained only for reading older saved layouts and backups. */
+export function isRetiredWidgetType(value: unknown): boolean {
+  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot'
+}
 
 // ---------------------------------------------------------------------------
 // Items and layout

@@ -174,7 +174,6 @@ export type DataSource = 'live' | 'fixture'
 export type TrendingKind =
   | 'githubTrending'
   | 'bilibiliHot'
-  | 'xiaohongshuHot'
   | 'weiboHot'
   | 'bbcNews'
 
@@ -188,7 +187,6 @@ export interface TrendingItem {
   rank?: number
   heat?: number
   tag?: string
-  score?: string
   creator?: string
   views?: number
   danmaku?: number
@@ -217,32 +215,6 @@ export interface WeatherPayload {
   high?: number
   updatedAt: number
   stale: boolean
-}
-
-export interface StockQuote {
-  symbol: string
-  name: string
-  price: number
-  change: number
-  changePercent: number
-  market: 'US' | 'HK' | 'CN'
-}
-
-export interface StockPayload {
-  quotes: StockQuote[]
-  updatedAt: number
-}
-
-export interface ExchangeRateQuote {
-  from: string
-  to: string
-  rate: number
-  changePercent?: number
-}
-
-export interface ExchangeRatePayload {
-  quotes: ExchangeRateQuote[]
-  updatedAt: number
 }
 
 // ---------------------------------------------------------------------------

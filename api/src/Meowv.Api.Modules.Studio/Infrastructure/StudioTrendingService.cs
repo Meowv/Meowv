@@ -26,9 +26,6 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
             "https://api.bilibili.com/x/web-interface/popular?ps=20&pn=1",
             StudioTrendingSources.ReadBilibili, "https://www.bilibili.com/"), cancellationToken);
 
-    public Task<StudioTrendingResponse> GetXiaohongshuAsync(CancellationToken cancellationToken) =>
-        GetAsync("xiaohongshu", FetchXiaohongshuAsync, cancellationToken);
-
     public Task<StudioTrendingResponse> GetBbcAsync(CancellationToken cancellationToken) =>
         GetAsync("bbc", FetchBbcAsync, cancellationToken);
 
@@ -108,31 +105,6 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         response.EnsureSuccessStatusCode();
         var items = StudioTrendingSources.ReadGitHub(await response.Content.ReadAsStringAsync());
         return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, period);
-    }
-
-    private async Task<StudioTrendingResponse> FetchXiaohongshuAsync(HttpClient client)
-    {
-        StudioTrendingResponse? first = null;
-        try
-        {
-            first = await FetchJsonAsync(client, "https://60s.viki.moe/v2/rednote",
-                json => StudioTrendingSources.ReadXiaohongshu(json, primary: true));
-            if (first.Items.Length > 0) return first;
-        }
-        catch (Exception error) when (IsUpstreamError(error))
-        {
-            // Continue with the secondary hot-topic provider.
-        }
-
-        try
-        {
-            return await FetchJsonAsync(client, "https://api.vvhan.com/api/hotlist/xiaohongshu",
-                json => StudioTrendingSources.ReadXiaohongshu(json, primary: false));
-        }
-        catch (Exception error) when (first is not null && IsUpstreamError(error))
-        {
-            return first;
-        }
     }
 
     private async Task<StudioTrendingResponse> FetchBbcAsync(HttpClient client)
