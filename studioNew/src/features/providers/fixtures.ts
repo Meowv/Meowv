@@ -3,7 +3,6 @@ import type {
   StockPayload,
   TrendingItem,
   TrendingKind,
-  WeatherPayload,
 } from './types'
 
 /**
@@ -59,17 +58,6 @@ export const FIXTURE_TRENDING: Record<TrendingKind, TrendingItem[]> = {
     ['Sample headline two', 'Business'],
     ['Sample headline three', 'Technology'],
   ]),
-}
-
-export const FIXTURE_WEATHER: WeatherPayload = {
-  city: '示例城市',
-  temperature: 23,
-  unit: 'C',
-  condition: '晴',
-  icon: '☀️',
-  humidity: 45,
-  windSpeed: 3,
-  updatedAt: NOW,
 }
 
 export const FIXTURE_STOCK: StockPayload = {

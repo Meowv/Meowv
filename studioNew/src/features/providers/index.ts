@@ -164,41 +164,19 @@ export function loadTrending(
   )
 }
 
-export function loadWeather(
+export async function loadWeather(
   city: string,
+  language: 'zh' | 'en',
   unit: 'C' | 'F',
   signal: AbortSignal,
 ): Promise<Loaded<WeatherPayload>> {
-  const search = new URLSearchParams()
-  if (city) search.set('city', city)
-
-  return withDevFallback(
-    'weather',
-    async (inner) => {
-      const response = await studioApi.legacy.get<Record<string, unknown>>(
-        `/weather${search.toString() ? `?${search}` : ''}`,
-        { anonymous: true, signal: inner },
-      )
-      const bag = unwrap<Record<string, unknown>>(response) ?? {}
-      return {
-        city: String(bag.city ?? city ?? ''),
-        temperature: Number(bag.temperature ?? 0),
-        unit: bag.unit === 'F' ? 'F' : unit,
-        condition: String(bag.condition ?? ''),
-        icon: String(bag.icon ?? '🌤️'),
-        humidity: typeof bag.humidity === 'number' ? bag.humidity : undefined,
-        windSpeed: typeof bag.wind_speed === 'number' ? bag.wind_speed : undefined,
-        updatedAt: Date.now(),
-      }
-    },
-    import.meta.env.DEV
-      ? async () => {
-          const { FIXTURE_WEATHER } = await import('./fixtures')
-          return { ...FIXTURE_WEATHER, unit, city: city || FIXTURE_WEATHER.city }
-        }
-      : null,
-    signal,
-  )
+  const data = await studioApi.weather.get(city, language, unit, signal)
+  if (!data || !Number.isFinite(data.temperature) || data.unit !== unit ||
+    !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 ||
+    typeof data.city !== 'string' || typeof data.condition !== 'string' || typeof data.icon !== 'string') {
+    throw new ApiError('Invalid weather response.', 502, 'weather_unavailable')
+  }
+  return { data, source: 'live' }
 }
 
 export interface StockWatchEntry {

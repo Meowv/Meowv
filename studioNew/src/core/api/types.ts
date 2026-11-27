@@ -198,7 +198,11 @@ export interface WeatherPayload {
   icon: string
   humidity?: number
   windSpeed?: number
+  feelsLike?: number
+  low?: number
+  high?: number
   updatedAt: number
+  stale: boolean
 }
 
 export interface StockQuote {

@@ -244,6 +244,12 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 仓库根目录下可运行 `bash api/scripts/check-studio.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。省略 `--no-build` 会先编译 Release。
 
+### Studio 天气
+
+`GET /api/studio/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。城市为空时使用武汉坐标，`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到指定城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。
+
+API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
+
 ## Chat 公共聊天室
 
 Chat 挂载在 `/api/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，不注册聊天 Hub 和写接口，也不创建 Chat 表。前端入口为 Studio 菜单 `/chat`，首页正文不展示 Chat。

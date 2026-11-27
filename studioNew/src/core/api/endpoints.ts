@@ -26,6 +26,7 @@ import type {
   SetRoleResult,
   UserProfile,
   VerifyEmailResult,
+  WeatherPayload,
 } from './types'
 import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from './types'
@@ -196,6 +197,14 @@ export const studioApi = {
           signal,
         })
       ).data
+    },
+  },
+
+  weather: {
+    async get(city: string, language: 'zh' | 'en', unit: 'C' | 'F', signal?: AbortSignal): Promise<WeatherPayload> {
+      const query = new URLSearchParams({ lang: language, unit })
+      if (city.trim()) query.set('city', city.trim())
+      return (await getApiClient().get<WeatherPayload>(`/weather?${query}`, { anonymous: true, signal })).data
     },
   },
 

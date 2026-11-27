@@ -100,7 +100,7 @@ function asType(value: WidgetType | undefined): WidgetType {
     </template>
 
     <template v-else-if="item.widgetType === 'weather'">
-      <WeatherWidget :size="size" :config="config as never" :t="t" />
+      <WeatherWidget :size="size" :config="config as never" :language="language" :t="t" />
     </template>
 
     <template v-else-if="item.widgetType === 'stock'">
