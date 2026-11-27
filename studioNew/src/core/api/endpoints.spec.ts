@@ -47,3 +47,25 @@ it('clears only the current bearer session when the server rejects it', async ()
   await expect(studioApi.user.profile()).rejects.toMatchObject({ status: 401 })
   expect(onUnauthorized).toHaveBeenCalledTimes(1)
 })
+
+it('reads the public catalog through the new API without sending the session token', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ categories: [], sites: [], results: [] }))
+  const client = new ApiClient({ baseUrl: '/api/studio', getToken: () => 'private-session', fetchImpl })
+  setApiClient(client)
+  const controller = new AbortController()
+
+  await studioApi.catalog.categories(controller.signal)
+  await studioApi.catalog.sites('category/id', controller.signal)
+  await studioApi.catalog.search('  AI & 搜索  ', 30, controller.signal)
+
+  expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+    '/api/studio/preset-categories',
+    '/api/studio/preset-categories/category%2Fid/sites',
+    '/api/studio/preset-sites/search?q=AI%20%26%20%E6%90%9C%E7%B4%A2&limit=30',
+  ])
+  for (const [, options] of fetchImpl.mock.calls) {
+    expect(new Headers(options?.headers).has('Authorization')).toBe(false)
+    expect(options?.signal).toBeInstanceOf(AbortSignal)
+  }
+  expect(studioApi.catalog.faviconBaseUrl()).toBe('/api/studio/favicon?size=64')
+})

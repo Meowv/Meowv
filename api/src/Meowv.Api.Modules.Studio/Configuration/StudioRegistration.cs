@@ -37,6 +37,19 @@ public static class StudioRegistration
         services.AddSingleton<StudioTokenService>();
         services.AddSingleton<IStudioTokenService>(provider => provider.GetRequiredService<StudioTokenService>());
         services.AddSingleton<IStudioLayoutCodec, StudioLayoutCodec>();
+        services.AddSingleton<IStudioCatalogSource, StudioCatalogSource>();
+        services.AddSingleton<StudioCatalogService>();
+        services.AddSingleton<StudioFaviconService>();
+        services.AddHttpClient(StudioFaviconService.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(4);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            MaxConnectionsPerServer = 10
+        });
 
         services.AddScoped<StudioAuthService>();
         services.AddScoped<StudioUserService>();
@@ -94,6 +107,7 @@ public static class StudioRegistration
 
             AddIpPolicy(limits, "studio-auth", 20, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-read", 120, TimeSpan.FromMinutes(1));
+            AddIpPolicy(limits, "studio-favicon", 240, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-write", 60, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-admin", 30, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-setup", 6, TimeSpan.FromMinutes(1));

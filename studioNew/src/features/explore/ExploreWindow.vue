@@ -8,7 +8,7 @@ import { DESKTOP_LIMITS } from '@/types/desktop'
 import {
   INITIAL_RENDER_COUNT,
   SEARCH_DEBOUNCE_MS,
-  buildSearchPath,
+  SEARCH_LIMIT,
   categoryLabelKey,
   collectExistingUrls,
   exceedsItemLimit,
@@ -24,39 +24,20 @@ import {
 } from './logic'
 import type {
   AddNotice,
-  CategoriesResponse,
   ExploreSite,
   ExploreTranslate,
   PresetCategory,
   PresetSite,
-  SearchResponse,
   SearchResult,
-  SitesResponse,
 } from './types'
 
 /**
  * Explore World window *body*. The frame (title bar, drag, resize, close) is owned by WindowHost;
  * this component only renders the two-pane preset browser and writes links to the desktop store.
  *
- * All three endpoints are Adapt-layer calls through `studioApi.legacy`. They are public seed data,
- * so every request is `anonymous: true`. When no legacy base is configured the API throws
- * `capability_unavailable` and the UI shows an explicit hint — no placeholder sites are fabricated.
+ * Public catalog reads use the Studio API. Complete category lists are cached locally so a
+ * category folder always contains the full list, including rows not yet rendered on screen.
  */
-
-/** Some API methods return `T`, others `{ data: T }`; normalise both. */
-function unwrap<T>(response: unknown): T {
-  if (response && typeof response === 'object' && 'data' in response) {
-    return (response as { data: T }).data
-  }
-  return response as T
-}
-
-function legacyErrorMessage(t: ExploreTranslate, fallbackKey: string, error: unknown): string {
-  if (typeof error === 'object' && error !== null && (error as { code?: string }).code === 'capability_unavailable') {
-    return '数据源未配置：请设置 VITE_LEGACY_API_BASE 指向旧服务或本地静态目录。'
-  }
-  return t(fallbackKey)
-}
 
 const props = defineProps<{ t: ExploreTranslate }>()
 const emit = defineEmits<{ close: [] }>()
@@ -75,6 +56,8 @@ const activeCategoryId = ref('')
 /** Per-category cache. Kept outside Vue's reactivity: only `activeSites` drives rendering. */
 const siteCache = new Map<string, PresetSite[]>()
 let sitesRequestSeq = 0
+const categoriesController = new AbortController()
+let sitesController: AbortController | null = null
 const activeSites = ref<PresetSite[]>([])
 const sitesLoading = ref(false)
 const sitesError = ref<string | null>(null)
@@ -89,12 +72,12 @@ const visibleCount = ref(INITIAL_RENDER_COUNT)
 const contentEl = ref<HTMLElement | null>(null)
 const showSidebar = ref(false)
 
-const addedSiteIds = shallowRef<ReadonlySet<string>>(new Set())
-const folderAddedIds = shallowRef<ReadonlySet<string>>(new Set())
+const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
+const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
 const brokenIcons = shallowRef<ReadonlySet<string>>(new Set())
 const notice = ref<AddNotice | null>(null)
 
-/** Backend favicon proxy from the Adapt layer; empty when no legacy base is configured. */
+/** Shared Studio favicon proxy used by both catalog rows and desktop links. */
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
 interface PickerState {
@@ -117,14 +100,26 @@ const activeCategory = computed<PresetCategory | null>(
   () => categories.value.find((cat) => cat.id === activeCategoryId.value) ?? categories.value[0] ?? null,
 )
 
+const searchMode = computed(() => Boolean(searchQuery.value.trim()))
+const loading = computed(() => loadingCategories.value || (searchMode.value ? searchLoading.value : sitesLoading.value))
+const loadError = computed(() => categoriesError.value || (searchMode.value ? searchError.value : sitesError.value))
 const displaySites = computed<ExploreSite[]>(() => searchResults.value ?? activeSites.value)
 const visibleSites = computed(() => visibleSlice(displaySites.value, visibleCount.value))
 const hasMore = computed(() => visibleCount.value < displaySites.value.length)
 const existingUrls = computed(() => collectExistingUrls(desktop.flatItems))
+const addedSiteIds = computed(() => new Set([...addedSites.value]
+  .filter(([, url]) => existingUrls.value.has(normalizeUrlForCompare(url)))
+  .map(([id]) => id)))
+const folderAddedIds = computed(() => {
+  const itemIds = new Set(desktop.flatItems.map((item) => item.id))
+  return new Set([...categoryFolders.value]
+    .filter(([, folderId]) => itemIds.has(folderId))
+    .map(([categoryId]) => categoryId))
+})
 const pageCount = computed(() => desktop.visiblePages.length)
 
 const headerTitle = computed(() => {
-  if (searchResults.value) return t('explore.searchResults')
+  if (searchMode.value) return t('explore.searchResults')
   if (activeCategory.value) return getCategoryLabel(activeCategory.value.name)
   return t('explore.title')
 })
@@ -171,9 +166,8 @@ async function loadCategories(): Promise<void> {
   loadingCategories.value = true
   categoriesError.value = null
   try {
-    const data = unwrap<CategoriesResponse>(
-      await studioApi.legacy.get<CategoriesResponse>('/preset-categories', { anonymous: true }),
-    )
+    const data = await studioApi.catalog.categories(categoriesController.signal)
+    if (categoriesController.signal.aborted) return
     const list = sortBySortOrder(data?.categories ?? [])
     categories.value = list
     activeCategoryId.value = list[0]?.id ?? ''
@@ -183,10 +177,10 @@ async function loadCategories(): Promise<void> {
       activeSites.value = []
     }
   } catch (error) {
-    if (!isAbortError(error)) {
+    if (!categoriesController.signal.aborted && !isAbortError(error)) {
       categories.value = []
       activeSites.value = []
-      categoriesError.value = legacyErrorMessage(t, 'explore.categoriesError', error)
+      categoriesError.value = t('explore.categoriesError')
     }
   } finally {
     loadingCategories.value = false
@@ -194,34 +188,36 @@ async function loadCategories(): Promise<void> {
 }
 
 async function loadSitesForCategory(categoryId: string): Promise<void> {
+  const requestSeq = ++sitesRequestSeq
+  sitesController?.abort()
+  sitesController = null
   const cached = siteCache.get(categoryId)
   if (cached) {
     activeSites.value = cached
+    sitesLoading.value = false
     sitesError.value = null
     return
   }
 
-  const requestSeq = ++sitesRequestSeq
+  const controller = new AbortController()
+  sitesController = controller
+  activeSites.value = []
   sitesLoading.value = true
   sitesError.value = null
   try {
-    const data = unwrap<SitesResponse>(
-      await studioApi.legacy.get<SitesResponse>(
-        `/preset-categories/${encodeURIComponent(categoryId)}/sites`,
-        { anonymous: true },
-      ),
-    )
+    const data = await studioApi.catalog.sites(categoryId, controller.signal)
+    if (controller.signal.aborted) return
     const sites = sortBySortOrder(data?.sites ?? [])
     siteCache.set(categoryId, sites)
     if (requestSeq === sitesRequestSeq && activeCategoryId.value === categoryId) {
       activeSites.value = sites
     }
   } catch (error) {
-    if (!isAbortError(error)) {
+    if (!controller.signal.aborted && !isAbortError(error)) {
       siteCache.delete(categoryId)
       if (requestSeq === sitesRequestSeq && activeCategoryId.value === categoryId) {
         activeSites.value = []
-        sitesError.value = legacyErrorMessage(t, 'explore.sitesError', error)
+        sitesError.value = t('explore.sitesError')
       }
     }
   } finally {
@@ -230,7 +226,7 @@ async function loadSitesForCategory(categoryId: string): Promise<void> {
 }
 
 function selectCategory(category: PresetCategory): void {
-  if (activeCategoryId.value === category.id && searchResults.value === null) return
+  if (activeCategoryId.value === category.id && searchResults.value === null && !searchQuery.value.trim()) return
   activeCategoryId.value = category.id
   searchQuery.value = ''
   searchResults.value = null
@@ -263,19 +259,18 @@ watch([searchQuery, searchRetryToken], ([query]) => {
   searchTimer = setTimeout(() => {
     const controller = new AbortController()
     searchController = controller
-    studioApi.legacy
-      .get<SearchResponse>(buildSearchPath(q), { anonymous: true, signal: controller.signal })
-      .then((response) => {
+    studioApi.catalog
+      .search(q, SEARCH_LIMIT, controller.signal)
+      .then((data) => {
         if (controller.signal.aborted) return
-        const data = unwrap<SearchResponse>(response)
-        searchResults.value = sortBySortOrder(data?.results ?? [])
+        searchResults.value = data.results
         visibleCount.value = INITIAL_RENDER_COUNT
         if (contentEl.value) contentEl.value.scrollTop = 0
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted || isAbortError(error)) return
         searchResults.value = []
-        searchError.value = legacyErrorMessage(t, 'explore.searchError', error)
+        searchError.value = t('explore.searchError')
       })
       .finally(() => {
         if (!controller.signal.aborted) searchLoading.value = false
@@ -332,12 +327,13 @@ function addOneSite(site: ExploreSite, pageIndex: number): void {
     showNotice('warning', t('explore.alreadyOnDesktop'))
     return
   }
-  addedSiteIds.value = new Set(addedSiteIds.value).add(site.id)
+  addedSites.value = new Map(addedSites.value).set(site.id, site.url)
   showNotice('success', t('explore.added'))
 }
 
 function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void {
-  const sites = siteCache.get(category.id) ?? activeSites.value
+  const sites = siteCache.get(category.id)
+  if (!sites || sitesLoading.value || sitesError.value) return
   const { fresh, duplicates } = partitionSites(sites, existingUrls.value)
   const safe = fresh.filter((site) => isAllowedLinkUrl(site.url))
   const unsafeCount = fresh.length - safe.length
@@ -358,7 +354,7 @@ function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void 
     childId: () => uniqueId('preset'),
   })
   desktop.addItem(folder, pageIndex)
-  folderAddedIds.value = new Set(folderAddedIds.value).add(category.id)
+  categoryFolders.value = new Map(categoryFolders.value).set(category.id, folder.id)
 
   const skipped = duplicates.length + unsafeCount
   const addedText = t('explore.addedCount', { count: safe.length })
@@ -412,6 +408,8 @@ async function copyUrl(site: ExploreSite): Promise<void> {
 
 onMounted(() => { void loadCategories() })
 onBeforeUnmount(() => {
+  categoriesController.abort()
+  sitesController?.abort()
   if (searchTimer !== null) clearTimeout(searchTimer)
   if (searchController !== null) searchController.abort()
   if (noticeTimer !== null) clearTimeout(noticeTimer)
@@ -544,13 +542,13 @@ onBeforeUnmount(() => {
 
       <header class="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 md:px-6">
         <h1 class="min-w-0 truncate text-base font-bold tracking-tight text-white md:text-xl">
-          {{ searchResults ? headerTitle : activeCategory ? `${activeCategory.icon} ${headerTitle}` : headerTitle }}
+          {{ searchMode ? headerTitle : activeCategory ? `${activeCategory.icon} ${headerTitle}` : headerTitle }}
         </h1>
         <div class="flex shrink-0 items-center gap-2">
           <button
-            v-if="activeCategory && !searchResults"
+            v-if="activeCategory && !searchMode"
             type="button"
-            :disabled="folderAddedIds.has(activeCategory.id)"
+            :disabled="folderAddedIds.has(activeCategory.id) || loadingCategories || sitesLoading || !!sitesError"
             class="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors md:px-3"
             :class="folderAddedIds.has(activeCategory.id) ? 'cursor-default border-green-500/25 bg-green-500/15 text-green-400' : 'cursor-pointer border-blue-500/20 bg-blue-500/10 text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/25'"
             @click="openPicker($event, { kind: 'folder', category: activeCategory })"
@@ -568,20 +566,20 @@ onBeforeUnmount(() => {
           <div v-if="notice" class="mb-3 rounded-xl border px-3 py-2 text-[12px]" :class="noticeClass">{{ notice.message }}</div>
 
           <!-- Loading -->
-          <div v-if="loadingCategories || sitesLoading || searchLoading" class="flex h-64 items-center justify-center">
+          <div v-if="loading" class="flex h-64 items-center justify-center">
             <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
           </div>
 
           <!-- Explicit failure states: never show fake data -->
-          <div v-else-if="categoriesError || sitesError || searchError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
+          <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
             <span class="text-4xl">⚠️</span>
             <p class="text-[14px] font-medium text-white/70">
-              {{ categoriesError ?? sitesError ?? searchError }}
+              {{ loadError }}
             </p>
             <button
               type="button"
               class="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-[12px] text-white/70 hover:bg-white/20 hover:text-white"
-              @click="categoriesError ? loadCategories() : sitesError && activeCategory ? loadSitesForCategory(activeCategory.id) : (searchRetryToken += 1)"
+              @click="categoriesError ? loadCategories() : searchMode ? (searchRetryToken += 1) : activeCategory && loadSitesForCategory(activeCategory.id)"
             >
               {{ t('common.retry') }}
             </button>

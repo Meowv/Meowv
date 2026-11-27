@@ -121,11 +121,9 @@ export function folderPreviewNodes(children: IconSource[]): IconSource[] {
 // Adapt layer configuration
 // ---------------------------------------------------------------------------
 
-/** Full prefix of the legacy favicon proxy, or '' when no legacy base is configured. */
+/** Full prefix of the Studio favicon proxy. */
 export function getFaviconBaseUrl(): string {
-  const base = getLegacyApiBase().trim()
-  if (!base) return ''
-  return `${base.replace(/\/+$/, '')}/favicon?size=64`
+  return studioApi.catalog.faviconBaseUrl()
 }
 
 /**
