@@ -41,7 +41,7 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
             {
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 var length = stream.Length;
-                if (length > 32 * 1024 * 1024) throw new InvalidDataException("Studio catalog is too large.");
+                if (length > 32 * 1024 * 1024) throw new JsonException("Studio catalog is too large.");
                 var bytes = new byte[(int)length];
                 stream.ReadExactly(bytes);
                 var hash = Convert.ToHexString(SHA256.HashData(bytes));
