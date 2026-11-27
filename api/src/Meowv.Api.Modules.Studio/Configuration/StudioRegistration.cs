@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -48,6 +49,18 @@ public static class StudioRegistration
         {
             AllowAutoRedirect = false,
             UseCookies = false,
+            MaxConnectionsPerServer = 10
+        });
+        services.AddHttpClient(StudioFaviconService.DiscoveryClientName, client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            ConnectCallback = StudioFaviconNetwork.ConnectAsync,
             MaxConnectionsPerServer = 10
         });
 
