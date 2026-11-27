@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useSettingsStore } from './settings'
+import { BUILTIN_WALLPAPERS } from '../data/defaultLayout'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -151,4 +152,30 @@ it('keeps local image references out of cloud preferences', async () => {
   await settings.setBackgroundImage(reference)
   await vi.waitFor(() => expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: null }), expect.any(AbortSignal)))
   expect(settings.backgroundImage).toBe(reference)
+})
+
+it('persists and syncs a built-in selection using a stable identifier', async () => {
+  const { settings, target } = setupStorage()
+  const setter = vi.fn(async () => {})
+  settings.bindRemote(async () => ({}), setter, () => true)
+  await settings.setBackgroundImage(BUILTIN_WALLPAPERS[1]!)
+  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1' })
+  expect(settings.backgroundImage).toBe(BUILTIN_WALLPAPERS[1])
+  await vi.waitFor(() => expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: 'builtin-wallpaper:1' }), expect.any(AbortSignal)))
+})
+
+it('restores a cloud built-in identifier to the current asset URL', async () => {
+  const { settings, target } = setupStorage()
+  settings.bindRemote(async () => ({ backgroundImage: 'builtin-wallpaper:1' }), async () => {}, () => true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.backgroundImage).toBe(BUILTIN_WALLPAPERS[1])
+  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1' })
+})
+
+it('recognizes prior asset paths and rewrites them as stable identifiers on save', async () => {
+  const { settings, target } = setupStorage()
+  settings.restoreStorage(target, { backgroundImage: '/assets/bg2-old-content-hash.webp' })
+  expect(settings.backgroundImage).toBe(BUILTIN_WALLPAPERS[1])
+  await settings.setLanguage('zh')
+  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1' })
 })

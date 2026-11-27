@@ -2,7 +2,7 @@ import { BUILTIN_WALLPAPERS } from '@/features/desktop'
 
 /**
  * Static values the settings window displays. Kept in one module so the version in the About tab
- * cannot drift. Only local wallpapers are offered — the backend wallpaper service is a Defer item.
+ * cannot drift. Wallpaper assets are supplied by the desktop feature.
  */
 export const DEFAULTS = {
   version: '1.0.5',
