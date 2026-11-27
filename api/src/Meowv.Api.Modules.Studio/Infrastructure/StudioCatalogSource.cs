@@ -97,11 +97,18 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
 
     private static StudioPresetCategory[] Parse(byte[] bytes)
     {
-        var document = JsonSerializer.Deserialize(bytes, StudioJsonContext.Default.StudioCatalogDocument);
-        if (document?.Categories is null) throw new JsonException("Studio catalog categories are required.");
+        using var document = JsonDocument.Parse(bytes);
+        // Existing runtime files may still use the original categories wrapper.
+        var categories = document.RootElement.ValueKind switch
+        {
+            JsonValueKind.Array => document.RootElement.Deserialize(StudioJsonContext.Default.StudioPresetCategoryArray),
+            JsonValueKind.Object => document.RootElement.Deserialize(StudioJsonContext.Default.StudioCatalogDocument)?.Categories,
+            _ => null
+        };
+        if (categories is null) throw new JsonException("Studio catalog categories are required.");
         var categoryIds = new HashSet<Guid>();
         var siteIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var category in document.Categories)
+        foreach (var category in categories)
         {
             if (category is null || !Guid.TryParse(category.Id, out var id) || !categoryIds.Add(id) ||
                 string.IsNullOrWhiteSpace(category.Name) || category.Icon is null || category.Sites is null)
@@ -114,7 +121,7 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
                     throw new JsonException("Studio catalog site is invalid or duplicated.");
             }
         }
-        return document.Categories.OrderBy(category => category.SortOrder)
+        return categories.OrderBy(category => category.SortOrder)
             .Select(category => category with
             {
                 Id = Guid.Parse(category.Id).ToString("D"),
