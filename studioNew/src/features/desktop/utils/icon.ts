@@ -13,5 +13,5 @@ export {
   folderPreviewNodes,
   initialOf,
   resolveIcon,
-} from '@/features/providers'
-export type { IconKind, IconSource, ResolvedIcon } from '@/features/providers'
+} from '@/features/providers/icons'
+export type { IconKind, IconSource, ResolvedIcon } from '@/features/providers/icons'

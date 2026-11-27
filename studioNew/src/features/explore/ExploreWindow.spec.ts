@@ -7,6 +7,14 @@ import { DESKTOP_LIMITS } from '@/types/desktop';
 import { useDesktopStore } from '@/features/desktop/stores/desktop';
 import ExploreWindow from './ExploreWindow.vue';
 
+vi.mock('@/features/providers/faviconCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/providers/faviconCache')>()),
+  resolveFaviconUrl: vi.fn(async () => 'blob:explore-icon'),
+  invalidateFavicon: vi.fn(async () => {}),
+}));
+
+const NativeURL = URL;
+
 const categories: PresetCategory[] = [
   { id: 'a', name: 'Video', icon: '🎬', sort_order: 1, site_count: 45 },
   { id: 'b', name: 'AI', icon: '🤖', sort_order: 2, site_count: 1 },
@@ -22,6 +30,12 @@ const sites: PresetSite[] = Array.from({ length: 45 }, (_, index) => ({
 let wrapper: VueWrapper | undefined;
 
 beforeEach(() => {
+  vi.stubGlobal(
+    'URL',
+    class extends NativeURL {
+      static revokeObjectURL = vi.fn();
+    },
+  );
   setActivePinia(createPinia());
   const desktop = useDesktopStore();
   desktop.restoreStorage(null, { version: 2, layout: { pages: [[]], dock: [] } });
@@ -33,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount();
   wrapper = undefined;
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
   setApiClient(null);
@@ -147,7 +162,7 @@ it('shows a retryable catalog error and uses letter icons after image errors', a
   await flushPromises();
   expect(wrapper!.findAll('[data-explore-site]')).toHaveLength(30);
   const row = wrapper!.find('[data-explore-site="site-0"]');
-  expect(row.find('img').attributes('src')).toContain('/api/studio/favicon?size=64&url=');
+  expect(row.find('img').attributes('src')).toBe('blob:explore-icon');
   await row.find('img').trigger('error');
   expect(row.find('img').exists()).toBe(false);
   expect(row.text()).toContain('S');

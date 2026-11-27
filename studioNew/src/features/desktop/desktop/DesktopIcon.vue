@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
-import { fallbackColor, folderPreviewNodes, initialOf, resolveIcon } from '../utils/icon'
-import { faviconKey, resolveFaviconUrl } from '../utils/faviconCache'
+import { fallbackColor, folderPreviewNodes, initialOf } from '../utils/icon'
+import { useSiteIcon } from '@/features/providers/useSiteIcon'
 import { desktopItemTitle } from '../utils/itemTitle'
 import { useSettingsStore } from '../stores/settings'
 
@@ -30,7 +30,7 @@ const props = withDefaults(
     isDropTarget?: boolean
     /** The item is a folder armed by long hover; drop will merge into it. */
     isMergeArmed?: boolean
-    /** Backend favicon proxy prefix; empty until the provider phase installs it. */
+    /** Shared favicon proxy prefix for website icons. */
     faviconBaseUrl?: string
   }>(),
   { isDock: false, iconSize: 0, isDragging: false, isDropTarget: false, isMergeArmed: false, faviconBaseUrl: '' },
@@ -43,43 +43,13 @@ const emit = defineEmits<{
 
 const settings = useSettingsStore()
 const label = computed(() => desktopItemTitle(props.item, settings.t))
-const imageFailed = ref(false)
-const cachedIconSrc = ref<string | null>(null)
-let objectUrl: string | null = null
-const icon = computed(() => resolveIcon(props.item, props.faviconBaseUrl))
-
-// IndexedDB is an optimisation, never a dependency: if it or the proxy fails, the <img> keeps the
-// original proxy URL and the existing onError handler falls back to a letter tile.
-watch(
-  () => icon.value.src,
-  async (src) => {
-    if (objectUrl) URL.revokeObjectURL(objectUrl)
-    objectUrl = null
-    cachedIconSrc.value = null
-    if (!src || !props.faviconBaseUrl || !props.item.url) return
-    try {
-      const next = await resolveFaviconUrl(src, faviconKey(props.item.url))
-      if (icon.value.src !== src) {
-        URL.revokeObjectURL(next)
-        return
-      }
-      objectUrl = next
-      cachedIconSrc.value = next
-    } catch {
-      // Keep the direct URL.
-    }
-  },
-  { immediate: true },
+const { icon, imageSrc, onImageError } = useSiteIcon(
+  () => props.item,
+  () => props.faviconBaseUrl,
 )
 
-onBeforeUnmount(() => {
-  if (objectUrl) URL.revokeObjectURL(objectUrl)
-})
-
-const imageSrc = computed(() => cachedIconSrc.value ?? icon.value.src)
-
 const isFolder = computed(() => props.item.type === 'folder')
-const showImage = computed(() => icon.value.kind === 'image' && !imageFailed.value)
+const showImage = computed(() => Boolean(imageSrc.value))
 const previewNodes = computed(() => (isFolder.value && props.item.children ? folderPreviewNodes(props.item.children) : []))
 
 /** Dock icons get an inline size and a radius proportional to it (original: size × 0.3). */
@@ -161,7 +131,7 @@ function onContextMenu(event: MouseEvent): void {
         loading="lazy"
         decoding="async"
         draggable="false"
-        @error="imageFailed = true"
+        @error="onImageError"
       />
 
       <span

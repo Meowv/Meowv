@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { studioApi } from '@/core/api'
-import { getFaviconBaseUrl, resolveIcon } from '@/features/providers'
+import { getFaviconBaseUrl } from '@/features/providers'
+import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
@@ -74,7 +75,6 @@ const showSidebar = ref(false)
 
 const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
-const brokenIcons = shallowRef<ReadonlySet<string>>(new Set())
 const notice = ref<AddNotice | null>(null)
 
 /** Shared Studio favicon proxy used by both catalog rows and desktop links. */
@@ -139,18 +139,6 @@ function getCategoryLabel(name: string): string {
 function categoryOf(site: ExploreSite): { name: string; icon: string } | null {
   if (!('category_name' in site)) return null
   return { name: site.category_name, icon: site.category_icon }
-}
-
-function iconState(site: ExploreSite) {
-  const resolved = resolveIcon({ type: 'link', title: site.title, icon: site.icon, url: site.url }, faviconBaseUrl.value)
-  if (brokenIcons.value.has(site.id) && resolved.kind === 'image') {
-    return { ...resolved, kind: 'letter' as const, src: undefined }
-  }
-  return resolved
-}
-
-function onIconError(id: string): void {
-  brokenIcons.value = new Set(brokenIcons.value).add(id)
 }
 
 function showNotice(kind: AddNotice['kind'], message: string): void {
@@ -602,20 +590,7 @@ onBeforeUnmount(() => {
               @click="openSite(site)"
             >
               <div class="flex min-w-0 flex-1 items-center gap-3">
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/10 text-[13px] shadow-sm">
-                  <template v-if="iconState(site).kind === 'glyph'">{{ iconState(site).text }}</template>
-                  <img
-                    v-else-if="iconState(site).kind === 'image' && iconState(site).src"
-                    :src="iconState(site).src"
-                    :alt="site.title"
-                    class="h-[18px] w-[18px] object-contain"
-                    loading="lazy"
-                    @error="onIconError(site.id)"
-                  />
-                  <template v-else>
-                    <span class="flex h-8 w-8 items-center justify-center text-[13px] font-semibold text-white" :style="{ backgroundColor: iconState(site).color }">{{ iconState(site).text }}</span>
-                  </template>
-                </span>
+                <ExploreSiteIcon :site="site" :favicon-base-url="faviconBaseUrl" />
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="truncate text-[13px] font-semibold text-white/90">{{ site.title }}</span>
                   <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
