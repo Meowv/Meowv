@@ -1,0 +1,118 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Meowv.Api.Modules.Studio.Infrastructure;
+
+internal static partial class StudioTrendingSources
+{
+    public static StudioTrendingItem[] ReadGitHub(string html)
+    {
+        var items = new List<StudioTrendingItem>();
+        var repos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match article in Articles().Matches(html))
+        {
+            if (!RowClass().IsMatch(article.Groups["attributes"].Value)) continue;
+            var body = article.Groups["body"].Value;
+            var href = RepositoryLink().Match(body);
+            if (!href.Success) continue;
+            var repo = href.Groups["repo"].Value;
+            if (!repos.Add(repo)) continue;
+
+            items.Add(new StudioTrendingItem(
+                repo,
+                "https://github.com/" + repo,
+                ReadText(Description().Match(body)),
+                ReadText(Language().Match(body)),
+                ReadCount(ReadText(Stars().Match(body))),
+                ReadCount(PeriodStars().Match(ReadText(PeriodCount().Match(body)) ?? "").Groups["value"].Value)));
+            if (items.Count == 30) break;
+        }
+
+        // Only the trending page's empty state should become a successful empty feed.
+        if (items.Count == 0 && !html.Contains("There aren't any trending repositories", StringComparison.OrdinalIgnoreCase) &&
+            !html.Contains("We don’t have any trending repositories", StringComparison.OrdinalIgnoreCase) &&
+            !html.Contains("We don't have any trending repositories", StringComparison.OrdinalIgnoreCase))
+            throw new HttpRequestException("GitHub returned no recognizable trending rows.");
+
+        return items.ToArray();
+    }
+
+    public static StudioTrendingItem[] ReadWeibo(JsonElement response)
+    {
+        if (Property(response, "ok") is not { ValueKind: JsonValueKind.Number } ok ||
+            !ok.TryGetInt32(out var result) || result != 1 ||
+            Property(Property(response, "data"), "realtime") is not { ValueKind: JsonValueKind.Array } topics)
+            throw new JsonException("Weibo returned no hot-search list.");
+
+        var items = new List<StudioTrendingItem>();
+        var rank = 0;
+        foreach (var topic in topics.EnumerateArray())
+        {
+            rank++;
+            var word = StringProperty(topic, "word");
+            if (string.IsNullOrWhiteSpace(word)) continue;
+            var heat = Property(topic, "raw_hot");
+            long? count = heat.ValueKind == JsonValueKind.Number && heat.TryGetInt64(out var value) && value >= 0
+                ? value
+                : null;
+            items.Add(new StudioTrendingItem(word, "https://s.weibo.com/weibo?q=" + Uri.EscapeDataString(word),
+                Rank: rank, Heat: count, Tag: StringProperty(topic, "label_name")));
+            if (items.Count == 50) break;
+        }
+        if (rank > 0 && items.Count == 0) throw new JsonException("Weibo hot-search rows are missing titles.");
+        return items.ToArray();
+    }
+
+    private static JsonElement Property(JsonElement parent, string name) =>
+        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) ? value : default;
+
+    private static string? StringProperty(JsonElement parent, string name)
+    {
+        var value = Property(parent, name);
+        return value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
+    }
+
+    private static string? ReadText(Match match) => match.Success ? TextOnly(match.Groups["value"].Value) : null;
+
+    private static string TextOnly(string html) => Spaces().Replace(WebUtility.HtmlDecode(Tags().Replace(html, " ")), " ").Trim();
+
+    private static long? ReadCount(string? value) =>
+        long.TryParse(value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var count) ? count : null;
+
+    [GeneratedRegex("""<article\b(?<attributes>[^>]*)>(?<body>.*?)</article\s*>""",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]
+    private static partial Regex Articles();
+
+    [GeneratedRegex("""\bclass\s*=\s*["'][^"']*\bBox-row\b""", RegexOptions.IgnoreCase, 200)]
+    private static partial Regex RowClass();
+
+    [GeneratedRegex("""<h2\b[^>]*>\s*<a\b[^>]*\bhref\s*=\s*["']/(?<repo>[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+)["']""",
+        RegexOptions.IgnoreCase, 200)]
+    private static partial Regex RepositoryLink();
+
+    [GeneratedRegex("""<p\b[^>]*>(?<value>.*?)</p\s*>""", RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]
+    private static partial Regex Description();
+
+    [GeneratedRegex("""<span\b[^>]*\bitemprop\s*=\s*["']programmingLanguage["'][^>]*>(?<value>.*?)</span\s*>""",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]
+    private static partial Regex Language();
+
+    [GeneratedRegex("""<a\b[^>]*\bhref\s*=\s*["'][^"']+/stargazers["'][^>]*>(?<value>.*?)</a\s*>""",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]
+    private static partial Regex Stars();
+
+    [GeneratedRegex("""(?<value>[0-9,]+)\s+stars?\s+(?:today|this\s+(?:week|month))\b""", RegexOptions.IgnoreCase, 200)]
+    private static partial Regex PeriodStars();
+
+    [GeneratedRegex("""<span\b[^>]*\bclass\s*=\s*["'][^"']*\bfloat-sm-right\b[^"']*["'][^>]*>(?<value>.*?)</span\s*>""",
+        RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]
+    private static partial Regex PeriodCount();
+
+    [GeneratedRegex(@"<[^>]+>", RegexOptions.None, 200)]
+    private static partial Regex Tags();
+
+    [GeneratedRegex(@"\s+", RegexOptions.None, 200)]
+    private static partial Regex Spaces();
+}

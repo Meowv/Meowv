@@ -143,7 +143,7 @@ describe('createDefaultConfig', () => {
     expect(createDefaultConfig('exchangeRate')).toMatchObject({ pairs: [] })
   })
 
-  it('defaults GitHub trending to daily across all languages', () => {
-    expect(createDefaultConfig('githubTrending')).toMatchObject({ language: '', since: 'daily' })
+  it('defaults GitHub trending to automatic across all languages', () => {
+    expect(createDefaultConfig('githubTrending')).toMatchObject({ language: '', since: '' })
   })
 })

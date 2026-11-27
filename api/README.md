@@ -250,6 +250,12 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
 
+### Studio 趋势榜
+
+`GET /api/studio/trending/github?language=python&since=weekly` 和 `GET /api/studio/trending/weibo` 均可匿名读取。GitHub 的 `since` 支持 `daily`、`weekly`、`monthly`。留空时先查日榜，条目少于 15 时再查周榜，响应的 `period` 表示实际返回的周期。GitHub 条目包含仓库链接、描述、编程语言、总星标和周期新增星标。微博条目包含排名、搜索链接、热度和标签。
+
+结果按榜单和筛选参数缓存一小时。`updatedAt` 为获取榜单的 Unix 毫秒时间。上游故障时可以返回最近三小时内保存的榜单，并标记 `stale: true`。没有可用快照的上游故障返回 `502`。上游来源为 [GitHub Trending](https://github.com/trending) 和 [微博热搜](https://weibo.com/ajax/side/hotSearch)。
+
 ## Chat 公共聊天室
 
 Chat 挂载在 `/api/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，不注册聊天 Hub 和写接口，也不创建 Chat 表。前端入口为 Studio 菜单 `/chat`，首页正文不展示 Chat。

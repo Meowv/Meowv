@@ -2,7 +2,7 @@ import type {
   ExchangeRatePayload,
   StockPayload,
   TrendingItem,
-  TrendingKind,
+  LegacyTrendingKind,
 } from './types'
 
 /**
@@ -31,13 +31,7 @@ function trend(titles: Array<[string, string, string?]>): TrendingItem[] {
   }))
 }
 
-export const FIXTURE_TRENDING: Record<TrendingKind, TrendingItem[]> = {
-  githubTrending: [
-    { title: 'fixture-owner/sample-repo', meta: '1.2k stars today', extra: 'TypeScript', url: 'https://example.com/#fixture' },
-    { title: 'fixture-owner/another-repo', meta: '840 stars today', extra: 'Python', url: 'https://example.com/#fixture' },
-    { title: 'fixture-owner/third-repo', meta: '512 stars today', extra: 'Go', url: 'https://example.com/#fixture' },
-    { title: 'fixture-owner/fourth-repo', meta: '301 stars today', extra: 'Rust', url: 'https://example.com/#fixture' },
-  ],
+export const FIXTURE_TRENDING: Record<LegacyTrendingKind, TrendingItem[]> = {
   bilibiliHot: trend([
     ['示例视频标题一', '312.4万播放'],
     ['示例视频标题二', '201.8万播放'],
@@ -47,11 +41,6 @@ export const FIXTURE_TRENDING: Record<TrendingKind, TrendingItem[]> = {
     ['示例笔记标题一', '9.8万赞'],
     ['示例笔记标题二', '6.1万赞'],
     ['示例笔记标题三', '4.4万赞'],
-  ]),
-  weiboHot: trend([
-    ['示例热搜话题一', '1,204,331'],
-    ['示例热搜话题二', '982,110'],
-    ['示例热搜话题三', '771,004'],
   ]),
   bbcNews: trend([
     ['Sample headline one', 'World'],

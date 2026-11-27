@@ -34,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'open-it-tools'): void
   (event: 'open-detail', item: DesktopItem): void
+  (event: 'open-url', url: string): void
 }>()
 
 const definition = computed(() => (props.item.widgetType ? getWidgetDefinition(props.item.widgetType) : undefined))
@@ -115,10 +116,12 @@ function asType(value: WidgetType | undefined): WidgetType {
       <TrendingWidget
         :kind="item.widgetType as never"
         :size="size"
+        :language="language"
         :config="config as never"
         :label="t(TRENDING_LABEL_KEY[item.widgetType] ?? 'widget.githubTrending')"
         :icon="TRENDING_ICON[item.widgetType] ?? '📰'"
         :t="t"
+        @open-source="emit('open-url', $event)"
       />
     </template>
 
