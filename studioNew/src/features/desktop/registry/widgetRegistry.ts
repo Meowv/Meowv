@@ -207,7 +207,7 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     defaultSize: 'small',
     sizes: ['small'],
     configFields: [],
-    hasDetail: false,
+    hasDetail: true,
     source: 'local',
   },
   {

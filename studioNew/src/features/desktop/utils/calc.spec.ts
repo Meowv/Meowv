@@ -52,6 +52,26 @@ describe('evaluate · arithmetic', () => {
   })
 })
 
+describe('evaluate · scientific functions', () => {
+  it('handles right-associative powers and scientific notation', () => {
+    expect(value('2^3^2')).toBe(512)
+    expect(value('2*3^2')).toBe(18)
+    expect(value('1e-7*1e7')).toBe(1)
+  })
+
+  it('evaluates allowlisted functions and constants', () => {
+    expect(value('sqrt(81) + log10(100) + factorial(4)')).toBe(35)
+    expect(value('sin(pi/2) + ln(e)')).toBeCloseTo(2)
+    expect(value('abs(-3)')).toBe(3)
+  })
+
+  it('rejects domain errors, calls to inherited properties and oversized input', () => {
+    expect(evaluate('sqrt(-1)')).toMatchObject({ ok: false, error: 'not_finite' })
+    expect(evaluate('constructor(1)')).toMatchObject({ ok: false, error: 'invalid' })
+    expect(evaluate('1+'.repeat(256) + '1')).toMatchObject({ ok: false, error: 'invalid' })
+  })
+})
+
 describe('evaluate · rejection', () => {
   it('rejects an empty expression', () => {
     expect(evaluate('')).toMatchObject({ ok: false, error: 'empty' })

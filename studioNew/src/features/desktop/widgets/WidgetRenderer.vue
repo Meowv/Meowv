@@ -82,7 +82,7 @@ function asType(value: WidgetType | undefined): WidgetType {
     </template>
 
     <template v-else-if="item.widgetType === 'calculator'">
-      <CalculatorWidget />
+      <CalculatorWidget :t="t" @open="emit('open-detail', item)" />
     </template>
 
     <template v-else-if="item.widgetType === 'stickyNote'">
