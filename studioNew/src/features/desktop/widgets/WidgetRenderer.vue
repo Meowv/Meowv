@@ -34,7 +34,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'open-it-tools'): void
   (event: 'open-detail', item: DesktopItem): void
-  (event: 'open-config', item: DesktopItem): void
 }>()
 
 const definition = computed(() => (props.item.widgetType ? getWidgetDefinition(props.item.widgetType) : undefined))
@@ -87,7 +86,7 @@ function asType(value: WidgetType | undefined): WidgetType {
     </template>
 
     <template v-else-if="item.widgetType === 'stickyNote'">
-      <button type="button" class="h-full w-full text-left" @click.stop="emit('open-config', item)">
+      <button type="button" class="h-full w-full text-left" :aria-label="item.title" @click.stop="emit('open-detail', item)">
         <StickyNoteWidget :size="size" :config="config as never" :t="t" />
       </button>
     </template>

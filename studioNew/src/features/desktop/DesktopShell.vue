@@ -24,7 +24,6 @@ import WidgetRenderer from './widgets/WidgetRenderer.vue'
 import WidgetGallery from './widgets/WidgetGallery.vue'
 import WindowHost from './windows/WindowHost.vue'
 import { useWindowsStore } from './stores/windows'
-import { authWindowRect, profileWindowRect } from './engine/windowGeometry'
 
 /**
  * Desktop shell.
@@ -202,13 +201,16 @@ function openExternal(url: string): void {
 }
 
 /** Clicking a widget opens its settings; the drag tail is suppressed first. */
-function activateWidget(item: DesktopItem): void {
-  if (drag.consumeClickSuppression()) return
+function openWidget(item: DesktopItem): void {
   if (item.widgetType === 'itTools') {
     windowHost.value?.openItTools()
     return
   }
-  windowHost.value?.openWidgetConfig(item)
+  windowHost.value?.openWidgetDetail(item)
+}
+
+function activateWidget(item: DesktopItem): void {
+  if (!drag.consumeClickSuppression()) openWidget(item)
 }
 
 function activate(item: DesktopItem): void {
@@ -220,11 +222,7 @@ function activate(item: DesktopItem): void {
   }
 
   if (item.type === 'widget') {
-    if (item.widgetType === 'itTools') {
-      windowHost.value?.openItTools()
-      return
-    }
-    windowHost.value?.openWidgetConfig(item)
+    openWidget(item)
     return
   }
 
@@ -315,11 +313,11 @@ function onBlankContext(event: MouseEvent, pageIndex: number): void {
 
 /** Dock "+" reports a click position rather than a mouse event. */
 function openAuthWindow(): void {
-  windows.open('auth', t('auth.loginTab'), authWindowRect(viewport.value), 'login')
+  windowHost.value?.openAuth()
 }
 
 function openProfileWindow(): void {
-  windows.open('profile', t('profile.title'), profileWindowRect(viewport.value))
+  windowHost.value?.openProfile()
 }
 
 function openAddMenu(payload: { x: number; y: number }): void {
@@ -336,7 +334,8 @@ function handleItemMenu(id: string): void {
 
   if (id === 'edit') {
     if (item.type === 'widget') {
-      activateWidget(item)
+      if (item.widgetType === 'stickyNote') windowHost.value?.openWidgetDetail(item)
+      else windowHost.value?.openWidgetConfig(item)
       return
     }
     dialog.value = { mode: 'edit', item }
@@ -702,8 +701,7 @@ watch(
                     :language="settings.language"
                     :t="t"
                     @open-it-tools="windowHost?.openItTools()"
-                    @open-config="windowHost?.openWidgetConfig($event)"
-                    @open-detail="windowHost?.openWidgetConfig($event)"
+                    @open-detail="activateWidget"
                   />
                 </DesktopWidgetTile>
                 <div

@@ -1,4 +1,4 @@
-import type { WidgetSize, WidgetType } from '@/types/desktop'
+import type { StickyNoteColor, WidgetSize, WidgetType } from '@/types/desktop'
 
 /**
  * Widget registry.
@@ -11,6 +11,15 @@ import type { WidgetSize, WidgetType } from '@/types/desktop'
  * `docs/baseline/behavior.md` §2). `itTools` and `calculator` are `small` only — offering a size the
  * original never allowed would change the layout language.
  */
+
+export const STICKY_NOTE_COLORS = {
+  yellow: '#e6c85a',
+  pink: '#d678a0',
+  green: '#5abe8c',
+  blue: '#5a96dc',
+  purple: '#9678dc',
+  orange: '#e69650',
+} satisfies Record<StickyNoteColor, string>
 
 export type WidgetCategory = 'datetime' | 'life' | 'productivity' | 'news'
 
@@ -194,7 +203,7 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
         key: 'color',
         kind: 'color',
         labelKey: 'widget.stickyNote.color',
-        options: ['yellow', 'pink', 'green', 'blue', 'purple', 'orange'],
+        options: Object.keys(STICKY_NOTE_COLORS),
       },
     ],
     hasDetail: true,
