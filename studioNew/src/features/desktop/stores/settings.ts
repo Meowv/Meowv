@@ -130,11 +130,11 @@ export const useSettingsStore = defineStore('settings', () => {
     hydrated.value = true
   }
 
-  function persist(change: Partial<PersistedSettings> = {}): Promise<void> {
+  function persist(change: Partial<PersistedSettings> = {}): Promise<boolean> {
     const target = storage
     const signal = controller.signal
     const task = localQueue.then(async () => {
-      if (signal.aborted) return
+      if (signal.aborted) return false
       const payload: PersistedSettings = {
         language: language.value,
         backgroundImage: backgroundImage.value,
@@ -146,8 +146,9 @@ export const useSettingsStore = defineStore('settings', () => {
       }
       await target?.setJson(LOGICAL_KEY, payload)
       if (!signal.aborted) restoreStorage(target, payload)
+      return true
     })
-    localQueue = task.catch(() => {})
+    localQueue = task.then(() => {}, () => {})
     return task
   }
 
@@ -181,11 +182,12 @@ export const useSettingsStore = defineStore('settings', () => {
     return task
   }
 
-  async function saveChange(change: Partial<PersistedSettings>): Promise<void> {
+  async function saveChange(change: Partial<PersistedSettings>): Promise<boolean> {
     const signal = controller.signal
     changeVersion++
-    await persist({ ...change, pendingRemote: canUseRemote() })
+    const saved = await persist({ ...change, pendingRemote: canUseRemote() })
     if (!signal.aborted && pendingRemote) void pushRemote()
+    return saved
   }
 
   /**
@@ -260,8 +262,8 @@ export const useSettingsStore = defineStore('settings', () => {
     await saveChange({ language: next })
   }
 
-  async function setBackgroundImage(next: string): Promise<void> {
-    await saveChange({ backgroundImage: next })
+  async function setBackgroundImage(next: string): Promise<boolean> {
+    return saveChange({ backgroundImage: next })
   }
 
   async function setLockIdleTimeout(seconds: number): Promise<void> {
