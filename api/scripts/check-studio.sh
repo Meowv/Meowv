@@ -4,11 +4,22 @@ set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
 project_dir=$(cd "$script_dir/.." && pwd)
 host_project="$project_dir/src/Meowv.Api/Meowv.Api.csproj"
-content_root="$project_dir/src/Meowv.Api"
+case "${1:-}" in
+  --help|-h)
+    echo '用法：scripts/check-studio.sh [--no-build]。默认构建 Release，再使用临时内容目录和 SQLite 验证 Studio。--no-build 使用现有 Release 产物。'
+    exit 0
+    ;;
+  ''|--no-build) ;;
+  *) echo "未知参数：$1" >&2; exit 2 ;;
+esac
+
 port=${PORT:-5099}
 base="http://127.0.0.1:$port"
 bootstrap='0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/meowv-studio-check.XXXXXX")
+content_root="$work_dir/content"
+mkdir "$content_root"
+cp "$project_dir/src/Meowv.Api/appsettings.json" "$content_root/appsettings.json"
 db="$work_dir/studio.db"
 assets="$work_dir/assets"
 app_log="$work_dir/app.log"
@@ -23,25 +34,22 @@ cleanup() {
 }
 trap cleanup EXIT
 
-if [ "${1:-}" = '--help' ] || [ "${1:-}" = '-h' ]; then
-  echo '用法：scripts/check-studio.sh；先构建 HTTP 宿主及其模块，再用临时 SQLite/头像目录运行 Studio 定向检查，不连接真实 SMTP、不访问生产数据库。'
-  exit 0
-fi
-
 fail() { echo "FAIL: $*" >&2; echo "log: $app_log" >&2; exit 1; }
 expect_code() {
   actual=$1; expected=$2; label=$3
   [ "$actual" = "$expected" ] || fail "$label expected HTTP $expected, got $actual"
 }
 
-dotnet build "$host_project" -c Release -v quiet >/dev/null
+if [ "${1:-}" != '--no-build' ]; then
+  dotnet build "$host_project" -c Release -v quiet >/dev/null
+fi
 
 ConnectionStrings__DefaultConnection="Data Source=$db" \
 Modules__Studio__AvatarDirectory="$assets" \
 Modules__Studio__RegistrationEnabled=true \
 Modules__Studio__RequireEmailVerification=false \
 Security__BootstrapToken="$bootstrap" \
-dotnet run -c Release --project "$host_project" --no-build -- \
+dotnet run -c Release --project "$host_project" --no-build --no-launch-profile -- \
   --contentRoot "$content_root" --urls "$base" >"$app_log" 2>&1 &
 app_pid=$!
 
@@ -53,6 +61,7 @@ done
 [ "$ready" = 1 ] || fail 'API did not become ready'
 
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'health'
+python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" || fail 'catalog file and endpoints'
 expect_code "$(curl -s -o "$work_dir/admin-status-before.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status before setup'
 python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is False' "$work_dir/admin-status-before.json" || fail 'admin status before setup'
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin","email":"admin@example.com","password":"AdminPass1234"}')" 201 'setup admin'
