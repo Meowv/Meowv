@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '../engine/windowGeometry'
+import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 
 /**
  * Floating window chrome.

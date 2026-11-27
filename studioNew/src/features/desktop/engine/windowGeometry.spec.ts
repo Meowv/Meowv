@@ -14,7 +14,7 @@ import {
   settingsWindowRect,
   toggleFullscreen,
   type WindowRect,
-} from '../engine/windowGeometry'
+} from '@/shared/windows/geometry'
 
 /**
  * Window geometry tests.

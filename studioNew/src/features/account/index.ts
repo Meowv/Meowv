@@ -1,7 +1,6 @@
 import type { FeatureApp } from '@/app/registry'
 import { useAuthStore } from './stores/auth'
-import AuthModal from './auth/AuthModal.vue'
-import ProfileModal from './auth/ProfileModal.vue'
+import { authWindowRect, profileWindowRect } from '@/shared/windows/geometry'
 
 /**
  * Account feature: password auth, email verification, profile and sessions.
@@ -11,6 +10,22 @@ import ProfileModal from './auth/ProfileModal.vue'
  */
 export const accountFeature: FeatureApp = {
   id: 'account',
+  windows: [
+    {
+      id: 'auth',
+      load: () => import('./auth/AuthModal.vue'),
+      placement: { initialRect: authWindowRect, compact: true },
+      titleKey: (tab) => tab === 'register' ? 'auth.registerTab' : tab === 'forgot' ? 'auth.forgotTitle' : 'auth.loginTab',
+      props: (t, tab) => ({ t, initialTab: tab }),
+    },
+    {
+      id: 'profile',
+      load: () => import('./auth/ProfileModal.vue'),
+      placement: { initialRect: profileWindowRect, compact: true },
+      titleKey: 'profile.title',
+      props: (t) => ({ t }),
+    },
+  ],
   // Credentials are bound and hydrated by bootstrap in the anonymous namespace before the first
   // paint; this feature only owns the store and the routes.
   routes: [
@@ -29,7 +44,7 @@ export const accountFeature: FeatureApp = {
   ],
 }
 
-export { useAuthStore, AuthModal, ProfileModal }
+export { useAuthStore }
 export { useAvatarBlobUrl } from './auth/useAvatarBlobUrl'
 export { registrationAvailable, registrationBlock } from './auth/capabilities'
 export type { RegistrationBlock } from './auth/capabilities'

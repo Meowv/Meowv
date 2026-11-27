@@ -9,8 +9,7 @@ import { useAuthStore } from '@/features/account'
 import { useDesktopStore, useSettingsStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
 import { configureProviders } from '@/features/providers'
-import { isCapabilityEnabled } from './capability'
-import { capabilityGate, featureApps } from './registry'
+import { enabledFeatures } from './registry'
 
 export interface BootstrapResult {
   scopeReady: Ref<boolean>
@@ -93,10 +92,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   }
 
   async function startFeatures(): Promise<void> {
-    for (const feature of featureApps) {
-      const gate = capabilityGate(feature.capability)
-      if (gate === undefined || isCapabilityEnabled(gate)) await feature.setup?.()
-    }
+    for (const feature of enabledFeatures()) await feature.setup?.()
   }
 
   watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })

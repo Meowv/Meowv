@@ -1,15 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useWindowsStore, type WindowId } from '../stores/windows'
-import { settingsWindowRect, authWindowRect, profileWindowRect, centredRect, type WindowRect } from '../engine/windowGeometry'
+import { useWindowsStore } from '../stores/windows'
+import { centredRect, type WindowPlacement } from '@/shared/windows/geometry'
+import { featureWindow } from '@/app/registry'
 import { useSettingsStore } from '../stores/settings'
-import { AuthModal } from '@/features/account'
-import { ProfileModal } from '@/features/account'
 import { useDesktopStore } from '../stores/desktop'
 import WindowFrame from '../windows/WindowFrame.vue'
-import { SettingsWindow } from '@/features/settings'
-import { ExploreWindow } from '@/features/explore'
-import ItToolsWindow from '../apps/it-tools/ItToolsWindow.vue'
 import WidgetConfigPanel from '../widgets/WidgetConfigPanel.vue'
 import { widgetDetails } from '../registry/widgetDetails'
 import type { DesktopItem, WidgetConfig } from '@/types/desktop'
@@ -17,7 +13,7 @@ import type { DesktopItem, WidgetConfig } from '@/types/desktop'
 /**
  * Window host.
  *
- * The single place that knows how a window id maps to a component. Frames, z-order and geometry come
+ * Feature windows supply their own content and initial size. Frames, z-order and geometry come
  * from the windows store; each window's body is a plain component, so a dialog can be rendered in a
  * test without the host.
  *
@@ -38,21 +34,21 @@ const configItem = computed<DesktopItem | null>(() => {
 })
 
 const host = ref<HTMLElement | null>(null)
-const returnFocus = new Map<WindowId, HTMLElement>()
+const returnFocus = new Map<string, HTMLElement>()
 const detailId = computed(() => windows.get('widget-detail')?.payloadId)
 const detailItem = computed(() => desktop.flatItems.find((item) => item.id === detailId.value))
 const detail = computed(() => detailItem.value?.widgetType && widgetDetails[detailItem.value.widgetType])
 
-function frameFor(id: WindowId): HTMLElement | null | undefined {
-  return host.value?.querySelector<HTMLElement>(`[data-window-id="${id}"]`)
+function frameFor(id: string): HTMLElement | null | undefined {
+  return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
 }
 
-function openWindow(id: WindowId, title: string, rect: WindowRect, payloadId?: string): void {
+function openWindow(id: string, title: string, placement: WindowPlacement, payloadId?: string): void {
   const trigger = document.activeElement
   if (trigger instanceof HTMLElement && trigger !== document.body && !frameFor(id)?.contains(trigger)) {
     returnFocus.set(id, trigger)
   }
-  windows.open(id, title, rect, payloadId)
+  windows.open(id, title, placement, payloadId)
   void nextTick(() => {
     if (windows.visible.at(-1)?.id !== id) return
     const frame = frameFor(id)
@@ -60,7 +56,7 @@ function openWindow(id: WindowId, title: string, rect: WindowRect, payloadId?: s
   })
 }
 
-function closeWindow(id: WindowId): void {
+function closeWindow(id: string): void {
   const isTop = windows.visible.at(-1)?.id === id
   const trigger = returnFocus.get(id)
   returnFocus.delete(id)
@@ -69,7 +65,7 @@ function closeWindow(id: WindowId): void {
   if (isTop) {
     void nextTick(() => {
       if (windows.visible.at(-1)?.id !== nextTop) return
-      const target = trigger?.isConnected ? trigger : nextTop && frameFor(nextTop)
+      const target = trigger?.isConnected ? trigger : nextTop ? frameFor(nextTop) : null
       target?.focus({ preventScroll: true })
     })
   }
@@ -83,49 +79,24 @@ function measure(): void {
   windows.setViewport({ width: window.innerWidth, height: window.innerHeight })
 }
 
-function openAuth(tab: 'login' | 'register' | 'forgot' = 'login'): void {
-  const viewport = { width: window.innerWidth, height: window.innerHeight }
-  openWindow(
-    'auth',
-    t(tab === 'login' ? 'auth.loginTab' : tab === 'register' ? 'auth.registerTab' : 'auth.forgotTitle'),
-    authWindowRect(viewport),
-    tab,
-  )
-}
+const renderedWindows = computed(() => windows.visible.map((instance) => ({
+  instance,
+  registration: featureWindow(instance.id),
+})))
 
-function openProfile(): void {
-  openWindow('profile', t('profile.title'), profileWindowRect({ width: window.innerWidth, height: window.innerHeight }))
-}
-
-function openExplore(): void {
-  const viewport = { width: window.innerWidth, height: window.innerHeight }
-  const rect = settingsWindowRect(viewport)
-  openWindow(
-    'explore',
-    t('explore.title'),
-    {
-      ...rect,
-      width: Math.max(760, Math.min(rect.width, viewport.width - 96)),
-      height: Math.round(Math.min(rect.height * 1.1, viewport.height - 96)),
-    },
-  )
-}
-
-function openSettings(): void {
-  openWindow('settings', t('desktop.settings'), settingsWindowRect({ width: window.innerWidth, height: window.innerHeight }))
-}
-
-function openItTools(): void {
-  const rect = settingsWindowRect({ width: window.innerWidth, height: window.innerHeight })
-  openWindow('it-tools', t('widget.itTools'), { ...rect, width: Math.max(720, rect.width), height: Math.round(rect.height * 1.15) })
+function openFeatureWindow(id: string, payloadId?: string): boolean {
+  const entry = featureWindow(id)
+  if (!entry) return false
+  const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
+  openWindow(id, t(key), entry.placement, payloadId)
+  return true
 }
 
 function openWidgetConfig(item: DesktopItem): void {
-  const rect = settingsWindowRect({ width: window.innerWidth, height: window.innerHeight })
   openWindow(
     'widget-config',
     `${item.title} · ${t('widget.config.title')}`,
-    { ...rect, width: 440, height: 520 },
+    { initialRect: (viewport) => centredRect(440, 520, viewport) },
     item.id,
   )
 }
@@ -136,7 +107,9 @@ function openWidgetDetail(item: DesktopItem): void {
     openWidgetConfig(item)
     return
   }
-  openWindow('widget-detail', t(entry.titleKey), centredRect(entry.width, entry.height, windows.viewport), item.id)
+  openWindow('widget-detail', t(entry.titleKey), {
+    initialRect: (viewport) => centredRect(entry.width, entry.height, viewport),
+  }, item.id)
 }
 
 function saveWidgetConfig(itemId: string, config: WidgetConfig): void {
@@ -168,13 +141,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
 
-defineExpose({ openSettings, openItTools, openWidgetConfig, openWidgetDetail, openAuth, openProfile, openExplore })
+defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
 </script>
 
 <template>
   <div ref="host" class="pointer-events-none fixed inset-0 z-[250]">
     <WindowFrame
-      v-for="instance in windows.visible"
+      v-for="{ instance, registration } in renderedWindows"
       :key="instance.id"
       :title="instance.title"
       :window-id="instance.id"
@@ -188,16 +161,12 @@ defineExpose({ openSettings, openItTools, openWidgetConfig, openWidgetDetail, op
       @close="closeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
     >
-      <AuthModal
-        v-if="instance.id === 'auth'"
-        :t="t"
-        :initial-tab="(instance.payloadId as 'login' | 'register' | 'forgot' | undefined)"
-        @close="closeWindow('auth')"
+      <component
+        v-if="registration"
+        :is="registration.component"
+        v-bind="registration.props?.(t, instance.payloadId)"
+        @close="closeWindow(instance.id)"
       />
-      <ProfileModal v-else-if="instance.id === 'profile'" :t="t" @close="closeWindow('profile')" />
-      <ExploreWindow v-else-if="instance.id === 'explore'" :t="t" @close="closeWindow('explore')" />
-      <SettingsWindow v-else-if="instance.id === 'settings'" />
-      <ItToolsWindow v-else-if="instance.id === 'it-tools'" :t="t" />
       <component
         :is="detail.component"
         v-else-if="instance.id === 'widget-detail' && detail && detailItem"

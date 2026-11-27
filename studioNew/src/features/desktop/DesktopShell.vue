@@ -203,7 +203,7 @@ function openExternal(url: string): void {
 /** Clicking a widget opens its settings; the drag tail is suppressed first. */
 function openWidget(item: DesktopItem): void {
   if (item.widgetType === 'itTools') {
-    windowHost.value?.openItTools()
+    windowHost.value?.openFeatureWindow('it-tools')
     return
   }
   windowHost.value?.openWidgetDetail(item)
@@ -227,10 +227,7 @@ function activate(item: DesktopItem): void {
   }
 
   if (item.type === 'app') {
-    if (item.id === 'app-explore') {
-      windowHost.value?.openExplore()
-      return
-    }
+    if (item.id === 'app-explore' && windowHost.value?.openFeatureWindow('explore')) return
     // Bookmarks and history need the extension environment; never render a dead button.
     showToast(`${item.title}: ${t('desktop.appPending')}`)
     return
@@ -313,11 +310,11 @@ function onBlankContext(event: MouseEvent, pageIndex: number): void {
 
 /** Dock "+" reports a click position rather than a mouse event. */
 function openAuthWindow(): void {
-  windowHost.value?.openAuth()
+  windowHost.value?.openFeatureWindow('auth')
 }
 
 function openProfileWindow(): void {
-  windowHost.value?.openProfile()
+  windowHost.value?.openFeatureWindow('profile')
 }
 
 function openAddMenu(payload: { x: number; y: number }): void {
@@ -598,7 +595,7 @@ watch(
         class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
         :aria-label="t('desktop.settings')"
         :title="t('desktop.settings')"
-        @click="windowHost?.openSettings()"
+        @click="windowHost?.openFeatureWindow('settings')"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3" />
@@ -700,7 +697,7 @@ watch(
                     :item="item"
                     :language="settings.language"
                     :t="t"
-                    @open-it-tools="windowHost?.openItTools()"
+                    @open-it-tools="windowHost?.openFeatureWindow('it-tools')"
                     @open-detail="activateWidget"
                   />
                 </DesktopWidgetTile>
