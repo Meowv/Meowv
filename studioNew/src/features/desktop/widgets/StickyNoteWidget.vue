@@ -1,15 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { countCodePoints, DESKTOP_LIMITS, type StickyNoteWidgetConfig } from '@/types/desktop'
+import type { StickyNoteWidgetConfig } from '@/types/desktop'
 import { STICKY_NOTE_COLORS } from '../registry/widgetRegistry'
-
-/**
- * Sticky note.
- *
- * Colours match the original preset keys (yellow/pink/green/blue/purple/orange) rendered as a soft
- * translucent wash so the glass frame stays visible. Content is plain text — the original never
- * rendered markdown, so rendering it as HTML here would be an injection surface for no benefit.
- */
 
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
@@ -17,26 +9,37 @@ const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
-const background = computed(() => `${STICKY_NOTE_COLORS[props.config?.color ?? 'blue'] ?? STICKY_NOTE_COLORS.blue}29`)
+const color = computed(() => STICKY_NOTE_COLORS[props.config?.color ?? 'blue'] ?? STICKY_NOTE_COLORS.blue)
 const content = computed(() => props.config?.content ?? '')
-const isEmpty = computed(() => content.value.trim() === '')
-const lines = computed(() => content.value.split('\n'))
+const maxLines = computed(() => props.size === 'small' ? 3 : 8)
+const lines = computed(() => content.value ? content.value.split('\n').slice(0, maxLines.value) : Array(props.size === 'small' ? 1 : 6).fill(''))
+const hasMore = computed(() => content.value.split('\n').length > maxLines.value)
 </script>
 
 <template>
-  <div class="relative flex h-full w-full flex-col overflow-hidden" :style="{ backgroundColor: background }">
-    <div class="flex items-center justify-between px-3 pt-2">
-      <span class="text-[10px] font-medium uppercase tracking-[0.08em] text-white/45">
-        {{ t('widget.stickyNote.label') }}
-      </span>
-      <span class="text-[10px] tabular-nums text-white/25">{{ countCodePoints(content) }}/{{ DESKTOP_LIMITS.maxStickyNoteCodePoints }}</span>
+  <div
+    class="flex h-full w-full flex-col overflow-hidden text-white"
+    :style="{ background: 'linear-gradient(180deg, ' + color + '38, ' + color + '17)' }"
+  >
+    <div
+      class="flex shrink-0 items-center justify-between px-3"
+      :class="size === 'small' ? 'h-[26px]' : 'h-8'"
+      :style="{ backgroundColor: color + '3d' }"
+    >
+      <span class="text-xs font-semibold text-white/85"><span aria-hidden="true">📝 </span>{{ t('widget.stickyNote.label') }}</span>
+      <span class="h-2 w-2 rounded-full bg-white/25" aria-hidden="true" />
     </div>
-
-    <div class="min-h-0 flex-1 overflow-hidden px-3 pb-2 pt-1">
-      <p v-if="isEmpty" class="text-[12px] leading-relaxed text-white/35">{{ t('widget.stickyNote.empty') }}</p>
-      <p v-else class="space-y-0.5 text-[12px] leading-relaxed text-white/85">
-        <span v-for="(line, index) in lines" :key="index" class="block truncate">{{ line || '\u00A0' }}</span>
+    <div class="min-h-0 flex-1 overflow-hidden px-4 pb-2 pt-2">
+      <p
+        v-for="(line, index) in lines"
+        :key="index"
+        class="truncate text-[13px] text-white/85"
+        :class="size === 'small' ? 'leading-[18px]' : 'h-[22px] border-b border-white/15 leading-[22px]'"
+      >
+        <span v-if="!content && index === 0" class="text-white/50">{{ t('widget.stickyNote.empty') }}</span>
+        <template v-else>{{ line || '\u00a0' }}</template>
       </p>
+      <span v-if="hasMore" class="text-xs text-white/60">···</span>
     </div>
   </div>
 </template>

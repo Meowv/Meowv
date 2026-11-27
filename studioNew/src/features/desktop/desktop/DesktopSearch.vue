@@ -109,18 +109,25 @@ function onDocumentPointerDown(event: PointerEvent): void {
   }
 }
 
+function closeModeMenu(event: KeyboardEvent): void {
+  if (event.isComposing || event.defaultPrevented || !modeOpen.value) return
+  event.preventDefault()
+  modeOpen.value = false
+  void nextTick(() => inputRef.value?.focus())
+}
+
 onMounted(() => document.addEventListener('pointerdown', onDocumentPointerDown))
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown))
 </script>
 
 <template>
-  <div ref="rootRef" class="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-16 md:pt-20">
+  <div ref="rootRef" class="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-16 md:pt-20" @keydown.esc="closeModeMenu">
     <div class="pointer-events-auto w-full max-w-[580px]">
       <div class="relative">
         <!-- Mode switch, occupying the same left gutter as the original's mode glyph. -->
         <button
           type="button"
-          class="absolute left-4 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80"
+          class="absolute left-4 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80"
           :aria-label="t(`desktop.searchMode.${mode}`)"
           :title="t(`desktop.searchMode.${mode}`)"
           :aria-expanded="modeOpen"
