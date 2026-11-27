@@ -1,12 +1,13 @@
 import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/app/registry'
+import { settingsWindowRect } from '@/shared/windows/geometry'
 
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'desktop',
     component: () => import('./DesktopShell.vue'),
-    meta: { feature: 'desktop' },
+    meta: { shell: 'viewport' },
   },
 ]
 
@@ -17,6 +18,18 @@ const routes: RouteRecordRaw[] = [
  */
 export const desktopFeature: FeatureApp = {
   id: 'desktop',
+  windows: [{
+    id: 'it-tools',
+    titleKey: 'widget.itTools',
+    load: () => import('./apps/it-tools/ItToolsWindow.vue'),
+    placement: {
+      initialRect: (viewport) => {
+        const rect = settingsWindowRect(viewport)
+        return { ...rect, width: Math.max(720, rect.width), height: Math.round(rect.height * 1.15) }
+      },
+    },
+    props: (t) => ({ t }),
+  }],
   path: '/',
   nav: { label: 'Desktop', icon: '🏠', order: 0 },
   routes,
@@ -28,6 +41,6 @@ export { useDesktopStore } from './stores/desktop'
 export { useSettingsStore } from './stores/settings'
 export { useWindowsStore } from './stores/windows'
 export type { MutationEvent, MutationReason } from './stores/desktop'
-export type { WindowId, WindowInstance } from './stores/windows'
+export type { WindowInstance } from './stores/windows'
 export { createDefaultLayout, DEFAULT_WALLPAPER, BUILTIN_WALLPAPERS } from './data/defaultLayout'
 export { WIDGET_REGISTRY, getWidgetDefinition, createDefaultConfig } from './registry/widgetRegistry'

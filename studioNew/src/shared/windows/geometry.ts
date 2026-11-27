@@ -23,6 +23,12 @@ export interface WindowRect {
   height: number
 }
 
+export interface WindowPlacement {
+  initialRect: (viewport: Viewport) => WindowRect
+  /** Compact dialogs keep their own sizing rules instead of the floating-window minimum. */
+  compact?: boolean
+}
+
 export type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
 function fitAxis(position: number, size: number, available: number, preferredMinimum: number) {

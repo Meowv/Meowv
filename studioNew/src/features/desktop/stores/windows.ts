@@ -1,27 +1,24 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
-  authWindowRect,
   clampWindowRect,
-  profileWindowRect,
   WINDOW_Z_BASE,
   toggleFullscreen as computeFullscreen,
+  type WindowPlacement,
   type WindowRect,
   type Viewport,
-} from '../engine/windowGeometry'
+} from '@/shared/windows/geometry'
 
 /**
  * Floating window manager.
  *
  * One window at a time per id; opening an already-open window focuses it instead of stacking a
- * duplicate. Geometry is owned here so a window keeps its position across close/open within a session
- * (matching the original), while the *rules* stay in `engine/windowGeometry`.
+ * duplicate. Each registered window supplies its placement rule, and the store keeps its active rect.
  */
 
-export type WindowId = 'settings' | 'it-tools' | 'widget-config' | 'widget-detail' | 'auth' | 'profile' | 'explore'
-
 export interface WindowInstance {
-  id: WindowId
+  id: string
+  placement: WindowPlacement
   title: string
   rect: WindowRect
   fullscreen: boolean
@@ -39,16 +36,16 @@ export const useWindowsStore = defineStore('windows', () => {
 
   const visible = computed(() => [...instances.value].sort((a, b) => a.z - b.z))
 
-  function isOpen(id: WindowId): boolean {
+  function isOpen(id: string): boolean {
     return instances.value.some((instance) => instance.id === id)
   }
 
-  function get(id: WindowId): WindowInstance | null {
+  function get(id: string): WindowInstance | null {
     return instances.value.find((instance) => instance.id === id) ?? null
   }
 
-  function fitRect(id: WindowId, rect: WindowRect): WindowRect {
-    if (id === 'auth' || id === 'profile') return rect
+  function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
+    if (placement.compact) return rect
     return clampWindowRect(rect, viewport.value)
   }
 
@@ -56,27 +53,26 @@ export const useWindowsStore = defineStore('windows', () => {
     viewport.value = next
     for (const instance of instances.value) {
       if (instance.fullscreen) instance.rect = computeFullscreen(instance.rect, next).rect
-      else if (instance.id === 'auth') instance.rect = authWindowRect(next)
-      else if (instance.id === 'profile') instance.rect = profileWindowRect(next)
-      else instance.rect = fitRect(instance.id, instance.rect)
+      else if (instance.placement.compact) instance.rect = instance.placement.initialRect(next)
+      else instance.rect = fitRect(instance.placement, instance.rect)
     }
   }
 
-  function open(id: WindowId, title: string, rect: WindowRect, payloadId?: string): void {
+  function open(id: string, title: string, placement: WindowPlacement, payloadId?: string): void {
     const existing = get(id)
     if (existing) {
       existing.title = title
-      if (payloadId !== undefined) existing.payloadId = payloadId
+      existing.payloadId = payloadId
       focus(id)
       return
     }
     instances.value = [
       ...instances.value,
-      { id, title, rect: fitRect(id, rect), fullscreen: false, restored: null, z: nextZ++, ...(payloadId ? { payloadId } : {}) },
+      { id, title, placement, rect: fitRect(placement, placement.initialRect(viewport.value)), fullscreen: false, restored: null, z: nextZ++, ...(payloadId ? { payloadId } : {}) },
     ]
   }
 
-  function close(id: WindowId): void {
+  function close(id: string): void {
     instances.value = instances.value.filter((instance) => instance.id !== id)
   }
 
@@ -84,19 +80,19 @@ export const useWindowsStore = defineStore('windows', () => {
     instances.value = []
   }
 
-  function focus(id: WindowId): void {
+  function focus(id: string): void {
     const instance = get(id)
     if (!instance) return
     instance.z = nextZ++
   }
 
-  function setRect(id: WindowId, rect: WindowRect): void {
+  function setRect(id: string, rect: WindowRect): void {
     const instance = get(id)
     if (!instance || instance.fullscreen) return
-    instance.rect = fitRect(id, rect)
+    instance.rect = fitRect(instance.placement, rect)
   }
 
-  function setFullscreen(id: WindowId, fullscreen: boolean): void {
+  function setFullscreen(id: string, fullscreen: boolean): void {
     const instance = get(id)
     if (!instance) return
     if (fullscreen === instance.fullscreen) return
@@ -107,13 +103,13 @@ export const useWindowsStore = defineStore('windows', () => {
       instance.rect = rect
       instance.fullscreen = true
     } else if (instance.restored) {
-      instance.rect = fitRect(id, instance.restored)
+      instance.rect = fitRect(instance.placement, instance.restored)
       instance.restored = null
       instance.fullscreen = false
     }
   }
 
-  function setTitle(id: WindowId, title: string): void {
+  function setTitle(id: string, title: string): void {
     const instance = get(id)
     if (instance) instance.title = title
   }

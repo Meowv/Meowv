@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject, onMounted, ref } from 'vue'
 import { studioApi } from '@/core/api'
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/components/AppErrorBoundary.vue'
 import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
@@ -9,6 +9,7 @@ import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useSettingsStore } from '@/features/desktop'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
 
+const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
 const settings = useSettingsStore()
 const sync = useSyncStore()
@@ -42,7 +43,7 @@ onMounted(() => void checkHealth())
       {{ settings.t('sync.error') }}
       <button type="button" @click="sync.pull">{{ settings.t('common.retry') }}</button>
     </p>
-    <div class="route-content">
+    <div class="route-content" :data-shell="route.meta.shell ?? 'scroll'">
       <AppErrorBoundary>
         <section v-if="routeLoading || (boot && !boot.scopeReady.value)" class="route-loading" aria-live="polite">
           <span aria-hidden="true"></span>
@@ -78,6 +79,10 @@ onMounted(() => void checkHealth())
 .route-content {
   flex: 1;
   min-height: 0;
+}
+
+.route-content[data-shell='scroll'] {
+  overflow-y: auto;
 }
 
 .route-loading {
