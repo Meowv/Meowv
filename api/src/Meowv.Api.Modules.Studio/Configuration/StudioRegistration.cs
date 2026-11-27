@@ -41,6 +41,19 @@ public static class StudioRegistration
         services.AddSingleton<IStudioCatalogSource, StudioCatalogSource>();
         services.AddSingleton<StudioCatalogService>();
         services.AddSingleton<StudioWeatherService>();
+        services.AddSingleton<StudioTrendingService>();
+        services.AddHttpClient(StudioTrendingService.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            MaxConnectionsPerServer = 8
+        });
         services.AddHttpClient(StudioWeatherService.ClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(4);

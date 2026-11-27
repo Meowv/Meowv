@@ -5,6 +5,7 @@ import { getLegacyApiBase } from '@/app/capability'
 import type {
   DataSource,
   ExchangeRatePayload,
+  LegacyTrendingKind,
   RemoteState,
   StockPayload,
   TrendingKind,
@@ -108,11 +109,9 @@ export interface TrendingParams {
   since?: string
 }
 
-const TRENDING_PATH: Record<TrendingKind, string> = {
-  githubTrending: '/trending/github',
+const TRENDING_PATH: Record<LegacyTrendingKind, string> = {
   bilibiliHot: '/trending/bilibili',
   xiaohongshuHot: '/trending/xiaohongshu',
-  weiboHot: '/trending/weibo',
   bbcNews: '/trending/bbc',
 }
 
@@ -135,11 +134,22 @@ function normaliseTrending(payload: unknown): TrendingPayload {
   return { items, updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now() }
 }
 
-export function loadTrending(
+export async function loadTrending(
   kind: TrendingKind,
   params: TrendingParams,
   signal: AbortSignal,
 ): Promise<Loaded<TrendingPayload>> {
+  if (kind === 'githubTrending' || kind === 'weiboHot') {
+    const data = kind === 'githubTrending'
+      ? await studioApi.trending.github(params, signal)
+      : await studioApi.trending.weibo(signal)
+    if (!data || !Array.isArray(data.items) || data.items.some(item => !item || typeof item.title !== 'string') ||
+      !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 || data.updatedAt > 8.64e15) {
+      throw new ApiError('Invalid trending response.', 502, 'trending_unavailable')
+    }
+    return { data, source: 'live' }
+  }
+
   const search = new URLSearchParams()
   if (params.language) search.set('language', params.language)
   if (params.since) search.set('since', params.since)

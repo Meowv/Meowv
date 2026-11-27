@@ -236,6 +236,7 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
         kind: 'select',
         labelKey: 'widget.trending.since',
         options: [
+          { value: '', labelKey: 'widget.trending.automatic' },
           { value: 'daily', labelKey: 'widget.trending.daily' },
           { value: 'weekly', labelKey: 'widget.trending.weekly' },
           { value: 'monthly', labelKey: 'widget.trending.monthly' },
@@ -324,7 +325,7 @@ export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
     case 'exchangeRate':
       return { widgetType: type, pairs: [] }
     case 'githubTrending':
-      return { widgetType: type, language: '', since: 'daily' }
+      return { widgetType: type, language: '', since: '' }
     default:
       return { widgetType: type }
   }

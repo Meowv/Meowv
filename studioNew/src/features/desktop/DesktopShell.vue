@@ -739,6 +739,7 @@ watch(openedFolder, (folder) => {
                     :t="t"
                     @open-it-tools="windowHost?.openFeatureWindow('it-tools')"
                     @open-detail="activateWidget"
+                    @open-url="openExternal"
                   />
                 </DesktopWidgetTile>
                 <div

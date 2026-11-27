@@ -23,22 +23,7 @@ export type RemoteState<T> =
  */
 export type DataSource = 'live' | 'local' | 'unavailable' | 'fixture'
 
-export interface TrendingItem {
-  title: string
-  url?: string
-  /** Secondary line, e.g. star count or hot index. */
-  meta?: string
-  /** Repository language for GitHub trending. */
-  extra?: string
-}
-
-export interface TrendingPayload {
-  items: TrendingItem[]
-  /** Unix ms of the upstream fetch, for the "updated at" line. */
-  updatedAt: number
-}
-
-export type { WeatherPayload } from '@/core/api/types'
+export type { TrendingItem, TrendingPayload, WeatherPayload } from '@/core/api/types'
 
 export interface StockQuote {
   symbol: string
@@ -67,3 +52,4 @@ export interface ExchangeRatePayload {
 }
 
 export type TrendingKind = 'githubTrending' | 'bilibiliHot' | 'xiaohongshuHot' | 'weiboHot' | 'bbcNews'
+export type LegacyTrendingKind = Exclude<TrendingKind, 'githubTrending' | 'weiboHot'>

@@ -183,11 +183,20 @@ export interface TrendingItem {
   url?: string
   meta?: string
   extra?: string
+  description?: string
+  language?: string
+  stars?: number
+  gainedStars?: number
+  rank?: number
+  heat?: number
+  tag?: string
 }
 
 export interface TrendingPayload {
   items: TrendingItem[]
   updatedAt: number
+  stale?: boolean
+  period?: 'daily' | 'weekly' | 'monthly'
 }
 
 export interface WeatherPayload {
