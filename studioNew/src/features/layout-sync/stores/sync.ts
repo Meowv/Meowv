@@ -5,201 +5,180 @@ import type { RemoteLayout, SyncConflict, SyncStrategy } from '@/core/api/types'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
-import { normalizeRemoteLayout, serializeLayoutForWire } from '@/features/layout-sync/sync/normalize'
-
-/**
- * Layout sync against the studio account API.
- *
- * A failed GET is a visible error state, never "no cloud data" — that assumption used to replace
- * the user's desktop with an empty one. A missing record is an explicit first upload of the local
- * layout. A stale write surfaces a three-way conflict with both item counts instead of silently
- * destroying either side.
- */
+import { allItems, cloneLayout } from '@/features/desktop/engine/layoutEngine'
+import { layoutsEqual, normalizeRemoteLayout, serializeLayoutForWire } from '../sync/normalize'
 
 const DEBOUNCE_MS = 250
 
-export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'conflict' | 'error' | 'disabled'
+export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'conflict' | 'error'
 
-function* walk(items: DesktopItem[]): Generator<DesktopItem> {
-  for (const item of items) {
-    yield item
-    if (item.children) yield* walk(item.children)
+interface SyncSession {
+  controller: AbortController
+  queue: Promise<unknown>
+  hasRead: boolean
+}
+
+/** Keep cloud order. Place unique local items in their original page, dock or folder. */
+function mergeLayouts(remote: DesktopLayout, local: DesktopLayout): DesktopLayout {
+  const merged = cloneLayout(remote)
+  const localCopy = cloneLayout(local)
+  const byId = new Map(allItems(merged).map((item) => [item.id, item]))
+
+  function addItems(source: DesktopItem[], target: DesktopItem[]): void {
+    for (const item of source) {
+      const existing = byId.get(item.id)
+      if (existing) {
+        if (existing.type === 'folder' && item.children) {
+          addItems(item.children, existing.children ??= [])
+        }
+        continue
+      }
+
+      const children = item.children
+      if (children) item.children = []
+      byId.set(item.id, item)
+      target.push(item)
+      if (children) addItems(children, item.children!)
+    }
   }
-}
 
-function allItems(layout: DesktopLayout): DesktopItem[] {
-  return [...walk(layout.pages.flat()), ...walk(layout.dock)]
-}
-
-function countItems(layout: DesktopLayout | null): number {
-  return layout ? allItems(layout).length : 0
-}
-
-function cloneLayout(layout: DesktopLayout): DesktopLayout {
-  return JSON.parse(JSON.stringify(layout)) as DesktopLayout
+  localCopy.pages.forEach((page, index) => {
+    addItems(page, merged.pages[index] ??= [])
+  })
+  addItems(localCopy.dock, merged.dock)
+  return merged
 }
 
 export const useSyncStore = defineStore('sync', () => {
   const auth = useAuthStore()
   const desktop = useDesktopStore()
-
   const status = ref<SyncStatus>('idle')
   const error = ref<string | null>(null)
-  const revision = ref(0)
-  const lastSyncedAt = ref<string | null>(null)
   const conflict = ref<SyncConflict | null>(null)
+  const resolving = ref(false)
+  const enabled = computed(() => auth.isAuthenticated && auth.profile?.email_verified === true)
 
-  const enabled = computed(() => auth.isAuthenticated)
-  const hasConflict = computed(() => conflict.value !== null)
-
+  let session: SyncSession | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  let applying = false
-  let started = false
   let stopMutations: (() => void) | null = null
 
-  function tag(): string {
-    return `layout-${revision.value}`
-  }
-
   function clearTimer(): void {
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
-    }
+    if (timer !== null) clearTimeout(timer)
+    timer = null
   }
 
-  /** Pure merge: keep the cloud order, append items that only exist locally. */
-  function mergeLayouts(remote: DesktopLayout, local: DesktopLayout): DesktopLayout {
-    const merged = cloneLayout(remote)
-    if (merged.pages.length === 0) merged.pages.push([])
+  function enqueue(operation: (active: SyncSession) => Promise<boolean>): Promise<boolean> {
+    const active = session
+    if (!active) return Promise.resolve(false)
 
-    const existing = new Set(allItems(merged).map((item) => item.id))
-    for (const item of allItems(local)) {
-      if (!existing.has(item.id)) {
-        merged.pages[0]!.push(JSON.parse(JSON.stringify(item)) as DesktopItem)
-        existing.add(item.id)
+    const { signal } = active.controller
+    const result = active.queue.then(async () => {
+      if (signal.aborted || !enabled.value) return false
+      try {
+        return await operation(active)
+      } catch (cause) {
+        if (!signal.aborted) saveError(cause)
+        return false
       }
+    })
+    active.queue = result
+    return result
+  }
+
+  function setConflict(remote: RemoteLayout): void {
+    conflict.value = {
+      local: cloneLayout(desktop.layout),
+      remote,
+      localCount: allItems(desktop.layout).length,
+      remoteCount: remote.layout ? allItems(remote.layout).length : 0,
     }
-    return merged
+    status.value = 'conflict'
   }
 
-  /** PUT through studioApi, which sets `If-Match: layout-N` itself. */
-  async function putLayout(layout: DesktopLayout, expected: number): Promise<RemoteLayout> {
-    return studioApi.layout.put(serializeLayoutForWire(layout), expected)
+  function saveError(cause: unknown): void {
+    const stale = cause instanceof ApiError && cause.status === 409 && cause.code === 'revision_conflict'
+    const current = stale ? (cause.body as { current?: RemoteLayout } | undefined)?.current : undefined
+    if (current?.layout) {
+      setConflict(normalizeRemoteLayout(current))
+      error.value = null
+      return
+    }
+    status.value = conflict.value ? 'conflict' : 'error'
+    error.value = cause instanceof Error ? cause.message : '同步失败'
   }
 
-  function acceptSaved(envelope: RemoteLayout): void {
-    revision.value = envelope.revision
-    lastSyncedAt.value = envelope.updated_at
-    status.value = 'saved'
+  function acceptSaved(envelope: RemoteLayout, saved: DesktopLayout): void {
+    desktop.acknowledgeSync(envelope.revision, saved)
+    conflict.value = null
     error.value = null
+    status.value = 'saved'
   }
 
-  function conflictFrom(body: unknown, local: DesktopLayout): SyncConflict | null {
-    const remote = (body as { current?: RemoteLayout } | undefined)?.current
-    if (!remote?.layout) return null
-    const normalized = normalizeRemoteLayout(remote)
-    return {
-      local: cloneLayout(local),
-      remote: normalized,
-      localCount: countItems(local),
-      remoteCount: countItems(normalized.layout),
-    }
-  }
-
-  function isRevisionConflict(cause: unknown): boolean {
-    return (
-      cause instanceof ApiError &&
-      cause.status === 409 &&
-      (cause.code === 'revision_conflict' ||
-        (cause.body as { code?: string } | undefined)?.code === 'revision_conflict')
-    )
-  }
-
-  async function pushNow(): Promise<boolean> {
-    clearTimer()
-    if (!started || !enabled.value || conflict.value || applying) return false
-    if (!desktop.hydrated) return false
-
+  async function write(
+    active: SyncSession,
+    layout: DesktopLayout,
+    revision: number,
+    replaceLocal = false,
+  ): Promise<boolean> {
+    const { signal } = active.controller
     status.value = 'syncing'
-    try {
-      const envelope = await putLayout(desktop.layout, revision.value)
-      acceptSaved(envelope)
-      return true
-    } catch (cause) {
-      if (isRevisionConflict(cause)) {
-        const next = conflictFrom((cause as ApiError).body, desktop.layout)
-        if (next) {
-          conflict.value = next
-          status.value = 'conflict'
-          error.value = (cause as ApiError).message
-          return false
-        }
-      }
-      status.value = 'error'
-      error.value = cause instanceof Error ? cause.message : '同步失败'
-      return false
+    error.value = null
+    const envelope = await studioApi.layout.put(serializeLayoutForWire(layout), revision, signal)
+    if (signal.aborted) return false
+    if (replaceLocal) desktop.replaceLayout(layout, 'sync')
+    acceptSaved(envelope, replaceLocal ? desktop.layout : layout)
+    return true
+  }
+
+  async function read(active: SyncSession): Promise<boolean> {
+    if (resolving.value || conflict.value) return false
+
+    const { signal } = active.controller
+    status.value = 'syncing'
+    error.value = null
+    const remote = normalizeRemoteLayout(await studioApi.layout.get(signal))
+    if (signal.aborted) return false
+    active.hasRead = true
+
+    if (!remote.exists) {
+      return write(active, desktop.layout, remote.revision)
     }
+    if (!remote.layout) throw new Error('云端布局响应不完整。')
+
+    if (layoutsEqual(desktop.layout, remote.layout)) {
+      acceptSaved(remote, desktop.layout)
+      return true
+    }
+    if (!desktop.pendingSync) {
+      desktop.replaceLayout(remote.layout, 'sync')
+      acceptSaved(remote, desktop.layout)
+      return true
+    }
+    if (desktop.syncedRevision === remote.revision) {
+      return write(active, desktop.layout, remote.revision)
+    }
+
+    setConflict(remote)
+    return false
+  }
+
+  function pull(): Promise<boolean> {
+    return enqueue(read)
+  }
+
+  function pushNow(): Promise<boolean> {
+    clearTimer()
+    return enqueue((active) => {
+      if (conflict.value || resolving.value || !desktop.pendingSync) return Promise.resolve(false)
+      if (!active.hasRead || desktop.syncedRevision === null) return read(active)
+      return write(active, desktop.layout, desktop.syncedRevision)
+    })
   }
 
   function schedulePush(): void {
-    if (!started || !enabled.value || conflict.value || applying) return
+    if (conflict.value || !enabled.value) return
     clearTimer()
     timer = setTimeout(() => void pushNow(), DEBOUNCE_MS)
-  }
-
-  async function pull(): Promise<void> {
-    if (!enabled.value) {
-      status.value = 'disabled'
-      return
-    }
-
-    status.value = 'syncing'
-    error.value = null
-    try {
-      // Normalise the server's inline [JsonExtensionData] keys into nested unknownFields *before*
-      // any comparison or desktop replacement.
-      const remote = normalizeRemoteLayout(await studioApi.layout.get())
-      revision.value = remote.revision
-      lastSyncedAt.value = remote.updated_at
-
-      if (!remote.exists || !remote.layout) {
-        // First sign-in: upload what the user already arranged locally rather than clearing it.
-        const envelope = await putLayout(desktop.layout, 0)
-        acceptSaved(envelope)
-        return
-      }
-
-      const localJson = JSON.stringify(desktop.layout)
-      const remoteJson = JSON.stringify(remote.layout)
-      if (localJson === remoteJson) {
-        status.value = 'saved'
-        conflict.value = null
-        return
-      }
-
-      // Never pick a winner silently. The user decides which side survives.
-      conflict.value = {
-        local: cloneLayout(desktop.layout),
-        remote,
-        localCount: countItems(desktop.layout),
-        remoteCount: countItems(remote.layout),
-      }
-      status.value = 'conflict'
-    } catch (cause) {
-      // A GET failure is an error, not an empty cloud layout. The desktop is left untouched.
-      status.value = 'error'
-      error.value = cause instanceof Error ? cause.message : '同步失败'
-    }
-  }
-
-  async function start(): Promise<void> {
-    if (started) return
-    started = true
-    stopMutations = desktop.onMutation(() => schedulePush())
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('beforeunload', onUnload)
-    await pull()
   }
 
   function onVisibility(): void {
@@ -207,70 +186,59 @@ export const useSyncStore = defineStore('sync', () => {
     else void pull()
   }
 
-  function onUnload(): void {
-    if (timer !== null) void pushNow()
+  function onOnline(): void {
+    void pull()
   }
 
-  async function resolve(strategy: SyncStrategy): Promise<boolean> {
-    const current = conflict.value
-    if (!current?.remote.layout) return false
-    clearTimer()
+  function start(): Promise<boolean> {
+    if (session || !enabled.value) return Promise.resolve(false)
+    session = { controller: new AbortController(), queue: Promise.resolve(), hasRead: false }
+    stopMutations = desktop.onMutation(({ reason }) => {
+      if (reason !== 'sync') schedulePush()
+    })
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', pushNow)
+    window.addEventListener('online', onOnline)
+    return pull()
+  }
 
-    applying = true
-    try {
+  function resolve(strategy: SyncStrategy): Promise<boolean> {
+    if (!session || resolving.value || !conflict.value) return Promise.resolve(false)
+    resolving.value = true
+    clearTimer()
+    const signal = session.controller.signal
+    return enqueue(async (active) => {
+      const current = conflict.value
+      const remoteLayout = current?.remote.layout
+      if (!current || !remoteLayout) return false
       if (strategy === 'cloudOverwriteLocal') {
-        desktop.replaceLayout(current.remote.layout, 'sync')
-        acceptSaved(current.remote)
-      } else if (strategy === 'merge') {
-        const merged = mergeLayouts(current.remote.layout, current.local)
-        desktop.replaceLayout(merged, 'sync')
-        acceptSaved(await putLayout(merged, current.remote.revision))
-      } else {
-        acceptSaved(await putLayout(current.local, current.remote.revision))
+        desktop.replaceLayout(remoteLayout, 'sync')
+        acceptSaved(current.remote, desktop.layout)
+        return true
       }
-      conflict.value = null
-      status.value = 'saved'
-      return true
-    } catch (cause) {
-      // Another device won again; re-open the conflict with its latest revision.
-      if (isRevisionConflict(cause)) {
-        const next = conflictFrom((cause as ApiError).body, desktop.layout)
-        if (next) conflict.value = next
-      }
-      status.value = 'error'
-      error.value = cause instanceof Error ? cause.message : '同步失败'
-      return false
-    } finally {
-      applying = false
-    }
+
+      const merge = strategy === 'merge'
+      const layout = merge ? mergeLayouts(remoteLayout, desktop.layout) : desktop.layout
+      return write(active, layout, current.remote.revision, merge)
+    }).finally(() => {
+      if (!signal.aborted) resolving.value = false
+    })
   }
 
   function stop(): void {
+    session?.controller.abort()
+    session = null
     clearTimer()
-    if (stopMutations) stopMutations()
+    stopMutations?.()
     stopMutations = null
     document.removeEventListener('visibilitychange', onVisibility)
-    window.removeEventListener('beforeunload', onUnload)
-    started = false
+    window.removeEventListener('pagehide', pushNow)
+    window.removeEventListener('online', onOnline)
     conflict.value = null
+    error.value = null
+    resolving.value = false
     status.value = 'idle'
-    revision.value = 0
   }
 
-  return {
-    status,
-    error,
-    revision,
-    lastSyncedAt,
-    conflict,
-    enabled,
-    hasConflict,
-    tag,
-    start,
-    stop,
-    pull,
-    pushNow,
-    resolve,
-    mergeLayouts,
-  }
+  return { status, error, conflict, resolving, start, stop, pull, resolve }
 })

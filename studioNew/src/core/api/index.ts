@@ -2,6 +2,6 @@ export { ApiClient, getApiClient, setApiClient, resolveApiBaseUrl, originOfBase,
 export type { ApiClientOptions, ApiResponse, RequestOptions } from './client'
 export { ApiError, apiErrorMessage } from './errors'
 export type { ApiErrorBody, ApiErrorDetail } from './errors'
-export { studioApi, STUDIO_PREFIX, HEALTH_PATH } from './endpoints'
+export { studioApi, HEALTH_PATH } from './endpoints'
 export { getSessionToken, setSessionToken, clearSessionToken } from './session'
 export * from './types'

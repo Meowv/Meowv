@@ -8,7 +8,7 @@ export interface ApiClientOptions {
   baseUrl: string
   /** Returns the current bearer token, or `null` when signed out. */
   getToken?: () => string | null
-  /** Invoked exactly once per 401 response so the app can clear its local session. */
+  /** Invoked when the current bearer session is rejected. */
   onUnauthorized?: () => void
   /** Per-request timeout in milliseconds. */
   timeoutMs?: number
@@ -140,10 +140,8 @@ export class ApiClient {
     if (body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json'
     }
-    if (!options.anonymous) {
-      const token = this.options.getToken?.() ?? null
-      if (token) headers.Authorization = `Bearer ${token}`
-    }
+    const token = options.anonymous ? null : this.options.getToken?.() ?? null
+    if (token) headers.Authorization = `Bearer ${token}`
 
     // Compose the caller's signal with the timeout signal so either can abort the request.
     const timeoutController = new AbortController()
@@ -174,7 +172,7 @@ export class ApiClient {
 
     const requestId = response.headers.get('X-Request-Id')
 
-    if (response.status === 401) {
+    if (response.status === 401 && token && token === this.options.getToken?.() && !signal.aborted) {
       this.options.onUnauthorized?.()
     }
 

@@ -1,6 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
+  authWindowRect,
+  clampWindowRect,
+  profileWindowRect,
   WINDOW_Z_BASE,
   toggleFullscreen as computeFullscreen,
   type WindowRect,
@@ -44,8 +47,19 @@ export const useWindowsStore = defineStore('windows', () => {
     return instances.value.find((instance) => instance.id === id) ?? null
   }
 
+  function fitRect(id: WindowId, rect: WindowRect): WindowRect {
+    if (id === 'auth' || id === 'profile') return rect
+    return clampWindowRect(rect, viewport.value)
+  }
+
   function setViewport(next: Viewport): void {
     viewport.value = next
+    for (const instance of instances.value) {
+      if (instance.fullscreen) instance.rect = computeFullscreen(instance.rect, next).rect
+      else if (instance.id === 'auth') instance.rect = authWindowRect(next)
+      else if (instance.id === 'profile') instance.rect = profileWindowRect(next)
+      else instance.rect = fitRect(instance.id, instance.rect)
+    }
   }
 
   function open(id: WindowId, title: string, rect: WindowRect, payloadId?: string): void {
@@ -58,7 +72,7 @@ export const useWindowsStore = defineStore('windows', () => {
     }
     instances.value = [
       ...instances.value,
-      { id, title, rect, fullscreen: false, restored: null, z: nextZ++, ...(payloadId ? { payloadId } : {}) },
+      { id, title, rect: fitRect(id, rect), fullscreen: false, restored: null, z: nextZ++, ...(payloadId ? { payloadId } : {}) },
     ]
   }
 
@@ -79,7 +93,7 @@ export const useWindowsStore = defineStore('windows', () => {
   function setRect(id: WindowId, rect: WindowRect): void {
     const instance = get(id)
     if (!instance || instance.fullscreen) return
-    instance.rect = rect
+    instance.rect = fitRect(id, rect)
   }
 
   function setFullscreen(id: WindowId, fullscreen: boolean): void {
@@ -93,7 +107,7 @@ export const useWindowsStore = defineStore('windows', () => {
       instance.rect = rect
       instance.fullscreen = true
     } else if (instance.restored) {
-      instance.rect = instance.restored
+      instance.rect = fitRect(id, instance.restored)
       instance.restored = null
       instance.fullscreen = false
     }

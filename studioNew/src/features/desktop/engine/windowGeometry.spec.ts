@@ -57,10 +57,9 @@ describe('clampWindowRect', () => {
     expect(clamped.y).toBeGreaterThanOrEqual(0)
   })
 
-  it('keeps the minimum size even when the viewport is smaller than it', () => {
+  it('fits a viewport smaller than the desktop minimums', () => {
     const clamped = clampWindowRect(BASE, { width: 300, height: 300 })
-    expect(clamped.width).toBe(WINDOW_MIN_WIDTH)
-    expect(clamped.height).toBe(WINDOW_MIN_HEIGHT)
+    expect(clamped).toEqual({ x: 0, y: 0, width: 300, height: 300 })
   })
 })
 

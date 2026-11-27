@@ -1,143 +1,125 @@
-import { ApiClient, resolveApiBaseUrl, setApiClient } from '@/core/api/client'
-import { studioApi } from '@/core/api/endpoints'
-import { clearSessionToken, getSessionToken } from '@/core/api/session'
+import { ref, watch, type Ref } from 'vue'
+import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
+import { getSessionToken } from '@/core/api/session'
 import { HydrationCoordinator } from '@/core/storage/hydration'
-import { normalizeServerOrigin, type StorageScope } from '@/core/storage/namespace'
+import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { createStorage, type AsyncStorage } from '@/core/storage/storage'
+import { useAuthStore } from '@/features/account'
+import { useDesktopStore, useSettingsStore } from '@/features/desktop'
+import { useSyncStore } from '@/features/layout-sync'
+import { configureProviders } from '@/features/providers'
 import { isCapabilityEnabled } from './capability'
 import { capabilityGate, featureApps } from './registry'
-import { configureProviders } from '@/features/providers'
-import { useAuthStore } from '@/features/account'
-import type { HealthResponse } from '@/core/api/types'
 
-/**
- * Application bootstrap. Order is the contract:
- *   1. storage backend + scope (origin, userId) are decided before any read;
- *   2. hydration runs under a generation token so a scope change mid-read cannot clobber data;
- *   3. the API client is created and installed, then providers are configured with it;
- *   4. feature setup hooks run for enabled capabilities;
- *   5. the health probe is last and non-fatal.
- * The router is created by `main.ts` only after this resolves.
- */
 export interface BootstrapResult {
-  api: ApiClient
-  storage: AsyncStorage | null
-  scopedStorage: ScopedStorage | null
-  /** Anonymous namespace used for credentials while no user id is known. */
-  tokenStorage: ScopedStorage | null
-  hydration: HydrationCoordinator
-  scope: StorageScope
-  storageErrorMessage: string | null
-  health: HealthResponse | null
-  healthErrorMessage: string | null
+  scopeReady: Ref<boolean>
+  scopeKey: Ref<number>
+  storageError: Ref<boolean>
 }
 
-export interface BootstrapOptions {
-  /** Signed-in user id, or `null` for the anonymous namespace. */
-  userId?: string | null
-  /** Overrides the configured API base; used by tests. */
+interface BootstrapOptions {
   apiBaseUrl?: string
-  /** Skips the non-fatal health probe. */
-  skipHealthCheck?: boolean
-  /** Injectable storage for tests. */
   storageOverride?: AsyncStorage
 }
 
-function readConfiguredApiBase(): string | undefined {
-  const fromEnv = import.meta.env.VITE_API_URL
-  return typeof fromEnv === 'string' && fromEnv !== '' ? fromEnv : undefined
-}
-
 export async function bootstrap(options: BootstrapOptions = {}): Promise<BootstrapResult> {
-  const apiBaseUrl =
-    options.apiBaseUrl ??
-    resolveApiBaseUrl(
-      readConfiguredApiBase(),
-      typeof window === 'undefined' ? undefined : window.location,
-    )
-
-  // --- 1. storage ---------------------------------------------------------
-  let storage: AsyncStorage | null = options.storageOverride ?? null
-  let storageErrorMessage: string | null = null
-  if (!storage) {
-    try {
-      storage = createStorage()
-    } catch (error) {
-      storageErrorMessage = error instanceof Error ? error.message : '本地存储不可用。'
-    }
-  }
-
-  // --- 2. scope -----------------------------------------------------------
-  const scope: StorageScope = {
-    serverOrigin: normalizeServerOrigin(apiBaseUrl),
-    userId: options.userId ?? null,
-  }
-  const scopedStorage = storage ? new ScopedStorage(storage, scope) : null
-  const tokenStorage = storage
-    ? new ScopedStorage(storage, { serverOrigin: scope.serverOrigin, userId: null })
-    : null
-
-  // --- 3. hydration -------------------------------------------------------
-  // Credentials live in the anonymous namespace: the user id that scopes data is only known
-  // after login. Hydrate the auth store under the same generation token as the scope read.
+  const apiBaseUrl = options.apiBaseUrl ?? resolveApiBaseUrl(import.meta.env.VITE_API_URL, window.location)
+  const serverOrigin = normalizeServerOrigin(apiBaseUrl)
+  const storage = options.storageOverride ?? createStorage()
   const auth = useAuthStore()
-  if (tokenStorage) auth.bind(tokenStorage)
+  const desktop = useDesktopStore()
+  const settings = useSettingsStore()
+  const sync = useSyncStore()
   const hydration = new HydrationCoordinator()
-  if (scopedStorage) {
-    await hydration.hydrate(
-      scope,
-      async (signal) => {
-        if (signal.aborted) return null
-        await Promise.all([scopedStorage.keys(), auth.hydrate()])
-        return true
-      },
-      () => undefined,
-    )
-  } else {
-    await auth.hydrate()
-  }
+  const scopeReady = ref(false)
+  const scopeKey = ref(0)
+  const storageError = ref(storage.kind === 'memory')
+  let previousWrite = Promise.resolve()
+  let scopeStorageAvailable = false
 
-  // --- 4. API -------------------------------------------------------------
-  const api = new ApiClient({
+  setApiClient(new ApiClient({
     baseUrl: apiBaseUrl,
     getToken: getSessionToken,
-    onUnauthorized: () => {
-      // clearSession persists the empty record under the auth key and clears the token bridge.
-      void auth.clearSession()
-      clearSessionToken()
-    },
-  })
-  setApiClient(api)
+    onUnauthorized: () => { void auth.clearSession().catch(() => {}) },
+  }))
   configureProviders()
 
-  // --- 5. feature setup ---------------------------------------------------
-  for (const feature of featureApps) {
-    const gate = capabilityGate(feature.capability)
-    if (gate !== undefined && !isCapabilityEnabled(gate)) continue
-    await feature.setup?.()
+  // Restoring credentials first is what selects the correct layout on a signed-in reload.
+  auth.bind(new ScopedStorage(storage, { serverOrigin, userId: null }))
+  try {
+    await auth.hydrate()
+  } catch {
+    storageError.value = true
   }
 
-  // --- 6. health (non-fatal) ----------------------------------------------
-  let health: HealthResponse | null = null
-  let healthErrorMessage: string | null = null
-  if (!options.skipHealthCheck) {
-    try {
-      health = await studioApi.health()
-    } catch (error) {
-      healthErrorMessage = error instanceof Error ? error.message : '健康检查失败。'
+  settings.bindRemote(
+    async (signal) => (await studioApi.user.preferences(signal)).preferences,
+    async (preferences, signal) => { await studioApi.user.updatePreferences(preferences, signal) },
+    () => scopeStorageAvailable && scopeReady.value && auth.isAuthenticated,
+  )
+
+  async function restoreScope(userId: string | null): Promise<void> {
+    if (scopeReady.value) {
+      previousWrite = desktop.flush().catch(() => { storageError.value = true })
+    }
+    scopeReady.value = false
+    sync.stop()
+    settings.stopRemote()
+
+    const scope = { serverOrigin, userId }
+    const target = new ScopedStorage(storage, scope)
+    const result = await hydration.hydrate(
+      scope,
+      async () => {
+        await previousWrite
+        return Promise.all([desktop.readStorage(target), settings.readStorage(target)])
+      },
+      ([layout, preferences]) => {
+        desktop.restoreStorage(target, layout)
+        settings.restoreStorage(target, preferences)
+      },
+    )
+    if (result.status === 'superseded') return
+    scopeStorageAvailable = result.status === 'applied'
+    if (result.status === 'failed') {
+      storageError.value = true
+      desktop.restoreStorage(null, null)
+      settings.restoreStorage(null, null)
+    }
+    scopeKey.value++
+    scopeReady.value = true
+    if (userId && result.status === 'applied') void settings.pullRemote()
+  }
+
+  async function startFeatures(): Promise<void> {
+    for (const feature of featureApps) {
+      const gate = capabilityGate(feature.capability)
+      if (gate === undefined || isCapabilityEnabled(gate)) await feature.setup?.()
     }
   }
 
-  return {
-    api,
-    storage,
-    scopedStorage,
-    tokenStorage,
-    hydration,
-    scope,
-    storageErrorMessage,
-    health,
-    healthErrorMessage,
+  watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
+  watch(
+    () => scopeReady.value && auth.isAuthenticated && auth.profile?.email_verified,
+    (ready) => {
+      if (ready && scopeStorageAvailable) void sync.start()
+      else sync.stop()
+    },
+    { flush: 'sync' },
+  )
+  await restoreScope(auth.userId)
+  await startFeatures()
+
+  function flushLayout(): void {
+    if (scopeReady.value) void desktop.flush().catch(() => { storageError.value = true })
   }
+
+  window.addEventListener('pagehide', flushLayout)
+  window.addEventListener('online', () => { void settings.pullRemote() })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushLayout()
+  })
+
+  return { scopeReady, scopeKey, storageError }
 }

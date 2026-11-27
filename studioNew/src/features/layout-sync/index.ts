@@ -4,7 +4,7 @@ import SyncConflictModal from './sync/SyncConflictModal.vue'
 
 /**
  * Layout sync feature: no routes and no navigation entry; it is driven by auth state and desktop
- * mutations. Stop/start is called by the shell on account switch so a stale scope never pushes a
+ * mutations. The app restarts sync on account switch so a stale scope never pushes a
  * previous account's layout.
  */
 export const layoutSyncFeature: FeatureApp = {

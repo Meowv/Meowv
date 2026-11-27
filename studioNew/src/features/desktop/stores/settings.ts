@@ -8,7 +8,7 @@ import { DEFAULT_WALLPAPER } from '../data/defaultLayout'
  * Feature-local view of user-visible preferences. Bookmark data and the settings window itself are
  * owned by `@/features/settings`; this store only holds the four values the desktop surface reads
  * (language, wallpaper, idle lock, link mode) and the `t` translator used by every desktop component.
- * The remote hooks are injected by the shell, so this feature never calls the account API itself.
+ * The remote hooks are injected by the app, so this feature never calls the account API itself.
  */
 export type Preferences = Record<string, unknown>
 
@@ -24,9 +24,9 @@ export type Preferences = Record<string, unknown>
 
 const LOGICAL_KEY = 'settings'
 
-/** Remote hooks injected by the shell once the account session is available. */
-export type PreferencesGetter = () => Promise<Preferences | null>
-export type PreferencesSetter = (preferences: Preferences) => Promise<boolean>
+/** Remote hooks injected by the app once the account session is available. */
+export type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
+export type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
 
 /**
  * A wallpaper is only worth syncing when it is a normal http(s) URL and small enough to travel in
@@ -52,15 +52,20 @@ interface PersistedSettings {
   backgroundImage?: string
   lockIdleTimeout?: number
   linkOpenMode?: LinkOpenMode
+  pendingRemote?: boolean
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  const language = ref<Locale>(detectLocale(typeof navigator === 'undefined' ? undefined : navigator.language))
+  const defaultLanguage = detectLocale(typeof navigator === 'undefined' ? undefined : navigator.language)
+  const language = ref<Locale>(defaultLanguage)
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
   const lockIdleTimeout = ref<number>(300)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
+  let controller = new AbortController()
+  let changeVersion = 0
+  let pendingRemote = false
 
   // Remote preferences are optional: without a session the store keeps working purely locally.
   let remoteGetter: PreferencesGetter | null = null
@@ -69,18 +74,16 @@ export const useSettingsStore = defineStore('settings', () => {
   // Writes are serialized so two rapid edits cannot land at the server out of order.
   let remoteQueue: Promise<boolean> = Promise.resolve(true)
 
-  function bind(target: ScopedStorage): void {
-    storage = target
-  }
-
-  /**
-   * Injects the account preference endpoints. The optional `authenticated` guard lets the shell
-   * skip the network entirely while signed out (the anonymous API would answer 401).
-   */
-  function bindRemote(getter: PreferencesGetter, setter: PreferencesSetter, authenticated?: () => boolean): void {
+  function bindRemote(getter: PreferencesGetter, setter: PreferencesSetter, authenticated: () => boolean): void {
     remoteGetter = getter
     remoteSetter = setter
-    isRemoteAllowed = authenticated ?? null
+    isRemoteAllowed = authenticated
+  }
+
+  function stopRemote(): void {
+    controller.abort()
+    controller = new AbortController()
+    remoteQueue = Promise.resolve(true)
   }
 
   function canUseRemote(): boolean {
@@ -102,27 +105,21 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function hydrate(): Promise<void> {
-    if (!storage) {
-      hydrated.value = true
-      return
-    }
+  function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
+    return target?.getJson<PersistedSettings>(LOGICAL_KEY) ?? Promise.resolve(null)
+  }
 
-    const persisted = await storage.getJson<PersistedSettings>(LOGICAL_KEY, (raw, error) => {
-      console.warn('[settings] discarding corrupt record', { length: raw.length, error })
-    })
-
-    if (persisted?.language === 'zh' || persisted?.language === 'en') language.value = persisted.language
-    if (typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage !== '') {
-      backgroundImage.value = persisted.backgroundImage
-    }
-    if (typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0) {
-      lockIdleTimeout.value = persisted.lockIdleTimeout
-    }
-    if (persisted?.linkOpenMode === 'new-tab' || persisted?.linkOpenMode === 'same-tab') {
-      linkOpenMode.value = persisted.linkOpenMode
-    }
-
+  function restoreStorage(target: ScopedStorage | null, persisted: PersistedSettings | null): void {
+    storage = target
+    language.value = persisted?.language === 'zh' || persisted?.language === 'en' ? persisted.language : defaultLanguage
+    backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
+      ? persisted.backgroundImage
+      : DEFAULT_WALLPAPER
+    lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
+      ? persisted.lockIdleTimeout
+      : 300
+    linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
+    pendingRemote = persisted?.pendingRemote === true
     hydrated.value = true
   }
 
@@ -133,6 +130,7 @@ export const useSettingsStore = defineStore('settings', () => {
       backgroundImage: backgroundImage.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
+      pendingRemote,
     }
     await storage.setJson(LOGICAL_KEY, payload)
   }
@@ -142,26 +140,35 @@ export const useSettingsStore = defineStore('settings', () => {
    * (never thrown), so a flaky network cannot turn into an unhandled rejection in a setter.
    */
   function pushRemote(): Promise<boolean> {
-    if (!canUseRemote()) return Promise.resolve(false)
+    const signal = controller.signal
+    const setter = remoteSetter
+    if (!setter || !canUseRemote()) return Promise.resolve(false)
 
     const task = remoteQueue.then(async () => {
-      const setter = remoteSetter
-      if (!setter || !canUseRemote()) return false
+      if (signal.aborted || !canUseRemote() || !pendingRemote) return false
+      const version = changeVersion
       try {
-        // Build the payload when the task actually runs, not when it was queued: concurrent edits
-        // then all send the newest state instead of an older snapshot overwriting a newer one.
-        return await setter(remotePayload())
+        await setter(remotePayload(), signal)
+        if (signal.aborted) return false
+        if (version === changeVersion) {
+          pendingRemote = false
+          await persist()
+        }
+        return true
       } catch {
         return false
       }
     })
-    remoteQueue = task.catch(() => false)
+    remoteQueue = task
     return task
   }
 
-  /** Fire-and-forget hook used by the setters; `pushRemote` already swallows every error. */
-  function scheduleRemotePush(): void {
-    void pushRemote().catch(() => {})
+  async function saveChange(): Promise<void> {
+    const signal = controller.signal
+    changeVersion++
+    pendingRemote = canUseRemote()
+    await persist()
+    if (!signal.aborted && pendingRemote) void pushRemote()
   }
 
   /**
@@ -212,9 +219,12 @@ export const useSettingsStore = defineStore('settings', () => {
   async function pullRemote(): Promise<boolean> {
     const getter = remoteGetter
     if (!getter || !canUseRemoteGetter()) return false
+    if (pendingRemote) return pushRemote()
+    const signal = controller.signal
+    const version = changeVersion
     try {
-      const preferences = await getter()
-      if (!preferences) return false
+      const preferences = await getter(signal)
+      if (signal.aborted || version !== changeVersion) return false
       await syncFromRemote(preferences)
       return true
     } catch {
@@ -225,26 +235,22 @@ export const useSettingsStore = defineStore('settings', () => {
   async function setLanguage(next: Locale): Promise<void> {
     if (language.value === next) return
     language.value = next
-    await persist()
-    scheduleRemotePush()
+    await saveChange()
   }
 
   async function setBackgroundImage(next: string): Promise<void> {
     backgroundImage.value = next
-    await persist()
-    scheduleRemotePush()
+    await saveChange()
   }
 
   async function setLockIdleTimeout(seconds: number): Promise<void> {
     lockIdleTimeout.value = Math.max(0, seconds)
-    await persist()
-    scheduleRemotePush()
+    await saveChange()
   }
 
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
     linkOpenMode.value = mode
-    await persist()
-    scheduleRemotePush()
+    await saveChange()
   }
 
   function t(key: string, params?: Record<string, string | number>): string {
@@ -257,12 +263,10 @@ export const useSettingsStore = defineStore('settings', () => {
     lockIdleTimeout,
     linkOpenMode,
     hydrated,
-    bind,
-    hydrate,
-    persist,
+    readStorage,
+    restoreStorage,
+    stopRemote,
     bindRemote,
-    syncFromRemote,
-    pushRemote,
     pullRemote,
     setLanguage,
     setBackgroundImage,

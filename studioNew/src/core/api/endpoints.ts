@@ -5,7 +5,7 @@
  * client's `ApiResponse` and return the payload directly, so a migration of the data layer does
  * not leak into stores or components.
  */
-import { getApiClient, originOfBase, STUDIO_API_PATH } from './client'
+import { getApiClient, originOfBase } from './client'
 import { ApiError } from './errors'
 import type {
   AdminSessionsResult,
@@ -27,13 +27,7 @@ import type {
 import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from './types'
 
-/** Studio prefix and the out-of-prefix health probe. */
-export const STUDIO_PREFIX = STUDIO_API_PATH
 export const HEALTH_PATH = '/api/health'
-
-function path(suffix: string): string {
-  return `${STUDIO_PREFIX}${suffix}`
-}
 
 function legacyBase(): string {
   return (import.meta.env.VITE_LEGACY_API_BASE ?? '').trim()
@@ -58,13 +52,13 @@ export const studioApi = {
   // -------------------------------------------------------------------------
   auth: {
     async config(signal?: AbortSignal): Promise<AuthCapabilities> {
-      return (await getApiClient().get<AuthCapabilities>(path('/auth/config'), { anonymous: true, signal })).data
+      return (await getApiClient().get<AuthCapabilities>('/auth/config', { anonymous: true, signal })).data
     },
 
     async login(identifier: string, password: string, signal?: AbortSignal): Promise<AuthSession> {
       return (
         await getApiClient().post<AuthSession>(
-          path('/auth/login'),
+          '/auth/login',
           { identifier, password },
           { anonymous: true, signal },
         )
@@ -79,7 +73,7 @@ export const studioApi = {
     ): Promise<RegisterOutcome> {
       return (
         await getApiClient().post<RegisterOutcome>(
-          path('/auth/register'),
+          '/auth/register',
           { username, email, password },
           { anonymous: true, signal },
         )
@@ -87,13 +81,13 @@ export const studioApi = {
     },
 
     async logout(signal?: AbortSignal): Promise<void> {
-      await getApiClient().post(path('/auth/logout'), undefined, { signal })
+      await getApiClient().post('/auth/logout', undefined, { signal })
     },
 
     async verifyEmail(token: string, signal?: AbortSignal): Promise<VerifyEmailResult> {
       return (
         await getApiClient().post<VerifyEmailResult>(
-          path('/auth/verify-email'),
+          '/auth/verify-email',
           { token },
           { anonymous: true, signal },
         )
@@ -101,7 +95,7 @@ export const studioApi = {
     },
 
     async forgotPassword(email: string, signal?: AbortSignal): Promise<void> {
-      await getApiClient().post(path('/auth/forgot-password'), { email }, { anonymous: true, signal })
+      await getApiClient().post('/auth/forgot-password', { email }, { anonymous: true, signal })
     },
 
     async resetPassword(token: string, newPassword: string, signal?: AbortSignal): Promise<void> {
@@ -109,14 +103,14 @@ export const studioApi = {
       // `new_password`. Send both: the server binds the snake_case key, clients/tests can read the
       // camelCase one, and unknown fields are ignored by the backend.
       await getApiClient().post(
-        path('/auth/reset-password'),
+        '/auth/reset-password',
         { token, newPassword, new_password: newPassword },
         { anonymous: true, signal },
       )
     },
 
     async resendVerification(signal?: AbortSignal): Promise<void> {
-      await getApiClient().post(path('/auth/resend-verification'), undefined, { signal })
+      await getApiClient().post('/auth/resend-verification', undefined, { signal })
     },
   },
 
@@ -125,24 +119,24 @@ export const studioApi = {
   // -------------------------------------------------------------------------
   user: {
     async profile(signal?: AbortSignal): Promise<UserProfile> {
-      return (await getApiClient().get<UserProfile>(path('/user/profile'), { signal })).data
+      return (await getApiClient().get<UserProfile>('/user/profile', { signal })).data
     },
 
     async updateProfile(
       payload: { username?: string; email?: string },
       signal?: AbortSignal,
     ): Promise<UserProfile> {
-      return (await getApiClient().put<UserProfile>(path('/user/profile'), payload, { signal })).data
+      return (await getApiClient().put<UserProfile>('/user/profile', payload, { signal })).data
     },
 
     async preferences(signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().get<PreferencesEnvelope>(path('/user/preferences'), { signal })).data
+      return (await getApiClient().get<PreferencesEnvelope>('/user/preferences', { signal })).data
     },
 
     async updatePreferences(preferences: Preferences, signal?: AbortSignal): Promise<PreferencesEnvelope> {
       return (
         await getApiClient().put<PreferencesEnvelope>(
-          path('/user/preferences'),
+          '/user/preferences',
           { preferences },
           { signal },
         )
@@ -151,7 +145,7 @@ export const studioApi = {
 
     async changePassword(currentPassword: string, newPassword: string, signal?: AbortSignal): Promise<void> {
       // See resetPassword: both dialects are sent for the password fields.
-      await getApiClient().post(path('/user/password'), {
+      await getApiClient().post('/user/password', {
         currentPassword,
         newPassword,
         current_password: currentPassword,
@@ -163,7 +157,7 @@ export const studioApi = {
       const form = new FormData()
       form.append('file', file)
       // Do not set Content-Type: fetch must supply the multipart boundary.
-      return (await getApiClient().post<AvatarUploadResult>(path('/user/avatar'), form, { signal })).data
+      return (await getApiClient().post<AvatarUploadResult>('/user/avatar', form, { signal })).data
     },
 
     /** `avatar_url` from the profile already includes `/api/studio/user/avatar?v=...`. */
@@ -172,15 +166,15 @@ export const studioApi = {
     },
 
     async sessions(signal?: AbortSignal): Promise<SessionInfo[]> {
-      return (await getApiClient().get<SessionInfo[]>(path('/user/sessions'), { signal })).data
+      return (await getApiClient().get<SessionInfo[]>('/user/sessions', { signal })).data
     },
 
     async revokeSessions(signal?: AbortSignal): Promise<void> {
-      await getApiClient().delete(path('/user/sessions'), { signal })
+      await getApiClient().delete('/user/sessions', { signal })
     },
 
     async deleteAccount(password: string, signal?: AbortSignal): Promise<void> {
-      await getApiClient().send('DELETE', path('/user/account'), { password }, { signal })
+      await getApiClient().send('DELETE', '/user/account', { password }, { signal })
     },
   },
 
@@ -189,13 +183,13 @@ export const studioApi = {
   // -------------------------------------------------------------------------
   layout: {
     async get(signal?: AbortSignal): Promise<RemoteLayout> {
-      return (await getApiClient().get<RemoteLayout>(path('/layout'), { signal })).data
+      return (await getApiClient().get<RemoteLayout>('/layout', { signal })).data
     },
 
     async put(layout: DesktopLayout, revision: number, signal?: AbortSignal): Promise<RemoteLayout> {
       return (
-        await getApiClient().put<RemoteLayout>(path('/layout'), { layout, revision }, {
-          headers: { 'If-Match': `layout-${revision}` },
+        await getApiClient().put<RemoteLayout>('/layout', { layout, revision }, {
+          headers: { 'If-Match': `"layout-${revision}"` },
           signal,
         })
       ).data
@@ -207,27 +201,27 @@ export const studioApi = {
   // -------------------------------------------------------------------------
   admin: {
     async stats(signal?: AbortSignal): Promise<AdminStats> {
-      return (await getApiClient().get<AdminStats>(path('/admin/stats'), { signal })).data
+      return (await getApiClient().get<AdminStats>('/admin/stats', { signal })).data
     },
 
     async users(signal?: AbortSignal): Promise<AdminUsersResult> {
-      return (await getApiClient().get<AdminUsersResult>(path('/admin/users'), { signal })).data
+      return (await getApiClient().get<AdminUsersResult>('/admin/users', { signal })).data
     },
 
     async setRole(id: string, role: string, signal?: AbortSignal): Promise<SetRoleResult> {
       return (
-        await getApiClient().put<SetRoleResult>(path(`/admin/users/${encodeURIComponent(id)}/role`), { role }, { signal })
+        await getApiClient().put<SetRoleResult>(`/admin/users/${encodeURIComponent(id)}/role`, { role }, { signal })
       ).data
     },
 
     async deleteUser(id: string, signal?: AbortSignal): Promise<void> {
-      await getApiClient().delete(path(`/admin/users/${encodeURIComponent(id)}`), { signal })
+      await getApiClient().delete(`/admin/users/${encodeURIComponent(id)}`, { signal })
     },
 
     async sessions(id: string, activeOnly?: boolean, signal?: AbortSignal): Promise<AdminSessionsResult> {
       const query = activeOnly === undefined ? '' : `?activeOnly=${activeOnly ? 'true' : 'false'}`
       return (
-        await getApiClient().get<AdminSessionsResult>(path(`/admin/users/${encodeURIComponent(id)}/sessions${query}`), { signal })
+        await getApiClient().get<AdminSessionsResult>(`/admin/users/${encodeURIComponent(id)}/sessions${query}`, { signal })
       ).data
     },
 
@@ -239,7 +233,7 @@ export const studioApi = {
       return (
         await getApiClient().send<RevokeSessionsResult>(
           'DELETE',
-          path(`/admin/users/${encodeURIComponent(id)}/sessions`),
+          `/admin/users/${encodeURIComponent(id)}/sessions`,
           exceptTokenId === undefined ? undefined : { except_token_id: exceptTokenId },
           { signal },
         )
