@@ -142,3 +142,13 @@ it('syncs the committed settings after a pull overlaps a pending local write', a
   expect(getter).not.toHaveBeenCalled()
   expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: 'https://example.test/new.png' }), expect.any(AbortSignal))
 })
+
+it('keeps local image references out of cloud preferences', async () => {
+  const { settings } = setupStorage()
+  const setter = vi.fn(async () => {})
+  settings.bindRemote(async () => ({}), setter, () => true)
+  const reference = 'local-wallpaper:12345678-1234-1234-1234-123456789abc'
+  await settings.setBackgroundImage(reference)
+  await vi.waitFor(() => expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: null }), expect.any(AbortSignal)))
+  expect(settings.backgroundImage).toBe(reference)
+})

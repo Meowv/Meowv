@@ -5,14 +5,22 @@ import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
 import { DEFAULTS } from './defaults'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
-import { canDisplayWallpaper } from './wallpaper'
+import { canDisplayWallpaper, prepareLocalWallpaper, MAX_LOCAL_WALLPAPER_BYTES } from './wallpaper'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import LocalWallpaperFolder from './LocalWallpaperFolder.vue'
+import { saveLocalWallpaper, removeLocalWallpaper } from '@/features/providers/wallpaperStorage'
+import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
+import { DEFAULT_WALLPAPER } from '@/features/desktop/data/defaultLayout'
 
 const settings = useSettingsStore()
 const desktop = useDesktopStore()
 const boot = inject(BOOT_RESULT_KEY)
 const folderStorageKey = computed(() => boot?.scopeStorage.value?.keyOf('wallpaper-folder') ?? null)
+const { url: wallpaperUrl, unavailable: wallpaperUnavailable, refresh: retryWallpaper } = useWallpaperUrl(
+  () => settings.backgroundImage,
+  () => boot?.scopeStorage.value ?? null,
+  DEFAULT_WALLPAPER,
+)
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
 
@@ -26,7 +34,6 @@ const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
 
-const MAX_LOCAL_BYTES = 5 * 1024 * 1024
 const importInput = ref<HTMLInputElement | null>(null)
 const importSummary = ref<string | null>(null)
 const importPreview = ref<ImportResult | null>(null)
@@ -47,15 +54,20 @@ function startWallpaperChoice(): AbortSignal {
   return wallpaperRequest.signal
 }
 
-async function saveWallpaper(url: string, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return
+async function saveWallpaper(url: string, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return false
+  const scope = boot?.scopeStorage.value
+  const previous = settings.backgroundImage
   savingWallpaper.value = true
   try {
-    await settings.setBackgroundImage(url)
+    const saved = await settings.setBackgroundImage(url)
+    if (saved && scope && previous !== url) void removeLocalWallpaper(scope, previous).catch(() => {})
+    return saved
   } catch {
     if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
+    return false
   } finally {
-    savingWallpaper.value = false
+    if (!signal.aborted) savingWallpaper.value = false
   }
 }
 
@@ -103,25 +115,36 @@ async function applyLocalFile(file: File): Promise<void> {
     wallpaperError.value = t('settings.wallpaper.notImage')
     return
   }
-  if (file.size > MAX_LOCAL_BYTES) {
+  if (file.size > MAX_LOCAL_WALLPAPER_BYTES) {
     wallpaperError.value = t('settings.wallpaper.tooLarge')
     return
   }
 
-  const dataUrl = await new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error('read failed'))
-    reader.readAsDataURL(file)
-  }).catch(() => '')
-
-  if (signal.aborted) return
-  if (dataUrl === '') {
-    wallpaperError.value = t('settings.wallpaper.readFailed')
-    return
+  const scope = boot?.scopeStorage.value
+  checkingWallpaper.value = true
+  let reference: string | null = null
+  try {
+    const image = await prepareLocalWallpaper(file, signal)
+    if (signal.aborted) return
+    checkingWallpaper.value = false
+    if (!image) {
+      wallpaperError.value = t('settings.wallpaper.loadFailed')
+      return
+    }
+    savingWallpaper.value = true
+    if (!scope) throw new Error('Wallpaper storage is unavailable')
+    reference = await saveLocalWallpaper(scope, image)
+    const saved = await saveWallpaper(reference, signal)
+    if (!saved) await removeLocalWallpaper(scope, reference).catch(() => {})
+  } catch {
+    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
+    if (scope && reference) await removeLocalWallpaper(scope, reference).catch(() => {})
+  } finally {
+    if (!signal.aborted) {
+      checkingWallpaper.value = false
+      savingWallpaper.value = false
+    }
   }
-
-  await validateAndSaveWallpaper(dataUrl, signal)
 }
 
 // --- general --------------------------------------------------------------
@@ -223,7 +246,11 @@ function resetDesktop(): void {
       <section v-if="tab === 'wallpaper'" class="space-y-4">
         <div>
           <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.current') }}</h3>
-          <div class="h-24 overflow-hidden rounded-xl border border-white/10 bg-cover bg-center" :style="{ backgroundImage: `url(${settings.backgroundImage})` }" />
+          <div class="h-24 overflow-hidden rounded-xl border border-white/10 bg-cover bg-center" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
+          <p v-if="wallpaperUnavailable" role="alert" class="mt-1 text-[11px] text-red-400">
+            {{ t('settings.wallpaper.localUnavailable') }}
+            <button type="button" class="underline" @click="retryWallpaper">{{ t('common.retry') }}</button>
+          </p>
         </div>
 
         <div>

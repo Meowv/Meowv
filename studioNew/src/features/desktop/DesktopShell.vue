@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
@@ -26,6 +26,9 @@ import WidgetRenderer from './widgets/WidgetRenderer.vue'
 import WidgetGallery from './widgets/WidgetGallery.vue'
 import WindowHost from './windows/WindowHost.vue'
 import { useWindowsStore } from './stores/windows'
+import { BOOT_RESULT_KEY } from '@/app/keys'
+import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
+import { DEFAULT_WALLPAPER } from './data/defaultLayout'
 
 /**
  * Desktop shell.
@@ -79,7 +82,12 @@ function measureViewport(): void {
 // Wallpaper
 // ---------------------------------------------------------------------------
 
-const wallpaperUrl = computed(() => settings.backgroundImage || null)
+const boot = inject(BOOT_RESULT_KEY)
+const { url: wallpaperUrl } = useWallpaperUrl(
+  () => settings.backgroundImage,
+  () => boot?.scopeStorage.value ?? null,
+  DEFAULT_WALLPAPER,
+)
 
 // The provider layer decides whether a legacy favicon proxy is configured. An empty base makes
 // `resolveIcon` fall back to a letter icon without firing a request to a failing path.
