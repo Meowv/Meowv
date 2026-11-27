@@ -1,0 +1,294 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/desktop/stores/settings'
+import { useDesktopStore } from '@/features/desktop/stores/desktop'
+import { importLegacyLayout, describeImport } from '@/features/layout-sync/sync/migrate'
+import { DEFAULTS } from './defaults'
+
+/**
+ * Settings window. Three tabs — wallpaper / general / about — **no AI tab**.
+ *
+ * This surface is local-only: built-in wallpapers, local image files and http(s) URLs. It never
+ * calls the old `/user/background` or `/bookmarks` endpoints, and it does not bind any remote
+ * preference hooks — all writes go through the scoped local settings store.
+ */
+
+const settings = useSettingsStore()
+const desktop = useDesktopStore()
+
+const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
+
+const TABS = ['wallpaper', 'general', 'about'] as const
+type Tab = (typeof TABS)[number]
+const tab = ref<Tab>('wallpaper')
+
+// --- wallpaper ------------------------------------------------------------
+const customUrl = ref('')
+const wallpaperError = ref<string | null>(null)
+
+const MAX_LOCAL_BYTES = 5 * 1024 * 1024
+const importInput = ref<HTMLInputElement | null>(null)
+const importSummary = ref<string | null>(null)
+const importError = ref<string | null>(null)
+
+async function chooseBuiltin(url: string): Promise<void> {
+  wallpaperError.value = null
+  await settings.setBackgroundImage(url)
+}
+
+async function applyCustomUrl(): Promise<void> {
+  const value = customUrl.value.trim()
+  if (value === '') return
+  if (!/^https?:\/\//i.test(value)) {
+    wallpaperError.value = t('settings.wallpaper.urlInvalid')
+    return
+  }
+  wallpaperError.value = null
+  await settings.setBackgroundImage(value)
+}
+
+async function onLocalFile(event: Event): Promise<void> {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  if (!file.type.startsWith('image/')) {
+    wallpaperError.value = t('settings.wallpaper.notImage')
+    return
+  }
+  if (file.size > MAX_LOCAL_BYTES) {
+    wallpaperError.value = t('settings.wallpaper.tooLarge')
+    return
+  }
+
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error ?? new Error('read failed'))
+    reader.readAsDataURL(file)
+  }).catch(() => '')
+
+  if (dataUrl === '') {
+    wallpaperError.value = t('settings.wallpaper.readFailed')
+    return
+  }
+
+  wallpaperError.value = null
+  await settings.setBackgroundImage(dataUrl)
+}
+
+// --- general --------------------------------------------------------------
+const lockOptions = computed(() =>
+  LOCK_IDLE_OPTIONS.map((seconds) => ({
+    value: seconds,
+    label: seconds === 0 ? t('settings.general.never') : t('settings.general.minutes', { count: Math.round(seconds / 60) }),
+  })),
+)
+
+async function setLock(seconds: number): Promise<void> {
+  await settings.setLockIdleTimeout(seconds)
+}
+
+async function setLinkMode(mode: LinkOpenMode): Promise<void> {
+  await settings.setLinkOpenMode(mode)
+}
+
+// --- backup ---------------------------------------------------------------
+function exportLayout(): void {
+  const payload = JSON.stringify({ layout: desktop.layout, exported_at: new Date().toISOString() }, null, 2)
+  const blob = new Blob([payload], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `meowv-studio-layout-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function onImportFile(event: Event): Promise<void> {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  importSummary.value = null
+  importError.value = null
+
+  try {
+    const text = await file.text()
+    const parsed: unknown = JSON.parse(text)
+    const result = importLegacyLayout(parsed)
+
+    if (!result.ok || !result.layout) {
+      const firstError = result.issues.find((issue) => issue.severity === 'error')
+      importError.value = firstError ? `${firstError.path}: ${firstError.message}` : t('import.failed')
+      return
+    }
+
+    desktop.replaceLayout(result.layout)
+    importSummary.value = describeImport(result)
+  } catch (error) {
+    importError.value = error instanceof Error ? error.message : t('import.failed')
+  } finally {
+    // Allow re-selecting the same file.
+    if (importInput.value) importInput.value.value = ''
+  }
+}
+
+function resetDesktop(): void {
+  desktop.resetToDefault()
+  importSummary.value = t('settings.backup.resetDone')
+  importError.value = null
+}
+</script>
+
+<template>
+  <div class="flex h-full w-full">
+    <!-- Sidebar -->
+    <nav class="flex w-[168px] shrink-0 flex-col gap-1 border-r border-white/10 px-3 py-4">
+      <button
+        v-for="entry in TABS"
+        :key="entry"
+        type="button"
+        class="rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors"
+        :class="tab === entry ? 'bg-[#72d565]/20 text-[#72d565]' : 'text-white/60 hover:bg-white/[0.08]'"
+        @click="tab = entry"
+      >
+        {{ t(`settings.tab.${entry}`) }}
+      </button>
+    </nav>
+
+    <div class="min-w-0 flex-1 overflow-y-auto px-6 py-5 window-content">
+      <!-- Wallpaper -->
+      <section v-if="tab === 'wallpaper'" class="space-y-4">
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.current') }}</h3>
+          <div class="h-24 overflow-hidden rounded-xl border border-white/10 bg-cover bg-center" :style="{ backgroundImage: `url(${settings.backgroundImage})` }" />
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.builtin') }}</h3>
+          <div class="flex gap-2">
+            <button
+              v-for="url in DEFAULTS.builtinWallpapers"
+              :key="url"
+              type="button"
+              class="h-16 w-24 overflow-hidden rounded-lg border bg-cover bg-center transition-transform hover:scale-105"
+              :class="settings.backgroundImage === url ? 'border-[#72d565]' : 'border-white/10'"
+              :style="{ backgroundImage: `url(${url})` }"
+              :aria-label="url"
+              @click="chooseBuiltin(url)"
+            />
+          </div>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.local') }}</h3>
+          <input
+            type="file"
+            accept="image/*"
+            class="block w-full text-[11px] text-white/50 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-[11px] file:text-white/80"
+            @change="onLocalFile"
+          />
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.url') }}</h3>
+          <div class="flex gap-2">
+            <input
+              v-model="customUrl"
+              type="text"
+              class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+              placeholder="https://example.com/wallpaper.jpg"
+            />
+            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] text-white hover:bg-white/20" @click="applyCustomUrl">
+              {{ t('common.confirm') }}
+            </button>
+          </div>
+          <p v-if="wallpaperError" class="mt-1 text-[11px] text-red-400">{{ wallpaperError }}</p>
+        </div>
+
+        <p class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] leading-relaxed text-white/40">
+          {{ t('settings.wallpaper.providersUnavailable') }}
+        </p>
+      </section>
+
+      <!-- General -->
+      <section v-else-if="tab === 'general'" class="space-y-5">
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('common.language') }}</h3>
+          <div class="flex gap-2">
+            <button
+              v-for="locale in ['zh', 'en'] as const"
+              :key="locale"
+              type="button"
+              class="rounded-lg px-3 py-1.5 text-[12px] transition-colors"
+              :class="settings.language === locale ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-white/55 hover:bg-white/[0.12]'"
+              @click="settings.setLanguage(locale)"
+            >
+              {{ t(`common.language.${locale}`) }}
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.general.lockIdle') }}</h3>
+          <select
+            class="w-full max-w-[240px] rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white focus:border-white/40 focus:outline-none"
+            :value="settings.lockIdleTimeout"
+            @change="setLock(Number(($event.target as HTMLSelectElement).value))"
+          >
+            <option v-for="option in lockOptions" :key="option.value" :value="option.value" class="bg-[#1a1a2e]">
+              {{ option.label }}
+            </option>
+          </select>
+        </div>
+
+        <div>
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.general.linkOpenMode') }}</h3>
+          <div class="flex gap-2">
+            <button
+              v-for="mode in ['new-tab', 'same-tab'] as const"
+              :key="mode"
+              type="button"
+              class="rounded-lg px-3 py-1.5 text-[12px] transition-colors"
+              :class="settings.linkOpenMode === mode ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-white/55 hover:bg-white/[0.12]'"
+              @click="setLinkMode(mode)"
+            >
+              {{ t(`settings.general.linkOpenMode.${mode}`) }}
+            </button>
+          </div>
+        </div>
+
+        <div class="border-t border-white/10 pt-4">
+          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.backup.title') }}</h3>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="exportLayout">
+              {{ t('settings.backup.export') }}
+            </button>
+            <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFile" />
+            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="importInput?.click()">
+              {{ t('settings.backup.import') }}
+            </button>
+            <button type="button" class="rounded-xl border border-red-400/30 px-3 py-1.5 text-[12px] text-red-400 hover:bg-red-500/[0.12]" @click="resetDesktop">
+              {{ t('settings.backup.reset') }}
+            </button>
+          </div>
+          <p v-if="importSummary" class="mt-2 text-[11px] text-[#72d565]">{{ importSummary }}</p>
+          <p v-if="importError" class="mt-2 text-[11px] text-red-400">{{ importError }}</p>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section v-else class="space-y-3 text-[12px] leading-relaxed text-white/60">
+        <h3 class="text-[15px] font-semibold text-white">Meowv Studio</h3>
+        <p>{{ t('settings.about.version') }} {{ DEFAULTS.version }}</p>
+        <p>{{ t('settings.about.license') }}</p>
+        <p class="text-[11px] text-white/40">{{ t('settings.about.upstream') }}</p>
+        <a
+          href="https://github.com/meowv"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-block text-[12px] text-[#72d565] underline"
+        >github.com/meowv</a>
+      </section>
+    </div>
+  </div>
+</template>

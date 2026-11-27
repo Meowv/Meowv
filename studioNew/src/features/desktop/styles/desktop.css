@@ -1,0 +1,50 @@
+/**
+ * Desktop-only styling that the shared shell does not provide.
+ *
+ * Kept inside the feature so `src/shared/styles/**` stays untouched. The class names are the ones
+ * the migrated components already use, so no template churn is needed.
+ */
+
+:root {
+  --gradient-desktop: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+}
+
+.glass-panel-dark {
+  background-color: rgba(0, 0, 0, 0.3);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+  border-radius: 1rem;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.desktop-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.desktop-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.desktop-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.desktop-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.desktop-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
