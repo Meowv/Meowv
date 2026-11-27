@@ -115,8 +115,8 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
   { handle: 's', class: 'bottom-0 left-3 right-3 h-1.5 cursor-ns-resize' },
   { handle: 'w', class: 'bottom-3 left-0 top-3 w-1.5 cursor-ew-resize' },
   { handle: 'e', class: 'bottom-3 right-0 top-3 w-1.5 cursor-ew-resize' },
-  { handle: 'nw', class: 'left-1 top-1 h-5 w-5 cursor-nwse-resize' },
-  { handle: 'ne', class: 'right-1 top-1 h-5 w-5 cursor-nesw-resize' },
+  { handle: 'nw', class: 'left-0 top-0 h-4 w-6 cursor-nwse-resize' },
+  { handle: 'ne', class: 'right-0 top-0 h-4 w-6 cursor-nesw-resize' },
   { handle: 'sw', class: 'bottom-1 left-1 h-5 w-5 cursor-nesw-resize' },
   { handle: 'se', class: 'bottom-1 right-1 h-5 w-5 cursor-nwse-resize' },
 ]

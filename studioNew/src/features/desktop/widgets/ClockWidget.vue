@@ -1,18 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import type { ClockWidgetConfig } from '@/types/desktop'
 import { supportedTimeZone, timeZoneLabel } from '../utils/timezones'
 
-/**
- * Clock.
- *
- * `medium` renders the analog face the original uses (see the Phase 0 baseline screenshot: a white
- * dial with ticks and three hands). `small` is a digital strip, because a 2×1 cell has no room for a
- * legible dial.
- *
- * A configured timezone is honoured via `Intl.DateTimeFormat` with `timeZone`, so the hands show the
- * requested city's wall-clock time rather than the browser's.
- */
+/** Analog clock using the selected IANA time zone. */
 
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
@@ -20,6 +11,7 @@ const props = defineProps<{
   language: string
 }>()
 
+const faceId = 'clock-face-' + useId()
 const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -61,7 +53,9 @@ const digital = computed(() => {
 
 const secondsText = computed(() => String(parts.value.second).padStart(2, '0'))
 
-const dateText = computed(() => dateFormatter.value.format(now.value))
+const dateParts = computed(() => dateFormatter.value.formatToParts(now.value))
+const day = computed(() => dateParts.value.find(part => part.type === 'day')?.value ?? '')
+const weekday = computed(() => dateParts.value.find(part => part.type === 'weekday')?.value ?? '')
 const tzLabel = computed(() => timeZone.value ? timeZoneLabel(timeZone.value, chinese.value) : '')
 
 /** Hand angles: 30° per hour, 6° per minute/second. */
@@ -70,48 +64,71 @@ const minuteAngle = computed(() => (parts.value.minute + parts.value.second / 60
 const secondAngle = computed(() => parts.value.second * 6)
 
 const ticks = Array.from({ length: 60 }, (_, index) => index)
+const hours = Array.from({ length: 12 }, (_, index) => {
+  const value = index + 1
+  const angle = (value * 30 - 90) * Math.PI / 180
+  return { value, x: 50 + Math.cos(angle) * 35, y: 50 + Math.sin(angle) * 35 }
+})
 </script>
 
 <template>
-  <!-- Small: digital strip with seconds, matching the original's compact variant. -->
-  <div v-if="size === 'small'" class="flex h-full w-full items-center justify-center gap-2 px-3">
-    <span class="text-[26px] font-light leading-none tabular-nums text-white">{{ digital }}</span>
-    <span class="text-[12px] tabular-nums text-white/35">{{ secondsText }}</span>
-    <span v-if="tzLabel" class="ml-auto text-[10px] uppercase tracking-wide text-white/30">{{ tzLabel }}</span>
-  </div>
-
-  <!-- Medium and up: analog dial.
-       Drawn as SVG rather than CSS-rotated spans: the tick marks need exact geometry, and CSS
-       transform-origin arithmetic on absolutely-positioned children is easy to get subtly wrong
-       (which is exactly what happened on the first pass). -->
-  <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1.5 px-2">
-    <svg class="aspect-square w-[86%] max-w-[150px]" viewBox="0 0 100 100" role="img" :aria-label="digital">
-      <circle cx="50" cy="50" r="48" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
-
+  <div
+    class="flex h-full w-full items-center justify-center gap-3 overflow-hidden p-2"
+    :class="size === 'small' ? '' : 'flex-col'"
+  >
+    <svg
+      :class="size === 'small' ? 'h-14 w-14 shrink-0' : 'aspect-square w-full max-w-[155px]'"
+      viewBox="0 0 100 100"
+      role="img"
+      :aria-label="digital"
+    >
+      <defs>
+        <radialGradient :id="faceId" cx="40%" cy="35%">
+          <stop offset="0%" stop-color="#f8f8f8" />
+          <stop offset="100%" stop-color="#e8e8e8" />
+        </radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="49" :fill="size === 'small' ? 'rgba(255,255,255,0.08)' : 'url(#' + faceId + ')'" :stroke="size === 'small' ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'" />
       <g>
         <line
           v-for="tick in ticks"
           :key="tick"
           x1="50"
-          :y1="tick % 5 === 0 ? 5 : 7"
+          y1="3"
           x2="50"
-          y2="10"
-          :stroke="tick % 5 === 0 ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.2)'"
-          :stroke-width="tick % 5 === 0 ? 1.6 : 0.8"
-          :transform="`rotate(${tick * 6} 50 50)`"
+          :y2="tick % 5 === 0 ? 8 : 5.5"
+          :stroke="size === 'small' ? 'rgba(255,255,255,0.6)' : tick % 5 === 0 ? '#555' : '#aaa'"
+          :stroke-width="tick % 5 === 0 ? 1.3 : 0.6"
+          :transform="'rotate(' + tick * 6 + ' 50 50)'"
         />
       </g>
-
-      <line x1="50" y1="50" x2="50" y2="27" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" :transform="`rotate(${hourAngle} 50 50)`" />
-      <line x1="50" y1="50" x2="50" y2="18" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" :transform="`rotate(${minuteAngle} 50 50)`" />
-      <line x1="50" y1="56" x2="50" y2="15" stroke="#e6793f" stroke-width="0.9" stroke-linecap="round" :transform="`rotate(${secondAngle} 50 50)`" />
-      <circle cx="50" cy="50" r="2" fill="#ffffff" />
+      <g v-if="size !== 'small'">
+        <text
+          v-for="hour in hours"
+          :key="hour.value"
+          :x="hour.x"
+          :y="hour.y"
+          text-anchor="middle"
+          dominant-baseline="central"
+          fill="#3a3a3a"
+          font-size="9"
+          font-weight="600"
+        >{{ hour.value }}</text>
+        <rect x="35" y="27" width="30" height="9" rx="2" fill="white" stroke="#ddd" stroke-width="0.5" />
+        <text x="50" y="33" text-anchor="middle" fill="#555" font-size="6.5">{{ digital }}</text>
+        <text x="50" y="65" text-anchor="middle" fill="#2563eb" font-size="6">{{ day }} {{ weekday }}</text>
+        <text v-if="tzLabel" x="50" y="72" text-anchor="middle" fill="#777" font-size="5">{{ tzLabel }}</text>
+      </g>
+      <line x1="50" y1="50" x2="50" y2="26" :stroke="size === 'small' ? '#fff' : '#1a1a1a'" stroke-width="2.3" stroke-linecap="round" :transform="'rotate(' + hourAngle + ' 50 50)'" />
+      <line x1="50" y1="50" x2="50" y2="16" :stroke="size === 'small' ? '#fff' : '#1a1a1a'" stroke-width="1.6" stroke-linecap="round" :transform="'rotate(' + minuteAngle + ' 50 50)'" />
+      <line x1="50" y1="57" x2="50" y2="9" :stroke="size === 'small' ? '#ef4444' : '#2563eb'" stroke-width="0.7" :transform="'rotate(' + secondAngle + ' 50 50)'" />
+      <circle cx="50" cy="50" r="2" fill="white" :stroke="size === 'small' ? '#ef4444' : '#2563eb'" stroke-width="1.3" />
     </svg>
-
-    <div class="flex items-baseline gap-1.5">
-      <span class="text-[13px] font-medium tabular-nums text-white/85">{{ digital }}</span>
-      <span v-if="tzLabel" class="text-[10px] uppercase tracking-wide text-white/30">{{ tzLabel }}</span>
+    <div v-if="size === 'small'" class="min-w-0">
+      <p class="text-[22px] font-light leading-none tabular-nums text-white">{{ digital }}</p>
+      <p class="mt-1 truncate text-[10px] text-white/65">
+        {{ parts.hour < 12 ? (chinese ? '上午' : 'AM') : (chinese ? '下午' : 'PM') }} · {{ weekday }}{{ tzLabel ? ' · ' + tzLabel : '' }}
+      </p>
     </div>
-    <span class="text-[10px] text-white/35">{{ dateText }}</span>
   </div>
 </template>
