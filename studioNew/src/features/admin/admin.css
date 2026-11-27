@@ -1,0 +1,216 @@
+/*
+ * Admin surface styles.
+ *
+ * The admin dashboard is a separate visual system from the desktop: dark slate rather than
+ * glassmorphism (docs/baseline/tokens.md §7). Kept in its own file so the desktop bundle never
+ * pays for it and so the two palettes cannot leak into each other.
+ */
+
+:root {
+  --admin-bg: #0b1016;
+  --admin-text: #e7eef7;
+  --admin-muted: #8fa2b8;
+  --admin-muted-dim: #7f91a8;
+  --admin-muted-soft: #9fb0c3;
+  --admin-border: rgba(255, 255, 255, 0.08);
+  --admin-card-bg: rgba(255, 255, 255, 0.035);
+  --admin-accent: #66d28f;
+  --admin-accent-cyan: #59c7d9;
+  --admin-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#admin-app {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--admin-bg);
+  color: var(--admin-text);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  /* The subtle top glow from the original admin shell. */
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 280px);
+  background-repeat: no-repeat;
+}
+
+.admin-shell {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+
+.admin-title {
+  margin: 0 0 4px;
+  font-size: clamp(26px, 3vw, 42px);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.admin-subtitle {
+  margin: 0 0 28px;
+  color: var(--admin-muted);
+  font-size: 14px;
+}
+
+.admin-card {
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-card-bg);
+  padding: 20px 22px;
+}
+
+.admin-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 13px;
+}
+
+.admin-row:last-child {
+  border-bottom: none;
+}
+
+.admin-label {
+  color: var(--admin-muted-dim);
+}
+
+.admin-value {
+  font-family: var(--admin-mono);
+  font-size: 12px;
+  color: var(--admin-text);
+}
+
+.admin-badge {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-family: var(--admin-mono);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.admin-badge--ok {
+  background: rgba(102, 210, 143, 0.12);
+  color: var(--admin-accent);
+}
+
+.admin-badge--down {
+  background: rgba(239, 127, 145, 0.13);
+  color: #ff9cac;
+}
+
+.admin-note {
+  margin-top: 18px;
+  color: var(--admin-muted-dim);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* Phase 7: dashboard controls, tabs and tables. Same dark-slate palette as the original admin. */
+.admin-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.admin-button {
+  border: 1px solid rgba(102, 210, 143, 0.35);
+  border-radius: 10px;
+  padding: 9px 16px;
+  background: rgba(102, 210, 143, 0.16);
+  color: var(--admin-accent);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-button:hover { background: rgba(102, 210, 143, 0.26); }
+.admin-button--quiet { border-color: var(--admin-border); background: transparent; color: var(--admin-muted); }
+
+.admin-login { display: flex; flex-direction: column; gap: 14px; }
+.admin-section-title { margin: 0 0 4px; font-size: 15px; color: var(--admin-text); }
+.admin-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--admin-muted); }
+.admin-field input {
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--admin-text);
+  font-size: 13px;
+  outline: none;
+}
+.admin-field input:focus { border-color: var(--admin-accent); }
+
+.admin-tabs { display: flex; gap: 6px; margin: 20px 0 14px; }
+.admin-tabs button {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 18px;
+  background: transparent;
+  color: var(--admin-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.admin-tabs button.active { border-color: var(--admin-border); background: rgba(255, 255, 255, 0.06); color: var(--admin-text); }
+
+.admin-notice, .admin-error { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; font-size: 12px; }
+.admin-notice { border: 1px solid rgba(102, 210, 143, 0.25); background: rgba(102, 210, 143, 0.1); color: var(--admin-accent); }
+.admin-error { border: 1px solid rgba(255, 120, 120, 0.25); background: rgba(255, 120, 120, 0.08); color: #ff9b9b; }
+
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.admin-grid .admin-note { grid-column: 1 / -1; }
+.admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--admin-border);
+  border-radius: 14px;
+  background: var(--admin-card-bg);
+}
+.admin-stat span { font-size: 11px; color: var(--admin-muted); }
+.admin-stat strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+
+.admin-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.admin-table th, .admin-table td { padding: 10px 12px; border-bottom: 1px solid var(--admin-border); text-align: left; }
+.admin-table th { color: var(--admin-muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+.admin-table small { display: inline-block; margin-left: 6px; color: #e6a86a; font-size: 10px; }
+.admin-table select {
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--admin-text);
+  font-size: 12px;
+}
+.admin-actions { display: flex; gap: 8px; }
+.admin-actions button {
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 5px 9px;
+  background: transparent;
+  color: var(--admin-muted-soft);
+  font-size: 11px;
+  cursor: pointer;
+}
+.admin-actions button.danger { border-color: rgba(255, 120, 120, 0.25); color: #ff9b9b; }
+.admin-empty { color: var(--admin-muted); text-align: center; padding: 24px; }
+
+.admin-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
