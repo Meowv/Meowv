@@ -6,6 +6,7 @@ namespace Meowv.Api.Modules.Studio.Api.JsonContexts;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(StudioApiError))]
 [JsonSerializable(typeof(StudioCatalogDocument))]
+[JsonSerializable(typeof(StudioPresetCategory[]))]
 [JsonSerializable(typeof(StudioPresetCategoriesResponse))]
 [JsonSerializable(typeof(StudioPresetSitesResponse))]
 [JsonSerializable(typeof(StudioPresetSearchResponse))]
