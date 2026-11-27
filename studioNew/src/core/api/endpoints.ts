@@ -13,6 +13,7 @@ import type {
   AuthCapabilities,
   AuthSession,
   AvatarUploadResult,
+  BackgroundUploadResult,
   CategoriesResponse,
   HealthResponse,
   Preferences,
@@ -158,6 +159,20 @@ export const studioApi = {
       form.append('file', file)
       // Do not set Content-Type: fetch must supply the multipart boundary.
       return (await getApiClient().post<AvatarUploadResult>('/user/avatar', form, { signal })).data
+    },
+
+    async uploadBackground(image: Blob, signal?: AbortSignal): Promise<BackgroundUploadResult> {
+      const form = new FormData()
+      form.append('file', image, 'wallpaper')
+      return (await getApiClient().post<BackgroundUploadResult>('/user/background', form, { signal })).data
+    },
+
+    async background(revision: string, signal?: AbortSignal): Promise<Blob> {
+      return (await getApiClient().getBlob(`/user/background?revision=${encodeURIComponent(revision)}`, { signal })).data
+    },
+
+    async deleteBackground(signal?: AbortSignal): Promise<void> {
+      await getApiClient().delete('/user/background', { signal })
     },
 
     /** `avatar_url` from the profile already includes `/api/studio/user/avatar?v=...`. */

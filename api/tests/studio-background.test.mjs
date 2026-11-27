@@ -100,7 +100,7 @@ test('cloud image removal preserves unrelated preferences and is repeatable', ()
   runSql(db,deleteSql,{$user:'a',$now:now});
   runSql(db,deleteSql,{$user:'a',$now:now});
   assert.equal(background(db),undefined);
-  assert.deepEqual(preferences(db),{language:'en'});
+  assert.deepEqual(preferences(db),{backgroundImage:null,language:'en'});
   db.close();
 });
 

@@ -7,6 +7,13 @@
 
 import type { DesktopLayout, LayoutEnvelope } from '@/types/desktop'
 
+export interface BackgroundUploadResult {
+  reference: string
+  fileSize: number
+  contentType: string
+  updatedAt: string
+}
+
 // Desktop contracts are owned by `types/desktop.ts`; re-exported here so feature code has a
 // single import surface for both API payloads and local layout shapes.
 export type {

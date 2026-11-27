@@ -4,6 +4,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { detectLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
 import { isSearchMode, type SearchMode } from '../utils/search'
+import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
 
 /**
  * Feature-local view of user-visible preferences. Bookmark data and the settings window itself are
@@ -30,7 +31,7 @@ export type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
 export type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
 
 /**
- * Built-in identifiers and small HTTP(S) URLs can travel in the JSON preference document.
+ * Built-in identifiers, cloud references and small HTTP(S) URLs travel in the preference document.
  * Local photos and their scoped references stay in browser storage.
  */
 const MAX_REMOTE_WALLPAPER_LENGTH = 64 * 1024
@@ -38,7 +39,7 @@ const MAX_REMOTE_WALLPAPER_LENGTH = 64 * 1024
 function isRemoteSafeWallpaper(value: string): boolean {
   if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
   if (/^data:/i.test(value)) return false
-  return builtinWallpaperUrl(value) !== undefined || /^https?:\/\//i.test(value)
+  return builtinWallpaperUrl(value) !== undefined || isCloudWallpaper(value) || /^https?:\/\//i.test(value)
 }
 
 /** Options offered by the settings window; the original used the same five values plus "never". */
@@ -214,6 +215,9 @@ export const useSettingsStore = defineStore('settings', () => {
         backgroundImage.value = resolved
         changed = true
       }
+    } else if (remoteWallpaper === null && isCloudWallpaper(backgroundImage.value)) {
+      backgroundImage.value = DEFAULT_WALLPAPER
+      changed = true
     }
 
     const remoteIdle = preferences.lockIdleTimeout

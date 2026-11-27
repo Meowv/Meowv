@@ -179,3 +179,15 @@ it('recognizes prior asset paths and rewrites them as stable identifiers on save
   await settings.setLanguage('zh')
   expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1' })
 })
+
+it('syncs cloud references and returns to the default when the server clears a cloud image', async () => {
+  const { settings } = setupStorage()
+  const reference = 'cloud-wallpaper:' + 'a'.repeat(64)
+  const setter = vi.fn(async () => {})
+  settings.bindRemote(async () => ({ backgroundImage: null }), setter, () => true)
+  await settings.setBackgroundImage(reference)
+  await vi.waitFor(() => expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: reference }), expect.any(AbortSignal)))
+  await settings.readStorage(null)
+  await settings.pullRemote()
+  expect(settings.backgroundImage).toBe(BUILTIN_WALLPAPERS[0])
+})
