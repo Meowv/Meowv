@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     path: '/explore',
     name: 'explore',
     component: () => import('./ExplorePage.vue'),
-    meta: { title: '探索世界', shell: 'viewport' },
+    meta: { titleKey: 'nav.explore', shell: 'viewport' },
   },
 ]
 
@@ -30,7 +30,7 @@ export const exploreFeature: FeatureApp = {
     props: (t) => ({ t }),
   }],
   path: '/explore',
-  nav: { label: '探索世界', icon: '🌐', order: 20 },
+  nav: { labelKey: 'nav.explore', icon: '🌐', order: 20 },
   routes,
   capability: 'explore',
 }

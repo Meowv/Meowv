@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 
 /**
@@ -15,6 +15,8 @@ import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, typ
 
 const props = defineProps<{
   title: string
+  closeLabel: string
+  fullscreenLabel: string
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -33,10 +35,6 @@ const emit = defineEmits<{
   (event: 'toggle-fullscreen'): void
 }>()
 
-const interacting = ref(false)
-
-const HIDDEN_CLASS = 'studio-window-busy'
-
 const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: `${props.rect.y}px`,
@@ -45,52 +43,53 @@ const style = computed(() => ({
   zIndex: props.z,
 }))
 
-let drag: { startX: number; startY: number; origin: WindowRect } | null = null
-let resize: { handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
+let drag: { pointerId: number; startX: number; startY: number; origin: WindowRect } | null = null
+let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
 
 function beginDrag(event: PointerEvent): void {
-  if (props.fullscreen) return
-  if (event.button !== 0) return
+  if (props.fullscreen || props.resizable === false || drag || resize) return
+  if (event.button !== 0 || !event.isPrimary) return
   // Clicks on the traffic lights must not start a drag.
   if ((event.target as HTMLElement).closest('[data-no-drag]')) return
 
-  drag = { startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
-  interacting.value = true
+  drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
   document.body.classList.add('window-dragging')
   window.addEventListener('pointermove', onDragMove)
   window.addEventListener('pointerup', endDrag)
+  window.addEventListener('pointercancel', endDrag)
 }
 
 function onDragMove(event: PointerEvent): void {
-  if (!drag) return
+  if (drag?.pointerId !== event.pointerId) return
   emit(
     'move',
     moveWindowRect(drag.origin, { dx: event.clientX - drag.startX, dy: event.clientY - drag.startY }, props.viewport),
   )
 }
 
-function endDrag(): void {
+function endDrag(event?: PointerEvent): void {
+  if (event && event.pointerId !== drag?.pointerId) return
   drag = null
-  interacting.value = false
   document.body.classList.remove('window-dragging')
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', endDrag)
+  window.removeEventListener('pointercancel', endDrag)
 }
 
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
-  if (props.fullscreen || props.resizable === false) return
-  if (event.button !== 0) return
+  if (props.fullscreen || props.resizable === false || drag || resize) return
+  if (event.button !== 0 || !event.isPrimary) return
   event.stopPropagation()
 
-  resize = { handle, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
-  interacting.value = true
+  resize = { pointerId: event.pointerId, handle, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
   document.body.classList.add('window-resizing')
   window.addEventListener('pointermove', onResizeMove)
   window.addEventListener('pointerup', endResize)
+  window.addEventListener('pointercancel', endResize)
 }
 
 function onResizeMove(event: PointerEvent): void {
-  if (!resize) return
+  if (resize?.pointerId !== event.pointerId) return
   emit(
     'resize',
     resizeWindowRect(
@@ -102,12 +101,13 @@ function onResizeMove(event: PointerEvent): void {
   )
 }
 
-function endResize(): void {
+function endResize(event?: PointerEvent): void {
+  if (event && event.pointerId !== resize?.pointerId) return
   resize = null
-  interacting.value = false
   document.body.classList.remove('window-resizing')
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
+  window.removeEventListener('pointercancel', endResize)
 }
 
 const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
@@ -115,21 +115,29 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
   { handle: 's', class: 'bottom-0 left-3 right-3 h-1.5 cursor-ns-resize' },
   { handle: 'w', class: 'bottom-3 left-0 top-3 w-1.5 cursor-ew-resize' },
   { handle: 'e', class: 'bottom-3 right-0 top-3 w-1.5 cursor-ew-resize' },
-  { handle: 'nw', class: 'left-0 top-0 h-3 w-3 cursor-nwse-resize' },
-  { handle: 'ne', class: 'right-0 top-0 h-3 w-3 cursor-nesw-resize' },
-  { handle: 'sw', class: 'bottom-0 left-0 h-3 w-3 cursor-nesw-resize' },
-  { handle: 'se', class: 'bottom-0 right-0 h-3 w-3 cursor-nwse-resize' },
+  { handle: 'nw', class: 'left-1 top-1 h-5 w-5 cursor-nwse-resize' },
+  { handle: 'ne', class: 'right-1 top-1 h-5 w-5 cursor-nesw-resize' },
+  { handle: 'sw', class: 'bottom-1 left-1 h-5 w-5 cursor-nesw-resize' },
+  { handle: 'se', class: 'bottom-1 right-1 h-5 w-5 cursor-nwse-resize' },
 ]
 
+function onWindowBlur(): void {
+  endDrag()
+  endResize()
+}
+
 onMounted(() => {
-  document.body.classList.remove(HIDDEN_CLASS)
+  window.addEventListener('blur', onWindowBlur)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('pointermove', onDragMove)
   window.removeEventListener('pointerup', endDrag)
+  window.removeEventListener('pointercancel', endDrag)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
+  window.removeEventListener('pointercancel', endResize)
   document.body.classList.remove('window-dragging', 'window-resizing')
 })
 </script>
@@ -149,7 +157,8 @@ onBeforeUnmount(() => {
   >
     <!-- Header: drag handle + traffic lights -->
     <div
-      class="flex h-12 shrink-0 select-none items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+      class="flex h-12 shrink-0 touch-none select-none items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+      data-window-header
       :class="fullscreen ? '' : 'cursor-default'"
       @pointerdown="beginDrag"
     >
@@ -157,21 +166,20 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
-          :aria-label="'close'"
+          :aria-label="closeLabel"
+          data-window-close
           @click.stop="emit('close')"
         />
+        <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
         <button
-          type="button"
-          class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
-          :aria-label="'minimise'"
-          @click.stop="emit('toggle-fullscreen')"
-        />
-        <button
+          v-if="resizable !== false"
           type="button"
           class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
-          :aria-label="'fullscreen'"
+          :aria-label="fullscreenLabel"
+          data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"
         />
+        <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
       </div>
 
       <span class="pointer-events-none ml-4 flex-1 truncate text-[13px] font-medium text-white/70">{{ title }}</span>
@@ -186,7 +194,8 @@ onBeforeUnmount(() => {
       <span
         v-for="entry in HANDLES"
         :key="entry.handle"
-        class="absolute"
+        class="absolute touch-none"
+        :data-window-resize="entry.handle"
         :class="entry.class"
         @pointerdown="beginResize($event, entry.handle)"
       />

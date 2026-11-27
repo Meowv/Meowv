@@ -12,7 +12,7 @@ import { adminFeature } from '@/features/admin'
 
 /** Navigation metadata contributed by a feature; the shell is driven entirely by this. */
 export interface FeatureNav {
-  label: string
+  labelKey: string
   icon: string
   order?: number
   capability?: string

@@ -90,7 +90,7 @@ function confirm(): void {
         >
           <span class="text-[22px] leading-none">{{ definition.icon }}</span>
           <span class="w-full truncate text-center text-[11px] text-white/80">{{ t(definition.labelKey) }}</span>
-          <span class="text-[9px] text-white/25">{{ definition.sizes.join(' / ') }}</span>
+          <span class="text-[9px] text-white/25">{{ definition.sizes.map(size => t('widget.size.' + size)).join(' / ') }}</span>
         </button>
       </div>
 
@@ -105,7 +105,7 @@ function confirm(): void {
             :class="size === selectedSize ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-white/50 hover:bg-white/[0.12]'"
             @click="selectedSize = size"
           >
-            {{ size }}
+            {{ t('widget.size.' + size) }}
           </button>
         </div>
 

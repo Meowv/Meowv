@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import DesktopIcon from '../desktop/DesktopIcon.vue'
 
@@ -34,6 +34,26 @@ const emit = defineEmits<{
   (event: 'rename', title: string): void
 }>()
 
+const surface = ref<HTMLElement | null>(null)
+let trigger: HTMLElement | null = null
+
+onMounted(() => {
+  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  surface.value?.focus({ preventScroll: true })
+})
+onBeforeUnmount(() => {
+  if (surface.value?.contains(document.activeElement) && trigger?.isConnected) {
+    trigger.focus({ preventScroll: true })
+  }
+})
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+  event.preventDefault()
+  if (renaming.value) renaming.value = false
+  else emit('close')
+}
+
 const renaming = ref(false)
 const draftTitle = ref(props.folder.title)
 const titleInput = ref<HTMLInputElement | null>(null)
@@ -60,7 +80,10 @@ function commitRename(): void {
 <template>
   <div
     class="fixed inset-0 z-50 animate-fadeIn bg-black/40 p-4 backdrop-blur-lg sm:p-12"
+    ref="surface"
+    tabindex="-1"
     data-folder-dropout
+    @keydown="onKeydown"
     role="dialog"
     aria-modal="true"
     :aria-label="folder.title"
@@ -85,7 +108,7 @@ function commitRename(): void {
           />
           <h2
             v-else
-            class="cursor-text text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl"
+            class="cursor-text break-words text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl"
             :title="t('desktop.editItem')"
             @dblclick="startRename"
           >

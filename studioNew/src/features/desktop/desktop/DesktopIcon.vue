@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import { fallbackColor, folderPreviewNodes, initialOf, resolveIcon } from '../utils/icon'
 import { faviconKey, resolveFaviconUrl } from '../utils/faviconCache'
+import { desktopItemTitle } from '../utils/itemTitle'
+import { useSettingsStore } from '../stores/settings'
 
 /**
  * One desktop icon: tile, optional folder thumbnail, and label.
@@ -39,6 +41,8 @@ const emit = defineEmits<{
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
 }>()
 
+const settings = useSettingsStore()
+const label = computed(() => desktopItemTitle(props.item, settings.t))
 const imageFailed = ref(false)
 const cachedIconSrc = ref<string | null>(null)
 let objectUrl: string | null = null
@@ -113,8 +117,8 @@ function onContextMenu(event: MouseEvent): void {
     class="group flex w-[80px] cursor-pointer touch-none flex-col items-center border-0 bg-transparent p-0 text-center focus:outline-none"
     :data-item-id="item.id"
     :data-dragging="isDragging ? 'true' : undefined"
-    :aria-label="item.title"
-    :title="item.title"
+    :aria-label="label"
+    :title="label"
     @click="activate"
     @contextmenu="onContextMenu"
     @dragstart.prevent

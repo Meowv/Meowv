@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onMounted, ref } from 'vue'
+import { inject, onMounted, ref, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/components/AppErrorBoundary.vue'
@@ -27,17 +27,28 @@ async function checkHealth(): Promise<void> {
   }
 }
 
+watch(
+  () => [settings.language, route.fullPath],
+  () => {
+    document.documentElement.lang = settings.language === 'zh' ? 'zh-CN' : 'en'
+    const key = route.meta.titleKey
+    const title = typeof key === 'string' ? settings.t(key) : route.meta.title
+    document.title = title ? `${title} · Meowv Studio` : 'Meowv Studio'
+  },
+  { immediate: true },
+)
+
 onMounted(() => void checkHealth())
 </script>
 
 <template>
   <StudioShell>
     <p v-if="healthFailed" class="service-status" role="status">
-      暂时无法连接 Studio API。本地功能仍可使用。
-      <button type="button" :disabled="checkingHealth" @click="checkHealth">重试</button>
+      {{ settings.t('boot.unavailable') }}
+      <button type="button" :disabled="checkingHealth" @click="checkHealth">{{ settings.t('common.retry') }}</button>
     </p>
     <p v-if="boot?.storageError.value" class="service-status" role="status">
-      浏览器存储暂不可用，部分更改可能无法在刷新后恢复。
+      {{ settings.t('boot.storageWarning') }}
     </p>
     <p v-if="sync.status === 'error'" class="service-status" role="status">
       {{ settings.t('sync.error') }}
@@ -47,7 +58,7 @@ onMounted(() => void checkHealth())
       <AppErrorBoundary>
         <section v-if="routeLoading || (boot && !boot.scopeReady.value)" class="route-loading" aria-live="polite">
           <span aria-hidden="true"></span>
-          <p>正在准备页面…</p>
+          <p>{{ settings.t('boot.loadingPage') }}</p>
         </section>
         <RouterView v-else :key="boot?.scopeKey.value" />
       </AppErrorBoundary>

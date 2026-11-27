@@ -1,19 +1,22 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import { visibleNavigation } from '@/app/registry'
+import { useSettingsStore } from '@/features/desktop/stores/settings'
 
 /** Generic shell: navigation is derived from registry metadata, never from the current route. */
 const navigation = visibleNavigation()
+const { t } = useSettingsStore()
+const route = useRoute()
 </script>
 
 <template>
   <div class="shell">
-    <header class="shell__header">
+    <header v-if="route.meta.navigation !== false" class="shell__header">
       <RouterLink class="shell__brand" to="/">Meowv Studio</RouterLink>
-      <nav class="shell__nav" aria-label="主导航">
+      <nav class="shell__nav" :aria-label="t('nav.main')">
         <RouterLink v-for="feature in navigation" :key="feature.id" class="shell__link" :to="feature.path ?? '/'">
           <span class="shell__icon" aria-hidden="true">{{ feature.nav.icon }}</span>
-          <span>{{ feature.nav.label }}</span>
+          <span>{{ t(feature.nav.labelKey) }}</span>
         </RouterLink>
       </nav>
     </header>
@@ -26,8 +29,8 @@ const navigation = visibleNavigation()
 <style scoped>
 .shell {
   display: flex;
-  height: 100vh;
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
   flex-direction: column;
   overflow: hidden;
 }
@@ -35,9 +38,10 @@ const navigation = visibleNavigation()
 .shell__header {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
   border-bottom: 1px solid var(--border, #2a2f3a);
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1rem;
 }
 
 .shell__brand {

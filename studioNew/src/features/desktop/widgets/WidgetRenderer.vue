@@ -86,7 +86,7 @@ function asType(value: WidgetType | undefined): WidgetType {
     </template>
 
     <template v-else-if="item.widgetType === 'stickyNote'">
-      <button type="button" class="h-full w-full text-left" :aria-label="item.title" @click.stop="emit('open-detail', item)">
+      <button type="button" class="h-full w-full text-left" :aria-label="t('widget.stickyNote')" @click.stop="emit('open-detail', item)">
         <StickyNoteWidget :size="size" :config="config as never" :t="t" />
       </button>
     </template>

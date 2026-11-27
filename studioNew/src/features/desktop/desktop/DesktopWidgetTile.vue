@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import { WIDGET_SIZE_MAP } from '@/types/desktop'
+import { desktopItemTitle } from '../utils/itemTitle'
+import { useSettingsStore } from '../stores/settings'
 
 /**
  * Widget frame.
@@ -40,6 +42,8 @@ const SPAN_CLASS: Record<string, string> = {
   xlarge: 'col-span-4 row-span-4',
 }
 
+const settings = useSettingsStore()
+const label = computed(() => desktopItemTitle(props.item, settings.t))
 const size = computed(() => props.item.widgetSize ?? 'medium')
 const span = computed(() => SPAN_CLASS[size.value] ?? SPAN_CLASS.medium)
 const dimensions = computed(() => WIDGET_SIZE_MAP[size.value])
@@ -67,8 +71,8 @@ function onContextMenu(event: MouseEvent): void {
     :data-item-id="item.id"
     :data-widget="item.widgetType"
     :data-dragging="isDragging ? 'true' : undefined"
-    :aria-label="item.title"
-    :title="`${item.title} · ${dimensions.cols}×${dimensions.rows}`"
+    :aria-label="label"
+    :title="`${label} · ${dimensions.cols}×${dimensions.rows}`"
     @contextmenu="onContextMenu"
   >
     <slot />

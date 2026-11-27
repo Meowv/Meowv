@@ -70,7 +70,7 @@ async function submit(): Promise<void> {
             :disabled="state === 'submitting'"
             class="mt-1 w-full rounded-xl border border-white/20 bg-white/10 py-2.5 text-[13px] font-bold text-white hover:bg-white/20 disabled:opacity-50"
           >
-            {{ t('auth.resetAction') }}
+            {{ t('auth.resetPasswordAction') }}
           </button>
         </form>
       </template>

@@ -33,13 +33,13 @@ export const accountFeature: FeatureApp = {
       path: '/verify-email',
       name: 'verify-email',
       component: () => import('./pages/VerifyEmail.vue'),
-      meta: { title: '验证邮箱' },
+      meta: { titleKey: 'auth.verifyTitle' },
     },
     {
       path: '/reset-password',
       name: 'reset-password',
       component: () => import('./pages/ResetPassword.vue'),
-      meta: { title: '重置密码' },
+      meta: { titleKey: 'auth.resetTitle' },
     },
   ],
 }

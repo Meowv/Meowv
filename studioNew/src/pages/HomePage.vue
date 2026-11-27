@@ -1,20 +1,22 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import { visibleNavigation } from '@/app/registry'
+import { useSettingsStore } from '@/features/desktop/stores/settings'
 
 const navigation = visibleNavigation()
+const { t } = useSettingsStore()
 </script>
 
 <template>
   <section class="home">
     <h1>Meowv Studio</h1>
-    <p>纯 Web 工作台骨架已就绪。选择一个功能开始：</p>
+    <p>{{ t('page.chooseFeature') }}</p>
     <ul v-if="navigation.length" class="home__links">
       <li v-for="feature in navigation" :key="feature.id">
-        <RouterLink :to="feature.path ?? '/'">{{ feature.nav.label }}</RouterLink>
+        <RouterLink :to="feature.path ?? '/'">{{ t(feature.nav.labelKey) }}</RouterLink>
       </li>
     </ul>
-    <p v-else class="home__hint">功能应用尚未注册。</p>
+    <p v-else class="home__hint">{{ t('page.noFeatures') }}</p>
   </section>
 </template>
 
