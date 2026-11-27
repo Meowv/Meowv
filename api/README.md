@@ -213,6 +213,35 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 头像读取改为登录后访问：`GET /api/studio/user/avatar` 仅允许本人或管理员；前端不能直接用 `<img src>`，需用 Bearer `fetch` 后转 `blob:` URL。注册/验证/重置邮件由数据库 outbox 异步发送，指数退避重试；达到 `Modules:Studio:DispatcherMaxAttempts` 后放弃并删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点；默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
 
+### Studio 探索目录
+
+探索目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。
+
+| 请求 | 返回内容 |
+| --- | --- |
+| `GET /api/studio/preset-categories` | `{ categories: [{ id, name, icon, sort_order, site_count }] }` |
+| `GET /api/studio/preset-categories/{id}/sites` | `{ sites: [{ id, title, url, icon, description, sort_order }] }`，返回整类站点，前端分批展示并支持整类添加 |
+| `GET /api/studio/preset-sites/search?q=DeepSeek&limit=50` | `{ results: [...] }`，每个站点增加 `category_id`、`category_name`、`category_icon`，保留服务端相关性顺序 |
+| `GET /api/studio/favicon?url=https%3A%2F%2Fgithub.com&size=64` | 图片响应，失败返回 `404`，前端显示字母图标 |
+
+**站点日常更新**
+
+运行目录为内容根目录下的 `data/studio/preset-catalog.json`。内容根目录遵循本 README 的[根目录与配置](#根目录与配置)约定。首次访问探索接口时，服务从内置种子创建文件，已有文件会被保留。这个运行文件应和数据库一起备份，升级时保留。
+
+维护站点时按以下步骤操作。
+
+1. 备份当前运行目录文件，在同一目录的临时文件中编辑。保留顶层 `categories` 数组，每类含 `id`、`name`、`icon`、`sort_order`、`sites`，站点字段见上表。
+2. 保持分类 ID 为唯一 UUID，站点 ID 为全目录唯一字符串，站点网址使用 HTTP 或 HTTPS。修改标题、排序或描述时保留已有 ID。
+3. 校验 JSON 后，在同一文件系统中用重命名替换运行文件。服务收到目录请求时会按源码设定的间隔检查内容哈希，校验完整文件后切换快照。日常站点更新可单独完成，API 进程持续运行。
+4. 重新打开探索窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
+5. 遇到无效 JSON、重复 ID、无效网址或文件暂时不可读，运行中的服务保留上一份可用快照并记录告警。修正文件后，后续请求可再次加载。首次启动遇到无效文件时使用内置目录。需要恢复时将备份原子替换回运行文件。
+
+运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.Studio/Infrastructure/Catalog/preset-catalog.json)，包含原版迁移文件的 SHA-256 来源记录。默认目录直接维护该 JSON 文件。
+
+查询规则由 [`StudioCatalogService.cs`](src/Meowv.Api.Modules.Studio/Application/StudioCatalogService.cs) 管理，文件初始化、校验和重载由 [`StudioCatalogSource.cs`](src/Meowv.Api.Modules.Studio/Infrastructure/StudioCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
+
+图标代理沿用原版 Google S2、DuckDuckGo、Favicone 来源，具有共享请求、超时、大小和并发限制、成功及失败缓存。重定向限于这些来源的固定主机。站点直连、HTML 和 manifest 图标发现仍待补齐及验收。图标代理与目录文件分别维护。
+
 ## Chat 公共聊天室
 
 Chat 挂载在 `/api/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，不注册聊天 Hub 和写接口，也不创建 Chat 表。前端入口为 Studio 菜单 `/chat`，首页正文不展示 Chat。

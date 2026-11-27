@@ -120,7 +120,7 @@ export interface SyncConflict {
 }
 
 // ---------------------------------------------------------------------------
-// Adapt: legacy preset-site service (VITE_LEGACY_API_BASE)
+// Public Studio preset-site catalog
 // ---------------------------------------------------------------------------
 
 export interface PresetCategory {

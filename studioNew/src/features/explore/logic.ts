@@ -7,8 +7,8 @@ import type { DesktopItem } from '@/types/desktop'
 import type { ExploreSite, PresetCategory, PresetSite } from './types'
 
 /** The window renders a small first slice and grows it on scroll / button press. */
-export const INITIAL_RENDER_COUNT = 20
-export const RENDER_INCREMENT = 20
+export const INITIAL_RENDER_COUNT = 30
+export const RENDER_INCREMENT = 40
 export const SEARCH_LIMIT = 50
 export const SEARCH_DEBOUNCE_MS = 300
 export const SCROLL_LOAD_THRESHOLD_PX = 200
@@ -99,11 +99,6 @@ export function shouldLoadMore(
 /** Translation key used for a category name; falls back to the backend name when untranslated. */
 export function categoryLabelKey(name: string): string {
   return `explore.cat_${name.trim().toLowerCase()}`
-}
-
-/** Fully composed search path — `ApiClient.get` has no `params` option, so encode here. */
-export function buildSearchPath(query: string, limit = SEARCH_LIMIT): string {
-  return `/preset-sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`
 }
 
 /** True for the errors produced by an intentional request cancellation. */

@@ -4,6 +4,9 @@
         <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="Infrastructure/Catalog/preset-catalog.json"/>
+    </ItemGroup>
+    <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App"/>
         <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12"/>
     </ItemGroup>

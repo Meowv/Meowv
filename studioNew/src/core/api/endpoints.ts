@@ -14,12 +14,15 @@ import type {
   AuthCapabilities,
   AuthSession,
   AvatarUploadResult,
+  CategoriesResponse,
   HealthResponse,
   Preferences,
   PreferencesEnvelope,
   RegisterOutcome,
   RevokeSessionsResult,
   SessionInfo,
+  SearchResponse,
+  SitesResponse,
   SetRoleResult,
   UserProfile,
   VerifyEmailResult,
@@ -193,6 +196,32 @@ export const studioApi = {
           signal,
         })
       ).data
+    },
+  },
+
+  catalog: {
+    faviconBaseUrl(size = 64): string {
+      return `${getApiClient().base}/favicon?size=${size}`
+    },
+
+    async categories(signal?: AbortSignal): Promise<CategoriesResponse> {
+      return (await getApiClient().get<CategoriesResponse>('/preset-categories', {
+        anonymous: true, signal,
+      })).data
+    },
+
+    async sites(categoryId: string, signal?: AbortSignal): Promise<SitesResponse> {
+      return (await getApiClient().get<SitesResponse>(
+        `/preset-categories/${encodeURIComponent(categoryId)}/sites`,
+        { anonymous: true, signal },
+      )).data
+    },
+
+    async search(query: string, limit = 50, signal?: AbortSignal): Promise<SearchResponse> {
+      return (await getApiClient().get<SearchResponse>(
+        `/preset-sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`,
+        { anonymous: true, signal },
+      )).data
     },
   },
 
