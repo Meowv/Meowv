@@ -61,7 +61,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const defaultLanguage = detectLocale(typeof navigator === 'undefined' ? undefined : navigator.language)
   const language = ref<Locale>(defaultLanguage)
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
-  const lockIdleTimeout = ref<number>(300)
+  const lockIdleTimeout = ref<number>(0)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const searchMode = ref<SearchMode>('web')
   const hydrated = ref(false)
@@ -121,7 +121,7 @@ export const useSettingsStore = defineStore('settings', () => {
       : DEFAULT_WALLPAPER
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
-      : 300
+      : 0
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     searchMode.value = isSearchMode(persisted?.searchMode) ? persisted.searchMode : 'web'
     pendingRemote = persisted?.pendingRemote === true

@@ -336,8 +336,7 @@ function handleItemMenu(id: string): void {
 
   if (id === 'edit') {
     if (item.type === 'widget') {
-      if (item.widgetType === 'stickyNote') windowHost.value?.openWidgetDetail(item)
-      else windowHost.value?.openWidgetConfig(item)
+      windowHost.value?.openWidgetConfig(item)
       return
     }
     dialog.value = { mode: 'edit', item }
@@ -801,6 +800,7 @@ watch(openedFolder, (folder) => {
 
     <!-- Dock -->
     <DockBar
+      :add-label="t('desktop.add')"
       :favicon-base-url="faviconBaseUrl"
       :items="store.dock"
       :dragging-id="drag.draggingId.value"

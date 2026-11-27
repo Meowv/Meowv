@@ -9,11 +9,10 @@ export { routeLoading }
 declare module 'vue-router' {
   interface RouteMeta {
     shell?: 'viewport' | 'scroll'
+    titleKey?: string
+    navigation?: boolean
   }
 }
-
-/** Prefix used in document titles; a route may override it with `meta.title`. */
-const SITE_TITLE = 'Meowv Studio'
 
 /**
  * Routes are generated from the registry; no feature page is statically imported here. Feature
@@ -36,7 +35,7 @@ export function createAppRouter(): Router {
           path: '/',
           name: 'home',
           component: HomePage,
-          meta: { feature: 'home', title: '首页' },
+          meta: { feature: 'home', titleKey: 'nav.desktop' },
         },
         ...fromFeatures,
       ]
@@ -45,7 +44,7 @@ export function createAppRouter(): Router {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: NotFoundPage,
-    meta: { feature: 'not-found', title: '页面未找到' },
+    meta: { feature: 'not-found', titleKey: 'page.missing' },
   })
 
   const router = createRouter({
@@ -53,10 +52,8 @@ export function createAppRouter(): Router {
     routes,
   })
 
-  router.beforeEach((to) => {
+  router.beforeEach(() => {
     routeLoading.value = true
-    const title = typeof to.meta.title === 'string' ? to.meta.title : ''
-    document.title = title ? `${title} · ${SITE_TITLE}` : SITE_TITLE
     return true
   })
 

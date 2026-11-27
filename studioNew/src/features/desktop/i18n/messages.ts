@@ -1,13 +1,4 @@
-/**
- * Minimal, dependency-free i18n.
- *
- * The original carried 482 keys per language across 13 namespaces inside a single React
- * context. The mechanism here is the same shape (flat dotted keys per namespace) but without a
- * runtime library, because the requirement is a real translation layer, not a feature matrix.
- *
- * Phase 1 only registers the keys the skeleton actually renders. Later phases add namespaces
- * per feature; the parity check in `tests/unit/i18n.spec.ts` keeps zh/en from drifting.
- */
+/** Flat messages shared by the desktop, navigation, windows and account pages. */
 
 export type Locale = 'zh' | 'en'
 
@@ -17,6 +8,28 @@ export const LOCALES: readonly Locale[] = ['zh', 'en']
 export type MessageMap = Record<string, string>
 
 const zh: MessageMap = {
+  'widget.size.small': '小型',
+  'widget.size.medium': '中型',
+  'widget.size.large': '大型',
+  'widget.size.tall': '纵向',
+  'widget.size.xlarge': '超大',
+  'nav.main': '主导航',
+  'nav.desktop': '桌面',
+  'nav.explore': '探索世界',
+  'nav.settings': '设置',
+  'page.missing': '这个页面不存在，或者对应的功能未启用。',
+  'page.home': '返回首页',
+  'page.chooseFeature': '选择一个功能开始使用。',
+  'page.noFeatures': '暂时没有可用的功能。',
+  'boot.unavailable': '暂时无法连接服务器，本地功能仍可使用。',
+  'boot.storageWarning': '浏览器存储暂不可用，部分更改可能无法在刷新后恢复。',
+  'boot.loadingPage': '正在准备页面…',
+  'window.close': '关闭',
+  'window.fullscreen': '全屏',
+  'window.restore': '还原窗口',
+  'auth.verifyTitle': '验证邮箱',
+  'auth.resetPasswordAction': '重置密码',
+  'widget.config.invalidDate': '请选择有效日期和时间。',
   // --- common ---
   'common.appName': 'Meowv Studio',
   'common.loading': '加载中…',
@@ -209,7 +222,7 @@ const zh: MessageMap = {
   'settings.wallpaper.notImage': '请选择图片文件',
   'settings.wallpaper.tooLarge': '图片不能超过 5 MB',
   'settings.wallpaper.readFailed': '读取图片失败',
-  'settings.wallpaper.providersUnavailable': 'Wallhaven 与 COS 壁纸需要服务端密钥与代理接口，将在第三方 Provider 阶段接入；当前不显示不可用的按钮。',
+  'settings.wallpaper.providersUnavailable': '在线壁纸目录暂不可用，可以选择内置图片或本地图片。',
   'settings.general.lockIdle': '自动锁屏',
   'settings.general.never': '从不',
   'settings.general.minutes': '{count} 分钟',
@@ -406,6 +419,28 @@ const zh: MessageMap = {
 }
 
 const en: MessageMap = {
+  'widget.size.small': 'Small',
+  'widget.size.medium': 'Medium',
+  'widget.size.large': 'Large',
+  'widget.size.tall': 'Tall',
+  'widget.size.xlarge': 'Extra large',
+  'nav.main': 'Main navigation',
+  'nav.desktop': 'Desktop',
+  'nav.explore': 'Explore',
+  'nav.settings': 'Settings',
+  'page.missing': 'This page is unavailable or its feature is disabled.',
+  'page.home': 'Back to home',
+  'page.chooseFeature': 'Choose a feature to get started.',
+  'page.noFeatures': 'No features are currently available.',
+  'boot.unavailable': 'The server is unavailable. Local features are still available.',
+  'boot.storageWarning': 'Browser storage is unavailable. Some changes may be lost after a refresh.',
+  'boot.loadingPage': 'Preparing the page…',
+  'window.close': 'Close',
+  'window.fullscreen': 'Full screen',
+  'window.restore': 'Restore window',
+  'auth.verifyTitle': 'Verify email',
+  'auth.resetPasswordAction': 'Reset password',
+  'widget.config.invalidDate': 'Choose a valid date and time.',
   'common.appName': 'Meowv Studio',
   'common.loading': 'Loading…',
   'common.retry': 'Retry',
@@ -592,7 +627,7 @@ const en: MessageMap = {
   'settings.wallpaper.notImage': 'Please choose an image file',
   'settings.wallpaper.tooLarge': 'Image must be under 5 MB',
   'settings.wallpaper.readFailed': 'Could not read the image',
-  'settings.wallpaper.providersUnavailable': 'Wallhaven and COS wallpapers need server-side keys and a proxy endpoint, which arrive with the provider phase. No unusable buttons are shown.',
+  'settings.wallpaper.providersUnavailable': 'Online wallpapers are currently unavailable. Choose a built-in or local image.',
   'settings.general.lockIdle': 'Auto-lock after',
   'settings.general.never': 'Never',
   'settings.general.minutes': '{count} min',

@@ -18,6 +18,7 @@ import { computeDockLayout, type DockLayout } from '../engine/gridMetrics'
 const props = withDefaults(
   defineProps<{
     items: DesktopItem[]
+    addLabel: string
     draggingId?: string | null
     targetId?: string | null
     mergeTargetId?: string | null
@@ -122,7 +123,7 @@ function openAdd(event: MouseEvent): void {
         class="flex items-center justify-center rounded-[14px] border-2 border-dashed border-white/15 bg-white/[0.06] text-white/40 transition-all hover:scale-105 hover:border-white/30 hover:bg-white/10 hover:text-white/70"
         :style="layout.iconSize ? { width: `${layout.iconSize}px`, height: `${layout.iconSize}px` } : undefined"
         :class="layout.iconSize ? '' : 'h-[44px] w-[44px] md:h-[46px] md:w-[46px]'"
-        :aria-label="'Add'"
+        :aria-label="addLabel"
         @click="openAdd"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">

@@ -8,7 +8,8 @@ import { useDesktopStore } from '../stores/desktop'
 import WindowFrame from '../windows/WindowFrame.vue'
 import WidgetConfigPanel from '../widgets/WidgetConfigPanel.vue'
 import { widgetDetails } from '../registry/widgetDetails'
-import type { DesktopItem, WidgetConfig } from '@/types/desktop'
+import type { DesktopItem, WidgetConfig, WidgetSize } from '@/types/desktop'
+import { desktopItemTitle } from '../utils/itemTitle'
 
 /**
  * Window host.
@@ -82,7 +83,18 @@ function measure(): void {
 const renderedWindows = computed(() => windows.visible.map((instance) => ({
   instance,
   registration: featureWindow(instance.id),
+  title: titleForWindow(instance.id, instance.payloadId, instance.title),
 })))
+
+function titleForWindow(id: string, payloadId: string | undefined, fallback: string): string {
+  const entry = featureWindow(id)
+  if (entry) return t(typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey)
+  if (id === 'widget-detail' && detail.value) return t(detail.value.titleKey)
+  if (id === 'widget-config' && configItem.value) {
+    return `${desktopItemTitle(configItem.value, t)} · ${t('widget.config.title')}`
+  }
+  return fallback
+}
 
 function openFeatureWindow(id: string, payloadId?: string): boolean {
   const entry = featureWindow(id)
@@ -112,9 +124,9 @@ function openWidgetDetail(item: DesktopItem): void {
   }, item.id)
 }
 
-function saveWidgetConfig(itemId: string, config: WidgetConfig): void {
+function saveWidgetConfig(itemId: string, config: WidgetConfig, size: WidgetSize): void {
   desktop.saveSnapshot()
-  desktop.updateItem(itemId, { widgetConfig: config })
+  desktop.updateItem(itemId, { widgetConfig: config, widgetSize: size })
   closeWindow('widget-config')
 }
 
@@ -147,12 +159,15 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
 <template>
   <div ref="host" class="pointer-events-none fixed inset-0 z-[250]">
     <WindowFrame
-      v-for="{ instance, registration } in renderedWindows"
+      v-for="{ instance, registration, title } in renderedWindows"
       :key="instance.id"
-      :title="instance.title"
+      :title="title"
+      :close-label="t('window.close')"
+      :fullscreen-label="t(instance.fullscreen ? 'window.restore' : 'window.fullscreen')"
       :window-id="instance.id"
       :rect="instance.rect"
       :fullscreen="instance.fullscreen"
+      :resizable="!instance.placement.compact"
       :z="instance.z"
       :viewport="windows.viewport"
       @move="windows.setRect(instance.id, $event)"
@@ -173,9 +188,11 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
         :key="detailItem.id"
         :item="detailItem"
         :t="t"
+        @edit="openWidgetConfig(detailItem); closeWindow('widget-detail')"
       />
       <WidgetConfigPanel
         v-else-if="instance.id === 'widget-config' && configItem"
+        :key="configItem.id"
         :item="configItem"
         :t="t"
         @save="saveWidgetConfig"

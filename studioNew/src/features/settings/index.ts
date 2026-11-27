@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     path: '/settings',
     name: 'settings',
     component: () => import('./SettingsPage.vue'),
-    meta: { title: '设置', shell: 'viewport' },
+    meta: { titleKey: 'nav.settings', shell: 'viewport' },
   },
 ]
 
@@ -20,6 +20,6 @@ export const settingsFeature: FeatureApp = {
     placement: { initialRect: settingsWindowRect },
   }],
   path: '/settings',
-  nav: { label: '设置', icon: '⚙️', order: 30 },
+  nav: { labelKey: 'nav.settings', icon: '⚙️', order: 30 },
   routes,
 }

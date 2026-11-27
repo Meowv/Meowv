@@ -16,6 +16,7 @@ import {
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<{ t: (key: string, params?: Record<string, string | number>) => string }>()
+const emit = defineEmits<{ edit: [] }>()
 
 const MIN_YEAR = 1900
 const MAX_YEAR = 2100
@@ -109,6 +110,7 @@ function addCountdown(): void {
     <div class="calendar-panels grid gap-4">
       <section class="min-w-0">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" class="rounded-lg bg-white/10 px-2 py-1 text-xs" @click="emit('edit')">{{ t('desktop.editItem') }}</button>
           <button type="button" class="rounded-lg bg-white/10 px-2 py-1" :aria-label="t('widget.calendar.previous')" @click="moveMonth(-1)">‹</button>
           <input type="month" class="min-w-0 rounded-lg bg-white/10 px-2 py-1 text-sm" :aria-label="t('widget.calendar.chooseMonth')" :value="monthKey" :min="`${MIN_YEAR}-01`" :max="`${MAX_YEAR}-12`" @change="changeMonth" />
           <button type="button" class="rounded-lg bg-white/10 px-2 py-1" :aria-label="t('widget.calendar.next')" @click="moveMonth(1)">›</button>

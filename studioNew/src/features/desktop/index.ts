@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'desktop',
     component: () => import('./DesktopShell.vue'),
-    meta: { shell: 'viewport' },
+    meta: { titleKey: 'nav.desktop', shell: 'viewport', navigation: false },
   },
 ]
 
@@ -31,7 +31,7 @@ export const desktopFeature: FeatureApp = {
     props: (t) => ({ t }),
   }],
   path: '/',
-  nav: { label: 'Desktop', icon: '🏠', order: 0 },
+  nav: { labelKey: 'nav.desktop', icon: '🏠', order: 0 },
   routes,
 }
 
