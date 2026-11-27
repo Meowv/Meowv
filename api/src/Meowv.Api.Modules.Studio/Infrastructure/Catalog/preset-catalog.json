@@ -1,26 +1,4 @@
 {
-  "sources": [
-    {
-      "file": "007_create_preset_sites.sql",
-      "sha256": "5d3e79de2b8398e803b5293aaebbf828b62b26bfb9e3c17be0a3b5a4d3567e9c"
-    },
-    {
-      "file": "008_import_web_yaml_sites.sql",
-      "sha256": "b59f3a558f262057e3b0e62317991f0fb1eac67dc6e494e711fe3abd49f393a8"
-    },
-    {
-      "file": "011_mass_import_sites.sql",
-      "sha256": "764ad386e9b67499972f6a98d062f9d33e7db5e2db5f18c9be7b50555c65760f"
-    },
-    {
-      "file": "013_merge_duplicate_categories.sql",
-      "sha256": "ccffc2f9927bfe947c5edce03b3dbd378ffa89b7ab126ee4b4fb9386244ffb7a"
-    },
-    {
-      "file": "015_fix_top10_rankings.sql",
-      "sha256": "10879a5eab1e96660bf878ef67d90b0327d1c81df08581266e62735f410e6f1b"
-    }
-  ],
   "categories": [
     {
       "id": "a0000000-0000-0000-0000-000000000001",
