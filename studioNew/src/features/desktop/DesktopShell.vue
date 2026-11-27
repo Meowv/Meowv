@@ -10,6 +10,7 @@ import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
 import { getDesktopGridMetrics, getGridColumns } from './engine/gridMetrics'
 import { useDesktopDrag } from './composables/useDesktopDrag'
+import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import DesktopIcon from './desktop/DesktopIcon.vue'
 import DesktopWidgetTile from './desktop/DesktopWidgetTile.vue'
@@ -96,7 +97,7 @@ interface ContextState {
 
 const context = ref<ContextState | null>(null)
 const openedFolderId = ref<string | null>(null)
-const openedFolder = computed(() => (openedFolderId.value ? store.layout.pages.flat().find((i) => i.id === openedFolderId.value) ?? null : null))
+const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
 
 type DialogState =
   | { mode: 'add-link' | 'add-folder'; pageIndex: number }
@@ -146,45 +147,48 @@ const drag = useDesktopDrag({
   root: rootRef,
   lookupType: (id) => store.flatItems.find((item) => item.id === id)?.type ?? null,
   lookupItem: (id) => store.flatItems.find((item) => item.id === id) ?? null,
-  isFolderOpen: () => openedFolder.value !== null,
   onCommit: (subject, target) => {
-    // One snapshot per structural transaction, capped at 10 by the store.
-    store.saveSnapshot()
+    const previous = store.layout
+    const folder = openedFolder.value
 
     switch (target.kind) {
       case 'reorder':
-        if (target.targetId) store.reorder(subject.id, target.targetId)
-        break
-      case 'into-folder':
-        if (target.targetId) store.moveToFolder(subject.id, target.targetId)
-        break
-      case 'merge-folder':
-        if (target.targetId) store.mergeToNewFolder(subject.id, target.targetId)
-        break
-      case 'to-page':
-        if (target.pageIndex !== undefined) store.moveToPage(subject.id, target.pageIndex)
-        break
-      case 'folder-out':
-      case 'none': {
-        const folder = openedFolder.value
-        const inFolder = folder?.children?.some((child) => child.id === subject.id) ?? false
-        if (folder && inFolder) {
-          store.moveOutOfFolder(subject.id, folder.id, store.currentPage)
-          const remaining = folder.children?.filter((child) => child.id !== subject.id) ?? []
-          // The store collapses a folder with ≤1 child, so the overlay must close with it.
-          if (remaining.length <= 1) openedFolderId.value = null
+        if (subject.container === 'folder' && folder) {
+          store.reorderInsideFolder(folder.id, subject.id, target.targetId)
+        } else {
+          store.reorder(subject.id, target.targetId)
         }
         break
+      case 'into-folder':
+        store.moveToFolder(subject.id, target.targetId)
+        break
+      case 'merge-folder':
+        store.mergeToNewFolder(subject.id, target.targetId)
+        break
+      case 'to-dock':
+        if (!store.moveToDock(subject.id)) showToast(t('desktop.dockFull', { max: DESKTOP_LIMITS.maxDockItems }))
+        break
+      case 'to-page': {
+        if (subject.container === 'page' && target.pageIndex === store.currentPage) break
+        store.moveToPage(subject.id, target.pageIndex)
+        const destination = store.layout.pages.findIndex(page => page.some(item => item.id === subject.id))
+        if (destination >= 0 && store.layout !== previous) goToPage(destination)
+        break
       }
+      case 'folder-out':
+        if (folder) store.moveOutOfFolder(subject.id, folder.id, store.currentPage)
+        break
     }
 
+    if (store.layout === previous) return
+    store.saveSnapshot(previous)
     void nextTick(() => {
       requestAnimationFrame(() => drag.playFlip())
     })
   },
 })
 
-function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: 'page' | 'dock'): void {
+function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
   drag.onPointerDown(event, item, container)
 }
 
@@ -297,13 +301,14 @@ const BLANK_MENU = computed<MenuEntry[]>(() => {
 })
 
 function onItemContext(payload: { item: DesktopItem; x: number; y: number }, inDock = false): void {
+  if (drag.isDragging.value) return
   blankMenu.value = null
   context.value = { ...payload, inDock }
 }
 
 function onBlankContext(event: MouseEvent, pageIndex: number): void {
   // Only the blank page surface opens this menu; a right-click on a tile is handled by the tile.
-  if ((event.target as HTMLElement).closest('[data-item-id]')) return
+  if (drag.isDragging.value || (event.target as HTMLElement).closest('[data-item-id]')) return
   context.value = null
   blankMenu.value = { x: event.clientX, y: event.clientY, pageIndex }
 }
@@ -471,19 +476,18 @@ const SWIPE_DISTANCE_RATIO = 0.2
 const SWIPE_VELOCITY = 0.3
 const EDGE_DAMPING = 0.3
 
-let swipe: { startX: number; startY: number; startTime: number; currentX: number; horizontal: boolean | null } | null = null
+let swipe: { pointerId: number; startX: number; startY: number; startTime: number; currentX: number; horizontal: boolean | null } | null = null
 
 function onPagesPointerDown(event: PointerEvent): void {
-  if (drag.isDragging.value) return
-  if (event.pointerType === 'mouse' && event.button !== 0) return
+  if (drag.isDragging.value || swipe || !event.isPrimary || event.button !== 0) return
   if ((event.target as HTMLElement).closest('[data-item-id], [data-dock], button, input')) return
 
-  swipe = { startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
+  swipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
   trackAnimated.value = false
 }
 
 function onPagesPointerMove(event: PointerEvent): void {
-  if (!swipe || drag.isDragging.value) return
+  if (swipe?.pointerId !== event.pointerId || drag.isDragging.value) return
 
   const dx = event.clientX - swipe.startX
   const dy = event.clientY - swipe.startY
@@ -491,6 +495,7 @@ function onPagesPointerMove(event: PointerEvent): void {
   if (swipe.horizontal === null) {
     if (Math.abs(dx) > SWIPE_DIRECTION_LOCK_PX || Math.abs(dy) > SWIPE_DIRECTION_LOCK_PX) {
       swipe.horizontal = Math.abs(dx) > Math.abs(dy)
+      if (swipe.horizontal) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
     }
     if (swipe.horizontal !== true) return
   }
@@ -506,8 +511,14 @@ function onPagesPointerMove(event: PointerEvent): void {
   trackOffset.value = -store.currentPage * pageWidth.value + delta
 }
 
-function onPagesPointerUp(): void {
-  if (!swipe) return
+function onPagesPointerCancel(event: PointerEvent): void {
+  if (swipe?.pointerId !== event.pointerId) return
+  swipe = null
+  applyPageOffset(true)
+}
+
+function onPagesPointerUp(event: PointerEvent): void {
+  if (swipe?.pointerId !== event.pointerId) return
   const state = swipe
   swipe = null
 
@@ -552,16 +563,10 @@ watch(
   () => applyPageOffset(true),
 )
 
-// Close the folder overlay if the folder disappeared (e.g. undo).
-watch(
-  () => store.layout.pages,
-  () => {
-    if (openedFolderId.value && !store.flatItems.some((item) => item.id === openedFolderId.value)) {
-      openedFolderId.value = null
-    }
-  },
-  { deep: false },
-)
+// A folder may exist on the Dock or inside another folder.
+watch(openedFolder, (folder) => {
+  if (!folder) openedFolderId.value = null
+})
 </script>
 
 <template>
@@ -665,11 +670,12 @@ watch(
 
     <!-- Pages -->
     <div
-      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 overflow-hidden pb-28 pt-36 md:pb-32 md:pt-56"
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-28 pt-36 md:pb-32 md:pt-56"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
-      @pointercancel="onPagesPointerUp"
+      @pointercancel="onPagesPointerCancel"
+      @lostpointercapture.self="onPagesPointerCancel"
     >
       <div class="desktop-pages-track flex h-full" :style="trackStyle">
         <section
@@ -778,17 +784,19 @@ watch(
       edge in this build (measured: dock top 954px, dots 953px), so they were invisible. The offset
       here matches where the dots actually appear in the Phase 0 baseline screenshot (≈886px).
     -->
-    <div class="absolute inset-x-0 bottom-[186px] z-20 flex items-center justify-center gap-2 md:bottom-[190px]">
+    <div class="pointer-events-none absolute inset-x-0 bottom-[186px] z-20 flex items-center justify-center gap-2 md:bottom-[190px]">
       <button
         v-for="(_page, index) in store.visiblePages"
         :key="index"
         type="button"
-        class="h-2 w-2 rounded-full transition-all duration-300"
-        :class="index === store.currentPage ? 'scale-125 bg-white' : 'bg-white/30 hover:bg-white/50'"
+        class="pointer-events-auto flex h-6 w-7 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
         :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
         :aria-current="index === store.currentPage"
-        @click="goToPage(index)"
-      />
+        :data-page-target="index"
+        @click="!drag.consumeClickSuppression() && goToPage(index)"
+      >
+        <span class="pointer-events-none h-2 w-2 rounded-full transition-all duration-300" :class="index === store.currentPage ? 'scale-125 bg-white' : 'bg-white/35'" />
+      </button>
     </div>
 
     <!-- Dock -->
@@ -833,10 +841,10 @@ watch(
       :target-id="drag.targetId.value"
       :merge-target-id="drag.mergeTargetId.value"
       :t="t"
-      @close="openedFolderId = null"
+      @close="!drag.consumeClickSuppression() && (openedFolderId = null)"
       @activate="activate"
       @context="onItemContext($event)"
-      @pointerdown="onItemPointerDown($event.event, $event.item, 'page')"
+      @pointerdown="onItemPointerDown($event.event, $event.item, 'folder')"
       @rename="openedFolder && store.updateItem(openedFolder.id, { title: $event })"
     />
 

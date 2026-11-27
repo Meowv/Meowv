@@ -3,55 +3,49 @@ import type { DesktopItem, DesktopItemType } from '@/types/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
+  DOCK_DROP_ID,
   FOLDER_DROP_OUT_ID,
+  FOLDER_OVERLAP_THRESHOLD,
   PAGE_DROP_PREFIX,
   nearestCandidates,
   overlapRatio,
   type Rect,
 } from '../engine/collisionEngine'
-import { DragEngine, type DragPhase, type DragSubject } from '../engine/dragEngine'
+import { DragEngine, type DragCancelReason, type DragPhase, type DragSubject } from '../engine/dragEngine'
 import { FlipManager, toFlipRect } from '../engine/flipAnimation'
 
-/**
- * Wires the three engines to the DOM.
- *
- * Division of responsibility, which is the point of the split:
- *   • `DragEngine` decides *whether* a gesture is a drag (8px / 500ms thresholds) and owns the
- *     transaction lifecycle.
- *   • `CollisionEngine` decides *what* is under the pointer (distance gate, debounce, special zones).
- *   • `FlipManager` animates the reflow after the store commits.
- *
- * This composable only does DOM plumbing: rect collection, pointer listeners, and click
- * suppression. It never mutates the layout — the shell's `onCommit` does that exactly once.
- */
-
-export type CommitTargetKind = 'reorder' | 'into-folder' | 'merge-folder' | 'to-page' | 'folder-out' | 'none'
-
-export interface CommitTarget {
-  kind: CommitTargetKind
-  targetId: string | null
-  pageIndex?: number
-}
+export type CommitTarget =
+  | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
+  | { kind: 'to-page'; pageIndex: number }
+  | { kind: 'to-dock' | 'folder-out' | 'none' }
 
 export interface UseDesktopDragOptions {
-  /** Desktop root; all candidate rects are collected inside it. */
   root: Ref<HTMLElement | null>
   lookupType: (id: string) => DesktopItemType | null
   lookupItem: (id: string) => DesktopItem | null
   onCommit: (subject: DragSubject, target: CommitTarget) => void
-  onCancel?: (reason: string) => void
-  /**
-   * True while a folder overlay is open, so the drop-out zone is available and drops outside the
-   * folder mean "move out" rather than "reorder on the page".
-   */
-  isFolderOpen?: () => boolean
 }
 
 export function useDesktopDrag(options: UseDesktopDragOptions) {
+  const phase = ref<DragPhase>('idle')
+  const draggingId = ref<string | null>(null)
+  const targetId = ref<string | null>(null)
+  const mergeTargetId = ref<string | null>(null)
+  const pointer = ref({ x: 0, y: 0 })
+  const grabOffset = ref({ x: 0, y: 0 })
+  const grabSize = ref({ width: 0, height: 0 })
+  const collision = new CollisionEngine()
+  const flip = new FlipManager()
+
+  let pointerId: number | null = null
+  let suppressClick = false
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined
+  let targetArea: Element | null = null
+
   const engine = new DragEngine({
-    onPhaseChange: (phase) => {
-      phaseRef.value = phase
-      if (phase === 'idle') {
+    onPhaseChange: (next) => {
+      phase.value = next
+      if (next === 'idle') {
         draggingId.value = null
         targetId.value = null
         mergeTargetId.value = null
@@ -59,50 +53,21 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     },
     onStart: (subject) => {
       draggingId.value = subject.id
-      // Snapshot every non-dragged tile *before* anything moves, so FLIP has a valid First state.
       snapshotForFlip(subject.id)
     },
-    onTargetChange: (id) => {
-      targetId.value = id
-    },
-    onMergeArm: (folderId) => {
-      mergeTargetId.value = folderId
-    },
+    onTargetChange: (id) => { targetId.value = id },
+    onMergeArm: (id) => { mergeTargetId.value = id },
     onCommit: (id) => {
       const subject = engine.activeSubject
       if (!subject) return
-      const resolved = resolveTarget(subject, id, mergeTargetId.value)
-      justDragged = true
-      options.onCommit(subject, resolved)
+      suppressClick = true
+      options.onCommit(subject, resolveTarget(id, engine.mergeTarget))
     },
-    onCancel: (reason) => {
-      // A cancelled drag must not leave half-applied FLIP transforms behind.
-      flip.clear()
-      options.onCancel?.(reason)
-    },
+    onCancel: () => flip.clear(),
   })
 
-  const collision = new CollisionEngine()
-  const flip = new FlipManager()
-
-  const phaseRef = ref<DragPhase>('idle')
-  const draggingId = ref<string | null>(null)
-  const targetId = ref<string | null>(null)
-  const mergeTargetId = ref<string | null>(null)
-
-  /** Pointer position in viewport coordinates, for the drag preview. */
-  const pointer = ref({ x: 0, y: 0 })
-  /** Offset of the grab point inside the tile, so the preview does not jump on activation. */
-  const grabOffset = ref({ x: 0, y: 0 })
-  const grabSize = ref({ width: 0, height: 0 })
-  const activeRect = ref<Rect | null>(null)
-
-  /** Set on commit so the following `click` is swallowed instead of opening the item. */
-  let justDragged = false
-
-  const draggingItem = computed(() => (draggingId.value ? options.lookupItem(draggingId.value) : null))
-  const isDragging = computed(() => phaseRef.value === 'dragging' || phaseRef.value === 'targeting')
-
+  const draggingItem = computed(() => draggingId.value ? options.lookupItem(draggingId.value) : null)
+  const isDragging = computed(() => phase.value === 'dragging' || phase.value === 'targeting')
   const previewStyle = computed(() => ({
     left: `${pointer.value.x - grabOffset.value.x}px`,
     top: `${pointer.value.y - grabOffset.value.y}px`,
@@ -111,219 +76,180 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }))
 
   function snapshotForFlip(excludeId: string): void {
-    const root = options.root.value
-    if (!root) return
-
-    const entries: Array<[string, ReturnType<typeof toFlipRect>]> = []
-    root.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      const id = element.dataset.itemId
-      if (!id) return
-      entries.push([id, toFlipRect(element.getBoundingClientRect())])
+    const entries: Array<[string, Rect]> = []
+    options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+      if (element.dataset.itemId) entries.push([element.dataset.itemId, toFlipRect(element.getBoundingClientRect())])
     })
-
     flip.snapshot(entries, new Set([excludeId]))
   }
 
-  /** Measures every droppable inside the desktop and resolves the nearest ones. */
-  function collectCandidates(): Array<{ id: string; rect: Rect }> {
-    const root = options.root.value
-    if (!root) return []
-
-    const targets: Array<{ id: string; rect: Rect }> = []
-
-    root.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      const id = element.dataset.itemId
-      if (!id || id === draggingId.value) return
-      targets.push({ id, rect: toFlipRect(element.getBoundingClientRect()) })
-    })
-
-    root.querySelectorAll<HTMLElement>('[data-page-drop]').forEach((element) => {
-      const index = element.dataset.pageDrop
-      if (index === undefined) return
-      targets.push({ id: `${PAGE_DROP_PREFIX}${index}`, rect: toFlipRect(element.getBoundingClientRect()) })
-    })
-
-    // Only present while a folder overlay is open.
-    const dropOut = root.querySelector<HTMLElement>('[data-folder-dropout]')
-    if (dropOut) {
-      targets.push({ id: FOLDER_DROP_OUT_ID, rect: toFlipRect(dropOut.getBoundingClientRect()) })
+  function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
+    if (!id) return { kind: 'none' }
+    if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
+    if (id === DOCK_DROP_ID) return { kind: 'to-dock' }
+    if (id.startsWith(PAGE_DROP_PREFIX)) {
+      return { kind: 'to-page', pageIndex: Number(id.slice(PAGE_DROP_PREFIX.length)) }
     }
-
-    return targets
+    if (mergeId === id) {
+      const type = options.lookupType(id)
+      if (type === 'folder') return { kind: 'into-folder', targetId: id }
+      if (type === 'link') return { kind: 'merge-folder', targetId: id }
+    }
+    return { kind: 'reorder', targetId: id }
   }
 
-  function resolveTarget(subject: DragSubject, rawId: string | null, mergeId: string | null): CommitTarget {
-    if (!rawId) return { kind: 'none', targetId: null }
-
-    if (rawId.startsWith(PAGE_DROP_PREFIX)) {
-      const pageIndex = Number.parseInt(rawId.slice(PAGE_DROP_PREFIX.length), 10)
-      return { kind: 'to-page', targetId: rawId, pageIndex: Number.isFinite(pageIndex) ? pageIndex : 0 }
-    }
-
-    if (rawId === FOLDER_DROP_OUT_ID) {
-      return { kind: 'folder-out', targetId: rawId }
-    }
-
-    const targetType = options.lookupType(rawId)
-
-    if (mergeId === rawId) {
-      if (targetType === 'folder') return { kind: 'into-folder', targetId: rawId }
-      if (targetType === 'link') return { kind: 'merge-folder', targetId: rawId }
-    }
-
-    // Dropping onto a folder without the long hover is a reorder, exactly as in the original.
-    void subject
-    return { kind: 'reorder', targetId: rawId }
-  }
-
-  function onPointerDown(event: PointerEvent, item: DesktopItem, container: 'page' | 'dock'): void {
-    if (event.button !== 0) return
-    if (phaseRef.value !== 'idle') return
-
-    // Resolve the actual tile rather than `currentTarget`: pointerdown often lands on a wrapper or
-    // a child <img>, and using the wrapper's rect would offset the preview by the label height.
-    const target = event.target as HTMLElement | null
-    const element = target?.closest<HTMLElement>('[data-item-id]') ?? (event.currentTarget as HTMLElement | null)
-    const rect = element?.getBoundingClientRect()
-
-    pointer.value = { x: event.clientX, y: event.clientY }
-    grabSize.value = rect ? { width: rect.width, height: rect.height } : { width: 60, height: 60 }
-    grabOffset.value = rect
-      ? { x: event.clientX - rect.left, y: event.clientY - rect.top }
-      : { x: 30, y: 30 }
-    activeRect.value = rect ? toFlipRect(rect) : null
-
+  function setZone(id: string | null): void {
     collision.reset()
+    targetArea = null
+    engine.setCandidate(id, null, false)
+  }
+
+  function updateTarget(event: PointerEvent): void {
+    const subject = engine.activeSubject
+    const root = options.root.value
+    if (!subject || !root) return
+    pointer.value = { x: event.clientX, y: event.clientY }
+
+    const hit = document.elementFromPoint(event.clientX, event.clientY)
+    const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
+    const dock = hit?.closest('[data-dock]')
+    const page = hit?.closest<HTMLElement>('[data-page-drop]')
+    const folder = hit?.closest('[data-folder-panel]')
+
+    if (subject.container === 'folder' && !folder) {
+      setZone(FOLDER_DROP_OUT_ID)
+      return
+    }
+    if (pageTarget && root.contains(pageTarget)) {
+      setZone(PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget)
+      return
+    }
+
+    const area = subject.container === 'folder' ? folder : dock ?? page
+    if (!area || !root.contains(area)) {
+      setZone(null)
+      return
+    }
+    if (targetArea !== area) {
+      collision.reset()
+      targetArea = area
+    }
+
+    const fallback = dock ? DOCK_DROP_ID : page && subject.container === 'dock'
+      ? PAGE_DROP_PREFIX + page.dataset.pageDrop
+      : null
+    const rect: Rect = {
+      left: event.clientX - grabOffset.value.x,
+      top: event.clientY - grabOffset.value.y,
+      width: grabSize.value.width,
+      height: grabSize.value.height,
+    }
+    const targets = [...area.querySelectorAll<HTMLElement>('[data-item-id]')]
+      .filter((element) => element.dataset.itemId && element.dataset.itemId !== subject.id)
+      .map((element) => ({ id: element.dataset.itemId!, rect: toFlipRect(element.getBoundingClientRect()) }))
+    const candidates = nearestCandidates(rect, targets)
+      .filter((candidate) => candidate.distance <= Math.max(rect.width, rect.height) * COLLISION_DISTANCE_COEFFICIENT)
+    const top = collision.resolve(candidates, {
+      activeRect: rect,
+      draggedType: subject.type,
+      lookupType: options.lookupType,
+      now: performance.now(),
+    })[0]
+    const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
+    engine.setCandidate(
+      top?.id ?? fallback,
+      top ? options.lookupType(top.id) : null,
+      !folder && !dock && covers >= FOLDER_OVERLAP_THRESHOLD,
+    )
+  }
+
+  function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
+    if (event.button !== 0 || !event.isPrimary || pointerId !== null) return
+    pointerId = event.pointerId
+    suppressClick = false
+    if (releaseTimer !== undefined) clearTimeout(releaseTimer)
+
+    const element = (event.target as Element | null)?.closest('[data-item-id]')
+    const rect = element?.getBoundingClientRect()
+    pointer.value = { x: event.clientX, y: event.clientY }
+    grabSize.value = { width: rect?.width ?? 60, height: rect?.height ?? 60 }
+    grabOffset.value = rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 30, y: 30 }
+    collision.reset()
+    targetArea = null
     engine.begin(
       { id: item.id, type: item.type, container },
       { x: event.clientX, y: event.clientY, time: performance.now() },
       event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse',
     )
-
-    attachWindowListeners()
+    window.addEventListener('pointermove', handleMove, { passive: false })
+    window.addEventListener('pointerup', handleUp)
+    window.addEventListener('pointercancel', handleCancel)
+    window.addEventListener('keydown', handleKeydown, true)
+    window.addEventListener('blur', handleBlur)
   }
 
   function handleMove(event: PointerEvent): void {
-    const dragged = engine.move({ x: event.clientX, y: event.clientY, time: performance.now() })
-    if (!dragged) return
-
+    if (event.pointerId !== pointerId) return
+    if (!engine.move({ x: event.clientX, y: event.clientY, time: performance.now() })) return
     event.preventDefault()
-
-    pointer.value = { x: event.clientX, y: event.clientY }
-
-    // The preview rect is the grab size following the pointer; collisions are measured against it
-    // rather than the element's original rect, which is what makes the 1.5× distance gate behave.
-    const rect: Rect = {
-      left: pointer.value.x - grabOffset.value.x,
-      top: pointer.value.y - grabOffset.value.y,
-      width: grabSize.value.width,
-      height: grabSize.value.height,
-    }
-    activeRect.value = rect
-
-    const candidates = nearestCandidates(rect, collectCandidates())
-    const resolved = collision.resolve(candidates, {
-      activeRect: rect,
-      draggedType: engine.activeSubject?.type ?? null,
-      lookupType: options.lookupType,
-      now: performance.now(),
-    })
-
-    const top = resolved[0]
-    engine.setCandidate(top ? top.id : null, top ? options.lookupType(top.id) : null)
+    updateTarget(event)
   }
 
-  function handleUp(): void {
-    detachWindowListeners()
-    const wasDragging = isDragging.value
+  function endPointer(): void {
+    pointerId = null
+    window.removeEventListener('pointermove', handleMove)
+    window.removeEventListener('pointerup', handleUp)
+    window.removeEventListener('pointercancel', handleCancel)
+    window.removeEventListener('keydown', handleKeydown, true)
+    window.removeEventListener('blur', handleBlur)
+    if (suppressClick) releaseTimer = setTimeout(() => { suppressClick = false }, 0)
+  }
+
+  function handleUp(event: PointerEvent): void {
+    if (event.pointerId !== pointerId) return
+    if (engine.isDragging) updateTarget(event)
     engine.end()
-    if (wasDragging) {
-      // Let the click event fire first, then clear the suppression flag.
-      setTimeout(() => {
-        justDragged = false
-      }, 0)
-    } else {
-      justDragged = false
-    }
+    endPointer()
   }
 
-  function handleCancelEvent(): void {
-    detachWindowListeners()
-    engine.cancel('pointer-cancel')
+  function cancel(reason: DragCancelReason): void {
+    suppressClick ||= engine.isDragging
+    engine.cancel(reason)
+  }
+
+  function handleCancel(event: PointerEvent): void {
+    if (event.pointerId !== pointerId) return
+    cancel('pointer-cancel')
+    endPointer()
+  }
+
+  function handleBlur(): void {
+    cancel('blur')
+    endPointer()
   }
 
   function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && phaseRef.value !== 'idle') {
-      detachWindowListeners()
-      engine.cancel('escape')
-      justDragged = true
-      setTimeout(() => {
-        justDragged = false
-      }, 0)
-    }
+    if (event.key !== 'Escape' || phase.value === 'idle' || event.isComposing) return
+    event.preventDefault()
+    cancel('escape')
   }
 
-  let attached = false
-
-  function attachWindowListeners(): void {
-    if (attached) return
-    attached = true
-    window.addEventListener('pointermove', handleMove, { passive: false })
-    window.addEventListener('pointerup', handleUp)
-    window.addEventListener('pointercancel', handleCancelEvent)
-    window.addEventListener('keydown', handleKeydown)
-    window.addEventListener('blur', handleCancelEvent)
-  }
-
-  function detachWindowListeners(): void {
-    if (!attached) return
-    attached = false
-    window.removeEventListener('pointermove', handleMove)
-    window.removeEventListener('pointerup', handleUp)
-    window.removeEventListener('pointercancel', handleCancelEvent)
-    window.removeEventListener('keydown', handleKeydown)
-    window.removeEventListener('blur', handleCancelEvent)
-  }
-
-  /** Plays FLIP after the store has re-rendered. Call from the commit handler via `nextTick`. */
   function playFlip(): void {
     flip.play((id) => options.root.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`) ?? null)
   }
 
-  /** True when a click should be ignored because it is the tail of a drag. */
   function consumeClickSuppression(): boolean {
-    if (!justDragged) return false
-    justDragged = false
+    if (!suppressClick) return false
+    suppressClick = false
     return true
   }
 
-  /** Folder-merge detection for the open-folder overlay, using area overlap rather than distance. */
-  function folderOverlap(targetRect: Rect | null): number {
-    return activeRect.value ? overlapRatio(activeRect.value, targetRect) : 0
-  }
-
   onBeforeUnmount(() => {
-    detachWindowListeners()
-    engine.cancel('unmount')
+    cancel('unmount')
+    endPointer()
+    if (releaseTimer !== undefined) clearTimeout(releaseTimer)
     flip.clear()
   })
 
-  return {
-    // state
-    phase: phaseRef,
-    isDragging,
-    draggingId,
-    draggingItem,
-    targetId,
-    mergeTargetId,
-    previewStyle,
-    activeRect,
-    // handlers
-    onPointerDown,
-    playFlip,
-    consumeClickSuppression,
-    folderOverlap,
-    // tuning constants surfaced for tests and for the docs
-    collisionDistanceCoefficient: COLLISION_DISTANCE_COEFFICIENT,
-  }
+  return { isDragging, draggingId, draggingItem, targetId, mergeTargetId, previewStyle, onPointerDown, playFlip, consumeClickSuppression }
 }

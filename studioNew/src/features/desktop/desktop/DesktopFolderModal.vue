@@ -55,10 +55,6 @@ function commitRename(): void {
   if (next !== '' && next !== props.folder.title) emit('rename', next)
 }
 
-function onScrimClick(event: MouseEvent): void {
-  // Only the scrim itself closes the folder; clicks that bubble from the panel must not.
-  if (event.target === event.currentTarget) emit('close')
-}
 </script>
 
 <template>
@@ -68,11 +64,12 @@ function onScrimClick(event: MouseEvent): void {
     role="dialog"
     aria-modal="true"
     :aria-label="folder.title"
-    @click="onScrimClick"
+    @click.self="emit('close')"
   >
-    <div class="flex h-full w-full items-center justify-center">
+    <div class="flex h-full w-full items-center justify-center" @click.self="emit('close')">
       <div
         class="animate-scaleIn flex max-h-[75vh] w-full max-w-[960px] flex-col rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl"
+        data-folder-panel
         @click.stop
       >
         <div class="flex items-center gap-3 px-6 pt-6 sm:px-10 sm:pt-8">
@@ -113,10 +110,9 @@ function onScrimClick(event: MouseEvent): void {
             class="mx-auto grid max-w-[900px] justify-items-center gap-x-6 gap-y-6"
             style="grid-template-columns: repeat(auto-fit, 90px)"
           >
-            <button
+            <div
               v-for="child in children"
               :key="child.id"
-              type="button"
               class="border-0 bg-transparent p-0 focus:outline-none"
               @pointerdown="emit('pointerdown', { event: $event, item: child })"
             >
@@ -129,7 +125,7 @@ function onScrimClick(event: MouseEvent): void {
                 @activate="emit('activate', $event)"
                 @context="emit('context', $event)"
               />
-            </button>
+            </div>
           </div>
 
           <p v-else class="py-10 text-center text-[13px] text-white/40">{{ t('desktop.folderEmpty') }}</p>

@@ -61,7 +61,7 @@ function onContextMenu(event: MouseEvent): void {
 
 <template>
   <div
-    class="relative isolate cursor-default overflow-hidden rounded-[20px] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,box-shadow] duration-200"
+    class="relative isolate cursor-default touch-none overflow-hidden rounded-[20px] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,box-shadow] duration-200"
     :class="[span, isDropTarget ? 'ring-2 ring-white/60' : '', isDragging ? 'opacity-30' : '']"
     :style="{ backgroundColor: `rgba(0, 0, 0, ${backgroundAlpha})` }"
     :data-item-id="item.id"

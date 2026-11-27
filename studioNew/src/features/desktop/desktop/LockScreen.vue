@@ -24,12 +24,15 @@ const emit = defineEmits<{
   (event: 'unlock'): void
 }>()
 
+const surface = ref<HTMLElement | null>(null)
 const now = ref(new Date())
 const dragOffset = ref(0)
 const leaving = ref(false)
 
 let tick: ReturnType<typeof setInterval> | null = null
-let startY: number | null = null
+let exitFallback: ReturnType<typeof setTimeout> | undefined
+let gesture: { pointerId: number; startY: number } | null = null
+let trigger: HTMLElement | null = null
 
 const SWIPE_THRESHOLD = 40
 
@@ -51,30 +54,47 @@ const dateText = computed(() => {
 function unlock(): void {
   if (leaving.value) return
   leaving.value = true
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    emit('unlock')
+  } else {
+    // Keep the overlay mounted until its exit animation finishes.
+    exitFallback = setTimeout(() => emit('unlock'), 600)
+  }
+}
+
+function onAnimationEnd(event: AnimationEvent): void {
+  if (!leaving.value || !event.animationName.startsWith('studio-lock-out')) return
+  clearTimeout(exitFallback)
   emit('unlock')
 }
 
 function onPointerDown(event: PointerEvent): void {
-  startY = event.clientY
+  if (!event.isPrimary || event.button !== 0 || gesture) return
+  gesture = { pointerId: event.pointerId, startY: event.clientY }
   dragOffset.value = 0
+  surface.value?.setPointerCapture(event.pointerId)
 }
 
 function onPointerMove(event: PointerEvent): void {
-  if (startY === null) return
-  const delta = event.clientY - startY
-  // Only upward movement follows the finger; downward is clamped so the screen does not detach.
-  dragOffset.value = Math.min(0, delta)
+  if (gesture?.pointerId !== event.pointerId) return
+  dragOffset.value = Math.min(0, event.clientY - gesture.startY)
 }
 
-function onPointerUp(): void {
-  if (startY === null) return
-  const travelled = Math.abs(dragOffset.value)
-  startY = null
+function onPointerCancel(event: PointerEvent): void {
+  if (gesture?.pointerId !== event.pointerId) return
+  gesture = null
   dragOffset.value = 0
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (gesture?.pointerId !== event.pointerId) return
+  const travelled = gesture.startY - event.clientY
+  onPointerCancel(event)
   if (travelled >= SWIPE_THRESHOLD) unlock()
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || event.isComposing) return
   if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
     event.preventDefault()
     unlock()
@@ -82,21 +102,25 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
+  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  surface.value?.focus({ preventScroll: true })
   tick = setInterval(() => {
     now.value = new Date()
   }, 1000)
-  window.addEventListener('keydown', onKeydown)
 })
 
 onBeforeUnmount(() => {
   if (tick !== null) clearInterval(tick)
-  window.removeEventListener('keydown', onKeydown)
+  clearTimeout(exitFallback)
+  if (leaving.value && trigger?.isConnected) trigger.focus({ preventScroll: true })
 })
 </script>
 
 <template>
   <div
-    class="fixed inset-0 z-[500] select-none overflow-hidden"
+    ref="surface"
+    data-lock-screen
+    class="fixed inset-0 z-[500] touch-none select-none overflow-hidden focus:outline-none"
     :class="leaving ? 'studio-lock-leaving' : 'studio-lock-entering'"
     :style="{ transform: dragOffset ? `translateY(${dragOffset}px)` : undefined }"
     role="button"
@@ -106,7 +130,10 @@ onBeforeUnmount(() => {
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
-    @pointercancel="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @lostpointercapture.self="onPointerCancel"
+    @keydown="onKeydown"
+    @animationend.self="onAnimationEnd"
   >
     <div
       class="absolute inset-0 bg-cover bg-center"
@@ -191,6 +218,13 @@ onBeforeUnmount(() => {
   }
   50% {
     transform: translateY(-8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-lock-entering,
+  .studio-lock-leaving,
+  .studio-lock-chevron {
+    animation: none;
   }
 }
 </style>
