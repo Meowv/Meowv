@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref } from 'vue'
 import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/desktop/stores/settings'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
 import { DEFAULTS } from './defaults'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { canDisplayWallpaper } from './wallpaper'
+import { BOOT_RESULT_KEY } from '@/app/keys'
+import LocalWallpaperFolder from './LocalWallpaperFolder.vue'
 
 const settings = useSettingsStore()
 const desktop = useDesktopStore()
+const boot = inject(BOOT_RESULT_KEY)
+const folderStorageKey = computed(() => boot?.scopeStorage.value?.keyOf('wallpaper-folder') ?? null)
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
 
@@ -88,10 +92,14 @@ async function onLocalFile(event: Event): Promise<void> {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (savingWallpaper.value || !file) return
+  if (file) await applyLocalFile(file)
+}
+
+async function applyLocalFile(file: File): Promise<void> {
+  if (savingWallpaper.value) return
   const signal = startWallpaperChoice()
 
-  if (!file.type.startsWith('image/')) {
+  if (!file.type.startsWith('image/') && !(file.type === '' && /\.(jpe?g|png|webp|gif|bmp|svg|avif)$/i.test(file.name))) {
     wallpaperError.value = t('settings.wallpaper.notImage')
     return
   }
@@ -244,6 +252,10 @@ function resetDesktop(): void {
             class="block w-full text-[11px] text-white/50 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-[11px] file:text-white/80"
             @change="onLocalFile"
           />
+        </div>
+
+        <div>
+          <LocalWallpaperFolder :storage-key="folderStorageKey" :disabled="savingWallpaper" @select="applyLocalFile" />
         </div>
 
         <div>
