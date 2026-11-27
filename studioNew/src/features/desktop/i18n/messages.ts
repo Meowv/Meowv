@@ -48,7 +48,8 @@ const zh: MessageMap = {
 
   // --- desktop shell ---
   'desktop.searchPlaceholder': '搜索或输入网址…',
-  'desktop.searchMode.web': '网页搜索',
+  'desktop.searchMode.web': 'Google 搜索',
+  'desktop.searchMode.bing': 'Bing 搜索',
   'desktop.searchMode.bookmarks': '书签',
   'desktop.searchMode.history': '历史记录',
   'desktop.searchMode.desktop': '桌面项目',
@@ -116,6 +117,8 @@ const zh: MessageMap = {
   'widget.clock': '时钟',
   'widget.clock.timezone': '时区',
   'widget.clock.tzLocal': '本地时间',
+  'widget.clock.searchZone': '搜索城市或时区',
+  'widget.clock.noZone': '没有匹配时区',
   'widget.clock.tzShanghai': '上海',
   'widget.clock.tzTokyo': '东京',
   'widget.clock.tzLondon': '伦敦',
@@ -423,7 +426,8 @@ const en: MessageMap = {
   'storage.unavailable': 'Local storage is unavailable; changes will not be saved',
 
   'desktop.searchPlaceholder': 'Search or enter a URL…',
-  'desktop.searchMode.web': 'Web',
+  'desktop.searchMode.web': 'Google Search',
+  'desktop.searchMode.bing': 'Bing Search',
   'desktop.searchMode.bookmarks': 'Bookmarks',
   'desktop.searchMode.history': 'History',
   'desktop.searchMode.desktop': 'Desktop',
@@ -490,6 +494,8 @@ const en: MessageMap = {
   'widget.clock': 'Clock',
   'widget.clock.timezone': 'Time zone',
   'widget.clock.tzLocal': 'Local time',
+  'widget.clock.searchZone': 'Search city or time zone',
+  'widget.clock.noZone': 'No matching time zones',
   'widget.clock.tzShanghai': 'Shanghai',
   'widget.clock.tzTokyo': 'Tokyo',
   'widget.clock.tzLondon': 'London',

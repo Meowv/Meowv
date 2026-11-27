@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ClockWidgetConfig } from '@/types/desktop'
+import { supportedTimeZone, timeZoneLabel } from '../utils/timezones'
 
 /**
  * Clock.
@@ -16,7 +17,7 @@ import type { ClockWidgetConfig } from '@/types/desktop'
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
   config?: ClockWidgetConfig
-  t: (key: string, params?: Record<string, string | number>) => string
+  language: string
 }>()
 
 const now = ref(new Date())
@@ -32,18 +33,24 @@ onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer)
 })
 
-const timeZone = computed(() => props.config?.timezone || undefined)
+const timeZone = computed(() => supportedTimeZone(props.config?.timezone))
+const chinese = computed(() => props.language.startsWith('zh'))
+const clockFormatter = computed(() => new Intl.DateTimeFormat('en-GB', {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: timeZone.value,
+}))
+const dateFormatter = computed(() => new Intl.DateTimeFormat(chinese.value ? 'zh-CN' : 'en-US', {
+  month: 'long',
+  day: 'numeric',
+  weekday: 'short',
+  timeZone: timeZone.value,
+}))
 
-/** Wall-clock parts in the configured zone. */
 const parts = computed(() => {
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-    ...(timeZone.value ? { timeZone: timeZone.value } : {}),
-  })
-  const [hour = '0', minute = '0', second = '0'] = formatter.format(now.value).split(':')
+  const [hour = '0', minute = '0', second = '0'] = clockFormatter.value.format(now.value).split(':')
   return { hour: Number(hour), minute: Number(minute), second: Number(second) }
 })
 
@@ -54,21 +61,8 @@ const digital = computed(() => {
 
 const secondsText = computed(() => String(parts.value.second).padStart(2, '0'))
 
-const dateText = computed(() => {
-  const locale = props.t('common.appName') === 'Meowv Studio' ? undefined : undefined
-  void locale
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-    ...(timeZone.value ? { timeZone: timeZone.value } : {}),
-  }).format(now.value)
-})
-
-const tzLabel = computed(() => {
-  if (!timeZone.value) return ''
-  return timeZone.value.split('/').pop()?.replace(/_/g, ' ') ?? timeZone.value
-})
+const dateText = computed(() => dateFormatter.value.format(now.value))
+const tzLabel = computed(() => timeZone.value ? timeZoneLabel(timeZone.value, chinese.value) : '')
 
 /** Hand angles: 30° per hour, 6° per minute/second. */
 const hourAngle = computed(() => ((parts.value.hour % 12) + parts.value.minute / 60) * 30)

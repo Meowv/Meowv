@@ -664,7 +664,7 @@ watch(
     </div>
 
     <!-- Search -->
-    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" />
+    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal" />
 
     <!-- Pages -->
     <div

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import type { DesktopItem, WidgetConfig, WidgetType } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
+import TimeZonePicker from './TimeZonePicker.vue'
 import { createDefaultConfig, getWidgetDefinition, type ConfigField } from '../registry/widgetRegistry'
 
 /**
@@ -146,6 +147,14 @@ function save(): void {
           class="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white focus:border-white/50 focus:outline-none"
           :value="String(draft[field.key] ?? '').slice(0, 16)"
           @input="update(field.key, new Date(($event.target as HTMLInputElement).value).toISOString())"
+        />
+
+        <TimeZonePicker
+          v-else-if="field.kind === 'timezone'"
+          :field-id="`field-${field.key}`"
+          :model-value="String(draft[field.key] ?? '')"
+          :t="t"
+          @update:model-value="update(field.key, $event)"
         />
 
         <!-- select -->

@@ -70,7 +70,7 @@ function asType(value: WidgetType | undefined): WidgetType {
 <template>
   <div class="h-full w-full" :data-widget-body="item.widgetType">
     <template v-if="item.widgetType === 'clock'">
-      <ClockWidget :size="size" :config="config as never" :t="t" />
+      <ClockWidget :size="size" :config="config as never" :language="language" />
     </template>
 
     <template v-else-if="item.widgetType === 'calendar'">
