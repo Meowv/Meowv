@@ -213,6 +213,16 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 头像读取改为登录后访问：`GET /api/studio/user/avatar` 仅允许本人或管理员；前端不能直接用 `<img src>`，需用 Bearer `fetch` 后转 `blob:` URL。注册/验证/重置邮件由数据库 outbox 异步发送，指数退避重试；达到 `Modules:Studio:DispatcherMaxAttempts` 后放弃并删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点；默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
 
+### Studio 云壁纸
+
+登录用户通过 `POST /api/studio/user/background` 主动上传图片，使用 multipart 字段 `file`。上限为 5 MiB，服务端按文件内容识别 PNG、JPEG、WebP 或 GIF。成功返回 `{reference,fileSize,contentType,updatedAt}`，其中 `reference` 为 `cloud-wallpaper:<SHA256>`。
+
+每个账号保留一张云壁纸。图片二进制和 `backgroundImage` 偏好在同一 SQLite 事务内保存，其他偏好字段保留。相同图片重复上传使用相同内容版本。`GET /api/studio/user/background?revision=<SHA256>` 使用 Bearer 读取本人图片，版本不匹配返回 404，响应使用 `private, no-store`。`DELETE /api/studio/user/background` 删除本人云壁纸，并清除仍指向云壁纸的背景偏好。删除账号时图片随外键级联清理。
+
+表 `studio_backgrounds` 由模块启动时的独立 `studio-backgrounds` schema（version 1）创建，已有账号 schema 继续使用 version 1。原数据库升级时追加这张表，保留已有账号、布局和偏好。该能力复用当前 SQLite 和账号授权。
+
+`node --test api/tests/studio-background.test.mjs` 使用 SQLite 执行源码中的 SQL，检查原数据保留、事务回滚、重复上传、账号隔离与级联删除。控制器编译和 HTTP 运行验收单独记录。
+
 ### Studio 探索目录
 
 探索目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。
