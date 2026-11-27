@@ -236,7 +236,7 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 4. 重新打开探索窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
 5. 遇到无效 JSON、重复 ID、无效网址或文件暂时不可读，运行中的服务保留上一份可用快照并记录告警。修正文件后，后续请求可再次加载。首次启动遇到无效文件时使用内置目录。需要恢复时将备份原子替换回运行文件。
 
-运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.Studio/Infrastructure/Catalog/preset-catalog.json)，包含原版迁移文件的 SHA-256 来源记录。默认目录直接维护该 JSON 文件。
+运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.Studio/Infrastructure/Catalog/preset-catalog.json)，顶层包含 `categories` 数组。默认目录直接维护该 JSON 文件。
 
 查询规则由 [`StudioCatalogService.cs`](src/Meowv.Api.Modules.Studio/Application/StudioCatalogService.cs) 管理，文件初始化、校验和重载由 [`StudioCatalogSource.cs`](src/Meowv.Api.Modules.Studio/Infrastructure/StudioCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
 
