@@ -240,7 +240,7 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 查询规则由 [`StudioCatalogService.cs`](src/Meowv.Api.Modules.Studio/Application/StudioCatalogService.cs) 管理，文件初始化、校验和重载由 [`StudioCatalogSource.cs`](src/Meowv.Api.Modules.Studio/Infrastructure/StudioCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
 
-图标代理沿用原版 Google S2、DuckDuckGo、Favicone 来源，具有共享请求、超时、大小和并发限制、成功及失败缓存。重定向限于这些来源的固定主机。站点直连、HTML 和 manifest 图标发现仍待补齐及验收。图标代理与目录文件分别维护。
+图标代理依次查询 Google S2、DuckDuckGo、Favicone，再尝试站点的 `/favicon.ico`、页面图标链接和 web app manifest。图标需通过格式与尺寸检查。仅找到小图标时会短期缓存，以便后续再次查找。站点发现使用 HTTPS，每次连接只尝试 DNS 解析中通过公网地址检查的 IP，并限制重定向次数、读取大小及耗时。图标代理与目录文件分别维护。
 
 ## Chat 公共聊天室
 

@@ -11,7 +11,7 @@ namespace Meowv.Api.Modules.Studio.Api.Controllers;
 public sealed class StudioFaviconController(StudioFaviconService icons) : StudioControllerBase
 {
     [HttpGet("/api/studio/favicon")]
-    [EndpointSummary("读取站点图标。公开图标源失败时返回 404，客户端显示字母回退。")]
+    [EndpointSummary("读取公开站点图标，支持站点图标发现。查找失败时返回 404。")]
     public async Task<IResult> Get([FromQuery] string? url, [FromQuery] int size = 64, CancellationToken cancellationToken = default)
     {
         var host = StudioFaviconService.NormalizeHost(url);
@@ -26,7 +26,9 @@ public sealed class StudioFaviconController(StudioFaviconService icons) : Studio
             return Results.NotFound();
         }
 
-        Response.Headers.CacheControl = "public, max-age=86400";
+        Response.Headers.CacheControl = icon.Size >= Math.Min(size, 32)
+            ? "public, max-age=86400"
+            : "public, max-age=300";
         return Results.File(icon.Bytes, icon.ContentType);
     }
 }

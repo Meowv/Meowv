@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
@@ -7,6 +8,7 @@ namespace Meowv.Api.Modules.Studio.Infrastructure;
 public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposable
 {
     public const string ClientName = "studio-favicon";
+    public const string DiscoveryClientName = "studio-favicon-discovery";
     private const int MaxBytes = 512 * 1024;
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 16 * 1024 * 1024 });
     private readonly SemaphoreSlim slots = new(10);
@@ -41,7 +43,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
     private async Task<StudioFavicon?> FetchAndCacheAsync(string key, string host, int size)
     {
         // A caller may close its window while other callers still need the icon.
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
         var entered = false;
         try
         {
@@ -49,31 +51,20 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
             entered = true;
             if (cache.TryGetValue(key, out StudioFavicon? cached)) return cached;
 
-            using var client = clients.CreateClient(ClientName);
-            var domain = Uri.EscapeDataString(host);
-            var sources = new[]
+            var icon = await FindIconAsync(host, size, timeout.Token);
+            if (icon is null) CacheFailure(key);
+            else cache.Set(key, icon, new MemoryCacheEntryOptions
             {
-                $"https://s2.googleusercontent.com/s2/favicons?domain_url=https://{domain}&sz={size}",
-                $"https://icons.duckduckgo.com/ip3/{domain}.ico",
-                $"https://favicone.com/{domain}?s={size}"
-            };
-            foreach (var source in sources)
-            {
-                var icon = await FetchAsync(client, source, timeout.Token);
-                if (icon is null) continue;
-                cache.Set(key, icon, new MemoryCacheEntryOptions
-                {
-                    AbsoluteExpirationRelativeToNow = TimeSpan.FromDays(1),
-                    Size = icon.Bytes.Length
-                });
-                return icon;
-            }
-            CacheFailure(key);
-            return null;
+                AbsoluteExpirationRelativeToNow = icon.Size >= Math.Min(size, 32)
+                    ? TimeSpan.FromDays(1)
+                    : TimeSpan.FromMinutes(5),
+                Size = icon.Bytes.Length
+            });
+            return icon;
         }
         catch (OperationCanceledException)
         {
-            CacheFailure(key);
+            // A queued request can time out before a lookup starts. Let the next request retry.
             return null;
         }
         finally
@@ -83,59 +74,114 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
         }
     }
 
-    private static async Task<StudioFavicon?> FetchAsync(HttpClient client, string source, CancellationToken cancellationToken)
+    private async Task<StudioFavicon?> FindIconAsync(string host, int size, CancellationToken cancellationToken)
     {
+        using var providers = clients.CreateClient(ClientName);
+        using var discovery = clients.CreateClient(DiscoveryClientName);
+        var domain = Uri.EscapeDataString(host);
+        Uri[] providerUrls =
+        [
+            new($"https://s2.googleusercontent.com/s2/favicons?domain_url=https://{domain}&sz={size}"),
+            new($"https://icons.duckduckgo.com/ip3/{domain}.ico"),
+            new($"https://favicone.com/{domain}?s={size}")
+        ];
+        var minimumSize = Math.Min(size, 32);
+        var homepage = new UriBuilder(Uri.UriSchemeHttps, host).Uri;
+        StudioFavicon? best = null;
+
+        foreach (var url in providerUrls)
+            if (Consider(await FetchIconAsync(providers, url, AllowedSource, cancellationToken))) return best;
+
+        if (Consider(await FetchIconAsync(discovery, new Uri(homepage, "/favicon.ico"),
+                StudioFaviconNetwork.Allows, cancellationToken))) return best;
+
+        var page = await DownloadAsync(discovery, homepage, StudioFaviconNetwork.Allows,
+            StudioFaviconDiscovery.MaxDocumentBytes, allowPrefix: true, "text/html", cancellationToken);
+        if (page is null) return best;
+
+        (Uri[] Icons, Uri? Manifest) links;
         try
         {
-            using var response = await SendAsync(client, new Uri(source), cancellationToken);
-            if (response is null) return null;
-            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxBytes) return null;
-            var mediaType = response.Content.Headers.ContentType?.MediaType;
-            if (mediaType is not ("image/png" or "image/jpeg" or "image/gif" or "image/webp" or "image/x-icon" or "image/vnd.microsoft.icon")) return null;
+            links = StudioFaviconDiscovery.ReadPage(page.Value.Bytes, page.Value.Uri);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return best;
+        }
+        foreach (var url in links.Icons)
+            if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken))) return best;
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var buffer = new MemoryStream();
-            var chunk = new byte[8192];
-            int length;
-            while ((length = await stream.ReadAsync(chunk, cancellationToken)) > 0)
-            {
-                if (buffer.Length + length > MaxBytes) return null;
-                buffer.Write(chunk, 0, length);
-            }
-            return buffer.Length > 0 ? new StudioFavicon(buffer.ToArray(), mediaType) : null;
-        }
-        catch (HttpRequestException)
+        if (links.Manifest is not null)
         {
-            return null;
+            var manifest = await DownloadAsync(discovery, links.Manifest, StudioFaviconNetwork.Allows,
+                StudioFaviconDiscovery.MaxDocumentBytes, allowPrefix: false, "application/manifest+json, application/json", cancellationToken);
+            if (manifest is not null)
+                foreach (var url in StudioFaviconDiscovery.ReadManifest(manifest.Value.Bytes, manifest.Value.Uri))
+                    if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken))) break;
         }
-        catch (IOException)
+        return best;
+
+        bool Consider(StudioFavicon? icon)
         {
-            return null;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return null;
+            if (icon is not null && (best is null || icon.Size > best.Size)) best = icon;
+            return best is not null && best.Size >= minimumSize;
         }
     }
 
-    private static async Task<HttpResponseMessage?> SendAsync(HttpClient client, Uri source, CancellationToken cancellationToken)
+    private static async Task<StudioFavicon?> FetchIconAsync(HttpClient client, Uri source, Func<Uri, bool> allows,
+        CancellationToken cancellationToken)
     {
-        for (var redirects = 0; redirects <= 4; redirects++)
+        var response = await DownloadAsync(client, source, allows, MaxBytes, allowPrefix: false, "image/*", cancellationToken);
+        return response is { } downloaded ? StudioFaviconImage.Read(downloaded.Bytes) : null;
+    }
+
+    private static async Task<(Uri Uri, byte[] Bytes)?> DownloadAsync(HttpClient client, Uri source, Func<Uri, bool> allows,
+        int limit, bool allowPrefix, string accept, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested) return null;
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        attempt.CancelAfter(TimeSpan.FromSeconds(2));
+
+        try
         {
-            var response = await client.GetAsync(source, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
-            var location = response.Headers.Location;
-            response.Dispose();
-            if (location is null || !Uri.TryCreate(source, location, out var target) || !AllowedSource(target)) return null;
-            source = target;
+            for (var redirects = 0; redirects <= 4 && allows(source); redirects++)
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, source);
+                request.Headers.Accept.ParseAdd(accept);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, attempt.Token);
+                if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+                {
+                    if (response.Headers.Location is not { } location || !Uri.TryCreate(source, location, out var target))
+                        return null;
+                    source = target;
+                    continue;
+                }
+                if (!response.IsSuccessStatusCode || (!allowPrefix && response.Content.Headers.ContentLength > limit))
+                    return null;
+
+                await using var stream = await response.Content.ReadAsStreamAsync(attempt.Token);
+                using var buffer = new MemoryStream();
+                var chunk = new byte[8192];
+                while (buffer.Length < limit)
+                {
+                    var length = await stream.ReadAsync(chunk.AsMemory(0, (int)Math.Min(chunk.Length, limit - buffer.Length)), attempt.Token);
+                    if (length == 0) return (source, buffer.ToArray());
+                    buffer.Write(chunk, 0, length);
+                }
+                if (!allowPrefix && await stream.ReadAsync(chunk.AsMemory(0, 1), attempt.Token) != 0) return null;
+                return (source, buffer.ToArray());
+            }
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException)
+        {
+            return null;
         }
         return null;
     }
 
     private static bool AllowedSource(Uri source)
     {
-        // Redirects are confined to the original public icon providers. User
-        // supplied domains are parameters only and are never contacted here.
+        // Keep provider requests on their fixed hosts, including after redirects.
         return source.Scheme == Uri.UriSchemeHttps && source.IsDefaultPort &&
             string.IsNullOrEmpty(source.UserInfo) && source.IdnHost is
                 ("s2.googleusercontent.com" or "www.google.com" or "t0.gstatic.com" or "t1.gstatic.com" or
