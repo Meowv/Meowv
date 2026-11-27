@@ -4,6 +4,70 @@ import { studioApi } from './endpoints'
 
 afterEach(() => setApiClient(null))
 
+it('uploads and downloads background images with the current bearer token', async () => {
+  const image = new Blob(['image'], { type: 'image/png' })
+  const fetchImpl = vi.fn<typeof fetch>(async (_url, options) =>
+    options?.method === 'GET'
+      ? new Response('image', { headers: { 'Content-Type': 'image/png' } })
+      : Response.json({ reference: 'cloud-wallpaper:' + 'a'.repeat(64) }),
+  )
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session-a', fetchImpl }))
+  await studioApi.user.uploadBackground(image)
+  const downloaded = await studioApi.user.background('a'.repeat(64))
+  await studioApi.user.deleteBackground()
+  expect(downloaded.type).toBe('image/png')
+  expect(downloaded.size).toBe(5)
+  const [uploadUrl, uploadOptions] = fetchImpl.mock.calls[0]!
+  expect(uploadUrl).toBe('/api/studio/user/background')
+  expect(uploadOptions?.body).toBeInstanceOf(FormData)
+  expect((uploadOptions?.body as FormData).get('file')).toBeInstanceOf(File)
+  expect(new Headers(uploadOptions?.headers).has('Content-Type')).toBe(false)
+  expect(fetchImpl.mock.calls[1]?.[0]).toBe(
+    '/api/studio/user/background?revision=' + 'a'.repeat(64),
+  )
+  for (const [, options] of fetchImpl.mock.calls)
+    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer session-a')
+})
+
+it('parses authenticated image errors using the existing API error envelope', async () => {
+  const unauthorized = vi.fn()
+  const client = new ApiClient({
+    baseUrl: '/api/studio',
+    getToken: () => 'session',
+    onUnauthorized: unauthorized,
+    fetchImpl: async () =>
+      Response.json({ error: 'Session expired', code: 'unauthorized' }, { status: 401 }),
+  })
+  await expect(client.getBlob('/user/background')).rejects.toMatchObject({
+    status: 401,
+    code: 'unauthorized',
+  })
+  expect(unauthorized).toHaveBeenCalledOnce()
+})
+
+it('keeps the request timeout active until the binary response body finishes', async () => {
+  const client = new ApiClient({
+    baseUrl: '/api/studio',
+    timeoutMs: 10,
+    fetchImpl: async (_url, options) =>
+      ({
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+        blob: () =>
+          new Promise((_resolve, reject) =>
+            options?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            ),
+          ),
+      }) as Response,
+  })
+  await expect(client.getBlob('/user/background')).rejects.toMatchObject({
+    status: 0,
+    code: 'timeout',
+  })
+})
+
 it('uses the Studio prefix once and keeps the host health path separate', async () => {
   const fetchImpl = vi.fn(async () => Response.json({ status: 'healthy' }))
   setApiClient(new ApiClient({

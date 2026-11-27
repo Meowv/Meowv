@@ -1,7 +1,14 @@
 import { onBeforeUnmount, ref, watch } from 'vue';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
-import { isLocalWallpaper, readLocalWallpaper } from './wallpaperStorage';
+import {
+  isLocalWallpaper,
+  isCloudWallpaper,
+  readLocalWallpaper,
+  cacheCloudWallpaper,
+  removeCloudWallpaperCache,
+} from './wallpaperStorage';
 import { canDisplayWallpaper } from './wallpaperImage';
+import { studioApi } from '@/core/api';
 
 /** Resolves local image references without exposing another account's files or retaining blob URLs. */
 export function useWallpaperUrl(
@@ -33,12 +40,20 @@ export function useWallpaperUrl(
     unavailable.value = false;
     if (target !== previousScope) replace(fallback, false);
     previousScope = target;
-    if (!isLocalWallpaper(reference)) {
+    const cloud = isCloudWallpaper(reference);
+    if (!isLocalWallpaper(reference) && !cloud) {
       replace(reference || fallback, false);
       return;
     }
     try {
-      const image = target ? await readLocalWallpaper(target, reference) : null;
+      let image = target ? await readLocalWallpaper(target, reference).catch(() => null) : null;
+      if (!image && cloud && target) {
+        image = await studioApi.user.background(reference.slice('cloud-wallpaper:'.length), signal);
+        if (request !== generation) return;
+        if (!image.type.startsWith('image/') || image.size === 0 || image.size > 5 * 1024 * 1024)
+          throw new Error('Invalid cloud image');
+        await cacheCloudWallpaper(target, reference, image).catch(() => {});
+      }
       if (request !== generation) return;
       if (!image) throw new Error('Local wallpaper is missing');
       const candidate = URL.createObjectURL(image);
@@ -46,6 +61,7 @@ export function useWallpaperUrl(
       if (request !== generation || !usable) {
         URL.revokeObjectURL(candidate);
         if (request !== generation) return;
+        if (cloud && target) await removeCloudWallpaperCache(target, reference).catch(() => {});
         throw new Error('Local wallpaper could not be decoded');
       }
       replace(candidate, true);

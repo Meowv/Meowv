@@ -22,7 +22,7 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
     private const string DeleteSql = """
                                      DELETE FROM studio_backgrounds WHERE user_id=$user;
                                      UPDATE studio_preferences SET
-                                         json=json_remove(json, '$.backgroundImage'), updated_at=$now
+                                         json=json_set(json, '$.backgroundImage', NULL), updated_at=$now
                                      WHERE user_id=$user AND
                                          json_extract(CASE WHEN json_valid(json) THEN json ELSE '{}' END,
                                              '$.backgroundImage') LIKE 'cloud-wallpaper:%';

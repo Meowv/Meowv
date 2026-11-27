@@ -109,6 +109,19 @@ export class ApiClient {
     return this.request<T>('GET', path, undefined, options)
   }
 
+  getBlob(path: string, options: RequestOptions = {}): Promise<ApiResponse<Blob>> {
+    return this.request<Blob>(
+      'GET',
+      path,
+      undefined,
+      {
+        ...options,
+        headers: { Accept: 'image/*, application/json', ...options.headers },
+      },
+      true,
+    )
+  }
+
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<ApiResponse<T>> {
     return this.request<T>('POST', path, body, options)
   }
@@ -130,6 +143,7 @@ export class ApiClient {
     path: string,
     body: unknown,
     options: RequestOptions,
+    binary = false,
   ): Promise<ApiResponse<T>> {
     const base = options.baseOverride !== undefined ? stripTrailingSlash(options.baseOverride) : this.baseUrl
     const url = `${base}${path.startsWith('/') ? path : `/${path}`}`
@@ -150,65 +164,70 @@ export class ApiClient {
       ? anySignal([options.signal, timeoutController.signal])
       : timeoutController.signal
 
-    let response: Response
     try {
-      response = await this.fetchImpl(url, {
+      const response = await this.fetchImpl(url, {
         method,
         headers,
-        body: body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
+        body:
+          body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
         signal,
       })
+      const requestId = response.headers.get('X-Request-Id')
+
+      if (
+        response.status === 401 &&
+        token &&
+        token === this.options.getToken?.() &&
+        !signal.aborted
+      ) {
+        this.options.onUnauthorized?.()
+      }
+
+      if (response.status === 204) {
+        return { data: undefined as T, status: 204, requestId }
+      }
+      if (binary && response.ok) {
+        return { data: (await response.blob()) as T, status: response.status, requestId }
+      }
+
+      const text = await response.text()
+      const parsed = parseJson(text)
+
+      if (!response.ok) {
+        const envelope = asErrorEnvelope(parsed)
+        const fallback = parsed.ok
+          ? `Request failed with status ${response.status}.`
+          : `Request failed with status ${response.status}. The response was not JSON.`
+        throw new ApiError(
+          apiErrorMessage(parsed.ok ? parsed.value : null, fallback),
+          response.status,
+          envelope?.code,
+          envelope?.request_id ?? requestId ?? undefined,
+          envelope?.details,
+          parsed.ok ? parsed.value : undefined,
+        )
+      }
+
+      if (!parsed.ok) {
+        // A 2xx with a non-JSON body usually means an HTML fallback answered instead of the API.
+        throw new ApiError(
+          `Expected JSON but received: ${text.slice(0, 200)}`,
+          response.status,
+          'invalid_response',
+          requestId ?? undefined,
+        )
+      }
+
+      return { data: parsed.value as T, status: response.status, requestId }
     } catch (error) {
-      clearTimeout(timer)
-      if (options.signal?.aborted) throw error
+      if (error instanceof ApiError || options.signal?.aborted) throw error
       const reason = timeoutController.signal.aborted
         ? `Request timed out after ${this.timeoutMs} ms.`
         : 'Network request failed.'
-      // Status 0 marks a transport failure, which callers treat as retryable.
       throw new ApiError(reason, 0, timeoutController.signal.aborted ? 'timeout' : 'network_error')
     } finally {
       clearTimeout(timer)
     }
-
-    const requestId = response.headers.get('X-Request-Id')
-
-    if (response.status === 401 && token && token === this.options.getToken?.() && !signal.aborted) {
-      this.options.onUnauthorized?.()
-    }
-
-    if (response.status === 204) {
-      return { data: undefined as T, status: 204, requestId }
-    }
-
-    const text = await response.text()
-    const parsed = parseJson(text)
-
-    if (!response.ok) {
-      const envelope = asErrorEnvelope(parsed)
-      const fallback = parsed.ok
-        ? `Request failed with status ${response.status}.`
-        : `Request failed with status ${response.status}. The response was not JSON.`
-      throw new ApiError(
-        apiErrorMessage(parsed.ok ? parsed.value : null, fallback),
-        response.status,
-        envelope?.code,
-        envelope?.request_id ?? requestId ?? undefined,
-        envelope?.details,
-        parsed.ok ? parsed.value : undefined,
-      )
-    }
-
-    if (!parsed.ok) {
-      // A 2xx with a non-JSON body usually means an HTML fallback answered instead of the API.
-      throw new ApiError(
-        `Expected JSON but received: ${text.slice(0, 200)}`,
-        response.status,
-        'invalid_response',
-        requestId ?? undefined,
-      )
-    }
-
-    return { data: parsed.value as T, status: response.status, requestId }
   }
 }
 
