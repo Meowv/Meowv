@@ -46,7 +46,7 @@ const internationalDates: Record<string, Name> = {
   '12-31': ['跨年夜', 'New Year’s Eve'],
 }
 
-// The conventional solar-term minute offsets keep the date aligned with the CatHeadTab baseline.
+// Conventional minute offsets determine solar-term dates.
 // Date lookup uses China Standard Time, while the resulting calendar day is local.
 const solarTerms: ReadonlyArray<readonly [minutes: number, ...Name]> = [
   [0, '小寒', 'Minor Cold'], [21208, '大寒', 'Major Cold'],
