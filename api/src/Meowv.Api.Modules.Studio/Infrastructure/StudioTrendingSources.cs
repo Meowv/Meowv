@@ -93,33 +93,6 @@ internal static partial class StudioTrendingSources
         return CheckRows(videos, items, "Bilibili");
     }
 
-    public static StudioTrendingItem[] ReadXiaohongshu(JsonElement response, bool primary)
-    {
-        var topics = Property(response, "data");
-        var succeeded = primary ? ReadNonnegativeInteger(response, "code") == 200 :
-            Property(response, "success").ValueKind == JsonValueKind.True;
-        if (!succeeded || topics.ValueKind != JsonValueKind.Array)
-            throw new JsonException("The Xiaohongshu source returned no hot topics.");
-
-        var items = new List<StudioTrendingItem>();
-        var index = 0;
-        foreach (var topic in topics.EnumerateArray())
-        {
-            index++;
-            var title = StringProperty(topic, "title");
-            if (string.IsNullOrWhiteSpace(title)) continue;
-            var rank = ReadNonnegativeInteger(topic, "rank");
-            var url = ReadPublicUrl(StringProperty(topic, primary ? "link" : "url"), "xiaohongshu.com") ??
-                "https://www.xiaohongshu.com/search_result?keyword=" + Uri.EscapeDataString(title);
-            items.Add(new StudioTrendingItem(title, url,
-                Rank: rank is > 0 and <= int.MaxValue ? (int)rank.GetValueOrDefault() : index,
-                Tag: StringProperty(topic, "word_type"),
-                Score: StringProperty(topic, primary ? "score" : "hot")));
-            if (items.Count == 30) break;
-        }
-        return CheckRows(topics, items, "Xiaohongshu");
-    }
-
     public static (StudioTrendingItem[] Items, string? Image) ReadBbc(Stream stream)
     {
         using var reader = XmlReader.Create(stream, new XmlReaderSettings

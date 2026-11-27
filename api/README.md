@@ -254,12 +254,11 @@ API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从�
 
 `GET /api/studio/trending/github?language=python&since=weekly` 和 `GET /api/studio/trending/weibo` 均可匿名读取。GitHub 的 `since` 支持 `daily`、`weekly`、`monthly`。留空时先查日榜，条目少于 15 时再查周榜，响应的 `period` 表示实际返回的周期。GitHub 条目包含仓库链接、描述、编程语言、总星标和周期新增星标。微博条目包含排名、搜索链接、热度和标签。
 
-另外三个匿名接口沿用同一响应结构。
+另外两个匿名接口沿用同一响应结构。
 
 | 路径 | 内容与来源 |
 | --- | --- |
 | `GET /api/studio/trending/bilibili` | B 站热门视频，包含封面、作者、播放数、弹幕数、时长及视频链接。 |
-| `GET /api/studio/trending/xiaohongshu` | 小红书热门话题，包含排名、热度和搜索链接。先查询 [60s 小红书热点](https://docs.60s-api.viki.moe/344628918e0)，再询问原有备用源 Vvhan。 |
 | `GET /api/studio/trending/bbc` | [BBC News 官方 RSS](https://feeds.bbci.co.uk/news/rss.xml) 的原序标题、摘要及新闻链接。`feedImageUrl` 供组件展示 RSS 自带标志，组件也提供 [BBC News](https://www.bbc.com/news) 来源链接。 |
 
 结果按榜单和筛选参数缓存一小时。`updatedAt` 为获取榜单的 Unix 毫秒时间。上游故障时可以返回最近三小时内保存的榜单，并标记 `stale: true`。没有可用快照的上游故障返回 `502`。

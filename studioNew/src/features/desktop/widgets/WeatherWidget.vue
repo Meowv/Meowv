@@ -25,7 +25,7 @@ const { state, refresh } = useRemoteData(
     const key = queryKey.value
     try {
       const reading = await loadWeather(city.value, language.value, unit.value, signal)
-      if (!signal.aborted) lastReading = { key, data: reading.data }
+      if (!signal.aborted) lastReading = { key, data: reading }
       return reading
     } catch (error) {
       if (signal.aborted) throw error
@@ -33,7 +33,7 @@ const { state, refresh } = useRemoteData(
         throw new Error(props.t('widget.weather.cityNotFound'))
       }
       if (lastReading?.key === key && Date.now() - lastReading.data.updatedAt < MAX_STALE_MS) {
-        return { source: 'live' as const, data: { ...lastReading.data, stale: true } }
+        return { ...lastReading.data, stale: true }
       }
       throw new Error(props.t('widget.weather.unavailable'))
     }
@@ -52,7 +52,7 @@ onUnmounted(() => {
 })
 
 const data = computed(() => {
-  if (state.value.status === 'ready') return state.value.data.data
+  if (state.value.status === 'ready') return state.value.data
   if (state.value.status === 'loading' && lastReading?.key === queryKey.value &&
     Date.now() - lastReading.data.updatedAt < MAX_STALE_MS) return lastReading.data
   return null

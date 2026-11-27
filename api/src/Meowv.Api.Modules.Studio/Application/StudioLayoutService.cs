@@ -19,6 +19,7 @@ public sealed class StudioLayoutService(
         long expectedRevision,
         CancellationToken cancellationToken)
     {
+        RemoveRetiredWidgets(layout);
         var validation = StudioLayoutValidator.Validate(layout);
         if (!validation.IsValid)
         {
@@ -40,14 +41,27 @@ public sealed class StudioLayoutService(
 
     private LayoutEnvelope Envelope(StudioLayout? row)
     {
-        return row is null
-            ? new LayoutEnvelope { Layout = null, UpdatedAt = null, Revision = 0, Exists = false }
-            : new LayoutEnvelope
-            {
-                Layout = codec.Deserialize(row.Json),
-                UpdatedAt = row.UpdatedAt,
-                Revision = row.Revision,
-                Exists = true
-            };
+        if (row is null) return new LayoutEnvelope { Layout = null, UpdatedAt = null, Revision = 0, Exists = false };
+        var layout = codec.Deserialize(row.Json);
+        RemoveRetiredWidgets(layout);
+        return new LayoutEnvelope { Layout = layout, UpdatedAt = row.UpdatedAt, Revision = row.Revision, Exists = true };
+    }
+
+    private static void RemoveRetiredWidgets(DesktopLayout layout)
+    {
+        if (layout.Pages is not null)
+            foreach (var page in layout.Pages)
+                RemoveRetiredItems(page);
+        RemoveRetiredItems(layout.Dock);
+    }
+
+    private static void RemoveRetiredItems(List<DesktopItem>? items)
+    {
+        if (items is null) return;
+        items.RemoveAll(item => item is { Type: DesktopItemType.Widget, WidgetType:
+            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot });
+        foreach (var item in items)
+            if (item?.Children is { } children)
+                RemoveRetiredItems(children);
     }
 }

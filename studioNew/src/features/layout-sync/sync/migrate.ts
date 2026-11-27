@@ -4,6 +4,7 @@ import {
   WIDGET_TYPES,
   clampStickyNoteContent,
   countCodePoints,
+  isRetiredWidgetType,
   type DesktopItem,
   type DesktopItemType,
   type DesktopLayout,
@@ -38,6 +39,7 @@ export interface ImportIssue {
 
 export interface ImportStats {
   removedAiItems: number
+  removedRetiredItems: number
   sourceItems: number
   keptItems: number
   repairedUrls: number
@@ -279,35 +281,11 @@ function normalizeWidgetConfig(
       return config
     }
 
-    case 'stock': {
-      const watchlist = Array.isArray(source.watchlist)
-        ? source.watchlist.filter(isRecord).map((entry) => ({
-            symbol: asString(entry.symbol) ?? '',
-            name: asString(entry.name) ?? '',
-            market: (asString(entry.market) === 'HK' || asString(entry.market) === 'CN'
-              ? asString(entry.market)
-              : 'US') as 'US' | 'HK' | 'CN',
-          }))
-        : []
-      return { widgetType: 'stock', watchlist }
-    }
-
-    case 'exchangeRate': {
-      const pairs = Array.isArray(source.pairs)
-        ? source.pairs.filter(isRecord).map((entry) => ({
-            from: asString(entry.from) ?? '',
-            to: asString(entry.to) ?? '',
-          }))
-        : []
-      return { widgetType: 'exchangeRate', pairs }
-    }
-
     case 'calendar':
     case 'systemMonitor':
     case 'itTools':
     case 'calculator':
     case 'bilibiliHot':
-    case 'xiaohongshuHot':
     case 'weiboHot':
     case 'bbcNews':
       return { widgetType }
@@ -346,6 +324,11 @@ function normalizeItem(
   if (type === 'widget' && widgetTypeCandidate && REMOVED_WIDGET_TYPES.has(widgetTypeCandidate)) {
     ctx.stats.removedAiItems++
     issue(ctx, 'warning', 'removed_ai_widget', path, `Removed AI widget '${widgetTypeCandidate}'.`)
+    return null
+  }
+  if (type === 'widget' && isRetiredWidgetType(widgetTypeCandidate)) {
+    ctx.stats.removedRetiredItems++
+    issue(ctx, 'warning', 'retired_widget', path, `Removed retired widget '${widgetTypeCandidate}'.`)
     return null
   }
 
@@ -458,6 +441,7 @@ function normalizeItem(
 function emptyStats(): ImportStats {
   return {
     removedAiItems: 0,
+    removedRetiredItems: 0,
     sourceItems: 0,
     keptItems: 0,
     repairedUrls: 0,
@@ -562,6 +546,7 @@ export function describeImport(result: ImportResult): string {
   parts.push(`${result.stats.keptItems} items across ${result.stats.pages} page(s)`)
   if (result.stats.dockItems > 0) parts.push(`${result.stats.dockItems} in the dock`)
   if (result.stats.removedAiItems > 0) parts.push(`${result.stats.removedAiItems} AI widget(s) removed`)
+  if (result.stats.removedRetiredItems > 0) parts.push(`${result.stats.removedRetiredItems} retired widget(s) removed`)
   if (result.stats.repairedUrls > 0) parts.push(`${result.stats.repairedUrls} unsafe link(s) dropped`)
   if (result.stats.clampedNotes > 0) parts.push(`${result.stats.clampedNotes} note(s) shortened`)
   if (result.stats.regeneratedIds > 0) parts.push(`${result.stats.regeneratedIds} id(s) regenerated`)

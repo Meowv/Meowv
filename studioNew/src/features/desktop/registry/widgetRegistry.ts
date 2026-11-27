@@ -3,7 +3,7 @@ import type { StickyNoteColor, WidgetSize, WidgetType } from '@/types/desktop'
 /**
  * Widget registry.
  *
- * One entry per retained widget type — exactly 15, no `aiAgent`. Everything the picker, the
+ * One entry per retained widget type — exactly 12, no `aiAgent`. Everything the picker, the
  * renderer and the config panel need lives here, so adding a widget never means editing three
  * switch statements.
  *
@@ -43,8 +43,6 @@ export type ConfigField =
   | { key: string; kind: 'select'; labelKey: string; options: Array<{ value: string; labelKey: string }> }
   | { key: string; kind: 'datetime' | 'timezone'; labelKey: string }
   | { key: string; kind: 'color'; labelKey: string; options: string[] }
-  | { key: string; kind: 'currency-pairs'; labelKey: string }
-  | { key: string; kind: 'stock-list'; labelKey: string }
 
 export interface WidgetDefinition {
   type: WidgetType
@@ -68,7 +66,7 @@ export interface WidgetDefinition {
 }
 
 /**
- * The 15 retained widgets. Order follows the original picker so the gallery reads the same.
+ * The supported widgets. Order follows the original picker so the gallery reads the same.
  */
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
@@ -133,28 +131,6 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
       },
     ],
     hasDetail: false,
-    source: 'remote',
-  },
-  {
-    type: 'stock',
-    icon: '📈',
-    category: 'life',
-    labelKey: 'widget.stock',
-    defaultSize: 'medium',
-    sizes: ['small', 'medium'],
-    configFields: [{ key: 'watchlist', kind: 'stock-list', labelKey: 'widget.stock.watchlist' }],
-    hasDetail: true,
-    source: 'remote',
-  },
-  {
-    type: 'exchangeRate',
-    icon: '💱',
-    category: 'life',
-    labelKey: 'widget.exchangeRate',
-    defaultSize: 'medium',
-    sizes: ['small', 'medium'],
-    configFields: [{ key: 'pairs', kind: 'currency-pairs', labelKey: 'widget.exchangeRate.pairs' }],
-    hasDetail: true,
     source: 'remote',
   },
   {
@@ -258,17 +234,6 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     source: 'remote',
   },
   {
-    type: 'xiaohongshuHot',
-    icon: '📕',
-    category: 'news',
-    labelKey: 'widget.xiaohongshuHot',
-    defaultSize: 'medium',
-    sizes: ['medium', 'large', 'tall', 'xlarge'],
-    configFields: [],
-    hasDetail: true,
-    source: 'remote',
-  },
-  {
     type: 'weiboHot',
     icon: '🔥',
     category: 'news',
@@ -320,10 +285,6 @@ export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
       return { widgetType: type, city: '', unit: 'C' }
     case 'clock':
       return { widgetType: type, timezone: '' }
-    case 'stock':
-      return { widgetType: type, watchlist: [] }
-    case 'exchangeRate':
-      return { widgetType: type, pairs: [] }
     case 'githubTrending':
       return { widgetType: type, language: '', since: '' }
     default:

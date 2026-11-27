@@ -38,19 +38,6 @@ onMounted(() => {
   void nextTick(() => firstInput.value?.focus())
 })
 
-/** Pairs are edited as `FROM-TO` tokens. Invalid tokens are dropped rather than saved as junk. */
-const pairsText = ref(
-  ((draft.value.pairs as Array<{ from: string; to: string }> | undefined) ?? [])
-    .map((pair) => `${pair.from}-${pair.to}`)
-    .join(', '),
-)
-
-const watchlistText = ref(
-  ((draft.value.watchlist as Array<{ symbol: string; name: string; market: string }> | undefined) ?? [])
-    .map((entry) => `${entry.symbol},${entry.name},${entry.market}`)
-    .join('\n'),
-)
-
 function updateDate(key: string, event: Event): void {
   const value = (event.target as HTMLInputElement).value
   const iso = dateTimeInputIso(value)
@@ -62,27 +49,6 @@ function update(key: string, value: unknown): void {
   draft.value = { ...draft.value, [key]: value }
 }
 
-function parsePairs(input: string): Array<{ from: string; to: string }> {
-  return input
-    .split(/[,;\s]+/)
-    .map((token) => token.trim().toUpperCase())
-    .map((token) => token.split('-'))
-    .filter((parts) => parts.length === 2 && parts[0]!.length >= 2 && parts[1]!.length >= 2)
-    .map((parts) => ({ from: parts[0]!, to: parts[1]! }))
-}
-
-function parseWatchlist(input: string): Array<{ symbol: string; name: string; market: 'US' | 'HK' | 'CN' }> {
-  return input
-    .split('\n')
-    .map((line) => line.split(',').map((cell) => cell.trim()))
-    .filter((cells) => cells[0] !== undefined && cells[0] !== '')
-    .map((cells) => ({
-      symbol: cells[0]!.toUpperCase(),
-      name: cells[1] || cells[0]!.toUpperCase(),
-      market: cells[2] === 'HK' || cells[2] === 'CN' ? cells[2] : ('US' as const),
-    }))
-}
-
 function save(): void {
   if (type.value === 'countdown' && !dateTimeInputValue(String(draft.value.targetDate ?? ''))) {
     dateError.value = true
@@ -90,12 +56,6 @@ function save(): void {
   }
   const config = { ...draft.value, widgetType: type.value } as unknown as WidgetConfig
 
-  if (fields.value.some((field) => field.kind === 'currency-pairs')) {
-    ;(config as unknown as { pairs: unknown }).pairs = parsePairs(pairsText.value)
-  }
-  if (fields.value.some((field) => field.kind === 'stock-list')) {
-    ;(config as unknown as { watchlist: unknown }).watchlist = parseWatchlist(watchlistText.value)
-  }
   if (type.value === 'stickyNote') {
     const content = String((config as unknown as { content?: string }).content ?? '')
     ;(config as unknown as { content: string }).content = Array.from(content).slice(0, DESKTOP_LIMITS.maxStickyNoteCodePoints).join('')
@@ -211,24 +171,6 @@ function save(): void {
         />
       </div>
 
-      <!-- currency pairs -->
-      <input
-        v-else-if="field.kind === 'currency-pairs'"
-        :id="`field-${field.key}`"
-        v-model="pairsText"
-        type="text"
-        class="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none"
-        placeholder="USD-CNY, EUR-CNY"
-      />
-
-      <!-- stock watchlist -->
-      <textarea
-        v-else-if="field.kind === 'stock-list'"
-        :id="`field-${field.key}`"
-        v-model="watchlistText"
-        class="mb-3 h-24 w-full resize-none rounded-xl border border-white/10 bg-black/40 px-4 py-3 font-mono text-[13px] text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none"
-        placeholder="AAPL,Apple,US"
-      />
     </template>
 
     <p v-if="dateError" role="alert" class="mb-3 text-[12px] text-red-300">{{ t('widget.config.invalidDate') }}</p>

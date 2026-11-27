@@ -1,11 +1,8 @@
-import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
+import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { FeatureApp } from '@/app/registry'
 import type {
-  DataSource,
-  ExchangeRatePayload,
   RemoteState,
-  StockPayload,
   TrendingKind,
   TrendingPayload,
   WeatherPayload,
@@ -13,12 +10,7 @@ import type {
 
 export { isCapabilityEnabled } from '@/app/capability'
 export type {
-  DataSource,
-  ExchangeRatePayload,
-  ExchangeRateQuote,
   RemoteState,
-  StockPayload,
-  StockQuote,
   TrendingItem,
   TrendingKind,
   TrendingPayload,
@@ -36,60 +28,6 @@ export {
 export type { IconKind, IconSource, ResolvedIcon } from './icons'
 export { useSiteIcon } from './useSiteIcon'
 
-/**
- * Called once from bootstrap. The provider layer reads `studioApi` from `@/core/api` directly;
- * this hook exists so the call site can be explicit and tests can control initialisation order.
- */
-let configured = false
-export function configureProviders(): void {
-  configured = true
-}
-
-function isConfigured(): boolean {
-  return configured || Boolean(studioApi)
-}
-
-function isUnavailable(error: unknown): boolean {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    return (error as { code?: string }).code === 'capability_unavailable'
-  }
-  return false
-}
-
-/** Result of a loader: the payload plus where it came from. */
-export interface Loaded<T> {
-  data: T
-  source: DataSource
-  /** Present when `source === 'fixture'`, quoting the real failure that triggered the fallback. */
-  fallbackReason?: string
-}
-
-async function withDevFallback<T>(
-  label: string,
-  request: (signal: AbortSignal) => Promise<T>,
-  loadFixture: (() => Promise<T>) | null,
-  signal: AbortSignal,
-): Promise<Loaded<T>> {
-  try {
-    if (!isConfigured()) {
-      throw new ApiError('Provider client is not configured.', 0, 'not_configured')
-    }
-    return { data: await request(signal), source: 'live' }
-  } catch (error) {
-    if (signal.aborted) throw error
-
-    // Only a development build may substitute sample data, and only when it has some.
-    if (import.meta.env.DEV && loadFixture && isUnavailable(error)) {
-      const data = await loadFixture()
-      const reason = error instanceof Error ? error.message : String(error)
-      console.warn(`[providers] ${label} fell back to a development fixture: ${reason}`)
-      return { data, source: 'fixture', fallbackReason: reason }
-    }
-
-    throw error
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Loaders
 // ---------------------------------------------------------------------------
@@ -101,7 +39,6 @@ export interface TrendingParams {
 
 const OTHER_TRENDING_FEEDS = {
   bilibiliHot: 'bilibili',
-  xiaohongshuHot: 'xiaohongshu',
   bbcNews: 'bbc',
 } as const
 
@@ -109,7 +46,7 @@ export async function loadTrending(
   kind: TrendingKind,
   params: TrendingParams,
   signal: AbortSignal,
-): Promise<Loaded<TrendingPayload>> {
+): Promise<TrendingPayload> {
   let data: TrendingPayload
   if (kind === 'githubTrending') {
     data = await studioApi.trending.github(params, signal)
@@ -123,7 +60,7 @@ export async function loadTrending(
     !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 || data.updatedAt > 8.64e15) {
     throw new ApiError('Invalid trending response.', 502, 'trending_unavailable')
   }
-  return { data, source: 'live' }
+  return data
 }
 
 export async function loadWeather(
@@ -131,66 +68,14 @@ export async function loadWeather(
   language: 'zh' | 'en',
   unit: 'C' | 'F',
   signal: AbortSignal,
-): Promise<Loaded<WeatherPayload>> {
+): Promise<WeatherPayload> {
   const data = await studioApi.weather.get(city, language, unit, signal)
   if (!data || !Number.isFinite(data.temperature) || data.unit !== unit ||
     !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 ||
     typeof data.city !== 'string' || typeof data.condition !== 'string' || typeof data.icon !== 'string') {
     throw new ApiError('Invalid weather response.', 502, 'weather_unavailable')
   }
-  return { data, source: 'live' }
-}
-
-export interface StockWatchEntry {
-  symbol: string
-  name: string
-  market: 'US' | 'HK' | 'CN'
-}
-
-/**
- * Stock quotes are a Defer capability (P2): the new API has no `/finance/stock-quotes`, and the
- * legacy adapter only exposes GET. This loader therefore reports `capability_unavailable` rather
- * than inventing a POST endpoint. In DEV it falls back to a labelled fixture.
- */
-export function loadStocks(watchlist: StockWatchEntry[], signal: AbortSignal): Promise<Loaded<StockPayload>> {
-  return withDevFallback(
-    'stock',
-    async () => {
-      throw new ApiError('服务端未提供股票行情能力。', 0, 'capability_unavailable')
-    },
-    import.meta.env.DEV
-      ? async () => {
-          const { FIXTURE_STOCK } = await import('./fixtures')
-          return FIXTURE_STOCK
-        }
-      : null,
-    signal,
-  )
-}
-
-export interface CurrencyPairInput {
-  from: string
-  to: string
-}
-
-/** Defer capability (P2): no exchange-rate endpoint on the new API. */
-export function loadExchangeRate(
-  pairs: CurrencyPairInput[],
-  signal: AbortSignal,
-): Promise<Loaded<ExchangeRatePayload>> {
-  return withDevFallback(
-    'exchangeRate',
-    async () => {
-      throw new ApiError('服务端未提供汇率能力。', 0, 'capability_unavailable')
-    },
-    import.meta.env.DEV
-      ? async () => {
-          const { FIXTURE_EXCHANGE } = await import('./fixtures')
-          return FIXTURE_EXCHANGE
-        }
-      : null,
-    signal,
-  )
+  return data
 }
 
 // ---------------------------------------------------------------------------
@@ -200,15 +85,12 @@ export function loadExchangeRate(
 /** True when a payload has no rows. */
 export function isEmptyPayload(data: unknown): boolean {
   if (data === null || typeof data !== 'object') return false
-  const bag = data as { items?: unknown; quotes?: unknown }
-  if (Array.isArray(bag.items)) return bag.items.length === 0
-  if (Array.isArray(bag.quotes)) return bag.quotes.length === 0
-  return false
+  const { items } = data as { items?: unknown }
+  return Array.isArray(items) && items.length === 0
 }
 
 export interface RemoteDataHandle<T> {
-  state: Ref<RemoteState<Loaded<T>>>
-  source: Ref<DataSource | null>
+  state: Ref<RemoteState<T>>
   refresh: () => void
 }
 
@@ -223,12 +105,11 @@ function describeError(error: unknown): string {
  * Changing `deps` aborts the previous request so a slow stale response cannot overwrite newer state.
  */
 export function useRemoteData<T>(
-  loader: (signal: AbortSignal) => Promise<Loaded<T>>,
+  loader: (signal: AbortSignal) => Promise<T>,
   deps: () => unknown[] = () => [],
   options: { immediate?: boolean } = {},
 ): RemoteDataHandle<T> {
-  const state = shallowRef<RemoteState<Loaded<T>>>({ status: 'idle' })
-  const source = ref<DataSource | null>(null)
+  const state = shallowRef<RemoteState<T>>({ status: 'idle' })
   let controller: AbortController | null = null
 
   function run(): void {
@@ -238,14 +119,12 @@ export function useRemoteData<T>(
 
     state.value = { status: 'loading' }
     loader(signal)
-      .then((loaded) => {
+      .then((data) => {
         if (signal.aborted) return
-        source.value = loaded.source
-        state.value = isEmptyPayload(loaded.data) ? { status: 'empty' } : { status: 'ready', data: loaded }
+        state.value = isEmptyPayload(data) ? { status: 'empty' } : { status: 'ready', data }
       })
       .catch((error: unknown) => {
         if (signal.aborted) return
-        source.value = null
         state.value = { status: 'error', message: describeError(error) }
       })
   }
@@ -259,7 +138,7 @@ export function useRemoteData<T>(
     controller = null
   })
 
-  return { state, source, refresh: run }
+  return { state, refresh: run }
 }
 
 // ---------------------------------------------------------------------------

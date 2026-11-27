@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/types/desktop'
+import { importLegacyLayout } from '@/features/layout-sync/sync/migrate'
 import { useDesktopStore } from './desktop'
 
 const link = (id: string): DesktopItem => ({
@@ -11,6 +12,29 @@ const link = (id: string): DesktopItem => ({
 })
 
 beforeEach(() => setActivePinia(createPinia()))
+
+it('omits retired widgets from restored layouts and backup imports', () => {
+  const saved = {
+    pages: [[
+      { id: 'stocks', type: 'widget', title: 'Stocks', widgetType: 'stock' },
+      { id: 'folder', type: 'folder', title: 'Folder', children: [
+        link('kept'),
+        { id: 'rates', type: 'widget', title: 'Rates', widgetConfig: { widgetType: 'exchangeRate' } },
+      ] },
+    ]],
+    dock: [{ id: 'hot', type: 'widget', title: 'Hot', widgetType: 'xiaohongshuHot' }],
+  }
+  const expected = { pages: [[{ id: 'folder', type: 'folder', title: 'Folder', children: [link('kept')] }]], dock: [] }
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(null, { version: 2, layout: saved as never, pendingSync: false })
+  expect(desktop.layout).toEqual(expected)
+  expect(desktop.pendingSync).toBe(false)
+
+  const imported = importLegacyLayout(saved, { onUnknownWidget: 'reject' })
+  expect(imported.ok).toBe(true)
+  expect(imported.stats.removedRetiredItems).toBe(3)
+  expect(imported.layout).toEqual(expected)
+})
 
 it('leaves layout and sync state untouched when a drop cannot fit the Dock', () => {
   const desktop = useDesktopStore()

@@ -1,4 +1,12 @@
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/types/desktop'
+import { DESKTOP_LIMITS, isRetiredWidgetType, type DesktopItem, type DesktopLayout } from '@/types/desktop'
+
+export function omitRetiredWidgets(layout: DesktopLayout): DesktopLayout {
+  const keep = (items: DesktopItem[]): DesktopItem[] => items.flatMap((item) => {
+    if (item.type === 'widget' && isRetiredWidgetType(item.widgetType ?? item.widgetConfig?.widgetType)) return []
+    return [Array.isArray(item.children) ? { ...item, children: keep(item.children) } : item]
+  })
+  return { pages: layout.pages.map(keep), dock: keep(layout.dock) }
+}
 
 /**
  * Pure layout operations.

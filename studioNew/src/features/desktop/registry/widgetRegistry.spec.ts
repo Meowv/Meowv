@@ -12,7 +12,7 @@ import { WIDGET_SIZES, type WidgetType } from '@/types/desktop'
 /**
  * Registry tests.
  *
- * The acceptance criterion for Phase 3 is "the registry contains exactly 15 types". That is asserted
+ * The acceptance criterion for Phase 3 is "the registry contains exactly 12 types". That is asserted
  * literally, together with the per-type size lists transcribed from `AddWidgetModal.tsx`, because a
  * quietly-added type or a size the original never offered would both change the layout language.
  */
@@ -23,22 +23,19 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   clock: ['small', 'medium'],
   countdown: ['small', 'medium'],
   weather: ['small', 'medium'],
-  stock: ['small', 'medium'],
-  exchangeRate: ['small', 'medium'],
   systemMonitor: ['small', 'medium'],
   itTools: ['small'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
   githubTrending: ['medium', 'large', 'tall', 'xlarge'],
   bilibiliHot: ['medium', 'large', 'tall', 'xlarge'],
-  xiaohongshuHot: ['medium', 'large', 'tall', 'xlarge'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
   bbcNews: ['medium', 'large', 'tall', 'xlarge'],
 }
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 15 retained types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(15)
+  it('contains exactly the 12 retained types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(12)
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(Object.keys(EXPECTED_SIZES).sort())
   })
 
@@ -80,16 +77,16 @@ describe('WIDGET_REGISTRY', () => {
 
   it('places every type in exactly one category listing', () => {
     const all = WIDGET_CATEGORIES.flatMap((category) => widgetsByCategory(category.id))
-    expect(all).toHaveLength(15)
-    expect(new Set(all.map((definition) => definition.type)).size).toBe(15)
+    expect(all).toHaveLength(12)
+    expect(new Set(all.map((definition) => definition.type)).size).toBe(12)
   })
 
   it('marks the four categories from the original picker', () => {
     expect(WIDGET_CATEGORIES.map((category) => category.id)).toEqual(['datetime', 'life', 'productivity', 'news'])
     expect(widgetsByCategory('datetime')).toHaveLength(3)
-    expect(widgetsByCategory('life')).toHaveLength(3)
+    expect(widgetsByCategory('life')).toHaveLength(1)
     expect(widgetsByCategory('productivity')).toHaveLength(4)
-    expect(widgetsByCategory('news')).toHaveLength(5)
+    expect(widgetsByCategory('news')).toHaveLength(4)
   })
 
   it('gives each remote widget a data source and each local one none', () => {
@@ -136,11 +133,6 @@ describe('createDefaultConfig', () => {
 
   it('gives weather a unit and an empty city (auto-detect)', () => {
     expect(createDefaultConfig('weather')).toMatchObject({ city: '', unit: 'C' })
-  })
-
-  it('starts stock and exchange widgets with no selections', () => {
-    expect(createDefaultConfig('stock')).toMatchObject({ watchlist: [] })
-    expect(createDefaultConfig('exchangeRate')).toMatchObject({ pairs: [] })
   })
 
   it('defaults GitHub trending to automatic across all languages', () => {
