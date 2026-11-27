@@ -41,7 +41,7 @@ export const WIDGET_CATEGORIES: readonly WidgetCategoryMeta[] = [
 export type ConfigField =
   | { key: string; kind: 'text'; labelKey: string; placeholderKey?: string; maxLength?: number }
   | { key: string; kind: 'select'; labelKey: string; options: Array<{ value: string; labelKey: string }> }
-  | { key: string; kind: 'datetime'; labelKey: string }
+  | { key: string; kind: 'datetime' | 'timezone'; labelKey: string }
   | { key: string; kind: 'color'; labelKey: string; options: string[] }
   | { key: string; kind: 'currency-pairs'; labelKey: string }
   | { key: string; kind: 'stock-list'; labelKey: string }
@@ -92,18 +92,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     configFields: [
       {
         key: 'timezone',
-        kind: 'select',
+        kind: 'timezone',
         labelKey: 'widget.clock.timezone',
-        options: [
-          { value: '', labelKey: 'widget.clock.tzLocal' },
-          { value: 'Asia/Shanghai', labelKey: 'widget.clock.tzShanghai' },
-          { value: 'Asia/Tokyo', labelKey: 'widget.clock.tzTokyo' },
-          { value: 'Europe/London', labelKey: 'widget.clock.tzLondon' },
-          { value: 'Europe/Paris', labelKey: 'widget.clock.tzParis' },
-          { value: 'America/New_York', labelKey: 'widget.clock.tzNewYork' },
-          { value: 'America/Los_Angeles', labelKey: 'widget.clock.tzLosAngeles' },
-          { value: 'UTC', labelKey: 'widget.clock.tzUtc' },
-        ],
       },
     ],
     hasDetail: false,

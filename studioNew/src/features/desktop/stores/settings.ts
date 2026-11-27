@@ -3,10 +3,11 @@ import { ref } from 'vue'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { detectLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER } from '../data/defaultLayout'
+import { isSearchMode, type SearchMode } from '../utils/search'
 
 /**
  * Feature-local view of user-visible preferences. Bookmark data and the settings window itself are
- * owned by `@/features/settings`; this store only holds the four values the desktop surface reads
+ * owned by `@/features/settings`; this store holds the values the desktop surface reads
  * (language, wallpaper, idle lock, link mode) and the `t` translator used by every desktop component.
  * The remote hooks are injected by the app, so this feature never calls the account API itself.
  */
@@ -52,6 +53,7 @@ interface PersistedSettings {
   backgroundImage?: string
   lockIdleTimeout?: number
   linkOpenMode?: LinkOpenMode
+  searchMode?: SearchMode
   pendingRemote?: boolean
 }
 
@@ -61,6 +63,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
   const lockIdleTimeout = ref<number>(300)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
+  const searchMode = ref<SearchMode>('web')
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
@@ -101,6 +104,7 @@ export const useSettingsStore = defineStore('settings', () => {
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
+      searchMode: searchMode.value,
       backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : null,
     }
   }
@@ -119,6 +123,7 @@ export const useSettingsStore = defineStore('settings', () => {
       ? persisted.lockIdleTimeout
       : 300
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
+    searchMode.value = isSearchMode(persisted?.searchMode) ? persisted.searchMode : 'web'
     pendingRemote = persisted?.pendingRemote === true
     hydrated.value = true
   }
@@ -130,6 +135,7 @@ export const useSettingsStore = defineStore('settings', () => {
       backgroundImage: backgroundImage.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
+      searchMode: searchMode.value,
       pendingRemote,
     }
     await storage.setJson(LOGICAL_KEY, payload)
@@ -172,7 +178,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /**
-   * Applies account preferences locally. Only the four known keys are read, each with a strict
+   * Applies account preferences locally. Only known keys are read, each with a strict
    * type check; unknown keys and malformed values are dropped. Values are assigned straight to the
    * refs, never through the setters, which is what prevents a remote -> local -> remote loop.
    */
@@ -210,6 +216,11 @@ export const useSettingsStore = defineStore('settings', () => {
         linkOpenMode.value = remoteMode
         changed = true
       }
+    }
+
+    if (isSearchMode(preferences.searchMode) && searchMode.value !== preferences.searchMode) {
+      searchMode.value = preferences.searchMode
+      changed = true
     }
 
     if (changed) await persist()
@@ -253,6 +264,12 @@ export const useSettingsStore = defineStore('settings', () => {
     await saveChange()
   }
 
+  async function setSearchMode(mode: SearchMode): Promise<void> {
+    if (searchMode.value === mode) return
+    searchMode.value = mode
+    await saveChange()
+  }
+
   function t(key: string, params?: Record<string, string | number>): string {
     return translate(language.value, key, params)
   }
@@ -262,6 +279,7 @@ export const useSettingsStore = defineStore('settings', () => {
     backgroundImage,
     lockIdleTimeout,
     linkOpenMode,
+    searchMode,
     hydrated,
     readStorage,
     restoreStorage,
@@ -272,6 +290,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setBackgroundImage,
     setLockIdleTimeout,
     setLinkOpenMode,
+    setSearchMode,
     t,
   }
 })

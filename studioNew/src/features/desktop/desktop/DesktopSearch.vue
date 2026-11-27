@@ -1,25 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
-import { isAllowedLinkUrl } from '../utils/urlPolicy'
-
-/**
- * Desktop search.
- *
- * Four modes, matching `SEARCH_MODES` in the original: web, bookmarks, history, desktop.
- *
- * Honesty rules that the technical design requires:
- *   • `bookmarks` / `history` are extension-only in the source project. In this Web build those
- *     modes stay visible but explicitly say "unavailable" instead of faking an empty result list.
- *   • `web` performs a real navigation: a URL is opened as-is, anything else becomes a Google query.
- *   • `desktop` filters the real layout.
- *
- * Visual values are transcribed from `Desktop.tsx:1982-2036`.
- */
-
-type SearchMode = 'web' | 'bookmarks' | 'history' | 'desktop'
-
-const MODES: readonly SearchMode[] = ['web', 'bookmarks', 'history', 'desktop']
+import { useSettingsStore } from '../stores/settings'
+import { SEARCH_MODES, webSearchTarget, type SearchMode } from '../utils/search'
 
 const props = defineProps<{
   items: DesktopItem[]
@@ -28,37 +11,30 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: 'activate', item: DesktopItem): void
+  (event: 'open-url', url: string): void
 }>()
 
+const settings = useSettingsStore()
 const query = ref('')
-const mode = ref<SearchMode>('web')
+const mode = computed(() => settings.searchMode)
 const modeOpen = ref(false)
 const resultsOpen = ref(false)
 const activeIndex = ref(0)
 const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 
-// Pure Web build: browser bookmarks/history require extension APIs and are not available here.
-// Bookmark data itself lives in `@/features/settings`; the search box only reports the limitation.
-const hasBookmarkApi = computed(() => false)
-const hasHistoryApi = computed(() => false)
-
 const trimmed = computed(() => query.value.trim())
 
 const desktopResults = computed(() => {
   const needle = trimmed.value.toLowerCase()
-  if (needle === '') return []
+  if (mode.value !== 'desktop' || needle === '') return []
   return props.items
     .filter((item) => item.type !== 'app')
     .filter((item) => item.title.toLowerCase().includes(needle) || (item.url ?? '').toLowerCase().includes(needle))
     .slice(0, 8)
 })
 
-const modeBlocked = computed(() => {
-  if (mode.value === 'bookmarks') return !hasBookmarkApi.value
-  if (mode.value === 'history') return !hasHistoryApi.value
-  return false
-})
+const modeBlocked = computed(() => mode.value === 'bookmarks' || mode.value === 'history')
 
 const emptyMessage = computed(() => {
   if (modeBlocked.value) return props.t('desktop.searchExtensionOnly')
@@ -66,15 +42,6 @@ const emptyMessage = computed(() => {
   if (mode.value === 'desktop' && desktopResults.value.length === 0) return props.t('desktop.searchNoResults')
   return ''
 })
-
-function looksLikeUrl(value: string): boolean {
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) || /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(value)
-}
-
-function openExternal(url: string): void {
-  if (!isAllowedLinkUrl(url)) return
-  window.open(url, '_blank', 'noopener,noreferrer')
-}
 
 function submit(): void {
   const value = trimmed.value
@@ -89,26 +56,20 @@ function submit(): void {
     return
   }
 
-  if (mode.value === 'web') {
-    if (looksLikeUrl(value)) {
-      const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`
-      openExternal(withScheme)
-    } else {
-      openExternal(`https://www.google.com/search?q=${encodeURIComponent(value)}`)
+  if (mode.value === 'web' || mode.value === 'bing') {
+    const url = webSearchTarget(value, mode.value)
+    if (url) {
+      emit('open-url', url)
+      query.value = ''
+      closeResults()
     }
-    query.value = ''
-    closeResults()
-    return
   }
-
-  // Bookmarks / history: the browser panel is a separate app surface (Phase 8); the search box
-  // routes the query there rather than pretending to return results inline.
-  closeResults()
 }
 
 function selectMode(next: SearchMode): void {
-  mode.value = next
+  void settings.setSearchMode(next)
   modeOpen.value = false
+  onInput()
   void nextTick(() => inputRef.value?.focus())
 }
 
@@ -123,6 +84,7 @@ function onInput(): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing) return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     activeIndex.value = Math.min(activeIndex.value + 1, Math.max(0, desktopResults.value.length - 1))
@@ -133,6 +95,8 @@ function onKeydown(event: KeyboardEvent): void {
     event.preventDefault()
     submit()
   } else if (event.key === 'Escape') {
+    event.preventDefault()
+    modeOpen.value = false
     closeResults()
     inputRef.value?.blur()
   }
@@ -159,9 +123,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           class="absolute left-4 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80"
           :aria-label="t(`desktop.searchMode.${mode}`)"
           :title="t(`desktop.searchMode.${mode}`)"
+          :aria-expanded="modeOpen"
+          aria-haspopup="listbox"
           @click.stop="modeOpen = !modeOpen"
         >
-          <svg v-if="mode === 'web'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg v-if="mode === 'web' || mode === 'bing'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
           </svg>
           <svg v-else-if="mode === 'bookmarks'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -184,6 +150,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           :aria-label="t('desktop.searchPlaceholder')"
           autocomplete="off"
           spellcheck="false"
+          enterkeyhint="search"
           @input="onInput"
           @keydown="onKeydown"
           @focus="onInput"
@@ -196,7 +163,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           role="listbox"
         >
           <button
-            v-for="entry in MODES"
+            v-for="entry in SEARCH_MODES"
             :key="entry"
             type="button"
             class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors"
