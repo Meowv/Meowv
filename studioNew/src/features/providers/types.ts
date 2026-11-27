@@ -38,16 +38,7 @@ export interface TrendingPayload {
   updatedAt: number
 }
 
-export interface WeatherPayload {
-  city: string
-  temperature: number
-  unit: 'C' | 'F'
-  condition: string
-  icon: string
-  humidity?: number
-  windSpeed?: number
-  updatedAt: number
-}
+export type { WeatherPayload } from '@/core/api/types'
 
 export interface StockQuote {
   symbol: string

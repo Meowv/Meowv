@@ -40,6 +40,17 @@ public static class StudioRegistration
         services.AddSingleton<IStudioLayoutCodec, StudioLayoutCodec>();
         services.AddSingleton<IStudioCatalogSource, StudioCatalogSource>();
         services.AddSingleton<StudioCatalogService>();
+        services.AddSingleton<StudioWeatherService>();
+        services.AddHttpClient(StudioWeatherService.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(4);
+            client.MaxResponseContentBufferSize = 256 * 1024;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            MaxConnectionsPerServer = 8
+        });
         services.AddSingleton<StudioFaviconService>();
         services.AddHttpClient(StudioFaviconService.ClientName, client =>
         {

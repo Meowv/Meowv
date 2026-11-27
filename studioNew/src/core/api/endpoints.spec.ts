@@ -69,3 +69,20 @@ it('reads the public catalog through the new API without sending the session tok
   }
   expect(studioApi.catalog.faviconBaseUrl()).toBe('/api/studio/favicon?size=64')
 })
+
+it('requests weather through the public Studio API with the city, language and unit', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ temperature: 32 }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'test-session', fetchImpl }))
+  await expect(studioApi.weather.get('  北京 & 周边  ', 'zh', 'F')).resolves.toEqual({ temperature: 32 })
+  await studioApi.weather.get('  ', 'en', 'C')
+
+  const requests = fetchImpl.mock.calls.map(([url, options]) => ({
+    query: Object.fromEntries(new URL(String(url), 'http://test.local').searchParams),
+    path: new URL(String(url), 'http://test.local').pathname,
+    authorization: new Headers(options?.headers).get('Authorization'),
+  }))
+  expect(requests).toEqual([
+    { path: '/api/studio/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
+    { path: '/api/studio/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
+  ])
+})
