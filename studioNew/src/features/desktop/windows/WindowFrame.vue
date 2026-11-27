@@ -141,6 +141,7 @@ onBeforeUnmount(() => {
     :style="style"
     data-window-frame
     :data-window-id="windowId"
+    tabindex="-1"
     role="dialog"
     aria-modal="false"
     :aria-label="title"

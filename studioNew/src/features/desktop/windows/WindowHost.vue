@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { useWindowsStore } from '../stores/windows'
-import { settingsWindowRect, authWindowRect, profileWindowRect } from '../engine/windowGeometry'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useWindowsStore, type WindowId } from '../stores/windows'
+import { settingsWindowRect, authWindowRect, profileWindowRect, centredRect, type WindowRect } from '../engine/windowGeometry'
 import { useSettingsStore } from '../stores/settings'
 import { AuthModal } from '@/features/account'
 import { ProfileModal } from '@/features/account'
@@ -11,6 +11,7 @@ import { SettingsWindow } from '@/features/settings'
 import { ExploreWindow } from '@/features/explore'
 import ItToolsWindow from '../apps/it-tools/ItToolsWindow.vue'
 import WidgetConfigPanel from '../widgets/WidgetConfigPanel.vue'
+import { widgetDetails } from '../registry/widgetDetails'
 import type { DesktopItem, WidgetConfig } from '@/types/desktop'
 
 /**
@@ -36,13 +37,55 @@ const configItem = computed<DesktopItem | null>(() => {
   return desktop.flatItems.find((item) => item.id === instance.payloadId) ?? null
 })
 
+const host = ref<HTMLElement | null>(null)
+const returnFocus = new Map<WindowId, HTMLElement>()
+const detailId = computed(() => windows.get('widget-detail')?.payloadId)
+const detailItem = computed(() => desktop.flatItems.find((item) => item.id === detailId.value))
+const detail = computed(() => detailItem.value?.widgetType && widgetDetails[detailItem.value.widgetType])
+
+function frameFor(id: WindowId): HTMLElement | null | undefined {
+  return host.value?.querySelector<HTMLElement>(`[data-window-id="${id}"]`)
+}
+
+function openWindow(id: WindowId, title: string, rect: WindowRect, payloadId?: string): void {
+  const trigger = document.activeElement
+  if (trigger instanceof HTMLElement && trigger !== document.body && !frameFor(id)?.contains(trigger)) {
+    returnFocus.set(id, trigger)
+  }
+  windows.open(id, title, rect, payloadId)
+  void nextTick(() => {
+    if (windows.visible.at(-1)?.id !== id) return
+    const frame = frameFor(id)
+    if (!frame?.contains(document.activeElement)) frame?.focus({ preventScroll: true })
+  })
+}
+
+function closeWindow(id: WindowId): void {
+  const isTop = windows.visible.at(-1)?.id === id
+  const trigger = returnFocus.get(id)
+  returnFocus.delete(id)
+  windows.close(id)
+  const nextTop = windows.visible.at(-1)?.id
+  if (isTop) {
+    void nextTick(() => {
+      if (windows.visible.at(-1)?.id !== nextTop) return
+      const target = trigger?.isConnected ? trigger : nextTop && frameFor(nextTop)
+      target?.focus({ preventScroll: true })
+    })
+  }
+}
+
+watch(detailItem, (value) => {
+  if (!value && detailId.value) closeWindow('widget-detail')
+})
+
 function measure(): void {
   windows.setViewport({ width: window.innerWidth, height: window.innerHeight })
 }
 
 function openAuth(tab: 'login' | 'register' | 'forgot' = 'login'): void {
   const viewport = { width: window.innerWidth, height: window.innerHeight }
-  windows.open(
+  openWindow(
     'auth',
     t(tab === 'login' ? 'auth.loginTab' : tab === 'register' ? 'auth.registerTab' : 'auth.forgotTitle'),
     authWindowRect(viewport),
@@ -51,13 +94,13 @@ function openAuth(tab: 'login' | 'register' | 'forgot' = 'login'): void {
 }
 
 function openProfile(): void {
-  windows.open('profile', t('profile.title'), profileWindowRect({ width: window.innerWidth, height: window.innerHeight }))
+  openWindow('profile', t('profile.title'), profileWindowRect({ width: window.innerWidth, height: window.innerHeight }))
 }
 
 function openExplore(): void {
   const viewport = { width: window.innerWidth, height: window.innerHeight }
   const rect = settingsWindowRect(viewport)
-  windows.open(
+  openWindow(
     'explore',
     t('explore.title'),
     {
@@ -69,17 +112,17 @@ function openExplore(): void {
 }
 
 function openSettings(): void {
-  windows.open('settings', t('desktop.settings'), settingsWindowRect({ width: window.innerWidth, height: window.innerHeight }))
+  openWindow('settings', t('desktop.settings'), settingsWindowRect({ width: window.innerWidth, height: window.innerHeight }))
 }
 
 function openItTools(): void {
   const rect = settingsWindowRect({ width: window.innerWidth, height: window.innerHeight })
-  windows.open('it-tools', t('widget.itTools'), { ...rect, width: Math.max(720, rect.width), height: Math.round(rect.height * 1.15) })
+  openWindow('it-tools', t('widget.itTools'), { ...rect, width: Math.max(720, rect.width), height: Math.round(rect.height * 1.15) })
 }
 
 function openWidgetConfig(item: DesktopItem): void {
   const rect = settingsWindowRect({ width: window.innerWidth, height: window.innerHeight })
-  windows.open(
+  openWindow(
     'widget-config',
     `${item.title} · ${t('widget.config.title')}`,
     { ...rect, width: 440, height: 520 },
@@ -87,22 +130,31 @@ function openWidgetConfig(item: DesktopItem): void {
   )
 }
 
+function openWidgetDetail(item: DesktopItem): void {
+  const entry = item.widgetType ? widgetDetails[item.widgetType] : undefined
+  if (!entry) {
+    openWidgetConfig(item)
+    return
+  }
+  openWindow('widget-detail', t(entry.titleKey), centredRect(entry.width, entry.height, windows.viewport), item.id)
+}
+
 function saveWidgetConfig(itemId: string, config: WidgetConfig): void {
   desktop.saveSnapshot()
   desktop.updateItem(itemId, { widgetConfig: config })
-  windows.close('widget-config')
+  closeWindow('widget-config')
 }
 
 function deleteWidget(itemId: string): void {
   desktop.saveSnapshot()
   desktop.removeItem(itemId)
-  windows.close('widget-config')
+  closeWindow('widget-config')
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape') return
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
   const topmost = windows.visible.at(-1)
-  if (topmost) windows.close(topmost.id)
+  if (topmost) closeWindow(topmost.id)
 }
 
 onMounted(() => {
@@ -116,11 +168,11 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
 
-defineExpose({ openSettings, openItTools, openWidgetConfig, openAuth, openProfile, openExplore })
+defineExpose({ openSettings, openItTools, openWidgetConfig, openWidgetDetail, openAuth, openProfile, openExplore })
 </script>
 
 <template>
-  <div class="pointer-events-none fixed inset-0 z-[250]">
+  <div ref="host" class="pointer-events-none fixed inset-0 z-[250]">
     <WindowFrame
       v-for="instance in windows.visible"
       :key="instance.id"
@@ -133,25 +185,32 @@ defineExpose({ openSettings, openItTools, openWidgetConfig, openAuth, openProfil
       @move="windows.setRect(instance.id, $event)"
       @resize="windows.setRect(instance.id, $event)"
       @focus="windows.focus(instance.id)"
-      @close="windows.close(instance.id)"
+      @close="closeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
     >
       <AuthModal
         v-if="instance.id === 'auth'"
         :t="t"
         :initial-tab="(instance.payloadId as 'login' | 'register' | 'forgot' | undefined)"
-        @close="windows.close('auth')"
+        @close="closeWindow('auth')"
       />
-      <ProfileModal v-else-if="instance.id === 'profile'" :t="t" @close="windows.close('profile')" />
-      <ExploreWindow v-else-if="instance.id === 'explore'" :t="t" @close="windows.close('explore')" />
+      <ProfileModal v-else-if="instance.id === 'profile'" :t="t" @close="closeWindow('profile')" />
+      <ExploreWindow v-else-if="instance.id === 'explore'" :t="t" @close="closeWindow('explore')" />
       <SettingsWindow v-else-if="instance.id === 'settings'" />
       <ItToolsWindow v-else-if="instance.id === 'it-tools'" :t="t" />
+      <component
+        :is="detail.component"
+        v-else-if="instance.id === 'widget-detail' && detail && detailItem"
+        :key="detailItem.id"
+        :item="detailItem"
+        :t="t"
+      />
       <WidgetConfigPanel
         v-else-if="instance.id === 'widget-config' && configItem"
         :item="configItem"
         :t="t"
         @save="saveWidgetConfig"
-        @cancel="windows.close('widget-config')"
+        @cancel="closeWindow('widget-config')"
         @delete="deleteWidget"
       />
     </WindowFrame>
