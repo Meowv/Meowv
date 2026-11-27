@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import type { DesktopItem } from '@/types/desktop'
+import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig } from './registry/widgetRegistry'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
-import { getDesktopGridMetrics, getGridColumns } from './engine/gridMetrics'
+import { getDesktopGridMetrics, getGridColumns, withVirtualTrailingPage } from './engine/gridMetrics'
+import { locateItem, reorderLayout } from './engine/layoutEngine'
 import { useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
@@ -143,10 +144,44 @@ useIdleTimer(
 // Drag
 // ---------------------------------------------------------------------------
 
+const previewLayout = shallowRef<DesktopLayout | null>(null)
+const displayedPages = computed(() => withVirtualTrailingPage((previewLayout.value ?? store.layout).pages))
+let previewTarget: string | null = null
+let previewGeneration = 0
+
+function showPreview(next: DesktopLayout | null): void {
+  if (previewLayout.value === next) return
+  const generation = ++previewGeneration
+  drag.snapshotForFlip(drag.draggingId.value ?? '')
+  previewLayout.value = next
+  void nextTick(() => {
+    requestAnimationFrame(() => {
+      if (generation === previewGeneration) drag.playFlip()
+    })
+  })
+}
+
 const drag = useDesktopDrag({
   root: rootRef,
   lookupType: (id) => store.flatItems.find((item) => item.id === id)?.type ?? null,
   lookupItem: (id) => store.flatItems.find((item) => item.id === id) ?? null,
+  onPreview: (subject, targetId) => {
+    if (previewTarget === targetId) return
+    previewTarget = targetId
+    const source = locateItem(store.layout, subject.id)
+    const target = targetId ? locateItem(store.layout, targetId) : null
+    if (!target || !source || source.container !== 'page' || target.container !== 'page'
+      || source.pageIndex !== target.pageIndex || source.parentFolderId || target.parentFolderId) {
+      showPreview(null)
+      return
+    }
+    const layout = reorderLayout(store.layout, subject.id, targetId!)
+    showPreview(layout === store.layout ? null : layout)
+  },
+  onFinish: () => {
+    previewTarget = null
+    showPreview(null)
+  },
   onCommit: (subject, target) => {
     const previous = store.layout
     const folder = openedFolder.value
@@ -678,7 +713,7 @@ watch(openedFolder, (folder) => {
     >
       <div class="desktop-pages-track flex h-full" :style="trackStyle">
         <section
-          v-for="(page, pageIndex) in store.visiblePages"
+          v-for="(page, pageIndex) in displayedPages"
           :key="pageIndex"
           class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 desktop-scrollbar"
           :style="pageStyle"

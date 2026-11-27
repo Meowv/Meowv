@@ -1,4 +1,4 @@
-import type { DesktopItem, DesktopLayout } from '@/types/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/types/desktop'
 
 /**
  * Pure layout operations.
@@ -276,6 +276,29 @@ export function cloneLayout(layout: DesktopLayout): DesktopLayout {
 /** True when two layouts are structurally identical. Used to skip no-op writes. */
 export function layoutsEqual(a: DesktopLayout, b: DesktopLayout): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * Reorder top-level items for both the drag preview and the committed layout.
+ * Returning the same layout lets callers distinguish an invalid drop from a change.
+ */
+export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId: string): DesktopLayout {
+  if (sourceId === targetId) return layout
+  const source = locateItem(layout, sourceId)
+  const target = locateItem(layout, targetId)
+  if (!source || !target || source.parentFolderId || target.parentFolderId) return layout
+  if (source.container !== 'dock' && target.container === 'dock' && layout.dock.length >= DESKTOP_LIMITS.maxDockItems) return layout
+
+  const extracted = extractItem(layout, sourceId)
+  if (!extracted.removed) return layout
+  const pages = extracted.layout.pages.map((page) => [...page])
+  const dock = [...extracted.layout.dock]
+  if (target.container === 'page') {
+    pages[target.pageIndex] = insertAt(pages[target.pageIndex] ?? [], target.index, extracted.removed)
+  } else {
+    dock.splice(Math.max(0, Math.min(target.index, dock.length)), 0, extracted.removed)
+  }
+  return { pages: cleanEmptyPages(pages), dock }
 }
 
 /** True when a URL already exists in the layout (optionally scoped to one folder). */

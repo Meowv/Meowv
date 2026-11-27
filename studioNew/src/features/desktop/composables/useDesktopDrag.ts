@@ -24,6 +24,8 @@ export interface UseDesktopDragOptions {
   lookupType: (id: string) => DesktopItemType | null
   lookupItem: (id: string) => DesktopItem | null
   onCommit: (subject: DragSubject, target: CommitTarget) => void
+  onPreview: (subject: DragSubject, targetId: string | null) => void
+  onFinish: () => void
 }
 
 export function useDesktopDrag(options: UseDesktopDragOptions) {
@@ -41,6 +43,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let suppressClick = false
   let releaseTimer: ReturnType<typeof setTimeout> | undefined
   let targetArea: Element | null = null
+  const originalRects = new Map<string, Rect>()
 
   const engine = new DragEngine({
     onPhaseChange: (next) => {
@@ -52,6 +55,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       }
     },
     onStart: (subject) => {
+      originalRects.clear()
+      options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+        if (element.dataset.itemId) originalRects.set(element.dataset.itemId, toFlipRect(element.getBoundingClientRect()))
+      })
       draggingId.value = subject.id
       snapshotForFlip(subject.id)
     },
@@ -102,6 +109,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     collision.reset()
     targetArea = null
     engine.setCandidate(id, null, false)
+    if (engine.activeSubject) options.onPreview(engine.activeSubject, null)
   }
 
   function updateTarget(event: PointerEvent): void {
@@ -146,7 +154,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
     const targets = [...area.querySelectorAll<HTMLElement>('[data-item-id]')]
       .filter((element) => element.dataset.itemId && element.dataset.itemId !== subject.id)
-      .map((element) => ({ id: element.dataset.itemId!, rect: toFlipRect(element.getBoundingClientRect()) }))
+      .map((element) => ({
+        id: element.dataset.itemId!,
+        rect: originalRects.get(element.dataset.itemId!) ?? toFlipRect(element.getBoundingClientRect()),
+      }))
     const candidates = nearestCandidates(rect, targets)
       .filter((candidate) => candidate.distance <= Math.max(rect.width, rect.height) * COLLISION_DISTANCE_COEFFICIENT)
     const top = collision.resolve(candidates, {
@@ -156,11 +167,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       now: performance.now(),
     })[0]
     const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
+    const canMerge = !folder && !dock && covers >= FOLDER_OVERLAP_THRESHOLD
+      && subject.type !== 'widget' && subject.type !== 'folder' && subject.container === 'page'
+      && (top && ['link', 'folder'].includes(options.lookupType(top.id) ?? ''))
     engine.setCandidate(
       top?.id ?? fallback,
       top ? options.lookupType(top.id) : null,
-      !folder && !dock && covers >= FOLDER_OVERLAP_THRESHOLD,
+      Boolean(canMerge),
     )
+    options.onPreview(subject, canMerge || !page || folder || dock ? null : top?.id ?? null)
   }
 
   function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
@@ -208,13 +223,18 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function handleUp(event: PointerEvent): void {
     if (event.pointerId !== pointerId) return
     if (engine.isDragging) updateTarget(event)
-    engine.end()
-    endPointer()
+    try {
+      engine.end()
+    } finally {
+      options.onFinish()
+      endPointer()
+    }
   }
 
   function cancel(reason: DragCancelReason): void {
     suppressClick ||= engine.isDragging
     engine.cancel(reason)
+    options.onFinish()
   }
 
   function handleCancel(event: PointerEvent): void {
@@ -251,5 +271,5 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     flip.clear()
   })
 
-  return { isDragging, draggingId, draggingItem, targetId, mergeTargetId, previewStyle, onPointerDown, playFlip, consumeClickSuppression }
+  return { isDragging, draggingId, draggingItem, targetId, mergeTargetId, previewStyle, onPointerDown, snapshotForFlip, playFlip, consumeClickSuppression }
 }
