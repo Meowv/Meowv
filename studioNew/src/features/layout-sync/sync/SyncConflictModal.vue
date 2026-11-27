@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import type { SyncConflict, SyncStrategy } from '@/core/api/types'
 
 /**
@@ -11,11 +10,12 @@ import type { SyncConflict, SyncStrategy } from '@/core/api/types'
 const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
   conflict: SyncConflict
+  busy: boolean
+  error: string | null
 }>()
 
 const emit = defineEmits<{ (event: 'resolve', strategy: SyncStrategy): void }>()
 
-const busy = ref(false)
 const viewport = {
   width: typeof window === 'undefined' ? 1280 : window.innerWidth,
   height: typeof window === 'undefined' ? 800 : window.innerHeight,
@@ -52,15 +52,6 @@ const choices: Array<{
   },
 ]
 
-async function choose(strategy: SyncStrategy): Promise<void> {
-  if (busy.value) return
-  busy.value = true
-  try {
-    emit('resolve', strategy)
-  } finally {
-    busy.value = false
-  }
-}
 </script>
 
 <template>
@@ -113,15 +104,17 @@ async function choose(strategy: SyncStrategy): Promise<void> {
           </div>
         </div>
 
+        <p v-if="props.error" role="alert" class="mb-3 text-[12px] text-red-300">{{ props.error }}</p>
+
         <div class="space-y-3" :data-sync-strategies="choices.length">
           <button
             v-for="choice in choices"
             :key="choice.key"
             type="button"
-            :disabled="busy"
+            :disabled="props.busy"
             :data-sync-strategy="choice.key"
             class="w-full rounded-xl border border-white/10 bg-white/5 p-4 text-left transition-all hover:bg-white/10 active:scale-[0.98] disabled:opacity-50"
-            @click="choose(choice.key)"
+            @click="emit('resolve', choice.key)"
           >
             <span class="flex items-center gap-3">
               <span

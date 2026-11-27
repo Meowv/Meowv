@@ -1,21 +1,19 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ApiError, studioApi } from '@/core/api'
+import { studioApi } from '@/core/api'
 import { setSessionToken } from '@/core/api/session'
 import type { ScopedStorage } from '@/core/storage'
-import type { AuthSession, Preferences, RegisterOutcome, SessionInfo } from '@/features/account/auth/types'
+import type { AuthSession, RegisterOutcome, SessionInfo } from '@/features/account/auth/types'
 import type { AuthCapabilities, UserProfile } from '@/core/api/types'
 
 /**
  * Session state.
  *
  * The token is stored in the *signed-out* namespace because the user id that scopes the data
- * namespace is only known after login. Once signed in, `userId` is exposed so the shell can rebind
- * the desktop to the user's namespace — switching accounts cannot show another account's layout.
+ * namespace is only known after login. Once signed in, `userId` is exposed so the app can rebind
+ * its data stores to the user's namespace — switching accounts cannot show another account's layout.
  *
- * Every 401 calls `clearSession()` (both here and through the API client's `onUnauthorized`
- * callback), so a revoked or expired token drops the UI back to the guest state instead of
- * leaving a logged-in-looking shell that fails on every action.
+ * The API client clears the session when the current bearer token receives a 401.
  */
 
 // Stored in the anonymous namespace by bootstrap. On 401 the API client calls `clearSession()`,
@@ -29,20 +27,18 @@ interface PersistedAuth {
   profile: UserProfile | null
 }
 
-function isUnauthorized(error: unknown): boolean {
-  return error instanceof ApiError && (error as { status?: number }).status === 401
-}
-
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(null)
   const expiresAt = ref<string | null>(null)
   const profile = ref<UserProfile | null>(null)
   const capabilities = ref<AuthCapabilities | null>(null)
+  const capabilitiesError = ref(false)
   const lastError = ref<string | null>(null)
   const busy = ref(false)
   const hydrated = ref(false)
 
   let storage: ScopedStorage | null = null
+  let sessionGeneration = 0
 
   const isAuthenticated = computed(() => token.value !== null && profile.value !== null)
   const userId = computed(() => profile.value?.id ?? null)
@@ -77,11 +73,11 @@ export const useAuthStore = defineStore('auth', () => {
       console.warn('[auth] discarding corrupt session record', { length: raw.length, error })
     })
 
-    if (saved?.token) {
+    if (saved?.token && saved.profile?.id) {
       const expiry = saved.expiresAt ? Date.parse(saved.expiresAt) : Number.NaN
       // Do not restore an already expired session: the UI would look signed in for one frame and
       // then bounce on the first 401.
-      if (!Number.isFinite(expiry) || expiry > Date.now()) {
+      if (expiry > Date.now()) {
         token.value = saved.token
         expiresAt.value = saved.expiresAt
         profile.value = saved.profile
@@ -94,26 +90,31 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Reads `/auth/config`; the register tab is gated by these server capabilities. */
   async function fetchCapabilities(): Promise<AuthCapabilities | null> {
+    capabilitiesError.value = false
     try {
       const value = await studioApi.auth.config()
       capabilities.value = value
       return value
     } catch {
+      capabilitiesError.value = true
       return null
     }
   }
 
   /** Applies a successful login/register session and persists it. */
   function applySession(session: AuthSession): void {
+    sessionGeneration++
     token.value = session.token
     expiresAt.value = session.expires_at
     profile.value = session.user
     lastError.value = null
     setSessionToken(session.token)
-    void persist()
+    void persist().catch(() => {})
   }
 
   async function clearSession(): Promise<void> {
+    sessionGeneration++
+    busy.value = false
     token.value = null
     expiresAt.value = null
     profile.value = null
@@ -127,16 +128,17 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function run<T>(operation: () => Promise<T>): Promise<T | null> {
+    const generation = sessionGeneration
     busy.value = true
     lastError.value = null
     try {
-      return await operation()
+      const result = await operation()
+      return generation === sessionGeneration ? result : null
     } catch (error) {
-      if (isUnauthorized(error)) await clearSession()
-      lastError.value = describeError(error)
+      if (generation === sessionGeneration) lastError.value = describeError(error)
       return null
     } finally {
-      busy.value = false
+      if (generation === sessionGeneration) busy.value = false
     }
   }
 
@@ -158,12 +160,13 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout(): Promise<void> {
+    const generation = sessionGeneration
     try {
       if (token.value) await studioApi.auth.logout()
     } catch {
       // A revoked token still clears local state; the server call is best-effort.
     }
-    await clearSession()
+    if (generation === sessionGeneration) await clearSession()
   }
 
   async function verifyEmail(verifyToken: string): Promise<boolean> {
@@ -266,25 +269,12 @@ export const useAuthStore = defineStore('auth', () => {
     )
   }
 
-  async function getPreferences(): Promise<Preferences | null> {
-    const result = await run(async () => (await studioApi.user.preferences()).preferences)
-    return result ?? null
-  }
-
-  async function savePreferences(preferences: Preferences): Promise<boolean> {
-    return (
-      (await run(async () => {
-        await studioApi.user.updatePreferences(preferences)
-        return true
-      })) === true
-    )
-  }
-
   return {
     token,
     expiresAt,
     profile,
     capabilities,
+    capabilitiesError,
     avatarUrl,
     lastError,
     busy,
@@ -311,7 +301,5 @@ export const useAuthStore = defineStore('auth', () => {
     uploadAvatar,
     listSessions,
     revokeOtherSessions,
-    getPreferences,
-    savePreferences,
   }
 })

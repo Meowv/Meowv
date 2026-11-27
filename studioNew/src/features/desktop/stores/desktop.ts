@@ -37,6 +37,8 @@ const PERSIST_DEBOUNCE_MS = 250
 interface PersistedLayout {
   version: 2
   layout: DesktopLayout
+  syncedRevision?: number | null
+  pendingSync?: boolean
 }
 
 export type MutationReason =
@@ -63,6 +65,8 @@ export interface MutationEvent {
 export const useDesktopStore = defineStore('desktop', () => {
   const layout = ref<DesktopLayout>(createDefaultLayout())
   const hydrated = ref(false)
+  const syncedRevision = ref<number | null>(null)
+  const pendingSync = ref(false)
   const currentPage = ref(0)
 
   /**
@@ -98,10 +102,6 @@ export const useDesktopStore = defineStore('desktop', () => {
   // Persistence
   // -------------------------------------------------------------------------
 
-  function bind(target: ScopedStorage): void {
-    storage = target
-  }
-
   function onMutation(listener: (event: MutationEvent) => void): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
@@ -112,37 +112,41 @@ export const useDesktopStore = defineStore('desktop', () => {
     for (const listener of listeners) listener(event)
   }
 
-  /** Loads the stored layout. Never replaces a good layout with a default on a read failure. */
-  async function hydrate(): Promise<void> {
-    if (!storage) {
-      hydrated.value = true
-      return
-    }
+  function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
+    return target?.getJson<PersistedLayout>(LOGICAL_KEY) ?? Promise.resolve(null)
+  }
 
-    const persisted = await storage.getJson<PersistedLayout>(LOGICAL_KEY, (raw, error) => {
-      console.warn('[desktop] corrupt layout record discarded', { length: raw.length, error })
-    })
-
-    if (persisted?.layout && Array.isArray(persisted.layout.pages) && Array.isArray(persisted.layout.dock)) {
-      layout.value = {
-        pages: persisted.layout.pages.length > 0 ? persisted.layout.pages : [[]],
-        dock: persisted.layout.dock,
-      }
-    } else {
-      // A scope with no record must start clean. Keeping the previous layout here is how switching
-      // accounts briefly shows the other person's desktop.
-      layout.value = createDefaultLayout()
-    }
-
-    if (currentPage.value >= layout.value.pages.length) currentPage.value = 0
+  function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
+    storage = target
+    const fallback = createDefaultLayout()
+    const saved = persisted?.layout
+    layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
+      ? { pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock }
+      : fallback
+    const storedRevision = persisted?.syncedRevision
+    syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
+      ? storedRevision
+      : null
+    pendingSync.value = typeof persisted?.pendingSync === 'boolean'
+      ? persisted.pendingSync
+      : JSON.stringify(layout.value) !== JSON.stringify(fallback)
+    snapshots.value = []
+    selectedId.value = null
+    currentPage.value = 0
     hydrated.value = true
+  }
+
+  function acknowledgeSync(revision: number, saved: DesktopLayout): void {
+    syncedRevision.value = revision
+    if (layout.value === saved) pendingSync.value = false
+    schedulePersist()
   }
 
   function schedulePersist(): void {
     if (persistTimer !== null) clearTimeout(persistTimer)
     persistTimer = setTimeout(() => {
       persistTimer = null
-      void flush()
+      void flush().catch(() => {})
     }, PERSIST_DEBOUNCE_MS) as unknown as number
   }
 
@@ -154,7 +158,12 @@ export const useDesktopStore = defineStore('desktop', () => {
     }
     if (!storage) return
 
-    const payload: PersistedLayout = { version: 2, layout: layout.value }
+    const payload: PersistedLayout = {
+      version: 2,
+      layout: layout.value,
+      syncedRevision: syncedRevision.value,
+      pendingSync: pendingSync.value,
+    }
     await storage.setJson(LOGICAL_KEY, payload)
   }
 
@@ -176,6 +185,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     layout.value = next
+    if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
     emit(reason, itemIds)
   }
@@ -511,6 +521,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     // state
     layout,
     hydrated,
+    syncedRevision,
+    pendingSync,
     currentPage,
     selectedId,
     // derived
@@ -521,8 +533,9 @@ export const useDesktopStore = defineStore('desktop', () => {
     isDockFull,
     flatItems,
     // lifecycle
-    bind,
-    hydrate,
+    readStorage,
+    restoreStorage,
+    acknowledgeSync,
     flush,
     onMutation,
     // snapshots

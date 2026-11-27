@@ -74,6 +74,8 @@ const navigation = visibleNavigation()
 }
 
 .shell__main {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
 }

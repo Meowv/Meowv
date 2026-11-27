@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { ApiError, studioApi } from '@/core/api'
+import { ApiError, getApiClient, studioApi } from '@/core/api'
 
 /**
  * Admin dashboard (separate HTML entry).
@@ -160,12 +160,8 @@ async function revokeSessions(user: AdminUser): Promise<void> {
 
 onMounted(async () => {
   loading.value = true
-  apiBase.value = (import.meta.env.VITE_API_URL || '/api/studio').replace(/\/+$/, '')
-  try {
-    health.value = await studioApi.health()
-  } catch {
-    // A failed health probe is non-fatal; a signed-in user can still try the admin endpoints.
-  }
+  apiBase.value = getApiClient().base
+  void studioApi.health().then((result) => { health.value = result }).catch(() => {})
   if (signedIn.value) await load()
   loading.value = false
 })

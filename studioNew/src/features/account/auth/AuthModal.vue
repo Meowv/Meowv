@@ -80,6 +80,10 @@ async function submit(): Promise<void> {
 
 <template>
   <div class="flex h-full w-full flex-col overflow-y-auto px-6 py-5 window-content">
+    <p v-if="auth.capabilitiesError" role="status" class="mb-3 text-[12px] text-amber-300">
+      {{ t('auth.configUnavailable') }}
+      <button type="button" class="underline" @click="auth.fetchCapabilities()">{{ t('common.retry') }}</button>
+    </p>
     <div class="mb-4 flex gap-1 rounded-xl bg-white/[0.05] p-1">
       <button
         type="button"

@@ -42,8 +42,8 @@ function clone<T>(value: T): T {
  * into the same map rather than preserved as an opaque field.
  */
 function normalizeItem(raw: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
-  const extras: Record<string, unknown> = {}
+  const result: Record<string, unknown> = Object.create(null)
+  const extras: Record<string, unknown> = Object.create(null)
 
   for (const [key, value] of Object.entries(raw)) {
     if (key === 'unknownFields') {
@@ -71,11 +71,13 @@ function normalizeItem(raw: Record<string, unknown>): Record<string, unknown> {
 
 /** Write direction: expand the client's nested `unknownFields` back onto the item's top level. */
 function serializeItem(item: Record<string, unknown>): Record<string, unknown> {
-  const result: Record<string, unknown> = {}
+  const result: Record<string, unknown> = Object.create(null)
   for (const [key, value] of Object.entries(item)) {
     if (key === 'unknownFields') {
       if (isRecord(value)) {
-        for (const [extraKey, extraValue] of Object.entries(value)) result[extraKey] = extraValue
+        for (const [extraKey, extraValue] of Object.entries(value)) {
+          if (!SERVER_ITEM_KEYS.has(extraKey) && extraKey !== 'unknownFields') result[extraKey] = extraValue
+        }
       }
       continue
     }
@@ -147,4 +149,9 @@ export function roundTripPreserves(layout: DesktopLayout): boolean {
   } catch {
     return false
   }
+}
+
+/** Compare the wire shape without depending on object property order. */
+export function layoutsEqual(first: DesktopLayout, second: DesktopLayout): boolean {
+  return canonicalJson(serializeLayoutForWire(first)) === canonicalJson(serializeLayoutForWire(second))
 }

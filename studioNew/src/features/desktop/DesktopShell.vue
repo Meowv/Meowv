@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import './styles/desktop.css'
 import type { DesktopItem } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
@@ -7,13 +7,7 @@ import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig } from './registry/widgetRegistry'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { useSyncStore } from '@/features/layout-sync'
-import { SyncConflictModal } from '@/features/layout-sync'
 import { getFaviconBaseUrl } from '@/features/providers'
-import { STORAGE_KEY, SCOPED_STORAGE_KEY } from '@/app/keys'
-import { getApiClient } from '@/core/api/client'
-import { normalizeServerOrigin } from '@/core/storage/namespace'
-import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { getDesktopGridMetrics, getGridColumns } from './engine/gridMetrics'
 import { useDesktopDrag } from './composables/useDesktopDrag'
 import { useIdleTimer } from './composables/useIdleTimer'
@@ -30,7 +24,7 @@ import WidgetRenderer from './widgets/WidgetRenderer.vue'
 import WidgetGallery from './widgets/WidgetGallery.vue'
 import WindowHost from './windows/WindowHost.vue'
 import { useWindowsStore } from './stores/windows'
-import { settingsWindowRect, authWindowRect, profileWindowRect } from './engine/windowGeometry'
+import { authWindowRect, profileWindowRect } from './engine/windowGeometry'
 
 /**
  * Desktop shell.
@@ -52,25 +46,9 @@ const auth = useAuthStore()
 // account composable and render its blob URL instead.
 const { blobUrl: avatarSrc, load: loadAvatar } = useAvatarBlobUrl()
 void loadAvatar()
-const sync = useSyncStore()
-/**
- * Storage containers come from bootstrap via provide/inject. The account store owns identity; this
- * feature only rebinds its own stores when `userId` changes, using the same `<origin, userId>`
- * namespace as core and the other features.
- */
-const rawStorage = inject(STORAGE_KEY, null)
-const scopedStorage = inject(SCOPED_STORAGE_KEY, null)
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
-
-// Preference endpoints are owned by the account feature; the desktop feature only injects the
-// hooks and never calls the API itself. The guard keeps all requests skipped while signed out.
-settings.bindRemote(
-  () => auth.getPreferences(),
-  (preferences) => auth.savePreferences(preferences),
-  () => auth.isAuthenticated,
-)
 
 // ---------------------------------------------------------------------------
 // Viewport
@@ -252,12 +230,7 @@ function activate(item: DesktopItem): void {
 
   if (item.type === 'app') {
     if (item.id === 'app-explore') {
-      const rect = settingsWindowRect({ width: viewport.value.width, height: viewport.value.height })
-      windows.open('explore', t('explore.title'), {
-        ...rect,
-        width: Math.max(760, Math.min(rect.width, viewport.value.width - 96)),
-        height: Math.round(Math.min(rect.height * 1.1, viewport.value.height - 96)),
-      })
+      windowHost.value?.openExplore()
       return
     }
     // Bookmarks and history need the extension environment; never render a dead button.
@@ -565,63 +538,17 @@ function onPagesPointerUp(): void {
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-function flushNow(): void {
-  void store.flush()
-}
-
-function onVisibility(): void {
-  if (document.visibilityState === 'hidden') flushNow()
-}
-
-onMounted(async () => {
+onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
-  window.addEventListener('pagehide', flushNow)
-  document.addEventListener('visibilitychange', onVisibility)
-
-  if (scopedStorage) {
-    store.bind(scopedStorage)
-    settings.bind(scopedStorage)
-    await Promise.all([store.hydrate(), settings.hydrate()])
-  }
-
   applyPageOffset(false)
-  if (auth.isAuthenticated) void sync.start()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
-  window.removeEventListener('pagehide', flushNow)
-  document.removeEventListener('visibilitychange', onVisibility)
   if (toastTimer !== null) clearTimeout(toastTimer)
-  sync.stop()
-  flushNow()
+  windows.closeAll()
 })
-
-
-// Account changes re-scope all local data. The token itself lives in the anonymous scope owned by
-// the account store, so this is where the `<origin, userId>` namespace becomes the signed-in user's.
-// Layout first-upload, 401 session clearing and 409 conflicts are handled by layout-sync, not here.
-watch(
-  () => auth.userId,
-  async () => {
-    if (!rawStorage) return
-    const origin = normalizeServerOrigin(getApiClient().base)
-    const scoped = new ScopedStorage(rawStorage, { serverOrigin: origin, userId: auth.userId })
-    store.bind(scoped)
-    settings.bind(scoped)
-    await Promise.all([store.hydrate(), settings.hydrate()])
-    sync.stop()
-    if (auth.userId) {
-      try {
-        await settings.syncFromRemote(await auth.getPreferences())
-      } catch {
-        // Local preferences remain usable when the account cannot be reached.
-      }
-      void sync.start()
-    }
-  },
-)
 
 // Keep the track aligned when the page count changes under the user (add/remove cascades).
 watch(
@@ -672,7 +599,7 @@ watch(
         class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
         :aria-label="t('desktop.settings')"
         :title="t('desktop.settings')"
-        @click="windows.open('settings', t('desktop.settings'), settingsWindowRect({ width: viewport.width, height: viewport.height }))"
+        @click="windowHost?.openSettings()"
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3" />
@@ -936,12 +863,7 @@ watch(
     <WindowHost ref="windowHost" />
 
     <!-- Layout sync conflict: three explicit strategies, no silent overwrite. -->
-    <SyncConflictModal
-      v-if="sync.conflict"
-      :t="t"
-      :conflict="sync.conflict"
-      @resolve="(strategy) => void sync.resolve(strategy)"
-    />
+
 
     <!-- Lock screen -->
     <LockScreen

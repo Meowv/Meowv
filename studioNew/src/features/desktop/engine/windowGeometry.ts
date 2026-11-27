@@ -25,29 +25,18 @@ export interface WindowRect {
 
 export type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
 
-/**
- * Keeps a window inside the viewport while respecting the minimum size.
- *
- * The margin is applied on both axes but yields when the viewport itself is smaller than
- * `min + 2 × margin`, otherwise a small phone viewport would force the window off-screen — the
- * original's clamp had this hole and windows could become unreachable.
- */
+function fitAxis(position: number, size: number, available: number, preferredMinimum: number) {
+  const minimum = Math.min(preferredMinimum, available)
+  const margin = Math.min(VIEWPORT_MARGIN, (available - minimum) / 2)
+  const length = Math.min(Math.max(size, minimum), available - margin * 2)
+  return { offset: Math.min(Math.max(position, margin), available - length - margin), length }
+}
+
+/** Keep desktop minimums and margins while allowing floating windows to fit small screens. */
 export function clampWindowRect(rect: WindowRect, viewport: Viewport): WindowRect {
-  const maxWidth = Math.max(WINDOW_MIN_WIDTH, viewport.width - VIEWPORT_MARGIN * 2)
-  const maxHeight = Math.max(WINDOW_MIN_HEIGHT, viewport.height - VIEWPORT_MARGIN * 2)
-
-  const width = Math.min(Math.max(rect.width, WINDOW_MIN_WIDTH), maxWidth)
-  const height = Math.min(Math.max(rect.height, WINDOW_MIN_HEIGHT), maxHeight)
-
-  const maxX = Math.max(0, viewport.width - width - VIEWPORT_MARGIN)
-  const maxY = Math.max(0, viewport.height - height - VIEWPORT_MARGIN)
-
-  return {
-    x: Math.min(Math.max(rect.x, Math.min(VIEWPORT_MARGIN, maxX)), maxX),
-    y: Math.min(Math.max(rect.y, Math.min(VIEWPORT_MARGIN, maxY)), maxY),
-    width,
-    height,
-  }
+  const horizontal = fitAxis(rect.x, rect.width, viewport.width, WINDOW_MIN_WIDTH)
+  const vertical = fitAxis(rect.y, rect.height, viewport.height, WINDOW_MIN_HEIGHT)
+  return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length }
 }
 
 /** Applies a drag delta to a window's position, then clamps. */

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/desktop/stores/settings'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
-import { importLegacyLayout, describeImport } from '@/features/layout-sync/sync/migrate'
+import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
 import { DEFAULTS } from './defaults'
 
 /**
@@ -29,9 +29,18 @@ const wallpaperError = ref<string | null>(null)
 const MAX_LOCAL_BYTES = 5 * 1024 * 1024
 const importInput = ref<HTMLInputElement | null>(null)
 const importSummary = ref<string | null>(null)
+const importPreview = ref<ImportResult | null>(null)
+let importRead = 0
+let wallpaperRead = 0
+
+onBeforeUnmount(() => {
+  importRead++
+  wallpaperRead++
+})
 const importError = ref<string | null>(null)
 
 async function chooseBuiltin(url: string): Promise<void> {
+  wallpaperRead++
   wallpaperError.value = null
   await settings.setBackgroundImage(url)
 }
@@ -43,6 +52,7 @@ async function applyCustomUrl(): Promise<void> {
     wallpaperError.value = t('settings.wallpaper.urlInvalid')
     return
   }
+  wallpaperRead++
   wallpaperError.value = null
   await settings.setBackgroundImage(value)
 }
@@ -60,6 +70,7 @@ async function onLocalFile(event: Event): Promise<void> {
     return
   }
 
+  const read = ++wallpaperRead
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
@@ -67,6 +78,7 @@ async function onLocalFile(event: Event): Promise<void> {
     reader.readAsDataURL(file)
   }).catch(() => '')
 
+  if (read !== wallpaperRead) return
   if (dataUrl === '') {
     wallpaperError.value = t('settings.wallpaper.readFailed')
     return
@@ -93,13 +105,13 @@ async function setLinkMode(mode: LinkOpenMode): Promise<void> {
 }
 
 // --- backup ---------------------------------------------------------------
-function exportLayout(): void {
+function exportLayout(kind: 'layout' | 'before-import' = 'layout'): void {
   const payload = JSON.stringify({ layout: desktop.layout, exported_at: new Date().toISOString() }, null, 2)
   const blob = new Blob([payload], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `meowv-studio-layout-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.download = `meowv-studio-${kind}-${new Date().toISOString().slice(0, 10)}.json`
   anchor.click()
   URL.revokeObjectURL(url)
 }
@@ -108,11 +120,14 @@ async function onImportFile(event: Event): Promise<void> {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
+  const read = ++importRead
   importSummary.value = null
+  importPreview.value = null
   importError.value = null
 
   try {
     const text = await file.text()
+    if (read !== importRead) return
     const parsed: unknown = JSON.parse(text)
     const result = importLegacyLayout(parsed)
 
@@ -122,17 +137,29 @@ async function onImportFile(event: Event): Promise<void> {
       return
     }
 
-    desktop.replaceLayout(result.layout)
-    importSummary.value = describeImport(result)
+    importPreview.value = result
   } catch (error) {
-    importError.value = error instanceof Error ? error.message : t('import.failed')
+    if (read === importRead) importError.value = error instanceof Error ? error.message : t('import.failed')
   } finally {
     // Allow re-selecting the same file.
-    if (importInput.value) importInput.value.value = ''
+    if (read === importRead && importInput.value) importInput.value.value = ''
   }
 }
 
+function applyImport(): void {
+  const preview = importPreview.value
+  if (!preview?.layout) return
+
+  exportLayout('before-import')
+  desktop.replaceLayout(preview.layout)
+  importSummary.value = describeImport(preview)
+  importPreview.value = null
+}
+
 function resetDesktop(): void {
+  importRead++
+  if (importInput.value) importInput.value.value = ''
+  importPreview.value = null
   desktop.resetToDefault()
   importSummary.value = t('settings.backup.resetDone')
   importError.value = null
@@ -260,7 +287,7 @@ function resetDesktop(): void {
         <div class="border-t border-white/10 pt-4">
           <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.backup.title') }}</h3>
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="exportLayout">
+            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="exportLayout()">
               {{ t('settings.backup.export') }}
             </button>
             <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFile" />
@@ -271,6 +298,21 @@ function resetDesktop(): void {
               {{ t('settings.backup.reset') }}
             </button>
           </div>
+          <section v-if="importPreview" class="mt-3 space-y-2 rounded-xl bg-white/[0.06] p-3 text-[12px]" data-import-preview>
+            <p>{{ t('settings.backup.preview') }}</p>
+            <p>{{ describeImport(importPreview) }}</p>
+            <ul v-if="importPreview.issues.length" class="max-h-32 list-disc overflow-y-auto pl-4 text-white/65">
+              <li v-for="(issue, index) in importPreview.issues" :key="index">{{ issue.path }}: {{ issue.message }}</li>
+            </ul>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5" @click="applyImport">
+                {{ t('settings.backup.applyImport') }}
+              </button>
+              <button type="button" class="rounded-lg border border-white/15 px-3 py-1.5" @click="importPreview = null">
+                {{ t('common.cancel') }}
+              </button>
+            </div>
+          </section>
           <p v-if="importSummary" class="mt-2 text-[11px] text-[#72d565]">{{ importSummary }}</p>
           <p v-if="importError" class="mt-2 text-[11px] text-red-400">{{ importError }}</p>
         </div>
