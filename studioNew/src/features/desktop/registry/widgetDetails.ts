@@ -15,6 +15,12 @@ export const widgetDetails: Partial<Record<WidgetType, WidgetDetail>> = {
     width: 900,
     height: 600,
   },
+  calculator: {
+    component: defineAsyncComponent(() => import('../widgets/CalculatorPanel.vue')),
+    titleKey: 'widget.calculator',
+    width: 460,
+    height: 590,
+  },
   stickyNote: {
     titleKey: 'widget.stickyNote',
     component: defineAsyncComponent(() => import('../widgets/StickyNoteEditor.vue')),
