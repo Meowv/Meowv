@@ -4,14 +4,8 @@ import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/featur
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
 import { DEFAULTS } from './defaults'
-
-/**
- * Settings window. Three tabs — wallpaper / general / about — **no AI tab**.
- *
- * This surface is local-only: built-in wallpapers, local image files and http(s) URLs. It never
- * calls the old `/user/background` or `/bookmarks` endpoints, and it does not bind any remote
- * preference hooks — all writes go through the scoped local settings store.
- */
+import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
+import { canDisplayWallpaper } from './wallpaper'
 
 const settings = useSettingsStore()
 const desktop = useDesktopStore()
@@ -25,41 +19,77 @@ const tab = ref<Tab>('wallpaper')
 // --- wallpaper ------------------------------------------------------------
 const customUrl = ref('')
 const wallpaperError = ref<string | null>(null)
+const checkingWallpaper = ref(false)
+const savingWallpaper = ref(false)
 
 const MAX_LOCAL_BYTES = 5 * 1024 * 1024
 const importInput = ref<HTMLInputElement | null>(null)
 const importSummary = ref<string | null>(null)
 const importPreview = ref<ImportResult | null>(null)
 let importRead = 0
-let wallpaperRead = 0
+let wallpaperRequest: AbortController | undefined
 
 onBeforeUnmount(() => {
   importRead++
-  wallpaperRead++
+  wallpaperRequest?.abort()
 })
 const importError = ref<string | null>(null)
 
-async function chooseBuiltin(url: string): Promise<void> {
-  wallpaperRead++
+function startWallpaperChoice(): AbortSignal {
+  wallpaperRequest?.abort()
+  wallpaperRequest = new AbortController()
   wallpaperError.value = null
-  await settings.setBackgroundImage(url)
+  checkingWallpaper.value = false
+  return wallpaperRequest.signal
+}
+
+async function saveWallpaper(url: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return
+  savingWallpaper.value = true
+  try {
+    await settings.setBackgroundImage(url)
+  } catch {
+    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
+  } finally {
+    savingWallpaper.value = false
+  }
+}
+
+async function validateAndSaveWallpaper(url: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return
+  checkingWallpaper.value = true
+  const usable = await canDisplayWallpaper(url, signal)
+  if (signal.aborted) return
+  checkingWallpaper.value = false
+  if (!usable) {
+    wallpaperError.value = t('settings.wallpaper.loadFailed')
+    return
+  }
+  await saveWallpaper(url, signal)
+}
+
+async function chooseBuiltin(url: string): Promise<void> {
+  if (savingWallpaper.value) return
+  await saveWallpaper(url, startWallpaperChoice())
 }
 
 async function applyCustomUrl(): Promise<void> {
   const value = customUrl.value.trim()
-  if (value === '') return
-  if (!/^https?:\/\//i.test(value)) {
+  if (savingWallpaper.value || value === '') return
+  const signal = startWallpaperChoice()
+  if (!isAllowedLinkUrl(value)) {
     wallpaperError.value = t('settings.wallpaper.urlInvalid')
     return
   }
-  wallpaperRead++
-  wallpaperError.value = null
-  await settings.setBackgroundImage(value)
+  await validateAndSaveWallpaper(value, signal)
 }
 
 async function onLocalFile(event: Event): Promise<void> {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (savingWallpaper.value || !file) return
+  const signal = startWallpaperChoice()
 
   if (!file.type.startsWith('image/')) {
     wallpaperError.value = t('settings.wallpaper.notImage')
@@ -70,7 +100,6 @@ async function onLocalFile(event: Event): Promise<void> {
     return
   }
 
-  const read = ++wallpaperRead
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
@@ -78,14 +107,13 @@ async function onLocalFile(event: Event): Promise<void> {
     reader.readAsDataURL(file)
   }).catch(() => '')
 
-  if (read !== wallpaperRead) return
+  if (signal.aborted) return
   if (dataUrl === '') {
     wallpaperError.value = t('settings.wallpaper.readFailed')
     return
   }
 
-  wallpaperError.value = null
-  await settings.setBackgroundImage(dataUrl)
+  await validateAndSaveWallpaper(dataUrl, signal)
 }
 
 // --- general --------------------------------------------------------------
@@ -201,6 +229,7 @@ function resetDesktop(): void {
               :class="settings.backgroundImage === url ? 'border-[#72d565]' : 'border-white/10'"
               :style="{ backgroundImage: `url(${url})` }"
               :aria-label="url"
+              :disabled="savingWallpaper"
               @click="chooseBuiltin(url)"
             />
           </div>
@@ -211,6 +240,7 @@ function resetDesktop(): void {
           <input
             type="file"
             accept="image/*"
+            :disabled="savingWallpaper"
             class="block w-full text-[11px] text-white/50 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-[11px] file:text-white/80"
             @change="onLocalFile"
           />
@@ -225,11 +255,12 @@ function resetDesktop(): void {
               class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
               placeholder="https://example.com/wallpaper.jpg"
             />
-            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] text-white hover:bg-white/20" @click="applyCustomUrl">
+            <button type="button" :disabled="savingWallpaper" class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] text-white hover:bg-white/20" @click="applyCustomUrl">
               {{ t('common.confirm') }}
             </button>
           </div>
-          <p v-if="wallpaperError" class="mt-1 text-[11px] text-red-400">{{ wallpaperError }}</p>
+          <p v-if="checkingWallpaper" role="status" class="mt-1 text-[11px] text-white/55">{{ t('common.loading') }}</p>
+          <p v-else-if="wallpaperError" role="alert" class="mt-1 text-[11px] text-red-400">{{ wallpaperError }}</p>
         </div>
 
         <p class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] leading-relaxed text-white/40">
