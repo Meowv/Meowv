@@ -14,6 +14,7 @@ import {
   insertAt,
   locateItem,
   reorderInsideFolderList,
+  reorderLayout,
   updateItemInList,
 } from '../engine/layoutEngine'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
@@ -347,39 +348,8 @@ export const useDesktopStore = defineStore('desktop', () => {
    * item into a full Dock puts it back where it came from instead of silently deleting it.
    */
   function reorder(sourceId: string, targetId: string): void {
-    if (sourceId === targetId) return
-
-    const source = locateItem(layout.value, sourceId)
-    const target = locateItem(layout.value, targetId)
-    if (!source || !target || source.parentFolderId || target.parentFolderId) return
-    if (source.container !== 'dock' && target.container === 'dock' && isDockFull.value) return
-
-    const extracted = extractItem(layout.value, sourceId)
-    if (!extracted.removed) return
-
-    const pages = extracted.layout.pages.map((page) => [...page])
-    const dock = [...extracted.layout.dock]
-
-    const sameContainer =
-      source.container === target.container &&
-      (source.container === 'dock' || source.pageIndex === target.pageIndex)
-
-    const insertIdx = target.index
-
-    if (sameContainer && insertIdx === source.index) {
-      // Dropping an item back onto its own slot is a no-op; skipping the write avoids a pointless
-      // persist and an animation that goes nowhere.
-      return
-    }
-
-    if (target.container === 'page') {
-      const page = pages[target.pageIndex] ?? []
-      pages[target.pageIndex] = insertAt(page, insertIdx, extracted.removed)
-    } else {
-      dock.splice(Math.max(0, Math.min(insertIdx, dock.length)), 0, extracted.removed)
-    }
-
-    commit({ pages: cleanEmptyPages(pages), dock }, 'reorder', [sourceId, targetId])
+    const next = reorderLayout(layout.value, sourceId, targetId)
+    if (next !== layout.value) commit(next, 'reorder', [sourceId, targetId])
   }
 
   /** Moves an item into an existing folder. Widgets and folders are rejected, as in the original. */
