@@ -29,6 +29,7 @@ public static class StudioRegistration
         services.AddSingleton<IStudioClock, StudioSystemClock>();
         services.AddSingleton<StudioDatabase>();
         services.AddSingleton<IStudioStore, StudioAccountStore>();
+        services.AddSingleton<IStudioBackgroundStore, StudioBackgroundStore>();
         services.AddSingleton<IStudioPasswordHasher, StudioPasswordHasher>();
         services.AddSingleton<IStudioOneTimeTokenService, StudioOneTimeTokenService>();
         services.AddSingleton<IStudioAttemptLimiter, StudioAttemptLimiter>();
@@ -90,6 +91,7 @@ public static class StudioRegistration
 
         services.AddScoped<StudioAuthService>();
         services.AddScoped<StudioUserService>();
+        services.AddScoped<StudioBackgroundService>();
         services.AddScoped<StudioLayoutService>();
         services.AddScoped<StudioAdminService>();
 

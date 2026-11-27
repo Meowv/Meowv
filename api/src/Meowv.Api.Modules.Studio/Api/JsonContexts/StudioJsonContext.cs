@@ -36,6 +36,7 @@ namespace Meowv.Api.Modules.Studio.Api.JsonContexts;
 [JsonSerializable(typeof(StudioPreferencesResponse))]
 [JsonSerializable(typeof(StudioSessionResponse))]
 [JsonSerializable(typeof(StudioAvatarResponse))]
+[JsonSerializable(typeof(StudioBackgroundResponse))]
 [JsonSerializable(typeof(StudioAdminUserItem))]
 [JsonSerializable(typeof(StudioAdminUsersResponse))]
 [JsonSerializable(typeof(StudioAdminSessionItem))]
