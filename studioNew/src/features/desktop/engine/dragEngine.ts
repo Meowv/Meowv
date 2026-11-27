@@ -47,7 +47,7 @@ export interface DragSubject {
   id: string
   type: DesktopItemType
   /** Where the item started. Dock items cannot be merged into folders. */
-  container: 'page' | 'dock'
+  container: 'page' | 'dock' | 'folder'
 }
 
 export interface DragTimers {
@@ -63,7 +63,7 @@ export interface DragCallbacks {
   /** Accepted drop target changed (icon id, page drop zone, folder drop-out, or null). */
   onTargetChange?: (targetId: string | null) => void
   /** Folder-long-hover armed; drop should merge/insert instead of reorder. */
-  onMergeArm?: (folderId: string) => void
+  onMergeArm?: (folderId: string | null) => void
   /** Pointer released over a target. */
   onCommit?: (targetId: string | null) => void
   /** Aborted: Escape, pointercancel, unmount, or a lost pointer capture. */
@@ -181,15 +181,12 @@ export class DragEngine {
     if (this.phase === 'idle') return
 
     this.clearActivationTimer()
-    // A pending merge countdown must not survive the drop: it would arm a folder after the drag has
-    // already finished, leaving a stray "+" badge on the desktop.
-    this.clearMergeTimer()
-
-    if (this.isDragging) {
-      this.callbacks.onCommit?.(this.acceptedId)
+    try {
+      if (this.isDragging) this.callbacks.onCommit?.(this.acceptedId)
+    } finally {
+      this.clearMergeTimer()
+      this.reset()
     }
-
-    this.reset()
   }
 
   /** Aborts the gesture and reports why. */
@@ -213,7 +210,7 @@ export class DragEngine {
    * merge arm decides *containment*, and conflating them is what made the original drop an icon
    * into a folder on a fast pass-through.
    */
-  setCandidate(targetId: string | null, targetType: DesktopItemType | null): void {
+  setCandidate(targetId: string | null, targetType: DesktopItemType | null, overlapAllowsMerge = true): void {
     if (!this.isDragging) return
 
     const normalised = targetId ?? null
@@ -230,7 +227,7 @@ export class DragEngine {
       dragType !== 'widget' &&
       dragType !== 'folder'
     const mergeEligibleFromPage = this.subject?.container === 'page'
-    const canArmMerge = mergeEligible && mergeEligibleFromPage
+    const canArmMerge = mergeEligible && mergeEligibleFromPage && overlapAllowsMerge
 
     if (canArmMerge) {
       if (this.mergeTargetId !== normalised) this.startMergeTimer(normalised)
@@ -277,7 +274,10 @@ export class DragEngine {
       this.mergeTimer = null
     }
     this.mergePendingId = null
-    this.mergeTargetId = null
+    if (this.mergeTargetId !== null) {
+      this.mergeTargetId = null
+      this.callbacks.onMergeArm?.(null)
+    }
   }
 
   private clearActivationTimer(): void {

@@ -228,7 +228,21 @@ describe('targets and folder merge', () => {
     expect(engine.mergeTarget).toBeNull()
 
     clock.advance(FOLDER_MERGE_HOVER_MS - 1)
-    expect(callbacks.onMergeArm).toHaveBeenCalledTimes(1)
+    expect(callbacks.onMergeArm.mock.calls).toEqual([['folder-a'], [null]])
+  })
+
+  it('disarms a merge if the next sample no longer overlaps the same icon', () => {
+    const { engine, clock, callbacks } = startDrag()
+    engine.setCandidate('folder-a', 'folder', false)
+    clock.advance(FOLDER_MERGE_HOVER_MS)
+    expect(engine.target).toBe('folder-a')
+    expect(engine.mergeTarget).toBeNull()
+
+    engine.setCandidate('folder-a', 'folder', true)
+    clock.advance(FOLDER_MERGE_HOVER_MS)
+    expect(engine.mergeTarget).toBe('folder-a')
+    engine.setCandidate('folder-a', 'folder', false)
+    expect(callbacks.onMergeArm).toHaveBeenLastCalledWith(null)
   })
 
   it('never arms a merge while dragging a widget', () => {

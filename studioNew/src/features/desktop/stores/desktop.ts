@@ -185,6 +185,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     layout.value = next
+    currentPage.value = Math.min(currentPage.value, Math.max(0, visiblePages.value.length - 1))
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
     emit(reason, itemIds)
@@ -203,8 +204,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   // -------------------------------------------------------------------------
 
   /** Captures the current layout for rollback. Keeps only the newest 10. */
-  function saveSnapshot(): void {
-    const snapshot = cloneLayout(layout.value)
+  function saveSnapshot(value: DesktopLayout = layout.value): void {
+    const snapshot = cloneLayout(value)
     snapshots.value = [...snapshots.value, snapshot].slice(-DESKTOP_LIMITS.maxSnapshots)
   }
 
@@ -350,7 +351,8 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const source = locateItem(layout.value, sourceId)
     const target = locateItem(layout.value, targetId)
-    if (!source || !target) return
+    if (!source || !target || source.parentFolderId || target.parentFolderId) return
+    if (source.container !== 'dock' && target.container === 'dock' && isDockFull.value) return
 
     const extracted = extractItem(layout.value, sourceId)
     if (!extracted.removed) return
@@ -373,10 +375,6 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (target.container === 'page') {
       const page = pages[target.pageIndex] ?? []
       pages[target.pageIndex] = insertAt(page, insertIdx, extracted.removed)
-    } else if (source.container === 'page' && dock.length >= DESKTOP_LIMITS.maxDockItems) {
-      // Dock is full: restore the item to the page it came from rather than dropping it.
-      const fallbackPage = pages[source.pageIndex] ?? []
-      pages[source.pageIndex] = insertAt(fallbackPage, source.index, extracted.removed)
     } else {
       dock.splice(Math.max(0, Math.min(insertIdx, dock.length)), 0, extracted.removed)
     }
@@ -413,6 +411,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   /** Moves an item to a specific page, optionally at a specific index. */
   function moveToPage(sourceId: string, pageIndex: number, insertIndex?: number): void {
+    if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= DESKTOP_LIMITS.maxPages) return
     const extracted = extractItem(layout.value, sourceId)
     if (!extracted.removed) return
 
