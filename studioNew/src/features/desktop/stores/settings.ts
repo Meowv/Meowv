@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { detectLocale, translate, type Locale } from '../i18n/messages'
-import { DEFAULT_WALLPAPER } from '../data/defaultLayout'
+import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
 import { isSearchMode, type SearchMode } from '../utils/search'
 
 /**
@@ -19,8 +19,8 @@ export type Preferences = Record<string, unknown>
  * Persistence goes through `ScopedStorage`, so a language or wallpaper chosen while signed out does
  * not leak into another account's namespace.
  *
- * `linkOpenMode` and `lockIdleTimeout` are mirrored from the original's `configStore`; the wallpaper
- * is stored as a URL or data URI here (the original kept a separate `backgroundImage` string too).
+ * `linkOpenMode` and `lockIdleTimeout` follow the reference preferences. Wallpaper state resolves
+ * built-in identifiers and keeps URLs, legacy data URIs and scoped local asset references readable.
  */
 
 const LOGICAL_KEY = 'settings'
@@ -30,16 +30,15 @@ export type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
 export type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
 
 /**
- * A wallpaper is only worth syncing when it is a normal http(s) URL and small enough to travel in
- * a JSON preference document. Local photos become `data:` URIs or `blob:` URLs (often several MB)
- * and must stay in local storage instead of being copied into the account payload.
+ * Built-in identifiers and small HTTP(S) URLs can travel in the JSON preference document.
+ * Local photos and their scoped references stay in browser storage.
  */
 const MAX_REMOTE_WALLPAPER_LENGTH = 64 * 1024
 
 function isRemoteSafeWallpaper(value: string): boolean {
   if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
   if (/^data:/i.test(value)) return false
-  return /^https?:\/\//i.test(value)
+  return builtinWallpaperUrl(value) !== undefined || /^https?:\/\//i.test(value)
 }
 
 /** Options offered by the settings window; the original used the same five values plus "never". */
@@ -100,7 +99,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** Builds the account payload. Unsafe wallpapers are written as null so stale ones are cleared. */
   function remotePayload(): Preferences {
-    const wallpaper = backgroundImage.value
+    const wallpaper = builtinWallpaperReference(backgroundImage.value)
     return {
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
@@ -119,7 +118,7 @@ export const useSettingsStore = defineStore('settings', () => {
     storage = target
     language.value = persisted?.language === 'zh' || persisted?.language === 'en' ? persisted.language : defaultLanguage
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
-      ? persisted.backgroundImage
+      ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
       : DEFAULT_WALLPAPER
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
@@ -144,6 +143,7 @@ export const useSettingsStore = defineStore('settings', () => {
         pendingRemote,
         ...change,
       }
+      payload.backgroundImage = builtinWallpaperReference(payload.backgroundImage ?? DEFAULT_WALLPAPER)
       await target?.setJson(LOGICAL_KEY, payload)
       if (!signal.aborted) restoreStorage(target, payload)
       return true
@@ -209,8 +209,9 @@ export const useSettingsStore = defineStore('settings', () => {
 
     const remoteWallpaper = preferences.backgroundImage
     if (typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)) {
-      if (backgroundImage.value !== remoteWallpaper) {
-        backgroundImage.value = remoteWallpaper
+      const resolved = builtinWallpaperUrl(remoteWallpaper) ?? remoteWallpaper
+      if (backgroundImage.value !== resolved) {
+        backgroundImage.value = resolved
         changed = true
       }
     }

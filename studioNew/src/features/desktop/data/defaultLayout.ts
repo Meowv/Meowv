@@ -92,3 +92,17 @@ export const BUILTIN_WALLPAPERS: readonly string[] = [bgWebp, bg2Webp]
 
 /** Default wallpaper asset: the purple-pink ocean image, not the CSS gradient. */
 export const DEFAULT_WALLPAPER: string = BUILTIN_WALLPAPERS[0]!
+
+/** Indices are persistent IDs. Append new built-ins while preserving the existing order. */
+export function builtinWallpaperUrl(reference: string): string | undefined {
+  const identifier = /^builtin-wallpaper:(\d+)$/.exec(reference)
+  if (identifier) return BUILTIN_WALLPAPERS[Number(identifier[1])]
+  const legacy = /^\/(?:assets\/|src\/features\/desktop\/styles\/wallpapers\/)(bg2?)(?:-[^/?#]+)?\.webp(?:[?#].*)?$/.exec(reference)
+  if (legacy) return BUILTIN_WALLPAPERS[legacy[1] === 'bg2' ? 1 : 0]
+  return BUILTIN_WALLPAPERS.find((url) => url === reference)
+}
+
+export function builtinWallpaperReference(value: string): string {
+  const builtin = builtinWallpaperUrl(value)
+  return builtin ? `builtin-wallpaper:${BUILTIN_WALLPAPERS.indexOf(builtin)}` : value
+}
