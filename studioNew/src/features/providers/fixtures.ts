@@ -1,8 +1,6 @@
 import type {
   ExchangeRatePayload,
   StockPayload,
-  TrendingItem,
-  LegacyTrendingKind,
 } from './types'
 
 /**
@@ -21,33 +19,6 @@ import type {
  */
 
 const NOW = Date.now()
-
-function trend(titles: Array<[string, string, string?]>): TrendingItem[] {
-  return titles.map(([title, meta, extra]) => ({
-    title,
-    meta,
-    extra,
-    url: 'https://example.com/#fixture',
-  }))
-}
-
-export const FIXTURE_TRENDING: Record<LegacyTrendingKind, TrendingItem[]> = {
-  bilibiliHot: trend([
-    ['示例视频标题一', '312.4万播放'],
-    ['示例视频标题二', '201.8万播放'],
-    ['示例视频标题三', '156.2万播放'],
-  ]),
-  xiaohongshuHot: trend([
-    ['示例笔记标题一', '9.8万赞'],
-    ['示例笔记标题二', '6.1万赞'],
-    ['示例笔记标题三', '4.4万赞'],
-  ]),
-  bbcNews: trend([
-    ['Sample headline one', 'World'],
-    ['Sample headline two', 'Business'],
-    ['Sample headline three', 'Technology'],
-  ]),
-}
 
 export const FIXTURE_STOCK: StockPayload = {
   quotes: [

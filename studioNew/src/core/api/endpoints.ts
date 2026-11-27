@@ -6,7 +6,6 @@
  * not leak into stores or components.
  */
 import { getApiClient, originOfBase } from './client'
-import { ApiError } from './errors'
 import type {
   AdminSessionsResult,
   AdminStats,
@@ -33,10 +32,6 @@ import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from './types'
 
 export const HEALTH_PATH = '/api/health'
-
-function legacyBase(): string {
-  return (import.meta.env.VITE_LEGACY_API_BASE ?? '').trim()
-}
 
 export const studioApi = {
   // -------------------------------------------------------------------------
@@ -214,6 +209,10 @@ export const studioApi = {
     async weibo(signal?: AbortSignal): Promise<TrendingPayload> {
       return (await getApiClient().get<TrendingPayload>('/trending/weibo', { anonymous: true, signal })).data
     },
+
+    async list(feed: 'bilibili' | 'xiaohongshu' | 'bbc', signal?: AbortSignal): Promise<TrendingPayload> {
+      return (await getApiClient().get<TrendingPayload>(`/trending/${feed}`, { anonymous: true, signal })).data
+    },
   },
 
   weather: {
@@ -295,29 +294,4 @@ export const studioApi = {
     },
   },
 
-  // -------------------------------------------------------------------------
-  // Adapt: legacy service or local static directory
-  // -------------------------------------------------------------------------
-  legacy: {
-    async get<T>(
-      legacyPath: string,
-      options: { anonymous?: boolean; signal?: AbortSignal } = {},
-    ): Promise<T> {
-      const base = legacyBase()
-      if (base === '') {
-        throw new ApiError(
-          '旧服务未配置（VITE_LEGACY_API_BASE 为空），该能力当前不可用。',
-          503,
-          'capability_unavailable',
-        )
-      }
-      return (
-        await getApiClient().get<T>(legacyPath, {
-          anonymous: options.anonymous,
-          signal: options.signal,
-          baseOverride: base,
-        })
-      ).data
-    },
-  },
 }

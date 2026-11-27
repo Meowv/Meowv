@@ -87,17 +87,23 @@ it('requests weather through the public Studio API with the city, language and u
   ])
 })
 
-it('requests GitHub and Weibo anonymously through the Studio API', async () => {
+it('requests the five feeds anonymously through the Studio API', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ items: [] }))
   setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'test-session', fetchImpl }))
   await studioApi.trending.github({ language: 'c++', since: 'weekly' })
   await studioApi.trending.github({})
   await studioApi.trending.weibo()
+  await studioApi.trending.list('bilibili')
+  await studioApi.trending.list('xiaohongshu')
+  await studioApi.trending.list('bbc')
   expect(fetchImpl.mock.calls.map(([url, options]) => [
     url, new Headers(options?.headers).has('Authorization'),
   ])).toEqual([
     ['/api/studio/trending/github?language=c%2B%2B&since=weekly', false],
     ['/api/studio/trending/github', false],
     ['/api/studio/trending/weibo', false],
+    ['/api/studio/trending/bilibili', false],
+    ['/api/studio/trending/xiaohongshu', false],
+    ['/api/studio/trending/bbc', false],
   ])
 })

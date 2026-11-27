@@ -3,7 +3,6 @@
  *
  * `VITE_ENABLE_REGISTRATION` defaults to `null` ("follow the server"): the client never hides a
  * feature that the server allows. Account code must combine this flag with `/auth/config`.
- * `VITE_LEGACY_API_BASE` empty means Adapt sources are unavailable and must say so explicitly.
  */
 
 export interface CapabilityConfig {
@@ -11,7 +10,6 @@ export interface CapabilityConfig {
   explore: boolean
   /** `null` means defer the decision to `GET /api/studio/auth/config`. */
   registration: boolean | null
-  legacyApiBase: string
 }
 
 function parseBoolean(value: string | undefined, fallback: boolean): boolean {
@@ -26,7 +24,6 @@ export function readCapabilityConfig(env?: ImportMetaEnv): CapabilityConfig {
     remoteWidgets: parseBoolean(source.VITE_ENABLE_REMOTE_WIDGETS, false),
     explore: parseBoolean(source.VITE_ENABLE_EXPLORE, true),
     registration: registrationRaw === '' ? null : parseBoolean(registrationRaw, true),
-    legacyApiBase: (source.VITE_LEGACY_API_BASE ?? '').trim(),
   }
 }
 
@@ -47,15 +44,7 @@ export function isCapabilityEnabled(name: string): boolean {
     case 'registration':
       // null = client does not gate; the server's auth/config remains authoritative.
       return capabilityConfig.registration ?? true
-    case 'legacy-api':
-    case 'legacyApi':
-      return capabilityConfig.legacyApiBase !== ''
     default:
       return false
   }
-}
-
-/** Base URL for Adapt capabilities; empty string means unavailable. */
-export function getLegacyApiBase(): string {
-  return capabilityConfig.legacyApiBase
 }

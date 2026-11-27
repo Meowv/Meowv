@@ -29,6 +29,21 @@ public sealed class StudioTrendingController(StudioTrendingService trending) : S
     public Task<IResult> Weibo(CancellationToken cancellationToken) =>
         ReadAsync(() => trending.GetWeiboAsync(cancellationToken), cancellationToken);
 
+    [HttpGet("/api/studio/trending/bilibili")]
+    [EndpointSummary("读取哔哩哔哩热门视频。")]
+    public Task<IResult> Bilibili(CancellationToken cancellationToken) =>
+        ReadAsync(() => trending.GetBilibiliAsync(cancellationToken), cancellationToken);
+
+    [HttpGet("/api/studio/trending/xiaohongshu")]
+    [EndpointSummary("读取小红书热门话题。")]
+    public Task<IResult> Xiaohongshu(CancellationToken cancellationToken) =>
+        ReadAsync(() => trending.GetXiaohongshuAsync(cancellationToken), cancellationToken);
+
+    [HttpGet("/api/studio/trending/bbc")]
+    [EndpointSummary("读取 BBC News 官方 RSS。")]
+    public Task<IResult> Bbc(CancellationToken cancellationToken) =>
+        ReadAsync(() => trending.GetBbcAsync(cancellationToken), cancellationToken);
+
     private async Task<IResult> ReadAsync(Func<Task<StudioTrendingResponse>> fetch, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";

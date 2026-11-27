@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
 
@@ -63,6 +65,112 @@ internal static partial class StudioTrendingSources
         }
         if (rank > 0 && items.Count == 0) throw new JsonException("Weibo hot-search rows are missing titles.");
         return items.ToArray();
+    }
+
+    public static StudioTrendingItem[] ReadBilibili(JsonElement response)
+    {
+        var videos = Property(Property(response, "data"), "list");
+        if (ReadNonnegativeInteger(response, "code") != 0 || videos.ValueKind != JsonValueKind.Array)
+            throw new JsonException("Bilibili returned no popular-video list.");
+
+        var items = new List<StudioTrendingItem>();
+        foreach (var video in videos.EnumerateArray())
+        {
+            var title = StringProperty(video, "title");
+            var id = StringProperty(video, "bvid");
+            if (string.IsNullOrWhiteSpace(title) || id is not { Length: 12 } ||
+                !id.StartsWith("BV", StringComparison.Ordinal) || !id.All(char.IsAsciiLetterOrDigit))
+                continue;
+
+            var stats = Property(video, "stat");
+            items.Add(new StudioTrendingItem(title, "https://www.bilibili.com/video/" + id,
+                Creator: StringProperty(Property(video, "owner"), "name"),
+                Views: ReadNonnegativeInteger(stats, "view"),
+                Danmaku: ReadNonnegativeInteger(stats, "danmaku"),
+                DurationSeconds: ReadNonnegativeInteger(video, "duration"),
+                CoverUrl: ReadPublicUrl(StringProperty(video, "pic"), "hdslb.com", upgradeHttp: true)));
+        }
+        return CheckRows(videos, items, "Bilibili");
+    }
+
+    public static StudioTrendingItem[] ReadXiaohongshu(JsonElement response, bool primary)
+    {
+        var topics = Property(response, "data");
+        var succeeded = primary ? ReadNonnegativeInteger(response, "code") == 200 :
+            Property(response, "success").ValueKind == JsonValueKind.True;
+        if (!succeeded || topics.ValueKind != JsonValueKind.Array)
+            throw new JsonException("The Xiaohongshu source returned no hot topics.");
+
+        var items = new List<StudioTrendingItem>();
+        var index = 0;
+        foreach (var topic in topics.EnumerateArray())
+        {
+            index++;
+            var title = StringProperty(topic, "title");
+            if (string.IsNullOrWhiteSpace(title)) continue;
+            var rank = ReadNonnegativeInteger(topic, "rank");
+            var url = ReadPublicUrl(StringProperty(topic, primary ? "link" : "url"), "xiaohongshu.com") ??
+                "https://www.xiaohongshu.com/search_result?keyword=" + Uri.EscapeDataString(title);
+            items.Add(new StudioTrendingItem(title, url,
+                Rank: rank is > 0 and <= int.MaxValue ? (int)rank.GetValueOrDefault() : index,
+                Tag: StringProperty(topic, "word_type"),
+                Score: StringProperty(topic, primary ? "score" : "hot")));
+            if (items.Count == 30) break;
+        }
+        return CheckRows(topics, items, "Xiaohongshu");
+    }
+
+    public static (StudioTrendingItem[] Items, string? Image) ReadBbc(Stream stream)
+    {
+        using var reader = XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            MaxCharactersInDocument = 2 * 1024 * 1024
+        });
+        var document = XDocument.Load(reader);
+        if (document.Root is not { } root || root.Name != "rss" || root.Element("channel") is not { } channel)
+            throw new XmlException("BBC returned an invalid RSS feed.");
+
+        var items = new List<StudioTrendingItem>();
+        foreach (var story in channel.Elements("item"))
+        {
+            var title = story.Element("title")?.Value;
+            var url = ReadPublicUrl(story.Element("link")?.Value, "bbc.co.uk") ??
+                ReadPublicUrl(story.Element("link")?.Value, "bbc.com");
+            if (string.IsNullOrWhiteSpace(title) || url is null) continue;
+            items.Add(new StudioTrendingItem(title, url, Description: story.Element("description")?.Value));
+        }
+        if (items.Count == 0 && channel.Element("item") is not null)
+            throw new XmlException("BBC RSS entries are missing valid headlines.");
+
+        var image = channel.Element("image")?.Element("url")?.Value;
+        return (items.ToArray(), ReadPublicUrl(image, "bbcimg.co.uk") ?? ReadPublicUrl(image, "bbci.co.uk"));
+    }
+
+    private static StudioTrendingItem[] CheckRows(JsonElement entries, List<StudioTrendingItem> items, string provider)
+    {
+        if (items.Count == 0 && entries.GetArrayLength() > 0)
+            throw new JsonException($"{provider} returned no recognizable rows.");
+        return items.ToArray();
+    }
+
+    private static long? ReadNonnegativeInteger(JsonElement parent, string key)
+    {
+        var property = Property(parent, key);
+        return property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var value) && value >= 0
+            ? value : null;
+    }
+
+    private static string? ReadPublicUrl(string? value, string domain, bool upgradeHttp = false)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || !url.IsDefaultPort || url.UserInfo.Length != 0 ||
+            !(url.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
+                url.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))) return null;
+        if (url.Scheme == Uri.UriSchemeHttps) return url.AbsoluteUri;
+        return upgradeHttp && url.Scheme == Uri.UriSchemeHttp
+            ? new UriBuilder(url) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri
+            : null;
     }
 
     private static JsonElement Property(JsonElement parent, string name) =>
