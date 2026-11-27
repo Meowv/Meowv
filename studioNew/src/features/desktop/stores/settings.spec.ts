@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { ScopedStorage } from '@/core/storage/scopedStorage'
+import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useSettingsStore } from './settings'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -16,4 +18,127 @@ it('starts without automatic locking and preserves an existing chosen interval',
   settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'en' })
   expect(settings.lockIdleTimeout).toBe(300)
   expect(settings.language).toBe('en')
+})
+
+it('keeps the current wallpaper if browser storage rejects the replacement', async () => {
+  const settings = useSettingsStore()
+  const storage = new MemoryStorageAdapter()
+  const target = new ScopedStorage(storage, { serverOrigin: 'https://studio.example', userId: null })
+  const previous = 'https://example.test/current.png'
+  settings.restoreStorage(target, { backgroundImage: previous })
+  const remote = vi.fn()
+  settings.bindRemote(async () => ({}), remote, () => true)
+  vi.spyOn(storage, 'set').mockRejectedValueOnce(new DOMException('Quota reached', 'QuotaExceededError'))
+
+  await expect(settings.setBackgroundImage('https://example.test/large.png')).rejects.toThrow('Quota reached')
+  expect(settings.backgroundImage).toBe(previous)
+  expect(remote).not.toHaveBeenCalled()
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => { resolve = done })
+  return { promise, resolve }
+}
+
+function setupStorage(userId: string | null = null) {
+  const adapter = new MemoryStorageAdapter()
+  const target = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId })
+  const settings = useSettingsStore()
+  settings.restoreStorage(target, { backgroundImage: 'https://example.test/current.png', language: 'en' })
+  return { settings, adapter, target }
+}
+
+it('serializes wallpaper and general preference writes without losing either change', async () => {
+  const { settings, adapter, target } = setupStorage()
+  const gate = deferred<void>()
+  const originalSet = adapter.set.bind(adapter)
+  vi.spyOn(adapter, 'set').mockImplementationOnce(async (key, value) => {
+    await gate.promise
+    await originalSet(key, value)
+  })
+
+  const wallpaper = settings.setBackgroundImage('https://example.test/next.png')
+  await vi.waitFor(() => expect(adapter.set).toHaveBeenCalledTimes(1))
+  const language = settings.setLanguage('zh')
+  expect(settings.backgroundImage).toBe('https://example.test/current.png')
+  gate.resolve()
+  await Promise.all([wallpaper, language])
+
+  expect(await target.getJson('settings')).toMatchObject({
+    language: 'zh', backgroundImage: 'https://example.test/next.png',
+  })
+  expect(settings.language).toBe('zh')
+  expect(settings.backgroundImage).toBe('https://example.test/next.png')
+})
+
+it('recovers the write queue after a rejected wallpaper while keeping later settings', async () => {
+  const { settings, adapter, target } = setupStorage()
+  vi.spyOn(adapter, 'set').mockRejectedValueOnce(new Error('No space'))
+  const wallpaper = settings.setBackgroundImage('https://example.test/large.png')
+  const language = settings.setLanguage('zh')
+  await expect(wallpaper).rejects.toThrow('No space')
+  await language
+  expect(await target.getJson('settings')).toMatchObject({
+    language: 'zh', backgroundImage: 'https://example.test/current.png',
+  })
+})
+
+it('finishes an in-flight write in its original account without changing the new account', async () => {
+  const { settings, adapter, target } = setupStorage('account-a')
+  const gate = deferred<void>()
+  const originalSet = adapter.set.bind(adapter)
+  vi.spyOn(adapter, 'set').mockImplementationOnce(async (key, value) => {
+    await gate.promise
+    await originalSet(key, value)
+  })
+  const remote = vi.fn()
+  settings.bindRemote(async () => ({}), remote, () => true)
+  const wallpaper = settings.setBackgroundImage('https://example.test/account-a.png')
+  await vi.waitFor(() => expect(adapter.set).toHaveBeenCalledTimes(1))
+  settings.stopRemote()
+  const other = new ScopedStorage(adapter, { ...target.scope, userId: 'account-b' })
+  settings.restoreStorage(other, { language: 'zh', backgroundImage: 'https://example.test/account-b.png' })
+  gate.resolve()
+  await wallpaper
+  expect(settings.backgroundImage).toBe('https://example.test/account-b.png')
+  expect(settings.language).toBe('zh')
+  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'https://example.test/account-a.png' })
+  expect(await other.getJson('settings')).toBeNull()
+  expect(remote).not.toHaveBeenCalled()
+})
+
+it('ignores a cloud response started before a new wallpaper choice', async () => {
+  const { settings } = setupStorage()
+  const reply = deferred<Record<string, unknown>>()
+  const getter = vi.fn(() => reply.promise)
+  settings.bindRemote(getter, async () => {}, () => true)
+  const pull = settings.pullRemote()
+  await vi.waitFor(() => expect(getter).toHaveBeenCalled())
+  await settings.setBackgroundImage('https://example.test/new.png')
+  reply.resolve({ backgroundImage: 'https://example.test/stale.png', language: 'zh' })
+  expect(await pull).toBe(false)
+  expect(settings.backgroundImage).toBe('https://example.test/new.png')
+  expect(settings.language).toBe('en')
+})
+
+it('syncs the committed settings after a pull overlaps a pending local write', async () => {
+  const { settings, adapter } = setupStorage()
+  const gate = deferred<void>()
+  const originalSet = adapter.set.bind(adapter)
+  vi.spyOn(adapter, 'set').mockImplementationOnce(async (key, value) => {
+    await gate.promise
+    await originalSet(key, value)
+  })
+  const getter = vi.fn(async () => ({ backgroundImage: 'https://example.test/stale.png' }))
+  const setter = vi.fn(async () => {})
+  settings.bindRemote(getter, setter, () => true)
+  const wallpaper = settings.setBackgroundImage('https://example.test/new.png')
+  await vi.waitFor(() => expect(adapter.set).toHaveBeenCalledTimes(1))
+  const pull = settings.pullRemote()
+  gate.resolve()
+  await wallpaper
+  expect(await pull).toBe(true)
+  expect(getter).not.toHaveBeenCalled()
+  expect(setter).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: 'https://example.test/new.png' }), expect.any(AbortSignal))
 })

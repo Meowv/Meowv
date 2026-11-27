@@ -69,6 +69,7 @@ export const useSettingsStore = defineStore('settings', () => {
   let controller = new AbortController()
   let changeVersion = 0
   let pendingRemote = false
+  let localQueue: Promise<void> = Promise.resolve()
 
   // Remote preferences are optional: without a session the store keeps working purely locally.
   let remoteGetter: PreferencesGetter | null = null
@@ -109,7 +110,8 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
+  async function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
+    await localQueue
     return target?.getJson<PersistedSettings>(LOGICAL_KEY) ?? Promise.resolve(null)
   }
 
@@ -128,17 +130,25 @@ export const useSettingsStore = defineStore('settings', () => {
     hydrated.value = true
   }
 
-  async function persist(): Promise<void> {
-    if (!storage) return
-    const payload: PersistedSettings = {
-      language: language.value,
-      backgroundImage: backgroundImage.value,
-      lockIdleTimeout: lockIdleTimeout.value,
-      linkOpenMode: linkOpenMode.value,
-      searchMode: searchMode.value,
-      pendingRemote,
-    }
-    await storage.setJson(LOGICAL_KEY, payload)
+  function persist(change: Partial<PersistedSettings> = {}): Promise<void> {
+    const target = storage
+    const signal = controller.signal
+    const task = localQueue.then(async () => {
+      if (signal.aborted) return
+      const payload: PersistedSettings = {
+        language: language.value,
+        backgroundImage: backgroundImage.value,
+        lockIdleTimeout: lockIdleTimeout.value,
+        linkOpenMode: linkOpenMode.value,
+        searchMode: searchMode.value,
+        pendingRemote,
+        ...change,
+      }
+      await target?.setJson(LOGICAL_KEY, payload)
+      if (!signal.aborted) restoreStorage(target, payload)
+    })
+    localQueue = task.catch(() => {})
+    return task
   }
 
   /**
@@ -151,7 +161,9 @@ export const useSettingsStore = defineStore('settings', () => {
     if (!setter || !canUseRemote()) return Promise.resolve(false)
 
     const task = remoteQueue.then(async () => {
-      if (signal.aborted || !canUseRemote() || !pendingRemote) return false
+      await localQueue
+      if (signal.aborted || !canUseRemote()) return false
+      if (!pendingRemote) return true
       const version = changeVersion
       try {
         await setter(remotePayload(), signal)
@@ -169,11 +181,10 @@ export const useSettingsStore = defineStore('settings', () => {
     return task
   }
 
-  async function saveChange(): Promise<void> {
+  async function saveChange(change: Partial<PersistedSettings>): Promise<void> {
     const signal = controller.signal
     changeVersion++
-    pendingRemote = canUseRemote()
-    await persist()
+    await persist({ ...change, pendingRemote: canUseRemote() })
     if (!signal.aborted && pendingRemote) void pushRemote()
   }
 
@@ -228,10 +239,12 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** Convenience pull used after login: fetch once, apply locally, never throw. */
   async function pullRemote(): Promise<boolean> {
+    const signal = controller.signal
+    await localQueue
+    if (signal.aborted) return false
     const getter = remoteGetter
     if (!getter || !canUseRemoteGetter()) return false
     if (pendingRemote) return pushRemote()
-    const signal = controller.signal
     const version = changeVersion
     try {
       const preferences = await getter(signal)
@@ -244,30 +257,23 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   async function setLanguage(next: Locale): Promise<void> {
-    if (language.value === next) return
-    language.value = next
-    await saveChange()
+    await saveChange({ language: next })
   }
 
   async function setBackgroundImage(next: string): Promise<void> {
-    backgroundImage.value = next
-    await saveChange()
+    await saveChange({ backgroundImage: next })
   }
 
   async function setLockIdleTimeout(seconds: number): Promise<void> {
-    lockIdleTimeout.value = Math.max(0, seconds)
-    await saveChange()
+    await saveChange({ lockIdleTimeout: Math.max(0, seconds) })
   }
 
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
-    linkOpenMode.value = mode
-    await saveChange()
+    await saveChange({ linkOpenMode: mode })
   }
 
   async function setSearchMode(mode: SearchMode): Promise<void> {
-    if (searchMode.value === mode) return
-    searchMode.value = mode
-    await saveChange()
+    await saveChange({ searchMode: mode })
   }
 
   function t(key: string, params?: Record<string, string | number>): string {
