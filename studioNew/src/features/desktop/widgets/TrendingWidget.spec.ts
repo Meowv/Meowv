@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, studioApi } from '@/core/api'
+import type { TrendingKind } from '@/core/api/types'
 import TrendingWidget from './TrendingWidget.vue'
 
 const github = () => ({
@@ -13,9 +14,10 @@ const github = () => ({
 })
 
 let wrapper: VueWrapper | undefined
-function open(kind: 'githubTrending' | 'weiboHot' = 'githubTrending') {
+function open(kind: TrendingKind = 'githubTrending') {
   wrapper = mount(TrendingWidget, {
-    props: { kind, size: 'medium', icon: '★', label: 'Feed', language: 'en', t: (key) => key },
+    props: { kind, size: 'medium', icon: '★', label: 'Feed', language: 'en',
+      t: (key, params) => params?.count ? `${key} ${params.count}` : key },
   })
   return wrapper
 }
@@ -83,4 +85,55 @@ it('renders a valid empty feed and retries to a populated feed', async () => {
   await view.get('[aria-label="widget.trending.refresh"]').trigger('click')
   await flushPromises()
   expect(view.text()).toContain('owner/project')
+})
+
+it('renders a video cover, creator, plays and duration and opens the video', async () => {
+  const lookup = vi.spyOn(studioApi.trending, 'list').mockResolvedValue({
+    items: [{ title: 'Popular video', url: 'https://www.bilibili.com/video/BV1xx411c7mD',
+      coverUrl: 'https://i0.hdslb.com/example.jpg', creator: 'Video creator', views: 12000, durationSeconds: 125 }],
+    updatedAt: Date.now(),
+  })
+  const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null)
+  const view = open('bilibiliHot')
+  await flushPromises()
+  expect(lookup).toHaveBeenCalledWith('bilibili', expect.any(AbortSignal))
+  expect(view.get('img').attributes('src')).toBe('https://i0.hdslb.com/example.jpg')
+  expect(view.text()).toContain('Video creator')
+  expect(view.text()).toContain('widget.trending.views 12K')
+  expect(view.text()).toContain('2:05')
+  await view.get('[title="Popular video"]').trigger('click')
+  expect(windowOpen).toHaveBeenCalledWith('https://www.bilibili.com/video/BV1xx411c7mD', '_blank', 'noopener,noreferrer')
+})
+
+it('shows Xiaohongshu source failure and retries to the ranked topics', async () => {
+  const lookup = vi.spyOn(studioApi.trending, 'list').mockRejectedValueOnce(new ApiError('upstream', 502))
+    .mockResolvedValueOnce({
+      items: [{ title: 'Rednote topic', url: 'https://www.xiaohongshu.com/search_result?keyword=Rednote',
+        score: '120w', rank: 8, tag: '新' }],
+      updatedAt: Date.now(),
+    })
+  const view = open('xiaohongshuHot')
+  await flushPromises()
+  expect(view.get('[role=status]').text()).toBe('widget.trending.unavailable')
+  await view.findAll('button').find(button => button.text() === 'common.retry')!.trigger('click')
+  await flushPromises()
+  expect(lookup).toHaveBeenLastCalledWith('xiaohongshu', expect.any(AbortSignal))
+  expect(view.get('[title="Rednote topic"]').text()).toMatch(/8.*Rednote topic.*新.*120w/)
+})
+
+it('preserves BBC feed branding, attribution and the article link', async () => {
+  vi.spyOn(studioApi.trending, 'list').mockResolvedValue({
+    items: [{ title: 'Official headline', description: 'Story summary', url: 'https://www.bbc.co.uk/news/articles/example' }],
+    updatedAt: Date.now(),
+    feedImageUrl: 'https://news.bbcimg.co.uk/nol/shared/img/bbc_news_120x60.gif',
+  })
+  const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null)
+  const view = open('bbcNews')
+  await flushPromises()
+  expect(view.get('a').text()).toBe('BBC News')
+  expect(view.get('a').attributes('href')).toBe('https://www.bbc.com/news')
+  expect(view.get('a img').attributes('src')).toMatch(/^https:\/\/news.bbcimg.co.uk\//)
+  expect(view.text()).toContain('Story summary')
+  await view.get('[title="Official headline"]').trigger('click')
+  expect(windowOpen).toHaveBeenCalledWith('https://www.bbc.co.uk/news/articles/example', '_blank', 'noopener,noreferrer')
 })

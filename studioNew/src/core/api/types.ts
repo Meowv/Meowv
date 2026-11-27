@@ -181,8 +181,6 @@ export type TrendingKind =
 export interface TrendingItem {
   title: string
   url?: string
-  meta?: string
-  extra?: string
   description?: string
   language?: string
   stars?: number
@@ -190,6 +188,12 @@ export interface TrendingItem {
   rank?: number
   heat?: number
   tag?: string
+  score?: string
+  creator?: string
+  views?: number
+  danmaku?: number
+  durationSeconds?: number
+  coverUrl?: string
 }
 
 export interface TrendingPayload {
@@ -197,6 +201,7 @@ export interface TrendingPayload {
   updatedAt: number
   stale?: boolean
   period?: 'daily' | 'weekly' | 'monthly'
+  feedImageUrl?: string
 }
 
 export interface WeatherPayload {

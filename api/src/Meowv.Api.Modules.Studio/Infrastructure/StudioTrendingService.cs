@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
@@ -17,7 +18,19 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         GetAsync($"github:{language}:{period}", client => FetchGitHubAsync(client, language, period), cancellationToken);
 
     public Task<StudioTrendingResponse> GetWeiboAsync(CancellationToken cancellationToken) =>
-        GetAsync("weibo", FetchWeiboAsync, cancellationToken);
+        GetAsync("weibo", client => FetchJsonAsync(client, "https://weibo.com/ajax/side/hotSearch",
+            StudioTrendingSources.ReadWeibo, "https://weibo.com/"), cancellationToken);
+
+    public Task<StudioTrendingResponse> GetBilibiliAsync(CancellationToken cancellationToken) =>
+        GetAsync("bilibili", client => FetchJsonAsync(client,
+            "https://api.bilibili.com/x/web-interface/popular?ps=20&pn=1",
+            StudioTrendingSources.ReadBilibili, "https://www.bilibili.com/"), cancellationToken);
+
+    public Task<StudioTrendingResponse> GetXiaohongshuAsync(CancellationToken cancellationToken) =>
+        GetAsync("xiaohongshu", FetchXiaohongshuAsync, cancellationToken);
+
+    public Task<StudioTrendingResponse> GetBbcAsync(CancellationToken cancellationToken) =>
+        GetAsync("bbc", FetchBbcAsync, cancellationToken);
 
     private async Task<StudioTrendingResponse> GetAsync(string key, Func<HttpClient, Task<StudioTrendingResponse>> fetch,
         CancellationToken cancellationToken)
@@ -97,21 +110,57 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, period);
     }
 
-    private async Task<StudioTrendingResponse> FetchWeiboAsync(HttpClient client)
+    private async Task<StudioTrendingResponse> FetchXiaohongshuAsync(HttpClient client)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://weibo.com/ajax/side/hotSearch");
+        StudioTrendingResponse? first = null;
+        try
+        {
+            first = await FetchJsonAsync(client, "https://60s.viki.moe/v2/rednote",
+                json => StudioTrendingSources.ReadXiaohongshu(json, primary: true));
+            if (first.Items.Length > 0) return first;
+        }
+        catch (Exception error) when (IsUpstreamError(error))
+        {
+            // Continue with the secondary hot-topic provider.
+        }
+
+        try
+        {
+            return await FetchJsonAsync(client, "https://api.vvhan.com/api/hotlist/xiaohongshu",
+                json => StudioTrendingSources.ReadXiaohongshu(json, primary: false));
+        }
+        catch (Exception error) when (first is not null && IsUpstreamError(error))
+        {
+            return first;
+        }
+    }
+
+    private async Task<StudioTrendingResponse> FetchBbcAsync(HttpClient client)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://feeds.bbci.co.uk/news/rss.xml");
+        request.Headers.Accept.ParseAdd("application/rss+xml");
+        using var response = await client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync();
+        var (items, image) = StudioTrendingSources.ReadBbc(stream);
+        return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, FeedImageUrl: image);
+    }
+
+    private async Task<StudioTrendingResponse> FetchJsonAsync(HttpClient client, string url,
+        Func<JsonElement, StudioTrendingItem[]> parse, string? referer = null)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
         request.Headers.Accept.ParseAdd("application/json");
-        request.Headers.Referrer = new Uri("https://weibo.com/");
+        if (referer is not null) request.Headers.Referrer = new Uri(referer);
         using var response = await client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         await using var stream = await response.Content.ReadAsStreamAsync();
         using var document = await JsonDocument.ParseAsync(stream);
-        return new StudioTrendingResponse(StudioTrendingSources.ReadWeibo(document.RootElement),
-            clock.UtcNow.ToUnixTimeMilliseconds(), false);
+        return new StudioTrendingResponse(parse(document.RootElement), clock.UtcNow.ToUnixTimeMilliseconds(), false);
     }
 
     internal static bool IsUpstreamError(Exception error) =>
-        error is HttpRequestException or IOException or JsonException or RegexMatchTimeoutException or OperationCanceledException;
+        error is HttpRequestException or IOException or JsonException or XmlException or RegexMatchTimeoutException or OperationCanceledException;
 
     public void Dispose() => cache.Dispose();
 

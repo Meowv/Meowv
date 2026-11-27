@@ -16,14 +16,14 @@ export type RemoteState<T> =
 /**
  * Where the rendered data came from. Surfaced in the UI so a fixture is never mistaken for live.
  *
- *   - `live`: fetched from the configured legacy provider (Adapt).
+ *   - `live`: fetched from the configured API.
  *   - `local`: served from a local static source.
  *   - `fixture`: development-only sample data, always labelled `SAMPLE` in the UI.
  *   - `unavailable`: no provider configured; the UI must show an explicit hint.
  */
 export type DataSource = 'live' | 'local' | 'unavailable' | 'fixture'
 
-export type { TrendingItem, TrendingPayload, WeatherPayload } from '@/core/api/types'
+export type { TrendingItem, TrendingKind, TrendingPayload, WeatherPayload } from '@/core/api/types'
 
 export interface StockQuote {
   symbol: string
@@ -50,6 +50,3 @@ export interface ExchangeRatePayload {
   quotes: ExchangeRateQuote[]
   updatedAt: number
 }
-
-export type TrendingKind = 'githubTrending' | 'bilibiliHot' | 'xiaohongshuHot' | 'weiboHot' | 'bbcNews'
-export type LegacyTrendingKind = Exclude<TrendingKind, 'githubTrending' | 'weiboHot'>

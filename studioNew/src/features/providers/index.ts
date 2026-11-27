@@ -1,11 +1,9 @@
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { FeatureApp } from '@/app/registry'
-import { getLegacyApiBase } from '@/app/capability'
 import type {
   DataSource,
   ExchangeRatePayload,
-  LegacyTrendingKind,
   RemoteState,
   StockPayload,
   TrendingKind,
@@ -49,14 +47,6 @@ export function configureProviders(): void {
 
 function isConfigured(): boolean {
   return configured || Boolean(studioApi)
-}
-
-/** Some API clients return `T`, others `{ data: T }`; normalise both. */
-function unwrap<T>(response: unknown): T {
-  if (response && typeof response === 'object' && 'data' in response) {
-    return (response as { data: T }).data
-  }
-  return response as T
 }
 
 function isUnavailable(error: unknown): boolean {
@@ -109,69 +99,31 @@ export interface TrendingParams {
   since?: string
 }
 
-const TRENDING_PATH: Record<LegacyTrendingKind, string> = {
-  bilibiliHot: '/trending/bilibili',
-  xiaohongshuHot: '/trending/xiaohongshu',
-  bbcNews: '/trending/bbc',
-}
-
-/** Maps the provider response onto the widget shape. Tolerant of both `items` and `data`. */
-function normaliseTrending(payload: unknown): TrendingPayload {
-  const bag = (payload ?? {}) as Record<string, unknown>
-  const raw = Array.isArray(bag.items) ? bag.items : Array.isArray(bag.data) ? (bag.data as unknown[]) : []
-  const updatedAt = typeof bag.updated_at === 'string' ? Date.parse(bag.updated_at) : Date.now()
-
-  const items = raw
-    .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
-    .map((entry) => ({
-      title: String(entry.title ?? entry.name ?? ''),
-      url: typeof entry.url === 'string' ? entry.url : undefined,
-      meta: typeof entry.meta === 'string' ? entry.meta : typeof entry.hot === 'string' ? entry.hot : undefined,
-      extra: typeof entry.language === 'string' ? entry.language : undefined,
-    }))
-    .filter((item) => item.title !== '')
-
-  return { items, updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now() }
-}
+const OTHER_TRENDING_FEEDS = {
+  bilibiliHot: 'bilibili',
+  xiaohongshuHot: 'xiaohongshu',
+  bbcNews: 'bbc',
+} as const
 
 export async function loadTrending(
   kind: TrendingKind,
   params: TrendingParams,
   signal: AbortSignal,
 ): Promise<Loaded<TrendingPayload>> {
-  if (kind === 'githubTrending' || kind === 'weiboHot') {
-    const data = kind === 'githubTrending'
-      ? await studioApi.trending.github(params, signal)
-      : await studioApi.trending.weibo(signal)
-    if (!data || !Array.isArray(data.items) || data.items.some(item => !item || typeof item.title !== 'string') ||
-      !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 || data.updatedAt > 8.64e15) {
-      throw new ApiError('Invalid trending response.', 502, 'trending_unavailable')
-    }
-    return { data, source: 'live' }
+  let data: TrendingPayload
+  if (kind === 'githubTrending') {
+    data = await studioApi.trending.github(params, signal)
+  } else if (kind === 'weiboHot') {
+    data = await studioApi.trending.weibo(signal)
+  } else {
+    data = await studioApi.trending.list(OTHER_TRENDING_FEEDS[kind], signal)
   }
 
-  const search = new URLSearchParams()
-  if (params.language) search.set('language', params.language)
-  if (params.since) search.set('since', params.since)
-  const query = search.toString()
-
-  return withDevFallback(
-    kind,
-    async (inner) => {
-      const response = await studioApi.legacy.get<unknown>(
-        `${TRENDING_PATH[kind]}${query ? `?${query}` : ''}`,
-        { anonymous: true, signal: inner },
-      )
-      return normaliseTrending(unwrap(response))
-    },
-    import.meta.env.DEV
-      ? async () => {
-          const { FIXTURE_TRENDING } = await import('./fixtures')
-          return { items: FIXTURE_TRENDING[kind], updatedAt: Date.now() }
-        }
-      : null,
-    signal,
-  )
+  if (!data || !Array.isArray(data.items) || data.items.some(item => !item || typeof item.title !== 'string') ||
+    !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 || data.updatedAt > 8.64e15) {
+    throw new ApiError('Invalid trending response.', 502, 'trending_unavailable')
+  }
+  return { data, source: 'live' }
 }
 
 export async function loadWeather(
@@ -261,9 +213,6 @@ export interface RemoteDataHandle<T> {
 }
 
 function describeError(error: unknown): string {
-  if (isUnavailable(error)) {
-    return '数据源未配置：请设置 VITE_LEGACY_API_BASE 指向旧服务或本地静态目录。'
-  }
   if (error instanceof ApiError) return error.message
   if (error instanceof Error) return error.message
   return 'Unknown error'
