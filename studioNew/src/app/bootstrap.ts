@@ -1,4 +1,4 @@
-import { ref, watch, type Ref } from 'vue'
+import { ref, shallowRef, watch, type Ref } from 'vue'
 import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
 import { getSessionToken } from '@/core/api/session'
 import { HydrationCoordinator } from '@/core/storage/hydration'
@@ -14,6 +14,7 @@ export interface BootstrapResult {
   scopeReady: Ref<boolean>
   scopeKey: Ref<number>
   storageError: Ref<boolean>
+  scopeStorage: Readonly<Ref<ScopedStorage | null>>
 }
 
 interface BootstrapOptions {
@@ -33,6 +34,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const scopeReady = ref(false)
   const scopeKey = ref(0)
   const storageError = ref(storage.kind === 'memory')
+  const scopeStorage = shallowRef<ScopedStorage | null>(null)
   let previousWrite = Promise.resolve()
   let scopeStorageAvailable = false
 
@@ -61,6 +63,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       previousWrite = desktop.flush().catch(() => { storageError.value = true })
     }
     scopeReady.value = false
+    scopeStorage.value = null
     sync.stop()
     settings.stopRemote()
 
@@ -79,6 +82,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     )
     if (result.status === 'superseded') return
     scopeStorageAvailable = result.status === 'applied'
+    scopeStorage.value = scopeStorageAvailable ? target : null
     if (result.status === 'failed') {
       storageError.value = true
       desktop.restoreStorage(null, null)
@@ -115,5 +119,5 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     if (document.visibilityState === 'hidden') flushLayout()
   })
 
-  return { scopeReady, scopeKey, storageError }
+  return { scopeReady, scopeKey, storageError, scopeStorage }
 }
