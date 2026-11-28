@@ -1,15 +1,18 @@
 import base64
 import json
+import struct
 import sys
+import zlib
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener
 
 
-def check(origin, admin_session):
+def check(origin, admin_session=None):
     base = origin + "/api/studio"
     password = "FixtureAccountPass1234"
     new_password = "FixtureChangedPass1234"
+    opener = build_opener(ProxyHandler({}))
 
     def request(method, path, status, *, token=None, data=None, mime=None):
         headers = {}
@@ -22,7 +25,7 @@ def check(origin, admin_session):
             headers["Content-Type"] = mime
         message = Request(base + path, data=data, headers=headers, method=method)
         try:
-            response = urlopen(message, timeout=5)
+            response = opener.open(message, timeout=5)
         except HTTPError as error:
             response = error
         with response:
@@ -37,6 +40,10 @@ def check(origin, admin_session):
         return request("POST", "/auth/register", 201, data={
             "username": name, "email": name + "@fixture.test", "password": password,
         })
+
+    if admin_session is None:
+        check_wallpaper(request, login, register, password)
+        return
 
     registered = register("accountfixture")
     current = login("accountfixture", password)
@@ -89,5 +96,64 @@ def check(origin, admin_session):
     print("PASS avatar removal and profile fallback", flush=True)
 
 
+def check_wallpaper(request, login, register, password):
+    path = "/user/background"
+    preferences = "/user/preferences"
+
+    def image(red):
+        def chunk(name, data):
+            value = name + data
+            return struct.pack(">I", len(data)) + value + struct.pack(">I", zlib.crc32(value))
+
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes([0, red, 0, 0])))
+            + chunk(b"IEND", b"")
+        )
+
+    def upload(token, content):
+        boundary = "studio-background-check"
+        prefix = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="wallpaper.png"\r\n'
+            "Content-Type: image/png\r\n\r\n"
+        )
+        form = prefix.encode() + content + f"\r\n--{boundary}--\r\n".encode()
+        result = request("POST", path, 200, token=token, data=form, mime="multipart/form-data; boundary=" + boundary)
+        assert result["fileSize"] == len(content) and result["contentType"] == "image/png"
+        prefix, revision = result["reference"].split(":", 1)
+        assert prefix == "cloud-wallpaper" and len(revision) == 64
+        return result["reference"], f"{path}?revision={revision}"
+
+    first = register("wallfixture")["token"]
+    second = login("wallfixture", password)
+    other_account = register("wallother")["token"]
+    request("PUT", preferences, 200, token=first, data={"preferences": {"language": "zh"}})
+    request("GET", path, 401)
+    request("GET", path, 404, token=first)
+    initial_image, replacement = image(96), image(192)
+    initial, initial_path = upload(first, initial_image)
+    assert request("GET", preferences, 200, token=second)["preferences"] == {
+        "language": "zh", "backgroundImage": initial,
+    }
+    assert request("GET", initial_path, 200, token=second) == initial_image
+    request("GET", initial_path, 404, token=other_account)
+    print("PASS two sessions see the same cloud image with account isolation", flush=True)
+
+    current, current_path = upload(second, replacement)
+    assert current != initial
+    assert request("DELETE", initial_path, 409, token=first)["code"] == "conflict"
+    request("GET", initial_path, 404, token=first)
+    assert request("GET", current_path, 200, token=first) == replacement
+    assert request("GET", preferences, 200, token=first)["preferences"]["backgroundImage"] == current
+    request("DELETE", current_path, 200, token=first)
+    request("GET", current_path, 404, token=second)
+    result = request("GET", preferences, 200, token=second)["preferences"]
+    assert result["language"] == "zh" and result.get("backgroundImage") is None
+    print("PASS outdated delete refused, matching delete propagated and other preferences preserved", flush=True)
+
+
 if __name__ == "__main__":
-    check(sys.argv[1], json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")))
+    session_file = sys.argv[2]
+    session = None if session_file == "--wallpaper-only" else json.loads(Path(session_file).read_text(encoding="utf-8"))
+    check(sys.argv[1], session)
