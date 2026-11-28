@@ -225,6 +225,8 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 每个账号保留一张云壁纸。图片二进制和 `backgroundImage` 偏好在同一 SQLite 事务内保存，其他偏好字段保留。相同图片重复上传使用相同内容版本。`GET /api/studio/user/background?revision=<SHA256>` 使用 Bearer 读取本人图片，版本不匹配返回 404，响应使用 `private, no-store`。Studio 删除时发送 `DELETE /api/studio/user/background?revision=<SHA256>`，图片已被替换时返回 409，否则删除图片及其仍在使用的偏好。省略版本时继续支持删除当前图片。删除账号时图片随外键级联清理。
 
+`PATCH /api/studio/user/preferences` 使用 `{ "preferences": { "language": "zh" } }` 之类的请求体，只合并已知且实际提供的字段。显式 `null` 作为字段值保留。原 `PUT` 仍支持整份替换。新版桌面按字段提交偏好，云壁纸上传和删除继续由专用接口、在同次数据库事务中更新图片与偏好。
+
 表 `studio_backgrounds` 由模块启动时的独立 `studio-backgrounds` schema（version 1）创建，已有账号 schema 继续使用 version 1。原数据库升级时追加这张表，保留已有账号、布局和偏好。该能力复用当前 SQLite 和账号授权。
 
 `node --test api/tests/studio-background.test.mjs` 使用 SQLite 执行源码中的 SQL，检查原数据保留、事务回滚、重复上传、账号隔离与级联删除。控制器编译和 HTTP 运行验收单独记录。

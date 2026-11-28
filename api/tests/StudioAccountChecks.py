@@ -142,6 +142,8 @@ def check_wallpaper(request, login, register, password):
 
     current, current_path = upload(second, replacement)
     assert current != initial
+    merged = request("PATCH", preferences, 200, token=first, data={"preferences": {"lockIdleTimeout": 300}})
+    assert merged["preferences"] == {"language": "zh", "lockIdleTimeout": 300, "backgroundImage": current}
     assert request("DELETE", initial_path, 409, token=first)["code"] == "conflict"
     request("GET", initial_path, 404, token=first)
     assert request("GET", current_path, 200, token=first) == replacement
@@ -149,7 +151,7 @@ def check_wallpaper(request, login, register, password):
     request("DELETE", current_path, 200, token=first)
     request("GET", current_path, 404, token=second)
     result = request("GET", preferences, 200, token=second)["preferences"]
-    assert result["language"] == "zh" and result.get("backgroundImage") is None
+    assert result["language"] == "zh" and result["lockIdleTimeout"] == 300 and result.get("backgroundImage") is None
     print("PASS outdated delete refused, matching delete propagated and other preferences preserved", flush=True)
 
 

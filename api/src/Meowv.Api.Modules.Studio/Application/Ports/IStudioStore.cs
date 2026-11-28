@@ -58,6 +58,8 @@ public interface IStudioStore
 
     Task UpsertPreferencesAsync(StudioPreferences preferences, CancellationToken cancellationToken);
 
+    Task<string> MergePreferencesAsync(StudioPreferences preferences, CancellationToken cancellationToken);
+
     Task<StudioLayout?> GetLayoutAsync(Guid userId, CancellationToken cancellationToken);
 
     Task<StudioLayoutPutResult> PutLayoutAsync(Guid userId, string json, long expectedRevision, DateTimeOffset now, CancellationToken cancellationToken);

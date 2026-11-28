@@ -4,6 +4,17 @@ import { studioApi } from './endpoints'
 
 afterEach(() => setApiClient(null))
 
+it('uses PATCH for partial preference writes and retains the full PUT method', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ preferences: {} }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session', fetchImpl }))
+  await studioApi.user.mergePreferences({ language: 'zh' })
+  await studioApi.user.updatePreferences({ language: 'en', backgroundImage: null })
+  expect(fetchImpl.mock.calls[0]).toEqual(['/api/studio/user/preferences', expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ preferences: { language: 'zh' } }),
+  })])
+  expect(fetchImpl.mock.calls[1]?.[1]?.method).toBe('PUT')
+})
+
 it('uploads and downloads background images with the current bearer token', async () => {
   const image = new Blob(['image'], { type: 'image/png' })
   const fetchImpl = vi.fn<typeof fetch>(async (_url, options) =>
