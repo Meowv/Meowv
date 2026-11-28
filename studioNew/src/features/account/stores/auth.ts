@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { studioApi } from '@/core/api'
+import { ApiError, studioApi } from '@/core/api'
 import { setSessionToken } from '@/core/api/session'
 import type { ScopedStorage } from '@/core/storage'
 import type { AuthSession, RegisterOutcome, SessionInfo } from '@/features/account/auth/types'
@@ -34,6 +34,7 @@ export const useAuthStore = defineStore('auth', () => {
   const capabilities = ref<AuthCapabilities | null>(null)
   const capabilitiesError = ref(false)
   const lastError = ref<string | null>(null)
+  const lastErrorCode = ref<string | null>(null)
   const busy = ref(false)
   const hydrated = ref(false)
 
@@ -131,11 +132,15 @@ export const useAuthStore = defineStore('auth', () => {
     const generation = sessionGeneration
     busy.value = true
     lastError.value = null
+    lastErrorCode.value = null
     try {
       const result = await operation()
       return generation === sessionGeneration ? result : null
     } catch (error) {
-      if (generation === sessionGeneration) lastError.value = describeError(error)
+      if (generation === sessionGeneration) {
+        lastError.value = describeError(error)
+        lastErrorCode.value = error instanceof ApiError ? error.code ?? null : null
+      }
       return null
     } finally {
       if (generation === sessionGeneration) busy.value = false
@@ -172,7 +177,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function verifyEmail(verifyToken: string): Promise<boolean> {
     const result = await run(() => studioApi.auth.verifyEmail(verifyToken))
     if (!result) return false
-    if (token.value && result.user) {
+    if (token.value && result.user?.id === userId.value) {
       profile.value = result.user
       await persist()
     }
@@ -290,6 +295,7 @@ export const useAuthStore = defineStore('auth', () => {
     capabilitiesError,
     avatarUrl,
     lastError,
+    lastErrorCode,
     busy,
     hydrated,
     isAuthenticated,

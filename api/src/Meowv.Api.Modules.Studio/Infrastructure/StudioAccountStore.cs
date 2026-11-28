@@ -377,19 +377,32 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task MarkEmailVerifiedAsync(Guid tokenId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    private const string ConsumeEmailTokenSql = """
+        UPDATE studio_email_tokens SET used_at=$now
+         WHERE id=$id AND user_id=$userId AND purpose=$purpose
+           AND used_at IS NULL AND expires_at>$now;
+        """;
+
+    private static async Task<bool> ConsumeEmailTokenAsync(
+        SqliteConnection connection, SqliteTransaction transaction, Guid tokenId, Guid userId,
+        StudioEmailTokenPurpose purpose, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = ConsumeEmailTokenSql;
+        command.Parameters.AddWithValue("$id", tokenId.ToString("D"));
+        command.Parameters.AddWithValue("$userId", userId.ToString("D"));
+        command.Parameters.AddWithValue("$purpose", purpose.ToString());
+        command.Parameters.AddWithValue("$now", Ts(now));
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
+    }
+
+    public async Task<bool> MarkEmailVerifiedAsync(Guid tokenId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-
-        await using (var command = connection.CreateCommand())
-        {
-            command.Transaction = (SqliteTransaction)transaction;
-            command.CommandText = "UPDATE studio_email_tokens SET used_at=$now WHERE id=$id AND used_at IS NULL;";
-            command.Parameters.AddWithValue("$now", Ts(now));
-            command.Parameters.AddWithValue("$id", tokenId.ToString("D"));
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await using var transaction = connection.BeginTransaction();
+        if (!await ConsumeEmailTokenAsync(connection, transaction, tokenId, userId, StudioEmailTokenPurpose.VerifyEmail, now, cancellationToken))
+            return false;
 
         await using (var command = connection.CreateCommand())
         {
@@ -405,21 +418,15 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         }
 
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
-    public async Task ResetPasswordAsync(Guid tokenId, Guid userId, string passwordHash, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<bool> ResetPasswordAsync(Guid tokenId, Guid userId, string passwordHash, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-
-        await using (var command = connection.CreateCommand())
-        {
-            command.Transaction = (SqliteTransaction)transaction;
-            command.CommandText = "UPDATE studio_email_tokens SET used_at=$now WHERE id=$id AND used_at IS NULL;";
-            command.Parameters.AddWithValue("$now", Ts(now));
-            command.Parameters.AddWithValue("$id", tokenId.ToString("D"));
-            await command.ExecuteNonQueryAsync(cancellationToken);
-        }
+        await using var transaction = connection.BeginTransaction();
+        if (!await ConsumeEmailTokenAsync(connection, transaction, tokenId, userId, StudioEmailTokenPurpose.ResetPassword, now, cancellationToken))
+            return false;
 
         await using (var command = connection.CreateCommand())
         {
@@ -441,6 +448,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         }
 
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task ChangePasswordAsync(Guid userId, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken)
