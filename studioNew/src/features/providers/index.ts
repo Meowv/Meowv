@@ -1,5 +1,6 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
+import { isWeatherReading } from './weatherCache'
 import type { FeatureApp } from '@/app/registry'
 import type {
   RemoteState,
@@ -70,9 +71,7 @@ export async function loadWeather(
   signal: AbortSignal,
 ): Promise<WeatherPayload> {
   const data = await studioApi.weather.get(city, language, unit, signal)
-  if (!data || !Number.isFinite(data.temperature) || data.unit !== unit ||
-    !Number.isFinite(data.updatedAt) || data.updatedAt <= 0 ||
-    typeof data.city !== 'string' || typeof data.condition !== 'string' || typeof data.icon !== 'string') {
+  if (!isWeatherReading(data, unit)) {
     throw new ApiError('Invalid weather response.', 502, 'weather_unavailable')
   }
   return data

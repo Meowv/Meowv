@@ -1,8 +1,13 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
+import { ref, shallowRef } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { WeatherPayload } from '@/core/api/types'
 import WeatherWidget from './WeatherWidget.vue'
+import { BOOT_RESULT_KEY } from '@/app/keys'
+import { ScopedStorage } from '@/core/storage/scopedStorage'
+import { MemoryStorageAdapter } from '@/core/storage/storage'
+import { readWeatherCache, saveWeatherCache } from '@/features/providers/weatherCache'
 
 const reading = (): WeatherPayload => ({
   city: 'Wuhan',
@@ -20,8 +25,13 @@ const reading = (): WeatherPayload => ({
 })
 
 let wrapper: VueWrapper | undefined
-function open() {
-  return wrapper = mount(WeatherWidget, { props: { size: 'medium', language: 'en', t: (key) => key } })
+function open(storage?: ScopedStorage) {
+  return wrapper = mount(WeatherWidget, {
+    props: { size: 'medium', language: 'en', t: (key) => key },
+    global: storage ? { provide: { [BOOT_RESULT_KEY]: {
+      scopeReady: ref(true), scopeKey: ref(0), storageError: ref(false), scopeStorage: shallowRef(storage),
+    } } } : undefined,
+  })
 }
 
 afterEach(() => {
@@ -89,4 +99,39 @@ it('identifies a city lookup failure and rejects a response with a mismatched un
   await flushPromises()
   expect(view.text()).toContain('widget.weather.unavailable')
   expect(view.text()).not.toContain('0°F')
+})
+
+it('restores weather on a new mount when offline and keeps the reading in its account scope', async () => {
+  const adapter = new MemoryStorageAdapter()
+  const first = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId: 'a' })
+  const second = new ScopedStorage(adapter, { ...first.scope, userId: 'b' })
+  vi.spyOn(studioApi.weather, 'get').mockResolvedValueOnce(reading())
+    .mockRejectedValue(new ApiError('offline', 0))
+  open(first)
+  await flushPromises()
+  wrapper?.unmount()
+
+  const offline = open(first)
+  await flushPromises()
+  expect(offline.text()).toContain('0°C')
+  expect(offline.text()).toContain('widget.weather.stale')
+  offline.unmount()
+
+  const other = open(second)
+  await flushPromises()
+  expect(other.text()).toContain('widget.weather.unavailable')
+  expect(other.text()).not.toContain('Wuhan')
+})
+
+it('bounds concurrent cache writes and ignores expired, malformed, and out-of-order readings', async () => {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://studio.example', userId: null })
+  const now = Date.now()
+  await storage.setJson('weather-readings', { expired: { ...reading(), updatedAt: now - 7 * 60 * 60 * 1000 }, corrupt: null })
+  await Promise.all(Array.from({ length: 20 }, (_, index) =>
+    saveWeatherCache(storage, 'city-' + index, { ...reading(), updatedAt: now - 100 + index })))
+  await saveWeatherCache(storage, 'city-19', { ...reading(), temperature: 99, updatedAt: now - 200 })
+  expect(await readWeatherCache(storage, 'city-19', 'C')).toMatchObject({ temperature: 0, stale: true })
+  expect(await readWeatherCache(storage, 'city-19', 'F')).toBeUndefined()
+  expect(await readWeatherCache(storage, 'city-0', 'C')).toBeUndefined()
+  expect(Object.keys((await storage.getJson('weather-readings')) ?? {})).toHaveLength(16)
 })
