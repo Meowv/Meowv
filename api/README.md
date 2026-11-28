@@ -229,6 +229,8 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 `node --test api/tests/studio-background.test.mjs` 使用 SQLite 执行源码中的 SQL，检查原数据保留、事务回滚、重复上传、账号隔离与级联删除。控制器编译和 HTTP 运行验收单独记录。
 
+`bash api/scripts/check-studio.sh --no-build --wallpaper-only` 使用临时 SQLite 和同账号的两个独立登录会话。检查图片原样下载、账号隔离、旧版本删除冲突、新版本删除以及其他偏好保留。
+
 ### Studio 探索目录
 
 探索目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。

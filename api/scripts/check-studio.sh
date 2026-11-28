@@ -9,11 +9,11 @@ section=all
 for arg in "$@"; do
   case "$arg" in
     --help|-h)
-      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only | --providers-only]。默认构建 Release 并使用临时 SQLite。--providers-only 检查天气和保留的四个榜单。'
+      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only | --providers-only | --wallpaper-only]。各检查均使用临时 SQLite，--no-build 使用已有 Release。'
       exit 0
       ;;
     --no-build) build=false ;;
-    --account-only|--mail-only|--providers-only)
+    --account-only|--mail-only|--providers-only|--wallpaper-only)
       if [ "$section" != all ]; then echo '请选择一个定向检查。' >&2; exit 2; fi
       section=${arg#--}
       ;;
@@ -22,6 +22,18 @@ for arg in "$@"; do
 done
 
 port=${PORT:-5099}
+python3 - "$port" <<'PY'
+import socket, sys
+try:
+    port = int(sys.argv[1])
+    if not sys.argv[1].isascii() or not sys.argv[1].isdecimal() or not 1 <= port <= 65535:
+        raise ValueError()
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        probe.bind(("127.0.0.1", port))
+except (ValueError, OSError):
+    sys.exit("检查端口无效或已占用，请通过 PORT 指定一个空闲端口。")
+PY
 base="http://127.0.0.1:$port"
 bootstrap='0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 work_dir=$(mktemp -d "${TMPDIR:-/tmp}/meowv-studio-check.XXXXXX")
@@ -78,6 +90,7 @@ app_pid=$!
 
 ready=0
 for _ in $(seq 1 60); do
+  kill -0 "$app_pid" 2>/dev/null || fail 'isolated API process exited before startup'
   if curl -fsS "$base/api/health" >/dev/null 2>&1; then ready=1; break; fi
   sleep 0.5
 done
@@ -87,6 +100,11 @@ expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 '
 if [ "$section" = providers-only ]; then
   python3 "$script_dir/../tests/StudioProvidersChecks.py" "$base" || fail 'weather and trending providers'
   echo 'OK: studio provider checks passed'
+  exit 0
+fi
+if [ "$section" = wallpaper-only ]; then
+  python3 "$script_dir/../tests/StudioAccountChecks.py" "$base" --wallpaper-only || fail 'cloud wallpaper across sessions'
+  echo 'OK: studio cloud wallpaper checks passed'
   exit 0
 fi
 if [ "$section" = all ]; then
