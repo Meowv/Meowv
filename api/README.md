@@ -264,6 +264,8 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 仓库根目录下可运行 `bash api/scripts/check-studio.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。省略 `--no-build` 会先编译 Release。
 
+`bash api/scripts/check-studio.sh --no-build --catalog-only` 独立检查 C2。它验证图标二进制与响应头、目录限流 429、关闭 Studio 后目录和图标不可用，以及重启恢复自定义文件。图标正向用例需要可访问的图标来源。
+
 ### Studio 天气
 
 `GET /api/studio/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到手动指定的城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。

@@ -9,11 +9,11 @@ section=all
 for arg in "$@"; do
   case "$arg" in
     --help|-h)
-      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only | --providers-only | --wallpaper-only]。各检查均使用临时 SQLite，--no-build 使用已有 Release。'
+      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only | --providers-only | --wallpaper-only | --catalog-only]。各检查均使用临时 SQLite，--no-build 使用已有 Release。'
       exit 0
       ;;
     --no-build) build=false ;;
-    --account-only|--mail-only|--providers-only|--wallpaper-only)
+    --account-only|--mail-only|--providers-only|--wallpaper-only|--catalog-only)
       if [ "$section" != all ]; then echo '请选择一个定向检查。' >&2; exit 2; fi
       section=${arg#--}
       ;;
@@ -50,6 +50,7 @@ cleanup() {
     pkill -TERM -P "$app_pid" 2>/dev/null || true
     kill "$app_pid" 2>/dev/null || true
     wait "$app_pid" 2>/dev/null || true
+    app_pid=''
   fi
 }
 trap cleanup EXIT
@@ -79,24 +80,43 @@ if [ "$section" = providers-only ]; then
   python3 "$script_dir/../tests/StudioProvidersChecks.py" --prepare "$content_root" || fail 'prepare weather location fixture'
 fi
 
-ConnectionStrings__DefaultConnection="Data Source=$db" \
-Modules__Studio__AvatarDirectory="$assets" \
-Modules__Studio__RegistrationEnabled=true \
-Modules__Studio__RequireEmailVerification=false \
-Security__BootstrapToken="$bootstrap" \
-dotnet run -c Release --project "$host_project" --no-build --no-launch-profile -- \
-  --contentRoot "$content_root" --urls "$base" >"$app_log" 2>&1 &
-app_pid=$!
+start_api() {
+  local enabled=$1
+  ConnectionStrings__DefaultConnection="Data Source=$db" \
+  Modules__Studio__Enabled="$enabled" \
+  Modules__Studio__AvatarDirectory="$assets" \
+  Modules__Studio__RegistrationEnabled=true \
+  Modules__Studio__RequireEmailVerification=false \
+  Security__BootstrapToken="$bootstrap" \
+  dotnet run -c Release --project "$host_project" --no-build --no-launch-profile -- \
+    --contentRoot "$content_root" --urls "$base" >>"$app_log" 2>&1 &
+  app_pid=$!
 
-ready=0
-for _ in $(seq 1 60); do
-  kill -0 "$app_pid" 2>/dev/null || fail 'isolated API process exited before startup'
-  if curl -fsS "$base/api/health" >/dev/null 2>&1; then ready=1; break; fi
-  sleep 0.5
-done
-[ "$ready" = 1 ] || fail 'API did not become ready'
+  local attempt
+  for attempt in $(seq 1 60); do
+    kill -0 "$app_pid" 2>/dev/null || fail 'isolated API process exited before startup'
+    if curl -fsS "$base/api/health" >/dev/null 2>&1; then return; fi
+    sleep 0.5
+  done
+  fail 'API did not become ready'
+}
 
+start_api true
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'health'
+if [ "$section" = catalog-only ]; then
+  python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" --check-icons-and-limit || fail 'catalog, icons and read limit'
+  cleanup
+  start_api false
+  expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/studio/preset-categories")" 404 'catalog with Studio disabled'
+  expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/studio/favicon?url=https%3A%2F%2Fgithub.com")" 404 'favicon with Studio disabled'
+  expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'host health with Studio disabled'
+  cleanup
+  start_api true
+  expect_code "$(curl -s -o "$work_dir/catalog-restart.json" -w '%{http_code}' "$base/api/studio/preset-categories")" 200 'catalog re-enabled'
+  python3 -c 'import json,sys; assert [row["name"] for row in json.load(open(sys.argv[1]))["categories"]] == ["Recovered"]' "$work_dir/catalog-restart.json" || fail 'custom catalog persisted across restart'
+  echo 'OK: studio catalog, module isolation and catalog restart checks passed'
+  exit 0
+fi
 if [ "$section" = providers-only ]; then
   python3 "$script_dir/../tests/StudioProvidersChecks.py" "$base" || fail 'weather and trending providers'
   echo 'OK: studio provider checks passed'
