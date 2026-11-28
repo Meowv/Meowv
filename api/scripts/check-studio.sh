@@ -5,15 +5,18 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 project_dir=$(cd "$script_dir/.." && pwd)
 host_project="$project_dir/src/Meowv.Api/Meowv.Api.csproj"
 build=true
-account_only=false
+section=all
 for arg in "$@"; do
   case "$arg" in
     --help|-h)
-      echo '用法：scripts/check-studio.sh [--no-build] [--account-only]。默认构建 Release 并使用临时 SQLite。--no-build 使用现有产物，--account-only 只检查账号与权限。'
+      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only]。默认构建 Release 并使用临时 SQLite。--mail-only 通过本机测试 SMTP 检查验证和重置邮件。'
       exit 0
       ;;
     --no-build) build=false ;;
-    --account-only) account_only=true ;;
+    --account-only|--mail-only)
+      if [ "$section" != all ]; then echo '请选择一个定向检查。' >&2; exit 2; fi
+      section=${arg#--}
+      ;;
     *) echo "未知参数：$arg" >&2; exit 2 ;;
   esac
 done
@@ -49,6 +52,17 @@ if [ "$build" = true ]; then
   dotnet build "$host_project" -c Release -v quiet >/dev/null
 fi
 
+if [ "$section" = mail-only ]; then
+  ConnectionStrings__DefaultConnection="Data Source=$db" \
+  Modules__Studio__AvatarDirectory="$assets" \
+  Security__BootstrapToken="$bootstrap" \
+  python3 "$script_dir/../tests/StudioMailChecks.py" "$base" "$app_log" \
+    dotnet run -c Release --project "$host_project" --no-build --no-launch-profile -- \
+    --contentRoot "$content_root" --urls "$base" || fail 'mail and account recovery'
+  echo 'OK: studio mail checks passed'
+  exit 0
+fi
+
 ConnectionStrings__DefaultConnection="Data Source=$db" \
 Modules__Studio__AvatarDirectory="$assets" \
 Modules__Studio__RegistrationEnabled=true \
@@ -66,15 +80,15 @@ done
 [ "$ready" = 1 ] || fail 'API did not become ready'
 
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'health'
-if [ "$account_only" = false ]; then
+if [ "$section" = all ]; then
   python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" || fail 'catalog file and endpoints'
 fi
-if [ "$account_only" = false ]; then
+if [ "$section" = all ]; then
   expect_code "$(curl -s -o "$work_dir/admin-status-before.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status before setup'
   python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is False' "$work_dir/admin-status-before.json" || fail 'admin status before setup'
 fi
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin","email":"admin@example.com","password":"AdminPass1234"}')" 201 'setup admin'
-if [ "$account_only" = false ]; then
+if [ "$section" = all ]; then
   expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin2","email":"admin2@example.com","password":"AdminPass1234"}')" 409 'setup admin twice'
   expect_code "$(curl -s -o "$work_dir/admin-status-after.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status after setup'
   python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is True' "$work_dir/admin-status-after.json" || fail 'admin status after setup'
@@ -84,7 +98,7 @@ login_body="$work_dir/login.json"
 expect_code "$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$base/api/studio/auth/login" -H 'Content-Type: application/json' --data '{"identifier":"admin","password":"AdminPass1234"}')" 200 'login'
 token=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["token"])' "$login_body")
 
-if [ "$account_only" = true ]; then
+if [ "$section" = account-only ]; then
   python3 "$script_dir/../tests/StudioAccountChecks.py" "$base" "$login_body" || fail 'account and authorization'
   echo 'OK: studio account checks passed'
   exit 0
