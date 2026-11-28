@@ -20,11 +20,13 @@ public interface IStudioStore
 
     Task AddUserAsync(StudioUser user, StudioEmailToken? token, StudioOutboxMessage? outbox, CancellationToken cancellationToken);
 
-    Task UpdateUserAsync(StudioUser user, CancellationToken cancellationToken);
+    Task RehashPasswordAsync(StudioUser user, string previousHash, CancellationToken cancellationToken);
 
     Task UpdateProfileAsync(StudioUser user, StudioEmailToken? token, StudioOutboxMessage? outbox, bool invalidateVerificationTokens, CancellationToken cancellationToken);
 
-    Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken);
+    Task<string?> DeleteUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    Task<(string? PreviousPath, long Revision)?> SetAvatarAsync(Guid userId, string? path, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<List<StudioAdminUserRow>> ListUsersAsync(CancellationToken cancellationToken);
 

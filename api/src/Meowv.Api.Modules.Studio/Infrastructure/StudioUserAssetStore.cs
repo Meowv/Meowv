@@ -20,8 +20,16 @@ public sealed partial class StudioUserAssetStore : IStudioUserAssetStore
         Directory.CreateDirectory(Path.GetDirectoryName(absolute)!);
 
         var temp = $"{absolute}.{Guid.NewGuid():N}.tmp";
-        await File.WriteAllBytesAsync(temp, content.ToArray(), cancellationToken);
-        File.Move(temp, absolute, true);
+        try
+        {
+            await File.WriteAllBytesAsync(temp, content.ToArray(), cancellationToken);
+            File.Move(temp, absolute, true);
+        }
+        catch
+        {
+            TryDeleteFile(temp, relative);
+            throw;
+        }
 
         if (!OperatingSystem.IsWindows())
             try
@@ -39,17 +47,17 @@ public sealed partial class StudioUserAssetStore : IStudioUserAssetStore
     public Task DeleteAsync(string relativePath, CancellationToken cancellationToken)
     {
         var absolute = Resolve(relativePath);
-        if (absolute is not null && File.Exists(absolute))
-            try
-            {
-                File.Delete(absolute);
-            }
-            catch (IOException ex)
-            {
-                LogDeleteFailed(ex, relativePath);
-            }
-
+        if (absolute is not null) TryDeleteFile(absolute, relativePath);
         return Task.CompletedTask;
+    }
+
+    private void TryDeleteFile(string absolutePath, string relativePath)
+    {
+        try { File.Delete(absolutePath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogDeleteFailed(ex, relativePath);
+        }
     }
 
     public string? Resolve(string relativePath)

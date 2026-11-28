@@ -246,12 +246,25 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function uploadAvatar(file: File): Promise<boolean> {
+    const owner = userId.value
     const result = await run(() => studioApi.user.uploadAvatar(file))
-    if (!result) return false
+    if (!result || owner !== userId.value) return false
     if (profile.value) {
       profile.value = { ...profile.value, avatar_url: result.avatar_url }
       await persist()
     }
+    return true
+  }
+
+  async function removeAvatar(): Promise<boolean> {
+    const owner = userId.value
+    const result = await run(async () => {
+      await studioApi.user.removeAvatar()
+      return true
+    })
+    if (!result || !profile.value || owner !== userId.value) return false
+    profile.value = { ...profile.value, avatar_url: null }
+    await persist()
     return true
   }
 
@@ -299,6 +312,7 @@ export const useAuthStore = defineStore('auth', () => {
     changePassword,
     deleteAccount,
     uploadAvatar,
+    removeAvatar,
     listSessions,
     revokeOtherSessions,
   }

@@ -22,7 +22,7 @@ const props = defineProps<{
 const emit = defineEmits<{ (event: 'close'): void }>()
 
 const auth = useAuthStore()
-const { blobUrl: avatarBlobUrl, load: loadAvatar } = useAvatarBlobUrl()
+const { blobUrl: avatarBlobUrl } = useAvatarBlobUrl()
 
 const tab = ref<'profile' | 'security' | 'sessions'>('profile')
 const username = ref('')
@@ -34,6 +34,7 @@ const confirmation = ref('')
 const status = ref<string | null>(null)
 const sessions = ref<SessionInfo[]>([])
 const avatarError = ref<string | null>(null)
+const confirmAvatarRemoval = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 
 const profile = computed(() => auth.profile)
@@ -41,7 +42,6 @@ const profile = computed(() => auth.profile)
 onMounted(async () => {
   username.value = profile.value?.username ?? ''
   email.value = profile.value?.email ?? ''
-  await loadAvatar()
   sessions.value = await auth.listSessions()
 })
 
@@ -63,8 +63,11 @@ async function changePassword(): Promise<void> {
 
 async function uploadAvatar(event: Event): Promise<void> {
   avatarError.value = null
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || auth.busy) return
+  confirmAvatarRemoval.value = false
 
   if (!file.type.startsWith('image/')) {
     avatarError.value = props.t('settings.wallpaper.notImage')
@@ -75,8 +78,17 @@ async function uploadAvatar(event: Event): Promise<void> {
     return
   }
 
-  if (await auth.uploadAvatar(file)) {
-    await loadAvatar()
+  if (!await auth.uploadAvatar(file)) {
+    avatarError.value = auth.lastError
+  }
+}
+
+async function removeAvatar(): Promise<void> {
+  if (auth.busy) return
+  avatarError.value = null
+  if (await auth.removeAvatar()) {
+    confirmAvatarRemoval.value = false
+    status.value = props.t('profile.avatarRemoved')
   } else {
     avatarError.value = auth.lastError
   }
@@ -159,16 +171,30 @@ async function signOut(): Promise<void> {
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="uploadAvatar" />
         <button
           type="button"
+          :disabled="auth.busy"
           class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] text-white hover:bg-white/20"
           @click="fileInput?.click()"
         >
           {{ t('profile.uploadAvatar') }}
         </button>
-        <p v-if="avatarError" class="mt-1 text-[11px] text-red-400">{{ avatarError }}</p>
+        <button
+          v-if="auth.avatarUrl && !confirmAvatarRemoval"
+          type="button"
+          :disabled="auth.busy"
+          class="ml-2 text-[12px] text-red-300 underline"
+          @click="confirmAvatarRemoval = true"
+        >{{ t('profile.removeAvatar') }}</button>
+        <div v-if="confirmAvatarRemoval" class="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
+          <p>{{ t('profile.removeAvatarConfirm') }}</p>
+          <button type="button" :disabled="auth.busy" class="text-red-300 underline" @click="removeAvatar">{{ t('common.confirm') }}</button>
+          <button type="button" :disabled="auth.busy" @click="confirmAvatarRemoval = false">{{ t('common.cancel') }}</button>
+        </div>
+        <p v-if="avatarError" role="alert" class="mt-1 text-[11px] text-red-400">{{ avatarError }}</p>
       </div>
 
       <button
         type="button"
+        :disabled="auth.busy"
         class="rounded-xl border border-white/20 bg-white/10 py-2.5 text-[13px] font-bold text-white hover:bg-white/20"
         @click="saveProfile"
       >
