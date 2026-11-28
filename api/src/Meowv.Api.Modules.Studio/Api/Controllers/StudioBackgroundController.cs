@@ -34,7 +34,7 @@ public sealed class StudioBackgroundController(StudioBackgroundService backgroun
     public async Task<IResult> Download([FromQuery] string? revision, CancellationToken cancellationToken)
     {
         if (StudioCurrentUser.Id(User) is not { } userId) return UnauthorizedResult();
-        if (revision is not null && (revision.Length != 64 || revision.Any(character => !"0123456789abcdef".Contains(character))))
+        if (!IsRevisionValid(revision))
             return StudioResults.Error(400, "背景版本无效。", StudioErrorCodes.Validation, HttpContext);
 
         var result = await backgrounds.GetAsync(userId, revision, cancellationToken);
@@ -45,13 +45,18 @@ public sealed class StudioBackgroundController(StudioBackgroundService backgroun
 
     [HttpDelete("/api/studio/user/background")]
     [EnableRateLimiting("studio-write")]
-    [EndpointSummary("删除本人云壁纸，保留其他偏好与桌面数据。")]
-    public async Task<IResult> Delete(CancellationToken cancellationToken)
+    [EndpointSummary("删除本人云壁纸；可按看到的内容版本校验，保留其他偏好与桌面数据。")]
+    public async Task<IResult> Delete([FromQuery] string? revision, CancellationToken cancellationToken)
     {
         if (StudioCurrentUser.Id(User) is not { } userId) return UnauthorizedResult();
-        var result = await backgrounds.DeleteAsync(userId, cancellationToken);
+        if (!IsRevisionValid(revision))
+            return StudioResults.Error(400, "背景版本无效。", StudioErrorCodes.Validation, HttpContext);
+        var result = await backgrounds.DeleteAsync(userId, revision, cancellationToken);
         return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("云壁纸已删除。"), StudioJson.Options));
     }
+
+    private static bool IsRevisionValid(string? revision) =>
+        revision is null || revision.Length == 64 && revision.All(character => "0123456789abcdef".Contains(character));
 
     private IResult UnauthorizedResult()
     {

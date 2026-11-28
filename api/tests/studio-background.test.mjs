@@ -14,6 +14,7 @@ const backgroundSchema = sql(source('Infrastructure/StudioBackgroundSchema.cs'),
 const store = source('Infrastructure/StudioBackgroundStore.cs');
 const saveSql = sql(store, 'SaveSql');
 const deleteSql = sql(store, 'DeleteSql');
+const readDeletionStateSql = sql(store, 'ReadDeletionStateSql');
 const now = '2026-11-27T00:00:00.0000000+00:00';
 
 function setup() {
@@ -97,8 +98,8 @@ test('cloud image removal preserves unrelated preferences and is repeatable', ()
   const db = setup();
   save(db);
   db.prepare("UPDATE studio_preferences SET json=json_set(json,'$.language','en') WHERE user_id='a'").run();
-  runSql(db,deleteSql,{$user:'a',$now:now});
-  runSql(db,deleteSql,{$user:'a',$now:now});
+  runSql(db,deleteSql,{$user:'a',$now:now,$reference:null});
+  runSql(db,deleteSql,{$user:'a',$now:now,$reference:null});
   assert.equal(background(db),undefined);
   assert.deepEqual(preferences(db),{backgroundImage:null,language:'en'});
   db.close();
@@ -108,8 +109,26 @@ test('removing an older cloud asset preserves a later URL wallpaper choice', () 
   const db = setup();
   save(db);
   db.prepare('UPDATE studio_preferences SET json=? WHERE user_id=?').run(JSON.stringify({ backgroundImage:'https://example.test/new.png',language:'zh' }),'a');
-  runSql(db,deleteSql,{$user:'a',$now:now});
+  runSql(db,deleteSql,{$user:'a',$now:now,$reference:null});
   assert.deepEqual(preferences(db),{backgroundImage:'https://example.test/new.png',language:'zh'});
+  db.close();
+});
+
+test('deletion reads the current image revision per account and only clears the matching preference', () => {
+  const db = setup();
+  const read = db.prepare(readDeletionStateSql);
+  const first = '1'.repeat(64);
+  const second = '2'.repeat(64);
+  save(db, 'a', first);
+  save(db, 'a', second);
+  assert.equal(read.get({ $user: 'a' }).revision, second);
+  assert.equal(read.get({ $user: 'b' }).revision, '');
+  assert.equal(read.get({ $user: 'missing' }), undefined);
+  assert.match(store, /if \(expectedRevision is not null && currentRevision.Length > 0 && expectedRevision != currentRevision\)\s*return StudioBackgroundDeletion.RevisionConflict;\s*command.CommandText = DeleteSql/);
+  assert.equal(background(db, 'a').revision, second);
+  runSql(db, deleteSql, { $user: 'a', $now: now, $reference: 'cloud-wallpaper:' + second });
+  assert.equal(background(db, 'a'), undefined);
+  assert.equal(preferences(db).backgroundImage, null);
   db.close();
 });
 

@@ -172,6 +172,17 @@ it('restores a cloud built-in identifier to the current asset URL', async () => 
   expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1' })
 })
 
+it('adopts a cloud wallpaper mutation locally without rewriting other account preferences', async () => {
+  const { settings, target } = setupStorage()
+  const setter = vi.fn(async () => {})
+  settings.bindRemote(async () => ({}), setter, () => true)
+  const reference = 'cloud-wallpaper:' + 'a'.repeat(64)
+  expect(await settings.adoptCloudWallpaper(reference)).toBe(true)
+  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: reference })
+  expect(settings.backgroundImage).toBe(reference)
+  expect(setter).not.toHaveBeenCalled()
+})
+
 it('recognizes prior asset paths and rewrites them as stable identifiers on save', async () => {
   const { settings, target } = setupStorage()
   settings.restoreStorage(target, { backgroundImage: '/assets/bg2-old-content-hash.webp' })

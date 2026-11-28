@@ -271,6 +271,12 @@ export const useSettingsStore = defineStore('settings', () => {
     return saveChange({ backgroundImage: next })
   }
 
+  /** A cloud mutation already changed account preferences in the same server transaction. */
+  async function adoptCloudWallpaper(next: string): Promise<boolean> {
+    changeVersion++
+    return persist({ backgroundImage: next })
+  }
+
   async function setLockIdleTimeout(seconds: number): Promise<void> {
     await saveChange({ lockIdleTimeout: Math.max(0, seconds) })
   }
@@ -301,6 +307,7 @@ export const useSettingsStore = defineStore('settings', () => {
     pullRemote,
     setLanguage,
     setBackgroundImage,
+    adoptCloudWallpaper,
     setLockIdleTimeout,
     setLinkOpenMode,
     setSearchMode,

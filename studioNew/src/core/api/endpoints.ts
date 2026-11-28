@@ -179,8 +179,9 @@ export const studioApi = {
       return (await getApiClient().getBlob(`/user/background?revision=${encodeURIComponent(revision)}`, { signal })).data
     },
 
-    async deleteBackground(signal?: AbortSignal): Promise<void> {
-      await getApiClient().delete('/user/background', { signal })
+    async deleteBackground(revision: string, signal?: AbortSignal): Promise<void> {
+      const query = new URLSearchParams({ revision })
+      await getApiClient().delete(`/user/background?${query}`, { signal })
     },
 
     /** `avatar_url` from the profile already includes `/api/studio/user/avatar?v=...`. */

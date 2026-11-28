@@ -19,13 +19,22 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
                                            '$.backgroundImage', $reference), updated_at=excluded.updated_at;
                                    """;
 
+    private const string ReadDeletionStateSql = """
+                                                 SELECT COALESCE(background.revision, '') AS revision FROM studio_users user
+                                                  LEFT JOIN studio_backgrounds background ON background.user_id=user.id
+                                                  WHERE user.id=$user;
+                                                 """;
+
     private const string DeleteSql = """
                                      DELETE FROM studio_backgrounds WHERE user_id=$user;
                                      UPDATE studio_preferences SET
                                          json=json_set(json, '$.backgroundImage', NULL), updated_at=$now
                                      WHERE user_id=$user AND
                                          json_extract(CASE WHEN json_valid(json) THEN json ELSE '{}' END,
-                                             '$.backgroundImage') LIKE 'cloud-wallpaper:%';
+                                             '$.backgroundImage') LIKE 'cloud-wallpaper:%'
+                                         AND ($reference IS NULL OR json_extract(
+                                             CASE WHEN json_valid(json) THEN json ELSE '{}' END,
+                                             '$.backgroundImage')=$reference);
                                      """;
 
     public async Task<StudioBackground?> GetAsync(Guid userId, CancellationToken cancellationToken)
@@ -62,20 +71,24 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
         return true;
     }
 
-    public async Task<bool> DeleteAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<StudioBackgroundDeletion> DeleteAsync(Guid userId, string? expectedRevision, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
         await using var transaction = connection.BeginTransaction();
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        command.CommandText = "SELECT 1 FROM studio_users WHERE id=$user;";
+        command.CommandText = ReadDeletionStateSql;
         command.Parameters.AddWithValue("$user", userId.ToString("D"));
-        if (await command.ExecuteScalarAsync(cancellationToken) is null) return false;
+        if (await command.ExecuteScalarAsync(cancellationToken) is not string currentRevision)
+            return StudioBackgroundDeletion.UserNotFound;
+        if (expectedRevision is not null && currentRevision.Length > 0 && expectedRevision != currentRevision)
+            return StudioBackgroundDeletion.RevisionConflict;
 
         command.CommandText = DeleteSql;
+        command.Parameters.AddWithValue("$reference", expectedRevision is null ? DBNull.Value : (object)$"cloud-wallpaper:{expectedRevision}");
         command.Parameters.AddWithValue("$now", now.ToString("O", CultureInfo.InvariantCulture));
         await command.ExecuteNonQueryAsync(cancellationToken);
         transaction.Commit();
-        return true;
+        return StudioBackgroundDeletion.Deleted;
     }
 }

@@ -223,7 +223,7 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 登录用户通过 `POST /api/studio/user/background` 主动上传图片，使用 multipart 字段 `file`。上限为 5 MiB，服务端按文件内容识别 PNG、JPEG、WebP 或 GIF。成功返回 `{reference,fileSize,contentType,updatedAt}`，其中 `reference` 为 `cloud-wallpaper:<SHA256>`。
 
-每个账号保留一张云壁纸。图片二进制和 `backgroundImage` 偏好在同一 SQLite 事务内保存，其他偏好字段保留。相同图片重复上传使用相同内容版本。`GET /api/studio/user/background?revision=<SHA256>` 使用 Bearer 读取本人图片，版本不匹配返回 404，响应使用 `private, no-store`。`DELETE /api/studio/user/background` 删除本人云壁纸，并清除仍指向云壁纸的背景偏好。删除账号时图片随外键级联清理。
+每个账号保留一张云壁纸。图片二进制和 `backgroundImage` 偏好在同一 SQLite 事务内保存，其他偏好字段保留。相同图片重复上传使用相同内容版本。`GET /api/studio/user/background?revision=<SHA256>` 使用 Bearer 读取本人图片，版本不匹配返回 404，响应使用 `private, no-store`。Studio 删除时发送 `DELETE /api/studio/user/background?revision=<SHA256>`，图片已被替换时返回 409，否则删除图片及其仍在使用的偏好。省略版本时继续支持删除当前图片。删除账号时图片随外键级联清理。
 
 表 `studio_backgrounds` 由模块启动时的独立 `studio-backgrounds` schema（version 1）创建，已有账号 schema 继续使用 version 1。原数据库升级时追加这张表，保留已有账号、布局和偏好。该能力复用当前 SQLite 和账号授权。
 
