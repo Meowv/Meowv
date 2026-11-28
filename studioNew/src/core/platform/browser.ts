@@ -35,7 +35,11 @@ interface PermissionEvent {
 }
 
 export interface ExtensionBrowserApi {
-  runtime?: { id?: string; getManifest?(): { manifest_version: number } }
+  runtime?: { id?: string; getManifest?(): { manifest_version: number }; getURL?(path: string): string }
+  tabs?: {
+    query(query: { active: true; currentWindow: true }): Promise<Array<{ url?: string; title?: string }>>
+    create(tab: { url: string }): Promise<unknown>
+  }
   permissions?: {
     contains(request: PermissionRequest): Promise<boolean>
     request(request: PermissionRequest): Promise<boolean>
@@ -58,6 +62,8 @@ export interface BrowserPlatform {
   bookmarks(): Promise<BrowserBookmark[]>
   history(text: string, startTime: number): Promise<BrowserHistoryItem[]>
   system(): Promise<BrowserSystemSnapshot>
+  activeTab(): Promise<{ url?: string; title?: string } | null>
+  openCapture(id: string): Promise<void>
 }
 
 const permissions: Record<BrowserCapability, ExtensionPermission[]> = {
@@ -98,6 +104,18 @@ export function createBrowserPlatform(chrome?: ExtensionBrowserApi): BrowserPlat
       if (!system?.cpu || !system.memory) throw new Error('System metrics unavailable')
       const [cpu, memory] = await Promise.all([system.cpu.getInfo(), system.memory.getInfo()])
       return { processors: cpu.processors.map((processor) => processor.usage), ...memory }
+    },
+    async activeTab() {
+      const tabs = extension?.tabs
+      return tabs ? (await tabs.query({ active: true, currentWindow: true }))[0] ?? null : null
+    },
+    async openCapture(id) {
+      const runtime = extension?.runtime
+      const tabs = extension?.tabs
+      if (!runtime?.getURL || !tabs) throw new Error('Extension tab navigation unavailable')
+      const url = new URL(runtime.getURL('index.html'))
+      url.hash = '/?capture=' + encodeURIComponent(id)
+      await tabs.create({ url: url.href })
     },
   }
 }
