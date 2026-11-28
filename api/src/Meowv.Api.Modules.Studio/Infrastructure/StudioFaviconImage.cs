@@ -48,6 +48,7 @@ internal static class StudioFaviconImage
             if (length == 0 || position < directoryEnd || (ulong)position + length > (ulong)bytes.Length) continue;
             size = Math.Max(size, Math.Min(data[offset] == 0 ? 256 : data[offset], data[offset + 1] == 0 ? 256 : data[offset + 1]));
         }
+
         return Image(bytes, "image/x-icon", (uint)size, (uint)size);
     }
 
@@ -63,11 +64,12 @@ internal static class StudioFaviconImage
             if (marker is 0xda or 0xd9) break;
             var length = BinaryPrimitives.ReadUInt16BigEndian(data[offset..]);
             if (length < 2 || offset + length > data.Length) break;
-            if ((marker is 0xc0 or 0xc1 or 0xc2) && length >= 8)
+            if (marker is 0xc0 or 0xc1 or 0xc2 && length >= 8)
                 return Image(bytes, "image/jpeg", BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 5)..]),
                     BinaryPrimitives.ReadUInt16BigEndian(data[(offset + 3)..]));
             offset += length;
         }
+
         return null;
     }
 
@@ -81,11 +83,13 @@ internal static class StudioFaviconImage
             var height = 1u + data[27] + ((uint)data[28] << 8) + ((uint)data[29] << 16);
             return Image(bytes, "image/webp", width, height);
         }
+
         if (chunkType.SequenceEqual("VP8L"u8) && data[20] == 0x2f)
         {
             var dimensions = BinaryPrimitives.ReadUInt32LittleEndian(data[21..]);
             return Image(bytes, "image/webp", (dimensions & 0x3fff) + 1, ((dimensions >> 14) & 0x3fff) + 1);
         }
+
         if (chunkType.SequenceEqual("VP8 "u8) && data[23] == 0x9d && data[24] == 0x01 && data[25] == 0x2a)
             return Image(bytes, "image/webp", (uint)BinaryPrimitives.ReadUInt16LittleEndian(data[26..]) & 0x3fff,
                 (uint)BinaryPrimitives.ReadUInt16LittleEndian(data[28..]) & 0x3fff);

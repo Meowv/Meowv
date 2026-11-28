@@ -76,10 +76,7 @@ public static class StudioRegistration
             UseCookies = false,
             MaxConnectionsPerServer = 10
         });
-        services.AddHttpClient(StudioFaviconService.DiscoveryClientName, client =>
-        {
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        services.AddHttpClient(StudioFaviconService.DiscoveryClientName, client => { client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0"); }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,

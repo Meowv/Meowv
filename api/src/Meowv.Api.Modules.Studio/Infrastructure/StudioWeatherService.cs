@@ -12,13 +12,17 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 256 });
     private readonly ConcurrentDictionary<(string City, string Language), Lazy<Task<StudioWeatherResponse?>>> pending = new();
 
+    public void Dispose()
+    {
+        cache.Dispose();
+    }
+
     public async Task<StudioWeatherResponse?> GetAsync(string city, string language, CancellationToken cancellationToken)
     {
         var key = (City: city.ToUpperInvariant(), Language: language);
         if (GetCache(key) is { } entry && entry.FreshUntil > clock.UtcNow) return entry.Reading;
 
-        var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioWeatherResponse?>>(
-            () => RefreshAsync(key, city)));
+        var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioWeatherResponse?>>(() => RefreshAsync(key, city)));
         return await lookup.Value.WaitAsync(cancellationToken);
     }
 
@@ -39,7 +43,7 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
                 // Requests sharing a lookup can cancel independently of each other.
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 using var client = clients.CreateClient(ClientName);
-                (double Latitude, double Longitude, string Name)? location = city.Length == 0
+                var location = city.Length == 0
                     ? (30.58333, 114.26667, key.Language == "zh" ? "武汉" : "Wuhan")
                     : await FindCityAsync(client, city, key.Language, deadline.Token);
                 var reading = location is { } coordinates
@@ -54,7 +58,7 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
                 return reading;
             }
             catch (Exception exception) when (previous?.Reading is not null &&
-                exception is (HttpRequestException or IOException or JsonException or OperationCanceledException))
+                                              exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
             {
                 return previous.Reading with { Stale = true };
             }
@@ -90,8 +94,8 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     {
         var query = FormattableString.Invariant($"latitude={location.Latitude}&longitude={location.Longitude}");
         var url = $"https://api.open-meteo.com/v1/forecast?{query}" +
-            "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
-            "&daily=temperature_2m_min,temperature_2m_max&forecast_days=1&timezone=auto&timeformat=unixtime&wind_speed_unit=ms";
+                  "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day" +
+                  "&daily=temperature_2m_min,temperature_2m_max&forecast_days=1&timezone=auto&timeformat=unixtime&wind_speed_unit=ms";
         using var document = await GetJsonAsync(client, url, cancellationToken);
         var current = Property(document.RootElement, "current");
         var time = Property(current, "time");
@@ -128,7 +132,10 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
         return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) ? value : default;
     }
 
-    private static double? Number(JsonElement parent, string name) => Number(Property(parent, name));
+    private static double? Number(JsonElement parent, string name)
+    {
+        return Number(Property(parent, name));
+    }
 
     private static double? Number(JsonElement value)
     {
@@ -142,8 +149,6 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
         var temperatures = Property(daily, name);
         return temperatures.ValueKind == JsonValueKind.Array && temperatures.GetArrayLength() > 0 ? Number(temperatures[0]) : null;
     }
-
-    public void Dispose() => cache.Dispose();
 
     private sealed record CacheEntry(StudioWeatherResponse? Reading, DateTimeOffset FreshUntil);
 }

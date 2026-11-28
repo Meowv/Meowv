@@ -6,5 +6,7 @@ public sealed record StudioPresetCategorySummary(
     string Id,
     string Name,
     string Icon,
-    [property: JsonPropertyName("sort_order")] int SortOrder,
-    [property: JsonPropertyName("site_count")] int SiteCount);
+    [property: JsonPropertyName("sort_order")]
+    int SortOrder,
+    [property: JsonPropertyName("site_count")]
+    int SiteCount);

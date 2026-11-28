@@ -26,9 +26,7 @@ public sealed class StudioFaviconController(StudioFaviconService icons) : Studio
             return Results.NotFound();
         }
 
-        Response.Headers.CacheControl = icon.Size >= Math.Min(size, 32)
-            ? "public, max-age=86400"
-            : "public, max-age=300";
+        Response.Headers.CacheControl = icon.Size >= Math.Min(size, 32) ? "public, max-age=86400" : "public, max-age=300";
         return Results.File(icon.Bytes, icon.ContentType);
     }
 }

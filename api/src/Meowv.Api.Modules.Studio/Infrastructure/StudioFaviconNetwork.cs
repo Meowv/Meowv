@@ -6,6 +6,7 @@ namespace Meowv.Api.Modules.Studio.Infrastructure;
 internal static class StudioFaviconNetwork
 {
     private static readonly IPNetwork GlobalV6 = IPNetwork.Parse("2000::/3");
+
     private static readonly IPNetwork[] ReservedNetworks =
     [
         IPNetwork.Parse("0.0.0.0/8"), IPNetwork.Parse("10.0.0.0/8"), IPNetwork.Parse("100.64.0.0/10"),
@@ -20,7 +21,7 @@ internal static class StudioFaviconNetwork
     public static bool Allows(Uri uri)
     {
         return uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort &&
-            StudioFaviconService.NormalizeHost(uri.AbsoluteUri) is not null;
+               StudioFaviconService.NormalizeHost(uri.AbsoluteUri) is not null;
     }
 
     public static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
@@ -39,7 +40,7 @@ internal static class StudioFaviconNetwork
         try
         {
             await socket.ConnectAsync(addresses, destination.Port, cancellationToken);
-            return new NetworkStream(socket, ownsSocket: true);
+            return new NetworkStream(socket, true);
         }
         catch
         {

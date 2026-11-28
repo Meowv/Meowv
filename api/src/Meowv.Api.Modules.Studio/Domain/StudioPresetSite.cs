@@ -8,4 +8,5 @@ public sealed record StudioPresetSite(
     string Url,
     string Icon,
     string Description,
-    [property: JsonPropertyName("sort_order")] int SortOrder);
+    [property: JsonPropertyName("sort_order")]
+    int SortOrder);

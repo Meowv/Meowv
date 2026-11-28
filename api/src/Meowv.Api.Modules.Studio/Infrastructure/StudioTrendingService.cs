@@ -14,27 +14,39 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 128 });
     private readonly ConcurrentDictionary<string, Lazy<Task<StudioTrendingResponse>>> pending = new();
 
-    public Task<StudioTrendingResponse> GetGitHubAsync(string language, string? period, CancellationToken cancellationToken) =>
-        GetAsync($"github:{language}:{period}", client => FetchGitHubAsync(client, language, period), cancellationToken);
+    public void Dispose()
+    {
+        cache.Dispose();
+    }
 
-    public Task<StudioTrendingResponse> GetWeiboAsync(CancellationToken cancellationToken) =>
-        GetAsync("weibo", client => FetchJsonAsync(client, "https://weibo.com/ajax/side/hotSearch",
+    public Task<StudioTrendingResponse> GetGitHubAsync(string language, string? period, CancellationToken cancellationToken)
+    {
+        return GetAsync($"github:{language}:{period}", client => FetchGitHubAsync(client, language, period), cancellationToken);
+    }
+
+    public Task<StudioTrendingResponse> GetWeiboAsync(CancellationToken cancellationToken)
+    {
+        return GetAsync("weibo", client => FetchJsonAsync(client, "https://weibo.com/ajax/side/hotSearch",
             StudioTrendingSources.ReadWeibo, "https://weibo.com/"), cancellationToken);
+    }
 
-    public Task<StudioTrendingResponse> GetBilibiliAsync(CancellationToken cancellationToken) =>
-        GetAsync("bilibili", client => FetchJsonAsync(client,
+    public Task<StudioTrendingResponse> GetBilibiliAsync(CancellationToken cancellationToken)
+    {
+        return GetAsync("bilibili", client => FetchJsonAsync(client,
             "https://api.bilibili.com/x/web-interface/popular?ps=20&pn=1",
             StudioTrendingSources.ReadBilibili, "https://www.bilibili.com/"), cancellationToken);
+    }
 
-    public Task<StudioTrendingResponse> GetBbcAsync(CancellationToken cancellationToken) =>
-        GetAsync("bbc", FetchBbcAsync, cancellationToken);
+    public Task<StudioTrendingResponse> GetBbcAsync(CancellationToken cancellationToken)
+    {
+        return GetAsync("bbc", FetchBbcAsync, cancellationToken);
+    }
 
     private async Task<StudioTrendingResponse> GetAsync(string key, Func<HttpClient, Task<StudioTrendingResponse>> fetch,
         CancellationToken cancellationToken)
     {
         if (cache.Get<CacheEntry>(key) is { } entry && entry.FreshUntil > clock.UtcNow) return entry.Response;
-        var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioTrendingResponse>>(
-            () => RefreshAsync(key, fetch)));
+        var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioTrendingResponse>>(() => RefreshAsync(key, fetch)));
         return await lookup.Value.WaitAsync(cancellationToken);
     }
 
@@ -131,10 +143,10 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         return new StudioTrendingResponse(parse(document.RootElement), clock.UtcNow.ToUnixTimeMilliseconds(), false);
     }
 
-    internal static bool IsUpstreamError(Exception error) =>
-        error is HttpRequestException or IOException or JsonException or XmlException or RegexMatchTimeoutException or OperationCanceledException;
-
-    public void Dispose() => cache.Dispose();
+    internal static bool IsUpstreamError(Exception error)
+    {
+        return error is HttpRequestException or IOException or JsonException or XmlException or RegexMatchTimeoutException or OperationCanceledException;
+    }
 
     private sealed record CacheEntry(StudioTrendingResponse Response, DateTimeOffset FreshUntil);
 }

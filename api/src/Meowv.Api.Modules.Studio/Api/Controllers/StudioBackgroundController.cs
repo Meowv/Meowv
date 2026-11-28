@@ -25,8 +25,7 @@ public sealed class StudioBackgroundController(StudioBackgroundService backgroun
         await file.CopyToAsync(buffer, cancellationToken);
         var result = await backgrounds.UploadAsync(userId, buffer.ToArray(), cancellationToken);
         Response.Headers.CacheControl = "private, no-store";
-        return StudioResults.From(result, HttpContext, background => Results.Json(new StudioBackgroundResponse(
-            background.Reference, background.Content.Length, background.ContentType, background.UpdatedAt), StudioJson.Options));
+        return StudioResults.From(result, HttpContext, background => Results.Json(new StudioBackgroundResponse(background.Reference, background.Content.Length, background.ContentType, background.UpdatedAt), StudioJson.Options));
     }
 
     [HttpGet("/api/studio/user/background")]
@@ -54,5 +53,8 @@ public sealed class StudioBackgroundController(StudioBackgroundService backgroun
         return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("云壁纸已删除。"), StudioJson.Options));
     }
 
-    private IResult UnauthorizedResult() => StudioResults.Error(401, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
+    private IResult UnauthorizedResult()
+    {
+        return StudioResults.Error(401, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
+    }
 }

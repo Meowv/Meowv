@@ -49,19 +49,21 @@ public sealed class StudioLayoutService(
 
     private static void RemoveRetiredWidgets(DesktopLayout layout)
     {
-        if (layout.Pages is not null)
-            foreach (var page in layout.Pages)
-                RemoveRetiredItems(page);
+        foreach (var page in layout.Pages)
+            RemoveRetiredItems(page);
         RemoveRetiredItems(layout.Dock);
     }
 
     private static void RemoveRetiredItems(List<DesktopItem>? items)
     {
         if (items is null) return;
-        items.RemoveAll(item => item is { Type: DesktopItemType.Widget, WidgetType:
-            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot });
+        items.RemoveAll(item => item is
+        {
+            Type: DesktopItemType.Widget, WidgetType:
+            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot
+        });
         foreach (var item in items)
-            if (item?.Children is { } children)
+            if (item.Children is { } children)
                 RemoveRetiredItems(children);
     }
 }
