@@ -46,8 +46,11 @@ export interface ExtensionBrowserApi {
     onAdded: PermissionEvent
     onRemoved: PermissionEvent
   }
-  bookmarks?: { getTree(): Promise<BrowserBookmark[]> }
-  history?: { search(query: { text: string; startTime: number; maxResults: number }): Promise<BrowserHistoryItem[]> }
+  bookmarks?: { getTree(): Promise<BrowserBookmark[]>; remove(id: string): Promise<void> }
+  history?: {
+    search(query: { text: string; startTime: number; maxResults: number }): Promise<BrowserHistoryItem[]>
+    deleteUrl(target: { url: string }): Promise<void>
+  }
   system?: {
     cpu?: { getInfo(): Promise<{ processors: Array<{ usage: ProcessorTime }> }> }
     memory?: { getInfo(): Promise<{ capacity: number; availableCapacity: number }> }
@@ -60,7 +63,9 @@ export interface BrowserPlatform {
   request(capability: BrowserCapability): Promise<boolean>
   onPermissionChange(callback: () => void): () => void
   bookmarks(): Promise<BrowserBookmark[]>
+  removeBookmark(id: string): Promise<void>
   history(text: string, startTime: number): Promise<BrowserHistoryItem[]>
+  removeHistoryUrl(url: string): Promise<void>
   system(): Promise<BrowserSystemSnapshot>
   activeTab(): Promise<{ url?: string; title?: string } | null>
   openCapture(id: string): Promise<void>
@@ -95,9 +100,17 @@ export function createBrowserPlatform(chrome?: ExtensionBrowserApi): BrowserPlat
       if (!extension?.bookmarks) throw new Error('Bookmark access unavailable')
       return extension.bookmarks.getTree()
     },
+    async removeBookmark(id) {
+      if (!extension?.bookmarks) throw new Error('Bookmark access unavailable')
+      await extension.bookmarks.remove(id)
+    },
     async history(text, startTime) {
       if (!extension?.history) throw new Error('History access unavailable')
       return extension.history.search({ text, startTime, maxResults: 200 })
+    },
+    async removeHistoryUrl(url) {
+      if (!extension?.history) throw new Error('History access unavailable')
+      await extension.history.deleteUrl({ url })
     },
     async system() {
       const system = extension?.system
