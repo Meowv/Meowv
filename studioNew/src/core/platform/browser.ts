@@ -1,0 +1,107 @@
+export type BrowserCapability = 'bookmarks' | 'history' | 'system'
+
+export interface BrowserBookmark {
+  id: string
+  title: string
+  url?: string
+  children?: BrowserBookmark[]
+}
+
+export interface BrowserHistoryItem {
+  id: string
+  url?: string
+  title?: string
+  lastVisitTime?: number
+  visitCount?: number
+}
+
+export interface ProcessorTime {
+  idle: number
+  total: number
+}
+
+export interface BrowserSystemSnapshot {
+  processors: ProcessorTime[]
+  capacity: number
+  availableCapacity: number
+}
+
+type ExtensionPermission = 'bookmarks' | 'history' | 'system.cpu' | 'system.memory'
+type PermissionRequest = { permissions: ExtensionPermission[] }
+
+interface PermissionEvent {
+  addListener(listener: () => void): void
+  removeListener(listener: () => void): void
+}
+
+export interface ExtensionBrowserApi {
+  runtime?: { id?: string; getManifest?(): { manifest_version: number } }
+  permissions?: {
+    contains(request: PermissionRequest): Promise<boolean>
+    request(request: PermissionRequest): Promise<boolean>
+    onAdded: PermissionEvent
+    onRemoved: PermissionEvent
+  }
+  bookmarks?: { getTree(): Promise<BrowserBookmark[]> }
+  history?: { search(query: { text: string; startTime: number; maxResults: number }): Promise<BrowserHistoryItem[]> }
+  system?: {
+    cpu?: { getInfo(): Promise<{ processors: Array<{ usage: ProcessorTime }> }> }
+    memory?: { getInfo(): Promise<{ capacity: number; availableCapacity: number }> }
+  }
+}
+
+export interface BrowserPlatform {
+  kind: 'web' | 'extension'
+  has(capability: BrowserCapability): Promise<boolean>
+  request(capability: BrowserCapability): Promise<boolean>
+  onPermissionChange(callback: () => void): () => void
+  bookmarks(): Promise<BrowserBookmark[]>
+  history(text: string, startTime: number): Promise<BrowserHistoryItem[]>
+  system(): Promise<BrowserSystemSnapshot>
+}
+
+const permissions: Record<BrowserCapability, ExtensionPermission[]> = {
+  bookmarks: ['bookmarks'],
+  history: ['history'],
+  system: ['system.cpu', 'system.memory'],
+}
+
+export function createBrowserPlatform(chrome?: ExtensionBrowserApi): BrowserPlatform {
+  const extension = chrome?.runtime?.id && chrome.runtime.getManifest?.().manifest_version === 3
+    ? chrome
+    : undefined
+  const permissionApi = extension?.permissions
+
+  return {
+    kind: extension ? 'extension' : 'web',
+    has: (capability) => permissionApi?.contains({ permissions: permissions[capability] }) ?? Promise.resolve(false),
+    // Call directly from a click handler to keep Chrome's user gesture.
+    request: (capability) => permissionApi?.request({ permissions: permissions[capability] }) ?? Promise.resolve(false),
+    onPermissionChange(callback) {
+      permissionApi?.onAdded.addListener(callback)
+      permissionApi?.onRemoved.addListener(callback)
+      return () => {
+        permissionApi?.onAdded.removeListener(callback)
+        permissionApi?.onRemoved.removeListener(callback)
+      }
+    },
+    async bookmarks() {
+      if (!extension?.bookmarks) throw new Error('Bookmark access unavailable')
+      return extension.bookmarks.getTree()
+    },
+    async history(text, startTime) {
+      if (!extension?.history) throw new Error('History access unavailable')
+      return extension.history.search({ text, startTime, maxResults: 200 })
+    },
+    async system() {
+      const system = extension?.system
+      if (!system?.cpu || !system.memory) throw new Error('System metrics unavailable')
+      const [cpu, memory] = await Promise.all([system.cpu.getInfo(), system.memory.getInfo()])
+      return { processors: cpu.processors.map((processor) => processor.usage), ...memory }
+    },
+  }
+}
+
+export function browserPlatform(): BrowserPlatform {
+  return createBrowserPlatform((globalThis as { chrome?: ExtensionBrowserApi }).chrome)
+}

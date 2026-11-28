@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
+import { browserPlatform } from '@/core/platform/browser'
 import { useSettingsStore } from '../stores/settings'
 import { SEARCH_MODES, webSearchTarget, type SearchMode } from '../utils/search'
 
@@ -12,6 +13,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'activate', item: DesktopItem): void
   (event: 'open-url', url: string): void
+  (event: 'search-browser', mode: 'bookmarks' | 'history', query: string): void
 }>()
 
 const settings = useSettingsStore()
@@ -24,6 +26,7 @@ const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const trimmed = computed(() => query.value.trim())
+const extension = browserPlatform().kind === 'extension'
 
 const desktopResults = computed(() => {
   const needle = trimmed.value.toLowerCase()
@@ -34,7 +37,8 @@ const desktopResults = computed(() => {
     .slice(0, 8)
 })
 
-const modeBlocked = computed(() => mode.value === 'bookmarks' || mode.value === 'history')
+const browserMode = computed(() => mode.value === 'bookmarks' || mode.value === 'history')
+const modeBlocked = computed(() => browserMode.value && !extension)
 
 const emptyMessage = computed(() => {
   if (modeBlocked.value) return props.t('desktop.searchExtensionOnly')
@@ -46,6 +50,12 @@ const emptyMessage = computed(() => {
 function submit(): void {
   const value = trimmed.value
   if (value === '' || modeBlocked.value) return
+
+  if (mode.value === 'bookmarks' || mode.value === 'history') {
+    emit('search-browser', mode.value, value)
+    closeResults()
+    return
+  }
 
   if (mode.value === 'desktop') {
     const chosen = desktopResults.value[activeIndex.value] ?? desktopResults.value[0]
