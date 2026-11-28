@@ -187,6 +187,8 @@ node --test api/tests/publish-layout.test.mjs
 
 `bash api/scripts/check-studio.sh --no-build --account-only` 使用现有 Release 产物和临时 SQLite 验证 Studio 资料、头像、会话、密码、角色权限与注销。验收头像移除需要包含 `DELETE /api/studio/user/avatar` 的产物。
 
+`bash api/scripts/check-studio.sh --no-build --mail-only` 启动临时的本机 SMTP 收件箱和隔离 API。检查注册关闭、验证邮件、重置邮件、链接目的地、令牌顺序重复提交和会话撤销。使用合成账号与收件地址，链接令牌只保留在检查进程内。
+
 这些检查不构建完整 API，不连接真实账号或摄像头，也不执行真实发布。完整构建、目标平台启动、真实设备预览及生产验证需分别确认。
 
 ## Studio 账号与桌面布局
