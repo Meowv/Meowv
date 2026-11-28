@@ -21,6 +21,7 @@ public sealed partial class StudioDatabase(ApiDatabase database, ILogger<StudioD
 
             database.EnsureSchema(StudioSchema.Owner, StudioSchema.Version, StudioSchema.Ddl);
             database.EnsureSchema(StudioBackgroundSchema.Owner, StudioBackgroundSchema.Version, StudioBackgroundSchema.Ddl);
+            database.EnsureSchema(StudioIdentitySchema.Owner, StudioIdentitySchema.Version, StudioIdentitySchema.Ddl);
             _initialized = true;
             LogInitialized();
         }

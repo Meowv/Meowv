@@ -95,6 +95,15 @@ def check(origin, admin_session=None):
     assert request("GET", "/user/profile", 200, token=separate).get("avatar_url") is None
     print("PASS avatar removal and profile fallback", flush=True)
 
+    request("GET", "/user/login-methods", 401)
+    assert request("GET", "/user/login-methods", 200, token=separate) == {
+        "passwordAvailable": True, "identities": [],
+    }
+    request("DELETE", "/user/login-methods/github", 401)
+    request("DELETE", "/user/login-methods/unsupported", 400, token=separate)
+    request("DELETE", "/user/login-methods/github", 204, token=separate)
+    print("PASS sign-in methods, invalid provider and idempotent unlink", flush=True)
+
 
 def check_wallpaper(request, login, register, password):
     path = "/user/background"

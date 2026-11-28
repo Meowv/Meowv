@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { useAvatarBlobUrl } from '@/features/account/auth/useAvatarBlobUrl'
 import type { SessionInfo } from '@/features/account/auth/types'
+import LoginMethodsPane from './LoginMethodsPane.vue'
 
 /**
  * Profile window.
@@ -251,6 +252,8 @@ async function signOut(): Promise<void> {
       >
         {{ t('profile.changePassword') }}
       </button>
+
+      <LoginMethodsPane :t="t" />
 
       <div class="mt-4 border-t border-white/10 pt-4">
         <button

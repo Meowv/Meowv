@@ -16,6 +16,8 @@ import type {
   BackgroundUploadResult,
   CategoriesResponse,
   HealthResponse,
+  LoginMethods,
+  LoginProvider,
   Preferences,
   PreferencesEnvelope,
   RegisterOutcome,
@@ -156,6 +158,14 @@ export const studioApi = {
         current_password: currentPassword,
         new_password: newPassword,
       }, { signal })
+    },
+
+    async loginMethods(signal?: AbortSignal): Promise<LoginMethods> {
+      return (await getApiClient().get<LoginMethods>('/user/login-methods', { signal })).data
+    },
+
+    async unlinkLoginMethod(provider: LoginProvider, signal?: AbortSignal): Promise<void> {
+      await getApiClient().delete(`/user/login-methods/${encodeURIComponent(provider)}`, { signal })
     },
 
     async uploadAvatar(file: File, signal?: AbortSignal): Promise<AvatarUploadResult> {

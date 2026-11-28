@@ -55,6 +55,13 @@ export interface AuthSession {
   user: UserProfile
 }
 
+export type LoginProvider = 'github' | 'google' | 'wechat'
+
+export interface LoginMethods {
+  passwordAvailable: boolean
+  identities: Array<{ provider: LoginProvider; linkedAt: string }>
+}
+
 export interface RegisterOutcome {
   requires_verification: boolean
   token: string | null
