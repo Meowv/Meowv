@@ -29,4 +29,10 @@ public sealed class StudioOptions
     public int DispatcherIntervalSeconds { get; set; } = 15;
 
     public int DispatcherMaxAttempts { get; set; } = 5;
+
+    public string EmailLink(string path, string token)
+    {
+        var baseUrl = string.IsNullOrWhiteSpace(PublicBaseUrl) ? "http://localhost:4002" : PublicBaseUrl.Trim().TrimEnd('/');
+        return $"{baseUrl}/{path}?token={Uri.EscapeDataString(token)}";
+    }
 }

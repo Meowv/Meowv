@@ -48,9 +48,9 @@ public interface IStudioStore
 
     Task IssueEmailTokenAsync(StudioEmailToken token, StudioOutboxMessage outbox, bool invalidateExisting, CancellationToken cancellationToken);
 
-    Task MarkEmailVerifiedAsync(Guid tokenId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<bool> MarkEmailVerifiedAsync(Guid tokenId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
 
-    Task ResetPasswordAsync(Guid tokenId, Guid userId, string passwordHash, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<bool> ResetPasswordAsync(Guid tokenId, Guid userId, string passwordHash, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task ChangePasswordAsync(Guid userId, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken);
 

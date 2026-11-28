@@ -7,9 +7,8 @@ import { accountT as t } from '@/features/account/i18n'
 /**
  * `/reset-password?token=…` — the link the forgot-password flow mails out.
  *
- * The token is taken from the query string and posted exactly once. A successful reset also
- * invalidates every session server-side, so the page tells the user to sign in again rather than
- * assuming a token.
+ * The server consumes the token on success. Keep the form available for correctable input
+ * and network failures, and ask the user to sign in with the new password after a reset.
  */
 
 const route = useRoute()
@@ -18,6 +17,7 @@ const auth = useAuthStore()
 
 const newPassword = ref('')
 const confirmPassword = ref('')
+const inputError = ref('')
 const state = ref<'form' | 'submitting' | 'success' | 'failed'>('form')
 const token = computed(() => (typeof route.query.token === 'string' ? route.query.token : ''))
 
@@ -26,12 +26,20 @@ onMounted(() => {
 })
 
 async function submit(): Promise<void> {
+  if (state.value !== 'form' || !token.value) return
+  inputError.value = ''
   if (newPassword.value !== confirmPassword.value) {
-    state.value = 'failed'
+    inputError.value = t('auth.passwordsDiffer')
     return
   }
   state.value = 'submitting'
-  state.value = (await auth.resetPassword(token.value, newPassword.value)) ? 'success' : 'failed'
+  if (await auth.resetPassword(token.value, newPassword.value)) {
+    newPassword.value = ''
+    confirmPassword.value = ''
+    state.value = 'success'
+  } else {
+    state.value = auth.lastErrorCode === 'invalid_token' ? 'failed' : 'form'
+  }
 }
 </script>
 
@@ -47,6 +55,7 @@ async function submit(): Promise<void> {
             <input
               v-model="newPassword"
               type="password"
+              required
               autocomplete="new-password"
               class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
             />
@@ -56,13 +65,14 @@ async function submit(): Promise<void> {
             <input
               v-model="confirmPassword"
               type="password"
+              required
               autocomplete="new-password"
               class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
             />
           </label>
 
-          <p v-if="auth.lastError" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
-            {{ auth.lastError }}
+          <p v-if="inputError || auth.lastError" role="alert" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
+            {{ inputError || auth.lastError }}
           </p>
 
           <button
@@ -91,7 +101,7 @@ async function submit(): Promise<void> {
         <p class="text-center text-[32px] text-red-400">!</p>
         <p class="mt-3 text-center text-[14px] font-semibold text-white">{{ t('auth.verifyFailed') }}</p>
         <p class="mt-1 text-center text-[12px] text-white/45">
-          {{ auth.lastError || t('auth.invalidOrExpiredLink') }}
+          {{ (token && auth.lastError) || t('auth.invalidOrExpiredLink') }}
         </p>
         <button
           type="button"

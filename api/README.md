@@ -197,7 +197,7 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 | `Modules:Studio:RegistrationEnabled` | `false` | 开放公开注册 |
 | `Modules:Studio:RequireEmailVerification` | `true` | 未验证邮箱禁止登录 |
 | `Modules:Studio:TokenDays` | `30` | 用户 JWT 有效期 |
-| `Modules:Studio:PublicBaseUrl` | 空 | 验证/重置邮件链接前缀；空则用 `http://localhost:5000` |
+| `Modules:Studio:PublicBaseUrl` | 空 | 邮件链接使用的前端站点地址。空时使用 StudioNew 开发地址 `http://localhost:4002`，部署时配置实际提供 `/verify-email` 和 `/reset-password` 的前端地址 |
 | `Modules:Studio:AvatarDirectory` | `studio/user-assets` | 头像私有目录，相对内容根 |
 | `Modules:Studio:Jwt:SigningKey` | 空 | 可选；空时用 HKDF 从 `Security:BootstrapToken` 派生 |
 | `Modules:Studio:Smtp:*` | 空 | 验证/重置邮件 SMTP；未配置时相关流程返回 503 |

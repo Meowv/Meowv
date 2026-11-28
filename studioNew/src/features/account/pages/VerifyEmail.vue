@@ -58,7 +58,7 @@ onMounted(() => {
         <p class="text-[32px] text-red-400">!</p>
         <p class="mt-3 text-[15px] font-semibold text-white">{{ t('auth.verifyFailed') }}</p>
         <p class="mt-1 text-[12px] leading-relaxed text-white/45">
-          {{ auth.lastError || t('auth.invalidOrExpiredLink') }}
+          {{ (token && auth.lastError) || t('auth.invalidOrExpiredLink') }}
         </p>
         <button
           type="button"

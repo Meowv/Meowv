@@ -142,16 +142,13 @@ public sealed class StudioAuthService(
         if (record is null || !record.IsUsable(now))
             return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
 
-        var user = await store.FindUserByIdAsync(record.UserId, cancellationToken);
-        if (user is null)
+        if (!await store.MarkEmailVerifiedAsync(record.Id, record.UserId, clock.UtcNow, cancellationToken))
             return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
 
-        await store.MarkEmailVerifiedAsync(record.Id, user.Id, now, cancellationToken);
-        user.EmailVerified = true;
-        user.EmailVerifiedAt = now;
-        user.UpdatedAt = now;
-        user.Revision += 1;
-        return StudioAccountResult<StudioUser>.Success(user);
+        var user = await store.FindUserByIdAsync(record.UserId, cancellationToken);
+        return user is not null
+            ? StudioAccountResult<StudioUser>.Success(user)
+            : StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
     }
 
     public async Task<StudioAccountResult<bool>> ResendVerificationAsync(Guid userId, CancellationToken cancellationToken)
@@ -199,8 +196,9 @@ public sealed class StudioAuthService(
         if (record is null || !record.IsUsable(now))
             return StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
 
-        await store.ResetPasswordAsync(record.Id, record.UserId, hasher.Hash(newPassword), now, cancellationToken);
-        return StudioAccountResult<bool>.Success(true);
+        return await store.ResetPasswordAsync(record.Id, record.UserId, hasher.Hash(newPassword), clock.UtcNow, cancellationToken)
+            ? StudioAccountResult<bool>.Success(true)
+            : StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
     }
 
     private async Task<StudioAuthSession> CreateSessionAsync(StudioUser user, DateTimeOffset now, string? userAgent, CancellationToken cancellationToken)
@@ -237,8 +235,7 @@ public sealed class StudioAuthService(
     private StudioOutboxMessage NewOutbox(StudioUser user, StudioEmailTokenPurpose purpose, string plaintext, DateTimeOffset now)
     {
         var path = purpose == StudioEmailTokenPurpose.VerifyEmail ? "verify-email" : "reset-password";
-        var baseUrl = string.IsNullOrWhiteSpace(options.PublicBaseUrl) ? "http://localhost:5000" : options.PublicBaseUrl.TrimEnd('/');
-        var link = $"{baseUrl}/{path}?token={Uri.EscapeDataString(plaintext)}";
+        var link = options.EmailLink(path, plaintext);
 
         if (purpose == StudioEmailTokenPurpose.VerifyEmail)
         {

@@ -275,8 +275,7 @@ public sealed class StudioUserService(
 
     private StudioOutboxMessage NewOutbox(StudioUser user, string plaintext, DateTimeOffset now)
     {
-        var baseUrl = string.IsNullOrWhiteSpace(options.PublicBaseUrl) ? "http://localhost:5000" : options.PublicBaseUrl.TrimEnd('/');
-        var link = $"{baseUrl}/verify-email?token={Uri.EscapeDataString(plaintext)}";
+        var link = options.EmailLink("verify-email", plaintext);
         return new StudioOutboxMessage
         {
             UserId = user.Id,
