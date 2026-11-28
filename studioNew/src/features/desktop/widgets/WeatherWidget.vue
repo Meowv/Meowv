@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, inject, onMounted, onUnmounted } from 'vue'
+import { BOOT_RESULT_KEY } from '@/app/keys'
 import { ApiError } from '@/core/api'
 import type { WeatherWidgetConfig } from '@/types/desktop'
 import { loadWeather, useRemoteData, type WeatherPayload } from '@/features/providers'
+import { isRecentWeather, readWeatherCache, saveWeatherCache } from '@/features/providers/weatherCache'
 
 const REFRESH_MS = 30 * 60 * 1000
-const MAX_STALE_MS = 6 * 60 * 60 * 1000
 
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
@@ -18,27 +19,39 @@ const unit = computed<'C' | 'F'>(() => (props.config?.unit === 'F' ? 'F' : 'C'))
 const city = computed(() => props.config?.city?.trim() ?? '')
 const language = computed(() => props.language === 'zh' ? 'zh' : 'en')
 const queryKey = computed(() => JSON.stringify([city.value, language.value, unit.value]))
-let lastReading: { key: string; data: WeatherPayload } | undefined
+const boot = inject(BOOT_RESULT_KEY)
+const scope = computed(() => boot?.scopeStorage.value ?? null)
+let lastReading: { key: string; storage: typeof scope.value; data: WeatherPayload } | undefined
 
 const { state, refresh } = useRemoteData(
   async (signal) => {
     const key = queryKey.value
+    const storage = scope.value
+    const cached = storage ? readWeatherCache(storage, key, unit.value) : undefined
     try {
       const reading = await loadWeather(city.value, language.value, unit.value, signal)
-      if (!signal.aborted) lastReading = { key, data: reading }
+      if (!signal.aborted) {
+        lastReading = { key, storage, data: reading }
+        if (storage) void saveWeatherCache(storage, key, reading)
+      }
       return reading
     } catch (error) {
       if (signal.aborted) throw error
       if (error instanceof ApiError && error.code === 'weather_city_not_found') {
         throw new Error(props.t('widget.weather.cityNotFound'))
       }
-      if (lastReading?.key === key && Date.now() - lastReading.data.updatedAt < MAX_STALE_MS) {
+      if (lastReading?.key === key && lastReading.storage === storage && isRecentWeather(lastReading.data)) {
         return { ...lastReading.data, stale: true }
+      }
+      const reading = await cached
+      if (reading && !signal.aborted) {
+        lastReading = { key, storage, data: reading }
+        return reading
       }
       throw new Error(props.t('widget.weather.unavailable'))
     }
   },
-  () => [queryKey.value],
+  () => [queryKey.value, scope.value],
 )
 
 let timer: ReturnType<typeof setInterval>
@@ -53,8 +66,8 @@ onUnmounted(() => {
 
 const data = computed(() => {
   if (state.value.status === 'ready') return state.value.data
-  if (state.value.status === 'loading' && lastReading?.key === queryKey.value &&
-    Date.now() - lastReading.data.updatedAt < MAX_STALE_MS) return lastReading.data
+  if (state.value.status === 'loading' && lastReading?.key === queryKey.value && lastReading.storage === scope.value &&
+    isRecentWeather(lastReading.data)) return lastReading.data
   return null
 })
 const degrees = computed(() => data.value ? `${Math.round(data.value.temperature)}°${data.value.unit}` : '')
