@@ -185,6 +185,8 @@ node --test api/tests/publish-layout.test.mjs
 
 `setup-page.test.mjs` 使用内存 DOM 和合成响应检查初始化、验证码、模块故障、授权码轮换、密钥记忆与清除、设备激活与撤销、QQ 设备列表及退出清理；`publish-layout.test.mjs` 使用发布和下载替身检查各 RID 的目录布局、缓存校验和打包白名单。
 
+`bash api/scripts/check-studio.sh --no-build --account-only` 使用现有 Release 产物和临时 SQLite 验证 Studio 资料、头像、会话、密码、角色权限与注销。验收头像移除需要包含 `DELETE /api/studio/user/avatar` 的产物。
+
 这些检查不构建完整 API，不连接真实账号或摄像头，也不执行真实发布。完整构建、目标平台启动、真实设备预览及生产验证需分别确认。
 
 ## Studio 账号与桌面布局
