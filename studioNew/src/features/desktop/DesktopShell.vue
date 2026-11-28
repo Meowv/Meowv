@@ -273,8 +273,7 @@ function activate(item: DesktopItem): void {
   }
 
   if (item.type === 'app') {
-    if (item.id === 'app-explore' && windowHost.value?.openFeatureWindow('explore')) return
-    // Bookmarks and history need the extension environment; never render a dead button.
+    if (item.id.startsWith('app-') && windowHost.value?.openFeatureWindow(item.id.slice(4))) return
     showToast(`${item.title}: ${t('desktop.appPending')}`)
     return
   }
@@ -707,7 +706,8 @@ watch(openedFolder, (folder) => {
     </div>
 
     <!-- Search -->
-    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal" />
+    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal"
+      @search-browser="(mode, query) => windowHost?.openFeatureWindow(mode, query)" />
 
     <!-- Pages -->
     <div
