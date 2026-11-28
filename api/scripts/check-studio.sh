@@ -4,14 +4,19 @@ set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
 project_dir=$(cd "$script_dir/.." && pwd)
 host_project="$project_dir/src/Meowv.Api/Meowv.Api.csproj"
-case "${1:-}" in
-  --help|-h)
-    echo '用法：scripts/check-studio.sh [--no-build]。默认构建 Release，再使用临时内容目录和 SQLite 验证 Studio。--no-build 使用现有 Release 产物。'
-    exit 0
-    ;;
-  ''|--no-build) ;;
-  *) echo "未知参数：$1" >&2; exit 2 ;;
-esac
+build=true
+account_only=false
+for arg in "$@"; do
+  case "$arg" in
+    --help|-h)
+      echo '用法：scripts/check-studio.sh [--no-build] [--account-only]。默认构建 Release 并使用临时 SQLite。--no-build 使用现有产物，--account-only 只检查账号与权限。'
+      exit 0
+      ;;
+    --no-build) build=false ;;
+    --account-only) account_only=true ;;
+    *) echo "未知参数：$arg" >&2; exit 2 ;;
+  esac
+done
 
 port=${PORT:-5099}
 base="http://127.0.0.1:$port"
@@ -40,7 +45,7 @@ expect_code() {
   [ "$actual" = "$expected" ] || fail "$label expected HTTP $expected, got $actual"
 }
 
-if [ "${1:-}" != '--no-build' ]; then
+if [ "$build" = true ]; then
   dotnet build "$host_project" -c Release -v quiet >/dev/null
 fi
 
@@ -61,17 +66,29 @@ done
 [ "$ready" = 1 ] || fail 'API did not become ready'
 
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'health'
-python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" || fail 'catalog file and endpoints'
-expect_code "$(curl -s -o "$work_dir/admin-status-before.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status before setup'
-python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is False' "$work_dir/admin-status-before.json" || fail 'admin status before setup'
+if [ "$account_only" = false ]; then
+  python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" || fail 'catalog file and endpoints'
+fi
+if [ "$account_only" = false ]; then
+  expect_code "$(curl -s -o "$work_dir/admin-status-before.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status before setup'
+  python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is False' "$work_dir/admin-status-before.json" || fail 'admin status before setup'
+fi
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin","email":"admin@example.com","password":"AdminPass1234"}')" 201 'setup admin'
-expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin2","email":"admin2@example.com","password":"AdminPass1234"}')" 409 'setup admin twice'
-expect_code "$(curl -s -o "$work_dir/admin-status-after.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status after setup'
-python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is True' "$work_dir/admin-status-after.json" || fail 'admin status after setup'
+if [ "$account_only" = false ]; then
+  expect_code "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$base/api/studio/setup/admin" -H 'Content-Type: application/json' -H "X-Api-Bootstrap-Token: $bootstrap" --data '{"username":"admin2","email":"admin2@example.com","password":"AdminPass1234"}')" 409 'setup admin twice'
+  expect_code "$(curl -s -o "$work_dir/admin-status-after.json" -w '%{http_code}' "$base/api/studio/setup/admin" -H "X-Api-Bootstrap-Token: $bootstrap")" 200 'admin status after setup'
+  python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["adminExists"] is True' "$work_dir/admin-status-after.json" || fail 'admin status after setup'
+fi
 
 login_body="$work_dir/login.json"
 expect_code "$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$base/api/studio/auth/login" -H 'Content-Type: application/json' --data '{"identifier":"admin","password":"AdminPass1234"}')" 200 'login'
 token=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["token"])' "$login_body")
+
+if [ "$account_only" = true ]; then
+  python3 "$script_dir/../tests/StudioAccountChecks.py" "$base" "$login_body" || fail 'account and authorization'
+  echo 'OK: studio account checks passed'
+  exit 0
+fi
 
 expect_code "$(curl -s -o "$work_dir/layout.json" -w '%{http_code}' "$base/api/studio/layout" -H "Authorization: Bearer $token")" 200 'layout get'
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["exists"] is False and d["revision"]==0, d' "$work_dir/layout.json" || fail 'empty layout envelope'
