@@ -9,11 +9,11 @@ section=all
 for arg in "$@"; do
   case "$arg" in
     --help|-h)
-      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only]。默认构建 Release 并使用临时 SQLite。--mail-only 通过本机测试 SMTP 检查验证和重置邮件。'
+      echo '用法：scripts/check-studio.sh [--no-build] [--account-only | --mail-only | --providers-only]。默认构建 Release 并使用临时 SQLite。--providers-only 检查天气和保留的四个榜单。'
       exit 0
       ;;
     --no-build) build=false ;;
-    --account-only|--mail-only)
+    --account-only|--mail-only|--providers-only)
       if [ "$section" != all ]; then echo '请选择一个定向检查。' >&2; exit 2; fi
       section=${arg#--}
       ;;
@@ -63,6 +63,10 @@ if [ "$section" = mail-only ]; then
   exit 0
 fi
 
+if [ "$section" = providers-only ]; then
+  python3 "$script_dir/../tests/StudioProvidersChecks.py" --prepare "$content_root" || fail 'prepare weather location fixture'
+fi
+
 ConnectionStrings__DefaultConnection="Data Source=$db" \
 Modules__Studio__AvatarDirectory="$assets" \
 Modules__Studio__RegistrationEnabled=true \
@@ -80,6 +84,11 @@ done
 [ "$ready" = 1 ] || fail 'API did not become ready'
 
 expect_code "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/health")" 200 'health'
+if [ "$section" = providers-only ]; then
+  python3 "$script_dir/../tests/StudioProvidersChecks.py" "$base" || fail 'weather and trending providers'
+  echo 'OK: studio provider checks passed'
+  exit 0
+fi
 if [ "$section" = all ]; then
   python3 "$script_dir/../tests/StudioCatalogChecks.py" "$base" "$content_root" || fail 'catalog file and endpoints'
 fi

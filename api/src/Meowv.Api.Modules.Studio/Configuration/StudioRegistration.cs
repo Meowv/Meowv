@@ -42,6 +42,7 @@ public static class StudioRegistration
         services.AddSingleton<IStudioCatalogSource, StudioCatalogSource>();
         services.AddSingleton<StudioCatalogService>();
         services.AddSingleton<StudioWeatherService>();
+        services.AddSingleton<StudioWeatherLocation>();
         services.AddSingleton<StudioTrendingService>();
         services.AddHttpClient(StudioTrendingService.ClientName, client =>
         {
