@@ -63,6 +63,7 @@ internal static partial class StudioTrendingSources
                 Rank: rank, Heat: count, Tag: StringProperty(topic, "label_name")));
             if (items.Count == 50) break;
         }
+
         if (rank > 0 && items.Count == 0) throw new JsonException("Weibo hot-search rows are missing titles.");
         return items.ToArray();
     }
@@ -88,8 +89,9 @@ internal static partial class StudioTrendingSources
                 Views: ReadNonnegativeInteger(stats, "view"),
                 Danmaku: ReadNonnegativeInteger(stats, "danmaku"),
                 DurationSeconds: ReadNonnegativeInteger(video, "duration"),
-                CoverUrl: ReadPublicUrl(StringProperty(video, "pic"), "hdslb.com", upgradeHttp: true)));
+                CoverUrl: ReadPublicUrl(StringProperty(video, "pic"), "hdslb.com", true)));
         }
+
         return CheckRows(videos, items, "Bilibili");
     }
 
@@ -110,10 +112,11 @@ internal static partial class StudioTrendingSources
         {
             var title = story.Element("title")?.Value;
             var url = ReadPublicUrl(story.Element("link")?.Value, "bbc.co.uk") ??
-                ReadPublicUrl(story.Element("link")?.Value, "bbc.com");
+                      ReadPublicUrl(story.Element("link")?.Value, "bbc.com");
             if (string.IsNullOrWhiteSpace(title) || url is null) continue;
-            items.Add(new StudioTrendingItem(title, url, Description: story.Element("description")?.Value));
+            items.Add(new StudioTrendingItem(title, url, story.Element("description")?.Value));
         }
+
         if (items.Count == 0 && channel.Element("item") is not null)
             throw new XmlException("BBC RSS entries are missing valid headlines.");
 
@@ -132,22 +135,25 @@ internal static partial class StudioTrendingSources
     {
         var property = Property(parent, key);
         return property.ValueKind == JsonValueKind.Number && property.TryGetInt64(out var value) && value >= 0
-            ? value : null;
+            ? value
+            : null;
     }
 
     private static string? ReadPublicUrl(string? value, string domain, bool upgradeHttp = false)
     {
         if (!Uri.TryCreate(value, UriKind.Absolute, out var url) || !url.IsDefaultPort || url.UserInfo.Length != 0 ||
             !(url.IdnHost.Equals(domain, StringComparison.OrdinalIgnoreCase) ||
-                url.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))) return null;
+              url.IdnHost.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase))) return null;
         if (url.Scheme == Uri.UriSchemeHttps) return url.AbsoluteUri;
         return upgradeHttp && url.Scheme == Uri.UriSchemeHttp
             ? new UriBuilder(url) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri
             : null;
     }
 
-    private static JsonElement Property(JsonElement parent, string name) =>
-        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) ? value : default;
+    private static JsonElement Property(JsonElement parent, string name)
+    {
+        return parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var value) ? value : default;
+    }
 
     private static string? StringProperty(JsonElement parent, string name)
     {
@@ -155,12 +161,20 @@ internal static partial class StudioTrendingSources
         return value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;
     }
 
-    private static string? ReadText(Match match) => match.Success ? TextOnly(match.Groups["value"].Value) : null;
+    private static string? ReadText(Match match)
+    {
+        return match.Success ? TextOnly(match.Groups["value"].Value) : null;
+    }
 
-    private static string TextOnly(string html) => Spaces().Replace(WebUtility.HtmlDecode(Tags().Replace(html, " ")), " ").Trim();
+    private static string TextOnly(string html)
+    {
+        return Spaces().Replace(WebUtility.HtmlDecode(Tags().Replace(html, " ")), " ").Trim();
+    }
 
-    private static long? ReadCount(string? value) =>
-        long.TryParse(value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var count) ? count : null;
+    private static long? ReadCount(string? value)
+    {
+        return long.TryParse(value, NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var count) ? count : null;
+    }
 
     [GeneratedRegex("""<article\b(?<attributes>[^>]*)>(?<body>.*?)</article\s*>""",
         RegexOptions.IgnoreCase | RegexOptions.Singleline, 200)]

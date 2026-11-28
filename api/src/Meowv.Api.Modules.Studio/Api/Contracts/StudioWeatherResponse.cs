@@ -16,7 +16,6 @@ public sealed record StudioWeatherResponse(
 {
     public StudioWeatherResponse InFahrenheit()
     {
-        static double? Convert(double? celsius) => celsius * 9 / 5 + 32;
         return this with
         {
             Unit = "F",
@@ -25,5 +24,10 @@ public sealed record StudioWeatherResponse(
             Low = Convert(Low),
             High = Convert(High)
         };
+
+        static double? Convert(double? celsius)
+        {
+            return celsius * 9 / 5 + 32;
+        }
     }
 }

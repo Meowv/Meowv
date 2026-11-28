@@ -44,7 +44,7 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
     public async Task<bool> SaveAsync(Guid userId, StudioBackground background, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction();
+        await using var transaction = connection.BeginTransaction();
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT 1 FROM studio_users WHERE id=$user;";
@@ -65,7 +65,7 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
     public async Task<bool> DeleteAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction();
+        await using var transaction = connection.BeginTransaction();
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT 1 FROM studio_users WHERE id=$user;";

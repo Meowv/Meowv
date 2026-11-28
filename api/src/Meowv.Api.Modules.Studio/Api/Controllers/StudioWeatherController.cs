@@ -13,8 +13,7 @@ public sealed class StudioWeatherController(StudioWeatherService weather) : Stud
 {
     [HttpGet("/api/studio/weather")]
     [EndpointSummary("按城市、语言和温度单位读取天气，空城市使用武汉。")]
-    public async Task<IResult> Get([FromQuery] string? city, [FromQuery] string lang = "en",
-        [FromQuery] string unit = "C", CancellationToken cancellationToken = default)
+    public async Task<IResult> Get([FromQuery] string? city, [FromQuery] string lang = "en", [FromQuery] string unit = "C", CancellationToken cancellationToken = default)
     {
         Response.Headers.CacheControl = "no-store";
         city = city?.Trim() ?? string.Empty;
@@ -24,13 +23,9 @@ public sealed class StudioWeatherController(StudioWeatherService weather) : Stud
         try
         {
             var reading = await weather.GetAsync(city, lang, cancellationToken);
-            if (reading is null)
-                return StudioResults.Error(404, "找不到指定城市。", "weather_city_not_found", HttpContext);
-
-            return Results.Json(unit == "F" ? reading.InFahrenheit() : reading, StudioJson.Options);
+            return reading is null ? StudioResults.Error(404, "找不到指定城市。", "weather_city_not_found", HttpContext) : Results.Json(unit == "F" ? reading.InFahrenheit() : reading, StudioJson.Options);
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
-            exception is (HttpRequestException or IOException or JsonException or OperationCanceledException))
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
         {
             return StudioResults.Error(502, "暂时无法获取天气。", "weather_unavailable", HttpContext);
         }

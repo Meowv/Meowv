@@ -1,17 +1,17 @@
-using System.Text.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
 
 internal sealed partial class StudioCatalogSource : IStudioCatalogSource
 {
-    private readonly Lock sync = new();
-    private readonly string path;
     private readonly IStudioClock clock;
     private readonly ILogger<StudioCatalogSource> logger;
+    private readonly string path;
+    private readonly Lock sync = new();
     private StudioPresetCategory[] categories;
-    private DateTimeOffset nextCheck = DateTimeOffset.MinValue;
     private string? lastHash;
+    private DateTimeOffset nextCheck = DateTimeOffset.MinValue;
     private bool readFailureLogged;
 
     public StudioCatalogSource(ApiPaths paths, IStudioClock clock, ILogger<StudioCatalogSource> logger)
@@ -58,6 +58,7 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
                 if (!readFailureLogged) LogReloadFailed(exception);
                 readFailureLogged = true;
             }
+
             return categories;
         }
     }
@@ -88,8 +89,8 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
     private static byte[] LoadSeed()
     {
         using var stream = typeof(StudioCatalogSource).Assembly.GetManifestResourceStream(
-            "Meowv.Api.Modules.Studio.Infrastructure.Catalog.preset-catalog.json")
-            ?? throw new InvalidOperationException("Studio 目录资源缺失。");
+                               "Meowv.Api.Modules.Studio.Infrastructure.Catalog.preset-catalog.json")
+                           ?? throw new InvalidOperationException("Studio 目录资源缺失。");
         using var bytes = new MemoryStream();
         stream.CopyTo(bytes);
         return bytes.ToArray();
@@ -114,13 +115,12 @@ internal sealed partial class StudioCatalogSource : IStudioCatalogSource
                 string.IsNullOrWhiteSpace(category.Name) || category.Icon is null || category.Sites is null)
                 throw new JsonException("Studio catalog category is invalid or duplicated.");
             foreach (var site in category.Sites)
-            {
                 if (site is null || string.IsNullOrWhiteSpace(site.Id) || !siteIds.Add(site.Id) ||
                     string.IsNullOrWhiteSpace(site.Title) || !StudioLinkUrlPolicy.IsAllowed(site.Url) ||
                     site.Icon is null || site.Description is null)
                     throw new JsonException("Studio catalog site is invalid or duplicated.");
-            }
         }
+
         return categories.OrderBy(category => category.SortOrder)
             .Select(category => category with
             {

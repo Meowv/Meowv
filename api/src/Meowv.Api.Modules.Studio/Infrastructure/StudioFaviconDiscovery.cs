@@ -34,6 +34,7 @@ internal static partial class StudioFaviconDiscovery
                     baseUri = declaredBase;
                     baseSeen = true;
                 }
+
                 continue;
             }
 
@@ -43,6 +44,7 @@ internal static partial class StudioFaviconDiscovery
             if (icons.Count < MaxCandidates && rel.Any(IsIconRelation) && !icons.Contains(target))
                 icons.Add(target);
         }
+
         return (icons.ToArray(), manifest);
     }
 
@@ -66,6 +68,7 @@ internal static partial class StudioFaviconDiscovery
                 candidates.Add(uri);
                 if (candidates.Count == MaxCandidates) break;
             }
+
             return candidates.ToArray();
         }
         catch (JsonException)
@@ -77,8 +80,8 @@ internal static partial class StudioFaviconDiscovery
     private static bool IsIconRelation(string rel)
     {
         return rel.Equals("icon", StringComparison.OrdinalIgnoreCase) ||
-            rel.Equals("apple-touch-icon", StringComparison.OrdinalIgnoreCase) ||
-            rel.Equals("apple-touch-icon-precomposed", StringComparison.OrdinalIgnoreCase);
+               rel.Equals("apple-touch-icon", StringComparison.OrdinalIgnoreCase) ||
+               rel.Equals("apple-touch-icon-precomposed", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string? Attribute(MatchCollection attributes, string name)
@@ -88,6 +91,7 @@ internal static partial class StudioFaviconDiscovery
             if (!attribute.Groups["name"].Value.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
             return WebUtility.HtmlDecode(attribute.Groups["value"].Value).Trim();
         }
+
         return null;
     }
 

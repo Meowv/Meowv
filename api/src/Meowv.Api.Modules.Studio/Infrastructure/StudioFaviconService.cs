@@ -11,8 +11,14 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
     public const string DiscoveryClientName = "studio-favicon-discovery";
     private const int MaxBytes = 512 * 1024;
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 16 * 1024 * 1024 });
-    private readonly SemaphoreSlim slots = new(10);
     private readonly ConcurrentDictionary<string, Lazy<Task<StudioFavicon?>>> pending = new();
+    private readonly SemaphoreSlim slots = new(10);
+
+    public void Dispose()
+    {
+        cache.Dispose();
+        slots.Dispose();
+    }
 
     public static string? NormalizeHost(string? url)
     {
@@ -35,8 +41,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
         var key = $"{host}:{size}";
         if (cache.TryGetValue(key, out StudioFavicon? cached)) return cached;
 
-        var task = pending.GetOrAdd(key, _ => new Lazy<Task<StudioFavicon?>>(
-            () => FetchAndCacheAsync(key, host, size))).Value;
+        var task = pending.GetOrAdd(key, _ => new Lazy<Task<StudioFavicon?>>(() => FetchAndCacheAsync(key, host, size))).Value;
         return await task.WaitAsync(cancellationToken);
     }
 
@@ -53,13 +58,14 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
 
             var icon = await FindIconAsync(host, size, timeout.Token);
             if (icon is null) CacheFailure(key);
-            else cache.Set(key, icon, new MemoryCacheEntryOptions
-            {
-                AbsoluteExpirationRelativeToNow = icon.Size >= Math.Min(size, 32)
-                    ? TimeSpan.FromDays(1)
-                    : TimeSpan.FromMinutes(5),
-                Size = icon.Bytes.Length
-            });
+            else
+                cache.Set(key, icon, new MemoryCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = icon.Size >= Math.Min(size, 32)
+                        ? TimeSpan.FromDays(1)
+                        : TimeSpan.FromMinutes(5),
+                    Size = icon.Bytes.Length
+                });
             return icon;
         }
         catch (OperationCanceledException)
@@ -90,13 +96,14 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
         StudioFavicon? best = null;
 
         foreach (var url in providerUrls)
-            if (Consider(await FetchIconAsync(providers, url, AllowedSource, cancellationToken))) return best;
+            if (Consider(await FetchIconAsync(providers, url, AllowedSource, cancellationToken)))
+                return best;
 
         if (Consider(await FetchIconAsync(discovery, new Uri(homepage, "/favicon.ico"),
                 StudioFaviconNetwork.Allows, cancellationToken))) return best;
 
         var page = await DownloadAsync(discovery, homepage, StudioFaviconNetwork.Allows,
-            StudioFaviconDiscovery.MaxDocumentBytes, allowPrefix: true, "text/html", cancellationToken);
+            StudioFaviconDiscovery.MaxDocumentBytes, true, "text/html", cancellationToken);
         if (page is null) return best;
 
         (Uri[] Icons, Uri? Manifest) links;
@@ -108,17 +115,21 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
         {
             return best;
         }
+
         foreach (var url in links.Icons)
-            if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken))) return best;
+            if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken)))
+                return best;
 
         if (links.Manifest is not null)
         {
             var manifest = await DownloadAsync(discovery, links.Manifest, StudioFaviconNetwork.Allows,
-                StudioFaviconDiscovery.MaxDocumentBytes, allowPrefix: false, "application/manifest+json, application/json", cancellationToken);
+                StudioFaviconDiscovery.MaxDocumentBytes, false, "application/manifest+json, application/json", cancellationToken);
             if (manifest is not null)
                 foreach (var url in StudioFaviconDiscovery.ReadManifest(manifest.Value.Bytes, manifest.Value.Uri))
-                    if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken))) break;
+                    if (Consider(await FetchIconAsync(discovery, url, StudioFaviconNetwork.Allows, cancellationToken)))
+                        break;
         }
+
         return best;
 
         bool Consider(StudioFavicon? icon)
@@ -131,7 +142,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
     private static async Task<StudioFavicon?> FetchIconAsync(HttpClient client, Uri source, Func<Uri, bool> allows,
         CancellationToken cancellationToken)
     {
-        var response = await DownloadAsync(client, source, allows, MaxBytes, allowPrefix: false, "image/*", cancellationToken);
+        var response = await DownloadAsync(client, source, allows, MaxBytes, false, "image/*", cancellationToken);
         return response is { } downloaded ? StudioFaviconImage.Read(downloaded.Bytes) : null;
     }
 
@@ -156,6 +167,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
                     source = target;
                     continue;
                 }
+
                 if (!response.IsSuccessStatusCode || (!allowPrefix && response.Content.Headers.ContentLength > limit))
                     return null;
 
@@ -168,6 +180,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
                     if (length == 0) return (source, buffer.ToArray());
                     buffer.Write(chunk, 0, length);
                 }
+
                 if (!allowPrefix && await stream.ReadAsync(chunk.AsMemory(0, 1), attempt.Token) != 0) return null;
                 return (source, buffer.ToArray());
             }
@@ -176,6 +189,7 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
         {
             return null;
         }
+
         return null;
     }
 
@@ -183,9 +197,9 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
     {
         // Keep provider requests on their fixed hosts, including after redirects.
         return source.Scheme == Uri.UriSchemeHttps && source.IsDefaultPort &&
-            string.IsNullOrEmpty(source.UserInfo) && source.IdnHost is
-                ("s2.googleusercontent.com" or "www.google.com" or "t0.gstatic.com" or "t1.gstatic.com" or
-                 "t2.gstatic.com" or "t3.gstatic.com" or "icons.duckduckgo.com" or "favicone.com");
+               string.IsNullOrEmpty(source.UserInfo) && source.IdnHost is
+                   "s2.googleusercontent.com" or "www.google.com" or "t0.gstatic.com" or "t1.gstatic.com" or
+                   "t2.gstatic.com" or "t3.gstatic.com" or "icons.duckduckgo.com" or "favicone.com";
     }
 
     private void CacheFailure(string key)
@@ -195,11 +209,5 @@ public sealed class StudioFaviconService(IHttpClientFactory clients) : IDisposab
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(5),
             Size = 1
         });
-    }
-
-    public void Dispose()
-    {
-        cache.Dispose();
-        slots.Dispose();
     }
 }

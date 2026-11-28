@@ -16,9 +16,7 @@ public sealed class StudioTrendingController(StudioTrendingService trending) : S
     {
         var languageFilter = language?.Trim().ToLowerInvariant() ?? "";
         var period = string.IsNullOrWhiteSpace(since) ? null : since.Trim().ToLowerInvariant();
-        if (languageFilter.Length > 40 || languageFilter is "." or ".." ||
-            languageFilter.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch is not ('+' or '#' or '.' or '-' or '_')) ||
-            period is not (null or "daily" or "weekly" or "monthly"))
+        if (languageFilter.Length > 40 || languageFilter is "." or ".." || languageFilter.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch is not ('+' or '#' or '.' or '-' or '_')) || period is not (null or "daily" or "weekly" or "monthly"))
             return Task.FromResult(StudioResults.Error(400, "语言或时间范围无效。", StudioErrorCodes.Validation, HttpContext));
 
         return ReadAsync(() => trending.GetGitHubAsync(languageFilter, period, cancellationToken), cancellationToken);
@@ -26,18 +24,24 @@ public sealed class StudioTrendingController(StudioTrendingService trending) : S
 
     [HttpGet("/api/studio/trending/weibo")]
     [EndpointSummary("读取微博热搜榜。")]
-    public Task<IResult> Weibo(CancellationToken cancellationToken) =>
-        ReadAsync(() => trending.GetWeiboAsync(cancellationToken), cancellationToken);
+    public Task<IResult> Weibo(CancellationToken cancellationToken)
+    {
+        return ReadAsync(() => trending.GetWeiboAsync(cancellationToken), cancellationToken);
+    }
 
     [HttpGet("/api/studio/trending/bilibili")]
     [EndpointSummary("读取哔哩哔哩热门视频。")]
-    public Task<IResult> Bilibili(CancellationToken cancellationToken) =>
-        ReadAsync(() => trending.GetBilibiliAsync(cancellationToken), cancellationToken);
+    public Task<IResult> Bilibili(CancellationToken cancellationToken)
+    {
+        return ReadAsync(() => trending.GetBilibiliAsync(cancellationToken), cancellationToken);
+    }
 
     [HttpGet("/api/studio/trending/bbc")]
     [EndpointSummary("读取 BBC News 官方 RSS。")]
-    public Task<IResult> Bbc(CancellationToken cancellationToken) =>
-        ReadAsync(() => trending.GetBbcAsync(cancellationToken), cancellationToken);
+    public Task<IResult> Bbc(CancellationToken cancellationToken)
+    {
+        return ReadAsync(() => trending.GetBbcAsync(cancellationToken), cancellationToken);
+    }
 
     private async Task<IResult> ReadAsync(Func<Task<StudioTrendingResponse>> fetch, CancellationToken cancellationToken)
     {
