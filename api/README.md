@@ -219,6 +219,12 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 注册、验证和重置邮件由数据库 outbox 异步发送，并按指数退避重试。达到 `Modules:Studio:DispatcherMaxAttempts` 后删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点。
 
+### Studio 登录方式
+
+`GET /api/studio/user/login-methods` 读取当前账号是否可以用密码登录，以及已绑定渠道和绑定时间。第三方身份 ID 留在后端。`DELETE /api/studio/user/login-methods/{provider}` 使用当前 Bearer 账号，未绑定的渠道重复删除返回 204。已有绑定且密码登录当前不可用时返回 `409 last_login_method`。GitHub、Google 和微信适配器接入后，才能通过各渠道实际登录及绑定。
+
+绑定存储由独立的 `studio-external-identities` schema 初始化。同一渠道的已验证身份只能属于一个 Studio 账号，同账号同渠道只有一条记录，删除账号会级联清理绑定数据。`node --test api/tests/studio-login-methods.test.mjs` 检查绑定唯一性和解绑约束。
+
 ### Studio 云壁纸
 
 登录用户通过 `POST /api/studio/user/background` 主动上传图片，使用 multipart 字段 `file`。上限为 5 MiB，服务端按文件内容识别 PNG、JPEG、WebP 或 GIF。成功返回 `{reference,fileSize,contentType,updatedAt}`，其中 `reference` 为 `cloud-wallpaper:<SHA256>`。
