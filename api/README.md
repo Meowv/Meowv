@@ -211,7 +211,9 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 | `/api/studio/layout` | 布局读写；`PUT` 必须带 `If-Match: "layout-N"`，冲突返回 `409` |
 | `/api/studio/admin/*` | 用户、角色、会话、统计；要求管理员角色 |
 
-头像读取改为登录后访问：`GET /api/studio/user/avatar` 仅允许本人或管理员；前端不能直接用 `<img src>`，需用 Bearer `fetch` 后转 `blob:` URL。注册/验证/重置邮件由数据库 outbox 异步发送，指数退避重试；达到 `Modules:Studio:DispatcherMaxAttempts` 后放弃并删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点；默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
+头像读取使用 `GET /api/studio/user/avatar`，仅允许本人或管理员。前端带 Bearer 下载后以 `blob:` URL 显示。本人可以通过 `DELETE /api/studio/user/avatar` 移除头像，成功返回 204。头像更新、移除和账号删除会尝试清理旧文件。默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
+
+注册、验证和重置邮件由数据库 outbox 异步发送，并按指数退避重试。达到 `Modules:Studio:DispatcherMaxAttempts` 后删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点。
 
 ### Studio 云壁纸
 

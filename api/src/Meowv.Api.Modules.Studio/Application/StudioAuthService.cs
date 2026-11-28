@@ -120,10 +120,10 @@ public sealed class StudioAuthService(
 
         if (verification.NeedsRehash)
         {
+            var previousHash = user.PasswordHash;
             user.PasswordHash = hasher.Hash(password);
             user.UpdatedAt = now;
-            user.Revision += 1;
-            await store.UpdateUserAsync(user, cancellationToken);
+            await store.RehashPasswordAsync(user, previousHash, cancellationToken);
         }
 
         return StudioAccountResult<StudioAuthSession>.Success(await CreateSessionAsync(user, now, userAgent, cancellationToken));

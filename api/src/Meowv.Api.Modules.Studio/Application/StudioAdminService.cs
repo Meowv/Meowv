@@ -3,6 +3,7 @@ namespace Meowv.Api.Modules.Studio.Application;
 public sealed partial class StudioAdminService(
     IStudioStore store,
     IStudioPasswordHasher hasher,
+    IStudioUserAssetStore assets,
     IStudioClock clock,
     ILogger<StudioAdminService> logger)
 {
@@ -52,7 +53,8 @@ public sealed partial class StudioAdminService(
         if (target.Role == StudioUserRole.Admin && await store.CountUsableAdminsAsync(targetId, cancellationToken) == 0)
             return StudioAccountResult<bool>.Failure(StudioErrorCodes.LastAdmin, "不能删除最后一个管理员。");
 
-        await store.DeleteUserAsync(targetId, cancellationToken);
+        var avatar = await store.DeleteUserAsync(targetId, cancellationToken);
+        if (avatar is not null) await assets.DeleteAsync(avatar, CancellationToken.None);
         LogUserDeleted(actorId, targetId);
         return StudioAccountResult<bool>.Success(true);
     }

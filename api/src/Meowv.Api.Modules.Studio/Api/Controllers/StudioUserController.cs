@@ -133,6 +133,17 @@ public sealed class StudioUserController(StudioUserService users, StudioOptions 
         return Results.File(absolute, contentType);
     }
 
+    [HttpDelete("/api/studio/user/avatar")]
+    [Authorize(Policy = StudioPolicies.User)]
+    [EnableRateLimiting("studio-write")]
+    [EndpointSummary("移除当前登录用户的头像。")]
+    public async Task<IResult> RemoveAvatar(CancellationToken cancellationToken)
+    {
+        if (UserId is not { } id) return StudioResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
+        var result = await users.RemoveAvatarAsync(id, cancellationToken);
+        return StudioResults.From(result, HttpContext);
+    }
+
     [HttpGet("/api/studio/user/sessions")]
     [Authorize(Policy = StudioPolicies.User)]
     [EnableRateLimiting("studio-read")]

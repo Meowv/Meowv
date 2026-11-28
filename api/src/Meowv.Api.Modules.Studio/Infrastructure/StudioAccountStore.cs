@@ -103,19 +103,20 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         }
     }
 
-    public async Task UpdateUserAsync(StudioUser user, CancellationToken cancellationToken)
+    public async Task RehashPasswordAsync(StudioUser user, string previousHash, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
         await using var command = connection.CreateCommand();
         command.CommandText = """
-                              UPDATE studio_users
-                                 SET username=$username, username_lower=$usernameLower, email=$email, password_hash=$passwordHash,
-                                     role=$role, email_verified=$verified, email_verified_at=$verifiedAt, avatar_path=$avatar,
-                                     created_at=$createdAt, updated_at=$updatedAt, revision=$revision
-                               WHERE id=$id;
+                              UPDATE studio_users SET password_hash=$passwordHash, updated_at=$updatedAt, revision=revision+1
+                               WHERE id=$id AND password_hash=$previousHash
+                               RETURNING avatar_path, revision;
                               """;
-        AddUserParameters(command, user);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        command.Parameters.AddWithValue("$id", user.Id.ToString("D"));
+        command.Parameters.AddWithValue("$passwordHash", user.PasswordHash);
+        command.Parameters.AddWithValue("$previousHash", previousHash);
+        command.Parameters.AddWithValue("$updatedAt", Ts(user.UpdatedAt));
+        await ReadAvatarRevisionAsync(command, user, cancellationToken);
     }
 
     public async Task UpdateProfileAsync(StudioUser user, StudioEmailToken? token, StudioOutboxMessage? outbox, bool invalidateVerificationTokens, CancellationToken cancellationToken)
@@ -128,13 +129,22 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
             command.Transaction = (SqliteTransaction)transaction;
             command.CommandText = """
                                   UPDATE studio_users
-                                     SET username=$username, username_lower=$usernameLower, email=$email, password_hash=$passwordHash,
-                                         role=$role, email_verified=$verified, email_verified_at=$verifiedAt, avatar_path=$avatar,
-                                         created_at=$createdAt, updated_at=$updatedAt, revision=$revision
-                                   WHERE id=$id;
+                                     SET username=$username, username_lower=$usernameLower, email=$email,
+                                         email_verified=CASE WHEN $invalidate=1 THEN $verified ELSE email_verified END,
+                                         email_verified_at=CASE WHEN $invalidate=1 THEN $verifiedAt ELSE email_verified_at END,
+                                         updated_at=$updatedAt, revision=revision+1
+                                   WHERE id=$id
+                               RETURNING avatar_path, revision;
                                   """;
-            AddUserParameters(command, user);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            command.Parameters.AddWithValue("$id", user.Id.ToString("D"));
+            command.Parameters.AddWithValue("$username", user.Username);
+            command.Parameters.AddWithValue("$usernameLower", user.UsernameLower);
+            command.Parameters.AddWithValue("$email", user.Email);
+            command.Parameters.AddWithValue("$invalidate", invalidateVerificationTokens ? 1 : 0);
+            command.Parameters.AddWithValue("$verified", user.EmailVerified ? 1 : 0);
+            command.Parameters.AddWithValue("$verifiedAt", user.EmailVerifiedAt is { } verifiedAt ? (object)Ts(verifiedAt) : DBNull.Value);
+            command.Parameters.AddWithValue("$updatedAt", Ts(user.UpdatedAt));
+            await ReadAvatarRevisionAsync(command, user, cancellationToken);
         }
 
         if (invalidateVerificationTokens)
@@ -153,13 +163,44 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await transaction.CommitAsync(cancellationToken);
     }
 
-    public async Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
+    private static async Task ReadAvatarRevisionAsync(SqliteCommand command, StudioUser user, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return;
+        user.AvatarPath = reader.IsDBNull(0) ? null : reader.GetString(0);
+        user.Revision = reader.GetInt64(1);
+    }
+
+    public async Task<string?> DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM studio_users WHERE id=$id;";
+        command.CommandText = "DELETE FROM studio_users WHERE id=$id RETURNING avatar_path;";
         command.Parameters.AddWithValue("$id", userId.ToString("D"));
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        return await command.ExecuteScalarAsync(cancellationToken) as string;
+    }
+
+    public async Task<(string? PreviousPath, long Revision)?> SetAvatarAsync(
+        Guid userId, string? path, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT avatar_path FROM studio_users WHERE id=$id;";
+        command.Parameters.AddWithValue("$id", userId.ToString("D"));
+        var previous = await command.ExecuteScalarAsync(cancellationToken);
+        if (previous is null) return null;
+
+        command.CommandText = """
+                              UPDATE studio_users SET avatar_path=$avatar, updated_at=$now, revision=revision+1
+                               WHERE id=$id RETURNING revision;
+                              """;
+        command.Parameters.AddWithValue("$avatar", (object?)path ?? DBNull.Value);
+        command.Parameters.AddWithValue("$now", Ts(now));
+        var revision = (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+        transaction.Commit();
+        return (previous as string, revision);
     }
 
     public async Task<List<StudioAdminUserRow>> ListUsersAsync(CancellationToken cancellationToken)

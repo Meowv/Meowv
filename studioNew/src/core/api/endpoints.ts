@@ -161,6 +161,14 @@ export const studioApi = {
       return (await getApiClient().post<AvatarUploadResult>('/user/avatar', form, { signal })).data
     },
 
+    async readAvatar(signal?: AbortSignal): Promise<Blob> {
+      return (await getApiClient().getBlob('/user/avatar', { signal })).data
+    },
+
+    async removeAvatar(signal?: AbortSignal): Promise<void> {
+      await getApiClient().delete('/user/avatar', { signal })
+    },
+
     async uploadBackground(image: Blob, signal?: AbortSignal): Promise<BackgroundUploadResult> {
       const form = new FormData()
       form.append('file', image, 'wallpaper')

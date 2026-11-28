@@ -1,5 +1,6 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
+import { studioApi } from '@/core/api'
 
 /**
  * Loads the authenticated avatar as an object URL.
@@ -13,7 +14,7 @@ export function useAvatarBlobUrl() {
   const auth = useAuthStore()
   const blobUrl = ref<string | null>(null)
   let objectUrl: string | null = null
-  let generation = 0
+  let controller: AbortController | undefined
 
   function release(): void {
     if (objectUrl) URL.revokeObjectURL(objectUrl)
@@ -22,34 +23,29 @@ export function useAvatarBlobUrl() {
   }
 
   async function load(): Promise<void> {
-    const current = ++generation
+    controller?.abort()
+    controller = new AbortController()
+    const signal = controller.signal
+    release()
     const source = auth.avatarUrl
-    if (!source) {
-      release()
-      return
-    }
+    if (!source || !auth.isAuthenticated) return
 
     try {
-      const response = await fetch(source, {
-        headers: auth.token ? { Authorization: `Bearer ${auth.token}` } : {},
-      })
-      if (!response.ok) throw new Error(`avatar ${response.status}`)
-      const blob = await response.blob()
-      if (current !== generation) return
-      release()
+      const blob = await studioApi.user.readAvatar(signal)
+      if (signal.aborted || !blob?.type.startsWith('image/')) return
       objectUrl = URL.createObjectURL(blob)
       blobUrl.value = objectUrl
     } catch {
       // A missing/broken avatar must never break the profile window; fall back to the initial.
-      if (current === generation) release()
+      if (!signal.aborted) release()
     }
   }
 
-  watch(() => auth.avatarUrl, () => void load())
+  watch([() => auth.avatarUrl, () => auth.token, () => auth.userId], () => void load(), { immediate: true })
   onBeforeUnmount(() => {
-    generation++
+    controller?.abort()
     release()
   })
 
-  return { blobUrl, load }
+  return { blobUrl }
 }

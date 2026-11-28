@@ -48,8 +48,7 @@ const windows = useWindowsStore()
 const auth = useAuthStore()
 // The avatar endpoint requires Bearer auth; <img src> cannot send it, so fetch through the
 // account composable and render its blob URL instead.
-const { blobUrl: avatarSrc, load: loadAvatar } = useAvatarBlobUrl()
-void loadAvatar()
+const { blobUrl: avatarSrc } = useAvatarBlobUrl()
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)

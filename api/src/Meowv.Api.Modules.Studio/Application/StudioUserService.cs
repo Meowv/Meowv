@@ -166,7 +166,8 @@ public sealed class StudioUserService(
         if (user.Role == StudioUserRole.Admin && await store.CountUsableAdminsAsync(userId, cancellationToken) == 0)
             return StudioAccountResult<bool>.Failure(StudioErrorCodes.LastAdmin, "这是最后一个可登录的管理员账号，无法注销。");
 
-        await store.DeleteUserAsync(userId, cancellationToken);
+        var avatar = await store.DeleteUserAsync(userId, cancellationToken);
+        if (avatar is not null) await assets.DeleteAsync(avatar, CancellationToken.None);
         return StudioAccountResult<bool>.Success(true);
     }
 
@@ -197,17 +198,35 @@ public sealed class StudioUserService(
         var user = await store.FindUserByIdAsync(userId, cancellationToken);
         if (user is null) return StudioAccountResult<string>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
 
-        var fileName = $"avatar{extension.ToLowerInvariant()}";
+        var fileName = $"avatar-{Guid.NewGuid():N}{extension.ToLowerInvariant()}";
         var relative = await assets.SaveAsync(userId, fileName, content, cancellationToken);
-        var previous = user.AvatarPath;
-        user.AvatarPath = relative;
-        user.UpdatedAt = clock.UtcNow;
-        user.Revision += 1;
-        await store.UpdateUserAsync(user, cancellationToken);
+        (string? PreviousPath, long Revision)? updated;
+        try
+        {
+            updated = await store.SetAvatarAsync(userId, relative, clock.UtcNow, cancellationToken);
+        }
+        catch
+        {
+            await assets.DeleteAsync(relative, CancellationToken.None);
+            throw;
+        }
+        if (updated is not { } avatar)
+        {
+            await assets.DeleteAsync(relative, CancellationToken.None);
+            return StudioAccountResult<string>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
+        }
+        if (avatar.PreviousPath is not null) await assets.DeleteAsync(avatar.PreviousPath, CancellationToken.None);
+        return StudioAccountResult<string>.Success($"/api/studio/user/avatar?v={avatar.Revision}");
+    }
 
-        if (previous is not null && previous != relative) await assets.DeleteAsync(previous, cancellationToken);
+    public async Task<StudioAccountResult<bool>> RemoveAvatarAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var updated = await store.SetAvatarAsync(userId, null, clock.UtcNow, cancellationToken);
+        if (updated is not { } avatar)
+            return StudioAccountResult<bool>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
 
-        return StudioAccountResult<string>.Success($"/api/studio/user/avatar?v={user.Revision}");
+        if (avatar.PreviousPath is not null) await assets.DeleteAsync(avatar.PreviousPath, CancellationToken.None);
+        return StudioAccountResult<bool>.Success(true);
     }
 
     public async Task<StudioAccountResult<string>> ResolveAvatarAsync(
