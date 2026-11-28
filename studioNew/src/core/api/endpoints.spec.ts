@@ -14,7 +14,7 @@ it('uploads and downloads background images with the current bearer token', asyn
   setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session-a', fetchImpl }))
   await studioApi.user.uploadBackground(image)
   const downloaded = await studioApi.user.background('a'.repeat(64))
-  await studioApi.user.deleteBackground()
+  await studioApi.user.deleteBackground('a'.repeat(64))
   expect(downloaded.type).toBe('image/png')
   expect(downloaded.size).toBe(5)
   const [uploadUrl, uploadOptions] = fetchImpl.mock.calls[0]!
@@ -25,6 +25,7 @@ it('uploads and downloads background images with the current bearer token', asyn
   expect(fetchImpl.mock.calls[1]?.[0]).toBe(
     '/api/studio/user/background?revision=' + 'a'.repeat(64),
   )
+  expect(fetchImpl.mock.calls[2]?.[0]).toBe(fetchImpl.mock.calls[1]?.[0])
   for (const [, options] of fetchImpl.mock.calls)
     expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer session-a')
 })

@@ -20,7 +20,7 @@ import {
 import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from '@/features/desktop/data/defaultLayout'
 import { useAuthStore } from '@/features/account'
-import { studioApi } from '@/core/api'
+import { ApiError, studioApi } from '@/core/api'
 
 const settings = useSettingsStore()
 const auth = useAuthStore()
@@ -45,7 +45,7 @@ const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
 const cloudMessage = ref('')
-const confirmCloudRemoval = ref(false)
+const confirmCloudRemoval = ref<string | null>(null)
 const canUploadWallpaper = computed(() =>
   isLocalWallpaper(settings.backgroundImage) || settings.backgroundImage.startsWith('data:image/'),
 )
@@ -68,18 +68,18 @@ function startWallpaperChoice(): AbortSignal {
   wallpaperRequest = new AbortController()
   wallpaperError.value = null
   cloudMessage.value = ''
-  confirmCloudRemoval.value = false
+  confirmCloudRemoval.value = null
   checkingWallpaper.value = false
   return wallpaperRequest.signal
 }
 
-async function saveWallpaper(url: string, signal: AbortSignal): Promise<boolean> {
+async function saveWallpaper(url: string, signal: AbortSignal, alreadySynced = false): Promise<boolean> {
   if (signal.aborted) return false
   const scope = boot?.scopeStorage.value
   const previous = settings.backgroundImage
   savingWallpaper.value = true
   try {
-    const saved = await settings.setBackgroundImage(url)
+    const saved = alreadySynced ? await settings.adoptCloudWallpaper(url) : await settings.setBackgroundImage(url)
     if (saved && scope && previous !== url) {
       void removeLocalWallpaper(scope, previous).catch(() => {})
       void removeCloudWallpaperCache(scope, previous).catch(() => {})
@@ -199,7 +199,7 @@ async function uploadWallpaper(): Promise<void> {
     if (signal.aborted) return
     if (!isCloudWallpaper(result.reference)) throw new Error('Invalid cloud wallpaper reference')
     await cacheCloudWallpaper(scope, result.reference, image).catch(() => {})
-    if (await saveWallpaper(result.reference, signal) && !signal.aborted) {
+    if (await saveWallpaper(result.reference, signal, true) && !signal.aborted) {
       cloudMessage.value = t('settings.wallpaper.cloud.saved')
     }
   } catch {
@@ -210,17 +210,24 @@ async function uploadWallpaper(): Promise<void> {
 }
 
 async function removeCloudWallpaper(): Promise<void> {
-  if (savingWallpaper.value || !auth.isAuthenticated || !cloudWallpaper.value) return
+  const selected = confirmCloudRemoval.value
+  if (savingWallpaper.value || !auth.isAuthenticated || !selected || !isCloudWallpaper(selected)) return
   const signal = startWallpaperChoice()
   savingWallpaper.value = true
   try {
-    await studioApi.user.deleteBackground(signal)
+    await studioApi.user.deleteBackground(selected.slice('cloud-wallpaper:'.length), signal)
     if (signal.aborted) return
-    if (await saveWallpaper(DEFAULT_WALLPAPER, signal)) {
+    if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
       if (!signal.aborted) cloudMessage.value = t('settings.wallpaper.cloud.removed')
     }
-  } catch {
-    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.failed')
+  } catch (error) {
+    if (signal.aborted) return
+    if (error instanceof ApiError && error.status === 409) {
+      await settings.pullRemote()
+      if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.conflict')
+    } else {
+      wallpaperError.value = t('settings.wallpaper.cloud.failed')
+    }
   } finally {
     if (!signal.aborted) savingWallpaper.value = false
   }
@@ -342,11 +349,11 @@ function resetDesktop(): void {
             </button>
             <template v-if="cloudWallpaper && auth.isAuthenticated">
               <p>{{ t('settings.wallpaper.cloud.active') }}</p>
-              <button v-if="!confirmCloudRemoval" type="button" :disabled="savingWallpaper" class="text-red-400 underline" data-cloud-delete @click="confirmCloudRemoval = true">{{ t('settings.wallpaper.cloud.delete') }}</button>
+              <button v-if="!confirmCloudRemoval" type="button" :disabled="savingWallpaper" class="text-red-400 underline" data-cloud-delete @click="confirmCloudRemoval = settings.backgroundImage">{{ t('settings.wallpaper.cloud.delete') }}</button>
               <div v-else class="flex flex-wrap items-center gap-2" data-cloud-confirm>
                 <p>{{ t('settings.wallpaper.cloud.deleteConfirm') }}</p>
                 <button type="button" :disabled="savingWallpaper" class="rounded-lg bg-red-500/20 px-3 py-1.5 text-red-300" data-cloud-delete-confirm @click="removeCloudWallpaper">{{ t('common.confirm') }}</button>
-                <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = false">{{ t('common.cancel') }}</button>
+                <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = null">{{ t('common.cancel') }}</button>
               </div>
             </template>
             <p v-if="cloudMessage" role="status" class="text-[#72d565]">{{ cloudMessage }}</p>

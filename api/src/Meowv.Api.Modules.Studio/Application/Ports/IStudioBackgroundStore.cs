@@ -6,5 +6,5 @@ public interface IStudioBackgroundStore
 
     Task<bool> SaveAsync(Guid userId, StudioBackground background, CancellationToken cancellationToken);
 
-    Task<bool> DeleteAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<StudioBackgroundDeletion> DeleteAsync(Guid userId, string? expectedRevision, DateTimeOffset now, CancellationToken cancellationToken);
 }

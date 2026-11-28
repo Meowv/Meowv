@@ -36,8 +36,14 @@ public sealed class StudioBackgroundService(IStudioBackgroundStore store, IStudi
         return background is null || (revision is not null && revision != background.Revision) ? StudioAccountResult<StudioBackground>.Failure(StudioErrorCodes.NotFound, "云壁纸不存在或已更新，请刷新账号偏好。") : StudioAccountResult<StudioBackground>.Success(background);
     }
 
-    public async Task<StudioAccountResult<bool>> DeleteAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<StudioAccountResult<bool>> DeleteAsync(Guid userId, string? expectedRevision, CancellationToken cancellationToken)
     {
-        return await store.DeleteAsync(userId, clock.UtcNow, cancellationToken) ? StudioAccountResult<bool>.Success(true) : StudioAccountResult<bool>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
+        var result = await store.DeleteAsync(userId, expectedRevision, clock.UtcNow, cancellationToken);
+        return result switch
+        {
+            StudioBackgroundDeletion.Deleted => StudioAccountResult<bool>.Success(true),
+            StudioBackgroundDeletion.RevisionConflict => StudioAccountResult<bool>.Failure(StudioErrorCodes.Conflict, "云壁纸已在其他设备更新，请刷新后重试。"),
+            _ => StudioAccountResult<bool>.Failure(StudioErrorCodes.NotFound, "账号不存在。")
+        };
     }
 }
