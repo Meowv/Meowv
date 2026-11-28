@@ -60,10 +60,24 @@ public sealed class StudioUserController(StudioUserService users, StudioOptions 
     [Authorize(Policy = StudioPolicies.User)]
     [EnableRateLimiting("studio-write")]
     [EndpointSummary("整体替换当前用户偏好；未知键会被丢弃。")]
-    public async Task<IResult> UpdatePreferences([FromBody] StudioUpdatePreferencesRequest request, CancellationToken cancellationToken)
+    public Task<IResult> UpdatePreferences([FromBody] StudioUpdatePreferencesRequest request, CancellationToken cancellationToken)
+    {
+        return SavePreferences(request, merge: false, cancellationToken);
+    }
+
+    [HttpPatch("/api/studio/user/preferences")]
+    [Authorize(Policy = StudioPolicies.User)]
+    [EnableRateLimiting("studio-write")]
+    [EndpointSummary("更新请求中指定的当前用户偏好字段。")]
+    public Task<IResult> MergePreferences([FromBody] StudioUpdatePreferencesRequest request, CancellationToken cancellationToken)
+    {
+        return SavePreferences(request, merge: true, cancellationToken);
+    }
+
+    private async Task<IResult> SavePreferences(StudioUpdatePreferencesRequest request, bool merge, CancellationToken cancellationToken)
     {
         if (UserId is not { } id) return StudioResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
-        var result = await users.UpdatePreferencesAsync(id, request.Preferences, cancellationToken);
+        var result = await users.UpdatePreferencesAsync(id, request.Preferences, cancellationToken, merge);
         return StudioResults.From(result, HttpContext, document => Results.Json(new StudioPreferencesResponse
         {
             Preferences = document.Preferences,

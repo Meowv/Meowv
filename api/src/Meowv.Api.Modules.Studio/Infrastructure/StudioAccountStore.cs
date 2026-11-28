@@ -515,6 +515,43 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    private const string MergePreferencesSql = """
+                                               INSERT INTO studio_preferences (user_id, json, updated_at)
+                                               VALUES ($id, $json, $updatedAt)
+                                               ON CONFLICT(user_id) DO UPDATE SET
+                                                 json=(
+                                                   WITH previous(value) AS (
+                                                     SELECT CASE WHEN json_valid(studio_preferences.json) THEN
+                                                       CASE WHEN json_type(studio_preferences.json)='object'
+                                                         THEN studio_preferences.json ELSE '{}' END
+                                                       ELSE '{}' END
+                                                   )
+                                                   SELECT json_group_object(field, json(value)) FROM (
+                                                     SELECT original.key AS field, previous.value -> original.fullkey AS value
+                                                     FROM previous, json_each(previous.value) AS original
+                                                     WHERE NOT EXISTS (
+                                                       SELECT 1 FROM json_each(excluded.json) AS patch
+                                                       WHERE patch.key=original.key COLLATE NOCASE
+                                                     )
+                                                     UNION ALL
+                                                     SELECT patch.key, excluded.json -> patch.fullkey
+                                                     FROM json_each(excluded.json) AS patch
+                                                   )
+                                                 ), updated_at=excluded.updated_at
+                                               RETURNING json;
+                                               """;
+
+    public async Task<string> MergePreferencesAsync(StudioPreferences preferences, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = MergePreferencesSql;
+        command.Parameters.AddWithValue("$id", preferences.UserId.ToString("D"));
+        command.Parameters.AddWithValue("$json", preferences.Json);
+        command.Parameters.AddWithValue("$updatedAt", Ts(preferences.UpdatedAt));
+        return (string)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
     public async Task<StudioLayout?> GetLayoutAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();

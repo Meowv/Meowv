@@ -48,13 +48,19 @@ export type LockIdleSeconds = (typeof LOCK_IDLE_OPTIONS)[number]
 
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
-interface PersistedSettings {
+interface PreferenceValues {
   language?: Locale
   backgroundImage?: string
   lockIdleTimeout?: number
   linkOpenMode?: LinkOpenMode
   searchMode?: SearchMode
-  pendingRemote?: boolean
+}
+
+const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode', 'searchMode'] as const
+type PreferenceKey = (typeof preferenceKeys)[number]
+interface PersistedSettings extends PreferenceValues {
+  pendingRemote?: boolean // Records written before per-field tracking.
+  pendingPreferenceKeys?: PreferenceKey[]
 }
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -68,7 +74,7 @@ export const useSettingsStore = defineStore('settings', () => {
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
   let changeVersion = 0
-  let pendingRemote = false
+  let pendingKeys: PreferenceKey[] = []
   let localQueue: Promise<void> = Promise.resolve()
 
   // Remote preferences are optional: without a session the store keeps working purely locally.
@@ -98,16 +104,24 @@ export const useSettingsStore = defineStore('settings', () => {
     return remoteGetter !== null && canUseRemote()
   }
 
-  /** Builds the account payload. Unsafe wallpapers are written as null so stale ones are cleared. */
-  function remotePayload(): Preferences {
-    const wallpaper = builtinWallpaperReference(backgroundImage.value)
+  function values(): Required<PreferenceValues> {
     return {
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
       searchMode: searchMode.value,
+      backgroundImage: backgroundImage.value,
+    }
+  }
+
+  /** Unsafe wallpapers are written as null so stale ones are cleared. */
+  function remotePayload(keys: PreferenceKey[]): Preferences {
+    const wallpaper = builtinWallpaperReference(backgroundImage.value)
+    const payload = {
+      ...values(),
       backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : null,
     }
+    return Object.fromEntries(keys.map(key => [key, payload[key]]))
   }
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
@@ -126,23 +140,25 @@ export const useSettingsStore = defineStore('settings', () => {
       : 0
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     searchMode.value = isSearchMode(persisted?.searchMode) ? persisted.searchMode : 'web'
-    pendingRemote = persisted?.pendingRemote === true
+    const storedPendingKeys = persisted?.pendingPreferenceKeys
+    pendingKeys = Array.isArray(storedPendingKeys)
+      ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
+      : persisted?.pendingRemote === true ? preferenceKeys.filter(key => persisted[key] !== undefined) : []
     hydrated.value = true
   }
 
-  function persist(change: Partial<PersistedSettings> = {}): Promise<boolean> {
+  function persist(
+    change: PreferenceValues = {},
+    updatePending: (keys: PreferenceKey[]) => PreferenceKey[] = (keys) => keys,
+  ): Promise<boolean> {
     const target = storage
     const signal = controller.signal
     const task = localQueue.then(async () => {
       if (signal.aborted) return false
       const payload: PersistedSettings = {
-        language: language.value,
-        backgroundImage: backgroundImage.value,
-        lockIdleTimeout: lockIdleTimeout.value,
-        linkOpenMode: linkOpenMode.value,
-        searchMode: searchMode.value,
-        pendingRemote,
+        ...values(),
         ...change,
+        pendingPreferenceKeys: updatePending(pendingKeys),
       }
       payload.backgroundImage = builtinWallpaperReference(payload.backgroundImage ?? DEFAULT_WALLPAPER)
       await target?.setJson(LOGICAL_KEY, payload)
@@ -165,15 +181,15 @@ export const useSettingsStore = defineStore('settings', () => {
     const task = remoteQueue.then(async () => {
       await localQueue
       if (signal.aborted || !canUseRemote()) return false
-      if (!pendingRemote) return true
-      const version = changeVersion
+      if (pendingKeys.length === 0) return true
+      const snapshot = remotePayload(pendingKeys)
       try {
-        await setter(remotePayload(), signal)
+        await setter(snapshot, signal)
         if (signal.aborted) return false
-        if (version === changeVersion) {
-          pendingRemote = false
-          await persist()
-        }
+        await persist({}, keys => {
+          const current = remotePayload(keys)
+          return keys.filter(key => !(key in snapshot) || snapshot[key] !== current[key])
+        })
         return true
       } catch {
         return false
@@ -183,11 +199,12 @@ export const useSettingsStore = defineStore('settings', () => {
     return task
   }
 
-  async function saveChange(change: Partial<PersistedSettings>): Promise<boolean> {
+  async function saveChange(change: PreferenceValues): Promise<boolean> {
     const signal = controller.signal
+    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change) : []
     changeVersion++
-    const saved = await persist({ ...change, pendingRemote: canUseRemote() })
-    if (!signal.aborted && pendingRemote) void pushRemote()
+    const saved = await persist(change, keys => [...new Set([...keys, ...changes])])
+    if (!signal.aborted && pendingKeys.length > 0) void pushRemote()
     return saved
   }
 
@@ -198,13 +215,12 @@ export const useSettingsStore = defineStore('settings', () => {
    */
   async function syncFromRemote(preferences: Preferences | null | undefined): Promise<void> {
     if (!preferences || typeof preferences !== 'object') return
-    let changed = false
+    const change: PreferenceValues = {}
 
     const remoteLanguage = preferences.language
     if (remoteLanguage === 'zh' || remoteLanguage === 'en') {
       if (language.value !== remoteLanguage) {
-        language.value = remoteLanguage
-        changed = true
+        change.language = remoteLanguage
       }
     }
 
@@ -212,46 +228,45 @@ export const useSettingsStore = defineStore('settings', () => {
     if (typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)) {
       const resolved = builtinWallpaperUrl(remoteWallpaper) ?? remoteWallpaper
       if (backgroundImage.value !== resolved) {
-        backgroundImage.value = resolved
-        changed = true
+        change.backgroundImage = resolved
       }
     } else if (remoteWallpaper === null && isCloudWallpaper(backgroundImage.value)) {
-      backgroundImage.value = DEFAULT_WALLPAPER
-      changed = true
+      change.backgroundImage = DEFAULT_WALLPAPER
     }
 
     const remoteIdle = preferences.lockIdleTimeout
     if (typeof remoteIdle === 'number' && Number.isFinite(remoteIdle) && remoteIdle >= 0) {
       if (lockIdleTimeout.value !== remoteIdle) {
-        lockIdleTimeout.value = remoteIdle
-        changed = true
+        change.lockIdleTimeout = remoteIdle
       }
     }
 
     const remoteMode = preferences.linkOpenMode
     if (remoteMode === 'new-tab' || remoteMode === 'same-tab') {
       if (linkOpenMode.value !== remoteMode) {
-        linkOpenMode.value = remoteMode
-        changed = true
+        change.linkOpenMode = remoteMode
       }
     }
 
     if (isSearchMode(preferences.searchMode) && searchMode.value !== preferences.searchMode) {
-      searchMode.value = preferences.searchMode
-      changed = true
+      change.searchMode = preferences.searchMode
     }
 
-    if (changed) await persist()
+    if (Object.keys(change).length > 0) await persist(change)
   }
 
   /** Convenience pull used after login: fetch once, apply locally, never throw. */
-  async function pullRemote(): Promise<boolean> {
+  async function pullRemote(refreshAfterPush = false): Promise<boolean> {
     const signal = controller.signal
     await localQueue
     if (signal.aborted) return false
     const getter = remoteGetter
     if (!getter || !canUseRemoteGetter()) return false
-    if (pendingRemote) return pushRemote()
+    if (pendingKeys.length > 0) {
+      const pushed = await pushRemote()
+      if (signal.aborted) return false
+      if (!refreshAfterPush || !pushed || pendingKeys.length > 0) return pushed
+    }
     const version = changeVersion
     try {
       const preferences = await getter(signal)
@@ -274,7 +289,18 @@ export const useSettingsStore = defineStore('settings', () => {
   /** A cloud mutation already changed account preferences in the same server transaction. */
   async function adoptCloudWallpaper(next: string): Promise<boolean> {
     changeVersion++
-    return persist({ backgroundImage: next })
+    return persist({ backgroundImage: next }, keys => keys.filter(key => key !== 'backgroundImage'))
+  }
+
+  /** Complete earlier preference writes before an explicit upload or delete changes the cloud selection. */
+  function queueCloudWallpaperMutation<T>(operation: () => Promise<T>): Promise<T> {
+    const signal = controller.signal
+    const task = remoteQueue.then(() => {
+      signal.throwIfAborted()
+      return operation()
+    })
+    remoteQueue = task.then(() => true, () => false)
+    return task
   }
 
   async function setLockIdleTimeout(seconds: number): Promise<void> {
@@ -308,6 +334,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setLanguage,
     setBackgroundImage,
     adoptCloudWallpaper,
+    queueCloudWallpaperMutation,
     setLockIdleTimeout,
     setLinkOpenMode,
     setSearchMode,

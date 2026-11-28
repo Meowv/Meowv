@@ -54,7 +54,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   settings.bindRemote(
     async (signal) => (await studioApi.user.preferences(signal)).preferences,
-    async (preferences, signal) => { await studioApi.user.updatePreferences(preferences, signal) },
+    async (preferences, signal) => { await studioApi.user.mergePreferences(preferences, signal) },
     () => scopeStorageAvailable && scopeReady.value && auth.isAuthenticated,
   )
 

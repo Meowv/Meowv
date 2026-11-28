@@ -195,13 +195,16 @@ async function uploadWallpaper(): Promise<void> {
       wallpaperError.value = t('settings.wallpaper.cloud.tooLarge')
       return
     }
-    const result = await studioApi.user.uploadBackground(image, signal)
-    if (signal.aborted) return
-    if (!isCloudWallpaper(result.reference)) throw new Error('Invalid cloud wallpaper reference')
-    await cacheCloudWallpaper(scope, result.reference, image).catch(() => {})
-    if (await saveWallpaper(result.reference, signal, true) && !signal.aborted) {
-      cloudMessage.value = t('settings.wallpaper.cloud.saved')
-    }
+    await settings.queueCloudWallpaperMutation(async () => {
+      if (signal.aborted || boot?.scopeStorage.value !== scope) return
+      const result = await studioApi.user.uploadBackground(image, signal)
+      if (signal.aborted) return
+      if (!isCloudWallpaper(result.reference)) throw new Error('Invalid cloud wallpaper reference')
+      await cacheCloudWallpaper(scope, result.reference, image).catch(() => {})
+      if (await saveWallpaper(result.reference, signal, true) && !signal.aborted) {
+        cloudMessage.value = t('settings.wallpaper.cloud.saved')
+      }
+    })
   } catch {
     if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.failed')
   } finally {
@@ -213,17 +216,21 @@ async function removeCloudWallpaper(): Promise<void> {
   const selected = confirmCloudRemoval.value
   if (savingWallpaper.value || !auth.isAuthenticated || !selected || !isCloudWallpaper(selected)) return
   const signal = startWallpaperChoice()
+  const scope = boot?.scopeStorage.value
   savingWallpaper.value = true
   try {
-    await studioApi.user.deleteBackground(selected.slice('cloud-wallpaper:'.length), signal)
-    if (signal.aborted) return
-    if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
-      if (!signal.aborted) cloudMessage.value = t('settings.wallpaper.cloud.removed')
-    }
+    await settings.queueCloudWallpaperMutation(async () => {
+      if (signal.aborted || boot?.scopeStorage.value !== scope) return
+      await studioApi.user.deleteBackground(selected.slice('cloud-wallpaper:'.length), signal)
+      if (signal.aborted) return
+      if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
+        if (!signal.aborted) cloudMessage.value = t('settings.wallpaper.cloud.removed')
+      }
+    })
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof ApiError && error.status === 409) {
-      await settings.pullRemote()
+      await settings.pullRemote(true)
       if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.conflict')
     } else {
       wallpaperError.value = t('settings.wallpaper.cloud.failed')

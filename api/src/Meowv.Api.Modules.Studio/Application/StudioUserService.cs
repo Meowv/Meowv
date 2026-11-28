@@ -114,19 +114,26 @@ public sealed class StudioUserService(
     public async Task<StudioAccountResult<StudioPreferencesDocument>> UpdatePreferencesAsync(
         Guid userId,
         Dictionary<string, JsonElement>? incoming,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool merge = false)
     {
-        var filtered = (incoming ?? [])
-            .Where(pair => AllowedPreferenceKeys.Contains(pair.Key))
-            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+        var filtered = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        foreach (var field in incoming ?? [])
+            if (AllowedPreferenceKeys.TryGetValue(field.Key, out var canonicalName))
+                filtered[canonicalName] = field.Value;
 
+        if (merge && filtered.Count == 0) return await GetPreferencesAsync(userId, cancellationToken);
         var now = clock.UtcNow;
-        await store.UpsertPreferencesAsync(new StudioPreferences
+        var record = new StudioPreferences
         {
             UserId = userId,
             Json = SerializePreferences(filtered),
             UpdatedAt = now
-        }, cancellationToken);
+        };
+        if (merge)
+            filtered = ParsePreferences(await store.MergePreferencesAsync(record, cancellationToken));
+        else
+            await store.UpsertPreferencesAsync(record, cancellationToken);
 
         return StudioAccountResult<StudioPreferencesDocument>.Success(new StudioPreferencesDocument
         {
@@ -294,7 +301,14 @@ public sealed class StudioUserService(
         try
         {
             using var document = JsonDocument.Parse(json);
-            return document.RootElement.EnumerateObject().ToDictionary(property => property.Name, property => property.Value.Clone(), StringComparer.OrdinalIgnoreCase);
+            var result = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            if (document.RootElement.ValueKind != JsonValueKind.Object) return result;
+            foreach (var property in document.RootElement.EnumerateObject())
+            {
+                var name = AllowedPreferenceKeys.TryGetValue(property.Name, out var known) ? known : property.Name;
+                result[name] = property.Value.Clone();
+            }
+            return result;
         }
         catch (JsonException)
         {

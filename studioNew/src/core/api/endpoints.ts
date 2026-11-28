@@ -135,8 +135,12 @@ export const studioApi = {
     },
 
     async updatePreferences(preferences: Preferences, signal?: AbortSignal): Promise<PreferencesEnvelope> {
+      return (await getApiClient().put<PreferencesEnvelope>('/user/preferences', { preferences }, { signal })).data
+    },
+
+    async mergePreferences(preferences: Preferences, signal?: AbortSignal): Promise<PreferencesEnvelope> {
       return (
-        await getApiClient().put<PreferencesEnvelope>(
+        await getApiClient().patch<PreferencesEnvelope>(
           '/user/preferences',
           { preferences },
           { signal },

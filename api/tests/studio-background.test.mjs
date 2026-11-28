@@ -15,6 +15,7 @@ const store = source('Infrastructure/StudioBackgroundStore.cs');
 const saveSql = sql(store, 'SaveSql');
 const deleteSql = sql(store, 'DeleteSql');
 const readDeletionStateSql = sql(store, 'ReadDeletionStateSql');
+const mergePreferencesSql = sql(source('Infrastructure/StudioAccountStore.cs'), 'MergePreferencesSql');
 const now = '2026-11-27T00:00:00.0000000+00:00';
 
 function setup() {
@@ -70,6 +71,36 @@ test('upload replaces one user asset atomically and preserves other preference f
   assert.deepEqual(preferences(db), { language:'zh', nested:{keep:true}, backgroundImage:'cloud-wallpaper:'+'1'.repeat(64) });
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM studio_backgrounds').get().count, 1);
   assert.equal(Buffer.from(background(db).content).toString(), 'first image');
+  db.close();
+});
+
+test('a stale device can save language without replacing the current cloud wallpaper', () => {
+  const db = setup();
+  const version = '2'.repeat(64);
+  save(db, 'a', '1'.repeat(64));
+  save(db, 'a', version);
+  const patch = db.prepare(mergePreferencesSql);
+  const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
+  assert.deepEqual(saveFields({ language: 'zh', showPageDots: true }), {
+    backgroundImage: 'cloud-wallpaper:' + version, language:'zh', showPageDots:true,
+  });
+  assert.deepEqual(saveFields({ backgroundImage: null }), { language:'zh', showPageDots:true, backgroundImage:null });
+  assert.equal(background(db, 'a').revision, version);
+  db.close();
+});
+
+test('patch keeps JSON types, replaces nested fields and matches older key casing', () => {
+  const db = setup();
+  db.prepare('INSERT INTO studio_preferences VALUES(?,?,?)')
+    .run('a', '{"Language":"en","metadata":{"tags":[null,false,"2"]},"showPageDots":false}', now);
+  const patch = db.prepare(mergePreferencesSql);
+  const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
+  assert.deepEqual(saveFields({ language: 'zh' }), {
+    language:'zh', metadata:{tags:[null,false,"2"]}, showPageDots:false,
+  });
+  assert.deepEqual(saveFields({ metadata: { enabled: true } }), {
+    language:'zh', metadata:{enabled: true}, showPageDots:false,
+  });
   db.close();
 });
 
