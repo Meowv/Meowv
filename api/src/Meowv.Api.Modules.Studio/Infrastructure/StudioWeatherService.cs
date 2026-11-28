@@ -1,37 +1,62 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
 
-public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioClock clock) : IDisposable
+public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioClock clock, StudioWeatherLocation locations) : IDisposable
 {
     internal const string ClientName = "studio-weather";
     private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan KeepFor = TimeSpan.FromHours(6);
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 256 });
-    private readonly ConcurrentDictionary<(string City, string Language), Lazy<Task<StudioWeatherResponse?>>> pending = new();
+    private readonly ConcurrentDictionary<(string City, string CountryCode, string Language), Lazy<Task<StudioWeatherResponse?>>> pending = new();
 
     public void Dispose()
     {
         cache.Dispose();
     }
 
-    public async Task<StudioWeatherResponse?> GetAsync(string city, string language, CancellationToken cancellationToken)
+    public Task<StudioWeatherResponse?> GetAsync(string city, string language, CancellationToken cancellationToken)
     {
-        var key = (City: city.ToUpperInvariant(), Language: language);
+        return GetAsync(city, "", language, cancellationToken);
+    }
+
+    public async Task<StudioWeatherResponse?> GetAutomaticAsync(IPAddress? address, string language, CancellationToken cancellationToken)
+    {
+        if (locations.Find(address) is { } location)
+        {
+            try
+            {
+                var reading = await GetAsync(location.City, location.CountryCode, language, cancellationToken);
+                if (reading is not null) return reading;
+            }
+            catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
+                                              (exception is HttpRequestException or IOException or JsonException or OperationCanceledException))
+            {
+                // An approximate location may fail geocoding or forecasting. Try the default city.
+            }
+        }
+
+        return await GetAsync("", "", language, cancellationToken);
+    }
+
+    private async Task<StudioWeatherResponse?> GetAsync(string city, string countryCode, string language, CancellationToken cancellationToken)
+    {
+        var key = (City: city.ToUpperInvariant(), CountryCode: countryCode, Language: language);
         if (GetCache(key) is { } entry && entry.FreshUntil > clock.UtcNow) return entry.Reading;
 
         var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioWeatherResponse?>>(() => RefreshAsync(key, city)));
         return await lookup.Value.WaitAsync(cancellationToken);
     }
 
-    private CacheEntry? GetCache((string City, string Language) key)
+    private CacheEntry? GetCache((string City, string CountryCode, string Language) key)
     {
         return cache.Get<CacheEntry>(key);
     }
 
-    private async Task<StudioWeatherResponse?> RefreshAsync((string City, string Language) key, string city)
+    private async Task<StudioWeatherResponse?> RefreshAsync((string City, string CountryCode, string Language) key, string city)
     {
         try
         {
@@ -45,7 +70,7 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
                 using var client = clients.CreateClient(ClientName);
                 var location = city.Length == 0
                     ? (30.58333, 114.26667, key.Language == "zh" ? "武汉" : "Wuhan")
-                    : await FindCityAsync(client, city, key.Language, deadline.Token);
+                    : await FindCityAsync(client, city, key.CountryCode, key.Language, deadline.Token);
                 var reading = location is { } coordinates
                     ? await FetchForecastAsync(client, coordinates, key.Language, deadline.Token)
                     : null;
@@ -70,9 +95,10 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     }
 
     private static async Task<(double Latitude, double Longitude, string Name)?> FindCityAsync(HttpClient client,
-        string city, string language, CancellationToken cancellationToken)
+        string city, string countryCode, string language, CancellationToken cancellationToken)
     {
         var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language={language}";
+        if (countryCode.Length > 0) url += $"&countryCode={countryCode}";
         using var document = await GetJsonAsync(client, url, cancellationToken);
         var results = Property(document.RootElement, "results");
         // An empty search is returned without a results array.

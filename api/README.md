@@ -262,9 +262,13 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 ### Studio 天气
 
-`GET /api/studio/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。城市为空时使用武汉坐标，`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到指定城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。
+`GET /api/studio/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到手动指定的城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。
+
+城市留空时，服务器可从内容目录的 `data/studio/ip2region.xdb` 查询公网 IPv4 的城市和国家。使用宿主可信代理处理后的连接地址，随后只向既有天气服务查询城市。IPv6、回环和私网、文件缺失或无法识别、定位或天气查询失败时回退武汉。可选的 IPv4 XDB 由环境自行提供，替换后重启，文件来源见 [ip2region](https://github.com/lionsoul2014/ip2region)。
 
 API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
+
+`bash api/scripts/check-studio.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及保留的四个榜单。正向用例需要能访问原有外部数据源。
 
 ### Studio 趋势榜
 
