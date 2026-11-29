@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
 
@@ -25,6 +26,46 @@ internal sealed class StudioIdentityStore(StudioDatabase database) : IStudioIden
     private const string LinkExistsSql = """
         SELECT 1 FROM studio_external_identities WHERE user_id=$userId AND provider=$provider;
         """;
+
+    public async Task<Guid?> FindOwnerAsync(string provider, string subject, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT user_id FROM studio_external_identities WHERE provider=$provider AND subject=$subject;";
+        command.Parameters.AddWithValue("$provider", provider);
+        command.Parameters.AddWithValue("$subject", subject);
+        return Guid.TryParse(await command.ExecuteScalarAsync(cancellationToken) as string, out var owner) ? owner : null;
+    }
+
+    public async Task<bool> CreateAccountAsync(StudioUser user, string provider, string subject, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        using var transaction = connection.BeginTransaction();
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO studio_users(id,username,username_lower,email,password_hash,role,email_verified,email_verified_at,created_at,updated_at)
+            VALUES($userId,$username,$username,$email,'','user',$verified,CASE WHEN $verified=1 THEN $now END,$now,$now);
+            INSERT INTO studio_external_identities(user_id,provider,subject,linked_at) VALUES($userId,$provider,$subject,$now);
+            """;
+        command.Parameters.AddWithValue("$userId", user.Id.ToString("D"));
+        command.Parameters.AddWithValue("$username", user.Username);
+        command.Parameters.AddWithValue("$email", user.Email);
+        command.Parameters.AddWithValue("$verified", user.EmailVerified ? 1 : 0);
+        command.Parameters.AddWithValue("$provider", provider);
+        command.Parameters.AddWithValue("$subject", subject);
+        command.Parameters.AddWithValue("$now", user.CreatedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        try
+        {
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            transaction.Commit();
+            return true;
+        }
+        catch (SqliteException error) when (error.SqliteErrorCode == 19)
+        {
+            return false;
+        }
+    }
 
     public async Task<StudioLinkedIdentity[]> ListAsync(Guid userId, CancellationToken cancellationToken)
     {

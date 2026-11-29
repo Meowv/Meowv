@@ -2,12 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { registrationAvailable, registrationBlock } from '@/features/account/auth/capabilities'
+import ExternalLoginButtons from './ExternalLoginButtons.vue'
 
 /**
  * Sign-in window.
- *
- * Three tabs: login, register, forgot password. Deliberately **no** GitHub / Google / WeChat
- * buttons — third-party login and account binding are out of scope and have no new API endpoints.
  *
  * The register tab is hidden when `/auth/config` reports registration is closed, with the reason
  * shown in place of a form that could never succeed.
@@ -205,5 +203,6 @@ async function submit(): Promise<void> {
         {{ tab === 'login' ? t('auth.continue') : tab === 'register' ? t('auth.registerAction') : t('auth.resetAction') }}
       </button>
     </form>
+    <ExternalLoginButtons v-if="tab === 'login'" :t="t" />
   </div>
 </template>

@@ -16,6 +16,7 @@ import type {
   BackgroundUploadResult,
   CategoriesResponse,
   HealthResponse,
+  ExternalAuthorization,
   LoginMethods,
   LoginProvider,
   Preferences,
@@ -54,6 +55,24 @@ export const studioApi = {
   // Auth (anonymous)
   // -------------------------------------------------------------------------
   auth: {
+    async externalProviders(signal?: AbortSignal): Promise<LoginProvider[]> {
+      const response = await getApiClient().get<{ providers: LoginProvider[] }>('/auth/external', { anonymous: true, signal })
+      return Array.isArray(response.data?.providers) ? response.data.providers : []
+    },
+
+    async beginExternal(provider: LoginProvider, bind: boolean, signal?: AbortSignal): Promise<ExternalAuthorization> {
+      const prefix = bind ? '/user/login-methods' : '/auth/external'
+      return (await getApiClient().post<ExternalAuthorization>(`${prefix}/${encodeURIComponent(provider)}/start`, undefined, { anonymous: !bind, signal })).data
+    },
+
+    async completeExternal(state: string, proof: string, signal?: AbortSignal): Promise<AuthSession> {
+      return (await getApiClient().post<AuthSession>('/auth/external/complete', { state, proof }, { anonymous: true, signal })).data
+    },
+
+    async completeExternalBinding(state: string, proof: string, signal?: AbortSignal): Promise<void> {
+      await getApiClient().post('/user/login-methods/complete', { state, proof }, { signal })
+    },
+
     async config(signal?: AbortSignal): Promise<AuthCapabilities> {
       return (await getApiClient().get<AuthCapabilities>('/auth/config', { anonymous: true, signal })).data
     },

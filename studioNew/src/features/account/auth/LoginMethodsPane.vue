@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { ApiError, studioApi, type LoginMethods, type LoginProvider } from '@/core/api'
 import { useAuthStore } from '@/features/account/stores/auth'
+import ExternalLoginButtons from './ExternalLoginButtons.vue'
 
 defineProps<{ t: (key: string, params?: Record<string, string | number>) => string }>()
 const auth = useAuthStore()
@@ -93,6 +94,7 @@ onBeforeUnmount(() => controller.abort())
         <button type="button" :disabled="removing" class="px-2 py-1 text-red-300" @click="unlink">{{ t('common.confirm') }}</button>
         <button type="button" :disabled="removing" class="px-2 py-1 text-white/75" @click="requested = null">{{ t('common.cancel') }}</button>
       </div>
+      <ExternalLoginButtons bind :linked="methods.identities.map(identity => identity.provider)" :t="t" />
     </template>
   </section>
 </template>

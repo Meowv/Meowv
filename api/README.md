@@ -221,7 +221,18 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 ### Studio 登录方式
 
-`GET /api/studio/user/login-methods` 读取当前账号是否可以用密码登录，以及已绑定渠道和绑定时间。第三方身份 ID 留在后端。`DELETE /api/studio/user/login-methods/{provider}` 使用当前 Bearer 账号，未绑定的渠道重复删除返回 204。已有绑定且密码登录当前不可用时返回 `409 last_login_method`。GitHub、Google 和微信适配器接入后，才能通过各渠道实际登录及绑定。
+`GET /api/studio/user/login-methods` 读取当前账号是否可以用密码登录，以及已绑定渠道和绑定时间。第三方身份 ID 留在后端。`DELETE /api/studio/user/login-methods/{provider}` 使用当前 Bearer 账号，未绑定的渠道重复删除返回 204。已有绑定且密码登录当前不可用时返回 `409 last_login_method`。
+
+Studio 支持 GitHub OAuth App 和 Google Web OAuth 客户端。每个渠道在配置有效的 `Modules:Studio:PublicBaseUrl` 和该渠道客户端凭据后显示入口。服务器以授权码和 PKCE 取得已验证身份。已登记的邮箱需要由原账号发起绑定，首次创建账号受注册开关限制。发起绑定和完成绑定使用同一 Studio 会话。新账号可在资料的安全页设置首次密码，当前密码留空即可。
+
+| 渠道 | 本地开发回调 |
+| --- | --- |
+| GitHub | `http://localhost:4002/api/studio/auth/external/github/callback` |
+| Google | `http://localhost:4002/api/studio/auth/external/google/callback` |
+
+使用上述回调时，设置 `Modules__Studio__PublicBaseUrl=http://localhost:4002`，经 Vite 把 API 请求转发给本机 API。分别通过 `Modules__Studio__OAuth__GitHub__ClientId`、`Modules__Studio__OAuth__GitHub__ClientSecret`、`Modules__Studio__OAuth__Google__ClientId`、`Modules__Studio__OAuth__Google__ClientSecret` 注入测试应用配置。正式环境使用已配置的 HTTPS origin 和对应回调。授权状态保留十分钟，回调和完成请求由同一个 API 进程处理。
+
+`bash api/scripts/check-studio-oauth.sh` 使用临时 API 宿主和受控上游验证 GitHub 与 Google。真实应用配置见 [GitHub OAuth 文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) 和 [Google Web Server OAuth 文档](https://developers.google.com/identity/protocols/oauth2/web-server)。
 
 绑定存储由独立的 `studio-external-identities` schema 初始化。同一渠道的已验证身份只能属于一个 Studio 账号，同账号同渠道只有一条记录，删除账号会级联清理绑定数据。`node --test api/tests/studio-login-methods.test.mjs` 检查绑定唯一性和解绑约束。
 
