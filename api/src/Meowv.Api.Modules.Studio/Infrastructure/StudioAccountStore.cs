@@ -134,7 +134,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
                                          email_verified_at=CASE WHEN $invalidate=1 THEN $verifiedAt ELSE email_verified_at END,
                                          updated_at=$updatedAt, revision=revision+1
                                    WHERE id=$id
-                               RETURNING avatar_path, revision;
+                                  RETURNING avatar_path, revision;
                                   """;
             command.Parameters.AddWithValue("$id", user.Id.ToString("D"));
             command.Parameters.AddWithValue("$username", user.Username);
@@ -451,7 +451,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         return true;
     }
 
-    public async Task ChangePasswordAsync(Guid userId, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task<bool> ChangePasswordAsync(Guid userId, string expectedHash, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
@@ -459,11 +459,12 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await using (var command = connection.CreateCommand())
         {
             command.Transaction = (SqliteTransaction)transaction;
-            command.CommandText = "UPDATE studio_users SET password_hash=$hash, updated_at=$now, revision=revision+1 WHERE id=$id;";
+            command.CommandText = "UPDATE studio_users SET password_hash=$hash, updated_at=$now, revision=revision+1 WHERE id=$id AND password_hash=$expected;";
             command.Parameters.AddWithValue("$hash", passwordHash);
+            command.Parameters.AddWithValue("$expected", expectedHash);
             command.Parameters.AddWithValue("$now", Ts(now));
             command.Parameters.AddWithValue("$id", userId.ToString("D"));
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            if (await command.ExecuteNonQueryAsync(cancellationToken) != 1) return false;
         }
 
         await using (var command = connection.CreateCommand())
@@ -480,6 +481,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         }
 
         await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<StudioPreferences?> GetPreferencesAsync(Guid userId, CancellationToken cancellationToken)

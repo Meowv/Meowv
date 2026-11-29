@@ -8,7 +8,7 @@ from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 
 
-def check(origin, admin_session=None):
+def check(origin, admin_session=None, asset_root=None):
     base = origin + "/api/studio"
     password = "FixtureAccountPass1234"
     new_password = "FixtureChangedPass1234"
@@ -48,7 +48,8 @@ def check(origin, admin_session=None):
     registered = register("accountfixture")
     current = login("accountfixture", password)
     other = login("accountfixture", password)
-    separate = register("separatefixture")["token"]
+    separate_account = register("separatefixture")
+    separate = separate_account["token"]
     admin = admin_session["token"]
     account_id = registered["user"]["id"]
 
@@ -81,18 +82,29 @@ def check(origin, admin_session=None):
     assert request("GET", "/user/avatar", 200, token=current) == image
     request("GET", "/user/avatar?userId=" + account_id, 403, token=separate)
     assert request("GET", "/user/avatar?userId=" + account_id, 200, token=admin) == image
+    account_avatar_directory = asset_root / account_id.replace("-", "") if asset_root else None
+    previous_avatar = list(account_avatar_directory.glob("avatar*")) if account_avatar_directory else []
+    if asset_root:
+        assert len(previous_avatar) == 1
     print("PASS avatar upload, binary read and cross-account permissions", flush=True)
 
     request("DELETE", "/user/account", 401, token=current, data={"password": password})
     request("DELETE", "/user/account", 200, token=current, data={"password": new_password})
     request("GET", "/user/profile", 401, token=current)
     request("GET", "/user/profile", 200, token=separate)
+    if asset_root:
+        assert not previous_avatar[0].exists()
     print("PASS account deletion, password gate and isolation", flush=True)
 
     request("POST", "/user/avatar", 200, token=separate, data=upload, mime="multipart/form-data; boundary=" + boundary)
+    separate_avatar = list((asset_root / separate_account["user"]["id"].replace("-", "")).glob("avatar*")) if asset_root else []
+    if asset_root:
+        assert len(separate_avatar) == 1
     request("DELETE", "/user/avatar", 204, token=separate)
     request("GET", "/user/avatar", 404, token=separate)
     assert request("GET", "/user/profile", 200, token=separate).get("avatar_url") is None
+    if asset_root:
+        assert not separate_avatar[0].exists()
     print("PASS avatar removal and profile fallback", flush=True)
 
     request("GET", "/user/login-methods", 401)
@@ -167,4 +179,4 @@ def check_wallpaper(request, login, register, password):
 if __name__ == "__main__":
     session_file = sys.argv[2]
     session = None if session_file == "--wallpaper-only" else json.loads(Path(session_file).read_text(encoding="utf-8"))
-    check(sys.argv[1], session)
+    check(sys.argv[1], session, Path(sys.argv[3]) if len(sys.argv) > 3 else None)

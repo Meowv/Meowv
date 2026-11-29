@@ -29,6 +29,7 @@ const tab = ref<'profile' | 'security' | 'sessions'>('profile')
 const username = ref('')
 const email = ref('')
 const currentPassword = ref('')
+const passwordRevision = ref(0)
 const newPassword = ref('')
 const deletePassword = ref('')
 const confirmation = ref('')
@@ -59,6 +60,7 @@ async function changePassword(): Promise<void> {
     status.value = props.t('profile.passwordChanged')
     currentPassword.value = ''
     newPassword.value = ''
+    passwordRevision.value++
   }
 }
 
@@ -253,7 +255,7 @@ async function signOut(): Promise<void> {
         {{ t('profile.changePassword') }}
       </button>
 
-      <LoginMethodsPane :t="t" />
+      <LoginMethodsPane :key="passwordRevision" :t="t" />
 
       <div class="mt-4 border-t border-white/10 pt-4">
         <button

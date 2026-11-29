@@ -5,8 +5,7 @@ import { authWindowRect, profileWindowRect } from '@/shared/windows/geometry'
 /**
  * Account feature: password auth, email verification, profile and sessions.
  *
- * No navigation entry — sign-in/profile are opened as windows by the desktop shell. Third-party
- * login and account binding have no new API endpoints and are deliberately absent.
+ * Sign-in and profile are opened as windows. Provider redirects use a separate return route.
  */
 export const accountFeature: FeatureApp = {
   id: 'account',
@@ -29,6 +28,12 @@ export const accountFeature: FeatureApp = {
   // Credentials are bound and hydrated by bootstrap in the anonymous namespace before the first
   // paint; this feature only owns the store and the routes.
   routes: [
+    {
+      path: '/oauth-return',
+      name: 'oauth-return',
+      component: () => import('./pages/OAuthReturn.vue'),
+      meta: { titleKey: 'auth.external.title' },
+    },
     {
       path: '/verify-email',
       name: 'verify-email',

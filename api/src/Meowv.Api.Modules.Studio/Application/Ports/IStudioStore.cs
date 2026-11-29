@@ -52,7 +52,7 @@ public interface IStudioStore
 
     Task<bool> ResetPasswordAsync(Guid tokenId, Guid userId, string passwordHash, DateTimeOffset now, CancellationToken cancellationToken);
 
-    Task ChangePasswordAsync(Guid userId, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<bool> ChangePasswordAsync(Guid userId, string expectedHash, string passwordHash, string currentTokenId, DateTimeOffset now, CancellationToken cancellationToken);
 
     Task<StudioPreferences?> GetPreferencesAsync(Guid userId, CancellationToken cancellationToken);
 

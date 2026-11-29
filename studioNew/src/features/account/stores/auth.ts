@@ -154,6 +154,12 @@ export const useAuthStore = defineStore('auth', () => {
     return true
   }
 
+  function acceptExternalSession(session: AuthSession): boolean {
+    if (isAuthenticated.value) return false
+    applySession(session)
+    return true
+  }
+
   async function register(username: string, email: string, password: string): Promise<RegisterOutcome | null> {
     const outcome = await run(() => studioApi.auth.register(username, email, password))
     if (!outcome) return null
@@ -307,6 +313,7 @@ export const useAuthStore = defineStore('auth', () => {
     fetchCapabilities,
     clearSession,
     login,
+    acceptExternalSession,
     register,
     logout,
     verifyEmail,

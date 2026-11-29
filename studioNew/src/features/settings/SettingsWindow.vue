@@ -8,6 +8,7 @@ import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { canDisplayWallpaper, prepareLocalWallpaper, MAX_LOCAL_WALLPAPER_BYTES } from './wallpaper'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import LocalWallpaperFolder from './LocalWallpaperFolder.vue'
+import WallpaperCatalog from './WallpaperCatalog.vue'
 import {
   saveLocalWallpaper,
   removeLocalWallpaper,
@@ -41,6 +42,7 @@ const tab = ref<Tab>('wallpaper')
 
 // --- wallpaper ------------------------------------------------------------
 const customUrl = ref('')
+const catalogOpen = ref(false)
 const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
@@ -416,9 +418,13 @@ function resetDesktop(): void {
           <p v-else-if="wallpaperError" role="alert" class="mt-1 text-[11px] text-red-400">{{ wallpaperError }}</p>
         </div>
 
-        <p class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[11px] leading-relaxed text-white/40">
-          {{ t('settings.wallpaper.providersUnavailable') }}
-        </p>
+        <section class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[12px] text-white/80">
+          <button type="button" :aria-expanded="catalogOpen" class="underline" @click="catalogOpen = !catalogOpen">
+            {{ t('settings.wallpaper.catalog.title') }}
+          </button>
+          <WallpaperCatalog v-if="catalogOpen" :language="settings.language" :disabled="savingWallpaper || checkingWallpaper"
+            :t="t" @apply="(url) => validateAndSaveWallpaper(url, startWallpaperChoice())" />
+        </section>
       </section>
 
       <!-- General -->

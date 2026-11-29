@@ -146,7 +146,7 @@ expect_code "$(curl -s -o "$login_body" -w '%{http_code}' -X POST "$base/api/stu
 token=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["token"])' "$login_body")
 
 if [ "$section" = account-only ]; then
-  python3 "$script_dir/../tests/StudioAccountChecks.py" "$base" "$login_body" || fail 'account and authorization'
+  python3 "$script_dir/../tests/StudioAccountChecks.py" "$base" "$login_body" "$assets" || fail 'account and authorization'
   echo 'OK: studio account checks passed'
   exit 0
 fi
