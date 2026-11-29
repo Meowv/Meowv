@@ -39,8 +39,6 @@ const link = (id: string, title: string, url: string): DesktopItem => ({
 
 /** System apps use the `app-` prefix; the original's flat-format migration relied on it. */
 export const SYSTEM_APPS: readonly DesktopItem[] = [
-  { id: 'app-bookmarks', type: 'app', title: 'Bookmarks', icon: '🔖' },
-  { id: 'app-history', type: 'app', title: 'History', icon: '🕐' },
   { id: 'app-explore', type: 'app', title: 'Explore', icon: '🌍' },
 ]
 

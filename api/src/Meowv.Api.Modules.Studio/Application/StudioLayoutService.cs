@@ -60,8 +60,8 @@ public sealed class StudioLayoutService(
         items.RemoveAll(item => item is
         {
             Type: DesktopItemType.Widget, WidgetType:
-            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot
-        });
+            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot or WidgetType.SystemMonitor
+        } or { Type: DesktopItemType.App, Id: "app-bookmarks" or "app-history" });
         foreach (var item in items)
             if (item.Children is { } children)
                 RemoveRetiredItems(children);

@@ -9,7 +9,6 @@ import { exploreFeature } from '@/features/explore'
 import { providersFeature } from '@/features/providers'
 import { settingsFeature } from '@/features/settings'
 import { adminFeature } from '@/features/admin'
-import { browserDataFeature } from '@/features/browser-data'
 
 /** Navigation metadata contributed by a feature; the shell is driven entirely by this. */
 export interface FeatureNav {
@@ -63,7 +62,6 @@ export const featureApps: FeatureApp[] = [
   exploreFeature,
   providersFeature,
   settingsFeature,
-  browserDataFeature,
   adminFeature,
 ]
 

@@ -16,7 +16,6 @@ import { checkLinkUrl } from '../utils/urlPolicy'
 const props = defineProps<{
   mode: 'add-link' | 'add-folder' | 'edit'
   item?: DesktopItem | null
-  draft?: Pick<DesktopItem, 'title' | 'url'>
   t: (key: string, params?: Record<string, string | number>) => string
   /** Returned by the store when the URL already exists. */
   duplicate?: DesktopItem | null
@@ -28,8 +27,8 @@ const emit = defineEmits<{
 }>()
 
 const isFolder = computed(() => props.mode === 'add-folder' || props.item?.type === 'folder')
-const title = ref(props.item?.title ?? props.draft?.title ?? '')
-const url = ref(props.item?.url ?? props.draft?.url ?? '')
+const title = ref(props.item?.title ?? '')
+const url = ref(props.item?.url ?? '')
 const titleError = ref('')
 const urlError = ref('')
 const titleInput = ref<HTMLInputElement | null>(null)

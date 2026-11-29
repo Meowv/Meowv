@@ -34,7 +34,6 @@ export default defineConfig({
       input: {
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
         admin: fileURLToPath(new URL('./admin.html', import.meta.url)),
-        popup: fileURLToPath(new URL('./popup.html', import.meta.url)),
       },
     },
   },

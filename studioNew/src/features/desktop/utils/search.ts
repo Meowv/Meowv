@@ -1,6 +1,6 @@
 import { isAllowedLinkUrl } from './urlPolicy'
 
-export const SEARCH_MODES = ['web', 'bing', 'bookmarks', 'history', 'desktop'] as const
+export const SEARCH_MODES = ['web', 'bing', 'desktop'] as const
 
 export type SearchMode = (typeof SEARCH_MODES)[number]
 

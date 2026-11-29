@@ -1,5 +1,4 @@
-import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw, type Router } from 'vue-router'
-import { browserPlatform } from '@/core/platform/browser'
+import { createRouter, createWebHistory, type RouteRecordRaw, type Router } from 'vue-router'
 import { enabledFeatures } from '@/app/registry'
 import { routeLoading } from '@/core/shared/route-state'
 import HomePage from '@/pages/HomePage.vue'
@@ -49,7 +48,7 @@ export function createAppRouter(): Router {
   })
 
   const router = createRouter({
-    history: browserPlatform().kind === 'extension' ? createWebHashHistory() : createWebHistory(import.meta.env.BASE_URL),
+    history: createWebHistory(import.meta.env.BASE_URL),
     routes,
   })
 
