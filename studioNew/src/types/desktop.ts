@@ -18,7 +18,6 @@ export type WidgetType =
   | 'calendar'
   | 'weather'
   | 'countdown'
-  | 'systemMonitor'
   | 'clock'
   | 'itTools'
   | 'stickyNote'
@@ -66,10 +65,6 @@ export interface CountdownWidgetConfig {
   eventName: string
 }
 
-export interface SystemMonitorWidgetConfig {
-  widgetType: 'systemMonitor'
-}
-
 export interface ClockWidgetConfig {
   widgetType: 'clock'
   /** IANA timezone id; empty or absent means browser-local time. */
@@ -115,7 +110,6 @@ export type WidgetConfig =
   | CalendarWidgetConfig
   | WeatherWidgetConfig
   | CountdownWidgetConfig
-  | SystemMonitorWidgetConfig
   | ClockWidgetConfig
   | ItToolsWidgetConfig
   | StickyNoteWidgetConfig
@@ -130,7 +124,6 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'calendar',
   'weather',
   'countdown',
-  'systemMonitor',
   'clock',
   'itTools',
   'stickyNote',
@@ -143,7 +136,11 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
 
 /** Discriminators retained only for reading older saved layouts and backups. */
 export function isRetiredWidgetType(value: unknown): boolean {
-  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot'
+  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot' || value === 'systemMonitor'
+}
+
+export function isRetiredAppId(value: unknown): boolean {
+  return value === 'app-bookmarks' || value === 'app-history'
 }
 
 // ---------------------------------------------------------------------------

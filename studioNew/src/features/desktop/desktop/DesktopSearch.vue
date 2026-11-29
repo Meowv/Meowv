@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
-import { browserPlatform } from '@/core/platform/browser'
 import { useSettingsStore } from '../stores/settings'
 import { SEARCH_MODES, webSearchTarget, type SearchMode } from '../utils/search'
 
@@ -13,7 +12,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   (event: 'activate', item: DesktopItem): void
   (event: 'open-url', url: string): void
-  (event: 'search-browser', mode: 'bookmarks' | 'history', query: string): void
 }>()
 
 const settings = useSettingsStore()
@@ -26,7 +24,6 @@ const rootRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const trimmed = computed(() => query.value.trim())
-const extension = browserPlatform().kind === 'extension'
 
 const desktopResults = computed(() => {
   const needle = trimmed.value.toLowerCase()
@@ -37,11 +34,8 @@ const desktopResults = computed(() => {
     .slice(0, 8)
 })
 
-const browserMode = computed(() => mode.value === 'bookmarks' || mode.value === 'history')
-const modeBlocked = computed(() => browserMode.value && !extension)
 
 const emptyMessage = computed(() => {
-  if (modeBlocked.value) return props.t('desktop.searchExtensionOnly')
   if (trimmed.value === '') return props.t('desktop.searchEmpty')
   if (mode.value === 'desktop' && desktopResults.value.length === 0) return props.t('desktop.searchNoResults')
   return ''
@@ -49,13 +43,8 @@ const emptyMessage = computed(() => {
 
 function submit(): void {
   const value = trimmed.value
-  if (value === '' || modeBlocked.value) return
+  if (value === '') return
 
-  if (mode.value === 'bookmarks' || mode.value === 'history') {
-    emit('search-browser', mode.value, value)
-    closeResults()
-    return
-  }
 
   if (mode.value === 'desktop') {
     const chosen = desktopResults.value[activeIndex.value] ?? desktopResults.value[0]
@@ -90,7 +79,7 @@ function closeResults(): void {
 
 function onInput(): void {
   activeIndex.value = 0
-  resultsOpen.value = mode.value === 'desktop' || modeBlocked.value || trimmed.value !== ''
+  resultsOpen.value = mode.value === 'desktop' || trimmed.value !== ''
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -146,12 +135,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         >
           <svg v-if="mode === 'web' || mode === 'bing'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-          </svg>
-          <svg v-else-if="mode === 'bookmarks'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-          <svg v-else-if="mode === 'history'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
           </svg>
           <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8" />

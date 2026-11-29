@@ -8,7 +8,6 @@ import CountdownWidget from '../widgets/CountdownWidget.vue'
 import CalculatorWidget from '../widgets/CalculatorWidget.vue'
 import StickyNoteWidget from '../widgets/StickyNoteWidget.vue'
 import ItToolsWidget from '../widgets/ItToolsWidget.vue'
-import SystemMonitorWidget from '../widgets/SystemMonitorWidget.vue'
 import WeatherWidget from '../widgets/WeatherWidget.vue'
 import TrendingWidget from '../widgets/TrendingWidget.vue'
 
@@ -92,9 +91,6 @@ function asType(value: WidgetType | undefined): WidgetType {
       <ItToolsWidget :t="t" @open="emit('open-it-tools')" />
     </template>
 
-    <template v-else-if="item.widgetType === 'systemMonitor'">
-      <SystemMonitorWidget :size="size" :t="t" />
-    </template>
 
     <template v-else-if="item.widgetType === 'weather'">
       <WeatherWidget :size="size" :config="config as never" :language="language" :t="t" />

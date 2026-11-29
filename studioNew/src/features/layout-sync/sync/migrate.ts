@@ -4,6 +4,7 @@ import {
   WIDGET_TYPES,
   clampStickyNoteContent,
   countCodePoints,
+  isRetiredAppId,
   isRetiredWidgetType,
   type DesktopItem,
   type DesktopItemType,
@@ -282,7 +283,6 @@ function normalizeWidgetConfig(
     }
 
     case 'calendar':
-    case 'systemMonitor':
     case 'itTools':
     case 'calculator':
     case 'bilibiliHot':
@@ -320,6 +320,12 @@ function normalizeItem(
   const declaredWidgetType = asString(raw.widgetType)
   const configWidgetType = isRecord(raw.widgetConfig) ? asString(raw.widgetConfig.widgetType) : undefined
   const widgetTypeCandidate = declaredWidgetType ?? configWidgetType
+
+  if (type === 'app' && isRetiredAppId(raw.id)) {
+    ctx.stats.removedRetiredItems++
+    issue(ctx, 'warning', 'retired_app', path, 'Removed a retired browser app.')
+    return null
+  }
 
   if (type === 'widget' && widgetTypeCandidate && REMOVED_WIDGET_TYPES.has(widgetTypeCandidate)) {
     ctx.stats.removedAiItems++
@@ -546,7 +552,7 @@ export function describeImport(result: ImportResult): string {
   parts.push(`${result.stats.keptItems} items across ${result.stats.pages} page(s)`)
   if (result.stats.dockItems > 0) parts.push(`${result.stats.dockItems} in the dock`)
   if (result.stats.removedAiItems > 0) parts.push(`${result.stats.removedAiItems} AI widget(s) removed`)
-  if (result.stats.removedRetiredItems > 0) parts.push(`${result.stats.removedRetiredItems} retired widget(s) removed`)
+  if (result.stats.removedRetiredItems > 0) parts.push(`${result.stats.removedRetiredItems} retired item(s) removed`)
   if (result.stats.repairedUrls > 0) parts.push(`${result.stats.repairedUrls} unsafe link(s) dropped`)
   if (result.stats.clampedNotes > 0) parts.push(`${result.stats.clampedNotes} note(s) shortened`)
   if (result.stats.regeneratedIds > 0) parts.push(`${result.stats.regeneratedIds} id(s) regenerated`)

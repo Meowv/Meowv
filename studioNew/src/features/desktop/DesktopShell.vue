@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { browserPlatform } from '@/core/platform/browser'
-import { takeLinkCapture, type CapturedLink } from '@/features/browser-data/linkCapture'
 import './styles/desktop.css'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
@@ -49,8 +46,6 @@ const store = useDesktopStore()
 const settings = useSettingsStore()
 const windows = useWindowsStore()
 const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
 // The avatar endpoint requires Bearer auth; <img src> cannot send it, so fetch through the
 // account composable and render its blob URL instead.
 const { blobUrl: avatarSrc } = useAvatarBlobUrl()
@@ -113,7 +108,7 @@ const openedFolderId = ref<string | null>(null)
 const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
 
 type DialogState =
-  | { mode: 'add-link'; pageIndex: number; draft?: CapturedLink }
+  | { mode: 'add-link'; pageIndex: number }
   | { mode: 'add-folder'; pageIndex: number }
   | { mode: 'edit'; item: DesktopItem }
   | null
@@ -595,18 +590,8 @@ onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
   applyPageOffset(false)
-  consumeCapturedLink()
 })
 
-function consumeCapturedLink(): void {
-  const { capture, ...rest } = route.query
-  if (typeof capture !== 'string' || browserPlatform().kind !== 'extension') return
-  void router.replace({ query: rest })
-  let draft: CapturedLink | null = null
-  try { draft = takeLinkCapture(localStorage, capture) } catch { /* Browser storage may be blocked. */ }
-  if (draft) dialog.value = { mode: 'add-link', pageIndex: store.currentPage, draft }
-  else showToast(t('browserData.capture.expired'))
-}
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
@@ -723,8 +708,7 @@ watch(openedFolder, (folder) => {
     </div>
 
     <!-- Search -->
-    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal"
-      @search-browser="(mode, query) => windowHost?.openFeatureWindow(mode, query)" />
+    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal" />
 
     <!-- Pages -->
     <div
@@ -913,7 +897,6 @@ watch(openedFolder, (folder) => {
       v-if="dialog"
       :mode="dialog.mode"
       :item="dialog.mode === 'edit' ? dialog.item : null"
-      :draft="dialog.mode === 'add-link' ? dialog.draft : undefined"
       :t="t"
       :duplicate="duplicateItem"
       @submit="submitDialog"

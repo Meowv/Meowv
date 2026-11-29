@@ -2,8 +2,6 @@ import type { DesktopItem } from '@/types/desktop'
 import { getWidgetDefinition } from '../registry/widgetRegistry'
 
 const apps: Record<string, { title: string; key: string }> = {
-  'app-bookmarks': { title: 'Bookmarks', key: 'desktop.searchMode.bookmarks' },
-  'app-history': { title: 'History', key: 'desktop.searchMode.history' },
   'app-explore': { title: 'Explore', key: 'nav.explore' },
 }
 const originalWidgetTitles: Record<string, string> = {

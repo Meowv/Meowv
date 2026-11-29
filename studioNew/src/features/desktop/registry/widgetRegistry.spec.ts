@@ -23,7 +23,6 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   clock: ['small', 'medium'],
   countdown: ['small', 'medium'],
   weather: ['small', 'medium'],
-  systemMonitor: ['small', 'medium'],
   itTools: ['small'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
@@ -34,8 +33,8 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
 }
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 12 retained types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(12)
+  it('contains exactly the 11 retained types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(11)
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(Object.keys(EXPECTED_SIZES).sort())
   })
 
@@ -77,15 +76,15 @@ describe('WIDGET_REGISTRY', () => {
 
   it('places every type in exactly one category listing', () => {
     const all = WIDGET_CATEGORIES.flatMap((category) => widgetsByCategory(category.id))
-    expect(all).toHaveLength(12)
-    expect(new Set(all.map((definition) => definition.type)).size).toBe(12)
+    expect(all).toHaveLength(11)
+    expect(new Set(all.map((definition) => definition.type)).size).toBe(11)
   })
 
   it('marks the four categories from the original picker', () => {
     expect(WIDGET_CATEGORIES.map((category) => category.id)).toEqual(['datetime', 'life', 'productivity', 'news'])
     expect(widgetsByCategory('datetime')).toHaveLength(3)
     expect(widgetsByCategory('life')).toHaveLength(1)
-    expect(widgetsByCategory('productivity')).toHaveLength(4)
+    expect(widgetsByCategory('productivity')).toHaveLength(3)
     expect(widgetsByCategory('news')).toHaveLength(4)
   })
 
@@ -95,7 +94,6 @@ describe('WIDGET_REGISTRY', () => {
     }
     expect(getWidgetDefinition('weather')?.source).toBe('remote')
     expect(getWidgetDefinition('clock')?.source).toBe('local')
-    expect(getWidgetDefinition('systemMonitor')?.source).toBe('platform')
   })
 
   it('looks up by type and returns undefined for unknown input', () => {

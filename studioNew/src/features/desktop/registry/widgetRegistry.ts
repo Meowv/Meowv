@@ -134,17 +134,6 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     source: 'remote',
   },
   {
-    type: 'systemMonitor',
-    icon: '🖥️',
-    category: 'productivity',
-    labelKey: 'widget.systemMonitor',
-    defaultSize: 'medium',
-    sizes: ['small', 'medium'],
-    configFields: [],
-    hasDetail: false,
-    source: 'platform',
-  },
-  {
     type: 'itTools',
     icon: '🛠️',
     category: 'productivity',

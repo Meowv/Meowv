@@ -19,10 +19,15 @@ it('omits retired widgets from restored layouts and backup imports', () => {
       { id: 'stocks', type: 'widget', title: 'Stocks', widgetType: 'stock' },
       { id: 'folder', type: 'folder', title: 'Folder', children: [
         link('kept'),
+        { id: 'app-history', type: 'app', title: 'Browser history' },
         { id: 'rates', type: 'widget', title: 'Rates', widgetConfig: { widgetType: 'exchangeRate' } },
       ] },
     ]],
-    dock: [{ id: 'hot', type: 'widget', title: 'Hot', widgetType: 'xiaohongshuHot' }],
+    dock: [
+      { id: 'hot', type: 'widget', title: 'Hot', widgetType: 'xiaohongshuHot' },
+      { id: 'metrics', type: 'widget', title: 'Monitor', widgetType: 'systemMonitor' },
+      { id: 'app-bookmarks', type: 'app', title: 'Browser bookmarks' },
+    ],
   }
   const expected = { pages: [[{ id: 'folder', type: 'folder', title: 'Folder', children: [link('kept')] }]], dock: [] }
   const desktop = useDesktopStore()
@@ -32,7 +37,7 @@ it('omits retired widgets from restored layouts and backup imports', () => {
 
   const imported = importLegacyLayout(saved, { onUnknownWidget: 'reject' })
   expect(imported.ok).toBe(true)
-  expect(imported.stats.removedRetiredItems).toBe(3)
+  expect(imported.stats.removedRetiredItems).toBe(6)
   expect(imported.layout).toEqual(expected)
 })
 
