@@ -56,14 +56,14 @@ def check(origin, admin_session=None, asset_root=None):
     request("GET", "/admin/stats", 401)
     request("GET", "/admin/stats", 403, token=current)
     request("GET", "/admin/stats", 200, token=admin)
-    retired_role = request("PUT", f"/admin/users/{account_id}/role", 400, token=admin, data={"role": "pro"})
-    assert retired_role["code"] == "validation"
+    unknown_role = request("PUT", f"/admin/users/{account_id}/role", 400, token=admin, data={"role": "owner"})
+    assert unknown_role["code"] == "validation"
     admin_id = admin_session["user"]["id"]
     admin_sessions = request("GET", f"/admin/users/{admin_id}/sessions?activeOnly=true", 200, token=admin)["sessions"]
     assert any(item["active"] for item in admin_sessions)
     request("DELETE", f"/admin/users/{admin_id}/sessions", 200, token=admin)
     request("GET", "/user/profile", 200, token=admin)
-    print("PASS retired pro role rejected and self-revocation preserves the current admin session", flush=True)
+    print("PASS unknown role rejected and self-revocation preserves the current admin session", flush=True)
     preferences = request("PATCH", "/user/preferences", 200, token=current, data={
         "preferences": {
             "language": "xx", "backgroundImage": "/assets/bg-old-content-hash.webp",

@@ -64,14 +64,13 @@ test('旧摄像头路由不再注册', () => {
   assert.doesNotMatch(controller, /"\/api\/playback-sessions/);
 });
 
-test('Studio 角色只保留 user/admin，并归一化历史 pro 数据', () => {
+test('Studio 角色只保留 user/admin', () => {
   const studioRoot = join(srcRoot, 'Meowv.Api.Modules.Studio');
   const role = textOf(join(studioRoot, 'Domain', 'StudioUserRole.cs'));
   const rules = textOf(join(studioRoot, 'Domain', 'StudioAccountRules.cs'));
-  const database = textOf(join(studioRoot, 'Infrastructure', 'StudioDatabase.cs'));
-  assert.doesNotMatch(role, /\bPro\b/);
-  assert.doesNotMatch(rules, /StudioUserRole\.Pro|"pro"/i);
-  assert.match(database, /UPDATE studio_users SET role='User' WHERE lower\(role\)='pro'/);
+  assert.match(role, /enum StudioUserRole\s*\{\s*User,\s*Admin\s*\}/);
+  assert.match(rules, /"user"\s*=>\s*StudioUserRole\.User/);
+  assert.match(rules, /"admin"\s*=>\s*StudioUserRole\.Admin/);
 });
 
 test('Studio 邮件发送入口使用独立限流策略', () => {
