@@ -23,20 +23,6 @@ public static class StudioRegistration
         if (smtp.IsConfigured && !string.Equals(smtp.Security, "StartTls", StringComparison.OrdinalIgnoreCase) && !string.Equals(smtp.Security, "None", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Modules:Studio:Smtp:Security 仅支持 StartTls 或 None。");
 
         services.AddSingleton(options);
-        var oauth = new StudioOAuthOptions();
-        configuration.GetSection($"{StudioOptions.SectionName}:OAuth").Bind(oauth);
-        services.AddSingleton(oauth);
-        services.AddSingleton<IStudioOAuthProvider, StudioGitHubOAuthProvider>();
-        services.AddSingleton<IStudioOAuthProvider, StudioGoogleOAuthProvider>();
-        services.AddSingleton<StudioOAuthAttempts>();
-        services.AddScoped<StudioOAuthService>();
-        services.AddHttpClient(StudioOAuthHttp.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(8);
-            client.MaxResponseContentBufferSize = 256 * 1024;
-            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
-        }).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddSingleton(jwt);
         services.AddSingleton(smtp);
 
@@ -44,7 +30,6 @@ public static class StudioRegistration
         services.AddSingleton<StudioDatabase>();
         services.AddSingleton<IStudioStore, StudioAccountStore>();
         services.AddSingleton<IStudioBackgroundStore, StudioBackgroundStore>();
-        services.AddSingleton<IStudioIdentityStore, StudioIdentityStore>();
         services.AddSingleton<IStudioPasswordHasher, StudioPasswordHasher>();
         services.AddSingleton<IStudioOneTimeTokenService, StudioOneTimeTokenService>();
         services.AddSingleton<IStudioAttemptLimiter, StudioAttemptLimiter>();

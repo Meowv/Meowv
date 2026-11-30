@@ -55,19 +55,6 @@ export interface AuthSession {
   user: UserProfile
 }
 
-export type LoginProvider = 'github' | 'google' | 'wechat'
-
-export interface ExternalAuthorization {
-  authorizationUrl: string
-  state: string
-  proof: string
-}
-
-export interface LoginMethods {
-  passwordAvailable: boolean
-  identities: Array<{ provider: LoginProvider; linkedAt: string }>
-}
-
 export interface RegisterOutcome {
   requires_verification: boolean
   token: string | null
