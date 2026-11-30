@@ -1,6 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/app/registry'
-import { settingsWindowRect } from '@/shared/windows/geometry'
+import { exploreWindowRect } from '@/shared/windows/geometry'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -17,16 +17,7 @@ export const exploreFeature: FeatureApp = {
     id: 'explore',
     titleKey: 'explore.title',
     load: () => import('./ExploreWindow.vue'),
-    placement: {
-      initialRect: (viewport) => {
-        const rect = settingsWindowRect(viewport)
-        return {
-          ...rect,
-          width: Math.max(760, rect.width),
-          height: Math.round(Math.min(rect.height * 1.1, viewport.height - 96)),
-        }
-      },
-    },
+    placement: { initialRect: exploreWindowRect },
     props: (t) => ({ t }),
   }],
   path: '/explore',

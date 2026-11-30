@@ -7,6 +7,8 @@ import {
   WINDOW_MIN_WIDTH,
   authWindowRect,
   clampWindowRect,
+  exploreWindowRect,
+  itToolsWindowRect,
   profileWindowRect,
   PROFILE_WINDOW_SPEC,
   moveWindowRect,
@@ -141,6 +143,18 @@ describe('default sizes', () => {
   it('keeps the auth dialog inside a short viewport', () => {
     const rect = authWindowRect({ width: 1200, height: 500 })
     expect(rect.height).toBeLessThanOrEqual(500)
+  })
+
+  it('matches the Explore browser default size', () => {
+    const rect = exploreWindowRect(VIEWPORT)
+    expect(rect.width).toBe(900)
+    expect(rect.height).toBe(Math.round(VIEWPORT.height * 0.8))
+  })
+
+  it('matches the IT Tools default size', () => {
+    const rect = itToolsWindowRect(VIEWPORT)
+    expect(rect.width).toBe(1152)
+    expect(rect.height).toBe(Math.round(VIEWPORT.height * 0.78))
   })
 })
 

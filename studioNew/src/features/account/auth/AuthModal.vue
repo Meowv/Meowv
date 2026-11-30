@@ -95,15 +95,16 @@ async function resendVerification(): Promise<void> {
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col overflow-y-auto px-6 py-5 window-content">
+  <div class="flex h-full w-full flex-col overflow-y-auto p-6 window-content sm:p-8">
     <p v-if="auth.capabilitiesError" role="status" class="mb-3 text-[12px] text-amber-300">
       {{ t('auth.configUnavailable') }}
       <button type="button" class="underline" @click="auth.fetchCapabilities()">{{ t('common.retry') }}</button>
     </p>
-    <div class="mb-4 flex gap-1 rounded-xl bg-white/[0.05] p-1">
+    <div class="mb-6 flex justify-center">
+      <div class="flex gap-1 rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
       <button
         type="button"
-        class="flex-1 rounded-lg py-1.5 text-[12px] transition-colors"
+        class="rounded-full px-6 py-2 text-[13px] font-bold tracking-wide transition-all"
         :class="tab === 'login' ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'"
         @click="tab = 'login'"
       >
@@ -112,12 +113,13 @@ async function resendVerification(): Promise<void> {
       <button
         v-if="canRegister"
         type="button"
-        class="flex-1 rounded-lg py-1.5 text-[12px] transition-colors"
+        class="rounded-full px-6 py-2 text-[13px] font-bold tracking-wide transition-all"
         :class="tab === 'register' ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'"
         @click="tab = 'register'"
       >
         {{ t('auth.registerTab') }}
       </button>
+      </div>
     </div>
 
     <p
@@ -130,12 +132,12 @@ async function resendVerification(): Promise<void> {
     <form class="flex flex-col gap-3" @submit.prevent="submit">
       <template v-if="tab === 'login'">
         <label class="block">
-          <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.identifier') }}</span>
+          <span class="studio-section-label">{{ t('auth.identifier') }}</span>
           <input
             v-model="identifier"
             type="text"
             autocomplete="username"
-            class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white placeholder:text-white/30 focus:border-white/50 focus:outline-none"
+            class="studio-input"
             :placeholder="t('auth.identifier')"
           />
         </label>
@@ -143,54 +145,54 @@ async function resendVerification(): Promise<void> {
 
       <template v-else-if="tab === 'register'">
         <label class="block">
-          <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.username') }}</span>
+        <span class="studio-section-label">{{ t('auth.username') }}</span>
           <input
             v-model="username"
             type="text"
             autocomplete="username"
-            class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+            class="studio-input"
           />
         </label>
         <label class="block">
-          <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.email') }}</span>
+          <span class="studio-section-label">{{ t('auth.email') }}</span>
           <input
             v-model="email"
             type="email"
             autocomplete="email"
-            class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+            class="studio-input"
           />
         </label>
       </template>
 
       <template v-else>
         <label class="block">
-          <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.email') }}</span>
+          <span class="studio-section-label">{{ t('auth.email') }}</span>
           <input
             v-model="email"
             type="email"
             autocomplete="email"
-            class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+            class="studio-input"
           />
         </label>
       </template>
 
       <label v-if="tab !== 'forgot'" class="block">
-        <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.password') }}</span>
+        <span class="studio-section-label">{{ t('auth.password') }}</span>
         <input
           v-model="password"
           type="password"
           :autocomplete="tab === 'login' ? 'current-password' : 'new-password'"
-          class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+          class="studio-input"
         />
       </label>
 
       <label v-if="tab === 'register'" class="block">
-        <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.confirmPassword') }}</span>
+        <span class="studio-section-label">{{ t('auth.confirmPassword') }}</span>
         <input
           v-model="confirmPassword"
           type="password"
           autocomplete="new-password"
-          class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+          class="studio-input"
         />
       </label>
 
@@ -203,7 +205,7 @@ async function resendVerification(): Promise<void> {
         {{ t('auth.forgotTitle') }}?
       </button>
 
-      <div v-if="tab === 'login'" class="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+      <div v-if="tab === 'login'" class="rounded-xl border border-white/[0.08] bg-black/20 p-3">
         <button
           v-if="!resendOpen"
           type="button"
@@ -219,7 +221,7 @@ async function resendVerification(): Promise<void> {
               v-model="resendEmail"
               type="email"
               autocomplete="email"
-              class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+              class="studio-input"
             />
           </label>
           <button
@@ -246,8 +248,10 @@ async function resendVerification(): Promise<void> {
       <button
         type="submit"
         :disabled="auth.busy"
-        class="mt-1 w-full rounded-xl border border-white/20 bg-white/10 py-2.5 text-[13px] font-bold text-white shadow-lg transition-colors hover:bg-white/20 disabled:opacity-50"
+        :aria-busy="auth.busy"
+        class="studio-secondary-button mt-1 w-full"
       >
+        <span v-if="auth.busy" class="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white/80" />
         {{ tab === 'login' ? t('auth.continue') : tab === 'register' ? t('auth.registerAction') : t('auth.resetAction') }}
       </button>
     </form>

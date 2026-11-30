@@ -67,32 +67,42 @@ function save(): void {
 
 <template>
   <div
-    class="h-full w-full overflow-y-auto p-5 text-white window-content"
+    class="h-full w-full overflow-y-auto p-6 text-white window-content sm:p-8"
     style="color-scheme: dark"
     data-widget-config
   >
-    <h2 class="mb-4 flex items-center gap-2 text-[15px] font-semibold text-white">
-      <span>{{ definition?.icon }}</span>
-      <span>{{ definition ? t(definition.labelKey) : type }}</span>
-    </h2>
+    <div class="mb-5 flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3">
+      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[22px]">{{ definition?.icon }}</span>
+      <div class="min-w-0">
+        <h2 class="truncate text-[15px] font-semibold text-white">{{ definition ? t(definition.labelKey) : type }}</h2>
+        <p class="mt-0.5 text-[11px] text-white/40">{{ t('widget.config.title') }}</p>
+      </div>
+    </div>
 
     <fieldset v-if="definition && definition.sizes.length > 1" class="mb-4">
-      <legend class="mb-2 text-[12px] text-white/60">{{ t('widget.gallery.size') }}</legend>
-      <div class="flex flex-wrap gap-2">
+      <legend class="studio-section-label">{{ t('widget.gallery.size') }}</legend>
+      <div class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
         <button
-          v-for="size in definition.sizes"
+          v-for="(size, index) in definition.sizes"
           :key="size"
           type="button"
           :aria-pressed="selectedSize === size"
           :data-widget-size="size"
-          class="rounded-lg border border-white/15 px-3 py-1.5 text-xs aria-pressed:bg-white/20"
+          class="flex w-full items-center justify-between px-5 py-3.5 text-[13px] font-medium transition-colors"
+          :class="[
+            index < definition.sizes.length - 1 ? 'border-b border-white/5' : '',
+            selectedSize === size ? 'bg-white/5 text-white/90' : 'text-white/50 hover:bg-white/5 hover:text-white/90',
+          ]"
           @click="selectedSize = size"
-        >{{ t('widget.size.' + size) }}</button>
+        >
+          <span>{{ t('widget.size.' + size) }}</span>
+          <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
+        </button>
       </div>
     </fieldset>
 
     <template v-for="(field, index) in fields" :key="field.key">
-      <label class="mb-1 block text-[12px] text-white/50" :for="`field-${field.key}`">{{ t(field.labelKey) }}</label>
+      <label class="studio-section-label" :for="`field-${field.key}`">{{ t(field.labelKey) }}</label>
 
       <!-- text (textarea for long content such as a sticky note) -->
       <template v-if="field.kind === 'text'">
@@ -100,7 +110,7 @@ function save(): void {
           v-if="(field.maxLength ?? 0) >= 500"
           :id="`field-${field.key}`"
           :ref="(element) => { if (index === 0) firstInput = element as HTMLTextAreaElement }"
-          class="mb-3 h-32 w-full resize-none rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none"
+          class="studio-input mb-3 h-32 resize-none"
           :maxlength="field.maxLength"
           :value="String(draft[field.key] ?? '')"
           :placeholder="t('widget.stickyNote.empty')"
@@ -111,7 +121,7 @@ function save(): void {
           :id="`field-${field.key}`"
           :ref="(element) => { if (index === 0) firstInput = element as HTMLInputElement }"
           type="text"
-          class="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white placeholder:text-white/40 focus:border-white/50 focus:outline-none"
+          class="studio-input mb-3"
           :value="String(draft[field.key] ?? '')"
           :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
           @input="update(field.key, ($event.target as HTMLInputElement).value)"
@@ -123,7 +133,7 @@ function save(): void {
         v-else-if="field.kind === 'datetime'"
         :id="`field-${field.key}`"
         type="datetime-local"
-        class="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white focus:border-white/50 focus:outline-none"
+        class="studio-input mb-3"
         :value="dateTimeInputValue(String(draft[field.key] ?? ''))"
         @input="updateDate(field.key, $event)"
       />
@@ -140,7 +150,7 @@ function save(): void {
       <select
         v-else-if="field.kind === 'select'"
         :id="`field-${field.key}`"
-        class="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[14px] text-white focus:border-white/50 focus:outline-none"
+        class="studio-input mb-3"
         :value="String(draft[field.key] ?? '')"
         @change="update(field.key, ($event.target as HTMLSelectElement).value)"
       >
@@ -177,17 +187,17 @@ function save(): void {
 
     <p v-if="fields.length === 0 && definition?.sizes.length === 1" class="mb-4 text-[12px] text-white/40">{{ t('widget.config.none') }}</p>
 
-    <div class="mt-2 flex gap-2">
+    <div class="mt-6 flex gap-3">
       <button
         type="button"
-        class="flex-1 rounded-xl border border-white/20 bg-white/10 py-3 text-[13px] font-bold text-white shadow-lg transition-colors hover:bg-white/20"
+        class="studio-primary-button flex-1"
         @click="save"
       >
         {{ t('desktop.save') }}
       </button>
       <button
         type="button"
-        class="rounded-xl border border-white/10 px-4 py-3 text-[13px] text-white/60 transition-colors hover:bg-white/[0.08]"
+        class="studio-secondary-button min-w-24"
         @click="emit('cancel')"
       >
         {{ t('common.cancel') }}
@@ -196,7 +206,7 @@ function save(): void {
 
     <button
       type="button"
-      class="mt-3 w-full rounded-xl px-4 py-2 text-[12px] text-red-400 transition-colors hover:bg-red-500/[0.12]"
+      class="studio-danger-button mt-3 w-full"
       @click="emit('delete', item.id)"
     >
       {{ t('desktop.deleteItem') }}

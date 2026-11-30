@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+
+/**
+ * Shared macOS-style modal used by desktop-owned dialogs that are not feature windows.
+ * Its visual constants mirror the reference desktop dialogs.
+ */
+const props = withDefaults(
+  defineProps<{
+    title: string
+    closeLabel: string
+    maxWidth?: number
+    maxHeight?: string
+    zIndex?: number
+    fullscreenOnMobile?: boolean
+  }>(),
+  {
+    maxWidth: 560,
+    maxHeight: 'calc(100vh - 3rem)',
+    zIndex: 300,
+    fullscreenOnMobile: false,
+  },
+)
+
+const emit = defineEmits<{ (event: 'close'): void }>()
+
+const panel = ref<HTMLElement | null>(null)
+let returnFocus: HTMLElement | null = null
+
+const rootStyle = computed<CSSProperties>(() => ({
+  zIndex: props.zIndex,
+  '--studio-modal-width': `${props.maxWidth}px`,
+  '--studio-modal-height': props.maxHeight,
+}))
+
+function close(): void {
+  emit('close')
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  event.preventDefault()
+  close()
+}
+
+onMounted(() => {
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  document.addEventListener('keydown', onKeydown)
+  void nextTick(() => {
+    if (!panel.value?.contains(document.activeElement)) panel.value?.focus({ preventScroll: true })
+  })
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('keydown', onKeydown)
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+})
+</script>
+
+<template>
+  <div
+    class="studio-modal-root fixed inset-0 flex items-center justify-center p-0 sm:p-6 md:p-12"
+    :style="rootStyle"
+    data-studio-modal
+  >
+    <button
+      type="button"
+      class="studio-modal-backdrop absolute inset-0 animate-fadeIn cursor-default"
+      :aria-label="closeLabel"
+      data-studio-modal-backdrop
+      tabindex="-1"
+      @click="close"
+    />
+
+    <section
+      ref="panel"
+      class="studio-modal-panel animate-scaleIn relative flex flex-col overflow-hidden border-white/10 bg-black/30 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+      :class="
+        fullscreenOnMobile
+          ? 'h-full w-full rounded-none border-0 sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[1.5rem] sm:border md:rounded-[2rem]'
+          : 'mx-4 max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[1.5rem] border md:rounded-[2rem]'
+      "
+      role="dialog"
+      aria-modal="true"
+      :aria-label="title"
+      tabindex="-1"
+      @contextmenu.prevent.stop
+    >
+      <header class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5">
+        <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
+          <button
+            type="button"
+            class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+            :aria-label="closeLabel"
+            data-studio-modal-close
+            @click="close"
+          >
+            <svg class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+          <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
+          <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
+        </div>
+
+        <span class="col-start-2 truncate px-3 text-center text-[13px] font-semibold text-white/70">
+          {{ title }}
+        </span>
+
+        <div class="col-start-3 flex justify-end">
+          <button
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white md:hidden"
+            :aria-label="closeLabel"
+            data-studio-modal-mobile-close
+            @click="close"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="min-h-0 flex-1 overflow-hidden">
+        <slot />
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.studio-modal-backdrop {
+  background: rgb(0 0 0 / 20%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+</style>

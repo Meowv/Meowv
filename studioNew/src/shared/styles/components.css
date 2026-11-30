@@ -1,0 +1,222 @@
+@keyframes studio-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes studio-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes studio-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: studio-fade-in 0.25s ease-out forwards;
+}
+
+.animate-scaleIn {
+  animation: studio-scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slideIn {
+  animation: studio-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.context-menu-glass {
+  background: rgb(30 30 30 / 45%);
+  border: 1px solid rgb(255 255 255 / 15%);
+  -webkit-backdrop-filter: saturate(180%) blur(40px);
+  backdrop-filter: saturate(180%) blur(40px);
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 6%),
+    0 8px 40px rgb(0 0 0 / 45%),
+    inset 0 0.5px 0 rgb(255 255 255 / 12%);
+}
+
+.window-content {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 12%) transparent;
+}
+
+.window-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.window-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.window-content::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+}
+
+.window-content::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 20%);
+}
+
+.studio-section-label {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: rgb(255 255 255 / 40%);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.studio-input {
+  width: 100%;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 0.75rem;
+  background: rgb(0 0 0 / 40%);
+  padding: 0.75rem 1rem;
+  color: white;
+  font-size: 14px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.studio-input::placeholder {
+  color: rgb(255 255 255 / 30%);
+}
+
+.studio-input:hover {
+  border-color: rgb(255 255 255 / 30%);
+}
+
+.studio-input:focus {
+  border-color: rgb(114 213 101 / 50%);
+  background: rgb(0 0 0 / 55%);
+  box-shadow:
+    0 0 0 1px rgb(114 213 101 / 18%),
+    inset 0 1px 2px rgb(0 0 0 / 22%);
+  outline: none;
+}
+
+.studio-primary-button,
+.studio-secondary-button,
+.studio-danger-button {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  padding: 0.7rem 1rem;
+  font-size: 13px;
+  font-weight: 700;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.studio-primary-button {
+  border: 1px solid #5bb84f;
+  background: #72d565;
+  color: #091009;
+  box-shadow: 0 0 15px rgb(114 213 101 / 30%);
+}
+
+.studio-primary-button:hover {
+  background: #5bb84f;
+  box-shadow: 0 0 20px rgb(114 213 101 / 45%);
+}
+
+.studio-primary-button:active,
+.studio-secondary-button:active,
+.studio-danger-button:active {
+  transform: scale(0.98);
+}
+
+.studio-secondary-button {
+  border: 1px solid rgb(255 255 255 / 20%);
+  background: rgb(255 255 255 / 10%);
+  color: rgb(255 255 255 / 72%);
+}
+
+.studio-secondary-button:hover {
+  background: rgb(255 255 255 / 18%);
+  color: white;
+}
+
+.studio-danger-button {
+  border: 1px solid rgb(255 120 120 / 30%);
+  background: rgb(255 80 80 / 8%);
+  color: rgb(255 155 155);
+}
+
+.studio-danger-button:hover {
+  background: rgb(255 80 80 / 16%);
+}
+
+.studio-primary-button:disabled,
+.studio-secondary-button:disabled,
+.studio-danger-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.studio-list-row {
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.studio-list-row:hover {
+  border-color: rgb(255 255 255 / 5%);
+  background: rgb(255 255 255 / 8%);
+}
+
+.studio-list-row[aria-current="true"],
+.studio-list-row[aria-selected="true"] {
+  border-color: rgb(255 255 255 / 10%);
+  background: rgb(255 255 255 / 10%);
+  color: white;
+}
+
+@media (min-resolution: 2dppx) {
+  .context-menu-glass,
+  .studio-modal-panel,
+  .studio-window-frame {
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 6%),
+      0 30px 80px rgb(0 0 0 / 55%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn,
+  .animate-scaleIn,
+  .animate-slideIn {
+    animation-duration: 1ms;
+  }
+}

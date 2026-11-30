@@ -1,6 +1,6 @@
 import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/app/registry'
-import { settingsWindowRect } from '@/shared/windows/geometry'
+import { itToolsWindowRect } from '@/shared/windows/geometry'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -22,12 +22,7 @@ export const desktopFeature: FeatureApp = {
     id: 'it-tools',
     titleKey: 'widget.itTools',
     load: () => import('./apps/it-tools/ItToolsWindow.vue'),
-    placement: {
-      initialRect: (viewport) => {
-        const rect = settingsWindowRect(viewport)
-        return { ...rect, width: Math.max(720, rect.width), height: Math.round(rect.height * 1.15) }
-      },
-    },
+    placement: { initialRect: itToolsWindowRect },
     props: (t) => ({ t }),
   }],
   path: '/',

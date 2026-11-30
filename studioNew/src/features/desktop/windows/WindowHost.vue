@@ -72,6 +72,11 @@ function closeWindow(id: string): void {
   }
 }
 
+function closeTopmostWindow(): void {
+  const topmost = windows.visible.at(-1)
+  if (topmost) closeWindow(topmost.id)
+}
+
 watch(detailItem, (value) => {
   if (!value && detailId.value) closeWindow('widget-detail')
 })
@@ -85,6 +90,7 @@ const renderedWindows = computed(() => windows.visible.map((instance) => ({
   registration: featureWindow(instance.id),
   title: titleForWindow(instance.id, instance.payloadId, instance.title),
 })))
+const hasWindows = computed(() => renderedWindows.value.length > 0)
 
 function titleForWindow(id: string, payloadId: string | undefined, fallback: string): string {
   const entry = featureWindow(id)
@@ -108,7 +114,7 @@ function openWidgetConfig(item: DesktopItem): void {
   openWindow(
     'widget-config',
     `${item.title} · ${t('widget.config.title')}`,
-    { initialRect: (viewport) => centredRect(440, 520, viewport) },
+    { initialRect: (viewport) => centredRect(640, 560, viewport) },
     item.id,
   )
 }
@@ -158,6 +164,15 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
 
 <template>
   <div ref="host" class="pointer-events-none fixed inset-0 z-[250]">
+    <button
+      v-if="hasWindows"
+      type="button"
+      class="pointer-events-auto absolute inset-0 z-0 animate-fadeIn cursor-default bg-black/20 backdrop-blur-[2px]"
+      :aria-label="t('window.close')"
+      data-window-backdrop
+      tabindex="-1"
+      @click="closeTopmostWindow"
+    />
     <WindowFrame
       v-for="{ instance, registration, title } in renderedWindows"
       :key="instance.id"
