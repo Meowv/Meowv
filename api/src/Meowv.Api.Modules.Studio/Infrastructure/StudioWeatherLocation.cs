@@ -30,8 +30,8 @@ public sealed class StudioWeatherLocation(ApiPaths paths)
         var structure = BinaryPrimitives.ReadUInt16LittleEndian(content);
         // IPv4 records use two little-endian boundaries, a length and an offset.
         if (structure != 2 && (structure != 3 ||
-            BinaryPrimitives.ReadUInt16LittleEndian(content[16..]) != 4 ||
-            BinaryPrimitives.ReadUInt16LittleEndian(content[18..]) != 4)) return null;
+                               BinaryPrimitives.ReadUInt16LittleEndian(content[16..]) != 4 ||
+                               BinaryPrimitives.ReadUInt16LittleEndian(content[18..]) != 4)) return null;
 
         var firstSegment = BinaryPrimitives.ReadUInt32LittleEndian(content[8..]);
         var lastSegment = BinaryPrimitives.ReadUInt32LittleEndian(content[12..]);
@@ -52,8 +52,14 @@ public sealed class StudioWeatherLocation(ApiPaths paths)
         {
             var mid = low + (high - low) / 2;
             var segment = content.Slice((int)start + mid * SegmentBytes, SegmentBytes);
-            if (ip < BinaryPrimitives.ReadUInt32LittleEndian(segment)) high = mid - 1;
-            else if (ip > BinaryPrimitives.ReadUInt32LittleEndian(segment[4..])) low = mid + 1;
+            if (ip < BinaryPrimitives.ReadUInt32LittleEndian(segment))
+            {
+                high = mid - 1;
+            }
+            else if (ip > BinaryPrimitives.ReadUInt32LittleEndian(segment[4..]))
+            {
+                low = mid + 1;
+            }
             else
             {
                 var length = BinaryPrimitives.ReadUInt16LittleEndian(segment[8..]);
@@ -84,6 +90,7 @@ public sealed class StudioWeatherLocation(ApiPaths paths)
                 city = city[..^suffix.Length];
                 break;
             }
+
         if (city.Length is < 2 or > 40 || !city.Any(char.IsLetter) ||
             city.Any(character => !char.IsLetterOrDigit(character) && character is not (' ' or '-' or '.' or '\'' or '’')))
             return null;

@@ -55,8 +55,10 @@ public sealed class StudioBackgroundController(StudioBackgroundService backgroun
         return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("云壁纸已删除。"), StudioJson.Options));
     }
 
-    private static bool IsRevisionValid(string? revision) =>
-        revision is null || revision.Length == 64 && revision.All(character => "0123456789abcdef".Contains(character));
+    private static bool IsRevisionValid(string? revision)
+    {
+        return revision is null || (revision.Length == 64 && revision.All(character => "0123456789abcdef".Contains(character)));
+    }
 
     private IResult UnauthorizedResult()
     {

@@ -8,6 +8,38 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
 {
     private const string UserColumns = "id, username, username_lower, email, password_hash, role, email_verified, email_verified_at, avatar_path, created_at, updated_at, revision";
 
+    private const string ConsumeEmailTokenSql = """
+                                                UPDATE studio_email_tokens SET used_at=$now
+                                                 WHERE id=$id AND user_id=$userId AND purpose=$purpose
+                                                   AND used_at IS NULL AND expires_at>$now;
+                                                """;
+
+    private const string MergePreferencesSql = """
+                                               INSERT INTO studio_preferences (user_id, json, updated_at)
+                                               VALUES ($id, $json, $updatedAt)
+                                               ON CONFLICT(user_id) DO UPDATE SET
+                                                 json=(
+                                                   WITH previous(value) AS (
+                                                     SELECT CASE WHEN json_valid(studio_preferences.json) THEN
+                                                       CASE WHEN json_type(studio_preferences.json)='object'
+                                                         THEN studio_preferences.json ELSE '{}' END
+                                                       ELSE '{}' END
+                                                   )
+                                                   SELECT json_group_object(field, json(value)) FROM (
+                                                     SELECT original.key AS field, previous.value -> original.fullkey AS value
+                                                     FROM previous, json_each(previous.value) AS original
+                                                     WHERE NOT EXISTS (
+                                                       SELECT 1 FROM json_each(excluded.json) AS patch
+                                                       WHERE patch.key=original.key COLLATE NOCASE
+                                                     )
+                                                     UNION ALL
+                                                     SELECT patch.key, excluded.json -> patch.fullkey
+                                                     FROM json_each(excluded.json) AS patch
+                                                   )
+                                                 ), updated_at=excluded.updated_at
+                                               RETURNING json;
+                                               """;
+
     public Task<StudioUser?> FindUserByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return FindUserAsync("SELECT " + UserColumns + " FROM studio_users WHERE id = $id", ("$id", id.ToString("D")), cancellationToken);
@@ -142,7 +174,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
             command.Parameters.AddWithValue("$email", user.Email);
             command.Parameters.AddWithValue("$invalidate", invalidateVerificationTokens ? 1 : 0);
             command.Parameters.AddWithValue("$verified", user.EmailVerified ? 1 : 0);
-            command.Parameters.AddWithValue("$verifiedAt", user.EmailVerifiedAt is { } verifiedAt ? (object)Ts(verifiedAt) : DBNull.Value);
+            command.Parameters.AddWithValue("$verifiedAt", user.EmailVerifiedAt is { } verifiedAt ? Ts(verifiedAt) : DBNull.Value);
             command.Parameters.AddWithValue("$updatedAt", Ts(user.UpdatedAt));
             await ReadAvatarRevisionAsync(command, user, cancellationToken);
         }
@@ -163,14 +195,6 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private static async Task ReadAvatarRevisionAsync(SqliteCommand command, StudioUser user, CancellationToken cancellationToken)
-    {
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken)) return;
-        user.AvatarPath = reader.IsDBNull(0) ? null : reader.GetString(0);
-        user.Revision = reader.GetInt64(1);
-    }
-
     public async Task<string?> DeleteUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
@@ -184,7 +208,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         Guid userId, string? path, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction();
+        await using var transaction = connection.BeginTransaction();
         await using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = "SELECT avatar_path FROM studio_users WHERE id=$id;";
@@ -377,26 +401,6 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private const string ConsumeEmailTokenSql = """
-        UPDATE studio_email_tokens SET used_at=$now
-         WHERE id=$id AND user_id=$userId AND purpose=$purpose
-           AND used_at IS NULL AND expires_at>$now;
-        """;
-
-    private static async Task<bool> ConsumeEmailTokenAsync(
-        SqliteConnection connection, SqliteTransaction transaction, Guid tokenId, Guid userId,
-        StudioEmailTokenPurpose purpose, DateTimeOffset now, CancellationToken cancellationToken)
-    {
-        await using var command = connection.CreateCommand();
-        command.Transaction = transaction;
-        command.CommandText = ConsumeEmailTokenSql;
-        command.Parameters.AddWithValue("$id", tokenId.ToString("D"));
-        command.Parameters.AddWithValue("$userId", userId.ToString("D"));
-        command.Parameters.AddWithValue("$purpose", purpose.ToString());
-        command.Parameters.AddWithValue("$now", Ts(now));
-        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
-    }
-
     public async Task<bool> MarkEmailVerifiedAsync(Guid tokenId, Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
@@ -406,7 +410,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
 
         await using (var command = connection.CreateCommand())
         {
-            command.Transaction = (SqliteTransaction)transaction;
+            command.Transaction = transaction;
             command.CommandText = """
                                   UPDATE studio_users
                                      SET email_verified=1, email_verified_at=$now, updated_at=$now, revision=revision+1
@@ -430,7 +434,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
 
         await using (var command = connection.CreateCommand())
         {
-            command.Transaction = (SqliteTransaction)transaction;
+            command.Transaction = transaction;
             command.CommandText = "UPDATE studio_users SET password_hash=$hash, updated_at=$now, revision=revision+1 WHERE id=$id;";
             command.Parameters.AddWithValue("$hash", passwordHash);
             command.Parameters.AddWithValue("$now", Ts(now));
@@ -440,7 +444,7 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
 
         await using (var command = connection.CreateCommand())
         {
-            command.Transaction = (SqliteTransaction)transaction;
+            command.Transaction = transaction;
             command.CommandText = "UPDATE studio_sessions SET revoked_at=$now WHERE user_id=$userId AND revoked_at IS NULL;";
             command.Parameters.AddWithValue("$now", Ts(now));
             command.Parameters.AddWithValue("$userId", userId.ToString("D"));
@@ -516,32 +520,6 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
         command.Parameters.AddWithValue("$updatedAt", Ts(preferences.UpdatedAt));
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
-
-    private const string MergePreferencesSql = """
-                                               INSERT INTO studio_preferences (user_id, json, updated_at)
-                                               VALUES ($id, $json, $updatedAt)
-                                               ON CONFLICT(user_id) DO UPDATE SET
-                                                 json=(
-                                                   WITH previous(value) AS (
-                                                     SELECT CASE WHEN json_valid(studio_preferences.json) THEN
-                                                       CASE WHEN json_type(studio_preferences.json)='object'
-                                                         THEN studio_preferences.json ELSE '{}' END
-                                                       ELSE '{}' END
-                                                   )
-                                                   SELECT json_group_object(field, json(value)) FROM (
-                                                     SELECT original.key AS field, previous.value -> original.fullkey AS value
-                                                     FROM previous, json_each(previous.value) AS original
-                                                     WHERE NOT EXISTS (
-                                                       SELECT 1 FROM json_each(excluded.json) AS patch
-                                                       WHERE patch.key=original.key COLLATE NOCASE
-                                                     )
-                                                     UNION ALL
-                                                     SELECT patch.key, excluded.json -> patch.fullkey
-                                                     FROM json_each(excluded.json) AS patch
-                                                   )
-                                                 ), updated_at=excluded.updated_at
-                                               RETURNING json;
-                                               """;
 
     public async Task<string> MergePreferencesAsync(StudioPreferences preferences, CancellationToken cancellationToken)
     {
@@ -709,6 +687,28 @@ public sealed class StudioAccountStore(StudioDatabase database) : IStudioStore
             PreferenceCount = await CountAsync("SELECT COUNT(*) FROM studio_preferences;", connection, now, cancellationToken),
             DatabaseBytes = databaseBytes
         };
+    }
+
+    private static async Task ReadAvatarRevisionAsync(SqliteCommand command, StudioUser user, CancellationToken cancellationToken)
+    {
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        if (!await reader.ReadAsync(cancellationToken)) return;
+        user.AvatarPath = reader.IsDBNull(0) ? null : reader.GetString(0);
+        user.Revision = reader.GetInt64(1);
+    }
+
+    private static async Task<bool> ConsumeEmailTokenAsync(
+        SqliteConnection connection, SqliteTransaction transaction, Guid tokenId, Guid userId,
+        StudioEmailTokenPurpose purpose, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = ConsumeEmailTokenSql;
+        command.Parameters.AddWithValue("$id", tokenId.ToString("D"));
+        command.Parameters.AddWithValue("$userId", userId.ToString("D"));
+        command.Parameters.AddWithValue("$purpose", purpose.ToString());
+        command.Parameters.AddWithValue("$now", Ts(now));
+        return await command.ExecuteNonQueryAsync(cancellationToken) == 1;
     }
 
     private static async Task<int> CountAsync(string sql, SqliteConnection connection, DateTimeOffset now, CancellationToken cancellationToken)

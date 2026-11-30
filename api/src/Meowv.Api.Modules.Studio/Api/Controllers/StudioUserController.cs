@@ -62,7 +62,7 @@ public sealed class StudioUserController(StudioUserService users, StudioOptions 
     [EndpointSummary("整体替换当前用户偏好；未知键会被丢弃。")]
     public Task<IResult> UpdatePreferences([FromBody] StudioUpdatePreferencesRequest request, CancellationToken cancellationToken)
     {
-        return SavePreferences(request, merge: false, cancellationToken);
+        return SavePreferences(request, false, cancellationToken);
     }
 
     [HttpPatch("/api/studio/user/preferences")]
@@ -71,7 +71,7 @@ public sealed class StudioUserController(StudioUserService users, StudioOptions 
     [EndpointSummary("更新请求中指定的当前用户偏好字段。")]
     public Task<IResult> MergePreferences([FromBody] StudioUpdatePreferencesRequest request, CancellationToken cancellationToken)
     {
-        return SavePreferences(request, merge: true, cancellationToken);
+        return SavePreferences(request, true, cancellationToken);
     }
 
     private async Task<IResult> SavePreferences(StudioUpdatePreferencesRequest request, bool merge, CancellationToken cancellationToken)
