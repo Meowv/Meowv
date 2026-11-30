@@ -13,6 +13,8 @@ public static class StudioRegistration
     {
         var options = new StudioOptions();
         configuration.GetSection(StudioOptions.SectionName).Bind(options);
+        if (StudioOptions.ValidatePublicBaseUrl(options.PublicBaseUrl) is { } publicBaseUrlError)
+            throw new InvalidOperationException(publicBaseUrlError);
 
         var jwt = new StudioJwtOptions();
         configuration.GetSection($"{StudioOptions.SectionName}:Jwt").Bind(jwt);
@@ -143,6 +145,7 @@ public static class StudioRegistration
             };
 
             AddIpPolicy(limits, "studio-auth", 20, TimeSpan.FromMinutes(1));
+            AddIpPolicy(limits, "studio-email", 5, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-read", 120, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-favicon", 240, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-write", 60, TimeSpan.FromMinutes(1));

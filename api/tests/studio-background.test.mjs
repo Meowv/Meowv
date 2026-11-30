@@ -81,10 +81,10 @@ test('a stale device can save language without replacing the current cloud wallp
   save(db, 'a', version);
   const patch = db.prepare(mergePreferencesSql);
   const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
-  assert.deepEqual(saveFields({ language: 'zh', showPageDots: true }), {
-    backgroundImage: 'cloud-wallpaper:' + version, language:'zh', showPageDots:true,
+  assert.deepEqual(saveFields({ language: 'zh', legacyFlag: true }), {
+    backgroundImage: 'cloud-wallpaper:' + version, language:'zh', legacyFlag:true,
   });
-  assert.deepEqual(saveFields({ backgroundImage: null }), { language:'zh', showPageDots:true, backgroundImage:null });
+  assert.deepEqual(saveFields({ backgroundImage: null }), { language:'zh', legacyFlag:true, backgroundImage:null });
   assert.equal(background(db, 'a').revision, version);
   db.close();
 });
@@ -92,14 +92,14 @@ test('a stale device can save language without replacing the current cloud wallp
 test('patch keeps JSON types, replaces nested fields and matches older key casing', () => {
   const db = setup();
   db.prepare('INSERT INTO studio_preferences VALUES(?,?,?)')
-    .run('a', '{"Language":"en","metadata":{"tags":[null,false,"2"]},"showPageDots":false}', now);
+    .run('a', '{"Language":"en","metadata":{"tags":[null,false,"2"]},"legacyFlag":false}', now);
   const patch = db.prepare(mergePreferencesSql);
   const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
   assert.deepEqual(saveFields({ language: 'zh' }), {
-    language:'zh', metadata:{tags:[null,false,"2"]}, showPageDots:false,
+    language:'zh', metadata:{tags:[null,false,"2"]}, legacyFlag:false,
   });
   assert.deepEqual(saveFields({ metadata: { enabled: true } }), {
-    language:'zh', metadata:{enabled: true}, showPageDots:false,
+    language:'zh', metadata:{enabled: true}, legacyFlag:false,
   });
   db.close();
 });
@@ -170,6 +170,18 @@ test('upload repairs malformed or non-object preference records', () => {
     db.prepare('UPDATE studio_preferences SET json=? WHERE user_id=?').run(value,'a');
     save(db);
     assert.deepEqual(preferences(db),{backgroundImage:'cloud-wallpaper:'+'1'.repeat(64)});
+  }
+  db.close();
+});
+
+test('deletion tolerates malformed or non-object preference records', () => {
+  const db = setup();
+  for (const value of ['malformed','[]','null','"text"']) {
+    save(db);
+    db.prepare('UPDATE studio_preferences SET json=? WHERE user_id=?').run(value,'a');
+    runSql(db,deleteSql,{$user:'a',$now:now,$reference:null});
+    assert.deepEqual(preferences(db),{backgroundImage:null});
+    assert.equal(background(db),undefined);
   }
   db.close();
 });

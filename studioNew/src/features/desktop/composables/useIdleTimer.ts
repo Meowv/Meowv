@@ -15,7 +15,7 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'] as const
 const THROTTLE_MS = 1000
 
-export interface IdleTimerOptions {
+interface IdleTimerOptions {
   /** Idle timeout in milliseconds. Defaults to 5 minutes, the original default. */
   timeoutMs?: Ref<number> | number
   /** Set false to pause (e.g. already locked). */

@@ -10,7 +10,7 @@ import { layoutsEqual, normalizeRemoteLayout, serializeLayoutForWire } from '../
 
 const DEBOUNCE_MS = 250
 
-export type SyncStatus = 'idle' | 'syncing' | 'saved' | 'conflict' | 'error'
+type SyncStatus = 'idle' | 'syncing' | 'saved' | 'conflict' | 'error'
 
 interface SyncSession {
   controller: AbortController

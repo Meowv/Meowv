@@ -15,7 +15,6 @@
   --admin-border: rgba(255, 255, 255, 0.08);
   --admin-card-bg: rgba(255, 255, 255, 0.035);
   --admin-accent: #66d28f;
-  --admin-accent-cyan: #59c7d9;
   --admin-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
 }
 
@@ -93,11 +92,15 @@ body {
 
 .admin-badge {
   display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
   border-radius: 6px;
   padding: 2px 8px;
   font-family: var(--admin-mono);
   font-size: 11px;
   font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .admin-badge--ok {
@@ -208,9 +211,14 @@ body {
 .admin-actions button.danger { border-color: rgba(255, 120, 120, 0.25); color: #ff9b9b; }
 .admin-empty { color: var(--admin-muted); text-align: center; padding: 24px; }
 
-.admin-badge {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.admin-sessions { margin-top: 16px; }
+
+.admin-sessions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
 }
+
+.admin-sessions-header .admin-section-title { margin: 0; }

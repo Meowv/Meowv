@@ -38,11 +38,11 @@ const link = (id: string, title: string, url: string): DesktopItem => ({
 })
 
 /** System apps use the `app-` prefix; the original's flat-format migration relied on it. */
-export const SYSTEM_APPS: readonly DesktopItem[] = [
+const SYSTEM_APPS: readonly DesktopItem[] = [
   { id: 'app-explore', type: 'app', title: 'Explore', icon: '🌍' },
 ]
 
-export const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
+const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
   // Row 1 — six medium widgets plus the tall GitHub Trending panel.
   widget('widget-weather-default', 'Weather', 'weather', 'medium'),
   widget('widget-calendar-default', 'Calendar', 'calendar', 'medium'),

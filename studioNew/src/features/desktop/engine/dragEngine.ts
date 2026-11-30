@@ -36,7 +36,7 @@ export type DragPhase =
   /** A valid drop target is accepted. */
   | 'targeting'
 
-export interface PointerSample {
+interface PointerSample {
   x: number
   y: number
   /** Milliseconds since the drag began; injected so tests control time. */
@@ -50,12 +50,12 @@ export interface DragSubject {
   container: 'page' | 'dock' | 'folder'
 }
 
-export interface DragTimers {
+interface DragTimers {
   setTimeout: (handler: () => void, ms: number) => number
   clearTimeout: (handle: number) => void
 }
 
-export interface DragCallbacks {
+interface DragCallbacks {
   /** Threshold crossed; render the preview. */
   onStart?: (subject: DragSubject) => void
   /** Phase changed, for cursor/aria state. */

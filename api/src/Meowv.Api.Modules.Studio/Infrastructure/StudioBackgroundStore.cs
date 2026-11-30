@@ -28,13 +28,17 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
     private const string DeleteSql = """
                                      DELETE FROM studio_backgrounds WHERE user_id=$user;
                                      UPDATE studio_preferences SET
-                                         json=json_set(json, '$.backgroundImage', NULL), updated_at=$now
-                                     WHERE user_id=$user AND
-                                         json_extract(CASE WHEN json_valid(json) THEN json ELSE '{}' END,
-                                             '$.backgroundImage') LIKE 'cloud-wallpaper:%'
-                                         AND ($reference IS NULL OR json_extract(
-                                             CASE WHEN json_valid(json) THEN json ELSE '{}' END,
-                                             '$.backgroundImage')=$reference);
+                                         json=json_set(
+                                             CASE WHEN json_valid(json) THEN
+                                                 CASE WHEN json_type(json)='object' THEN json ELSE '{}' END
+                                             ELSE '{}' END,
+                                             '$.backgroundImage', NULL), updated_at=$now
+                                     WHERE user_id=$user AND CASE
+                                         WHEN json_valid(json)=0 THEN 1
+                                         WHEN json_type(json)<>'object' THEN 1
+                                         ELSE json_extract(json, '$.backgroundImage') LIKE 'cloud-wallpaper:%'
+                                             AND ($reference IS NULL OR json_extract(json, '$.backgroundImage')=$reference)
+                                     END;
                                      """;
 
     public async Task<StudioBackground?> GetAsync(Guid userId, CancellationToken cancellationToken)

@@ -29,16 +29,16 @@ import { checkLinkUrl } from './urlPolicy'
  *     `[JsonExtensionData]` shape.
  */
 
-export type ImportSeverity = 'error' | 'warning'
+type ImportSeverity = 'error' | 'warning'
 
-export interface ImportIssue {
+interface ImportIssue {
   severity: ImportSeverity
   code: string
   path: string
   message: string
 }
 
-export interface ImportStats {
+interface ImportStats {
   removedAiItems: number
   removedRetiredItems: number
   sourceItems: number
@@ -57,7 +57,7 @@ export interface ImportResult {
   issues: ImportIssue[]
 }
 
-export interface ImportOptions {
+interface ImportOptions {
   unsafeUrlPolicy?: 'reject' | 'drop'
   onUnknownWidget?: 'drop' | 'reject'
 }

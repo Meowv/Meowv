@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { useAvatarBlobUrl } from '@/features/account/auth/useAvatarBlobUrl'
-import type { SessionInfo } from '@/features/account/auth/types'
+import type { SessionInfo } from '@/core/api/types'
 
 /**
  * Profile window.
@@ -49,6 +49,15 @@ async function saveProfile(): Promise<void> {
   status.value = null
   if (await auth.updateProfile({ username: username.value.trim(), email: email.value.trim() })) {
     status.value = props.t('profile.saved')
+  }
+}
+
+async function resendVerification(): Promise<void> {
+  const address = profile.value?.email
+  if (!address) return
+  status.value = null
+  if (await auth.resendVerification(address)) {
+    status.value = props.t('auth.resendSent')
   }
 }
 
@@ -158,6 +167,7 @@ async function signOut(): Promise<void> {
           class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
         />
       </label>
+
       <label class="block">
         <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.email') }}</span>
         <input
@@ -166,6 +176,15 @@ async function signOut(): Promise<void> {
           class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
         />
       </label>
+      <button
+        v-if="profile && !profile.email_verified"
+        type="button"
+        :disabled="auth.busy"
+        class="self-start text-[12px] text-amber-200 underline disabled:opacity-50"
+        @click="resendVerification"
+      >
+        {{ t('auth.resendVerification') }}
+      </button>
 
       <div>
         <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="uploadAvatar" />

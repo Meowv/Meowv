@@ -6,6 +6,5 @@ namespace Meowv.Api.Modules.Studio.Domain;
 public enum StudioUserRole
 {
     User,
-    Pro,
     Admin
 }

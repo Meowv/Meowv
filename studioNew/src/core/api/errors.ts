@@ -6,7 +6,7 @@
  * actionable message. Additional fields (e.g. `current` on a 409 layout conflict) remain on the
  * raw `body` attached to {@link ApiError}.
  */
-export interface ApiErrorDetail {
+interface ApiErrorDetail {
   field: string
   message: string
 }
@@ -52,10 +52,12 @@ export class ApiError extends Error {
 }
 
 /** Reads a human-readable message from either error-body dialect. */
-export function apiErrorMessage(body: unknown, fallback: string): string {
+function apiErrorMessage(body: unknown, fallback: string): string {
   if (typeof body !== 'object' || body === null) return fallback
   const candidate = body as ApiErrorBody
   if (typeof candidate.error === 'string' && candidate.error !== '') return candidate.error
   if (typeof candidate.message === 'string' && candidate.message !== '') return candidate.message
   return fallback
 }
+
+export { apiErrorMessage }

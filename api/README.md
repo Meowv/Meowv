@@ -217,7 +217,11 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 头像读取使用 `GET /api/studio/user/avatar`，仅允许本人或管理员。前端带 Bearer 下载后以 `blob:` URL 显示。本人可以通过 `DELETE /api/studio/user/avatar` 移除头像，成功返回 204。头像更新、移除和账号删除会尝试清理旧文件。默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
 
+Studio 只保留 `user` 和 `admin` 两种角色。历史数据库中的 `pro` 记录会在启动时幂等归一化为 `user`；后台不再提供 `pro` 选项，角色修改接口也会拒绝该值。
+
 注册、验证和重置邮件由数据库 outbox 异步发送，并按指数退避重试。达到 `Modules:Studio:DispatcherMaxAttempts` 后删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点。
+
+`POST /api/studio/auth/resend-verification` 为匿名接口，请求体使用 `{ "email": "user@example.com" }`。响应不区分邮箱不存在、已验证或仍待验证，避免泄露账号状态；只有仍待验证的账号会生成新邮件并作废旧验证链接。重发验证和找回密码共用更严格的 `studio-email` 限流：每客户端 IP 每分钟 5 次。
 
 ### Studio 云壁纸
 

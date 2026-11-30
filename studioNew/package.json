@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.node.json",
     "lint": "prettier --check \"src/**/*.{ts,vue,css}\" \"*.{ts,html,json}\" --single-quote --semi --trailing-comma all --print-width 100",
     "test": "vitest run",
     "build": "pnpm typecheck && vite build",

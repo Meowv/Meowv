@@ -32,17 +32,15 @@ export interface AuthCapabilities {
   registration_enabled: boolean
   email_verification_required: boolean
   mail_configured: boolean
-  password_min_length: number
-  username_min_length: number
-  username_max_length: number
-  user_count: number
 }
+
+export type StudioRole = 'user' | 'admin'
 
 export interface UserProfile {
   id: string
   username: string
   email: string
-  role: 'user' | 'pro' | 'admin'
+  role: StudioRole
   email_verified: boolean
   avatar_url: string | null
   created_at: string
@@ -77,8 +75,6 @@ export interface Preferences {
 
 export interface HealthResponse {
   status: string
-  version?: string
-  server_time?: string
 }
 
 export interface AdminStats {
@@ -97,7 +93,7 @@ export interface AdminUser {
   id: string
   username: string
   email: string
-  role: 'user' | 'pro' | 'admin'
+  role: StudioRole
   email_verified: boolean
   created_at: string
   revision: number
@@ -169,15 +165,6 @@ export interface SearchResponse {
 // Gate: remote widget payloads (kept for the provider adapter layer)
 // ---------------------------------------------------------------------------
 
-export type RemoteState<T> =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'ready'; data: T }
-  | { status: 'empty' }
-  | { status: 'error'; message: string }
-
-export type DataSource = 'live' | 'fixture'
-
 export type TrendingKind =
   | 'githubTrending'
   | 'bilibiliHot'
@@ -245,7 +232,7 @@ export interface AvatarUploadResult {
 
 export interface SetRoleResult {
   id: string
-  role: string
+  role: StudioRole
   revision: number
 }
 

@@ -43,7 +43,7 @@ interface PersistedLayout {
   pendingSync?: boolean
 }
 
-export type MutationReason =
+type MutationReason =
   | 'sync'
   | 'add'
   | 'remove'
@@ -58,7 +58,7 @@ export type MutationReason =
   | 'rollback'
   | 'reset'
 
-export interface MutationEvent {
+interface MutationEvent {
   reason: MutationReason
   /** Ids the mutation touched; used by the sync layer to build a delta later. */
   itemIds: string[]

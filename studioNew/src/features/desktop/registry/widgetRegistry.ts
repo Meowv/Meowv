@@ -3,7 +3,7 @@ import type { StickyNoteColor, WidgetSize, WidgetType } from '@/types/desktop'
 /**
  * Widget registry.
  *
- * One entry per retained widget type — exactly 12, no `aiAgent`. Everything the picker, the
+ * One entry per retained widget type — currently 11, no `aiAgent`. Everything the picker, the
  * renderer and the config panel need lives here, so adding a widget never means editing three
  * switch statements.
  *
@@ -21,9 +21,9 @@ export const STICKY_NOTE_COLORS = {
   orange: '#e69650',
 } satisfies Record<StickyNoteColor, string>
 
-export type WidgetCategory = 'datetime' | 'life' | 'productivity' | 'news'
+type WidgetCategory = 'datetime' | 'life' | 'productivity' | 'news'
 
-export interface WidgetCategoryMeta {
+interface WidgetCategoryMeta {
   id: WidgetCategory
   /** Translation key for the category label. */
   labelKey: string

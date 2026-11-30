@@ -1,7 +1,7 @@
 import type { StorageScope } from './namespace'
 
 /** Lifecycle of the initial storage read. */
-export type HydrationStatus = 'idle' | 'loading' | 'ready' | 'error'
+type HydrationStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /**
  * Result of a hydration attempt.
@@ -9,7 +9,7 @@ export type HydrationStatus = 'idle' | 'loading' | 'ready' | 'error'
  * `superseded` is not an error: a newer scope was requested while this read was in flight, so the
  * caller must **not** apply the value.
  */
-export interface HydrationOutcome<T> {
+interface HydrationOutcome<T> {
   status: 'applied' | 'superseded' | 'failed'
   value?: T
   error?: unknown

@@ -39,8 +39,4 @@ export const desktopFeature: FeatureApp = {
 // desktop, the settings window and the explore window all read the same scoped layout/preferences.
 export { useDesktopStore } from './stores/desktop'
 export { useSettingsStore } from './stores/settings'
-export { useWindowsStore } from './stores/windows'
-export type { MutationEvent, MutationReason } from './stores/desktop'
-export type { WindowInstance } from './stores/windows'
-export { createDefaultLayout, DEFAULT_WALLPAPER, BUILTIN_WALLPAPERS } from './data/defaultLayout'
-export { WIDGET_REGISTRY, getWidgetDefinition, createDefaultConfig } from './registry/widgetRegistry'
+export { BUILTIN_WALLPAPERS } from './data/defaultLayout'

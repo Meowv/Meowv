@@ -46,7 +46,7 @@ export const WIDGET_SIZES: readonly WidgetSize[] = ['small', 'medium', 'large', 
 // Per-widget configuration (discriminated union on `widgetType`)
 // ---------------------------------------------------------------------------
 
-export interface CalendarWidgetConfig {
+interface CalendarWidgetConfig {
   widgetType: 'calendar'
 }
 
@@ -71,7 +71,7 @@ export interface ClockWidgetConfig {
   timezone?: string
 }
 
-export interface ItToolsWidgetConfig {
+interface ItToolsWidgetConfig {
   widgetType: 'itTools'
 }
 
@@ -84,7 +84,7 @@ export interface StickyNoteWidgetConfig {
   color?: StickyNoteColor
 }
 
-export interface CalculatorWidgetConfig {
+interface CalculatorWidgetConfig {
   widgetType: 'calculator'
 }
 
@@ -94,15 +94,15 @@ export interface GithubTrendingWidgetConfig {
   since?: string
 }
 
-export interface BilibiliHotWidgetConfig {
+interface BilibiliHotWidgetConfig {
   widgetType: 'bilibiliHot'
 }
 
-export interface WeiboHotWidgetConfig {
+interface WeiboHotWidgetConfig {
   widgetType: 'weiboHot'
 }
 
-export interface BbcNewsWidgetConfig {
+interface BbcNewsWidgetConfig {
   widgetType: 'bbcNews'
 }
 

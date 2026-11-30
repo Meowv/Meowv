@@ -6,19 +6,14 @@
     "moduleResolution": "Bundler",
     "noEmit": true,
     "strict": true,
-    "jsx": "preserve",
-    "resolveJsonModule": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "allowImportingTsExtensions": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "skipLibCheck": true,
     "paths": {
-      "@/providers": ["./src/features/providers/index.ts"],
-      "@/providers/*": ["./src/features/providers/*"],
       "@/*": ["./src/*"]
     },
     "types": ["vite/client", "node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "env.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue"]
 }

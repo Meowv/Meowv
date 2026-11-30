@@ -1,4 +1,4 @@
-import type { DesktopItem, DesktopLayout } from '@/types/desktop'
+import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from '@/core/api/types'
 import { omitRetiredWidgets } from '@/features/desktop/engine/layoutEngine'
 
@@ -10,8 +10,8 @@ import { omitRetiredWidgets } from '@/features/desktop/engine/layoutEngine'
  * item**. Both directions need an explicit conversion or a round-trip silently renames a field to
  * `unknownFields` on the server and drops the original.
  *
- * These functions are pure. `roundTripLayout` is the test hook: wire-encode → read-normalise must
- * produce the original layout, including unknown fields and widget configs.
+ * These functions are pure so the wire-shape bridge can be tested independently of Vue or network
+ * code.
  */
 
 /** Keys the studio `DesktopItem` contract models directly. */
@@ -120,19 +120,6 @@ export function serializeLayoutForWire(layout: DesktopLayout): DesktopLayout {
   return mapLayout(layout, serializeItem)
 }
 
-/**
- * Test hook for §8.3 acceptance: export → server save → read → export must be lossless.
- *
- * Simulates the server hop in-process so a regression is caught without a running API:
- * `serializeLayoutForWire` is what we PUT, the API's `[JsonExtensionData]` keeps those keys
- * inline, and `normalizeRemoteLayout` is what we apply on GET.
- */
-export function roundTripLayout(layout: DesktopLayout): DesktopLayout {
-  const wire = serializeLayoutForWire(layout)
-  const envelope: RemoteLayout = { layout: wire, updated_at: null, revision: 1, exists: true }
-  return normalizeRemoteLayout(envelope).layout as DesktopLayout
-}
-
 /** Stable JSON for comparisons: key order is irrelevant to a layout's meaning. */
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
@@ -141,15 +128,6 @@ function canonicalJson(value: unknown): string {
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(',')}}`
   }
   return JSON.stringify(value) ?? 'null'
-}
-
-/** True when a round trip preserved every field (used by unit tests). */
-export function roundTripPreserves(layout: DesktopLayout): boolean {
-  try {
-    return canonicalJson(roundTripLayout(layout)) === canonicalJson(layout)
-  } catch {
-    return false
-  }
 }
 
 /** Compare the wire shape without depending on object property order. */

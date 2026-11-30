@@ -47,7 +47,7 @@ export interface CollisionCandidate {
   distance: number
 }
 
-export interface ResolveContext {
+interface ResolveContext {
   /** Live rect of the dragged element. */
   activeRect: Rect | null
   /** Type of the item being dragged. */

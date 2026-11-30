@@ -21,7 +21,7 @@ export interface FlipRect {
   height: number
 }
 
-export interface FlipDelta {
+interface FlipDelta {
   x: number
   y: number
   /** Ratio of new to old size; 1 when unchanged. */
@@ -54,7 +54,7 @@ export function isNegligible(delta: FlipDelta, thresholdPx = 0.5): boolean {
   )
 }
 
-export interface FlipOptions {
+interface FlipOptions {
   durationMs?: number
   /** Matches the original `transform 250ms cubic-bezier(.25,1,.5,1)`. */
   easing?: string

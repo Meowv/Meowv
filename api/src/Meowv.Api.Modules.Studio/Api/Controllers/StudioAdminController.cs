@@ -94,13 +94,16 @@ public sealed class StudioAdminController(StudioAdminService admins, IStudioCloc
     [HttpDelete("/api/studio/admin/users/{id:guid}/sessions")]
     [Authorize(Policy = StudioPolicies.Admin)]
     [EnableRateLimiting("studio-admin")]
-    [EndpointSummary("管理员撤销指定用户会话；未知用户返回 404。")]
+    [EndpointSummary("管理员撤销指定用户会话；操作当前账号时保留当前会话，未知用户返回 404。")]
     public async Task<IResult> RevokeSessions(Guid id, [FromBody] StudioRevokeSessionsRequest? request, CancellationToken cancellationToken)
     {
         var actor = StudioCurrentUser.Id(User);
         if (actor is null) return StudioResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
 
-        var result = await admins.RevokeSessionsAsync(actor.Value, id, request?.ExceptTokenId, cancellationToken);
+        var exceptTokenId = actor.Value == id
+            ? StudioCurrentUser.TokenId(User)
+            : request?.ExceptTokenId;
+        var result = await admins.RevokeSessionsAsync(actor.Value, id, exceptTokenId, cancellationToken);
         return StudioResults.From(result, HttpContext, revoked => Results.Json(new StudioRevokeSessionsResponse { Revoked = revoked }, StudioJson.Options));
     }
 
@@ -138,7 +141,7 @@ public sealed class StudioAdminController(StudioAdminService admins, IStudioCloc
             var path = paths.Resolve(builder.DataSource);
             return System.IO.File.Exists(path) ? new FileInfo(path).Length : 0;
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return 0;
         }

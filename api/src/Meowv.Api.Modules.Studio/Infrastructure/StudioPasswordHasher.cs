@@ -21,7 +21,8 @@ public sealed class StudioPasswordHasher : IStudioPasswordHasher
 
     public StudioPasswordVerification Verify(string password, string storedHash)
     {
-        if (string.IsNullOrEmpty(storedHash)) return new StudioPasswordVerification(false, false);
+        if (string.IsNullOrEmpty(password) || string.IsNullOrEmpty(storedHash))
+            return new StudioPasswordVerification(false, false);
 
         var parts = storedHash.Split('$');
         if (parts is not [Prefix, _, _, _] || !int.TryParse(parts[1], out var iterations) || iterations <= 0) return new StudioPasswordVerification(false, false);

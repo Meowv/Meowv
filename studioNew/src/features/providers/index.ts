@@ -1,7 +1,6 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import { isWeatherReading } from './weatherCache'
-import type { FeatureApp } from '@/app/registry'
 import type {
   RemoteState,
   TrendingKind,
@@ -9,31 +8,19 @@ import type {
   WeatherPayload,
 } from './types'
 
-export { isCapabilityEnabled } from '@/app/capability'
 export type {
-  RemoteState,
-  TrendingItem,
   TrendingKind,
   TrendingPayload,
   WeatherPayload,
 } from './types'
 
-export {
-  ICON_FALLBACK_COLORS,
-  fallbackColor,
-  folderPreviewNodes,
-  getFaviconBaseUrl,
-  initialOf,
-  resolveIcon,
-} from './icons'
-export type { IconKind, IconSource, ResolvedIcon } from './icons'
-export { useSiteIcon } from './useSiteIcon'
+export { getFaviconBaseUrl } from './icons'
 
 // ---------------------------------------------------------------------------
 // Loaders
 // ---------------------------------------------------------------------------
 
-export interface TrendingParams {
+interface TrendingParams {
   language?: string
   since?: string
 }
@@ -82,13 +69,13 @@ export async function loadWeather(
 // ---------------------------------------------------------------------------
 
 /** True when a payload has no rows. */
-export function isEmptyPayload(data: unknown): boolean {
+function isEmptyPayload(data: unknown): boolean {
   if (data === null || typeof data !== 'object') return false
   const { items } = data as { items?: unknown }
   return Array.isArray(items) && items.length === 0
 }
 
-export interface RemoteDataHandle<T> {
+interface RemoteDataHandle<T> {
   state: Ref<RemoteState<T>>
   refresh: () => void
 }
@@ -138,14 +125,4 @@ export function useRemoteData<T>(
   })
 
   return { state, refresh: run }
-}
-
-// ---------------------------------------------------------------------------
-// Feature registration (no routes, no nav — library feature only)
-// ---------------------------------------------------------------------------
-
-export const providersFeature: FeatureApp = {
-  id: 'providers',
-  routes: [],
-  capability: { state: 'Gate', key: 'remoteWidgets' },
 }

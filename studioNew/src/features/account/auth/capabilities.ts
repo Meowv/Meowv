@@ -8,7 +8,7 @@ import type { AuthCapabilities } from '@/core/api/types'
  * The source of truth is `/auth/config` (`registration_enabled`, `email_verification_required`,
  * `mail_configured`); no build-time flag may re-enable a server-disabled capability.
  */
-export type RegistrationBlock = 'closed' | 'mail' | null
+type RegistrationBlock = 'closed' | 'mail' | null
 
 export function registrationBlock(capabilities: AuthCapabilities | null): RegistrationBlock {
   if (!capabilities) return null

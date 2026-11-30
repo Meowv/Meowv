@@ -21,6 +21,11 @@ public sealed partial class StudioDatabase(ApiDatabase database, ILogger<StudioD
 
             database.EnsureSchema(StudioSchema.Owner, StudioSchema.Version, StudioSchema.Ddl);
             database.EnsureSchema(StudioBackgroundSchema.Owner, StudioBackgroundSchema.Version, StudioBackgroundSchema.Ddl);
+            using (var connection = database.OpenConnection())
+            {
+                Execute(connection, "UPDATE studio_users SET role='User' WHERE lower(role)='pro';");
+            }
+
             _initialized = true;
             LogInitialized();
         }

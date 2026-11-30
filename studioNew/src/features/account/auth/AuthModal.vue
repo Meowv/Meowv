@@ -27,6 +27,8 @@ const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const notice = ref<string | null>(null)
+const resendOpen = ref(false)
+const resendEmail = ref('')
 
 const canRegister = computed(() => registrationAvailable(auth.capabilities))
 
@@ -49,6 +51,9 @@ async function submit(): Promise<void> {
       emit('close')
       return
     }
+    if (auth.lastErrorCode === 'email_unverified') {
+      openVerificationResend()
+    }
     return
   }
 
@@ -62,6 +67,8 @@ async function submit(): Promise<void> {
 
     if (outcome.requires_verification) {
       notice.value = props.t('auth.checkYourEmail')
+      resendEmail.value = email.value.trim()
+      identifier.value = email.value.trim()
       tab.value = 'login'
       return
     }
@@ -71,6 +78,18 @@ async function submit(): Promise<void> {
 
   if (await auth.forgotPassword(email.value.trim())) {
     notice.value = props.t('auth.resetSent')
+  }
+}
+
+function openVerificationResend(): void {
+  resendOpen.value = true
+  if (identifier.value.includes('@')) resendEmail.value = identifier.value.trim()
+}
+
+async function resendVerification(): Promise<void> {
+  notice.value = null
+  if (await auth.resendVerification(resendEmail.value.trim())) {
+    notice.value = props.t('auth.resendSent')
   }
 }
 </script>
@@ -183,6 +202,36 @@ async function submit(): Promise<void> {
       >
         {{ t('auth.forgotTitle') }}?
       </button>
+
+      <div v-if="tab === 'login'" class="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+        <button
+          v-if="!resendOpen"
+          type="button"
+          class="text-[11px] text-white/45 hover:text-white/80"
+          @click="openVerificationResend"
+        >
+          {{ t('auth.resendVerification') }}
+        </button>
+        <div v-else class="flex flex-col gap-2">
+          <label class="block">
+            <span class="mb-1 block text-[11px] text-white/45">{{ t('auth.email') }}</span>
+            <input
+              v-model="resendEmail"
+              type="email"
+              autocomplete="email"
+              class="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-[14px] text-white focus:border-white/50 focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            :disabled="auth.busy || !resendEmail.trim()"
+            class="self-end text-[11px] text-white/70 underline disabled:opacity-50"
+            @click="resendVerification"
+          >
+            {{ t('auth.resendVerification') }}
+          </button>
+        </div>
+      </div>
 
       <p v-if="auth.lastError" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
         {{ auth.lastError }}

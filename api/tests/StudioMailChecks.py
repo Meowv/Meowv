@@ -170,11 +170,16 @@ def check(origin, log_path, command):
                 registration = request("POST", auth + "register", 201, payload=ACCOUNT)
                 assert registration["requires_verification"] and registration.get("token") is None
                 assert request("POST", auth + "login", 403, payload=session)["code"] == "email_unverified"
+                first_token = mail_token(smtp.inbox, "/verify-email")
+                request("POST", auth + "resend-verification", 200, payload={"email": "unknown@fixture.test"})
+                assert smtp.inbox.empty(), "unknown resend must not emit mail"
+                request("POST", auth + "resend-verification", 200, payload={"email": RECIPIENT})
+                assert request("POST", auth + "verify-email", 400, payload={"token": first_token})["code"] == "invalid_token"
                 verification = {"token": mail_token(smtp.inbox, "/verify-email")}
                 request("POST", auth + "verify-email", 200, payload=verification)
                 assert request("POST", auth + "verify-email", 400, payload=verification)["code"] == "invalid_token"
                 bearer = request("POST", auth + "login", 200, payload=session)["token"]
-                print("PASS SMTP delivery, verification link, gated login and consumed token", flush=True)
+                print("PASS SMTP delivery, anonymous resend, token replacement, gated login and consumed token", flush=True)
 
                 request("POST", auth + "forgot-password", 200, payload={"email": RECIPIENT})
                 reset = {"token": mail_token(smtp.inbox, "/reset-password"), "new_password": NEW_PASSWORD}

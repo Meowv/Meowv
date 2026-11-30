@@ -7,7 +7,7 @@
  * persisted, instead of silently dropping writes.
  */
 
-export type StorageKind = 'localStorage' | 'memory'
+type StorageKind = 'localStorage' | 'memory'
 
 /** Asynchronous string key-value store. Callers own JSON encoding. */
 export interface AsyncStorage {
@@ -20,14 +20,14 @@ export interface AsyncStorage {
 }
 
 /** Thrown when a specifically requested backend cannot be used in this runtime. */
-export class StorageUnavailableError extends Error {
+class StorageUnavailableError extends Error {
   constructor(readonly kind: StorageKind, reason: string) {
     super(`Storage backend '${kind}' is unavailable: ${reason}`)
     this.name = 'StorageUnavailableError'
   }
 }
 
-export class LocalStorageAdapter implements AsyncStorage {
+class LocalStorageAdapter implements AsyncStorage {
   readonly kind = 'localStorage' as const
 
   constructor(private readonly store: Storage) {
@@ -91,12 +91,6 @@ export class MemoryStorageAdapter implements AsyncStorage {
   async keys(prefix = ''): Promise<string[]> {
     return [...this.values.keys()].filter((key) => key.startsWith(prefix))
   }
-}
-
-/** Picks the backend for the current runtime. */
-export function detectStorageKind(): StorageKind | null {
-  if (LocalStorageAdapter.isSupported()) return 'localStorage'
-  return 'memory'
 }
 
 /** Creates the best available adapter; never throws for a blocked localStorage. */

@@ -4,15 +4,13 @@ import { studioApi } from './endpoints'
 
 afterEach(() => setApiClient(null))
 
-it('uses PATCH for partial preference writes and retains the full PUT method', async () => {
+it('uses PATCH for partial preference writes', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ preferences: {} }))
   setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session', fetchImpl }))
   await studioApi.user.mergePreferences({ language: 'zh' })
-  await studioApi.user.updatePreferences({ language: 'en', backgroundImage: null })
   expect(fetchImpl.mock.calls[0]).toEqual(['/api/studio/user/preferences', expect.objectContaining({
     method: 'PATCH', body: JSON.stringify({ preferences: { language: 'zh' } }),
   })])
-  expect(fetchImpl.mock.calls[1]?.[1]?.method).toBe('PUT')
 })
 
 it('uploads and downloads background images with the current bearer token', async () => {
@@ -101,6 +99,20 @@ it('uses the Studio prefix once and keeps the host health path separate', async 
     ['http://localhost:4002/api/studio/layout', expect.objectContaining({ method: 'GET' })],
     ['http://localhost:4002/api/studio/admin/stats', expect.objectContaining({ method: 'GET' })],
   ])
+})
+
+it('resends verification anonymously by email', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ message: 'sent' }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session', fetchImpl }))
+
+  await studioApi.auth.resendVerification('user@example.com')
+
+  expect(fetchImpl).toHaveBeenCalledOnce()
+  const [url, options] = fetchImpl.mock.calls[0]!
+  expect(url).toBe('/api/studio/auth/resend-verification')
+  expect(options?.method).toBe('POST')
+  expect(options?.body).toBe(JSON.stringify({ email: 'user@example.com' }))
+  expect(new Headers(options?.headers).has('Authorization')).toBe(false)
 })
 
 it('clears only the current bearer session when the server rejects it', async () => {

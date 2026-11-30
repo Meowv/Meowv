@@ -14,12 +14,12 @@ import {
 import { DragEngine, type DragCancelReason, type DragPhase, type DragSubject } from '../engine/dragEngine'
 import { FlipManager, toFlipRect } from '../engine/flipAnimation'
 
-export type CommitTarget =
+type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'to-dock' | 'folder-out' | 'none' }
 
-export interface UseDesktopDragOptions {
+interface UseDesktopDragOptions {
   root: Ref<HTMLElement | null>
   lookupType: (id: string) => DesktopItemType | null
   lookupItem: (id: string) => DesktopItem | null
