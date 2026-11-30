@@ -21,6 +21,28 @@ function prefersReducedMotion(): boolean {
 
 export type KeyboardDirection = 'up' | 'down' | 'left' | 'right'
 
+/**
+ * One animation timeline for the whole gesture. The values are shared by WAAPI keyframes and the
+ * CSS placeholder settle (desktop.css), so both layers finish together.
+ */
+const DROP_SETTLE_MS = 200
+const DROP_SETTLE_EASING = 'cubic-bezier(0.22, 0.9, 0.34, 1)'
+const PREVIEW_ENTER_MS = 160
+const PREVIEW_ENTER_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
+
+/** Pickup: grow from slightly small to a gentle lift, never a pop. */
+const PREVIEW_ENTER_SCALE = 0.94
+const PREVIEW_LIFT_SCALE_ICON = 1.04
+const PREVIEW_LIFT_SCALE_WIDGET = 1.01
+const PREVIEW_SETTLE_SCALE = 0.98
+/** Resting opacity/scale of the overlay; kept here so CSS and WAAPI share one source of truth. */
+const PREVIEW_REST_OPACITY = 0.95
+
+/** Half-pixel snapping keeps the preview sharp without whole-pixel jitter on fast moves. */
+function snap(value: number): number {
+  return Math.round(value * 2) / 2
+}
+
 type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
@@ -55,11 +77,21 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let grabOffset = { x: 0, y: 0 }
   let latestPreviewPoint = { x: 0, y: 0 }
   let previewElement: HTMLElement | null = null
+  /** Guards against replaying pickup when the same overlay element is reused for a new item. */
+  let animatedPreviewId: string | null = null
   let previewFrame: number | null = null
   let dropAnimation: Animation | null = null
+  let dropInnerAnimation: Animation | null = null
+  let enterAnimation: Animation | null = null
+  let liftEnterAnimation: Animation | null = null
   let settlementTimer: ReturnType<typeof setTimeout> | undefined
   let settlementId: string | null = null
   let immediateTargetId: string | null = null
+  /** Collision work is rAF-throttled: high-frequency mice emit pointermove faster than frames. */
+  let targetFrame: number | null = null
+  let pendingPointer: { x: number; y: number } | null = null
+  /** Candidate rects are frozen per drop zone for the whole gesture (layout only changes via FLIP). */
+  let areaTargets: Array<{ id: string; rect: Rect }> | null = null
   let commitTargetOverride: string | null | undefined
   let commitMergeOverride: string | null = null
   let previewTargetId: string | null = null
@@ -77,9 +109,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       }
     },
     onStart: (subject) => {
-      captureItemRects()
+      captureLayout(subject.id)
       draggingId.value = subject.id
-      snapshotForFlip(subject.id)
+      // Vue keeps the old overlay mounted when the next gesture starts in the same tick, so the
+      // ref callback does not run again. Replay pickup here as well; the id guard prevents a
+      // double animation when the element is mounted fresh.
+      playPreviewEnter()
     },
     onTargetChange: (id) => { targetId.value = id },
     onMergeArm: (id) => { mergeTargetId.value = id },
@@ -108,20 +143,29 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     height: `${grabSize.value.height}px`,
   }))
 
-  /** Freeze slot identities for the gesture; FLIP moves the visuals, not the drop semantics. */
-  function captureItemRects(): void {
-    originalRects.clear()
-    options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      if (element.dataset.itemId) originalRects.set(element.dataset.itemId, toFlipRect(element.getBoundingClientRect()))
-    })
-  }
-
-  function snapshotForFlip(excludeId: string): void {
+  /**
+   * One geometry pass feeds both consumers. `getBoundingClientRect` forces a synchronous layout,
+   * so doing it twice per gesture (once for the frozen drop slots, once for the FLIP first state)
+   * was a measurable cost on low-end devices.
+   */
+  function measureItems(): Array<[string, Rect]> {
     const entries: Array<[string, Rect]> = []
     options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
       if (element.dataset.itemId) entries.push([element.dataset.itemId, toFlipRect(element.getBoundingClientRect())])
     })
+    return entries
+  }
+
+  /** Freeze slot identities for the gesture; FLIP moves the visuals, not the drop semantics. */
+  function captureLayout(excludeId: string): void {
+    const entries = measureItems()
+    originalRects.clear()
+    for (const [id, rect] of entries) originalRects.set(id, rect)
     flip.snapshot(entries, new Set([excludeId]))
+  }
+
+  function snapshotForFlip(excludeId: string): void {
+    flip.snapshot(measureItems(), new Set([excludeId]))
   }
 
   function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
@@ -141,7 +185,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function applyPreviewPosition(x: number, y: number): void {
     if (!previewElement) return
-    previewElement.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`
+    previewElement.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0)`
   }
 
   function schedulePreviewPosition(x: number, y: number): void {
@@ -153,19 +197,82 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     })
   }
 
+  /** The lift layer is the first child of the overlay; all scale/opacity lives on it. */
+  function previewInner(): HTMLElement | null {
+    const inner = previewElement?.firstElementChild
+    return inner instanceof HTMLElement ? inner : null
+  }
+
+  function liftScale(): number {
+    return draggingItem.value?.type === 'widget' ? PREVIEW_LIFT_SCALE_WIDGET : PREVIEW_LIFT_SCALE_ICON
+  }
+
+  /** Cancel animations without running any lifecycle callback (no finish/cancel listeners exist). */
+  function stopEnterAnimations(): void {
+    enterAnimation?.cancel()
+    enterAnimation = null
+    liftEnterAnimation?.cancel()
+    liftEnterAnimation = null
+  }
+
+  function stopDropAnimations(): void {
+    dropAnimation?.cancel()
+    dropAnimation = null
+    dropInnerAnimation?.cancel()
+    dropInnerAnimation = null
+  }
+
   /**
    * The preview renders only after activation. Position updates stay imperative after this first
    * paint: making every pointermove reactive re-renders the whole desktop and the overlay lags.
+   *
+   * Scale, opacity and shadow are driven by ONE WAAPI timeline. The template never toggles a
+   * `scale-*` class (Tailwind v4 writes the standalone `scale` property, which `transition-transform`
+   * does not animate) and never registers a finish/cancel listener, so picking up a new item while
+   * the previous one settles cannot cancel it into an unmount.
    */
+  function playPreviewEnter(): void {
+    const element = previewElement
+    const id = draggingId.value
+    if (!element || !id || animatedPreviewId === id) return
+    animatedPreviewId = id
+    stopDropAnimations()
+    stopEnterAnimations()
+    element.style.opacity = '1'
+    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+
+    const inner = previewInner()
+    const lift = liftScale()
+    if (inner) {
+      // Inline resting state = the last keyframe of pickup and the first keyframe of settle.
+      // With no `fill: forwards` on pickup, the animation resolves back to exactly these values.
+      inner.style.scale = String(lift)
+      inner.style.opacity = String(PREVIEW_REST_OPACITY)
+    }
+    if (prefersReducedMotion() || typeof element.animate !== 'function') return
+
+    enterAnimation = element.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: PREVIEW_ENTER_MS, easing: PREVIEW_ENTER_EASING },
+    )
+    if (inner && typeof inner.animate === 'function') {
+      liftEnterAnimation = inner.animate(
+        [
+          { scale: String(PREVIEW_ENTER_SCALE), opacity: 0 },
+          { scale: String(lift), opacity: PREVIEW_REST_OPACITY },
+        ],
+        { duration: PREVIEW_ENTER_MS, easing: PREVIEW_ENTER_EASING },
+      )
+    }
+  }
+
   function bindPreviewElement(element: unknown): void {
     previewElement = element instanceof HTMLElement ? element : null
-    if (!previewElement) return
-    const activeAnimation = dropAnimation
-    dropAnimation = null
-    activeAnimation?.cancel()
-    previewElement.style.transition = 'none'
-    previewElement.style.opacity = '1'
-    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+    if (!previewElement) {
+      animatedPreviewId = null
+      return
+    }
+    playPreviewEnter()
   }
 
   function emitPreview(subject: DragSubject, targetId: string | null): void {
@@ -177,6 +284,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function setZone(id: string | null): void {
     collision.reset()
     targetArea = null
+    areaTargets = null
     immediateTargetId = id
     engine.setCandidate(id, null, false)
     if (engine.activeSubject) {
@@ -184,13 +292,28 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
   }
 
-  function updateTarget(event: PointerEvent): void {
+  /**
+   * Collision resolution runs at most once per frame. The pointer stream can be 2-4× the frame
+   * rate on gaming mice, and every sample used to trigger elementFromPoint + a full rect scan.
+   */
+  function scheduleTargetUpdate(x: number, y: number): void {
+    pendingPointer = { x, y }
+    if (targetFrame !== null) return
+    targetFrame = requestAnimationFrame(() => {
+      targetFrame = null
+      const point = pendingPointer
+      pendingPointer = null
+      if (point) performTargetUpdate(point.x, point.y)
+    })
+  }
+
+  function performTargetUpdate(clientX: number, clientY: number): void {
     const subject = engine.activeSubject
     const root = options.root.value
     if (!subject || !root) return
-    schedulePreviewPosition(event.clientX, event.clientY)
+    schedulePreviewPosition(clientX, clientY)
 
-    const hit = document.elementFromPoint(event.clientX, event.clientY)
+    const hit = document.elementFromPoint(clientX, clientY)
     const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
     const dock = hit?.closest('[data-dock]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
@@ -213,23 +336,27 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (targetArea !== area) {
       collision.reset()
       targetArea = area
+      areaTargets = null
     }
 
     const fallback = dock ? DOCK_DROP_ID : page && subject.container === 'dock'
       ? PAGE_DROP_PREFIX + page.dataset.pageDrop
       : null
     const rect: Rect = {
-      left: event.clientX - grabOffset.x,
-      top: event.clientY - grabOffset.y,
+      left: clientX - grabOffset.x,
+      top: clientY - grabOffset.y,
       width: grabSize.value.width,
       height: grabSize.value.height,
     }
-    const targets = [...area.querySelectorAll<HTMLElement>('[data-item-id]')]
-      .filter((element) => element.dataset.itemId && element.dataset.itemId !== subject.id)
-      .map((element) => ({
-        id: element.dataset.itemId!,
-        rect: originalRects.get(element.dataset.itemId!) ?? toFlipRect(element.getBoundingClientRect()),
-      }))
+    if (areaTargets === null) {
+      areaTargets = [...area.querySelectorAll<HTMLElement>('[data-item-id]')]
+        .filter((element) => element.dataset.itemId && element.dataset.itemId !== subject.id)
+        .map((element) => ({
+          id: element.dataset.itemId!,
+          rect: originalRects.get(element.dataset.itemId!) ?? toFlipRect(element.getBoundingClientRect()),
+        }))
+    }
+    const targets = areaTargets
     const candidates = nearestCandidates(rect, targets)
       .filter((candidate) => candidate.distance <= Math.max(rect.width, rect.height) * COLLISION_DISTANCE_COEFFICIENT)
     const top = collision.resolve(candidates, {
@@ -276,6 +403,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     previewTargetId = null
     collision.reset()
     targetArea = null
+    areaTargets = null
+    pendingPointer = null
+    if (targetFrame !== null) {
+      cancelAnimationFrame(targetFrame)
+      targetFrame = null
+    }
     engine.begin(
       { id: item.id, type: item.type, container },
       { x: event.clientX, y: event.clientY, time: performance.now() },
@@ -292,7 +425,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (event.pointerId !== pointerId) return
     if (!engine.move({ x: event.clientX, y: event.clientY, time: performance.now() })) return
     event.preventDefault()
-    updateTarget(event)
+    scheduleTargetUpdate(event.clientX, event.clientY)
   }
 
   function endPointer(): void {
@@ -307,7 +440,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function handleUp(event: PointerEvent): void {
     if (event.pointerId !== pointerId) return
-    if (engine.isDragging) updateTarget(event)
+    if (targetFrame !== null) {
+      cancelAnimationFrame(targetFrame)
+      targetFrame = null
+      pendingPointer = null
+    }
+    // The final sample resolves synchronously so the commit and the flight home use the same point.
+    if (engine.isDragging) performTargetUpdate(event.clientX, event.clientY)
     const subject = engine.activeSubject
     const dropTargetId = immediateTargetId
     const settleRect = settleRectFor(subject?.id ?? '', dropTargetId)
@@ -325,8 +464,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   function cancel(reason: DragCancelReason): void {
-    suppressClick ||= engine.isDragging
+    const wasDragging = engine.isDragging
+    suppressClick ||= wasDragging
+    const subject = engine.activeSubject
+    settlementId = subject?.id ?? null
+    // Fly back to the origin slot; an aborted drag must not make the ghost vanish mid-screen.
+    const rect = subject ? settleRectFor(subject.id, null) : null
     engine.cancel(reason)
+    if (wasDragging) beginSettlement(rect)
+    else finishSettlement()
     previewTargetId = null
     options.onFinish()
   }
@@ -362,61 +508,100 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     return root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(subjectId)}"]`)?.getBoundingClientRect() ?? null
   }
 
+  /**
+   * Release or cancellation: fly the ghost to its destination slot while it fades and settles.
+   * Both the position (outer element) and the lift (inner element) are animated with the SAME
+   * duration and easing, so scale, opacity and translation stop together — no late snap.
+   *
+   * Lifecycle is driven by a timer, never by `animation.finish`/`cancel` events. A new pickup can
+   * cancel an in-flight settle at any point without recursively unmounting the fresh overlay.
+   */
   function beginSettlement(rect: DOMRect | null): void {
     if (settlementId === null) return
-    if (!previewElement || !rect || prefersReducedMotion()) {
-      finishSettlement()
-      return
-    }
 
     if (previewFrame !== null) {
       cancelAnimationFrame(previewFrame)
       previewFrame = null
     }
+    if (targetFrame !== null) {
+      cancelAnimationFrame(targetFrame)
+      targetFrame = null
+      pendingPointer = null
+    }
+    stopEnterAnimations()
     applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
     settling.value = true
-    const from = previewElement.style.transform
-    const to = `translate3d(${Math.round(rect.left)}px, ${Math.round(rect.top)}px, 0)`
 
-    if (typeof previewElement.animate !== 'function') {
-      previewElement.style.transition = 'transform 180ms cubic-bezier(0.18, 0.67, 0.6, 1), opacity 180ms ease-out'
-      previewElement.style.transform = to
-      previewElement.style.opacity = '0'
-      settlementTimer = setTimeout(finishSettlement, 180)
+    const element = previewElement
+    if (!element || prefersReducedMotion()) {
+      // Reduced motion and a missing overlay must end instantly: no animation and no artificial
+      // delay, otherwise the ghost sits frozen on screen for a beat.
+      finishSettlement()
       return
     }
 
-    dropAnimation = previewElement.animate(
+    const inner = previewInner()
+    const from = element.style.transform
+    const to = rect ? `translate3d(${snap(rect.left)}px, ${snap(rect.top)}px, 0)` : from
+    const lift = liftScale()
+
+    if (typeof element.animate !== 'function') {
+      element.style.transition = `transform ${DROP_SETTLE_MS}ms ${DROP_SETTLE_EASING}, opacity ${DROP_SETTLE_MS}ms ease-out`
+      element.style.transform = to
+      element.style.opacity = '0'
+      if (inner) {
+        inner.style.transition = `scale ${DROP_SETTLE_MS}ms ${DROP_SETTLE_EASING}, opacity ${DROP_SETTLE_MS}ms ease-out`
+        inner.style.scale = String(PREVIEW_SETTLE_SCALE)
+        inner.style.opacity = '0'
+      }
+      settlementTimer = setTimeout(finishSettlement, DROP_SETTLE_MS)
+      return
+    }
+
+    // `fill: forwards` keeps the final frame until finishSettlement cancels it, so the ghost never
+    // jumps back to the pointer position in the frame before Vue removes it.
+    dropAnimation = element.animate(
       [
         { transform: from, opacity: 1 },
         { transform: to, opacity: 0 },
       ],
-      {
-        duration: 220,
-        easing: 'cubic-bezier(0.18, 0.67, 0.6, 1)',
-        fill: 'forwards',
-      },
+      { duration: DROP_SETTLE_MS, easing: DROP_SETTLE_EASING, fill: 'forwards' },
     )
-    dropAnimation.addEventListener('finish', finishSettlement, { once: true })
-    dropAnimation.addEventListener('cancel', finishSettlement, { once: true })
+    if (inner && typeof inner.animate === 'function') {
+      dropInnerAnimation = inner.animate(
+        [
+          { scale: String(lift), opacity: PREVIEW_REST_OPACITY },
+          { scale: String(PREVIEW_SETTLE_SCALE), opacity: 0 },
+        ],
+        { duration: DROP_SETTLE_MS, easing: DROP_SETTLE_EASING, fill: 'forwards' },
+      )
+    }
+    settlementTimer = setTimeout(finishSettlement, DROP_SETTLE_MS)
   }
 
   function finishSettlement(): void {
-    const activeAnimation = dropAnimation
-    dropAnimation = null
-    activeAnimation?.cancel()
     if (settlementTimer !== undefined) {
       clearTimeout(settlementTimer)
       settlementTimer = undefined
     }
+    stopDropAnimations()
+    stopEnterAnimations()
+    // Clean the DOM while the element is still bound, before `draggingId` nullifies the `v-if`.
+    if (previewElement) {
+      previewElement.style.removeProperty('transition')
+      previewElement.style.removeProperty('transform')
+      previewElement.style.opacity = '0'
+      const inner = previewInner()
+      if (inner) {
+        inner.style.removeProperty('transition')
+        inner.style.removeProperty('scale')
+        inner.style.removeProperty('opacity')
+      }
+    }
     settlementId = null
+    animatedPreviewId = null
     settling.value = false
     draggingId.value = null
-    if (previewElement) {
-      previewElement.style.opacity = '0'
-      previewElement.style.removeProperty('transform')
-      previewElement.style.removeProperty('transition')
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -516,6 +701,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     cancel('unmount')
     endPointer()
     if (previewFrame !== null) cancelAnimationFrame(previewFrame)
+    if (targetFrame !== null) cancelAnimationFrame(targetFrame)
     finishSettlement()
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)
     flip.clear()
