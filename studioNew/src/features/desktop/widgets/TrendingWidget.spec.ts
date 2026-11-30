@@ -46,13 +46,16 @@ it('preserves the Weibo rank and heat and rejects an unsafe destination', async 
       { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 }],
     updatedAt: Date.now(),
   })
-  const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null)
   const view = open('weiboHot')
   await flushPromises()
   expect(view.text()).toMatch(/3Hot topic热12K/)
-  await view.get('[title="Hot topic"]').trigger('click')
-  await view.get('[title="Broken destination"]').trigger('click')
-  expect(windowOpen).toHaveBeenCalledExactlyOnceWith('https://s.weibo.com/weibo?q=hot', '_blank', 'noopener,noreferrer')
+  const rows = view.findAll('[title="Hot topic"], [title="Broken destination"]')
+  expect(rows[0]!.attributes('href')).toBe('https://s.weibo.com/weibo?q=hot')
+  expect(rows[0]!.attributes('target')).toBe('_blank')
+  expect(rows[0]!.attributes('rel')).toBe('noopener noreferrer')
+  // Unsafe destinations render without href: no click handler, no middle-click navigation.
+  expect(rows[1]!.attributes('href')).toBeUndefined()
+  expect(rows[1]!.attributes('aria-disabled')).toBe('true')
 })
 
 it('keeps the last matching feed during an outage, heals on reconnect and clears it for new filters', async () => {
@@ -93,7 +96,6 @@ it('renders a video cover, creator, plays and duration and opens the video', asy
       coverUrl: 'https://i0.hdslb.com/example.jpg', creator: 'Video creator', views: 12000, durationSeconds: 125 }],
     updatedAt: Date.now(),
   })
-  const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null)
   const view = open('bilibiliHot')
   await flushPromises()
   expect(lookup).toHaveBeenCalledWith('bilibili', expect.any(AbortSignal))
@@ -101,8 +103,7 @@ it('renders a video cover, creator, plays and duration and opens the video', asy
   expect(view.text()).toContain('Video creator')
   expect(view.text()).toContain('widget.trending.views 12K')
   expect(view.text()).toContain('2:05')
-  await view.get('[title="Popular video"]').trigger('click')
-  expect(windowOpen).toHaveBeenCalledWith('https://www.bilibili.com/video/BV1xx411c7mD', '_blank', 'noopener,noreferrer')
+  expect(view.get('[title="Popular video"]').attributes('href')).toBe('https://www.bilibili.com/video/BV1xx411c7mD')
 })
 
 it('preserves BBC feed branding, attribution and the article link', async () => {
@@ -111,13 +112,11 @@ it('preserves BBC feed branding, attribution and the article link', async () => 
     updatedAt: Date.now(),
     feedImageUrl: 'https://news.bbcimg.co.uk/nol/shared/img/bbc_news_120x60.gif',
   })
-  const windowOpen = vi.spyOn(window, 'open').mockReturnValue(null)
   const view = open('bbcNews')
   await flushPromises()
-  expect(view.get('a').text()).toBe('BBC News')
-  expect(view.get('a').attributes('href')).toBe('https://www.bbc.com/news')
-  expect(view.get('a img').attributes('src')).toMatch(/^https:\/\/news.bbcimg.co.uk\//)
+  const source = view.get('a[href="https://www.bbc.com/news"]')
+  expect(source.text()).toBe('BBC News')
+  expect(source.find('img').attributes('src')).toMatch(/^https:\/\/news.bbcimg.co.uk\//)
   expect(view.text()).toContain('Story summary')
-  await view.get('[title="Official headline"]').trigger('click')
-  expect(windowOpen).toHaveBeenCalledWith('https://www.bbc.co.uk/news/articles/example', '_blank', 'noopener,noreferrer')
+  expect(view.get('[title="Official headline"]').attributes('href')).toBe('https://www.bbc.co.uk/news/articles/example')
 })

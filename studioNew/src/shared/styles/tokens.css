@@ -5,4 +5,26 @@
   --text: #f4f6fb;
   --text-muted: #aab1c0;
   --accent: #6ea8fe;
+
+  /* Radius: desktop surfaces share one scale. */
+  --radius-icon: 18px;
+  --radius-widget: 20px;
+  --radius-menu: 14px;
+  --radius-dialog: 1.5rem;
+  --radius-dialog-md: 2rem;
+  --radius-folder: 2.5rem;
+  --radius-control: 0.75rem;
+
+  /* Glass surfaces: one blur/border/shadow definition for panels and dialogs. */
+  --glass-bg: rgb(0 0 0 / 30%);
+  --glass-blur: 24px;
+  --glass-border: rgb(255 255 255 / 10%);
+  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
+  --panel-shadow: 0 30px 80px rgb(0 0 0 / 55%);
+
+  /* Motion: names match the existing timings so the refactor is visually neutral. */
+  --duration-fast: 120ms;
+  --duration-normal: 150ms;
+  --duration-slow: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

@@ -149,6 +149,24 @@ export class DragEngine {
     }
   }
 
+  /**
+   * Keyboard pickup: activate immediately at the focused item, with that slot as the initial target.
+   * Pointer-only thresholds do not apply; the arrow keys move `candidateId` instead.
+   */
+  beginKeyboard(subject: DragSubject): void {
+    if (this.phase !== 'idle') return
+
+    this.subject = subject
+    this.origin = null
+    this.candidateId = subject.id
+    this.acceptedId = subject.id
+    this.mergeTargetId = null
+    this.setPhase('armed')
+    this.activate()
+    this.setPhase('targeting')
+    this.callbacks.onTargetChange?.(subject.id)
+  }
+
   /** Pointer moved. Returns true when the engine consumed the event as a drag. */
   move(sample: PointerSample): boolean {
     if (this.phase === 'idle' || !this.subject || !this.origin) return false

@@ -29,7 +29,7 @@ const desktop = useDesktopStore()
 const boot = inject(BOOT_RESULT_KEY)
 const folderStorageKey = computed(() => boot?.scopeStorage.value?.keyOf('wallpaper-folder') ?? null)
 const { url: wallpaperUrl, unavailable: wallpaperUnavailable, refresh: retryWallpaper } = useWallpaperUrl(
-  () => settings.backgroundImage,
+  () => settings.displayBackgroundImage,
   () => boot?.scopeStorage.value ?? null,
   DEFAULT_WALLPAPER,
 )
@@ -51,6 +51,9 @@ const catalogOpen = ref(false)
 const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
+/** Non-persisted wallpaper candidate; apply writes it, cancel restores the saved image. */
+const pendingWallpaper = ref<string | null>(null)
+let pendingLocalReference: string | null = null
 const cloudMessage = ref('')
 const confirmCloudRemoval = ref<string | null>(null)
 const canUploadWallpaper = computed(() =>
@@ -67,6 +70,8 @@ let wallpaperRequest: AbortController | undefined
 onBeforeUnmount(() => {
   importRead++
   wallpaperRequest?.abort()
+  // Closing the picker without applying restores the saved wallpaper.
+  cancelWallpaperPreview()
 })
 const importError = ref<string | null>(null)
 
@@ -78,6 +83,34 @@ function startWallpaperChoice(): AbortSignal {
   confirmCloudRemoval.value = null
   checkingWallpaper.value = false
   return wallpaperRequest.signal
+}
+
+/** Stage a candidate for visual preview; nothing is persisted until apply. */
+function stageWallpaper(reference: string, localReference?: string): void {
+  pendingWallpaper.value = reference
+  pendingLocalReference = localReference ?? null
+  settings.previewWallpaper(reference)
+  wallpaperError.value = null
+}
+
+function cancelWallpaperPreview(): void {
+  settings.clearWallpaperPreview()
+  pendingWallpaper.value = null
+  if (pendingLocalReference && boot?.scopeStorage.value) {
+    void removeLocalWallpaper(boot.scopeStorage.value, pendingLocalReference).catch(() => {})
+  }
+  pendingLocalReference = null
+  wallpaperError.value = null
+}
+
+async function applyWallpaperPreview(): Promise<void> {
+  const reference = pendingWallpaper.value
+  if (!reference) return
+  const saved = await saveWallpaper(reference, startWallpaperChoice())
+  if (!saved) return
+  pendingWallpaper.value = null
+  pendingLocalReference = null
+  settings.clearWallpaperPreview()
 }
 
 async function saveWallpaper(url: string, signal: AbortSignal, alreadySynced = false): Promise<boolean> {
@@ -113,9 +146,22 @@ async function validateAndSaveWallpaper(url: string, signal: AbortSignal): Promi
   await saveWallpaper(url, signal)
 }
 
-async function chooseBuiltin(url: string): Promise<void> {
+async function validateAndPreviewWallpaper(url: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return
+  checkingWallpaper.value = true
+  const usable = await canDisplayWallpaper(url, signal)
+  if (signal.aborted) return
+  checkingWallpaper.value = false
+  if (!usable) {
+    wallpaperError.value = t('settings.wallpaper.loadFailed')
+    return
+  }
+  stageWallpaper(url)
+}
+
+function chooseBuiltin(url: string): void {
   if (savingWallpaper.value) return
-  await saveWallpaper(url, startWallpaperChoice())
+  stageWallpaper(url)
 }
 
 async function applyCustomUrl(): Promise<void> {
@@ -126,7 +172,7 @@ async function applyCustomUrl(): Promise<void> {
     wallpaperError.value = t('settings.wallpaper.urlInvalid')
     return
   }
-  await validateAndSaveWallpaper(value, signal)
+  await validateAndPreviewWallpaper(value, signal)
 }
 
 async function onLocalFile(event: Event): Promise<void> {
@@ -163,8 +209,7 @@ async function applyLocalFile(file: File): Promise<void> {
     savingWallpaper.value = true
     if (!scope) throw new Error('Wallpaper storage is unavailable')
     reference = await saveLocalWallpaper(scope, image)
-    const saved = await saveWallpaper(reference, signal)
-    if (!saved) await removeLocalWallpaper(scope, reference).catch(() => {})
+    stageWallpaper(reference, reference)
   } catch {
     if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
     if (scope && reference) await removeLocalWallpaper(scope, reference).catch(() => {})
@@ -209,6 +254,8 @@ async function uploadWallpaper(): Promise<void> {
       if (!isCloudWallpaper(result.reference)) throw new Error('Invalid cloud wallpaper reference')
       await cacheCloudWallpaper(scope, result.reference, image).catch(() => {})
       if (await saveWallpaper(result.reference, signal, true) && !signal.aborted) {
+        pendingWallpaper.value = null
+        pendingLocalReference = null
         cloudMessage.value = t('settings.wallpaper.cloud.saved')
       }
     })
@@ -231,6 +278,8 @@ async function removeCloudWallpaper(): Promise<void> {
       await studioApi.user.deleteBackground(selected.slice('cloud-wallpaper:'.length), signal)
       if (signal.aborted) return
       if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
+        pendingWallpaper.value = null
+        pendingLocalReference = null
         if (!signal.aborted) cloudMessage.value = t('settings.wallpaper.cloud.removed')
       }
     })
@@ -375,6 +424,21 @@ function resetDesktop(): void {
           </div>
         </div>
 
+        <div
+          v-if="pendingWallpaper"
+          class="flex flex-wrap items-center gap-2 rounded-xl border border-[#72d565]/30 bg-[#72d565]/[0.08] px-3 py-2 text-[12px] text-white/80"
+          data-wallpaper-preview-bar
+          role="status"
+        >
+          <span>{{ t('settings.wallpaper.previewHint') }}</span>
+          <button type="button" class="studio-primary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-apply @click="applyWallpaperPreview">
+            {{ t('settings.wallpaper.apply') }}
+          </button>
+          <button type="button" class="studio-secondary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-cancel @click="cancelWallpaperPreview">
+            {{ t('common.cancel') }}
+          </button>
+        </div>
+
         <div>
           <h3 class="studio-section-label">{{ t('settings.wallpaper.builtin') }}</h3>
           <div class="flex gap-2">
@@ -382,8 +446,8 @@ function resetDesktop(): void {
               v-for="url in DEFAULTS.builtinWallpapers"
               :key="url"
               type="button"
-              class="h-16 w-24 overflow-hidden rounded-xl border-2 bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
-              :class="settings.backgroundImage === url ? 'border-[#72d565] ring-2 ring-[#72d565]/30' : 'border-white/10 hover:border-white/40'"
+              class="h-16 w-24 overflow-hidden rounded-xl border bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
+              :class="settings.displayBackgroundImage === url ? 'border-[#72d565] ring-1 ring-[#72d565]/30' : 'border-white/10 hover:border-white/40'"
               :style="{ backgroundImage: `url(${url})` }"
               :aria-label="url"
               :disabled="savingWallpaper"
@@ -429,7 +493,7 @@ function resetDesktop(): void {
             {{ t('settings.wallpaper.catalog.title') }}
           </button>
           <WallpaperCatalog v-if="catalogOpen" :language="settings.language" :disabled="savingWallpaper || checkingWallpaper"
-            :t="t" @apply="(url) => validateAndSaveWallpaper(url, startWallpaperChoice())" />
+            :t="t" @apply="(url) => validateAndPreviewWallpaper(url, startWallpaperChoice())" />
         </section>
       </section>
 

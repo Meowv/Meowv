@@ -13,12 +13,15 @@ const props = withDefaults(
     maxHeight?: string
     zIndex?: number
     fullscreenOnMobile?: boolean
+    /** Unsaved form content: Esc, backdrop and chrome close are ignored until explicitly cancelled. */
+    dirty?: boolean
   }>(),
   {
     maxWidth: 560,
     maxHeight: 'calc(100vh - 3rem)',
     zIndex: 300,
     fullscreenOnMobile: false,
+    dirty: false,
   },
 )
 
@@ -34,6 +37,7 @@ const rootStyle = computed<CSSProperties>(() => ({
 }))
 
 function close(): void {
+  if (props.dirty) return
   emit('close')
 }
 
@@ -74,11 +78,11 @@ onBeforeUnmount(() => {
 
     <section
       ref="panel"
-      class="studio-modal-panel animate-scaleIn relative flex flex-col overflow-hidden border-white/10 bg-black/30 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+      class="studio-modal-panel animate-scaleIn relative flex flex-col overflow-hidden"
       :class="
         fullscreenOnMobile
-          ? 'h-full w-full rounded-none border-0 sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[1.5rem] sm:border md:rounded-[2rem]'
-          : 'mx-4 max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[1.5rem] border md:rounded-[2rem]'
+          ? 'h-full w-full rounded-none border-0 sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
+          : 'mx-4 max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]'
       "
       role="dialog"
       aria-modal="true"

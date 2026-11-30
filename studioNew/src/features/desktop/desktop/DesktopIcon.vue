@@ -32,8 +32,15 @@ const props = withDefaults(
     isMergeArmed?: boolean
     /** Shared favicon proxy prefix for website icons. */
     faviconBaseUrl?: string
+    /** Keyboard selection ring. */
+    isSelected?: boolean
+    /** Drag overlay: keep the resting size so the preview matches the source icon. */
+    preview?: boolean
   }>(),
-  { isDock: false, iconSize: 0, isDragging: false, isDropTarget: false, isMergeArmed: false, faviconBaseUrl: '' },
+  {
+    isDock: false, iconSize: 0, isDragging: false, isDropTarget: false,
+    isMergeArmed: false, faviconBaseUrl: '', isSelected: false, preview: false,
+  },
 )
 
 const emit = defineEmits<{
@@ -59,16 +66,20 @@ const tileStyle = computed(() => {
 })
 
 const tileClasses = computed(() => [
-  props.isDock && props.iconSize ? '' : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[18px]',
-  'relative flex items-center justify-center overflow-hidden transition-[transform,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
+  props.isDock && props.iconSize ? '' : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
+  'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
   // Items with artwork stay transparent; items without it get the glass card so the label is legible.
   showImage.value || icon.value.kind === 'glyph'
     ? ''
     : 'bg-white/[0.08] border border-white/15 shadow-lg',
   isFolder.value ? 'backdrop-blur-2xl border border-white/[0.15]' : '',
-  props.isDropTarget ? 'scale-125 bg-white/30 border-white/50 shadow-[0_0_30px_rgba(255,255,255,0.3)]' : '',
-  props.isDropTarget || props.isDragging ? '' : 'group-hover:scale-110 group-active:scale-95',
-  props.isDragging ? 'opacity-30' : '',
+  props.isDropTarget && !props.isDragging
+    ? 'ring-1 ring-white/35'
+    : '',
+  props.isSelected && !props.isDragging && !props.isDropTarget
+    ? 'ring-1 ring-[#72d565]/70'
+    : '',
+  props.isDropTarget || props.isDragging || props.preview ? '' : 'group-hover:scale-105 group-active:scale-95',
 ].filter(Boolean))
 
 function activate(): void {
@@ -85,9 +96,10 @@ function onContextMenu(event: MouseEvent): void {
 <template>
   <button
     type="button"
-    class="group flex w-[80px] cursor-pointer touch-none flex-col items-center border-0 bg-transparent p-0 text-center focus:outline-none"
+    class="group flex w-[80px] cursor-pointer touch-none flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
     :data-item-id="item.id"
     :data-dragging="isDragging ? 'true' : undefined"
+    :class="isDragging ? 'opacity-30' : ''"
     :aria-grabbed="isDragging"
     :aria-label="label"
     :title="label"
@@ -160,7 +172,10 @@ function onContextMenu(event: MouseEvent): void {
       </span>
     </span>
 
-    <span class="mt-1 w-full truncate text-[11px] font-medium tracking-wide text-white drop-shadow-md">
+    <span
+      class="mt-1 w-full truncate text-[11px] font-medium tracking-wide drop-shadow-md transition-colors duration-150"
+      :class="isSelected ? 'text-[#9be89b]' : 'text-white'"
+    >
       {{ item.title || 'Untitled' }}
     </span>
   </button>

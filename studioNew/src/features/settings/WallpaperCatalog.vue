@@ -68,8 +68,8 @@ onBeforeUnmount(() => controller?.abort())
     </div>
     <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <button v-for="item in items" :key="item.id" type="button" :disabled="disabled"
-        class="group min-w-0 overflow-hidden rounded-xl border-2 bg-black/25 text-left shadow-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-        :class="selected?.id === item.id ? 'border-[#72d565] ring-2 ring-[#72d565]/25' : 'border-white/10'"
+        class="group min-w-0 overflow-hidden rounded-xl border bg-black/25 text-left shadow-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+        :class="selected?.id === item.id ? 'border-[#72d565] ring-1 ring-[#72d565]/25' : 'border-white/10'"
         @click="selected = item">
         <img :src="item.image" alt="" loading="lazy" class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         <span class="block truncate px-2.5 py-2 text-[11px] text-white/65 group-hover:text-white">{{ title(item) }}</span>

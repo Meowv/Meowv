@@ -70,8 +70,9 @@ const githubUrl = computed(() => {
   return url.href
 })
 
-function openItem(url?: string): void {
-  if (isAllowedLinkUrl(url)) window.open(url, '_blank', 'noopener,noreferrer')
+/** Native `<a href>` keeps middle-click, context-menu and modifier-click behaviour. */
+function rowHref(url?: string): string | undefined {
+  return isAllowedLinkUrl(url) ? url : undefined
 }
 
 function formatDuration(seconds: number): string {
@@ -126,7 +127,7 @@ const updatedText = computed(() => feed.value
       <button
         type="button"
         class="shrink-0 rounded px-1 text-[13px] text-white/65 hover:bg-white/10 disabled:opacity-50"
-        :class="{ 'ml-auto': !updatedText }"
+        :class="{ 'ml-auto': !updatedText, 'animate-spin': state.status === 'loading' }"
         :aria-label="t('widget.trending.refresh')"
         :title="t('widget.trending.refresh')"
         :disabled="state.status === 'loading'"
@@ -161,13 +162,17 @@ const updatedText = computed(() => feed.value
       @pointerdown.stop
       @click.stop
     >
-      <button
+      <a
         v-for="(item, index) in items"
         :key="`${item.title}-${index}`"
-        type="button"
-        class="flex w-full items-start gap-1.5 rounded px-1 py-[3px] text-left transition-colors hover:bg-white/[0.06]"
+        :href="rowHref(item.url)"
+        :target="rowHref(item.url) ? '_blank' : undefined"
+        :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
+        :aria-disabled="rowHref(item.url) ? undefined : 'true'"
+        class="flex w-full items-start gap-1.5 rounded px-1 py-[3px] text-left transition-colors"
+        :class="rowHref(item.url) ? 'hover:bg-white/[0.06]' : 'cursor-default'"
         :title="item.title"
-        @click.stop="openItem(item.url)"
+        @click.stop
       >
         <img
           v-if="kind === 'bilibiliHot' && item.coverUrl"
@@ -198,7 +203,7 @@ const updatedText = computed(() => feed.value
             <span v-if="item.durationSeconds !== undefined">{{ formatDuration(item.durationSeconds) }}</span>
           </span>
         </span>
-      </button>
+      </a>
     </div>
   </div>
 </template>

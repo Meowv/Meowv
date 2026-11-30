@@ -144,8 +144,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="studio-window-frame animate-scaleIn pointer-events-auto fixed flex flex-col overflow-hidden border-0 border-white/10 bg-black/30 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:border"
-    :class="fullscreen ? 'rounded-none' : 'rounded-[1.5rem] md:rounded-[2rem]'"
+    class="studio-window-frame animate-scaleIn pointer-events-auto fixed flex flex-col overflow-hidden border-0 sm:border"
+    :class="fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]'"
     :style="style"
     data-window-frame
     :data-window-id="windowId"

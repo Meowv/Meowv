@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { WidgetSize, WidgetType } from '@/types/desktop'
-import { WIDGET_CATEGORIES, WIDGET_REGISTRY, type WidgetDefinition } from '../registry/widgetRegistry'
+import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize, type WidgetType } from '@/types/desktop'
+import { WIDGET_CATEGORIES, WIDGET_REGISTRY, createDefaultConfig, type WidgetDefinition } from '../registry/widgetRegistry'
 import StudioModal from '@/shared/components/StudioModal.vue'
+import WidgetRenderer from './WidgetRenderer.vue'
 
 /**
  * Widget gallery.
@@ -12,8 +13,9 @@ import StudioModal from '@/shared/components/StudioModal.vue'
  * widget appears here without touching this file.
  */
 
-defineProps<{
+const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
+  language: string
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +28,26 @@ const selected = ref<WidgetDefinition | null>(null)
 const selectedSize = ref<WidgetSize>('medium')
 
 const visible = computed(() => WIDGET_REGISTRY.filter((definition) => definition.category === activeCategory.value))
+const sizeFootprint = computed(() => WIDGET_SIZE_MAP[selectedSize.value] ?? WIDGET_SIZE_MAP.medium)
+const footprintCells = computed(() => Array.from({ length: sizeFootprint.value.cols * sizeFootprint.value.rows }, (_, index) => index))
+
+/** Read-only instance for the picker; never added to the layout. */
+const previewItem = computed<DesktopItem | null>(() => {
+  if (!selected.value) return null
+  return {
+    id: `preview-${selected.value.type}`,
+    type: 'widget',
+    title: '',
+    widgetType: selected.value.type,
+    widgetSize: selectedSize.value,
+    widgetConfig: createDefaultConfig(selected.value.type) as never,
+  }
+})
+const previewBox = computed(() => ({
+  width: `${sizeFootprint.value.cols * 120}px`,
+  height: `${sizeFootprint.value.rows * 120}px`,
+  transform: 'scale(0.35)',
+}))
 
 function choose(definition: WidgetDefinition): void {
   selected.value = definition
@@ -132,8 +154,37 @@ function confirm(): void {
               <div class="min-w-0">
                 <p class="truncate text-[14px] font-semibold text-white/90">{{ t(selected.labelKey) }}</p>
                 <p class="mt-0.5 text-[11px] text-white/40">
-                  {{ selected.sizes.map(size => t('widget.size.' + size)).join(' / ') }}
+                  {{ t('widget.size.' + selectedSize) }} · {{ sizeFootprint.cols }}×{{ sizeFootprint.rows }}
                 </p>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center gap-3">
+              <div
+                class="relative h-[140px] w-[180px] shrink-0 overflow-hidden rounded-xl border border-white/10 bg-black/30"
+                :aria-label="t('widget.gallery.preview')"
+                data-widget-preview
+              >
+                <div class="pointer-events-none absolute left-0 top-0 origin-top-left opacity-90" :style="previewBox">
+                  <WidgetRenderer
+                    v-if="previewItem"
+                    :item="previewItem"
+                    :language="language"
+                    :t="t"
+                  />
+                </div>
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] text-white/40">{{ t('widget.gallery.footprint') }}</p>
+                <div
+                  class="mt-2 grid gap-1"
+                  :style="{ gridTemplateColumns: `repeat(${sizeFootprint.cols}, minmax(0, 1fr))`, maxWidth: `${sizeFootprint.cols * 28}px` }"
+                >
+                  <span
+                    v-for="cell in footprintCells"
+                    :key="cell"
+                    class="h-5 rounded-md border border-[#72d565]/30 bg-[#72d565]/20"
+                  />
+                </div>
               </div>
             </div>
           </div>
