@@ -32,7 +32,7 @@ public sealed class StudioOptions
 
     public string EmailLink(string path, string token)
     {
-        var baseUrl = string.IsNullOrWhiteSpace(PublicBaseUrl) ? "http://localhost:4002" : PublicBaseUrl.Trim().TrimEnd('/');
+        var baseUrl = string.IsNullOrWhiteSpace(PublicBaseUrl) ? "https://studio.meowv.com" : PublicBaseUrl.Trim().TrimEnd('/');
         return $"{baseUrl}/{path}?token={Uri.EscapeDataString(token)}";
     }
 }

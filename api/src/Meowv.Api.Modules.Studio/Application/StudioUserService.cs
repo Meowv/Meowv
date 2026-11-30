@@ -218,11 +218,13 @@ public sealed class StudioUserService(
             await assets.DeleteAsync(relative, CancellationToken.None);
             throw;
         }
+
         if (updated is not { } avatar)
         {
             await assets.DeleteAsync(relative, CancellationToken.None);
             return StudioAccountResult<string>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
         }
+
         if (avatar.PreviousPath is not null) await assets.DeleteAsync(avatar.PreviousPath, CancellationToken.None);
         return StudioAccountResult<string>.Success($"/api/studio/user/avatar?v={avatar.Revision}");
     }
@@ -309,6 +311,7 @@ public sealed class StudioUserService(
                 var name = AllowedPreferenceKeys.TryGetValue(property.Name, out var known) ? known : property.Name;
                 result[name] = property.Value.Clone();
             }
+
             return result;
         }
         catch (JsonException)

@@ -51,15 +51,6 @@ public sealed partial class StudioUserAssetStore : IStudioUserAssetStore
         return Task.CompletedTask;
     }
 
-    private void TryDeleteFile(string absolutePath, string relativePath)
-    {
-        try { File.Delete(absolutePath); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            LogDeleteFailed(ex, relativePath);
-        }
-    }
-
     public string? Resolve(string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath)) return null;
@@ -67,6 +58,18 @@ public sealed partial class StudioUserAssetStore : IStudioUserAssetStore
         var combined = Path.GetFullPath(Path.Combine(_root, relativePath));
         var rootWithSeparator = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
         return combined.StartsWith(rootWithSeparator, StringComparison.Ordinal) ? combined : null;
+    }
+
+    private void TryDeleteFile(string absolutePath, string relativePath)
+    {
+        try
+        {
+            File.Delete(absolutePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogDeleteFailed(ex, relativePath);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not restrict permissions on {Path}")]

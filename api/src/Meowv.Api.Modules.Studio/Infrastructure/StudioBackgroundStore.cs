@@ -20,10 +20,10 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
                                    """;
 
     private const string ReadDeletionStateSql = """
-                                                 SELECT COALESCE(background.revision, '') AS revision FROM studio_users user
-                                                  LEFT JOIN studio_backgrounds background ON background.user_id=user.id
-                                                  WHERE user.id=$user;
-                                                 """;
+                                                SELECT COALESCE(background.revision, '') AS revision FROM studio_users user
+                                                 LEFT JOIN studio_backgrounds background ON background.user_id=user.id
+                                                 WHERE user.id=$user;
+                                                """;
 
     private const string DeleteSql = """
                                      DELETE FROM studio_backgrounds WHERE user_id=$user;

@@ -26,18 +26,16 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     public async Task<StudioWeatherResponse?> GetAutomaticAsync(IPAddress? address, string language, CancellationToken cancellationToken)
     {
         if (locations.Find(address) is { } location)
-        {
             try
             {
                 var reading = await GetAsync(location.City, location.CountryCode, language, cancellationToken);
                 if (reading is not null) return reading;
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested &&
-                                              (exception is HttpRequestException or IOException or JsonException or OperationCanceledException))
+                                              exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
             {
                 // An approximate location may fail geocoding or forecasting. Try the default city.
             }
-        }
 
         return await GetAsync("", "", language, cancellationToken);
     }
@@ -106,8 +104,8 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
             return null;
         if (results.ValueKind != JsonValueKind.Array) throw new JsonException("Invalid weather locations.");
         var first = results[0];
-        if (Number(first, "latitude") is not double latitude || latitude is < -90 or > 90 ||
-            Number(first, "longitude") is not double longitude || longitude is < -180 or > 180)
+        if (Number(first, "latitude") is not { } latitude || latitude is < -90 or > 90 ||
+            Number(first, "longitude") is not { } longitude || longitude is < -180 or > 180)
             throw new JsonException("Invalid weather location.");
 
         var nameField = Property(first, "name");
