@@ -196,6 +196,8 @@ function formatBytes(bytes: number): string {
       </div>
     </section>
 
+    <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
+
     <form v-if="!signedIn" class="admin-card admin-login" @submit.prevent="signIn">
       <h2 class="admin-section-title">管理员登录</h2>
       <label class="admin-field">
@@ -216,7 +218,6 @@ function formatBytes(bytes: number): string {
       </nav>
 
       <p v-if="notice" class="admin-notice">{{ notice }}</p>
-      <p v-if="error" class="admin-error">{{ error }}</p>
 
       <section v-if="tab === 'overview'" class="admin-grid">
         <div class="admin-stat"><span>用户</span><strong>{{ stats?.user_count ?? '—' }}</strong></div>

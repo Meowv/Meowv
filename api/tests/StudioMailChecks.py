@@ -44,7 +44,8 @@ class Inbox(socketserver.StreamRequestHandler):
             if command.startswith((b"EHLO ", b"HELO ", b"MAIL FROM:")):
                 self.reply(b"250 fixture.test")
             elif command.startswith(b"RCPT TO:"):
-                recipient_allowed = command == b"RCPT TO:<" + RECIPIENT.upper().encode() + b">"
+                recipients = getattr(self.server, "recipients", (RECIPIENT,))
+                recipient_allowed = any(command == b"RCPT TO:<" + address.upper().encode() + b">" for address in recipients)
                 self.reply(b"250 accepted" if recipient_allowed else b"550 fixture recipient only")
             elif command == b"DATA" and recipient_allowed:
                 lines = []
@@ -69,9 +70,9 @@ class Links(HTMLParser):
             self.urls.extend(value for key, value in attrs if key == "href" and value)
 
 
-def mail_token(inbox, route):
+def mail_token(inbox, route, recipient=RECIPIENT):
     message = BytesParser(policy=policy.default).parsebytes(inbox.get(timeout=20))
-    assert message["To"].addresses[0].addr_spec == RECIPIENT
+    assert message["To"].addresses[0].addr_spec == recipient
     parser = Links()
     parser.feed(message.get_body(preferencelist=("html",)).get_content())
     assert len(parser.urls) == 1, "expected one recovery link"
@@ -85,8 +86,10 @@ def mail_token(inbox, route):
 def api_client(origin):
     opener = build_opener(ProxyHandler({}))
 
-    def request(method, path, expected, *, payload=None, token=None):
-        headers = {"Content-Type": "application/json"} if payload is not None else {}
+    def request(method, path, expected, *, payload=None, token=None, extra_headers=None):
+        headers = dict(extra_headers or {})
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
         if token:
             headers["Authorization"] = "Bearer " + token
         data = json.dumps(payload).encode() if payload is not None else None
