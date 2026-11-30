@@ -38,6 +38,11 @@ const t = (key: string, params?: Record<string, string | number>) => settings.t(
 
 const TABS = ['wallpaper', 'general', 'about'] as const
 type Tab = (typeof TABS)[number]
+const TAB_META: Record<Tab, { icon: string; label: string }> = {
+  wallpaper: { icon: '🖼️', label: 'settings.tab.wallpaper' },
+  general: { icon: '⚙️', label: 'settings.tab.general' },
+  about: { icon: 'ℹ️', label: 'settings.tab.about' },
+}
 const tab = ref<Tab>('wallpaper')
 
 // --- wallpaper ------------------------------------------------------------
@@ -326,27 +331,28 @@ function resetDesktop(): void {
 </script>
 
 <template>
-  <div class="flex h-full w-full">
+  <div class="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-white/[0.02] to-transparent md:flex-row">
     <!-- Sidebar -->
-    <nav class="flex w-[168px] shrink-0 flex-col gap-1 border-r border-white/10 px-3 py-4">
+    <nav class="no-scrollbar flex w-full shrink-0 flex-row gap-2 overflow-x-auto border-b border-white/10 bg-black/20 px-3 py-2 md:w-[224px] md:flex-col md:border-b-0 md:border-r md:p-6">
       <button
         v-for="entry in TABS"
         :key="entry"
         type="button"
-        class="rounded-lg px-3 py-2 text-left text-[12.5px] transition-colors"
-        :class="tab === entry ? 'bg-[#72d565]/20 text-[#72d565]' : 'text-white/60 hover:bg-white/[0.08]'"
+        class="flex shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-left text-[13px] font-semibold tracking-wide whitespace-nowrap transition-all md:w-full md:rounded-2xl md:py-3.5"
+        :class="tab === entry ? 'bg-white/20 text-white shadow-md' : 'text-white/50 hover:bg-white/5 hover:text-white/80'"
         @click="tab = entry"
       >
-        {{ t(`settings.tab.${entry}`) }}
+        <span class="flex h-5 w-5 shrink-0 items-center justify-center">{{ TAB_META[entry].icon }}</span>
+        <span>{{ t(TAB_META[entry].label) }}</span>
       </button>
     </nav>
 
-    <div class="min-w-0 flex-1 overflow-y-auto px-6 py-5 window-content">
+    <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 window-content sm:p-6 md:p-8">
       <!-- Wallpaper -->
       <section v-if="tab === 'wallpaper'" class="space-y-4">
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.current') }}</h3>
-          <div class="h-24 overflow-hidden rounded-xl border border-white/10 bg-cover bg-center" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
+          <h3 class="studio-section-label">{{ t('settings.wallpaper.current') }}</h3>
+          <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-cover bg-center shadow-lg transition-colors hover:border-white/30" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
           <p v-if="wallpaperUnavailable" role="alert" class="mt-1 text-[11px] text-red-400">
             {{ t(cloudWallpaper ? 'settings.wallpaper.cloud.unavailable' : 'settings.wallpaper.localUnavailable') }}
             <button type="button" class="underline" @click="retryCurrentWallpaper">{{ t('common.retry') }}</button>
@@ -370,14 +376,14 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.builtin') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.wallpaper.builtin') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="url in DEFAULTS.builtinWallpapers"
               :key="url"
               type="button"
-              class="h-16 w-24 overflow-hidden rounded-lg border bg-cover bg-center transition-transform hover:scale-105"
-              :class="settings.backgroundImage === url ? 'border-[#72d565]' : 'border-white/10'"
+              class="h-16 w-24 overflow-hidden rounded-xl border-2 bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
+              :class="settings.backgroundImage === url ? 'border-[#72d565] ring-2 ring-[#72d565]/30' : 'border-white/10 hover:border-white/40'"
               :style="{ backgroundImage: `url(${url})` }"
               :aria-label="url"
               :disabled="savingWallpaper"
@@ -387,7 +393,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.local') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.wallpaper.local') }}</h3>
           <input
             type="file"
             accept="image/*"
@@ -402,15 +408,15 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.wallpaper.url') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.wallpaper.url') }}</h3>
           <div class="flex gap-2">
             <input
               v-model="customUrl"
               type="text"
-              class="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white placeholder:text-white/30 focus:border-white/40 focus:outline-none"
+              class="studio-input min-w-0 flex-1"
               placeholder="https://example.com/wallpaper.jpg"
             />
-            <button type="button" :disabled="savingWallpaper" class="rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-[12px] text-white hover:bg-white/20" @click="applyCustomUrl">
+            <button type="button" :disabled="savingWallpaper" class="studio-secondary-button" @click="applyCustomUrl">
               {{ t('common.confirm') }}
             </button>
           </div>
@@ -430,7 +436,7 @@ function resetDesktop(): void {
       <!-- General -->
       <section v-else-if="tab === 'general'" class="space-y-5">
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('common.language') }}</h3>
+          <h3 class="studio-section-label">{{ t('common.language') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="locale in ['zh', 'en'] as const"
@@ -446,9 +452,9 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.general.lockIdle') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.general.lockIdle') }}</h3>
           <select
-            class="w-full max-w-[240px] rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-[12px] text-white focus:border-white/40 focus:outline-none"
+            class="studio-input max-w-[280px]"
             :value="settings.lockIdleTimeout"
             @change="setLock(Number(($event.target as HTMLSelectElement).value))"
           >
@@ -459,7 +465,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.general.linkOpenMode') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.general.linkOpenMode') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="mode in ['new-tab', 'same-tab'] as const"
@@ -475,16 +481,16 @@ function resetDesktop(): void {
         </div>
 
         <div class="border-t border-white/10 pt-4">
-          <h3 class="mb-2 text-[12px] uppercase tracking-[0.08em] text-white/40">{{ t('settings.backup.title') }}</h3>
+          <h3 class="studio-section-label">{{ t('settings.backup.title') }}</h3>
           <div class="flex flex-wrap gap-2">
-            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="exportLayout()">
+            <button type="button" class="studio-primary-button" @click="exportLayout()">
               {{ t('settings.backup.export') }}
             </button>
             <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFile" />
-            <button type="button" class="rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-[12px] text-white hover:bg-white/20" @click="importInput?.click()">
+            <button type="button" class="studio-secondary-button" @click="importInput?.click()">
               {{ t('settings.backup.import') }}
             </button>
-            <button type="button" class="rounded-xl border border-red-400/30 px-3 py-1.5 text-[12px] text-red-400 hover:bg-red-500/[0.12]" @click="resetDesktop">
+            <button type="button" class="studio-danger-button" @click="resetDesktop">
               {{ t('settings.backup.reset') }}
             </button>
           </div>

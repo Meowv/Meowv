@@ -33,9 +33,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const draggingId = ref<string | null>(null)
   const targetId = ref<string | null>(null)
   const mergeTargetId = ref<string | null>(null)
-  const pointer = ref({ x: 0, y: 0 })
-  const grabOffset = ref({ x: 0, y: 0 })
   const grabSize = ref({ width: 0, height: 0 })
+  const settling = ref(false)
   const collision = new CollisionEngine()
   const flip = new FlipManager()
 
@@ -43,22 +42,29 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let suppressClick = false
   let releaseTimer: ReturnType<typeof setTimeout> | undefined
   let targetArea: Element | null = null
+  let grabOffset = { x: 0, y: 0 }
+  let latestPreviewPoint = { x: 0, y: 0 }
+  let previewElement: HTMLElement | null = null
+  let previewFrame: number | null = null
+  let dropAnimation: Animation | null = null
+  let settlementTimer: ReturnType<typeof setTimeout> | undefined
+  let settlementId: string | null = null
+  let immediateTargetId: string | null = null
+  let commitTargetOverride: string | null | undefined
+  let previewTargetId: string | null = null
   const originalRects = new Map<string, Rect>()
 
   const engine = new DragEngine({
     onPhaseChange: (next) => {
       phase.value = next
       if (next === 'idle') {
-        draggingId.value = null
         targetId.value = null
         mergeTargetId.value = null
+        if (settlementId === null) draggingId.value = null
       }
     },
     onStart: (subject) => {
-      originalRects.clear()
-      options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-        if (element.dataset.itemId) originalRects.set(element.dataset.itemId, toFlipRect(element.getBoundingClientRect()))
-      })
+      captureItemRects()
       draggingId.value = subject.id
       snapshotForFlip(subject.id)
     },
@@ -68,7 +74,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       const subject = engine.activeSubject
       if (!subject) return
       suppressClick = true
-      options.onCommit(subject, resolveTarget(id, engine.mergeTarget))
+      options.onCommit(subject, resolveTarget(commitTargetOverride === undefined ? id : commitTargetOverride, engine.mergeTarget))
     },
     onCancel: () => flip.clear(),
   })
@@ -76,11 +82,19 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const draggingItem = computed(() => draggingId.value ? options.lookupItem(draggingId.value) : null)
   const isDragging = computed(() => phase.value === 'dragging' || phase.value === 'targeting')
   const previewStyle = computed(() => ({
-    left: `${pointer.value.x - grabOffset.value.x}px`,
-    top: `${pointer.value.y - grabOffset.value.y}px`,
+    left: '0px',
+    top: '0px',
     width: `${grabSize.value.width}px`,
     height: `${grabSize.value.height}px`,
   }))
+
+  /** Freeze slot identities for the gesture; FLIP moves the visuals, not the drop semantics. */
+  function captureItemRects(): void {
+    originalRects.clear()
+    options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+      if (element.dataset.itemId) originalRects.set(element.dataset.itemId, toFlipRect(element.getBoundingClientRect()))
+    })
+  }
 
   function snapshotForFlip(excludeId: string): void {
     const entries: Array<[string, Rect]> = []
@@ -105,18 +119,56 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     return { kind: 'reorder', targetId: id }
   }
 
+  function applyPreviewPosition(x: number, y: number): void {
+    if (!previewElement) return
+    previewElement.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`
+  }
+
+  function schedulePreviewPosition(x: number, y: number): void {
+    latestPreviewPoint = { x: x - grabOffset.x, y: y - grabOffset.y }
+    if (!previewElement || previewFrame !== null) return
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = null
+      applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+    })
+  }
+
+  /**
+   * The preview renders only after activation. Position updates stay imperative after this first
+   * paint: making every pointermove reactive re-renders the whole desktop and the overlay lags.
+   */
+  function bindPreviewElement(element: unknown): void {
+    previewElement = element instanceof HTMLElement ? element : null
+    if (!previewElement) return
+    const activeAnimation = dropAnimation
+    dropAnimation = null
+    activeAnimation?.cancel()
+    previewElement.style.transition = 'none'
+    previewElement.style.opacity = '1'
+    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+  }
+
+  function emitPreview(subject: DragSubject, targetId: string | null): void {
+    if (targetId === previewTargetId) return
+    previewTargetId = targetId
+    options.onPreview(subject, targetId)
+  }
+
   function setZone(id: string | null): void {
     collision.reset()
     targetArea = null
+    immediateTargetId = id
     engine.setCandidate(id, null, false)
-    if (engine.activeSubject) options.onPreview(engine.activeSubject, null)
+    if (engine.activeSubject) {
+      emitPreview(engine.activeSubject, null)
+    }
   }
 
   function updateTarget(event: PointerEvent): void {
     const subject = engine.activeSubject
     const root = options.root.value
     if (!subject || !root) return
-    pointer.value = { x: event.clientX, y: event.clientY }
+    schedulePreviewPosition(event.clientX, event.clientY)
 
     const hit = document.elementFromPoint(event.clientX, event.clientY)
     const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
@@ -147,8 +199,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       ? PAGE_DROP_PREFIX + page.dataset.pageDrop
       : null
     const rect: Rect = {
-      left: event.clientX - grabOffset.value.x,
-      top: event.clientY - grabOffset.value.y,
+      left: event.clientX - grabOffset.x,
+      top: event.clientY - grabOffset.y,
       width: grabSize.value.width,
       height: grabSize.value.height,
     }
@@ -166,6 +218,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       lookupType: options.lookupType,
       now: performance.now(),
     })[0]
+    immediateTargetId = top?.id ?? fallback
     const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
     const canMerge = !folder && !dock && covers >= FOLDER_OVERLAP_THRESHOLD
       && subject.type !== 'widget' && subject.type !== 'folder' && subject.container === 'page'
@@ -175,20 +228,31 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       top ? options.lookupType(top.id) : null,
       Boolean(canMerge),
     )
-    options.onPreview(subject, canMerge || !page || folder || dock ? null : top?.id ?? null)
+    emitPreview(
+      subject,
+      canMerge || !page || folder || dock ? null : top?.id ?? null,
+    )
   }
 
   function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
     if (event.button !== 0 || !event.isPrimary || pointerId !== null) return
+    finishSettlement()
+    // A fresh pointer-down must measure layout, not the tail of a previous FLIP animation.
+    flip.cancelRunning()
     pointerId = event.pointerId
     suppressClick = false
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)
 
     const element = (event.target as Element | null)?.closest('[data-item-id]')
     const rect = element?.getBoundingClientRect()
-    pointer.value = { x: event.clientX, y: event.clientY }
     grabSize.value = { width: rect?.width ?? 60, height: rect?.height ?? 60 }
-    grabOffset.value = rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 30, y: 30 }
+    grabOffset = rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 30, y: 30 }
+    latestPreviewPoint = rect
+      ? { x: rect.left, y: rect.top }
+      : { x: event.clientX - grabOffset.x, y: event.clientY - grabOffset.y }
+    immediateTargetId = null
+    commitTargetOverride = undefined
+    previewTargetId = null
     collision.reset()
     targetArea = null
     engine.begin(
@@ -223,9 +287,17 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function handleUp(event: PointerEvent): void {
     if (event.pointerId !== pointerId) return
     if (engine.isDragging) updateTarget(event)
+    const subject = engine.activeSubject
+    const dropTargetId = immediateTargetId
+    const settleRect = settleRectFor(subject?.id ?? '', dropTargetId)
+    settlementId = subject?.id ?? null
     try {
+      commitTargetOverride = dropTargetId
       engine.end()
+      beginSettlement(settleRect)
     } finally {
+      commitTargetOverride = undefined
+      previewTargetId = null
       options.onFinish()
       endPointer()
     }
@@ -234,6 +306,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function cancel(reason: DragCancelReason): void {
     suppressClick ||= engine.isDragging
     engine.cancel(reason)
+    previewTargetId = null
     options.onFinish()
   }
 
@@ -258,6 +331,73 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     flip.play((id) => options.root.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`) ?? null)
   }
 
+  function settleRectFor(subjectId: string, acceptedId: string | null): DOMRect | null {
+    const root = options.root.value
+    if (!root) return null
+    if (acceptedId && !acceptedId.startsWith(PAGE_DROP_PREFIX) && acceptedId !== DOCK_DROP_ID) {
+      const target = root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(acceptedId)}"]`)
+      if (target) return target.getBoundingClientRect()
+    }
+    return root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(subjectId)}"]`)?.getBoundingClientRect() ?? null
+  }
+
+  function beginSettlement(rect: DOMRect | null): void {
+    if (settlementId === null) return
+    if (!previewElement || !rect) {
+      finishSettlement()
+      return
+    }
+
+    if (previewFrame !== null) {
+      cancelAnimationFrame(previewFrame)
+      previewFrame = null
+    }
+    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+    settling.value = true
+    const from = previewElement.style.transform
+    const to = `translate3d(${Math.round(rect.left)}px, ${Math.round(rect.top)}px, 0)`
+
+    if (typeof previewElement.animate !== 'function') {
+      previewElement.style.transition = 'transform 180ms cubic-bezier(0.18, 0.67, 0.6, 1), opacity 180ms ease-out'
+      previewElement.style.transform = to
+      previewElement.style.opacity = '0'
+      settlementTimer = setTimeout(finishSettlement, 180)
+      return
+    }
+
+    dropAnimation = previewElement.animate(
+      [
+        { transform: from, opacity: 1 },
+        { transform: to, opacity: 0 },
+      ],
+      {
+        duration: 220,
+        easing: 'cubic-bezier(0.18, 0.67, 0.6, 1)',
+        fill: 'forwards',
+      },
+    )
+    dropAnimation.addEventListener('finish', finishSettlement, { once: true })
+    dropAnimation.addEventListener('cancel', finishSettlement, { once: true })
+  }
+
+  function finishSettlement(): void {
+    const activeAnimation = dropAnimation
+    dropAnimation = null
+    activeAnimation?.cancel()
+    if (settlementTimer !== undefined) {
+      clearTimeout(settlementTimer)
+      settlementTimer = undefined
+    }
+    settlementId = null
+    settling.value = false
+    draggingId.value = null
+    if (previewElement) {
+      previewElement.style.opacity = '0'
+      previewElement.style.removeProperty('transform')
+      previewElement.style.removeProperty('transition')
+    }
+  }
+
   function consumeClickSuppression(): boolean {
     if (!suppressClick) return false
     suppressClick = false
@@ -267,9 +407,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   onBeforeUnmount(() => {
     cancel('unmount')
     endPointer()
+    if (previewFrame !== null) cancelAnimationFrame(previewFrame)
+    finishSettlement()
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)
     flip.clear()
   })
 
-  return { isDragging, draggingId, draggingItem, targetId, mergeTargetId, previewStyle, onPointerDown, snapshotForFlip, playFlip, consumeClickSuppression }
+  return {
+    isDragging,
+    draggingId,
+    draggingItem,
+    targetId,
+    mergeTargetId,
+    previewStyle,
+    settling,
+    bindPreviewElement,
+    onPointerDown,
+    snapshotForFlip,
+    playFlip,
+    consumeClickSuppression,
+  }
 }

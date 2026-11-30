@@ -41,7 +41,6 @@ import type {
  */
 
 const props = defineProps<{ t: ExploreTranslate }>()
-const emit = defineEmits<{ close: [] }>()
 const t = props.t
 
 const desktop = useDesktopStore()
@@ -410,7 +409,7 @@ onBeforeUnmount(() => {
     <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
       <div class="absolute inset-0 bg-black/50" />
       <aside
-        class="absolute inset-y-0 left-0 flex w-[280px] flex-col border-r border-white/10 bg-[#1c1c1e]/95 backdrop-blur-xl"
+        class="absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r border-white/10 bg-[#1c1c1e]/95 backdrop-blur-xl"
         @click.stop
       >
         <div class="flex items-center justify-between px-4 pb-1 pt-4">
@@ -508,9 +507,6 @@ onBeforeUnmount(() => {
             class="w-full rounded-xl border border-white/10 bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
           />
         </div>
-        <button type="button" class="shrink-0 text-white/40 hover:text-white" :aria-label="t('common.close')" @click="emit('close')">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </button>
       </div>
 
       <!-- Mobile horizontal category tabs -->
@@ -586,13 +582,13 @@ onBeforeUnmount(() => {
               v-for="site in visibleSites"
               :key="site.id"
               :data-explore-site="site.id"
-              class="group flex cursor-pointer items-center rounded-xl border border-transparent px-3 py-2 transition-all hover:border-white/5 hover:bg-white/[0.08] active:scale-[0.99] md:px-4 md:py-2.5"
+              class="studio-list-row group flex cursor-pointer items-center px-3 py-2 active:scale-[0.99] md:px-4 md:py-2.5"
               @click="openSite(site)"
             >
               <div class="flex min-w-0 flex-1 items-center gap-3">
                 <ExploreSiteIcon :site="site" :favicon-base-url="faviconBaseUrl" />
                 <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-[13px] font-semibold text-white/90">{{ site.title }}</span>
+                  <span class="truncate text-[13px] font-semibold text-white/90 transition-colors group-hover:text-white">{{ site.title }}</span>
                   <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
                   <span class="mt-0.5 truncate text-[11px] text-white/30">{{ site.url }}</span>
                   <span v-if="categoryOf(site)" class="mt-0.5 truncate text-[11px] text-white/35">
@@ -601,7 +597,7 @@ onBeforeUnmount(() => {
                 </span>
               </div>
 
-              <div class="ml-2 flex shrink-0 items-center gap-1.5">
+              <div class="ml-2 flex shrink-0 items-center gap-1.5 opacity-100 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                 <button
                   type="button"
                   class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 hover:bg-white/20 hover:text-white"
@@ -649,7 +645,7 @@ onBeforeUnmount(() => {
     <!-- Page picker -->
     <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
       <div
-        class="absolute w-[180px] rounded-xl border border-white/15 bg-[#1c1c1e]/95 p-1.5 shadow-2xl backdrop-blur-xl"
+        class="context-menu-glass absolute w-[180px] animate-scaleIn rounded-xl p-1.5"
         :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
         @click.stop
       >

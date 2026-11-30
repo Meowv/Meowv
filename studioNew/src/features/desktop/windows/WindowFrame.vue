@@ -47,7 +47,7 @@ let drag: { pointerId: number; startX: number; startY: number; origin: WindowRec
 let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
 
 function beginDrag(event: PointerEvent): void {
-  if (props.fullscreen || props.resizable === false || drag || resize) return
+  if (props.fullscreen || props.viewport.width < 640 || drag || resize) return
   if (event.button !== 0 || !event.isPrimary) return
   // Clicks on the traffic lights must not start a drag.
   if ((event.target as HTMLElement).closest('[data-no-drag]')) return
@@ -144,45 +144,73 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="pointer-events-auto fixed flex flex-col overflow-hidden border border-white/10 bg-black/30 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+    class="studio-window-frame animate-scaleIn pointer-events-auto fixed flex flex-col overflow-hidden border-0 border-white/10 bg-black/30 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:border"
     :class="fullscreen ? 'rounded-none' : 'rounded-[1.5rem] md:rounded-[2rem]'"
     :style="style"
     data-window-frame
     :data-window-id="windowId"
     tabindex="-1"
     role="dialog"
-    aria-modal="false"
+    aria-modal="true"
     :aria-label="title"
     @pointerdown="emit('focus')"
   >
     <!-- Header: drag handle + traffic lights -->
     <div
-      class="flex h-12 shrink-0 touch-none select-none items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+      class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
       data-window-header
       :class="fullscreen ? '' : 'cursor-default'"
       @pointerdown="beginDrag"
     >
-      <div class="flex items-center gap-2.5" data-no-drag>
+      <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
-          class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
           :aria-label="closeLabel"
           data-window-close
           @click.stop="emit('close')"
-        />
-        <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
+        >
+          <svg class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+        <span class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true">
+          <svg class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <path d="M5 12h14" />
+          </svg>
+        </span>
         <button
           v-if="resizable !== false"
           type="button"
-          class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
           :aria-label="fullscreenLabel"
           data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"
-        />
+        >
+          <svg class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+          </svg>
+        </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
       </div>
 
-      <span class="pointer-events-none ml-4 flex-1 truncate text-[13px] font-medium text-white/70">{{ title }}</span>
+      <span class="pointer-events-none col-start-2 truncate px-3 text-center text-[13px] font-semibold text-white/70">
+        {{ title }}
+      </span>
+
+      <div class="col-start-3 flex justify-end" data-no-drag>
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white md:hidden"
+          :aria-label="closeLabel"
+          data-window-mobile-close
+          @click.stop="emit('close')"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
     </div>
 
     <div class="min-h-0 flex-1 overflow-hidden">

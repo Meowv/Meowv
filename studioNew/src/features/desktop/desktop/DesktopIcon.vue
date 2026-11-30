@@ -60,13 +60,14 @@ const tileStyle = computed(() => {
 
 const tileClasses = computed(() => [
   props.isDock && props.iconSize ? '' : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[18px]',
-  'relative flex items-center justify-center overflow-hidden transition-[transform,box-shadow,background-color] duration-200 isolate',
+  'relative flex items-center justify-center overflow-hidden transition-[transform,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
   // Items with artwork stay transparent; items without it get the glass card so the label is legible.
   showImage.value || icon.value.kind === 'glyph'
     ? ''
     : 'bg-white/[0.08] border border-white/15 shadow-lg',
   isFolder.value ? 'backdrop-blur-2xl border border-white/[0.15]' : '',
   props.isDropTarget ? 'scale-125 bg-white/30 border-white/50 shadow-[0_0_30px_rgba(255,255,255,0.3)]' : '',
+  props.isDropTarget || props.isDragging ? '' : 'group-hover:scale-110 group-active:scale-95',
   props.isDragging ? 'opacity-30' : '',
 ].filter(Boolean))
 
@@ -87,6 +88,7 @@ function onContextMenu(event: MouseEvent): void {
     class="group flex w-[80px] cursor-pointer touch-none flex-col items-center border-0 bg-transparent p-0 text-center focus:outline-none"
     :data-item-id="item.id"
     :data-dragging="isDragging ? 'true' : undefined"
+    :aria-grabbed="isDragging"
     :aria-label="label"
     :title="label"
     @click="activate"

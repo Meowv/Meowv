@@ -294,34 +294,54 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   const inDock = state.inDock === true
   const entries: MenuEntry[] = []
 
-  entries.push({ id: 'edit', label: t('desktop.editItem') })
-
-  if (!inDock) {
+  if (item.type !== 'app') {
     entries.push({
-      id: 'to-dock',
-      label: t('desktop.moveToDock'),
-      divider: true,
-      disabled: store.isDockFull,
-      ...(store.isDockFull ? { hint: `${DESKTOP_LIMITS.maxDockItems}/${DESKTOP_LIMITS.maxDockItems}` } : {}),
+      id: 'edit',
+      label: t('desktop.editItem'),
+      icon: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
     })
-  } else {
-    entries.push({ id: 'from-dock', label: t('desktop.removeFromDock'), divider: true })
   }
 
   // "Move to page" is only meaningful with more than one page.
-  if (store.layout.pages.length > 1 && item.type !== 'app') {
-    entries.push({ id: 'to-page', label: t('desktop.moveToPage'), groupLabel: t('desktop.moveToPage') })
-    store.layout.pages.forEach((_page, index) => {
-      entries.push({ id: `page:${index}`, label: t('desktop.moveToPageNumber', { page: index + 1 }), disabled: inDock && index === store.currentPage })
+  if (store.totalPages > 1 && item.type !== 'app') {
+    const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
+    store.visiblePages.forEach((_page, index) => {
+      entries.push({
+        id: `page:${index}`,
+        label: t('desktop.moveToPageNumber', { page: index + 1 }),
+        divider: index === 0,
+        groupLabel: index === 0 ? t('desktop.moveToPage') : undefined,
+        disabled: index === (inDock ? store.currentPage : itemPageIndex),
+        icon: ['M3 4h18v16H3z', 'M8 4v16'],
+      })
     })
   }
 
-  entries.push({
-    id: 'delete',
-    label: item.type === 'folder' ? t('desktop.deleteFolder') : t('desktop.deleteItem'),
-    danger: true,
-    divider: true,
-  })
+  if (item.type !== 'widget') {
+    entries.push(inDock
+      ? {
+          id: 'from-dock',
+          label: t('desktop.removeFromDock'),
+          icon: ['M12 19V5', 'm5 12 7-7 7 7'],
+        }
+      : {
+          id: 'to-dock',
+          label: t('desktop.moveToDock'),
+          disabled: store.isDockFull,
+          icon: ['M12 5v14', 'm19 12-7 7-7-7'],
+          ...(store.isDockFull ? { hint: `${DESKTOP_LIMITS.maxDockItems}/${DESKTOP_LIMITS.maxDockItems}` } : {}),
+        })
+  }
+
+  if (item.type !== 'app') {
+    entries.push({
+      id: 'delete',
+      label: item.type === 'folder' ? t('desktop.deleteFolder') : t('desktop.deleteItem'),
+      danger: true,
+      divider: true,
+      icon: ['M3 6h18', 'M19 6v14H5V6', 'M8 6V3h8v3'],
+    })
+  }
 
   return entries
 })
@@ -330,27 +350,35 @@ const blankMenu = ref<{ x: number; y: number; pageIndex: number } | null>(null)
 
 const BLANK_MENU = computed<MenuEntry[]>(() => {
   const entries: MenuEntry[] = [
-    { id: 'add-link', label: t('desktop.addLink') },
-    { id: 'add-folder', label: t('desktop.addFolder') },
-    { id: 'add-widget', label: t('desktop.addWidget') },
+    { id: 'add-link', label: t('desktop.addLink'), icon: ['M12 5v14', 'M5 12h14'] },
+    { id: 'add-folder', label: t('desktop.addFolder'), icon: ['M3 6h7l2 3h9v11H3z'] },
+    { id: 'add-widget', label: t('desktop.addWidget'), icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'] },
+    { id: 'explore', label: t('explore.title'), divider: true, icon: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M2 12h20', 'M12 2c3 3 3 17 0 20'] },
+    { id: 'settings', label: t('desktop.wallpaperSettings'), icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'] },
   ]
 
   if (store.canRollback) {
-    entries.push({ id: 'undo', label: t('desktop.undo'), divider: true })
+    entries.push({ id: 'undo', label: t('desktop.undo'), divider: true, icon: ['M9 7 4 12l5 5', 'M4 12h9a7 7 0 1 1-2 5'] })
   }
 
   return entries
 })
 
 function onItemContext(payload: { item: DesktopItem; x: number; y: number }, inDock = false): void {
-  if (drag.isDragging.value) return
+  if (drag.isDragging.value || dialog.value || galleryOpen.value || windows.visible.length > 0) return
   blankMenu.value = null
   context.value = { ...payload, inDock }
 }
 
 function onBlankContext(event: MouseEvent, pageIndex: number): void {
   // Only the blank page surface opens this menu; a right-click on a tile is handled by the tile.
-  if (drag.isDragging.value || (event.target as HTMLElement).closest('[data-item-id]')) return
+  if (
+    drag.isDragging.value ||
+    dialog.value ||
+    galleryOpen.value ||
+    windows.visible.length > 0 ||
+    (event.target as HTMLElement).closest('[data-item-id]')
+  ) return
   context.value = null
   blankMenu.value = { x: event.clientX, y: event.clientY, pageIndex }
 }
@@ -392,7 +420,6 @@ function handleItemMenu(id: string): void {
     store.moveFromDock(item.id, store.currentPage)
     return
   }
-  if (id === 'to-page') return
   if (id.startsWith('page:')) {
     const pageIndex = Number.parseInt(id.slice(5), 10)
     if (Number.isFinite(pageIndex)) store.moveToPage(item.id, pageIndex)
@@ -426,6 +453,10 @@ function handleBlankMenu(id: string): void {
   }
   if (id === 'undo') {
     store.rollback()
+    return
+  }
+  if (id === 'explore' || id === 'settings') {
+    windowHost.value?.openFeatureWindow(id)
   }
 }
 
@@ -871,6 +902,7 @@ watch(openedFolder, (folder) => {
       :key="`blank-${blankMenu.x}-${blankMenu.y}`"
       :x="blankMenu.x"
       :y="blankMenu.y"
+      :min-width="200"
       :entries="BLANK_MENU"
       @select="handleBlankMenu"
       @close="blankMenu = null"
@@ -925,12 +957,25 @@ watch(openedFolder, (folder) => {
     <!-- Drag preview: follows the pointer, never binds to layout state. -->
     <div
       v-if="drag.draggingItem.value"
-      class="pointer-events-none fixed z-[400] opacity-90"
+      :ref="drag.bindPreviewElement"
+      class="pointer-events-none fixed z-[400] will-change-transform"
       :style="drag.previewStyle.value"
+      data-drag-preview
       aria-hidden="true"
     >
-      <DesktopWidgetTile v-if="drag.draggingItem.value.type === 'widget'" :item="drag.draggingItem.value" />
-      <DesktopIcon v-else :item="drag.draggingItem.value" class="!w-full" />
+      <div
+        class="h-full w-full origin-center drop-shadow-[0_18px_36px_rgba(0,0,0,0.48)] transition-transform duration-150 ease-out"
+        :class="drag.settling.value
+          ? 'scale-[0.98]'
+          : drag.draggingItem.value.type === 'widget' ? 'scale-[1.02]' : 'scale-[1.08]'"
+      >
+        <DesktopWidgetTile
+          v-if="drag.draggingItem.value.type === 'widget'"
+          :item="drag.draggingItem.value"
+          class="!h-full !w-full"
+        />
+        <DesktopIcon v-else :item="drag.draggingItem.value" class="!w-full" />
+      </div>
     </div>
 
     <!-- Toast -->

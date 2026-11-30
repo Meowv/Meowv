@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import { checkLinkUrl } from '../utils/urlPolicy'
+import StudioModal from '@/shared/components/StudioModal.vue'
 
 /**
  * Add / edit dialog for links and folders.
@@ -74,25 +75,21 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[300] flex items-center justify-center p-4">
-    <div class="absolute inset-0 animate-fadeIn bg-black/20 backdrop-blur-[2px]" @click="emit('cancel')" />
-
-    <div
-      class="animate-scaleIn relative w-full max-w-[384px] rounded-[1.5rem] border border-white/10 bg-black/30 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="heading"
-      @keydown.esc="emit('cancel')"
-    >
-      <h2 class="mb-5 text-[15px] font-semibold text-white">{{ heading }}</h2>
-
-      <label class="mb-1 block text-[12px] text-white/50" for="item-title">{{ t('desktop.itemTitle') }}</label>
+  <StudioModal
+    :title="heading"
+    :close-label="t('common.close')"
+    :max-width="560"
+    max-height="calc(100vh - 2rem)"
+    @close="emit('cancel')"
+  >
+    <div class="h-full overflow-y-auto p-6 window-content sm:p-8">
+      <label class="studio-section-label" for="item-title">{{ t('desktop.itemTitle') }}</label>
       <input
         id="item-title"
         ref="titleInput"
         v-model="title"
         type="text"
-        class="mb-1 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] text-white shadow-inner transition-colors placeholder:text-white/40 hover:border-white/30 focus:border-white/50 focus:outline-none"
+        class="studio-input mb-1"
         autocomplete="off"
         @keydown.enter.prevent="submit"
       />
@@ -100,12 +97,12 @@ onMounted(() => {
       <div v-else class="mb-3" />
 
       <template v-if="!isFolder">
-        <label class="mb-1 block text-[12px] text-white/50" for="item-url">{{ t('desktop.itemUrl') }}</label>
+        <label class="studio-section-label" for="item-url">{{ t('desktop.itemUrl') }}</label>
         <input
           id="item-url"
           v-model="url"
           type="text"
-          class="mb-1 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-[15px] text-white shadow-inner transition-colors placeholder:text-white/40 hover:border-white/30 focus:border-white/50 focus:outline-none"
+          class="studio-input mb-1"
           :placeholder="`https://example.com`"
           autocomplete="off"
           spellcheck="false"
@@ -115,22 +112,22 @@ onMounted(() => {
         <p v-else class="mb-3 text-[11px] text-white/30">{{ t('desktop.itemUrlHint') }}</p>
       </template>
 
-      <div class="mt-2 flex gap-2">
+      <div class="mt-6 flex gap-3">
         <button
           type="button"
-          class="flex-1 rounded-xl border border-white/20 bg-white/10 py-3 text-[13px] font-bold text-white shadow-lg transition-colors hover:bg-white/20"
+          class="studio-primary-button flex-1"
           @click="submit"
         >
           {{ mode === 'edit' ? t('desktop.save') : t('desktop.add') }}
         </button>
         <button
           type="button"
-          class="rounded-xl border border-white/10 px-4 py-3 text-[13px] text-white/60 transition-colors hover:bg-white/[0.08]"
+          class="studio-secondary-button min-w-24"
           @click="emit('cancel')"
         >
           {{ t('common.cancel') }}
         </button>
       </div>
     </div>
-  </div>
+  </StudioModal>
 </template>

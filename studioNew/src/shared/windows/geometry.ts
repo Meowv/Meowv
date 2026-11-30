@@ -93,6 +93,19 @@ export const SETTINGS_WINDOW_SPEC = {
   heightRatio: 0.68,
 } as const
 
+export const EXPLORE_WINDOW_SPEC = {
+  maxWidth: 900,
+  widthInset: 96,
+  heightRatio: 0.8,
+} as const
+
+export const IT_TOOLS_WINDOW_SPEC = {
+  maxWidth: 1152,
+  minWidth: 720,
+  widthRatio: 0.9,
+  heightRatio: 0.78,
+} as const
+
 export const AUTH_WINDOW_SPEC = {
   width: 384,
   /** `min(400, innerHeight − 96)` */
@@ -101,8 +114,8 @@ export const AUTH_WINDOW_SPEC = {
 } as const
 
 export const PROFILE_WINDOW_SPEC = {
-  width: 460,
-  maxHeight: 600,
+  width: 448,
+  maxHeight: 720,
   heightInset: 96,
 } as const
 
@@ -120,6 +133,26 @@ export function centredRect(width: number, height: number, viewport: Viewport): 
 export function settingsWindowRect(viewport: Viewport): WindowRect {
   const width = Math.min(SETTINGS_WINDOW_SPEC.maxWidth, Math.round(viewport.width * SETTINGS_WINDOW_SPEC.widthRatio))
   const height = Math.round(viewport.height * SETTINGS_WINDOW_SPEC.heightRatio)
+  return clampWindowRect(centredRect(width, height, viewport), viewport)
+}
+
+/** Default geometry for the Explore browser window. */
+export function exploreWindowRect(viewport: Viewport): WindowRect {
+  const width = Math.min(
+    EXPLORE_WINDOW_SPEC.maxWidth,
+    Math.max(0, viewport.width - EXPLORE_WINDOW_SPEC.widthInset),
+  )
+  const height = Math.round(viewport.height * EXPLORE_WINDOW_SPEC.heightRatio)
+  return clampWindowRect(centredRect(width, height, viewport), viewport)
+}
+
+/** Default geometry for the embedded IT Tools window. */
+export function itToolsWindowRect(viewport: Viewport): WindowRect {
+  const width = Math.min(
+    IT_TOOLS_WINDOW_SPEC.maxWidth,
+    Math.max(IT_TOOLS_WINDOW_SPEC.minWidth, viewport.width * IT_TOOLS_WINDOW_SPEC.widthRatio),
+  )
+  const height = Math.round(viewport.height * IT_TOOLS_WINDOW_SPEC.heightRatio)
   return clampWindowRect(centredRect(width, height, viewport), viewport)
 }
 

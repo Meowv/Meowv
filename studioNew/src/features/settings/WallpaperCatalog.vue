@@ -54,25 +54,35 @@ onBeforeUnmount(() => controller?.abort())
 
 <template>
   <div class="mt-2 space-y-2" data-wallpaper-catalog>
-    <p v-if="state === 'loading'" role="status">{{ t('common.loading') }}</p>
-    <div v-else-if="state === 'error'" role="alert">
-      <p>{{ t('settings.wallpaper.catalog.error') }}</p>
-      <button type="button" class="underline" @click="load">{{ t('common.retry') }}</button>
+    <div v-if="state === 'loading'" class="flex h-28 items-center justify-center gap-2 text-[12px] text-white/45" role="status">
+      <span class="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
+      <span>{{ t('common.loading') }}</span>
     </div>
-    <p v-else-if="items.length === 0">{{ t('settings.wallpaper.catalog.empty') }}</p>
-    <div v-else class="grid grid-cols-2 gap-2">
+    <div v-else-if="state === 'error'" class="rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-[12px] text-red-300" role="alert">
+      <p class="mb-2">{{ t('settings.wallpaper.catalog.error') }}</p>
+      <button type="button" class="studio-secondary-button min-h-0 px-3 py-1.5" @click="load">{{ t('common.retry') }}</button>
+    </div>
+    <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-black/20 text-center">
+      <span class="mb-2 text-2xl opacity-30">🖼️</span>
+      <p class="text-[12px] text-white/40">{{ t('settings.wallpaper.catalog.empty') }}</p>
+    </div>
+    <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <button v-for="item in items" :key="item.id" type="button" :disabled="disabled"
-        class="min-w-0 overflow-hidden rounded-lg border border-white/10 text-left" @click="selected = item">
-        <img :src="item.image" alt="" loading="lazy" class="h-16 w-full object-cover" />
-        <span class="block truncate px-2 py-1">{{ title(item) }}</span>
+        class="group min-w-0 overflow-hidden rounded-xl border-2 bg-black/25 text-left shadow-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+        :class="selected?.id === item.id ? 'border-[#72d565] ring-2 ring-[#72d565]/25' : 'border-white/10'"
+        @click="selected = item">
+        <img :src="item.image" alt="" loading="lazy" class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+        <span class="block truncate px-2.5 py-2 text-[11px] text-white/65 group-hover:text-white">{{ title(item) }}</span>
       </button>
     </div>
-    <section v-if="selected" data-wallpaper-catalog-preview class="space-y-2">
-      <img :src="selected.image" :alt="title(selected)" class="max-h-44 w-full rounded-lg object-contain" />
-      <button type="button" :disabled="disabled" class="rounded-lg bg-white/15 px-3 py-2" @click="emit('apply', selected.image)">
-        {{ t('settings.wallpaper.catalog.apply') }}
-      </button>
-      <button type="button" class="px-3 py-2 underline" @click="selected = null">{{ t('common.cancel') }}</button>
+    <section v-if="selected" data-wallpaper-catalog-preview class="animate-fadeIn space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
+      <img :src="selected.image" :alt="title(selected)" class="max-h-52 w-full rounded-lg object-contain shadow-lg" />
+      <div class="flex gap-2">
+        <button type="button" :disabled="disabled" class="studio-primary-button flex-1" @click="emit('apply', selected.image)">
+          {{ t('settings.wallpaper.catalog.apply') }}
+        </button>
+        <button type="button" class="studio-secondary-button" @click="selected = null">{{ t('common.cancel') }}</button>
+      </div>
     </section>
   </div>
 </template>

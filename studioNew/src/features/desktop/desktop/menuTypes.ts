@@ -15,4 +15,6 @@ export interface MenuEntry {
   groupLabel?: string
   /** Optional right-aligned hint, e.g. `15/15`. */
   hint?: string
+  /** One or more SVG path `d` values, rendered as a 14px stroke icon. */
+  icon?: readonly string[]
 }

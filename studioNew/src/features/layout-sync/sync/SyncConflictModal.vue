@@ -22,8 +22,8 @@ const viewport = {
 }
 // Three stacked strategy cards need more than the compact auth window's 400px.
 const rect = {
-  width: 384,
-  height: Math.max(360, Math.min(640, viewport.height - 96)),
+  width: 448,
+  height: Math.max(420, Math.min(620, viewport.height - 96)),
 }
 
 const choices: Array<{
@@ -56,10 +56,10 @@ const choices: Array<{
 
 <template>
   <div class="pointer-events-auto fixed inset-0 z-[260] flex items-center justify-center p-4" data-sync-conflict>
-    <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+    <div class="absolute inset-0 animate-fadeIn bg-black/40 backdrop-blur-sm" />
 
     <div
-      class="relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
+      class="animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
       :style="{ width: `${rect.width}px`, height: `${rect.height}px` }"
       role="dialog"
       aria-modal="true"

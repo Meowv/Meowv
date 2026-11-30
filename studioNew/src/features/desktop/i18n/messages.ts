@@ -67,6 +67,7 @@ const zh: MessageMap = {
   'desktop.emptyPageHint': '右键空白处添加链接或文件夹',
   'desktop.folderEmpty': '文件夹是空的',
   'desktop.settings': '设置',
+  'desktop.wallpaperSettings': '壁纸与设置',
   'desktop.lock': '锁定',
   'desktop.signIn': '登录',
   'desktop.itemTitle': '名称',
@@ -177,6 +178,7 @@ const zh: MessageMap = {
   'widget.unknownType': '未知组件类型',
   'widget.gallery.size': '尺寸',
   'widget.gallery.hint': '选择上方组件后可选尺寸',
+  'widget.gallery.back': '返回组件列表',
   'widget.config.title': '组件设置',
   'widget.config.none': '该组件没有可配置项',
 
@@ -466,6 +468,7 @@ const en: MessageMap = {
   'desktop.emptyPageHint': 'Right-click the blank area to add a link or folder',
   'desktop.folderEmpty': 'This folder is empty',
   'desktop.settings': 'Settings',
+  'desktop.wallpaperSettings': 'Wallpaper & settings',
   'desktop.lock': 'Lock',
   'desktop.signIn': 'Sign in',
   'desktop.itemTitle': 'Name',
@@ -575,6 +578,7 @@ const en: MessageMap = {
   'widget.unknownType': 'Unknown widget type',
   'widget.gallery.size': 'Size',
   'widget.gallery.hint': 'Pick a widget above to choose a size',
+  'widget.gallery.back': 'Back to widget list',
   'widget.config.title': 'Widget settings',
   'widget.config.none': 'This widget has nothing to configure',
 

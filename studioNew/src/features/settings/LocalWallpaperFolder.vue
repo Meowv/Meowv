@@ -231,7 +231,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         :disabled="disabled || scanning"
-        class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px]"
+        class="studio-secondary-button min-h-0 px-3 py-1.5"
         data-folder-choose
         @click="chooseFolder"
       >
@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
         v-if="needsPermission"
         type="button"
         :disabled="disabled || scanning"
-        class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px]"
+        class="studio-secondary-button min-h-0 px-3 py-1.5"
         data-folder-reconnect
         @click="reconnect"
       >
@@ -261,23 +261,24 @@ onBeforeUnmount(() => {
     <p v-if="storageWarning" class="text-[11px] text-white/50">
       {{ t('settings.wallpaper.folder.sessionOnly') }}
     </p>
-    <p v-if="scanning || loading" role="status" class="text-[11px] text-white/50">
+    <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-white/50">
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
       {{ t('common.loading') }}
-    </p>
+    </div>
     <p
       v-else-if="folderName && !needsPermission && !entries.length"
       class="text-[11px] text-white/50"
     >
       {{ t('settings.wallpaper.folder.empty') }}
     </p>
-    <p v-if="error" role="alert" class="text-[11px] text-red-400">{{ error }}</p>
+    <p v-if="error" role="alert" class="rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">{{ error }}</p>
     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
       <button
         v-for="image in images"
         :key="image.entry.name"
         type="button"
         :disabled="disabled || scanning"
-        class="min-w-0 overflow-hidden rounded-lg border border-white/10 text-left"
+        class="group min-w-0 overflow-hidden rounded-xl border-2 border-white/10 text-left shadow-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:shadow-lg"
         :aria-label="image.entry.name"
         data-folder-image
         @click="openPreview(image.entry)"
@@ -287,7 +288,7 @@ onBeforeUnmount(() => {
           :alt="image.entry.name"
           loading="lazy"
           decoding="async"
-          class="h-20 w-full object-cover"
+          class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
         <span class="block truncate px-2 py-1 text-[11px] text-white/60">{{
           image.entry.name
@@ -313,7 +314,7 @@ onBeforeUnmount(() => {
     </div>
     <dialog
       ref="dialog"
-      class="m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-xl border border-white/20 bg-[#161819] p-4 text-white backdrop:bg-black/70"
+      class="m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border border-white/15 bg-[#161819]/95 p-4 text-white shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       data-folder-preview
       @cancel.prevent="closePreview"
       @keydown.esc.stop.prevent="closePreview"
