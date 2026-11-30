@@ -216,8 +216,6 @@ public sealed class StudioAuthService(
         return new StudioAuthSession { Token = issued.Token, ExpiresAt = issued.ExpiresAt, User = user };
     }
 
-    internal Task<StudioAuthSession> CreateExternalSessionAsync(StudioUser user, string? userAgent, CancellationToken cancellationToken) =>
-        CreateSessionAsync(user, clock.UtcNow, userAgent, cancellationToken);
 
     private StudioEmailToken NewEmailToken(StudioUser user, StudioEmailTokenPurpose purpose, string plaintext, DateTimeOffset now)
     {

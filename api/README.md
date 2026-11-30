@@ -219,23 +219,6 @@ Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authoriza
 
 注册、验证和重置邮件由数据库 outbox 异步发送，并按指数退避重试。达到 `Modules:Studio:DispatcherMaxAttempts` 后删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点。
 
-### Studio 登录方式
-
-`GET /api/studio/user/login-methods` 读取当前账号是否可以用密码登录，以及已绑定渠道和绑定时间。第三方身份 ID 留在后端。`DELETE /api/studio/user/login-methods/{provider}` 使用当前 Bearer 账号，未绑定的渠道重复删除返回 204。已有绑定且密码登录当前不可用时返回 `409 last_login_method`。
-
-Studio 支持 GitHub OAuth App 和 Google Web OAuth 客户端。每个渠道在配置有效的 `Modules:Studio:PublicBaseUrl` 和该渠道客户端凭据后显示入口。服务器以授权码和 PKCE 取得已验证身份。已登记的邮箱需要由原账号发起绑定，首次创建账号受注册开关限制。发起绑定和完成绑定使用同一 Studio 会话。新账号可在资料的安全页设置首次密码，当前密码留空即可。
-
-| 渠道 | 本地开发回调 |
-| --- | --- |
-| GitHub | `http://localhost:4002/api/studio/auth/external/github/callback` |
-| Google | `http://localhost:4002/api/studio/auth/external/google/callback` |
-
-使用上述回调时，设置 `Modules__Studio__PublicBaseUrl=http://localhost:4002`，经 Vite 把 API 请求转发给本机 API。分别通过 `Modules__Studio__OAuth__GitHub__ClientId`、`Modules__Studio__OAuth__GitHub__ClientSecret`、`Modules__Studio__OAuth__Google__ClientId`、`Modules__Studio__OAuth__Google__ClientSecret` 注入测试应用配置。正式环境使用已配置的 HTTPS origin 和对应回调。授权状态保留十分钟，回调和完成请求由同一个 API 进程处理。
-
-`bash api/scripts/check-studio-oauth.sh` 使用临时 API 宿主和受控上游验证 GitHub 与 Google。真实应用配置见 [GitHub OAuth 文档](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) 和 [Google Web Server OAuth 文档](https://developers.google.com/identity/protocols/oauth2/web-server)。
-
-绑定存储由独立的 `studio-external-identities` schema 初始化。同一渠道的已验证身份只能属于一个 Studio 账号，同账号同渠道只有一条记录，删除账号会级联清理绑定数据。`node --test api/tests/studio-login-methods.test.mjs` 检查绑定唯一性和解绑约束。
-
 ### Studio 云壁纸
 
 登录用户通过 `POST /api/studio/user/background` 主动上传图片，使用 multipart 字段 `file`。上限为 5 MiB，服务端按文件内容识别 PNG、JPEG、WebP 或 GIF。成功返回 `{reference,fileSize,contentType,updatedAt}`，其中 `reference` 为 `cloud-wallpaper:<SHA256>`。
@@ -292,6 +275,8 @@ Studio 支持 GitHub OAuth App 和 Google Web OAuth 客户端。每个渠道在�
 API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
 
 `bash api/scripts/check-studio.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及保留的四个榜单。正向用例需要能访问原有外部数据源。
+
+`bash api/scripts/check-studio-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、日榜回退周榜、旧读数、无缓存故障与恢复。
 
 ### Studio 趋势榜
 

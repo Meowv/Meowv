@@ -155,7 +155,7 @@ public sealed class StudioUserService(
         var user = await store.FindUserByIdAsync(userId, cancellationToken);
         if (user is null) return StudioAccountResult<bool>.Failure(StudioErrorCodes.Unauthorized, "登录状态无效。");
 
-        if (user.PasswordHash.Length == 0 ? currentPassword.Length != 0 : !hasher.Verify(currentPassword, user.PasswordHash).Success)
+        if (!hasher.Verify(currentPassword, user.PasswordHash).Success)
             return StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidCredentials, "当前密码不正确。");
 
         return await store.ChangePasswordAsync(userId, user.PasswordHash, hasher.Hash(newPassword), currentTokenId, clock.UtcNow, cancellationToken)

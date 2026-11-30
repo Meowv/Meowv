@@ -107,14 +107,16 @@ def check(origin, admin_session=None, asset_root=None):
         assert not separate_avatar[0].exists()
     print("PASS avatar removal and profile fallback", flush=True)
 
-    request("GET", "/user/login-methods", 401)
-    assert request("GET", "/user/login-methods", 200, token=separate) == {
-        "passwordAvailable": True, "identities": [],
-    }
-    request("DELETE", "/user/login-methods/github", 401)
-    request("DELETE", "/user/login-methods/unsupported", 400, token=separate)
-    request("DELETE", "/user/login-methods/github", 204, token=separate)
-    print("PASS sign-in methods, invalid provider and idempotent unlink", flush=True)
+    request("GET", "/auth/external", 404)
+    request("POST", "/auth/external/github/start", 404)
+    request("GET", "/auth/external/google/callback", 404)
+    request("POST", "/auth/external/complete", 404)
+    request("GET", "/user/login-methods", 404, token=separate)
+    request("POST", "/user/login-methods/github/start", 404, token=separate)
+    request("POST", "/user/login-methods/complete", 404, token=separate)
+    request("DELETE", "/user/login-methods/github", 404, token=separate)
+    print("PASS retired third-party routes unavailable", flush=True)
+
 
 
 def check_wallpaper(request, login, register, password):
