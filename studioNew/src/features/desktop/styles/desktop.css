@@ -48,3 +48,21 @@
 .desktop-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
 }
+
+/**
+ * Drop / cancel settlement: the floating ghost fades out on its way home while the in-place
+ * placeholder (still flagged `data-dragging`) fades back in over the SAME 200ms curve. Without
+ * this the placeholder only returns once the ghost is fully unmounted, leaving one frame where
+ * neither is visible. Higher specificity than the `.opacity-30` utility, but only active during
+ * the short settle window, so steady-state rendering is unchanged.
+ */
+[data-desktop-root][data-drag-settling] [data-dragging='true'] {
+  opacity: 1;
+  transition: opacity 200ms cubic-bezier(0.22, 0.9, 0.34, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-desktop-root][data-drag-settling] [data-dragging='true'] {
+    transition: none;
+  }
+}

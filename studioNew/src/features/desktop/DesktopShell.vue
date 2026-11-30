@@ -717,6 +717,7 @@ watch(openedFolder, (folder) => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
+    :data-drag-settling="drag.settling.value ? 'true' : undefined"
   >
     <!-- Wallpaper: the real default image, with the documented gradient as the no-image fallback. -->
     <div
@@ -1028,21 +1029,19 @@ watch(openedFolder, (folder) => {
       @unlock="locked = false"
     />
 
-    <!-- Drag preview: follows the pointer, never binds to layout state. -->
+    <!-- Drag preview: follows the pointer, never binds to layout state. Keyboard drag has no
+         pointer sample, so it uses the dimmed source + highlighted target instead of a ghost. -->
     <div
-      v-if="drag.draggingItem.value"
+      v-if="drag.draggingItem.value && !drag.isKeyboardDragging.value"
       :ref="drag.bindPreviewElement"
       class="pointer-events-none fixed z-[400] will-change-transform"
       :style="drag.previewStyle.value"
       data-drag-preview
       aria-hidden="true"
     >
-      <div
-        class="h-full w-full origin-center opacity-95 drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)] transition-transform duration-150 ease-out"
-        :class="drag.settling.value
-          ? 'scale-[0.98]'
-          : drag.draggingItem.value.type === 'widget' ? 'scale-[1.01]' : 'scale-[1.05]'"
-      >
+      <!-- Scale/opacity are owned by one WAAPI timeline in useDesktopDrag; no class-based scale
+           here (Tailwind v4 `scale-*` is a standalone property that `transition-transform` misses). -->
+      <div class="h-full w-full origin-center drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)]">
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
