@@ -1,7 +1,7 @@
 import { defineAsyncComponent, type Component } from 'vue'
 import type { WidgetType } from '@/types/desktop'
 
-export interface WidgetDetail {
+interface WidgetDetail {
   component: Component
   titleKey: string
   width: number

@@ -20,8 +20,7 @@ public sealed class StudioUserService(
         "backgroundImage",
         "lockIdleTimeout",
         "linkOpenMode",
-        "searchMode",
-        "showPageDots"
+        "searchMode"
     };
 
     public async Task<StudioAccountResult<StudioUser>> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
@@ -113,13 +112,14 @@ public sealed class StudioUserService(
 
     public async Task<StudioAccountResult<StudioPreferencesDocument>> UpdatePreferencesAsync(
         Guid userId,
-        Dictionary<string, JsonElement>? incoming,
+        Dictionary<string, JsonElement> incoming,
         CancellationToken cancellationToken,
         bool merge = false)
     {
         var filtered = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
-        foreach (var field in incoming ?? [])
-            if (AllowedPreferenceKeys.TryGetValue(field.Key, out var canonicalName))
+        foreach (var field in incoming)
+            if (AllowedPreferenceKeys.TryGetValue(field.Key, out var canonicalName) &&
+                IsValidPreferenceValue(canonicalName, field.Value))
                 filtered[canonicalName] = field.Value;
 
         if (merge && filtered.Count == 0) return await GetPreferencesAsync(userId, cancellationToken);
@@ -308,8 +308,9 @@ public sealed class StudioUserService(
             if (document.RootElement.ValueKind != JsonValueKind.Object) return result;
             foreach (var property in document.RootElement.EnumerateObject())
             {
-                var name = AllowedPreferenceKeys.TryGetValue(property.Name, out var known) ? known : property.Name;
-                result[name] = property.Value.Clone();
+                if (!AllowedPreferenceKeys.TryGetValue(property.Name, out var known)) continue;
+                if (!IsValidPreferenceValue(known, property.Value)) continue;
+                result[known] = property.Value.Clone();
             }
 
             return result;
@@ -336,5 +337,38 @@ public sealed class StudioUserService(
         }
 
         return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    private static bool IsValidPreferenceValue(string key, JsonElement value)
+    {
+        return key switch
+        {
+            "language" => value.ValueKind == JsonValueKind.String &&
+                          value.GetString() is "zh" or "en",
+            "backgroundImage" => value.ValueKind == JsonValueKind.Null ||
+                                 (value.ValueKind == JsonValueKind.String &&
+                                  IsSafeRemoteWallpaper(value.GetString())),
+            "lockIdleTimeout" => value.ValueKind == JsonValueKind.Number &&
+                                 value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
+            "linkOpenMode" => value.ValueKind == JsonValueKind.String &&
+                              value.GetString() is "new-tab" or "same-tab",
+            "searchMode" => value.ValueKind == JsonValueKind.String &&
+                            value.GetString() is "web" or "bing" or "desktop",
+            _ => false
+        };
+    }
+
+    private static bool IsSafeRemoteWallpaper(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length > 64 * 1024) return false;
+        if (value.StartsWith("cloud-wallpaper:", StringComparison.Ordinal))
+            return value.Length == 80 && value["cloud-wallpaper:".Length..]
+                .All(character => character is >= '0' and <= '9' or >= 'a' and <= 'f');
+        if (value.StartsWith("builtin-wallpaper:", StringComparison.Ordinal))
+            return int.TryParse(value["builtin-wallpaper:".Length..], out var index) && index >= 0;
+        if (value.StartsWith("/assets/", StringComparison.Ordinal)) return true;
+        return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+               (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+               string.IsNullOrEmpty(uri.UserInfo);
     }
 }

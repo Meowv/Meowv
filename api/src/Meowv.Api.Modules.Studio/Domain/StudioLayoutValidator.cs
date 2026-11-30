@@ -170,7 +170,7 @@ public static class StudioLayoutValidator
                 $"widgetConfig type '{item.WidgetConfig.Type}' does not match widgetType '{item.WidgetType}'.");
     }
 
-    public static int CountCodePoints(string value)
+    private static int CountCodePoints(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
 

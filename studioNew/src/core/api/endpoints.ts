@@ -32,7 +32,7 @@ import type {
 import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from './types'
 
-export const HEALTH_PATH = '/api/health'
+const HEALTH_PATH = '/api/health'
 
 export const studioApi = {
   // -------------------------------------------------------------------------
@@ -110,8 +110,8 @@ export const studioApi = {
       )
     },
 
-    async resendVerification(signal?: AbortSignal): Promise<void> {
-      await getApiClient().post('/auth/resend-verification', undefined, { signal })
+    async resendVerification(email: string, signal?: AbortSignal): Promise<void> {
+      await getApiClient().post('/auth/resend-verification', { email }, { anonymous: true, signal })
     },
   },
 
@@ -132,10 +132,6 @@ export const studioApi = {
 
     async preferences(signal?: AbortSignal): Promise<PreferencesEnvelope> {
       return (await getApiClient().get<PreferencesEnvelope>('/user/preferences', { signal })).data
-    },
-
-    async updatePreferences(preferences: Preferences, signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().put<PreferencesEnvelope>('/user/preferences', { preferences }, { signal })).data
     },
 
     async mergePreferences(preferences: Preferences, signal?: AbortSignal): Promise<PreferencesEnvelope> {

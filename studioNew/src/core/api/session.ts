@@ -14,7 +14,3 @@ export function getSessionToken(): string | null {
 export function setSessionToken(token: string | null): void {
   currentToken = token
 }
-
-export function clearSessionToken(): void {
-  currentToken = null
-}

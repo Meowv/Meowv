@@ -1,5 +1,5 @@
 import type { AsyncStorage } from './storage'
-import { buildStorageKey, parseStorageKey, scopePrefix, type StorageScope } from './namespace'
+import { buildStorageKey, scopePrefix, type StorageScope } from './namespace'
 
 /**
  * A storage view bound to one `<origin, userId>` scope.
@@ -61,31 +61,4 @@ export class ScopedStorage {
     const keys = await this.keys()
     await Promise.all(keys.map((key) => this.storage.remove(key)))
   }
-}
-
-/** Enumerates every scope present in storage when the server origin changes. */
-export async function listScopes(storage: AsyncStorage): Promise<Array<StorageScope & { raw: string }>> {
-  const keys = await storage.keys('studio:')
-  const seen = new Map<string, StorageScope & { raw: string }>()
-
-  for (const key of keys) {
-    const parsed = parseStorageKey(key)
-    if (!parsed) continue
-    const id = `${parsed.originSegment}:${parsed.userSegment}`
-    if (seen.has(id)) continue
-    seen.set(id, {
-      raw: id,
-      serverOrigin: parsed.originSegment,
-      userId: parsed.userSegment === 'anon' ? null : parsed.userSegment,
-    })
-  }
-
-  return [...seen.values()]
-}
-
-/** Removes every record belonging to a given scope prefix. */
-export async function clearScopeByPrefix(storage: AsyncStorage, prefix: string): Promise<number> {
-  const keys = await storage.keys(prefix)
-  await Promise.all(keys.map((key) => storage.remove(key)))
-  return keys.length
 }

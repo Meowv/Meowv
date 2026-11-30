@@ -1,5 +1,5 @@
 type Name = readonly [zh: string, en: string]
-export type CalendarEventKind = 'chinese' | 'international' | 'solarTerm'
+type CalendarEventKind = 'chinese' | 'international' | 'solarTerm'
 
 export interface CalendarEvent {
   kind: CalendarEventKind

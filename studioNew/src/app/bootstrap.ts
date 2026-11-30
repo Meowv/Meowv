@@ -8,7 +8,6 @@ import { createStorage, type AsyncStorage } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore, useSettingsStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
-import { enabledFeatures } from './registry'
 
 export interface BootstrapResult {
   scopeReady: Ref<boolean>
@@ -93,10 +92,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     if (userId && result.status === 'applied') void settings.pullRemote()
   }
 
-  async function startFeatures(): Promise<void> {
-    for (const feature of enabledFeatures()) await feature.setup?.()
-  }
-
   watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
   watch(
     () => scopeReady.value && auth.isAuthenticated && auth.profile?.email_verified,
@@ -107,7 +102,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     { flush: 'sync' },
   )
   await restoreScope(auth.userId)
-  await startFeatures()
 
   function flushLayout(): void {
     if (scopeReady.value) void desktop.flush().catch(() => { storageError.value = true })

@@ -10,7 +10,7 @@ import { WIDGET_SIZE_MAP } from '@/types/desktop'
  * between `index.css` media queries and a JS helper, which is exactly how drift starts.
  */
 
-export interface GridMetrics {
+interface GridMetrics {
   /** Edge length of one square grid cell, in CSS pixels. */
   cellSize: number
   /** Gap between cells, in CSS pixels. */
@@ -103,7 +103,7 @@ export interface DockLayout {
   scrollable: boolean
 }
 
-export interface DockLayoutInput {
+interface DockLayoutInput {
   itemCount: number
   /** Measured container width; 0 before first measurement. */
   containerWidth: number

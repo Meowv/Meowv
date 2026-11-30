@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, getApiClient, studioApi } from '@/core/api'
+import type { AdminSession, AdminStats, AdminUser, StudioRole } from '@/core/api/types'
 
 /**
  * Admin dashboard (separate HTML entry).
@@ -9,29 +10,6 @@ import { ApiError, getApiClient, studioApi } from '@/core/api'
  * sessionStorage under `studio:admin-token` and cleared on any 401, so an expired or revoked
  * session never leaves a "signed in" shell behind.
  */
-
-interface AdminUser {
-  id: string
-  username: string
-  email: string
-  role: string
-  email_verified: boolean
-  created_at: string
-  revision: number
-  session_count: number
-}
-
-interface AdminStats {
-  user_count: number
-  admin_count: number
-  verified_count: number
-  active_session_count: number
-  session_count: number
-  layout_count: number
-  preference_count: number
-  database_bytes: number
-  database_note: string
-}
 
 const TOKEN_KEY = 'studio:admin-token'
 
@@ -43,35 +21,48 @@ const health = ref<{ status: string } | null>(null)
 const stats = ref<AdminStats | null>(null)
 const users = ref<AdminUser[]>([])
 const tab = ref<'overview' | 'users'>('overview')
+const sessionUser = ref<AdminUser | null>(null)
+const adminSessions = ref<AdminSession[]>([])
+const sessionsLoading = ref(false)
 const username = ref('')
 const password = ref('')
 const token = ref<string | null>(sessionStorage.getItem(TOKEN_KEY))
 
 const signedIn = computed(() => token.value !== null)
 
-/** Some API methods return `T`, others `{ data: T }`; normalise both. */
-function unwrap<T>(response: unknown): T {
-  if (response && typeof response === 'object' && 'data' in response) {
-    return (response as { data: T }).data
-  }
-  return response as T
-}
-
-function statusOf(error: unknown): number | undefined {
-  if (error instanceof ApiError) return (error as { status?: number }).status
-  if (typeof error === 'object' && error !== null) return (error as { status?: number }).status
-  return undefined
-}
-
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof Error) return error.message
   return fallback
 }
 
-/** A 401 immediately discards the local token, matching the main client's onUnauthorized hook. */
-function handleError(cause: unknown, fallback: string): void {
-  if (statusOf(cause) === 401 || (cause as { code?: string })?.code === 'unauthorized') signOut()
-  error.value = messageOf(cause, fallback)
+function clearLocalSession(): void {
+  token.value = null
+  sessionStorage.removeItem(TOKEN_KEY)
+  stats.value = null
+  users.value = []
+  sessionUser.value = null
+  adminSessions.value = []
+  sessionsLoading.value = false
+  password.value = ''
+  error.value = null
+  notice.value = null
+}
+
+async function handleError(cause: unknown, fallback: string): Promise<void> {
+  const message = messageOf(cause, fallback)
+  if (cause instanceof ApiError && cause.status === 401) {
+    clearLocalSession()
+  } else if (cause instanceof ApiError && cause.status === 403) {
+    if (token.value) {
+      try {
+        await studioApi.auth.logout()
+      } catch {
+        // A forbidden role must still clear the local administrator shell.
+      }
+    }
+    clearLocalSession()
+  }
+  error.value = message
 }
 
 function storeToken(value: string): void {
@@ -82,10 +73,16 @@ function storeToken(value: string): void {
 async function signIn(): Promise<void> {
   error.value = null
   try {
-    const result = unwrap<{ token: string; expires_at?: string; user: { role: string } }>(
-      await studioApi.auth.login(username.value, password.value),
-    )
+    const result = await studioApi.auth.login(username.value, password.value)
     if (result.user.role !== 'admin') {
+      // Login has already created a server-side session. Revoke it before dropping the local token.
+      storeToken(result.token)
+      try {
+        await studioApi.auth.logout()
+      } catch {
+        // The local shell must be cleared even when the best-effort revocation fails.
+      }
+      clearLocalSession()
       error.value = '该账号不是管理员。'
       return
     }
@@ -93,17 +90,19 @@ async function signIn(): Promise<void> {
     password.value = ''
     await load()
   } catch (cause) {
-    handleError(cause, '登录失败。')
+    await handleError(cause, '登录失败。')
   }
 }
 
-function signOut(): void {
-  token.value = null
-  sessionStorage.removeItem(TOKEN_KEY)
-  stats.value = null
-  users.value = []
-  error.value = null
-  notice.value = null
+async function signOut(): Promise<void> {
+  if (token.value) {
+    try {
+      await studioApi.auth.logout()
+    } catch {
+      // Expired or revoked sessions must still clear the local shell.
+    }
+  }
+  clearLocalSession()
 }
 
 async function load(): Promise<void> {
@@ -114,35 +113,42 @@ async function load(): Promise<void> {
       studioApi.admin.stats(),
       studioApi.admin.users(),
     ])
-    stats.value = unwrap<AdminStats>(statsResponse)
-    users.value = unwrap<{ users: AdminUser[] }>(usersResponse).users
+    stats.value = statsResponse
+    users.value = usersResponse.users
   } catch (cause) {
-    handleError(cause, '读取后台数据失败。')
+    await handleError(cause, '读取后台数据失败。')
   }
 }
 
-async function setRole(user: AdminUser, role: string): Promise<void> {
+async function setRole(user: AdminUser, role: StudioRole): Promise<void> {
   error.value = null
   notice.value = null
+  closeSessions()
   try {
     await studioApi.admin.setRole(user.id, role)
     notice.value = `${user.username} 的角色已更新为 ${role}。`
     await load()
   } catch (cause) {
-    handleError(cause, '更新角色失败。')
+    await handleError(cause, '更新角色失败。')
   }
+}
+
+function onRoleChange(user: AdminUser, event: Event): void {
+  const role = (event.target as HTMLSelectElement).value
+  if (role === 'user' || role === 'admin') void setRole(user, role)
 }
 
 async function removeUser(user: AdminUser): Promise<void> {
   if (!window.confirm(`确定删除用户 ${user.username}？此操作不可撤销。`)) return
   error.value = null
   notice.value = null
+  if (sessionUser.value?.id === user.id) closeSessions()
   try {
     await studioApi.admin.deleteUser(user.id)
     notice.value = `${user.username} 已删除。`
     await load()
   } catch (cause) {
-    handleError(cause, '删除用户失败。')
+    await handleError(cause, '删除用户失败。')
   }
 }
 
@@ -150,12 +156,32 @@ async function revokeSessions(user: AdminUser): Promise<void> {
   error.value = null
   notice.value = null
   try {
-    const response = unwrap<{ revoked: number }>(await studioApi.admin.revokeSessions(user.id))
+    const response = await studioApi.admin.revokeSessions(user.id)
     notice.value = `已撤销 ${response.revoked} 个会话。`
     await load()
   } catch (cause) {
-    handleError(cause, '撤销会话失败。')
+    await handleError(cause, '撤销会话失败。')
   }
+}
+
+async function showSessions(user: AdminUser): Promise<void> {
+  sessionUser.value = user
+  adminSessions.value = []
+  sessionsLoading.value = true
+  error.value = null
+  try {
+    adminSessions.value = (await studioApi.admin.sessions(user.id, true)).sessions
+  } catch (cause) {
+    await handleError(cause, '读取用户会话失败。')
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+function closeSessions(): void {
+  sessionUser.value = null
+  adminSessions.value = []
+  sessionsLoading.value = false
 }
 
 onMounted(async () => {
@@ -224,7 +250,9 @@ function formatBytes(bytes: number): string {
         <div class="admin-stat"><span>管理员</span><strong>{{ stats?.admin_count ?? '—' }}</strong></div>
         <div class="admin-stat"><span>已验证邮箱</span><strong>{{ stats?.verified_count ?? '—' }}</strong></div>
         <div class="admin-stat"><span>活跃会话</span><strong>{{ stats?.active_session_count ?? '—' }}</strong></div>
+        <div class="admin-stat"><span>全部会话</span><strong>{{ stats?.session_count ?? '—' }}</strong></div>
         <div class="admin-stat"><span>布局记录</span><strong>{{ stats?.layout_count ?? '—' }}</strong></div>
+        <div class="admin-stat"><span>偏好记录</span><strong>{{ stats?.preference_count ?? '—' }}</strong></div>
         <div class="admin-stat"><span>数据库</span><strong>{{ stats ? formatBytes(stats.database_bytes) : '—' }}</strong></div>
         <p class="admin-note">{{ stats?.database_note ?? 'SQLite 单文件数据库，不提供逐表大小。' }}</p>
       </section>
@@ -239,14 +267,14 @@ function formatBytes(bytes: number): string {
               <td>{{ user.username }}</td>
               <td>{{ user.email }}<small v-if="!user.email_verified">未验证</small></td>
               <td>
-                <select :value="user.role" @change="setRole(user, ($event.target as HTMLSelectElement).value)">
+                <select :value="user.role" @change="onRoleChange(user, $event)">
                   <option value="user">user</option>
-                  <option value="pro">pro</option>
                   <option value="admin">admin</option>
                 </select>
               </td>
               <td>{{ user.session_count }}</td>
               <td class="admin-actions">
+                <button type="button" @click="showSessions(user)">查看会话</button>
                 <button type="button" @click="revokeSessions(user)">撤销会话</button>
                 <button type="button" class="danger" @click="removeUser(user)">删除</button>
               </td>
@@ -254,6 +282,28 @@ function formatBytes(bytes: number): string {
             <tr v-if="users.length === 0"><td colspan="5" class="admin-empty">暂无用户</td></tr>
           </tbody>
         </table>
+      </section>
+
+      <section v-if="tab === 'users' && sessionUser" class="admin-card admin-sessions">
+        <div class="admin-sessions-header">
+          <h2 class="admin-section-title">{{ sessionUser.username }} 的活跃会话</h2>
+          <button type="button" class="admin-button admin-button--quiet" @click="closeSessions">关闭</button>
+        </div>
+        <p v-if="sessionsLoading" class="admin-note">正在读取会话…</p>
+        <table v-else-if="adminSessions.length" class="admin-table">
+          <thead>
+            <tr><th>设备</th><th>创建时间</th><th>到期时间</th><th>状态</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="session in adminSessions" :key="session.id">
+              <td>{{ session.user_agent || '未知设备' }}</td>
+              <td>{{ new Date(session.created_at).toLocaleString() }}</td>
+              <td>{{ new Date(session.expires_at).toLocaleString() }}</td>
+              <td>{{ session.active ? '有效' : '已失效' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p v-else class="admin-note">没有活跃会话。</p>
       </section>
     </template>
   </div>

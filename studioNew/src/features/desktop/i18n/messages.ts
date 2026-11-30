@@ -2,10 +2,8 @@
 
 export type Locale = 'zh' | 'en'
 
-export const LOCALES: readonly Locale[] = ['zh', 'en']
-
 /** Messages are flat, dotted keys. A missing key renders as the key itself so it is visible. */
-export type MessageMap = Record<string, string>
+type MessageMap = Record<string, string>
 
 const zh: MessageMap = {
   'widget.size.small': '小型',
@@ -19,8 +17,6 @@ const zh: MessageMap = {
   'nav.settings': '设置',
   'page.missing': '这个页面不存在，或者对应的功能未启用。',
   'page.home': '返回首页',
-  'page.chooseFeature': '选择一个功能开始使用。',
-  'page.noFeatures': '暂时没有可用的功能。',
   'boot.unavailable': '暂时无法连接服务器，本地功能仍可使用。',
   'boot.storageWarning': '浏览器存储暂不可用，部分更改可能无法在刷新后恢复。',
   'boot.loadingPage': '正在准备页面…',
@@ -31,7 +27,6 @@ const zh: MessageMap = {
   'auth.resetPasswordAction': '重置密码',
   'widget.config.invalidDate': '请选择有效日期和时间。',
   // --- common ---
-  'common.appName': 'Meowv Studio',
   'common.loading': '加载中…',
   'common.retry': '重试',
   'auth.configUnavailable': '暂时无法读取账号配置。',
@@ -43,21 +38,11 @@ const zh: MessageMap = {
   'common.language.en': 'English',
 
   // --- boot / health ---
-  'boot.connecting': '正在连接服务器…',
-  'boot.ready': '已连接',
-  'boot.offline': '无法连接服务器，桌面功能受限',
-  'boot.version': '版本 {version}',
 
   // --- import ---
-  'import.title': '导入原版布局',
-  'import.summary': '将导入 {summary}',
-  'import.aiRemoved': '已移除 {count} 个 AI 组件',
-  'import.unsafeUrl': '第 {path} 项的链接不安全，已阻止导入：{reason}',
-  'import.completed': '导入完成',
   'import.failed': '导入失败',
 
   // --- storage ---
-  'storage.unavailable': '本地存储不可用，改动不会被保存',
 
   // --- desktop shell ---
   'desktop.searchPlaceholder': '搜索或输入网址…',
@@ -78,11 +63,9 @@ const zh: MessageMap = {
   'desktop.moveToPage': '移到页面',
   'desktop.moveToPageNumber': '第 {page} 页',
   'desktop.dockFull': 'Dock 已满（{max} 个）',
-  'desktop.newFolderTitle': '新建文件夹',
   'desktop.emptyPage': '这一页还是空的',
   'desktop.emptyPageHint': '右键空白处添加链接或文件夹',
   'desktop.folderEmpty': '文件夹是空的',
-  'desktop.wallpaperSettings': '壁纸设置',
   'desktop.settings': '设置',
   'desktop.lock': '锁定',
   'desktop.signIn': '登录',
@@ -96,12 +79,10 @@ const zh: MessageMap = {
   'desktop.duplicate': '该网址已在桌面上：{title}',
   'desktop.undo': '撤销上一步',
   'desktop.pageIndicator': '第 {current} / {total} 页',
-  'desktop.reducedMotionNote': '已按系统设置减少动画',
   'desktop.appPending': '该应用将在后续阶段接入',
 
   // --- lock screen ---
   'lockScreen.unlockHint': '向上滑动或点击解锁',
-  'lockScreen.swipeUp': '上滑解锁',
   'lockScreen.webNotice': 'Web 版锁屏仅为应用内遮罩，不提供系统级锁定',
 
   'widget.category.datetime': '时间日期',
@@ -127,13 +108,6 @@ const zh: MessageMap = {
   'widget.clock.tzLocal': '本地时间',
   'widget.clock.searchZone': '搜索城市或时区',
   'widget.clock.noZone': '没有匹配时区',
-  'widget.clock.tzShanghai': '上海',
-  'widget.clock.tzTokyo': '东京',
-  'widget.clock.tzLondon': '伦敦',
-  'widget.clock.tzParis': '巴黎',
-  'widget.clock.tzNewYork': '纽约',
-  'widget.clock.tzLosAngeles': '洛杉矶',
-  'widget.clock.tzUtc': 'UTC',
   'widget.countdown': '倒计时',
   'widget.countdown.eventName': '事件名称',
   'widget.countdown.targetDate': '目标日期',
@@ -240,7 +214,6 @@ const zh: MessageMap = {
   'settings.wallpaper.cloud.delete': '删除云端壁纸',
   'settings.wallpaper.cloud.deleteConfirm': '删除后其他设备将无法再次下载这张图片，确认删除？',
   'settings.wallpaper.cloud.removed': '云壁纸已删除，已恢复内置图片。',
-  'settings.wallpaper.readFailed': '读取图片失败',
   'settings.wallpaper.loadFailed': '无法显示这张图片，请检查文件或图片地址。',
   'settings.wallpaper.saveFailed': '无法保存壁纸，请检查浏览器存储空间。',
   'settings.wallpaper.catalog.title': '浏览在线壁纸',
@@ -274,7 +247,6 @@ const zh: MessageMap = {
   'auth.currentPassword': '当前密码',
   'auth.newPassword': '新密码',
   'auth.confirmPassword': '确认密码',
-  'auth.loginAction': '登录',
   'auth.continue': '继续',
   'auth.registerAction': '注册',
   'auth.resetAction': '发送重置链接',
@@ -282,6 +254,8 @@ const zh: MessageMap = {
   'auth.mailNotConfigured': '服务器未配置邮件发送，暂时无法注册或找回密码。',
   'auth.passwordsDiffer': '两次输入的密码不一致。',
   'auth.checkYourEmail': '验证邮件已发送，请查收后完成验证。',
+  'auth.resendVerification': '重新发送验证邮件',
+  'auth.resendSent': '如果该邮箱仍待验证，验证邮件已重新发送。',
   'auth.resetSent': '如果该邮箱已注册，重置邮件已发送。',
   'auth.resetTitle': '设置新密码',
   'auth.resetDone': '密码已重置，请用新密码登录。',
@@ -329,17 +303,9 @@ const zh: MessageMap = {
   'sync.error': '同步失败，改动仍保存在本地。',
 
   // --- errors ---
-  'error.network': '网络连接失败，请检查服务器地址',
-  'error.timeout': '请求超时',
-  'error.unauthorized': '登录已失效，请重新登录',
-  'error.forbidden': '没有权限执行此操作',
-  'error.notFound': '请求的资源不存在',
-  'error.server': '服务器内部错误',
-  'error.unknown': '发生未知错误',
 
   // --- explore world ---
   'explore.title': '探索世界',
-  'explore.subtitle': '双击空白区域或右键空白处进入',
   'explore.noData': '暂无预设网站',
   'explore.connectServer': '请先连接后端服务器以加载预设网站',
   'explore.sites': '个网站',
@@ -427,7 +393,6 @@ const zh: MessageMap = {
   'explore.alreadyOnDesktop': '桌面已存在',
   'explore.added': '已添加',
   'explore.noResults': '没有找到匹配的网站',
-  'explore.loadFailed': '加载失败',
   'explore.categoriesError': '分类加载失败',
   'explore.sitesError': '站点加载失败',
   'explore.searchError': '搜索失败',
@@ -442,7 +407,6 @@ const zh: MessageMap = {
   'explore.copyUrl': '复制链接',
   'explore.loadMore': '加载更多',
   'explore.closeSidebar': '关闭分类',
-  'explore.add': '添加',
 }
 
 const en: MessageMap = {
@@ -457,8 +421,6 @@ const en: MessageMap = {
   'nav.settings': 'Settings',
   'page.missing': 'This page is unavailable or its feature is disabled.',
   'page.home': 'Back to home',
-  'page.chooseFeature': 'Choose a feature to get started.',
-  'page.noFeatures': 'No features are currently available.',
   'boot.unavailable': 'The server is unavailable. Local features are still available.',
   'boot.storageWarning': 'Browser storage is unavailable. Some changes may be lost after a refresh.',
   'boot.loadingPage': 'Preparing the page…',
@@ -468,7 +430,6 @@ const en: MessageMap = {
   'auth.verifyTitle': 'Verify email',
   'auth.resetPasswordAction': 'Reset password',
   'widget.config.invalidDate': 'Choose a valid date and time.',
-  'common.appName': 'Meowv Studio',
   'common.loading': 'Loading…',
   'common.retry': 'Retry',
   'auth.configUnavailable': 'Account settings are temporarily unavailable.',
@@ -479,19 +440,9 @@ const en: MessageMap = {
   'common.language.zh': '中文',
   'common.language.en': 'English',
 
-  'boot.connecting': 'Connecting to the server…',
-  'boot.ready': 'Connected',
-  'boot.offline': 'Cannot reach the server; the desktop is read-only',
-  'boot.version': 'Version {version}',
 
-  'import.title': 'Import original layout',
-  'import.summary': 'This will import {summary}',
-  'import.aiRemoved': 'Removed {count} AI widget(s)',
-  'import.unsafeUrl': 'Item {path} has an unsafe link; import blocked: {reason}',
-  'import.completed': 'Import complete',
   'import.failed': 'Import failed',
 
-  'storage.unavailable': 'Local storage is unavailable; changes will not be saved',
 
   'desktop.searchPlaceholder': 'Search or enter a URL…',
   'desktop.searchMode.web': 'Google Search',
@@ -511,11 +462,9 @@ const en: MessageMap = {
   'desktop.moveToPage': 'Move to page',
   'desktop.moveToPageNumber': 'Page {page}',
   'desktop.dockFull': 'Dock is full ({max} items)',
-  'desktop.newFolderTitle': 'New folder',
   'desktop.emptyPage': 'This page is empty',
   'desktop.emptyPageHint': 'Right-click the blank area to add a link or folder',
   'desktop.folderEmpty': 'This folder is empty',
-  'desktop.wallpaperSettings': 'Wallpaper settings',
   'desktop.settings': 'Settings',
   'desktop.lock': 'Lock',
   'desktop.signIn': 'Sign in',
@@ -529,11 +478,9 @@ const en: MessageMap = {
   'desktop.duplicate': 'That URL is already on the desktop: {title}',
   'desktop.undo': 'Undo last change',
   'desktop.pageIndicator': 'Page {current} of {total}',
-  'desktop.reducedMotionNote': 'Animations reduced per system setting',
   'desktop.appPending': 'This app arrives in a later phase',
 
   'lockScreen.unlockHint': 'Swipe up or click to unlock',
-  'lockScreen.swipeUp': 'Swipe up to unlock',
   'lockScreen.webNotice': 'On the web this is only an in-app overlay, not a system-level lock',
 
   'widget.category.datetime': 'Date & time',
@@ -559,13 +506,6 @@ const en: MessageMap = {
   'widget.clock.tzLocal': 'Local time',
   'widget.clock.searchZone': 'Search city or time zone',
   'widget.clock.noZone': 'No matching time zones',
-  'widget.clock.tzShanghai': 'Shanghai',
-  'widget.clock.tzTokyo': 'Tokyo',
-  'widget.clock.tzLondon': 'London',
-  'widget.clock.tzParis': 'Paris',
-  'widget.clock.tzNewYork': 'New York',
-  'widget.clock.tzLosAngeles': 'Los Angeles',
-  'widget.clock.tzUtc': 'UTC',
   'widget.countdown': 'Countdown',
   'widget.countdown.eventName': 'Event name',
   'widget.countdown.targetDate': 'Target date',
@@ -672,7 +612,6 @@ const en: MessageMap = {
   'settings.wallpaper.cloud.delete': 'Delete cloud wallpaper',
   'settings.wallpaper.cloud.deleteConfirm': 'Other devices will lose access to this image. Delete it?',
   'settings.wallpaper.cloud.removed': 'Cloud wallpaper deleted. Restored a built-in image.',
-  'settings.wallpaper.readFailed': 'Could not read the image',
   'settings.wallpaper.loadFailed': 'Could not display the image. Check the file or image URL.',
   'settings.wallpaper.saveFailed': 'Could not save the wallpaper. Check browser storage space.',
   'settings.wallpaper.catalog.title': 'Browse online wallpapers',
@@ -706,7 +645,6 @@ const en: MessageMap = {
   'auth.currentPassword': 'Current password',
   'auth.newPassword': 'New password',
   'auth.confirmPassword': 'Confirm password',
-  'auth.loginAction': 'Sign in',
   'auth.continue': 'Continue',
   'auth.registerAction': 'Create account',
   'auth.resetAction': 'Send reset link',
@@ -714,6 +652,8 @@ const en: MessageMap = {
   'auth.mailNotConfigured': 'Mail is not configured on this server, so sign-up and password recovery are unavailable.',
   'auth.passwordsDiffer': 'The two passwords do not match.',
   'auth.checkYourEmail': 'A verification email has been sent. Check your inbox to finish signing up.',
+  'auth.resendVerification': 'Resend verification email',
+  'auth.resendSent': 'If this address still needs verification, a new email has been sent.',
   'auth.resetSent': 'If that email is registered, a reset link has been sent.',
   'auth.resetTitle': 'Choose a new password',
   'auth.resetDone': 'Password reset. Sign in with your new password.',
@@ -760,17 +700,9 @@ const en: MessageMap = {
   'sync.localOverwriteCloudDesc': 'Overwrite cloud with local data. Cloud-only items will be lost',
   'sync.error': 'Sync failed. Changes are still saved locally.',
 
-  'error.network': 'Network request failed. Check the server address.',
-  'error.timeout': 'Request timed out',
-  'error.unauthorized': 'Your session expired. Please sign in again.',
-  'error.forbidden': 'You do not have permission to do this',
-  'error.notFound': 'The requested resource does not exist',
-  'error.server': 'The server encountered an error',
-  'error.unknown': 'An unknown error occurred',
 
   // --- explore world ---
   'explore.title': 'Explore',
-  'explore.subtitle': 'Double-click blank area or right-click to enter',
   'explore.noData': 'No preset sites available',
   'explore.connectServer': 'Connect to a backend server to load preset sites',
   'explore.sites': 'sites',
@@ -858,7 +790,6 @@ const en: MessageMap = {
   'explore.alreadyOnDesktop': 'Already on desktop',
   'explore.added': 'Added',
   'explore.noResults': 'No matching sites found',
-  'explore.loadFailed': 'Failed to load',
   'explore.categoriesError': 'Failed to load categories',
   'explore.sitesError': 'Failed to load sites',
   'explore.searchError': 'Search failed',
@@ -873,13 +804,12 @@ const en: MessageMap = {
   'explore.copyUrl': 'Copy URL',
   'explore.loadMore': 'Load more',
   'explore.closeSidebar': 'Close categories',
-  'explore.add': 'Add',
 }
 
 export const dictionaries: Record<Locale, MessageMap> = { zh, en }
 
 /** Substitutes `{name}` placeholders. Unknown placeholders are left intact for diagnosis. */
-export function interpolate(template: string, params?: Record<string, string | number>): string {
+function interpolate(template: string, params?: Record<string, string | number>): string {
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
     const value = params[name]

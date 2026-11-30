@@ -12,7 +12,7 @@ import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
  * (language, wallpaper, idle lock, link mode) and the `t` translator used by every desktop component.
  * The remote hooks are injected by the app, so this feature never calls the account API itself.
  */
-export type Preferences = Record<string, unknown>
+type Preferences = Record<string, unknown>
 
 /**
  * User-visible settings that must survive a reload.
@@ -27,8 +27,8 @@ export type Preferences = Record<string, unknown>
 const LOGICAL_KEY = 'settings'
 
 /** Remote hooks injected by the app once the account session is available. */
-export type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
-export type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
+type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
+type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
 
 /**
  * Built-in identifiers, cloud references and small HTTP(S) URLs travel in the preference document.
@@ -44,8 +44,6 @@ function isRemoteSafeWallpaper(value: string): boolean {
 
 /** Options offered by the settings window; the original used the same five values plus "never". */
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
-export type LockIdleSeconds = (typeof LOCK_IDLE_OPTIONS)[number]
-
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
 interface PreferenceValues {

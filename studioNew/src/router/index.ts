@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type Router } from 'vue-router'
 import { enabledFeatures } from '@/app/registry'
 import { routeLoading } from '@/core/shared/route-state'
-import HomePage from '@/pages/HomePage.vue'
 import NotFoundPage from '@/pages/NotFoundPage.vue'
 
 export { routeLoading }
@@ -15,30 +14,19 @@ declare module 'vue-router' {
 }
 
 /**
- * Routes are generated from the registry; no feature page is statically imported here. Feature
- * barrels own lazy `() => import(...)` components. A bare HomePage is registered only when no
- * feature claims `/`, so the empty skeleton still renders something.
+ * Routes are generated from the registry. Feature barrels own lazy `() => import(...)` components.
  */
 export function createAppRouter(): Router {
-  const fromFeatures: RouteRecordRaw[] = enabledFeatures().flatMap((feature) =>
+  const routes: RouteRecordRaw[] = enabledFeatures().flatMap((feature) =>
     feature.routes.map((route) => ({
       ...route,
       meta: { ...route.meta, feature: feature.id },
     })),
   )
 
-  const hasHome = fromFeatures.some((route) => route.path === '/')
-  const routes: RouteRecordRaw[] = hasHome
-    ? fromFeatures
-    : [
-        {
-          path: '/',
-          name: 'home',
-          component: HomePage,
-          meta: { feature: 'home', titleKey: 'nav.desktop' },
-        },
-        ...fromFeatures,
-      ]
+  if (!routes.some((route) => route.path === '/')) {
+    throw new Error('The desktop feature must register the root route.')
+  }
 
   routes.push({
     path: '/:pathMatch(.*)*',

@@ -31,6 +31,8 @@ public sealed partial class StudioExceptionMiddleware(RequestDelegate next, ILog
             else
                 LogHandled(status, context.Request.Method, context.Request.Path.Value ?? string.Empty, error);
 
+            if (context.RequestAborted.IsCancellationRequested) return;
+
             context.Response.Clear();
             context.Response.StatusCode = status;
             context.Response.Headers.CacheControl = "no-store";

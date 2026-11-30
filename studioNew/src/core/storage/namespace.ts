@@ -21,7 +21,7 @@ export interface StorageScope {
 }
 
 /** Bump only alongside a migration of the layout data. */
-export const STORAGE_SCHEMA_VERSION = 2
+const STORAGE_SCHEMA_VERSION = 2
 
 const KEY_PREFIX = 'studio'
 const ANON_SEGMENT = 'anon'
@@ -44,7 +44,7 @@ export function normalizeServerOrigin(input: string): string {
 }
 
 /** Turns an arbitrary string into a key-safe segment. Deterministic; not reversible. */
-export function scopeSegment(value: string): string {
+function scopeSegment(value: string): string {
   const slug = value
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -74,23 +74,4 @@ export function scopePrefix(scope: StorageScope): string {
   const origin = scopeSegment(normalizeServerOrigin(scope.serverOrigin))
   const user = scope.userId === null || scope.userId === '' ? ANON_SEGMENT : scopeSegment(scope.userId)
   return `${KEY_PREFIX}:v${STORAGE_SCHEMA_VERSION}:${origin}:${user}:`
-}
-
-/** Parsed form of a storage key, used by cleanup and by tests. */
-export interface ParsedStorageKey {
-  version: number
-  originSegment: string
-  userSegment: string
-  logicalKey: string
-}
-
-/** Parses a key produced by {@link buildStorageKey}. Returns `null` for foreign keys. */
-export function parseStorageKey(key: string): ParsedStorageKey | null {
-  const parts = key.split(':')
-  if (parts.length < 5) return null
-  const [prefix, versionPart, originSegment, userSegment, ...rest] = parts
-  if (prefix !== KEY_PREFIX || !versionPart?.startsWith('v')) return null
-  const version = Number.parseInt(versionPart.slice(1), 10)
-  if (!Number.isFinite(version) || !originSegment || !userSegment || rest.length === 0) return null
-  return { version, originSegment, userSegment, logicalKey: rest.join(':') }
 }

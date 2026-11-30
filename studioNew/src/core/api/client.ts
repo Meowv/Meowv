@@ -1,9 +1,9 @@
 import { ApiError, apiErrorMessage, type ApiErrorBody } from './errors'
 
 /** Studio API prefix. Kept here so call sites never hardcode backend paths. */
-export const STUDIO_API_PATH = '/api/studio'
+const STUDIO_API_PATH = '/api/studio'
 
-export interface ApiClientOptions {
+interface ApiClientOptions {
   /** Absolute or same-origin base, e.g. `https://host/api/studio` or `/api/studio`. */
   baseUrl: string
   /** Returns the current bearer token, or `null` when signed out. */
@@ -16,7 +16,7 @@ export interface ApiClientOptions {
   fetchImpl?: typeof fetch
 }
 
-export interface RequestOptions {
+interface RequestOptions {
   /** Extra headers merged over the defaults. */
   headers?: Record<string, string>
   /** Skip the Authorization header even when a token exists (login, register, health). */
@@ -29,7 +29,7 @@ export interface RequestOptions {
   baseOverride?: string
 }
 
-export interface ApiResponse<T> {
+interface ApiResponse<T> {
   data: T
   status: number
   requestId: string | null
@@ -72,9 +72,11 @@ export function resolveApiBaseUrl(configured?: string, location?: { origin: stri
 }
 
 /** Strips the Studio suffix so `/api/health` can be requested at the same origin/host. */
-export function originOfBase(base: string): string {
+function originOfBase(base: string): string {
   return stripTrailingSlash(base).replace(/\/api\/studio\/?$/, '')
 }
+
+export { originOfBase }
 
 function stripTrailingSlash(value: string): string {
   return value.endsWith('/') ? value.slice(0, -1) : value
@@ -160,9 +162,10 @@ export class ApiClient {
     // Compose the caller's signal with the timeout signal so either can abort the request.
     const timeoutController = new AbortController()
     const timer = setTimeout(() => timeoutController.abort(), this.timeoutMs)
-    const signal = options.signal
-      ? anySignal([options.signal, timeoutController.signal])
-      : timeoutController.signal
+    const composite = options.signal
+      ? composeSignals([options.signal, timeoutController.signal])
+      : { signal: timeoutController.signal, dispose: () => {} }
+    const signal = composite.signal
 
     try {
       const response = await this.fetchImpl(url, {
@@ -227,6 +230,7 @@ export class ApiClient {
       throw new ApiError(reason, 0, timeoutController.signal.aborted ? 'timeout' : 'network_error')
     } finally {
       clearTimeout(timer)
+      composite.dispose()
     }
   }
 }
@@ -250,16 +254,26 @@ function asErrorEnvelope(parsed: ParsedJson): ApiErrorBody | null {
   return body
 }
 
-/** Minimal `AbortSignal.any` polyfill (Safari < 17.4 lacks it). */
-function anySignal(signals: AbortSignal[]): AbortSignal {
-  if (typeof AbortSignal.any === 'function') return AbortSignal.any(signals)
+/** Minimal `AbortSignal.any` polyfill with deterministic listener cleanup. */
+function composeSignals(signals: AbortSignal[]): { signal: AbortSignal; dispose: () => void } {
+  if (typeof AbortSignal.any === 'function')
+    return { signal: AbortSignal.any(signals), dispose: () => {} }
+
   const controller = new AbortController()
+  const cleanups: Array<() => void> = []
   for (const signal of signals) {
     if (signal.aborted) {
       controller.abort()
       break
     }
-    signal.addEventListener('abort', () => controller.abort(), { once: true })
+    const abort = () => controller.abort()
+    signal.addEventListener('abort', abort, { once: true })
+    cleanups.push(() => signal.removeEventListener('abort', abort))
   }
-  return controller.signal
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      for (const cleanup of cleanups) cleanup()
+    },
+  }
 }

@@ -17,17 +17,17 @@ public static partial class StudioAccountRules
     [GeneratedRegex(@"^[^@\s]+@[^@\s.]+\.[^@\s]+$")]
     private static partial Regex EmailPattern();
 
-    public static string NormaliseEmail(string email)
+    public static string NormaliseEmail(string? email)
     {
-        return email.Trim().ToLowerInvariant();
+        return (email ?? string.Empty).Trim().ToLowerInvariant();
     }
 
-    public static string NormaliseUsername(string username)
+    public static string NormaliseUsername(string? username)
     {
-        return username.Trim();
+        return (username ?? string.Empty).Trim();
     }
 
-    public static string? ValidateUsername(string username)
+    public static string? ValidateUsername(string? username)
     {
         var value = NormaliseUsername(username);
         if (value.Length is < UsernameMinLength or > UsernameMaxLength)
@@ -38,23 +38,24 @@ public static partial class StudioAccountRules
             : "用户名只能包含字母、数字、下划线、连字符或中日韩文字。";
     }
 
-    public static string? ValidateEmail(string email)
+    public static string? ValidateEmail(string? email)
     {
         var value = NormaliseEmail(email);
         if (value.Length is 0 or > EmailMaxLength) return "请输入有效的邮箱地址。";
         return EmailPattern().IsMatch(value) ? null : "请输入有效的邮箱地址。";
     }
 
-    public static string? ValidatePassword(string password, int minimumLength = PasswordMinLength)
+    public static string? ValidatePassword(string? password, int minimumLength = PasswordMinLength)
     {
+        if (password is null) return $"密码至少需要 {minimumLength} 个字符。";
         if (password.Length < minimumLength) return $"密码至少需要 {minimumLength} 个字符。";
         if (password.Length > PasswordMaxLength) return $"密码不能超过 {PasswordMaxLength} 个字符。";
         return null;
     }
 
-    public static bool IsPlausibleIdentifier(string identifier)
+    public static bool IsPlausibleIdentifier(string? identifier)
     {
-        var value = identifier.Trim();
+        var value = identifier?.Trim() ?? string.Empty;
         return value.Length is >= UsernameMinLength and <= EmailMaxLength;
     }
 
@@ -63,7 +64,6 @@ public static partial class StudioAccountRules
         return role switch
         {
             StudioUserRole.Admin => "admin",
-            StudioUserRole.Pro => "pro",
             _ => "user"
         };
     }
@@ -73,7 +73,6 @@ public static partial class StudioAccountRules
         return value?.Trim().ToLowerInvariant() switch
         {
             "user" => StudioUserRole.User,
-            "pro" => StudioUserRole.Pro,
             "admin" => StudioUserRole.Admin,
             _ => null
         };

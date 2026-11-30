@@ -51,8 +51,6 @@ const digital = computed(() => {
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 })
 
-const secondsText = computed(() => String(parts.value.second).padStart(2, '0'))
-
 const dateParts = computed(() => dateFormatter.value.formatToParts(now.value))
 const day = computed(() => dateParts.value.find(part => part.type === 'day')?.value ?? '')
 const weekday = computed(() => dateParts.value.find(part => part.type === 'weekday')?.value ?? '')

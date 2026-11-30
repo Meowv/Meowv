@@ -1,5 +1,5 @@
 type CalcError = 'empty' | 'invalid' | 'division_by_zero' | 'not_finite'
-export type CalcResult = { ok: true; value: number } | { ok: false; error: CalcError }
+type CalcResult = { ok: true; value: number } | { ok: false; error: CalcError }
 
 function factorial(value: number): number {
   if (!Number.isInteger(value) || value < 0 || value > 170) return Number.NaN

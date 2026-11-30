@@ -21,7 +21,7 @@ const reload = () => window.location.reload()
       <p class="eyebrow">WORKSPACE INTERRUPTED</p>
       <h1>当前工具没有完成加载。</h1>
       <p>{{ message }}</p>
-      <button class="button button--secondary" type="button" @click="reload">重新加载</button>
+      <button class="button--secondary" type="button" @click="reload">重新加载</button>
     </div>
   </section>
   <slot v-else />

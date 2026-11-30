@@ -77,21 +77,21 @@ public sealed class StudioAuthService(
     }
 
     public async Task<StudioAccountResult<StudioAuthSession>> LoginAsync(
-        string identifier,
-        string password,
+        string? identifier,
+        string? password,
         string clientKey,
         string? userAgent,
         CancellationToken cancellationToken)
     {
         var now = clock.UtcNow;
-        var throttleKey = $"login:{clientKey}:{identifier.Trim().ToLowerInvariant()}";
+        var trimmed = identifier?.Trim() ?? string.Empty;
+        var throttleKey = $"login:{clientKey}:{trimmed.ToLowerInvariant()}";
 
         if (limiter.IsBlocked(throttleKey, now, out var retryAfter))
             return StudioAccountResult<StudioAuthSession>.Failure(
                 StudioErrorCodes.Throttled,
                 $"尝试次数过多，请在 {Math.Ceiling(retryAfter.TotalSeconds)} 秒后重试。");
 
-        var trimmed = identifier.Trim();
         if (!StudioAccountRules.IsPlausibleIdentifier(trimmed) || string.IsNullOrEmpty(password))
         {
             limiter.RecordFailure(throttleKey, now);
@@ -102,11 +102,11 @@ public sealed class StudioAuthService(
         if (user is null)
         {
             limiter.RecordFailure(throttleKey, now);
-            hasher.Verify(password, hasher.Hash("timing-equaliser"));
+            hasher.Verify(password ?? string.Empty, hasher.Hash("timing-equaliser"));
             return StudioAccountResult<StudioAuthSession>.Failure(StudioErrorCodes.InvalidCredentials, "用户名或密码不正确。");
         }
 
-        var verification = hasher.Verify(password, user.PasswordHash);
+        var verification = hasher.Verify(password ?? string.Empty, user.PasswordHash);
         if (!verification.Success)
         {
             limiter.RecordFailure(throttleKey, now);
@@ -121,7 +121,7 @@ public sealed class StudioAuthService(
         if (verification.NeedsRehash)
         {
             var previousHash = user.PasswordHash;
-            user.PasswordHash = hasher.Hash(password);
+            user.PasswordHash = hasher.Hash(password!);
             user.UpdatedAt = now;
             await store.RehashPasswordAsync(user, previousHash, cancellationToken);
         }
@@ -137,6 +137,9 @@ public sealed class StudioAuthService(
 
     public async Task<StudioAccountResult<StudioUser>> VerifyEmailAsync(string token, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(token))
+            return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
+
         var now = clock.UtcNow;
         var record = await store.FindEmailTokenAsync(StudioEmailTokenPurpose.VerifyEmail, oneTimeTokens.Hash(token), cancellationToken);
         if (record is null || !record.IsUsable(now))
@@ -151,12 +154,16 @@ public sealed class StudioAuthService(
             : StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
     }
 
-    public async Task<StudioAccountResult<bool>> ResendVerificationAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<StudioAccountResult<bool>> ResendVerificationAsync(string emailInput, CancellationToken cancellationToken)
     {
-        var user = await store.FindUserByIdAsync(userId, cancellationToken);
-        if (user is null) return StudioAccountResult<bool>.Failure(StudioErrorCodes.NotFound, "账号不存在。");
-        if (user.EmailVerified) return StudioAccountResult<bool>.Failure(StudioErrorCodes.Conflict, "邮箱已验证。");
         if (!email.IsConfigured) return StudioAccountResult<bool>.Failure(StudioErrorCodes.EmailNotConfigured, "服务器未配置邮件发送。");
+
+        var address = StudioAccountRules.NormaliseEmail(emailInput);
+        if (StudioAccountRules.ValidateEmail(address) is not null)
+            return StudioAccountResult<bool>.Success(true);
+
+        var user = await store.FindUserByEmailAsync(address, cancellationToken);
+        if (user is null || user.EmailVerified) return StudioAccountResult<bool>.Success(true);
 
         var now = clock.UtcNow;
         var plaintext = oneTimeTokens.CreateToken();
@@ -188,6 +195,9 @@ public sealed class StudioAuthService(
 
     public async Task<StudioAccountResult<bool>> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(token))
+            return StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
+
         var validation = StudioAccountRules.ValidatePassword(newPassword);
         if (validation is not null) return StudioAccountResult<bool>.Failure(StudioErrorCodes.Validation, validation);
 

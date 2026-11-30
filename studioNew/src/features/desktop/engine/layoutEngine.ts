@@ -21,7 +21,7 @@ export function omitRetiredWidgets(layout: DesktopLayout): DesktopLayout {
  */
 
 /** Where an item lives. `pageIndex` is `-1` for dock items. */
-export interface ItemLocation {
+interface ItemLocation {
   container: 'page' | 'dock'
   pageIndex: number
   index: number
@@ -81,17 +81,6 @@ function locateInList(list: DesktopItem[], id: string, parentFolderId: string | 
   return null
 }
 
-/** True when `candidateId` is `ancestorId` or inside it. Used to reject cyclic moves. */
-export function isSelfOrDescendant(layout: DesktopLayout, ancestorId: string, candidateId: string): boolean {
-  if (ancestorId === candidateId) return true
-  const ancestor = findItem(layout, ancestorId)
-  if (!ancestor?.children) return false
-  for (const child of walk(ancestor.children)) {
-    if (child.id === candidateId) return true
-  }
-  return false
-}
-
 /**
  * Removes an item from a list.
  *
@@ -99,7 +88,7 @@ export function isSelfOrDescendant(layout: DesktopLayout, ancestorId: string, ca
  * remaining children disappears, and a folder with exactly **1** is replaced by that child. This
  * is what makes "drag the second-to-last item out of a folder" behave the way users expect.
  */
-export function removeItemFromList(list: DesktopItem[], id: string): { result: DesktopItem[]; removed: DesktopItem | null } {
+function removeItemFromList(list: DesktopItem[], id: string): { result: DesktopItem[]; removed: DesktopItem | null } {
   let removed: DesktopItem | null = null
   const result: DesktopItem[] = []
 
@@ -134,7 +123,7 @@ export function removeItemFromList(list: DesktopItem[], id: string): { result: D
 }
 
 /** Removes from all pages, stopping at the first page that contained the item. */
-export function removeFromPages(pages: DesktopItem[][], id: string): { pages: DesktopItem[][]; removed: DesktopItem | null } {
+function removeFromPages(pages: DesktopItem[][], id: string): { pages: DesktopItem[][]; removed: DesktopItem | null } {
   let removed: DesktopItem | null = null
   const nextPages = pages.map((page) => {
     if (removed) return page
@@ -203,7 +192,7 @@ export function cleanEmptyPages(pages: DesktopItem[][]): DesktopItem[][] {
 }
 
 /** Appends a child to a folder, searching recursively through a list. */
-export function addToFolderInList(list: DesktopItem[], folderId: string, child: DesktopItem): DesktopItem[] {
+function addToFolderInList(list: DesktopItem[], folderId: string, child: DesktopItem): DesktopItem[] {
   return list.map((item) => {
     if (item.id === folderId && item.type === 'folder') {
       return { ...item, children: [...(item.children ?? []), child] }
@@ -326,36 +315,4 @@ export function findDuplicateByUrl(layout: DesktopLayout, url: string, parentFol
     if (item.type === 'link' && item.url?.trim() === normalized) return item
   }
   return null
-}
-
-/**
- * Validates that ids are unique and every item is reachable exactly once.
- *
- * Used by tests and by a development-only assertion after each store mutation: the original could
- * accumulate duplicate ids through merge/undo and then render two icons for one item.
- */
-export function findIntegrityProblems(layout: DesktopLayout): string[] {
-  const problems: string[] = []
-  const seen = new Set<string>()
-
-  const visit = (items: DesktopItem[], path: string): void => {
-    items.forEach((item, index) => {
-      const at = `${path}[${index}]`
-      if (!item.id) problems.push(`${at}: missing id`)
-      else if (seen.has(item.id)) problems.push(`${at}: duplicate id '${item.id}'`)
-      else seen.add(item.id)
-
-      if (item.type === 'folder') {
-        if (!item.children) problems.push(`${at}: folder without children array`)
-        else visit(item.children, `${at}.children`)
-      } else if (item.children && item.children.length > 0) {
-        problems.push(`${at}: non-folder owns children`)
-      }
-    })
-  }
-
-  layout.pages.forEach((page, index) => visit(page, `pages[${index}]`))
-  visit(layout.dock, 'dock')
-
-  return problems
 }

@@ -45,13 +45,3 @@ export const accountFeature: FeatureApp = {
 
 export { useAuthStore }
 export { useAvatarBlobUrl } from './auth/useAvatarBlobUrl'
-export { registrationAvailable, registrationBlock } from './auth/capabilities'
-export type { RegistrationBlock } from './auth/capabilities'
-export type {
-  AuthCapabilities,
-  AuthSession,
-  Preferences,
-  RegisterOutcome,
-  SessionInfo,
-  UserProfile,
-} from './auth/types'

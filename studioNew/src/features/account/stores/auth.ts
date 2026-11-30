@@ -2,9 +2,14 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { ApiError, studioApi } from '@/core/api'
 import { setSessionToken } from '@/core/api/session'
-import type { ScopedStorage } from '@/core/storage'
-import type { AuthSession, RegisterOutcome, SessionInfo } from '@/features/account/auth/types'
-import type { AuthCapabilities, UserProfile } from '@/core/api/types'
+import type { ScopedStorage } from '@/core/storage/scopedStorage'
+import type {
+  AuthCapabilities,
+  AuthSession,
+  RegisterOutcome,
+  SessionInfo,
+  UserProfile,
+} from '@/core/api/types'
 
 /**
  * Session state.
@@ -43,7 +48,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => token.value !== null && profile.value !== null)
   const userId = computed(() => profile.value?.id ?? null)
-  const isAdmin = computed(() => profile.value?.role === 'admin')
   /** Raw avatar path from `profile.avatar_url`; never put this into `<img src>` (needs Bearer). */
   const avatarUrl = computed(() => studioApi.user.avatarUrl(profile.value ?? undefined))
 
@@ -204,10 +208,10 @@ export const useAuthStore = defineStore('auth', () => {
     )
   }
 
-  async function resendVerification(): Promise<boolean> {
+  async function resendVerification(email: string): Promise<boolean> {
     return (
       (await run(async () => {
-        await studioApi.auth.resendVerification()
+        await studioApi.auth.resendVerification(email)
         return true
       })) === true
     )
@@ -301,7 +305,6 @@ export const useAuthStore = defineStore('auth', () => {
     hydrated,
     isAuthenticated,
     userId,
-    isAdmin,
     bind,
     hydrate,
     persist,

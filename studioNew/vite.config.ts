@@ -7,8 +7,6 @@ export default defineConfig({
   plugins: [vue(), tailwindcss()],
   resolve: {
     alias: [
-      // More specific aliases must come first: a plain '@' would swallow '@/providers'.
-      { find: '@/providers', replacement: fileURLToPath(new URL('./src/features/providers', import.meta.url)) },
       { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
     ],
   },

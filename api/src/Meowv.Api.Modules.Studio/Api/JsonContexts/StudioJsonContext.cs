@@ -16,6 +16,7 @@ namespace Meowv.Api.Modules.Studio.Api.JsonContexts;
 [JsonSerializable(typeof(StudioRegisterRequest))]
 [JsonSerializable(typeof(StudioLoginRequest))]
 [JsonSerializable(typeof(StudioVerifyEmailRequest))]
+[JsonSerializable(typeof(StudioResendVerificationRequest))]
 [JsonSerializable(typeof(StudioForgotPasswordRequest))]
 [JsonSerializable(typeof(StudioResetPasswordRequest))]
 [JsonSerializable(typeof(StudioChangePasswordRequest))]

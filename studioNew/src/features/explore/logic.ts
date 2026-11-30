@@ -8,10 +8,10 @@ import type { ExploreSite, PresetCategory, PresetSite } from './types'
 
 /** The window renders a small first slice and grows it on scroll / button press. */
 export const INITIAL_RENDER_COUNT = 30
-export const RENDER_INCREMENT = 40
+const RENDER_INCREMENT = 40
 export const SEARCH_LIMIT = 50
 export const SEARCH_DEBOUNCE_MS = 300
-export const SCROLL_LOAD_THRESHOLD_PX = 200
+const SCROLL_LOAD_THRESHOLD_PX = 200
 
 /** Sorts by `sort_order` without mutating the response array. */
 export function sortBySortOrder<T extends { sort_order: number }>(items: readonly T[]): T[] {
@@ -119,7 +119,7 @@ export function makeSiteItem(site: ExploreSite, id: string): DesktopItem {
   }
 }
 
-export interface MakeCategoryFolderOptions {
+interface MakeCategoryFolderOptions {
   category: PresetCategory
   sites: readonly PresetSite[]
   existingUrls: ReadonlySet<string>

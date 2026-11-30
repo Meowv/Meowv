@@ -90,21 +90,20 @@ public sealed class StudioAuthController(StudioAuthService auth, IStudioStore st
     }
 
     [HttpPost("/api/studio/auth/resend-verification")]
-    [Authorize(Policy = StudioPolicies.User)]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("重新发送邮箱验证邮件。")]
-    public async Task<IResult> ResendVerification(CancellationToken cancellationToken)
+    [AllowAnonymous]
+    [EnableRateLimiting("studio-email")]
+    [EndpointSummary("重新发送邮箱验证邮件；响应不区分邮箱是否存在或已验证。")]
+    public async Task<IResult> ResendVerification([FromBody] StudioResendVerificationRequest request, CancellationToken cancellationToken)
     {
-        var userId = StudioCurrentUser.Id(User);
-        if (userId is null) return StudioResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
-
-        var result = await auth.ResendVerificationAsync(userId.Value, cancellationToken);
-        return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("验证邮件已重新发送。"), StudioJson.Options));
+        var result = await auth.ResendVerificationAsync(request.Email, cancellationToken);
+        return StudioResults.From(result, HttpContext, _ => Results.Json(
+            new StudioMessageResponse("如果该邮箱仍待验证，验证邮件已重新发送。"),
+            StudioJson.Options));
     }
 
     [HttpPost("/api/studio/auth/forgot-password")]
     [AllowAnonymous]
-    [EnableRateLimiting("studio-auth")]
+    [EnableRateLimiting("studio-email")]
     [EndpointSummary("发送密码重置邮件；响应不区分邮箱是否存在。")]
     public async Task<IResult> ForgotPassword([FromBody] StudioForgotPasswordRequest request, CancellationToken cancellationToken)
     {

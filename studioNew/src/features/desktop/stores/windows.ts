@@ -16,7 +16,7 @@ import {
  * duplicate. Each registered window supplies its placement rule, and the store keeps its active rect.
  */
 
-export interface WindowInstance {
+interface WindowInstance {
   id: string
   placement: WindowPlacement
   title: string
