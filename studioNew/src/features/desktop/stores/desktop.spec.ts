@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/types/desktop'
+import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { importLegacyLayout } from '@/features/layout-sync/sync/migrate'
 import { useDesktopStore } from './desktop'
 
@@ -12,6 +13,41 @@ const link = (id: string): DesktopItem => ({
 })
 
 beforeEach(() => setActivePinia(createPinia()))
+
+it('rolls back a layout change and notifies listeners when persistence fails', async () => {
+  vi.useFakeTimers()
+  try {
+    const storage = new ScopedStorage(
+      {
+        kind: 'memory',
+        async get() { return null },
+        async set() { throw new Error('quota exceeded') },
+        async remove() {},
+        async keys() { return [] },
+      },
+      { serverOrigin: 'https://example.test', userId: null },
+    )
+    const desktop = useDesktopStore()
+    desktop.restoreStorage(storage, {
+      version: 2,
+      layout: { pages: [[link('before')]], dock: [] },
+      pendingSync: false,
+    })
+    const before = desktop.layout
+    let notifications = 0
+    desktop.onPersistFailure(() => { notifications += 1 })
+
+    desktop.addItem(link('after'), 0)
+    expect(desktop.layout).not.toBe(before)
+    await vi.advanceTimersByTimeAsync(300)
+
+    expect(desktop.layout).toBe(before)
+    expect(desktop.persistError).toContain('quota exceeded')
+    expect(notifications).toBe(1)
+  } finally {
+    vi.useRealTimers()
+  }
+})
 
 it('omits retired widgets from restored layouts and backup imports', () => {
   const saved = {

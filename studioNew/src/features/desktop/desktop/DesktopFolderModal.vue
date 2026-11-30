@@ -23,6 +23,7 @@ const props = defineProps<{
   targetId?: string | null
   mergeTargetId?: string | null
   faviconBaseUrl?: string
+  selectedId?: string | null
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
@@ -35,12 +36,53 @@ const emit = defineEmits<{
 }>()
 
 const surface = ref<HTMLElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
 let trigger: HTMLElement | null = null
+let triggerRect: DOMRect | null = null
+let closing = false
+
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Transform that places the panel over the folder icon it came from. */
+function collapsedTransform(): string {
+  const target = panel.value?.getBoundingClientRect()
+  if (!target) return 'scale(0.95)'
+  if (!triggerRect) return 'scale(0.95)'
+  const dx = triggerRect.left + triggerRect.width / 2 - (target.left + target.width / 2)
+  const dy = triggerRect.top + triggerRect.height / 2 - (target.top + target.height / 2)
+  const scale = Math.min(0.6, Math.max(0.12, triggerRect.width / target.width))
+  return `translate(${dx}px, ${dy}px) scale(${scale})`
+}
 
 onMounted(() => {
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  triggerRect = trigger?.getBoundingClientRect() ?? null
   surface.value?.focus({ preventScroll: true })
+  const element = panel.value
+  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') return
+  element.animate(
+    [{ transform: collapsedTransform(), opacity: 0.65 }, { transform: 'none', opacity: 1 }],
+    { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+  )
 })
+
+/** Reverse the expand animation before unmounting. */
+function requestClose(): void {
+  if (closing) return
+  const element = panel.value
+  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') {
+    emit('close')
+    return
+  }
+  closing = true
+  const animation = element.animate(
+    [{ transform: 'none', opacity: 1 }, { transform: collapsedTransform(), opacity: 0.6 }],
+    { duration: 160, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' },
+  )
+  void animation.finished.then(() => emit('close'), () => emit('close'))
+}
 onBeforeUnmount(() => {
   if (surface.value?.contains(document.activeElement) && trigger?.isConnected) {
     trigger.focus({ preventScroll: true })
@@ -51,7 +93,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
   if (renaming.value) renaming.value = false
-  else emit('close')
+  else requestClose()
 }
 
 const renaming = ref(false)
@@ -87,11 +129,12 @@ function commitRename(): void {
     role="dialog"
     aria-modal="true"
     :aria-label="folder.title"
-    @click.self="emit('close')"
+    @click.self="requestClose()"
   >
     <div class="flex h-full w-full items-center justify-center" @click.self="emit('close')">
       <div
-        class="animate-scaleIn flex max-h-[75vh] w-full max-w-[960px] flex-col rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl"
+        ref="panel"
+        class="flex max-h-[75vh] w-full max-w-[960px] flex-col rounded-[var(--radius-folder)] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl"
         data-folder-panel
         @click.stop
       >
@@ -119,7 +162,7 @@ function commitRename(): void {
             type="button"
             class="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white/60 transition-colors hover:bg-black/60 hover:text-white"
             :aria-label="t('common.close')"
-            @click="emit('close')"
+            @click="requestClose()"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -144,6 +187,7 @@ function commitRename(): void {
                 :is-dragging="draggingId === child.id"
                 :is-drop-target="targetId === child.id"
                 :is-merge-armed="mergeTargetId === child.id"
+                :is-selected="selectedId === child.id"
                 :favicon-base-url="faviconBaseUrl"
                 @activate="emit('activate', $event)"
                 @context="emit('context', $event)"

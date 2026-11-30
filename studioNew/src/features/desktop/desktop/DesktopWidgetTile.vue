@@ -22,8 +22,9 @@ const props = withDefaults(
     isDragging?: boolean
     isDropTarget?: boolean
     isMergeArmed?: boolean
+    isSelected?: boolean
   }>(),
-  { isDragging: false, isDropTarget: false, isMergeArmed: false },
+  { isDragging: false, isDropTarget: false, isMergeArmed: false, isSelected: false },
 )
 
 const emit = defineEmits<{
@@ -65,11 +66,12 @@ function onContextMenu(event: MouseEvent): void {
 
 <template>
   <div
-    class="relative isolate cursor-default touch-none overflow-hidden rounded-[20px] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,box-shadow] duration-200 ease-out will-change-transform"
+    class="relative isolate cursor-default touch-none overflow-hidden rounded-[var(--radius-widget)] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,scale,box-shadow] duration-200 ease-out will-change-transform"
     :class="[
       span,
-      isDropTarget ? 'ring-2 ring-white/60' : '',
-      isDragging ? 'opacity-30' : 'hover:scale-[1.02] active:scale-[0.985]',
+      isDropTarget ? 'ring-1 ring-white/35' : '',
+      isSelected && !isDragging && !isDropTarget ? 'ring-1 ring-[#72d565]/70' : '',
+      isDragging ? 'opacity-30' : isDropTarget ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
     :style="{ backgroundColor: `rgba(0, 0, 0, ${backgroundAlpha})` }"
     :data-item-id="item.id"

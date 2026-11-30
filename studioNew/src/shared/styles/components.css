@@ -41,9 +41,19 @@
   animation: studio-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+.studio-modal-panel,
+.studio-window-frame {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--panel-shadow);
+}
+
 .context-menu-glass {
   background: rgb(30 30 30 / 45%);
-  border: 1px solid rgb(255 255 255 / 15%);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-menu);
   -webkit-backdrop-filter: saturate(180%) blur(40px);
   backdrop-filter: saturate(180%) blur(40px);
   box-shadow:
@@ -209,7 +219,7 @@
   .studio-window-frame {
     box-shadow:
       0 0 0 0.5px rgb(255 255 255 / 6%),
-      0 30px 80px rgb(0 0 0 / 55%);
+      var(--panel-shadow);
   }
 }
 

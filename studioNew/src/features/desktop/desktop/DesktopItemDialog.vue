@@ -34,6 +34,11 @@ const titleError = ref('')
 const urlError = ref('')
 const titleInput = ref<HTMLInputElement | null>(null)
 
+/** Unsaved edits disable the modal's implicit close paths (Esc, backdrop, chrome). */
+const dirty = computed(() =>
+  title.value !== (props.item?.title ?? '') || url.value !== (props.item?.url ?? ''),
+)
+
 const heading = computed(() => {
   if (props.mode === 'edit') return props.t('desktop.editItem')
   return isFolder.value ? props.t('desktop.addFolder') : props.t('desktop.addLink')
@@ -80,6 +85,7 @@ onMounted(() => {
     :close-label="t('common.close')"
     :max-width="560"
     max-height="calc(100vh - 2rem)"
+    :dirty="dirty"
     @close="emit('cancel')"
   >
     <div class="h-full overflow-y-auto p-6 window-content sm:p-8">
@@ -111,6 +117,8 @@ onMounted(() => {
         <p v-if="urlError" class="mb-3 text-[12px] text-red-400">{{ urlError }}</p>
         <p v-else class="mb-3 text-[11px] text-white/30">{{ t('desktop.itemUrlHint') }}</p>
       </template>
+
+      <p v-if="dirty" class="mt-4 text-[11px] text-amber-200/80">{{ t('desktop.unsavedHint') }}</p>
 
       <div class="mt-6 flex gap-3">
         <button

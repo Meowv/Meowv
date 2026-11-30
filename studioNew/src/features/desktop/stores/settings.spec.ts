@@ -36,6 +36,20 @@ it('keeps the current wallpaper if browser storage rejects the replacement', asy
   expect(remote).not.toHaveBeenCalled()
 })
 
+it('previews a wallpaper without persisting it and restores the saved image on clear', async () => {
+  const { settings, adapter } = setupStorage()
+  const saved = settings.backgroundImage
+  const writes = vi.spyOn(adapter, 'set')
+
+  settings.previewWallpaper('https://example.test/preview.png')
+  expect(settings.displayBackgroundImage).toBe('https://example.test/preview.png')
+  expect(settings.backgroundImage).toBe(saved)
+  expect(writes).not.toHaveBeenCalled()
+
+  settings.clearWallpaperPreview()
+  expect(settings.displayBackgroundImage).toBe(saved)
+})
+
 function deferred<T>() {
   let resolve!: (value: T) => void
   const promise = new Promise<T>((done) => { resolve = done })

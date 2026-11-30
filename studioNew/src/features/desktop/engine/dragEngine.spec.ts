@@ -330,4 +330,23 @@ describe('commit and cancel', () => {
     engine.begin({ id: 'other', type: 'link', container: 'page' }, { x: 0, y: 0, time: 0 }, 'mouse')
     expect(engine.activeSubject?.id).toBe('link-a')
   })
+
+  it('supports keyboard pickup, target changes, commit and cancel', () => {
+    const committed = setup()
+    committed.engine.beginKeyboard(LINK_SUBJECT)
+    expect(committed.engine.isDragging).toBe(true)
+    expect(committed.callbacks.onStart).toHaveBeenCalledWith(LINK_SUBJECT)
+    expect(committed.callbacks.onTargetChange).toHaveBeenLastCalledWith('link-a')
+    committed.engine.setCandidate('link-b', 'link')
+    committed.engine.end()
+    expect(committed.callbacks.onCommit).toHaveBeenCalledWith('link-b')
+    expect(committed.engine.currentPhase).toBe('idle')
+
+    const cancelled = setup()
+    cancelled.engine.beginKeyboard(LINK_SUBJECT)
+    cancelled.engine.setCandidate('link-b', 'link')
+    cancelled.engine.cancel('escape')
+    expect(cancelled.callbacks.onCommit).not.toHaveBeenCalled()
+    expect(cancelled.callbacks.onCancel).toHaveBeenCalledWith('escape')
+  })
 })

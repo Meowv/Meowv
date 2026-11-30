@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { detectLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
@@ -65,6 +65,9 @@ export const useSettingsStore = defineStore('settings', () => {
   const defaultLanguage = detectLocale(typeof navigator === 'undefined' ? undefined : navigator.language)
   const language = ref<Locale>(defaultLanguage)
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
+  /** Runtime-only draft from the wallpaper picker; never persisted. */
+  const wallpaperPreview = ref<string | null>(null)
+  const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const searchMode = ref<SearchMode>('web')
@@ -133,6 +136,7 @@ export const useSettingsStore = defineStore('settings', () => {
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
       ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
       : DEFAULT_WALLPAPER
+    wallpaperPreview.value = null
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
       : 0
@@ -284,6 +288,15 @@ export const useSettingsStore = defineStore('settings', () => {
     return saveChange({ backgroundImage: next })
   }
 
+  /** Shows a wallpaper candidate without writing it. Closing the picker restores the saved image. */
+  function previewWallpaper(next: string | null): void {
+    wallpaperPreview.value = next && next !== backgroundImage.value ? next : null
+  }
+
+  function clearWallpaperPreview(): void {
+    wallpaperPreview.value = null
+  }
+
   /** A cloud mutation already changed account preferences in the same server transaction. */
   async function adoptCloudWallpaper(next: string): Promise<boolean> {
     changeVersion++
@@ -320,6 +333,8 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     language,
     backgroundImage,
+    displayBackgroundImage,
+    wallpaperPreview,
     lockIdleTimeout,
     linkOpenMode,
     searchMode,
@@ -331,6 +346,8 @@ export const useSettingsStore = defineStore('settings', () => {
     pullRemote,
     setLanguage,
     setBackgroundImage,
+    previewWallpaper,
+    clearWallpaperPreview,
     adoptCloudWallpaper,
     queueCloudWallpaperMutation,
     setLockIdleTimeout,

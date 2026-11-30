@@ -14,6 +14,13 @@ import {
 import { DragEngine, type DragCancelReason, type DragPhase, type DragSubject } from '../engine/dragEngine'
 import { FlipManager, toFlipRect } from '../engine/flipAnimation'
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export type KeyboardDirection = 'up' | 'down' | 'left' | 'right'
+
 type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
@@ -26,6 +33,9 @@ interface UseDesktopDragOptions {
   onCommit: (subject: DragSubject, target: CommitTarget) => void
   onPreview: (subject: DragSubject, targetId: string | null) => void
   onFinish: () => void
+  /** Used only by keyboard navigation to reach the previous/next page. */
+  pageIndex?: () => number
+  totalPages?: () => number
 }
 
 export function useDesktopDrag(options: UseDesktopDragOptions) {
@@ -51,13 +61,16 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let settlementId: string | null = null
   let immediateTargetId: string | null = null
   let commitTargetOverride: string | null | undefined
+  let commitMergeOverride: string | null = null
   let previewTargetId: string | null = null
+  const keyboardDrag = ref(false)
   const originalRects = new Map<string, Rect>()
 
   const engine = new DragEngine({
     onPhaseChange: (next) => {
       phase.value = next
       if (next === 'idle') {
+        keyboardDrag.value = false
         targetId.value = null
         mergeTargetId.value = null
         if (settlementId === null) draggingId.value = null
@@ -74,13 +87,20 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       const subject = engine.activeSubject
       if (!subject) return
       suppressClick = true
-      options.onCommit(subject, resolveTarget(commitTargetOverride === undefined ? id : commitTargetOverride, engine.mergeTarget))
+      options.onCommit(
+        subject,
+        resolveTarget(
+          commitTargetOverride === undefined ? id : commitTargetOverride,
+          commitMergeOverride ?? engine.mergeTarget,
+        ),
+      )
     },
     onCancel: () => flip.clear(),
   })
 
   const draggingItem = computed(() => draggingId.value ? options.lookupItem(draggingId.value) : null)
   const isDragging = computed(() => phase.value === 'dragging' || phase.value === 'targeting')
+  const isKeyboardDragging = computed(() => keyboardDrag.value && isDragging.value)
   const previewStyle = computed(() => ({
     left: '0px',
     top: '0px',
@@ -252,6 +272,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       : { x: event.clientX - grabOffset.x, y: event.clientY - grabOffset.y }
     immediateTargetId = null
     commitTargetOverride = undefined
+    commitMergeOverride = null
     previewTargetId = null
     collision.reset()
     targetArea = null
@@ -343,7 +364,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function beginSettlement(rect: DOMRect | null): void {
     if (settlementId === null) return
-    if (!previewElement || !rect) {
+    if (!previewElement || !rect || prefersReducedMotion()) {
       finishSettlement()
       return
     }
@@ -398,6 +419,93 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Keyboard drag: Space picks up, arrows move the target, Enter drops, Esc cancels.
+  // ---------------------------------------------------------------------------
+
+  function startKeyboardDrag(item: DesktopItem, container: DragSubject['container']): void {
+    if (engine.currentPhase !== 'idle') return
+    keyboardDrag.value = true
+    suppressClick = true
+    commitTargetOverride = undefined
+    commitMergeOverride = null
+    previewTargetId = null
+    engine.beginKeyboard({ id: item.id, type: item.type, container })
+  }
+
+  function findKeyboardTarget(direction: KeyboardDirection): string | null {
+    const root = options.root.value
+    const currentId = targetId.value
+    if (!root || !currentId) return null
+    const current = root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(currentId)}"]`)
+    if (!current) return null
+    const box = current.getBoundingClientRect()
+    const cx = box.left + box.width / 2
+    const cy = box.top + box.height / 2
+    const area = current.closest<HTMLElement>('[data-page-drop], [data-dock], [data-folder-panel]') ?? root
+    const result: { best: { id: string; score: number } | null } = { best: null }
+    area.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+      const id = element.dataset.itemId
+      if (!id || element === current || !element.offsetParent) return
+      const candidate = element.getBoundingClientRect()
+      const dx = candidate.left + candidate.width / 2 - cx
+      const dy = candidate.top + candidate.height / 2 - cy
+      const primary = direction === 'right' ? dx : direction === 'left' ? -dx : direction === 'down' ? dy : -dy
+      const perpendicular = direction === 'left' || direction === 'right' ? Math.abs(dy) : Math.abs(dx)
+      if (primary <= 2 || perpendicular > Math.max(box.width, box.height) * 1.5) return
+      const score = primary + perpendicular * 2
+      if (result.best === null || score < result.best.score) result.best = { id, score }
+    })
+    if (result.best) return result.best.id
+
+    // No neighbour in this area: the keyboard equivalent of hovering a page edge or the
+    // folder's backdrop, so the same commit targets as the pointer path are used.
+    const subject = engine.activeSubject
+    if (subject?.container === 'folder') return FOLDER_DROP_OUT_ID
+    const pageArea = current.closest<HTMLElement>('[data-page-drop]')
+    const currentPage = pageArea ? Number(pageArea.dataset.pageDrop) : options.pageIndex?.() ?? 0
+    if (pageArea || subject?.container === 'dock') {
+      const forward = direction === 'right' || direction === 'down'
+      const nextPage = currentPage + (forward ? 1 : -1)
+      const total = options.totalPages?.() ?? 1
+      if (nextPage >= 0 && nextPage < total) return PAGE_DROP_PREFIX + nextPage
+    }
+    return null
+  }
+
+  function moveKeyboardTarget(direction: KeyboardDirection): void {
+    if (!keyboardDrag.value) return
+    const subject = engine.activeSubject
+    const nextId = findKeyboardTarget(direction)
+    if (!subject || !nextId || nextId === targetId.value) return
+    engine.setCandidate(nextId, options.lookupType(nextId), false)
+    emitPreview(subject, nextId)
+  }
+
+  function commitKeyboardDrag(intoFolder = false): void {
+    if (!keyboardDrag.value) return
+    keyboardDrag.value = false
+    const target = targetId.value
+    commitTargetOverride = target
+    // Enter on a folder drops into it; Shift+Enter keeps the folder's sort slot.
+    commitMergeOverride = intoFolder && target && options.lookupType(target) === 'folder' ? target : null
+    try {
+      engine.end()
+    } finally {
+      commitTargetOverride = undefined
+      commitMergeOverride = null
+      options.onFinish()
+    }
+  }
+
+  function cancelKeyboardDrag(): void {
+    if (!keyboardDrag.value) return
+    keyboardDrag.value = false
+    suppressClick = true
+    engine.cancel('escape')
+    options.onFinish()
+  }
+
   function consumeClickSuppression(): boolean {
     if (!suppressClick) return false
     suppressClick = false
@@ -415,6 +523,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   return {
     isDragging,
+    isKeyboardDragging,
     draggingId,
     draggingItem,
     targetId,
@@ -425,6 +534,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     onPointerDown,
     snapshotForFlip,
     playFlip,
+    startKeyboardDrag,
+    moveKeyboardTarget,
+    commitKeyboardDrag,
+    cancelKeyboardDrag,
     consumeClickSuppression,
   }
 }

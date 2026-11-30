@@ -126,16 +126,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         <!-- Mode switch, occupying the same left gutter as the original's mode glyph. -->
         <button
           type="button"
-          class="absolute left-4 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80"
+          class="absolute left-4 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
           :aria-label="t(`desktop.searchMode.${mode}`)"
           :title="t(`desktop.searchMode.${mode}`)"
           :aria-expanded="modeOpen"
           aria-haspopup="listbox"
           @click.stop="modeOpen = !modeOpen"
         >
-          <svg v-if="mode === 'web' || mode === 'bing'" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-          </svg>
+          <span v-if="mode === 'web'" class="text-[15px] font-bold leading-none text-[#4285f4]">G</span>
+          <span v-else-if="mode === 'bing'" class="text-[15px] font-bold leading-none text-[#00a4ef]">b</span>
           <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8" />
           </svg>

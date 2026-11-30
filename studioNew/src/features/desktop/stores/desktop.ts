@@ -82,6 +82,11 @@ export const useDesktopStore = defineStore('desktop', () => {
   let storage: ScopedStorage | null = null
   let persistTimer: number | null = null
   const listeners = new Set<(event: MutationEvent) => void>()
+  const persistFailureListeners = new Set<() => void>()
+  const persistError = ref<string | null>(null)
+  /** Layout before the current batch of commits, used to undo a failed write. */
+  let previousLayout: DesktopLayout | null = null
+  let commitVersion = 0
 
   // -------------------------------------------------------------------------
   // Derived
@@ -107,6 +112,11 @@ export const useDesktopStore = defineStore('desktop', () => {
   function onMutation(listener: (event: MutationEvent) => void): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
+  }
+
+  function onPersistFailure(listener: () => void): () => void {
+    persistFailureListeners.add(listener)
+    return () => persistFailureListeners.delete(listener)
   }
 
   function emit(reason: MutationReason, itemIds: string[]): void {
@@ -135,6 +145,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     snapshots.value = []
     selectedId.value = null
     currentPage.value = 0
+    previousLayout = null
+    persistError.value = null
     hydrated.value = true
   }
 
@@ -146,9 +158,18 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function schedulePersist(): void {
     if (persistTimer !== null) clearTimeout(persistTimer)
+    const version = commitVersion
     persistTimer = setTimeout(() => {
       persistTimer = null
-      void flush().catch(() => {})
+      void flush().catch((error: unknown) => {
+        // A newer commit already scheduled its own write; its result decides the final state.
+        if (version !== commitVersion) return
+        const rollback = previousLayout
+        previousLayout = null
+        if (rollback) layout.value = rollback
+        persistError.value = error instanceof Error ? error.message : String(error)
+        for (const listener of persistFailureListeners) listener()
+      })
     }, PERSIST_DEBOUNCE_MS) as unknown as number
   }
 
@@ -167,6 +188,8 @@ export const useDesktopStore = defineStore('desktop', () => {
       pendingSync: pendingSync.value,
     }
     await storage.setJson(LOGICAL_KEY, payload)
+    previousLayout = null
+    persistError.value = null
   }
 
   // -------------------------------------------------------------------------
@@ -186,6 +209,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
+    if (previousLayout === null) previousLayout = layout.value
+    commitVersion += 1
     layout.value = next
     currentPage.value = Math.min(currentPage.value, Math.max(0, visiblePages.value.length - 1))
     if (reason !== 'sync') pendingSync.value = true
@@ -491,6 +516,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     // state
     layout,
     hydrated,
+    persistError,
     syncedRevision,
     pendingSync,
     currentPage,
@@ -508,6 +534,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     acknowledgeSync,
     flush,
     onMutation,
+    onPersistFailure,
     // snapshots
     saveSnapshot,
     rollback,

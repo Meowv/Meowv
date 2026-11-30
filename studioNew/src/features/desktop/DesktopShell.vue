@@ -10,7 +10,7 @@ import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
 import { getDesktopGridMetrics, getGridColumns, withVirtualTrailingPage } from './engine/gridMetrics'
 import { locateItem, reorderLayout } from './engine/layoutEngine'
-import { useDesktopDrag } from './composables/useDesktopDrag'
+import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import DesktopIcon from './desktop/DesktopIcon.vue'
@@ -83,7 +83,7 @@ function measureViewport(): void {
 
 const boot = inject(BOOT_RESULT_KEY)
 const { url: wallpaperUrl } = useWallpaperUrl(
-  () => settings.backgroundImage,
+  () => settings.displayBackgroundImage,
   () => boot?.scopeStorage.value ?? null,
   DEFAULT_WALLPAPER,
 )
@@ -134,6 +134,9 @@ function showToast(message: string): void {
     toast.value = null
   }, 3200)
 }
+
+// A failed layout write has already been rolled back by the store; make it visible.
+const stopPersistFailure = store.onPersistFailure(() => showToast(t('desktop.saveFailed')))
 
 const locked = ref(false)
 
@@ -190,6 +193,8 @@ const drag = useDesktopDrag({
     previewTarget = null
     showPreview(null)
   },
+  pageIndex: () => store.currentPage,
+  totalPages: () => store.totalPages,
   onCommit: (subject, target) => {
     const previous = store.layout
     const folder = openedFolder.value
@@ -232,7 +237,64 @@ const drag = useDesktopDrag({
 })
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
+  if (drag.isKeyboardDragging.value) return
   drag.onPointerDown(event, item, container)
+}
+
+// Keyboard drag: Space picks up the focused tile, arrows choose a slot, Enter drops, Esc cancels.
+const KEYBOARD_DIRECTIONS: Record<string, KeyboardDirection> = {
+  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+}
+let keyboardDragId: string | null = null
+const keyboardTargetTitle = computed(
+  () => store.flatItems.find((item) => item.id === drag.targetId.value)?.title ?? '',
+)
+
+function focusDesktopItem(id: string): void {
+  void nextTick(() => {
+    rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+  })
+}
+
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.defaultPrevented || locked.value || dialog.value || galleryOpen.value ||
+    openedFolderId.value || windows.visible.length > 0) return
+
+  if (drag.isKeyboardDragging.value) {
+    const direction = KEYBOARD_DIRECTIONS[event.key]
+    if (direction) {
+      event.preventDefault()
+      drag.moveKeyboardTarget(direction)
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      const id = keyboardDragId
+      drag.cancelKeyboardDrag()
+      if (id) focusDesktopItem(id)
+      return
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const id = keyboardDragId
+      drag.commitKeyboardDrag(!event.shiftKey)
+      if (id) focusDesktopItem(id)
+    }
+    return
+  }
+
+  if (event.key !== ' ' || event.repeat) return
+  const active = document.activeElement
+  if (!(active instanceof HTMLElement)) return
+  const tile = active.closest<HTMLElement>('[data-item-id]')
+  if (!tile || !rootRef.value?.contains(tile)) return
+  const item = store.flatItems.find((entry) => entry.id === tile.dataset.itemId)
+  if (!item) return
+
+  event.preventDefault()
+  keyboardDragId = item.id
+  const container = tile.closest('[data-dock]') ? 'dock' : tile.closest('[data-folder-panel]') ? 'folder' : 'page'
+  drag.startKeyboardDrag(item, container)
 }
 
 // ---------------------------------------------------------------------------
@@ -257,11 +319,14 @@ function openWidget(item: DesktopItem): void {
 }
 
 function activateWidget(item: DesktopItem): void {
-  if (!drag.consumeClickSuppression()) openWidget(item)
+  if (drag.consumeClickSuppression()) return
+  store.select(item.id)
+  openWidget(item)
 }
 
 function activate(item: DesktopItem): void {
   if (drag.consumeClickSuppression()) return
+  store.select(item.id)
 
   if (item.type === 'folder') {
     openedFolderId.value = item.id
@@ -380,6 +445,7 @@ function onBlankContext(event: MouseEvent, pageIndex: number): void {
     (event.target as HTMLElement).closest('[data-item-id]')
   ) return
   context.value = null
+  store.select(null)
   blankMenu.value = { x: event.clientX, y: event.clientY, pageIndex }
 }
 
@@ -553,6 +619,7 @@ let swipe: { pointerId: number; startX: number; startY: number; startTime: numbe
 function onPagesPointerDown(event: PointerEvent): void {
   if (drag.isDragging.value || swipe || !event.isPrimary || event.button !== 0) return
   if ((event.target as HTMLElement).closest('[data-item-id], [data-dock], button, input')) return
+  store.select(null)
 
   swipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
   trackAnimated.value = false
@@ -620,12 +687,15 @@ function onPagesPointerUp(event: PointerEvent): void {
 onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
+  window.addEventListener('keydown', onGlobalKeydown)
   applyPageOffset(false)
 })
 
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
+  window.removeEventListener('keydown', onGlobalKeydown)
+  stopPersistFailure()
   if (toastTimer !== null) clearTimeout(toastTimer)
   windows.closeAll()
 })
@@ -660,7 +730,7 @@ watch(openedFolder, (folder) => {
         href="https://github.com/meowv"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
+        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         aria-label="GitHub"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -670,7 +740,7 @@ watch(openedFolder, (folder) => {
 
       <button
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
+        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('desktop.settings')"
         :title="t('desktop.settings')"
         @click="windowHost?.openFeatureWindow('settings')"
@@ -683,7 +753,7 @@ watch(openedFolder, (folder) => {
 
       <button
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
+        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('desktop.lock')"
         :title="t('desktop.lock')"
         @click="locked = true"
@@ -696,7 +766,7 @@ watch(openedFolder, (folder) => {
       <button
         v-if="store.canRollback"
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
+        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('desktop.undo')"
         :title="t('desktop.undo')"
         @click="store.rollback()"
@@ -727,7 +797,7 @@ watch(openedFolder, (folder) => {
         data-account-avatar
         data-auth-state="out"
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95"
+        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('desktop.signIn')"
         :title="t('desktop.signIn')"
         @click="openAuthWindow()"
@@ -754,7 +824,7 @@ watch(openedFolder, (folder) => {
         <section
           v-for="(page, pageIndex) in displayedPages"
           :key="pageIndex"
-          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 desktop-scrollbar"
+          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 pt-1 desktop-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
           @contextmenu.prevent="onBlankContext($event, pageIndex)"
@@ -768,6 +838,7 @@ watch(openedFolder, (folder) => {
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="drag.targetId.value === item.id"
                   :is-merge-armed="drag.mergeTargetId.value === item.id"
+                  :is-selected="store.selectedId === item.id"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
                   @click="activateWidget(item)"
@@ -792,6 +863,7 @@ watch(openedFolder, (folder) => {
                     :is-dragging="drag.draggingId.value === item.id"
                     :is-drop-target="drag.targetId.value === item.id"
                     :is-merge-armed="drag.mergeTargetId.value === item.id"
+                    :is-selected="store.selectedId === item.id"
                     @activate="activate"
                     @context="onItemContext($event)"
                   />
@@ -801,7 +873,7 @@ watch(openedFolder, (folder) => {
               <!-- Add tile: the original ends every page with a dashed slot (tokens.md §4). -->
               <button
                 type="button"
-                class="flex items-start justify-center border-0 bg-transparent p-0 focus:outline-none"
+                class="flex items-start justify-center rounded-xl border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 :aria-label="t('desktop.addTile')"
                 :title="t('desktop.addTile')"
                 @click="openAddMenu({ x: $event.clientX, y: $event.clientY })"
@@ -881,6 +953,7 @@ watch(openedFolder, (folder) => {
       :dragging-id="drag.draggingId.value"
       :target-id="drag.targetId.value"
       :merge-target-id="drag.mergeTargetId.value"
+      :selected-id="store.selectedId"
       @pointerdown="onItemPointerDown($event.event, $event.item, 'dock')"
       @activate="activate"
       @context="onItemContext($event, true)"
@@ -916,6 +989,7 @@ watch(openedFolder, (folder) => {
       :dragging-id="drag.draggingId.value"
       :target-id="drag.targetId.value"
       :merge-target-id="drag.mergeTargetId.value"
+      :selected-id="store.selectedId"
       :t="t"
       @close="!drag.consumeClickSuppression() && (openedFolderId = null)"
       @activate="activate"
@@ -936,7 +1010,7 @@ watch(openedFolder, (folder) => {
     />
 
     <!-- Widget gallery -->
-    <WidgetGallery v-if="galleryOpen" :t="t" @add="onWidgetAdded" @cancel="galleryOpen = false" />
+    <WidgetGallery v-if="galleryOpen" :t="t" :language="settings.language" @add="onWidgetAdded" @cancel="galleryOpen = false" />
 
     <!-- Floating windows -->
     <WindowHost ref="windowHost" />
@@ -964,18 +1038,34 @@ watch(openedFolder, (folder) => {
       aria-hidden="true"
     >
       <div
-        class="h-full w-full origin-center drop-shadow-[0_18px_36px_rgba(0,0,0,0.48)] transition-transform duration-150 ease-out"
+        class="h-full w-full origin-center opacity-95 drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)] transition-transform duration-150 ease-out"
         :class="drag.settling.value
           ? 'scale-[0.98]'
-          : drag.draggingItem.value.type === 'widget' ? 'scale-[1.02]' : 'scale-[1.08]'"
+          : drag.draggingItem.value.type === 'widget' ? 'scale-[1.01]' : 'scale-[1.05]'"
       >
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
           class="!h-full !w-full"
         />
-        <DesktopIcon v-else :item="drag.draggingItem.value" class="!w-full" />
+        <DesktopIcon
+          v-else
+          :item="drag.draggingItem.value"
+          :favicon-base-url="faviconBaseUrl"
+          preview
+          class="!w-full"
+        />
       </div>
+    </div>
+
+    <!-- Keyboard drag hint -->
+    <div
+      v-if="drag.isKeyboardDragging.value"
+      class="pointer-events-none fixed left-1/2 top-[132px] z-[600] -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl"
+      role="status"
+    >
+      {{ t('desktop.keyboardDragHint') }}
+      <span v-if="keyboardTargetTitle" class="ml-2 text-[#72d565]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
     <!-- Toast -->
