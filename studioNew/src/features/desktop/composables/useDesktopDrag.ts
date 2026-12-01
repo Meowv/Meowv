@@ -3,7 +3,6 @@ import type { DesktopItem, DesktopItemType } from '@/types/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
-  DOCK_DROP_ID,
   FOLDER_DROP_OUT_ID,
   FOLDER_OVERLAP_THRESHOLD,
   PAGE_DROP_PREFIX,
@@ -46,7 +45,7 @@ function snap(value: number): number {
 type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
-  | { kind: 'to-dock' | 'folder-out' | 'none' }
+  | { kind: 'folder-out' | 'none' }
 
 interface UseDesktopDragOptions {
   root: Ref<HTMLElement | null>
@@ -171,7 +170,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
     if (!id) return { kind: 'none' }
     if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
-    if (id === DOCK_DROP_ID) return { kind: 'to-dock' }
     if (id.startsWith(PAGE_DROP_PREFIX)) {
       return { kind: 'to-page', pageIndex: Number(id.slice(PAGE_DROP_PREFIX.length)) }
     }
@@ -315,7 +313,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
     const hit = document.elementFromPoint(clientX, clientY)
     const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
-    const dock = hit?.closest('[data-dock]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
     const folder = hit?.closest('[data-folder-panel]')
 
@@ -328,7 +325,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       return
     }
 
-    const area = subject.container === 'folder' ? folder : dock ?? page
+    const area = subject.container === 'folder' ? folder : page
     if (!area || !root.contains(area)) {
       setZone(null)
       return
@@ -339,9 +336,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       areaTargets = null
     }
 
-    const fallback = dock ? DOCK_DROP_ID : page && subject.container === 'dock'
-      ? PAGE_DROP_PREFIX + page.dataset.pageDrop
-      : null
+    const fallback = page ? PAGE_DROP_PREFIX + page.dataset.pageDrop : null
     const rect: Rect = {
       left: clientX - grabOffset.x,
       top: clientY - grabOffset.y,
@@ -367,7 +362,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     })[0]
     immediateTargetId = top?.id ?? fallback
     const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
-    const canMerge = !folder && !dock && covers >= FOLDER_OVERLAP_THRESHOLD
+    const canMerge = !folder && covers >= FOLDER_OVERLAP_THRESHOLD
       && subject.type !== 'widget' && subject.type !== 'folder' && subject.container === 'page'
       && (top && ['link', 'folder'].includes(options.lookupType(top.id) ?? ''))
     engine.setCandidate(
@@ -377,7 +372,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     )
     emitPreview(
       subject,
-      canMerge || !page || folder || dock ? null : top?.id ?? null,
+      canMerge || !page || folder ? null : top?.id ?? null,
     )
   }
 
@@ -501,7 +496,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function settleRectFor(subjectId: string, acceptedId: string | null): DOMRect | null {
     const root = options.root.value
     if (!root) return null
-    if (acceptedId && !acceptedId.startsWith(PAGE_DROP_PREFIX) && acceptedId !== DOCK_DROP_ID) {
+    if (acceptedId && !acceptedId.startsWith(PAGE_DROP_PREFIX)) {
       const target = root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(acceptedId)}"]`)
       if (target) return target.getBoundingClientRect()
     }
@@ -627,7 +622,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const box = current.getBoundingClientRect()
     const cx = box.left + box.width / 2
     const cy = box.top + box.height / 2
-    const area = current.closest<HTMLElement>('[data-page-drop], [data-dock], [data-folder-panel]') ?? root
+    const area = current.closest<HTMLElement>('[data-page-drop], [data-folder-panel]') ?? root
     const result: { best: { id: string; score: number } | null } = { best: null }
     area.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
       const id = element.dataset.itemId
@@ -649,7 +644,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (subject?.container === 'folder') return FOLDER_DROP_OUT_ID
     const pageArea = current.closest<HTMLElement>('[data-page-drop]')
     const currentPage = pageArea ? Number(pageArea.dataset.pageDrop) : options.pageIndex?.() ?? 0
-    if (pageArea || subject?.container === 'dock') {
+    if (pageArea) {
       const forward = direction === 'right' || direction === 'down'
       const nextPage = currentPage + (forward ? 1 : -1)
       const total = options.totalPages?.() ?? 1

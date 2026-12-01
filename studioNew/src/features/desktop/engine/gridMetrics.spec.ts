@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  computeDockLayout,
   getDesktopGridMetrics,
   getGridColumns,
   getItemSpan,
@@ -10,7 +9,7 @@ import {
 import type { DesktopItem } from '@/types/desktop'
 
 /**
- * Grid and Dock metric tests.
+ * Grid metric tests.
  *
  * Every expectation is a value taken from the original CSS/JS pair, so a refactor that "tidies"
  * these numbers fails here rather than silently changing the layout.
@@ -132,47 +131,5 @@ describe('withVirtualTrailingPage', () => {
     const pages = [[{ id: 'a' } as DesktopItem]]
     withVirtualTrailingPage(pages)
     expect(pages).toHaveLength(1)
-  })
-})
-
-describe('computeDockLayout', () => {
-  it('never adapts with four or fewer items', () => {
-    const layout = computeDockLayout({ itemCount: 4, containerWidth: 800, fallbackWidth: 1280 })
-    expect(layout.useAdaptive).toBe(false)
-    expect(layout.scrollable).toBe(false)
-  })
-
-  it('does not adapt when the base size already fits', () => {
-    const layout = computeDockLayout({ itemCount: 6, containerWidth: 1920, fallbackWidth: 1280 })
-    expect(layout.useAdaptive).toBe(false)
-  })
-
-  it('scrolls instead of shrinking on mobile', () => {
-    const layout = computeDockLayout({ itemCount: 15, containerWidth: 390, fallbackWidth: 390 })
-    expect(layout.scrollable).toBe(true)
-    expect(layout.useAdaptive).toBe(false)
-  })
-
-  it('scales icons down on a narrow desktop but keeps them ≥42px', () => {
-    const layout = computeDockLayout({ itemCount: 15, containerWidth: 900, fallbackWidth: 900 })
-    expect(layout.useAdaptive).toBe(true)
-    expect(layout.iconSize).toBeGreaterThanOrEqual(42)
-    expect(layout.iconSize).toBeLessThan(60)
-    expect(layout.gap).toBeGreaterThanOrEqual(10)
-  })
-
-  it('falls back to the minimum set when even the minimum does not fit', () => {
-    // 800px wide is a desktop viewport (≥768) where the 42px minimum still overflows.
-    const layout = computeDockLayout({ itemCount: 15, containerWidth: 800, fallbackWidth: 800 })
-    expect(layout.iconSize).toBe(42)
-    expect(layout.gap).toBe(10)
-    expect(layout.paddingX).toBe(14)
-    expect(layout.paddingY).toBe(8)
-    expect(layout.scrollable).toBe(true)
-  })
-
-  it('uses the fallback width before the first measurement', () => {
-    const withFallback = computeDockLayout({ itemCount: 10, containerWidth: 0, fallbackWidth: 1920 })
-    expect(withFallback.useAdaptive).toBe(false)
   })
 })

@@ -2,7 +2,6 @@
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
-import { DESKTOP_LIMITS } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig } from './registry/widgetRegistry'
 import { useSettingsStore } from './stores/settings'
@@ -21,7 +20,6 @@ import type { MenuEntry } from './desktop/menuTypes'
 import DesktopItemDialog from './desktop/DesktopItemDialog.vue'
 import DesktopFolderModal from './desktop/DesktopFolderModal.vue'
 import LockScreen from './desktop/LockScreen.vue'
-import DockBar from './dock/DockBar.vue'
 import WidgetRenderer from './widgets/WidgetRenderer.vue'
 import WidgetGallery from './widgets/WidgetGallery.vue'
 import WindowHost from './windows/WindowHost.vue'
@@ -100,7 +98,6 @@ interface ContextState {
   x: number
   y: number
   item?: DesktopItem
-  inDock?: boolean
 }
 
 const context = ref<ContextState | null>(null)
@@ -213,9 +210,6 @@ const drag = useDesktopDrag({
       case 'merge-folder':
         store.mergeToNewFolder(subject.id, target.targetId)
         break
-      case 'to-dock':
-        if (!store.moveToDock(subject.id)) showToast(t('desktop.dockFull', { max: DESKTOP_LIMITS.maxDockItems }))
-        break
       case 'to-page': {
         if (subject.container === 'page' && target.pageIndex === store.currentPage) break
         store.moveToPage(subject.id, target.pageIndex)
@@ -293,7 +287,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 
   event.preventDefault()
   keyboardDragId = item.id
-  const container = tile.closest('[data-dock]') ? 'dock' : tile.closest('[data-folder-panel]') ? 'folder' : 'page'
+  const container = tile.closest('[data-folder-panel]') ? 'folder' : 'page'
   drag.startKeyboardDrag(item, container)
 }
 
@@ -356,7 +350,6 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   if (!state?.item) return []
 
   const item = state.item
-  const inDock = state.inDock === true
   const entries: MenuEntry[] = []
 
   if (item.type !== 'app') {
@@ -376,26 +369,10 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
         label: t('desktop.moveToPageNumber', { page: index + 1 }),
         divider: index === 0,
         groupLabel: index === 0 ? t('desktop.moveToPage') : undefined,
-        disabled: index === (inDock ? store.currentPage : itemPageIndex),
+        disabled: index === itemPageIndex,
         icon: ['M3 4h18v16H3z', 'M8 4v16'],
       })
     })
-  }
-
-  if (item.type !== 'widget') {
-    entries.push(inDock
-      ? {
-          id: 'from-dock',
-          label: t('desktop.removeFromDock'),
-          icon: ['M12 19V5', 'm5 12 7-7 7 7'],
-        }
-      : {
-          id: 'to-dock',
-          label: t('desktop.moveToDock'),
-          disabled: store.isDockFull,
-          icon: ['M12 5v14', 'm19 12-7 7-7-7'],
-          ...(store.isDockFull ? { hint: `${DESKTOP_LIMITS.maxDockItems}/${DESKTOP_LIMITS.maxDockItems}` } : {}),
-        })
   }
 
   if (item.type !== 'app') {
@@ -429,38 +406,52 @@ const BLANK_MENU = computed<MenuEntry[]>(() => {
   return entries
 })
 
-function onItemContext(payload: { item: DesktopItem; x: number; y: number }, inDock = false): void {
+function onItemContext(payload: { item: DesktopItem; x: number; y: number }): void {
   if (drag.isDragging.value || dialog.value || galleryOpen.value || windows.visible.length > 0) return
   blankMenu.value = null
-  context.value = { ...payload, inDock }
+  context.value = { ...payload }
 }
 
-function onBlankContext(event: MouseEvent, pageIndex: number): void {
-  // Only the blank page surface opens this menu; a right-click on a tile is handled by the tile.
+/**
+ * One context-menu handler for the whole desktop surface.
+ *
+ * Listening on the page section alone left the top strip, the gutter around the grid, the corner
+ * controls and the page dots as dead zones. Tiles stop propagation and open their own menu, so a
+ * right-click that reaches the root is by definition a blank-area click. Overlays that own their
+ * surface (folder view, lock screen, floating windows) are excluded, and text fields keep the
+ * native menu so paste still works.
+ */
+function onRootContextMenu(event: MouseEvent): void {
+  const target = event.target instanceof Element ? event.target : null
+  if (target?.closest('[data-window-frame], input, textarea, [contenteditable="true"]')) return
+
+  event.preventDefault()
   if (
+    target?.closest('[role="menu"], [data-item-id], [data-folder-dropout], [data-lock-screen]') ||
     drag.isDragging.value ||
     dialog.value ||
     galleryOpen.value ||
     windows.visible.length > 0 ||
-    (event.target as HTMLElement).closest('[data-item-id]')
+    openedFolderId.value ||
+    locked.value
   ) return
+
+  const pageIndex = Number(target?.closest<HTMLElement>('[data-page-drop]')?.dataset.pageDrop)
   context.value = null
   store.select(null)
-  blankMenu.value = { x: event.clientX, y: event.clientY, pageIndex }
+  blankMenu.value = {
+    x: event.clientX,
+    y: event.clientY,
+    pageIndex: Number.isInteger(pageIndex) ? pageIndex : store.currentPage,
+  }
 }
 
-/** Dock "+" reports a click position rather than a mouse event. */
 function openAuthWindow(): void {
   windowHost.value?.openFeatureWindow('auth')
 }
 
 function openProfileWindow(): void {
   windowHost.value?.openFeatureWindow('profile')
-}
-
-function openAddMenu(payload: { x: number; y: number }): void {
-  context.value = null
-  blankMenu.value = { x: payload.x, y: payload.y, pageIndex: store.currentPage }
 }
 
 function handleItemMenu(id: string): void {
@@ -476,14 +467,6 @@ function handleItemMenu(id: string): void {
       return
     }
     dialog.value = { mode: 'edit', item }
-    return
-  }
-  if (id === 'to-dock') {
-    if (!store.moveToDock(item.id)) showToast(t('desktop.dockFull', { max: DESKTOP_LIMITS.maxDockItems }))
-    return
-  }
-  if (id === 'from-dock') {
-    store.moveFromDock(item.id, store.currentPage)
     return
   }
   if (id.startsWith('page:')) {
@@ -618,7 +601,7 @@ let swipe: { pointerId: number; startX: number; startY: number; startTime: numbe
 
 function onPagesPointerDown(event: PointerEvent): void {
   if (drag.isDragging.value || swipe || !event.isPrimary || event.button !== 0) return
-  if ((event.target as HTMLElement).closest('[data-item-id], [data-dock], button, input')) return
+  if ((event.target as HTMLElement).closest('[data-item-id], button, input')) return
   store.select(null)
 
   swipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
@@ -706,7 +689,7 @@ watch(
   () => applyPageOffset(true),
 )
 
-// A folder may exist on the Dock or inside another folder.
+// A folder may disappear while it is open (its last child left, or the whole folder was deleted).
 watch(openedFolder, (folder) => {
   if (!folder) openedFolderId.value = null
 })
@@ -718,6 +701,7 @@ watch(openedFolder, (folder) => {
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
+    @contextmenu="onRootContextMenu"
   >
     <!-- Wallpaper: the real default image, with the documented gradient as the no-image fallback. -->
     <div
@@ -814,7 +798,7 @@ watch(openedFolder, (folder) => {
 
     <!-- Pages -->
     <div
-      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-28 pt-36 md:pb-32 md:pt-56"
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-36 md:pb-16 md:pt-56"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
@@ -825,10 +809,9 @@ watch(openedFolder, (folder) => {
         <section
           v-for="(page, pageIndex) in displayedPages"
           :key="pageIndex"
-          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 pt-1 desktop-scrollbar"
+          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 pt-1 no-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
-          @contextmenu.prevent="onBlankContext($event, pageIndex)"
         >
           <div class="flex w-full flex-col items-center">
             <div v-if="page.length > 0" class="grid w-full" :style="gridStyle">
@@ -870,26 +853,6 @@ watch(openedFolder, (folder) => {
                   />
                 </div>
               </template>
-
-              <!-- Add tile: the original ends every page with a dashed slot (tokens.md §4). -->
-              <button
-                type="button"
-                class="flex items-start justify-center rounded-xl border-0 bg-transparent p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                :aria-label="t('desktop.addTile')"
-                :title="t('desktop.addTile')"
-                @click="openAddMenu({ x: $event.clientX, y: $event.clientY })"
-              >
-                <span class="flex flex-col items-center">
-                  <span
-                    class="flex h-[56px] w-[56px] items-center justify-center rounded-[18px] border-2 border-dashed border-white/15 bg-white/[0.06] text-white/25 transition-all hover:scale-110 hover:border-white/30 hover:bg-white/10 hover:text-white/60 md:h-[60px] md:w-[60px]"
-                  >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                      <path d="M12 5v14M5 12h14" />
-                    </svg>
-                  </span>
-                  <span class="mt-1 w-full truncate text-[11px] text-white/30">{{ t('desktop.addTile') }}</span>
-                </span>
-              </button>
             </div>
 
             <p v-else class="mt-24 flex flex-col items-center gap-2 text-center">
@@ -925,13 +888,8 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Page dots -->
-    <!--
-      Dots sit above the Dock. The original's `bottom-[108px]` placed them under the dock's own top
-      edge in this build (measured: dock top 954px, dots 953px), so they were invisible. The offset
-      here matches where the dots actually appear in the Phase 0 baseline screenshot (≈886px).
-    -->
-    <div class="pointer-events-none absolute inset-x-0 bottom-[186px] z-20 flex items-center justify-center gap-2 md:bottom-[190px]">
+    <!-- Page dots: pinned to the bottom edge now that nothing sits below them. -->
+    <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center gap-2 md:bottom-5">
       <button
         v-for="(_page, index) in store.visiblePages"
         :key="index"
@@ -945,21 +903,6 @@ watch(openedFolder, (folder) => {
         <span class="pointer-events-none h-2 w-2 rounded-full transition-all duration-300" :class="index === store.currentPage ? 'scale-125 bg-white' : 'bg-white/35'" />
       </button>
     </div>
-
-    <!-- Dock -->
-    <DockBar
-      :add-label="t('desktop.add')"
-      :favicon-base-url="faviconBaseUrl"
-      :items="store.dock"
-      :dragging-id="drag.draggingId.value"
-      :target-id="drag.targetId.value"
-      :merge-target-id="drag.mergeTargetId.value"
-      :selected-id="store.selectedId"
-      @pointerdown="onItemPointerDown($event.event, $event.item, 'dock')"
-      @activate="activate"
-      @context="onItemContext($event, true)"
-      @add="openAddMenu"
-    />
 
     <!-- Context menus -->
     <DesktopContextMenu

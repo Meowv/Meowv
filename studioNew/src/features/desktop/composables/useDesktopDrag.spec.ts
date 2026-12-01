@@ -24,7 +24,6 @@ interface Harness {
   itemA: HTMLElement
   itemB: HTMLElement
   pageDrop: HTMLElement
-  dock: HTMLElement
   handle: ReturnType<typeof useDesktopDrag>
   commits: Array<{ kind: string; targetId?: string; pageIndex?: number }>
   readonly finishes: number
@@ -37,7 +36,6 @@ const RECTS: Record<string, { left: number; top: number; width: number; height: 
   'a': { left: 0, top: 0, width: 60, height: 60 },
   'b': { left: 80, top: 0, width: 60, height: 60 },
   'page': { left: 0, top: 0, width: 600, height: 400 },
-  'dock': { left: 0, top: 500, width: 600, height: 60 },
 }
 
 const ITEMS: Record<string, DesktopItem> = {
@@ -100,7 +98,6 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
               h('div', { 'data-item-id': 'b' }),
             ]),
             h('div', { 'data-page-target': '1' }),
-            h('div', { 'data-dock': '' }),
             // The real shell renders this only while dragging; keeping it mounted here lets the
             // settle lifecycle (ghost held for DROP_SETTLE_MS, then released) be asserted.
             h(
@@ -126,7 +123,6 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
     itemA,
     itemB,
     pageDrop: root.querySelector<HTMLElement>('[data-page-drop]')!,
-    dock: root.querySelector<HTMLElement>('[data-dock]')!,
     handle,
     commits,
     get finishes() { return finishes },
@@ -140,7 +136,7 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
 beforeEach(() => {
   harness = undefined
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const key = this.dataset.itemId ?? (this.hasAttribute('data-page-drop') ? 'page' : this.hasAttribute('data-dock') ? 'dock' : 'a')
+    const key = this.dataset.itemId ?? (this.hasAttribute('data-page-drop') ? 'page' : 'a')
     const r = RECTS[key] ?? RECTS.a
     return { ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON: () => r } as DOMRect
   })

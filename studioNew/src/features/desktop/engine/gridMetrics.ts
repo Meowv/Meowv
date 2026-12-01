@@ -2,8 +2,8 @@ import type { DesktopItem } from '@/types/desktop'
 import { WIDGET_SIZE_MAP } from '@/types/desktop'
 
 /**
- * Grid and Dock metrics — transcribed from the original `getDesktopGridMetrics()` and
- * `dockAdaptive` memo in `Desktop.tsx` (see `docs/baseline/tokens.md` §2).
+ * Grid metrics — transcribed from the original `getDesktopGridMetrics()` in `Desktop.tsx` (see
+ * `docs/baseline/tokens.md` §2).
  *
  * These are pure functions of viewport size so they can be unit-tested and so the same numbers
  * drive both CSS custom properties and the layout calculations. The original duplicated them
@@ -88,90 +88,6 @@ export function measurePage(items: Array<Pick<DesktopItem, 'type' | 'widgetSize'
   }
 
   return { rows, cells: rows * columns }
-}
-
-/** Dock sizing decision from the original `dockAdaptive` memo. */
-export interface DockLayout {
-  /** Icon edge length when adaptive; 0 means "use the stylesheet default". */
-  iconSize: number
-  gap: number
-  paddingX: number
-  paddingY: number
-  /** True when inline sizing must be applied. */
-  useAdaptive: boolean
-  /** True when the dock should scroll horizontally instead of shrinking further. */
-  scrollable: boolean
-}
-
-interface DockLayoutInput {
-  itemCount: number
-  /** Measured container width; 0 before first measurement. */
-  containerWidth: number
-  /** Fallback when `containerWidth` is 0. */
-  fallbackWidth: number
-}
-
-/**
- * Decides how the Dock fits its items.
- *
- * Behaviour reproduced from the original:
- *   • ≤4 items → never adapt (the stylesheet spacing already fits).
- *   • Fits at base size → no adaptation.
- *   • Mobile and still too wide → scroll horizontally rather than shrink below 42px.
- *   • Desktop → scale icon/gap/padding by the available ratio, floored at 42 / 10 / 14 / 8.
- */
-export function computeDockLayout(input: DockLayoutInput): DockLayout {
-  const { itemCount: count, containerWidth } = input
-  const isMobile = containerWidth > 0 && containerWidth < 768
-
-  const baseIconSize = isMobile ? 56 : 60
-  const baseGap = isMobile ? 20 : 24
-  const basePaddingX = isMobile ? 20 : 28
-  const basePaddingY = isMobile ? 10 : 12
-
-  const idle: DockLayout = {
-    iconSize: 0,
-    gap: 0,
-    paddingX: 0,
-    paddingY: 0,
-    useAdaptive: false,
-    scrollable: false,
-  }
-
-  if (count <= 4) return idle
-
-  const availableWidth = (containerWidth || input.fallbackWidth) - 32
-  const neededWidth = count * baseIconSize + (count - 1) * baseGap + 2 * basePaddingX
-
-  if (neededWidth <= availableWidth) return idle
-
-  if (isMobile) return { ...idle, scrollable: true }
-
-  const ratio = availableWidth / neededWidth
-  const minIconSize = 42
-  const minGap = 10
-  const minPaddingX = 14
-
-  const minNeededWidth = count * minIconSize + (count - 1) * minGap + 2 * minPaddingX
-  if (minNeededWidth > availableWidth) {
-    return {
-      iconSize: minIconSize,
-      gap: minGap,
-      paddingX: minPaddingX,
-      paddingY: 8,
-      useAdaptive: true,
-      scrollable: true,
-    }
-  }
-
-  return {
-    iconSize: Math.max(minIconSize, Math.round(baseIconSize * ratio)),
-    gap: Math.max(minGap, Math.round(baseGap * ratio)),
-    paddingX: Math.max(minPaddingX, Math.round(basePaddingX * ratio)),
-    paddingY: Math.max(8, Math.round(basePaddingY * ratio)),
-    useAdaptive: true,
-    scrollable: false,
-  }
 }
 
 /**

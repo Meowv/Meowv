@@ -46,8 +46,8 @@ interface PointerSample {
 export interface DragSubject {
   id: string
   type: DesktopItemType
-  /** Where the item started. Dock items cannot be merged into folders. */
-  container: 'page' | 'dock' | 'folder'
+  /** Where the item started. Folder children cannot be merged into folders. */
+  container: 'page' | 'folder'
 }
 
 interface DragTimers {

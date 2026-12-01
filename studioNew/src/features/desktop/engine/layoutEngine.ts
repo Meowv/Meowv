@@ -10,6 +10,21 @@ export function omitRetiredWidgets(layout: DesktopLayout): DesktopLayout {
 }
 
 /**
+ * Moves every dock entry onto the first page and empties the dock.
+ *
+ * The Dock bar no longer exists, so an item left in `dock` would never render. Persisted layouts
+ * and cloud layouts written by an older client still carry dock entries; appending them to page 1
+ * keeps them visible, draggable and in their original order. `dock` stays in the data contract
+ * because the API envelope and the legacy importer still speak it.
+ */
+export function absorbDockIntoPages(layout: DesktopLayout): DesktopLayout {
+  if (layout.dock.length === 0) return layout
+  const pages = layout.pages.length > 0 ? layout.pages.map((page) => [...page]) : [[]]
+  pages[0] = [...pages[0]!, ...layout.dock]
+  return { pages, dock: [] }
+}
+
+/**
  * Pure layout operations.
  *
  * Every mutation the desktop performs is expressed here as a function from layout → layout, so
