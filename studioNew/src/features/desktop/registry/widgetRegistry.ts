@@ -262,7 +262,7 @@ export function widgetsByCategory(category: WidgetCategory): WidgetDefinition[] 
 export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case 'stickyNote':
-      return { widgetType: type, content: '', color: 'blue' }
+      return { widgetType: type, content: '', color: 'yellow' }
     case 'countdown':
       return {
         widgetType: type,

@@ -369,8 +369,7 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
         groupLabel: index === 0 ? t('desktop.moveToPage') : undefined,
         disabled: index === itemPageIndex,
         icon: ['M3 4h18v16H3z', 'M8 4v16'],
-      })
-    })
+      })    })
   }
 
   if (item.type !== 'app') {
@@ -391,10 +390,23 @@ const blankMenu = ref<{ x: number; y: number; pageIndex: number } | null>(null)
 const BLANK_MENU = computed<MenuEntry[]>(() => {
   const entries: MenuEntry[] = [
     { id: 'add-link', label: t('desktop.addLink'), icon: ['M12 5v14', 'M5 12h14'] },
-    { id: 'add-folder', label: t('desktop.addFolder'), icon: ['M3 6h7l2 3h9v11H3z'] },
-    { id: 'add-widget', label: t('desktop.addWidget'), icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'] },
-    { id: 'explore', label: t('explore.title'), divider: true, icon: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M2 12h20', 'M12 2c3 3 3 17 0 20'] },
-    { id: 'settings', label: t('desktop.wallpaperSettings'), icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'] },
+    { id: 'add-folder', label: t('desktop.addFolder'), icon: ['M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'] },
+    {
+      id: 'add-widget',
+      label: t('desktop.addWidget'),
+      icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
+    },
+    {
+      id: 'explore',
+      label: t('explore.title'),
+      divider: true,
+      icon: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M2 12h20', 'M12 2c3 3 3 17 0 20'],
+    },
+    {
+      id: 'settings',
+      label: t('desktop.wallpaperSettings'),
+      icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
+    },
   ]
 
   if (store.canRollback) {

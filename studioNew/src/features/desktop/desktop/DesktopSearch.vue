@@ -124,21 +124,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     <div class="pointer-events-auto w-full max-w-[580px]">
       <div class="relative">
         <!-- Mode switch, occupying the same left gutter as the original's mode glyph. -->
-        <button
-          type="button"
-          class="absolute left-4 top-1/2 z-10 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/10 hover:text-white/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-          :aria-label="t(`desktop.searchMode.${mode}`)"
-          :title="t(`desktop.searchMode.${mode}`)"
-          :aria-expanded="modeOpen"
-          aria-haspopup="listbox"
-          @click.stop="modeOpen = !modeOpen"
-        >
-          <span v-if="mode === 'web'" class="text-[15px] font-bold leading-none text-[#4285f4]">G</span>
-          <span v-else-if="mode === 'bing'" class="text-[15px] font-bold leading-none text-[#00a4ef]">b</span>
-          <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8" />
-          </svg>
-        </button>
+        <div class="absolute inset-y-0 left-2 z-50 flex items-center">
+          <button
+            type="button"
+            class="ml-0.5 flex items-center justify-center rounded-full p-2 opacity-80 transition-colors hover:bg-white/10 hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            :aria-label="t(`desktop.searchMode.${mode}`)"
+            :title="t(`desktop.searchMode.${mode}`)"
+            :aria-expanded="modeOpen"
+            aria-haspopup="listbox"
+            @click.stop="modeOpen = !modeOpen"
+          >
+            <svg v-if="mode === 'web'" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+            </svg>
+            <span v-else-if="mode === 'bing'" class="text-[17px] font-bold leading-none text-[#00a4ef]">b</span>
+            <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8" />
+            </svg>
+          </button>
+        </div>
 
         <input
           ref="inputRef"
@@ -158,38 +162,47 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         <!-- Mode dropdown -->
         <div
           v-if="modeOpen"
-          class="absolute left-2 top-[calc(100%+8px)] z-40 w-[200px] rounded-2xl border border-white/10 bg-[#1a1c1a]/80 p-2 shadow-2xl backdrop-blur-2xl"
+          class="absolute left-2 top-12 z-50 flex w-[200px] flex-col gap-1 rounded-2xl border border-white/10 bg-[#1a1c1a]/80 p-2 shadow-2xl backdrop-blur-2xl"
           role="listbox"
         >
           <button
             v-for="entry in SEARCH_MODES"
             :key="entry"
             type="button"
-            class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors"
-            :class="entry === mode ? 'bg-white/15 text-white shadow-md shadow-black/20' : 'text-white/70 hover:bg-white/[0.08]'"
+            class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+            :class="entry === mode ? 'bg-white/15 text-white shadow-md shadow-black/20' : 'text-white/80 hover:bg-white/5'"
             role="option"
             :aria-selected="entry === mode"
             @click="selectMode(entry)"
           >
-            {{ t(`desktop.searchMode.${entry}`) }}
+            <span class="shrink-0">
+              <svg v-if="entry === 'web'" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
+              </svg>
+              <span v-else-if="entry === 'bing'" class="block text-[15px] font-bold leading-none text-[#00a4ef]">b</span>
+              <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8" />
+              </svg>
+            </span>
+            <span class="text-[13px] font-medium tracking-wide">{{ t(`desktop.searchMode.${entry}`) }}</span>
           </button>
         </div>
 
         <!-- Results / hints -->
         <div
           v-if="resultsOpen && (emptyMessage || desktopResults.length > 0)"
-          class="absolute inset-x-0 top-[calc(100%+8px)] z-30 overflow-hidden rounded-2xl border border-white/10 bg-[#1a1c1a]/85 p-2 shadow-2xl backdrop-blur-2xl"
+          class="absolute inset-x-0 top-[calc(100%+8px)] z-30 flex flex-col gap-1 overflow-hidden rounded-2xl border border-white/10 bg-[#1a1c1a]/85 p-2 shadow-2xl backdrop-blur-2xl"
         >
           <p v-if="emptyMessage" class="px-3 py-2 text-[12px] text-white/45">{{ emptyMessage }}</p>
           <button
             v-for="(item, index) in desktopResults"
             :key="item.id"
             type="button"
-            class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors"
-            :class="index === activeIndex ? 'bg-white/15' : 'hover:bg-white/[0.08]'"
+            class="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+            :class="index === activeIndex ? 'bg-white/15' : 'hover:bg-white/5'"
             @click="emit('activate', item); closeResults()"
           >
-            <span class="truncate text-[13px] text-white/90">{{ item.title }}</span>
+            <span class="truncate text-[13px] font-medium text-white/90">{{ item.title }}</span>
             <span class="ml-auto shrink-0 truncate text-[11px] text-white/35">{{ item.url || item.widgetType }}</span>
           </button>
         </div>

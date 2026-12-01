@@ -120,7 +120,7 @@ function commitRename(): void {
 
 <template>
   <div
-    class="fixed inset-0 z-50 animate-fadeIn bg-black/40 p-4 backdrop-blur-lg sm:p-12"
+    class="fixed inset-0 z-50 flex animate-fadeIn items-center justify-center bg-black/40 p-4 backdrop-blur-lg sm:p-12"
     ref="surface"
     tabindex="-1"
     data-folder-dropout
@@ -130,50 +130,44 @@ function commitRename(): void {
     :aria-label="folder.title"
     @click.self="requestClose()"
   >
-    <div class="flex h-full w-full items-center justify-center" @click.self="emit('close')">
+    <div class="flex w-auto max-w-[90vw] flex-col items-start" @click.self="emit('close')">
+      <!-- Folder name sits above the rounded panel, as in the reference. -->
+      <div class="shrink-0 pb-5 pl-6 sm:pl-10">
+        <input
+          v-if="renaming"
+          ref="titleInput"
+          v-model="draftTitle"
+          type="text"
+          class="max-w-[400px] border-b-2 border-white/40 bg-transparent pb-1 text-2xl font-bold tracking-wide text-white outline-none placeholder:text-white/30 sm:text-3xl"
+          @blur="commitRename"
+          @keydown.enter.prevent="commitRename"
+          @keydown.esc.prevent="renaming = false"
+        />
+        <button
+          v-else
+          type="button"
+          class="group flex items-center gap-2 transition-opacity hover:opacity-80"
+          :title="t('desktop.folderRenameHint')"
+          @click="startRename"
+        >
+          <h2 class="text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl">{{ folder.title }}</h2>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-white/30 transition-colors group-hover:text-white/60">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+          </svg>
+        </button>
+      </div>
+
       <div
         ref="panel"
-        class="flex max-h-[75vh] w-full max-w-[960px] flex-col rounded-[var(--radius-folder)] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl"
+        class="flex max-h-[75vh] w-full flex-col overflow-hidden rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl animate-scaleIn"
         data-folder-panel
         @click.stop
       >
-        <div class="flex items-center gap-3 px-6 pt-6 sm:px-10 sm:pt-8">
-          <input
-            v-if="renaming"
-            ref="titleInput"
-            v-model="draftTitle"
-            type="text"
-            class="w-full max-w-[420px] rounded-xl border border-white/20 bg-black/40 px-3 py-2 text-2xl font-bold tracking-wide text-white focus:border-white/50 focus:outline-none sm:text-3xl"
-            @blur="commitRename"
-            @keydown.enter.prevent="commitRename"
-            @keydown.esc.prevent="renaming = false"
-          />
-          <h2
-            v-else
-            class="cursor-text break-words text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl"
-            :title="t('desktop.editItem')"
-            @dblclick="startRename"
-          >
-            {{ folder.title }}
-          </h2>
-
-          <button
-            type="button"
-            class="ml-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white/60 transition-colors hover:bg-black/60 hover:text-white"
-            :aria-label="t('common.close')"
-            @click="requestClose()"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
-
-        <div class="overflow-y-auto px-1 py-6 window-content sm:px-6 sm:py-10 md:px-10 lg:px-14">
+        <div class="no-scrollbar w-full flex-1 overflow-y-auto px-1 py-6 sm:px-6 sm:py-10 md:px-10 lg:px-14">
           <div
             v-if="children.length > 0"
-            class="mx-auto grid max-w-[900px] justify-items-center gap-x-6 gap-y-6"
-            style="grid-template-columns: repeat(auto-fit, 90px)"
+            class="mx-auto grid content-start select-none justify-items-center gap-[24px] md:gap-[60px]"
+            style="max-width: 900px; grid-template-columns: repeat(auto-fit, 90px)"
           >
             <div
               v-for="child in children"
@@ -193,7 +187,9 @@ function commitRename(): void {
             </div>
           </div>
 
-          <p v-else class="py-10 text-center text-[13px] text-white/40">{{ t('desktop.folderEmpty') }}</p>
+          <div v-else class="col-span-full w-full py-12 text-center text-white/50">
+            {{ t('desktop.folderEmpty') }}
+          </div>
         </div>
       </div>
     </div>

@@ -45,7 +45,7 @@ const clock = computed(() => {
 const dateText = computed(() => {
   const locale = props.language.startsWith('zh') ? 'zh-CN' : 'en-US'
   return new Intl.DateTimeFormat(locale, {
-    month: locale === 'zh-CN' ? 'long' : 'short',
+    month: 'long',
     day: 'numeric',
     weekday: 'long',
   }).format(now.value)
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        stroke-width="2"
+        stroke-width="1.5"
         stroke-linecap="round"
         stroke-linejoin="round"
         aria-hidden="true"

@@ -64,7 +64,7 @@ const tileClasses = computed(() => [
   props.isDropTarget && !props.isDragging
     ? 'ring-1 ring-white/35'
     : '',
-  props.isDropTarget || props.isDragging || props.preview ? '' : 'group-hover:scale-105 group-active:scale-95',
+  props.isDropTarget || props.isDragging || props.preview ? '' : 'group-hover:scale-110 group-active:scale-95',
 ].filter(Boolean))
 
 function activate(): void {
@@ -95,30 +95,37 @@ function onContextMenu(event: MouseEvent): void {
     <span :class="tileClasses">
       <!-- Folder thumbnail: up to nine leaf icons in a 3×3 grid. -->
       <span v-if="isFolder" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-1 p-2.5">
-        <span
-          v-for="(node, index) in previewNodes"
-          :key="`${node.title}-${index}`"
-          class="flex items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] text-[9px] leading-none"
-        >
-          <img
-            v-if="node.icon && /^https?:\/\//i.test(node.icon)"
-            :src="node.icon"
-            alt=""
-            class="h-[88%] w-[88%] object-contain"
-            loading="lazy"
-            decoding="async"
-            draggable="false"
-          />
-          <span v-else-if="node.icon" class="text-[9px]">{{ node.icon }}</span>
-          <span v-else class="text-[9px] font-semibold" :style="{ color: fallbackColor(node.url || node.title) }">
-            {{ initialOf(node.title || node.url || '?') }}
+        <template v-if="previewNodes.length > 0">
+          <span
+            v-for="(node, index) in previewNodes"
+            :key="`${node.title}-${index}`"
+            class="flex items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] text-[9px] leading-none"
+          >
+            <img
+              v-if="node.icon && /^https?:\/\//i.test(node.icon)"
+              :src="node.icon"
+              alt=""
+              class="h-[88%] w-[88%] object-contain"
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+            <span v-else-if="node.icon" class="text-[9px]">{{ node.icon }}</span>
+            <span v-else class="text-[9px] font-semibold" :style="{ color: fallbackColor(node.url || node.title) }">
+              {{ initialOf(node.title || node.url || '?') }}
+            </span>
           </span>
+          <span
+            v-for="empty in Math.max(0, 9 - previewNodes.length)"
+            :key="`empty-${empty}`"
+            class="rounded-[3px] bg-white/[0.04]"
+          />
+        </template>
+        <span v-else class="col-span-3 row-span-3 flex items-center justify-center opacity-30">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" />
+          </svg>
         </span>
-        <span
-          v-for="empty in Math.max(0, 9 - previewNodes.length)"
-          :key="`empty-${empty}`"
-          class="rounded-[3px] bg-white/[0.04]"
-        />
       </span>
 
       <!-- Non-square artwork keeps its aspect ratio, matching the original's 78% contain box. -->
@@ -135,14 +142,14 @@ function onContextMenu(event: MouseEvent): void {
 
       <span
         v-else-if="icon.kind === 'glyph'"
-        class="flex h-full w-full items-center justify-center text-[26px] leading-none"
+        class="flex h-full w-full items-center justify-center text-3xl leading-none md:text-4xl"
       >
         {{ icon.text }}
       </span>
 
       <span
         v-else
-        class="flex h-full w-full items-center justify-center text-[22px] font-semibold text-white"
+        class="flex h-full w-full items-center justify-center text-2xl font-bold leading-none text-white drop-shadow-sm md:text-3xl"
         :style="{ backgroundColor: icon.color }"
       >
         {{ icon.text }}
@@ -158,7 +165,7 @@ function onContextMenu(event: MouseEvent): void {
     </span>
 
     <span
-      class="mt-1 w-full truncate text-[11px] font-medium tracking-wide text-white drop-shadow-md transition-colors duration-150"
+      class="pointer-events-none mt-1 w-full truncate px-0.5 text-center text-[11px] font-medium tracking-wide text-white drop-shadow-md transition-colors duration-150"
     >
       {{ item.title || 'Untitled' }}
     </span>
