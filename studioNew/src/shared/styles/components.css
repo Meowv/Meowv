@@ -43,7 +43,6 @@
 
 body.popup-dragging,
 body.popup-dragging * {
-  cursor: grabbing !important;
   user-select: none !important;
 }
 

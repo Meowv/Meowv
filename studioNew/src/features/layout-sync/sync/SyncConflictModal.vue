@@ -76,7 +76,7 @@ const choices: Array<{
     >
       <div
         ref="header"
-        class="flex h-12 shrink-0 cursor-grab items-center justify-center border-b border-white/10 bg-white/[0.02] px-3 active:cursor-grabbing md:h-14"
+        class="flex h-12 shrink-0 items-center justify-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14"
         data-popup-drag-handle
         @pointerdown="onPointerDown"
       >
