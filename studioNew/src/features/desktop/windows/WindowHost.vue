@@ -10,6 +10,7 @@ import WidgetConfigPanel from '../widgets/WidgetConfigPanel.vue'
 import { widgetDetails } from '../registry/widgetDetails'
 import type { DesktopItem, WidgetConfig, WidgetSize } from '@/types/desktop'
 import { desktopItemTitle } from '../utils/itemTitle'
+import { isWidgetConfigurable } from '../utils/widgetConfigurable'
 
 /**
  * 窗口宿主。
@@ -117,6 +118,8 @@ function openFeatureWindow(id: string, payloadId?: string): boolean {
 }
 
 function openWidgetConfig(item: DesktopItem): void {
+  // 兜底：无配置字段的组件没有可编辑内容，避免从其他入口打开空表单。
+  if (item.type === 'widget' && !isWidgetConfigurable(item)) return
   openWindow(
     'widget-config',
     `${item.title} · ${t('widget.config.title')}`,
@@ -134,6 +137,14 @@ function openWidgetDetail(item: DesktopItem): void {
   openWindow('widget-detail', t(entry.titleKey), {
     initialRect: (viewport) => centredRect(entry.width, entry.height, viewport),
   }, item.id)
+}
+
+/** 从详情窗口进入编辑：无配置项时保持详情打开，避免出现空窗口。 */
+function editDetail(): void {
+  const item = detailItem.value
+  if (!item || !isWidgetConfigurable(item)) return
+  openWidgetConfig(item)
+  closeWindow('widget-detail')
 }
 
 function saveWidgetConfig(itemId: string, config: WidgetConfig, size: WidgetSize): void {
@@ -185,7 +196,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
       :resizable="!instance.placement.compact"
       :note-color="noteColorFor(instance.id)"
       :color-label="t('widget.stickyNote.color')"
-      :show-edit="instance.id === 'widget-detail'"
+      :show-edit="instance.id === 'widget-detail' && !!detailItem && isWidgetConfigurable(detailItem)"
       :edit-label="t('desktop.editItem')"
       :strong-glass="instance.id === 'widget-detail'"
       :z="instance.z"
@@ -195,7 +206,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
       @focus="windows.focus(instance.id)"
       @close="closeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
-      @edit="detailItem && (openWidgetConfig(detailItem), closeWindow('widget-detail'))"
+      @edit="editDetail"
     >
       <component
         v-if="registration"
@@ -210,7 +221,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
         :item="detailItem"
         :t="t"
         :language="settings.language"
-        @edit="openWidgetConfig(detailItem); closeWindow('widget-detail')"
+        @edit="editDetail"
       />
       <WidgetConfigPanel
         v-else-if="instance.id === 'widget-config' && configItem"
