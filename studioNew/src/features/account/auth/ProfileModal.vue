@@ -5,14 +5,13 @@ import { useAvatarBlobUrl } from '@/features/account/auth/useAvatarBlobUrl'
 import type { SessionInfo } from '@/core/api/types'
 
 /**
- * Profile window.
+ * 个人资料窗口。
  *
- * Covers profile, avatar, password change, session list and account deletion. Deletion asks for
- * the password and an explicit typed confirmation — the server also checks the password, so a
- * borrowed unlocked session cannot destroy the account.
+ * 涵盖资料、头像、改密、会话列表与注销账号。注销需输入密码并显式确认；
+ * 服务端也会校验密码，因此借来的已解锁会话无法删除账号。
  *
- * The avatar is loaded through `useAvatarBlobUrl`: the endpoint needs a Bearer header, so the
- * `<img>` uses a locally generated object URL rather than the authenticated remote URL.
+ * 头像通过 `useAvatarBlobUrl` 加载：接口需要 Bearer 头，
+ * 因此 `<img>` 使用本地生成的 object URL，而不是带鉴权的远程 URL。
  */
 
 const props = defineProps<{

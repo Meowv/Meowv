@@ -1,17 +1,15 @@
 /**
- * FLIP animation for grid reordering.
+ * 网格重排的 FLIP 动画。
  *
- * First → Last → Invert → Play. The point is that a reorder must look like the icons slid, not
- * like they teleported; the original achieved this with a `FlipManager` helper around dnd-kit.
+ * First → Last → Invert → Play：重排看起来应是图标滑动而非瞬移；
+ * 原实现通过 dnd-kit 外的 `FlipManager` 辅助类做到这一点。
  *
- * Two subtleties this implementation has to get right:
+ * 两个必须处理正确的细节：
  *
- *   1. **Never stack with the drag transform.** The dragged element is already offset by the drag
- *      preview. Animating its transform too makes it fly away from the cursor. Callers exclude the
- *      dragged id from the snapshot, and `play()` also refuses to animate an element that carries
- *      the `data-dragging` attribute.
- *   2. **Interruptibility.** A second drag can start while the first animation is still running.
- *      Stale animations are cancelled before the new ones begin, otherwise transforms accumulate.
+ *   1. **不与拖拽变换叠加。** 被拖元素已被拖拽预览位移，再动画它的 transform 会飞离光标。
+ *      调用方在快照中排除被拖 id，`play()` 也拒绝对带 `data-dragging` 的元素播放。
+ *   2. **可打断。** 第一次动画未结束时可能开始第二次拖拽。
+ *      新动画开始前必须取消旧动画，否则 transform 会累积。
  */
 
 export interface FlipRect {
@@ -24,19 +22,19 @@ export interface FlipRect {
 interface FlipDelta {
   x: number
   y: number
-  /** Ratio of new to old size; 1 when unchanged. */
+  /** 新旧尺寸之比；未变化时为 1。 */
   scaleX: number
   scaleY: number
 }
 
-/** Pure inverse-transform math. Separated so it can be tested without a DOM. */
+/** 纯逆变换数学；独立出来以便脱离 DOM 测试。 */
 export function computeFlipDelta(first: FlipRect, last: FlipRect): FlipDelta {
   const scaleX = first.width > 0 && last.width > 0 ? last.width / first.width : 1
   const scaleY = first.height > 0 && last.height > 0 ? last.height / first.height : 1
 
   return {
-    // Translate by the delta of the top-left corners, then undo any scale around the centre so
-    // the visual size change does not shift the item sideways.
+    // 先按左上角差值平移，再围绕中心撤销缩放，
+    // 避免视觉尺寸变化把元素横向推移。
     x: first.left - last.left,
     y: first.top - last.top,
     scaleX,
@@ -44,7 +42,7 @@ export function computeFlipDelta(first: FlipRect, last: FlipRect): FlipDelta {
   }
 }
 
-/** True when the movement is too small to be worth animating. */
+/** 位移过小、不值得播放动画时为 true。 */
 export function isNegligible(delta: FlipDelta, thresholdPx = 0.5): boolean {
   return (
     Math.abs(delta.x) < thresholdPx &&
@@ -56,9 +54,9 @@ export function isNegligible(delta: FlipDelta, thresholdPx = 0.5): boolean {
 
 interface FlipOptions {
   durationMs?: number
-  /** Matches the original `transform 250ms cubic-bezier(.25,1,.5,1)`. */
+  /** 与原实现 `transform 250ms cubic-bezier(.25,1,.5,1)` 一致。 */
   easing?: string
-  /** Honours `prefers-reduced-motion`. */
+  /** 遵循 `prefers-reduced-motion`。 */
   reducedMotion?: () => boolean
 }
 
@@ -86,14 +84,13 @@ export class FlipManager {
   }
 
   /**
-   * Records the current geometry. Call **before** mutating the layout.
+   * 记录当前几何。**必须在修改布局之前**调用。
    *
-   * `exclude` should contain the dragged item's id: its rect is offset by the drag preview, so it
-   * is not a valid "First" state.
+   * `exclude` 应包含被拖项 id：它的矩形已被拖拽预览偏移，不是合法的“First”状态。
    */
   snapshot(entries: Iterable<readonly [string, FlipRect]>, exclude?: ReadonlySet<string>): void {
-    // A previous reorder may still be animating. Measuring that interpolated transform as "First"
-    // makes the next FLIP jump; cancel first so every rect is the element's true grid position.
+    // 上一次重排可能仍在动画。把插值中的 transform 当作“First”会让下一次 FLIP 跳跃；
+    // 先取消，保证每个矩形都是元素真实的网格位置。
     this.cancelRunning()
     this.first.clear()
     for (const [key, rect] of entries) {
@@ -102,13 +99,13 @@ export class FlipManager {
     }
   }
 
-  /** Drops the snapshot without animating (used when a drag is cancelled). */
+  /** 丢弃快照且不播放动画（拖拽取消时使用）。 */
   clear(): void {
     this.first.clear()
     this.cancelRunning()
   }
 
-  /** Cancels in-flight animations; called before starting new ones. */
+  /** 取消进行中的动画；播放新动画前调用。 */
   cancelRunning(): void {
     for (const animation of this.animations.values()) {
       animation.cancel()
@@ -117,10 +114,10 @@ export class FlipManager {
   }
 
   /**
-   * Measures the new geometry and plays the inverse transform.
+   * 测量新几何并播放逆变换。
    *
-   * @param resolve maps an item id to its element after the re-render.
-   * @returns how many elements were animated.
+   * @param resolve 重渲染后把项 id 映射到其元素。
+   * @returns 实际播放动画的元素数量。
    */
   play(resolve: (key: string) => HTMLElement | null): number {
     const snapshot = this.first
@@ -136,11 +133,10 @@ export class FlipManager {
     for (const [key, before] of snapshot) {
       const element = resolve(key)
       if (!element) continue
-      // Check per element rather than on `Element.prototype`: the Web Animations API is absent in
-      // jsdom and in some embedded webviews, and feature-detecting the object we are about to use is
-      // both safer and testable.
+      // 逐元素检查而非检查 `Element.prototype`：jsdom 与部分内嵌 WebView 没有 Web Animations API，
+      // 直接检测即将使用的对象更安全，也便于测试。
       if (typeof element.animate !== 'function') continue
-      // The dragged element is transformed by the drag layer; animating it would double-move it.
+      // 被拖元素已由拖拽层变换，再动画它会造成双重位移。
       if (element.hasAttribute('data-dragging')) continue
 
       const box = element.getBoundingClientRect()
@@ -169,7 +165,7 @@ export class FlipManager {
   }
 }
 
-/** Reads a DOMRect into the plain shape used above. */
+/** 把 DOMRect 读取为上文使用的普通对象。 */
 export function toFlipRect(rect: DOMRect): FlipRect {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
 }

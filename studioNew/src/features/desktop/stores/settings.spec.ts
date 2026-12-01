@@ -16,7 +16,7 @@ it('starts without automatic locking and preserves an existing chosen interval',
   expect(settings.lockIdleTimeout).toBe(900)
   expect(settings.language).toBe('zh')
 
-  // Legacy data may still contain an unsupported locale; it must fall back to Chinese.
+  // 旧数据仍可能含有不支持的语言；必须回退到中文。
   settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'en' as never })
   expect(settings.lockIdleTimeout).toBe(300)
   expect(settings.language).toBe('zh')

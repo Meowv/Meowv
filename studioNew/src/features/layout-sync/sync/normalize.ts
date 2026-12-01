@@ -3,18 +3,16 @@ import type { RemoteLayout } from '@/core/api/types'
 import { omitRetiredWidgets } from '@/features/desktop/engine/layoutEngine'
 
 /**
- * Shape bridge for `[JsonExtensionData]`.
+ * `[JsonExtensionData]` 的结构桥接。
  *
- * The client keeps fields it does not model in `DesktopItem.unknownFields` (a nested object). The
- * studio API uses C# `[JsonExtensionData] ExtraFields`, which writes those same keys **inline on the
- * item**. Both directions need an explicit conversion or a round-trip silently renames a field to
- * `unknownFields` on the server and drops the original.
+ * 客户端把未建模字段保存在 `DesktopItem.unknownFields`（嵌套对象）中；
+ * Studio API 使用 C# `[JsonExtensionData] ExtraFields`，把同样的键**直接写在项上**。
+ * 两个方向都必须显式转换，否则往返后服务端会把字段重命名为 `unknownFields` 并丢失原字段。
  *
- * These functions are pure so the wire-shape bridge can be tested independently of Vue or network
- * code.
+ * 这些函数是纯函数，线格式桥接可以脱离 Vue 与网络代码单独测试。
  */
 
-/** Keys the studio `DesktopItem` contract models directly. */
+/** studio `DesktopItem` 契约直接建模的键。 */
 const SERVER_ITEM_KEYS = new Set<string>([
   'id',
   'type',
@@ -38,9 +36,8 @@ function clone<T>(value: T): T {
 }
 
 /**
- * Read direction: turn an item from the server (unknown keys inline) into the client shape with a
- * nested `unknownFields`. A server that already echoed a nested `unknownFields` object is merged
- * into the same map rather than preserved as an opaque field.
+ * 读取方向：把服务端项（未知键内联）转成客户端结构，未知键放入嵌套 `unknownFields`。
+ * 若服务端已回显嵌套的 `unknownFields` 对象，会合并进同一映射，而不是作为不透明字段保留。
  */
 function normalizeItem(raw: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = Object.create(null)
@@ -59,7 +56,7 @@ function normalizeItem(raw: Record<string, unknown>): Record<string, unknown> {
     extras[key] = value
   }
 
-  // Children are items too; recurse so nested extras survive the round trip.
+  // 子项同样是项；递归处理，保证嵌套的扩展字段在往返后仍存在。
   if (Array.isArray(result.children)) {
     result.children = result.children.map((child) =>
       isRecord(child) ? normalizeItem(child) : child,
@@ -70,7 +67,7 @@ function normalizeItem(raw: Record<string, unknown>): Record<string, unknown> {
   return result
 }
 
-/** Write direction: expand the client's nested `unknownFields` back onto the item's top level. */
+/** 写入方向：把客户端嵌套的 `unknownFields` 展开回项顶层。 */
 function serializeItem(item: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = Object.create(null)
   for (const [key, value] of Object.entries(item)) {
@@ -106,7 +103,7 @@ function mapLayout(
   return next as unknown as DesktopLayout
 }
 
-/** Normalises a `GET /layout` response into the client's nested `unknownFields` shape. */
+/** 把 `GET /layout` 响应规范化为客户端的嵌套 `unknownFields` 结构。 */
 export function normalizeRemoteLayout(envelope: RemoteLayout): RemoteLayout {
   const next = clone(envelope) as unknown as Record<string, unknown>
   if (isRecord(next.layout)) {
@@ -115,12 +112,12 @@ export function normalizeRemoteLayout(envelope: RemoteLayout): RemoteLayout {
   return next as unknown as RemoteLayout
 }
 
-/** Converts a local layout into the wire shape expected by `PUT /layout`. */
+/** 把本地布局转换为 `PUT /layout` 期望的线格式。 */
 export function serializeLayoutForWire(layout: DesktopLayout): DesktopLayout {
   return mapLayout(layout, serializeItem)
 }
 
-/** Stable JSON for comparisons: key order is irrelevant to a layout's meaning. */
+/** 用于比较的稳定 JSON：键的顺序与布局含义无关。 */
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`
   if (isRecord(value)) {
@@ -130,7 +127,7 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value) ?? 'null'
 }
 
-/** Compare the wire shape without depending on object property order. */
+/** 比较线格式，不依赖对象属性顺序。 */
 export function layoutsEqual(first: DesktopLayout, second: DesktopLayout): boolean {
   return canonicalJson(serializeLayoutForWire(first)) === canonicalJson(serializeLayoutForWire(second))
 }

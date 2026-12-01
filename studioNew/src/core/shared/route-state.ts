@@ -1,4 +1,4 @@
 import { ref } from 'vue'
 
-/** Set by router guards and consumed by App.vue to show a loading placeholder. */
+/** 由路由守卫设置，App.vue 读取后展示加载占位。 */
 export const routeLoading = ref(false)

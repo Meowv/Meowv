@@ -4,15 +4,15 @@ import { useAuthStore } from '@/features/account/stores/auth'
 import { registrationAvailable, registrationBlock } from '@/features/account/auth/capabilities'
 
 /**
- * Sign-in window.
+ * 登录窗口。
  *
- * The register tab is hidden when `/auth/config` reports registration is closed, with the reason
- * shown in place of a form that could never succeed.
+ * 服务端通过 `/auth/config` 关闭注册时隐藏注册页，并直接展示原因，
+ * 而不是留下一个不可能成功的表单。
  */
 
 const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
-  /** Opening intent: some callers land directly on registration or password recovery. */
+  /** 打开意图：部分调用方直接进入注册或找回密码。 */
   initialTab?: 'login' | 'register' | 'forgot'
 }>()
 

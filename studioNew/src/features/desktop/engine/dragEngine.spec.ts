@@ -11,11 +11,10 @@ import {
 } from '../engine/dragEngine'
 
 /**
- * Drag transaction tests.
+ * 拖拽事务测试。
  *
- * The thresholds here are the whole reason the desktop feels like the original — 8px before a mouse
- * drag starts, a 500ms hold before touch drags, a 500ms hover before a folder accepts a drop. Each
- * one is asserted at its boundary (just under, exactly at) rather than "sort of works".
+ * 这些阈值正是桌面手感接近原实现的关键：鼠标 8px、触摸长按 500ms、文件夹悬停 500ms。
+ * 每个阈值都在边界处断言（刚好不足、恰好达到），而不是“大致可用”。
  */
 
 interface FakeClock {
@@ -101,7 +100,7 @@ describe('mouse activation', () => {
   it('activates on a diagonal that crosses 8px of travel', () => {
     const { engine } = setup()
     engine.begin(LINK_SUBJECT, sample(engine, 0, 0), 'mouse')
-    // 6-6 diagonal ≈ 8.49px.
+    // 6-6 对角线 ≈ 8.49px。
     expect(engine.move({ x: 6, y: 6, time: 5 })).toBe(true)
   })
 
@@ -135,7 +134,7 @@ describe('touch activation', () => {
     const { engine, clock, callbacks } = setup()
     engine.begin(LINK_SUBJECT, sample(engine, 50, 50), 'touch')
 
-    // 11px of drift, beyond the tolerance.
+    // 漂移 11px，超出容差。
     engine.move({ x: 50 + TOUCH_ACTIVATION_TOLERANCE + 1, y: 50, time: 100 })
 
     clock.advance(TOUCH_ACTIVATION_DELAY_MS)
@@ -195,8 +194,8 @@ describe('targets and folder merge', () => {
   it('does not restart the countdown when the same target is reported repeatedly', () => {
     const { engine, clock, callbacks } = startDrag()
 
-    // A real pointermove stream reports the same candidate dozens of times per second. Each report
-    // must not reset the timer, otherwise a folder can never be armed (this was a real bug).
+    // 真实 pointermove 流每秒会多次上报同一候选。每次上报都不能重置计时器，
+    // 否则文件夹永远无法进入合并待触发状态（这是真实出现过的 bug）。
     engine.setCandidate('folder-a', 'folder')
     clock.advance(400)
     engine.setCandidate('folder-a', 'folder')

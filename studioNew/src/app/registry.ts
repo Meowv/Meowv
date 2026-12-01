@@ -7,14 +7,14 @@ import { accountFeature } from '@/features/account'
 import { exploreFeature } from '@/features/explore'
 import { settingsFeature } from '@/features/settings'
 
-/** Navigation metadata contributed by a feature; the shell is driven entirely by this. */
+/** 功能提供的导航元数据；应用外壳完全由它驱动。 */
 interface FeatureNav {
   labelKey: string
   icon: string
   order?: number
 }
 
-/** Returns the gate key when a capability is actually gated off by config. */
+/** 若某能力确实被配置关闭，则返回其开关名。 */
 function capabilityGate(capability?: string): string | undefined {
   if (capability === undefined) return undefined
   return capability
@@ -30,7 +30,7 @@ interface FeatureWindow {
   props?: (translate: WindowTranslate, payload?: string) => Record<string, unknown>
 }
 
-/** Contract every feature directory exports from its barrel. */
+/** 每个功能目录的 barrel 文件都必须导出的契约。 */
 export interface FeatureApp {
   id: string
   path?: string
@@ -41,9 +41,8 @@ export interface FeatureApp {
 }
 
 /**
- * Adding a feature = adding a directory + one entry here. The shell, router and bootstrap need no
- * changes. Library-only modules and the standalone admin HTML entry are intentionally not registered
- * here because they contribute no route, navigation item or window.
+ * 新增功能 = 新增目录 + 在此登记一项；外壳、路由和启动流程都无需改动。
+ * 纯库模块与独立的后台 HTML 入口不在此登记：它们不提供路由、导航项或窗口。
  */
 const featureApps: FeatureApp[] = [
   desktopFeature,
@@ -69,7 +68,7 @@ export function featureWindow(id: string) {
   return featureWindows.get(id)
 }
 
-/** Features visible in the shell navigation, gated by capability and sorted by `order`. */
+/** 应用外壳导航中可见的功能：按能力开关过滤，并按 `order` 排序。 */
 export function visibleNavigation(): Array<FeatureApp & { nav: FeatureNav }> {
   return enabledFeatures()
     .filter((feature): feature is FeatureApp & { nav: FeatureNav } => feature.nav !== undefined)

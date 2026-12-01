@@ -2,21 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 /**
- * Lock screen.
+ * 锁屏。
  *
- * Visual values from `LockScreen.tsx` (`tokens.md` §5): 96/120/140px extralight clock with
- * `tabular-nums`, 20/24/28px light date, a 0.4 black scrim over the wallpaper, and a chevron that
- * bobs 8px on a 2s loop above the hint.
- *
- * Interactions, both from the original: click anywhere, or swipe up. The swipe is a real gesture
- * (pointer travel > 40px upward), not a decorative animation, so a trackpad flick unlocks it.
+ * 视觉参数取自 `LockScreen.tsx`（`tokens.md` §5）：96/120/140px 超细时钟配 `tabular-nums`、
+ * 20/24/28px 细体日期、壁纸上 0.4 黑色遮罩，以及提示上方 2s 周期上下浮动 8px 的箭头。
+ * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
+ * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
  */
 
 const props = defineProps<{
   wallpaperUrl: string | null
   language: string
   hint: string
-  /** Web build must state that this is an in-app overlay, not a system-level lock. */
+  /** Web 构建须明确说明这是应用内浮层，不是系统级锁屏。 */
   webNotice: string
 }>()
 
@@ -57,7 +55,7 @@ function unlock(): void {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     emit('unlock')
   } else {
-    // Keep the overlay mounted until its exit animation finishes.
+    // 退场动画结束前保持浮层挂载。
     exitFallback = setTimeout(() => emit('unlock'), 600)
   }
 }

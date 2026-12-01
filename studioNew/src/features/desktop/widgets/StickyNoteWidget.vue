@@ -3,10 +3,10 @@ import { computed, type CSSProperties } from 'vue'
 import type { StickyNoteWidgetConfig } from '@/types/desktop'
 
 /**
- * Sticky note card.
+ * 便签卡片。
  *
- * The translucent per-colour tints, ruled lines and header strips are transcribed from the
- * reference `StickyNoteWidget.tsx` (`COLOR_PRESETS`), so a note keeps the same hue as the original.
+ * 各颜色的半透明色调、横线与页眉转录自参考实现 `StickyNoteWidget.tsx`
+ * （`COLOR_PRESETS`），使便签颜色与原实现一致。
  */
 
 const props = defineProps<{
@@ -100,7 +100,7 @@ const glassStyle = computed<CSSProperties>(() => ({
 </script>
 
 <template>
-  <!-- small (1×2): thin header strip + three plain lines -->
+  <!-- small（1×2）：细页眉 + 三行纯文本 -->
   <div
     v-if="size === 'small'"
     class="flex h-full w-full cursor-pointer select-none flex-col overflow-hidden"
@@ -129,7 +129,7 @@ const glassStyle = computed<CSSProperties>(() => ({
     </div>
   </div>
 
-  <!-- medium (2×2): Notes-style card with ruled paper -->
+  <!-- medium（2×2）：Notes 风格横线纸卡片 -->
   <div
     v-else
     class="flex h-full w-full cursor-pointer select-none flex-col overflow-hidden"

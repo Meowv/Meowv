@@ -95,7 +95,7 @@ async function fetchIcon(proxyUrl: string): Promise<Blob> {
   return blob;
 }
 
-/** Returns an owned blob URL. Concurrent callers share the download. */
+/** 返回由本模块持有的 blob URL；并发调用方共享同一次下载。 */
 export async function resolveFaviconUrl(proxyUrl: string, key: string): Promise<string> {
   const db = await openDatabase().catch(() => null);
   const cached = db ? await readEntry(db, key).catch(() => undefined) : undefined;
@@ -120,13 +120,13 @@ export async function resolveFaviconUrl(proxyUrl: string, key: string): Promise<
   }
 }
 
-/** Removes a cached image rejected by the browser decoder. */
+/** 移除被浏览器解码器拒绝的缓存图片。 */
 export async function invalidateFavicon(key: string): Promise<void> {
   try {
     const db = await openDatabase();
     db.transaction(STORE, 'readwrite').objectStore(STORE).delete(key);
   } catch {
-    // A later online refresh can still fetch a new image.
+    // 后续在线刷新仍可获取到新图片。
   }
 }
 

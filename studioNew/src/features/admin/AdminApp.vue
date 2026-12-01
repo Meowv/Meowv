@@ -4,11 +4,11 @@ import { ApiError, getApiClient, studioApi } from '@/core/api'
 import type { AdminSession, AdminStats, AdminUser, StudioRole } from '@/core/api/types'
 
 /**
- * Admin dashboard (separate HTML entry).
+ * 后台管理面板（独立 HTML 入口）。
  *
- * All data comes from the new Studio API (`/api/studio/admin/*`). The token is kept in
- * sessionStorage under `studio:admin-token` and cleared on any 401, so an expired or revoked
- * session never leaves a "signed in" shell behind.
+ * 数据全部来自新的 Studio API（`/api/studio/admin/*`）。token 保存在
+ * sessionStorage 的 `studio:admin-token`，任何 401 都会清除，
+ * 保证过期或已撤销的会话不会留下“已登录”的外壳。
  */
 
 const TOKEN_KEY = 'studio:admin-token'
@@ -57,7 +57,7 @@ async function handleError(cause: unknown, fallback: string): Promise<void> {
       try {
         await studioApi.auth.logout()
       } catch {
-        // A forbidden role must still clear the local administrator shell.
+        // 角色无权限时也必须清除本地管理界面。
       }
     }
     clearLocalSession()
@@ -75,12 +75,12 @@ async function signIn(): Promise<void> {
   try {
     const result = await studioApi.auth.login(username.value, password.value)
     if (result.user.role !== 'admin') {
-      // Login has already created a server-side session. Revoke it before dropping the local token.
+      // 登录已在服务端建立会话；丢弃本地 token 前先撤销它。
       storeToken(result.token)
       try {
         await studioApi.auth.logout()
       } catch {
-        // The local shell must be cleared even when the best-effort revocation fails.
+        // 即使尽力撤销失败，也必须清除本地界面。
       }
       clearLocalSession()
       error.value = '该账号不是管理员。'
@@ -99,7 +99,7 @@ async function signOut(): Promise<void> {
     try {
       await studioApi.auth.logout()
     } catch {
-      // Expired or revoked sessions must still clear the local shell.
+      // 过期或已撤销的会话同样必须清除本地界面。
     }
   }
   clearLocalSession()

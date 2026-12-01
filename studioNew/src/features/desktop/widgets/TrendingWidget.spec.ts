@@ -53,7 +53,7 @@ it('preserves the Weibo rank and heat and rejects an unsafe destination', async 
   expect(rows[0]!.attributes('href')).toBe('https://s.weibo.com/weibo?q=hot')
   expect(rows[0]!.attributes('target')).toBe('_blank')
   expect(rows[0]!.attributes('rel')).toBe('noopener noreferrer')
-  // Unsafe destinations render without href: no click handler, no middle-click navigation.
+  // 不安全的目标不渲染 href：没有点击处理器，也不会中键跳转。
   expect(rows[1]!.attributes('href')).toBeUndefined()
   expect(rows[1]!.attributes('aria-disabled')).toBe('true')
 })

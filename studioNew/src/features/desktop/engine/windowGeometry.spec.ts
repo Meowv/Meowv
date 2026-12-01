@@ -18,10 +18,10 @@ import {
 } from '@/shared/windows/geometry'
 
 /**
- * Window geometry tests.
+ * 浮动窗口几何测试。
  *
- * Ported constants: minimum 420×360 and a 48px viewport margin. The edge cases matter because a
- * window that cannot be reached is unrecoverable without reloading the app.
+ * 常量取自原实现：最小 420×360、视口边距 48px。边界情况很重要，
+ * 因为无法拖到的窗口只能刷新应用才能恢复。
  */
 
 const VIEWPORT = { width: 1920, height: 1080 }
@@ -99,7 +99,7 @@ describe('resizeWindowRect', () => {
   it('does not move the origin when the west edge hits the minimum', () => {
     const resized = resizeWindowRect(BASE, 'w', { dx: 10000, dy: 0 }, VIEWPORT)
     expect(resized.width).toBe(WINDOW_MIN_WIDTH)
-    // The origin advanced by exactly the amount the width lost.
+    // 原点前移的量恰好等于宽度减少的量。
     expect(resized.x).toBe(BASE.x + BASE.width - WINDOW_MIN_WIDTH)
   })
 })
@@ -112,7 +112,7 @@ describe('default sizes', () => {
   })
 
   it('caps the settings dialog on a narrow viewport, respecting the 48px margin', () => {
-    // 810 would be 90% of 900, but the floating-window clamp keeps 48px clear on each side.
+    // 810 是 900 的 90%，但浮动窗口约束要求两侧各留 48px。
     const rect = settingsWindowRect({ width: 900, height: 700 })
     expect(rect.width).toBe(900 - VIEWPORT_MARGIN * 2)
     expect(rect.width).toBeLessThanOrEqual(Math.round(900 * SETTINGS_WINDOW_SPEC.widthRatio))

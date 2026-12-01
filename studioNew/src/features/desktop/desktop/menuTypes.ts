@@ -1,20 +1,20 @@
 /**
- * Context-menu row definition.
+ * 右键菜单行定义。
  *
- * Lives in its own module rather than inside the component: an SFC's `<script setup>` cannot export
- * a type, and the shell needs the same type when it builds its entry lists.
+ * 单独成模块而非放在组件内：SFC 的 `<script setup>` 无法导出类型，
+ * 而外壳构建菜单项列表时也需要同一类型。
  */
 export interface MenuEntry {
   id: string
   label: string
   disabled?: boolean
   danger?: boolean
-  /** Renders a divider above this row. */
+  /** 在该行上方渲染分割线。 */
   divider?: boolean
-  /** Renders a non-interactive group label above this row. */
+  /** 在该行上方渲染不可点击的分组标题。 */
   groupLabel?: string
-  /** Optional right-aligned hint, e.g. `15/15`. */
+  /** 可选的右对齐提示，如 `15/15`。 */
   hint?: string
-  /** One or more SVG path `d` values, rendered as a 14px stroke icon. */
+  /** 一个或多个 SVG path `d` 值，渲染为 14px 描边图标。 */
   icon?: readonly string[]
 }

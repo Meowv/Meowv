@@ -1,4 +1,4 @@
-/** Datetime-local controls use wall-clock time, while saved countdowns use ISO instants. */
+/** datetime-local 控件使用墙上时间，保存的倒计时使用 ISO 时刻。 */
 export function dateTimeInputValue(value: string): string {
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
   const date = new Date(dateOnly ? value + 'T00:00' : value)

@@ -1,32 +1,28 @@
 /**
- * Storage namespacing: `server origin + user id`.
+ * 存储命名空间：`服务端 origin + 用户 id`。
  *
- * The original used flat keys (`studio-layout-storage`, `studio-config`). Three failure
- * modes followed, all of which this module removes:
- *
- *   1. **Account bleed.** Signing in as user B on a browser that had user A's data briefly
- *      rendered A's desktop, because storage was read before the server response arrived.
- *   2. **Server bleed.** Pointing the client at another server still read, and could then write,
- *      the previous server's cached state.
- *
- * Every persisted record now lives under `studio:v2:<origin>:<user>:<logicalKey>`.
+ * 原实现使用扁平键（`studio-layout-storage`、`studio-config`），带来两类问题：
+ * 1. **账号串数据**：在看过用户 A 数据的浏览器登录用户 B 时，
+ *    服务端响应到达前会短暂渲染 A 的桌面。
+ * 2. **服务端串数据**：客户端切换到另一服务端时，仍会读取并可能写入旧服务端的缓存。
+ * 现在所有记录都位于 `studio:v2:<origin>:<user>:<logicalKey>` 下。
  */
 
-/** Which server and which signed-in user a record belongs to. */
+/** 记录所属的服务端与登录用户。 */
 export interface StorageScope {
-  /** Absolute origin of the API server, e.g. `http://localhost:5000`. */
+  /** API 服务端的绝对 origin，如 `http://localhost:5000`。 */
   serverOrigin: string
-  /** Authenticated user id, or `null` for the signed-out namespace. */
+  /** 已登录用户 id；未登录命名空间为 `null`。 */
   userId: string | null
 }
 
-/** Bump only alongside a migration of the layout data. */
+/** 仅在布局数据结构迁移时递增。 */
 const STORAGE_SCHEMA_VERSION = 2
 
 const KEY_PREFIX = 'studio'
 const ANON_SEGMENT = 'anon'
 
-/** Normalises a configured API base into a bare origin. */
+/** 把配置的 API base 规范为纯 origin。 */
 export function normalizeServerOrigin(input: string): string {
   const trimmed = (input ?? '').trim()
   if (trimmed === '') return 'unknown-origin'
@@ -37,13 +33,13 @@ export function normalizeServerOrigin(input: string): string {
     const url = new URL(withScheme)
     return `${url.protocol.toLowerCase()}//${url.host.toLowerCase()}`
   } catch {
-    // Never throw on a config typo during boot: a stable sentinel keeps storage addressable and
-    // the misconfiguration is reported by the health check instead.
+    // 启动时不因配置拼写错误抛异常：稳定的占位值仍可寻址存储，
+    // 错误由健康检查报告。
     return 'unknown-origin'
   }
 }
 
-/** Turns an arbitrary string into a key-safe segment. Deterministic; not reversible. */
+/** 把任意字符串转为可作键名的片段。确定性转换，不可逆。 */
 function scopeSegment(value: string): string {
   const slug = value
     .toLowerCase()
@@ -52,7 +48,7 @@ function scopeSegment(value: string): string {
   return `${slug || 'x'}-${checksum(value)}`
 }
 
-/** Small, stable, dependency-free checksum (FNV-1a 32-bit, base36). */
+/** 稳定、无依赖的小型校验和（FNV-1a 32 位，base36）。 */
 function checksum(value: string): string {
   let hash = 0x811c9dc5
   for (let i = 0; i < value.length; i++) {
@@ -62,14 +58,14 @@ function checksum(value: string): string {
   return hash.toString(36)
 }
 
-/** Builds the fully-qualified storage key for a logical key inside a scope. */
+/** 构造作用域内逻辑键对应的完整存储键。 */
 export function buildStorageKey(logicalKey: string, scope: StorageScope): string {
   const origin = scopeSegment(normalizeServerOrigin(scope.serverOrigin))
   const user = scope.userId === null || scope.userId === '' ? ANON_SEGMENT : scopeSegment(scope.userId)
   return `${KEY_PREFIX}:v${STORAGE_SCHEMA_VERSION}:${origin}:${user}:${logicalKey}`
 }
 
-/** Prefix shared by every record in a scope; useful for listing and for clearing. */
+/** 作用域内所有记录共用的前缀，便于枚举与清理。 */
 export function scopePrefix(scope: StorageScope): string {
   const origin = scopeSegment(normalizeServerOrigin(scope.serverOrigin))
   const user = scope.userId === null || scope.userId === '' ? ANON_SEGMENT : scopeSegment(scope.userId)

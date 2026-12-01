@@ -10,14 +10,13 @@ import {
 import { WIDGET_SIZES, type WidgetType } from '@/types/desktop'
 
 /**
- * Registry tests.
+ * 注册表测试。
  *
- * The acceptance criterion is "the registry contains exactly 9 types". That is asserted
- * literally, together with the per-type size lists transcribed from `AddWidgetModal.tsx`, because a
- * quietly-added type or a size the original never offered would both change the layout language.
+ * 验收标准是“注册表恰好包含 9 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
+ * 各类型尺寸列表一起硬断言，因为悄悄多出的类型或原实现从未提供的尺寸都会改变布局语言。
  */
 
-/** Sizes each type really supports, from docs/baseline/behavior.md §2. */
+/** 各类型真实支持的尺寸，来自 docs/baseline/behavior.md §2。 */
 const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calendar: ['small', 'medium'],
   clock: ['small', 'medium'],
@@ -101,7 +100,7 @@ describe('WIDGET_REGISTRY', () => {
 
   it('answers size support consistently with the size list', () => {
     expect(supportsSize('calculator', 'small')).toBe(true)
-    // The original never offered a larger calculator tile.
+    // 原实现从未提供更大的计算器磁贴。
     expect(supportsSize('calculator', 'medium')).toBe(false)
     expect(supportsSize('githubTrending', 'tall')).toBe(true)
     expect(supportsSize('githubTrending', 'small')).toBe(false)

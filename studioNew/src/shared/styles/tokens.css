@@ -6,7 +6,7 @@
   --text-muted: #aab1c0;
   --accent: #6ea8fe;
 
-  /* Radius: desktop surfaces share one scale. */
+  /* 圆角：桌面各表面共用同一套刻度。 */
   --radius-icon: 18px;
   --radius-widget: 20px;
   --radius-menu: 14px;
@@ -15,14 +15,14 @@
   --radius-folder: 2.5rem;
   --radius-control: 0.75rem;
 
-  /* Glass surfaces: one blur/border/shadow definition for panels and dialogs. */
+  /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
   --glass-bg: rgb(0 0 0 / 30%);
   --glass-blur: 24px;
   --glass-border: rgb(255 255 255 / 10%);
   --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
   --panel-shadow: 0 30px 80px rgb(0 0 0 / 55%);
 
-  /* Motion: names match the existing timings so the refactor is visually neutral. */
+  /* 动效：名称与既有时间参数一致，使重构在视觉上保持中立。 */
   --duration-fast: 120ms;
   --duration-normal: 150ms;
   --duration-slow: 250ms;

@@ -7,9 +7,9 @@ import TimeZonePicker from './TimeZonePicker.vue'
 import { createDefaultConfig, getWidgetDefinition, widgetSizeLabel, type ConfigField } from '../registry/widgetRegistry'
 
 /**
- * Widget configuration editor.
+ * 组件配置编辑器。
  *
- * Config fields are supplied by the widget registry and saved through the desktop store.
+ * 配置字段由组件注册表提供，通过桌面 store 保存。
  */
 
 const props = defineProps<{
@@ -96,7 +96,7 @@ function save(): void {
         <div>
           <label class="studio-section-label ml-1" :for="`field-${field.key}`">{{ t(field.labelKey) }}</label>
 
-          <!-- text (textarea for long content such as a sticky note) -->
+          <!-- text：长内容使用 textarea，如便签 -->
           <textarea
             v-if="field.kind === 'text' && (field.maxLength ?? 0) >= 500"
             :id="`field-${field.key}`"
@@ -118,7 +118,7 @@ function save(): void {
             @input="update(field.key, ($event.target as HTMLInputElement).value)"
           />
 
-          <!-- datetime -->
+          <!-- 日期时间 -->
           <input
             v-else-if="field.kind === 'datetime'"
             :id="`field-${field.key}`"
@@ -136,7 +136,7 @@ function save(): void {
             @update:model-value="update(field.key, $event)"
           />
 
-          <!-- select: the reference uses full-width segmented rows, not a native select -->
+          <!-- select：参考实现使用全宽分段行，而非原生 select -->
           <div v-else-if="field.kind === 'select'" class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
             <button
               v-for="(option, index) in field.options"
@@ -155,7 +155,7 @@ function save(): void {
             </button>
           </div>
 
-          <!-- colour -->
+          <!-- 颜色 -->
           <div v-else-if="field.kind === 'color'" class="flex gap-3">
             <button
               v-for="color in field.options"

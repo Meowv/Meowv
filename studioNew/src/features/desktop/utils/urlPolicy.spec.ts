@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { checkLinkUrl, isAllowedLinkUrl } from '../utils/urlPolicy'
 
 /**
- * URL policy tests.
+ * URL 策略测试。
  *
- * These mirror `原项目单测` cases one-for-one. The two implementations must agree:
- * the client rejects early for feedback, the server rejects authoritatively. A divergence would
- * mean the UI accepts a link the API refuses (or worse, the reverse).
+ * 与原项目单测逐例对应。两端实现必须一致：
+ * 客户端尽早拒绝以给出反馈，服务端做权威拒绝。
+ * 一旦分歧，UI 会接受 API 拒绝的链接，或更糟地反过来。
  */
 
 describe('checkLinkUrl', () => {

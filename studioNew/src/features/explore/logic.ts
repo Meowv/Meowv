@@ -1,26 +1,26 @@
 /**
- * Pure helpers for the Explore window. No Vue, no Pinia, no network: everything here can be unit
- * tested without mounting a component or installing an API client.
+ * 探索窗口的纯辅助函数。不依赖 Vue、Pinia 和网络，
+ * 无需挂载组件或安装 API 客户端即可单测。
  */
 
 import type { DesktopItem } from '@/types/desktop'
 import type { ExploreSite, PresetCategory, PresetSite } from './types'
 
-/** The window renders a small first slice and grows it on scroll / button press. */
+/** 窗口先渲染较小的一段，滚动或点击按钮时再增长。 */
 export const INITIAL_RENDER_COUNT = 30
 const RENDER_INCREMENT = 40
 export const SEARCH_LIMIT = 50
 export const SEARCH_DEBOUNCE_MS = 300
 const SCROLL_LOAD_THRESHOLD_PX = 200
 
-/** Sorts by `sort_order` without mutating the response array. */
+/** 按 `sort_order` 排序，不修改响应数组。 */
 export function sortBySortOrder<T extends { sort_order: number }>(items: readonly T[]): T[] {
   return [...items].sort((a, b) => a.sort_order - b.sort_order)
 }
 
 /**
- * Normalises a URL for duplicate detection, matching the original ExploreWorld helper.
- * `https://www.a.com/x/` and `a.com/x` collapse to the same key.
+ * 规范化 URL 以判重，与原实现 ExploreWorld 辅助函数一致。
+ * `https://www.a.com/x/` 与 `a.com/x` 会归为同一个键。
  */
 export function normalizeUrlForCompare(url: string): string {
   try {
@@ -34,8 +34,8 @@ export function normalizeUrlForCompare(url: string): string {
 }
 
 /**
- * Collects normalised URLs from a desktop layout tree (pages, folders and dock are all passed in
- * as a flat list by the caller via `store.flatItems`).
+ * 从桌面布局树中收集规范化 URL。页面、文件夹与 Dock 由调用方
+ * 通过 `store.flatItems` 以扁平列表传入。
  */
 export function collectExistingUrls(
   items: readonly (Pick<DesktopItem, 'url' | 'children'>)[],
@@ -52,8 +52,8 @@ export function collectExistingUrls(
 }
 
 /**
- * Splits preset sites into "safe to add" and "already present". Deduplication is applied both
- * against the desktop and within the batch itself (last one wins is avoided: the first wins).
+ * 把预设站点分为“可添加”和“已存在”。去重同时作用于桌面与当前批次；
+ * 批次内部不采用后者覆盖前者，而是先出现者优先。
  */
 export function partitionSites<T extends { id: string; url: string }>(
   sites: readonly T[],
@@ -74,18 +74,18 @@ export function partitionSites<T extends { id: string; url: string }>(
   return { fresh, duplicates }
 }
 
-/** Caps the next render slice at the total number of rows. */
+/** 把下一次渲染的切片上限限制在总行数内。 */
 export function nextVisibleCount(current: number, total: number, increment = RENDER_INCREMENT): number {
   if (total <= 0) return 0
   return Math.min(Math.max(current, 0) + Math.max(increment, 0), total)
 }
 
-/** First `count` rows, never more than the source length. */
+/** 取前 `count` 行，不超过源数组长度。 */
 export function visibleSlice<T>(items: readonly T[], count: number): T[] {
   return items.slice(0, Math.max(0, count))
 }
 
-/** True when the scroll container is within `threshold` pixels of the bottom. */
+/** 滚动容器距底部是否在 `threshold` 像素内。 */
 export function shouldLoadMore(
   scrollHeight: number,
   scrollTop: number,
@@ -96,19 +96,19 @@ export function shouldLoadMore(
   return scrollHeight - scrollTop - clientHeight < threshold
 }
 
-/** Translation key used for a category name; falls back to the backend name when untranslated. */
+/** 分类名称的翻译键；未翻译时回退到后端名称。 */
 export function categoryLabelKey(name: string): string {
   return `explore.cat_${name.trim().toLowerCase()}`
 }
 
-/** True for the errors produced by an intentional request cancellation. */
+/** 主动取消请求所产生的错误为 true。 */
 export function isAbortError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
   const name = (error as { name?: unknown }).name
   return name === 'AbortError' || name === 'CanceledError'
 }
 
-/** Converts a preset row into a desktop link item. `id` is supplied by the caller for uniqueness. */
+/** 把预设行转换为桌面链接项。`id` 由调用方提供以保证唯一。 */
 export function makeSiteItem(site: ExploreSite, id: string): DesktopItem {
   return {
     id,
@@ -123,15 +123,15 @@ interface MakeCategoryFolderOptions {
   category: PresetCategory
   sites: readonly PresetSite[]
   existingUrls: ReadonlySet<string>
-  /** Already translated display name for the folder title. */
+  /** 已翻译的显示名，用作文件夹标题。 */
   displayName: string
   folderId: string
   childId: (site: PresetSite, index: number) => string
 }
 
 /**
- * Builds one folder containing every non-duplicate site of a category. Sites already on the
- * desktop are skipped rather than creating a second copy; `skipped` is reported to the caller.
+ * 构建一个文件夹，包含某分类中所有非重复站点。
+ * 桌面上已有的站点会被跳过，而不是创建第二份；`skipped` 会报告给调用方。
  */
 export function makeCategoryFolder(options: MakeCategoryFolderOptions): {
   folder: DesktopItem
@@ -150,7 +150,7 @@ export function makeCategoryFolder(options: MakeCategoryFolderOptions): {
   }
 }
 
-/** Guards against silently overflowing the layout limits enforced by the API. */
+/** 防止静默超出 API 强制的布局上限。 */
 export function exceedsItemLimit(currentCount: number, incomingCount: number, maxItems: number): boolean {
   return currentCount + Math.max(0, incomingCount) > maxItems
 }

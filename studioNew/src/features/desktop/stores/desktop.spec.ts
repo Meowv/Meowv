@@ -85,7 +85,7 @@ it('folds a persisted Dock into the first page and empties the dock', () => {
     pendingSync: false,
   })
 
-  // Nothing may be stranded in a dock that is no longer rendered.
+  // 任何项都不能滞留在已不再渲染的 Dock 中。
   expect(desktop.layout.dock).toEqual([])
   expect(desktop.layout.pages).toEqual([[link('first'), link('docked-a'), link('docked-b')]])
   expect(desktop.flatItems.map((item) => item.id)).toEqual(['first', 'docked-a', 'docked-b'])

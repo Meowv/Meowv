@@ -10,12 +10,11 @@ export function omitRetiredWidgets(layout: DesktopLayout): DesktopLayout {
 }
 
 /**
- * Moves every dock entry onto the first page and empties the dock.
+ * 把所有 Dock 项移到第一页并清空 Dock。
  *
- * The Dock bar no longer exists, so an item left in `dock` would never render. Persisted layouts
- * and cloud layouts written by an older client still carry dock entries; appending them to page 1
- * keeps them visible, draggable and in their original order. `dock` stays in the data contract
- * because the API envelope and the legacy importer still speak it.
+ * Dock 栏已不存在，残留在 `dock` 的项永远不会渲染。旧客户端写入的本地与云端布局
+ * 仍含 Dock 项；追加到第一页可保持可见、可拖动且顺序不变。
+ * `dock` 仍留在数据契约中，因为 API 信封与旧版导入器还会使用它。
  */
 export function absorbDockIntoPages(layout: DesktopLayout): DesktopLayout {
   if (layout.dock.length === 0) return layout
@@ -25,17 +24,15 @@ export function absorbDockIntoPages(layout: DesktopLayout): DesktopLayout {
 }
 
 /**
- * Pure layout operations.
+ * 纯布局操作。
  *
- * Every mutation the desktop performs is expressed here as a function from layout → layout, so
- * the correctness rules (no lost items, no duplicates, no cycles, folder collapse) can be tested
- * without mounting a component or touching Pinia.
+ * 桌面的每次变更都表达为 layout → layout 的函数，
+ * 因此正确性规则（不丢项、不重复、不成环、文件夹折叠）无需挂载组件或 Pinia 即可测试。
  *
- * The semantics are transcribed from `layoutStore.ts`; departures are commented where the
- * original had a defect this rewrite must not repeat.
+ * 语义转录自 `layoutStore.ts`；与原实现不同的地方会在调用点注释说明。
  */
 
-/** Where an item lives. `pageIndex` is `-1` for dock items. */
+/** 项所在位置。Dock 项的 `pageIndex` 为 `-1`。 */
 interface ItemLocation {
   container: 'page' | 'dock'
   pageIndex: number
@@ -43,7 +40,7 @@ interface ItemLocation {
   parentFolderId?: string
 }
 
-/** Iterates every item, depth-first, including folder children. */
+/** 深度优先遍历所有项，包括文件夹子项。 */
 export function* walk(items: DesktopItem[]): Generator<DesktopItem> {
   for (const item of items) {
     yield item
@@ -53,12 +50,12 @@ export function* walk(items: DesktopItem[]): Generator<DesktopItem> {
   }
 }
 
-/** All items across pages and dock, flattened. */
+/** 所有页面与 Dock 中的项，展平后的列表。 */
 export function allItems(layout: DesktopLayout): DesktopItem[] {
   return [...layout.pages.flatMap((page) => [...walk(page)]), ...walk(layout.dock)]
 }
 
-/** Finds an item by id anywhere in the layout. */
+/** 在布局中按 id 查找项。 */
 export function findItem(layout: DesktopLayout, id: string): DesktopItem | null {
   for (const item of allItems(layout)) {
     if (item.id === id) return item
@@ -66,7 +63,7 @@ export function findItem(layout: DesktopLayout, id: string): DesktopItem | null 
   return null
 }
 
-/** Locates an item, including the id of the folder that directly contains it. */
+/** 定位项及其直接所属文件夹的 id。 */
 export function locateItem(layout: DesktopLayout, id: string): ItemLocation | null {
   for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex++) {
     const found = locateInList(layout.pages[pageIndex]!, id, -1)
@@ -97,11 +94,11 @@ function locateInList(list: DesktopItem[], id: string, parentFolderId: string | 
 }
 
 /**
- * Removes an item from a list.
+ * 从列表中移除项。
  *
- * Reproduces the original folder-collapse rule exactly: after removal a folder with **0**
- * remaining children disappears, and a folder with exactly **1** is replaced by that child. This
- * is what makes "drag the second-to-last item out of a folder" behave the way users expect.
+ * 完整复现原实现的文件夹折叠规则：移除后剩余 **0** 个子项的文件夹消失，
+ * 恰好剩 **1** 个子项时由该子项取代文件夹。
+ * 这让“把倒数第二个子项拖出文件夹”符合用户预期。
  */
 function removeItemFromList(list: DesktopItem[], id: string): { result: DesktopItem[]; removed: DesktopItem | null } {
   let removed: DesktopItem | null = null
@@ -137,7 +134,7 @@ function removeItemFromList(list: DesktopItem[], id: string): { result: DesktopI
   return { result, removed }
 }
 
-/** Removes from all pages, stopping at the first page that contained the item. */
+/** 从所有页面移除，在第一个包含该项的页面停止。 */
 function removeFromPages(pages: DesktopItem[][], id: string): { pages: DesktopItem[][]; removed: DesktopItem | null } {
   let removed: DesktopItem | null = null
   const nextPages = pages.map((page) => {
@@ -152,17 +149,17 @@ function removeFromPages(pages: DesktopItem[][], id: string): { pages: DesktopIt
   return { pages: nextPages, removed }
 }
 
-/** Removes from the dock. */
+/** 从 Dock 移除。 */
 export function removeFromDock(dock: DesktopItem[], id: string): { dock: DesktopItem[]; removed: DesktopItem | null } {
   const result = removeItemFromList(dock, id)
   return { dock: result.result, removed: result.removed }
 }
 
 /**
- * Removes an item from wherever it is. Returns the item plus the layout without it.
+ * 从任意位置移除项，返回该项与移除后的布局。
  *
- * The original had three near-identical copies of this (pages-then-dock, then dock-then-pages);
- * one implementation removes the class of bug where a caller forgets the dock branch.
+ * 原实现有三份近似代码（先页面后 Dock、先 Dock 后页面）；
+ * 统一实现消除了“调用方漏掉 Dock 分支”这一类 bug。
  */
 export function extractItem(
   layout: DesktopLayout,
@@ -190,12 +187,11 @@ export function extractItem(
 }
 
 /**
- * Drops pages that became empty.
+ * 丢弃变空的页面。
  *
- * The original removed **any** empty page, which renumbers pages under the user's feet and can
- * silently change which page an item is on. This version only trims trailing empty pages and
- * always keeps at least one page, so a gap the user created in the middle is preserved until the
- * pages are explicitly collapsed.
+ * 原实现删除**任意**空页，导致页码在用户脚下变化，项所在页也悄悄改变。
+ * 这里只裁剪末尾空页并始终保留至少一页，
+ * 用户在中途留出的空位会保留到显式合并页面为止。
  */
 export function cleanEmptyPages(pages: DesktopItem[][]): DesktopItem[][] {
   let end = pages.length
@@ -206,7 +202,7 @@ export function cleanEmptyPages(pages: DesktopItem[][]): DesktopItem[][] {
   return trimmed.length > 0 ? trimmed : [[]]
 }
 
-/** Appends a child to a folder, searching recursively through a list. */
+/** 在列表中递归找到文件夹并追加子项。 */
 function addToFolderInList(list: DesktopItem[], folderId: string, child: DesktopItem): DesktopItem[] {
   return list.map((item) => {
     if (item.id === folderId && item.type === 'folder') {
@@ -219,7 +215,7 @@ function addToFolderInList(list: DesktopItem[], folderId: string, child: Desktop
   })
 }
 
-/** Appends a child to a folder anywhere in the layout. */
+/** 在布局任意位置向文件夹追加子项。 */
 export function addToFolder(layout: DesktopLayout, folderId: string, child: DesktopItem): DesktopLayout {
   return {
     pages: layout.pages.map((page) => addToFolderInList(page, folderId, child)),
@@ -227,7 +223,7 @@ export function addToFolder(layout: DesktopLayout, folderId: string, child: Desk
   }
 }
 
-/** Replaces an item's fields, searching recursively. */
+/** 递归查找并替换项的字段。 */
 export function updateItemInList(list: DesktopItem[], id: string, updates: Partial<DesktopItem>): DesktopItem[] {
   return list.map((item) => {
     if (item.id === id) return { ...item, ...updates }
@@ -236,7 +232,7 @@ export function updateItemInList(list: DesktopItem[], id: string, updates: Parti
   })
 }
 
-/** Reorders two siblings inside one folder. */
+/** 重排同一文件夹内的两个同级项。 */
 export function reorderInsideFolderList(list: DesktopItem[], folderId: string, sourceId: string, targetId: string): DesktopItem[] {
   return list.map((item) => {
     if (item.id === folderId && item.type === 'folder' && item.children) {
@@ -257,18 +253,18 @@ export function reorderInsideFolderList(list: DesktopItem[], folderId: string, s
 }
 
 /**
- * Inserts `item` so it ends up at `targetIndex` **after** removal of the source.
+ * 插入 `item`，使其在**移除源项之后**位于 `targetIndex`。
  *
- * Same-container moves need the adjustment the original computed inline: when the source sat
- * before the target, removing it shifts the target left by one, so inserting at the raw target
- * index lands after it — which is the intended "drop where the target was" behaviour.
+ * 同一容器内移动需要原实现内联计算的修正：源项在目标之前时，
+ * 移除会让目标左移一位，按原始目标索引插入会落到它后面——
+ * 这正是“放到目标原位置”的预期行为。
  */
 export function insertAt(list: DesktopItem[], index: number, item: DesktopItem): DesktopItem[] {
   const clamped = Math.max(0, Math.min(index, list.length))
   return [...list.slice(0, clamped), item, ...list.slice(clamped)]
 }
 
-/** Ensures `pages` has at least `pageIndex + 1` pages. */
+/** 确保 `pages` 至少有 `pageIndex + 1` 页。 */
 export function ensurePageCount(pages: DesktopItem[][], pageIndex: number): DesktopItem[][] {
   const next = pages.map((page) => page)
   while (next.length <= pageIndex) next.push([])
@@ -276,24 +272,23 @@ export function ensurePageCount(pages: DesktopItem[][], pageIndex: number): Desk
 }
 
 /**
- * Returns a deep copy of a layout. Used for undo snapshots.
+ * 返回布局的深拷贝，用于撤销快照。
  *
- * JSON round-trip rather than `structuredClone`: the layout reaching the store is a reactive Vue
- * proxy, and `structuredClone` throws `DataCloneError` on proxies. The payload is plain JSON by
- * contract, so the round-trip is lossless here.
+ * 用 JSON 往返而非 `structuredClone`：到达 store 的布局是 Vue 响应式代理，
+ * `structuredClone` 会对代理抛 `DataCloneError`。载荷按契约是纯 JSON，往返无损。
  */
 export function cloneLayout(layout: DesktopLayout): DesktopLayout {
   return JSON.parse(JSON.stringify(layout)) as DesktopLayout
 }
 
-/** True when two layouts are structurally identical. Used to skip no-op writes. */
+/** 两个布局结构是否相同；用于跳过无变化的写入。 */
 export function layoutsEqual(a: DesktopLayout, b: DesktopLayout): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
 /**
- * Reorder top-level items for both the drag preview and the committed layout.
- * Returning the same layout lets callers distinguish an invalid drop from a change.
+ * 为拖拽预览与最终布局重排顶层项。
+ * 返回同一布局可让调用方区分无效放置与真实变化。
  */
 export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId: string): DesktopLayout {
   if (sourceId === targetId) return layout
@@ -314,7 +309,7 @@ export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId:
   return { pages: cleanEmptyPages(pages), dock }
 }
 
-/** True when a URL already exists in the layout (optionally scoped to one folder). */
+/** URL 是否已在布局中（可限定在某个文件夹内）。 */
 export function findDuplicateByUrl(layout: DesktopLayout, url: string, parentFolderId?: string): DesktopItem | null {
   const normalized = url.trim()
   if (normalized === '') return null

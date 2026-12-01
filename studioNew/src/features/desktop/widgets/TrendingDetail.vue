@@ -5,10 +5,10 @@ import { loadTrending, useRemoteData, type TrendingKind } from '@/features/provi
 import { isAllowedLinkUrl } from '../utils/urlPolicy'
 
 /**
- * Trending detail window.
+ * 热榜详情窗口。
  *
- * The reference opens its own `TrendingModal` when a ranking widget is clicked: a ranked, denser
- * list than the tile, with the source accent colour. Sizes and type scale follow that modal.
+ * 参考实现点击榜单组件时打开自己的 `TrendingModal`：比磁贴更密集的带排名列表，
+ * 并使用来源对应的强调色。尺寸与字号遵循该弹窗。
  */
 
 const props = defineProps<{

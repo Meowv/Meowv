@@ -1,4 +1,4 @@
 import { ref } from 'vue'
 
-/** The reference note editor keeps its colour swatches behind a header toggle. */
+/** 参考实现的便签编辑器把色板藏在页眉开关之后。 */
 export const showNoteColorPicker = ref(false)

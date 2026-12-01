@@ -8,7 +8,7 @@ interface WidgetDetail {
   height: number
 }
 
-/** Default window sizes from the reference modals, clamped to the viewport at registration. */
+/** 参考对话框的默认窗口尺寸；注册时按视口裁切。 */
 const viewportWidth = typeof window === 'undefined' ? 1440 : window.innerWidth
 const viewportHeight = typeof window === 'undefined' ? 900 : window.innerHeight
 

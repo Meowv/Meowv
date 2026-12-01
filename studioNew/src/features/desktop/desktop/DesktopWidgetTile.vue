@@ -6,14 +6,13 @@ import { desktopItemTitle } from '../utils/itemTitle'
 import { useSettingsStore } from '../stores/settings'
 
 /**
- * Widget frame.
+ * 组件外框。
  *
- * Owns the grid footprint, the glass shell and the drop affordances; the body is supplied by the
- * caller as a slot so this component never needs to know which of the 15 widgets it is holding.
- *
- * Values from `DesktopWidget.tsx:106-121` / `tokens.md` §4:
+ * 负责网格占位、玻璃外壳与放置提示；内容由调用方插槽提供，
+ * 因此本组件无需知道承载的是 15 个组件中的哪一个。
+ * 数值取自 `DesktopWidget.tsx:106-121` / `tokens.md` §4：
  * `rounded-[20px] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] bg-black/30
- * backdrop-blur-2xl isolate`.
+ * backdrop-blur-2xl isolate`。
  */
 
 const props = withDefaults(
@@ -31,8 +30,8 @@ const emit = defineEmits<{
 }>()
 
 /**
- * Span classes must be literal strings: Tailwind's scanner cannot see a template-built class name, so a
- * computed `col-span-${n}` would silently produce no CSS.
+ * 跨列/跨行类名必须是字面量：Tailwind 扫描器看不到模板拼出的类名，
+ * 计算得到的 `col-span-${n}` 会静默失去对应 CSS。
  */
 const SPAN_CLASS: Record<string, string> = {
   small: 'col-span-2 row-span-1',
@@ -48,7 +47,7 @@ const size = computed(() => props.item.widgetSize ?? 'medium')
 const span = computed(() => SPAN_CLASS[size.value] ?? SPAN_CLASS.medium)
 const dimensions = computed(() => WIDGET_SIZE_MAP[size.value])
 
-/** Opacity applies to the glass background only, so text stays readable at low values. */
+/** 透明度只作用于玻璃背景，低值时文字仍然清晰。 */
 const backgroundAlpha = computed(() => {
   const opacity = props.item.widgetOpacity
   if (typeof opacity !== 'number' || Number.isNaN(opacity)) return 0.3

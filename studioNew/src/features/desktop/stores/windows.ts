@@ -10,10 +10,10 @@ import {
 } from '@/shared/windows/geometry'
 
 /**
- * Floating window manager.
+ * 浮动窗口管理器。
  *
- * One window at a time per id; opening an already-open window focuses it instead of stacking a
- * duplicate. Each registered window supplies its placement rule, and the store keeps its active rect.
+ * 同一个 id 同时只有一个窗口；打开已打开的窗口只会使其获得焦点，不会重复堆叠。
+ * 每个注册窗口提供自己的定位规则，store 保存其当前矩形。
  */
 
 interface WindowInstance {
@@ -22,10 +22,10 @@ interface WindowInstance {
   title: string
   rect: WindowRect
   fullscreen: boolean
-  /** Geometry to restore when leaving fullscreen. */
+  /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null
   z: number
-  /** Optional payload, e.g. the widget being configured. */
+  /** 可选载荷，如正在配置的组件。 */
   payloadId?: string
 }
 

@@ -46,13 +46,13 @@ const TAB_META: Record<Tab, { icon: string; label: string }> = {
 }
 const tab = ref<Tab>('wallpaper')
 
-// --- wallpaper ------------------------------------------------------------
+// --- 壁纸 ------------------------------------------------------------
 const customUrl = ref('')
 const catalogOpen = ref(false)
 const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
-/** Non-persisted wallpaper candidate; apply writes it, cancel restores the saved image. */
+/** 未持久化的壁纸候选；应用时写入，取消时恢复已保存的图片。 */
 const pendingWallpaper = ref<string | null>(null)
 let pendingLocalReference: string | null = null
 const cloudMessage = ref('')
@@ -71,7 +71,7 @@ let wallpaperRequest: AbortController | undefined
 onBeforeUnmount(() => {
   importRead++
   wallpaperRequest?.abort()
-  // Closing the picker without applying restores the saved wallpaper.
+  // 未应用就关闭选择器，会恢复已保存的壁纸。
   cancelWallpaperPreview()
 })
 const importError = ref<string | null>(null)
@@ -86,7 +86,7 @@ function startWallpaperChoice(): AbortSignal {
   return wallpaperRequest.signal
 }
 
-/** Stage a candidate for visual preview; nothing is persisted until apply. */
+/** 暂存候选用于视觉预览；应用之前不写入任何内容。 */
 function stageWallpaper(reference: string, localReference?: string): void {
   pendingWallpaper.value = reference
   pendingLocalReference = localReference ?? null
@@ -302,7 +302,7 @@ async function retryCurrentWallpaper(): Promise<void> {
   await retryWallpaper()
 }
 
-// --- general --------------------------------------------------------------
+// --- 通用 --------------------------------------------------------------
 const lockOptions = computed(() =>
   LOCK_IDLE_OPTIONS.map((seconds) => ({
     value: seconds,
@@ -318,7 +318,7 @@ async function setLinkMode(mode: LinkOpenMode): Promise<void> {
   await settings.setLinkOpenMode(mode)
 }
 
-// --- backup ---------------------------------------------------------------
+// --- 备份 ---------------------------------------------------------------
 function exportLayout(kind: 'layout' | 'before-import' = 'layout'): void {
   const payload = JSON.stringify({ layout: desktop.layout, exported_at: new Date().toISOString() }, null, 2)
   const blob = new Blob([payload], { type: 'application/json' })
@@ -355,7 +355,7 @@ async function onImportFile(event: Event): Promise<void> {
   } catch (error) {
     if (read === importRead) importError.value = error instanceof Error ? error.message : t('import.failed')
   } finally {
-    // Allow re-selecting the same file.
+    // 允许重新选择同一个文件。
     if (read === importRead && importInput.value) importInput.value.value = ''
   }
 }
@@ -382,7 +382,7 @@ function resetDesktop(): void {
 
 <template>
   <div class="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-white/[0.02] to-transparent md:flex-row">
-    <!-- Sidebar -->
+    <!-- 侧栏 -->
     <nav class="no-scrollbar flex w-full shrink-0 flex-row gap-2 overflow-x-auto border-b border-white/10 bg-black/20 px-3 py-2 md:w-[224px] md:flex-col md:border-b-0 md:border-r md:p-6">
       <button
         v-for="entry in TABS"
@@ -398,7 +398,7 @@ function resetDesktop(): void {
     </nav>
 
     <div class="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto p-5 sm:p-6 md:p-8">
-      <!-- Wallpaper -->
+      <!-- 壁纸 -->
       <section v-if="tab === 'wallpaper'" class="space-y-4">
         <div>
           <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
@@ -498,7 +498,7 @@ function resetDesktop(): void {
         </section>
       </section>
 
-      <!-- General -->
+      <!-- 通用 -->
       <section v-else-if="tab === 'general'" class="space-y-5">
         <div>
           <h3 class="mb-2 text-xl font-bold text-white">{{ t('common.language') }}</h3>
@@ -579,7 +579,7 @@ function resetDesktop(): void {
         </div>
       </section>
 
-      <!-- About -->
+      <!-- 关于 -->
       <section v-else class="space-y-3 text-[12px] leading-relaxed text-white/60">
         <h3 class="text-[15px] font-semibold text-white">Meowv Studio</h3>
         <p>{{ t('settings.about.version') }} {{ DEFAULTS.version }}</p>

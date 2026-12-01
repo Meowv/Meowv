@@ -4,10 +4,10 @@ export type { PresetCategory, PresetSite, SearchResult } from '@/core/api/types'
 
 export type ExploreSite = PresetSite | SearchResult
 
-/** Injected from WindowHost; same signature as `useSettingsStore().t`. */
+/** 由 WindowHost 注入；签名与 `useSettingsStore().t` 相同。 */
 export type ExploreTranslate = (key: string, params?: Record<string, string | number>) => string
 
-/** Result of a write, surfaced as a short-lived inline notice in the window. */
+/** 写入结果，以短暂的内联提示展示在窗口中。 */
 export interface AddNotice {
   kind: 'success' | 'warning' | 'error'
   message: string

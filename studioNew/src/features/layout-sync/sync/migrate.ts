@@ -16,17 +16,16 @@ import {
 import { checkLinkUrl } from './urlPolicy'
 
 /**
- * Import of a layout produced by the 原前端.
+ * 导入原前端产出的布局。
  *
- *   • **Shape discovery.** The original persisted `{desktopItems}`, `{items}`, and `{pages, dock}`;
- *     Zustand additionally wrapped all of it in `{state, version}`. All are accepted.
- *   • **AI removal.** `aiAgent` widgets are dropped and counted; ordinary AI *websites* are links
- *     and are preserved.
- *   • **Safety.** A stored `javascript:` URL was executable on every load in the original.
- *     Unsafe links fail the import by default.
- *   • **Losslessness.** Anything this version does not model is kept in `unknownFields`, so a
- *     later save does not silently delete it. See `normalize.ts` for the server's inline
- *     `[JsonExtensionData]` shape.
+ *   • **结构发现**：原实现保存过 `{desktopItems}`、`{items}` 和 `{pages, dock}`；
+ *     Zustand 还额外包了一层 `{state, version}`。全部接受。
+ *   • **移除 AI**：`aiAgent` 组件会被丢弃并计数；普通 AI *网站*是链接，予以保留。
+ *   • **安全性**：原实现保存的 `javascript:` URL 每次加载都会执行。
+ *     默认让不安全链接导入失败。
+ *   • **无损性**：本版本不建模的字段放入 `unknownFields`，
+ *     后续保存不会静默删除。服务端结构见 `normalize.ts` 中的内联
+ *     `[JsonExtensionData]` 说明。
  */
 
 type ImportSeverity = 'error' | 'warning'
@@ -69,8 +68,8 @@ const VALID_WIDGET_SIZES = new Set<string>(WIDGET_SIZES)
 const VALID_ITEM_TYPES = new Set<string>(['app', 'link', 'folder', 'widget'])
 
 /**
- * Item keys this version models. Anything else is copied into `unknownFields` — the client-side
- * counterpart of the server's `[JsonExtensionData]`.
+ * 本版本建模的项字段。其他字段复制到 `unknownFields` ——
+ * 对应服务端 `[JsonExtensionData]` 的客户端实现。
  */
 const KNOWN_ITEM_KEYS = new Set<string>([
   'id',
@@ -456,7 +455,7 @@ function emptyStats(): ImportStats {
   }
 }
 
-/** Converts an original-format layout document into the current contract. Pure and synchronous. */
+/** 把原格式布局文档转换为当前契约。纯函数且同步。 */
 export function importLegacyLayout(raw: unknown, options: ImportOptions = {}): ImportResult {
   const ctx: NormalizeContext = {
     issues: [],
@@ -544,7 +543,7 @@ export function importLegacyLayout(raw: unknown, options: ImportOptions = {}): I
   }
 }
 
-/** Human-readable summary for the import confirmation dialog. */
+/** 用于导入确认对话框的可读摘要。 */
 export function describeImport(result: ImportResult): string {
   const parts: string[] = []
   parts.push(`${result.stats.keptItems} items across ${result.stats.pages} page(s)`)

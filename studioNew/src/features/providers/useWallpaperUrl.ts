@@ -10,7 +10,7 @@ import {
 import { canDisplayWallpaper } from './wallpaperImage';
 import { studioApi } from '@/core/api';
 
-/** Resolves local image references without exposing another account's files or retaining blob URLs. */
+/** 解析本地图片引用，不暴露其他账号文件，也不长期保留 blob URL。 */
 export function useWallpaperUrl(
   source: () => string,
   scope: () => ScopedStorage | null,

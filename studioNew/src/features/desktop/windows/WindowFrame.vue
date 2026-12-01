@@ -4,14 +4,14 @@ import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, typ
 import { showNoteColorPicker } from '../widgets/stickyNoteUi'
 
 /**
- * Floating window chrome.
+ * 浮动窗口外框。
  *
- * Reproduces the original's macOS-style frame: `bg-black/30 backdrop-blur-xl`, hairline border,
- * `rounded-[2rem]`, deep shadow, a 48/56px header with red/amber/green lights, drag by header, resize
- * from eight edges, and a fullscreen toggle that remembers the previous geometry.
+ * 复现原实现的 macOS 风格：`bg-black/30 backdrop-blur-xl`、细边框、
+ * `rounded-[2rem]`、深阴影、48/56px 带红黄绿灯的标题栏、拖动标题栏移动、
+ * 八向边缘缩放，以及记住此前几何的全屏切换。
  *
- * `body.window-dragging` / `window-resizing` are set while interacting so the cursor does not flicker
- * over child elements — the original used the same trick (`floating-window-dragging`).
+ * 交互期间给 `body` 设置 `window-dragging` / `window-resizing`，防止光标在子元素上闪烁；
+ * 原实现使用同样的技巧（`floating-window-dragging`）。
  */
 
 const props = defineProps<{
@@ -22,17 +22,17 @@ const props = defineProps<{
   fullscreen: boolean
   z: number
   viewport: Viewport
-  /** Stable selector for tests and for window-focus bookkeeping. */
+  /** 稳定的选择器，供测试与窗口聚焦记账使用。 */
   windowId?: string
-  /** Hidden light for dialogs that cannot be resized. */
+  /** 不可缩放对话框的隐藏指示灯。 */
   resizable?: boolean
-  /** Sticky-note detail windows use the reference's coloured header instead of the glass one. */
+  /** 便签详情窗口使用参考实现的彩色标题栏，而非玻璃标题栏。 */
   noteColor?: string
   colorLabel?: string
-  /** Widget detail windows expose the reference header's Edit action. */
+  /** 组件详情窗口提供参考标题栏中的编辑操作。 */
   showEdit?: boolean
   editLabel?: string
-  /** Calendar / note / ranking modals use the reference's 35% glass fill. */
+  /** 日历 / 便签 / 榜单弹窗使用参考实现的 35% 玻璃填充。 */
   strongGlass?: boolean
 }>()
 
@@ -66,7 +66,7 @@ let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: n
 function beginDrag(event: PointerEvent): void {
   if (props.fullscreen || props.viewport.width < 640 || drag || resize) return
   if (event.button !== 0 || !event.isPrimary) return
-  // Clicks on the traffic lights must not start a drag.
+  // 点击红黄绿灯不能触发拖动。
   if ((event.target as HTMLElement).closest('[data-no-drag]')) return
 
   drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
     :aria-label="title"
     @pointerdown="emit('focus')"
   >
-    <!-- Header: drag handle + traffic lights -->
+    <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div
       class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center px-3 md:h-14 md:px-5"
       data-window-header
@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
       <slot />
     </div>
 
-    <!-- Resize handles -->
+    <!-- 缩放手柄 -->
     <template v-if="!fullscreen && resizable !== false">
       <span
         v-for="entry in HANDLES"

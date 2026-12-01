@@ -12,17 +12,17 @@ import type {
 } from '@/core/api/types'
 
 /**
- * Session state.
+ * 会话状态。
  *
- * The token is stored in the *signed-out* namespace because the user id that scopes the data
- * namespace is only known after login. Once signed in, `userId` is exposed so the app can rebind
- * its data stores to the user's namespace — switching accounts cannot show another account's layout.
+ * token 保存在**未登录**命名空间中，因为划分数据命名空间的 userId 只有登录后才已知。
+ * 登录后暴露 `userId`，应用即可把各数据存储重绑到该用户的命名空间，
+ * 切换账号不会看到他人的布局。
  *
- * The API client clears the session when the current bearer token receives a 401.
+ * 当前 Bearer token 收到 401 时，API 客户端会清除会话。
  */
 
-// Stored in the anonymous namespace by bootstrap. On 401 the API client calls `clearSession()`,
-// which persists an empty record here, so a revoked session cannot be restored on reload.
+// 由 bootstrap 存入匿名命名空间。401 时 API 客户端调用 `clearSession()`，
+// 在此持久化空记录，避免刷新后恢复已撤销的会话。
 const LOGICAL_KEY = 'auth'
 
 interface PersistedAuth {
@@ -48,7 +48,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => token.value !== null && profile.value !== null)
   const userId = computed(() => profile.value?.id ?? null)
-  /** Raw avatar path from `profile.avatar_url`; never put this into `<img src>` (needs Bearer). */
+  /** `profile.avatar_url` 的原始路径；不可直接放入 `<img src>`（需要 Bearer）。 */
   const avatarUrl = computed(() => studioApi.user.avatarUrl(profile.value ?? undefined))
 
   function bind(target: ScopedStorage): void {
@@ -67,7 +67,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function hydrate(): Promise<void> {
-    // A previous store instance may have left a token in the in-memory bridge.
+    // 之前的 store 实例可能在内存桥中留下 token。
     setSessionToken(null)
     if (!storage) {
       hydrated.value = true
@@ -80,8 +80,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     if (saved?.token && saved.profile?.id) {
       const expiry = saved.expiresAt ? Date.parse(saved.expiresAt) : Number.NaN
-      // Do not restore an already expired session: the UI would look signed in for one frame and
-      // then bounce on the first 401.
+      // 不恢复已过期的会话：否则界面会显示一帧“已登录”，随后被首个 401 弹回。
       if (expiry > Date.now()) {
         token.value = saved.token
         expiresAt.value = saved.expiresAt
@@ -93,7 +92,7 @@ export const useAuthStore = defineStore('auth', () => {
     hydrated.value = true
   }
 
-  /** Reads `/auth/config`; the register tab is gated by these server capabilities. */
+  /** 读取 `/auth/config`；注册页由这些服务端能力控制。 */
   async function fetchCapabilities(): Promise<AuthCapabilities | null> {
     capabilitiesError.value = false
     try {
@@ -106,7 +105,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /** Applies a successful login/register session and persists it. */
+  /** 应用登录/注册成功后的会话并持久化。 */
   function applySession(session: AuthSession): void {
     sessionGeneration++
     token.value = session.token
@@ -128,7 +127,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function describeError(error: unknown): string {
-    // The API error envelope is already parsed by the client into ApiError.message.
+    // API 客户端已把错误信封解析到 ApiError.message。
     return error instanceof Error ? error.message : '操作失败，请稍后重试。'
   }
 
@@ -174,7 +173,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       if (token.value) await studioApi.auth.logout()
     } catch {
-      // A revoked token still clears local state; the server call is best-effort.
+      // token 已撤销也要清除本地状态；服务端调用尽力而为。
     }
     if (generation === sessionGeneration) await clearSession()
   }
@@ -189,7 +188,7 @@ export const useAuthStore = defineStore('auth', () => {
     return true
   }
 
-  /** Alias retained for call sites that used the original store's name. */
+  /** 为沿用原 store 名称的调用点保留的别名。 */
   async function forgotPassword(email: string): Promise<boolean> {
     return (
       (await run(async () => {
@@ -248,8 +247,8 @@ export const useAuthStore = defineStore('auth', () => {
       return true
     })
     if (ok) {
-      // The account is gone server-side; waiting for the next 401 would leave a signed-in-looking
-      // avatar in the corner until the user clicks something.
+      // 账号已在服务端删除；若等下一次 401，角落里会一直显示已登录态的头像，
+      // 直到用户点击才更新。
       await clearSession()
     }
     return ok === true

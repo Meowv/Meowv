@@ -18,7 +18,7 @@ const constants = new Map([['pi', Math.PI], ['e', Math.E]])
 const numberPattern = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i
 const wordPattern = /^[a-z][a-z0-9]*/i
 
-/** Parse arithmetic using fixed functions and constants, with no general-purpose evaluation. */
+/** 用固定函数与常量解析算式，不做通用求值。 */
 export function evaluate(expression: string): CalcResult {
   const input = expression.trim()
   if (!input) return { ok: false, error: 'empty' }
@@ -117,7 +117,7 @@ export function evaluate(expression: string): CalcResult {
   return { ok: true, value }
 }
 
-/** Formats a result for display while trimming binary floating-point noise. */
+/** 格式化结果用于显示，并去掉二进制浮点噪声。 */
 export function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return '—'
   if (Number.isInteger(value)) return String(value)

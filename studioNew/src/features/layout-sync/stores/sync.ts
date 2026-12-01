@@ -18,7 +18,7 @@ interface SyncSession {
   hasRead: boolean
 }
 
-/** Keep cloud order. Place unique local items in their original page, dock or folder. */
+/** 保持云端顺序；本地独有项放回其原本的页面、Dock 或文件夹。 */
 function mergeLayouts(remote: DesktopLayout, local: DesktopLayout): DesktopLayout {
   const merged = cloneLayout(remote)
   const localCopy = cloneLayout(local)

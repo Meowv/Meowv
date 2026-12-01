@@ -3,12 +3,11 @@ import { useAuthStore } from '@/features/account/stores/auth'
 import { studioApi } from '@/core/api'
 
 /**
- * Loads the authenticated avatar as an object URL.
+ * 将带鉴权的头像加载为 object URL。
  *
- * The avatar endpoint requires a Bearer token and lives under `/api/studio`, so it cannot be used
- * as a plain `<img src>` (browsers never send our Authorization header for image loads). Fetch it
- * with the header, turn the response into a blob URL, and release that URL when the source changes
- * or the component unmounts.
+ * 头像接口位于 `/api/studio` 且需要 Bearer token，不能直接作为 `<img src>`
+ * （浏览器加载图片时不会发送我们的 Authorization 头）。因此带头请求后转为 blob URL，
+ * 并在地址变化或组件卸载时释放。
  */
 export function useAvatarBlobUrl() {
   const auth = useAuthStore()
@@ -36,7 +35,7 @@ export function useAvatarBlobUrl() {
       objectUrl = URL.createObjectURL(blob)
       blobUrl.value = objectUrl
     } catch {
-      // A missing/broken avatar must never break the profile window; fall back to the initial.
+      // 头像缺失或损坏不能影响资料窗口；退回首字母。
       if (!signal.aborted) release()
     }
   }

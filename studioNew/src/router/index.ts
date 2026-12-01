@@ -13,7 +13,7 @@ declare module 'vue-router' {
 }
 
 /**
- * Routes are generated from the registry. Feature barrels own lazy `() => import(...)` components.
+ * 路由由注册表生成。功能 barrel 自己提供懒加载的 `() => import(...)` 组件。
  */
 export function createAppRouter(): Router {
   const routes: RouteRecordRaw[] = enabledFeatures().flatMap((feature) =>

@@ -1,19 +1,19 @@
 /**
- * Core desktop data contract.
+ * 桌面核心数据契约。
  *
- * Field-for-field equivalent to the original layout store types so a layout exported by the old
- * frontend imports without transformation, and so the API contract has an exact client mirror.
+ * 字段与原布局 store 类型一一对应，旧前端导出的布局无需转换即可导入，
+ * API 契约也有精确的客户端镜像。
  *
- * Two deliberate differences from the original:
- *   1. `WidgetConfig` has no `aiAgent` member — AI is out of scope.
- *   2. `DesktopItem` may carry `unknownFields`, the client-side counterpart of the server's
- *      `[JsonExtensionData]`, so a round-trip never drops fields this version does not model.
+ * 与原实现有两处刻意差异：
+ *   1. `WidgetConfig` 不含 `aiAgent` 成员 —— AI 不在范围内。
+ *   2. `DesktopItem` 可带 `unknownFields`，对应服务端 `[JsonExtensionData]`，
+ *      使往返不会丢失本版本未建模的字段。
  */
 
-/** The four desktop entry kinds. */
+/** 桌面条目四种类型。 */
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget'
 
-/** Supported desktop widget types. */
+/** 支持的桌面组件类型。 */
 export type WidgetType =
   | 'calendar'
   | 'weather'
@@ -25,10 +25,10 @@ export type WidgetType =
   | 'bilibiliHot'
   | 'weiboHot'
 
-/** Widget size presets. Grid spans are defined in `WIDGET_SIZE_MAP`. */
+/** 组件尺寸预设。网格跨度定义在 `WIDGET_SIZE_MAP` 中。 */
 export type WidgetSize = 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
 
-/** Grid span for each size preset. */
+/** 各尺寸预设的网格跨度。 */
 export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }> = {
   small: { cols: 2, rows: 1 },
   medium: { cols: 2, rows: 2 },
@@ -37,11 +37,11 @@ export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }>
   xlarge: { cols: 4, rows: 4 },
 }
 
-/** Every widget size, in the order the picker presents them. */
+/** 所有组件尺寸，按选择器展示顺序排列。 */
 export const WIDGET_SIZES: readonly WidgetSize[] = ['small', 'medium', 'large', 'tall', 'xlarge']
 
 // ---------------------------------------------------------------------------
-// Per-widget configuration (discriminated union on `widgetType`)
+// 各组件配置（以 `widgetType` 作判别字段的联合类型）
 // ---------------------------------------------------------------------------
 
 interface CalendarWidgetConfig {
@@ -50,22 +50,22 @@ interface CalendarWidgetConfig {
 
 export interface WeatherWidgetConfig {
   widgetType: 'weather'
-  /** City name; empty or absent means auto-detect via IP geolocation. */
+  /** 城市名；为空或缺失表示通过 IP 定位自动检测。 */
   city?: string
-  /** Temperature unit. Absent means provider default (C). */
+  /** 温度单位。缺失表示使用 provider 默认值（C）。 */
   unit?: 'C' | 'F'
 }
 
 export interface CountdownWidgetConfig {
   widgetType: 'countdown'
-  /** ISO 8601 target date/time. */
+  /** ISO 8601 目标日期时间。 */
   targetDate: string
   eventName: string
 }
 
 export interface ClockWidgetConfig {
   widgetType: 'clock'
-  /** IANA timezone id; empty or absent means browser-local time. */
+  /** IANA 时区 id；为空或缺失表示使用浏览器本地时间。 */
   timezone?: string
 }
 
@@ -73,7 +73,7 @@ export type StickyNoteColor = 'yellow' | 'pink' | 'green' | 'blue' | 'purple' | 
 
 export interface StickyNoteWidgetConfig {
   widgetType: 'stickyNote'
-  /** Plain text. Capped at 1000 Unicode code points. */
+  /** 纯文本，上限为 1000 个 Unicode 码点。 */
   content?: string
   color?: StickyNoteColor
 }
@@ -107,7 +107,7 @@ export type WidgetConfig =
   | BilibiliHotWidgetConfig
   | WeiboHotWidgetConfig
 
-/** Runtime list of accepted discriminators, used by validators and the migration. */
+/** 运行时可接受的判别值列表，供校验器与迁移使用。 */
 export const WIDGET_TYPES: readonly WidgetType[] = [
   'calendar',
   'weather',
@@ -120,7 +120,7 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'weiboHot',
 ]
 
-/** Discriminators retained only for reading older saved layouts and backups. */
+/** 仅为读取旧布局与备份而保留的判别值。 */
 export function isRetiredWidgetType(value: unknown): boolean {
   return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot' || value === 'systemMonitor' ||
     value === 'itTools' || value === 'bbcNews'
@@ -131,7 +131,7 @@ export function isRetiredAppId(value: unknown): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Items and layout
+// 项与布局
 // ---------------------------------------------------------------------------
 
 export interface DesktopItem {
@@ -145,58 +145,58 @@ export interface DesktopItem {
   widgetType?: WidgetType
   widgetSize?: WidgetSize
   widgetConfig?: WidgetConfig
-  /** 0–100 inclusive; absent or 100 means fully opaque. */
+  /** 0–100（含）；缺失或 100 表示完全不透明。 */
   widgetOpacity?: number
-  /** Fields carried through from an imported layout that this version does not model. */
+  /** 从导入布局中带出、本版本未建模的字段。 */
   unknownFields?: Record<string, unknown>
 }
 
 export interface DesktopLayout {
-  /** Ordered pages; each page is an ordered list. Position derives from order and span. */
+  /** 有序页面；每页是有序列表，位置由顺序与跨度决定。 */
   pages: DesktopItem[][]
   dock: DesktopItem[]
 }
 
-/** Wire envelope of `GET/PUT /api/studio/layout`. */
+/** `GET/PUT /api/studio/layout` 的线上信封。 */
 export interface LayoutEnvelope {
   layout: DesktopLayout | null
-  /** Wire name is snake_case, matching the API envelope. */
+  /** 线上字段名为 snake_case，与 API 信封一致。 */
   updated_at: string | null
-  /** Monotonic revision for optimistic concurrency; 0 means nothing stored. */
+  /** 单调递增的修订号，用于乐观并发；0 表示尚无存储内容。 */
   revision: number
-  /** True when a layout row exists. Never infer this from `layout === null`. */
+  /** 是否存在布局记录。不要从 `layout === null` 推断。 */
   exists: boolean
 }
 
 // ---------------------------------------------------------------------------
-// Limits (mirror of the server's DesktopLimits)
+// 上限（与服务端 DesktopLimits 保持一致）
 // ---------------------------------------------------------------------------
 
 export const DESKTOP_LIMITS = {
-  /** Maximum dock entries. */
+  /** Dock 条目最大数量。 */
   maxDockItems: 15,
-  /** Maximum sticky-note length in Unicode code points. */
+  /** 便签最大长度（Unicode 码点）。 */
   maxStickyNoteCodePoints: 1000,
-  /** Maximum undo snapshots kept in memory (never persisted). */
+  /** 内存中最多保留的撤销快照数（从不持久化）。 */
   maxSnapshots: 10,
-  /** Maximum pages accepted by the server. */
+  /** 服务端接受的最大页数。 */
   maxPages: 100,
-  /** Maximum total item count accepted by the server. */
+  /** 服务端接受的条目总数上限。 */
   maxItems: 5000,
-  /** Maximum folder nesting depth; depth 1 is a folder on the desktop. */
+  /** 最大文件夹嵌套深度；深度 1 表示桌面上的文件夹。 */
   maxFolderDepth: 8,
-  /** Maximum serialized layout size, in bytes. */
+  /** 布局序列化后的最大字节数。 */
   maxLayoutJsonBytes: 2 * 1024 * 1024,
   minWidgetOpacity: 0,
   maxWidgetOpacity: 100,
 } as const
 
-/** Counts Unicode code points the way the original `Array.from(value).length` did. */
+/** 按原实现 `Array.from(value).length` 的方式统计 Unicode 码点。 */
 export function countCodePoints(value: string): number {
   return Array.from(value).length
 }
 
-/** Clamps note content to the maximum length, counting code points (emoji count as one). */
+/** 把便签内容截断到最大长度，按码点计数（emoji 算一个）。 */
 export function clampStickyNoteContent(
   value: string,
   max: number = DESKTOP_LIMITS.maxStickyNoteCodePoints,

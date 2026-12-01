@@ -7,10 +7,10 @@ import { loadWeather, useRemoteData, type WeatherPayload } from '@/features/prov
 import { isRecentWeather, readWeatherCache, saveWeatherCache } from '@/features/providers/weatherCache'
 
 /**
- * Weather widget.
+ * 天气组件。
  *
- * Type scale, spacing and colour come from the reference `WeatherWidget.tsx`: a 26px glyph plus a
- * three-line column for `small`, and a 36px temperature with a divided stat strip for `medium`.
+ * 字号、间距与颜色来自参考实现 `WeatherWidget.tsx`：`small` 为 26px 图标加三行信息，
+ * `medium` 为 36px 温度加带分隔线的数据条。
  */
 
 const REFRESH_MS = 30 * 60 * 1000
@@ -86,7 +86,7 @@ const range = computed(() => {
 
 <template>
   <div v-if="data" class="flex h-full w-full select-none flex-col justify-center overflow-hidden">
-    <!-- small (1×2): glyph + temperature, then city / condition / range -->
+    <!-- small（1×2）：图标 + 温度，下一行为城市 / 天气 / 温度范围 -->
     <div v-if="size === 'small'" class="flex h-full w-full items-center justify-center gap-3 px-4">
       <div class="flex shrink-0 items-center gap-1">
         <span aria-hidden="true" class="text-[26px] leading-none">{{ data.icon }}</span>
@@ -99,7 +99,7 @@ const range = computed(() => {
       </div>
     </div>
 
-    <!-- medium (2×2): large temperature + divided stat strip -->
+    <!-- medium（2×2）：大号温度 + 带分隔线的数据条 -->
     <div v-else class="flex h-full w-full flex-col justify-center gap-3 overflow-hidden p-3.5">
       <div class="flex items-start justify-between">
         <div class="flex flex-col">
@@ -110,7 +110,7 @@ const range = computed(() => {
         <span aria-hidden="true" class="mt-[-2px] text-[40px] leading-none">{{ data.icon }}</span>
       </div>
 
-      <!-- Bottom: three key stats in a single row (reference WeatherWidget.tsx) -->
+      <!-- 底部：三项目关键数据排成一行（参考 WeatherWidget.tsx） -->
       <dl class="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 tabular-nums">
         <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
           <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.feelsLike') }}</dt>

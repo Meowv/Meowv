@@ -3,11 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { CountdownWidgetConfig } from '@/types/desktop'
 
 /**
- * Countdown.
+ * 倒计时。
  *
- * `small` is the reference's horizontal bar (42px day numeral, event, hh:mm:ss); `medium` stacks a
- * 52px day numeral over an h/m/s column row and a status pill. A past target flips the label to
- * "passed" instead of showing a negative countdown.
+ * `small` 沿用参考实现的横条（42px 天数、事件名、hh:mm:ss）；`medium` 为 52px 天数
+ * 叠在 h/m/s 列之上并带状态标签。目标时间已过时显示“已结束”，而不是负倒计时。
  */
 
 const props = defineProps<{

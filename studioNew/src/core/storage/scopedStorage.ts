@@ -2,10 +2,10 @@ import type { AsyncStorage } from './storage'
 import { buildStorageKey, scopePrefix, type StorageScope } from './namespace'
 
 /**
- * A storage view bound to one `<origin, userId>` scope.
+ * 绑定到单一 `<origin, userId>` 作用域的存储视图。
  *
- * Callers deal in logical keys (`layout`, `settings`); the physical key is derived, so it is
- * impossible to accidentally read another account's record by forgetting to prefix it.
+ * 调用方使用逻辑键（`layout`、`settings`），物理键由此推导；
+ * 忘记加前缀而误读其他账号记录的情况不会发生。
  */
 export class ScopedStorage {
   constructor(
@@ -13,7 +13,7 @@ export class ScopedStorage {
     readonly scope: StorageScope,
   ) {}
 
-  /** Physical key for a logical key in this scope. Exposed for tests and diagnostics. */
+  /** 本作用域内逻辑键对应的物理键；供测试与诊断使用。 */
   keyOf(logicalKey: string): string {
     return buildStorageKey(logicalKey, this.scope)
   }
@@ -35,11 +35,10 @@ export class ScopedStorage {
   }
 
   /**
-   * Reads and parses a JSON record.
+   * 读取并解析 JSON 记录。
    *
-   * Returns `null` when the record is absent **or corrupt**. Corruption is reported through the
-   * optional `onCorrupt` callback instead of throwing, because a single bad record must not stop
-   * the app from booting.
+   * 记录不存在**或损坏**时返回 `null`。损坏通过可选的 `onCorrupt` 回调上报而不抛异常，
+   * 因为单条坏记录不应阻断应用启动。
    */
   async getJson<T>(logicalKey: string, onCorrupt?: (raw: string, error: unknown) => void): Promise<T | null> {
     const raw = await this.get(logicalKey)
@@ -56,7 +55,7 @@ export class ScopedStorage {
     await this.set(logicalKey, JSON.stringify(value))
   }
 
-  /** Removes every record in this scope. Used by "reset to defaults", never by logout. */
+  /** 清除本作用域内所有记录，仅用于“恢复默认”，不用于登出。 */
   async clear(): Promise<void> {
     const keys = await this.keys()
     await Promise.all(keys.map((key) => this.storage.remove(key)))

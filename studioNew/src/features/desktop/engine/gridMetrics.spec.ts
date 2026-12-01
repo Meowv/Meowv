@@ -9,10 +9,9 @@ import {
 import type { DesktopItem } from '@/types/desktop'
 
 /**
- * Grid metric tests.
+ * 网格度量测试。
  *
- * Every expectation is a value taken from the original CSS/JS pair, so a refactor that "tidies"
- * these numbers fails here rather than silently changing the layout.
+ * 每个期望值都来自原 CSS/JS 组合；“整理”这些数字的重构会在此失败，而不是悄悄改变布局。
  */
 
 function item(type: DesktopItem['type'], widgetSize?: DesktopItem['widgetSize']): Pick<DesktopItem, 'type' | 'widgetSize'> {
@@ -31,17 +30,17 @@ describe('getDesktopGridMetrics', () => {
   })
 
   it('uses the fluid branch below 540 rather than the 6-column one', () => {
-    // The original's `width < 640` branch runs before `width < 768`, so 520 lands here:
-    // (520 - 68) / 4 = 113.
+    // 原实现的 `width < 640` 分支先于 `width < 768`，因此 520 落入此分支：
+    // (520 - 68) / 4 = 113。
     expect(getDesktopGridMetrics(520, 900)).toEqual({ cellSize: 113, gap: 12 })
   })
 
   it('shrinks when the viewport is short, even on a wide screen', () => {
-    // `isCompactDesktop` is width ≥ 768 && (width < 1280 || height ≤ 820).
-    // At 1024 the width test already makes it compact, and width ≥ 1024 selects 76/32.
+    // `isCompactDesktop` 为 width ≥ 768 && (width < 1280 || height ≤ 820)。
+    // 1024 已被宽度条件判为紧凑，width ≥ 1024 选择 76/32。
     expect(getDesktopGridMetrics(1024, 800)).toEqual({ cellSize: 76, gap: 32 })
     expect(getDesktopGridMetrics(1200, 700)).toEqual({ cellSize: 76, gap: 32 })
-    // 768..1023 compact selects 72/28.
+    // 768..1023 的紧凑布局选择 72/28。
     expect(getDesktopGridMetrics(900, 700)).toEqual({ cellSize: 72, gap: 28 })
   })
 
@@ -50,9 +49,9 @@ describe('getDesktopGridMetrics', () => {
   })
 
   it('reaches the full 80px cell only outside the compact band', () => {
-    // 1100 is still compact (width < 1280), so the cell stays 76.
+    // 1100 仍属紧凑（width < 1280），因此格宽仍为 76。
     expect(getDesktopGridMetrics(1100, 1000)).toEqual({ cellSize: 76, gap: 32 })
-    // 1300 with a tall viewport is the first non-compact desktop width: 80/44.
+    // 1300 且视口较高是首个非紧凑宽度：80/44。
     expect(getDesktopGridMetrics(1300, 1000)).toEqual({ cellSize: 80, gap: 44 })
   })
 })
@@ -95,7 +94,7 @@ describe('measurePage', () => {
   })
 
   it('wraps to a new row when the span does not fit', () => {
-    // 11 links fill 11 of 12 columns; a 2-column widget cannot fit and starts a new row.
+    // 11 个链接占满 12 列中的 11 列；2 列组件放不下，只能另起一行。
     const page = [...Array.from({ length: 11 }, () => item('link')), item('widget', 'medium')]
     const measured = measurePage(page, 12)
     expect(measured.rows).toBe(3)
@@ -107,7 +106,7 @@ describe('measurePage', () => {
   })
 
   it('clamps a widget wider than the grid to the grid width', () => {
-    // A 4-column widget on a 4-column phone grid must not create a phantom column.
+    // 4 列组件放在 4 列手机网格上不得产生幽灵列。
     expect(measurePage([item('widget', 'xlarge')], 4)).toEqual({ rows: 4, cells: 16 })
   })
 

@@ -33,11 +33,11 @@ import type {
 } from './types'
 
 /**
- * Explore World window *body*. The frame (title bar, drag, resize, close) is owned by WindowHost;
- * this component only renders the two-pane preset browser and writes links to the desktop store.
+ * 探索世界窗口**主体**。外框（标题栏、拖动、缩放、关闭）由 WindowHost 负责；
+ * 本组件只渲染双栏预设站点浏览器，并把链接写入桌面 store。
  *
- * Public catalog reads use the Studio API. Complete category lists are cached locally so a
- * category folder always contains the full list, including rows not yet rendered on screen.
+ * 公开目录读取走 Studio API。完整分类列表在本地缓存，
+ * 因此分类文件夹始终包含全部条目，包括尚未渲染到屏幕上的行。
  */
 
 const props = defineProps<{ t: ExploreTranslate }>()
@@ -46,14 +46,14 @@ const t = props.t
 const desktop = useDesktopStore()
 
 // ---------------------------------------------------------------------------
-// State
+// 状态
 // ---------------------------------------------------------------------------
 const categories = ref<PresetCategory[]>([])
 const loadingCategories = ref(true)
 const categoriesError = ref<string | null>(null)
 const activeCategoryId = ref('')
 
-/** Per-category cache. Kept outside Vue's reactivity: only `activeSites` drives rendering. */
+/** 按分类缓存。刻意放在 Vue 响应式之外：只有 `activeSites` 驱动渲染。 */
 const siteCache = new Map<string, PresetSite[]>()
 let sitesRequestSeq = 0
 const categoriesController = new AbortController()
@@ -76,7 +76,7 @@ const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
 const notice = ref<AddNotice | null>(null)
 
-/** Shared Studio favicon proxy used by both catalog rows and desktop links. */
+/** 目录行与桌面链接共用的 Studio favicon 代理。 */
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
 interface PickerState {
@@ -93,7 +93,7 @@ let searchController: AbortController | null = null
 let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 // ---------------------------------------------------------------------------
-// Derived
+// 派生状态
 // ---------------------------------------------------------------------------
 const activeCategory = computed<PresetCategory | null>(
   () => categories.value.find((cat) => cat.id === activeCategoryId.value) ?? categories.value[0] ?? null,
@@ -147,7 +147,7 @@ function showNotice(kind: AddNotice['kind'], message: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Reads
+// 读取
 // ---------------------------------------------------------------------------
 async function loadCategories(): Promise<void> {
   loadingCategories.value = true
@@ -278,7 +278,7 @@ function loadMore(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Writes — every mutation is preceded by a snapshot so the action can be undone
+// 写入 —— 每次变更先快照，以便撤销
 // ---------------------------------------------------------------------------
 function uniqueId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
@@ -289,7 +289,7 @@ function canAddToPage(pageIndex: number, incoming: number): boolean {
     showNotice('error', t('explore.desktopFull'))
     return false
   }
-  // `visiblePages` carries a virtual trailing page; it can be persisted only while under maxPages.
+  // `visiblePages` 含虚拟尾页；只有在不超过 maxPages 时才能持久化。
   if (pageIndex >= desktop.layout.pages.length && desktop.layout.pages.length >= DESKTOP_LIMITS.maxPages) {
     showNotice('error', t('explore.pageFull'))
     return false
@@ -405,7 +405,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="relative flex h-full w-full min-h-0 overflow-hidden bg-[#161819] text-white">
-    <!-- Mobile category drawer -->
+    <!-- 移动端分类抽屉 -->
     <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
       <div class="absolute inset-0 bg-black/50" />
       <aside
@@ -453,7 +453,7 @@ onBeforeUnmount(() => {
       </aside>
     </div>
 
-    <!-- Desktop sidebar -->
+    <!-- 桌面端侧栏 -->
     <aside class="hidden w-[260px] shrink-0 flex-col border-r border-white/10 md:flex">
       <div class="p-5 pb-2">
         <div class="relative">
@@ -486,9 +486,9 @@ onBeforeUnmount(() => {
       </nav>
     </aside>
 
-    <!-- Main pane -->
+    <!-- 主面板 -->
     <section class="flex min-w-0 flex-1 flex-col">
-      <!-- Mobile toolbar: drawer trigger + inline search -->
+      <!-- 移动端工具栏：抽屉按钮 + 行内搜索 -->
       <div class="flex items-center gap-2 border-b border-white/10 px-3 py-2 md:hidden">
         <button
           type="button"
@@ -509,7 +509,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Mobile horizontal category tabs -->
+      <!-- 移动端横向分类标签 -->
       <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2 md:hidden">
         <button
           v-for="category in categories"
@@ -549,12 +549,12 @@ onBeforeUnmount(() => {
         <div class="p-4 md:p-6">
           <div v-if="notice" class="mb-3 rounded-xl border px-3 py-2 text-[12px]" :class="noticeClass">{{ notice.message }}</div>
 
-          <!-- Loading -->
+          <!-- 加载中 -->
           <div v-if="loading" class="flex h-64 items-center justify-center">
             <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
           </div>
 
-          <!-- Explicit failure states: never show fake data -->
+          <!-- 明确的失败状态：绝不展示假数据 -->
           <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
             <span class="text-4xl">⚠️</span>
             <p class="text-[14px] font-medium text-white/70">
@@ -569,14 +569,14 @@ onBeforeUnmount(() => {
             </button>
           </div>
 
-          <!-- Empty -->
+          <!-- 空状态 -->
           <div v-else-if="categories.length === 0 || displaySites.length === 0" class="flex h-64 flex-col items-center justify-center text-center text-white/30">
             <span class="mb-3 text-5xl">{{ searchQuery ? '🔍' : '🔌' }}</span>
             <p class="text-[15px] font-medium text-white/40">{{ searchQuery ? t('explore.noResults') : t('explore.noData') }}</p>
             <p class="mt-2 text-[13px]">{{ searchQuery ? t('explore.searchPlaceholder') : t('explore.connectServer') }}</p>
           </div>
 
-          <!-- Site rows -->
+          <!-- 站点行 -->
           <div v-else class="flex w-full flex-col gap-1">
             <div
               v-for="site in visibleSites"
@@ -642,7 +642,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- Page picker -->
+    <!-- 分页选择 -->
     <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
       <div
         class="context-menu-glass absolute w-[180px] animate-scaleIn rounded-xl p-1.5"

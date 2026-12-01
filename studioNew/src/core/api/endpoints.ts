@@ -1,9 +1,8 @@
 /**
- * The only module allowed to contain backend paths.
+ * 唯一允许出现后端路径的模块。
  *
- * Feature code must call `studioApi.*` instead of assembling URLs. All methods unwrap the
- * client's `ApiResponse` and return the payload directly, so a migration of the data layer does
- * not leak into stores or components.
+ * 功能代码必须调用 `studioApi.*`，不得自行拼 URL。所有方法都会拆开客户端的
+ * `ApiResponse` 直接返回数据，因此数据层迁移不会扩散到 store 或组件。
  */
 import { getApiClient, originOfBase } from './client'
 import type {
@@ -36,7 +35,7 @@ const HEALTH_PATH = '/api/health'
 
 export const studioApi = {
   // -------------------------------------------------------------------------
-  // Health
+  // 健康检查
   // -------------------------------------------------------------------------
   async health(signal?: AbortSignal): Promise<{ status: string }> {
     const client = getApiClient()
@@ -49,7 +48,7 @@ export const studioApi = {
   },
 
   // -------------------------------------------------------------------------
-  // Auth (anonymous)
+  // 认证（匿名）
   // -------------------------------------------------------------------------
   auth: {
     async config(signal?: AbortSignal): Promise<AuthCapabilities> {
@@ -100,9 +99,9 @@ export const studioApi = {
     },
 
     async resetPassword(token: string, newPassword: string, signal?: AbortSignal): Promise<void> {
-      // The migration doc names the wire field `newPassword`, while the deployed controller uses
-      // `new_password`. Send both: the server binds the snake_case key, clients/tests can read the
-      // camelCase one, and unknown fields are ignored by the backend.
+      // 迁移文档写的是 `newPassword`，已部署的控制器使用 `new_password`。
+      // 两个字段都发送：服务端绑定 snake_case，客户端/测试读取 camelCase，
+      // 后端会忽略未知字段。
       await getApiClient().post(
         '/auth/reset-password',
         { token, newPassword, new_password: newPassword },
@@ -116,7 +115,7 @@ export const studioApi = {
   },
 
   // -------------------------------------------------------------------------
-  // User
+  // 用户
   // -------------------------------------------------------------------------
   user: {
     async profile(signal?: AbortSignal): Promise<UserProfile> {
@@ -145,7 +144,7 @@ export const studioApi = {
     },
 
     async changePassword(currentPassword: string, newPassword: string, signal?: AbortSignal): Promise<void> {
-      // See resetPassword: both dialects are sent for the password fields.
+      // 与 resetPassword 相同：密码字段同时发送两种命名。
       await getApiClient().post('/user/password', {
         currentPassword,
         newPassword,
@@ -157,7 +156,7 @@ export const studioApi = {
     async uploadAvatar(file: File, signal?: AbortSignal): Promise<AvatarUploadResult> {
       const form = new FormData()
       form.append('file', file)
-      // Do not set Content-Type: fetch must supply the multipart boundary.
+      // 不设置 Content-Type：multipart 边界由 fetch 自动生成。
       return (await getApiClient().post<AvatarUploadResult>('/user/avatar', form, { signal })).data
     },
 
@@ -184,7 +183,7 @@ export const studioApi = {
       await getApiClient().delete(`/user/background?${query}`, { signal })
     },
 
-    /** `avatar_url` from the profile already includes `/api/studio/user/avatar?v=...`. */
+    /** 资料中的 `avatar_url` 已包含 `/api/studio/user/avatar?v=...`。 */
     avatarUrl(user?: UserProfile | null): string | null {
       return user?.avatar_url ?? null
     },
@@ -203,7 +202,7 @@ export const studioApi = {
   },
 
   // -------------------------------------------------------------------------
-  // Layout (optimistic concurrency)
+  // 布局（乐观并发）
   // -------------------------------------------------------------------------
   layout: {
     async get(signal?: AbortSignal): Promise<RemoteLayout> {
@@ -274,7 +273,7 @@ export const studioApi = {
   },
 
   // -------------------------------------------------------------------------
-  // Admin (independent HTML entry, same API)
+  // 后台管理（独立 HTML 入口，共用 API）
   // -------------------------------------------------------------------------
   admin: {
     async stats(signal?: AbortSignal): Promise<AdminStats> {

@@ -6,11 +6,10 @@ import StudioModal from '@/shared/components/StudioModal.vue'
 import WidgetRenderer from './WidgetRenderer.vue'
 
 /**
- * Widget gallery.
+ * 组件画廊。
  *
- * Four categories, exactly the 9 retained widgets, and only the sizes each type really supports
- * (`calculator` is `small` only). The picker is generated from the registry, so a new
- * widget appears here without touching this file.
+ * 四个分类、恰好 9 个保留组件，且只展示各类型真实支持的尺寸
+ * （`calculator` 仅 `small`）。选择器由注册表生成，新增组件无需修改本文件。
  */
 
 const props = defineProps<{
@@ -31,7 +30,7 @@ const visible = computed(() => WIDGET_REGISTRY.filter((definition) => definition
 const sizeFootprint = computed(() => WIDGET_SIZE_MAP[selectedSize.value] ?? WIDGET_SIZE_MAP.medium)
 const footprintCells = computed(() => Array.from({ length: sizeFootprint.value.cols * sizeFootprint.value.rows }, (_, index) => index))
 
-/** Read-only instance for the picker; never added to the layout. */
+/** 供选择器使用的只读实例；不会加入布局。 */
 const previewItem = computed<DesktopItem | null>(() => {
   if (!selected.value) return null
   return {

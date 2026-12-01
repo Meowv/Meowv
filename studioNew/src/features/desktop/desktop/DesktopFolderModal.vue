@@ -4,17 +4,15 @@ import type { DesktopItem } from '@/types/desktop'
 import DesktopIcon from '../desktop/DesktopIcon.vue'
 
 /**
- * Expanded folder view.
+ * 文件夹展开视图。
  *
- * Visual values from `tokens.md` §4 / `Desktop.tsx:2381-2398`: 40% black scrim with an 8px blur,
- * `max-h-[75vh]` panel at `rounded-[2.5rem]` with a 12% white fill, and a 90px auto-fit grid.
+ * 视觉参数取自 `tokens.md` §4 / `Desktop.tsx:2381-2398`：40% 黑色遮罩 + 8px 模糊，
+ * `max-h-[75vh]` 面板、`rounded-[2.5rem]`、12% 白色填充与 90px 自动列网格。
  *
- * Two behaviours matter beyond looks:
- *   • The scrim carries `data-folder-dropout`, so dragging a child out of the panel onto it is a
- *     real drop target that the drag engine recognises (matching the original's
- *     `FOLDER_DROP_OUT_ID`).
- *   • The title is editable in place, because renaming from the folder view is the shortest path
- *     and the original exposed it the same way.
+ * 两个关键行为：
+ *   • 遮罩带 `data-folder-dropout`，把子项拖出面板时是拖拽引擎识别的真实放置目标
+ *     （对应原实现的 `FOLDER_DROP_OUT_ID`）。
+ *   • 标题可就地编辑，文件夹视图内改名路径最短，原实现也是如此。
  */
 
 const props = defineProps<{
@@ -44,7 +42,7 @@ function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Transform that places the panel over the folder icon it came from. */
+/** 把面板定位到它所来自的文件夹图标上。 */
 function collapsedTransform(): string {
   const target = panel.value?.getBoundingClientRect()
   if (!target) return 'scale(0.95)'
@@ -67,7 +65,7 @@ onMounted(() => {
   )
 })
 
-/** Reverse the expand animation before unmounting. */
+/** 卸载前反向播放展开动画。 */
 function requestClose(): void {
   if (closing) return
   const element = panel.value
@@ -131,7 +129,7 @@ function commitRename(): void {
     @click.self="requestClose()"
   >
     <div class="flex w-auto max-w-[90vw] flex-col items-start" @click.self="emit('close')">
-      <!-- Folder name sits above the rounded panel, as in the reference. -->
+      <!-- 文件夹标题位于圆角面板上方，与参考实现一致。 -->
       <div class="shrink-0 pb-5 pl-6 sm:pl-10">
         <input
           v-if="renaming"

@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** Absolute API origin when deployed cross-origin; empty means same-origin. */
+  /** 跨域部署时的 API 绝对 origin；为空表示同源。 */
   readonly VITE_API_URL?: string
-  /** Defaults to true. */
+  /** 默认为 true。 */
   readonly VITE_ENABLE_EXPLORE?: string
 }
 

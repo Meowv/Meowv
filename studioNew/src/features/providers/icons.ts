@@ -49,7 +49,7 @@ export interface IconSource {
   url?: string;
 }
 
-/** Resolves glyphs, image URLs and deterministic letter tiles. */
+/** 解析图标字形、图片 URL 与确定的字母磁贴。 */
 export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon {
   const fallbackText = item.title || item.url || 'Untitled';
   const seed = item.url || item.title;
@@ -87,7 +87,7 @@ export function folderPreviewNodes(children: IconSource[]): IconSource[] {
   return out.slice(0, 9);
 }
 
-/** Shared Studio favicon endpoint. */
+/** Studio 共用的 favicon 接口。 */
 export function getFaviconBaseUrl(): string {
   return studioApi.catalog.faviconBaseUrl();
 }
