@@ -642,25 +642,27 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- 分页选择 -->
-    <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
-      <div
-        class="context-menu-glass absolute w-[180px] animate-scaleIn rounded-xl p-1.5"
-        :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
-        @click.stop
-      >
-        <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/35">{{ t('explore.choosePage') }}</div>
-        <button
-          v-for="index in pageCount"
-          :key="index"
-          type="button"
-          class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-white/80 hover:bg-white/10 hover:text-white"
-          @click="choosePage(index - 1)"
+    <!-- 分页选择：Teleport 到 body，避免被窗口的 overflow-hidden 与 transform 裁剪。 -->
+    <Teleport to="body">
+      <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
+        <div
+          class="context-menu-glass absolute w-[180px] animate-scaleIn rounded-xl p-1.5"
+          :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
+          @click.stop
         >
-          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-[10px] font-bold text-white/50">{{ index }}</span>
-          {{ t('explore.addToPage', { page: index }) }}
-        </button>
+          <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/35">{{ t('explore.choosePage') }}</div>
+          <button
+            v-for="index in pageCount"
+            :key="index"
+            type="button"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-white/80 hover:bg-white/10 hover:text-white"
+            @click="choosePage(index - 1)"
+          >
+            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-[10px] font-bold text-white/50">{{ index }}</span>
+            {{ t('explore.addToPage', { page: index }) }}
+          </button>
+        </div>
       </div>
-    </div>
+    </Teleport>
   </div>
 </template>

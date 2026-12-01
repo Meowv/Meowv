@@ -68,10 +68,13 @@ function folderButton() {
 }
 
 async function chooseFirstPage() {
-  const page = wrapper!
-    .findAll('button')
-    .find((button) => button.text().includes('explore.addToPage'));
-  if (page) await page.trigger('click');
+  const page = Array.from(document.querySelectorAll('button')).find((button) =>
+    button.textContent?.includes('explore.addToPage'),
+  );
+  if (page) {
+    page.click();
+    await flushPromises();
+  }
 }
 
 it('adds every category row, including rows beyond the visible slice, and allows adding again after undo', async () => {

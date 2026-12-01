@@ -340,6 +340,7 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   const item = state.item
   const entries: MenuEntry[] = []
 
+  // 系统应用不支持编辑与删除，只保留“移动到页面”。
   if (item.type !== 'app') {
     entries.push({
       id: 'edit',
@@ -349,7 +350,7 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   }
 
   // “移动到页面”只在多页时有意义。参考实现不显示当前页，而不是显示禁用行。
-  if (store.totalPages > 1 && item.type !== 'app') {
+  if (store.totalPages > 1) {
     const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
     let firstOtherPage = true
     store.visiblePages.forEach((_page, index) => {
