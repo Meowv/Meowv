@@ -81,7 +81,7 @@ function onContextMenu(event: MouseEvent): void {
 <template>
   <button
     type="button"
-    class="group flex w-[80px] cursor-pointer touch-none flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+    class="group flex w-[80px] cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
     :data-item-id="item.id"
     :data-dragging="isDragging ? 'true' : undefined"
     :class="isDragging ? 'opacity-30' : ''"

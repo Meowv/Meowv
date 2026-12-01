@@ -102,8 +102,8 @@ describe('FlipManager', () => {
     expect(count).toBe(1)
     expect(moved.animate).toHaveBeenCalledTimes(1)
     const [frames] = moved.animate.mock.calls[0] as [Array<{ transform: string }>]
-    expect(frames[0]!.transform).toContain('translate(-100px, 0px)')
-    expect(frames[1]!.transform).toBe('none')
+    expect(frames[0]!.transform).toContain('translate3d(-100px, 0px, 0)')
+    expect(frames[1]!.transform).toBe('translate3d(0, 0, 0) scale(1, 1)')
   })
 
   it('never animates the element being dragged', () => {
