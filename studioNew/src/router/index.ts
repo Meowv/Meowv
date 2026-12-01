@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type Router } from 'vue-router'
 import { enabledFeatures } from '@/app/registry'
 import { routeLoading } from '@/core/shared/route-state'
-import NotFoundPage from '@/pages/NotFoundPage.vue'
 
 export { routeLoading }
 
@@ -28,12 +27,7 @@ export function createAppRouter(): Router {
     throw new Error('The desktop feature must register the root route.')
   }
 
-  routes.push({
-    path: '/:pathMatch(.*)*',
-    name: 'not-found',
-    component: NotFoundPage,
-    meta: { feature: 'not-found', titleKey: 'page.missing' },
-  })
+  routes.push({ path: '/:pathMatch(.*)*', redirect: '/' })
 
   const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),

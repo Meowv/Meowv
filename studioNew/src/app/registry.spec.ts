@@ -28,5 +28,15 @@ it('gates feature windows, routes and navigation together', async () => {
   expect(featureWindow('explore')).toBeUndefined()
   expect(enabledFeatures().some((feature) => feature.id === 'explore')).toBe(false)
   expect(visibleNavigation().some((feature) => feature.path === '/explore')).toBe(false)
-  expect(createAppRouter().resolve('/explore').name).toBe('not-found')
+  expect(createAppRouter().resolve('/explore').matched[0]?.redirect).toBe('/')
+})
+
+it('redirects unknown routes to the desktop', async () => {
+  const { createAppRouter } = await import('@/router')
+  const router = createAppRouter()
+
+  await router.push('/unknown/path')
+
+  expect(router.currentRoute.value.path).toBe('/')
+  expect(router.currentRoute.value.name).toBe('desktop')
 })
