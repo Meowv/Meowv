@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { clampStickyNoteContent, countCodePoints, DESKTOP_LIMITS, type DesktopItem, type StickyNoteColor } from '@/types/desktop'
 import { useDesktopStore } from '../stores/desktop'
+import { showNoteColorPicker } from './stickyNoteUi'
 
 /**
  * Sticky note editor body.
@@ -72,6 +73,7 @@ let hasSnapshot = false
 let composing = false
 
 onMounted(() => {
+  showNoteColorPicker.value = false
   const editor = textarea.value
   if (editor?.closest('[data-window-frame]')?.contains(document.activeElement)) {
     editor.focus({ preventScroll: true })
@@ -112,6 +114,7 @@ function onInput(event: Event): void {
     data-sticky-note-editor
   >
     <div
+      v-if="showNoteColorPicker"
       role="group"
       :aria-label="t('widget.stickyNote.color')"
       class="flex shrink-0 items-center justify-center gap-3 px-4 py-3"
