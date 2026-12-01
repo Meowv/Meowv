@@ -6,16 +6,14 @@ import { useDesktopDrag, type KeyboardDirection } from './useDesktopDrag'
 import { PAGE_DROP_PREFIX } from '../engine/collisionEngine'
 
 /**
- * Boundary tests for the pointer/keyboard drag transaction at the composable layer.
+ * composable 层指针/键盘拖拽事务的边界测试。
  *
- * The pure engines (activation threshold, collision debounce, FLIP) have their own specs. These
- * cases exercise the parts that only exist once DOM, rAF and window events are involved:
- *   - a release that arrives in the same tick as a burst of pointermoves must use the FINAL point,
- *     not the last animation frame (the fast-drag bug this refactor fixed);
- *   - leaving the desktop root / hovering empty space must resolve to a no-op commit;
- *   - pointercancel, Escape and blur must never commit and must suppress the follow-up click;
- *   - reduced motion must end settlement synchronously instead of leaving a frozen ghost;
- *   - keyboard navigation must reach page drop zones and folder targets.
+ * 纯引擎（激活阈值、碰撞防抖、FLIP）各有单测。这里覆盖只有引入 DOM、rAF 和窗口事件后才存在的部分：
+ *   - 与一批 pointermove 同 tick 到达的释放必须使用最终坐标，而非上一动画帧（快速拖拽 bug）；
+ *   - 离开桌面根区域 / 悬停空白必须解析为无操作提交；
+ *   - pointercancel、Esc、失焦不得提交，并需抑制随后的点击；
+ *   - 减少动态效果时必须同步结束落位，不能留下冻结的残影；
+ *   - 键盘导航必须能到达分页放置区与文件夹目标。
  */
 
 interface Harness {
@@ -98,8 +96,8 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
               h('div', { 'data-item-id': 'b' }),
             ]),
             h('div', { 'data-page-target': '1' }),
-            // The real shell renders this only while dragging; keeping it mounted here lets the
-            // settle lifecycle (ghost held for DROP_SETTLE_MS, then released) be asserted.
+            // 真实外壳只在拖拽时渲染它；测试中保持挂载，以便断言落位生命周期
+            // （残影保持 DROP_SETTLE_MS 后释放）。
             h(
               'div',
               { ref: (el: unknown) => { if (el) handle.bindPreviewElement(el) }, 'data-drag-preview': '' },
@@ -113,8 +111,8 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
   const root = wrapper.element as HTMLElement
   const itemA = root.querySelector<HTMLElement>('[data-item-id="a"]')!
   const itemB = root.querySelector<HTMLElement>('[data-item-id="b"]')!
-  // jsdom reports `offsetParent === null` for everything, so keyboard neighbour search would see
-  // no candidates. Give the two tiles a parent so the fallback-to-page path is reachable.
+  // jsdom 中所有元素的 `offsetParent` 都是 null，键盘邻居搜索会找不到候选。
+  // 给两个磁贴一个父元素，才能覆盖回退到分页的路径。
   Object.defineProperty(itemA, 'offsetParent', { configurable: true, value: root })
   Object.defineProperty(itemB, 'offsetParent', { configurable: true, value: root })
   const result: Harness = {
@@ -176,12 +174,12 @@ describe('pointer drag boundaries', () => {
     const h = open()
     harness = h
     useElementFromPoint(h)
-    // Hovering item B is the target we expect to be resolved from the release point.
+    // 悬停 B 是期望从释放点解析出的目标。
     h.hit.value = h.itemB
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
-    // A fast flick: many moves in one tick, then an immediate release. The pending rAF must not
-    // be allowed to resolve a stale point.
+    // 快速甩动：同一 tick 内多次移动后立即释放。待执行的 rAF 不得
+    // 用过期坐标解析。
     for (let x = 40; x <= 100; x += 10) dispatch('pointermove', x, 10)
     dispatch('pointerup', 100, 10)
     expect(h.commits).toHaveLength(1)
@@ -196,7 +194,7 @@ describe('pointer drag boundaries', () => {
     h.hit.value = h.itemB
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
-    // elementFromPoint returns null outside the root.
+    // 根区域之外 elementFromPoint 返回 null。
     h.hit.value = null
     dispatch('pointermove', 900, 900)
     dispatch('pointerup', 900, 900)
@@ -212,7 +210,7 @@ describe('pointer drag boundaries', () => {
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
     window.dispatchEvent(pointer('pointercancel', 30, 10))
-    // A stray click after a cancelled drag must not open the link.
+    // 取消拖拽后的杂散点击不得打开链接。
     expect(h.commits).toHaveLength(0)
     expect(h.handle.consumeClickSuppression()).toBe(true)
   })
@@ -250,7 +248,7 @@ describe('pointer drag boundaries', () => {
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
     dispatch('pointerup', 30, 10)
-    // Settlement keeps `draggingId` so the source tile stays a placeholder while the ghost flies.
+    // 落位期间保留 `draggingId`，残影飞行时源磁贴仍是占位符。
     expect(h.handle.draggingId.value).toBe('a')
     expect(h.handle.settling.value).toBe(true)
     vi.advanceTimersByTime(250)
@@ -284,13 +282,13 @@ describe('pointer drag boundaries', () => {
     dispatch('pointerup', 30, 10)
     expect(h.handle.settling.value).toBe(true)
 
-    // Re-grab a different tile before the 200ms settle finishes.
+    // 在 200ms 落位结束前重新抓取另一个磁贴。
     h.hit.value = h.itemA
     h.handle.onPointerDown(downOn(h.itemB, 90, 10), ITEMS.b, 'page')
     dispatch('pointermove', 120, 10)
     expect(h.handle.draggingId.value).toBe('b')
 
-    // The stale settle timer must not fire and clear the new gesture.
+    // 旧的落位计时器不得触发并清除新手势。
     vi.advanceTimersByTime(250)
     expect(h.handle.draggingId.value).toBe('b')
     expect(h.handle.isDragging.value).toBe(true)
@@ -314,8 +312,8 @@ describe('pointer drag boundaries', () => {
     const inner = h.root.querySelector<HTMLElement>('[data-drag-preview] > div')!
     expect(inner.style.scale).toBe('')
 
-    // A second gesture can start before Vue swaps the overlay element. The ref callback does not
-    // fire again in that case, so pickup must be replayed from the drag-start hook.
+    // Vue 替换浮层元素前可能已开始第二次手势，此时 ref 回调不会再次触发；
+    // 因此必须在 drag-start 钩子中重放拿起逻辑。
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
     expect(inner.style.scale).toBe('1.1')
@@ -350,7 +348,7 @@ describe('keyboard drag boundaries', () => {
   it('falls through to the next page when there is no neighbour in that direction', () => {
     const h = open()
     harness = h
-    // Start on the right-most tile so "right" has no in-area neighbour.
+    // 从最右侧磁贴开始，使“向右”在区域内没有邻居。
     h.handle.startKeyboardDrag(ITEMS.b, 'page')
     h.handle.moveKeyboardTarget('right' as KeyboardDirection)
     expect(h.handle.targetId.value).toBe(`${PAGE_DROP_PREFIX}1`)

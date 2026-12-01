@@ -43,7 +43,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     onUnauthorized: () => { void auth.clearSession().catch(() => {}) },
   }))
 
-  // Restoring credentials first is what selects the correct layout on a signed-in reload.
+  // 先恢复凭据，登录态刷新时才能选中正确的布局作用域。
   auth.bind(new ScopedStorage(storage, { serverOrigin, userId: null }))
   try {
     await auth.hydrate()

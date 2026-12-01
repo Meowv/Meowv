@@ -15,11 +15,10 @@ import { SORT_DEBOUNCE_FOLDER_MS, SORT_DEBOUNCE_ICON_MS } from '../engine/collis
 import type { DesktopItemType } from '@/types/desktop'
 
 /**
- * Collision tests.
+ * 碰撞测试。
  *
- * These encode the two protections that make folder drops possible at all: a distance gate and a
- * per-target debounce. The debounce is time-based, so time is injected and asserted exactly —
- * "wait a bit and hope" is not a test.
+ * 覆盖让文件夹放置成为可能的两重保护：距离门限与按目标防抖。
+ * 防抖基于时间，因此注入时钟并精确断言，而不是“等一会儿再看”。
  */
 
 const ACTIVE: Rect = { left: 0, top: 0, width: 60, height: 60 }
@@ -29,7 +28,7 @@ const TYPES: Record<string, DesktopItemType> = {
   'link-b': 'link',
   'folder-a': 'folder',
   'widget-a': 'widget',
-  // A system app is neither folder nor link, which is the only case that gets the fast debounce.
+  // 系统应用既不是文件夹也不是链接，是唯一使用快速防抖的情况。
   'app-a': 'app',
 }
 
@@ -79,7 +78,7 @@ describe('overlapRatio', () => {
   })
 
   it('reports the covered fraction of the smaller rect', () => {
-    // Half of the 60×60 active rect overlaps.
+    // 60×60 激活矩形重叠一半。
     expect(overlapRatio(ACTIVE, { left: -30, top: 0, width: 60, height: 60 })).toBeCloseTo(0.5, 5)
   })
 
@@ -91,7 +90,7 @@ describe('overlapRatio', () => {
 describe('CollisionEngine', () => {
   it('rejects candidates beyond 1.5× the dragged size', () => {
     const engine = new CollisionEngine()
-    // 60 × 1.5 = 90, so 120 is out of range and 80 is in.
+    // 60 × 1.5 = 90，因此 120 超范围，80 在范围内。
     const result = engine.resolve([candidate('link-a', 120)], {
       activeRect: ACTIVE,
       draggedType: 'link',
@@ -124,22 +123,22 @@ describe('CollisionEngine', () => {
     })
 
     expect(result[0]!.id).toBe('link-a')
-    // The special zone stays reachable as the trailing candidate.
+    // 特殊区域作为末尾候选仍需可达。
     expect(result.map((entry) => entry.id)).toContain(`${PAGE_DROP_PREFIX}0`)
   })
 
   it('debounces a folder target for 300ms', () => {
     const engine = new CollisionEngine()
 
-    // First sighting: candidate starts its timer, and the (empty) stable target is reported.
+    // 首次发现：候选启动计时器，并上报（空的）稳定目标。
     engine.resolve([candidate('folder-a', 10)], { activeRect: ACTIVE, draggedType: 'link', lookupType, now: 0 })
     expect(engine.stableTarget).toBeNull()
 
-    // Still waiting at 299ms.
+    // 299ms 时仍在等待。
     engine.resolve([candidate('folder-a', 10)], { activeRect: ACTIVE, draggedType: 'link', lookupType, now: SORT_DEBOUNCE_FOLDER_MS - 1 })
     expect(engine.stableTarget).toBeNull()
 
-    // Accepted exactly at the debounce boundary.
+    // 恰好在防抖边界被接受。
     engine.resolve([candidate('folder-a', 10)], { activeRect: ACTIVE, draggedType: 'link', lookupType, now: SORT_DEBOUNCE_FOLDER_MS })
     expect(engine.stableTarget).toBe('folder-a')
   })
@@ -180,12 +179,12 @@ describe('CollisionEngine', () => {
   it('keeps reporting the previous stable target while a new one settles', () => {
     const engine = new CollisionEngine()
 
-    // Settle on link-a (300ms debounce applies to link targets).
+    // 稳定在 link-a（链接目标适用 300ms 防抖）。
     engine.resolve([candidate('link-a', 10)], { activeRect: ACTIVE, draggedType: 'link', lookupType, now: 0 })
     engine.resolve([candidate('link-a', 10)], { activeRect: ACTIVE, draggedType: 'link', lookupType, now: SORT_DEBOUNCE_FOLDER_MS })
     expect(engine.stableTarget).toBe('link-a')
 
-    // A new candidate appears; the old target must still be reported until the new one settles.
+    // 新候选出现；在它稳定前仍须上报旧目标。
     const during = engine.resolve([candidate('link-b', 5), candidate('link-a', 20)], {
       activeRect: ACTIVE,
       draggedType: 'link',

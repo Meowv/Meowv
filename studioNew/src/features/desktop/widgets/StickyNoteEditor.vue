@@ -5,11 +5,10 @@ import { useDesktopStore } from '../stores/desktop'
 import { showNoteColorPicker } from './stickyNoteUi'
 
 /**
- * Sticky note editor body.
+ * 便签编辑界面主体。
  *
- * The ruled-paper textarea, colour tints and toolbar/status strips are transcribed from the
- * reference `StickyNoteModal.tsx`. The window chrome is the shared `WindowFrame`, so only the
- * inner surface carries the note colours.
+ * 横线纸文本域、颜色与工具栏/状态条转录自参考实现 `StickyNoteModal.tsx`。
+ * 窗口外框复用共享的 `WindowFrame`，因此只有内部区域带便签颜色。
  */
 
 const props = defineProps<{

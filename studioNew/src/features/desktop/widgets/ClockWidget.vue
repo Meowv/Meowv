@@ -4,10 +4,10 @@ import type { ClockWidgetConfig } from '@/types/desktop'
 import { supportedTimeZone } from '../utils/timezones'
 
 /**
- * iOS/macOS style clock.
+ * iOS/macOS 风格时钟。
  *
- * Geometry, colours and type scale are transcribed from the reference `ClockWidget.tsx`: a 56px
- * translucent dial plus a digital column for `small`, and a 155px white macOS dial for `medium`.
+ * 几何、配色与字号转录自参考实现 `ClockWidget.tsx`：`small` 为 56px 半透明表盘加数字列，
+ * `medium` 为 155px 白色 macOS 表盘。
  */
 
 const props = defineProps<{
@@ -46,7 +46,7 @@ const parts = computed(() => {
   const list = formatter.value.formatToParts(now.value)
   const get = (type: Intl.DateTimeFormatPartTypes): string => list.find((part) => part.type === type)?.value ?? ''
   return {
-    // `hour12: false` reports 24 at midnight; the dial and the digital line both want 0.
+    // `hour12: false` 在午夜会给出 24；表盘和数字都需要 0。
     hours: Number(get('hour')) % 24,
     minutes: Number(get('minute')),
     seconds: Number(get('second')),
@@ -73,12 +73,12 @@ const secondDeg = computed(() => parts.value.seconds * 6)
 const minuteDeg = computed(() => parts.value.minutes * 6 + parts.value.seconds * 0.1)
 const hourDeg = computed(() => (parts.value.hours % 12) * 30 + parts.value.minutes * 0.5)
 
-/** Small dial: 56px, 12 ticks, no numerals. */
+/** 小表盘：56px、12 个刻度、无数字。 */
 const SMALL_DIAMETER = 56
 const smallR = SMALL_DIAMETER / 2
 const smallTicks = Array.from({ length: 12 }, (_, index) => index)
 
-/** Large dial: 155px, 60 ticks and 1-12 numerals on a white face. */
+/** 大表盘：155px、60 个刻度，白色盘面上标 1-12。 */
 const LARGE_DIAMETER = 155
 const largeR = LARGE_DIAMETER / 2
 const largeTicks = Array.from({ length: 60 }, (_, index) => ({ angle: index * 6, isHourMark: index % 5 === 0 }))
@@ -91,7 +91,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
 </script>
 
 <template>
-  <!-- small (1×2): translucent dial + digital column -->
+  <!-- small（1×2）：半透明表盘 + 数字列 -->
   <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center gap-3 overflow-hidden">
     <div
       class="relative shrink-0 rounded-full"
@@ -167,7 +167,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
     </div>
   </div>
 
-  <!-- medium (2×2): macOS white dial -->
+  <!-- medium（2×2）：macOS 白色表盘 -->
   <div v-else class="flex h-full w-full select-none items-center justify-center overflow-hidden p-2">
     <div
       class="relative shrink-0 rounded-full"

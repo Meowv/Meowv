@@ -15,10 +15,10 @@ import {
 } from '../utils/calendar'
 
 /**
- * Calendar detail window.
+ * 日历详情窗口。
  *
- * Layout, type scale and cell states follow the reference `CalendarDetailModal.tsx`: a month grid
- * on the left, a 340px festival sidebar on wide windows, and a year/month quick picker.
+ * 布局、字号与单元格状态遵循参考实现 `CalendarDetailModal.tsx`：左侧月历，
+ * 宽窗口下右侧为 340px 节日栏，并提供年/月快速选择。
  */
 
 defineOptions({ inheritAttrs: false })

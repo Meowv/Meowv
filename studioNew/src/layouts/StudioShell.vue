@@ -3,7 +3,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { visibleNavigation } from '@/app/registry'
 import { useSettingsStore } from '@/features/desktop/stores/settings'
 
-/** Generic shell: navigation is derived from registry metadata, never from the current route. */
+/** 通用外壳：导航由注册表元数据生成，绝不从当前路由推导。 */
 const navigation = visibleNavigation()
 const { t } = useSettingsStore()
 const route = useRoute()

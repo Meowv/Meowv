@@ -22,7 +22,7 @@ a {
   color: inherit;
 }
 
-/* Honour the OS setting for every CSS-driven transition and animation. */
+/* 所有由 CSS 驱动的过渡与动画都尊重操作系统设置。 */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

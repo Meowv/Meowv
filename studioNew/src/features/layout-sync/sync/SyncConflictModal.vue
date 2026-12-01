@@ -2,10 +2,10 @@
 import type { SyncConflict, SyncStrategy } from '@/core/api/types'
 
 /**
- * Three-way conflict dialog: merge, keep cloud, keep local.
+ * 三方冲突对话框：合并、保留云端、保留本地。
  *
- * Both item counts are always shown and no winner is picked on the user's behalf. The layout stays
- * untouched until a button is pressed, so closing the tab cannot lose either side.
+ * 两侧条目数始终显示，且不替用户选择赢家。按下按钮前布局不变，
+ * 因此关闭标签页不会丢失任何一方的数据。
  */
 const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
@@ -20,7 +20,7 @@ const viewport = {
   width: typeof window === 'undefined' ? 1280 : window.innerWidth,
   height: typeof window === 'undefined' ? 800 : window.innerHeight,
 }
-// Three stacked strategy cards need more than the compact auth window's 400px.
+// 三张并排的策略卡片超过紧凑登录窗口的 400px 宽度。
 const rect = {
   width: 448,
   height: Math.max(420, Math.min(620, viewport.height - 96)),

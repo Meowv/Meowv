@@ -7,28 +7,25 @@ import { desktopItemTitle } from '../utils/itemTitle'
 import { useSettingsStore } from '../stores/settings'
 
 /**
- * One desktop icon: tile, optional folder thumbnail, and label.
+ * 单个桌面图标：磁贴、可选文件夹缩略图和标题。
  *
- * Visual values are transcribed from the original (`Desktop.tsx:248-359`, `tokens.md` §4):
- * 56/60px tile, 18px radius, `bg-white/[0.08]` for the no-artwork card, a 3×3 preview grid for
- * folders, and an 11px label with a drop shadow.
- *
- * The component is presentational. All drag state arrives as props so the drag engine stays the
- * only owner of gesture state.
+ * 视觉参数转录自原实现（`Desktop.tsx:248-359`、`tokens.md` §4）：56/60px 磁贴、
+ * 18px 圆角、无图案时用 `bg-white/[0.08]`、文件夹 3×3 预览网格、11px 带阴影标题。
+ * 组件只负责呈现；所有拖拽状态由 props 传入，手势状态仅由拖拽引擎持有。
  */
 
 const props = withDefaults(
   defineProps<{
     item: DesktopItem
-    /** The item currently being dragged; rendered at reduced opacity in place. */
+    /** 当前被拖拽的项；原位以较低透明度呈现。 */
     isDragging?: boolean
-    /** The item is the accepted drop target. */
+    /** 该项是被接受的放置目标。 */
     isDropTarget?: boolean
-    /** The item is a folder armed by long hover; drop will merge into it. */
+    /** 该项因长按悬停进入文件夹合并待触发状态。 */
     isMergeArmed?: boolean
-    /** Shared favicon proxy prefix for website icons. */
+    /** 网站图标共用的 favicon 代理前缀。 */
     faviconBaseUrl?: string
-    /** Drag overlay: keep the resting size so the preview matches the source icon. */
+    /** 拖拽浮层：保持静止尺寸，使预览与源图标一致。 */
     preview?: boolean
   }>(),
   {
@@ -56,7 +53,7 @@ const previewNodes = computed(() => (isFolder.value && props.item.children ? fol
 const tileClasses = computed(() => [
   'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
   'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
-  // Items with artwork stay transparent; items without it get the glass card so the label is legible.
+  // 有图案的项保持透明；无图案的项加玻璃卡片，保证标题可读。
   showImage.value || icon.value.kind === 'glyph'
     ? ''
     : 'bg-white/[0.08] border border-white/15 shadow-lg',
@@ -93,7 +90,7 @@ function onContextMenu(event: MouseEvent): void {
     @dragstart.prevent
   >
     <span :class="tileClasses">
-      <!-- Folder thumbnail: up to nine leaf icons in a 3×3 grid. -->
+      <!-- 文件夹缩略图：3×3 网格中最多九个叶子图标。 -->
       <span v-if="isFolder" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-1 p-2.5">
         <template v-if="previewNodes.length > 0">
           <span
@@ -128,7 +125,7 @@ function onContextMenu(event: MouseEvent): void {
         </span>
       </span>
 
-      <!-- Non-square artwork keeps its aspect ratio, matching the original's 78% contain box. -->
+      <!-- 非方形图案保持比例，与原实现的 78% contain 区域一致。 -->
       <img
         v-else-if="showImage"
         :src="imageSrc"
@@ -155,7 +152,7 @@ function onContextMenu(event: MouseEvent): void {
         {{ icon.text }}
       </span>
 
-      <!-- Long-hover merge affordance: a ring plus a plus badge, the same cue the original used. -->
+      <!-- 长按合并提示：圆环加加号角标，沿用原实现的视觉线索。 -->
       <span
         v-if="isMergeArmed"
         class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] bg-white/25"

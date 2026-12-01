@@ -1,26 +1,23 @@
 /**
- * URL policy for desktop link items — client mirror of
- * `原项目的 LinkUrlPolicy`.
+ * 桌面链接项的 URL 策略 —— 与原项目 `LinkUrlPolicy` 的客户端镜像。
  *
- * The original stored `url` verbatim and passed it to `window.open`, so a stored
- * `javascript:` payload became stored XSS on every load. Both sides now enforce the same
- * allowlist: the client so the user gets immediate feedback, the server because it is the
- * enforcement point that cannot be bypassed.
+ * 原实现原样保存 `url` 并传给 `window.open`，导致 `javascript:` 载荷在每次加载时成为存储型 XSS。
+ * 现在两端执行同一套白名单：客户端即时反馈，服务端作为不可绕过的执行点。
  */
 
 const ALLOWED_SCHEMES = new Set(['http:', 'https:'])
 
 export interface UrlCheck {
   ok: boolean
-  /** Populated when `ok` is false. */
+  /** `ok` 为 false 时填充。 */
   reason?: string
 }
 
 /**
- * Returns `{ ok: true }` for an absolute http/https URL, otherwise a reason.
+ * 绝对 http/https URL 返回 `{ ok: true }`，否则返回原因。
  *
- * Control characters are rejected before parsing: they are never legal in a URL and are the
- * usual way a second scheme is smuggled past a naive prefix test (`java\nscript:`).
+ * 解析前先拒绝控制字符：URL 中本就不合法，且它们是把第二套协议
+ * 蒙混过朴素前缀判断的常用手段（`java\nscript:`）。
  */
 export function checkLinkUrl(url: unknown): UrlCheck {
   if (typeof url !== 'string' || url.trim() === '') {
@@ -49,7 +46,7 @@ export function checkLinkUrl(url: unknown): UrlCheck {
   return { ok: true }
 }
 
-/** Convenience predicate for call sites that only need the boolean. */
+/** 只需要布尔结果时的便捷判定。 */
 export function isAllowedLinkUrl(url: unknown): url is string {
   return checkLinkUrl(url).ok
 }

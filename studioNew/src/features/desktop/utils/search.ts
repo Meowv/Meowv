@@ -14,7 +14,7 @@ export function webSearchTarget(query: string, mode: 'web' | 'bing'): string | n
 
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return isAllowedLinkUrl(text) ? text : null
 
-  // A domain-like value without a scheme can be opened directly. Keep ordinary words as searches.
+  // 类似域名且没有协议的值可直接打开；普通词语仍作为搜索词。
   if (!/\s/.test(text) && /^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(?::\d+)?(?:[/?#].*)?$/u.test(text)) {
     const url = `https://${text}`
     return isAllowedLinkUrl(url) ? url : null

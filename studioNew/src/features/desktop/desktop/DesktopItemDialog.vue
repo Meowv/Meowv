@@ -7,9 +7,9 @@ import { useSiteIcon } from '@/features/providers/useSiteIcon'
 import StudioModal from '@/shared/components/StudioModal.vue'
 
 /**
- * Add / edit dialog for links and folders.
+ * 链接与文件夹的新增 / 编辑对话框。
  *
- * The mode pills, 72px live preview and form rhythm follow the reference `AddItemModal.tsx`.
+ * 模式切换按钮、72px 实时预览和表单节奏遵循参考实现 `AddItemModal.tsx`。
  */
 
 type Mode = 'add-link' | 'add-folder' | 'edit'
@@ -18,7 +18,7 @@ const props = defineProps<{
   mode: Mode
   item?: DesktopItem | null
   t: (key: string, params?: Record<string, string | number>) => string
-  /** Returned by the store when the URL already exists. */
+  /** URL 已存在时由 store 返回。 */
   duplicate?: DesktopItem | null
 }>()
 
@@ -39,7 +39,7 @@ const urlError = ref('')
 const titleInput = ref<HTMLInputElement | null>(null)
 const urlInput = ref<HTMLInputElement | null>(null)
 
-/** Unsaved edits disable the modal's implicit close paths (Esc, backdrop, chrome). */
+/** 有未保存修改时，禁用对话框的隐式关闭路径（Esc、遮罩、窗口按钮）。 */
 const dirty = computed(() =>
   title.value !== (props.item?.title ?? '') ||
   url.value !== (props.item?.url ?? '') ||
@@ -60,7 +60,7 @@ watch(
   },
 )
 
-/** The preview resolves favicons through the same provider as the desktop tile. */
+/** 预览通过桌面磁贴所用的同一 provider 解析 favicon。 */
 function faviconBase(): string {
   try {
     return getFaviconBaseUrl()
@@ -116,7 +116,7 @@ onMounted(() => {
     @close="emit('cancel')"
   >
     <div class="no-scrollbar h-full overflow-y-auto p-6 sm:p-8">
-      <!-- Mode pills, as in the reference add dialog -->
+      <!-- 模式切换按钮，与参考新增对话框一致。 -->
       <div v-if="mode !== 'edit'" class="mb-6 flex justify-center">
         <div class="flex gap-1 rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
           <button
@@ -139,7 +139,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- Live icon preview: the bare icon, matching the desktop tile -->
+      <!-- 实时图标预览：只显示图标，与桌面磁贴一致。 -->
       <div class="mb-6 flex flex-col items-center">
         <div class="mb-2 flex h-[72px] w-[72px] items-center justify-center overflow-hidden rounded-2xl">
           <span v-if="isFolder" class="text-3xl">📁</span>

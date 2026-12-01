@@ -3,14 +3,12 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MenuEntry } from '../desktop/menuTypes'
 
 /**
- * Glass context menu.
+ * 玻璃拟态右键菜单。
  *
- * Visual values from `tokens.md` §4 / `Desktop.tsx:2497-2582`: 190px minimum width, 14px radius,
- * `py-1.5`, 13px rows, an 8% divider, 11px uppercase group labels and a red destructive row.
+ * 视觉参数取自 `tokens.md` §4 / `Desktop.tsx:2497-2582`：最小宽 190px、圆角 14px、
+ * `py-1.5`、行高 13px、8% 分割线、11px 大写分组标题与红色危险操作。
  *
- * The original measured the rendered menu and clamped it to `8px` from each viewport edge after
- * mount; doing the same here is what stops a right-click near the bottom-right corner from opening
- * a menu that is half off-screen.
+ * 挂载后测量菜单并限制在距视口边缘 8px 内，避免靠近右下角时菜单半屏外。
  */
 
 const props = defineProps<{

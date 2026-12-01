@@ -1,8 +1,8 @@
 /**
- * Desktop-only styling that the shared shell does not provide.
+ * 共享外壳未提供的桌面专属样式。
  *
- * Kept inside the feature so `src/shared/styles/**` stays untouched. The class names are the ones
- * the migrated components already use, so no template churn is needed.
+ * 放在功能内部，保持 `src/shared/styles/**` 不受影响。类名沿用已迁移组件使用的名称，
+ * 无需改动模板。
  */
 
 :root {
@@ -50,12 +50,11 @@
 }
 
 /**
- * Drop / cancel settlement: the floating ghost fades out on its way home while the in-place
- * placeholder (still flagged `data-dragging`) fades back in over the SAME 250ms curve as the
- * reference DragOverlay drop animation. Without
- * this the placeholder only returns once the ghost is fully unmounted, leaving one frame where
- * neither is visible. Higher specificity than the `.opacity-30` utility, but only active during
- * the short settle window, so steady-state rendering is unchanged.
+ * 放置/取消落位：残影回飞时淡出，原位占位符（仍带 `data-dragging`）在
+ * 与参考拖放动画相同的 250ms 曲线上淡入。没有这段时，
+ * 占位符要等残影完全卸载后才恢复，会有一帧两者都不可见。
+ * 选择器优先级高于 `.opacity-30`，但只在短暂落位窗口生效，
+ * 稳态渲染不受影响。
  */
 [data-desktop-root][data-drag-settling] [data-dragging='true'] {
   opacity: 1;

@@ -1,21 +1,19 @@
 import { WIDGET_SIZE_MAP, type StickyNoteColor, type WidgetSize, type WidgetType } from '@/types/desktop'
 
-/** Reference `sizeLabel`: "宽 (2×4)" / "Wide (2×4)" — rows first, then columns. */
+/** 参考 `sizeLabel`：先显示行，再显示列，如“宽 (2×4)”。 */
 export function widgetSizeLabel(size: WidgetSize, t: (key: string) => string): string {
   const { cols, rows } = WIDGET_SIZE_MAP[size]
   return `${t('widget.size.' + size)} (${rows}×${cols})`
 }
 
 /**
- * Widget registry.
+ * 组件注册表。
  *
- * One entry per retained widget type — currently 9, no `aiAgent`, `itTools` or `bbcNews`. Everything the picker, the
- * renderer and the config panel need lives here, so adding a widget never means editing three
- * switch statements.
+ * 每种保留的组件一项 —— 当前 9 种，不含 `aiAgent`、`itTools` 或 `bbcNews`。
+ * 选择器、渲染器和配置面板所需的一切都在这里，新增组件无需修改三处 switch。
  *
- * Sizes are the **real** supported sizes from `AddWidgetModal.tsx:33-170` (see
- * `docs/baseline/behavior.md` §2). `calculator` is `small` only — offering a size the
- * original never allowed would change the layout language.
+ * 尺寸取自 `AddWidgetModal.tsx:33-170`（见 `docs/baseline/behavior.md` §2）的真实支持值。
+ * `calculator` 仅支持 `small`；提供原实现不允许的尺寸会改变布局语言。
  */
 
 export const STICKY_NOTE_COLORS = {
@@ -31,7 +29,7 @@ type WidgetCategory = 'datetime' | 'life' | 'productivity' | 'news'
 
 interface WidgetCategoryMeta {
   id: WidgetCategory
-  /** Translation key for the category label. */
+  /** 分类标签的翻译键。 */
   labelKey: string
   icon: string
 }
@@ -43,7 +41,7 @@ export const WIDGET_CATEGORIES: readonly WidgetCategoryMeta[] = [
   { id: 'news', labelKey: 'widget.category.news', icon: '📰' },
 ]
 
-/** A single editable configuration field, rendered by `WidgetConfigPanel`. */
+/** 一个可编辑配置项，由 `WidgetConfigPanel` 渲染。 */
 export type ConfigField =
   | { key: string; kind: 'text'; labelKey: string; placeholderKey?: string; maxLength?: number }
   | { key: string; kind: 'select'; labelKey: string; options: Array<{ value: string; labelKey: string }> }
@@ -52,27 +50,27 @@ export type ConfigField =
 
 export interface WidgetDefinition {
   type: WidgetType
-  /** Emoji shown in the picker, matching the original's category icons. */
+  /** 选择器中显示的 emoji，与原实现的分类图标一致。 */
   icon: string
   category: WidgetCategory
-  /** Translation key for the widget name. */
+  /** 组件名称的翻译键。 */
   labelKey: string
-  /** Default widget size when added from the picker. */
+  /** 从选择器添加时的默认尺寸。 */
   defaultSize: WidgetSize
   sizes: readonly WidgetSize[]
-  /** Fields the config panel renders. Empty means "no configuration". */
+  /** 配置面板渲染的字段；空数组表示“无需配置”。 */
   configFields: readonly ConfigField[]
-  /** True when the widget has a detail surface in addition to its tile. */
+  /** 除磁贴外是否还有详情界面。 */
   hasDetail: boolean
   /**
-   * Where the data comes from. `remote` widgets go through a provider and must show
-   * loading/empty/error states; `local` widgets compute everything in the browser.
+   * 数据来源。`remote` 组件经由 provider 获取，必须展示加载/空/错误状态；
+   * `local` 组件全部在浏览器内计算。
    */
   source: 'local' | 'remote' | 'platform'
 }
 
 /**
- * The supported widgets. Order follows the original picker so the gallery reads the same.
+ * 支持的组件。顺序沿用原选择器，使画廊读起来一致。
  */
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
@@ -229,19 +227,19 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   },
 ]
 
-/** Fast lookup by type. */
+/** 按类型快速查找。 */
 const BY_TYPE = new Map<WidgetType, WidgetDefinition>(WIDGET_REGISTRY.map((definition) => [definition.type, definition]))
 
 export function getWidgetDefinition(type: WidgetType): WidgetDefinition | undefined {
   return BY_TYPE.get(type)
 }
 
-/** Widgets in a category, in registry order. */
+/** 某分类下的组件，保持注册表顺序。 */
 export function widgetsByCategory(category: WidgetCategory): WidgetDefinition[] {
   return WIDGET_REGISTRY.filter((definition) => definition.category === category)
 }
 
-/** Builds the default config for a widget type, applying the given size. */
+/** 构造某类型的默认配置，并应用指定尺寸。 */
 export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {
     case 'stickyNote':
@@ -250,7 +248,7 @@ export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
       return {
         widgetType: type,
         eventName: '',
-        // 30 days out, the original's default horizon.
+        // 原实现的默认范围：30 天后。
         targetDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       }
     case 'weather':
@@ -264,7 +262,7 @@ export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
   }
 }
 
-/** True when the registry supports this size for this type. */
+/** 该类型是否支持此尺寸。 */
 export function supportsSize(type: WidgetType, size: WidgetSize): boolean {
   return BY_TYPE.get(type)?.sizes.includes(size) ?? false
 }

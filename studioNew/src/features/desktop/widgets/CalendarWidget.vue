@@ -3,10 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { calendarDateKey, calendarEvents, calendarMonth } from '../utils/calendar'
 
 /**
- * Calendar widget.
+ * 日历组件。
  *
- * Layout and type scale come from the reference `CalendarWidget.tsx`: a 38px day numeral with the
- * weekday underneath for `small`, and a 7×6 month grid with a red "today" pill for `medium`.
+ * 布局与字号来自参考实现 `CalendarWidget.tsx`：`small` 为 38px 日期数字加星期，
+ * `medium` 为 7×6 月历，今天用红色标记。
  */
 
 const props = defineProps<{
@@ -74,7 +74,7 @@ function goToToday(): void {
 </script>
 
 <template>
-  <!-- small (1×2): day numeral + month / date column -->
+  <!-- small（1×2）：日期数字 + 月/日列 -->
   <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center overflow-hidden">
     <div class="flex shrink-0 flex-col items-center" :style="{ marginRight: '10px' }">
       <span class="text-[38px] font-[200] leading-none text-white">{{ today.getDate() }}</span>
@@ -86,7 +86,7 @@ function goToToday(): void {
     </div>
   </div>
 
-  <!-- medium (2×2): month grid -->
+  <!-- medium（2×2）：月历 -->
   <div v-else class="flex h-full w-full select-none flex-col overflow-hidden px-3 py-2">
     <div class="mb-1.5 flex shrink-0 items-center justify-between">
       <button

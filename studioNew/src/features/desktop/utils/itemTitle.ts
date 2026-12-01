@@ -9,7 +9,7 @@ const originalWidgetTitles: Record<string, string> = {
   githubTrending: 'GitHub Trending',
 }
 
-/** Translate generated labels while keeping user-defined titles in their original text. */
+/** 翻译生成的标题，用户自定义标题保持原文。 */
 export function desktopItemTitle(item: DesktopItem, t: (key: string) => string): string {
   if (item.type === 'app') {
     const app = apps[item.id]

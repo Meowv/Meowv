@@ -1,8 +1,8 @@
 /**
- * Wire contracts for the Studio API.
+ * Studio API 的线上契约。
  *
- * Field names mirror the backend JSON policy: camelCase for data fields, snake_case for envelope
- * metadata (`updated_at`, `avatar_url`, `email_verified`, `request_id`, ...).
+ * 字段名遵循后端 JSON 约定：数据字段 camelCase，信封元数据 snake_case
+ * （`updated_at`、`avatar_url`、`email_verified`、`request_id` 等）。
  */
 
 import type { DesktopLayout, LayoutEnvelope } from '@/types/desktop'
@@ -14,8 +14,8 @@ export interface BackgroundUploadResult {
   updatedAt: string
 }
 
-// Desktop contracts are owned by `types/desktop.ts`; re-exported here so feature code has a
-// single import surface for both API payloads and local layout shapes.
+// 桌面数据契约由 `types/desktop.ts` 定义；在此重新导出，
+// 让功能代码从同一处导入 API 数据与本地布局类型。
 export type {
   DesktopItem,
   DesktopItemType,
@@ -110,7 +110,7 @@ export interface AdminSession {
   active: boolean
 }
 
-/** Wire envelope of `GET/PUT /api/studio/layout`. */
+/** `GET/PUT /api/studio/layout` 的线上信封。 */
 export type RemoteLayout = LayoutEnvelope
 
 export type SyncStrategy = 'merge' | 'cloudOverwriteLocal' | 'localOverwriteCloud'
@@ -123,7 +123,7 @@ export interface SyncConflict {
 }
 
 // ---------------------------------------------------------------------------
-// Public Studio preset-site catalog
+// Studio 公开预设站点目录
 // ---------------------------------------------------------------------------
 
 export interface PresetCategory {
@@ -162,7 +162,7 @@ export interface SearchResponse {
 }
 
 // ---------------------------------------------------------------------------
-// Gate: remote widget payloads (kept for the provider adapter layer)
+// 远程组件数据开关（供 provider 适配层保留）
 // ---------------------------------------------------------------------------
 
 export type TrendingKind =
@@ -210,7 +210,7 @@ export interface WeatherPayload {
 }
 
 // ---------------------------------------------------------------------------
-// Small response envelopes used by the endpoint signatures
+// 端点签名使用的小型响应信封
 // ---------------------------------------------------------------------------
 
 export interface PreferencesEnvelope {

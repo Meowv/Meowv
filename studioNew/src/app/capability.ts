@@ -1,8 +1,7 @@
 /**
- * Build-time capability gates.
+ * 构建期能力开关。
  *
- * Registration and remote-data availability are server concerns. Keep only the build-time gates
- * that actually control a feature registered by the application shell.
+ * 注册与远程数据可用性由服务端决定；这里只保留能控制应用外壳所注册功能的构建期开关。
  */
 
 interface CapabilityConfig {
@@ -24,8 +23,8 @@ function readCapabilityConfig(env?: ImportMetaEnv): CapabilityConfig {
 const capabilityConfig: CapabilityConfig = readCapabilityConfig()
 
 /**
- * True when a named capability is enabled in this build.
- * Unknown names default to `false` so a new gate can never accidentally expose itself.
+ * 判断指定能力在当前构建中是否启用。
+ * 未知名称一律返回 `false`，避免新增开关意外暴露功能。
  */
 export function isCapabilityEnabled(name: string): boolean {
   switch (name) {

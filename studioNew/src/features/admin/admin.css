@@ -1,9 +1,8 @@
 /*
- * Admin surface styles.
+ * 后台管理界面样式。
  *
- * The admin dashboard is a separate visual system from the desktop: dark slate rather than
- * glassmorphism (docs/baseline/tokens.md §7). Kept in its own file so the desktop bundle never
- * pays for it and so the two palettes cannot leak into each other.
+ * 管理面板与桌面是两套视觉体系：深石板色而非玻璃拟态（见 `docs/baseline/tokens.md` §7）。
+ * 独立成文件，既避免桌面包为此付费，也防止两套配色互相污染。
  */
 
 :root {
@@ -35,7 +34,7 @@ body {
   background: var(--admin-bg);
   color: var(--admin-text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  /* The subtle top glow from the original admin shell. */
+  /* 沿用原后台外壳的顶部微光。 */
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.035), transparent 280px);
   background-repeat: no-repeat;
 }
@@ -121,7 +120,7 @@ body {
   line-height: 1.6;
 }
 
-/* Phase 7: dashboard controls, tabs and tables. Same dark-slate palette as the original admin. */
+/* 第七阶段：面板控件、标签页与表格，配色与原后台一致。 */
 .admin-header {
   display: flex;
   align-items: flex-start;

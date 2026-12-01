@@ -52,7 +52,7 @@ const SCIENCE_KEYS: CalcKey[] = [
   { label: 'xʸ', value: '^', type: 'operator' },
 ]
 
-/** Key tint by role, matching the reference `getButtonStyle`. */
+/** 按键按角色着色，与参考实现 `getButtonStyle` 一致。 */
 const KEY_CLASS: Record<KeyType, string> = {
   action: 'bg-white/[0.12] text-white/80 hover:bg-white/[0.18] active:bg-white/[0.08]',
   operator: 'bg-amber-500/25 text-amber-300 hover:bg-amber-500/35 active:bg-amber-500/15',
@@ -128,7 +128,7 @@ function onKeydown(event: KeyboardEvent): void {
     data-calculator-panel
     @keydown="onKeydown"
   >
-    <!-- Display: expression line over the large readout -->
+    <!-- 显示区：上方算式，下方大号读数 -->
     <div class="rounded-xl border border-white/[0.06] bg-black/40 px-4 py-3" aria-live="polite">
       <div class="mb-1 min-h-4 truncate text-right text-[11px] leading-tight text-white/30">
         {{ pretty || '\u00a0' }}
@@ -139,7 +139,7 @@ function onKeydown(event: KeyboardEvent): void {
       <div v-if="error" class="mt-1 text-right text-[11px] leading-tight text-red-300">{{ error }}</div>
     </div>
 
-    <!-- Scientific toggle + backspace -->
+    <!-- 科学计算切换 + 退格 -->
     <div class="flex items-center justify-between">
       <button
         type="button"
@@ -156,7 +156,7 @@ function onKeydown(event: KeyboardEvent): void {
       >⌫</button>
     </div>
 
-    <!-- Scientific row -->
+    <!-- 科学计算行 -->
     <div v-if="science" class="grid grid-cols-6 gap-1.5">
       <button
         v-for="key in SCIENCE_KEYS"
@@ -168,7 +168,7 @@ function onKeydown(event: KeyboardEvent): void {
       >{{ key.label }}</button>
     </div>
 
-    <!-- Main pad -->
+    <!-- 主键盘区 -->
     <div class="grid grid-cols-4 gap-1.5">
       <button
         v-for="key in BASIC_KEYS"

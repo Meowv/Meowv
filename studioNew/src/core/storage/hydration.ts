@@ -1,13 +1,13 @@
 import type { StorageScope } from './namespace'
 
-/** Lifecycle of the initial storage read. */
+/** 初次读取存储的生命周期状态。 */
 type HydrationStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /**
- * Result of a hydration attempt.
+ * 一次存储读取的结果。
  *
- * `superseded` is not an error: a newer scope was requested while this read was in flight, so the
- * caller must **not** apply the value.
+ * `superseded` 不是错误：读取期间请求了更新的作用域，
+ * 调用方**不得**应用该结果。
  */
 interface HydrationOutcome<T> {
   status: 'applied' | 'superseded' | 'failed'
@@ -16,12 +16,11 @@ interface HydrationOutcome<T> {
 }
 
 /**
- * Serialises asynchronous storage reads against scope changes.
+ * 让异步存储读取与作用域切换串行化。
  *
- * A "read my stored desktop" promise can resolve *after* the user signs in or switches accounts.
- * Without a generation token the late response for the anonymous scope overwrites the freshly
- * signed-in scope — the account-bleed bug. Exactly one hydration may be applied, and it must
- * belong to the most recently requested scope.
+ * “读取我的桌面”Promise 可能在登录或切换账号之后才完成。
+ * 没有代次标记时，匿名作用域的迟到响应会覆盖刚登录的作用域，造成账号串数据。
+ * 只允许应用一次读取，且必须属于最近请求的作用域。
  */
 export class HydrationCoordinator {
   private generation = 0
@@ -32,12 +31,12 @@ export class HydrationCoordinator {
     return this.state
   }
 
-  /** The scope whose data is currently considered authoritative, if any. */
+  /** 当前被视为权威数据的作用域（若有）。 */
   get activeScope(): StorageScope | null {
     return this.current
   }
 
-  /** Runs `load` for `scope` and applies its value only if no newer request has started. */
+  /** 为 `scope` 执行 `load`，仅当没有更新请求时才应用结果。 */
   async hydrate<T>(
     scope: StorageScope,
     load: (signal: AbortSignal) => Promise<T>,
@@ -64,17 +63,17 @@ export class HydrationCoordinator {
     }
   }
 
-  /** True when `generation` is still the newest request. */
+  /** `generation` 是否仍是最新请求。 */
   isCurrent(generation: number): boolean {
     return generation === this.generation
   }
 
-  /** Current generation; pass it through a multi-step pipeline to stay consistent. */
+  /** 当前代次；多步流程中需层层传递以保持一致。 */
   get token(): number {
     return this.generation
   }
 
-  /** Invalidates any in-flight hydration, e.g. on logout or server change. */
+  /** 使进行中的读取失效，如登出或切换服务端。 */
   invalidate(): void {
     this.generation++
     this.current = null

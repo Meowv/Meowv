@@ -17,7 +17,7 @@ export type {
 export { getFaviconBaseUrl } from './icons'
 
 // ---------------------------------------------------------------------------
-// Loaders
+// 加载器
 // ---------------------------------------------------------------------------
 
 interface TrendingParams {
@@ -64,10 +64,10 @@ export async function loadWeather(
 }
 
 // ---------------------------------------------------------------------------
-// Composable
+// 组合式封装
 // ---------------------------------------------------------------------------
 
-/** True when a payload has no rows. */
+/** 载荷没有数据行时为 true。 */
 function isEmptyPayload(data: unknown): boolean {
   if (data === null || typeof data !== 'object') return false
   const { items } = data as { items?: unknown }
@@ -86,8 +86,8 @@ function describeError(error: unknown): string {
 }
 
 /**
- * Runs a loader and tracks its state with an `AbortController` per request.
- * Changing `deps` aborts the previous request so a slow stale response cannot overwrite newer state.
+ * 执行加载器并用每次请求独立的 `AbortController` 跟踪状态。
+ * `deps` 变化会中止旧请求，避免迟到的响应覆盖新状态。
  */
 export function useRemoteData<T>(
   loader: (signal: AbortSignal) => Promise<T>,

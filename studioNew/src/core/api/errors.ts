@@ -1,10 +1,9 @@
 /**
- * API error body.
+ * API 错误体。
  *
- * Studio endpoints use `{ error, code, request_id, details }`; the main project's chat style uses
- * `{ code, message }`. Both shapes are accepted so a backend migration cannot silently drop the
- * actionable message. Additional fields (e.g. `current` on a 409 layout conflict) remain on the
- * raw `body` attached to {@link ApiError}.
+ * Studio 端点使用 `{ error, code, request_id, details }`，主项目的 chat 风格使用
+ * `{ code, message }`。两种结构都接受，避免迁移时丢失可操作的错误信息。
+ * 其他字段（如 409 布局冲突的 `current`）保留在 {@link ApiError} 的 `body` 上。
  */
 interface ApiErrorDetail {
   field: string
@@ -20,7 +19,7 @@ export interface ApiErrorBody {
   [key: string]: unknown
 }
 
-/** Thrown for every non-2xx response or transport failure. */
+/** 所有非 2xx 响应与传输失败的异常类型。 */
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
@@ -45,13 +44,13 @@ export class ApiError extends Error {
     this.body = body
   }
 
-  /** True for transport failures (status 0), which callers may retry. */
+  /** 传输失败（状态码 0）为 true，调用方可重试。 */
   get isNetworkError(): boolean {
     return this.status === 0
   }
 }
 
-/** Reads a human-readable message from either error-body dialect. */
+/** 从两种错误体中提取可读消息。 */
 function apiErrorMessage(body: unknown, fallback: string): string {
   if (typeof body !== 'object' || body === null) return fallback
   const candidate = body as ApiErrorBody

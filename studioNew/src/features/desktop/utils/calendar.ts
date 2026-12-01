@@ -46,8 +46,8 @@ const internationalDates: Record<string, Name> = {
   '12-31': ['跨年夜', 'New Year’s Eve'],
 }
 
-// Conventional minute offsets determine solar-term dates.
-// Date lookup uses China Standard Time, while the resulting calendar day is local.
+// 常用分钟偏移决定节气日期。
+// 日期查询使用中国标准时间，得到的日历日仍按本地时间。
 const solarTerms: ReadonlyArray<readonly [minutes: number, ...Name]> = [
   [0, '小寒', 'Minor Cold'], [21208, '大寒', 'Major Cold'],
   [42467, '立春', 'Start of Spring'], [63836, '雨水', 'Rain Water'],
@@ -106,7 +106,7 @@ function nthWeekday(year: number, monthIndex: number, weekday: number, occurrenc
   return addCalendarDays(first, (weekday - first.getDay() + 7) % 7 + (occurrence - 1) * 7)
 }
 
-// Gregorian computus for Easter Sunday.
+// 用公历计算复活节星期日。
 function easterSunday(year: number): Date {
   const century = Math.floor(year / 100)
   const cycle = year % 19

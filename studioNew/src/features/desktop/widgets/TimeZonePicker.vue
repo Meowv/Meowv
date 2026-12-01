@@ -4,10 +4,10 @@ import { useSettingsStore } from '../stores/settings'
 import { supportedTimeZone, timeZoneLabel, timeZones } from '../utils/timezones'
 
 /**
- * Timezone selector.
+ * 时区选择器。
  *
- * Trigger, search box and dropdown rows mirror the reference `TimezoneDropdown`: a full-width
- * glass field that expands into a scrollable panel, not a native `<select>`.
+ * 触发器、搜索框与下拉行参照参考实现 `TimezoneDropdown`：全宽玻璃输入框展开为可滚动面板，
+ * 而不是原生 `<select>`。
  */
 
 const props = defineProps<{

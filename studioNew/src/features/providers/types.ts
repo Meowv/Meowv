@@ -1,9 +1,9 @@
 /**
- * Shared shapes for remote widget data.
+ * 远程组件数据的共享结构。
  *
- * `RemoteState` is deliberately a discriminated union rather than `{ data, loading, error }`:
- * with three independent booleans it is possible to render "loading and ready and error" at once,
- * which is exactly how a stale-spinner-after-navigation bug happens. One state at a time.
+ * `RemoteState` 刻意采用可辨识联合，而不是 `{ data, loading, error }`：
+ * 三个独立布尔值可能同时处于“加载中且就绪且出错”，
+ * 这正是跳转后仍有旧旋转动画的来源。任一时刻只有一种状态。
  */
 
 export type RemoteState<T> =

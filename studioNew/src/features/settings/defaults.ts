@@ -1,12 +1,12 @@
 import { BUILTIN_WALLPAPERS } from '@/features/desktop'
 
 /**
- * Static values the settings window displays. Kept in one module so the version in the About tab
- * cannot drift. Wallpaper assets are supplied by the desktop feature.
+ * 设置窗口展示的静态值。集中在一个模块，避免“关于”页的版本号漂移。
+ * 壁纸资源由桌面功能提供。
  */
 export const DEFAULTS = {
   version: '1.0.5',
   license: 'AGPL-3.0-or-later',
-  /** Bundled wallpapers (Vite-resolved URLs) exposed by the desktop feature. */
+  /** 桌面功能暴露的内置壁纸（Vite 解析后的 URL）。 */
   builtinWallpapers: BUILTIN_WALLPAPERS,
 } as const

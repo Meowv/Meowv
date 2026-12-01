@@ -24,14 +24,14 @@ import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
 /**
- * Desktop state.
+ * 桌面状态。
  *
- * Every mutation is a **transaction**: it produces a complete new layout, persists once, and
- * notifies listeners once. Drag previews deliberately do not live here — they are component-local
- * — so a pointer move can never trigger a write or a network call (实施提示词 §6.1).
+ * 每次变更都是**事务**：产出完整的新布局、只持久化一次、只通知一次。
+ * 拖拽预览刻意不放在这里，而是组件本地状态，
+ * 因此指针移动永远不会触发写入或网络请求（实施提示词 §6.1）。
  *
- * Semantics follow `layoutStore.ts`; the differences are limited to the defects the technical
- * design asks this rewrite to fix, and each one is commented at the call site.
+ * 语义沿用 `layoutStore.ts`；差异仅限技术设计要求的缺陷修复，
+ * 每处都在调用点注释说明。
  */
 
 const LOGICAL_KEY = 'layout'
@@ -59,7 +59,7 @@ type MutationReason =
 
 interface MutationEvent {
   reason: MutationReason
-  /** Ids the mutation touched; used by the sync layer to build a delta later. */
+  /** 本次变更触及的 id；同步层后续用它构造增量。 */
   itemIds: string[]
 }
 
@@ -71,8 +71,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   const currentPage = ref(0)
 
   /**
-   * Undo history. Runtime only — the original persisted it and grew the payload without bound;
-   * here it is capped at 10 and never serialized.
+   * 撤销历史，仅存在于运行时。原实现会持久化它，导致载荷无上限增长；
+   * 这里最多保留 10 条且从不序列化。
    */
   const snapshots = shallowRef<DesktopLayout[]>([])
 
@@ -81,15 +81,15 @@ export const useDesktopStore = defineStore('desktop', () => {
   const listeners = new Set<(event: MutationEvent) => void>()
   const persistFailureListeners = new Set<() => void>()
   const persistError = ref<string | null>(null)
-  /** Layout before the current batch of commits, used to undo a failed write. */
+  /** 当前批量提交前的布局，用于写入失败时回滚。 */
   let previousLayout: DesktopLayout | null = null
   let commitVersion = 0
 
   // -------------------------------------------------------------------------
-  // Derived
+  // 派生状态
   // -------------------------------------------------------------------------
 
-  /** Pages as rendered: stored pages plus a virtual trailing empty page when the last is full. */
+  /** 实际渲染的页面：存储页面，加上末页已满时虚拟出的空白尾页。 */
   const visiblePages = computed(() => withVirtualTrailingPage(layout.value.pages))
 
   const totalPages = computed(() => visiblePages.value.length)
@@ -99,7 +99,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   const flatItems = computed(() => allItems(layout.value))
 
   // -------------------------------------------------------------------------
-  // Persistence
+  // 持久化
   // -------------------------------------------------------------------------
 
   function onMutation(listener: (event: MutationEvent) => void): () => void {
@@ -125,7 +125,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     storage = target
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
-    // `absorbDockIntoPages` folds a legacy Dock into page 1; the dock is no longer rendered.
+    // `absorbDockIntoPages` 会把旧版 Dock 折入第一页；Dock 已不再渲染。
     layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
       ? absorbDockIntoPages(omitRetiredWidgets({ pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock }))
       : fallback
@@ -155,7 +155,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     persistTimer = setTimeout(() => {
       persistTimer = null
       void flush().catch((error: unknown) => {
-        // A newer commit already scheduled its own write; its result decides the final state.
+        // 更新的提交已安排了自己的写入；最终结果由它决定。
         if (version !== commitVersion) return
         const rollback = previousLayout
         previousLayout = null
@@ -166,7 +166,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     }, PERSIST_DEBOUNCE_MS) as unknown as number
   }
 
-  /** Writes immediately. Called on page hide and before an explicit export. */
+  /** 立即写入。页面隐藏和显式导出前调用。 */
   async function flush(): Promise<void> {
     if (persistTimer !== null) {
       clearTimeout(persistTimer)
@@ -186,10 +186,10 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   // -------------------------------------------------------------------------
-  // Internal helpers
+  // 内部辅助
   // -------------------------------------------------------------------------
 
-  /** Normalises a widget config the same way the original's `sanitizeWidgetConfig` did. */
+  /** 按原实现 `sanitizeWidgetConfig` 的方式规范化组件配置。 */
   function sanitizeItem(item: DesktopItem): DesktopItem {
     if (item.type !== 'widget') return item
     if (item.widgetConfig?.widgetType !== 'stickyNote') return item
@@ -220,16 +220,16 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   // -------------------------------------------------------------------------
-  // Snapshots
+  // 快照
   // -------------------------------------------------------------------------
 
-  /** Captures the current layout for rollback. Keeps only the newest 10. */
+  /** 捕获当前布局用于回滚，只保留最新 10 条。 */
   function saveSnapshot(value: DesktopLayout = layout.value): void {
     const snapshot = cloneLayout(value)
     snapshots.value = [...snapshots.value, snapshot].slice(-DESKTOP_LIMITS.maxSnapshots)
   }
 
-  /** Restores the newest snapshot. Returns false when there is nothing to restore. */
+  /** 恢复最新快照；没有可恢复内容时返回 false。 */
   function rollback(): boolean {
     const list = [...snapshots.value]
     const previous = list.pop()
@@ -239,7 +239,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     return true
   }
 
-  /** Resets to the default layout, keeping an undo point. */
+  /** 重置为默认布局，并保留一个撤销点。 */
   function resetToDefault(): void {
     saveSnapshot()
     const fresh = createDefaultLayout()
@@ -248,19 +248,19 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   // -------------------------------------------------------------------------
-  // CRUD
+  // 增删改查
   // -------------------------------------------------------------------------
 
-  /** Finds an existing link with the same URL, for the "already on the desktop" prompt. */
+  /** 查找 URL 相同的现有链接，用于“已在桌面上”的提示。 */
   function checkDuplicate(url: string, parentFolderId?: string): DesktopItem | null {
     return findDuplicateByUrl(layout.value, url, parentFolderId)
   }
 
   /**
-   * Adds an item. Returns the conflicting item when the URL already exists, or null on success.
+   * 添加项。URL 已存在时返回冲突项，成功时返回 null。
    *
-   * The original returned the duplicate so the caller could offer "open it instead"; that contract
-   * is preserved because the add dialog depends on it.
+   * 原实现返回重复项，让调用方提供“改为打开它”；
+   * 新增对话框依赖该契约，因此予以保留。
    */
   function addItem(item: DesktopItem, pageIndex?: number, parentFolderId?: string): DesktopItem | null {
     if (item.url) {
@@ -283,7 +283,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     return null
   }
 
-  /** Adds a widget to a page. Ids follow the original `widget-${type}-${timestamp}` shape. */
+  /** 向页面添加组件。id 沿用原实现的 `widget-${type}-${timestamp}` 形式。 */
   function addWidget(
     widgetType: WidgetType,
     widgetSize: WidgetSize,
@@ -308,8 +308,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function updateItem(id: string, updates: Partial<DesktopItem>): void {
-    // Sanitize on the way in, not on the way out: the original applied `sanitizeDesktopItem` inside
-    // its list updater, which is why an over-long sticky note was clamped there and not here.
+    // 在入口处清洗，而非出口处：原实现把 `sanitizeDesktopItem` 放在列表更新函数里，
+    // 所以过长的便签在那里被截断，而不是在这里。
     const apply = (list: DesktopItem[]): DesktopItem[] =>
       updateItemInList(list, id, updates).map((item) => (item.id === id ? sanitizeItem(item) : item))
 
@@ -317,7 +317,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     commit({ pages, dock: layout.value.dock }, 'update', [id])
   }
 
-  /** Updates only a widget's config, merging with the existing values. */
+  /** 只更新组件配置，并与现有值合并。 */
   function updateWidgetConfig(id: string, config: Partial<WidgetConfig>): void {
     const item = findItem(layout.value, id)
     if (!item || item.type !== 'widget') return
@@ -327,18 +327,17 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   /**
-   * Reorders within or across containers.
+   * 在同一容器或跨容器重排。
    *
-   * Faithful port of the original algorithm; the Dock branch of `reorderLayout` is now unreachable
-   * because `absorbDockIntoPages` empties the dock on load, but the engine keeps it for the
-   * persisted shape.
+   * 忠实移植原算法；`reorderLayout` 的 Dock 分支现在不可达，
+   * 因为加载时 `absorbDockIntoPages` 已清空 Dock，但引擎仍保留该分支以兼容持久化格式。
    */
   function reorder(sourceId: string, targetId: string): void {
     const next = reorderLayout(layout.value, sourceId, targetId)
     if (next !== layout.value) commit(next, 'reorder', [sourceId, targetId])
   }
 
-  /** Moves an item into an existing folder. Widgets and folders are rejected, as in the original. */
+  /** 把项移入已有文件夹。与原实现一致，拒绝组件和文件夹。 */
   function moveToFolder(sourceId: string, folderId: string): boolean {
     if (sourceId === folderId) return false
 
@@ -348,16 +347,16 @@ export const useDesktopStore = defineStore('desktop', () => {
     const folder = findItem(layout.value, folderId)
     if (!folder || folder.type !== 'folder') return false
 
-    // Already a direct child: extracting it would leave the folder with ≤1 child, which collapses
-    // the folder, and re-adding to a folder that no longer exists would silently drop the item.
-    // This is a data-loss path the original had; it is a no-op here.
+    // 已是直接子项：抽出会使文件夹剩 ≤1 个子项而折叠，
+    // 再向已不存在的文件夹添加会静默丢项。
+    // 这是原实现的数据丢失路径，这里改为无操作。
     if (folder.children?.some((child) => child.id === sourceId)) return false
 
     const extracted = extractItem(layout.value, sourceId)
     if (!extracted.removed) return false
 
-    // The folder may itself have collapsed while extracting (if the source was its sibling's only
-    // company). Abort without committing, since nothing has been written yet.
+    // 抽出过程中源文件夹自身可能已折叠（若源项是其同级项的唯一陪伴）。
+    // 尚未写入任何内容，直接中止。
     if (!findItem(extracted.layout, folderId)) return false
 
     const withChild = addToFolder(extracted.layout, folderId, extracted.removed)
@@ -365,7 +364,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     return true
   }
 
-  /** Moves an item to a specific page, optionally at a specific index. */
+  /** 把项移到指定页面，可指定索引。 */
   function moveToPage(sourceId: string, pageIndex: number, insertIndex?: number): void {
     if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= DESKTOP_LIMITS.maxPages) return
     const extracted = extractItem(layout.value, sourceId)
@@ -385,7 +384,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     commit({ pages, dock }, 'reorder', [sourceId, targetId])
   }
 
-  /** Pulls an item out of a folder onto a page. */
+  /** 把项从文件夹抽出到页面。 */
   function moveOutOfFolder(sourceId: string, folderId: string, pageIndex?: number): void {
     const folder = findItem(layout.value, folderId)
     if (!folder?.children?.some((child) => child.id === sourceId)) return
@@ -401,10 +400,10 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   /**
-   * Merges two sibling items into a new folder placed where the target was.
+   * 把两个同级项合并到目标位置的新文件夹中。
    *
-   * The original named children `[target, source]`, i.e. the item that was hovered comes first.
-   * Preserved because it determines the icon shown on the folder cover.
+   * 原实现把子项命名为 `[target, source]`，即被悬停的项在前。
+   * 保留该顺序，因为它决定文件夹封面显示的图标。
    */
   function mergeToNewFolder(sourceId: string, targetId: string): boolean {
     if (sourceId === targetId) return false
@@ -446,7 +445,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   // -------------------------------------------------------------------------
-  // Navigation
+  // 导航
   // -------------------------------------------------------------------------
 
   function setCurrentPage(page: number): void {
@@ -454,7 +453,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     currentPage.value = clamped
   }
 
-  /** Replaces the whole layout, e.g. after importing a legacy file or pulling the cloud copy. */
+  /** 整体替换布局，如导入旧文件或拉取云端副本后。 */
   function replaceLayout(next: DesktopLayout, reason: MutationReason = 'reset'): void {
     saveSnapshot()
     currentPage.value = 0
@@ -469,30 +468,30 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   return {
-    // state
+    // 状态
     layout,
     hydrated,
     persistError,
     syncedRevision,
     pendingSync,
     currentPage,
-    // derived
+    // 派生
     visiblePages,
     totalPages,
     canRollback,
     flatItems,
-    // lifecycle
+    // 生命周期
     readStorage,
     restoreStorage,
     acknowledgeSync,
     flush,
     onMutation,
     onPersistFailure,
-    // snapshots
+    // 快照
     saveSnapshot,
     rollback,
     resetToDefault,
-    // crud
+    // 增删改查
     checkDuplicate,
     addItem,
     addWidget,
@@ -506,7 +505,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     moveOutOfFolder,
     mergeToNewFolder,
     replaceLayout,
-    // navigation
+    // 导航
     setCurrentPage,
   }
 })

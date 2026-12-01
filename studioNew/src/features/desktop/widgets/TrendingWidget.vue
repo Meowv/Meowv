@@ -6,10 +6,10 @@ import { getFaviconBaseUrl, loadTrending, useRemoteData, type TrendingKind, type
 import { useSiteIcon } from '@/features/providers/useSiteIcon'
 
 /**
- * Trending feeds: GitHub, Weibo and Bilibili.
+ * 热榜：GitHub、微博与哔哩哔哩。
  *
- * Header rhythm (`px-3 pt-2.5 pb-1.5`, 18px brand mark + 13px semibold label, 12px refresh glyph),
- * row density and per-feed meta line are transcribed from the reference widgets.
+ * 头部节奏（`px-3 pt-2.5 pb-1.5`、18px 品牌标记 + 13px 半粗标签、12px 刷新图标）、
+ * 行密度与各来源的元信息行转录自参考组件。
  */
 
 const props = defineProps<{
@@ -76,12 +76,12 @@ const githubUrl = computed(() => {
   return url.href
 })
 
-/** Native `<a href>` keeps middle-click, context-menu and modifier-click behaviour. */
+/** 使用原生 `<a href>` 以保留中键、右键菜单与修饰键点击行为。 */
 function rowHref(url?: string): string | undefined {
   return isAllowedLinkUrl(url) ? url : undefined
 }
 
-/** Reference formatters: 1.2k / 1.2万, never Intl's uppercase K. */
+/** 参照参考实现的格式：1.2k / 1.2万，不用 Intl 的大写 K。 */
 function formatStars(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n)
 }
@@ -121,7 +121,7 @@ const TAG_COLORS: Record<string, string> = {
   '热': '#FF8C00', '沸': '#FF4500', '爆': '#FF0000', '新': '#1890FF', '暖': '#FF69B4',
 }
 
-/** The favicon proxy prefix only exists after bootstrap; a widget test may mount before that. */
+/** favicon 代理前缀仅在 bootstrap 后存在；组件测试可能在此之前挂载。 */
 function faviconBase(): string {
   try {
     return getFaviconBaseUrl()
@@ -138,7 +138,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
 
 <template>
   <div class="flex h-full w-full select-none flex-col overflow-hidden">
-    <!-- Header: brand mark + label + (GitHub period badge) + refresh -->
+    <!-- 头部：品牌标记 + 标签 +（GitHub 周期标记）+ 刷新 -->
     <div
       class="flex shrink-0 items-center justify-between pt-2.5 pb-1.5"
       :class="isWeibo ? 'px-2' : 'px-3'"
@@ -192,7 +192,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
       </div>
     </div>
 
-    <!-- Content -->
+    <!-- 内容 -->
     <div class="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pb-2 no-scrollbar" :class="isWeibo ? 'px-0.5' : 'px-1.5'" @pointerdown.stop @click.stop>
       <div v-if="state.status === 'loading' && !items.length" class="flex h-full items-center justify-center">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" class="animate-spin opacity-30">
@@ -208,7 +208,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
       </div>
 
       <template v-else>
-        <!-- Weibo: rank + title + tag + heat -->
+        <!-- 微博：排名 + 标题 + 标签 + 热度 -->
         <template v-if="isWeibo">
           <a
             v-for="(item, index) in items"
@@ -242,7 +242,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           </a>
         </template>
 
-        <!-- Bilibili: cover + two-line title + creator / plays / duration -->
+        <!-- 哔哩哔哩：封面 + 两行标题 + 作者 / 播放 / 时长 -->
         <template v-else-if="isBilibili">
           <a
             v-for="(item, index) in items"
@@ -275,7 +275,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           </a>
         </template>
 
-        <!-- GitHub: repo + description + language / stars / today -->
+        <!-- GitHub：仓库 + 描述 + 语言 / 星标 / 今日 -->
         <template v-else>
           <a
             v-for="(item, index) in items"

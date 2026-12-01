@@ -5,10 +5,9 @@ import { useAuthStore } from '@/features/account/stores/auth'
 import { accountT as t } from '@/features/account/i18n'
 
 /**
- * `/verify-email?token=…` — the link the account service puts in verification email.
+ * `/verify-email?token=…`：账号服务发出的验证邮件链接。
  *
- * Three states only: verifying, success, failure. No button that does nothing, no spinner left
- * running after the request settles.
+ * 只有三种状态：验证中、成功、失败。不放无作用的按钮，请求结束后不留旋转动画。
  */
 
 const route = useRoute()

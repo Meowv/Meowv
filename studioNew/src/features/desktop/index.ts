@@ -11,9 +11,8 @@ const routes: RouteRecordRaw[] = [
 ]
 
 /**
- * Desktop feature app. Registration is the only integration point; the shell, router and bootstrap
- * hold no `isDesktopPage` branch. No network call is made in `setup` — remote widgets are gated and
- * fetched lazily by their own components through `@/features/providers`.
+ * 桌面功能应用。注册是唯一接入点；外壳、路由和 bootstrap 中没有 `isDesktopPage` 分支。
+ * `setup` 中不发网络请求；远程组件由各自组件通过 `@/features/providers` 按开关延迟获取。
  */
 export const desktopFeature: FeatureApp = {
   id: 'desktop',
@@ -22,8 +21,8 @@ export const desktopFeature: FeatureApp = {
   routes,
 }
 
-// Shared locally-owned stores. `@/features/settings` and `@/features/explore` consume these so the
-// desktop, the settings window and the explore window all read the same scoped layout/preferences.
+// 本地共享的 store。`@/features/settings` 与 `@/features/explore` 也使用它们，
+// 使桌面、设置窗口与探索窗口读取同一份按作用域隔离的布局/偏好。
 export { useDesktopStore } from './stores/desktop'
 export { useSettingsStore } from './stores/settings'
 export { BUILTIN_WALLPAPERS } from './data/defaultLayout'

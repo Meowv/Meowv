@@ -21,27 +21,27 @@ function prefersReducedMotion(): boolean {
 export type KeyboardDirection = 'up' | 'down' | 'left' | 'right'
 
 /**
- * One animation timeline for the whole gesture. The values are shared by WAAPI keyframes and the
- * CSS placeholder settle (desktop.css), so both layers finish together.
+ * 整个手势共用一条动画时间线。参数由 WAAPI 关键帧与 CSS 占位符落位（desktop.css）共享，
+ * 保证两层同时结束。
  */
 const DROP_SETTLE_MS = 250
 const DROP_SETTLE_EASING = 'cubic-bezier(0.18, 0.67, 0.6, 1.22)'
 const PREVIEW_ENTER_MS = 160
 const PREVIEW_ENTER_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 
-/** Pickup: grow from slightly small to a gentle lift, never a pop. */
+/** 拿起动画：从略小放大到轻微抬起，不做突兀弹跳。 */
 const PREVIEW_ENTER_SCALE = 0.94
 const PREVIEW_LIFT_SCALE_ICON = 1.1
 const PREVIEW_LIFT_SCALE_WIDGET = 1.02
 const PREVIEW_SETTLE_SCALE = 0.98
-/** Resting opacity/scale of the overlay; kept here so CSS and WAAPI share one source of truth. */
+/** 浮层静止时的透明度/缩放；集中定义以便 CSS 与 WAAPI 共用同一来源。 */
 const PREVIEW_REST_OPACITY = 0.9
 
-/** Reference throttling for multi-cell widgets: 150ms minimum between reorders + cycle guard. */
+/** 多格组件的参考节流：重排间隔至少 150ms，并带循环保护。 */
 const WIDGET_REORDER_INTERVAL_MS = 150
 const WIDGET_REORDER_HISTORY = 4
 
-/** Half-pixel snapping keeps the preview sharp without whole-pixel jitter on fast moves. */
+/** 半像素对齐让预览保持清晰，同时避免快速移动时出现整像素抖动。 */
 function snap(value: number): number {
   return Math.round(value * 2) / 2
 }
@@ -58,7 +58,7 @@ interface UseDesktopDragOptions {
   onCommit: (subject: DragSubject, target: CommitTarget) => void
   onPreview: (subject: DragSubject, targetId: string | null) => void
   onFinish: () => void
-  /** Used only by keyboard navigation to reach the previous/next page. */
+  /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
   totalPages?: () => number
 }
@@ -80,7 +80,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let grabOffset = { x: 0, y: 0 }
   let latestPreviewPoint = { x: 0, y: 0 }
   let previewElement: HTMLElement | null = null
-  /** Guards against replaying pickup when the same overlay element is reused for a new item. */
+  /** 同一浮层元素被新项复用时，防止重复播放拿起动画。 */
   let animatedPreviewId: string | null = null
   let dropAnimation: Animation | null = null
   let dropInnerAnimation: Animation | null = null
@@ -89,12 +89,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let settlementTimer: ReturnType<typeof setTimeout> | undefined
   let settlementId: string | null = null
   let immediateTargetId: string | null = null
-  /** Collision work is rAF-throttled: high-frequency mice emit pointermove faster than frames. */
+  /** 碰撞计算按 rAF 节流：高频鼠标的 pointermove 比帧率更快。 */
   let targetFrame: number | null = null
   let pendingPointer: { x: number; y: number } | null = null
   let lastWidgetReorderAt = 0
   const recentWidgetReorders: string[] = []
-  /** Candidate rects are frozen per drop zone for the whole gesture (layout only changes via FLIP). */
+  /** 候选矩形按放置区在整个手势中冻结（布局只通过 FLIP 变化）。 */
   let areaTargets: Array<{ id: string; rect: Rect }> | null = null
   let commitTargetOverride: string | null | undefined
   let commitMergeOverride: string | null = null
@@ -115,9 +115,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     onStart: (subject) => {
       captureLayout(subject.id)
       draggingId.value = subject.id
-      // Vue keeps the old overlay mounted when the next gesture starts in the same tick, so the
-      // ref callback does not run again. Replay pickup here as well; the id guard prevents a
-      // double animation when the element is mounted fresh.
+      // 同一 tick 内开始新手势时 Vue 仍保留旧浮层，ref 回调不会再次执行。
+      // 这里也重放拿起逻辑；id 守卫可避免元素全新挂载时动画执行两次。
       playPreviewEnter()
     },
     onTargetChange: (id) => { targetId.value = id },
@@ -148,9 +147,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }))
 
   /**
-   * One geometry pass feeds both consumers. `getBoundingClientRect` forces a synchronous layout,
-   * so doing it twice per gesture (once for the frozen drop slots, once for the FLIP first state)
-   * was a measurable cost on low-end devices.
+   * 一次几何测量同时供两个消费者使用。`getBoundingClientRect` 会触发同步布局，
+   * 每个手势测两次（冻结放置槽一次、FLIP 初始状态一次）在低端设备上有明显开销。
    */
   function measureItems(): Array<[string, Rect]> {
     const entries: Array<[string, Rect]> = []
@@ -160,7 +158,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     return entries
   }
 
-  /** Freeze slot identities for the gesture; FLIP moves the visuals, not the drop semantics. */
+  /** 手势期间冻结槽位身份；FLIP 只移动视觉，不改变放置语义。 */
   function captureLayout(excludeId: string): void {
     const entries = measureItems()
     originalRects.clear()
@@ -191,7 +189,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     previewElement.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0)`
   }
 
-  /** The lift layer is the first child of the overlay; all scale/opacity lives on it. */
+  /** 抬起层是浮层的第一个子元素，所有缩放/透明度都作用在它上面。 */
   function previewInner(): HTMLElement | null {
     const inner = previewElement?.firstElementChild
     return inner instanceof HTMLElement ? inner : null
@@ -201,7 +199,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     return draggingItem.value?.type === 'widget' ? PREVIEW_LIFT_SCALE_WIDGET : PREVIEW_LIFT_SCALE_ICON
   }
 
-  /** Cancel animations without running any lifecycle callback (no finish/cancel listeners exist). */
+  /** 取消动画且不触发任何生命周期回调（未注册 finish/cancel 监听器）。 */
   function stopEnterAnimations(): void {
     enterAnimation?.cancel()
     enterAnimation = null
@@ -217,13 +215,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   /**
-   * The preview renders only after activation. Position updates stay imperative after this first
-   * paint: making every pointermove reactive re-renders the whole desktop and the overlay lags.
+   * 预览仅在激活后渲染。首次绘制之后位置更新保持命令式：
+   * 让每次 pointermove 都响应式更新会重渲染整个桌面，浮层因此滞后。
    *
-   * Scale, opacity and shadow are driven by ONE WAAPI timeline. The template never toggles a
-   * `scale-*` class (Tailwind v4 writes the standalone `scale` property, which `transition-transform`
-   * does not animate) and never registers a finish/cancel listener, so picking up a new item while
-   * the previous one settles cannot cancel it into an unmount.
+   * 缩放、透明度与阴影由**一条** WAAPI 时间线驱动。模板不切换 `scale-*` 类
+   * （Tailwind v4 写的是独立的 `scale` 属性，`transition-transform` 不会过渡），
+   * 也不注册 finish/cancel 监听器，因此上一项落位期间拿起新项不会把它取消到卸载。
    */
   function playPreviewEnter(): void {
     const element = previewElement
@@ -238,8 +235,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const inner = previewInner()
     const lift = liftScale()
     if (inner) {
-      // Inline resting state = the last keyframe of pickup and the first keyframe of settle.
-      // With no `fill: forwards` on pickup, the animation resolves back to exactly these values.
+      // 内联静止状态 = 拿起动画的最后一帧，也是落位动画的第一帧。
+      // 拿起动画没有 `fill: forwards`，结束后会精确回到这些值。
       inner.style.scale = String(lift)
       inner.style.opacity = String(PREVIEW_REST_OPACITY)
     }
@@ -287,8 +284,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   /**
-   * Collision resolution runs at most once per frame. The pointer stream can be 2-4× the frame
-   * rate on gaming mice, and every sample used to trigger elementFromPoint + a full rect scan.
+   * 碰撞解析每帧最多一次。游戏鼠标的指针事件可达帧率 2~4 倍，
+   * 过去每个样本都会触发 elementFromPoint 和完整矩形扫描。
    */
   function scheduleTargetUpdate(x: number, y: number): void {
     pendingPointer = { x, y }
@@ -305,9 +302,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const subject = engine.activeSubject
     const root = options.root.value
     if (!subject || !root) return
-    // Pixel tracking happens in the SAME frame as collision. Deferring it to a second rAF made the
-    // ghost permanently one frame behind the pointer; hit-testing first also avoids a forced style
-    // flush caused by writing the transform before `elementFromPoint`.
+    // 像素跟踪与碰撞在**同一帧**完成。推迟到第二个 rAF 会让残影永远比指针晚一帧；
+    // 先做命中检测也避免在 `elementFromPoint` 之前写 transform 引发强制样式刷新。
     const hit = document.elementFromPoint(clientX, clientY)
     latestPreviewPoint = { x: clientX - grabOffset.x, y: clientY - grabOffset.y }
     applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
@@ -360,9 +356,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       now: performance.now(),
     })[0]
     const incomingId = top?.id ?? fallback
-    // Multi-cell widgets reshuffle the grid dramatically. Without the reference's extra throttle
-    // and cycle guard, a new collision target appears immediately after every reorder and the
-    // icons ping-pong (A→B→C→A), which reads as stutter.
+    // 多格组件会大幅改变网格。没有参考实现的额外节流与循环保护时，
+    // 每次重排后立刻出现新碰撞目标，图标来回跳动（A→B→C→A），看起来像卡顿。
     if (subject.type === 'widget' && top && top.id !== engine.target) {
       const now = performance.now()
       const reorderKey = `${subject.id}->${top.id}`
@@ -390,7 +385,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
     if (event.button !== 0 || !event.isPrimary || pointerId !== null) return
     finishSettlement()
-    // A fresh pointer-down must measure layout, not the tail of a previous FLIP animation.
+    // 新的按下事件必须测量真实布局，而不是上一次 FLIP 动画的尾帧。
     flip.cancelRunning()
     pointerId = event.pointerId
     suppressClick = false
@@ -438,9 +433,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   /**
-   * Pointermove preventDefault cannot stop native touch scrolling once the browser owns the
-   * gesture. The reference TouchSensor listens to touchmove; do the same, and only after the
-   * 500ms long-press has activated, so a quick swipe still pans pages.
+   * 浏览器接管手势后，pointermove 的 preventDefault 无法阻止原生触摸滚动。
+   * 参考实现的 TouchSensor 监听 touchmove；这里同样处理，但只在 500ms 长按激活之后，
+   * 这样快速滑动仍然用于翻页。
    */
   function handleTouchMove(event: TouchEvent): void {
     if (pointerId !== null && engine.isDragging) event.preventDefault()
@@ -464,7 +459,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       targetFrame = null
       pendingPointer = null
     }
-    // The final sample resolves synchronously so the commit and the flight home use the same point.
+    // 最后一个采样点同步解析，保证提交与回飞使用同一坐标。
     if (engine.isDragging) performTargetUpdate(event.clientX, event.clientY)
     const subject = engine.activeSubject
     const dropTargetId = immediateTargetId
@@ -487,7 +482,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     suppressClick ||= wasDragging
     const subject = engine.activeSubject
     settlementId = subject?.id ?? null
-    // Fly back to the origin slot; an aborted drag must not make the ghost vanish mid-screen.
+    // 回飞到来源槽位；取消的拖拽不能让残影在屏幕中间突然消失。
     const rect = subject ? settleRectFor(subject.id, null) : null
     engine.cancel(reason)
     if (wasDragging) beginSettlement(rect)
@@ -528,12 +523,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   /**
-   * Release or cancellation: fly the ghost to its destination slot while it fades and settles.
-   * Both the position (outer element) and the lift (inner element) are animated with the SAME
-   * duration and easing, so scale, opacity and translation stop together — no late snap.
+   * 释放或取消：残影飞向目标槽位并淡出落位。
+   * 位置（外层元素）与抬起效果（内层元素）使用**相同**时长与缓动，
+   * 缩放、透明度和位移同时结束，不会在最后出现突跳。
    *
-   * Lifecycle is driven by a timer, never by `animation.finish`/`cancel` events. A new pickup can
-   * cancel an in-flight settle at any point without recursively unmounting the fresh overlay.
+   * 生命周期由计时器驱动，绝不依赖 `animation.finish`/`cancel` 事件。
+   * 新手势可在任意时刻取消进行中的落位，不会递归卸载新浮层。
    */
   function beginSettlement(rect: DOMRect | null): void {
     if (settlementId === null) return
@@ -549,8 +544,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
     const element = previewElement
     if (!element || prefersReducedMotion()) {
-      // Reduced motion and a missing overlay must end instantly: no animation and no artificial
-      // delay, otherwise the ghost sits frozen on screen for a beat.
+      // 减少动态效果或浮层缺失时必须立即结束：不播放动画，也不做人为延迟，
+      // 否则残影会在屏幕上冻结一拍。
       finishSettlement()
       return
     }
@@ -573,8 +568,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       return
     }
 
-    // `fill: forwards` keeps the final frame until finishSettlement cancels it, so the ghost never
-    // jumps back to the pointer position in the frame before Vue removes it.
+    // `fill: forwards` 让最后一帧保持到 finishSettlement 取消它，
+    // 避免 Vue 移除前的那一帧残影跳回指针位置。
     dropAnimation = element.animate(
       [
         { transform: from, opacity: 1 },
@@ -601,7 +596,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
     stopDropAnimations()
     stopEnterAnimations()
-    // Clean the DOM while the element is still bound, before `draggingId` nullifies the `v-if`.
+    // 在元素仍绑定时清理 DOM，之后再让 `draggingId` 置空以触发 `v-if`。
     if (previewElement) {
       previewElement.style.removeProperty('transition')
       previewElement.style.removeProperty('transform')
@@ -620,7 +615,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   // ---------------------------------------------------------------------------
-  // Keyboard drag: Space picks up, arrows move the target, Enter drops, Esc cancels.
+  // 键盘拖拽：空格拿起，方向键移动目标，Enter 放下，Esc 取消。
   // ---------------------------------------------------------------------------
 
   function startKeyboardDrag(item: DesktopItem, container: DragSubject['container']): void {
@@ -658,8 +653,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     })
     if (result.best) return result.best.id
 
-    // No neighbour in this area: the keyboard equivalent of hovering a page edge or the
-    // folder's backdrop, so the same commit targets as the pointer path are used.
+    // 当前区域内没有邻居：等价于指针悬停页面边缘或文件夹背景，
+    // 因此复用与指针路径相同的提交目标。
     const subject = engine.activeSubject
     if (subject?.container === 'folder') return FOLDER_DROP_OUT_ID
     const pageArea = current.closest<HTMLElement>('[data-page-drop]')
@@ -687,7 +682,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     keyboardDrag.value = false
     const target = targetId.value
     commitTargetOverride = target
-    // Enter on a folder drops into it; Shift+Enter keeps the folder's sort slot.
+    // 在文件夹上按 Enter 放入其中；Shift+Enter 保留文件夹的排序槽位。
     commitMergeOverride = intoFolder && target && options.lookupType(target) === 'folder' ? target : null
     try {
       engine.end()

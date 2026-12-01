@@ -77,7 +77,7 @@ watch(
       if (signal.aborted || !saved) return;
       folder.value = saved;
       folderName.value = saved.name;
-      // Permission prompts must follow an explicit click after a browser restart.
+      // 浏览器重启后，权限请求必须跟随一次显式点击。
       if ((await saved.queryPermission({ mode: 'read' })) === 'granted') await scan(saved, signal);
       else if (!signal.aborted) needsPermission.value = true;
     } catch {

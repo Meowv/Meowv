@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import SettingsWindow from './SettingsWindow.vue'
 import { useSettingsStore } from '@/features/desktop/stores/settings'
 
-/** Full-page host for the settings window when opened through the `/settings` route. */
+/** 通过 `/settings` 路由打开设置窗口时的整页宿主。 */
 const router = useRouter()
 const { t } = useSettingsStore()
 </script>

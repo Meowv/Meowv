@@ -2,24 +2,23 @@ import type { DesktopItem } from '@/types/desktop'
 import { WIDGET_SIZE_MAP } from '@/types/desktop'
 
 /**
- * Grid metrics — transcribed from the original `getDesktopGridMetrics()` in `Desktop.tsx` (see
- * `docs/baseline/tokens.md` §2).
+ * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见
+ * `docs/baseline/tokens.md` §2）。
  *
- * These are pure functions of viewport size so they can be unit-tested and so the same numbers
- * drive both CSS custom properties and the layout calculations. The original duplicated them
- * between `index.css` media queries and a JS helper, which is exactly how drift starts.
+ * 都是视口尺寸的纯函数，便于单测，并让 CSS 自定义属性与布局计算使用同一组数值。
+ * 原实现把数值同时写在 `index.css` 媒体查询和 JS 辅助函数中，这正是漂移的起点。
  */
 
 interface GridMetrics {
-  /** Edge length of one square grid cell, in CSS pixels. */
+  /** 方形网格单元的边长（CSS 像素）。 */
   cellSize: number
-  /** Gap between cells, in CSS pixels. */
+  /** 单元间距（CSS 像素）。 */
   gap: number
 }
 
 /**
- * Cell size and gap for a viewport. Copied branch-for-branch from the original, including the
- * `isCompactDesktop` short viewport rule (height ≤ 820 shrinks cells even on a wide screen).
+ * 给定视口的单元尺寸与间距。逐分支照搬原实现，包括
+ * `isCompactDesktop` 的矮视口规则（高度 ≤ 820 时宽屏也缩小单元）。
  */
 export function getDesktopGridMetrics(width: number, height: number): GridMetrics {
   const isCompactDesktop = width >= 768 && (width < 1280 || height <= 820)
@@ -31,7 +30,7 @@ export function getDesktopGridMetrics(width: number, height: number): GridMetric
   return { cellSize: 80, gap: width >= 1280 ? 44 : width >= 1024 ? 40 : 36 }
 }
 
-/** Breakpoint table from `index.css` (`docs/baseline/tokens.md` §2). */
+/** 来自 `index.css` 的断点表（`docs/baseline/tokens.md` §2）。 */
 const COLUMN_BREAKPOINTS: ReadonlyArray<{ minWidth: number; columns: number }> = [
   { minWidth: 1536, columns: 12 },
   { minWidth: 1280, columns: 10 },
@@ -40,7 +39,7 @@ const COLUMN_BREAKPOINTS: ReadonlyArray<{ minWidth: number; columns: number }> =
   { minWidth: 0, columns: 4 },
 ]
 
-/** Number of grid columns at a viewport width. Mirrors the CSS media queries exactly. */
+/** 给定视口宽度的网格列数；与 CSS 媒体查询完全一致。 */
 export function getGridColumns(width: number): number {
   for (const breakpoint of COLUMN_BREAKPOINTS) {
     if (width >= breakpoint.minWidth) return breakpoint.columns
@@ -48,18 +47,17 @@ export function getGridColumns(width: number): number {
   return 4
 }
 
-/** Grid span of an item. Widgets use their size preset; everything else is one cell. */
+/** 项的网格跨度；组件用尺寸预设，其他项一律一格。 */
 export function getItemSpan(item: Pick<DesktopItem, 'type' | 'widgetSize'>): { cols: number; rows: number } {
   if (item.type !== 'widget') return { cols: 1, rows: 1 }
   return WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
 }
 
 /**
- * Cell-space consumed by a page, laid out in row-major order.
+ * 按行优先顺序计算一页占用的格空间。
  *
- * Used to tell whether a page overflows and how many rows it occupies. It is not a substitute for
- * CSS grid auto-placement — the browser still positions the items — but it lets the app reason
- * about capacity without measuring the DOM on every pointer move.
+ * 用于判断页面是否溢出及占用多少行。它不替代 CSS Grid 自动布局——浏览器仍负责定位——
+ * 但让应用无需在每次指针移动时测量 DOM 就能判断容量。
  */
 export function measurePage(items: Array<Pick<DesktopItem, 'type' | 'widgetSize'>>, columns: number): { rows: number; cells: number } {
   if (columns <= 0) return { rows: 0, cells: 0 }
@@ -72,7 +70,7 @@ export function measurePage(items: Array<Pick<DesktopItem, 'type' | 'widgetSize'
     const span = getItemSpan(item)
     const cols = Math.min(span.cols, columns)
 
-    // Wrap to the next row when the span does not fit in the remaining columns.
+    // 剩余列不足以容纳跨度时换到下一行。
     if (col + cols > columns) {
       row += 1
       col = 0
@@ -91,10 +89,9 @@ export function measurePage(items: Array<Pick<DesktopItem, 'type' | 'widgetSize'
 }
 
 /**
- * Pages actually rendered: the stored pages plus a virtual trailing empty page when the last one
- * has content. This is the original's iOS-style behaviour that always leaves somewhere to drop an
- * item, and it must not be persisted (a stored empty page would show as a duplicate blank page
- * after a reload).
+ * 实际渲染的页面：存储的页面，加上末页有内容时虚拟出来的空白尾页。
+ * 这是原实现类似 iOS 的行为，始终留有可放置的位置；该虚拟页不得持久化
+ * （存储空页会在刷新后显示为重复的空白页）。
  */
 export function withVirtualTrailingPage(pages: DesktopItem[][]): DesktopItem[][] {
   const last = pages[pages.length - 1]

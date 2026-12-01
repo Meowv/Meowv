@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { evaluate, formatNumber } from '../utils/calc'
 
 /**
- * Calculator parser tests.
+ * 计算器解析器测试。
  *
- * The calculator is the one widget that could become a security problem: the original avoided `eval`
- * on purpose. These cases pin both the arithmetic and the rejection behaviour, so nobody "simplifies"
- * it back to `eval` later without failing a test.
+ * 计算器是唯一可能带来安全问题的组件：原实现刻意避开 `eval`。
+ * 这些用例同时固定运算行为与拒绝行为，防止以后有人“简化”回 `eval` 而测试不失败。
  */
 
 function value(expression: string): number {

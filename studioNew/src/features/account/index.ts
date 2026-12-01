@@ -3,9 +3,9 @@ import { useAuthStore } from './stores/auth'
 import { authWindowRect, profileWindowRect } from '@/shared/windows/geometry'
 
 /**
- * Account feature: password auth, email verification, profile and sessions.
+ * 账号功能：密码登录、邮箱验证、个人资料与会话。
  *
- * Sign-in and profile are opened as windows.
+ * 登录与个人资料以窗口形式打开。
  */
 export const accountFeature: FeatureApp = {
   id: 'account',
@@ -25,8 +25,8 @@ export const accountFeature: FeatureApp = {
       props: (t) => ({ t }),
     },
   ],
-  // Credentials are bound and hydrated by bootstrap in the anonymous namespace before the first
-  // paint; this feature only owns the store and the routes.
+  // 凭据由 bootstrap 在首次绘制前绑定到匿名命名空间并完成恢复；
+  // 本功能只负责 store 与路由。
   routes: [
     {
       path: '/verify-email',

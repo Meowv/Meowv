@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { faviconKey, invalidateFavicon, resolveFaviconUrl } from './faviconCache';
 import { resolveIcon, type IconSource } from './icons';
 
-/** Owns icon loading, online recovery and blob URL cleanup for one rendered item. */
+/** 负责单个已渲染项的图标加载、在线恢复与 blob URL 释放。 */
 export function useSiteIcon(item: () => IconSource, faviconBaseUrl: () => string) {
   const icon = computed(() => resolveIcon(item(), faviconBaseUrl()));
   const imageSrc = ref<string>();
@@ -42,7 +42,7 @@ export function useSiteIcon(item: () => IconSource, faviconBaseUrl: () => string
         }
         setImage(resolved, true);
       } catch {
-        // The deterministic letter tile stays visible until a later refresh.
+        // 确定的字母磁贴会一直保留到后续刷新。
       }
     },
     { immediate: true },

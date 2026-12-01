@@ -1,30 +1,30 @@
 import { ApiError, apiErrorMessage, type ApiErrorBody } from './errors'
 
-/** Studio API prefix. Kept here so call sites never hardcode backend paths. */
+/** Studio API 前缀集中在此，避免调用点硬编码后端路径。 */
 const STUDIO_API_PATH = '/api/studio'
 
 interface ApiClientOptions {
-  /** Absolute or same-origin base, e.g. `https://host/api/studio` or `/api/studio`. */
+  /** 绝对地址或同源地址，如 `https://host/api/studio` 或 `/api/studio`。 */
   baseUrl: string
-  /** Returns the current bearer token, or `null` when signed out. */
+  /** 返回当前 Bearer token；未登录时返回 `null`。 */
   getToken?: () => string | null
-  /** Invoked when the current bearer session is rejected. */
+  /** 当前 Bearer 会话被拒绝时调用。 */
   onUnauthorized?: () => void
-  /** Per-request timeout in milliseconds. */
+  /** 单请求超时时间（毫秒）。 */
   timeoutMs?: number
-  /** Injectable for tests; defaults to global `fetch`. */
+  /** 可注入以供测试；默认使用全局 `fetch`。 */
   fetchImpl?: typeof fetch
 }
 
 interface RequestOptions {
-  /** Extra headers merged over the defaults. */
+  /** 覆盖默认请求头。 */
   headers?: Record<string, string>
-  /** Skip the Authorization header even when a token exists (login, register, health). */
+  /** 即使有 token 也不发送 Authorization（登录、注册、健康检查）。 */
   anonymous?: boolean
   signal?: AbortSignal
   /**
-   * Replace the client base for this request. The health probe lives at `/api/health`, outside
-   * the Studio prefix, so it calls with a base derived from {@link originOfBase}.
+   * 仅本次请求替换 base。健康检查在 `/api/health`，位于 Studio 前缀之外，
+   * 因此使用由 {@link originOfBase} 推导出的 base。
    */
   baseOverride?: string
 }
@@ -38,8 +38,8 @@ interface ApiResponse<T> {
 const DEFAULT_TIMEOUT_MS = 15_000
 
 /**
- * Process-wide client used by stores, which cannot use `inject`.
- * Set once in `bootstrap()`; tests may install a fake.
+ * store 无法使用 `inject`，故使用进程级共享客户端。
+ * 在 `bootstrap()` 中设置一次；测试可安装替身。
  */
 let defaultClient: ApiClient | null = null
 
@@ -55,11 +55,11 @@ export function getApiClient(): ApiClient {
 }
 
 /**
- * Resolves the Studio API base for a pure-Web runtime.
+ * 解析纯 Web 运行环境下的 Studio API base。
  *
- * - explicit config wins (a trailing `/api/studio` is not duplicated);
- * - otherwise same-origin: `${origin}/api/studio`.
- * There is no extension branch: a Web page always has an origin (or a relative path in tests).
+ * - 显式配置优先（结尾的 `/api/studio` 不会重复拼接）；
+ * - 否则使用同源地址 `${origin}/api/studio`。
+ * 无扩展分支：Web 页面总有 origin（测试中可为相对路径）。
  */
 export function resolveApiBaseUrl(configured?: string, location?: { origin: string }): string {
   const explicit = (configured ?? '').trim()
@@ -71,7 +71,7 @@ export function resolveApiBaseUrl(configured?: string, location?: { origin: stri
   return stripTrailingSlash(`${location?.origin ?? ''}${STUDIO_API_PATH}`)
 }
 
-/** Strips the Studio suffix so `/api/health` can be requested at the same origin/host. */
+/** 去掉 Studio 后缀，以便在同源/同主机请求 `/api/health`。 */
 function originOfBase(base: string): string {
   return stripTrailingSlash(base).replace(/\/api\/studio\/?$/, '')
 }
@@ -97,7 +97,7 @@ export class ApiClient {
     return this.baseUrl
   }
 
-  /** Escape hatch for bodies on non-POST methods (DELETE with a confirmation payload). */
+  /** 非 POST 方法携带请求体的口子（带确认信息的 DELETE）。 */
   send<T>(
     method: string,
     path: string,
@@ -159,7 +159,7 @@ export class ApiClient {
     const token = options.anonymous ? null : this.options.getToken?.() ?? null
     if (token) headers.Authorization = `Bearer ${token}`
 
-    // Compose the caller's signal with the timeout signal so either can abort the request.
+    // 合并调用方的 signal 与超时 signal，任一触发即可中止请求。
     const timeoutController = new AbortController()
     const timer = setTimeout(() => timeoutController.abort(), this.timeoutMs)
     const composite = options.signal
@@ -212,7 +212,7 @@ export class ApiClient {
       }
 
       if (!parsed.ok) {
-        // A 2xx with a non-JSON body usually means an HTML fallback answered instead of the API.
+        // 2xx 但响应体非 JSON，通常是 HTML 回退页而非 API 响应。
         throw new ApiError(
           `Expected JSON but received: ${text.slice(0, 200)}`,
           response.status,
@@ -246,7 +246,7 @@ function parseJson(text: string): ParsedJson {
   }
 }
 
-/** Accepts both `{ error, ... }` (Studio) and `{ message, ... }` (chat) error bodies. */
+/** 同时接受 `{ error, ... }`（Studio）与 `{ message, ... }`（chat）错误体。 */
 function asErrorEnvelope(parsed: ParsedJson): ApiErrorBody | null {
   if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return null
   const body = parsed.value as ApiErrorBody
@@ -254,7 +254,7 @@ function asErrorEnvelope(parsed: ParsedJson): ApiErrorBody | null {
   return body
 }
 
-/** Minimal `AbortSignal.any` polyfill with deterministic listener cleanup. */
+/** 最小化 `AbortSignal.any` 兼容实现，并确保监听器被清理。 */
 function composeSignals(signals: AbortSignal[]): { signal: AbortSignal; dispose: () => void } {
   if (typeof AbortSignal.any === 'function')
     return { signal: AbortSignal.any(signals), dispose: () => {} }

@@ -27,7 +27,7 @@ function encode(
   });
 }
 
-/** Mirrors the image dimensions and compression target used by the reference implementation. */
+/** 沿用参考实现的图片尺寸与压缩目标。 */
 export async function prepareLocalWallpaper(file: File, signal: AbortSignal): Promise<Blob | null> {
   const source = URL.createObjectURL(file);
   try {
@@ -68,7 +68,7 @@ export async function prepareLocalWallpaper(file: File, signal: AbortSignal): Pr
     }
     signal.throwIfAborted();
     if (compressed) return compressed;
-    // Some browsers can decode an image but cannot encode WebP. Keep the validated original.
+    // 有些浏览器能解码图片却无法编码 WebP；保留已校验的原图。
     return original;
   } finally {
     URL.revokeObjectURL(source);

@@ -1,4 +1,4 @@
-/** Runs one IndexedDB operation with a bounded wait and closes the connection afterwards. */
+/** 执行一次 IndexedDB 操作，带超时等待，结束后关闭连接。 */
 export async function withIndexedDbStore<T>(
   databaseName: string,
   storeName: string,
@@ -22,7 +22,7 @@ export async function withIndexedDbStore<T>(
       try {
         transaction?.abort();
       } catch {
-        /* The transaction may already have completed. */
+        /* 事务可能已经完成。 */
       }
     }, 1500);
     let request: IDBOpenDBRequest;

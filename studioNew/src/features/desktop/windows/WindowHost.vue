@@ -12,14 +12,13 @@ import type { DesktopItem, WidgetConfig, WidgetSize } from '@/types/desktop'
 import { desktopItemTitle } from '../utils/itemTitle'
 
 /**
- * Window host.
+ * 窗口宿主。
  *
- * Feature windows supply their own content and initial size. Frames, z-order and geometry come
- * from the windows store; each window's body is a plain component, so a dialog can be rendered in a
- * test without the host.
+ * 功能窗口自己提供内容与初始尺寸；外框、层级与几何由 windows store 负责。
+ * 每个窗口主体都是普通组件，因此测试中可以脱离宿主渲染对话框。
  *
- * Keyboard: `Escape` closes the topmost window — the same behaviour the original gave its floating
- * dialogs, and the only way to dismiss one without a pointer.
+ * 键盘：`Escape` 关闭最上层窗口，与原实现浮动对话框一致，
+ * 也是无指针时唯一的关闭方式。
  */
 
 const windows = useWindowsStore()
@@ -44,7 +43,7 @@ function frameFor(id: string): HTMLElement | null | undefined {
   return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
 }
 
-/** Sticky-note detail windows paint their own coloured header, as in the reference modal. */
+/** 便签详情窗口自绘彩色标题栏，与参考弹窗一致。 */
 function noteColorFor(id: string): string | undefined {
   if (id !== 'widget-detail' || detailItem.value?.widgetType !== 'stickyNote') return undefined
   const config = detailItem.value.widgetConfig

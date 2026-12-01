@@ -2,8 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
 
 /**
- * Shared macOS-style modal used by desktop-owned dialogs that are not feature windows.
- * Its visual constants mirror the reference desktop dialogs.
+ * 共享的 macOS 风格模态框，供不属于功能窗口的桌面对话框使用。
+ * 视觉常量与参考桌面对话框一致。
  */
 const props = withDefaults(
   defineProps<{
@@ -13,7 +13,7 @@ const props = withDefaults(
     maxHeight?: string
     zIndex?: number
     fullscreenOnMobile?: boolean
-    /** Unsaved form content: Esc, backdrop and chrome close are ignored until explicitly cancelled. */
+    /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
   }>(),
   {

@@ -11,14 +11,13 @@ import WeatherWidget from '../widgets/WeatherWidget.vue'
 import TrendingWidget from '../widgets/TrendingWidget.vue'
 
 /**
- * Widget renderer.
+ * 组件渲染器。
  *
- * Pure dispatch: the container (`DesktopWidgetTile`) owns the frame, span and drag behaviour, and this
- * component decides which body to draw. Keeping dispatch separate from the frame is what lets a widget
- * be unit-tested without a desktop around it.
+ * 纯分发：容器（`DesktopWidgetTile`）负责外框、跨度与拖拽行为，本组件决定绘制哪个主体。
+ * 分发与外框分离，使组件可以脱离桌面单独单测。
  *
- * There is no `default` fallback that renders an empty box: an unknown type is a registry bug and is
- * surfaced as such, because a silent empty tile looks like a styling problem instead.
+ * 没有渲染空框的 `default` 兜底：未知类型是注册表 bug，应当显式暴露，
+ * 否则静默的空磁贴看起来像样式问题。
  */
 
 const props = defineProps<{
@@ -100,7 +99,7 @@ function asType(value: WidgetType | undefined): WidgetType {
       />
     </template>
 
-    <!-- Registry bug, not a styling issue: say so loudly. -->
+    <!-- 注册表 bug，不是样式问题：明确提示。 -->
     <div v-else class="flex h-full w-full items-center justify-center px-3 text-center">
       <span class="text-[10px] leading-snug text-red-300/80">
         {{ t('widget.unknownType') }}: {{ asType(item.widgetType) }}

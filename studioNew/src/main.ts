@@ -7,9 +7,8 @@ import { BOOT_RESULT_KEY } from '@/app/keys'
 import '@/shared/styles/index.css'
 
 /**
- * Startup order is the contract: Pinia is active before bootstrap hydrates anything, bootstrap
- * completes before the first paint, and the router is attached last so a redirect cannot race
- * container setup.
+ * 启动顺序即契约：Pinia 先激活，bootstrap 完成水合后才首次绘制，
+ * 最后挂载路由，避免重定向与容器初始化竞争。
  */
 async function start(): Promise<void> {
   const app = createApp(App)

@@ -4,12 +4,12 @@ import AdminApp from './AdminApp.vue'
 import './admin.css'
 
 /**
- * Admin entry point. Built as its own HTML entry (`admin.html`) so the dashboard is never bundled
- * into the desktop chunk and can be served behind stricter routing rules.
+ * 后台入口。单独构建为 `admin.html`，使面板不进入桌面代码块，
+ * 并可部署在更严格的路由规则之后。
  *
- * This entry deliberately does not run the desktop bootstrap: it installs its own ApiClient that
- * reads the admin token directly from sessionStorage. `onUnauthorized` drops that token so a 401
- * can never leave the shell looking signed in.
+ * 该入口刻意不执行桌面 bootstrap：它安装自己的 ApiClient，
+ * 直接从 sessionStorage 读取管理 token。`onUnauthorized` 会清除该 token，
+ * 保证 401 后界面不会仍显示已登录。
  */
 const TOKEN_KEY = 'studio:admin-token'
 

@@ -1,6 +1,6 @@
-/** Flat messages shared by the desktop, navigation, windows and account pages. */
+/** 桌面、导航、窗口与账号页面共用的扁平消息。 */
 
-/** Messages are flat, dotted keys. A missing key renders as the key itself so it is visible. */
+/** 消息使用扁平点分键；缺失的键直接显示键名，便于发现问题。 */
 type MessageMap = Record<string, string>
 
 const zh: MessageMap = {
@@ -22,7 +22,7 @@ const zh: MessageMap = {
   'auth.verifyTitle': '验证邮箱',
   'auth.resetPasswordAction': '重置密码',
   'widget.config.invalidDate': '请选择有效日期和时间。',
-  // --- common ---
+  // --- 通用 ---
   'common.loading': '加载中…',
   'common.retry': '重试',
   'auth.configUnavailable': '暂时无法读取账号配置。',
@@ -32,14 +32,14 @@ const zh: MessageMap = {
   'common.language': '语言',
   'common.language.zh': '中文',
 
-  // --- boot / health ---
+  // --- 启动 / 健康检查 ---
 
-  // --- import ---
+  // --- 导入 ---
   'import.failed': '导入失败',
 
-  // --- storage ---
+  // --- 存储 ---
 
-  // --- desktop shell ---
+  // --- 桌面外壳 ---
   'desktop.addLink': '添加链接',
   'desktop.addFolder': '添加文件夹',
   'desktop.addWidget': '添加小组件',
@@ -74,7 +74,7 @@ const zh: MessageMap = {
   'desktop.pageIndicator': '第 {current} / {total} 页',
   'desktop.appPending': '该应用将在后续阶段接入',
 
-  // --- lock screen ---
+  // --- 锁屏 ---
   'lockScreen.unlockHint': '向上滑动或点击解锁',
   'lockScreen.webNotice': 'Web 版锁屏仅为应用内遮罩，不提供系统级锁定',
 
@@ -303,9 +303,9 @@ const zh: MessageMap = {
   'sync.localOverwriteCloudDesc': '用本地数据完全覆盖云端，云端独有的数据将丢失',
   'sync.error': '同步失败，改动仍保存在本地。',
 
-  // --- errors ---
+  // --- 错误 ---
 
-  // --- explore world ---
+  // --- 探索世界 ---
   'explore.title': '探索世界',
   'explore.noData': '暂无预设网站',
   'explore.connectServer': '请先连接后端服务器以加载预设网站',
@@ -410,7 +410,7 @@ const zh: MessageMap = {
   'explore.closeSidebar': '关闭分类',
 }
 
-/** Language catalog. Add a dictionary and a LOCALE_META entry here to support another language. */
+/** 语言目录：新增语言时在此添加词典与 `LOCALE_META` 项。 */
 export const dictionaries = { zh } satisfies Record<string, MessageMap>
 
 export type Locale = keyof typeof dictionaries
@@ -420,12 +420,12 @@ export const LOCALE_META: Record<Locale, { htmlLang: string }> = {
   zh: { htmlLang: 'zh-CN' },
 }
 
-/** Rejects stale or unsupported locale values from storage and remote preferences. */
+/** 过滤存储与远端偏好中过期或不支持的语言值。 */
 export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(dictionaries, value)
 }
 
-/** Substitutes `{name}` placeholders. Unknown placeholders are left intact for diagnosis. */
+/** 替换 `{name}` 占位符；未知占位符原样保留，便于诊断。 */
 function interpolate(template: string, params?: Record<string, string | number>): string {
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => {
@@ -434,7 +434,7 @@ function interpolate(template: string, params?: Record<string, string | number>)
   })
 }
 
-/** Translates a dotted key. Falls back to the key so a missing string is obvious in the UI. */
+/** 翻译点分键；缺少文案时回退为键名，使界面上能立刻看出来。 */
 export function translate(
   locale: Locale,
   key: string,

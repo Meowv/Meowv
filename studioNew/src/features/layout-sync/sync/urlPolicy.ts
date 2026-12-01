@@ -1,8 +1,8 @@
 /**
- * URL policy for imported link items — client mirror of the studio layout service's allowlist.
+ * 导入链接项的 URL 策略 —— Studio 布局服务白名单的客户端镜像。
  *
- * Kept local to layout-sync so the import path stays self-contained: a stored `javascript:` URL
- * must fail the import instead of becoming executable on the next desktop load.
+ * 放在 layout-sync 内部，使导入链路自成一体：保存的 `javascript:` URL
+ * 必须让导入失败，而不是在下次加载桌面时变成可执行代码。
  */
 
 const ALLOWED_SCHEMES = new Set(['http:', 'https:'])
@@ -12,7 +12,7 @@ export interface UrlCheck {
   reason?: string
 }
 
-/** Returns `{ ok: true }` for an absolute http/https URL, otherwise a reason. */
+/** 绝对 http/https URL 返回 `{ ok: true }`，否则返回原因。 */
 export function checkLinkUrl(url: unknown): UrlCheck {
   if (typeof url !== 'string' || url.trim() === '') {
     return { ok: false, reason: 'URL is empty.' }

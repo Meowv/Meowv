@@ -2,11 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { FlipManager, computeFlipDelta, isNegligible, toFlipRect, type FlipRect } from '../engine/flipAnimation'
 
 /**
- * FLIP tests.
+ * FLIP 测试。
  *
- * The transform maths is pure and asserted directly; the DOM part is exercised with a minimal fake
- * element so the two behaviours that actually break in production — refusing to animate the dragged
- * element, and cancelling a previous animation before starting a new one — are covered.
+ * 变换数学是纯函数，直接断言；DOM 部分用最小假元素覆盖生产环境中真正会坏的两点：
+ * 拒绝对被拖元素播放动画，以及播放新动画前取消旧动画。
  */
 
 function rect(left: number, top: number, width = 60, height = 60): FlipRect {
@@ -134,7 +133,7 @@ describe('FlipManager', () => {
     const first = fakeElement(rect(50, 0))
     manager.play(() => first.element)
 
-    // Grab the animation object handed to `animate` so the cancel call can be observed.
+    // 捕获传给 `animate` 的动画对象，以便观察 cancel 调用。
     const animation = first.animate.mock.results[0]!.value as { cancel: ReturnType<typeof vi.fn> }
 
     manager.snapshot([['b', rect(0, 0)]])

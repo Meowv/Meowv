@@ -1,11 +1,11 @@
 /**
- * Icon presentation helpers.
+ * 图标呈现辅助。
  *
- * The resolution policy lives in `@/features/providers` so the desktop and the explore window share
- * one source of truth: an empty favicon base means "no proxy configured", which yields a
- * deterministic letter tile without firing a request to a failing path.
+ * 解析策略位于 `@/features/providers`，桌面与探索窗口共用同一来源：
+ * favicon base 为空表示“未配置代理”，此时生成确定的字母图标，
+ * 不会向失败路径发请求。
  *
- * This module keeps the original import path so the desktop components stay unchanged.
+ * 本模块保留原有导入路径，桌面组件无需修改。
  */
 export {
   ICON_FALLBACK_COLORS,

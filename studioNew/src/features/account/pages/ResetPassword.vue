@@ -5,10 +5,10 @@ import { useAuthStore } from '@/features/account/stores/auth'
 import { accountT as t } from '@/features/account/i18n'
 
 /**
- * `/reset-password?token=…` — the link the forgot-password flow mails out.
+ * `/reset-password?token=…`：找回密码流程邮件中的链接。
  *
- * The server consumes the token on success. Keep the form available for correctable input
- * and network failures, and ask the user to sign in with the new password after a reset.
+ * 成功后服务端会消费 token。输入错误和网络失败时保留表单以便重试；
+ * 重置完成后提示用户用新密码登录。
  */
 
 const route = useRoute()

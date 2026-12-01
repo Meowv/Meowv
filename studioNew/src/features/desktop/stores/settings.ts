@@ -7,32 +7,31 @@ import { isSearchMode, type SearchMode } from '../utils/search'
 import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
 
 /**
- * Feature-local view of user-visible preferences. Bookmark data and the settings window itself are
- * owned by `@/features/settings`; this store holds the values the desktop surface reads
- * (language, wallpaper, idle lock, link mode) and the `t` translator used by every desktop component.
- * The remote hooks are injected by the app, so this feature never calls the account API itself.
+ * 用户可见偏好的功能内视图。书签数据与设置窗口本身由 `@/features/settings` 负责；
+ * 本 store 保存桌面使用的各项值（语言、壁纸、空闲锁定、打开方式），
+ * 以及所有桌面组件使用的 `t` 翻译函数。
+ * 远端钩子由应用注入，因此本功能不直接调用账号 API。
  */
 type Preferences = Record<string, unknown>
 
 /**
- * User-visible settings that must survive a reload.
+ * 需要在刷新后保留的用户可见设置。
  *
- * Persistence goes through `ScopedStorage`, so a language or wallpaper chosen while signed out does
- * not leak into another account's namespace.
+ * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言或壁纸不会泄漏到其他账号命名空间。
  *
- * `linkOpenMode` and `lockIdleTimeout` follow the reference preferences. Wallpaper state resolves
- * built-in identifiers and keeps URLs, legacy data URIs and scoped local asset references readable.
+ * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸状态解析内置标识，
+ * 并保证 URL、旧版 data URI 与按作用域隔离的本地资源引用可读。
  */
 
 const LOGICAL_KEY = 'settings'
 
-/** Remote hooks injected by the app once the account session is available. */
+/** 账号会话可用后由应用注入的远端钩子。 */
 type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
 type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
 
 /**
- * Built-in identifiers, cloud references and small HTTP(S) URLs travel in the preference document.
- * Local photos and their scoped references stay in browser storage.
+ * 偏好文档中只保存内置标识、云端引用和较短的 HTTP(S) URL。
+ * 本地照片及其作用域内引用留在浏览器存储中。
  */
 const MAX_REMOTE_WALLPAPER_LENGTH = 64 * 1024
 
@@ -42,7 +41,7 @@ function isRemoteSafeWallpaper(value: string): boolean {
   return builtinWallpaperUrl(value) !== undefined || isCloudWallpaper(value) || /^https?:\/\//i.test(value)
 }
 
-/** Options offered by the settings window; the original used the same five values plus "never". */
+/** 设置窗口提供的选项；原实现同样提供这五个值加“永不”。 */
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
@@ -57,14 +56,14 @@ interface PreferenceValues {
 const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode', 'searchMode'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
-  pendingRemote?: boolean // Records written before per-field tracking.
+  pendingRemote?: boolean // 按字段记录出现之前写入的记录。
   pendingPreferenceKeys?: PreferenceKey[]
 }
 
 export const useSettingsStore = defineStore('settings', () => {
   const language = ref<Locale>(DEFAULT_LOCALE)
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
-  /** Runtime-only draft from the wallpaper picker; never persisted. */
+  /** 壁纸选择器产生的运行时草稿；从不持久化。 */
   const wallpaperPreview = ref<string | null>(null)
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
@@ -77,11 +76,11 @@ export const useSettingsStore = defineStore('settings', () => {
   let pendingKeys: PreferenceKey[] = []
   let localQueue: Promise<void> = Promise.resolve()
 
-  // Remote preferences are optional: without a session the store keeps working purely locally.
+  // 远端偏好是可选的：没有会话时 store 完全在本地工作。
   let remoteGetter: PreferencesGetter | null = null
   let remoteSetter: PreferencesSetter | null = null
   let isRemoteAllowed: (() => boolean) | null = null
-  // Writes are serialized so two rapid edits cannot land at the server out of order.
+  // 写入串行化，避免两次快速编辑在服务端乱序落地。
   let remoteQueue: Promise<boolean> = Promise.resolve(true)
 
   function bindRemote(getter: PreferencesGetter, setter: PreferencesSetter, authenticated: () => boolean): void {
@@ -114,7 +113,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  /** Unsafe wallpapers are written as null so stale ones are cleared. */
+  /** 不安全的壁纸写为 null，以清除旧值。 */
   function remotePayload(keys: PreferenceKey[]): Preferences {
     const wallpaper = builtinWallpaperReference(backgroundImage.value)
     const payload = {
@@ -171,8 +170,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /**
-   * Pushes the current settings to the account, if one is bound. Failures are reported as `false`
-   * (never thrown), so a flaky network cannot turn into an unhandled rejection in a setter.
+   * 若有绑定账号，把当前设置推送到账号。失败返回 `false` 而不抛异常，
+   * 避免网络波动在 setter 中变成未处理的 Promise 拒绝。
    */
   function pushRemote(): Promise<boolean> {
     const signal = controller.signal
@@ -210,9 +209,9 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /**
-   * Applies account preferences locally. Only known keys are read, each with a strict
-   * type check; unknown keys and malformed values are dropped. Values are assigned straight to the
-   * refs, never through the setters, which is what prevents a remote -> local -> remote loop.
+   * 在本地应用账号偏好。只读取已知键并逐一做严格类型检查；
+   * 未知键和格式错误的值会被丢弃。值直接赋给 ref，不经过 setter，
+   * 从而避免“远端 → 本地 → 远端”的循环。
    */
   async function syncFromRemote(preferences: Preferences | null | undefined): Promise<void> {
     if (!preferences || typeof preferences !== 'object') return
@@ -254,7 +253,7 @@ export const useSettingsStore = defineStore('settings', () => {
     if (Object.keys(change).length > 0) await persist(change)
   }
 
-  /** Convenience pull used after login: fetch once, apply locally, never throw. */
+  /** 登录后使用的便捷拉取：取一次、本地应用、不抛异常。 */
   async function pullRemote(refreshAfterPush = false): Promise<boolean> {
     const signal = controller.signal
     await localQueue
@@ -285,7 +284,7 @@ export const useSettingsStore = defineStore('settings', () => {
     return saveChange({ backgroundImage: next })
   }
 
-  /** Shows a wallpaper candidate without writing it. Closing the picker restores the saved image. */
+  /** 预览壁纸候选但不写入；关闭选择器会恢复已保存的图片。 */
   function previewWallpaper(next: string | null): void {
     wallpaperPreview.value = next && next !== backgroundImage.value ? next : null
   }
@@ -294,13 +293,13 @@ export const useSettingsStore = defineStore('settings', () => {
     wallpaperPreview.value = null
   }
 
-  /** A cloud mutation already changed account preferences in the same server transaction. */
+  /** 云端变更已在同一服务端事务中更新账号偏好。 */
   async function adoptCloudWallpaper(next: string): Promise<boolean> {
     changeVersion++
     return persist({ backgroundImage: next }, keys => keys.filter(key => key !== 'backgroundImage'))
   }
 
-  /** Complete earlier preference writes before an explicit upload or delete changes the cloud selection. */
+  /** 显式上传或删除改变云端选择前，等待此前的偏好写入完成。 */
   function queueCloudWallpaperMutation<T>(operation: () => Promise<T>): Promise<T> {
     const signal = controller.signal
     const task = remoteQueue.then(() => {

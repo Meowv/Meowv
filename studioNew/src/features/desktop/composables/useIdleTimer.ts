@@ -1,24 +1,23 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 
 /**
- * Fires `onIdle` after a period without user activity.
+ * 一段时间无用户活动后触发 `onIdle`。
  *
- * Ported from `hooks/useIdleTimer.ts`:
- *   • listens to mouse, keyboard, touch, scroll and wheel
- *   • throttles resets to at most once per second, so a mousemove storm does not thrash timers
- *   • pauses while disabled (the lock screen is already up)
+ * 移植自 `hooks/useIdleTimer.ts`：
+ *   • 监听鼠标、键盘、触摸、滚动和滚轮；
+ *   • 重置最多每秒一次，避免密集 mousemove 反复重建计时器；
+ *   • 禁用时暂停（例如锁屏已经显示）。
  *
- * The last-activity timestamp is exposed so the lock screen can show a countdown and so a test can
- * assert the throttle instead of waiting five minutes.
+ * 暴露最后活动时间，便于锁屏显示倒计时，也让测试断言节流而不必等五分钟。
  */
 
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'] as const
 const THROTTLE_MS = 1000
 
 interface IdleTimerOptions {
-  /** Idle timeout in milliseconds. Defaults to 5 minutes, the original default. */
+  /** 空闲超时（毫秒）。默认 5 分钟，与原实现一致。 */
   timeoutMs?: Ref<number> | number
-  /** Set false to pause (e.g. already locked). */
+  /** 设为 false 可暂停（如已锁定）。 */
   enabled?: Ref<boolean> | boolean
 }
 
@@ -55,7 +54,7 @@ export function useIdleTimer(onIdle: () => void, options: IdleTimerOptions = {})
 
   function handleActivity(): void {
     const now = Date.now()
-    // Throttle: high-frequency events only reset the timer once per second.
+    // 节流：高频事件每秒最多重置一次计时器。
     if (now - lastActivityAt.value < THROTTLE_MS) return
     markActivity(now)
   }

@@ -28,30 +28,27 @@ import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from './data/defaultLayout'
 
 /**
- * Desktop shell.
+ * 桌面外壳。
  *
- * Composition only: this component owns layout of the visible surface and translates store
- * mutations into the engine calls it needs. Layout maths, collision, drag transactions and FLIP
- * live in `engine/`, and all persistence lives in `stores/desktop`.
- *
- * Interaction thresholds come from the original (see `docs/baseline/behavior.md` §3):
- * mouse 8px activation, touch 500ms/10px, collision debounce 60/300ms, folder merge 500ms,
- * page swipe 10px direction lock with 20% distance / 0.3px·ms⁻¹ velocity thresholds.
+ * 只负责组合：本组件管理可见区域的布局，并把 store 变更转换为所需的引擎调用。
+ * 布局计算、碰撞、拖拽事务与 FLIP 位于 `engine/`，持久化位于 `stores/desktop`。
+ * 交互阈值沿用原实现（见 `docs/baseline/behavior.md` §3）：鼠标 8px 激活、
+ * 触摸 500ms/10px、碰撞防抖 60/300ms、文件夹合并 500ms、
+ * 翻页 10px 方向锁定，距离阈值 20%、速度阈值 0.3px·ms⁻¹。
  */
 
 const store = useDesktopStore()
 const settings = useSettingsStore()
 const windows = useWindowsStore()
 const auth = useAuthStore()
-// The avatar endpoint requires Bearer auth; <img src> cannot send it, so fetch through the
-// account composable and render its blob URL instead.
+// 头像接口需要 Bearer 鉴权；`<img src>` 无法携带，故通过账号 composable 获取并渲染 blob URL。
 const { blobUrl: avatarSrc } = useAvatarBlobUrl()
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
 
 // ---------------------------------------------------------------------------
-// Viewport
+// 视口
 // ---------------------------------------------------------------------------
 
 const rootRef = ref<HTMLElement | null>(null)
@@ -64,7 +61,7 @@ const gridStyle = computed(() => ({
   gridTemplateColumns: `repeat(${columns.value}, ${metrics.value.cellSize}px)`,
   gridAutoRows: `${metrics.value.cellSize}px`,
   gap: `${metrics.value.gap}px`,
-  // `max-content` keeps the fixed-pixel tracks from being squeezed; the parent centres the grid.
+  // `max-content` 防止固定像素轨道被挤压；父元素负责让网格居中。
   width: 'max-content',
   maxWidth: '100%',
   justifyContent: 'center',
@@ -75,7 +72,7 @@ function measureViewport(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Wallpaper
+// 壁纸
 // ---------------------------------------------------------------------------
 
 const boot = inject(BOOT_RESULT_KEY)
@@ -85,12 +82,12 @@ const { url: wallpaperUrl } = useWallpaperUrl(
   DEFAULT_WALLPAPER,
 )
 
-// The provider layer decides whether a legacy favicon proxy is configured. An empty base makes
-// `resolveIcon` fall back to a letter icon without firing a request to a failing path.
+// provider 层决定是否配置旧版 favicon 代理。base 为空时，
+// `resolveIcon` 会退回到字母图标，不向失败路径发请求。
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
 // ---------------------------------------------------------------------------
-// Menus, dialogs, folder, lock
+// 菜单、对话框、文件夹、锁屏
 // ---------------------------------------------------------------------------
 
 interface ContextState {
@@ -131,7 +128,7 @@ function showToast(message: string): void {
   }, 3200)
 }
 
-// A failed layout write has already been rolled back by the store; make it visible.
+// 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => showToast(t('desktop.saveFailed')))
 
 const locked = ref(false)
@@ -141,14 +138,14 @@ useIdleTimer(
     locked.value = true
   },
   {
-    // `0` means "never lock", which the timer expresses as a disabled timer.
+    // `0` 表示“永不锁定”，计时器将其表达为禁用状态。
     enabled: computed(() => !locked.value && settings.lockIdleTimeout > 0),
     timeoutMs: computed(() => settings.lockIdleTimeout * 1000),
   },
 )
 
 // ---------------------------------------------------------------------------
-// Drag
+// 拖拽
 // ---------------------------------------------------------------------------
 
 const previewLayout = shallowRef<DesktopLayout | null>(null)
@@ -161,8 +158,8 @@ function showPreview(next: DesktopLayout | null): void {
   const generation = ++previewGeneration
   drag.snapshotForFlip(drag.draggingId.value ?? '')
   previewLayout.value = next
-  // Vue's nextTick is a microtask: the DOM is already patched when it runs, so the FLIP can start
-  // in that same frame. An extra rAF here made the slots visibly lag one frame behind the pointer.
+  // Vue 的 nextTick 是微任务：执行时 DOM 已更新，FLIP 可在同一帧开始。
+  // 此处再加一次 rAF 会让槽位明显比指针晚一帧。
   void nextTick(() => {
     if (generation === previewGeneration) drag.playFlip()
   })
@@ -232,7 +229,7 @@ function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: Dr
   drag.onPointerDown(event, item, container)
 }
 
-// Keyboard drag: Space picks up the focused tile, arrows choose a slot, Enter drops, Esc cancels.
+// 键盘拖拽：空格拿起焦点项，方向键选择槽位，Enter 放下，Esc 取消。
 const KEYBOARD_DIRECTIONS: Record<string, KeyboardDirection> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 }
@@ -289,7 +286,7 @@ function onGlobalKeydown(event: KeyboardEvent): void {
 }
 
 // ---------------------------------------------------------------------------
-// Activation
+// 激活
 // ---------------------------------------------------------------------------
 
 function openExternal(url: string): void {
@@ -300,7 +297,7 @@ function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-/** Clicking a widget opens its settings; the drag tail is suppressed first. */
+/** 点击组件会打开设置；在此之前先抑制拖拽尾随点击。 */
 function openWidget(item: DesktopItem): void {
   windowHost.value?.openWidgetDetail(item)
 }
@@ -333,7 +330,7 @@ function activate(item: DesktopItem): void {
 }
 
 // ---------------------------------------------------------------------------
-// Context menus
+// 右键菜单
 // ---------------------------------------------------------------------------
 
 const ITEM_MENU = computed<MenuEntry[]>(() => {
@@ -351,8 +348,7 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
     })
   }
 
-  // "Move to page" is only meaningful with more than one page. The reference omits the item's
-  // current page entirely rather than showing a disabled row.
+  // “移动到页面”只在多页时有意义。参考实现不显示当前页，而不是显示禁用行。
   if (store.totalPages > 1 && item.type !== 'app') {
     const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
     let firstOtherPage = true
@@ -422,13 +418,12 @@ function onItemContext(payload: { item: DesktopItem; x: number; y: number }): vo
 }
 
 /**
- * One context-menu handler for the whole desktop surface.
+ * 整个桌面共用一个右键菜单处理器。
  *
- * Listening on the page section alone left the top strip, the gutter around the grid, the corner
- * controls and the page dots as dead zones. Tiles stop propagation and open their own menu, so a
- * right-click that reaches the root is by definition a blank-area click. Overlays that own their
- * surface (folder view, lock screen, floating windows) are excluded, and text fields keep the
- * native menu so paste still works.
+ * 只监听页面区域会让顶部条、网格外边距、角落控件和分页圆点成为盲区。
+ * 图标会阻止冒泡并打开自己的菜单，因此到达根节点的右键必然发生在空白处。
+ * 自带遮罩的浮层（文件夹、锁屏、浮动窗口）被排除；
+ * 文本框保留原生菜单，保证粘贴可用。
  */
 function onRootContextMenu(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null
@@ -483,7 +478,7 @@ function handleItemMenu(id: string): void {
     return
   }
   if (id === 'delete') {
-    // The reference asks for confirmation before removing an item.
+    // 按参考实现，移除项目前需要确认。
     if (!window.confirm(t('desktop.deleteConfirm', { title: item.title }))) return
     store.saveSnapshot()
     store.removeItem(item.id)
@@ -520,7 +515,7 @@ function handleBlankMenu(id: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// Dialog submit
+// 对话框提交
 // ---------------------------------------------------------------------------
 
 function switchToWidgetGallery(): void {
@@ -589,7 +584,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
 }
 
 // ---------------------------------------------------------------------------
-// Paging: track offset, swipe, dots
+// 翻页：轨道位移、滑动、圆点
 // ---------------------------------------------------------------------------
 
 const trackOffset = ref(0)
@@ -615,7 +610,7 @@ function goToPage(index: number): void {
   applyPageOffset(true)
 }
 
-// Swipe state
+// 滑动状态
 const SWIPE_DIRECTION_LOCK_PX = 10
 const SWIPE_DISTANCE_RATIO = 0.2
 const SWIPE_VELOCITY = 0.3
@@ -648,7 +643,7 @@ function onPagesPointerMove(event: PointerEvent): void {
 
   swipe.currentX = event.clientX
 
-  // Rubber-band at the first and last page, as in the original (damping 0.3).
+  // 首页和末页做橡皮筋回弹，与原实现一致（阻尼 0.3）。
   const atStart = store.currentPage === 0 && dx > 0
   const atEnd = store.currentPage === store.totalPages - 1 && dx < 0
   const delta = atStart || atEnd ? dx * EDGE_DAMPING : dx
@@ -687,7 +682,7 @@ function onPagesPointerUp(event: PointerEvent): void {
 }
 
 // ---------------------------------------------------------------------------
-// Lifecycle
+// 生命周期
 // ---------------------------------------------------------------------------
 
 onMounted(() => {
@@ -706,13 +701,13 @@ onBeforeUnmount(() => {
   windows.closeAll()
 })
 
-// Keep the track aligned when the page count changes under the user (add/remove cascades).
+// 页数在用户操作中变化时（增删引起级联），保持轨道对齐。
 watch(
   () => [store.currentPage, store.totalPages, pageWidth.value],
   () => applyPageOffset(true),
 )
 
-// A folder may disappear while it is open (its last child left, or the whole folder was deleted).
+// 文件夹可能在打开期间消失（最后一个子项移出，或文件夹被删除）。
 watch(openedFolder, (folder) => {
   if (!folder) openedFolderId.value = null
 })
@@ -726,13 +721,13 @@ watch(openedFolder, (folder) => {
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @contextmenu="onRootContextMenu"
   >
-    <!-- Wallpaper: the real default image, with the documented gradient as the no-image fallback. -->
+    <!-- 壁纸：使用真实默认图片，文档规定的渐变仅作为无图时的回退。 -->
     <div
       class="absolute inset-0 -z-10 bg-cover bg-center"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
     />
 
-    <!-- Corner controls -->
+    <!-- 角落控件 -->
     <div class="absolute left-4 top-4 z-30 flex items-center gap-2">
       <a
         href="https://github.com/meowv"
@@ -785,7 +780,7 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Account avatar. Rendered only for a real session; no dead button for a phase not yet wired. -->
+    <!-- 账号头像：仅在真实会话下渲染；未接通的阶段不放置无效按钮。 -->
     <div class="absolute right-4 top-4 z-30">
       <button
         v-if="auth.isAuthenticated"
@@ -816,7 +811,7 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Pages -->
+    <!-- 页面 -->
     <div
       class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-20 md:pb-16 md:pt-24"
       @pointerdown="onPagesPointerDown"
@@ -881,7 +876,7 @@ watch(openedFolder, (folder) => {
       </div>
     </div>
 
-    <!-- Page arrows (desktop only, as in the original) -->
+    <!-- 翻页箭头（同原实现，仅桌面端） -->
     <div class="pointer-events-none absolute inset-y-0 left-0 hidden w-[48px] items-center md:flex">
       <button
         v-show="store.currentPage > 0"
@@ -905,7 +900,7 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Page dots: pinned to the bottom edge now that nothing sits below them. -->
+    <!-- 分页圆点：下方已无其他内容，固定在底边。 -->
     <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center gap-2 md:bottom-5">
       <button
         v-for="(_page, index) in store.visiblePages"
@@ -921,7 +916,7 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Context menus -->
+    <!-- 右键菜单 -->
     <DesktopContextMenu
       v-if="context"
       :key="`item-${context.x}-${context.y}`"
@@ -942,7 +937,7 @@ watch(openedFolder, (folder) => {
       @close="blankMenu = null"
     />
 
-    <!-- Folder overlay -->
+    <!-- 文件夹浮层 -->
     <DesktopFolderModal
       v-if="openedFolder"
       :favicon-base-url="faviconBaseUrl"
@@ -958,7 +953,7 @@ watch(openedFolder, (folder) => {
       @rename="openedFolder && store.updateItem(openedFolder.id, { title: $event })"
     />
 
-    <!-- Add / edit dialog -->
+    <!-- 新增 / 编辑对话框 -->
     <DesktopItemDialog
       v-if="dialog"
       :mode="dialog.mode"
@@ -970,16 +965,16 @@ watch(openedFolder, (folder) => {
       @switch-to-widget="switchToWidgetGallery"
     />
 
-    <!-- Widget gallery -->
+    <!-- 组件画廊 -->
     <WidgetGallery v-if="galleryOpen" :t="t" :language="settings.language" @add="onWidgetAdded" @cancel="galleryOpen = false" />
 
-    <!-- Floating windows -->
+    <!-- 浮动窗口 -->
     <WindowHost ref="windowHost" />
 
-    <!-- Layout sync conflict: three explicit strategies, no silent overwrite. -->
+    <!-- 布局同步冲突：三种明确策略，不静默覆盖。 -->
 
 
-    <!-- Lock screen -->
+    <!-- 锁屏 -->
     <LockScreen
       v-if="locked"
       :wallpaper-url="wallpaperUrl"
@@ -989,8 +984,8 @@ watch(openedFolder, (folder) => {
       @unlock="locked = false"
     />
 
-    <!-- Drag preview: follows the pointer, never binds to layout state. Keyboard drag has no
-         pointer sample, so it uses the dimmed source + highlighted target instead of a ghost. -->
+    <!-- 拖拽预览跟随指针，不绑定布局状态；键盘拖拽没有指针采样，
+         改用淡出的源项 + 高亮的目标代替残影。 -->
     <div
       v-if="drag.draggingItem.value && !drag.isKeyboardDragging.value"
       :ref="drag.bindPreviewElement"
@@ -999,8 +994,8 @@ watch(openedFolder, (folder) => {
       data-drag-preview
       aria-hidden="true"
     >
-      <!-- Scale/opacity are owned by one WAAPI timeline in useDesktopDrag; no class-based scale
-           here (Tailwind v4 `scale-*` is a standalone property that `transition-transform` misses). -->
+      <!-- 缩放/透明度由 useDesktopDrag 中唯一的 WAAPI 时间线控制；此处不按类名缩放
+           （Tailwind v4 的 `scale-*` 是独立属性，`transition-transform` 不会过渡）。 -->
       <div class="h-full w-full origin-center drop-shadow-[0_16px_50px_rgba(0,0,0,0.4)]">
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
@@ -1017,7 +1012,7 @@ watch(openedFolder, (folder) => {
       </div>
     </div>
 
-    <!-- Keyboard drag hint -->
+    <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
       class="pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl md:top-16"
@@ -1027,7 +1022,7 @@ watch(openedFolder, (folder) => {
       <span v-if="keyboardTargetTitle" class="ml-2 text-[#72d565]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
-    <!-- Toast -->
+    <!-- 轻提示 -->
     <div v-if="toast" class="pointer-events-none fixed left-1/2 top-4 z-[600] -translate-x-1/2">
       <div class="glass-panel-dark px-4 py-2 text-[12px] text-white/85">{{ toast }}</div>
     </div>

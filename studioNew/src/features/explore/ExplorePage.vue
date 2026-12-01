@@ -2,7 +2,7 @@
 import { useSettingsStore } from '@/features/desktop'
 import ExploreWindow from './ExploreWindow.vue'
 
-/** Full-page host for the Explore window body when opened through the `/explore` route. */
+/** 通过 `/explore` 路由打开探索窗口时的整页宿主。 */
 const { t } = useSettingsStore()
 </script>
 

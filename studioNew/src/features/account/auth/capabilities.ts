@@ -1,12 +1,12 @@
 import type { AuthCapabilities } from '@/core/api/types'
 
 /**
- * Why sign-up cannot work, expressed as a stable code the UI can translate.
+ * 注册不可用的原因，以 UI 可翻译的稳定错误码表示。
  *
- * Mail is only required when the server verifies addresses: with verification explicitly disabled,
- * registration works perfectly well without SMTP, and hiding the form would contradict the API.
- * The source of truth is `/auth/config` (`registration_enabled`, `email_verification_required`,
- * `mail_configured`); no build-time flag may re-enable a server-disabled capability.
+ * 只有服务端要求验证邮箱时才需要邮件：显式关闭验证时，没有 SMTP 也能正常注册，
+ * 隐藏表单反而与 API 行为矛盾。
+ * 权威来源是 `/auth/config`（`registration_enabled`、`email_verification_required`、
+ * `mail_configured`）；构建期开关不能重新启用服务端已关闭的能力。
  */
 type RegistrationBlock = 'closed' | 'mail' | null
 

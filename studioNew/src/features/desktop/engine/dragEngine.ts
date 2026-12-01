@@ -1,22 +1,19 @@
 import type { DesktopItemType } from '@/types/desktop'
 
 /**
- * Pointer-driven drag transaction.
+ * 指针驱动的拖拽事务。
  *
- * Why not HTML5 drag-and-drop: the original used @dnd-kit with Pointer Events precisely because
- * HTML5 DnD cannot express "activate after 8px", "activate after a 500ms long press", custom drop
- * zones, or a drag preview that survives re-render. The task brief forbids regressing to an HTML5
- * list, so this engine reproduces the pointer contract.
+ * 为什么不用 HTML5 DnD：原实现使用 @dnd-kit + Pointer Events，正是因为 HTML5 DnD
+ * 无法表达“移动 8px 后激活”“长按 500ms 后激活”、自定义放置区，
+ * 也无法保证拖拽预览在重渲染后仍然存在。本引擎复现该指针契约，避免退化。
+ * 阈值取自原实现 `Desktop.tsx:1008-1014` 与 `:1153-1215`：
+ *   • 鼠标：移动 8px 后激活（`activationConstraint: { distance: 8 }`）；
+ *   • 触摸：长按 500ms 且漂移 ≤10px（`{ delay: 500, tolerance: 10 }`）；
+ *   • 文件夹合并：被拖项需覆盖文件夹 ≥50% 并持续 500ms；
+ *   • 未达到阈值的轻点仍然是点击。
  *
- * Thresholds are the original's, extracted from `Desktop.tsx:1008-1014` and `:1153-1215`:
- *   • mouse: activate after 8px of travel (`activationConstraint: { distance: 8 }`)
- *   • touch: activate after 500ms hold with ≤10px drift (`{ delay: 500, tolerance: 10 }`)
- *   • folder merge: the dragged item must cover ≥50% of the folder for 500ms
- *   • a tap that never reaches the threshold stays a click
- *
- * The engine is DOM-free: the caller feeds pointer samples and rects, and receives callbacks. That
- * makes every rule above unit-testable with a fake clock, which is the only way to test debounce
- * logic honestly.
+ * 引擎不依赖 DOM：调用方输入指针采样与矩形，通过回调得到结果。
+ * 因此上述规则都能用假时钟做单元测试，这是诚实测试防抖逻辑的唯一方式。
  */
 
 export const MOUSE_ACTIVATION_DISTANCE = 8
@@ -27,26 +24,26 @@ export const FOLDER_MERGE_HOVER_MS = 500
 export type PointerKind = 'mouse' | 'touch' | 'pen'
 
 export type DragPhase =
-  /** Nothing pressed. */
+  /** 未按下。 */
   | 'idle'
-  /** Pointer is down but the activation threshold has not been reached. */
+  /** 指针已按下，但尚未达到激活阈值。 */
   | 'armed'
-  /** Activated; the preview follows the pointer. */
+  /** 已激活，预览跟随指针。 */
   | 'dragging'
-  /** A valid drop target is accepted. */
+  /** 已接受有效放置目标。 */
   | 'targeting'
 
 interface PointerSample {
   x: number
   y: number
-  /** Milliseconds since the drag began; injected so tests control time. */
+  /** 拖拽开始后的毫秒数；由外部注入，便于测试控制时间。 */
   time: number
 }
 
 export interface DragSubject {
   id: string
   type: DesktopItemType
-  /** Where the item started. Folder children cannot be merged into folders. */
+  /** 起始位置。文件夹子项不能合并进文件夹。 */
   container: 'page' | 'folder'
 }
 
@@ -56,17 +53,17 @@ interface DragTimers {
 }
 
 interface DragCallbacks {
-  /** Threshold crossed; render the preview. */
+  /** 已越过阈值，渲染预览。 */
   onStart?: (subject: DragSubject) => void
-  /** Phase changed, for cursor/aria state. */
+  /** 阶段变化，用于光标/aria 状态。 */
   onPhaseChange?: (phase: DragPhase) => void
-  /** Accepted drop target changed (icon id, page drop zone, folder drop-out, or null). */
+  /** 接受的放置目标变化（图标 id、分页放置区、文件夹拖出区或 null）。 */
   onTargetChange?: (targetId: string | null) => void
-  /** Folder-long-hover armed; drop should merge/insert instead of reorder. */
+  /** 文件夹长按待触发；放下时应合并/插入而非重排。 */
   onMergeArm?: (folderId: string | null) => void
-  /** Pointer released over a target. */
+  /** 指针在目标上释放。 */
   onCommit?: (targetId: string | null) => void
-  /** Aborted: Escape, pointercancel, unmount, or a lost pointer capture. */
+  /** 中止：Esc、pointercancel、卸载或指针捕获丢失。 */
   onCancel?: (reason: DragCancelReason) => void
 }
 
@@ -92,7 +89,7 @@ export class DragEngine {
 
   private activationTimer: number | null = null
   private mergeTimer: number | null = null
-  /** Folder whose hover countdown is running. Distinct from `mergeTargetId` (already armed). */
+  /** 正在计时的文件夹悬停。不同于 `mergeTargetId`（已触发）。 */
   private mergePendingId: string | null = null
 
   constructor(
@@ -108,27 +105,26 @@ export class DragEngine {
     return this.subject
   }
 
-  /** Id of the accepted drop target, or null. */
+  /** 当前接受的放置目标 id，或 null。 */
   get target(): string | null {
     return this.acceptedId
   }
 
-  /** Folder armed by long hover, or null. */
+  /** 已由长按触发合并的文件夹，或 null。 */
   get mergeTarget(): string | null {
     return this.mergeTargetId
   }
 
-  /** True once the pointer has travelled far enough that the gesture is a drag, not a click. */
+  /** 指针移动距离是否足以判定为拖拽而非点击。 */
   get isDragging(): boolean {
     return this.phase === 'dragging' || this.phase === 'targeting'
   }
 
   /**
-   * Pointer went down on a draggable item.
+   * 指针在可拖拽项上按下。
    *
-   * Mouse activates on distance; touch/pen activate on a hold timer. Starting a second gesture
-   * while one is active is ignored rather than silently swallowing the first, so a stray second
-   * finger cannot orphan a drag.
+   * 鼠标按距离激活，触摸/触控笔按计时激活。已有手势时忽略第二次按下，
+   * 而不是吞掉第一次，避免多出的手指把拖拽变成孤儿状态。
    */
   begin(subject: DragSubject, sample: PointerSample, kind: PointerKind): void {
     if (this.phase !== 'idle') return
@@ -143,15 +139,15 @@ export class DragEngine {
     if (kind === 'touch' || kind === 'pen') {
       this.activationTimer = this.timers.setTimeout(() => {
         this.activationTimer = null
-        // The tolerance is enforced in `move`; reaching here means the finger stayed put.
+        // 容差在 `move` 中检查；走到这里说明手指没有移动。
         this.activate()
       }, TOUCH_ACTIVATION_DELAY_MS)
     }
   }
 
   /**
-   * Keyboard pickup: activate immediately at the focused item, with that slot as the initial target.
-   * Pointer-only thresholds do not apply; the arrow keys move `candidateId` instead.
+   * 键盘拿起：立即在焦点项激活，并以该槽位为初始目标。
+   * 指针阈值不适用；方向键改为移动 `candidateId`。
    */
   beginKeyboard(subject: DragSubject): void {
     if (this.phase !== 'idle') return
@@ -167,7 +163,7 @@ export class DragEngine {
     this.callbacks.onTargetChange?.(subject.id)
   }
 
-  /** Pointer moved. Returns true when the engine consumed the event as a drag. */
+  /** 指针移动。若引擎将其作为拖拽消费则返回 true。 */
   move(sample: PointerSample): boolean {
     if (this.phase === 'idle' || !this.subject || !this.origin) return false
 
@@ -178,8 +174,7 @@ export class DragEngine {
       const distance = Math.hypot(dx, dy)
 
       if (this.activationTimer !== null) {
-        // Touch: leaving the tolerance circle cancels the pending long press so the gesture can
-        // become a scroll instead of a drag.
+        // 触摸：移出容差圆即取消待触发的长按，使手势可以转为滚动而非拖拽。
         if (distance > TOUCH_ACTIVATION_TOLERANCE) {
           this.clearActivationTimer()
           this.reset()
@@ -194,7 +189,7 @@ export class DragEngine {
     return this.isDragging
   }
 
-  /** Pointer released. Commits when a target is accepted, otherwise cancels. */
+  /** 指针释放。有接受目标则提交，否则取消。 */
   end(): void {
     if (this.phase === 'idle') return
 
@@ -207,7 +202,7 @@ export class DragEngine {
     }
   }
 
-  /** Aborts the gesture and reports why. */
+  /** 中止手势并上报原因。 */
   cancel(reason: DragCancelReason): void {
     if (this.phase === 'idle') return
 
@@ -222,11 +217,10 @@ export class DragEngine {
   }
 
   /**
-   * Reports the currently resolved drop target (from the collision engine).
+   * 上报当前解析出的放置目标（来自碰撞引擎）。
    *
-   * Arming a folder merge is separate from accepting a target: the target decides *order*, the
-   * merge arm decides *containment*, and conflating them is what made the original drop an icon
-   * into a folder on a fast pass-through.
+   * 文件夹合并触发与目标接受是两件事：目标决定**顺序**，合并触发决定**包含关系**。
+   * 混为一谈会让快速划过时把图标掉进文件夹，这正是原实现的问题。
    */
   setCandidate(targetId: string | null, targetType: DesktopItemType | null, overlapAllowsMerge = true): void {
     if (!this.isDragging) return
@@ -235,8 +229,8 @@ export class DragEngine {
     const changed = normalised !== this.candidateId
     this.candidateId = normalised
 
-    // Only folders and links can be merge targets: a folder is "drop into", a link is "create a
-    // new folder with both". Widgets and folders being dragged never merge (matches the original).
+    // 只有文件夹与链接可以成为合并目标：文件夹表示“放入”，链接表示“新建包含两者的文件夹”。
+    // 组件与作为源的文件夹不参与合并（与原实现一致）。
     const dragType = this.subject?.type
     const mergeEligible =
       normalised !== null &&
@@ -260,7 +254,7 @@ export class DragEngine {
     }
   }
 
-  /** Re-arms the folder hover timer when the pointer leaves and re-enters the same folder. */
+  /** 指针离开又重新进入同一文件夹时，重新启动悬停计时。 */
   clearMergeArm(): void {
     this.clearMergeTimer()
   }
@@ -272,9 +266,8 @@ export class DragEngine {
   }
 
   private startMergeTimer(folderId: string): void {
-    // Guard against restarting an in-flight countdown. A pointermove fires dozens of times a
-    // second, and every one of them re-reports the same candidate; without this guard each report
-    // would reset the timer and a folder could never be armed. (Found by the e2e hover test.)
+    // 不要重启进行中的计时。pointermove 每秒触发数十次且反复上报同一候选；
+    // 没有这个守卫，每次上报都会重置计时器，文件夹永远无法触发（端到端悬停测试发现）。
     if (this.mergePendingId === folderId || this.mergeTargetId === folderId) return
 
     this.clearMergeTimer()
