@@ -5,6 +5,7 @@ import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig } from './registry/widgetRegistry'
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
+import { canEditItem } from './utils/widgetConfigurable'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
@@ -335,7 +336,8 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   const entries: MenuEntry[] = []
 
   // 系统应用不支持编辑与删除，只保留“移动到页面”。
-  if (item.type !== 'app') {
+  // 尺寸已移到右键菜单；无配置字段的组件打开配置窗口只会看到空表单。
+  if (canEditItem(item)) {
     entries.push({
       id: 'edit',
       label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editItem'),
