@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
-import { detectLocale, translate, type Locale } from '../i18n/messages'
+import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
 import { isSearchMode, type SearchMode } from '../utils/search'
 import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
@@ -62,8 +62,7 @@ interface PersistedSettings extends PreferenceValues {
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  const defaultLanguage = detectLocale(typeof navigator === 'undefined' ? undefined : navigator.language)
-  const language = ref<Locale>(defaultLanguage)
+  const language = ref<Locale>(DEFAULT_LOCALE)
   const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
   /** Runtime-only draft from the wallpaper picker; never persisted. */
   const wallpaperPreview = ref<string | null>(null)
@@ -132,7 +131,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedSettings | null): void {
     storage = target
-    language.value = persisted?.language === 'zh' || persisted?.language === 'en' ? persisted.language : defaultLanguage
+    language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
       ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
       : DEFAULT_WALLPAPER
@@ -220,10 +219,8 @@ export const useSettingsStore = defineStore('settings', () => {
     const change: PreferenceValues = {}
 
     const remoteLanguage = preferences.language
-    if (remoteLanguage === 'zh' || remoteLanguage === 'en') {
-      if (language.value !== remoteLanguage) {
-        change.language = remoteLanguage
-      }
+    if (isLocale(remoteLanguage) && language.value !== remoteLanguage) {
+      change.language = remoteLanguage
     }
 
     const remoteWallpaper = preferences.backgroundImage

@@ -23,7 +23,7 @@ const wrappers: ReturnType<typeof mount>[] = [];
 beforeEach(() => {
   vi.resetAllMocks();
   setActivePinia(createPinia());
-  useSettingsStore().restoreStorage(null, { language: 'en' });
+  useSettingsStore().restoreStorage(null, null);
   vi.mocked(readWallpaperFolder).mockResolvedValue(null);
   vi.mocked(canDisplayWallpaper).mockResolvedValue(true);
   vi.stubGlobal('showDirectoryPicker', undefined);
@@ -92,7 +92,7 @@ it('requests a saved folder permission only after clicking reconnect', async () 
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(0);
   await wrapper.get('[data-folder-reconnect]').trigger('click');
   await flushPromises();
-  expect(wrapper.get('[role=alert]').text()).toContain('denied');
+  expect(wrapper.get('[role=alert]').text()).toContain('未获得读取权限');
   await wrapper.get('[data-folder-reconnect]').trigger('click');
   await flushPromises();
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(1);
@@ -122,7 +122,7 @@ it('keeps browsing available if saving the directory handle fails', async () => 
     expect.objectContaining({ name: 'Pictures' }),
   );
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(1);
-  expect(wrapper.text()).toContain('Choose this folder again next time');
+  expect(wrapper.text()).toContain('文件夹仅在本次打开时可用');
 });
 
 it('previews a file before emitting an explicit wallpaper choice', async () => {
