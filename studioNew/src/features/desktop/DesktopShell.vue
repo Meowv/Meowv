@@ -101,8 +101,8 @@ const openedFolderId = ref<string | null>(null)
 const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
 
 type DialogState =
-  | { mode: 'add-link'; pageIndex: number }
-  | { mode: 'add-folder'; pageIndex: number }
+  | { mode: 'add-link'; pageIndex: number; parentFolderId?: string }
+  | { mode: 'add-folder'; pageIndex: number; parentFolderId?: string }
   | { mode: 'edit'; item: DesktopItem }
   | null
 
@@ -532,6 +532,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
   if (!state) return
   const mode = value.mode ?? state.mode
   const pageIndex = 'pageIndex' in state ? state.pageIndex : store.currentPage
+  const parentFolderId = 'parentFolderId' in state ? state.parentFolderId : undefined
 
   if (mode === 'edit' && state.mode === 'edit') {
     store.saveSnapshot()
@@ -556,7 +557,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
       title: value.title,
       children: [],
     }
-    store.addItem(folder, pageIndex)
+    store.addItem(folder, pageIndex, parentFolderId)
     dialog.value = null
     return
   }
@@ -574,7 +575,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
     icon: value.icon ?? '',
   }
 
-  const duplicate = store.addItem(item, pageIndex)
+  const duplicate = store.addItem(item, pageIndex, parentFolderId)
   if (duplicate) {
     duplicateItem.value = duplicate
     return
@@ -952,6 +953,7 @@ watch(openedFolder, (folder) => {
       @context="onItemContext($event)"
       @pointerdown="onItemPointerDown($event.event, $event.item, 'folder')"
       @rename="openedFolder && store.updateItem(openedFolder.id, { title: $event })"
+      @add="openedFolderId && (dialog = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId })"
     />
 
     <!-- 新增 / 编辑对话框 -->

@@ -30,6 +30,7 @@ const emit = defineEmits<{
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
   (event: 'pointerdown', payload: { event: PointerEvent; item: DesktopItem }): void
   (event: 'rename', title: string): void
+  (event: 'add'): void
 }>()
 
 const surface = ref<HTMLElement | null>(null)
@@ -163,7 +164,6 @@ function commitRename(): void {
       >
         <div class="no-scrollbar w-full flex-1 overflow-y-auto px-1 py-6 sm:px-6 sm:py-10 md:px-10 lg:px-14">
           <div
-            v-if="children.length > 0"
             class="mx-auto grid content-start select-none justify-items-center gap-[24px] md:gap-[60px]"
             style="max-width: 900px; grid-template-columns: repeat(auto-fit, 90px)"
           >
@@ -183,10 +183,24 @@ function commitRename(): void {
                 @context="emit('context', $event)"
               />
             </div>
-          </div>
 
-          <div v-else class="col-span-full w-full py-12 text-center text-white/50">
-            {{ t('desktop.folderEmpty') }}
+            <!-- 文件夹内直接新增链接，写入当前文件夹。 -->
+            <button
+              type="button"
+              class="group flex w-[80px] flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              :title="t('desktop.addLink')"
+              data-folder-add
+              @click="emit('add')"
+            >
+              <span class="flex h-[56px] w-[56px] items-center justify-center rounded-[18px] border-2 border-dashed border-white/15 bg-white/[0.06] transition-all duration-300 group-hover:scale-110 group-hover:border-white/30 group-hover:bg-white/10">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-white/30 transition-colors group-hover:text-white/70"><path d="M12 5v14M5 12h14" /></svg>
+              </span>
+              <span class="mt-1 text-[11px] font-medium tracking-wide text-white/30 group-hover:text-white/70">{{ t('desktop.addLink') }}</span>
+            </button>
+
+            <div v-if="children.length === 0" class="col-span-full w-full py-12 text-center text-white/50">
+              {{ t('desktop.folderEmpty') }}
+            </div>
           </div>
         </div>
       </div>
