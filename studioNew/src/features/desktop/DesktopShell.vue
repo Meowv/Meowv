@@ -302,10 +302,6 @@ function openExternal(url: string): void {
 
 /** Clicking a widget opens its settings; the drag tail is suppressed first. */
 function openWidget(item: DesktopItem): void {
-  if (item.widgetType === 'itTools') {
-    windowHost.value?.openFeatureWindow('it-tools')
-    return
-  }
   windowHost.value?.openWidgetDetail(item)
 }
 
@@ -854,7 +850,6 @@ watch(openedFolder, (folder) => {
                     :item="item"
                     :language="settings.language"
                     :t="t"
-                    @open-it-tools="windowHost?.openFeatureWindow('it-tools')"
                     @open-detail="activateWidget"
                     @open-url="openExternal"
                   />

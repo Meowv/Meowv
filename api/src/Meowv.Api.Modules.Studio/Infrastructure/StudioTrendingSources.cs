@@ -2,8 +2,6 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Xml;
-using System.Xml.Linq;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
 
@@ -93,35 +91,6 @@ internal static partial class StudioTrendingSources
         }
 
         return CheckRows(videos, items, "Bilibili");
-    }
-
-    public static (StudioTrendingItem[] Items, string? Image) ReadBbc(Stream stream)
-    {
-        using var reader = XmlReader.Create(stream, new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = 2 * 1024 * 1024
-        });
-        var document = XDocument.Load(reader);
-        if (document.Root is not { } root || root.Name != "rss" || root.Element("channel") is not { } channel)
-            throw new XmlException("BBC returned an invalid RSS feed.");
-
-        var items = new List<StudioTrendingItem>();
-        foreach (var story in channel.Elements("item"))
-        {
-            var title = story.Element("title")?.Value;
-            var url = ReadPublicUrl(story.Element("link")?.Value, "bbc.co.uk") ??
-                      ReadPublicUrl(story.Element("link")?.Value, "bbc.com");
-            if (string.IsNullOrWhiteSpace(title) || url is null) continue;
-            items.Add(new StudioTrendingItem(title, url, story.Element("description")?.Value));
-        }
-
-        if (items.Count == 0 && channel.Element("item") is not null)
-            throw new XmlException("BBC RSS entries are missing valid headlines.");
-
-        var image = channel.Element("image")?.Element("url")?.Value;
-        return (items.ToArray(), ReadPublicUrl(image, "bbcimg.co.uk") ?? ReadPublicUrl(image, "bbci.co.uk"));
     }
 
     private static StudioTrendingItem[] CheckRows(JsonElement entries, List<StudioTrendingItem> items, string provider)

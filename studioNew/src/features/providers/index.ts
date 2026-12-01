@@ -27,7 +27,6 @@ interface TrendingParams {
 
 const OTHER_TRENDING_FEEDS = {
   bilibiliHot: 'bilibili',
-  bbcNews: 'bbc',
 } as const
 
 export async function loadTrending(

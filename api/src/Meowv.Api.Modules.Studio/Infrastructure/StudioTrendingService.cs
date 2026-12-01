@@ -37,11 +37,6 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
             StudioTrendingSources.ReadBilibili, "https://www.bilibili.com/"), cancellationToken);
     }
 
-    public Task<StudioTrendingResponse> GetBbcAsync(CancellationToken cancellationToken)
-    {
-        return GetAsync("bbc", FetchBbcAsync, cancellationToken);
-    }
-
     private async Task<StudioTrendingResponse> GetAsync(string key, Func<HttpClient, Task<StudioTrendingResponse>> fetch,
         CancellationToken cancellationToken)
     {
@@ -117,17 +112,6 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         response.EnsureSuccessStatusCode();
         var items = StudioTrendingSources.ReadGitHub(await response.Content.ReadAsStringAsync());
         return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, period);
-    }
-
-    private async Task<StudioTrendingResponse> FetchBbcAsync(HttpClient client)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "https://feeds.bbci.co.uk/news/rss.xml");
-        request.Headers.Accept.ParseAdd("application/rss+xml");
-        using var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync();
-        var (items, image) = StudioTrendingSources.ReadBbc(stream);
-        return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, FeedImageUrl: image);
     }
 
     private async Task<StudioTrendingResponse> FetchJsonAsync(HttpClient client, string url,

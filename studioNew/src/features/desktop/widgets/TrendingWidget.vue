@@ -6,7 +6,7 @@ import { getFaviconBaseUrl, loadTrending, useRemoteData, type TrendingKind, type
 import { useSiteIcon } from '@/features/providers/useSiteIcon'
 
 /**
- * Trending feeds: GitHub, Weibo, Bilibili and BBC.
+ * Trending feeds: GitHub, Weibo and Bilibili.
  *
  * Header rhythm (`px-3 pt-2.5 pb-1.5`, 18px brand mark + 13px semibold label, 12px refresh glyph),
  * row density and per-feed meta line are transcribed from the reference widgets.
@@ -98,18 +98,15 @@ function formatDuration(seconds: number): string {
 }
 
 const errorText = computed(() => props.language.startsWith('zh') ? '加载失败' : 'Failed to load')
-const retryClass = computed(() => isBbc.value
-  ? 'text-[#BB1919]/70 hover:text-[#BB1919]'
-  : isWeibo.value
-    ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
-    : isBilibili.value
-      ? 'text-[#00A1D6]/70 hover:text-[#00A1D6]'
-      : 'text-[#72d565]/70 hover:text-[#72d565]')
+const retryClass = computed(() => isWeibo.value
+  ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
+  : isBilibili.value
+    ? 'text-[#00A1D6]/70 hover:text-[#00A1D6]'
+    : 'text-[#72d565]/70 hover:text-[#72d565]')
 
 const isGithub = computed(() => props.kind === 'githubTrending')
 const isWeibo = computed(() => props.kind === 'weiboHot')
 const isBilibili = computed(() => props.kind === 'bilibiliHot')
-const isBbc = computed(() => props.kind === 'bbcNews')
 const headerLabel = computed(() => isGithub.value ? 'Trending' : props.label)
 
 const LANGUAGE_COLORS: Record<string, string> = {
@@ -161,14 +158,6 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           </svg>
         </button>
 
-        <template v-else-if="isBbc">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" class="shrink-0">
-            <rect x="1" y="4" width="22" height="16" rx="2" fill="#BB1919" />
-            <text x="12" y="15" text-anchor="middle" font-size="8" font-weight="bold" fill="white" font-family="Arial,sans-serif">BBC</text>
-          </svg>
-          <span class="text-[13px] font-semibold text-white/80">BBC News</span>
-        </template>
-
         <svg v-else-if="isBilibili" width="18" height="18" viewBox="0 0 24 24" fill="none" class="shrink-0">
           <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906l-1.174 1.12zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.764-.28-1.396-.786-1.894a2.619 2.619 0 0 0-1.88-.773H5.333zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373z" fill="#00A1D6" />
         </svg>
@@ -178,7 +167,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           <span v-else class="text-[11px] font-semibold text-white/70">{{ weiboIcon.text }}</span>
         </span>
 
-        <span v-if="!isBbc" class="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-white/80">
+        <span class="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-white/80">
           <span class="truncate">{{ headerLabel }}</span>
           <span v-if="period && isGithub" class="shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/60">
             {{ t(`widget.trending.${period}`) }}
@@ -283,25 +272,6 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                 </span>
               </div>
             </div>
-          </a>
-        </template>
-
-        <!-- BBC: headline + summary -->
-        <template v-else-if="isBbc">
-          <a
-            v-for="(item, index) in items"
-            :key="`${item.title}-${index}`"
-            :href="rowHref(item.url)"
-            :target="rowHref(item.url) ? '_blank' : undefined"
-            :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
-            :aria-disabled="rowHref(item.url) ? undefined : 'true'"
-            :title="item.title"
-            class="block rounded-lg px-2.5 py-1.5 transition-colors"
-            :class="rowHref(item.url) ? 'cursor-pointer hover:bg-white/[0.06]' : 'cursor-default'"
-            @click.stop
-          >
-            <p class="line-clamp-2 text-[12px] font-medium leading-tight text-white/80">{{ item.title }}</p>
-            <p v-if="item.description" class="mt-0.5 line-clamp-1 text-[10px] leading-tight text-white/30">{{ item.description }}</p>
           </a>
         </template>
 

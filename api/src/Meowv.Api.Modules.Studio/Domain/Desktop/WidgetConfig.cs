@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-// Retired configs remain registered so stored layouts can be read and filtered.
+// Retired configs remain registered so stored layouts can be read and filtered, including itTools and bbcNews.
 
 namespace Meowv.Api.Modules.Studio.Domain.Desktop;
 

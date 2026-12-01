@@ -60,7 +60,8 @@ public sealed class StudioLayoutService(
         items.RemoveAll(item => item is
         {
             Type: DesktopItemType.Widget, WidgetType:
-            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot or WidgetType.SystemMonitor
+            WidgetType.Stock or WidgetType.ExchangeRate or WidgetType.XiaohongshuHot or WidgetType.SystemMonitor or
+            WidgetType.ItTools or WidgetType.BbcNews
         } or { Type: DesktopItemType.App, Id: "app-bookmarks" or "app-history" });
         foreach (var item in items)
             if (item.Children is { } children)

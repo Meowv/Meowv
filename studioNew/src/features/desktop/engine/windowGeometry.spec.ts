@@ -8,7 +8,6 @@ import {
   authWindowRect,
   clampWindowRect,
   exploreWindowRect,
-  itToolsWindowRect,
   profileWindowRect,
   PROFILE_WINDOW_SPEC,
   moveWindowRect,
@@ -149,12 +148,6 @@ describe('default sizes', () => {
     const rect = exploreWindowRect(VIEWPORT)
     expect(rect.width).toBe(900)
     expect(rect.height).toBe(Math.round(VIEWPORT.height * 0.8))
-  })
-
-  it('matches the IT Tools default size', () => {
-    const rect = itToolsWindowRect(VIEWPORT)
-    expect(rect.width).toBe(1152)
-    expect(rect.height).toBe(Math.round(VIEWPORT.height * 0.78))
   })
 })
 

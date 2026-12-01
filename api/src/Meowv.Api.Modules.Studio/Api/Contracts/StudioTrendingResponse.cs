@@ -4,5 +4,4 @@ public sealed record StudioTrendingResponse(
     StudioTrendingItem[] Items,
     long UpdatedAt,
     bool Stale,
-    string? Period = null,
-    string? FeedImageUrl = null);
+    string? Period = null);

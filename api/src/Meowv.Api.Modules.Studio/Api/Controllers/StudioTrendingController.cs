@@ -36,13 +36,6 @@ public sealed class StudioTrendingController(StudioTrendingService trending) : S
         return ReadAsync(() => trending.GetBilibiliAsync(cancellationToken), cancellationToken);
     }
 
-    [HttpGet("/api/studio/trending/bbc")]
-    [EndpointSummary("读取 BBC News 官方 RSS。")]
-    public Task<IResult> Bbc(CancellationToken cancellationToken)
-    {
-        return ReadAsync(() => trending.GetBbcAsync(cancellationToken), cancellationToken);
-    }
-
     private async Task<IResult> ReadAsync(Func<Task<StudioTrendingResponse>> fetch, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
