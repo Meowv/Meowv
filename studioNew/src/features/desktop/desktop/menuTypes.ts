@@ -15,6 +15,8 @@ export interface MenuEntry {
   groupLabel?: string
   /** 可选的右对齐提示，如 `15/15`。 */
   hint?: string
+  /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
+  checked?: boolean
   /** 一个或多个 SVG path `d` 值，渲染为 14px 描边图标。 */
   icon?: readonly string[]
 }

@@ -54,6 +54,39 @@ it('clamps to the viewport and supports keyboard navigation', async () => {
   wrapper.unmount()
 })
 
+it('选中项渲染勾号并暴露单选语义', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0)
+    return 1
+  })
+
+  const wrapper = mount(DesktopContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [
+        { id: 'size:small', label: '小', checked: true },
+        { id: 'size:medium', label: '中', checked: false },
+        { id: 'edit', label: '编辑' },
+      ],
+    },
+  })
+  await wrapper.vm.$nextTick()
+
+  const radios = wrapper.findAll('[role="menuitemradio"]')
+  expect(radios).toHaveLength(2)
+  expect(radios[0]?.attributes('aria-checked')).toBe('true')
+  expect(radios[1]?.attributes('aria-checked')).toBe('false')
+  expect(radios[0]?.text()).toContain('✓')
+  expect(radios[1]?.text()).not.toContain('✓')
+  expect(wrapper.find('[role="menuitem"]').attributes('aria-checked')).toBeUndefined()
+
+  radios[1]?.element.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  expect(wrapper.emitted('select')?.[0]).toEqual(['size:medium'])
+  wrapper.unmount()
+})
+
 it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     callback(0)

@@ -130,7 +130,8 @@ onBeforeUnmount(() => {
               ? 'cursor-not-allowed text-white/30'
               : 'text-white/90 hover:bg-white/[0.12] focus-visible:bg-white/[0.12]',
         ]"
-        role="menuitem"
+        :role="entry.checked === undefined ? 'menuitem' : 'menuitemradio'"
+        :aria-checked="entry.checked === undefined ? undefined : entry.checked"
         :aria-disabled="entry.disabled ? 'true' : undefined"
         :disabled="entry.disabled"
         @click="!entry.disabled && emit('select', entry.id)"
@@ -149,6 +150,7 @@ onBeforeUnmount(() => {
           <path v-for="path in entry.icon" :key="path" :d="path" />
         </svg>
         <span class="flex-1 truncate">{{ entry.label }}</span>
+        <span v-if="entry.checked" class="shrink-0 text-[13px] text-[#72d565]" aria-hidden="true">✓</span>
         <span v-if="entry.hint" class="shrink-0 text-[11px] text-white/30">{{ entry.hint }}</span>
       </button>
     </template>

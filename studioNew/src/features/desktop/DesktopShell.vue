@@ -4,6 +4,7 @@ import './styles/desktop.css'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig } from './registry/widgetRegistry'
+import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
@@ -342,6 +343,8 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
     })
   }
 
+  entries.push(...buildWidgetSizeMenu(item, t))
+
   // “移动到页面”只在多页时有意义。参考实现不显示当前页，而不是显示禁用行。
   if (store.totalPages > 1) {
     const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
@@ -464,6 +467,15 @@ async function handleItemMenu(id: string): Promise<void> {
       return
     }
     dialog.value = { mode: 'edit', item }
+    return
+  }
+  // 尺寸切换即时生效：先存快照以支持撤销，再用 updateItem 走统一清洗与持久化。
+  if (id.startsWith('size:')) {
+    const size = widgetSizeFromMenuId(id, item)
+    if (size) {
+      store.saveSnapshot()
+      store.updateItem(item.id, { widgetSize: size })
+    }
     return
   }
   if (id.startsWith('page:')) {
