@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { registrationAvailable, registrationBlock } from '@/features/account/auth/capabilities'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 /**
  * 登录窗口。
@@ -26,7 +27,6 @@ const username = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
-const notice = ref<string | null>(null)
 const resendOpen = ref(false)
 const resendEmail = ref('')
 
@@ -43,8 +43,37 @@ onMounted(() => {
   void auth.fetchCapabilities()
 })
 
+function reportCapabilitiesUnavailable(): void {
+  showToast(props.t('auth.configUnavailable'), {
+    kind: 'warning',
+    key: 'auth-capabilities',
+    action: {
+      label: props.t('common.retry'),
+      // 状态未变化时 watch 不会重跑，这里补一次提示，保证重试也有反馈。
+      run: () => void auth.fetchCapabilities().then(() => {
+        if (auth.capabilitiesError) reportCapabilitiesUnavailable()
+      }),
+    },
+  })
+}
+
+// 配置读取失败是可重试的持续状态，用固定 key 复用同一条提示。
+watch(
+  () => auth.capabilitiesError,
+  (failed) => {
+    if (failed) reportCapabilitiesUnavailable()
+    else dismissToastKey('auth-capabilities')
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  dismissToastKey('auth-notice')
+  dismissToastKey('auth-capabilities')
+})
+
 async function submit(): Promise<void> {
-  notice.value = null
+  dismissToastKey('auth-notice')
 
   if (tab.value === 'login') {
     if (await auth.login(identifier.value.trim(), password.value)) {
@@ -66,7 +95,7 @@ async function submit(): Promise<void> {
     if (!outcome) return
 
     if (outcome.requires_verification) {
-      notice.value = props.t('auth.checkYourEmail')
+      showToast(props.t('auth.checkYourEmail'), { kind: 'success', key: 'auth-notice' })
       resendEmail.value = email.value.trim()
       identifier.value = email.value.trim()
       tab.value = 'login'
@@ -77,7 +106,7 @@ async function submit(): Promise<void> {
   }
 
   if (await auth.forgotPassword(email.value.trim())) {
-    notice.value = props.t('auth.resetSent')
+    showToast(props.t('auth.resetSent'), { kind: 'success', key: 'auth-notice' })
   }
 }
 
@@ -87,19 +116,15 @@ function openVerificationResend(): void {
 }
 
 async function resendVerification(): Promise<void> {
-  notice.value = null
+  dismissToastKey('auth-notice')
   if (await auth.resendVerification(resendEmail.value.trim())) {
-    notice.value = props.t('auth.resendSent')
+    showToast(props.t('auth.resendSent'), { kind: 'success', key: 'auth-notice' })
   }
 }
 </script>
 
 <template>
   <div class="flex h-full w-full flex-col overflow-y-auto p-6 window-content sm:p-8">
-    <p v-if="auth.capabilitiesError" role="status" class="mb-3 text-[12px] text-amber-300">
-      {{ t('auth.configUnavailable') }}
-      <button type="button" class="underline" @click="auth.fetchCapabilities()">{{ t('common.retry') }}</button>
-    </p>
     <div class="mb-6 flex justify-center">
       <div class="flex gap-1 rounded-full border border-white/10 bg-black/40 p-1 backdrop-blur-xl">
       <button
@@ -235,15 +260,6 @@ async function resendVerification(): Promise<void> {
         </div>
       </div>
 
-      <p v-if="auth.lastError" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
-        {{ auth.lastError }}
-      </p>
-      <p
-        v-if="notice"
-        class="rounded-xl border border-[#72d565]/20 bg-[#72d565]/10 p-2.5 text-[12px] text-[#72d565]"
-      >
-        {{ notice }}
-      </p>
 
       <button
         type="submit"

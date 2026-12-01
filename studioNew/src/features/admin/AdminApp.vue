@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { ApiError, getApiClient, studioApi } from '@/core/api'
 import type { AdminSession, AdminStats, AdminUser, StudioRole } from '@/core/api/types'
+import GlobalToast from '@/shared/components/GlobalToast.vue'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 /**
  * 后台管理面板（独立 HTML 入口）。
@@ -14,8 +16,6 @@ import type { AdminSession, AdminStats, AdminUser, StudioRole } from '@/core/api
 const TOKEN_KEY = 'studio:admin-token'
 
 const loading = ref(true)
-const error = ref<string | null>(null)
-const notice = ref<string | null>(null)
 const apiBase = ref('')
 const health = ref<{ status: string } | null>(null)
 const stats = ref<AdminStats | null>(null)
@@ -44,8 +44,8 @@ function clearLocalSession(): void {
   adminSessions.value = []
   sessionsLoading.value = false
   password.value = ''
-  error.value = null
-  notice.value = null
+  dismissToastKey('admin-error')
+  dismissToastKey('admin-notice')
 }
 
 async function handleError(cause: unknown, fallback: string): Promise<void> {
@@ -62,7 +62,7 @@ async function handleError(cause: unknown, fallback: string): Promise<void> {
     }
     clearLocalSession()
   }
-  error.value = message
+  showToast(message, { kind: 'error', key: 'admin-error' })
 }
 
 function storeToken(value: string): void {
@@ -71,7 +71,7 @@ function storeToken(value: string): void {
 }
 
 async function signIn(): Promise<void> {
-  error.value = null
+  dismissToastKey('admin-error')
   try {
     const result = await studioApi.auth.login(username.value, password.value)
     if (result.user.role !== 'admin') {
@@ -83,7 +83,7 @@ async function signIn(): Promise<void> {
         // 即使尽力撤销失败，也必须清除本地界面。
       }
       clearLocalSession()
-      error.value = '该账号不是管理员。'
+      showToast('该账号不是管理员。', { kind: 'error', key: 'admin-error' })
       return
     }
     storeToken(result.token)
@@ -107,7 +107,7 @@ async function signOut(): Promise<void> {
 
 async function load(): Promise<void> {
   if (!signedIn.value) return
-  error.value = null
+  dismissToastKey('admin-error')
   try {
     const [statsResponse, usersResponse] = await Promise.all([
       studioApi.admin.stats(),
@@ -121,12 +121,12 @@ async function load(): Promise<void> {
 }
 
 async function setRole(user: AdminUser, role: StudioRole): Promise<void> {
-  error.value = null
-  notice.value = null
+  dismissToastKey('admin-error')
+  dismissToastKey('admin-notice')
   closeSessions()
   try {
     await studioApi.admin.setRole(user.id, role)
-    notice.value = `${user.username} 的角色已更新为 ${role}。`
+    showToast(`${user.username} 的角色已更新为 ${role}。`, { kind: 'success', key: 'admin-notice' })
     await load()
   } catch (cause) {
     await handleError(cause, '更新角色失败。')
@@ -140,12 +140,12 @@ function onRoleChange(user: AdminUser, event: Event): void {
 
 async function removeUser(user: AdminUser): Promise<void> {
   if (!window.confirm(`确定删除用户 ${user.username}？此操作不可撤销。`)) return
-  error.value = null
-  notice.value = null
+  dismissToastKey('admin-error')
+  dismissToastKey('admin-notice')
   if (sessionUser.value?.id === user.id) closeSessions()
   try {
     await studioApi.admin.deleteUser(user.id)
-    notice.value = `${user.username} 已删除。`
+    showToast(`${user.username} 已删除。`, { kind: 'success', key: 'admin-notice' })
     await load()
   } catch (cause) {
     await handleError(cause, '删除用户失败。')
@@ -153,11 +153,11 @@ async function removeUser(user: AdminUser): Promise<void> {
 }
 
 async function revokeSessions(user: AdminUser): Promise<void> {
-  error.value = null
-  notice.value = null
+  dismissToastKey('admin-error')
+  dismissToastKey('admin-notice')
   try {
     const response = await studioApi.admin.revokeSessions(user.id)
-    notice.value = `已撤销 ${response.revoked} 个会话。`
+    showToast(`已撤销 ${response.revoked} 个会话。`, { kind: 'success', key: 'admin-notice' })
     await load()
   } catch (cause) {
     await handleError(cause, '撤销会话失败。')
@@ -168,7 +168,7 @@ async function showSessions(user: AdminUser): Promise<void> {
   sessionUser.value = user
   adminSessions.value = []
   sessionsLoading.value = true
-  error.value = null
+  dismissToastKey('admin-error')
   try {
     adminSessions.value = (await studioApi.admin.sessions(user.id, true)).sessions
   } catch (cause) {
@@ -222,8 +222,6 @@ function formatBytes(bytes: number): string {
       </div>
     </section>
 
-    <p v-if="error" class="admin-error" role="alert">{{ error }}</p>
-
     <form v-if="!signedIn" class="admin-card admin-login" @submit.prevent="signIn">
       <h2 class="admin-section-title">管理员登录</h2>
       <label class="admin-field">
@@ -242,8 +240,6 @@ function formatBytes(bytes: number): string {
         <button type="button" :class="{ active: tab === 'overview' }" @click="tab = 'overview'">概览</button>
         <button type="button" :class="{ active: tab === 'users' }" @click="tab = 'users'">用户</button>
       </nav>
-
-      <p v-if="notice" class="admin-notice">{{ notice }}</p>
 
       <section v-if="tab === 'overview'" class="admin-grid">
         <div class="admin-stat"><span>用户</span><strong>{{ stats?.user_count ?? '—' }}</strong></div>
@@ -307,4 +303,5 @@ function formatBytes(bytes: number): string {
       </section>
     </template>
   </div>
+  <GlobalToast region-label="提示" close-label="关闭提示" />
 </template>

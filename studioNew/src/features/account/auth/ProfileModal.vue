@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { useAvatarBlobUrl } from '@/features/account/auth/useAvatarBlobUrl'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import type { SessionInfo } from '@/core/api/types'
 
 /**
@@ -30,9 +31,7 @@ const currentPassword = ref('')
 const newPassword = ref('')
 const deletePassword = ref('')
 const confirmation = ref('')
-const status = ref<string | null>(null)
 const sessions = ref<SessionInfo[]>([])
-const avatarError = ref<string | null>(null)
 const confirmAvatarRemoval = ref(false)
 const fileInput = ref<HTMLInputElement | null>(null)
 
@@ -45,32 +44,32 @@ onMounted(async () => {
 })
 
 async function saveProfile(): Promise<void> {
-  status.value = null
+  dismissToastKey('profile-status')
   if (await auth.updateProfile({ username: username.value.trim(), email: email.value.trim() })) {
-    status.value = props.t('profile.saved')
+    showToast(props.t('profile.saved'), { kind: 'success', key: 'profile-status' })
   }
 }
 
 async function resendVerification(): Promise<void> {
   const address = profile.value?.email
   if (!address) return
-  status.value = null
+  dismissToastKey('profile-status')
   if (await auth.resendVerification(address)) {
-    status.value = props.t('auth.resendSent')
+    showToast(props.t('auth.resendSent'), { kind: 'success', key: 'profile-status' })
   }
 }
 
 async function changePassword(): Promise<void> {
-  status.value = null
+  dismissToastKey('profile-status')
   if (await auth.changePassword(currentPassword.value, newPassword.value)) {
-    status.value = props.t('profile.passwordChanged')
+    showToast(props.t('profile.passwordChanged'), { kind: 'success', key: 'profile-status' })
     currentPassword.value = ''
     newPassword.value = ''
   }
 }
 
 async function uploadAvatar(event: Event): Promise<void> {
-  avatarError.value = null
+  dismissToastKey('avatar-error')
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
@@ -78,34 +77,31 @@ async function uploadAvatar(event: Event): Promise<void> {
   confirmAvatarRemoval.value = false
 
   if (!file.type.startsWith('image/')) {
-    avatarError.value = props.t('settings.wallpaper.notImage')
+    showToast(props.t('settings.wallpaper.notImage'), { kind: 'error', key: 'avatar-error' })
     return
   }
   if (file.size > 2 * 1024 * 1024) {
-    avatarError.value = props.t('profile.avatarTooLarge')
+    showToast(props.t('profile.avatarTooLarge'), { kind: 'error', key: 'avatar-error' })
     return
   }
 
-  if (!await auth.uploadAvatar(file)) {
-    avatarError.value = auth.lastError
-  }
+  // 服务端错误由 auth store 的 lastError 统一提示，这里只处理本地校验。
+  await auth.uploadAvatar(file)
 }
 
 async function removeAvatar(): Promise<void> {
   if (auth.busy) return
-  avatarError.value = null
+  dismissToastKey('avatar-error')
   if (await auth.removeAvatar()) {
     confirmAvatarRemoval.value = false
-    status.value = props.t('profile.avatarRemoved')
-  } else {
-    avatarError.value = auth.lastError
+    showToast(props.t('profile.avatarRemoved'), { kind: 'success', key: 'profile-status' })
   }
 }
 
 async function deleteAccount(): Promise<void> {
-  status.value = null
+  dismissToastKey('profile-status')
   if (confirmation.value.trim().toUpperCase() !== 'DELETE') {
-    status.value = props.t('profile.confirmPhrase')
+    showToast(props.t('profile.confirmPhrase'), { kind: 'warning', key: 'profile-status' })
     return
   }
   if (await auth.deleteAccount(deletePassword.value)) {
@@ -116,7 +112,7 @@ async function deleteAccount(): Promise<void> {
 async function revokeOthers(): Promise<void> {
   if (await auth.revokeOtherSessions()) {
     sessions.value = await auth.listSessions()
-    status.value = props.t('profile.sessionsRevoked')
+    showToast(props.t('profile.sessionsRevoked'), { kind: 'success', key: 'profile-status' })
   }
 }
 
@@ -161,10 +157,6 @@ async function signOut(): Promise<void> {
         {{ t(`profile.tab.${entry}`) }}
       </button>
     </div>
-
-    <p v-if="status" class="mb-3 rounded-xl border border-[#72d565]/20 bg-[#72d565]/10 p-2.5 text-[12px] text-[#72d565]">
-      {{ status }}
-    </p>
 
     <div v-if="tab === 'profile'" class="flex flex-col gap-3">
       <label class="block">
@@ -216,7 +208,6 @@ async function signOut(): Promise<void> {
           <button type="button" :disabled="auth.busy" class="text-red-300 underline" @click="removeAvatar">{{ t('common.confirm') }}</button>
           <button type="button" :disabled="auth.busy" @click="confirmAvatarRemoval = false">{{ t('common.cancel') }}</button>
         </div>
-        <p v-if="avatarError" role="alert" class="mt-1 text-[11px] text-red-400">{{ avatarError }}</p>
       </div>
 
       <button

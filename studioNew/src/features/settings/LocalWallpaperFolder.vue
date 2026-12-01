@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { useSettingsStore } from '@/features/desktop/stores/settings';
 import { canDisplayWallpaper } from './wallpaper';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import {
   listWallpaperFiles,
   readWallpaperFolder,
@@ -21,8 +22,6 @@ const folder = shallowRef<WallpaperDirectory | null>(null);
 const needsPermission = ref(false);
 const scanning = ref(false);
 const loading = ref(false);
-const error = ref('');
-const storageWarning = ref(false);
 const page = ref(0);
 const totalPages = computed(() => Math.max(1, Math.ceil(entries.value.length / PAGE_SIZE)));
 const images = shallowRef<Array<{ entry: WallpaperFile; url: string }>>([]);
@@ -48,7 +47,7 @@ function startScan(): AbortSignal {
   scanController.abort();
   scanController = new AbortController();
   scanning.value = true;
-  error.value = '';
+  dismissToastKey('folder-error');
   closePreview();
   return scanController.signal;
 }
@@ -71,7 +70,7 @@ watch(
     folderName.value = '';
     entries.value = [];
     needsPermission.value = false;
-    storageWarning.value = false;
+    dismissToastKey('folder-storage');
     try {
       const saved = key ? await readWallpaperFolder(key) : null;
       if (signal.aborted || !saved) return;
@@ -81,7 +80,7 @@ watch(
       if ((await saved.queryPermission({ mode: 'read' })) === 'granted') await scan(saved, signal);
       else if (!signal.aborted) needsPermission.value = true;
     } catch {
-      if (!signal.aborted) storageWarning.value = true;
+      if (!signal.aborted) showToast(t('settings.wallpaper.folder.sessionOnly'), { kind: 'warning', key: 'folder-storage' });
     } finally {
       if (!signal.aborted) scanning.value = false;
     }
@@ -108,14 +107,14 @@ async function chooseFolder(): Promise<void> {
     if (key && !signal.aborted) {
       try {
         await saveWallpaperFolder(key, selected);
-        if (!signal.aborted) storageWarning.value = false;
+        if (!signal.aborted) dismissToastKey('folder-storage');
       } catch {
-        if (!signal.aborted) storageWarning.value = true;
+        if (!signal.aborted) showToast(t('settings.wallpaper.folder.sessionOnly'), { kind: 'warning', key: 'folder-storage' });
       }
     }
   } catch (cause) {
     if (!signal.aborted && !(cause instanceof DOMException && cause.name === 'AbortError')) {
-      error.value = t('settings.wallpaper.folder.readFailed');
+      showToast(t('settings.wallpaper.folder.readFailed'), { kind: 'error', key: 'folder-error' });
     }
   } finally {
     if (!signal.aborted) scanning.value = false;
@@ -130,9 +129,9 @@ async function reconnect(): Promise<void> {
     const permission = await selected.requestPermission({ mode: 'read' });
     if (signal.aborted) return;
     if (permission === 'granted') await scan(selected, signal);
-    else error.value = t('settings.wallpaper.folder.permissionDenied');
+    else showToast(t('settings.wallpaper.folder.permissionDenied'), { kind: 'error', key: 'folder-error' });
   } catch {
-    if (!signal.aborted) error.value = t('settings.wallpaper.folder.readFailed');
+    if (!signal.aborted) showToast(t('settings.wallpaper.folder.readFailed'), { kind: 'error', key: 'folder-error' });
   } finally {
     if (!signal.aborted) scanning.value = false;
   }
@@ -156,7 +155,7 @@ function chooseFallback(event: Event): void {
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
     .map((file) => ({ name: file.name, getFile: async () => file }));
   page.value = 0;
-  storageWarning.value = true;
+  showToast(t('settings.wallpaper.folder.sessionOnly'), { kind: 'warning', key: 'folder-storage' });
   scanning.value = false;
 }
 
@@ -182,21 +181,21 @@ watch([entries, page], async () => {
   }
   images.value = next;
   loading.value = false;
-  if (failed) error.value = t('settings.wallpaper.folder.readFailed');
+  if (failed) showToast(t('settings.wallpaper.folder.readFailed'), { kind: 'error', key: 'folder-error' });
 });
 
 async function openPreview(entry: WallpaperFile): Promise<void> {
   closePreview();
   previewController = new AbortController();
   const signal = previewController.signal;
-  error.value = '';
+  dismissToastKey('folder-error');
   let url = '';
   try {
     const file = await entry.getFile();
     if (signal.aborted) return;
     url = URL.createObjectURL(file);
     if (!(await canDisplayWallpaper(url, signal))) {
-      if (!signal.aborted) error.value = t('settings.wallpaper.loadFailed');
+      if (!signal.aborted) showToast(t('settings.wallpaper.loadFailed'), { kind: 'error', key: 'folder-error' });
       URL.revokeObjectURL(url);
       return;
     }
@@ -205,7 +204,7 @@ async function openPreview(entry: WallpaperFile): Promise<void> {
     if (!signal.aborted) dialog.value?.showModal();
   } catch {
     if (url) URL.revokeObjectURL(url);
-    if (!signal.aborted) error.value = t('settings.wallpaper.folder.readFailed');
+    if (!signal.aborted) showToast(t('settings.wallpaper.folder.readFailed'), { kind: 'error', key: 'folder-error' });
   }
 }
 
@@ -258,9 +257,6 @@ onBeforeUnmount(() => {
       />
     </div>
     <p v-if="folderName" class="break-all text-[11px] text-white/60">{{ folderName }}</p>
-    <p v-if="storageWarning" class="text-[11px] text-white/50">
-      {{ t('settings.wallpaper.folder.sessionOnly') }}
-    </p>
     <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-white/50">
       <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
       {{ t('common.loading') }}
@@ -271,7 +267,6 @@ onBeforeUnmount(() => {
     >
       {{ t('settings.wallpaper.folder.empty') }}
     </p>
-    <p v-if="error" role="alert" class="rounded-lg border border-red-400/20 bg-red-500/10 px-3 py-2 text-[11px] text-red-300">{{ error }}</p>
     <div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
       <button
         v-for="image in images"
