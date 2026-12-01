@@ -23,7 +23,6 @@ const props = defineProps<{
   targetId?: string | null
   mergeTargetId?: string | null
   faviconBaseUrl?: string
-  selectedId?: string | null
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
@@ -187,7 +186,6 @@ function commitRename(): void {
                 :is-dragging="draggingId === child.id"
                 :is-drop-target="targetId === child.id"
                 :is-merge-armed="mergeTargetId === child.id"
-                :is-selected="selectedId === child.id"
                 :favicon-base-url="faviconBaseUrl"
                 @activate="emit('activate', $event)"
                 @context="emit('context', $event)"
