@@ -35,7 +35,8 @@ export interface FeatureApp {
   id: string
   path?: string
   nav?: FeatureNav
-  routes: RouteRecordRaw[]
+  /** 只有提供整页入口的功能才填写；纯窗口功能留空。 */
+  routes?: RouteRecordRaw[]
   windows?: readonly FeatureWindow[]
   capability?: string
 }

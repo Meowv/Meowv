@@ -5,7 +5,7 @@ afterEach(() => {
   vi.resetModules()
 })
 
-it('loads feature window definitions and preserves viewport and scrolling routes', async () => {
+it('loads feature window definitions and keeps only the desktop navigation', async () => {
   vi.stubEnv('VITE_ENABLE_EXPLORE', 'true')
   const { featureWindow, visibleNavigation } = await import('./registry')
   const { createAppRouter } = await import('@/router')
@@ -14,9 +14,10 @@ it('loads feature window definitions and preserves viewport and scrolling routes
   expect(featureWindow('auth')?.placement.compact).toBe(true)
   expect(featureWindow('settings')?.load).toBeTypeOf('function')
   expect(featureWindow('explore')?.load).toBeTypeOf('function')
-  expect(visibleNavigation().map((feature) => feature.id)).toContain('explore')
-  expect(router.resolve('/explore').meta.shell).toBe('viewport')
-  expect(router.resolve('/settings').meta.shell).toBe('viewport')
+  expect(visibleNavigation().map((feature) => feature.id)).toEqual(['desktop'])
+  expect(router.resolve('/').meta.shell).toBe('viewport')
+  expect(router.resolve('/explore').matched[0]?.redirect).toBe('/')
+  expect(router.resolve('/settings').matched[0]?.redirect).toBe('/')
   expect(router.resolve('/verify-email').meta.shell).toBeUndefined()
 })
 
@@ -27,7 +28,7 @@ it('gates feature windows, routes and navigation together', async () => {
 
   expect(featureWindow('explore')).toBeUndefined()
   expect(enabledFeatures().some((feature) => feature.id === 'explore')).toBe(false)
-  expect(visibleNavigation().some((feature) => feature.path === '/explore')).toBe(false)
+  expect(visibleNavigation().some((feature) => feature.id === 'explore')).toBe(false)
   expect(createAppRouter().resolve('/explore').matched[0]?.redirect).toBe('/')
 })
 

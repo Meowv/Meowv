@@ -17,7 +17,7 @@ declare module 'vue-router' {
  */
 export function createAppRouter(): Router {
   const routes: RouteRecordRaw[] = enabledFeatures().flatMap((feature) =>
-    feature.routes.map((route) => ({
+    (feature.routes ?? []).map((route) => ({
       ...route,
       meta: { ...route.meta, feature: feature.id },
     })),

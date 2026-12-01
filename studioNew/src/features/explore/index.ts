@@ -1,16 +1,7 @@
-import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/app/registry'
 import { exploreWindowRect } from '@/shared/windows/geometry'
 
-const routes: RouteRecordRaw[] = [
-  {
-    path: '/explore',
-    name: 'explore',
-    component: () => import('./ExplorePage.vue'),
-    meta: { titleKey: 'nav.explore', shell: 'viewport' },
-  },
-]
-
+/** 探索世界只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
 export const exploreFeature: FeatureApp = {
   id: 'explore',
   windows: [{
@@ -20,8 +11,5 @@ export const exploreFeature: FeatureApp = {
     placement: { initialRect: exploreWindowRect },
     props: (t) => ({ t }),
   }],
-  path: '/explore',
-  nav: { labelKey: 'nav.explore', icon: '🌐', order: 20 },
-  routes,
   capability: 'explore',
 }
