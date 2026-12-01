@@ -19,8 +19,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: 'save', itemId: string, config: WidgetConfig, size: WidgetSize): void
-  (event: 'cancel'): void
-  (event: 'delete', itemId: string): void
 }>()
 
 const type = computed<WidgetType>(() => props.item.widgetType ?? 'clock')
@@ -67,149 +65,137 @@ function save(): void {
 
 <template>
   <div
-    class="h-full w-full overflow-y-auto p-6 text-white window-content sm:p-8"
+    class="no-scrollbar h-full w-full overflow-y-auto p-6 text-white sm:p-8"
     style="color-scheme: dark"
     data-widget-config
   >
-    <div class="mb-5 flex items-center gap-3 rounded-xl border border-white/[0.06] bg-black/20 p-3">
-      <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-white/[0.06] text-[22px]">{{ definition?.icon }}</span>
-      <div class="min-w-0">
-        <h2 class="truncate text-[15px] font-semibold text-white">{{ definition ? t(definition.labelKey) : type }}</h2>
-        <p class="mt-0.5 text-[11px] text-white/40">{{ t('widget.config.title') }}</p>
-      </div>
-    </div>
+    <div class="space-y-5">
+      <fieldset v-if="definition && definition.sizes.length > 1">
+        <legend class="studio-section-label ml-1">{{ t('widget.gallery.size') }}</legend>
+        <div class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
+          <button
+            v-for="(size, index) in definition.sizes"
+            :key="size"
+            type="button"
+            :aria-pressed="selectedSize === size"
+            :data-widget-size="size"
+            class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
+            :class="[
+              index < definition.sizes.length - 1 ? 'border-b border-white/5' : '',
+              selectedSize === size ? 'bg-white/5 text-white/90' : 'text-white/50 hover:bg-white/5 hover:text-white/90',
+            ]"
+            @click="selectedSize = size"
+          >
+            <span>{{ t('widget.size.' + size) }}</span>
+            <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
+          </button>
+        </div>
+      </fieldset>
 
-    <fieldset v-if="definition && definition.sizes.length > 1" class="mb-4">
-      <legend class="studio-section-label">{{ t('widget.gallery.size') }}</legend>
-      <div class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
-        <button
-          v-for="(size, index) in definition.sizes"
-          :key="size"
-          type="button"
-          :aria-pressed="selectedSize === size"
-          :data-widget-size="size"
-          class="flex w-full items-center justify-between px-5 py-3.5 text-[13px] font-medium transition-colors"
-          :class="[
-            index < definition.sizes.length - 1 ? 'border-b border-white/5' : '',
-            selectedSize === size ? 'bg-white/5 text-white/90' : 'text-white/50 hover:bg-white/5 hover:text-white/90',
-          ]"
-          @click="selectedSize = size"
-        >
-          <span>{{ t('widget.size.' + size) }}</span>
-          <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
-        </button>
-      </div>
-    </fieldset>
+      <template v-for="field in fields" :key="field.key">
+        <div>
+          <label class="studio-section-label ml-1" :for="`field-${field.key}`">{{ t(field.labelKey) }}</label>
 
-    <template v-for="(field, index) in fields" :key="field.key">
-      <label class="studio-section-label" :for="`field-${field.key}`">{{ t(field.labelKey) }}</label>
+          <!-- text (textarea for long content such as a sticky note) -->
+          <textarea
+            v-if="field.kind === 'text' && (field.maxLength ?? 0) >= 500"
+            :id="`field-${field.key}`"
+            :ref="(element) => { if (field === fields[0]) firstInput = element as HTMLTextAreaElement }"
+            class="studio-input !py-3.5 h-32 resize-none"
+            :maxlength="field.maxLength"
+            :value="String(draft[field.key] ?? '')"
+            :placeholder="t('widget.stickyNote.empty')"
+            @input="update(field.key, ($event.target as HTMLTextAreaElement).value)"
+          />
+          <input
+            v-else-if="field.kind === 'text'"
+            :id="`field-${field.key}`"
+            :ref="(element) => { if (field === fields[0]) firstInput = element as HTMLInputElement }"
+            type="text"
+            class="studio-input !py-3.5"
+            :value="String(draft[field.key] ?? '')"
+            :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
+            @input="update(field.key, ($event.target as HTMLInputElement).value)"
+          />
 
-      <!-- text (textarea for long content such as a sticky note) -->
-      <template v-if="field.kind === 'text'">
-        <textarea
-          v-if="(field.maxLength ?? 0) >= 500"
-          :id="`field-${field.key}`"
-          :ref="(element) => { if (index === 0) firstInput = element as HTMLTextAreaElement }"
-          class="studio-input mb-3 h-32 resize-none"
-          :maxlength="field.maxLength"
-          :value="String(draft[field.key] ?? '')"
-          :placeholder="t('widget.stickyNote.empty')"
-          @input="update(field.key, ($event.target as HTMLTextAreaElement).value)"
-        />
-        <input
-          v-else
-          :id="`field-${field.key}`"
-          :ref="(element) => { if (index === 0) firstInput = element as HTMLInputElement }"
-          type="text"
-          class="studio-input mb-3"
-          :value="String(draft[field.key] ?? '')"
-          :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
-          @input="update(field.key, ($event.target as HTMLInputElement).value)"
-        />
+          <!-- datetime -->
+          <input
+            v-else-if="field.kind === 'datetime'"
+            :id="`field-${field.key}`"
+            type="datetime-local"
+            class="studio-input !py-3.5"
+            :value="dateTimeInputValue(String(draft[field.key] ?? ''))"
+            @input="updateDate(field.key, $event)"
+          />
+
+          <TimeZonePicker
+            v-else-if="field.kind === 'timezone'"
+            :field-id="`field-${field.key}`"
+            :model-value="String(draft[field.key] ?? '')"
+            :t="t"
+            @update:model-value="update(field.key, $event)"
+          />
+
+          <!-- select: the reference uses full-width segmented rows, not a native select -->
+          <div v-else-if="field.kind === 'select'" class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
+            <button
+              v-for="(option, index) in field.options"
+              :key="option.value"
+              type="button"
+              class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
+              :class="[
+                index < field.options.length - 1 ? 'border-b border-white/5' : '',
+                draft[field.key] === option.value ? 'bg-white/5 text-white/90' : 'text-white/50 hover:bg-white/5 hover:text-white/90',
+              ]"
+              :aria-pressed="draft[field.key] === option.value"
+              @click="update(field.key, option.value)"
+            >
+              <span>{{ t(option.labelKey) }}</span>
+              <span v-if="draft[field.key] === option.value" class="text-[#72d565]">✓</span>
+            </button>
+          </div>
+
+          <!-- colour -->
+          <div v-else-if="field.kind === 'color'" class="flex gap-3">
+            <button
+              v-for="color in field.options"
+              :key="color"
+              type="button"
+              class="h-8 w-8 rounded-full transition-transform hover:scale-110"
+              :class="draft[field.key] === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black/40' : ''"
+              :style="{
+                backgroundColor:
+                  color === 'yellow' ? '#F9E547'
+                  : color === 'pink' ? '#F48FB1'
+                  : color === 'green' ? '#81C784'
+                  : color === 'blue' ? '#64B5F6'
+                  : color === 'purple' ? '#BA68C8'
+                  : '#FFB74D',
+              }"
+              :aria-label="color"
+              @click="update(field.key, color)"
+            />
+          </div>
+        </div>
       </template>
 
-      <!-- datetime -->
-      <input
-        v-else-if="field.kind === 'datetime'"
-        :id="`field-${field.key}`"
-        type="datetime-local"
-        class="studio-input mb-3"
-        :value="dateTimeInputValue(String(draft[field.key] ?? ''))"
-        @input="updateDate(field.key, $event)"
-      />
+      <div
+        v-if="dateError"
+        role="alert"
+        class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[13px] text-amber-300"
+      >{{ t('widget.config.invalidDate') }}</div>
 
-      <TimeZonePicker
-        v-else-if="field.kind === 'timezone'"
-        :field-id="`field-${field.key}`"
-        :model-value="String(draft[field.key] ?? '')"
-        :t="t"
-        @update:model-value="update(field.key, $event)"
-      />
-
-      <!-- select -->
-      <select
-        v-else-if="field.kind === 'select'"
-        :id="`field-${field.key}`"
-        class="studio-input mb-3"
-        :value="String(draft[field.key] ?? '')"
-        @change="update(field.key, ($event.target as HTMLSelectElement).value)"
-      >
-        <option v-for="option in field.options" :key="option.value" :value="option.value" class="bg-[#1a1a2e]">
-          {{ t(option.labelKey) }}
-        </option>
-      </select>
-
-      <!-- colour -->
-      <div v-else-if="field.kind === 'color'" class="mb-3 flex gap-3">
-        <button
-          v-for="color in field.options"
-          :key="color"
-          type="button"
-          class="h-8 w-8 rounded-full transition-transform hover:scale-110"
-          :class="draft[field.key] === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black/40' : ''"
-          :style="{
-            backgroundColor:
-              color === 'yellow' ? '#F9E547'
-              : color === 'pink' ? '#F48FB1'
-              : color === 'green' ? '#81C784'
-              : color === 'blue' ? '#64B5F6'
-              : color === 'purple' ? '#BA68C8'
-              : '#FFB74D',
-          }"
-          :aria-label="color"
-          @click="update(field.key, color)"
-        />
+      <div v-if="fields.length === 0 && definition?.sizes.length === 1" class="rounded-xl border border-white/[0.06] bg-black/20 p-4">
+        <p class="text-[13px] leading-relaxed text-white/50">{{ t('widget.config.none') }}</p>
       </div>
 
-    </template>
-
-    <p v-if="dateError" role="alert" class="mb-3 text-[12px] text-red-300">{{ t('widget.config.invalidDate') }}</p>
-
-    <p v-if="fields.length === 0 && definition?.sizes.length === 1" class="mb-4 text-[12px] text-white/40">{{ t('widget.config.none') }}</p>
-
-    <div class="mt-6 flex gap-3">
       <button
         type="button"
-        class="studio-primary-button flex-1"
+        class="studio-primary-button w-full !py-3.5 !text-[14px]"
         @click="save"
       >
         {{ t('desktop.save') }}
       </button>
-      <button
-        type="button"
-        class="studio-secondary-button min-w-24"
-        @click="emit('cancel')"
-      >
-        {{ t('common.cancel') }}
-      </button>
     </div>
-
-    <button
-      type="button"
-      class="studio-danger-button mt-3 w-full"
-      @click="emit('delete', item.id)"
-    >
-      {{ t('desktop.deleteItem') }}
-    </button>
   </div>
 </template>
