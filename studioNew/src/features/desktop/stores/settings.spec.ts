@@ -16,9 +16,20 @@ it('starts without automatic locking and preserves an existing chosen interval',
   expect(settings.lockIdleTimeout).toBe(900)
   expect(settings.language).toBe('zh')
 
-  settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'en' })
+  // Legacy data may still contain an unsupported locale; it must fall back to Chinese.
+  settings.restoreStorage(null, { lockIdleTimeout: 300, language: 'en' as never })
   expect(settings.lockIdleTimeout).toBe(300)
-  expect(settings.language).toBe('en')
+  expect(settings.language).toBe('zh')
+})
+
+it('defaults to Chinese and ignores unsupported stored or remote locales', async () => {
+  const settings = useSettingsStore()
+  settings.restoreStorage(null, null)
+  expect(settings.language).toBe('zh')
+
+  settings.bindRemote(async () => ({ language: 'en' }), async () => {}, () => true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.language).toBe('zh')
 })
 
 it('keeps the current wallpaper if browser storage rejects the replacement', async () => {
@@ -60,7 +71,7 @@ function setupStorage(userId: string | null = null) {
   const adapter = new MemoryStorageAdapter()
   const target = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId })
   const settings = useSettingsStore()
-  settings.restoreStorage(target, { backgroundImage: 'https://example.test/current.png', language: 'en' })
+  settings.restoreStorage(target, { backgroundImage: 'https://example.test/current.png' })
   return { settings, adapter, target }
 }
 
@@ -134,7 +145,7 @@ it('ignores a cloud response started before a new wallpaper choice', async () =>
   reply.resolve({ backgroundImage: 'https://example.test/stale.png', language: 'zh' })
   expect(await pull).toBe(false)
   expect(settings.backgroundImage).toBe('https://example.test/new.png')
-  expect(settings.language).toBe('en')
+  expect(settings.language).toBe('zh')
 })
 
 it('syncs the committed settings after a pull overlaps a pending local write', async () => {
@@ -199,7 +210,7 @@ it('adopts a cloud wallpaper mutation locally without rewriting other account pr
 
 it('retries only locally changed fields after reload and leaves another device wallpaper intact', async () => {
   const { settings, target } = setupStorage('account-a')
-  const cloud = { language: 'en', backgroundImage: 'cloud-wallpaper:' + 'b'.repeat(64) }
+  const cloud = { language: 'legacy', backgroundImage: 'cloud-wallpaper:' + 'b'.repeat(64) }
   const save = vi.fn(async (_fields: Record<string, unknown>): Promise<void> => { throw new Error('offline') })
   settings.bindRemote(async () => cloud, save, () => true)
   await settings.setLanguage('zh')
@@ -221,11 +232,11 @@ it('keeps a newer same-field edit queued when the earlier write is acknowledged'
   const ack = deferred<void>()
   const save = vi.fn(async () => {}).mockReturnValueOnce(ack.promise)
   settings.bindRemote(async () => ({}), save, () => true)
-  await settings.setLanguage('zh')
-  await vi.waitFor(() => expect(save).toHaveBeenCalledWith({ language: 'zh' }, expect.any(AbortSignal)))
-  await settings.setLanguage('en')
+  await settings.setLinkOpenMode('new-tab')
+  await vi.waitFor(() => expect(save).toHaveBeenCalledWith({ linkOpenMode: 'new-tab' }, expect.any(AbortSignal)))
+  await settings.setLinkOpenMode('same-tab')
   ack.resolve()
-  await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith({ language: 'en' }, expect.any(AbortSignal)))
+  await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith({ linkOpenMode: 'same-tab' }, expect.any(AbortSignal)))
   expect(save).toHaveBeenCalledTimes(2)
 })
 

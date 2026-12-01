@@ -7,6 +7,7 @@ import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useSettingsStore } from '@/features/desktop'
+import { LOCALE_META } from '@/features/desktop/i18n/messages'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
 
 const route = useRoute()
@@ -30,7 +31,7 @@ async function checkHealth(): Promise<void> {
 watch(
   () => [settings.language, route.fullPath],
   () => {
-    document.documentElement.lang = settings.language === 'zh' ? 'zh-CN' : 'en'
+    document.documentElement.lang = LOCALE_META[settings.language].htmlLang
     const key = route.meta.titleKey
     const title = typeof key === 'string' ? settings.t(key) : route.meta.title
     document.title = title ? `${title} · Meowv Studio` : 'Meowv Studio'

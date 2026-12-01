@@ -22,6 +22,7 @@ import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from '@/features/desktop/data/defaultLayout'
 import { useAuthStore } from '@/features/account'
 import { ApiError, studioApi } from '@/core/api'
+import { SUPPORTED_LOCALES } from '@/features/desktop/i18n/messages'
 
 const settings = useSettingsStore()
 const auth = useAuthStore()
@@ -503,7 +504,7 @@ function resetDesktop(): void {
           <h3 class="mb-2 text-xl font-bold text-white">{{ t('common.language') }}</h3>
           <div class="flex gap-2">
             <button
-              v-for="locale in ['zh', 'en'] as const"
+              v-for="locale in SUPPORTED_LOCALES"
               :key="locale"
               type="button"
               class="rounded-lg px-3 py-1.5 text-[12px] transition-colors"
