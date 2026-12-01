@@ -314,13 +314,11 @@ function openWidget(item: DesktopItem): void {
 
 function activateWidget(item: DesktopItem): void {
   if (drag.consumeClickSuppression()) return
-  store.select(item.id)
   openWidget(item)
 }
 
 function activate(item: DesktopItem): void {
   if (drag.consumeClickSuppression()) return
-  store.select(item.id)
 
   if (item.type === 'folder') {
     openedFolderId.value = item.id
@@ -438,7 +436,6 @@ function onRootContextMenu(event: MouseEvent): void {
 
   const pageIndex = Number(target?.closest<HTMLElement>('[data-page-drop]')?.dataset.pageDrop)
   context.value = null
-  store.select(null)
   blankMenu.value = {
     x: event.clientX,
     y: event.clientY,
@@ -602,7 +599,6 @@ let swipe: { pointerId: number; startX: number; startY: number; startTime: numbe
 function onPagesPointerDown(event: PointerEvent): void {
   if (drag.isDragging.value || swipe || !event.isPrimary || event.button !== 0) return
   if ((event.target as HTMLElement).closest('[data-item-id], button, input')) return
-  store.select(null)
 
   swipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
   trackAnimated.value = false
@@ -822,7 +818,6 @@ watch(openedFolder, (folder) => {
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="drag.targetId.value === item.id"
                   :is-merge-armed="drag.mergeTargetId.value === item.id"
-                  :is-selected="store.selectedId === item.id"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
                   @click="activateWidget(item)"
@@ -847,7 +842,6 @@ watch(openedFolder, (folder) => {
                     :is-dragging="drag.draggingId.value === item.id"
                     :is-drop-target="drag.targetId.value === item.id"
                     :is-merge-armed="drag.mergeTargetId.value === item.id"
-                    :is-selected="store.selectedId === item.id"
                     @activate="activate"
                     @context="onItemContext($event)"
                   />
@@ -933,7 +927,6 @@ watch(openedFolder, (folder) => {
       :dragging-id="drag.draggingId.value"
       :target-id="drag.targetId.value"
       :merge-target-id="drag.mergeTargetId.value"
-      :selected-id="store.selectedId"
       :t="t"
       @close="!drag.consumeClickSuppression() && (openedFolderId = null)"
       @activate="activate"

@@ -28,14 +28,12 @@ const props = withDefaults(
     isMergeArmed?: boolean
     /** Shared favicon proxy prefix for website icons. */
     faviconBaseUrl?: string
-    /** Keyboard selection ring. */
-    isSelected?: boolean
     /** Drag overlay: keep the resting size so the preview matches the source icon. */
     preview?: boolean
   }>(),
   {
     isDragging: false, isDropTarget: false,
-    isMergeArmed: false, faviconBaseUrl: '', isSelected: false, preview: false,
+    isMergeArmed: false, faviconBaseUrl: '', preview: false,
   },
 )
 
@@ -65,9 +63,6 @@ const tileClasses = computed(() => [
   isFolder.value ? 'backdrop-blur-2xl border border-white/[0.15]' : '',
   props.isDropTarget && !props.isDragging
     ? 'ring-1 ring-white/35'
-    : '',
-  props.isSelected && !props.isDragging && !props.isDropTarget
-    ? 'ring-1 ring-[#72d565]/70'
     : '',
   props.isDropTarget || props.isDragging || props.preview ? '' : 'group-hover:scale-105 group-active:scale-95',
 ].filter(Boolean))
@@ -163,8 +158,7 @@ function onContextMenu(event: MouseEvent): void {
     </span>
 
     <span
-      class="mt-1 w-full truncate text-[11px] font-medium tracking-wide drop-shadow-md transition-colors duration-150"
-      :class="isSelected ? 'text-[#9be89b]' : 'text-white'"
+      class="mt-1 w-full truncate text-[11px] font-medium tracking-wide text-white drop-shadow-md transition-colors duration-150"
     >
       {{ item.title || 'Untitled' }}
     </span>

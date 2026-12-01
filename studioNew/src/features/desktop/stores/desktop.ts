@@ -76,8 +76,6 @@ export const useDesktopStore = defineStore('desktop', () => {
    */
   const snapshots = shallowRef<DesktopLayout[]>([])
 
-  const selectedId = ref<string | null>(null)
-
   let storage: ScopedStorage | null = null
   let persistTimer: number | null = null
   const listeners = new Set<(event: MutationEvent) => void>()
@@ -139,7 +137,6 @@ export const useDesktopStore = defineStore('desktop', () => {
       ? persisted.pendingSync
       : JSON.stringify(layout.value) !== JSON.stringify(fallback)
     snapshots.value = []
-    selectedId.value = null
     currentPage.value = 0
     previousLayout = null
     persistError.value = null
@@ -307,7 +304,6 @@ export const useDesktopStore = defineStore('desktop', () => {
   function removeItem(id: string): void {
     const extracted = extractItem(layout.value, id)
     if (!extracted.removed) return
-    if (selectedId.value === id) selectedId.value = null
     commit(extracted.layout, 'remove', [id])
   }
 
@@ -450,16 +446,12 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   // -------------------------------------------------------------------------
-  // Navigation / selection
+  // Navigation
   // -------------------------------------------------------------------------
 
   function setCurrentPage(page: number): void {
     const clamped = Math.max(0, Math.min(page, totalPages.value - 1))
     currentPage.value = clamped
-  }
-
-  function select(id: string | null): void {
-    selectedId.value = id
   }
 
   /** Replaces the whole layout, e.g. after importing a legacy file or pulling the cloud copy. */
@@ -484,7 +476,6 @@ export const useDesktopStore = defineStore('desktop', () => {
     syncedRevision,
     pendingSync,
     currentPage,
-    selectedId,
     // derived
     visiblePages,
     totalPages,
@@ -517,6 +508,5 @@ export const useDesktopStore = defineStore('desktop', () => {
     replaceLayout,
     // navigation
     setCurrentPage,
-    select,
   }
 })

@@ -22,9 +22,8 @@ const props = withDefaults(
     isDragging?: boolean
     isDropTarget?: boolean
     isMergeArmed?: boolean
-    isSelected?: boolean
   }>(),
-  { isDragging: false, isDropTarget: false, isMergeArmed: false, isSelected: false },
+  { isDragging: false, isDropTarget: false, isMergeArmed: false },
 )
 
 const emit = defineEmits<{
@@ -70,7 +69,6 @@ function onContextMenu(event: MouseEvent): void {
     :class="[
       span,
       isDropTarget ? 'ring-1 ring-white/35' : '',
-      isSelected && !isDragging && !isDropTarget ? 'ring-1 ring-[#72d565]/70' : '',
       isDragging ? 'opacity-30' : isDropTarget ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
     :style="{ backgroundColor: `rgba(0, 0, 0, ${backgroundAlpha})` }"
