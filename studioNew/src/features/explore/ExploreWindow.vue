@@ -6,6 +6,7 @@ import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
+import { showToast } from '@/shared/composables/useToast'
 import {
   INITIAL_RENDER_COUNT,
   SEARCH_DEBOUNCE_MS,
@@ -24,7 +25,6 @@ import {
   visibleSlice,
 } from './logic'
 import type {
-  AddNotice,
   ExploreSite,
   ExploreTranslate,
   PresetCategory,
@@ -74,7 +74,6 @@ const showSidebar = ref(false)
 
 const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
-const notice = ref<AddNotice | null>(null)
 
 /** 目录行与桌面链接共用的 Studio favicon 代理。 */
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
@@ -90,7 +89,6 @@ const picker = ref<PickerState | null>(null)
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 let searchController: AbortController | null = null
-let noticeTimer: ReturnType<typeof setTimeout> | null = null
 
 // ---------------------------------------------------------------------------
 // 派生状态
@@ -123,12 +121,6 @@ const headerTitle = computed(() => {
   return t('explore.title')
 })
 
-const noticeClass = computed(() => {
-  if (notice.value?.kind === 'success') return 'border-green-400/25 bg-green-400/10 text-green-300'
-  if (notice.value?.kind === 'warning') return 'border-amber-400/25 bg-amber-400/10 text-amber-200'
-  return 'border-red-400/25 bg-red-400/10 text-red-200'
-})
-
 function getCategoryLabel(name: string): string {
   const key = categoryLabelKey(name)
   const translated = t(key)
@@ -138,12 +130,6 @@ function getCategoryLabel(name: string): string {
 function categoryOf(site: ExploreSite): { name: string; icon: string } | null {
   if (!('category_name' in site)) return null
   return { name: site.category_name, icon: site.category_icon }
-}
-
-function showNotice(kind: AddNotice['kind'], message: string): void {
-  notice.value = { kind, message }
-  if (noticeTimer !== null) clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => { notice.value = null }, 4000)
 }
 
 // ---------------------------------------------------------------------------
@@ -286,12 +272,12 @@ function uniqueId(prefix: string): string {
 
 function canAddToPage(pageIndex: number, incoming: number): boolean {
   if (exceedsItemLimit(desktop.flatItems.length, incoming, DESKTOP_LIMITS.maxItems)) {
-    showNotice('error', t('explore.desktopFull'))
+    showToast(t('explore.desktopFull'), { kind: 'error' })
     return false
   }
   // `visiblePages` 含虚拟尾页；只有在不超过 maxPages 时才能持久化。
   if (pageIndex >= desktop.layout.pages.length && desktop.layout.pages.length >= DESKTOP_LIMITS.maxPages) {
-    showNotice('error', t('explore.pageFull'))
+    showToast(t('explore.pageFull'), { kind: 'error' })
     return false
   }
   return true
@@ -299,11 +285,11 @@ function canAddToPage(pageIndex: number, incoming: number): boolean {
 
 function addOneSite(site: ExploreSite, pageIndex: number): void {
   if (!isAllowedLinkUrl(site.url)) {
-    showNotice('warning', t('explore.unsafeUrl'))
+    showToast(t('explore.unsafeUrl'), { kind: 'warning' })
     return
   }
   if (existingUrls.value.has(normalizeUrlForCompare(site.url))) {
-    showNotice('warning', t('explore.alreadyOnDesktop'))
+    showToast(t('explore.alreadyOnDesktop'), { kind: 'warning' })
     return
   }
   if (!canAddToPage(pageIndex, 1)) return
@@ -311,11 +297,11 @@ function addOneSite(site: ExploreSite, pageIndex: number): void {
   desktop.saveSnapshot()
   const duplicate = desktop.addItem(makeSiteItem(site, uniqueId('preset')), pageIndex)
   if (duplicate) {
-    showNotice('warning', t('explore.alreadyOnDesktop'))
+    showToast(t('explore.alreadyOnDesktop'), { kind: 'warning' })
     return
   }
   addedSites.value = new Map(addedSites.value).set(site.id, site.url)
-  showNotice('success', t('explore.added'))
+  showToast(t('explore.added'), { kind: 'success' })
 }
 
 function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void {
@@ -326,7 +312,7 @@ function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void 
   const unsafeCount = fresh.length - safe.length
 
   if (safe.length === 0) {
-    showNotice('warning', unsafeCount > 0 ? t('explore.unsafeUrl') : t('explore.alreadyOnDesktop'))
+    showToast(unsafeCount > 0 ? t('explore.unsafeUrl') : t('explore.alreadyOnDesktop'), { kind: 'warning' })
     return
   }
   if (!canAddToPage(pageIndex, 1 + safe.length)) return
@@ -345,9 +331,9 @@ function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void 
 
   const skipped = duplicates.length + unsafeCount
   const addedText = t('explore.addedCount', { count: safe.length })
-  showNotice(
-    'success',
+  showToast(
     skipped > 0 ? `${addedText} · ${t('explore.skippedDuplicates', { count: skipped })}` : addedText,
+    { kind: 'success' },
   )
 }
 
@@ -378,7 +364,7 @@ function choosePage(pageIndex: number): void {
 
 function openSite(site: ExploreSite): void {
   if (!isAllowedLinkUrl(site.url)) {
-    showNotice('warning', t('explore.unsafeUrl'))
+    showToast(t('explore.unsafeUrl'), { kind: 'warning' })
     return
   }
   window.open(site.url, '_blank', 'noopener,noreferrer')
@@ -387,9 +373,9 @@ function openSite(site: ExploreSite): void {
 async function copyUrl(site: ExploreSite): Promise<void> {
   try {
     await navigator.clipboard.writeText(site.url)
-    showNotice('success', t('explore.copyUrl'))
+    showToast(t('explore.copyUrl'), { kind: 'success' })
   } catch {
-    showNotice('error', t('explore.copyUrl'))
+    showToast(t('explore.copyUrl'), { kind: 'error' })
   }
 }
 
@@ -399,7 +385,6 @@ onBeforeUnmount(() => {
   sitesController?.abort()
   if (searchTimer !== null) clearTimeout(searchTimer)
   if (searchController !== null) searchController.abort()
-  if (noticeTimer !== null) clearTimeout(noticeTimer)
 })
 </script>
 
@@ -547,8 +532,6 @@ onBeforeUnmount(() => {
 
       <div ref="contentEl" class="window-content min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
         <div class="p-4 md:p-6">
-          <div v-if="notice" class="mb-3 rounded-xl border px-3 py-2 text-[12px]" :class="noticeClass">{{ notice.message }}</div>
-
           <!-- 加载中 -->
           <div v-if="loading" class="flex h-64 items-center justify-center">
             <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />

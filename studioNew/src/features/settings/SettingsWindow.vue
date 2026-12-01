@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/desktop/stores/settings'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
@@ -23,6 +23,7 @@ import { DEFAULT_WALLPAPER } from '@/features/desktop/data/defaultLayout'
 import { useAuthStore } from '@/features/account'
 import { ApiError, studioApi } from '@/core/api'
 import { SUPPORTED_LOCALES } from '@/features/desktop/i18n/messages'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const settings = useSettingsStore()
 const auth = useAuthStore()
@@ -49,13 +50,11 @@ const tab = ref<Tab>('wallpaper')
 // --- 壁纸 ------------------------------------------------------------
 const customUrl = ref('')
 const catalogOpen = ref(false)
-const wallpaperError = ref<string | null>(null)
 const checkingWallpaper = ref(false)
 const savingWallpaper = ref(false)
 /** 未持久化的壁纸候选；应用时写入，取消时恢复已保存的图片。 */
 const pendingWallpaper = ref<string | null>(null)
 let pendingLocalReference: string | null = null
-const cloudMessage = ref('')
 const confirmCloudRemoval = ref<string | null>(null)
 const canUploadWallpaper = computed(() =>
   isLocalWallpaper(settings.backgroundImage) || settings.backgroundImage.startsWith('data:image/'),
@@ -63,7 +62,6 @@ const canUploadWallpaper = computed(() =>
 const cloudWallpaper = computed(() => isCloudWallpaper(settings.backgroundImage))
 
 const importInput = ref<HTMLInputElement | null>(null)
-const importSummary = ref<string | null>(null)
 const importPreview = ref<ImportResult | null>(null)
 let importRead = 0
 let wallpaperRequest: AbortController | undefined
@@ -73,14 +71,38 @@ onBeforeUnmount(() => {
   wallpaperRequest?.abort()
   // 未应用就关闭选择器，会恢复已保存的壁纸。
   cancelWallpaperPreview()
+  dismissToastKey('wallpaper')
 })
-const importError = ref<string | null>(null)
+
+function reportWallpaperUnavailable(cloud: boolean): void {
+  showToast(t(cloud ? 'settings.wallpaper.cloud.unavailable' : 'settings.wallpaper.localUnavailable'), {
+    kind: 'error',
+    key: 'wallpaper',
+    action: {
+      label: t('common.retry'),
+      // 状态未变化时 watch 不会重跑，这里补一次提示，保证重试也有反馈。
+      run: () => void retryCurrentWallpaper().then(() => {
+        if (wallpaperUnavailable.value) reportWallpaperUnavailable(cloudWallpaper.value)
+      }),
+    },
+  })
+}
+
+// 壁纸长期不可用时给出可重试的提示；恢复后立即撤掉。
+watch(
+  [wallpaperUnavailable, cloudWallpaper],
+  ([unavailable, cloud]) => {
+    if (unavailable) reportWallpaperUnavailable(cloud)
+    else dismissToastKey('wallpaper')
+  },
+  { immediate: true },
+)
 
 function startWallpaperChoice(): AbortSignal {
   wallpaperRequest?.abort()
   wallpaperRequest = new AbortController()
-  wallpaperError.value = null
-  cloudMessage.value = ''
+  dismissToastKey('wallpaper-error')
+  dismissToastKey('cloud-message')
   confirmCloudRemoval.value = null
   checkingWallpaper.value = false
   return wallpaperRequest.signal
@@ -91,7 +113,7 @@ function stageWallpaper(reference: string, localReference?: string): void {
   pendingWallpaper.value = reference
   pendingLocalReference = localReference ?? null
   settings.previewWallpaper(reference)
-  wallpaperError.value = null
+  dismissToastKey('wallpaper-error')
 }
 
 function cancelWallpaperPreview(): void {
@@ -101,7 +123,7 @@ function cancelWallpaperPreview(): void {
     void removeLocalWallpaper(boot.scopeStorage.value, pendingLocalReference).catch(() => {})
   }
   pendingLocalReference = null
-  wallpaperError.value = null
+  dismissToastKey('wallpaper-error')
 }
 
 async function applyWallpaperPreview(): Promise<void> {
@@ -127,7 +149,7 @@ async function saveWallpaper(url: string, signal: AbortSignal, alreadySynced = f
     }
     return saved
   } catch {
-    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
+    if (!signal.aborted) showToast(t('settings.wallpaper.saveFailed'), { kind: 'error', key: 'wallpaper-error' })
     return false
   } finally {
     if (!signal.aborted) savingWallpaper.value = false
@@ -141,7 +163,7 @@ async function validateAndSaveWallpaper(url: string, signal: AbortSignal): Promi
   if (signal.aborted) return
   checkingWallpaper.value = false
   if (!usable) {
-    wallpaperError.value = t('settings.wallpaper.loadFailed')
+    showToast(t('settings.wallpaper.loadFailed'), { kind: 'error', key: 'wallpaper-error' })
     return
   }
   await saveWallpaper(url, signal)
@@ -154,7 +176,7 @@ async function validateAndPreviewWallpaper(url: string, signal: AbortSignal): Pr
   if (signal.aborted) return
   checkingWallpaper.value = false
   if (!usable) {
-    wallpaperError.value = t('settings.wallpaper.loadFailed')
+    showToast(t('settings.wallpaper.loadFailed'), { kind: 'error', key: 'wallpaper-error' })
     return
   }
   stageWallpaper(url)
@@ -170,7 +192,7 @@ async function applyCustomUrl(): Promise<void> {
   if (savingWallpaper.value || value === '') return
   const signal = startWallpaperChoice()
   if (!isAllowedLinkUrl(value)) {
-    wallpaperError.value = t('settings.wallpaper.urlInvalid')
+    showToast(t('settings.wallpaper.urlInvalid'), { kind: 'error', key: 'wallpaper-error' })
     return
   }
   await validateAndPreviewWallpaper(value, signal)
@@ -188,11 +210,11 @@ async function applyLocalFile(file: File): Promise<void> {
   const signal = startWallpaperChoice()
 
   if (!file.type.startsWith('image/') && !(file.type === '' && /\.(jpe?g|png|webp|gif|bmp|svg|avif)$/i.test(file.name))) {
-    wallpaperError.value = t('settings.wallpaper.notImage')
+    showToast(t('settings.wallpaper.notImage'), { kind: 'error', key: 'wallpaper-error' })
     return
   }
   if (file.size > MAX_LOCAL_WALLPAPER_BYTES) {
-    wallpaperError.value = t('settings.wallpaper.tooLarge')
+    showToast(t('settings.wallpaper.tooLarge'), { kind: 'error', key: 'wallpaper-error' })
     return
   }
 
@@ -204,7 +226,7 @@ async function applyLocalFile(file: File): Promise<void> {
     if (signal.aborted) return
     checkingWallpaper.value = false
     if (!image) {
-      wallpaperError.value = t('settings.wallpaper.loadFailed')
+      showToast(t('settings.wallpaper.loadFailed'), { kind: 'error', key: 'wallpaper-error' })
       return
     }
     savingWallpaper.value = true
@@ -212,7 +234,7 @@ async function applyLocalFile(file: File): Promise<void> {
     reference = await saveLocalWallpaper(scope, image)
     stageWallpaper(reference, reference)
   } catch {
-    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.saveFailed')
+    if (!signal.aborted) showToast(t('settings.wallpaper.saveFailed'), { kind: 'error', key: 'wallpaper-error' })
     if (scope && reference) await removeLocalWallpaper(scope, reference).catch(() => {})
   } finally {
     if (!signal.aborted) {
@@ -241,11 +263,11 @@ async function uploadWallpaper(): Promise<void> {
     }
     if (signal.aborted) return
     if (!image || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(image.type)) {
-      wallpaperError.value = t('settings.wallpaper.cloud.unsupported')
+      showToast(t('settings.wallpaper.cloud.unsupported'), { kind: 'error', key: 'wallpaper-error' })
       return
     }
     if (image.size > 5 * 1024 * 1024) {
-      wallpaperError.value = t('settings.wallpaper.cloud.tooLarge')
+      showToast(t('settings.wallpaper.cloud.tooLarge'), { kind: 'error', key: 'wallpaper-error' })
       return
     }
     await settings.queueCloudWallpaperMutation(async () => {
@@ -257,11 +279,11 @@ async function uploadWallpaper(): Promise<void> {
       if (await saveWallpaper(result.reference, signal, true) && !signal.aborted) {
         pendingWallpaper.value = null
         pendingLocalReference = null
-        cloudMessage.value = t('settings.wallpaper.cloud.saved')
+        showToast(t('settings.wallpaper.cloud.saved'), { kind: 'success', key: 'cloud-message' })
       }
     })
   } catch {
-    if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.failed')
+    if (!signal.aborted) showToast(t('settings.wallpaper.cloud.failed'), { kind: 'error', key: 'wallpaper-error' })
   } finally {
     if (!signal.aborted) savingWallpaper.value = false
   }
@@ -281,16 +303,16 @@ async function removeCloudWallpaper(): Promise<void> {
       if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
         pendingWallpaper.value = null
         pendingLocalReference = null
-        if (!signal.aborted) cloudMessage.value = t('settings.wallpaper.cloud.removed')
+        if (!signal.aborted) showToast(t('settings.wallpaper.cloud.removed'), { kind: 'success', key: 'cloud-message' })
       }
     })
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof ApiError && error.status === 409) {
       await settings.pullRemote(true)
-      if (!signal.aborted) wallpaperError.value = t('settings.wallpaper.cloud.conflict')
+      if (!signal.aborted) showToast(t('settings.wallpaper.cloud.conflict'), { kind: 'error', key: 'wallpaper-error' })
     } else {
-      wallpaperError.value = t('settings.wallpaper.cloud.failed')
+      showToast(t('settings.wallpaper.cloud.failed'), { kind: 'error', key: 'wallpaper-error' })
     }
   } finally {
     if (!signal.aborted) savingWallpaper.value = false
@@ -335,9 +357,9 @@ async function onImportFile(event: Event): Promise<void> {
   if (!file) return
 
   const read = ++importRead
-  importSummary.value = null
+  dismissToastKey('backup-summary')
   importPreview.value = null
-  importError.value = null
+  dismissToastKey('import-error')
 
   try {
     const text = await file.text()
@@ -347,13 +369,13 @@ async function onImportFile(event: Event): Promise<void> {
 
     if (!result.ok || !result.layout) {
       const firstError = result.issues.find((issue) => issue.severity === 'error')
-      importError.value = firstError ? `${firstError.path}: ${firstError.message}` : t('import.failed')
+      showToast(firstError ? `${firstError.path}: ${firstError.message}` : t('import.failed'), { kind: 'error', key: 'import-error' })
       return
     }
 
     importPreview.value = result
   } catch (error) {
-    if (read === importRead) importError.value = error instanceof Error ? error.message : t('import.failed')
+    if (read === importRead) showToast(error instanceof Error ? error.message : t('import.failed'), { kind: 'error', key: 'import-error' })
   } finally {
     // 允许重新选择同一个文件。
     if (read === importRead && importInput.value) importInput.value.value = ''
@@ -366,7 +388,7 @@ function applyImport(): void {
 
   exportLayout('before-import')
   desktop.replaceLayout(preview.layout)
-  importSummary.value = describeImport(preview)
+  showToast(describeImport(preview), { kind: 'success', key: 'backup-summary' })
   importPreview.value = null
 }
 
@@ -375,8 +397,8 @@ function resetDesktop(): void {
   if (importInput.value) importInput.value.value = ''
   importPreview.value = null
   desktop.resetToDefault()
-  importSummary.value = t('settings.backup.resetDone')
-  importError.value = null
+  showToast(t('settings.backup.resetDone'), { kind: 'success', key: 'backup-summary' })
+  dismissToastKey('import-error')
 }
 </script>
 
@@ -403,10 +425,6 @@ function resetDesktop(): void {
         <div>
           <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
           <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-cover bg-center shadow-lg transition-colors hover:border-white/30" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
-          <p v-if="wallpaperUnavailable" role="alert" class="mt-1 text-[11px] text-red-400">
-            {{ t(cloudWallpaper ? 'settings.wallpaper.cloud.unavailable' : 'settings.wallpaper.localUnavailable') }}
-            <button type="button" class="underline" @click="retryCurrentWallpaper">{{ t('common.retry') }}</button>
-          </p>
           <div class="mt-2 space-y-2 text-[11px] text-white/55" data-wallpaper-cloud>
             <p v-if="canUploadWallpaper">{{ t(auth.isAuthenticated ? 'settings.wallpaper.cloud.localHint' : 'settings.wallpaper.cloud.loginHint') }}</p>
             <button v-if="canUploadWallpaper && auth.isAuthenticated" type="button" :disabled="savingWallpaper || checkingWallpaper" class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px] text-white/80" data-cloud-upload @click="uploadWallpaper">
@@ -421,7 +439,6 @@ function resetDesktop(): void {
                 <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = null">{{ t('common.cancel') }}</button>
               </div>
             </template>
-            <p v-if="cloudMessage" role="status" class="text-[#72d565]">{{ cloudMessage }}</p>
           </div>
         </div>
 
@@ -486,7 +503,6 @@ function resetDesktop(): void {
             </button>
           </div>
           <p v-if="checkingWallpaper" role="status" class="mt-1 text-[11px] text-white/55">{{ t('common.loading') }}</p>
-          <p v-else-if="wallpaperError" role="alert" class="mt-1 text-[11px] text-red-400">{{ wallpaperError }}</p>
         </div>
 
         <section class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[12px] text-white/80">
@@ -574,8 +590,6 @@ function resetDesktop(): void {
               </button>
             </div>
           </section>
-          <p v-if="importSummary" class="mt-2 text-[11px] text-[#72d565]">{{ importSummary }}</p>
-          <p v-if="importError" class="mt-2 text-[11px] text-red-400">{{ importError }}</p>
         </div>
       </section>
 

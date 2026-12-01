@@ -10,6 +10,7 @@ import {
   type WallpaperDirectory,
 } from './localWallpaperFolder';
 import { canDisplayWallpaper } from './wallpaper';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 
 vi.mock('./localWallpaperFolder', async (original) => ({
   ...(await original<object>()),
@@ -37,6 +38,7 @@ beforeEach(() => {
 afterEach(() => {
   wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
   vi.unstubAllGlobals();
+  clearToasts();
 });
 
 function directory(count: number): WallpaperDirectory {
@@ -92,7 +94,7 @@ it('requests a saved folder permission only after clicking reconnect', async () 
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(0);
   await wrapper.get('[data-folder-reconnect]').trigger('click');
   await flushPromises();
-  expect(wrapper.get('[role=alert]').text()).toContain('未获得读取权限');
+  expect(toastItems.value.some((item) => item.message.includes('未获得读取权限'))).toBe(true);
   await wrapper.get('[data-folder-reconnect]').trigger('click');
   await flushPromises();
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(1);
@@ -107,7 +109,7 @@ it('preserves the current folder when the native chooser is cancelled', async ()
   const wrapper = await show();
   await wrapper.get('[data-folder-choose]').trigger('click');
   await flushPromises();
-  expect(wrapper.find('[role=alert]').exists()).toBe(false);
+  expect(toastItems.value.some((item) => item.key === 'folder-error')).toBe(false);
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(1);
 });
 
@@ -122,7 +124,7 @@ it('keeps browsing available if saving the directory handle fails', async () => 
     expect.objectContaining({ name: 'Pictures' }),
   );
   expect(wrapper.findAll('[data-folder-image]')).toHaveLength(1);
-  expect(wrapper.text()).toContain('文件夹仅在本次打开时可用');
+  expect(toastItems.value.some((item) => item.message.includes('文件夹仅在本次打开时可用'))).toBe(true);
 });
 
 it('previews a file before emitting an explicit wallpaper choice', async () => {

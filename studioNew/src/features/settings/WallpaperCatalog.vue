@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import catalogUrl from './wallpaper-catalog.json?url&no-inline'
 import { builtinWallpaperUrl } from '@/features/desktop/data/defaultLayout'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const props = defineProps<{
   language: string
@@ -13,7 +14,7 @@ const emit = defineEmits<{ apply: [url: string] }>()
 type Entry = { id: string; title: string; titleZh?: string; image: string }
 const items = ref<Entry[]>([])
 const selected = ref<Entry | null>(null)
-const state = ref<'loading' | 'error' | 'ready'>('loading')
+const state = ref<'loading' | 'ready'>('loading')
 let controller: AbortController | undefined
 
 async function load(): Promise<void> {
@@ -22,6 +23,7 @@ async function load(): Promise<void> {
   const signal = controller.signal
   state.value = 'loading'
   selected.value = null
+  dismissToastKey('catalog')
   try {
     const response = await fetch(catalogUrl, { signal })
     if (!response.ok) throw new Error('Wallpaper catalog unavailable')
@@ -40,7 +42,15 @@ async function load(): Promise<void> {
     items.value = entries
     state.value = 'ready'
   } catch {
-    if (!signal.aborted) state.value = 'error'
+    if (!signal.aborted) {
+      // 错误文案交给 Toast；这里回到就绪态，避免界面永远停在加载中。
+      state.value = 'ready'
+      showToast(props.t('settings.wallpaper.catalog.error'), {
+        kind: 'error',
+        key: 'catalog',
+        action: { label: props.t('common.retry'), run: () => void load() },
+      })
+    }
   }
 }
 
@@ -49,7 +59,10 @@ function title(entry: Entry): string {
 }
 
 onMounted(() => void load())
-onBeforeUnmount(() => controller?.abort())
+onBeforeUnmount(() => {
+  controller?.abort()
+  dismissToastKey('catalog')
+})
 </script>
 
 <template>
@@ -57,10 +70,6 @@ onBeforeUnmount(() => controller?.abort())
     <div v-if="state === 'loading'" class="flex h-28 items-center justify-center gap-2 text-[12px] text-white/45" role="status">
       <span class="h-5 w-5 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
       <span>{{ t('common.loading') }}</span>
-    </div>
-    <div v-else-if="state === 'error'" class="rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-[12px] text-red-300" role="alert">
-      <p class="mb-2">{{ t('settings.wallpaper.catalog.error') }}</p>
-      <button type="button" class="studio-secondary-button min-h-0 px-3 py-1.5" @click="load">{{ t('common.retry') }}</button>
     </div>
     <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-black/20 text-center">
       <span class="mb-2 text-2xl opacity-30">🖼️</span>

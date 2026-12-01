@@ -5,6 +5,7 @@ import { ApiClient, setApiClient, studioApi } from '@/core/api';
 import type { PresetCategory, PresetSite, SearchResult, SitesResponse } from '@/core/api/types';
 import { DESKTOP_LIMITS } from '@/types/desktop';
 import { useDesktopStore } from '@/features/desktop/stores/desktop';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import ExploreWindow from './ExploreWindow.vue';
 
 vi.mock('@/features/providers/faviconCache', async (importOriginal) => ({
@@ -50,6 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
+  clearToasts();
   setApiClient(null);
 });
 
@@ -225,5 +227,5 @@ it('rejects a category folder that would exceed the layout limit', async () => {
   await folderButton().trigger('click');
   await chooseFirstPage();
   expect(desktop.layout).toBe(layout);
-  expect(wrapper!.text()).toContain('explore.desktopFull');
+  expect(toastItems.value.some((item) => item.message === 'explore.desktopFull')).toBe(true);
 });

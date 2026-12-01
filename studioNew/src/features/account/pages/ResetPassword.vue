@@ -71,8 +71,8 @@ async function submit(): Promise<void> {
             />
           </label>
 
-          <p v-if="inputError || auth.lastError" role="alert" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
-            {{ inputError || auth.lastError }}
+          <p v-if="inputError" role="alert" class="rounded-xl border border-red-500/20 bg-red-500/10 p-2.5 text-[12px] text-red-400">
+            {{ inputError }}
           </p>
 
           <button

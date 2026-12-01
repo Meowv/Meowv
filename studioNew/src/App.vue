@@ -3,28 +3,53 @@ import { inject, onMounted, ref, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/components/AppErrorBoundary.vue'
+import GlobalToast from '@/shared/components/GlobalToast.vue'
 import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useSettingsStore } from '@/features/desktop'
+import { useAuthStore } from '@/features/account'
 import { LOCALE_META } from '@/features/desktop/i18n/messages'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
 const settings = useSettingsStore()
 const sync = useSyncStore()
+const auth = useAuthStore()
 const healthFailed = ref(false)
-const checkingHealth = ref(false)
+
+function reportHealthFailure(): void {
+  showToast(settings.t('boot.unavailable'), {
+    kind: 'error',
+    key: 'health',
+    action: { label: settings.t('common.retry'), run: () => void checkHealth() },
+  })
+}
+
+function reportSyncFailure(): void {
+  showToast(settings.t('sync.error'), {
+    kind: 'error',
+    key: 'sync',
+    action: {
+      label: settings.t('common.retry'),
+      // 状态未变化时 watch 不会重跑，这里补一次提示，保证重试也有反馈。
+      run: () => void sync.pull().then(() => {
+        if (sync.status === 'error') reportSyncFailure()
+      }),
+    },
+  })
+}
 
 async function checkHealth(): Promise<void> {
-  checkingHealth.value = true
   try {
-    healthFailed.value = (await studioApi.health()).status !== 'healthy'
+    const failed = (await studioApi.health()).status !== 'healthy'
+    healthFailed.value = failed
+    if (failed) reportHealthFailure()
   } catch {
     healthFailed.value = true
-  } finally {
-    checkingHealth.value = false
+    reportHealthFailure()
   }
 }
 
@@ -39,22 +64,53 @@ watch(
   { immediate: true },
 )
 
+// 持续状态用固定 key 复用同一条提示；恢复后立即撤掉，避免留下过期提示。
+watch(
+  healthFailed,
+  (failed) => {
+    if (!failed) {
+      dismissToastKey('health')
+      return
+    }
+    reportHealthFailure()
+  },
+)
+
+watch(
+  () => Boolean(boot?.storageError.value),
+  (failed) => {
+    if (failed) showToast(settings.t('boot.storageWarning'), { kind: 'warning', key: 'storage' })
+    else dismissToastKey('storage')
+  },
+  { immediate: true },
+)
+
+// 账号操作的失败文案统一由 auth store 提供，避免每个弹窗各显示一份。
+watch(
+  () => auth.lastError,
+  (message) => {
+    if (message) showToast(message, { kind: 'error', key: 'auth-error' })
+    else dismissToastKey('auth-error')
+  },
+)
+
+watch(
+  () => sync.status === 'error',
+  (failed) => {
+    if (!failed) {
+      dismissToastKey('sync')
+      return
+    }
+    reportSyncFailure()
+  },
+  { immediate: true },
+)
+
 onMounted(() => void checkHealth())
 </script>
 
 <template>
   <StudioShell>
-    <p v-if="healthFailed" class="service-status" role="status">
-      {{ settings.t('boot.unavailable') }}
-      <button type="button" :disabled="checkingHealth" @click="checkHealth">{{ settings.t('common.retry') }}</button>
-    </p>
-    <p v-if="boot?.storageError.value" class="service-status" role="status">
-      {{ settings.t('boot.storageWarning') }}
-    </p>
-    <p v-if="sync.status === 'error'" class="service-status" role="status">
-      {{ settings.t('sync.error') }}
-      <button type="button" @click="sync.pull">{{ settings.t('common.retry') }}</button>
-    </p>
     <div class="route-content" :data-shell="route.meta.shell ?? 'scroll'">
       <AppErrorBoundary>
         <section v-if="routeLoading || (boot && !boot.scopeReady.value)" class="route-loading" aria-live="polite">
@@ -73,21 +129,13 @@ onMounted(() => void checkHealth())
       @resolve="(strategy) => void sync.resolve(strategy)"
     />
   </StudioShell>
+  <GlobalToast
+    :region-label="settings.t('common.toastRegion')"
+    :close-label="settings.t('common.toastClose')"
+  />
 </template>
 
 <style scoped>
-.service-status {
-  margin: 0;
-  padding: 0.45rem 1rem;
-  font-size: 0.875rem;
-  color: var(--text-muted, #aab1c0);
-}
-
-.service-status button {
-  margin-inline-start: 0.5rem;
-  text-decoration: underline;
-}
-
 .route-content {
   flex: 1;
   min-height: 0;

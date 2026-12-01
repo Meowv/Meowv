@@ -29,6 +29,8 @@ const zh: MessageMap = {
   'common.cancel': '取消',
   'common.confirm': '确定',
   'common.close': '关闭',
+  'common.toastRegion': '提示',
+  'common.toastClose': '关闭提示',
   'common.language': '语言',
   'common.language.zh': '中文',
 

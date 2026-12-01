@@ -26,6 +26,7 @@ import { useWindowsStore } from './stores/windows'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from './data/defaultLayout'
+import { showToast } from '@/shared/composables/useToast'
 
 /**
  * 桌面外壳。
@@ -117,19 +118,10 @@ function onWidgetAdded(payload: { type: DesktopItem['widgetType']; size: NonNull
   store.addWidget(payload.type, payload.size, createDefaultConfig(payload.type) as never, galleryPage.value)
   galleryOpen.value = false
 }
-const toast = ref<string | null>(null)
-let toastTimer: ReturnType<typeof setTimeout> | null = null
-
-function showToast(message: string): void {
-  toast.value = message
-  if (toastTimer !== null) clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => {
-    toast.value = null
-  }, 3200)
-}
-
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
-const stopPersistFailure = store.onPersistFailure(() => showToast(t('desktop.saveFailed')))
+const stopPersistFailure = store.onPersistFailure(() =>
+  showToast(t('desktop.saveFailed'), { kind: 'error' }),
+)
 
 const locked = ref(false)
 
@@ -699,7 +691,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
   window.removeEventListener('keydown', onGlobalKeydown)
   stopPersistFailure()
-  if (toastTimer !== null) clearTimeout(toastTimer)
   windows.closeAll()
 })
 
@@ -1025,9 +1016,5 @@ watch(openedFolder, (folder) => {
       <span v-if="keyboardTargetTitle" class="ml-2 text-[#72d565]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
-    <!-- 轻提示 -->
-    <div v-if="toast" class="pointer-events-none fixed left-1/2 top-4 z-[600] -translate-x-1/2">
-      <div class="glass-panel-dark px-4 py-2 text-[12px] text-white/85">{{ toast }}</div>
-    </div>
   </div>
 </template>
