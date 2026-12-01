@@ -143,12 +143,6 @@ function saveWidgetConfig(itemId: string, config: WidgetConfig, size: WidgetSize
   closeWindow('widget-config')
 }
 
-function deleteWidget(itemId: string): void {
-  desktop.saveSnapshot()
-  desktop.removeItem(itemId)
-  closeWindow('widget-config')
-}
-
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
   const topmost = windows.visible.at(-1)
@@ -225,8 +219,6 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
         :item="configItem"
         :t="t"
         @save="saveWidgetConfig"
-        @cancel="closeWindow('widget-config')"
-        @delete="deleteWidget"
       />
     </WindowFrame>
   </div>

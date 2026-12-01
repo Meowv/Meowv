@@ -353,29 +353,35 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
   if (item.type !== 'app') {
     entries.push({
       id: 'edit',
-      label: t('desktop.editItem'),
+      label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editItem'),
       icon: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
     })
   }
 
-  // "Move to page" is only meaningful with more than one page.
+  // "Move to page" is only meaningful with more than one page. The reference omits the item's
+  // current page entirely rather than showing a disabled row.
   if (store.totalPages > 1 && item.type !== 'app') {
     const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
+    let firstOtherPage = true
     store.visiblePages.forEach((_page, index) => {
+      if (index === itemPageIndex) return
       entries.push({
         id: `page:${index}`,
         label: t('desktop.moveToPageNumber', { page: index + 1 }),
-        divider: index === 0,
-        groupLabel: index === 0 ? t('desktop.moveToPage') : undefined,
-        disabled: index === itemPageIndex,
+        divider: firstOtherPage,
+        groupLabel: firstOtherPage ? t('desktop.moveToPage') : undefined,
         icon: ['M3 4h18v16H3z', 'M8 4v16'],
-      })    })
+      })
+      firstOtherPage = false
+    })
   }
 
   if (item.type !== 'app') {
     entries.push({
       id: 'delete',
-      label: item.type === 'folder' ? t('desktop.deleteFolder') : t('desktop.deleteItem'),
+      label: item.type === 'widget'
+        ? t('widget.deleteWidget')
+        : item.type === 'folder' ? t('desktop.deleteFolder') : t('desktop.deleteItem'),
       danger: true,
       divider: true,
       icon: ['M3 6h18', 'M19 6v14H5V6', 'M8 6V3h8v3'],
@@ -484,6 +490,8 @@ function handleItemMenu(id: string): void {
     return
   }
   if (id === 'delete') {
+    // The reference asks for confirmation before removing an item.
+    if (!window.confirm(t('desktop.deleteConfirm', { title: item.title }))) return
     store.saveSnapshot()
     store.removeItem(item.id)
     if (openedFolderId.value === item.id) openedFolderId.value = null
@@ -522,20 +530,34 @@ function handleBlankMenu(id: string): void {
 // Dialog submit
 // ---------------------------------------------------------------------------
 
-function submitDialog(value: { title: string; url?: string }): void {
+function switchToWidgetGallery(): void {
+  const page = dialog.value && 'pageIndex' in dialog.value ? dialog.value.pageIndex : store.currentPage
+  dialog.value = null
+  duplicateItem.value = null
+  galleryPage.value = page
+  galleryOpen.value = true
+}
+
+function submitDialog(value: { title: string; url?: string; icon?: string; mode?: 'add-link' | 'add-folder' | 'edit' }): void {
   const state = dialog.value
   if (!state) return
+  const mode = value.mode ?? state.mode
+  const pageIndex = 'pageIndex' in state ? state.pageIndex : store.currentPage
 
-  if (state.mode === 'edit') {
+  if (mode === 'edit' && state.mode === 'edit') {
     store.saveSnapshot()
-    store.updateItem(state.item.id, value.url === undefined ? { title: value.title } : { title: value.title, url: value.url })
+    store.updateItem(state.item.id, {
+      title: value.title,
+      ...(value.url === undefined ? {} : { url: value.url }),
+      icon: value.icon ?? '',
+    })
     dialog.value = null
     return
   }
 
   store.saveSnapshot()
 
-  if (state.mode === 'add-folder') {
+  if (mode === 'add-folder') {
     const folder: DesktopItem = {
       id:
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -545,7 +567,7 @@ function submitDialog(value: { title: string; url?: string }): void {
       title: value.title,
       children: [],
     }
-    store.addItem(folder, state.pageIndex)
+    store.addItem(folder, pageIndex)
     dialog.value = null
     return
   }
@@ -560,10 +582,10 @@ function submitDialog(value: { title: string; url?: string }): void {
     type: 'link',
     title: value.title,
     url: value.url,
-    icon: '',
+    icon: value.icon ?? '',
   }
 
-  const duplicate = store.addItem(item, state.pageIndex)
+  const duplicate = store.addItem(item, pageIndex)
   if (duplicate) {
     duplicateItem.value = duplicate
     return
@@ -956,6 +978,7 @@ watch(openedFolder, (folder) => {
       :duplicate="duplicateItem"
       @submit="submitDialog"
       @cancel="dialog = null; duplicateItem = null"
+      @switch-to-widget="switchToWidgetGallery"
     />
 
     <!-- Widget gallery -->
