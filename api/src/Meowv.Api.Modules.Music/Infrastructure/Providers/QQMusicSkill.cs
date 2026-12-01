@@ -1,7 +1,7 @@
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Modules.Music.Infrastructure.Providers;
@@ -10,18 +10,16 @@ internal sealed class QQMusicSkill(HttpClient http, MusicOptions options, TimePr
 {
     private const string DailyFeed = "qq-skill-daily-mix";
     private static readonly TimeZoneInfo BusinessZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
-
-    private sealed record Song(string Mid, string Title, string Artist);
+    private readonly Dictionary<bool, MusicTrack[]> _extra = [];
 
     private readonly SemaphoreSlim _gate = new(1);
+    private readonly Dictionary<bool, MusicTrack[]> _radio = [];
     private DateTimeOffset _dailyRetryAt;
-    private DateTimeOffset _radioRetryAt;
     private DateOnly _extraDate;
     private string? _extraSource;
-    private Song[] _radioSongs = [];
-    private readonly Dictionary<bool, MusicTrack[]> _radio = [];
     private MusicException? _radioFailure;
-    private readonly Dictionary<bool, MusicTrack[]> _extra = [];
+    private DateTimeOffset _radioRetryAt;
+    private Song[] _radioSongs = [];
 
     private string? Key
     {
@@ -58,7 +56,7 @@ internal sealed class QQMusicSkill(HttpClient http, MusicOptions options, TimePr
                         var start = today.ToDateTime(TimeOnly.MinValue);
                         var midnight = new DateTimeOffset(start, BusinessZone.GetUtcOffset(start));
                         var entries = songs.Select((song, index) => new MusicChartEntry(index + 1, song.Mid, song.Title, [song.Artist])).ToArray();
-                        store.Save(new MusicChartSnapshot(DailyFeed, source, today, now, now, midnight, midnight.AddDays(1), entries), keepFirstForDate: true);
+                        store.Save(new MusicChartSnapshot(DailyFeed, source, today, now, now, midnight, midnight.AddDays(1), entries), true);
                         snapshot = store.Latest(DailyFeed, source);
                     }
                 }
@@ -162,7 +160,6 @@ internal sealed class QQMusicSkill(HttpClient http, MusicOptions options, TimePr
         var found = results.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
         var missing = candidates.Where(x => !found.Contains("qq-" + x.Mid)).ToArray();
         if (includeMember && missing.Length > 0)
-        {
             try
             {
                 results.AddRange(await qq.DetailsAsync(missing.Select(x => x.Mid), ct));
@@ -171,7 +168,6 @@ internal sealed class QQMusicSkill(HttpClient http, MusicOptions options, TimePr
             catch (MusicException)
             {
             }
-        }
 
         foreach (var song in missing.Take(4))
         {
@@ -241,5 +237,10 @@ internal sealed class QQMusicSkill(HttpClient http, MusicOptions options, TimePr
         }
     }
 
-    private static string Text(JsonElement row, string key) => row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+    private static string Text(JsonElement row, string key)
+    {
+        return row.ValueKind == JsonValueKind.Object && row.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String ? item.GetString() ?? "" : "";
+    }
+
+    private sealed record Song(string Mid, string Title, string Artist);
 }

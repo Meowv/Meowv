@@ -6,14 +6,10 @@ namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure;
 
 public sealed class XiaomiCredentialCache
 {
+    private readonly ApiDatabase _database;
     private readonly Lock _sessionGate = new();
 
     private long _sessionVersion;
-    public event Action<long>? SessionChanged;
-
-    public long GetSessionVersion() => Volatile.Read(ref _sessionVersion);
-
-    private readonly ApiDatabase _database;
 
     public XiaomiCredentialCache(ApiDatabase database)
     {
@@ -21,7 +17,17 @@ public sealed class XiaomiCredentialCache
         Initialize();
     }
 
-    public XiaomiCloudCredentials? TryLoad() => TryLoad(out _);
+    public event Action<long>? SessionChanged;
+
+    public long GetSessionVersion()
+    {
+        return Volatile.Read(ref _sessionVersion);
+    }
+
+    public XiaomiCloudCredentials? TryLoad()
+    {
+        return TryLoad(out _);
+    }
 
     public XiaomiCloudCredentials? TryLoad(out long version)
     {
@@ -37,10 +43,7 @@ public sealed class XiaomiCredentialCache
                                   WHERE id = 1;
                                   """;
             using var reader = command.ExecuteReader();
-            if (!reader.Read() || reader.IsDBNull(0))
-            {
-                return null;
-            }
+            if (!reader.Read() || reader.IsDBNull(0)) return null;
 
             json = reader.GetString(0);
         }
@@ -63,10 +66,7 @@ public sealed class XiaomiCredentialCache
     public void Save(XiaomiCloudCredentials credentials)
     {
         ArgumentNullException.ThrowIfNull(credentials);
-        if (!IsValid(credentials))
-        {
-            throw new InvalidOperationException("小米云会话字段无效。");
-        }
+        if (!IsValid(credentials)) throw new InvalidOperationException("小米云会话字段无效。");
 
         var json = JsonSerializer.Serialize(credentials, XiaomiStorageJsonContext.Default.XiaomiCloudCredentials);
         long changedVersion;
@@ -117,16 +117,22 @@ public sealed class XiaomiCredentialCache
         return true;
     }
 
-    private void Initialize() => _database.EnsureSchema("xiaomi-camera", 2, """
-                                                                            CREATE TABLE IF NOT EXISTS xiaomi_camera_state (
-                                                                                id INTEGER PRIMARY KEY CHECK(id = 1),
-                                                                                credentials_json TEXT NULL,
-                                                                                created_at TEXT NOT NULL,
-                                                                                updated_at TEXT NOT NULL
-                                                                            );
-                                                                            """);
+    private void Initialize()
+    {
+        _database.EnsureSchema("xiaomi-camera", 2, """
+                                                   CREATE TABLE IF NOT EXISTS xiaomi_camera_state (
+                                                       id INTEGER PRIMARY KEY CHECK(id = 1),
+                                                       credentials_json TEXT NULL,
+                                                       created_at TEXT NOT NULL,
+                                                       updated_at TEXT NOT NULL
+                                                   );
+                                                   """);
+    }
 
-    private SqliteConnection OpenConnection() => _database.OpenConnection();
+    private SqliteConnection OpenConnection()
+    {
+        return _database.OpenConnection();
+    }
 
     private static bool IsValid(XiaomiCloudCredentials? credentials)
     {
@@ -135,9 +141,7 @@ public sealed class XiaomiCredentialCache
             string.IsNullOrWhiteSpace(credentials.CUserId) ||
             string.IsNullOrWhiteSpace(credentials.ServiceToken) ||
             string.IsNullOrWhiteSpace(credentials.Region))
-        {
             return false;
-        }
 
         try
         {

@@ -12,18 +12,12 @@ public sealed class XiaomiCameraDirectoryService(IHttpClientFactory httpClients)
     public async Task<IReadOnlyList<XiaomiCameraDirectoryEntry>> GetAsync(XiaomiCloudCredentials credentials, CancellationToken cancellationToken)
     {
         var sessionId = CreateSessionId(credentials);
-        if (TryGetCached(sessionId, out var entries))
-        {
-            return entries;
-        }
+        if (TryGetCached(sessionId, out var entries)) return entries;
 
         await _refreshLock.WaitAsync(cancellationToken);
         try
         {
-            if (TryGetCached(sessionId, out entries))
-            {
-                return entries;
-            }
+            if (TryGetCached(sessionId, out entries)) return entries;
 
             var catalog = new XiaomiCloudCameraCatalog(httpClients.CreateClient("xiaomi-cloud"), credentials);
             var cameras = await catalog.DiscoverAsync(cancellationToken);
@@ -55,7 +49,10 @@ public sealed class XiaomiCameraDirectoryService(IHttpClientFactory httpClients)
         return entries.SingleOrDefault(entry => string.Equals(DeviceFingerprint(entry.Camera.Id), fingerprint, StringComparison.Ordinal));
     }
 
-    public void Invalidate() => Volatile.Write(ref _cached, null);
+    public void Invalidate()
+    {
+        Volatile.Write(ref _cached, null);
+    }
 
     private bool TryGetCached(string sessionId, out IReadOnlyList<XiaomiCameraDirectoryEntry> entries)
     {
@@ -97,7 +94,10 @@ public sealed class XiaomiCameraDirectoryService(IHttpClientFactory httpClients)
         }
     }
 
-    public static string DeviceFingerprint(string did) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(did))).ToLowerInvariant()[..12];
+    public static string DeviceFingerprint(string did)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(did))).ToLowerInvariant()[..12];
+    }
 
     private sealed record CachedDirectory(string SessionId, DateTimeOffset ExpiresAt, IReadOnlyList<XiaomiCameraDirectoryEntry> Entries);
 }

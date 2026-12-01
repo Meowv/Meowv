@@ -4,7 +4,13 @@ public sealed record XiaomiLoginAttempt(Guid? AttemptId, XiaomiCloudCredentials?
 {
     public bool IsAuthenticated => Credentials is not null;
 
-    public static XiaomiLoginAttempt Authenticated(XiaomiCloudCredentials credentials) => new(null, credentials, null, null);
+    public static XiaomiLoginAttempt Authenticated(XiaomiCloudCredentials credentials)
+    {
+        return new XiaomiLoginAttempt(null, credentials, null, null);
+    }
 
-    public static XiaomiLoginAttempt NeedsVerification(Guid attemptId, string? destination, string kind) => new(attemptId, null, destination, kind);
+    public static XiaomiLoginAttempt NeedsVerification(Guid attemptId, string? destination, string kind)
+    {
+        return new XiaomiLoginAttempt(attemptId, null, destination, kind);
+    }
 }

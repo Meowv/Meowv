@@ -1,5 +1,4 @@
 using System.Net.WebSockets;
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
@@ -8,25 +7,14 @@ namespace Meowv.Api.Modules.Music.Application;
 
 internal sealed class QQMembership(QQSessionStore store, QQAccountClient client, MusicOptions options, MusicDeviceStore devices, TimeProvider clock, IHostApplicationLifetime lifetime)
 {
-    private readonly Lock _gate = new();
     private readonly SemaphoreSlim _checks = new(1);
+    private readonly Lock _gate = new();
     private readonly Dictionary<QQAccountClient.Mp3, (bool Allowed, DateTimeOffset Until)> _verified = [];
-    private DateTimeOffset _retryAt;
-    private bool _loaded;
-    private string _status = "signed_out";
-    private QQAccountClient.Credential? _credential;
     private Pending? _attempt;
-
-    private sealed class Pending(DateTimeOffset expiresAt, CancellationToken stopping)
-    {
-        public readonly Guid Id = Guid.NewGuid();
-        public readonly DateTimeOffset ExpiresAt = expiresAt;
-        public readonly CancellationTokenSource Cancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping);
-        public string Status = "starting";
-        public byte[]? Image;
-        public bool Active => Status is "starting" or "pending" or "scanned";
-        public QQLoginAttempt Snapshot() => new(Id, Status, Image is not null, ExpiresAt);
-    }
+    private QQAccountClient.Credential? _credential;
+    private bool _loaded;
+    private DateTimeOffset _retryAt;
+    private string _status = "signed_out";
 
     public QQSessionStatus Status()
     {
@@ -65,14 +53,18 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
     public byte[]? Image(Guid id)
     {
         lock (_gate)
+        {
             return _attempt is { Status: "pending" } pending && pending.Id == id && pending.ExpiresAt > clock.GetUtcNow() ? pending.Image : null;
+        }
     }
 
     public void Cancel(Guid id)
     {
         lock (_gate)
+        {
             if (_attempt is { Active: true } pending && pending.Id == id)
                 StopAttempt(pending);
+        }
     }
 
     public void Logout()
@@ -115,17 +107,8 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         lock (_gate)
         {
             ReadSession();
-            return _credential is { } credential && IsAllowed(deviceId!) ? new Access(this, deviceId!, credential) : null;
+            return _credential is { } credential && IsAllowed(deviceId) ? new Access(this, deviceId, credential) : null;
         }
-    }
-
-    internal sealed class Access(QQMembership owner, string device, QQAccountClient.Credential credential)
-    {
-        public bool Current => owner.Current(device, credential);
-
-        public Task<HashSet<string>> CheckAsync(QQAccountClient.Mp3[] tracks, CancellationToken ct) => owner.CheckAsync(device, credential, tracks, ct);
-
-        public Task<QQAccountClient.Resource?> ResolveAsync(QQAccountClient.Mp3 track, CancellationToken ct) => owner.ResolveAsync(device, credential, track, ct);
     }
 
     private bool IsAllowed(string id)
@@ -180,14 +163,15 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
                         if (!ReferenceEquals(_credential, credential)) return [];
                         var now = clock.GetUtcNow();
                         foreach (var track in unknown)
-                        {
                             if (checkedTracks.Streams.TryGetValue(track.Mid, out var resources) && resources[0].ExpiresAt > now)
                             {
                                 Put(track, true, resources[0].ExpiresAt);
                                 allowed.Add(track.Mid);
                             }
-                            else if (checkedTracks.Denied.Contains(track.Mid)) Put(track, false, now.AddMinutes(1));
-                        }
+                            else if (checkedTracks.Denied.Contains(track.Mid))
+                            {
+                                Put(track, false, now.AddMinutes(1));
+                            }
                     }
                 }
             }
@@ -222,8 +206,11 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
             try
             {
                 lock (_gate)
+                {
                     if (!ReferenceEquals(_credential, credential) || clock.GetUtcNow() < _retryAt)
                         return null;
+                }
+
                 var entitled = await client.GetStreamsAsync(credential, [track], budget.Token);
                 QQAccountClient.Resource? resource = null;
                 if (entitled.Streams.TryGetValue(track.Mid, out var available))
@@ -268,8 +255,10 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
     private void Backoff(QQAccountClient.Credential credential, MusicException error)
     {
         lock (_gate)
+        {
             if (ReferenceEquals(_credential, credential))
                 _retryAt = clock.GetUtcNow().AddSeconds(Math.Clamp(error.RetryAfterSeconds ?? 60, 1, 3600));
+        }
     }
 
     private async Task RunAsync(Pending attempt)
@@ -281,11 +270,13 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
             await QQLoginSocket.ListenAsync(qr.Id, () =>
             {
                 lock (_gate)
+                {
                     if (ReferenceEquals(attempt, _attempt) && attempt.Active)
                     {
                         attempt.Image = qr.Image;
                         attempt.Status = "pending";
                     }
+                }
             }, async (type, payload) =>
             {
                 switch (type)
@@ -352,7 +343,6 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
     private void ReadSession()
     {
         if (!_loaded)
-        {
             try
             {
                 var credential = store.Load();
@@ -362,7 +352,6 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
             {
                 _status = "unavailable";
             }
-        }
 
         if (_credential?.ExpiresAt <= clock.GetUtcNow()) Expire(_credential);
     }
@@ -397,7 +386,43 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         if (!store.Configured) throw QQAccountClient.Unavailable();
     }
 
-    private static bool RequestError(Exception error, CancellationToken ct) => error is MusicException or HttpRequestException or IOException or JsonException or UriFormatException || error is OperationCanceledException && !ct.IsCancellationRequested;
+    private static bool RequestError(Exception error, CancellationToken ct)
+    {
+        return error is MusicException or HttpRequestException or IOException or JsonException or UriFormatException || error is OperationCanceledException && !ct.IsCancellationRequested;
+    }
 
-    private static bool StorageError(Exception error) => error is SqliteException or ApiDatabaseSchemaException or CryptographicException or IOException or JsonException;
+    private static bool StorageError(Exception error)
+    {
+        return error is SqliteException or ApiDatabaseSchemaException or CryptographicException or IOException or JsonException;
+    }
+
+    private sealed class Pending(DateTimeOffset expiresAt, CancellationToken stopping)
+    {
+        public readonly CancellationTokenSource Cancellation = CancellationTokenSource.CreateLinkedTokenSource(stopping);
+        public readonly DateTimeOffset ExpiresAt = expiresAt;
+        public readonly Guid Id = Guid.NewGuid();
+        public byte[]? Image;
+        public string Status = "starting";
+        public bool Active => Status is "starting" or "pending" or "scanned";
+
+        public QQLoginAttempt Snapshot()
+        {
+            return new QQLoginAttempt(Id, Status, Image is not null, ExpiresAt);
+        }
+    }
+
+    internal sealed class Access(QQMembership owner, string device, QQAccountClient.Credential credential)
+    {
+        public bool Current => owner.Current(device, credential);
+
+        public Task<HashSet<string>> CheckAsync(QQAccountClient.Mp3[] tracks, CancellationToken ct)
+        {
+            return owner.CheckAsync(device, credential, tracks, ct);
+        }
+
+        public Task<QQAccountClient.Resource?> ResolveAsync(QQAccountClient.Mp3 track, CancellationToken ct)
+        {
+            return owner.ResolveAsync(device, credential, track, ct);
+        }
+    }
 }

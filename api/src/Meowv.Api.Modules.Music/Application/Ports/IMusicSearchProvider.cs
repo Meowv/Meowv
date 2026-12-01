@@ -1,4 +1,3 @@
-
 namespace Meowv.Api.Modules.Music.Application.Ports;
 
 public interface IMusicSearchProvider

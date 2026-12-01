@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace Meowv.Api.Platform.Security;
@@ -9,7 +10,7 @@ public sealed class NoQueryManagementTokenAttribute : Attribute, IAsyncActionFil
     {
         if (ApiCredentials.ReadManagementToken(context.HttpContext.Request).FromQuery)
         {
-            context.Result = new Microsoft.AspNetCore.Mvc.UnauthorizedResult();
+            context.Result = new UnauthorizedResult();
             return;
         }
 

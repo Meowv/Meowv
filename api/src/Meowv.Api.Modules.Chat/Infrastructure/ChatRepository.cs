@@ -23,6 +23,9 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
                                    CREATE INDEX ix_chat_moderation_logs_created ON chat_moderation_logs(created_at);
                                    """;
 
+    private const string MessageColumns = "m.id,m.client_message_id,m.guest_id,m.nickname_snapshot,m.avatar_seed_snapshot,m.content,m.created_at,m.deleted_at,m.revision,r.reply_to_id,q.nickname_snapshot,q.content,q.deleted_at,q.created_at,q.revision,COALESCE((SELECT json_group_array(json_object('guestId',t.guest_id,'nickname',t.nickname_snapshot,'start',t.start,'length',t.length)) FROM chat_message_mentions t WHERE t.message_id=m.id),'[]')";
+    private const string MessageTables = "chat_messages m LEFT JOIN chat_message_replies r ON r.message_id=m.id LEFT JOIN chat_messages q ON q.id=r.reply_to_id";
+
     public void Initialize()
     {
         database.EnsureSchema("chat", 2, Schema);
@@ -58,9 +61,20 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         }
     }
 
-    internal static string Time(DateTimeOffset value) => value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
-    private static DateTimeOffset Parse(string value) => DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
-    private static DateTimeOffset? OptionalTime(SqliteDataReader reader, int index) => reader.IsDBNull(index) ? null : Parse(reader.GetString(index));
+    internal static string Time(DateTimeOffset value)
+    {
+        return value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+    }
+
+    private static DateTimeOffset Parse(string value)
+    {
+        return DateTimeOffset.Parse(value, CultureInfo.InvariantCulture);
+    }
+
+    private static DateTimeOffset? OptionalTime(SqliteDataReader reader, int index)
+    {
+        return reader.IsDBNull(index) ? null : Parse(reader.GetString(index));
+    }
 
     private static SqliteCommand Command(SqliteConnection connection, string sql, params (string Name, object? Value)[] parameters)
     {
@@ -105,9 +119,12 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         command.ExecuteNonQuery();
     }
 
-    private ChatMessage ReadMessage(SqliteDataReader reader) => new(
-        reader.GetInt64(0).ToString(CultureInfo.InvariantCulture), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
-        reader.IsDBNull(7) ? reader.GetString(5) : "", Parse(reader.GetString(6)), !reader.IsDBNull(7), reader.GetInt32(8), reader.IsDBNull(7) ? ReadReply(reader) : null, reader.IsDBNull(7) ? JsonSerializer.Deserialize(reader.GetString(15), ChatJsonContext.Default.ChatMentionArray) ?? [] : []);
+    private ChatMessage ReadMessage(SqliteDataReader reader)
+    {
+        return new ChatMessage(
+            reader.GetInt64(0).ToString(CultureInfo.InvariantCulture), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+            reader.IsDBNull(7) ? reader.GetString(5) : "", Parse(reader.GetString(6)), !reader.IsDBNull(7), reader.GetInt32(8), reader.IsDBNull(7) ? ReadReply(reader) : null, reader.IsDBNull(7) ? JsonSerializer.Deserialize(reader.GetString(15), ChatJsonContext.Default.ChatMentionArray) ?? [] : []);
+    }
 
     private ChatReply? ReadReply(SqliteDataReader reader)
     {
@@ -119,9 +136,6 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         var content = deleted ? "" : ChatMarkdown.Summary(reader.GetString(11));
         return new ChatReply(id, reader.GetString(10), content, deleted, false, reader.GetInt32(14));
     }
-
-    private const string MessageColumns = "m.id,m.client_message_id,m.guest_id,m.nickname_snapshot,m.avatar_seed_snapshot,m.content,m.created_at,m.deleted_at,m.revision,r.reply_to_id,q.nickname_snapshot,q.content,q.deleted_at,q.created_at,q.revision,COALESCE((SELECT json_group_array(json_object('guestId',t.guest_id,'nickname',t.nickname_snapshot,'start',t.start,'length',t.length)) FROM chat_message_mentions t WHERE t.message_id=m.id),'[]')";
-    private const string MessageTables = "chat_messages m LEFT JOIN chat_message_replies r ON r.message_id=m.id LEFT JOIN chat_messages q ON q.id=r.reply_to_id";
 
     internal ChatMessage? FindDuplicate(string guestId, string clientId)
     {
@@ -186,8 +200,10 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         return new ChatMessagePage([.. messages], hasMore, messages.Count == 0 ? null : after.HasValue ? messages[^1].Id : messages[0].Id);
     }
 
-    public bool DeleteMessage(string target, bool permanent) =>
-        DeleteMessage(target, permanent, DateTimeOffset.UtcNow, null, null, out _, out _);
+    public bool DeleteMessage(string target, bool permanent)
+    {
+        return DeleteMessage(target, permanent, DateTimeOffset.UtcNow, null, null, out _, out _);
+    }
 
     public bool DeleteMessage(string target, bool permanent, DateTimeOffset deletedAt, string? actor, string? reason,
         out long revision, out DateTimeOffset appliedAt)
@@ -232,7 +248,10 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         return reader.Read() ? ReadMessage(reader) : null;
     }
 
-    public ChatMessage? RestoreMessage(string target) => RestoreMessage(target, null, null);
+    public ChatMessage? RestoreMessage(string target)
+    {
+        return RestoreMessage(target, null, null);
+    }
 
     public ChatMessage? RestoreMessage(string target, string? actor, string? reason)
     {
@@ -273,7 +292,7 @@ public sealed class ChatRepository(ApiDatabase database, ChatOptions options)
         using var command = Command(connection, "SELECT guest_id,nickname_snapshot,avatar_seed_snapshot FROM chat_messages WHERE guest_id=$guest" + (options.MessageCleanupEnabled ? " AND created_at >= $cutoff" : "") + " ORDER BY id DESC LIMIT 1", ("$guest", guestId));
         if (options.MessageCleanupEnabled) command.Parameters.AddWithValue("$cutoff", Time(DateTimeOffset.UtcNow.AddDays(-options.RetentionDays)));
         using var reader = command.ExecuteReader();
-        return reader.Read() ? new(reader.GetString(0), reader.GetString(1), reader.GetString(2)) : null;
+        return reader.Read() ? new ChatGuest(reader.GetString(0), reader.GetString(1), reader.GetString(2)) : null;
     }
 
     public ChatGuest[] RecentGuests()

@@ -15,7 +15,7 @@ public static class XiaomiCloudRequestSigner
         var signedNonce = SHA256.HashData(Join(ssecurity, nonce));
         var form = new List<KeyValuePair<string, string>>
         {
-            new("data", json),
+            new("data", json)
         };
         var hash = Signature(path, form, signedNonce);
         form.Add(new KeyValuePair<string, string>("rc4_hash__", hash));
@@ -56,12 +56,8 @@ public static class XiaomiCloudRequestSigner
     {
         var content = new StringBuilder("POST&").Append(path).Append('&');
         foreach (var pair in values)
-        {
             if (pair.Key is "data" or "rc4_hash__")
-            {
                 content.Append(pair.Key).Append('=').Append(pair.Value).Append('&');
-            }
-        }
 
         content.Append(Convert.ToBase64String(signedNonce));
         return Convert.ToBase64String(SHA1.HashData(Encoding.UTF8.GetBytes(content.ToString())));

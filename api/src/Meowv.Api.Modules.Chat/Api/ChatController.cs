@@ -13,7 +13,10 @@ public sealed class ChatController : ControllerBase
     [AllowAnonymous]
     [ModuleHealth]
     [EndpointSummary("聊天室模块就绪状态。")]
-    public IResult Health([FromServices] ChatRuntime runtime) => Results.Json(new ChatHealth(runtime.Ready ? "ready" : "unavailable"), ChatJsonContext.Default.ChatHealth, statusCode: runtime.Ready ? 200 : 503);
+    public IResult Health([FromServices] ChatRuntime runtime)
+    {
+        return Results.Json(new ChatHealth(runtime.Ready ? "ready" : "unavailable"), ChatJsonContext.Default.ChatHealth, statusCode: runtime.Ready ? 200 : 503);
+    }
 
     [HttpPost("/api/chat/session")]
     [AllowAnonymous]
@@ -40,7 +43,10 @@ public sealed class ChatController : ControllerBase
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("读取当前匿名会话信息。")]
-    public IResult GetSession([FromServices] ChatSessionService sessions) => Results.Ok(sessions.Require(HttpContext.ToCallerContext()).Response);
+    public IResult GetSession([FromServices] ChatSessionService sessions)
+    {
+        return Results.Ok(sessions.Require(HttpContext.ToCallerContext()).Response);
+    }
 
     [HttpDelete("/api/chat/session")]
     [AllowAnonymous]
@@ -88,20 +94,25 @@ public sealed class ChatController : ControllerBase
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("在线人数与聊天室限制参数。")]
-    public IResult Status([FromServices] ChatPresenceService presence, [FromServices] ChatOptions options) => Results.Ok(new ChatStatus(presence.OnlineUsers, DateTimeOffset.UtcNow, options.MessageCleanupEnabled, options.RetentionDays, options.MaxMessageChars, options.MaxMessageBytes));
+    public IResult Status([FromServices] ChatPresenceService presence, [FromServices] ChatOptions options)
+    {
+        return Results.Ok(new ChatStatus(presence.OnlineUsers, DateTimeOffset.UtcNow, options.MessageCleanupEnabled, options.RetentionDays, options.MaxMessageChars, options.MaxMessageBytes));
+    }
 
     [HttpGet("/api/chat/admin/session")]
     [Authorize]
     [EnableRateLimiting("chat-admin-auth")]
     [EndpointSummary("校验管理凭据是否有效。")]
-    public IResult AdminSession() => Results.NoContent();
+    public IResult AdminSession()
+    {
+        return Results.NoContent();
+    }
 
     [HttpDelete("/api/chat/admin/messages/{id}")]
     [Authorize]
     [EnableRateLimiting("chat-admin-write")]
     [EndpointSummary("删除指定消息，permanent=true 时永久清除。")]
-    public async Task<IResult> DeleteMessage([FromRoute] string id, [FromQuery] bool? permanent,
-        [FromServices] ChatService service, [FromServices] ChatRepository repository, [FromServices] ChatBroadcastQueue broadcasts)
+    public async Task<IResult> DeleteMessage([FromRoute] string id, [FromQuery] bool? permanent, [FromServices] ChatService service, [FromServices] ChatRepository repository, [FromServices] ChatBroadcastQueue broadcasts)
     {
         if (!ModelState.IsValid) return Results.BadRequest();
         var target = Cursor(id)!.Value.ToString(CultureInfo.InvariantCulture);
@@ -129,8 +140,7 @@ public sealed class ChatController : ControllerBase
     [Authorize]
     [EnableRateLimiting("chat-admin-write")]
     [EndpointSummary("恢复已删除的指定消息。")]
-    public async Task<IResult> RestoreMessage([FromRoute] string id,
-        [FromServices] ChatService service, [FromServices] ChatRepository repository, [FromServices] ChatBroadcastQueue broadcasts)
+    public async Task<IResult> RestoreMessage([FromRoute] string id, [FromServices] ChatService service, [FromServices] ChatRepository repository, [FromServices] ChatBroadcastQueue broadcasts)
     {
         var target = Cursor(id)!.Value.ToString(CultureInfo.InvariantCulture);
         var caller = HttpContext.ToCallerContext();
@@ -154,7 +164,8 @@ public sealed class ChatController : ControllerBase
     private static long? Cursor(string? value)
     {
         if (value is null) return null;
-        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var cursor) || cursor < 1) throw new ChatException("invalid_cursor", "消息游标无效。");
+        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var cursor) || cursor < 1)
+            throw new ChatException("invalid_cursor", "消息游标无效。");
         return cursor;
     }
 }

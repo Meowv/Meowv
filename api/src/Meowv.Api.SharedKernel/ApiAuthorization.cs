@@ -11,6 +11,8 @@ public static class ApiAuthorization
     public const string VersionClaim = "api_access_code_version";
     public const string CorsPolicy = "api";
 
-    public static int GetVersion(ClaimsPrincipal principal) =>
-        int.TryParse(principal.FindFirst(VersionClaim)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : 0;
+    public static int GetVersion(ClaimsPrincipal principal)
+    {
+        return int.TryParse(principal.FindFirst(VersionClaim)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : 0;
+    }
 }

@@ -14,19 +14,28 @@ public sealed class MusicQQSetupController : ControllerBase
     [ModuleReady]
     [EnableRateLimiting("music-qq-status")]
     [EndpointSummary("读取 QQ 音乐登录和授权设备状态。")]
-    public IResult Session() => Results.Json(HttpContext.RequestServices.GetRequiredService<QQMembership>().Status(), QQJsonContext.Default.QQSessionStatus);
+    public IResult Session()
+    {
+        return Results.Json(HttpContext.RequestServices.GetRequiredService<QQMembership>().Status(), QQJsonContext.Default.QQSessionStatus);
+    }
 
     [HttpPost("/api/music/setup/qq/login")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("发起 QQ 音乐 App 扫码登录。")]
-    public IResult Login() => Results.Json(HttpContext.RequestServices.GetRequiredService<QQMembership>().Start(), QQJsonContext.Default.QQLoginAttempt, statusCode: 202);
+    public IResult Login()
+    {
+        return Results.Json(HttpContext.RequestServices.GetRequiredService<QQMembership>().Start(), QQJsonContext.Default.QQLoginAttempt, statusCode: 202);
+    }
 
     [HttpGet("/api/music/setup/qq/login/{id:guid}/qr")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("读取当次 QQ 音乐登录二维码。")]
-    public IResult Qr([FromRoute] Guid id) => HttpContext.RequestServices.GetRequiredService<QQMembership>().Image(id) is { } image ? Results.File(image, "image/png") : Results.NotFound();
+    public IResult Qr([FromRoute] Guid id)
+    {
+        return HttpContext.RequestServices.GetRequiredService<QQMembership>().Image(id) is { } image ? Results.File(image, "image/png") : Results.NotFound();
+    }
 
     [HttpDelete("/api/music/setup/qq/login/{id:guid}")]
     [ModuleReady]
@@ -55,7 +64,7 @@ public sealed class MusicQQSetupController : ControllerBase
     public async Task<IResult> SetDevice([FromRoute] string id)
     {
         var member = HttpContext.RequestServices.GetRequiredService<QQMembership>();
-        var body = await MusicController.ReadBody(HttpContext, QQJsonContext.Default.QQDeviceGrant, maxBytes: 256);
+        var body = await MusicController.ReadBody(HttpContext, QQJsonContext.Default.QQDeviceGrant, 256);
         if (body.Enabled is not { } enabled) throw MusicException.Invalid();
         return member.SetDevice(id, enabled) ? Results.NoContent() : Results.NotFound();
     }

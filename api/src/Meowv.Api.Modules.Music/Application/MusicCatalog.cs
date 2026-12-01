@@ -6,28 +6,36 @@ namespace Meowv.Api.Modules.Music.Application;
 
 public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider clock)
 {
-    private readonly Lock _gate = new();
-    private readonly Dictionary<string, Continuation> _pages = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, KnownTrack> _known = new(StringComparer.Ordinal);
+    // 与 Tune 的 fallbackQuery 保持顺序和小时桶一致。
+    private static readonly string[] FallbackQueries = ["华语流行", "摇滚", "民谣", "电子", "说唱", "轻音乐", "ACG", "爵士"];
     private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, KnownTrack> _known = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Continuation> _pages = new(StringComparer.Ordinal);
     private long _used;
-
-    private sealed record KnownTrack(MusicTrack Track, Dictionary<string, string> ProviderTrackIds, DateTimeOffset Until, long Used);
-
-    private sealed record Continuation(string Signature, Dictionary<string, string?> Cursors, MusicTrack[] Buffered, HashSet<string> Seen, DateTimeOffset Until, string[] Deferred);
-
-    private sealed record SourcePage(IMusicSearchProvider Source, MusicSearchPage? Page, MusicException? Failure, bool Deferred = false);
 
     public string Version => registry.Version;
     public int EnabledCount => registry.Enabled.Length;
 
-    public string Status(string configured) => configured == "ready" && !registry.Enabled.Any(x => x is IMusicResolverProvider && x.Status == "healthy") ? "degraded" : configured;
+    public string Status(string configured)
+    {
+        return configured == "ready" && !registry.Enabled.Any(x => x is IMusicResolverProvider && x.Status == "healthy") ? "degraded" : configured;
+    }
 
-    public MusicProvider[] Providers() => registry.Describe();
+    public MusicProvider[] Providers()
+    {
+        return registry.Describe();
+    }
 
-    public Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct) => SearchAsync(query, limit, cursor, ct, null);
+    public Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct)
+    {
+        return SearchAsync(query, limit, cursor, ct, null);
+    }
 
-    internal Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct, QQMembership.Access? access) => SearchCoreAsync(query, limit, cursor, ct, access, rankResults: true);
+    internal Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct, QQMembership.Access? access)
+    {
+        return SearchCoreAsync(query, limit, cursor, ct, access, true);
+    }
 
     private async Task<MusicSearchPage> SearchCoreAsync(string? query, int? limit, string? cursor, CancellationToken ct, QQMembership.Access? access, bool rankResults)
     {
@@ -68,11 +76,11 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
         var signature = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedQuery + "|" + count + "|" + string.Join('|', sources.Select(x => x.ProviderId + ":" + x.Version)))));
         Continuation? previous = null;
         if (cursor is not null)
-        {
             lock (_gate)
+            {
                 if (!_pages.TryGetValue(cursor, out previous) || previous.Signature != signature || previous.Until <= clock.GetUtcNow())
                     throw MusicException.Invalid();
-        }
+            }
 
         var cursors = previous is null ? sources.ToDictionary(x => x.ProviderId, _ => (string?)null, StringComparer.Ordinal) : new Dictionary<string, string?>(previous.Cursors, StringComparer.Ordinal);
         var seen = previous is null ? new HashSet<string>(StringComparer.Ordinal) : new HashSet<string>(previous.Seen, StringComparer.Ordinal);
@@ -179,9 +187,15 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
         }
     }
 
-    private static string NormalizeSearchName(string name) => name.Trim().Normalize(NormalizationForm.FormKC);
+    private static string NormalizeSearchName(string name)
+    {
+        return name.Trim().Normalize(NormalizationForm.FormKC);
+    }
 
-    private static MusicTrack[] RankSearchResults(IEnumerable<MusicTrack> candidates, string query) => [.. candidates.OrderByDescending(track => SearchRelevance(track, query))];
+    private static MusicTrack[] RankSearchResults(IEnumerable<MusicTrack> candidates, string query)
+    {
+        return [.. candidates.OrderByDescending(track => SearchRelevance(track, query))];
+    }
 
     private static int SearchRelevance(MusicTrack track, string query)
     {
@@ -197,13 +211,10 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
 
     internal async Task<MusicRecommendationPage> RecommendAsync(CancellationToken ct, QQMembership.Access? access)
     {
-        var page = await SearchCoreAsync(FallbackQuery(clock.GetUtcNow()), 50, null, ct, access, rankResults: false);
+        var page = await SearchCoreAsync(FallbackQuery(clock.GetUtcNow()), 50, null, ct, access, false);
         return new MusicRecommendationPage([.. page.Items.Where(x => x.Availability == "candidate")],
             null, "search_candidates", clock.GetUtcNow().UtcDateTime, page.Partial, page.Warnings);
     }
-
-    // 与 Tune 的 fallbackQuery 保持顺序和小时桶一致。
-    private static readonly string[] FallbackQueries = ["华语流行", "摇滚", "民谣", "电子", "说唱", "轻音乐", "ACG", "爵士"];
 
     internal static string FallbackQuery(DateTimeOffset now)
     {
@@ -212,7 +223,10 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
         return FallbackQueries[(hour % FallbackQueries.Length + FallbackQueries.Length) % FallbackQueries.Length];
     }
 
-    internal MusicTrack[] PlayableCandidates(IEnumerable<MusicTrack> tracks) => [.. CurrentAvailability(tracks, registry.Enabled).Where(track => track.Availability == "candidate")];
+    internal MusicTrack[] PlayableCandidates(IEnumerable<MusicTrack> tracks)
+    {
+        return [.. CurrentAvailability(tracks, registry.Enabled).Where(track => track.Availability == "candidate")];
+    }
 
     internal async Task<MusicTrack[]> ProjectAvailabilityAsync(IEnumerable<MusicTrack> tracks, QQMembership.Access? access, CancellationToken ct, CancellationToken deadline = default)
     {
@@ -292,10 +306,18 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
         if (id is not { Length: >= 1 and <= 128 } || id.Any(char.IsControl) || preferred is { Length: > 64 })
             throw MusicException.Invalid();
         string canonical;
-        lock (_gate) canonical = Canonical(id);
+        lock (_gate)
+        {
+            canonical = Canonical(id);
+        }
+
         var sources = registry.Enabled.Where(x => x is IMusicLyricsProvider).ToArray();
         KnownTrack? known;
-        lock (_gate) known = _known.GetValueOrDefault(canonical);
+        lock (_gate)
+        {
+            known = _known.GetValueOrDefault(canonical);
+        }
+
         foreach (var provider in sources.OrderByDescending(x => x.ProviderId == preferred))
         {
             var providerId = known?.ProviderTrackIds.GetValueOrDefault(provider.ProviderId) ?? id;
@@ -315,7 +337,10 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
         return new MusicLyrics(id, null, null);
     }
 
-    public Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct) => ResolveAsync(request, ct, null);
+    public Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct)
+    {
+        return ResolveAsync(request, ct, null);
+    }
 
     internal async Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct, QQMembership.Access? access)
     {
@@ -418,10 +443,8 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
             // 完成响应前取消并观察所有慢源，不让未拥有的聚合任务继续改写结果。
             await stage.CancelAsync();
             foreach (var pair in pending)
-            {
                 if (pair.Key.IsCompletedSuccessfully) results.Add(pair.Key.Result);
                 else
-                {
                     try
                     {
                         results.Add(await pair.Key);
@@ -430,8 +453,6 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
                     {
                         results.Add(new SourcePage(pair.Value, null, null, true));
                     }
-                }
-            }
         }
 
         caller.ThrowIfCancellationRequested();
@@ -493,7 +514,7 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
                 !x.Track.Sources.Any(a => incoming.Sources.Any(b => a.ProviderId == b.ProviderId)) &&
                 MusicCandidateMatcher.CanMerge(x.Track, incoming));
             var existing = previous?.Track;
-            var baseline = existing is null || incoming.Availability == "candidate" && existing.Availability != "candidate" ? incoming : existing;
+            var baseline = existing is null || (incoming.Availability == "candidate" && existing.Availability != "candidate") ? incoming : existing;
             MusicMatch? match = null;
             var matches = (existing?.Sources ?? []).Concat(incoming.Sources).Where(x => enabled.Any(p => p.ProviderId == x.ProviderId))
                 .DistinctBy(x => (x.ProviderId, x.SourceTrackId)).OrderBy(x => x.ProviderId == baseline.Sources[0].ProviderId ? 0 : 1).Select(x => x.ProviderId == baseline.Sources[0].ProviderId
@@ -516,9 +537,7 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
             if (!providerTrackIds.TryGetValue(providerId, out var retainedId) || retainedId == incoming.Id ||
                 (incoming.Availability == "candidate" && enabled.FirstOrDefault(x => x.ProviderId == providerId)
                     ?.FindTrack(retainedId)?.Availability != "candidate"))
-            {
                 providerTrackIds[providerId] = incoming.Id;
-            }
 
             _known[result.Id] = new KnownTrack(result, providerTrackIds, clock.GetUtcNow().AddHours(24), ++_used);
             foreach (var id in new[] { incoming.Id, existing?.Id }.OfType<string>())
@@ -533,6 +552,15 @@ public sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider cl
 
     private MusicTrack Latest(string id, MusicTrack fallback)
     {
-        lock (_gate) return _known.TryGetValue(id, out var value) ? value.Track : fallback;
+        lock (_gate)
+        {
+            return _known.TryGetValue(id, out var value) ? value.Track : fallback;
+        }
     }
+
+    private sealed record KnownTrack(MusicTrack Track, Dictionary<string, string> ProviderTrackIds, DateTimeOffset Until, long Used);
+
+    private sealed record Continuation(string Signature, Dictionary<string, string?> Cursors, MusicTrack[] Buffered, HashSet<string> Seen, DateTimeOffset Until, string[] Deferred);
+
+    private sealed record SourcePage(IMusicSearchProvider Source, MusicSearchPage? Page, MusicException? Failure, bool Deferred = false);
 }

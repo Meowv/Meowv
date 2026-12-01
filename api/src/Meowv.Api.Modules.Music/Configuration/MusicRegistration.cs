@@ -61,12 +61,15 @@ public static class MusicRegistration
             AddIpLimit("music-qq-status", 45);
             return;
 
-            void AddIpLimit(string name, int permits) => limits.AddPolicy(name, context =>
-                RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
-                    }));
+            void AddIpLimit(string name, int permits)
+            {
+                limits.AddPolicy(name, context =>
+                    RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = permits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+                        }));
+            }
         });
         return services;
     }

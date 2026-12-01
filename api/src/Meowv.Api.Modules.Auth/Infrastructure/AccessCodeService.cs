@@ -24,8 +24,58 @@ public sealed class AccessCodeService : IAccessCodeService
                                          """);
     }
 
-    public string? CreateIfMissing() => Save(onlyIfMissing: true);
-    public string Rotate() => Save(onlyIfMissing: false)!;
+    public string? CreateIfMissing()
+    {
+        return Save(true);
+    }
+
+    public string Rotate()
+    {
+        return Save(false)!;
+    }
+
+    public bool Verify(string? code, out int version)
+    {
+        version = 0;
+        if (string.IsNullOrWhiteSpace(code) || code.Length > 256) return false;
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT access_code_salt, access_code_hash, access_code_version FROM auth_state WHERE id = 1;";
+        using var reader = command.ExecuteReader();
+        if (!reader.Read()) return false;
+        var salt = (byte[])reader.GetValue(0);
+        var expected = (byte[])reader.GetValue(1);
+        var supplied = Encoding.UTF8.GetBytes(code);
+        try
+        {
+            if (salt.Length != SaltLength || expected.Length != HashLength) return false;
+            var hash = Rfc2898DeriveBytes.Pbkdf2(supplied, salt, Iterations, HashAlgorithmName.SHA512, HashLength);
+            try
+            {
+                if (!CryptographicOperations.FixedTimeEquals(hash, expected)) return false;
+                version = reader.GetInt32(2);
+                return version > 0;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(hash);
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(salt);
+            CryptographicOperations.ZeroMemory(expected);
+            CryptographicOperations.ZeroMemory(supplied);
+        }
+    }
+
+    public int GetVersion()
+    {
+        using var connection = _database.OpenConnection();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT access_code_version FROM auth_state WHERE id = 1;";
+        return command.ExecuteScalar() is long value ? checked((int)value) : 0;
+    }
 
     private string? Save(bool onlyIfMissing)
     {
@@ -79,48 +129,5 @@ public sealed class AccessCodeService : IAccessCodeService
             CryptographicOperations.ZeroMemory(supplied);
             CryptographicOperations.ZeroMemory(hash);
         }
-    }
-
-    public bool Verify(string? code, out int version)
-    {
-        version = 0;
-        if (string.IsNullOrWhiteSpace(code) || code.Length > 256) return false;
-        using var connection = _database.OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT access_code_salt, access_code_hash, access_code_version FROM auth_state WHERE id = 1;";
-        using var reader = command.ExecuteReader();
-        if (!reader.Read()) return false;
-        var salt = (byte[])reader.GetValue(0);
-        var expected = (byte[])reader.GetValue(1);
-        var supplied = Encoding.UTF8.GetBytes(code);
-        try
-        {
-            if (salt.Length != SaltLength || expected.Length != HashLength) return false;
-            var hash = Rfc2898DeriveBytes.Pbkdf2(supplied, salt, Iterations, HashAlgorithmName.SHA512, HashLength);
-            try
-            {
-                if (!CryptographicOperations.FixedTimeEquals(hash, expected)) return false;
-                version = reader.GetInt32(2);
-                return version > 0;
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(hash);
-            }
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(salt);
-            CryptographicOperations.ZeroMemory(expected);
-            CryptographicOperations.ZeroMemory(supplied);
-        }
-    }
-
-    public int GetVersion()
-    {
-        using var connection = _database.OpenConnection();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT access_code_version FROM auth_state WHERE id = 1;";
-        return command.ExecuteScalar() is long value ? checked((int)value) : 0;
     }
 }

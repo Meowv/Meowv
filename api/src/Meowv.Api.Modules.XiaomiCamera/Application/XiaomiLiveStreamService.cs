@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System.Diagnostics;
+using System.Security.Cryptography;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Application;
 
@@ -9,19 +9,13 @@ public sealed class XiaomiLiveStreamService(XiaomiCredentialCache credentialCach
     {
         var total = Stopwatch.StartNew();
         var credentials = credentialCache.TryLoad(out var sessionVersion) ?? throw new XiaomiLiveStreamException("没有可用的小米登录会话，请先在初始化页登录。", false);
-        if (sessionVersion != expectedSessionVersion)
-        {
-            throw new XiaomiLiveStreamException("小米登录会话已变更，请重新创建播放会话。", false);
-        }
+        if (sessionVersion != expectedSessionVersion) throw new XiaomiLiveStreamException("小米登录会话已变更，请重新创建播放会话。", false);
 
         cancellationToken.ThrowIfCancellationRequested();
         var stage = Stopwatch.StartNew();
         var camera = await directory.FindAsync(credentials, fingerprint, cancellationToken);
         LogStage("设备目录查询", stage, total);
-        if (camera is null || !camera.Camera.IsOnline)
-        {
-            throw new XiaomiLiveStreamException("目标摄像机不存在或当前离线。", false);
-        }
+        if (camera is null || !camera.Camera.IsOnline) throw new XiaomiLiveStreamException("目标摄像机不存在或当前离线。", false);
 
         using var keyPair = Cs2KeyPair.Create();
         var catalog = new XiaomiCloudCameraCatalog(httpClients.CreateClient("xiaomi-cloud"), credentials);
@@ -48,7 +42,7 @@ public sealed class XiaomiLiveStreamService(XiaomiCredentialCache credentialCach
             LogStage("MISS 鉴权", stage, total);
             sessionKey = Cs2MissCrypto.DeriveSessionKey(keyPair, provisioning.DevicePublicKey);
             stage.Restart();
-            await miss.StartVideoAsync(sessionKey, quality: 2, enableAudio: true, cancellationToken: cancellationToken);
+            await miss.StartVideoAsync(sessionKey, 2, true, cancellationToken);
             LogStage("音视频请求启动", stage, total);
             var stream = new XiaomiLiveStream(relay, pppp, miss, sessionKey, camera.Camera.Model, logger);
             transferred = true;
@@ -66,7 +60,6 @@ public sealed class XiaomiLiveStreamService(XiaomiCredentialCache credentialCach
             if (!transferred)
             {
                 if (pppp is not null)
-                {
                     try
                     {
                         await pppp.DisposeAsync();
@@ -75,13 +68,14 @@ public sealed class XiaomiLiveStreamService(XiaomiCredentialCache credentialCach
                     {
                         // 建链失败时资源清理不应覆盖原始错误
                     }
-                }
 
                 relay.Dispose();
             }
         }
     }
 
-    private void LogStage(string name, Stopwatch stage, Stopwatch total) =>
+    private void LogStage(string name, Stopwatch stage, Stopwatch total)
+    {
         logger.LogInformation("摄像头连接阶段完成：{Stage}耗时 {StageElapsedMs} ms，累计 {TotalElapsedMs} ms", name, stage.ElapsedMilliseconds, total.ElapsedMilliseconds);
+    }
 }

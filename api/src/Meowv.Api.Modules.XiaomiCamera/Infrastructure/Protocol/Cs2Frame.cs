@@ -7,10 +7,7 @@ public sealed record Cs2Frame(byte Type, byte[] Payload)
 
     public byte[] Encode()
     {
-        if (Payload.Length > ushort.MaxValue)
-        {
-            throw new InvalidOperationException("CS2 载荷不能超过 65535 字节。");
-        }
+        if (Payload.Length > ushort.MaxValue) throw new InvalidOperationException("CS2 载荷不能超过 65535 字节。");
 
         var result = new byte[HeaderLength + Payload.Length];
         result[0] = Magic;
@@ -24,16 +21,10 @@ public sealed record Cs2Frame(byte Type, byte[] Payload)
     public static bool TryParse(ReadOnlySpan<byte> data, out Cs2Frame? frame)
     {
         frame = null;
-        if (data.Length < HeaderLength || data[0] != Magic)
-        {
-            return false;
-        }
+        if (data.Length < HeaderLength || data[0] != Magic) return false;
 
         var declaredLength = (data[2] << 8) | data[3];
-        if (data.Length != HeaderLength + declaredLength)
-        {
-            return false;
-        }
+        if (data.Length != HeaderLength + declaredLength) return false;
 
         frame = new Cs2Frame(data[1], data[HeaderLength..].ToArray());
         return true;

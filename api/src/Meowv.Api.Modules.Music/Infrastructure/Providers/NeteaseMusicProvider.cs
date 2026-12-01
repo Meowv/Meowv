@@ -11,6 +11,54 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
 {
     public const string Id = "netease";
     public const string ConfigVersion = "netease-v1";
+
+    private readonly SemaphoreSlim _concurrency = new(2);
+
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, CachedPage> _pages = new(StringComparer.Ordinal);
+
+    // 相同查询共享缓存填充，不同查询最多占用两个上游请求槽位。
+    private readonly SemaphoreSlim[] _searchGates = Enumerable.Range(0, 16).Select(_ => new SemaphoreSlim(1)).ToArray();
+    private readonly Dictionary<string, Entry> _tracks = new(StringComparer.Ordinal);
+    private DateTimeOffset _blockedUntil;
+    private long _entrySequence;
+    private int _failedStatus;
+    private DateTimeOffset _failedUntil;
+    private long _pageSequence;
+    private int _requests;
+    private DateTimeOffset _window = clock.GetUtcNow();
+
+    public async Task<string?> LyricsAsync(string sourceId, CancellationToken ct)
+    {
+        if (!long.TryParse(sourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var song) || song <= 0) return null;
+        using var document = await SendAsync($"/api/song/lyric?id={song}&lv=1&kv=0&tv=0", null, ct);
+        return document.RootElement.TryGetProperty("lrc", out var lyrics) ? Text(lyrics, "lyric") : null;
+    }
+
+    public async Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        try
+        {
+            return await LoadAudioAsync(request, ct);
+        }
+        catch (MusicException error) when (error.Status == 422)
+        {
+            lock (_gate)
+            {
+                if (request.TrackId is { } id && _tracks.TryGetValue(id, out var entry))
+                    if (entry.UnplayableUntil <= clock.GetUtcNow())
+                        _tracks[id] = entry with { UnplayableUntil = clock.GetUtcNow().AddSeconds(30) };
+            }
+
+            throw;
+        }
+        catch (MusicException error) when (error is { Status: 503, RetryAfterSeconds: null })
+        {
+            throw BlockFailure(error.Status, 15);
+        }
+    }
+
     public string ProviderId => Id;
     public string DisplayName => "网易云音乐";
     public string Version => ConfigVersion;
@@ -25,34 +73,6 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
     }
 
-    internal MusicTrack? Candidate(string sourceId)
-    {
-        lock (_gate)
-            return _tracks.TryGetValue(TrackId(sourceId), out var entry) && entry.Until > clock.GetUtcNow() ? entry.Track : null;
-    }
-
-    private static string TrackId(string sourceId) => "nt-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sourceId)))[..32].ToLowerInvariant();
-
-    private readonly Lock _gate = new();
-
-    private readonly SemaphoreSlim _concurrency = new(2);
-
-    // 相同查询共享缓存填充，不同查询最多占用两个上游请求槽位。
-    private readonly SemaphoreSlim[] _searchGates = Enumerable.Range(0, 16).Select(_ => new SemaphoreSlim(1)).ToArray();
-    private readonly Dictionary<string, CachedPage> _pages = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Entry> _tracks = new(StringComparer.Ordinal);
-    private DateTimeOffset _window = clock.GetUtcNow();
-    private DateTimeOffset _blockedUntil;
-    private int _requests;
-    private long _pageSequence;
-    private long _entrySequence;
-    private DateTimeOffset _failedUntil;
-    private int _failedStatus;
-
-    private sealed record Entry(string SourceId, MusicTrack Track, DateTimeOffset Until, DateTimeOffset UnplayableUntil = default, long Used = 0);
-
-    private sealed record CachedPage(MusicSearchPage Page, Entry[] Entries, DateTimeOffset Until, long Used);
-
     public string Status
     {
         get
@@ -61,7 +81,7 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
             {
                 var now = clock.GetUtcNow();
                 if (_failedUntil > now) return "offline";
-                return _blockedUntil > now || _requests >= 40 && _window.AddMinutes(1) > now ? "degraded" : "healthy";
+                return _blockedUntil > now || (_requests >= 40 && _window.AddMinutes(1) > now) ? "degraded" : "healthy";
             }
         }
     }
@@ -113,6 +133,19 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
     }
 
+    internal MusicTrack? Candidate(string sourceId)
+    {
+        lock (_gate)
+        {
+            return _tracks.TryGetValue(TrackId(sourceId), out var entry) && entry.Until > clock.GetUtcNow() ? entry.Track : null;
+        }
+    }
+
+    private static string TrackId(string sourceId)
+    {
+        return "nt-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sourceId)))[..32].ToLowerInvariant();
+    }
+
     private async Task<MusicSearchPage> LoadSearchAsync(string normalized, int count, int offset, string scope, CancellationToken ct)
     {
         using var body = await SendAsync("/api/cloudsearch/pc", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -154,7 +187,10 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
     internal void RememberDaily(IEnumerable<MusicTrack> tracks)
     {
         var entries = tracks.Select(track => new Entry(track.Sources[0].SourceTrackId, track, clock.GetUtcNow().AddHours(24))).ToArray();
-        lock (_gate) Remember(entries);
+        lock (_gate)
+        {
+            Remember(entries);
+        }
     }
 
     internal async Task<(MusicTrack[] Tracks, DateTimeOffset? Updated)> DailyAsync(FeedSpec spec, CancellationToken ct)
@@ -169,34 +205,6 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
 
         using var recommendations = await SendAsync("/api/personalized/newsong", null, ct);
         return ([.. recommendations.RootElement.GetProperty("result").EnumerateArray().Take(spec.Limit).Select(x => ParseTrack(x.GetProperty("song"))).OfType<MusicTrack>()], null);
-    }
-
-    public async Task<string?> LyricsAsync(string sourceId, CancellationToken ct)
-    {
-        if (!long.TryParse(sourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var song) || song <= 0) return null;
-        using var document = await SendAsync($"/api/song/lyric?id={song}&lv=1&kv=0&tv=0", null, ct);
-        return document.RootElement.TryGetProperty("lrc", out var lyrics) ? Text(lyrics, "lyric") : null;
-    }
-
-    public async Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct)
-    {
-        ct.ThrowIfCancellationRequested();
-        try
-        {
-            return await LoadAudioAsync(request, ct);
-        }
-        catch (MusicException error) when (error.Status == 422)
-        {
-            lock (_gate)
-                if (request.TrackId is { } id && _tracks.TryGetValue(id, out var entry))
-                    if (entry.UnplayableUntil <= clock.GetUtcNow())
-                        _tracks[id] = entry with { UnplayableUntil = clock.GetUtcNow().AddSeconds(30) };
-            throw;
-        }
-        catch (MusicException error) when (error is { Status: 503, RetryAfterSeconds: null })
-        {
-            throw BlockFailure(error.Status, 15);
-        }
     }
 
     private async Task<MusicResolvedTrack> LoadAudioAsync(MusicResolveRequest request, CancellationToken ct)
@@ -227,7 +235,7 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
 
         if (Number(audio, "id") != long.Parse(entry.SourceId, CultureInfo.InvariantCulture) || code != 200 ||
-            audio.TryGetProperty("freeTrialInfo", out var trial) && trial.ValueKind != JsonValueKind.Null) throw NoMatch();
+            (audio.TryGetProperty("freeTrialInfo", out var trial) && trial.ValueKind != JsonValueKind.Null)) throw NoMatch();
         var url = SafeAudioUrl(Text(audio, "url"));
         var duration = Number(audio, "time");
         var size = Number(audio, "size");
@@ -363,7 +371,10 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
     }
 
-    private static MusicException LocalTimeout() => new("source_timeout", "音乐源请求已超过等待时限。", 504);
+    private static MusicException LocalTimeout()
+    {
+        return new MusicException("source_timeout", "音乐源请求已超过等待时限。", 504);
+    }
 
     private MusicException BlockRate(int seconds)
     {
@@ -391,14 +402,20 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
     }
 
-    private static MusicException Failure(int status, int seconds) => status switch
+    private static MusicException Failure(int status, int seconds)
     {
-        403 => new MusicException("forbidden", "音乐源暂不允许访问。", 403, seconds),
-        504 => new MusicException("source_timeout", "音乐源响应超时，请稍后重试。", 504, seconds),
-        _ => new MusicException("source_unavailable", "音乐源暂时不可用，请稍后重试。", 503, seconds)
-    };
+        return status switch
+        {
+            403 => new MusicException("forbidden", "音乐源暂不允许访问。", 403, seconds),
+            504 => new MusicException("source_timeout", "音乐源响应超时，请稍后重试。", 504, seconds),
+            _ => new MusicException("source_unavailable", "音乐源暂时不可用，请稍后重试。", 503, seconds)
+        };
+    }
 
-    private int RetrySeconds(HttpResponseMessage response, long fallback) => (int)Math.Clamp(Math.Ceiling(response.Headers.RetryAfter?.Delta?.TotalSeconds ?? (response.Headers.RetryAfter?.Date - clock.GetUtcNow())?.TotalSeconds ?? fallback), 1, 86400);
+    private int RetrySeconds(HttpResponseMessage response, long fallback)
+    {
+        return (int)Math.Clamp(Math.Ceiling(response.Headers.RetryAfter?.Delta?.TotalSeconds ?? (response.Headers.RetryAfter?.Date - clock.GetUtcNow())?.TotalSeconds ?? fallback), 1, 86400);
+    }
 
     private static int Cursor(string? value, string scope)
     {
@@ -417,8 +434,27 @@ public sealed class NeteaseMusicProvider(HttpClient http, TimeProvider clock) : 
         }
     }
 
-    private static long Number(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var x) && x.ValueKind == JsonValueKind.Number && x.TryGetInt64(out var number) ? number : 0;
-    private static string Text(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "";
-    private static MusicException Unavailable() => new("source_unavailable", "音乐源暂时不可用。", 503);
-    private static MusicException NoMatch() => new("no_playable_match", "当前歌曲暂无可用的完整音频。", 422);
+    private static long Number(JsonElement value, string key)
+    {
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var x) && x.ValueKind == JsonValueKind.Number && x.TryGetInt64(out var number) ? number : 0;
+    }
+
+    private static string Text(JsonElement value, string key)
+    {
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "";
+    }
+
+    private static MusicException Unavailable()
+    {
+        return new MusicException("source_unavailable", "音乐源暂时不可用。", 503);
+    }
+
+    private static MusicException NoMatch()
+    {
+        return new MusicException("no_playable_match", "当前歌曲暂无可用的完整音频。", 422);
+    }
+
+    private sealed record Entry(string SourceId, MusicTrack Track, DateTimeOffset Until, DateTimeOffset UnplayableUntil = default, long Used = 0);
+
+    private sealed record CachedPage(MusicSearchPage Page, Entry[] Entries, DateTimeOffset Until, long Used);
 }

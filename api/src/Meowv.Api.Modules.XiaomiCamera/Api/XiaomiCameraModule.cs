@@ -8,5 +8,8 @@ public sealed class XiaomiCameraModule : IEndpointModule
 
     public string Description => "小米摄像头登录、设备目录与实时播放。";
 
-    public void ConfigureMiddleware(IApplicationBuilder application) => application.UseMiddleware<XiaomiModuleAvailabilityMiddleware>();
+    public void ConfigureMiddleware(IApplicationBuilder application)
+    {
+        application.UseMiddleware<XiaomiModuleAvailabilityMiddleware>();
+    }
 }

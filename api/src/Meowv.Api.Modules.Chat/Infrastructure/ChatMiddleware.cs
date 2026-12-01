@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Data.Sqlite;
+
 namespace Meowv.Api.Modules.Chat.Infrastructure;
 
 public sealed class ChatMiddleware(RequestDelegate next)
@@ -36,7 +39,7 @@ public sealed class ChatMiddleware(RequestDelegate next)
             }
         }
 
-        var bodySize = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        var bodySize = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
         if (bodySize is { IsReadOnly: false }) bodySize.MaxRequestBodySize = 8192;
         try
         {
@@ -46,7 +49,7 @@ public sealed class ChatMiddleware(RequestDelegate next)
         {
             await Error(context, error.Status, new ChatError(error.Code, error.Message));
         }
-        catch (Microsoft.Data.Sqlite.SqliteException) when (!context.Response.HasStarted)
+        catch (SqliteException) when (!context.Response.HasStarted)
         {
             logger.LogWarning("Chat 数据库操作失败。");
             await Error(context, 503, new ChatError("chat_unavailable", "聊天室暂不可用，请稍后重试。"));

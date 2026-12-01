@@ -12,13 +12,72 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
     private const string Referer = "https://y.qq.com/";
     private const string Endpoint = "https://u.y.qq.com/cgi-bin/musicu.fcg?data=";
     private static readonly TimeZoneInfo BusinessZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
-    private readonly ConcurrentDictionary<string, Entry> _tracks = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _requests = new(2);
     private readonly Lock _gate = new();
-    private DateTimeOffset _retryAt;
+    private readonly SemaphoreSlim _requests = new(2);
+    private readonly ConcurrentDictionary<string, Entry> _tracks = new(StringComparer.Ordinal);
     private int _failureStatus;
+    private DateTimeOffset _retryAt;
 
-    internal sealed record Entry(MusicTrack Track, string? MediaId, long Size, DateTimeOffset Deadline, int? Rank = null, DateTimeOffset UnplayableUntil = default, bool? RequiresMembership = null);
+    public async Task<string?> LyricsAsync(string sourceId, CancellationToken ct)
+    {
+        if (!ValidId(sourceId)) return null;
+        using var body = await ReadJsonAsync("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?format=json&nobase64=1&songmid=" + sourceId, ct);
+        return Number(body.RootElement, "code") == 0 ? WebUtility.HtmlDecode(Text(body.RootElement, "lyric")) : null;
+    }
+
+    public async Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct)
+    {
+        if (request.TrackId is not { } id || request.Quality != "auto") throw MusicException.Invalid();
+        if (request.PreferredProviderId is not null and not Id) throw Failure(403);
+        if (!_tracks.TryGetValue(id, out var entry) || entry.Deadline <= clock.GetUtcNow())
+            throw new MusicException("track_not_found", "歌曲记录已失效，请重新搜索。", 404);
+        if (entry.UnplayableUntil > clock.GetUtcNow()) throw NoMatch();
+        try
+        {
+            if (entry.Track.Availability != "candidate" || entry.MediaId is not { } mediaId || entry.Size <= 0) throw NoMatch();
+            var sourceId = entry.Track.Sources[0].SourceTrackId;
+            if (!ValidId(sourceId) || !ValidId(mediaId)) throw NoMatch();
+            var file = "M500" + mediaId + ".mp3";
+            var args = $$"""{"guid":"10000","songmid":["{{sourceId}}"],"songtype":[0],"uin":"0","loginflag":0,"platform":"20","filename":["{{file}}"]}""";
+            using var body = await CallAsync("vkey.GetVkeyServer", "CgiGetVkey", args, ct);
+            var data = Data(body);
+            var info = At(data, "midurlinfo");
+            if (info.ValueKind != JsonValueKind.Array || info.GetArrayLength() != 1) throw Failure(503);
+            var row = info[0];
+            var path = Text(row, "purl");
+            if (Text(row, "songmid") != sourceId || At(row, "result").ValueKind != JsonValueKind.Number || Number(row, "result") != 0 || !path.StartsWith(file + "?", StringComparison.Ordinal) || path.Length > 4096)
+                throw NoMatch();
+            var cdns = At(data, "sip");
+            if (cdns.ValueKind != JsonValueKind.Array) throw NoMatch();
+            foreach (var item in cdns.EnumerateArray().Take(3))
+            {
+                if (item.ValueKind != JsonValueKind.String || !Uri.TryCreate(item.GetString(), UriKind.Absolute, out var host) || !host.IsDefaultPort || host.AbsolutePath != "/" || host.UserInfo.Length != 0 || host.Query.Length != 0 || host.Fragment.Length != 0 || host.Scheme is not ("http" or "https") || !(host.IdnHost == "aqqmusic.tc.qq.com" || host.IdnHost.EndsWith(".stream.qqmusic.qq.com", StringComparison.Ordinal)))
+                    continue;
+                var cdn = new UriBuilder(host) { Scheme = "https", Port = -1 }.Uri;
+                if (!Uri.TryCreate(cdn, path, out var url) || url.IdnHost != cdn.IdnHost || url.AbsolutePath != "/" + file || url.Fragment.Length != 0) continue;
+                using var probe = new HttpRequestMessage(HttpMethod.Get, url);
+                // 读响应头，验证服务端支持 Range 且资源长度与上游给出的整曲文件一致。
+                probe.Headers.Range = new RangeHeaderValue(0, 0);
+                using var response = await SendAsync(probe, ct);
+                if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange is not { From: 0, To: 0 } range || range.Length != entry.Size)
+                    continue;
+                return new MusicResolvedTrack(id, Id, sourceId, 1,
+                    new MusicAudio(url.AbsoluteUri, "audio/mpeg", entry.Track.DurationMs, clock.GetUtcNow().AddMinutes(5).UtcDateTime, true));
+            }
+
+            throw NoMatch();
+        }
+        catch (MusicException error) when (error.Status == 422)
+        {
+            lock (_gate)
+            {
+                if (_tracks.TryGetValue(id, out var current) && current.UnplayableUntil <= clock.GetUtcNow())
+                    _tracks[id] = current with { UnplayableUntil = clock.GetUtcNow().AddSeconds(30) };
+            }
+
+            throw;
+        }
+    }
 
     public string ProviderId => Id;
     public string DisplayName => "QQ 音乐";
@@ -28,7 +87,10 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
     {
         get
         {
-            lock (_gate) return _retryAt <= clock.GetUtcNow() ? "healthy" : _failureStatus == 429 ? "rate_limited" : "degraded";
+            lock (_gate)
+            {
+                return _retryAt <= clock.GetUtcNow() ? "healthy" : _failureStatus == 429 ? "rate_limited" : "degraded";
+            }
         }
     }
 
@@ -39,7 +101,30 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
         return entry.UnplayableUntil > now ? entry.Track with { Availability = "unavailable" } : entry.Track;
     }
 
-    internal Entry? Candidate(string sourceId) => _tracks.TryGetValue("qq-" + sourceId, out var entry) && entry.Deadline > clock.GetUtcNow() ? entry : null;
+    public async Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct)
+    {
+        var text = query?.Trim();
+        if (text is not { Length: >= 1 and <= 100 } || text.Any(char.IsControl) || limit is < 1 or > 50) throw MusicException.Invalid();
+        var count = limit ?? 20;
+        var page = 1;
+        if (cursor is not null && (!int.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page is < 2 or > 50))
+            throw MusicException.Invalid();
+        var args = $$"""{"query":{{JsonSerializer.Serialize(text, MusicJsonContext.Default.String)}},"page_num":{{page}},"num_per_page":{{count}},"search_type":0}""";
+        using var body = await CallAsync("music.search.SearchCgiService", "DoSearchForQQMusicDesktop", args, ct, false);
+        var song = At(Data(body), "body", "song");
+        var rows = At(song, "list");
+        if (rows.ValueKind is not JsonValueKind.Array) throw Failure(503);
+        var entries = ParseEntries(rows, count);
+        Remember(entries);
+        var total = Number(song, "totalnum");
+        var next = rows.GetArrayLength() >= count && page < 50 && (total == 0 || count * page < total) ? (page + 1).ToString(CultureInfo.InvariantCulture) : null;
+        return new MusicSearchPage([.. entries.Select(x => x.Track)], next, false, []);
+    }
+
+    internal Entry? Candidate(string sourceId)
+    {
+        return _tracks.TryGetValue("qq-" + sourceId, out var entry) && entry.Deadline > clock.GetUtcNow() ? entry : null;
+    }
 
     internal void Remember(IEnumerable<Entry> entries)
     {
@@ -59,26 +144,6 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
                 foreach (var old in _tracks.OrderBy(x => x.Value.Deadline).Take(overflow))
                     _tracks.TryRemove(old.Key, out _);
         }
-    }
-
-    public async Task<MusicSearchPage> SearchAsync(string? query, int? limit, string? cursor, CancellationToken ct)
-    {
-        var text = query?.Trim();
-        if (text is not { Length: >= 1 and <= 100 } || text.Any(char.IsControl) || limit is < 1 or > 50) throw MusicException.Invalid();
-        var count = limit ?? 20;
-        var page = 1;
-        if (cursor is not null && (!int.TryParse(cursor, NumberStyles.None, CultureInfo.InvariantCulture, out page) || page is < 2 or > 50))
-            throw MusicException.Invalid();
-        var args = $$"""{"query":{{JsonSerializer.Serialize(text, MusicJsonContext.Default.String)}},"page_num":{{page}},"num_per_page":{{count}},"search_type":0}""";
-        using var body = await CallAsync("music.search.SearchCgiService", "DoSearchForQQMusicDesktop", args, ct, includeWebContext: false);
-        var song = At(Data(body), "body", "song");
-        var rows = At(song, "list");
-        if (rows.ValueKind is not JsonValueKind.Array) throw Failure(503);
-        var entries = ParseEntries(rows, count);
-        Remember(entries);
-        var total = Number(song, "totalnum");
-        var next = rows.GetArrayLength() >= count && page < 50 && (total == 0 || count * page < total) ? (page + 1).ToString(CultureInfo.InvariantCulture) : null;
-        return new MusicSearchPage([.. entries.Select(x => x.Track)], next, false, []);
     }
 
     internal async Task<(Entry[] Tracks, DateTimeOffset? Updated)> DailyAsync(FeedSpec spec, CancellationToken ct)
@@ -135,7 +200,6 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
         var now = clock.GetUtcNow();
         var missing = ids.Where(mid => !_tracks.TryGetValue("qq-" + mid, out var entry) || entry.Deadline <= now || entry.RequiresMembership is null).Take(30).ToArray();
         if (missing.Length > 0)
-        {
             try
             {
                 await DetailsAsync(missing, ct);
@@ -143,15 +207,12 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
             catch (MusicException)
             {
             }
-        }
 
         var results = new List<QQAccountClient.Mp3>();
         foreach (var mid in ids)
-        {
             if (_tracks.TryGetValue("qq-" + mid, out var entry) && entry.Deadline > now &&
                 entry is { RequiresMembership: true, MediaId: { } mediaId, Size: > 0 })
                 results.Add(new QQAccountClient.Mp3(mid, mediaId, entry.Size));
-        }
 
         return [.. results];
     }
@@ -166,64 +227,6 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
         if (resource is null) throw NoMatch();
         return new MusicResolvedTrack(id, Id, mid, 1,
             new MusicAudio(resource.Url.AbsoluteUri, "audio/mpeg", entry.Track.DurationMs, resource.ExpiresAt.UtcDateTime, true));
-    }
-
-    public async Task<MusicResolvedTrack> ResolveAsync(MusicResolveRequest request, CancellationToken ct)
-    {
-        if (request.TrackId is not { } id || request.Quality != "auto") throw MusicException.Invalid();
-        if (request.PreferredProviderId is not null and not Id) throw Failure(403);
-        if (!_tracks.TryGetValue(id, out var entry) || entry.Deadline <= clock.GetUtcNow())
-            throw new MusicException("track_not_found", "歌曲记录已失效，请重新搜索。", 404);
-        if (entry.UnplayableUntil > clock.GetUtcNow()) throw NoMatch();
-        try
-        {
-            if (entry.Track.Availability != "candidate" || entry.MediaId is not { } mediaId || entry.Size <= 0) throw NoMatch();
-            var sourceId = entry.Track.Sources[0].SourceTrackId;
-            if (!ValidId(sourceId) || !ValidId(mediaId)) throw NoMatch();
-            var file = "M500" + mediaId + ".mp3";
-            var args = $$"""{"guid":"10000","songmid":["{{sourceId}}"],"songtype":[0],"uin":"0","loginflag":0,"platform":"20","filename":["{{file}}"]}""";
-            using var body = await CallAsync("vkey.GetVkeyServer", "CgiGetVkey", args, ct);
-            var data = Data(body);
-            var info = At(data, "midurlinfo");
-            if (info.ValueKind != JsonValueKind.Array || info.GetArrayLength() != 1) throw Failure(503);
-            var row = info[0];
-            var path = Text(row, "purl");
-            if (Text(row, "songmid") != sourceId || At(row, "result").ValueKind != JsonValueKind.Number || Number(row, "result") != 0 || !path.StartsWith(file + "?", StringComparison.Ordinal) || path.Length > 4096)
-                throw NoMatch();
-            var cdns = At(data, "sip");
-            if (cdns.ValueKind != JsonValueKind.Array) throw NoMatch();
-            foreach (var item in cdns.EnumerateArray().Take(3))
-            {
-                if (item.ValueKind != JsonValueKind.String || !Uri.TryCreate(item.GetString(), UriKind.Absolute, out var host) || !host.IsDefaultPort || host.AbsolutePath != "/" || host.UserInfo.Length != 0 || host.Query.Length != 0 || host.Fragment.Length != 0 || host.Scheme is not ("http" or "https") || !(host.IdnHost == "aqqmusic.tc.qq.com" || host.IdnHost.EndsWith(".stream.qqmusic.qq.com", StringComparison.Ordinal)))
-                    continue;
-                var cdn = new UriBuilder(host) { Scheme = "https", Port = -1 }.Uri;
-                if (!Uri.TryCreate(cdn, path, out var url) || url.IdnHost != cdn.IdnHost || url.AbsolutePath != "/" + file || url.Fragment.Length != 0) continue;
-                using var probe = new HttpRequestMessage(HttpMethod.Get, url);
-                // 读响应头，验证服务端支持 Range 且资源长度与上游给出的整曲文件一致。
-                probe.Headers.Range = new RangeHeaderValue(0, 0);
-                using var response = await SendAsync(probe, ct);
-                if (response.StatusCode != HttpStatusCode.PartialContent || response.Content.Headers.ContentRange is not { From: 0, To: 0 } range || range.Length != entry.Size)
-                    continue;
-                return new MusicResolvedTrack(id, Id, sourceId, 1,
-                    new MusicAudio(url.AbsoluteUri, "audio/mpeg", entry.Track.DurationMs, clock.GetUtcNow().AddMinutes(5).UtcDateTime, true));
-            }
-
-            throw NoMatch();
-        }
-        catch (MusicException error) when (error.Status == 422)
-        {
-            lock (_gate)
-                if (_tracks.TryGetValue(id, out var current) && current.UnplayableUntil <= clock.GetUtcNow())
-                    _tracks[id] = current with { UnplayableUntil = clock.GetUtcNow().AddSeconds(30) };
-            throw;
-        }
-    }
-
-    public async Task<string?> LyricsAsync(string sourceId, CancellationToken ct)
-    {
-        if (!ValidId(sourceId)) return null;
-        using var body = await ReadJsonAsync("https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?format=json&nobase64=1&songmid=" + sourceId, ct);
-        return Number(body.RootElement, "code") == 0 ? WebUtility.HtmlDecode(Text(body.RootElement, "lyric")) : null;
     }
 
     private async Task<JsonDocument> CallAsync(string module, string method, string args, CancellationToken ct, bool includeWebContext = true,
@@ -267,13 +270,11 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
                     var until = delay?.Date ?? now + (delay?.Delta ?? TimeSpan.FromSeconds(status == 503 ? 15 : 60));
                     var seconds = (int)Math.Clamp(Math.Ceiling((until - now).TotalSeconds), 1, 86400);
                     if (affectAvailability || status == 429)
-                    {
                         lock (_gate)
                         {
                             _retryAt = now.AddSeconds(seconds);
                             _failureStatus = status;
                         }
-                    }
 
                     throw Failure(status, seconds);
                 }
@@ -346,9 +347,20 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
         return new Entry(track, fullMp3 ? mediaId : null, fullMp3 ? size : 0, default, RequiresMembership: cost > 0);
     }
 
-    private static bool ValidText(string text) => text.Length is > 0 and <= 180 && !text.Any(char.IsControl);
-    private static bool ValidId(string value) => value.Length is >= 8 and <= 24 && value.All(char.IsAsciiLetterOrDigit);
-    private static JsonElement Data(JsonDocument json) => At(json.RootElement, "req", "data");
+    private static bool ValidText(string text)
+    {
+        return text.Length is > 0 and <= 180 && !text.Any(char.IsControl);
+    }
+
+    private static bool ValidId(string value)
+    {
+        return value.Length is >= 8 and <= 24 && value.All(char.IsAsciiLetterOrDigit);
+    }
+
+    private static JsonElement Data(JsonDocument json)
+    {
+        return At(json.RootElement, "req", "data");
+    }
 
     private static JsonElement At(JsonElement value, params string[] path)
     {
@@ -358,15 +370,31 @@ public sealed class QQMusicProvider(HttpClient http, TimeProvider clock) : IMusi
         return value;
     }
 
-    private static string Text(JsonElement value, string name) => At(value, name) is { ValueKind: JsonValueKind.String } text ? text.GetString() ?? "" : "";
-    private static long Number(JsonElement value, string name) => At(value, name) is { ValueKind: JsonValueKind.Number } number && number.TryGetInt64(out var result) ? result : 0;
-    private static MusicException NoMatch() => new("no_playable_match", "QQ 音乐未提供可用的完整音频。", 422);
-
-    private static MusicException Failure(int status, int? retry = null) => status switch
+    private static string Text(JsonElement value, string name)
     {
-        403 => new MusicException("forbidden", "QQ 音乐拒绝了此请求。", status, retry),
-        429 => new MusicException("rate_limited", "QQ 音乐请求较多，请稍后重试。", status, retry),
-        504 => new MusicException("source_timeout", "QQ 音乐请求超时。", status, retry),
-        _ => new MusicException("source_unavailable", "QQ 音乐暂时不可用。", 503, retry)
-    };
+        return At(value, name) is { ValueKind: JsonValueKind.String } text ? text.GetString() ?? "" : "";
+    }
+
+    private static long Number(JsonElement value, string name)
+    {
+        return At(value, name) is { ValueKind: JsonValueKind.Number } number && number.TryGetInt64(out var result) ? result : 0;
+    }
+
+    private static MusicException NoMatch()
+    {
+        return new MusicException("no_playable_match", "QQ 音乐未提供可用的完整音频。", 422);
+    }
+
+    private static MusicException Failure(int status, int? retry = null)
+    {
+        return status switch
+        {
+            403 => new MusicException("forbidden", "QQ 音乐拒绝了此请求。", status, retry),
+            429 => new MusicException("rate_limited", "QQ 音乐请求较多，请稍后重试。", status, retry),
+            504 => new MusicException("source_timeout", "QQ 音乐请求超时。", status, retry),
+            _ => new MusicException("source_unavailable", "QQ 音乐暂时不可用。", 503, retry)
+        };
+    }
+
+    internal sealed record Entry(MusicTrack Track, string? MediaId, long Size, DateTimeOffset Deadline, int? Rank = null, DateTimeOffset UnplayableUntil = default, bool? RequiresMembership = null);
 }

@@ -1,6 +1,6 @@
 using System.Buffers.Binary;
-using System.Security.Cryptography;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure.Protocol;
 
@@ -35,10 +35,7 @@ public static class Cs2MissCrypto
     public static byte[] Decrypt(byte[] key, ReadOnlySpan<byte> payload)
     {
         ValidateKey(key);
-        if (payload.Length < NonceTailLength)
-        {
-            throw new Cs2ProtocolException("MISS 密文未包含 nonce。");
-        }
+        if (payload.Length < NonceTailLength) throw new Cs2ProtocolException("MISS 密文未包含 nonce。");
 
         var result = new byte[payload.Length - NonceTailLength];
         ApplyChaCha20(key, CreateNonce(payload), payload[NonceTailLength..], result);
@@ -47,26 +44,23 @@ public static class Cs2MissCrypto
 
     private static byte[] Hsalsa20(ReadOnlySpan<byte> key, ReadOnlySpan<byte> input)
     {
-        if (key.Length != KeyLength || input.Length != 16)
-        {
-            throw new Cs2ProtocolException("HSalsa20 输入长度无效。");
-        }
+        if (key.Length != KeyLength || input.Length != 16) throw new Cs2ProtocolException("HSalsa20 输入长度无效。");
 
         uint x0 = 0x61707865;
-        uint x1 = BinaryPrimitives.ReadUInt32LittleEndian(key);
-        uint x2 = BinaryPrimitives.ReadUInt32LittleEndian(key[4..]);
-        uint x3 = BinaryPrimitives.ReadUInt32LittleEndian(key[8..]);
-        uint x4 = BinaryPrimitives.ReadUInt32LittleEndian(key[12..]);
+        var x1 = BinaryPrimitives.ReadUInt32LittleEndian(key);
+        var x2 = BinaryPrimitives.ReadUInt32LittleEndian(key[4..]);
+        var x3 = BinaryPrimitives.ReadUInt32LittleEndian(key[8..]);
+        var x4 = BinaryPrimitives.ReadUInt32LittleEndian(key[12..]);
         uint x5 = 0x3320646e;
-        uint x6 = BinaryPrimitives.ReadUInt32LittleEndian(input);
-        uint x7 = BinaryPrimitives.ReadUInt32LittleEndian(input[4..]);
-        uint x8 = BinaryPrimitives.ReadUInt32LittleEndian(input[8..]);
-        uint x9 = BinaryPrimitives.ReadUInt32LittleEndian(input[12..]);
+        var x6 = BinaryPrimitives.ReadUInt32LittleEndian(input);
+        var x7 = BinaryPrimitives.ReadUInt32LittleEndian(input[4..]);
+        var x8 = BinaryPrimitives.ReadUInt32LittleEndian(input[8..]);
+        var x9 = BinaryPrimitives.ReadUInt32LittleEndian(input[12..]);
         uint x10 = 0x79622d32;
-        uint x11 = BinaryPrimitives.ReadUInt32LittleEndian(key[16..]);
-        uint x12 = BinaryPrimitives.ReadUInt32LittleEndian(key[20..]);
-        uint x13 = BinaryPrimitives.ReadUInt32LittleEndian(key[24..]);
-        uint x14 = BinaryPrimitives.ReadUInt32LittleEndian(key[28..]);
+        var x11 = BinaryPrimitives.ReadUInt32LittleEndian(key[16..]);
+        var x12 = BinaryPrimitives.ReadUInt32LittleEndian(key[20..]);
+        var x13 = BinaryPrimitives.ReadUInt32LittleEndian(key[24..]);
+        var x14 = BinaryPrimitives.ReadUInt32LittleEndian(key[28..]);
         uint x15 = 0x6b206574;
 
         for (var round = 0; round < 20; round += 2)
@@ -125,10 +119,7 @@ public static class Cs2MissCrypto
         {
             ChaCha20Block(key, counter++, nonce, block);
             var count = Math.Min(block.Length, input.Length - offset);
-            for (var index = 0; index < count; index++)
-            {
-                output[offset + index] = (byte)(input[offset + index] ^ block[index]);
-            }
+            for (var index = 0; index < count; index++) output[offset + index] = (byte)(input[offset + index] ^ block[index]);
         }
 
         CryptographicOperations.ZeroMemory(block);
@@ -136,10 +127,7 @@ public static class Cs2MissCrypto
 
     private static void ChaCha20Block(ReadOnlySpan<byte> key, uint counter, ReadOnlySpan<byte> nonce, Span<byte> output)
     {
-        if (nonce.Length != 12 || output.Length < 64)
-        {
-            throw new Cs2ProtocolException("ChaCha20 nonce 或输出长度无效。");
-        }
+        if (nonce.Length != 12 || output.Length < 64) throw new Cs2ProtocolException("ChaCha20 nonce 或输出长度无效。");
 
         Span<uint> state =
         [
@@ -165,10 +153,7 @@ public static class Cs2MissCrypto
             QuarterRound(ref working[3], ref working[4], ref working[9], ref working[14]);
         }
 
-        for (var index = 0; index < working.Length; index++)
-        {
-            BinaryPrimitives.WriteUInt32LittleEndian(output[(index * 4)..], working[index] + state[index]);
-        }
+        for (var index = 0; index < working.Length; index++) BinaryPrimitives.WriteUInt32LittleEndian(output[(index * 4)..], working[index] + state[index]);
 
         CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(state));
         CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(working));
@@ -193,14 +178,14 @@ public static class Cs2MissCrypto
         b = RotateLeft(b ^ c, 7);
     }
 
-    private static uint RotateLeft(uint value, int count) => (value << count) | (value >> (32 - count));
+    private static uint RotateLeft(uint value, int count)
+    {
+        return (value << count) | (value >> (32 - count));
+    }
 
     private static void ValidateKey(byte[] key)
     {
         ArgumentNullException.ThrowIfNull(key);
-        if (key.Length != KeyLength)
-        {
-            throw new Cs2ProtocolException("MISS 会话密钥长度无效。");
-        }
+        if (key.Length != KeyLength) throw new Cs2ProtocolException("MISS 会话密钥长度无效。");
     }
 }

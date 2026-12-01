@@ -9,12 +9,12 @@ public static class ApiConfiguration
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             Args = args,
-            ContentRootPath = Path.GetFullPath(host["contentRoot"] ?? AppContext.BaseDirectory),
+            ContentRootPath = Path.GetFullPath(host["contentRoot"] ?? AppContext.BaseDirectory)
         });
         builder.Configuration.Sources.Clear();
-        builder.Configuration.AddConfiguration(host).AddJsonFile("appsettings.json", optional: false, reloadOnChange: false);
+        builder.Configuration.AddConfiguration(host).AddJsonFile("appsettings.json", false, false);
 
-        builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: false);
+        builder.Configuration.AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", true, false);
         builder.Configuration.AddEnvironmentVariables().AddCommandLine(args);
         return builder;
     }

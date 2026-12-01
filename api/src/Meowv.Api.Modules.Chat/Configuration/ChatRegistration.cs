@@ -31,8 +31,7 @@ public static class ChatRegistration
         services.AddHostedService(provider => provider.GetRequiredService<ChatRuntime>());
         services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Add(ChatJsonContext.Default));
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ChatGuestAuthenticationHandler>(ChatGuestAuthenticationHandler.SchemeName, _ => { });
-        services.AddAuthorization(auth => auth.AddPolicy(ChatGuestAuthenticationHandler.SchemeName, policy =>
-            policy.AddAuthenticationSchemes(ChatGuestAuthenticationHandler.SchemeName).RequireAuthenticatedUser()));
+        services.AddAuthorization(auth => auth.AddPolicy(ChatGuestAuthenticationHandler.SchemeName, policy => policy.AddAuthenticationSchemes(ChatGuestAuthenticationHandler.SchemeName).RequireAuthenticatedUser()));
         services.AddSignalR(hub =>
         {
             hub.MaximumReceiveMessageSize = 16 * 1024;
@@ -44,7 +43,7 @@ public static class ChatRegistration
         {
             limits.AddPolicy("chat-session", context => RateLimitPartition.GetFixedWindowLimiter(Ip(context), _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = Math.Clamp(options.SessionsPerWindow, 1, 1000), Window = TimeSpan.FromMinutes(Math.Clamp(options.SessionWindowMinutes, 1, 1440)), QueueLimit = 0,
+                PermitLimit = Math.Clamp(options.SessionsPerWindow, 1, 1000), Window = TimeSpan.FromMinutes(Math.Clamp(options.SessionWindowMinutes, 1, 1440)), QueueLimit = 0
             }));
             limits.AddPolicy("chat-http", context => RateLimitPartition.GetFixedWindowLimiter(Ip(context), _ => new FixedWindowRateLimiterOptions
                 { PermitLimit = 180, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -56,5 +55,8 @@ public static class ChatRegistration
         return services;
     }
 
-    private static string Ip(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    private static string Ip(HttpContext context)
+    {
+        return context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
 }

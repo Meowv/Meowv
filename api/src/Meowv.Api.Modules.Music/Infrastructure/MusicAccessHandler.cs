@@ -1,7 +1,7 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.Extensions.Options;
+using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Modules.Music.Infrastructure;
 
@@ -21,7 +21,7 @@ public sealed class MusicAccessHandler(IOptionsMonitor<AuthenticationSchemeOptio
         {
             deviceId = devices.Verify(raw);
         }
-        catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or ApiDatabaseSchemaException)
+        catch (Exception error) when (error is SqliteException or ApiDatabaseSchemaException)
         {
             Context.Items["MusicCredentialStoreUnavailable"] = true;
             return Task.FromResult(AuthenticateResult.Fail("音乐凭据存储暂不可用。"));

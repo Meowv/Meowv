@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +16,10 @@ public sealed class MusicController : ControllerBase
     [AllowAnonymous]
     [ModuleHealth]
     [EndpointSummary("音乐模块与来源就绪状态。")]
-    public IResult Health([FromServices] MusicRuntime runtime, [FromServices] MusicCatalog catalog) => Results.Json(new MusicHealth(catalog.Status(runtime.Status), runtime.Available ? catalog.EnabledCount : 0, catalog.Version), MusicJsonContext.Default.MusicHealth, statusCode: runtime.Status is "disabled" or "unavailable" ? 503 : 200);
+    public IResult Health([FromServices] MusicRuntime runtime, [FromServices] MusicCatalog catalog)
+    {
+        return Results.Json(new MusicHealth(catalog.Status(runtime.Status), runtime.Available ? catalog.EnabledCount : 0, catalog.Version), MusicJsonContext.Default.MusicHealth, statusCode: runtime.Status is "disabled" or "unavailable" ? 503 : 200);
+    }
 
     [HttpPost("/api/music/devices/register")]
     [AllowAnonymous]
@@ -32,21 +38,30 @@ public sealed class MusicController : ControllerBase
     [ModuleReady]
     [EnableRateLimiting("music-activation-status")]
     [EndpointSummary("查询安装激活状态及设备加密令牌。")]
-    public IResult DeviceStatus([FromRoute] string installationId, [FromServices] MusicDeviceStore devices) => devices.Status(installationId) is { } status ? Results.Json(status, MusicJsonContext.Default.MusicDeviceStatus) : throw new MusicException("device_not_found", "设备登记不存在或已过期。", 404);
+    public IResult DeviceStatus([FromRoute] string installationId, [FromServices] MusicDeviceStore devices)
+    {
+        return devices.Status(installationId) is { } status ? Results.Json(status, MusicJsonContext.Default.MusicDeviceStatus) : throw new MusicException("device_not_found", "设备登记不存在或已过期。", 404);
+    }
 
     [HttpGet("/api/music/setup/devices")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("setup-ui")]
     [EndpointSummary("列出音乐设备及激活状态。")]
-    public IResult ListDevices([FromServices] MusicDeviceStore devices) => Results.Json(devices.List(), MusicJsonContext.Default.MusicDeviceArray);
+    public IResult ListDevices([FromServices] MusicDeviceStore devices)
+    {
+        return Results.Json(devices.List(), MusicJsonContext.Default.MusicDeviceArray);
+    }
 
     [HttpPost("/api/music/setup/devices/{deviceId}/activate")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("激活待审批或已撤销的音乐设备。")]
-    public IResult ActivateDevice([FromRoute] string deviceId, [FromServices] MusicDeviceStore devices) => devices.Activate(deviceId) is { } active ? Results.Json(active, MusicJsonContext.Default.MusicDeviceActivation) : Results.NotFound();
+    public IResult ActivateDevice([FromRoute] string deviceId, [FromServices] MusicDeviceStore devices)
+    {
+        return devices.Activate(deviceId) is { } active ? Results.Json(active, MusicJsonContext.Default.MusicDeviceActivation) : Results.NotFound();
+    }
 
     [HttpDelete("/api/music/setup/devices/{deviceId}")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
@@ -54,14 +69,19 @@ public sealed class MusicController : ControllerBase
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("撤销指定音乐设备。")]
     public IResult RevokeDevice([FromRoute] string deviceId, [FromServices] MusicDeviceStore devices)
-        => devices.Revoke(deviceId) ? Results.NoContent() : Results.NotFound();
+    {
+        return devices.Revoke(deviceId) ? Results.NoContent() : Results.NotFound();
+    }
 
     [HttpDelete("/api/music/setup/devices/{deviceId}/record")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("删除已撤销的音乐设备记录。")]
-    public IResult DeleteRevokedDevice([FromRoute] string deviceId, [FromServices] MusicDeviceStore devices) => devices.DeleteRevoked(deviceId) ? Results.NoContent() : Results.NotFound();
+    public IResult DeleteRevokedDevice([FromRoute] string deviceId, [FromServices] MusicDeviceStore devices)
+    {
+        return devices.DeleteRevoked(deviceId) ? Results.NoContent() : Results.NotFound();
+    }
 
     [HttpPost("/api/music/admin/charts/refresh")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
@@ -79,7 +99,10 @@ public sealed class MusicController : ControllerBase
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
     [EnableRateLimiting("music")]
     [EndpointSummary("列出可用的音乐来源。")]
-    public IResult Providers([FromServices] MusicCatalog catalog) => Results.Json(new MusicProviders(catalog.Providers()), MusicJsonContext.Default.MusicProviders);
+    public IResult Providers([FromServices] MusicCatalog catalog)
+    {
+        return Results.Json(new MusicProviders(catalog.Providers()), MusicJsonContext.Default.MusicProviders);
+    }
 
     [HttpGet("/api/music/search")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
@@ -129,7 +152,7 @@ public sealed class MusicController : ControllerBase
     {
         var pool = HttpContext.RequestServices.GetRequiredService<MusicCandidatePool>();
         var member = HttpContext.RequestServices.GetRequiredService<QQMembership>();
-        return Results.Json(await pool.ReadAsync(HttpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? throw MusicException.Invalid(), Limit(HttpContext), One(HttpContext, "cursor"), member.ForDevice(HttpContext.ToCallerContext().DeviceId), HttpContext.RequestAborted), MusicJsonContext.Default.MusicRecommendationPage);
+        return Results.Json(await pool.ReadAsync(HttpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? throw MusicException.Invalid(), Limit(HttpContext), One(HttpContext, "cursor"), member.ForDevice(HttpContext.ToCallerContext().DeviceId), HttpContext.RequestAborted), MusicJsonContext.Default.MusicRecommendationPage);
     }
 
     [HttpGet("/api/music/recommendations/radio")]
@@ -151,7 +174,10 @@ public sealed class MusicController : ControllerBase
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
     [EnableRateLimiting("music")]
     [EndpointSummary("读取指定曲目的歌词。")]
-    public async Task<IResult> Lyrics([FromServices] MusicCatalog catalog) => Results.Json(await catalog.LyricsAsync(One(HttpContext, "trackId"), One(HttpContext, "providerId"), HttpContext.RequestAborted), MusicJsonContext.Default.MusicLyrics);
+    public async Task<IResult> Lyrics([FromServices] MusicCatalog catalog)
+    {
+        return Results.Json(await catalog.LyricsAsync(One(HttpContext, "trackId"), One(HttpContext, "providerId"), HttpContext.RequestAborted), MusicJsonContext.Default.MusicLyrics);
+    }
 
     [HttpPost("/api/music/resolve")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
@@ -175,7 +201,7 @@ public sealed class MusicController : ControllerBase
         var bytes = new byte[maxBytes + 1];
         var length = await context.Request.Body.ReadAtLeastAsync(bytes, bytes.Length, false, context.RequestAborted);
         if (length > maxBytes) throw MusicException.Invalid();
-        return System.Text.Json.JsonSerializer.Deserialize(bytes.AsSpan(0, length), type) ?? throw MusicException.Invalid();
+        return JsonSerializer.Deserialize(bytes.AsSpan(0, length), type) ?? throw MusicException.Invalid();
     }
 
     private static string? One(HttpContext context, string name)
@@ -189,6 +215,6 @@ public sealed class MusicController : ControllerBase
     {
         var text = One(context, "limit");
         if (text is null) return null;
-        return !int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var limit) ? throw MusicException.Invalid() : limit;
+        return !int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var limit) ? throw MusicException.Invalid() : limit;
     }
 }

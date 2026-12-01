@@ -6,8 +6,8 @@ namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure;
 internal sealed class OggOpusWriter(Stream output)
 {
     private readonly uint _serial = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
-    private uint _sequence;
     private long _granulePosition;
+    private uint _sequence;
 
     public async Task WriteHeadersAsync(CancellationToken cancellationToken)
     {
@@ -44,20 +44,14 @@ internal sealed class OggOpusWriter(Stream output)
         BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(14), _serial);
         BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(18), _sequence++);
         page[26] = (byte)segments;
-        for (var index = 0; index < segments; index++)
-        {
-            page[27 + index] = (byte)Math.Min(255, packet.Length - index * 255);
-        }
+        for (var index = 0; index < segments; index++) page[27 + index] = (byte)Math.Min(255, packet.Length - index * 255);
 
         packet.AsSpan().CopyTo(page.AsSpan(27 + segments));
         var checksum = 0u;
         foreach (var value in page)
         {
             checksum ^= (uint)value << 24;
-            for (var bit = 0; bit < 8; bit++)
-            {
-                checksum = (checksum << 1) ^ ((checksum & 0x80000000) != 0 ? 0x04C11DB7u : 0u);
-            }
+            for (var bit = 0; bit < 8; bit++) checksum = (checksum << 1) ^ ((checksum & 0x80000000) != 0 ? 0x04C11DB7u : 0u);
         }
 
         BinaryPrimitives.WriteUInt32LittleEndian(page.AsSpan(22), checksum);
@@ -77,13 +71,13 @@ internal sealed class OggOpusWriter(Stream output)
         var frameSamples = config < 12
             ? (config % 4) switch { 0 => 480, 1 => 960, 2 => 1920, _ => 2880 }
             : config < 16
-                ? (config % 2 == 0 ? 480 : 960)
+                ? config % 2 == 0 ? 480 : 960
                 : (config % 4) switch { 0 => 120, 1 => 240, 2 => 480, _ => 960 };
         var count = (packet[0] & 3) switch
         {
             0 => 1,
             1 or 2 => 2,
-            _ => packet.Length > 1 ? packet[1] & 63 : 0,
+            _ => packet.Length > 1 ? packet[1] & 63 : 0
         };
         var samples = frameSamples * count;
         return samples is > 0 and <= 5760 ? samples : throw new XiaomiPlaybackException("Opus 帧时长无效。", false);

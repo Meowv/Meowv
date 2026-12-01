@@ -40,7 +40,10 @@ public sealed class DiagnosticsController : ControllerBase
         return Results.Content(EndpointCatalogPage.Html, "text/html; charset=utf-8");
     }
 
-    private static string NormalizePath(string path) => path.StartsWith('/') ? path : "/" + path;
+    private static string NormalizePath(string path)
+    {
+        return path.StartsWith('/') ? path : "/" + path;
+    }
 
     private static string DescribeAuthorization(RouteEndpoint endpoint)
     {

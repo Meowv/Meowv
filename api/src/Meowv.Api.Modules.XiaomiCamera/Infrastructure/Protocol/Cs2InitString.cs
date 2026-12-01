@@ -1,5 +1,6 @@
-using System.Text;
 using System.Net;
+using System.Net.Sockets;
+using System.Text;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure.Protocol;
 
@@ -11,33 +12,24 @@ public static class Cs2InitString
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(initString);
         var encoded = initString.Split(':', 2)[0];
-        if (encoded.Length == 0 || encoded.Length % 2 != 0 || encoded.Any(character => character is < 'A' or > 'P'))
-        {
-            throw new FormatException("无效的 CS2 init string。");
-        }
+        if (encoded.Length == 0 || encoded.Length % 2 != 0 || encoded.Any(character => character is < 'A' or > 'P')) throw new FormatException("无效的 CS2 init string。");
 
         var decoded = new byte[encoded.Length / 2];
         var running = 0x39;
         for (var index = 0; index < decoded.Length; index++)
         {
             var high = (encoded[index * 2] - 'A') << 4;
-            var low = encoded[(index * 2) + 1] - 'A';
+            var low = encoded[index * 2 + 1] - 'A';
             decoded[index] = (byte)(running ^ Lookup[index % Lookup.Length] ^ high ^ low);
             running ^= decoded[index];
         }
 
         var servers = new List<IPAddress>();
         foreach (var value in Encoding.ASCII.GetString(decoded).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (IPAddress.TryParse(value, out var address) && address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-            {
+            if (IPAddress.TryParse(value, out var address) && address.AddressFamily == AddressFamily.InterNetwork)
                 servers.Add(address);
-            }
             else
-            {
                 throw new FormatException("CS2 init string 包含无效的 IPv4 rendezvous 地址。");
-            }
-        }
 
         return servers;
     }

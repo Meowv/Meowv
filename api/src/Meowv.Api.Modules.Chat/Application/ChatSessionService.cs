@@ -1,16 +1,24 @@
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Meowv.Api.Modules.Chat.Application;
 
 public sealed class ChatSessionService(ChatRepository repository)
 {
-    internal static string Hash(string token) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+    internal static string Hash(string token)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    }
 
-    internal ChatSession? ByToken(string? token) =>
-        token is { Length: 64 } ? repository.FindSession(Hash(token)) : null;
+    internal ChatSession? ByToken(string? token)
+    {
+        return token is { Length: 64 } ? repository.FindSession(Hash(token)) : null;
+    }
 
-    internal ChatSession? ByHash(string? hash) =>
-        hash is null ? null : repository.FindSession(hash);
+    internal ChatSession? ByHash(string? hash)
+    {
+        return hash is null ? null : repository.FindSession(hash);
+    }
 
     internal ChatSession Require(CallerContext caller)
     {
@@ -25,7 +33,10 @@ public sealed class ChatSessionService(ChatRepository repository)
         return (session, token);
     }
 
-    internal ChatSession? Rename(ChatSession session, string nickname) => repository.RenameSession(session.TokenHash, nickname);
+    internal ChatSession? Rename(ChatSession session, string nickname)
+    {
+        return repository.RenameSession(session.TokenHash, nickname);
+    }
 
     internal void Logout(string? token, ChatPresenceService presence)
     {

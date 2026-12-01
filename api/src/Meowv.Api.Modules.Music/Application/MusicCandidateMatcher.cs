@@ -5,14 +5,17 @@ namespace Meowv.Api.Modules.Music.Application;
 
 public static partial class MusicCandidateMatcher
 {
-    public static bool CanMerge(MusicTrack left, MusicTrack right) => Title(left.Title) == Title(right.Title) && Compare(left, right).Equivalent;
+    public static bool CanMerge(MusicTrack left, MusicTrack right)
+    {
+        return Title(left.Title) == Title(right.Title) && Compare(left, right).Equivalent;
+    }
 
     public static MusicMatch Compare(MusicTrack expected, MusicTrack candidate)
     {
         var (leftTitle, leftEdition) = Title(expected.Title);
         var (rightTitle, rightEdition) = Title(candidate.Title);
 
-        if (leftEdition != rightEdition || leftEdition != "studio" && Normalize(expected.Title) != Normalize(candidate.Title))
+        if (leftEdition != rightEdition || (leftEdition != "studio" && Normalize(expected.Title) != Normalize(candidate.Title)))
             return new MusicMatch(0, false, rightEdition);
 
         var leftArtists = expected.Artists.Select(Normalize).Where(x => x.Length > 0).ToHashSet(StringComparer.Ordinal);
@@ -66,7 +69,10 @@ public static partial class MusicCandidateMatcher
         return string.Join('+', kinds);
     }
 
-    private static string Normalize(string value) => string.Concat(value.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Where(char.IsLetterOrDigit));
+    private static string Normalize(string value)
+    {
+        return string.Concat(value.Normalize(NormalizationForm.FormKC).ToLowerInvariant().Where(char.IsLetterOrDigit));
+    }
 
     private static string? Isrc(string? value)
     {

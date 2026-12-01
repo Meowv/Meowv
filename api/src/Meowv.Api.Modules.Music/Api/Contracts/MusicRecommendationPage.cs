@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Meowv.Api.Modules.Music.Api.Contracts;
 
 public sealed record MusicRecommendationPage(
@@ -7,5 +9,5 @@ public sealed record MusicRecommendationPage(
     DateTime GeneratedAt,
     bool Partial = false,
     string[]? Warnings = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string[]? DiscoveryTrackIds = null);

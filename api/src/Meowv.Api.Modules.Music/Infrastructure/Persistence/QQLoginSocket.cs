@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -26,8 +27,8 @@ internal static class QQLoginSocket
             connect.CancelAfter(TimeSpan.FromSeconds(12));
             await socket.ConnectAsync(new Uri(endpoint), connect.Token);
             var reader = new PacketReader(socket);
-            var clientId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture) +
-                           Random.Shared.Next(1000, 10000).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var clientId = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture) +
+                           Random.Shared.Next(1000, 10000).ToString(CultureInfo.InvariantCulture);
             await Send(socket, 0x10, Compose(body =>
             {
                 Utf8(body, "MQTT");
@@ -158,7 +159,10 @@ internal static class QQLoginSocket
                 var value = props.Utf8();
                 if (name == "type") eventType = value;
             }
-            else SkipProperty(ref props, key);
+            else
+            {
+                SkipProperty(ref props, key);
+            }
         }
 
         return (topic, id, eventType, body.AsMemory(body.Length - packet.Remaining));
@@ -188,13 +192,15 @@ internal static class QQLoginSocket
         return value.ToArray();
     }
 
-    private static Task Send(ClientWebSocket socket, byte header, byte[] payload, CancellationToken ct) =>
-        socket.SendAsync(new ArraySegment<byte>(Compose(packet =>
+    private static Task Send(ClientWebSocket socket, byte header, byte[] payload, CancellationToken ct)
+    {
+        return socket.SendAsync(new ArraySegment<byte>(Compose(packet =>
         {
             packet.WriteByte(header);
             Variable(packet, payload.Length);
             packet.Write(payload);
         })), WebSocketMessageType.Binary, true, ct);
+    }
 
     private static void Properties(MemoryStream stream, Action<MemoryStream> write)
     {
@@ -247,10 +253,25 @@ internal static class QQLoginSocket
             return value;
         }
 
-        public byte Byte() => Take(1)[0];
-        public int Word() => BinaryPrimitives.ReadUInt16BigEndian(Take(2));
-        public string Utf8() => Encoding.UTF8.GetString(Take(Word()));
-        public ReadOnlySpan<byte> Properties() => Take(Variable());
+        public byte Byte()
+        {
+            return Take(1)[0];
+        }
+
+        public int Word()
+        {
+            return BinaryPrimitives.ReadUInt16BigEndian(Take(2));
+        }
+
+        public string Utf8()
+        {
+            return Encoding.UTF8.GetString(Take(Word()));
+        }
+
+        public ReadOnlySpan<byte> Properties()
+        {
+            return Take(Variable());
+        }
 
         public int Variable()
         {

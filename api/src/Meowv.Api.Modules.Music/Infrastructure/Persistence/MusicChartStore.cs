@@ -48,7 +48,7 @@ internal sealed class MusicChartStore(ApiDatabase database)
         if (payload.Length > MaxPayloadLength) throw new ArgumentException("榜单快照过大。", nameof(snapshot));
         Initialize();
         using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction(deferred: false);
+        using var transaction = connection.BeginTransaction(false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         // 重复或更旧的上游版本不创建本地新快照。同日的新版本在同一事务内替换整份榜单。
@@ -118,17 +118,24 @@ internal sealed class MusicChartStore(ApiDatabase database)
             DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(3)), DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4)), entries);
     }
 
-    private static bool ValidKey(string? key) =>
-        key is { Length: >= 1 and <= 80 } && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    private static bool ValidKey(string? key)
+    {
+        return key is { Length: >= 1 and <= 80 } && key.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+    }
 
-    private static bool ValidEntries(MusicChartEntry[]? entries) =>
-        entries is { Length: >= 1 and <= 100 } && entries.All(x => x.Rank is >= 1 and <= 100 && ValidKey(x.TrackKey) && ValidText(x.Title) &&
-                                                                   x.Artists is { Length: >= 1 and <= 8 } && x.Artists.All(ValidText) &&
-                                                                   x.DurationMs is null or (> 0 and <= 86_400_000) &&
-                                                                   (x.Isrc is null || x.Isrc.Length == 12 && x.Isrc.All(char.IsAsciiLetterOrDigit))) &&
-        entries.Select(x => x.Rank).Distinct().Count() == entries.Length &&
-        entries.Select(x => x.TrackKey).Distinct(StringComparer.Ordinal).Count() == entries.Length;
+    private static bool ValidEntries(MusicChartEntry[]? entries)
+    {
+        return entries is { Length: >= 1 and <= 100 } && entries.All(x => x.Rank is >= 1 and <= 100 && ValidKey(x.TrackKey) && ValidText(x.Title) &&
+                                                                          x.Artists is { Length: >= 1 and <= 8 } && x.Artists.All(ValidText) &&
+                                                                          x.DurationMs is null or (> 0 and <= 86_400_000) &&
+                                                                          (x.Isrc is null || x.Isrc.Length == 12 && x.Isrc.All(char.IsAsciiLetterOrDigit))) &&
+               entries.Select(x => x.Rank).Distinct().Count() == entries.Length &&
+               entries.Select(x => x.TrackKey).Distinct(StringComparer.Ordinal).Count() == entries.Length;
+    }
 
-    private static bool ValidText(string? value) => value is { Length: <= 180 } &&
-                                                    !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+    private static bool ValidText(string? value)
+    {
+        return value is { Length: <= 180 } &&
+               !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+    }
 }

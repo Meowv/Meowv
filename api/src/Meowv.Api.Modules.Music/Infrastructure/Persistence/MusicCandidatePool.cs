@@ -9,15 +9,11 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
 {
     private static readonly TimeSpan Retention = TimeSpan.FromDays(7);
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(30);
+    private readonly Dictionary<string, Batch> _batches = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private readonly Dictionary<string, PagePosition> _positions = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Batch> _batches = new(StringComparer.Ordinal);
     private long _lastDemand;
     private DateTimeOffset _nextRefresh;
-
-    private sealed record Batch(string Device, MusicCandidate[] Items, QQMembership.Access? Member, DateTimeOffset Created);
-
-    private sealed record PagePosition(Batch Batch, int Offset, int Limit);
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
@@ -125,7 +121,7 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
         var tracks = Rebuild(selected);
         var playable = (await catalog.ProjectAvailabilityAsync(tracks, access, ct)).Where(track => track.Availability == "candidate").ToArray();
         var memberStillCurrent = position.Batch.Member?.Current == true;
-        if (member && !memberStillCurrent || access is not null && !access.Current)
+        if ((member && !memberStillCurrent) || (access is not null && !access.Current))
         {
             selected = selected.Where(x => !x.Private).ToArray();
             tracks = Rebuild(selected);
@@ -136,7 +132,6 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
         var offset = position.Offset + count;
         string? next = null;
         if (offset < position.Batch.Items.Length)
-        {
             lock (_gate)
             {
                 foreach (var old in _positions.Where(x => x.Value.Batch.Created.AddMinutes(30) <= now).Select(x => x.Key).ToArray())
@@ -149,7 +144,6 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
                     _positions[next] = position with { Offset = offset };
                 }
             }
-        }
 
         return new MusicRecommendationPage(playable, next, "rolling_candidates", position.Batch.Created.UtcDateTime, DiscoveryTrackIds: discovery);
     }
@@ -158,8 +152,10 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
     {
         // 同一设备短时间内重用候选集合，播放权益仍在每页返回前重新投影。
         lock (_gate)
+        {
             if (_batches.TryGetValue(device, out var previous) && previous.Created.AddMinutes(2) > now && (access is null ? previous.Member is null : previous.Member?.Current == true))
                 return previous;
+        }
 
         var batch = new Batch(device, publicItems, access, now);
         if (access?.Current == true && registry.IsEnabled(qq))
@@ -170,8 +166,8 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
             budget.CancelAfter(TimeSpan.FromSeconds(2));
             try
             {
-                daily = await skill.PersonalizeAsync(Rebuild(publicItems), qq, catalog, budget.Token, includeMember: true, personalOnly: true);
-                radio = await skill.RadioAsync(qq, budget.Token, includeMember: true);
+                daily = await skill.PersonalizeAsync(Rebuild(publicItems), qq, catalog, budget.Token, true, true);
+                radio = await skill.RadioAsync(qq, budget.Token, true);
             }
             catch (MusicException)
             {
@@ -183,8 +179,8 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
             if (access.Current)
             {
                 var privateItems = new List<MusicCandidate>();
-                foreach (var track in daily.Take(12)) Merge(privateItems, Capture(track), now, false, personal: true);
-                foreach (var track in radio.Take(12)) Merge(privateItems, Capture(track), now, true, personal: true);
+                foreach (var track in daily.Take(12)) Merge(privateItems, Capture(track), now, false, true);
+                foreach (var track in radio.Take(12)) Merge(privateItems, Capture(track), now, true, true);
                 var ordered = Interleave(privateItems.Where(item => !publicItems.Any(other => item.Sources.Any(source => Same(source.Track, other)))).Concat(publicItems));
                 batch = batch with { Items = ordered.ToArray() };
             }
@@ -217,7 +213,6 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
     {
         var result = new List<MusicCandidateSource>();
         foreach (var match in track.Sources)
-        {
             switch (match.ProviderId)
             {
                 case QQMusicProvider.Id when qq.Candidate(match.SourceTrackId) is { } qqEntry && (qqEntry.Track.Availability == "candidate" || qqEntry is { RequiresMembership: true, MediaId: not null }):
@@ -227,7 +222,6 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
                     result.Add(new MusicCandidateSource(nt));
                     break;
             }
-        }
 
         return [.. result];
     }
@@ -258,7 +252,10 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
         items[index] = previous with { Sources = merged, Seen = now > previous.Seen ? now : previous.Seen, Discovery = previous.Discovery && discovery };
     }
 
-    private static bool Same(MusicTrack track, MusicCandidate item) => item.Sources.Any(source => track.Sources.Any(a => source.Track.Sources.Any(b => a.ProviderId == b.ProviderId && a.SourceTrackId == b.SourceTrackId)) || MusicCandidateMatcher.CanMerge(track, source.Track));
+    private static bool Same(MusicTrack track, MusicCandidate item)
+    {
+        return item.Sources.Any(source => track.Sources.Any(a => source.Track.Sources.Any(b => a.ProviderId == b.ProviderId && a.SourceTrackId == b.SourceTrackId)) || MusicCandidateMatcher.CanMerge(track, source.Track));
+    }
 
     private static IEnumerable<MusicCandidate> Interleave(IEnumerable<MusicCandidate> items)
     {
@@ -273,5 +270,12 @@ internal sealed class MusicCandidatePool(MusicOptions options, MusicRuntime runt
         }
     }
 
-    private static bool Recoverable(Exception error) => error is SqliteException or ApiDatabaseSchemaException or JsonException or IOException or MusicException;
+    private static bool Recoverable(Exception error)
+    {
+        return error is SqliteException or ApiDatabaseSchemaException or JsonException or IOException or MusicException;
+    }
+
+    private sealed record Batch(string Device, MusicCandidate[] Items, QQMembership.Access? Member, DateTimeOffset Created);
+
+    private sealed record PagePosition(Batch Batch, int Offset, int Limit);
 }

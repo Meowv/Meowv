@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure.Cloud;
@@ -9,13 +10,19 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
 {
     private const string AccountBaseUrl = "https://account.xiaomi.com";
     private static readonly TimeSpan PendingLoginLifetime = TimeSpan.FromMinutes(10);
-    private readonly ConcurrentDictionary<Guid, PendingLogin> _pendingLogins = new();
     private readonly Timer _cleanupTimer;
+    private readonly ConcurrentDictionary<Guid, PendingLogin> _pendingLogins = new();
 
     public XiaomiAccountLoginFlow()
     {
         // 待二次验证对象持有密码与 Cookie；定时回收可避免用户离开页面后敏感数据长期驻留。
         _cleanupTimer = new Timer(_ => RemoveExpired(), null, PendingLoginLifetime, PendingLoginLifetime);
+    }
+
+    public void Dispose()
+    {
+        _cleanupTimer.Dispose();
+        foreach (var key in _pendingLogins.Keys) Remove(key);
     }
 
     public async Task<XiaomiLoginAttempt> StartAsync(string username, string password, string region, CancellationToken cancellationToken)
@@ -55,21 +62,9 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         CaptureSessionMetadata(pending, response);
         var payload = await ReadLoginPayloadAsync(response, cancellationToken);
         var location = GetOptionalString(payload.RootElement, "location");
-        if (string.IsNullOrWhiteSpace(location))
-        {
-            throw new XiaomiCloudException("二次验证未通过，请检查验证码后重新尝试。");
-        }
+        if (string.IsNullOrWhiteSpace(location)) throw new XiaomiCloudException("二次验证未通过，请检查验证码后重新尝试。");
 
         return await CompleteAsync(pending, location, cancellationToken);
-    }
-
-    public void Dispose()
-    {
-        _cleanupTimer.Dispose();
-        foreach (var key in _pendingLogins.Keys)
-        {
-            Remove(key);
-        }
     }
 
     private async Task<XiaomiLoginAttempt> LoginWithPasswordAsync(PendingLogin pending, CancellationToken cancellationToken)
@@ -83,7 +78,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         var callback = GetRequiredString(start.RootElement, "callback");
         var sign = GetRequiredString(start.RootElement, "_sign");
         var qs = GetRequiredString(start.RootElement, "qs");
-        var passwordHash = Convert.ToHexString(MD5.HashData(System.Text.Encoding.UTF8.GetBytes(pending.Password)));
+        var passwordHash = Convert.ToHexString(MD5.HashData(Encoding.UTF8.GetBytes(pending.Password)));
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["_json"] = "true",
@@ -92,7 +87,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
             ["callback"] = callback,
             ["_sign"] = sign,
             ["qs"] = qs,
-            ["user"] = pending.Username,
+            ["user"] = pending.Username
         });
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"{AccountBaseUrl}/pass/serviceLoginAuth2"));
         request.Content = content;
@@ -109,15 +104,9 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         }
 
         var notificationUrl = GetOptionalString(login.RootElement, "notificationUrl");
-        if (!string.IsNullOrWhiteSpace(notificationUrl))
-        {
-            return await StartVerificationAsync(pending, notificationUrl, cancellationToken);
-        }
+        if (!string.IsNullOrWhiteSpace(notificationUrl)) return await StartVerificationAsync(pending, notificationUrl, cancellationToken);
 
-        if (!string.IsNullOrWhiteSpace(GetOptionalString(login.RootElement, "captchaUrl")))
-        {
-            throw new XiaomiCloudException("小米账号要求图形验证码；请稍后在米家 App 或账号网页完成验证后重试。");
-        }
+        if (!string.IsNullOrWhiteSpace(GetOptionalString(login.RootElement, "captchaUrl"))) throw new XiaomiCloudException("小米账号要求图形验证码；请稍后在米家 App 或账号网页完成验证后重试。");
 
         throw new XiaomiCloudException("小米账号登录失败；请检查账号、密码或账号安全状态。");
     }
@@ -134,7 +123,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         {
             4 => "Phone",
             8 => "Email",
-            _ => throw new XiaomiCloudException("小米账号返回了不支持的二次验证方式。"),
+            _ => throw new XiaomiCloudException("小米账号返回了不支持的二次验证方式。")
         };
         var identitySession = GetCookie(pending.Cookies, new Uri(identityListUrl), "identity_session") ?? throw new XiaomiCloudException("未获取到二次验证会话。");
 
@@ -143,7 +132,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["_json"] = "true",
-            ["retry"] = "0",
+            ["retry"] = "0"
         });
         using var ticketRequest = new HttpRequestMessage(HttpMethod.Post, new Uri($"{AccountBaseUrl}/identity/auth/send{channel}Ticket"));
         ticketRequest.Content = content;
@@ -152,10 +141,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         CaptureCookies(pending, ticketResponse);
         CaptureSessionMetadata(pending, ticketResponse);
         using var ticket = await ReadLoginPayloadAsync(ticketResponse, cancellationToken);
-        if (GetRequiredInt(ticket.RootElement, "code") != 0)
-        {
-            throw new XiaomiCloudException("小米未能发送二次验证码，请稍后重试。");
-        }
+        if (GetRequiredInt(ticket.RootElement, "code") != 0) throw new XiaomiCloudException("小米未能发送二次验证码，请稍后重试。");
 
         pending.Verification = new PendingVerification(flag, channel, identitySession);
         return XiaomiLoginAttempt.NeedsVerification(pending.Id, channel == "Phone" ? maskedPhone : maskedEmail, channel == "Phone" ? "手机验证码" : "邮箱验证码");
@@ -167,10 +153,7 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         var userId = GetSessionCookie(pending, "userId") ?? throw new XiaomiCloudException("登录完成后未获取到用户会话。");
         var cUserId = GetSessionCookie(pending, "cUserId") ?? userId;
         var serviceToken = GetSessionCookie(pending, "serviceToken") ?? throw new XiaomiCloudException("登录完成后未获取到服务会话。");
-        if (string.IsNullOrWhiteSpace(pending.Ssecurity))
-        {
-            throw new XiaomiCloudException("登录完成后未获取到请求签名密钥。");
-        }
+        if (string.IsNullOrWhiteSpace(pending.Ssecurity)) throw new XiaomiCloudException("登录完成后未获取到请求签名密钥。");
 
         var credentials = new XiaomiCloudCredentials(userId, cUserId, pending.Ssecurity, serviceToken, pending.Region);
         Remove(pending.Id);
@@ -188,19 +171,13 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
             CaptureSessionMetadata(pending, response);
             if ((int)response.StatusCode is < 300 or >= 400)
             {
-                if (!response.IsSuccessStatusCode)
-                {
-                    throw new XiaomiCloudException($"小米账号登录跳转失败：HTTP {(int)response.StatusCode}。");
-                }
+                if (!response.IsSuccessStatusCode) throw new XiaomiCloudException($"小米账号登录跳转失败：HTTP {(int)response.StatusCode}。");
 
                 return;
             }
 
             var next = response.Headers.Location;
-            if (next is null)
-            {
-                throw new XiaomiCloudException("小米账号登录跳转缺少目标地址。");
-            }
+            if (next is null) throw new XiaomiCloudException("小米账号登录跳转缺少目标地址。");
 
             current = next.IsAbsoluteUri ? next : new Uri(current, next);
         }
@@ -210,30 +187,20 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
 
     private void Remove(Guid id)
     {
-        if (_pendingLogins.TryRemove(id, out var pending))
-        {
-            pending.Dispose();
-        }
+        if (_pendingLogins.TryRemove(id, out var pending)) pending.Dispose();
     }
 
     private void RemoveExpired()
     {
         foreach (var (id, pending) in _pendingLogins)
-        {
             if (pending.IsExpired(PendingLoginLifetime))
-            {
                 Remove(id);
-            }
-        }
     }
 
     private static async Task<JsonDocument> ReadLoginPayloadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var content = await response.Content.ReadAsStringAsync(cancellationToken);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new XiaomiCloudException($"小米账号服务返回 HTTP {(int)response.StatusCode}。");
-        }
+        if (!response.IsSuccessStatusCode) throw new XiaomiCloudException($"小米账号服务返回 HTTP {(int)response.StatusCode}。");
 
         const string prefix = "&&&START&&&";
         if (!content.StartsWith(prefix, StringComparison.Ordinal))
@@ -248,30 +215,36 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         }
     }
 
-    private static string GetRequiredString(JsonElement element, string property) => GetOptionalString(element, property) ?? throw new XiaomiCloudException($"登录响应缺少 {property}。");
+    private static string GetRequiredString(JsonElement element, string property)
+    {
+        return GetOptionalString(element, property) ?? throw new XiaomiCloudException($"登录响应缺少 {property}。");
+    }
 
-    private static string? GetOptionalString(JsonElement element, string property) => element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    private static string? GetOptionalString(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
 
-    private static int GetRequiredInt(JsonElement element, string property) => element.TryGetProperty(property, out var value) && value.TryGetInt32(out var number) ? number : throw new XiaomiCloudException($"登录响应缺少 {property}。");
+    private static int GetRequiredInt(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value) && value.TryGetInt32(out var number) ? number : throw new XiaomiCloudException($"登录响应缺少 {property}。");
+    }
 
-    private static string? GetCookie(CookieContainer cookies, Uri uri, string name) => cookies.GetCookies(uri).FirstOrDefault(cookie => cookie.Name == name)?.Value;
+    private static string? GetCookie(CookieContainer cookies, Uri uri, string name)
+    {
+        return cookies.GetCookies(uri).FirstOrDefault(cookie => cookie.Name == name)?.Value;
+    }
 
     private static void CaptureCookies(PendingLogin pending, HttpResponseMessage response)
     {
-        if (!response.Headers.TryGetValues("Set-Cookie", out var headers))
-        {
-            return;
-        }
+        if (!response.Headers.TryGetValues("Set-Cookie", out var headers)) return;
 
         foreach (var header in headers)
         {
             var separator = header.IndexOf(';');
             var nameValue = separator >= 0 ? header[..separator] : header;
             var equals = nameValue.IndexOf('=');
-            if (equals > 0)
-            {
-                pending.CapturedCookies[nameValue[..equals]] = nameValue[(equals + 1)..];
-            }
+            if (equals > 0) pending.CapturedCookies[nameValue[..equals]] = nameValue[(equals + 1)..];
         }
     }
 
@@ -279,12 +252,9 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
     {
         if (!string.IsNullOrWhiteSpace(pending.Ssecurity) ||
             !response.Headers.TryGetValues("Extension-Pragma", out var values))
-        {
             return;
-        }
 
         foreach (var value in values)
-        {
             try
             {
                 using var document = JsonDocument.Parse(value);
@@ -297,14 +267,16 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
             {
                 // 该头并非所有重定向都会返回 JSON；忽略无关值，继续处理本次登录链路。
             }
-        }
     }
 
-    private static string? GetSessionCookie(PendingLogin pending, string name) => pending.CapturedCookies.TryGetValue(name, out var captured)
-        ? captured
-        : GetCookie(pending.Cookies, new Uri(AccountBaseUrl), name)
-          ?? GetCookie(pending.Cookies, new Uri("https://api.io.mi.com"), name)
-          ?? GetCookie(pending.Cookies, new Uri("https://sts.api.io.mi.com"), name);
+    private static string? GetSessionCookie(PendingLogin pending, string name)
+    {
+        return pending.CapturedCookies.TryGetValue(name, out var captured)
+            ? captured
+            : GetCookie(pending.Cookies, new Uri(AccountBaseUrl), name)
+              ?? GetCookie(pending.Cookies, new Uri("https://api.io.mi.com"), name)
+              ?? GetCookie(pending.Cookies, new Uri("https://sts.api.io.mi.com"), name);
+    }
 
     private sealed class PendingLogin : IDisposable
     {
@@ -329,7 +301,15 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
         public string? Ssecurity { get; set; }
         public PendingVerification? Verification { get; set; }
 
-        public bool IsExpired(TimeSpan lifetime) => DateTimeOffset.UtcNow - CreatedAt >= lifetime;
+        public void Dispose()
+        {
+            Client.Dispose();
+        }
+
+        public bool IsExpired(TimeSpan lifetime)
+        {
+            return DateTimeOffset.UtcNow - CreatedAt >= lifetime;
+        }
 
         public static PendingLogin Create(string username, string password, string region)
         {
@@ -338,12 +318,10 @@ public sealed class XiaomiAccountLoginFlow : IDisposable
             var handler = new HttpClientHandler
             {
                 AllowAutoRedirect = false,
-                CookieContainer = cookies,
+                CookieContainer = cookies
             };
             return new PendingLogin(username, password, region, cookies, new HttpClient(handler), Guid.NewGuid());
         }
-
-        public void Dispose() => Client.Dispose();
     }
 
     private sealed record PendingVerification(int Flag, string Channel, string IdentitySession);

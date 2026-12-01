@@ -11,10 +11,7 @@ public sealed record Cs2Uid(string Prefix, uint Serial, string Check)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         var parts = value.Trim().Split('-');
-        if (parts.Length != 3 || !uint.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var serial))
-        {
-            throw new FormatException("CS2 P2P ID 必须为 PREFIX-SERIAL-CHECK 格式。");
-        }
+        if (parts.Length != 3 || !uint.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var serial)) throw new FormatException("CS2 P2P ID 必须为 PREFIX-SERIAL-CHECK 格式。");
 
         ValidateAscii(parts[0], nameof(Prefix));
         ValidateAscii(parts[2], nameof(Check));
@@ -37,9 +34,6 @@ public sealed record Cs2Uid(string Prefix, uint Serial, string Check)
 
     private static void ValidateAscii(string value, string parameterName)
     {
-        if (value.Length is 0 or > 8 || value.Any(character => character is > '\x7f' or '-'))
-        {
-            throw new ArgumentException("CS2 P2P ID 的每个文本段必须是 1 至 8 个 ASCII 字符。", parameterName);
-        }
+        if (value.Length is 0 or > 8 || value.Any(character => character is > '\x7f' or '-')) throw new ArgumentException("CS2 P2P ID 的每个文本段必须是 1 至 8 个 ASCII 字符。", parameterName);
     }
 }

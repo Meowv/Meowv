@@ -16,5 +16,8 @@ public static class ModuleControllerHostExtensions
         return services;
     }
 
-    public static ControllerActionEndpointConventionBuilder MapApiControllers(this IEndpointRouteBuilder endpoints) => endpoints.MapControllers();
+    public static ControllerActionEndpointConventionBuilder MapApiControllers(this IEndpointRouteBuilder endpoints)
+    {
+        return endpoints.MapControllers();
+    }
 }

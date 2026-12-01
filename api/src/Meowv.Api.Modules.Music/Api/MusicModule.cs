@@ -6,5 +6,8 @@ public sealed class MusicModule : IEndpointModule
 
     public string Description => "音乐搜索、候选与播放资源解析。";
 
-    public void ConfigureMiddleware(IApplicationBuilder application) => application.UseMiddleware<MusicMiddleware>();
+    public void ConfigureMiddleware(IApplicationBuilder application)
+    {
+        application.UseMiddleware<MusicMiddleware>();
+    }
 }

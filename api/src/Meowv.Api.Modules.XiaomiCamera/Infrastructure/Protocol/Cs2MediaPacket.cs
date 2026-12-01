@@ -18,21 +18,15 @@ public sealed record Cs2MediaPacket(int CodecId, uint Sequence, uint Flags, long
         1032 => "OPUS",
         1026 => "PCMU",
         1024 => "PCM",
-        _ => $"codec-{CodecId}",
+        _ => $"codec-{CodecId}"
     };
 
     public static Cs2MediaPacket Parse(ReadOnlySpan<byte> message, byte[] sessionKey)
     {
-        if (message.Length < HeaderLength)
-        {
-            throw new Cs2ProtocolException("MISS 媒体消息短于固定头。");
-        }
+        if (message.Length < HeaderLength) throw new Cs2ProtocolException("MISS 媒体消息短于固定头。");
 
         var ciphertextLength = BinaryPrimitives.ReadUInt32LittleEndian(message);
-        if (ciphertextLength != message.Length - HeaderLength)
-        {
-            throw new Cs2ProtocolException("MISS 媒体消息长度不一致。");
-        }
+        if (ciphertextLength != message.Length - HeaderLength) throw new Cs2ProtocolException("MISS 媒体消息长度不一致。");
 
         return new Cs2MediaPacket(
             BinaryPrimitives.ReadInt32LittleEndian(message[4..]),

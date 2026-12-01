@@ -15,37 +15,55 @@ public sealed class XiaomiCameraController : ControllerBase
     [Authorize]
     [EnableRateLimiting("xiaomi-access-code")]
     [EndpointSummary("列出支持 CS2 播放的摄像头。")]
-    public Task<IResult> Cameras([FromServices] XiaomiCredentialCache cache, [FromServices] XiaomiCameraDirectoryService directory, CancellationToken cancellationToken) => CamerasCore(cache, directory, cancellationToken);
+    public Task<IResult> Cameras([FromServices] XiaomiCredentialCache cache, [FromServices] XiaomiCameraDirectoryService directory, CancellationToken cancellationToken)
+    {
+        return CamerasCore(cache, directory, cancellationToken);
+    }
 
     [HttpPost("/api/xiaomi-camera/playback-sessions")]
     [Authorize]
     [EnableRateLimiting("xiaomi-playback-session")]
     [EndpointSummary("为指定摄像头创建播放会话并返回 HLS 地址。")]
-    public Task<IResult> CreatePlayback([FromServices] XiaomiCredentialCache cache, [FromServices] IAccessCodeService accessCodes, [FromServices] XiaomiCameraDirectoryService directory, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls, [FromBody] XiaomiPlaybackSessionRequest input, CancellationToken cancellationToken) => CreatePlaybackCore(HttpContext, cache, accessCodes, directory, tickets, hls, input, cancellationToken);
+    public Task<IResult> CreatePlayback([FromServices] XiaomiCredentialCache cache, [FromServices] IAccessCodeService accessCodes, [FromServices] XiaomiCameraDirectoryService directory, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls, [FromBody] XiaomiPlaybackSessionRequest input, CancellationToken cancellationToken)
+    {
+        return CreatePlaybackCore(HttpContext, cache, accessCodes, directory, tickets, hls, input, cancellationToken);
+    }
 
     [HttpPost("/api/xiaomi-camera/cameras/{fingerprint}/ptz")]
     [Authorize]
     [EnableRateLimiting("xiaomi-motor")]
     [EndpointSummary("向指定摄像头发送云台方向指令。")]
-    public Task<IResult> Ptz([FromRoute] string fingerprint, [FromBody] XiaomiMotorStepRequest input, [FromServices] XiaomiHlsService hls, CancellationToken cancellationToken) => PtzCore(fingerprint, input, hls, cancellationToken);
+    public Task<IResult> Ptz([FromRoute] string fingerprint, [FromBody] XiaomiMotorStepRequest input, [FromServices] XiaomiHlsService hls, CancellationToken cancellationToken)
+    {
+        return PtzCore(fingerprint, input, hls, cancellationToken);
+    }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/status")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("查询播放会话的准备状态。")]
-    public IResult PlaybackStatus([FromRoute] string ticket, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls) => PlaybackStatusCore(ticket, tickets, hls);
+    public IResult PlaybackStatus([FromRoute] string ticket, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls)
+    {
+        return PlaybackStatusCore(ticket, tickets, hls);
+    }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/index.m3u8")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("读取 HLS 播放清单。")]
-    public Task<IResult> Playlist([FromRoute] string ticket, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls) => PlaylistCore(HttpContext, ticket, tickets, hls);
+    public Task<IResult> Playlist([FromRoute] string ticket, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls)
+    {
+        return PlaylistCore(HttpContext, ticket, tickets, hls);
+    }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/{name}")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("读取 HLS 媒体分片。")]
-    public IResult Segment([FromRoute] string ticket, [FromRoute] string name, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls) => SegmentCore(HttpContext, ticket, name, tickets, hls);
+    public IResult Segment([FromRoute] string ticket, [FromRoute] string name, [FromServices] XiaomiPlaybackTicketService tickets, [FromServices] XiaomiHlsService hls)
+    {
+        return SegmentCore(HttpContext, ticket, name, tickets, hls);
+    }
 
     private static async Task<IResult> CamerasCore(XiaomiCredentialCache cache, XiaomiCameraDirectoryService directory, CancellationToken cancellationToken)
     {
@@ -134,7 +152,7 @@ public sealed class XiaomiCameraController : ControllerBase
     {
         var operation = input.Direction?.ToLowerInvariant() switch
         {
-            "left" => 1, "right" => 2, "up" => 3, "down" => 4, _ => 0,
+            "left" => 1, "right" => 2, "up" => 3, "down" => 4, _ => 0
         };
         if (operation == 0)
             return Results.BadRequest(new XiaomiSetupError("invalid_direction", "方向仅支持 left、right、up、down。"));
@@ -147,7 +165,7 @@ public sealed class XiaomiCameraController : ControllerBase
                 XiaomiMotorStepResult.NoSession => Results.Conflict(new XiaomiSetupError("camera_session_unavailable", "请先启动该摄像头的预览。")),
                 XiaomiMotorStepResult.TooFrequent => Results.StatusCode(StatusCodes.Status429TooManyRequests),
                 XiaomiMotorStepResult.UnsupportedModel => Results.BadRequest(new XiaomiSetupError("ptz_model_unverified", "该型号尚未验证云台指令。")),
-                _ => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
+                _ => Results.StatusCode(StatusCodes.Status503ServiceUnavailable)
             };
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
@@ -189,7 +207,13 @@ public sealed class XiaomiCameraController : ControllerBase
         return segment is null ? Results.NotFound() : Results.File(segment, "video/mp2t", enableRangeProcessing: false);
     }
 
-    private static IResult AccessCodeUnauthorized() => Results.Json(new XiaomiSetupError("access_code_unauthorized", "授权码无效。"), XiaomiHttpJsonContext.Default.XiaomiSetupError, statusCode: StatusCodes.Status401Unauthorized);
+    private static IResult AccessCodeUnauthorized()
+    {
+        return Results.Json(new XiaomiSetupError("access_code_unauthorized", "授权码无效。"), XiaomiHttpJsonContext.Default.XiaomiSetupError, statusCode: StatusCodes.Status401Unauthorized);
+    }
 
-    private static IResult XiaomiSessionExpired() => Results.Json(new XiaomiSetupError("xiaomi_session_expired", "小米登录会话已失效，请使用 API 管理密钥重新初始化。"), XiaomiHttpJsonContext.Default.XiaomiSetupError, statusCode: StatusCodes.Status409Conflict);
+    private static IResult XiaomiSessionExpired()
+    {
+        return Results.Json(new XiaomiSetupError("xiaomi_session_expired", "小米登录会话已失效，请使用 API 管理密钥重新初始化。"), XiaomiHttpJsonContext.Default.XiaomiSetupError, statusCode: StatusCodes.Status409Conflict);
+    }
 }
