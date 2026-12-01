@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import type { MenuEntry } from '../desktop/menuTypes'
+import { usePopupDrag } from '@/shared/composables/usePopupDrag'
 
 /**
  * 玻璃拟态右键菜单。
@@ -25,6 +26,18 @@ const emit = defineEmits<{
 
 const menuRef = ref<HTMLElement | null>(null)
 const position = ref({ left: props.x, top: props.y })
+const { onPointerDown } = usePopupDrag({
+  handle: menuRef,
+  getRect: () => ({
+    x: position.value.left,
+    y: position.value.top,
+    width: menuRef.value?.offsetWidth ?? 0,
+    height: menuRef.value?.offsetHeight ?? 0,
+  }),
+  setRect: (rect) => { position.value = { left: rect.x, top: rect.y } },
+  // 菜单项保持点击语义；只有分组标题、分隔线和空白区域可拖动。
+  ignoreSelector: 'button, input, [data-no-drag]',
+})
 const itemRefs = new Map<string, HTMLElement>()
 let returnFocus: HTMLElement | null = null
 
@@ -38,7 +51,7 @@ function clampToViewport(): void {
   position.value = { left, top }
 }
 
-function onPointerDown(event: PointerEvent): void {
+function onDocumentPointerDown(event: PointerEvent): void {
   if (menuRef.value?.contains(event.target as Node)) return
   emit('close')
 }
@@ -75,7 +88,7 @@ function onKeydown(event: KeyboardEvent): void {
 onMounted(() => {
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   clampToViewport()
-  document.addEventListener('pointerdown', onPointerDown, true)
+  document.addEventListener('pointerdown', onDocumentPointerDown, true)
   document.addEventListener('keydown', onKeydown)
   requestAnimationFrame(() => {
     const first = props.entries.find((entry) => !entry.disabled)
@@ -84,7 +97,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', onPointerDown, true)
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true)
   document.removeEventListener('keydown', onKeydown)
   if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
 })
@@ -93,10 +106,12 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="menuRef"
-    class="context-menu-glass animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    class="context-menu-glass animate-scaleIn fixed z-[210] max-h-[70vh] cursor-grab overflow-y-auto rounded-[14px] py-1.5 no-scrollbar active:cursor-grabbing"
     :style="{ left: `${position.left}px`, top: `${position.top}px`, minWidth: `${minWidth ?? 190}px` }"
     role="menu"
     tabindex="-1"
+    data-popup-drag-handle
+    @pointerdown="onPointerDown"
   >
     <template v-for="entry in entries" :key="entry.id">
       <p v-if="entry.groupLabel" class="px-4 pb-1 pt-1.5 text-[11px] uppercase tracking-wide text-white/35">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 
 /**
  * 共享的 macOS 风格模态框，供不属于功能窗口的桌面对话框使用。
@@ -15,6 +16,8 @@ const props = withDefaults(
     fullscreenOnMobile?: boolean
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
+    /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
+    draggable?: boolean
   }>(),
   {
     maxWidth: 560,
@@ -22,12 +25,14 @@ const props = withDefaults(
     zIndex: 300,
     fullscreenOnMobile: false,
     dirty: false,
+    draggable: true,
   },
 )
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 
 const panel = ref<HTMLElement | null>(null)
+const header = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
 
 const rootStyle = computed<CSSProperties>(() => ({
@@ -35,6 +40,17 @@ const rootStyle = computed<CSSProperties>(() => ({
   '--studio-modal-width': `${props.maxWidth}px`,
   '--studio-modal-height': props.maxHeight,
 }))
+
+// 共享几何与拖拽：面板默认居中，拖动后只改 fixed 定位，不动入场动画使用的 transform。
+const geometry = usePopupGeometry(panel)
+const panelStyle = computed<CSSProperties>(() => ({ ...geometry.style.value, zIndex: 1 }))
+const { onPointerDown } = usePopupDrag({
+  handle: header,
+  getRect: () => ({ ...geometry.rect.value }),
+  setRect: (rect) => { geometry.rect.value = rect },
+  viewport: geometry.viewport,
+  disabled: computed(() => !props.draggable),
+})
 
 function close(): void {
   if (props.dirty) return
@@ -82,15 +98,22 @@ onBeforeUnmount(() => {
       :class="
         fullscreenOnMobile
           ? 'h-full w-full rounded-none border-0 sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
-          : 'mx-4 max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]'
+          : 'max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]'
       "
+      :style="panelStyle"
       role="dialog"
       aria-modal="true"
       :aria-label="title"
       tabindex="-1"
       @contextmenu.prevent.stop
     >
-      <header class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5">
+      <header
+        ref="header"
+        class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+        :class="draggable ? 'cursor-grab active:cursor-grabbing' : ''"
+        data-popup-drag-handle
+        @pointerdown="onPointerDown"
+      >
         <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
           <button
             type="button"

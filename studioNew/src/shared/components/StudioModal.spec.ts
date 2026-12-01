@@ -1,0 +1,39 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, expect, it } from 'vitest'
+import StudioModal from './StudioModal.vue'
+
+function pointer(type: string, x: number, y: number): PointerEvent {
+  const event = new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'pointerId', { configurable: true, value: 1 })
+  Object.defineProperty(event, 'isPrimary', { configurable: true, value: true })
+  Object.defineProperty(event, 'button', { configurable: true, value: 0 })
+  return event
+}
+
+afterEach(() => {
+  document.body.classList.remove('popup-dragging', 'window-dragging')
+})
+
+it('标题栏拖动会更新面板的 fixed 位置', async () => {
+  const wrapper = mount(StudioModal, {
+    attachTo: document.body,
+    props: { title: '对话框', closeLabel: '关闭' },
+    slots: { default: '<p>内容</p>' },
+  })
+  await flushPromises()
+
+  const panel = document.querySelector('.studio-modal-panel') as HTMLElement
+  const header = document.querySelector('[data-popup-drag-handle]') as HTMLElement
+  expect(panel).not.toBeNull()
+  expect(header).not.toBeNull()
+
+  header.dispatchEvent(pointer('pointerdown', 10, 10))
+  window.dispatchEvent(pointer('pointermove', 60, 40))
+  await flushPromises()
+  expect(panel.style.left).toBe('50px')
+  expect(panel.style.top).toBe('30px')
+  expect(panel.style.position).toBe('fixed')
+
+  window.dispatchEvent(pointer('pointerup', 60, 40))
+  wrapper.unmount()
+})

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
+import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 import DesktopIcon from '../desktop/DesktopIcon.vue'
 
 /**
@@ -35,6 +36,15 @@ const emit = defineEmits<{
 
 const surface = ref<HTMLElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
+const wrapper = ref<HTMLElement | null>(null)
+const dragHandle = ref<HTMLElement | null>(null)
+const geometry = usePopupGeometry(wrapper)
+const { onPointerDown } = usePopupDrag({
+  handle: dragHandle,
+  getRect: () => ({ ...geometry.rect.value }),
+  setRect: (rect) => { geometry.rect.value = rect },
+  viewport: geometry.viewport,
+})
 let trigger: HTMLElement | null = null
 let triggerRect: DOMRect | null = null
 let closing = false
@@ -129,14 +139,25 @@ function commitRename(): void {
     :aria-label="folder.title"
     @click.self="requestClose()"
   >
-    <div class="flex w-auto max-w-[90vw] flex-col items-start" @click.self="emit('close')">
-      <!-- 文件夹标题位于圆角面板上方，与参考实现一致。 -->
-      <div class="shrink-0 pb-5 pl-6 sm:pl-10">
+    <div
+      ref="wrapper"
+      class="flex w-auto max-w-[90vw] flex-col items-start"
+      :style="geometry.style.value"
+      @click.self="emit('close')"
+    >
+      <!-- 文件夹标题位于圆角面板上方，与参考实现一致；整块标题区兼作拖拽手柄。 -->
+      <div
+        ref="dragHandle"
+        class="shrink-0 cursor-grab pb-5 pl-6 active:cursor-grabbing sm:pl-10"
+        data-popup-drag-handle
+        @pointerdown="onPointerDown"
+      >
         <input
           v-if="renaming"
           ref="titleInput"
           v-model="draftTitle"
           type="text"
+          data-no-drag
           class="max-w-[400px] border-b-2 border-white/40 bg-transparent pb-1 text-2xl font-bold tracking-wide text-white outline-none placeholder:text-white/30 sm:text-3xl"
           @blur="commitRename"
           @keydown.enter.prevent="commitRename"
