@@ -44,6 +44,13 @@ function frameFor(id: string): HTMLElement | null | undefined {
   return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
 }
 
+/** Sticky-note detail windows paint their own coloured header, as in the reference modal. */
+function noteColorFor(id: string): string | undefined {
+  if (id !== 'widget-detail' || detailItem.value?.widgetType !== 'stickyNote') return undefined
+  const config = detailItem.value.widgetConfig
+  return config?.widgetType === 'stickyNote' ? config.color ?? 'yellow' : 'yellow'
+}
+
 function openWindow(id: string, title: string, placement: WindowPlacement, payloadId?: string): void {
   const trigger = document.activeElement
   if (trigger instanceof HTMLElement && trigger !== document.body && !frameFor(id)?.contains(trigger)) {
@@ -183,6 +190,11 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
       :rect="instance.rect"
       :fullscreen="instance.fullscreen"
       :resizable="!instance.placement.compact"
+      :note-color="noteColorFor(instance.id)"
+      :color-label="t('widget.stickyNote.color')"
+      :show-edit="instance.id === 'widget-detail'"
+      :edit-label="t('desktop.editItem')"
+      :strong-glass="instance.id === 'widget-detail'"
       :z="instance.z"
       :viewport="windows.viewport"
       @move="windows.setRect(instance.id, $event)"
@@ -190,6 +202,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
       @focus="windows.focus(instance.id)"
       @close="closeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
+      @edit="detailItem && (openWidgetConfig(detailItem), closeWindow('widget-detail'))"
     >
       <component
         v-if="registration"
@@ -203,6 +216,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
         :key="detailItem.id"
         :item="detailItem"
         :t="t"
+        :language="settings.language"
         @edit="openWidgetConfig(detailItem); closeWindow('widget-detail')"
       />
       <WidgetConfigPanel

@@ -81,20 +81,30 @@ function rowHref(url?: string): string | undefined {
   return isAllowedLinkUrl(url) ? url : undefined
 }
 
-function formatDuration(seconds: number): string {
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const minutes = Math.floor(seconds / 60)
-  const tail = pad(seconds % 60)
-  return minutes < 60 ? `${minutes}:${tail}` : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${tail}`
+/** Reference formatters: 1.2k / 1.2万, never Intl's uppercase K. */
+function formatStars(n: number): string {
+  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n)
 }
 
-const locale = computed(() => props.language === 'zh' ? 'zh-CN' : 'en')
-const countFormatter = computed(() => new Intl.NumberFormat(locale.value, {
-  notation: 'compact', maximumFractionDigits: 1,
-}))
-const updatedText = computed(() => feed.value
-  ? new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(feed.value.updatedAt)
-  : '')
+function formatCount(n: number): string {
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}万`
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`
+  return String(n)
+}
+
+function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`
+}
+
+const errorText = computed(() => props.language.startsWith('zh') ? '加载失败' : 'Failed to load')
+const retryClass = computed(() => isBbc.value
+  ? 'text-[#BB1919]/70 hover:text-[#BB1919]'
+  : isWeibo.value
+    ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
+    : isBilibili.value
+      ? 'text-[#00A1D6]/70 hover:text-[#00A1D6]'
+      : 'text-[#72d565]/70 hover:text-[#72d565]')
 
 const isGithub = computed(() => props.kind === 'githubTrending')
 const isWeibo = computed(() => props.kind === 'weiboHot')
@@ -151,28 +161,13 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           </svg>
         </button>
 
-        <a
-          v-else-if="isBbc"
-          href="https://www.bbc.com/news"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-white/80 hover:text-white"
-          @pointerdown.stop
-          @click.stop
-        >
-          <img
-            v-if="feed?.feedImageUrl"
-            :src="feed.feedImageUrl"
-            class="h-[18px] w-9 shrink-0 object-contain"
-            alt=""
-            referrerpolicy="no-referrer"
-          />
-          <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" class="shrink-0">
+        <template v-else-if="isBbc">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" class="shrink-0">
             <rect x="1" y="4" width="22" height="16" rx="2" fill="#BB1919" />
             <text x="12" y="15" text-anchor="middle" font-size="8" font-weight="bold" fill="white" font-family="Arial,sans-serif">BBC</text>
           </svg>
-          <span class="truncate">BBC News</span>
-        </a>
+          <span class="text-[13px] font-semibold text-white/80">BBC News</span>
+        </template>
 
         <svg v-else-if="isBilibili" width="18" height="18" viewBox="0 0 24 24" fill="none" class="shrink-0">
           <path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906l-1.174 1.12zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.764-.28-1.396-.786-1.894a2.619 2.619 0 0 0-1.88-.773H5.333zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373z" fill="#00A1D6" />
@@ -191,10 +186,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
         </span>
       </div>
 
-      <div class="flex shrink-0 items-center gap-1">
-        <span v-if="feed?.stale" class="text-[9px] text-amber-200" :title="updatedText">
-          {{ t('widget.trending.stale') }}
-        </span>
+      <div class="flex shrink-0 items-center">
         <button
           type="button"
           class="rounded p-1 text-white/30 transition-colors hover:text-white/60 disabled:opacity-50"
@@ -220,14 +212,10 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
       </div>
 
       <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <span role="status" class="text-[12px] text-white/30">{{ state.message }}</span>
-        <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @pointerdown.stop @click.stop="refresh">
+        <span role="status" class="text-[12px] text-white/30">{{ errorText }}</span>
+        <button type="button" class="text-[11px] transition-colors" :class="retryClass" @pointerdown.stop @click.stop="refresh">
           {{ t('common.retry') }}
         </button>
-      </div>
-
-      <div v-else-if="!items.length" class="flex h-full items-center justify-center">
-        <span class="text-[12px] text-white/30">{{ t('widget.empty') }}</span>
       </div>
 
       <template v-else>
@@ -259,7 +247,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                 >{{ item.tag }}</span>
               </div>
               <span v-if="item.heat !== undefined && item.heat > 0" class="mt-0.5 block text-[10px] text-white/25">
-                {{ countFormatter.format(item.heat) }}
+                {{ formatCount(item.heat) }}
               </span>
             </div>
           </a>
@@ -288,7 +276,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                 <span v-if="item.creator" class="truncate text-[10px] text-white/30">{{ item.creator }}</span>
                 <span v-if="item.views !== undefined" class="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-white/25">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                  {{ t('widget.trending.views', { count: countFormatter.format(item.views) }) }}
+                  {{ t('widget.trending.views', { count: formatCount(item.views) }) }}
                 </span>
                 <span v-if="item.durationSeconds !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/25">
                   {{ formatDuration(item.durationSeconds) }}
@@ -340,9 +328,9 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                 <span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[item.language] ?? '#888' }" />
                 {{ item.language }}
               </span>
-              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/30">★ {{ countFormatter.format(item.stars) }}</span>
+              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/30">★ {{ formatStars(item.stars) }}</span>
               <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[#72d565]/60">
-                +{{ countFormatter.format(item.gainedStars) }}
+                +{{ formatStars(item.gainedStars) }}
               </span>
             </div>
           </a>

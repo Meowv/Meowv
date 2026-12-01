@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
+import { showNoteColorPicker } from '../widgets/stickyNoteUi'
 
 /**
  * Floating window chrome.
@@ -25,7 +26,21 @@ const props = defineProps<{
   windowId?: string
   /** Hidden light for dialogs that cannot be resized. */
   resizable?: boolean
+  /** Sticky-note detail windows use the reference's coloured header instead of the glass one. */
+  noteColor?: string
+  colorLabel?: string
+  /** Widget detail windows expose the reference header's Edit action. */
+  showEdit?: boolean
+  editLabel?: string
+  /** Calendar / note / ranking modals use the reference's 35% glass fill. */
+  strongGlass?: boolean
 }>()
+
+const NOTE_HEADER: Record<string, string> = {
+  yellow: '#F9E547', pink: '#F48FB1', green: '#81C784',
+  blue: '#64B5F6', purple: '#BA68C8', orange: '#FFB74D',
+}
+const noteHeaderBg = computed(() => props.noteColor ? (NOTE_HEADER[props.noteColor] ?? NOTE_HEADER.yellow) : undefined)
 
 const emit = defineEmits<{
   (event: 'move', rect: WindowRect): void
@@ -33,6 +48,7 @@ const emit = defineEmits<{
   (event: 'close'): void
   (event: 'focus'): void
   (event: 'toggle-fullscreen'): void
+  (event: 'edit'): void
 }>()
 
 const style = computed(() => ({
@@ -41,6 +57,7 @@ const style = computed(() => ({
   width: `${props.rect.width}px`,
   height: `${props.rect.height}px`,
   zIndex: props.z,
+  ...(props.strongGlass ? { background: 'rgb(0 0 0 / 35%)' } : {}),
 }))
 
 let drag: { pointerId: number; startX: number; startY: number; origin: WindowRect } | null = null
@@ -157,9 +174,10 @@ onBeforeUnmount(() => {
   >
     <!-- Header: drag handle + traffic lights -->
     <div
-      class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+      class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center px-3 md:h-14 md:px-5"
       data-window-header
-      :class="fullscreen ? '' : 'cursor-default'"
+      :class="[fullscreen ? '' : 'cursor-default', noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]']"
+      :style="noteHeaderBg ? { background: noteHeaderBg, borderBottom: '1px solid rgba(0,0,0,0.08)' } : undefined"
       @pointerdown="beginDrag"
     >
       <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
@@ -194,14 +212,42 @@ onBeforeUnmount(() => {
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
       </div>
 
-      <span class="pointer-events-none col-start-2 truncate px-3 text-center text-[13px] font-semibold text-white/70">
+      <span
+        class="pointer-events-none col-start-2 truncate px-3 text-center text-[13px] font-semibold"
+        :class="noteColor ? '' : 'text-white/70'"
+        :style="noteColor ? { color: 'rgba(0,0,0,0.5)' } : undefined"
+      >
         {{ title }}
       </span>
 
-      <div class="col-start-3 flex justify-end" data-no-drag>
+      <div class="col-start-3 flex items-center justify-end gap-2" data-no-drag>
+        <button
+          v-if="showEdit"
+          type="button"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.08] px-2.5 text-[12px] font-semibold text-white/55 transition-colors hover:bg-white/15 hover:text-white/85"
+          :title="editLabel ?? 'Edit'"
+          data-window-edit
+          @click.stop="emit('edit')"
+        >
+          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+          </svg>
+          <span class="hidden sm:inline">{{ editLabel ?? 'Edit' }}</span>
+        </button>
+        <button
+          v-if="noteColor"
+          type="button"
+          class="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/10"
+          :aria-label="colorLabel ?? 'Color'"
+          data-note-color-toggle
+          @click.stop="showNoteColorPicker = !showNoteColorPicker"
+        >
+          <span class="h-4 w-4 rounded-full border-2 border-white shadow-sm" :style="{ background: NOTE_HEADER[noteColor] ?? NOTE_HEADER.yellow }" />
+        </button>
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white md:hidden"
+          class="flex h-8 w-8 items-center justify-center rounded-lg md:hidden"
+          :class="noteColor ? 'bg-black/10 text-black/50' : 'bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white'"
           :aria-label="closeLabel"
           data-window-mobile-close
           @click.stop="emit('close')"

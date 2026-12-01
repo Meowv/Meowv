@@ -80,13 +80,8 @@ const data = computed(() => {
 const degrees = computed(() => data.value ? `${Math.round(data.value.temperature)}°${data.value.unit}` : '')
 const range = computed(() => {
   const { low, high } = data.value ?? {}
-  return low === undefined || high === undefined ? '' : `${Math.round(low)}°–${Math.round(high)}°`
+  return low === undefined || high === undefined ? '' : `${Math.round(low)}~${Math.round(high)}°`
 })
-const updatedTime = computed(() => data.value
-  ? new Intl.DateTimeFormat(language.value === 'zh' ? 'zh-CN' : 'en', {
-      hour: 'numeric', minute: '2-digit', month: 'short', day: 'numeric',
-    }).format(data.value.updatedAt)
-  : '')
 </script>
 
 <template>
@@ -115,51 +110,23 @@ const updatedTime = computed(() => data.value
         <span aria-hidden="true" class="mt-[-2px] text-[40px] leading-none">{{ data.icon }}</span>
       </div>
 
-      <div class="flex flex-col gap-1">
-        <dl class="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 tabular-nums">
-          <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
-            <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.feelsLike') }}</dt>
-            <dd class="text-sm font-light text-white/80">{{ Math.round(data.feelsLike) }}°</dd>
-          </div>
-          <div v-if="data.humidity !== undefined" class="w-px h-5 bg-white/[0.08]" />
-          <div v-if="data.humidity !== undefined" class="flex flex-1 flex-col items-center">
-            <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.humidity') }}</dt>
-            <dd class="text-sm font-light text-white/80">{{ Math.round(data.humidity) }}%</dd>
-          </div>
-          <div v-if="range" class="w-px h-5 bg-white/[0.08]" />
-          <div v-if="range" class="flex flex-1 flex-col items-center">
-            <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.range') }}</dt>
-            <dd class="text-sm font-light text-white/80">{{ range }}</dd>
-          </div>
-          <div v-if="data.windSpeed !== undefined" class="w-px h-5 bg-white/[0.08]" />
-          <div v-if="data.windSpeed !== undefined" class="flex flex-1 flex-col items-center">
-            <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.wind') }}</dt>
-            <dd class="whitespace-nowrap text-sm font-light text-white/80">{{ data.windSpeed }} m/s</dd>
-          </div>
-        </dl>
-
-        <div class="flex min-w-0 items-center justify-end gap-1 text-[9px] leading-none text-white/30">
-          <button
-            v-if="data.stale"
-            type="button"
-            :title="t('widget.weather.updatedAt', { time: updatedTime })"
-            :disabled="state.status === 'loading'"
-            class="truncate underline disabled:no-underline"
-            @click.stop="refresh"
-          >{{ t('widget.weather.stale') }}</button>
-          <time v-else :datetime="new Date(data.updatedAt).toISOString()" class="truncate">
-            {{ t('widget.weather.updatedAt', { time: updatedTime }) }}
-          </time>
-          <a
-            href="https://open-meteo.com/en/license"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="t('widget.weather.attribution')"
-            class="shrink-0 hover:text-white/70"
-            @click.stop
-          >Open-Meteo</a>
+      <!-- Bottom: three key stats in a single row (reference WeatherWidget.tsx) -->
+      <dl class="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 tabular-nums">
+        <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
+          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.feelsLike') }}</dt>
+          <dd class="text-sm font-light text-white/80">{{ Math.round(data.feelsLike) }}°</dd>
         </div>
-      </div>
+        <div v-if="data.humidity !== undefined" class="w-px h-5 bg-white/[0.08]" />
+        <div v-if="data.humidity !== undefined" class="flex flex-1 flex-col items-center">
+          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.humidity') }}</dt>
+          <dd class="text-sm font-light text-white/80">{{ Math.round(data.humidity) }}%</dd>
+        </div>
+        <div v-if="range" class="w-px h-5 bg-white/[0.08]" />
+        <div v-if="range" class="flex flex-1 flex-col items-center">
+          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.range') }}</dt>
+          <dd class="text-sm font-light text-white/80">{{ range }}</dd>
+        </div>
+      </dl>
     </div>
   </div>
 
@@ -169,7 +136,7 @@ const updatedTime = computed(() => data.value
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
     <span aria-hidden="true" class="text-2xl">🌐</span>
-    <span role="status" class="text-[10px]">{{ state.message }}</span>
-    <button type="button" class="text-[10px] underline hover:text-white/80" @click.stop="refresh">{{ t('common.retry') }}</button>
+    <span role="status" class="text-[12px] text-white/30">{{ state.message }}</span>
+    <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="refresh">{{ t('common.retry') }}</button>
   </div>
 </template>

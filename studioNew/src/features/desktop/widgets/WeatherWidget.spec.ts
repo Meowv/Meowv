@@ -39,15 +39,14 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('renders a zero temperature, actual wind units, and the low/high range', async () => {
+it('renders a zero temperature, three stats, and the low/high range', async () => {
   vi.spyOn(studioApi.weather, 'get').mockResolvedValue(reading())
   const view = open()
   await flushPromises()
   expect(view.text()).toContain('0°C')
-  expect(view.text()).toContain('2.4 m/s')
-  expect(view.text()).toContain('-3°–5°')
-  expect(view.get('time').attributes('datetime')).toBeTruthy()
-  expect(view.get('a').text()).toBe('Open-Meteo')
+  expect(view.text()).toContain('64%')
+  expect(view.text()).toContain('-2°')
+  expect(view.text()).toContain('-3~5°')
 })
 
 it('retains only the same city/locale/unit reading through an outage and refreshes on reconnect', async () => {
@@ -60,7 +59,6 @@ it('retains only the same city/locale/unit reading through an outage and refresh
   window.dispatchEvent(new Event('online'))
   await flushPromises()
   expect(view.text()).toContain('0°C')
-  expect(view.text()).toContain('widget.weather.stale')
   window.dispatchEvent(new Event('online'))
   await flushPromises()
   expect(view.text()).toContain('2°C')
@@ -114,7 +112,6 @@ it('restores weather on a new mount when offline and keeps the reading in its ac
   const offline = open(first)
   await flushPromises()
   expect(offline.text()).toContain('0°C')
-  expect(offline.text()).toContain('widget.weather.stale')
   offline.unmount()
 
   const other = open(second)
