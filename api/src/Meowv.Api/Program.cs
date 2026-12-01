@@ -1,3 +1,5 @@
+using System.Reflection;
+
 var builder = ApiConfiguration.CreateBuilder(args);
 
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolverChain.Insert(0, ApiJsonContext.Default));
@@ -11,14 +13,11 @@ IReadOnlyList<Action<IServiceCollection, IConfiguration>> registers =
     (services, configuration) => services.AddXiaomiCameraModule(configuration),
     (services, configuration) => services.AddChatModule(configuration),
     (services, configuration) => services.AddMusicModule(configuration),
-    (services, configuration) => services.AddStudioModule(configuration),
+    (services, configuration) => services.AddStudioModule(configuration)
 ];
-foreach (var register in registers)
-{
-    register(builder.Services, builder.Configuration);
-}
+foreach (var register in registers) register(builder.Services, builder.Configuration);
 
-IReadOnlyList<System.Reflection.Assembly> assemblies =
+IReadOnlyList<Assembly> assemblies =
 [
     typeof(HealthModule).Assembly,
     typeof(DiagnosticsModule).Assembly,
@@ -26,7 +25,7 @@ IReadOnlyList<System.Reflection.Assembly> assemblies =
     typeof(XiaomiCameraModule).Assembly,
     typeof(ChatModule).Assembly,
     typeof(MusicModule).Assembly,
-    typeof(StudioModule).Assembly,
+    typeof(StudioModule).Assembly
 ];
 builder.Services.AddApiControllers([.. assemblies]);
 

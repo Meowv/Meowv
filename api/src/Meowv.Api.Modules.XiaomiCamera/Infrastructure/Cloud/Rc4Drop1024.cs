@@ -6,16 +6,10 @@ internal static class Rc4Drop1024
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(input);
-        if (key.Length == 0)
-        {
-            throw new ArgumentException("RC4 密钥不能为空。", nameof(key));
-        }
+        if (key.Length == 0) throw new ArgumentException("RC4 密钥不能为空。", nameof(key));
 
         Span<byte> state = stackalloc byte[256];
-        for (var index = 0; index < state.Length; index++)
-        {
-            state[index] = (byte)index;
-        }
+        for (var index = 0; index < state.Length; index++) state[index] = (byte)index;
 
         var j = 0;
         for (var index = 0; index < state.Length; index++)

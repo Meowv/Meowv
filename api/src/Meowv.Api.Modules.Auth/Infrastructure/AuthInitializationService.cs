@@ -9,5 +9,8 @@ internal sealed class AuthInitializationService(IAccessCodeService codes) : IHos
         return Task.CompletedTask;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task StopAsync(CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
 }

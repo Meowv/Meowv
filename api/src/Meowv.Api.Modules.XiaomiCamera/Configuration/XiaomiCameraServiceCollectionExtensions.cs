@@ -34,12 +34,14 @@ public static class XiaomiCameraServiceCollectionExtensions
         return services;
     }
 
-    private static RateLimitPartition<string> CreateLimiter(HttpContext context, int permitLimit) =>
-        RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+    private static RateLimitPartition<string> CreateLimiter(HttpContext context, int permitLimit)
+    {
+        return RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = permitLimit,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0,
-            AutoReplenishment = true,
+            AutoReplenishment = true
         });
+    }
 }

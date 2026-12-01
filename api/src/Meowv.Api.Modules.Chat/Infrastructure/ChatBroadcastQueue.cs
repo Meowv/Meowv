@@ -5,10 +5,9 @@ namespace Meowv.Api.Modules.Chat.Infrastructure;
 
 public sealed class ChatBroadcastQueue(IHubContext<ChatHub> hub, ChatPresenceService presence, ILogger<ChatBroadcastQueue> logger) : BackgroundService
 {
-    private sealed record Broadcast(string Event, object Payload, string CorrelationId);
+    private readonly SemaphoreSlim _capacity = new(128, 128);
 
     private readonly Channel<Broadcast> _queue = Channel.CreateBounded<Broadcast>(new BoundedChannelOptions(128) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
-    private readonly SemaphoreSlim _capacity = new(128, 128);
     private volatile bool _stopping;
     internal TimeSpan SendTimeout { get; set; } = TimeSpan.FromSeconds(3);
 
@@ -18,29 +17,11 @@ public sealed class ChatBroadcastQueue(IHubContext<ChatHub> hub, ChatPresenceSer
         return new Reservation(this);
     }
 
-    internal sealed class Reservation(ChatBroadcastQueue owner) : IDisposable
-    {
-        private bool _published;
-
-        public void Publish(string eventName, object payload)
-        {
-            if (_published) throw new InvalidOperationException("广播预留已使用。");
-            owner._queue.Writer.TryWrite(new Broadcast(eventName, payload, ChatDiagnostics.CorrelationId));
-            _published = true;
-        }
-
-        public void Dispose()
-        {
-            if (!_published) owner._capacity.Release();
-        }
-    }
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         try
         {
             await foreach (var item in _queue.Reader.ReadAllAsync(stoppingToken))
-            {
                 try
                 {
                     var connections = presence.Connections;
@@ -71,7 +52,6 @@ public sealed class ChatBroadcastQueue(IHubContext<ChatHub> hub, ChatPresenceSer
                 {
                     _capacity.Release();
                 }
-            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -82,5 +62,24 @@ public sealed class ChatBroadcastQueue(IHubContext<ChatHub> hub, ChatPresenceSer
     {
         _stopping = true;
         return base.StopAsync(cancellationToken);
+    }
+
+    private sealed record Broadcast(string Event, object Payload, string CorrelationId);
+
+    internal sealed class Reservation(ChatBroadcastQueue owner) : IDisposable
+    {
+        private bool _published;
+
+        public void Dispose()
+        {
+            if (!_published) owner._capacity.Release();
+        }
+
+        public void Publish(string eventName, object payload)
+        {
+            if (_published) throw new InvalidOperationException("广播预留已使用。");
+            owner._queue.Writer.TryWrite(new Broadcast(eventName, payload, ChatDiagnostics.CorrelationId));
+            _published = true;
+        }
     }
 }

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Meowv.Api.Modules.Music.Domain;
 
 internal sealed record QQSessionStatus(
@@ -5,5 +7,5 @@ internal sealed record QQSessionStatus(
     QQLoginAttempt? Attempt,
     string[] Devices,
     bool CanLogin,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? ConfigurationIssue = null);

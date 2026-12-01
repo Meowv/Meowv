@@ -2,13 +2,6 @@ namespace Meowv.Api.Modules.Chat.Application;
 
 public sealed class ChatSendLimiter(ChatOptions options)
 {
-    private sealed class Window
-    {
-        public readonly DateTimeOffset Start = DateTimeOffset.UtcNow;
-        public DateTimeOffset Last;
-        public int Count;
-    }
-
     private readonly Dictionary<string, Window> _windows = new();
 
     public void Check(string guestId, string ip)
@@ -28,5 +21,12 @@ public sealed class ChatSendLimiter(ChatOptions options)
     {
         if (!_windows.TryGetValue(key, out var window)) _windows.Add(key, window = new Window());
         return window;
+    }
+
+    private sealed class Window
+    {
+        public readonly DateTimeOffset Start = DateTimeOffset.UtcNow;
+        public int Count;
+        public DateTimeOffset Last;
     }
 }

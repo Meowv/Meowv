@@ -13,5 +13,8 @@ public sealed class XiaomiCameraHealthController : ControllerBase
     [ModuleHealth]
     [EnableCors(ApiAuthorization.CorsPolicy)]
     [EndpointSummary("摄像头模块就绪状态。")]
-    public IResult Health([FromServices] XiaomiModuleRuntime runtime) => Results.Json(new XiaomiModuleHealthResponse(runtime.Status, runtime.FailureReason), XiaomiHttpJsonContext.Default.XiaomiModuleHealthResponse, statusCode: runtime.IsReady ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+    public IResult Health([FromServices] XiaomiModuleRuntime runtime)
+    {
+        return Results.Json(new XiaomiModuleHealthResponse(runtime.Status, runtime.FailureReason), XiaomiHttpJsonContext.Default.XiaomiModuleHealthResponse, statusCode: runtime.IsReady ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable);
+    }
 }

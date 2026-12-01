@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -18,10 +19,7 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
         foreach (var device in list.EnumerateArray())
         {
             var model = GetRequiredString(device, "model");
-            if (!IsCameraCandidate(model))
-            {
-                continue;
-            }
+            if (!IsCameraCandidate(model)) continue;
 
             cameras.Add(new CameraDescriptor(GetRequiredString(device, "did"), model, GetOptionalString(device, "name") ?? "未命名摄像头", credentials.Region, GetBoolean(device, "isOnline"), null));
         }
@@ -40,7 +38,7 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
             3 => "agora",
             4 => "cs2",
             6 => "mtp",
-            _ => "unknown",
+            _ => "unknown"
         };
         return new CameraTransportProbeResult(camera, vendor, transport, vendor == 4);
     }
@@ -52,16 +50,11 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
 
         using var result = await PostVendorAsync(camera, keyPair.PublicKeyHex, cancellationToken);
         var vendor = GetVendor(result.RootElement);
-        if (vendor != 4)
-        {
-            throw new XiaomiCloudException($"设备返回的 Transport Vendor 为 {vendor}，不是 CS2。");
-        }
+        if (vendor != 4) throw new XiaomiCloudException($"设备返回的 Transport Vendor 为 {vendor}，不是 CS2。");
 
         if (!result.RootElement.TryGetProperty("vendor", out var vendorElement) || vendorElement.ValueKind != JsonValueKind.Object ||
             !vendorElement.TryGetProperty("vendor_params", out var parameters) || parameters.ValueKind != JsonValueKind.Object)
-        {
             throw new XiaomiCloudException("CS2 provisioning 响应缺少 vendor_params。");
-        }
 
         var p2PId = GetRequiredString(parameters, "p2p_id");
         var initString = GetRequiredString(parameters, "init_string");
@@ -109,15 +102,9 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
                 $"userId={credentials.UserId}; cUserId={credentials.CUserId}; serviceToken={credentials.ServiceToken}");
 
             using var response = await httpClient.SendAsync(request, cancellationToken);
-            if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden)
-            {
-                throw new XiaomiCloudSessionExpiredException();
-            }
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new XiaomiCloudSessionExpiredException();
 
-            if (!response.IsSuccessStatusCode)
-            {
-                throw new XiaomiCloudException($"小米云请求失败：HTTP {(int)response.StatusCode}。");
-            }
+            if (!response.IsSuccessStatusCode) throw new XiaomiCloudException($"小米云请求失败：HTTP {(int)response.StatusCode}。");
 
             var encrypted = await response.Content.ReadAsByteArrayAsync(cancellationToken);
             try
@@ -132,10 +119,7 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
                         throw new XiaomiCloudException($"小米云返回错误：{message}");
                     }
 
-                    if (!envelope.RootElement.TryGetProperty("result", out var result))
-                    {
-                        throw new XiaomiCloudException("小米云响应不包含 result。");
-                    }
+                    if (!envelope.RootElement.TryGetProperty("result", out var result)) throw new XiaomiCloudException("小米云响应不包含 result。");
 
                     return JsonDocument.Parse(result.GetRawText());
                 }
@@ -163,15 +147,9 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
 
     private static JsonElement GetDeviceList(JsonElement root)
     {
-        if (root.ValueKind == JsonValueKind.Array)
-        {
-            return root;
-        }
+        if (root.ValueKind == JsonValueKind.Array) return root;
 
-        if (root.TryGetProperty("list", out var list) && list.ValueKind == JsonValueKind.Array)
-        {
-            return list;
-        }
+        if (root.TryGetProperty("list", out var list) && list.ValueKind == JsonValueKind.Array) return list;
 
         throw new XiaomiCloudException("设备列表响应不包含 list 数组。");
     }
@@ -180,31 +158,37 @@ public sealed class XiaomiCloudCameraCatalog(HttpClient httpClient, XiaomiCloudC
     {
         if (root.TryGetProperty("vendor", out var vendor))
         {
-            if (vendor.ValueKind == JsonValueKind.Number && vendor.TryGetInt32(out var vendorId))
-            {
-                return vendorId;
-            }
+            if (vendor.ValueKind == JsonValueKind.Number && vendor.TryGetInt32(out var vendorId)) return vendorId;
 
-            if (vendor.ValueKind == JsonValueKind.Object && vendor.TryGetProperty("vendor", out var id) && id.TryGetInt32(out var nestedVendorId))
-            {
-                return nestedVendorId;
-            }
+            if (vendor.ValueKind == JsonValueKind.Object && vendor.TryGetProperty("vendor", out var id) && id.TryGetInt32(out var nestedVendorId)) return nestedVendorId;
         }
 
         throw new XiaomiCloudException("设备未返回 Transport Vendor。");
     }
 
-    private static bool IsCameraCandidate(string model) => model.Contains(".camera.", StringComparison.OrdinalIgnoreCase) || model.Contains(".cateye.", StringComparison.OrdinalIgnoreCase) || model.Contains(".feeder.", StringComparison.OrdinalIgnoreCase);
-
-    private static string GetRequiredString(JsonElement element, string property) => GetOptionalString(element, property) ?? throw new XiaomiCloudException($"设备响应缺少 {property}。");
-
-    private static string? GetOptionalString(JsonElement element, string property) => element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static bool GetBoolean(JsonElement element, string property) => element.TryGetProperty(property, out var value) && value.ValueKind switch
+    private static bool IsCameraCandidate(string model)
     {
-        JsonValueKind.True => true,
-        JsonValueKind.False => false,
-        JsonValueKind.Number => value.GetInt32() != 0,
-        _ => false,
-    };
+        return model.Contains(".camera.", StringComparison.OrdinalIgnoreCase) || model.Contains(".cateye.", StringComparison.OrdinalIgnoreCase) || model.Contains(".feeder.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string GetRequiredString(JsonElement element, string property)
+    {
+        return GetOptionalString(element, property) ?? throw new XiaomiCloudException($"设备响应缺少 {property}。");
+    }
+
+    private static string? GetOptionalString(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
+    private static bool GetBoolean(JsonElement element, string property)
+    {
+        return element.TryGetProperty(property, out var value) && value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Number => value.GetInt32() != 0,
+            _ => false
+        };
+    }
 }

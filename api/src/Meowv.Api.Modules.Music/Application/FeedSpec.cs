@@ -1,4 +1,3 @@
-
 namespace Meowv.Api.Modules.Music.Application;
 
 internal sealed record FeedSpec(string Id, string ProviderId, string Kind, string UpstreamId, int Limit = 30)

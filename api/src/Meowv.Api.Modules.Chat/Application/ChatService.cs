@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Meowv.Api.Modules.Chat.Application;
 
 public sealed class ChatService(ChatSessionService sessions, ChatRepository repository, ChatOptions options, ChatSendLimiter limiter, ChatPresenceService presence, ChatBroadcastQueue broadcasts, ILogger<ChatService> logger)
@@ -41,9 +43,9 @@ public sealed class ChatService(ChatSessionService sessions, ChatRepository repo
             var validated = ChatValidation.Content(content, options);
             if (replyToId is not null)
             {
-                if (!long.TryParse(replyToId, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var replyId) || replyId < 1)
+                if (!long.TryParse(replyToId, NumberStyles.None, CultureInfo.InvariantCulture, out var replyId) || replyId < 1)
                     throw new ChatException("invalid_reply", "引用消息无效。");
-                replyToId = replyId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                replyToId = replyId.ToString(CultureInfo.InvariantCulture);
                 var original = repository.Message(replyToId);
                 if (original is null || original.Deleted || (options.MessageCleanupEnabled && original.CreatedAt < DateTimeOffset.UtcNow.AddDays(-options.RetentionDays)))
                     throw new ChatException("invalid_reply", "原消息已被移除或不可用，请取消引用后重试。");

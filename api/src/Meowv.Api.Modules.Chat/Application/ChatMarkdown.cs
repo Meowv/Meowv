@@ -34,7 +34,10 @@ internal static partial class ChatMarkdown
             }
 
             var line = raw;
-            if (fence is not null) result.AppendLine(line);
+            if (fence is not null)
+            {
+                result.AppendLine(line);
+            }
             else if (string.IsNullOrWhiteSpace(line))
             {
                 FlushProse();
@@ -79,7 +82,7 @@ internal static partial class ChatMarkdown
             var ch = source[i];
             switch (ch)
             {
-                case '\\' when i + 1 < source.Length && (source[i + 1] < 128 && char.IsPunctuation(source[i + 1])):
+                case '\\' when i + 1 < source.Length && source[i + 1] < 128 && char.IsPunctuation(source[i + 1]):
                     result.Append(source[i + 1]);
                     i += 2;
                     continue;

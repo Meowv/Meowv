@@ -2,16 +2,18 @@ namespace Meowv.Api.Modules.Chat.Application;
 
 public sealed class ChatPresenceService(ChatOptions options)
 {
-    private sealed record Connection(ChatGuest Guest, DateTimeOffset ExpiresAt, Action Abort);
+    private readonly Dictionary<string, Connection> _connections = new();
 
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, Connection> _connections = new();
 
     public int OnlineUsers
     {
         get
         {
-            lock (_gate) return _connections.Values.Where(c => c.ExpiresAt > DateTimeOffset.UtcNow).Select(c => c.Guest.Id).Distinct().Count();
+            lock (_gate)
+            {
+                return _connections.Values.Where(c => c.ExpiresAt > DateTimeOffset.UtcNow).Select(c => c.Guest.Id).Distinct().Count();
+            }
         }
     }
 
@@ -19,7 +21,10 @@ public sealed class ChatPresenceService(ChatOptions options)
     {
         get
         {
-            lock (_gate) return [.. _connections.Select(pair => (pair.Key, pair.Value.Abort))];
+            lock (_gate)
+            {
+                return [.. _connections.Select(pair => (pair.Key, pair.Value.Abort))];
+            }
         }
     }
 
@@ -27,7 +32,10 @@ public sealed class ChatPresenceService(ChatOptions options)
     {
         get
         {
-            lock (_gate) return _connections.Values.Where(c => c.ExpiresAt > DateTimeOffset.UtcNow).Select(c => c.Guest).DistinctBy(guest => guest.Id).ToArray();
+            lock (_gate)
+            {
+                return _connections.Values.Where(c => c.ExpiresAt > DateTimeOffset.UtcNow).Select(c => c.Guest).DistinctBy(guest => guest.Id).ToArray();
+            }
         }
     }
 
@@ -43,13 +51,20 @@ public sealed class ChatPresenceService(ChatOptions options)
 
     public void Remove(string id)
     {
-        lock (_gate) _connections.Remove(id);
+        lock (_gate)
+        {
+            _connections.Remove(id);
+        }
     }
 
     internal void AbortConnection(string id)
     {
         Action? abort;
-        lock (_gate) abort = _connections.Remove(id, out var connection) ? connection.Abort : null;
+        lock (_gate)
+        {
+            abort = _connections.Remove(id, out var connection) ? connection.Abort : null;
+        }
+
         abort?.Invoke();
     }
 
@@ -69,14 +84,24 @@ public sealed class ChatPresenceService(ChatOptions options)
     internal void DisconnectAll()
     {
         string[] guests;
-        lock (_gate) guests = [.. _connections.Values.Select(connection => connection.Guest.Id).Distinct()];
+        lock (_gate)
+        {
+            guests = [.. _connections.Values.Select(connection => connection.Guest.Id).Distinct()];
+        }
+
         foreach (var guest in guests) Disconnect(guest);
     }
 
     public void Expire()
     {
         string[] guests;
-        lock (_gate) guests = [.. _connections.Values.Where(c => c.ExpiresAt <= DateTimeOffset.UtcNow).Select(c => c.Guest.Id).Distinct()];
+        lock (_gate)
+        {
+            guests = [.. _connections.Values.Where(c => c.ExpiresAt <= DateTimeOffset.UtcNow).Select(c => c.Guest.Id).Distinct()];
+        }
+
         foreach (var guest in guests) Disconnect(guest);
     }
+
+    private sealed record Connection(ChatGuest Guest, DateTimeOffset ExpiresAt, Action Abort);
 }

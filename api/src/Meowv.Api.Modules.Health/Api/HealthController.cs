@@ -11,5 +11,8 @@ public sealed class HealthController : ControllerBase
     [AllowAnonymous]
     [ModuleHealth]
     [EndpointSummary("服务存活探针，固定返回 healthy。")]
-    public IResult Get() => Results.Json(new HealthResponse("healthy"), HealthJsonContext.Default.HealthResponse);
+    public IResult Get()
+    {
+        return Results.Json(new HealthResponse("healthy"), HealthJsonContext.Default.HealthResponse);
+    }
 }

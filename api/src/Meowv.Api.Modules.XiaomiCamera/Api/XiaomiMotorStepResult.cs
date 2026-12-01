@@ -5,5 +5,5 @@ public enum XiaomiMotorStepResult
     Sent,
     NoSession,
     TooFrequent,
-    UnsupportedModel,
+    UnsupportedModel
 }

@@ -8,12 +8,12 @@ namespace Meowv.Api.Modules.Music.Infrastructure;
 
 public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, ILogger<MusicDeviceStore>? logger = null)
 {
-    private readonly IQqGrantCleanup _qqGrantCleanup = new SqliteQqGrantCleanup();
-    private static readonly TimeSpan PendingLifetime = TimeSpan.FromHours(24);
     private const int MaxPending = 1000;
     private const int MaxActive = 256;
+    private static readonly TimeSpan PendingLifetime = TimeSpan.FromHours(24);
     private readonly Lock _gate = new();
     private readonly ConcurrentDictionary<string, DateTimeOffset> _lastUsedWrites = new(StringComparer.Ordinal);
+    private readonly IQqGrantCleanup _qqGrantCleanup = new SqliteQqGrantCleanup();
     private bool _initialized;
 
     internal void Initialize()
@@ -49,7 +49,7 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
         var deviceCode = DeviceCode(installationId);
         Initialize();
         using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction(deferred: false);
+        using var transaction = connection.BeginTransaction(false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var now = clock.GetUtcNow();
@@ -143,7 +143,7 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
     {
         Initialize();
         using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction(deferred: false);
+        using var transaction = connection.BeginTransaction(false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var deviceId = DeviceGuid(id);
@@ -212,7 +212,10 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
                 reader.GetString(4), reader.GetString(5), reader.GetDateTime(6), Date(7), Date(8), Date(9), Convert.ToHexString(SHA256.HashData((byte[])reader[10]).AsSpan(0, 8))));
         return [.. devices];
 
-        DateTime? Date(int column) => reader.IsDBNull(column) ? null : reader.GetDateTime(column);
+        DateTime? Date(int column)
+        {
+            return reader.IsDBNull(column) ? null : reader.GetDateTime(column);
+        }
     }
 
     public bool Revoke(string id)
@@ -235,7 +238,7 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
     {
         Initialize();
         using var connection = database.OpenConnection();
-        using var transaction = connection.BeginTransaction(deferred: false);
+        using var transaction = connection.BeginTransaction(false);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         var deviceId = DeviceGuid(id);
@@ -303,13 +306,17 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
         return hex[..5] + "-" + hex[5..];
     }
 
-    private static string DeviceGuid(string? value) =>
-        Guid.TryParseExact(value, "N", out var id) && id != Guid.Empty ? id.ToString("N") : throw MusicException.Invalid();
+    private static string DeviceGuid(string? value)
+    {
+        return Guid.TryParseExact(value, "N", out var id) && id != Guid.Empty ? id.ToString("N") : throw MusicException.Invalid();
+    }
 
-    private static string Label(string? value, int max) =>
-        value is not null && value.Trim().Length > 0 && value.Length <= max && !value.Any(char.IsControl)
+    private static string Label(string? value, int max)
+    {
+        return value is not null && value.Trim().Length > 0 && value.Length <= max && !value.Any(char.IsControl)
             ? value.Trim()
             : throw MusicException.Invalid();
+    }
 
     private static byte[] PublicKey(string? value)
     {
@@ -330,5 +337,8 @@ public sealed class MusicDeviceStore(ApiDatabase database, TimeProvider clock, I
         }
     }
 
-    private static string Timestamp(DateTimeOffset now) => now.UtcDateTime.ToString("O");
+    private static string Timestamp(DateTimeOffset now)
+    {
+        return now.UtcDateTime.ToString("O");
+    }
 }

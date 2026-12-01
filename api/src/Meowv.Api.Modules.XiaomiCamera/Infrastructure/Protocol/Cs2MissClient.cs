@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -16,10 +18,7 @@ public sealed class Cs2MissClient(Cs2PpppConnection connection)
     public async Task AuthenticateAsync(Cs2Provisioning provisioning, TimeSpan timeout, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(provisioning);
-        if (timeout <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(timeout));
-        }
+        if (timeout <= TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(timeout));
 
         var body = JsonSerializer.SerializeToUtf8Bytes(
             new Cs2MissAuthenticationRequest(provisioning.ClientPublicKey, provisioning.Sign, Guid.NewGuid(), 15),
@@ -34,15 +33,9 @@ public sealed class Cs2MissClient(Cs2PpppConnection connection)
             var response = await connection.ReadCommandAsync(
                 remaining < TimeSpan.FromSeconds(2) ? remaining : TimeSpan.FromSeconds(2),
                 cancellationToken);
-            if (response is null || response.Command != AuthenticateResponse)
-            {
-                continue;
-            }
+            if (response is null || response.Command != AuthenticateResponse) continue;
 
-            if (IsSuccess(response.Body))
-            {
-                return;
-            }
+            if (IsSuccess(response.Body)) return;
 
             throw new Cs2MissException("摄像机拒绝了 MISS 鉴权。");
         }
@@ -66,34 +59,33 @@ public sealed class Cs2MissClient(Cs2PpppConnection connection)
 
     public async Task StartVideoAsync(byte[] sessionKey, int quality, bool enableAudio, CancellationToken cancellationToken)
     {
-        if (quality is < 0 or > 3)
-        {
-            throw new ArgumentOutOfRangeException(nameof(quality));
-        }
+        if (quality is < 0 or > 3) throw new ArgumentOutOfRangeException(nameof(quality));
 
         var body = Encoding.UTF8.GetBytes($"{{\"videoquality\":{quality},\"enableaudio\":{(enableAudio ? 1 : 0)}}}");
         await SendEncryptedAsync(sessionKey, StartVideoRequest, body, cancellationToken);
     }
 
-    public Task StartAudioAsync(byte[] sessionKey, CancellationToken cancellationToken) =>
-        SendEncryptedAsync(sessionKey, StartAudioRequest, ReadOnlyMemory<byte>.Empty, cancellationToken);
+    public Task StartAudioAsync(byte[] sessionKey, CancellationToken cancellationToken)
+    {
+        return SendEncryptedAsync(sessionKey, StartAudioRequest, ReadOnlyMemory<byte>.Empty, cancellationToken);
+    }
 
     public Task MotorStepAsync(byte[] sessionKey, int operation, CancellationToken cancellationToken)
     {
-        if (operation is < 1 or > 4)
-        {
-            throw new ArgumentOutOfRangeException(nameof(operation));
-        }
+        if (operation is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(operation));
 
         return SendEncryptedAsync(sessionKey, MotorRequest, Encoding.UTF8.GetBytes($"{{\"operation\":{operation}}}"), cancellationToken);
     }
 
-    public Task StopVideoAsync(byte[] sessionKey, CancellationToken cancellationToken) => SendEncryptedAsync(sessionKey, StopVideoRequest, ReadOnlyMemory<byte>.Empty, cancellationToken);
+    public Task StopVideoAsync(byte[] sessionKey, CancellationToken cancellationToken)
+    {
+        return SendEncryptedAsync(sessionKey, StopVideoRequest, ReadOnlyMemory<byte>.Empty, cancellationToken);
+    }
 
     private async Task SendEncryptedAsync(byte[] sessionKey, int command, ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
     {
         var inner = new byte[sizeof(int) + body.Length];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(inner, command);
+        BinaryPrimitives.WriteInt32BigEndian(inner, command);
         body.CopyTo(inner.AsMemory(sizeof(int)));
         var encrypted = Cs2MissCrypto.Encrypt(sessionKey, inner);
         try
@@ -102,8 +94,8 @@ public sealed class Cs2MissClient(Cs2PpppConnection connection)
         }
         finally
         {
-            System.Security.Cryptography.CryptographicOperations.ZeroMemory(inner);
-            System.Security.Cryptography.CryptographicOperations.ZeroMemory(encrypted);
+            CryptographicOperations.ZeroMemory(inner);
+            CryptographicOperations.ZeroMemory(encrypted);
         }
     }
 }

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using NSec.Cryptography;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure.Protocol;
@@ -14,7 +15,15 @@ public sealed class Cs2KeyPair : IDisposable
 
     public string PublicKeyHex => Convert.ToHexString(_privateKey.PublicKey.Export(KeyBlobFormat.RawPublicKey)).ToLowerInvariant();
 
-    public static Cs2KeyPair Create() => new(Key.Create(Algorithm));
+    public void Dispose()
+    {
+        _privateKey.Dispose();
+    }
+
+    public static Cs2KeyPair Create()
+    {
+        return new Cs2KeyPair(Key.Create(Algorithm));
+    }
 
     public byte[] Agree(string peerPublicKeyHex)
     {
@@ -29,17 +38,14 @@ public sealed class Cs2KeyPair : IDisposable
             throw new Cs2ProtocolException($"CS2 设备公钥不是十六进制编码：{exception.Message}");
         }
 
-        if (peerBytes.Length != Algorithm.PublicKeySize)
-        {
-            throw new Cs2ProtocolException("CS2 设备公钥长度无效。");
-        }
+        if (peerBytes.Length != Algorithm.PublicKeySize) throw new Cs2ProtocolException("CS2 设备公钥长度无效。");
 
         try
         {
             var peerKey = PublicKey.Import(Algorithm, peerBytes, KeyBlobFormat.RawPublicKey);
             var parameters = new SharedSecretCreationParameters
             {
-                ExportPolicy = KeyExportPolicies.AllowPlaintextExport,
+                ExportPolicy = KeyExportPolicies.AllowPlaintextExport
             };
             using var sharedSecret = Algorithm.Agree(_privateKey, peerKey, parameters)
                                      ?? throw new Cs2ProtocolException("CS2 X25519 密钥协商失败。");
@@ -47,9 +53,7 @@ public sealed class Cs2KeyPair : IDisposable
         }
         finally
         {
-            System.Security.Cryptography.CryptographicOperations.ZeroMemory(peerBytes);
+            CryptographicOperations.ZeroMemory(peerBytes);
         }
     }
-
-    public void Dispose() => _privateKey.Dispose();
 }

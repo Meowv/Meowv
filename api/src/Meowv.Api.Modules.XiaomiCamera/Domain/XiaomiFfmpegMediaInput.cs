@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
@@ -7,28 +8,23 @@ namespace Meowv.Api.Modules.XiaomiCamera.Domain;
 
 internal sealed class XiaomiFfmpegMediaInput : IAsyncDisposable
 {
-    private readonly TcpListener _videoListener = new(IPAddress.Loopback, 0);
-    private readonly TcpListener _audioListener = new(IPAddress.Loopback, 0);
-    private readonly Channel<Cs2MediaPacket> _video = CreateQueue();
     private readonly Channel<Cs2MediaPacket> _audio = CreateQueue();
+    private readonly TcpListener _audioListener = new(IPAddress.Loopback, 0);
+    private readonly Stopwatch _clock = new();
     private readonly CancellationTokenSource _stopping = new();
     private readonly long _timestampOrigin;
-    private readonly int _audioCodec;
-    private readonly int _audioSampleRate;
-    private readonly System.Diagnostics.Stopwatch _clock = new();
-    private Task? _videoWriter;
+    private readonly Channel<Cs2MediaPacket> _video = CreateQueue();
+    private readonly TcpListener _videoListener = new(IPAddress.Loopback, 0);
     private Task? _audioWriter;
     private bool _disposed;
+    private Task? _videoWriter;
 
     public XiaomiFfmpegMediaInput(int audioCodec, int audioSampleRate, long timestampOrigin, long firstAudioTimestamp)
     {
-        if (audioCodec is not (1024 or 1026 or 1027 or 1032))
-        {
-            throw new ArgumentOutOfRangeException(nameof(audioCodec));
-        }
+        if (audioCodec is not (1024 or 1026 or 1027 or 1032)) throw new ArgumentOutOfRangeException(nameof(audioCodec));
 
-        _audioCodec = audioCodec;
-        _audioSampleRate = audioSampleRate;
+        AudioCodec = audioCodec;
+        AudioSampleRate = audioSampleRate;
         _timestampOrigin = timestampOrigin;
         AudioOffsetSeconds = Math.Max(0, firstAudioTimestamp - timestampOrigin) / 1000d;
         _videoListener.Start(1);
@@ -38,18 +34,35 @@ internal sealed class XiaomiFfmpegMediaInput : IAsyncDisposable
     public string VideoUrl => $"tcp://127.0.0.1:{((IPEndPoint)_videoListener.LocalEndpoint).Port}";
     public string AudioUrl => $"tcp://127.0.0.1:{((IPEndPoint)_audioListener.LocalEndpoint).Port}";
 
-    public string AudioFormat => _audioCodec switch
+    public string AudioFormat => AudioCodec switch
     {
         1024 => "s16le",
         1026 => "mulaw",
         1027 => "alaw",
         1032 => "ogg",
-        _ => throw new InvalidOperationException(),
+        _ => throw new InvalidOperationException()
     };
 
     public double AudioOffsetSeconds { get; }
-    public int AudioCodec => _audioCodec;
-    public int AudioSampleRate => _audioSampleRate;
+    public int AudioCodec { get; }
+
+    public int AudioSampleRate { get; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        await _stopping.CancelAsync();
+        _video.Writer.TryComplete();
+        _audio.Writer.TryComplete();
+        _videoListener.Stop();
+        _audioListener.Stop();
+        await IgnoreStoppedAsync(_videoWriter);
+        await IgnoreStoppedAsync(_audioWriter);
+        while (_video.Reader.TryRead(out var packet)) CryptographicOperations.ZeroMemory(packet.Payload);
+        while (_audio.Reader.TryRead(out var packet)) CryptographicOperations.ZeroMemory(packet.Payload);
+        _stopping.Dispose();
+    }
 
     public void Start()
     {
@@ -66,7 +79,7 @@ internal sealed class XiaomiFfmpegMediaInput : IAsyncDisposable
             throw new XiaomiPlaybackException("FFmpeg 音视频输入已中断。", true);
         }
 
-        if (packet.IsAudio && (packet.CodecId != _audioCodec || packet.AudioSampleRate != _audioSampleRate))
+        if (packet.IsAudio && (packet.CodecId != AudioCodec || packet.AudioSampleRate != AudioSampleRate))
         {
             CryptographicOperations.ZeroMemory(packet.Payload);
             throw new XiaomiPlaybackException("摄像头音频编码或采样率在播放期间发生变化。", true);
@@ -92,62 +105,40 @@ internal sealed class XiaomiFfmpegMediaInput : IAsyncDisposable
         client.NoDelay = true;
         await using var output = client.GetStream();
         OggOpusWriter? ogg = null;
-        if (isAudio && _audioCodec == 1032)
+        if (isAudio && AudioCodec == 1032)
         {
             ogg = new OggOpusWriter(output);
             await ogg.WriteHeadersAsync(_stopping.Token);
         }
 
         await foreach (var packet in reader.ReadAllAsync(_stopping.Token))
-        {
             try
             {
                 var offset = Math.Max(0, packet.TimestampMilliseconds - _timestampOrigin);
                 var delay = offset - _clock.ElapsedMilliseconds;
-                if (delay is > 0 and < 2000)
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(delay), _stopping.Token);
-                }
+                if (delay is > 0 and < 2000) await Task.Delay(TimeSpan.FromMilliseconds(delay), _stopping.Token);
 
                 if (ogg is null)
-                {
                     await output.WriteAsync(packet.Payload, _stopping.Token);
-                }
                 else
-                {
                     await ogg.WritePacketAsync(packet.Payload, _stopping.Token);
-                }
             }
             finally
             {
                 CryptographicOperations.ZeroMemory(packet.Payload);
             }
-        }
     }
 
-    public async ValueTask DisposeAsync()
+    private static Channel<Cs2MediaPacket> CreateQueue()
     {
-        if (_disposed) return;
-        _disposed = true;
-        await _stopping.CancelAsync();
-        _video.Writer.TryComplete();
-        _audio.Writer.TryComplete();
-        _videoListener.Stop();
-        _audioListener.Stop();
-        await IgnoreStoppedAsync(_videoWriter);
-        await IgnoreStoppedAsync(_audioWriter);
-        while (_video.Reader.TryRead(out var packet)) CryptographicOperations.ZeroMemory(packet.Payload);
-        while (_audio.Reader.TryRead(out var packet)) CryptographicOperations.ZeroMemory(packet.Payload);
-        _stopping.Dispose();
+        return Channel.CreateBounded<Cs2MediaPacket>(
+            new BoundedChannelOptions(512)
+            {
+                SingleReader = true,
+                SingleWriter = true,
+                FullMode = BoundedChannelFullMode.Wait
+            });
     }
-
-    private static Channel<Cs2MediaPacket> CreateQueue() => Channel.CreateBounded<Cs2MediaPacket>(
-        new BoundedChannelOptions(512)
-        {
-            SingleReader = true,
-            SingleWriter = true,
-            FullMode = BoundedChannelFullMode.Wait,
-        });
 
     private static async Task IgnoreStoppedAsync(Task? task)
     {

@@ -20,10 +20,7 @@ public sealed class XiaomiFfmpegResolver
 
     private static (string ExecutablePath, string Source) Resolve(string? configuredPath, ApiPaths paths, IHostEnvironment environment)
     {
-        if (!string.IsNullOrWhiteSpace(configuredPath))
-        {
-            return ResolveConfiguredPath(configuredPath, "配置文件中的 Tools:FFmpeg:Path 指向的 FFmpeg 文件不存在。", "配置文件覆盖");
-        }
+        if (!string.IsNullOrWhiteSpace(configuredPath)) return ResolveConfiguredPath(configuredPath, "配置文件中的 Tools:FFmpeg:Path 指向的 FFmpeg 文件不存在。", "配置文件覆盖");
 
         var executable = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         var bundledPath = Path.Combine(paths.Root, executable);
@@ -55,7 +52,7 @@ public sealed class XiaomiFfmpegResolver
         {
             Architecture.X64 => "x64",
             Architecture.Arm64 => "arm64",
-            _ => throw new PlatformNotSupportedException("当前 CPU 架构不支持内置 FFmpeg 解析。"),
+            _ => throw new PlatformNotSupportedException("当前 CPU 架构不支持内置 FFmpeg 解析。")
         };
         return $"{operatingSystem}-{architecture}";
     }
@@ -67,7 +64,7 @@ public sealed class XiaomiFfmpegResolver
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            CreateNoWindow = true,
+            CreateNoWindow = true
         };
         startInfo.ArgumentList.Add("-hide_banner");
         startInfo.ArgumentList.Add("-encoders");
@@ -79,7 +76,7 @@ public sealed class XiaomiFfmpegResolver
             var standardError = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit((int)ValidationTimeout.TotalMilliseconds))
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill(true);
                 process.WaitForExit();
                 _ = standardOutput.GetAwaiter().GetResult();
                 _ = standardError.GetAwaiter().GetResult();
@@ -87,15 +84,9 @@ public sealed class XiaomiFfmpegResolver
             }
 
             var output = standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult();
-            if (process.ExitCode != 0)
-            {
-                throw new InvalidOperationException("FFmpeg 启动预检失败。");
-            }
+            if (process.ExitCode != 0) throw new InvalidOperationException("FFmpeg 启动预检失败。");
 
-            if (!output.Contains("libx264", StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException("当前 FFmpeg 不包含必需的 libx264 编码器。请使用发布包提供的 GPL FFmpeg，或通过 Tools:FFmpeg:Path 配置含 libx264 的 FFmpeg。");
-            }
+            if (!output.Contains("libx264", StringComparison.Ordinal)) throw new InvalidOperationException("当前 FFmpeg 不包含必需的 libx264 编码器。请使用发布包提供的 GPL FFmpeg，或通过 Tools:FFmpeg:Path 配置含 libx264 的 FFmpeg。");
         }
         catch (Win32Exception exception)
         {

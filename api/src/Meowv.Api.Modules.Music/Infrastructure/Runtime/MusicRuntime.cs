@@ -6,12 +6,6 @@ public sealed class MusicRuntime(MusicOptions options, TimeProvider clock)
     private readonly Dictionary<string, Window> _windows = new(StringComparer.Ordinal);
     private int _active;
 
-    private sealed class Window
-    {
-        public DateTimeOffset Started { get; init; }
-        public int Requests { get; set; }
-    }
-
     public bool Available => options is { Enabled: true, BindingFailed: false, RequestsPerMinute: >= 1 and <= 1000, MaxConcurrentRequests: >= 1 and <= 16 };
 
     public string Status => !options.Enabled ? "disabled" : !Available ? "unavailable" : "ready";
@@ -22,10 +16,8 @@ public sealed class MusicRuntime(MusicOptions options, TimeProvider clock)
         {
             var now = clock.GetUtcNow();
             if (_windows.Count > 512)
-            {
                 foreach (var old in _windows.Where(x => now - x.Value.Started >= TimeSpan.FromMinutes(1)).Select(x => x.Key).ToArray())
                     _windows.Remove(old);
-            }
 
             if (!_windows.TryGetValue(partition, out var window) || now - window.Started >= TimeSpan.FromMinutes(1))
             {
@@ -49,6 +41,12 @@ public sealed class MusicRuntime(MusicOptions options, TimeProvider clock)
         }
     }
 
+    private sealed class Window
+    {
+        public DateTimeOffset Started { get; init; }
+        public int Requests { get; set; }
+    }
+
     private sealed class RequestLease(MusicRuntime owner) : IDisposable
     {
         private int _disposed;
@@ -57,7 +55,9 @@ public sealed class MusicRuntime(MusicOptions options, TimeProvider clock)
         {
             if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
             lock (owner._gate)
+            {
                 owner._active--;
+            }
         }
     }
 }

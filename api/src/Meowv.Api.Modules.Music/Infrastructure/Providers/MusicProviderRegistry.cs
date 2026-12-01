@@ -8,8 +8,6 @@ public sealed class MusicProviderRegistry(MusicOptions options, IEnumerable<IMus
     private readonly IMusicSearchProvider[] _sources = [.. sources];
     public IMusicSearchProvider[] Enabled => [.. _sources.Where(IsEnabled)];
 
-    public bool IsEnabled(IMusicSearchProvider source) => options.Enabled && _sources.Contains(source);
-
     public string Version
     {
         get
@@ -21,12 +19,20 @@ public sealed class MusicProviderRegistry(MusicOptions options, IEnumerable<IMus
         }
     }
 
-    public MusicProvider[] Describe() =>
-    [
-        .. _sources.Select(x => new MusicProvider(x.ProviderId, x.DisplayName,
-            !IsEnabled(x) ? "disabled" : x.Status,
-            Capabilities(x), x is IMusicResolverProvider))
-    ];
+    public bool IsEnabled(IMusicSearchProvider source)
+    {
+        return options.Enabled && _sources.Contains(source);
+    }
+
+    public MusicProvider[] Describe()
+    {
+        return
+        [
+            .. _sources.Select(x => new MusicProvider(x.ProviderId, x.DisplayName,
+                !IsEnabled(x) ? "disabled" : x.Status,
+                Capabilities(x), x is IMusicResolverProvider))
+        ];
+    }
 
     private static string[] Capabilities(IMusicSearchProvider source)
     {

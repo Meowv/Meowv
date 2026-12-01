@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -11,19 +12,6 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
     private const string ClientVersion = "20090008";
     private readonly string _device = Guid.NewGuid().ToString("N");
 
-    internal sealed record Qr(string Id, byte[] Image);
-
-    internal sealed record Credential(long MusicId, string MusicKey, int LoginType, DateTimeOffset? ExpiresAt);
-
-    internal sealed record Mp3(string Mid, string MediaId, long Size)
-    {
-        public string Filename => $"M500{MediaId}.mp3";
-    }
-
-    internal sealed record Resource(Uri Url, DateTimeOffset ExpiresAt);
-
-    internal sealed record Entitlements(Dictionary<string, Resource[]> Streams, HashSet<string> Denied);
-
     public async Task<Qr> CreateQrAsync(CancellationToken ct)
     {
         var data = await CallAsync("music.login.LoginServer", "CreateQRCode", null, ct, writer =>
@@ -31,7 +19,7 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
             writer.WriteString("tmeAppID", "qqmusic");
             writer.WriteNumber("ct", 11);
             writer.WriteNumber("cv", 20090008);
-        }, qr: true);
+        }, true);
         var id = Text(data, "qrcodeID");
         var encoded = Text(data, "qrcode");
         if (!Token(id, 256) || id.Any(c => c is '/' or '#' or '+' or '?') || encoded.Length is < 20 or > 350000)
@@ -126,9 +114,9 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
             using var request = new HttpRequestMessage(HttpMethod.Get, resource.Url);
             request.Headers.Range = new RangeHeaderValue(0, 0);
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new MusicException("rate_limited", "QQ 音乐请求较多，请稍后重试。", 429, 60);
-            if (response is { StatusCode: System.Net.HttpStatusCode.PartialContent, Content.Headers.ContentRange: { From: 0, To: 0 } range } && range.Length == song.Size)
+            if (response is { StatusCode: HttpStatusCode.PartialContent, Content.Headers.ContentRange: { From: 0, To: 0 } range } && range.Length == song.Size)
                 return resource;
         }
 
@@ -176,7 +164,7 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-        if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new MusicException("rate_limited", "QQ 音乐请求较多，请稍后重试。", 429, 60);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > 524288) throw Unavailable();
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
@@ -206,15 +194,30 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
         }
     }
 
-    private static bool Expired(long code) => code is 104400 or 104401;
+    private static bool Expired(long code)
+    {
+        return code is 104400 or 104401;
+    }
 
-    private static bool Token(string text, int limit) => text.Length > 0 && text.Length <= limit && text.All(c => c is >= '!' and <= '~');
+    private static bool Token(string text, int limit)
+    {
+        return text.Length > 0 && text.Length <= limit && text.All(c => c is >= '!' and <= '~');
+    }
 
-    private static JsonElement At(JsonElement value, string key) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var item) ? item : default;
+    private static JsonElement At(JsonElement value, string key)
+    {
+        return value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var item) ? item : default;
+    }
 
-    private static string Text(JsonElement value, string key) => At(value, key) is { ValueKind: JsonValueKind.String } item ? item.GetString() ?? "" : "";
+    private static string Text(JsonElement value, string key)
+    {
+        return At(value, key) is { ValueKind: JsonValueKind.String } item ? item.GetString() ?? "" : "";
+    }
 
-    private static long Number(JsonElement value, string key) => TryNumber(value, key, out var number) ? number : 0;
+    private static long Number(JsonElement value, string key)
+    {
+        return TryNumber(value, key, out var number) ? number : 0;
+    }
 
     private static bool TryNumber(JsonElement value, string key, out long number)
     {
@@ -222,5 +225,21 @@ internal sealed class QQAccountClient(HttpClient http, TimeProvider clock)
         return item.ValueKind == JsonValueKind.Number ? item.TryGetInt64(out number) : long.TryParse(item.ValueKind == JsonValueKind.String ? item.GetString() : null, NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
     }
 
-    internal static MusicException Unavailable() => new("source_unavailable", "QQ 音乐会员服务暂时不可用。", 503);
+    internal static MusicException Unavailable()
+    {
+        return new MusicException("source_unavailable", "QQ 音乐会员服务暂时不可用。", 503);
+    }
+
+    internal sealed record Qr(string Id, byte[] Image);
+
+    internal sealed record Credential(long MusicId, string MusicKey, int LoginType, DateTimeOffset? ExpiresAt);
+
+    internal sealed record Mp3(string Mid, string MediaId, long Size)
+    {
+        public string Filename => $"M500{MediaId}.mp3";
+    }
+
+    internal sealed record Resource(Uri Url, DateTimeOffset ExpiresAt);
+
+    internal sealed record Entitlements(Dictionary<string, Resource[]> Streams, HashSet<string> Denied);
 }

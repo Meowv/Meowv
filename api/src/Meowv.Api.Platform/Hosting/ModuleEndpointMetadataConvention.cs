@@ -35,7 +35,6 @@ internal sealed class ModuleEndpointMetadataConvention(IServiceProvider services
                 {
                     selector.EndpointMetadata.Add(new EndpointModuleMetadata(declaration.Name));
                     foreach (var attribute in attributes)
-                    {
                         switch (attribute)
                         {
                             case EndpointAccessAttribute access:
@@ -45,7 +44,6 @@ internal sealed class ModuleEndpointMetadataConvention(IServiceProvider services
                                 InjectMarker(selector, marker.MetadataTypeName);
                                 break;
                         }
-                    }
                 }
             }
         }
@@ -78,9 +76,9 @@ internal sealed class ModuleEndpointMetadataConvention(IServiceProvider services
 
     private static void InjectMarker(SelectorModel selector, string typeName)
     {
-        var type = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(typeName, throwOnError: false)).FirstOrDefault(candidate => candidate is not null);
+        var type = AppDomain.CurrentDomain.GetAssemblies().Select(assembly => assembly.GetType(typeName, false)).FirstOrDefault(candidate => candidate is not null);
         if (type is null) return;
-        if (Activator.CreateInstance(type, nonPublic: true) is { } marker)
+        if (Activator.CreateInstance(type, true) is { } marker)
             selector.EndpointMetadata.Add(marker);
     }
 }

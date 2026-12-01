@@ -12,15 +12,6 @@ internal sealed class MusicDailyFeeds(MusicChartStore store, MusicProviderRegist
 
     private readonly ConcurrentDictionary<(string Feed, string Provider), RefreshState> _states = new();
 
-    private sealed class RefreshState
-    {
-        public readonly SemaphoreSlim Gate = new(1);
-        public DateTimeOffset RetryAt;
-        public bool Failed;
-    }
-
-    private sealed record SourceResult(string Provider, MusicChartSnapshot? Snapshot, bool Stale);
-
     public async Task<MusicDailyPage> GetDailyAsync(bool force, CancellationToken ct, QQMembership.Access? access = null)
     {
         var page = await ReadDailyAsync(force, ct);
@@ -102,7 +93,6 @@ internal sealed class MusicDailyFeeds(MusicChartStore store, MusicProviderRegist
             var previous = store.Latest(feed.Id, provider);
             var old = feed.HasUpstreamDate && previous is not null && LocalDate(previous.SourceUpdatedAt) < today;
             if (force || (now >= state.RetryAt && (previous?.BusinessDate != today || previous.Entries.Any(x => x.TrackId is null) || state.Failed || old)))
-            {
                 try
                 {
                     var snapshot = await FetchAsync(feed, provider, ct);
@@ -122,11 +112,10 @@ internal sealed class MusicDailyFeeds(MusicChartStore store, MusicProviderRegist
                     state.Failed = true;
                     state.RetryAt = now.AddMinutes(30);
                 }
-            }
 
             if (previous is null || previous.BusinessDate < today.AddDays(-1) || previous.Entries.Any(x => x.TrackId is null))
                 return new SourceResult(provider, null, true);
-            return new SourceResult(provider, previous, state.Failed || previous.BusinessDate != today || feed.HasUpstreamDate && LocalDate(previous.SourceUpdatedAt) < today);
+            return new SourceResult(provider, previous, state.Failed || previous.BusinessDate != today || (feed.HasUpstreamDate && LocalDate(previous.SourceUpdatedAt) < today));
         }
         catch (Exception error) when (error is SqliteException or ApiDatabaseSchemaException or IOException or JsonException)
         {
@@ -163,14 +152,23 @@ internal sealed class MusicDailyFeeds(MusicChartStore store, MusicProviderRegist
         return new MusicChartSnapshot(feed.Id, provider, date, now, normalizedUpdated ?? now, Midnight(date), Midnight(date.AddDays(1)), rows);
     }
 
-    private static MusicChartEntry ToEntry(int rank, MusicTrack track, string? mediaId, long size, bool? requiresMembership = null) => new(rank, track.Sources[0].SourceTrackId, track.Title, track.Artists, track.DurationMs, track.Isrc, track.Album, track.CoverUrl, track.Id, track.Availability, mediaId, size, requiresMembership);
+    private static MusicChartEntry ToEntry(int rank, MusicTrack track, string? mediaId, long size, bool? requiresMembership = null)
+    {
+        return new MusicChartEntry(rank, track.Sources[0].SourceTrackId, track.Title, track.Artists, track.DurationMs, track.Isrc, track.Album, track.CoverUrl, track.Id, track.Availability, mediaId, size, requiresMembership);
+    }
 
-    private static MusicTrack? ToTrack(string provider, MusicChartEntry entry) => entry.TrackId is { } id
-        ? new MusicTrack(id, entry.Title, entry.Artists, entry.Album, entry.DurationMs, entry.CoverUrl, entry.Isrc,
-            entry.Availability ?? "unavailable", [new MusicSource(provider, entry.TrackKey)])
-        : null;
+    private static MusicTrack? ToTrack(string provider, MusicChartEntry entry)
+    {
+        return entry.TrackId is { } id
+            ? new MusicTrack(id, entry.Title, entry.Artists, entry.Album, entry.DurationMs, entry.CoverUrl, entry.Isrc,
+                entry.Availability ?? "unavailable", [new MusicSource(provider, entry.TrackKey)])
+            : null;
+    }
 
-    private static DateOnly LocalDate(DateTimeOffset value) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, BusinessZone).Date);
+    private static DateOnly LocalDate(DateTimeOffset value)
+    {
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(value, BusinessZone).Date);
+    }
 
     private static DateTimeOffset Midnight(DateOnly date)
     {
@@ -178,5 +176,17 @@ internal sealed class MusicDailyFeeds(MusicChartStore store, MusicProviderRegist
         return new DateTimeOffset(time, BusinessZone.GetUtcOffset(time));
     }
 
-    private static MusicException Unavailable() => new("source_unavailable", "今日音乐数据暂不可用。", 503, 30);
+    private static MusicException Unavailable()
+    {
+        return new MusicException("source_unavailable", "今日音乐数据暂不可用。", 503, 30);
+    }
+
+    private sealed class RefreshState
+    {
+        public readonly SemaphoreSlim Gate = new(1);
+        public bool Failed;
+        public DateTimeOffset RetryAt;
+    }
+
+    private sealed record SourceResult(string Provider, MusicChartSnapshot? Snapshot, bool Stale);
 }

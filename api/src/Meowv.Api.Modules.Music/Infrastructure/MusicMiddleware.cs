@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Modules.Music.Infrastructure;
 
@@ -50,14 +52,14 @@ public sealed class MusicMiddleware(RequestDelegate next)
             {
                 await MusicErrors.Write(context, error.Status, error.Code, error.Message, error.RetryAfterSeconds);
             }
-            catch (Exception error) when (error is BadHttpRequestException or System.Text.Json.JsonException && !context.Response.HasStarted)
+            catch (Exception error) when (error is BadHttpRequestException or JsonException && !context.Response.HasStarted)
             {
                 await MusicErrors.Write(context, 400, "invalid_request", "音乐请求格式无效。");
             }
             catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
             {
             }
-            catch (Exception error) when (error is Microsoft.Data.Sqlite.SqliteException or ApiDatabaseSchemaException && !context.Response.HasStarted)
+            catch (Exception error) when (error is SqliteException or ApiDatabaseSchemaException && !context.Response.HasStarted)
             {
                 await MusicErrors.Write(context, 503, "source_unavailable", "音乐凭据存储暂不可用。");
             }

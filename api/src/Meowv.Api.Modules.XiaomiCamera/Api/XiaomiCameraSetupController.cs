@@ -17,7 +17,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
     [EndpointSummary("读取小米账号登录状态。")]
     public IResult Session([FromServices] XiaomiCredentialCache cache)
     {
-        return Results.Ok(cache.TryLoad() is null ? XiaomiSetupResponse.LoginRequired() : XiaomiSetupResponse.Completed(usedCachedSession: true));
+        return Results.Ok(cache.TryLoad() is null ? XiaomiSetupResponse.LoginRequired() : XiaomiSetupResponse.Completed(true));
     }
 
     [HttpDelete("/api/xiaomi-camera/setup/session")]
@@ -45,7 +45,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
                     XiaomiHttpJsonContext.Default.XiaomiSetupResponse, statusCode: StatusCodes.Status202Accepted);
 
             cache.Save(attempt.Credentials!);
-            return Results.Ok(XiaomiSetupResponse.Completed(usedCachedSession: false));
+            return Results.Ok(XiaomiSetupResponse.Completed(false));
         }
         catch (XiaomiCloudException exception)
         {
@@ -64,7 +64,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
         {
             var attempt = await loginFlow.SubmitVerificationCodeAsync(attemptId, input.Code, cancellationToken);
             cache.Save(attempt.Credentials!);
-            return Results.Ok(XiaomiSetupResponse.Completed(usedCachedSession: false));
+            return Results.Ok(XiaomiSetupResponse.Completed(false));
         }
         catch (XiaomiCloudException exception)
         {

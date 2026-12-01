@@ -6,10 +6,13 @@ public sealed record XiaomiMediaProfile(string Name, int MaximumWidth, int Maxim
 
     public static XiaomiMediaProfile Development { get; } = new("development", 1920, 1080, 25, 3000, 5000, "veryfast");
 
-    public static XiaomiMediaProfile Resolve(string? name) => name?.Trim().ToLowerInvariant() switch
+    public static XiaomiMediaProfile Resolve(string? name)
     {
-        null or "" or "server" => Server,
-        "development" => Development,
-        _ => throw new InvalidOperationException("media.profile 仅支持 server 或 development。"),
-    };
+        return name?.Trim().ToLowerInvariant() switch
+        {
+            null or "" or "server" => Server,
+            "development" => Development,
+            _ => throw new InvalidOperationException("media.profile 仅支持 server 或 development。")
+        };
+    }
 }

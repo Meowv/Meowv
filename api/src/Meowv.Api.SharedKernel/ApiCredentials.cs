@@ -4,12 +4,20 @@ public static class ApiCredentials
 {
     public const string QueryParameter = "access_token";
 
-    public static ApiCredential ReadAccessCode(HttpRequest request) => Read(request, "Authorization", "Bearer ");
+    public static ApiCredential ReadAccessCode(HttpRequest request)
+    {
+        return Read(request, "Authorization", "Bearer ");
+    }
 
-    public static ApiCredential ReadManagementToken(HttpRequest request) => Read(request, "X-Api-Bootstrap-Token", null);
+    public static ApiCredential ReadManagementToken(HttpRequest request)
+    {
+        return Read(request, "X-Api-Bootstrap-Token", null);
+    }
 
-    public static bool AllowsQueryCredential(HttpRequest request) =>
-        HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method);
+    public static bool AllowsQueryCredential(HttpRequest request)
+    {
+        return HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || HttpMethods.IsOptions(request.Method);
+    }
 
     private static ApiCredential Read(HttpRequest request, string headerName, string? prefix)
     {

@@ -9,21 +9,20 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
 {
     public const byte CommandChannel = 0;
     public const byte MediaChannel = 2;
-    private readonly Cs2RelaySession _relaySession = relaySession ?? throw new ArgumentNullException(nameof(relaySession));
-    private readonly Cs2RelayEstablished _relay = relay ?? throw new ArgumentNullException(nameof(relay));
-    private readonly IPEndPoint _localEndpoint = relaySession.GetLocalEndpointForRelay(relay.Relay);
     private readonly Cs2DataChannel _commandChannel = new();
-    private readonly Cs2DataChannel _mediaChannel = new();
+
+    private readonly SemaphoreSlim _commandSendLock = new(1, 1);
 
     private readonly Channel<byte[]> _commands = Channel.CreateBounded<byte[]>(
         new BoundedChannelOptions(64)
         {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
-            SingleWriter = true,
+            SingleWriter = true
         });
 
-    private readonly SemaphoreSlim _commandSendLock = new(1, 1);
+    private readonly TaskCompletionSource _linked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly IPEndPoint _localEndpoint = relaySession.GetLocalEndpointForRelay(relay.Relay);
 
     // 有界排队；满载时中止并重建媒体会话，不能静默丢弃压缩帧后继续解码。
     private readonly Channel<byte[]> _media = Channel.CreateBounded<byte[]>(
@@ -31,14 +30,49 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
         {
             FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
-            SingleWriter = true,
+            SingleWriter = true
         });
 
-    private readonly TaskCompletionSource _linked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly Cs2DataChannel _mediaChannel = new();
+    private readonly Cs2RelayEstablished _relay = relay ?? throw new ArgumentNullException(nameof(relay));
+    private readonly Cs2RelaySession _relaySession = relaySession ?? throw new ArgumentNullException(nameof(relaySession));
     private readonly CancellationTokenSource _stopping = new();
-    private Task? _receiver;
     private ushort _commandSequence;
     private bool _disposed;
+    private Task? _receiver;
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+
+        _disposed = true;
+        try
+        {
+            await _relaySession.SendFrameAsync(_relay.Relay, new Cs2Frame(Cs2MessageType.Close, []), CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // 会话关闭期间的网络错误无需继续传播。
+        }
+
+        await _stopping.CancelAsync();
+        if (_receiver is not null)
+            try
+            {
+                await _receiver;
+            }
+            catch (OperationCanceledException)
+            {
+                // 正常关闭。
+            }
+
+        while (_media.Reader.TryRead(out var message)) CryptographicOperations.ZeroMemory(message);
+
+        while (_commands.Reader.TryRead(out var command)) CryptographicOperations.ZeroMemory(command);
+
+        _stopping.Dispose();
+        _commandSendLock.Dispose();
+    }
 
     public void Start()
     {
@@ -121,10 +155,7 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
             while (!_stopping.IsCancellationRequested)
             {
                 var received = await _relaySession.ReceiveFrameAsync(TimeSpan.FromSeconds(2), _stopping.Token);
-                if (received is null)
-                {
-                    continue;
-                }
+                if (received is null) continue;
 
                 if (!received.Value.Sender.Equals(_relay.Relay)) continue;
                 await DispatchAsync(received.Value.Frame, _stopping.Token);
@@ -168,10 +199,7 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
 
     private async Task HandleDataAsync(byte[] payload, CancellationToken cancellationToken)
     {
-        if (payload.Length < 4 || payload[0] != 0xD1)
-        {
-            return;
-        }
+        if (payload.Length < 4 || payload[0] != 0xD1) return;
 
         var channel = payload[1];
         var sequence = BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2));
@@ -179,7 +207,7 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
         {
             CommandChannel => _commandChannel,
             MediaChannel => _mediaChannel,
-            _ => null,
+            _ => null
         };
         if (target is not null && !target.Push(sequence, payload.AsSpan(4))) return;
 
@@ -192,76 +220,31 @@ public sealed class Cs2PpppConnection(Cs2RelaySession relaySession, Cs2RelayEsta
             case CommandChannel:
             {
                 while (target.TryRead(out var message) && message is not null)
-                {
                     if (!_commands.Writer.TryWrite(message))
                     {
                         CryptographicOperations.ZeroMemory(message);
                         throw new Cs2ProtocolException("命令响应队列已满，已中止会话。");
                     }
-                }
 
                 break;
             }
             case MediaChannel:
             {
                 while (target.TryRead(out var message) && message is not null)
-                {
                     if (!_media.Writer.TryWrite(message))
                     {
                         CryptographicOperations.ZeroMemory(message);
                         var queuedFrames = _media.Reader.CanCount ? _media.Reader.Count : -1;
                         throw new Cs2ProtocolException($"媒体转码队列已满（{queuedFrames}/128），已中止会话以避免压缩帧丢失。");
                     }
-                }
 
                 break;
             }
         }
     }
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
-
-    public async ValueTask DisposeAsync()
+    private void ThrowIfDisposed()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        try
-        {
-            await _relaySession.SendFrameAsync(_relay.Relay, new Cs2Frame(Cs2MessageType.Close, []), CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            // 会话关闭期间的网络错误无需继续传播。
-        }
-
-        await _stopping.CancelAsync();
-        if (_receiver is not null)
-        {
-            try
-            {
-                await _receiver;
-            }
-            catch (OperationCanceledException)
-            {
-                // 正常关闭。
-            }
-        }
-
-        while (_media.Reader.TryRead(out var message))
-        {
-            CryptographicOperations.ZeroMemory(message);
-        }
-
-        while (_commands.Reader.TryRead(out var command))
-        {
-            CryptographicOperations.ZeroMemory(command);
-        }
-
-        _stopping.Dispose();
-        _commandSendLock.Dispose();
+        ObjectDisposedException.ThrowIf(_disposed, this);
     }
 }

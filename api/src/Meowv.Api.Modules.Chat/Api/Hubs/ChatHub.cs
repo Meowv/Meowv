@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Modules.Chat.Api.Hubs;
 
@@ -42,7 +43,7 @@ public sealed class ChatHub(ChatSessionService sessions, ChatPresenceService pre
         {
             throw new HubException(error.Code + ": " + error.Message);
         }
-        catch (Microsoft.Data.Sqlite.SqliteException)
+        catch (SqliteException)
         {
             throw new HubException("chat_unavailable: 消息暂时无法保存，请稍后重试。");
         }

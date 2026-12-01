@@ -1,22 +1,24 @@
-using System.Security.Cryptography;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Security.Cryptography;
+using System.Threading.Channels;
 
 namespace Meowv.Api.Modules.XiaomiCamera.Domain;
 
 public sealed class XiaomiLiveStream : IAsyncDisposable
 {
-    private readonly Cs2RelaySession _relay;
-    private readonly Cs2PpppConnection _pppp;
-    private readonly Cs2MissClient _miss;
-    private readonly byte[] _sessionKey;
-    private readonly ILogger _logger;
-    private readonly CancellationTokenSource _lifetime = new();
+    private readonly Stopwatch _audioWait = Stopwatch.StartNew();
     private readonly SemaphoreSlim _commandLock = new(1, 1);
     private readonly Task _commandReader;
-    private readonly Stopwatch _audioWait = Stopwatch.StartNew();
-    private bool _audioSeen;
-    private bool _audioAsked;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly ILogger _logger;
+    private readonly Cs2MissClient _miss;
+    private readonly Cs2PpppConnection _pppp;
+    private readonly Cs2RelaySession _relay;
+    private readonly byte[] _sessionKey;
     private readonly HashSet<int> _unknownCodecs = [];
+    private bool _audioAsked;
+    private bool _audioSeen;
     private bool _disposed;
 
     internal XiaomiLiveStream(Cs2RelaySession relay, Cs2PpppConnection pppp, Cs2MissClient miss, byte[] sessionKey, string model, ILogger logger)
@@ -31,6 +33,37 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
     }
 
     public string Model { get; }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed) return;
+
+        _disposed = true;
+        await _lifetime.CancelAsync();
+        await _commandReader;
+        await _commandLock.WaitAsync();
+        try
+        {
+            await _miss.StopVideoAsync(_sessionKey, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // 断开 UDP 会话仍会停止设备端推送。
+        }
+
+        try
+        {
+            CryptographicOperations.ZeroMemory(_sessionKey);
+            await _pppp.DisposeAsync();
+        }
+        finally
+        {
+            _relay.Dispose();
+            _commandLock.Release();
+            _commandLock.Dispose();
+            _lifetime.Dispose();
+        }
+    }
 
     public async Task MotorStepAsync(int operation, CancellationToken cancellationToken)
     {
@@ -47,15 +80,12 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
         }
     }
 
-    public async IAsyncEnumerable<Cs2MediaPacket> ReadMediaFramesAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<Cs2MediaPacket> ReadMediaFramesAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             var message = await _pppp.ReadMediaAsync(TimeSpan.FromSeconds(20), cancellationToken);
-            if (message is null)
-            {
-                throw new XiaomiLiveStreamException("视频流在 20 秒内未收到媒体数据。", true);
-            }
+            if (message is null) throw new XiaomiLiveStreamException("视频流在 20 秒内未收到媒体数据。", true);
 
             try
             {
@@ -66,10 +96,7 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
                     _logger.LogInformation("收到摄像头音频帧，编码 {Codec}，采样率标志 {SampleRate} Hz，时间戳 {TimestampMs} ms", packet.CodecName, packet.AudioSampleRate, packet.TimestampMilliseconds);
                 }
 
-                if (packet is { IsVideo: false, IsAudio: false } && _unknownCodecs.Count < 16 && _unknownCodecs.Add(packet.CodecId))
-                {
-                    _logger.LogInformation("收到尚未识别的摄像头媒体编码 ID {CodecId}，标志 {Flags}", packet.CodecId, packet.Flags);
-                }
+                if (packet is { IsVideo: false, IsAudio: false } && _unknownCodecs.Count < 16 && _unknownCodecs.Add(packet.CodecId)) _logger.LogInformation("收到尚未识别的摄像头媒体编码 ID {CodecId}，标志 {Flags}", packet.CodecId, packet.Flags);
 
                 if (!_audioSeen && !_audioAsked && _audioWait.Elapsed >= TimeSpan.FromSeconds(3))
                 {
@@ -103,15 +130,11 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
             while (!_lifetime.IsCancellationRequested)
             {
                 var reply = await _pppp.ReadCommandAsync(TimeSpan.FromSeconds(2), _lifetime.Token);
-                if (reply is null)
-                {
-                    continue;
-                }
+                if (reply is null) continue;
 
                 try
                 {
                     if (reply.Command == Cs2MissClient.EncryptedCommand)
-                    {
                         try
                         {
                             var plaintext = Cs2MissCrypto.Decrypt(_sessionKey, reply.Body);
@@ -121,7 +144,6 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
                         {
                             // 单条异常响应不应停止命令通道的持续消费。
                         }
-                    }
                 }
                 finally
                 {
@@ -132,46 +154,12 @@ public sealed class XiaomiLiveStream : IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
         }
-        catch (System.Threading.Channels.ChannelClosedException)
+        catch (ChannelClosedException)
         {
         }
         catch (Exception exception)
         {
             _logger.LogWarning("摄像头命令接收已停止：{ExceptionType}", exception.GetType().Name);
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-
-        _disposed = true;
-        await _lifetime.CancelAsync();
-        await _commandReader;
-        await _commandLock.WaitAsync();
-        try
-        {
-            await _miss.StopVideoAsync(_sessionKey, CancellationToken.None);
-        }
-        catch (Exception)
-        {
-            // 断开 UDP 会话仍会停止设备端推送。
-        }
-
-        try
-        {
-            CryptographicOperations.ZeroMemory(_sessionKey);
-            await _pppp.DisposeAsync();
-        }
-        finally
-        {
-            _relay.Dispose();
-            _commandLock.Release();
-            _commandLock.Dispose();
-            _lifetime.Dispose();
         }
     }
 }

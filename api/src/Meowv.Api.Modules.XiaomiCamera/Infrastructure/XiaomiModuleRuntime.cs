@@ -2,9 +2,9 @@ namespace Meowv.Api.Modules.XiaomiCamera.Infrastructure;
 
 public sealed class XiaomiModuleRuntime(IServiceProvider services, ILogger<XiaomiModuleRuntime> logger) : IHostedService
 {
-    private string _status = "starting";
     private string? _failureReason;
     private XiaomiHlsService? _hls;
+    private string _status = "starting";
     public string Status => Volatile.Read(ref _status);
     public bool IsReady => Status == "ready";
     public string? FailureReason => Volatile.Read(ref _failureReason);

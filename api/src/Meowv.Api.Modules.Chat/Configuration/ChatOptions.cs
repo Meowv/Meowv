@@ -24,7 +24,7 @@ public sealed class ChatOptions
 
     public void Validate()
     {
-        if ((MessageCleanupEnabled && (RetentionDays is < 1 or > 365)) || SessionDays is < 1 or > 365 ||
+        if ((MessageCleanupEnabled && RetentionDays is < 1 or > 365) || SessionDays is < 1 or > 365 ||
             AuditRetentionDays is < 1 or > 365 ||
             HistoryPageSize < 1 || MaxHistoryPageSize is < 1 or > 100 || HistoryPageSize > MaxHistoryPageSize ||
             MaxMessageChars is < 1 or > 500 || MaxMessageBytes is < 1 or > 2048 ||
