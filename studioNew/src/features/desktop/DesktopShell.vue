@@ -27,6 +27,7 @@ import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from './data/defaultLayout'
 import { showToast } from '@/shared/composables/useToast'
+import { requestConfirm } from '@/shared/composables/useConfirm'
 
 /**
  * 桌面外壳。
@@ -450,7 +451,7 @@ function openProfileWindow(): void {
   windowHost.value?.openFeatureWindow('profile')
 }
 
-function handleItemMenu(id: string): void {
+async function handleItemMenu(id: string): Promise<void> {
   const state = context.value
   context.value = null
   if (!state?.item) return
@@ -471,8 +472,15 @@ function handleItemMenu(id: string): void {
     return
   }
   if (id === 'delete') {
-    // 按参考实现，移除项目前需要确认。
-    if (!window.confirm(t('desktop.deleteConfirm', { title: item.title }))) return
+    // 删除前走应用内确认，避免浏览器原生弹窗破坏桌面体验。
+    const confirmed = await requestConfirm({
+      title: t('desktop.deleteItem'),
+      message: t('desktop.deleteConfirm', { title: item.title }),
+      confirmLabel: t('desktop.deleteItem'),
+      cancelLabel: t('common.cancel'),
+      tone: 'danger',
+    })
+    if (!confirmed) return
     store.saveSnapshot()
     store.removeItem(item.id)
     if (openedFolderId.value === item.id) openedFolderId.value = null

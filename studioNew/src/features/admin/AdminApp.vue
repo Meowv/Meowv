@@ -3,7 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { ApiError, getApiClient, studioApi } from '@/core/api'
 import type { AdminSession, AdminStats, AdminUser, StudioRole } from '@/core/api/types'
 import GlobalToast from '@/shared/components/GlobalToast.vue'
+import GlobalConfirm from '@/shared/components/GlobalConfirm.vue'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
+import { requestConfirm } from '@/shared/composables/useConfirm'
 
 /**
  * 后台管理面板（独立 HTML 入口）。
@@ -139,7 +141,14 @@ function onRoleChange(user: AdminUser, event: Event): void {
 }
 
 async function removeUser(user: AdminUser): Promise<void> {
-  if (!window.confirm(`确定删除用户 ${user.username}？此操作不可撤销。`)) return
+  const confirmed = await requestConfirm({
+    title: '删除用户',
+    message: `确定删除用户 ${user.username}？此操作不可撤销。`,
+    confirmLabel: '删除',
+    cancelLabel: '取消',
+    tone: 'danger',
+  })
+  if (!confirmed) return
   dismissToastKey('admin-error')
   dismissToastKey('admin-notice')
   if (sessionUser.value?.id === user.id) closeSessions()
@@ -304,4 +313,5 @@ function formatBytes(bytes: number): string {
     </template>
   </div>
   <GlobalToast region-label="提示" close-label="关闭提示" />
+  <GlobalConfirm />
 </template>
