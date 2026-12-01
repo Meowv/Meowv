@@ -17,7 +17,7 @@ export interface ToastOptions {
    * 状态恢复时通过 dismissToastKey 撤掉。
    */
   key?: string
-  /** 自动消失毫秒数。默认 4000；带操作按钮时默认 8000。 */
+  /** 自动消失毫秒数。默认 2000；带操作按钮时默认 4000。 */
   duration?: number
 }
 
@@ -30,8 +30,8 @@ export interface ToastItem {
   key?: string
 }
 
-const DEFAULT_DURATION = 4000
-const ACTION_DURATION = 8000
+const DEFAULT_DURATION = 2000
+const ACTION_DURATION = 4000
 
 const items = ref<ToastItem[]>([])
 const timers = new Map<number, ReturnType<typeof setTimeout>>()

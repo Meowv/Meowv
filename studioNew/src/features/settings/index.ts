@@ -1,16 +1,7 @@
-import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/app/registry'
 import { settingsWindowRect } from '@/shared/windows/geometry'
 
-const routes: RouteRecordRaw[] = [
-  {
-    path: '/settings',
-    name: 'settings',
-    component: () => import('./SettingsPage.vue'),
-    meta: { titleKey: 'nav.settings', shell: 'viewport' },
-  },
-]
-
+/** 设置只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
 export const settingsFeature: FeatureApp = {
   id: 'settings',
   windows: [{
@@ -19,7 +10,4 @@ export const settingsFeature: FeatureApp = {
     load: () => import('./SettingsWindow.vue'),
     placement: { initialRect: settingsWindowRect },
   }],
-  path: '/settings',
-  nav: { labelKey: 'nav.settings', icon: '⚙️', order: 30 },
-  routes,
 }
