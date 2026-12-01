@@ -6,7 +6,16 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
+  document.body.classList.remove('popup-dragging', 'window-dragging')
 })
+
+function pointer(type: string, x: number, y: number): PointerEvent {
+  const event = new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true })
+  Object.defineProperty(event, 'pointerId', { configurable: true, value: 1 })
+  Object.defineProperty(event, 'isPrimary', { configurable: true, value: true })
+  Object.defineProperty(event, 'button', { configurable: true, value: 0 })
+  return event
+}
 
 it('clamps to the viewport and supports keyboard navigation', async () => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -42,5 +51,40 @@ it('clamps to the viewport and supports keyboard navigation', async () => {
 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   expect(wrapper.emitted('close')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0)
+    return 1
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160)
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(800)
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600)
+
+  const wrapper = mount(DesktopContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [{ id: 'edit', label: 'Edit' }],
+    },
+  })
+  await wrapper.vm.$nextTick()
+
+  const menu = wrapper.element as HTMLElement
+  menu.dispatchEvent(pointer('pointerdown', 20, 20))
+  window.dispatchEvent(pointer('pointermove', 55, 65))
+  await wrapper.vm.$nextTick()
+  expect(menu.style.left).toBe('135px')
+  expect(menu.style.top).toBe('145px')
+  expect(wrapper.emitted('close')).toBeUndefined()
+
+  window.dispatchEvent(pointer('pointerup', 55, 65))
+  const item = menu.querySelector('button') as HTMLButtonElement
+  item.click()
+  expect(wrapper.emitted('select')?.[0]).toEqual(['edit'])
   wrapper.unmount()
 })

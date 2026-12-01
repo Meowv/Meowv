@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { dismissToast, toastItems, type ToastItem, type ToastKind } from '@/shared/composables/useToast'
+import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 
 withDefaults(
   defineProps<{
@@ -16,6 +18,17 @@ withDefaults(
  * 右上角全局提示。Teleport 到 body，避免被窗口的 transform 与 overflow 裁剪；
  * 队列本身只做展示，显示/消失逻辑集中在 useToast。
  */
+const stackRef = ref<HTMLElement | null>(null)
+const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' })
+const { onPointerDown } = usePopupDrag({
+  handle: stackRef,
+  getRect: () => ({ ...geometry.rect.value }),
+  setRect: (rect) => { geometry.rect.value = rect },
+  viewport: geometry.viewport,
+  // 操作按钮与关闭按钮保持点击语义。
+  ignoreSelector: 'button, [data-no-drag]',
+})
+
 const glyphs: Record<ToastKind, string> = {
   info: 'M12 16v-4m0-4h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
   success: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6',
@@ -32,7 +45,15 @@ function runAction(item: ToastItem): void {
 
 <template>
   <Teleport to="body">
-    <div class="toast-stack" role="region" :aria-label="regionLabel">
+    <div
+      ref="stackRef"
+      class="toast-stack"
+      :style="geometry.style.value"
+      role="region"
+      :aria-label="regionLabel"
+      data-popup-drag-handle
+      @pointerdown="onPointerDown"
+    >
       <TransitionGroup name="toast">
         <div
           v-for="item in toastItems"
@@ -63,8 +84,6 @@ function runAction(item: ToastItem): void {
 <style scoped>
 .toast-stack {
   position: fixed;
-  top: max(1rem, env(safe-area-inset-top));
-  right: max(1rem, env(safe-area-inset-right));
   z-index: 700;
   display: flex;
   width: min(380px, calc(100vw - 2rem));
@@ -94,6 +113,7 @@ function runAction(item: ToastItem): void {
   font-size: 12px;
   line-height: 1.5;
   pointer-events: auto;
+  cursor: grab;
 }
 
 .toast__icon {

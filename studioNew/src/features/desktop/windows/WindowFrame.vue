@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { moveWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
+import { usePopupDrag } from '@/shared/composables/usePopupDrag'
 import { showNoteColorPicker } from '../widgets/stickyNoteUi'
 
 /**
@@ -60,41 +61,21 @@ const style = computed(() => ({
   ...(props.strongGlass ? { background: 'rgb(0 0 0 / 35%)' } : {}),
 }))
 
-let drag: { pointerId: number; startX: number; startY: number; origin: WindowRect } | null = null
+const headerRef = ref<HTMLElement | null>(null)
 let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
 
-function beginDrag(event: PointerEvent): void {
-  if (props.fullscreen || props.viewport.width < 640 || drag || resize) return
-  if (event.button !== 0 || !event.isPrimary) return
-  // 点击红黄绿灯不能触发拖动。
-  if ((event.target as HTMLElement).closest('[data-no-drag]')) return
-
-  drag = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
-  document.body.classList.add('window-dragging')
-  window.addEventListener('pointermove', onDragMove)
-  window.addEventListener('pointerup', endDrag)
-  window.addEventListener('pointercancel', endDrag)
-}
-
-function onDragMove(event: PointerEvent): void {
-  if (drag?.pointerId !== event.pointerId) return
-  emit(
-    'move',
-    moveWindowRect(drag.origin, { dx: event.clientX - drag.startX, dy: event.clientY - drag.startY }, props.viewport),
-  )
-}
-
-function endDrag(event?: PointerEvent): void {
-  if (event && event.pointerId !== drag?.pointerId) return
-  drag = null
-  document.body.classList.remove('window-dragging')
-  window.removeEventListener('pointermove', onDragMove)
-  window.removeEventListener('pointerup', endDrag)
-  window.removeEventListener('pointercancel', endDrag)
-}
+// 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
+const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopupDrag({
+  handle: headerRef,
+  getRect: () => ({ ...props.rect }),
+  setRect: (rect) => emit('move', rect),
+  viewport: computed(() => props.viewport),
+  clamp: clampWindowRect,
+  disabled: () => props.fullscreen || props.viewport.width < 640 || resize !== null,
+})
 
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
-  if (props.fullscreen || props.resizable === false || drag || resize) return
+  if (props.fullscreen || props.resizable === false || isDragging.value || resize) return
   if (event.button !== 0 || !event.isPrimary) return
   event.stopPropagation()
 
@@ -139,7 +120,7 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
 ]
 
 function onWindowBlur(): void {
-  endDrag()
+  stopDrag()
   endResize()
 }
 
@@ -149,13 +130,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('blur', onWindowBlur)
-  window.removeEventListener('pointermove', onDragMove)
-  window.removeEventListener('pointerup', endDrag)
-  window.removeEventListener('pointercancel', endDrag)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
   window.removeEventListener('pointercancel', endResize)
-  document.body.classList.remove('window-dragging', 'window-resizing')
+  document.body.classList.remove('window-resizing')
 })
 </script>
 
@@ -174,11 +152,16 @@ onBeforeUnmount(() => {
   >
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div
+      ref="headerRef"
       class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center px-3 md:h-14 md:px-5"
       data-window-header
-      :class="[fullscreen ? '' : 'cursor-default', noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]']"
+      data-popup-drag-handle
+      :class="[
+        fullscreen ? '' : 'cursor-grab active:cursor-grabbing',
+        noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]',
+      ]"
       :style="noteHeaderBg ? { background: noteHeaderBg, borderBottom: '1px solid rgba(0,0,0,0.08)' } : undefined"
-      @pointerdown="beginDrag"
+      @pointerdown="onDragPointerDown"
     >
       <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
         <button

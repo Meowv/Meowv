@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import type { SyncConflict, SyncStrategy } from '@/core/api/types'
+import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 
 /**
  * 三方冲突对话框：合并、保留云端、保留本地。
@@ -16,15 +18,21 @@ const props = defineProps<{
 
 const emit = defineEmits<{ (event: 'resolve', strategy: SyncStrategy): void }>()
 
-const viewport = {
-  width: typeof window === 'undefined' ? 1280 : window.innerWidth,
-  height: typeof window === 'undefined' ? 800 : window.innerHeight,
-}
-// 三张并排的策略卡片超过紧凑登录窗口的 400px 宽度。
-const rect = {
-  width: 448,
-  height: Math.max(420, Math.min(620, viewport.height - 96)),
-}
+const panel = ref<HTMLElement | null>(null)
+const header = ref<HTMLElement | null>(null)
+const geometry = usePopupGeometry(panel)
+const panelStyle = computed(() => ({
+  ...geometry.style.value,
+  width: '448px',
+  height: `${Math.max(420, Math.min(620, geometry.viewport.value.height - 96))}px`,
+  zIndex: 1,
+}))
+const { onPointerDown } = usePopupDrag({
+  handle: header,
+  getRect: () => ({ ...geometry.rect.value }),
+  setRect: (rect) => { geometry.rect.value = rect },
+  viewport: geometry.viewport,
+})
 
 const choices: Array<{
   key: SyncStrategy
@@ -59,13 +67,19 @@ const choices: Array<{
     <div class="absolute inset-0 animate-fadeIn bg-black/40 backdrop-blur-sm" />
 
     <div
+      ref="panel"
       class="animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
-      :style="{ width: `${rect.width}px`, height: `${rect.height}px` }"
+      :style="panelStyle"
       role="dialog"
       aria-modal="true"
       :aria-label="props.t('sync.conflictTitle')"
     >
-      <div class="flex h-12 shrink-0 items-center justify-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14">
+      <div
+        ref="header"
+        class="flex h-12 shrink-0 cursor-grab items-center justify-center border-b border-white/10 bg-white/[0.02] px-3 active:cursor-grabbing md:h-14"
+        data-popup-drag-handle
+        @pointerdown="onPointerDown"
+      >
         <span class="text-[13px] font-semibold text-white/70">{{ props.t('sync.conflictTitle') }}</span>
       </div>
 

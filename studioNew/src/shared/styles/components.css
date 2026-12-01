@@ -41,6 +41,12 @@
   animation: studio-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+body.popup-dragging,
+body.popup-dragging * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
 .studio-modal-panel,
 .studio-window-frame {
   background: var(--glass-bg);
