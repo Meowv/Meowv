@@ -20,10 +20,6 @@ import { useSettingsStore } from '../stores/settings'
 const props = withDefaults(
   defineProps<{
     item: DesktopItem
-    /** Dock icons are sized by the dock's adaptive layout instead of the stylesheet. */
-    isDock?: boolean
-    /** Explicit edge length in px; 0/undefined means use the class-based size. */
-    iconSize?: number
     /** The item currently being dragged; rendered at reduced opacity in place. */
     isDragging?: boolean
     /** The item is the accepted drop target. */
@@ -38,7 +34,7 @@ const props = withDefaults(
     preview?: boolean
   }>(),
   {
-    isDock: false, iconSize: 0, isDragging: false, isDropTarget: false,
+    isDragging: false, isDropTarget: false,
     isMergeArmed: false, faviconBaseUrl: '', isSelected: false, preview: false,
   },
 )
@@ -59,14 +55,8 @@ const isFolder = computed(() => props.item.type === 'folder')
 const showImage = computed(() => Boolean(imageSrc.value))
 const previewNodes = computed(() => (isFolder.value && props.item.children ? folderPreviewNodes(props.item.children) : []))
 
-/** Dock icons get an inline size and a radius proportional to it (original: size × 0.3). */
-const tileStyle = computed(() => {
-  if (!props.isDock || !props.iconSize) return undefined
-  return { width: `${props.iconSize}px`, height: `${props.iconSize}px`, borderRadius: `${Math.round(props.iconSize * 0.3)}px` }
-})
-
 const tileClasses = computed(() => [
-  props.isDock && props.iconSize ? '' : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
+  'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
   'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
   // Items with artwork stay transparent; items without it get the glass card so the label is legible.
   showImage.value || icon.value.kind === 'glyph'
@@ -107,7 +97,7 @@ function onContextMenu(event: MouseEvent): void {
     @contextmenu="onContextMenu"
     @dragstart.prevent
   >
-    <span :class="tileClasses" :style="tileStyle">
+    <span :class="tileClasses">
       <!-- Folder thumbnail: up to nine leaf icons in a 3×3 grid. -->
       <span v-if="isFolder" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-1 p-2.5">
         <span

@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, WidgetConfig, WidgetSize, WidgetType } from '@/types/desktop'
 import { DESKTOP_LIMITS, clampStickyNoteContent } from '@/types/desktop'
 import {
+  absorbDockIntoPages,
   addToFolder,
   allItems,
   cleanEmptyPages,
@@ -49,8 +50,6 @@ type MutationReason =
   | 'remove'
   | 'update'
   | 'reorder'
-  | 'to-dock'
-  | 'from-dock'
   | 'to-folder'
   | 'from-folder'
   | 'to-page'
@@ -97,11 +96,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   const totalPages = computed(() => visiblePages.value.length)
 
-  const dock = computed(() => layout.value.dock)
-
   const canRollback = computed(() => snapshots.value.length > 0)
-
-  const isDockFull = computed(() => layout.value.dock.length >= DESKTOP_LIMITS.maxDockItems)
 
   const flatItems = computed(() => allItems(layout.value))
 
@@ -132,8 +127,9 @@ export const useDesktopStore = defineStore('desktop', () => {
     storage = target
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
+    // `absorbDockIntoPages` folds a legacy Dock into page 1; the dock is no longer rendered.
     layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
-      ? omitRetiredWidgets({ pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock })
+      ? absorbDockIntoPages(omitRetiredWidgets({ pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock }))
       : fallback
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
@@ -322,8 +318,7 @@ export const useDesktopStore = defineStore('desktop', () => {
       updateItemInList(list, id, updates).map((item) => (item.id === id ? sanitizeItem(item) : item))
 
     const pages = layout.value.pages.map((page) => apply(page))
-    const dock = apply(layout.value.dock)
-    commit({ pages, dock }, 'update', [id])
+    commit({ pages, dock: layout.value.dock }, 'update', [id])
   }
 
   /** Updates only a widget's config, merging with the existing values. */
@@ -335,43 +330,12 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateItem(id, { widgetConfig: merged })
   }
 
-  function moveToDock(id: string): boolean {
-    if (layout.value.dock.some((item) => item.id === id)) {
-      // Already in the dock: treat as a no-op rather than appending a second copy.
-      return true
-    }
-    if (layout.value.dock.length >= DESKTOP_LIMITS.maxDockItems) return false
-
-    const extracted = extractItem(layout.value, id)
-    if (!extracted.removed) return false
-    // Append to the layout *after* extraction, not to the pre-extraction dock: using the old array
-    // duplicates the item when it came from the dock in the first place (found by the 100-op run).
-    commit(
-      { pages: cleanEmptyPages(extracted.layout.pages), dock: [...extracted.layout.dock, extracted.removed] },
-      'to-dock',
-      [id],
-    )
-    return true
-  }
-
-  function moveFromDock(id: string, pageIndex?: number): void {
-    const targetPage = Math.max(0, pageIndex ?? layout.value.pages.length - 1)
-    const pages = ensurePageCount(layout.value.pages, targetPage)
-
-    const dockResult = layout.value.dock.filter((item) => item.id !== id)
-    if (dockResult.length === layout.value.dock.length) return
-    const moved = layout.value.dock.find((item) => item.id === id)
-    if (!moved) return
-
-    pages[targetPage] = [...pages[targetPage]!, moved]
-    commit({ pages, dock: dockResult }, 'from-dock', [id])
-  }
-
   /**
    * Reorders within or across containers.
    *
-   * Faithful port of the original algorithm, including the Dock capacity fallback: dropping a page
-   * item into a full Dock puts it back where it came from instead of silently deleting it.
+   * Faithful port of the original algorithm; the Dock branch of `reorderLayout` is now unreachable
+   * because `absorbDockIntoPages` empties the dock on load, but the engine keeps it for the
+   * persisted shape.
    */
   function reorder(sourceId: string, targetId: string): void {
     const next = reorderLayout(layout.value, sourceId, targetId)
@@ -498,15 +462,15 @@ export const useDesktopStore = defineStore('desktop', () => {
     selectedId.value = id
   }
 
-  /** Replaces the whole layout, e.g. after importing a legacy file. */
+  /** Replaces the whole layout, e.g. after importing a legacy file or pulling the cloud copy. */
   function replaceLayout(next: DesktopLayout, reason: MutationReason = 'reset'): void {
     saveSnapshot()
     currentPage.value = 0
     commit(
-      {
+      absorbDockIntoPages({
         pages: next.pages.length > 0 ? next.pages : [[]],
         dock: next.dock,
-      },
+      }),
       reason,
       [],
     )
@@ -524,9 +488,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     // derived
     visiblePages,
     totalPages,
-    dock,
     canRollback,
-    isDockFull,
     flatItems,
     // lifecycle
     readStorage,
@@ -546,8 +508,6 @@ export const useDesktopStore = defineStore('desktop', () => {
     removeItem,
     updateItem,
     updateWidgetConfig,
-    moveToDock,
-    moveFromDock,
     reorder,
     moveToFolder,
     moveToPage,

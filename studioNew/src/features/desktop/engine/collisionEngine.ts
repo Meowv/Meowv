@@ -24,7 +24,6 @@ export const COLLISION_DISTANCE_COEFFICIENT = 1.5
 
 export const PAGE_DROP_PREFIX = '__page-drop-'
 export const FOLDER_DROP_OUT_ID = '__folder-drop-out'
-export const DOCK_DROP_ID = '__dock-drop'
 
 /**
  * Screen-space rectangle.
@@ -60,7 +59,7 @@ interface ResolveContext {
 
 /** True for the non-icon drop zones that must always stay reachable. */
 export function isSpecialZone(id: string): boolean {
-  return id.startsWith(PAGE_DROP_PREFIX) || id === FOLDER_DROP_OUT_ID || id === DOCK_DROP_ID
+  return id.startsWith(PAGE_DROP_PREFIX) || id === FOLDER_DROP_OUT_ID
 }
 
 /** Area-overlap ratio of the smaller rect. Used for folder-merge detection. */

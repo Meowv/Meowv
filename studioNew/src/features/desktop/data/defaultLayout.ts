@@ -9,6 +9,9 @@ import bg2Webp from '../styles/wallpapers/bg2.webp'
  * widget** (PRD §3.1). That is the only difference: the ChatGPT / DeepSeek / Claude / Gemini
  * entries are ordinary website shortcuts and stay.
  *
+ * There is no Dock bar any more, so the system app that used to live in `defaultDock` is a page
+ * item here and `dock` stays empty: everything a new user sees is on the page.
+ *
  * Item ids are kept byte-identical to the original so an imported layout and a default layout use
  * the same keys, and so `docs/baseline/fixtures/default-layout-v1.json` remains a valid expected
  * value (22 items after migration).
@@ -72,13 +75,16 @@ const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
   link('default-twitter', 'X', 'https://x.com'),
   link('default-reddit', 'Reddit', 'https://www.reddit.com'),
   link('default-wikipedia', 'Wikipedia', 'https://www.wikipedia.org'),
+
+  // The one system app that used to sit in the Dock.
+  ...SYSTEM_APPS,
 ]
 
 /** Fresh copy of the default layout. Deep-cloned so callers cannot mutate the constant. */
 export function createDefaultLayout(): DesktopLayout {
   return {
     pages: [structuredClone(DEFAULT_DESKTOP_ITEMS) as DesktopItem[]],
-    dock: structuredClone(SYSTEM_APPS) as DesktopItem[],
+    dock: [],
   }
 }
 

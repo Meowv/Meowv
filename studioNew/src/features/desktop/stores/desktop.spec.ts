@@ -77,16 +77,18 @@ it('omits retired widgets from restored layouts and backup imports', () => {
   expect(imported.layout).toEqual(expected)
 })
 
-it('leaves layout and sync state untouched when a drop cannot fit the Dock', () => {
+it('folds a persisted Dock into the first page and empties the dock', () => {
   const desktop = useDesktopStore()
-  const dock = Array.from({ length: DESKTOP_LIMITS.maxDockItems }, (_, index) => link(`dock-${index}`))
-  desktop.restoreStorage(null, { version: 2, layout: { pages: [[link('source')]], dock }, pendingSync: false })
-  const layout = desktop.layout
+  desktop.restoreStorage(null, {
+    version: 2,
+    layout: { pages: [[link('first')]], dock: [link('docked-a'), link('docked-b')] },
+    pendingSync: false,
+  })
 
-  desktop.reorder('source', 'dock-0')
-  expect(desktop.moveToDock('source')).toBe(false)
-  expect(desktop.layout).toBe(layout)
-  expect(desktop.pendingSync).toBe(false)
+  // Nothing may be stranded in a dock that is no longer rendered.
+  expect(desktop.layout.dock).toEqual([])
+  expect(desktop.layout.pages).toEqual([[link('first'), link('docked-a'), link('docked-b')]])
+  expect(desktop.flatItems.map((item) => item.id)).toEqual(['first', 'docked-a', 'docked-b'])
 })
 
 it('rejects invalid page targets and clamps the current page when the layout shrinks', () => {
