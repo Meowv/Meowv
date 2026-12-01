@@ -4,7 +4,7 @@ import type { DesktopItem, WidgetConfig, WidgetSize, WidgetType } from '@/types/
 import { DESKTOP_LIMITS } from '@/types/desktop'
 import { dateTimeInputIso, dateTimeInputValue } from '../utils/dateTime'
 import TimeZonePicker from './TimeZonePicker.vue'
-import { createDefaultConfig, getWidgetDefinition, type ConfigField } from '../registry/widgetRegistry'
+import { createDefaultConfig, getWidgetDefinition, widgetSizeLabel, type ConfigField } from '../registry/widgetRegistry'
 
 /**
  * Widget configuration editor.
@@ -86,7 +86,7 @@ function save(): void {
             ]"
             @click="selectedSize = size"
           >
-            <span>{{ t('widget.size.' + size) }}</span>
+            <span>{{ widgetSizeLabel(size, t) }}</span>
             <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
           </button>
         </div>

@@ -1,4 +1,10 @@
-import type { StickyNoteColor, WidgetSize, WidgetType } from '@/types/desktop'
+import { WIDGET_SIZE_MAP, type StickyNoteColor, type WidgetSize, type WidgetType } from '@/types/desktop'
+
+/** Reference `sizeLabel`: "宽 (2×4)" / "Wide (2×4)" — rows first, then columns. */
+export function widgetSizeLabel(size: WidgetSize, t: (key: string) => string): string {
+  const { cols, rows } = WIDGET_SIZE_MAP[size]
+  return `${t('widget.size.' + size)} (${rows}×${cols})`
+}
 
 /**
  * Widget registry.
