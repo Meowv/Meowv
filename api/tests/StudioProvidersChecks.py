@@ -68,7 +68,6 @@ def check(base):
         ("github", {"language": "python", "since": "weekly"}),
         ("weibo", None),
         ("bilibili", None),
-        ("bbc", None),
     ]:
         path = "/trending/" + feed
         result = get(path, query=query)

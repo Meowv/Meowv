@@ -103,17 +103,3 @@ it('renders a video cover, creator, plays and duration and opens the video', asy
   expect(view.text()).toContain('2:05')
   expect(view.get('[title="Popular video"]').attributes('href')).toBe('https://www.bilibili.com/video/BV1xx411c7mD')
 })
-
-it('preserves BBC feed branding and the article link', async () => {
-  vi.spyOn(studioApi.trending, 'list').mockResolvedValue({
-    items: [{ title: 'Official headline', description: 'Story summary', url: 'https://www.bbc.co.uk/news/articles/example' }],
-    updatedAt: Date.now(),
-    feedImageUrl: 'https://news.bbcimg.co.uk/nol/shared/img/bbc_news_120x60.gif',
-  })
-  const view = open('bbcNews')
-  await flushPromises()
-  expect(view.text()).toContain('BBC News')
-  expect(view.find('svg rect[fill="#BB1919"]').exists()).toBe(true)
-  expect(view.text()).toContain('Story summary')
-  expect(view.get('[title="Official headline"]').attributes('href')).toBe('https://www.bbc.co.uk/news/articles/example')
-})

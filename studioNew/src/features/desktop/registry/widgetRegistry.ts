@@ -9,12 +9,12 @@ export function widgetSizeLabel(size: WidgetSize, t: (key: string) => string): s
 /**
  * Widget registry.
  *
- * One entry per retained widget type — currently 11, no `aiAgent`. Everything the picker, the
+ * One entry per retained widget type — currently 9, no `aiAgent`, `itTools` or `bbcNews`. Everything the picker, the
  * renderer and the config panel need lives here, so adding a widget never means editing three
  * switch statements.
  *
  * Sizes are the **real** supported sizes from `AddWidgetModal.tsx:33-170` (see
- * `docs/baseline/behavior.md` §2). `itTools` and `calculator` are `small` only — offering a size the
+ * `docs/baseline/behavior.md` §2). `calculator` is `small` only — offering a size the
  * original never allowed would change the layout language.
  */
 
@@ -140,18 +140,6 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     source: 'remote',
   },
   {
-    type: 'itTools',
-    icon: '🛠️',
-    category: 'productivity',
-    labelKey: 'widget.itTools',
-    defaultSize: 'small',
-    // The original only offers `small`; the real UI is the embedded tools window.
-    sizes: ['small'],
-    configFields: [],
-    hasDetail: true,
-    source: 'local',
-  },
-  {
     type: 'stickyNote',
     icon: '📝',
     category: 'productivity',
@@ -233,17 +221,6 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
     icon: '🔥',
     category: 'news',
     labelKey: 'widget.weiboHot',
-    defaultSize: 'medium',
-    sizes: ['medium', 'large', 'tall', 'xlarge'],
-    configFields: [],
-    hasDetail: true,
-    source: 'remote',
-  },
-  {
-    type: 'bbcNews',
-    icon: '📰',
-    category: 'news',
-    labelKey: 'widget.bbcNews',
     defaultSize: 'medium',
     sizes: ['medium', 'large', 'tall', 'xlarge'],
     configFields: [],

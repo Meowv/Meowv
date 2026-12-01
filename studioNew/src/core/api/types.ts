@@ -169,7 +169,6 @@ export type TrendingKind =
   | 'githubTrending'
   | 'bilibiliHot'
   | 'weiboHot'
-  | 'bbcNews'
 
 export interface TrendingItem {
   title: string
@@ -193,7 +192,6 @@ export interface TrendingPayload {
   updatedAt: number
   stale?: boolean
   period?: 'daily' | 'weekly' | 'monthly'
-  feedImageUrl?: string
 }
 
 export interface WeatherPayload {

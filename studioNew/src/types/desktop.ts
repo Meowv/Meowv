@@ -19,13 +19,11 @@ export type WidgetType =
   | 'weather'
   | 'countdown'
   | 'clock'
-  | 'itTools'
   | 'stickyNote'
   | 'calculator'
   | 'githubTrending'
   | 'bilibiliHot'
   | 'weiboHot'
-  | 'bbcNews'
 
 /** Widget size presets. Grid spans are defined in `WIDGET_SIZE_MAP`. */
 export type WidgetSize = 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
@@ -71,10 +69,6 @@ export interface ClockWidgetConfig {
   timezone?: string
 }
 
-interface ItToolsWidgetConfig {
-  widgetType: 'itTools'
-}
-
 export type StickyNoteColor = 'yellow' | 'pink' | 'green' | 'blue' | 'purple' | 'orange'
 
 export interface StickyNoteWidgetConfig {
@@ -102,22 +96,16 @@ interface WeiboHotWidgetConfig {
   widgetType: 'weiboHot'
 }
 
-interface BbcNewsWidgetConfig {
-  widgetType: 'bbcNews'
-}
-
 export type WidgetConfig =
   | CalendarWidgetConfig
   | WeatherWidgetConfig
   | CountdownWidgetConfig
   | ClockWidgetConfig
-  | ItToolsWidgetConfig
   | StickyNoteWidgetConfig
   | CalculatorWidgetConfig
   | GithubTrendingWidgetConfig
   | BilibiliHotWidgetConfig
   | WeiboHotWidgetConfig
-  | BbcNewsWidgetConfig
 
 /** Runtime list of accepted discriminators, used by validators and the migration. */
 export const WIDGET_TYPES: readonly WidgetType[] = [
@@ -125,18 +113,17 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'weather',
   'countdown',
   'clock',
-  'itTools',
   'stickyNote',
   'calculator',
   'githubTrending',
   'bilibiliHot',
   'weiboHot',
-  'bbcNews',
 ]
 
 /** Discriminators retained only for reading older saved layouts and backups. */
 export function isRetiredWidgetType(value: unknown): boolean {
-  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot' || value === 'systemMonitor'
+  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot' || value === 'systemMonitor' ||
+    value === 'itTools' || value === 'bbcNews'
 }
 
 export function isRetiredAppId(value: unknown): boolean {

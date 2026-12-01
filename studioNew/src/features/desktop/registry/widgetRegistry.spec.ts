@@ -12,7 +12,7 @@ import { WIDGET_SIZES, type WidgetType } from '@/types/desktop'
 /**
  * Registry tests.
  *
- * The acceptance criterion for Phase 3 is "the registry contains exactly 12 types". That is asserted
+ * The acceptance criterion is "the registry contains exactly 9 types". That is asserted
  * literally, together with the per-type size lists transcribed from `AddWidgetModal.tsx`, because a
  * quietly-added type or a size the original never offered would both change the layout language.
  */
@@ -23,18 +23,16 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   clock: ['small', 'medium'],
   countdown: ['small', 'medium'],
   weather: ['small', 'medium'],
-  itTools: ['small'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
   githubTrending: ['medium', 'large', 'tall', 'xlarge'],
   bilibiliHot: ['medium', 'large', 'tall', 'xlarge'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
-  bbcNews: ['medium', 'large', 'tall', 'xlarge'],
 }
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 11 retained types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(11)
+  it('contains exactly the 9 retained types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(9)
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(Object.keys(EXPECTED_SIZES).sort())
   })
 
@@ -76,16 +74,16 @@ describe('WIDGET_REGISTRY', () => {
 
   it('places every type in exactly one category listing', () => {
     const all = WIDGET_CATEGORIES.flatMap((category) => widgetsByCategory(category.id))
-    expect(all).toHaveLength(11)
-    expect(new Set(all.map((definition) => definition.type)).size).toBe(11)
+    expect(all).toHaveLength(9)
+    expect(new Set(all.map((definition) => definition.type)).size).toBe(9)
   })
 
   it('marks the four categories from the original picker', () => {
     expect(WIDGET_CATEGORIES.map((category) => category.id)).toEqual(['datetime', 'life', 'productivity', 'news'])
     expect(widgetsByCategory('datetime')).toHaveLength(3)
     expect(widgetsByCategory('life')).toHaveLength(1)
-    expect(widgetsByCategory('productivity')).toHaveLength(3)
-    expect(widgetsByCategory('news')).toHaveLength(4)
+    expect(widgetsByCategory('productivity')).toHaveLength(2)
+    expect(widgetsByCategory('news')).toHaveLength(3)
   })
 
   it('gives each remote widget a data source and each local one none', () => {
@@ -102,9 +100,9 @@ describe('WIDGET_REGISTRY', () => {
   })
 
   it('answers size support consistently with the size list', () => {
-    expect(supportsSize('itTools', 'small')).toBe(true)
-    // The original never offered a larger IT tools tile.
-    expect(supportsSize('itTools', 'medium')).toBe(false)
+    expect(supportsSize('calculator', 'small')).toBe(true)
+    // The original never offered a larger calculator tile.
+    expect(supportsSize('calculator', 'medium')).toBe(false)
     expect(supportsSize('githubTrending', 'tall')).toBe(true)
     expect(supportsSize('githubTrending', 'small')).toBe(false)
   })

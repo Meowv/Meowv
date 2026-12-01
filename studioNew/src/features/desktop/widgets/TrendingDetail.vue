@@ -21,7 +21,6 @@ const KIND: Record<string, { kind: TrendingKind; title: string; accent: string }
   githubTrending: { kind: 'githubTrending', title: 'GitHub Trending', accent: '#72d565' },
   bilibiliHot: { kind: 'bilibiliHot', title: 'Bilibili Hot', accent: '#00A1D6' },
   weiboHot: { kind: 'weiboHot', title: 'Weibo Hot', accent: '#E6162D' },
-  bbcNews: { kind: 'bbcNews', title: 'BBC News', accent: '#BB1919' },
 }
 
 const meta = computed(() => KIND[props.item.widgetType ?? ''] ?? KIND.githubTrending!)

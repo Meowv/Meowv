@@ -8,8 +8,8 @@ import WidgetRenderer from './WidgetRenderer.vue'
 /**
  * Widget gallery.
  *
- * Four categories, exactly the 11 retained widgets, and only the sizes each type really supports
- * (`itTools` and `calculator` are `small` only). The picker is generated from the registry, so a new
+ * Four categories, exactly the 9 retained widgets, and only the sizes each type really supports
+ * (`calculator` is `small` only). The picker is generated from the registry, so a new
  * widget appears here without touching this file.
  */
 

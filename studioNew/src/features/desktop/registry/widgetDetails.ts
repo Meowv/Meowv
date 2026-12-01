@@ -31,7 +31,7 @@ export const widgetDetails: Partial<Record<WidgetType, WidgetDetail>> = {
     width: 520,
     height: Math.max(420, Math.round(viewportHeight * 0.7)),
   },
-  ...Object.fromEntries(['githubTrending', 'bilibiliHot', 'weiboHot', 'bbcNews'].map((type) => [type, {
+  ...Object.fromEntries(['githubTrending', 'bilibiliHot', 'weiboHot'].map((type) => [type, {
     titleKey: `widget.${type}`,
     component: defineAsyncComponent(() => import('../widgets/TrendingDetail.vue')),
     width: viewportWidth >= 768 ? 560 : 500,

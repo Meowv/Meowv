@@ -7,7 +7,6 @@ import CalendarWidget from '../widgets/CalendarWidget.vue'
 import CountdownWidget from '../widgets/CountdownWidget.vue'
 import CalculatorWidget from '../widgets/CalculatorWidget.vue'
 import StickyNoteWidget from '../widgets/StickyNoteWidget.vue'
-import ItToolsWidget from '../widgets/ItToolsWidget.vue'
 import WeatherWidget from '../widgets/WeatherWidget.vue'
 import TrendingWidget from '../widgets/TrendingWidget.vue'
 
@@ -29,7 +28,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (event: 'open-it-tools'): void
   (event: 'open-detail', item: DesktopItem): void
   (event: 'open-url', url: string): void
 }>()
@@ -42,20 +40,18 @@ const TRENDING_LABEL_KEY: Record<string, string> = {
   githubTrending: 'widget.githubTrending',
   bilibiliHot: 'widget.bilibiliHot',
   weiboHot: 'widget.weiboHot',
-  bbcNews: 'widget.bbcNews',
 }
 
 const TRENDING_ICON: Record<string, string> = {
   githubTrending: '🐙',
   bilibiliHot: '📺',
   weiboHot: '🔥',
-  bbcNews: '📰',
 }
 
 const isTrending = computed(
   () =>
     props.item.widgetType !== undefined &&
-    ['githubTrending', 'bilibiliHot', 'weiboHot', 'bbcNews'].includes(props.item.widgetType),
+    ['githubTrending', 'bilibiliHot', 'weiboHot'].includes(props.item.widgetType),
 )
 
 function asType(value: WidgetType | undefined): WidgetType {
@@ -86,11 +82,6 @@ function asType(value: WidgetType | undefined): WidgetType {
         <StickyNoteWidget :size="size" :config="config as never" :t="t" />
       </button>
     </template>
-
-    <template v-else-if="item.widgetType === 'itTools'">
-      <ItToolsWidget :t="t" @open="emit('open-it-tools')" />
-    </template>
-
 
     <template v-else-if="item.widgetType === 'weather'">
       <WeatherWidget :size="size" :config="config as never" :language="language" :t="t" />

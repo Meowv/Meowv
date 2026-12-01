@@ -283,11 +283,9 @@ function normalizeWidgetConfig(
     }
 
     case 'calendar':
-    case 'itTools':
     case 'calculator':
     case 'bilibiliHot':
     case 'weiboHot':
-    case 'bbcNews':
       return { widgetType }
   }
 }
