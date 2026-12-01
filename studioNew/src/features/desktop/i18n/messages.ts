@@ -43,12 +43,6 @@ const zh: MessageMap = {
   // --- storage ---
 
   // --- desktop shell ---
-  'desktop.searchPlaceholder': '搜索或输入网址…',
-  'desktop.searchMode.web': 'Google 搜索',
-  'desktop.searchMode.bing': 'Bing 搜索',
-  'desktop.searchMode.desktop': '桌面项目',
-  'desktop.searchEmpty': '输入关键词后回车搜索',
-  'desktop.searchNoResults': '没有匹配的桌面项目',
   'desktop.addLink': '添加链接',
   'desktop.addFolder': '添加文件夹',
   'desktop.addWidget': '添加小组件',
@@ -456,12 +450,6 @@ const en: MessageMap = {
   'import.failed': 'Import failed',
 
 
-  'desktop.searchPlaceholder': 'Search or enter a URL…',
-  'desktop.searchMode.web': 'Google Search',
-  'desktop.searchMode.bing': 'Bing Search',
-  'desktop.searchMode.desktop': 'Desktop',
-  'desktop.searchEmpty': 'Type a query and press Enter',
-  'desktop.searchNoResults': 'No matching desktop items',
   'desktop.addLink': 'Add link',
   'desktop.addFolder': 'Add folder',
   'desktop.addWidget': 'Add widget',

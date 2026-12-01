@@ -14,7 +14,6 @@ import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import DesktopIcon from './desktop/DesktopIcon.vue'
 import DesktopWidgetTile from './desktop/DesktopWidgetTile.vue'
-import DesktopSearch from './desktop/DesktopSearch.vue'
 import DesktopContextMenu from './desktop/DesktopContextMenu.vue'
 import type { MenuEntry } from './desktop/menuTypes'
 import DesktopItemDialog from './desktop/DesktopItemDialog.vue'
@@ -821,12 +820,9 @@ watch(openedFolder, (folder) => {
       </button>
     </div>
 
-    <!-- Search -->
-    <DesktopSearch :items="store.flatItems" :t="t" @activate="activate" @open-url="openExternal" />
-
     <!-- Pages -->
     <div
-      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-36 md:pb-16 md:pt-56"
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-20 md:pb-16 md:pt-24"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
@@ -837,11 +833,11 @@ watch(openedFolder, (folder) => {
         <section
           v-for="(page, pageIndex) in displayedPages"
           :key="pageIndex"
-          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 pt-1 no-scrollbar"
+          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 no-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
         >
-          <div class="flex w-full flex-col items-center">
+          <div class="flex w-full flex-col items-center pt-2">
             <div v-if="page.length > 0" class="grid w-full" :style="gridStyle">
               <template v-for="item in page" :key="item.id">
                 <DesktopWidgetTile
@@ -881,7 +877,7 @@ watch(openedFolder, (folder) => {
               </template>
             </div>
 
-            <p v-else class="mt-24 flex flex-col items-center gap-2 text-center">
+            <p v-else class="flex flex-col items-center gap-2 text-center">
               <span class="text-[13px] text-white/35">{{ t('desktop.emptyPage') }}</span>
               <span class="text-[11px] text-white/20">{{ t('desktop.emptyPageHint') }}</span>
             </p>
@@ -1029,7 +1025,7 @@ watch(openedFolder, (folder) => {
     <!-- Keyboard drag hint -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="pointer-events-none fixed left-1/2 top-[132px] z-[600] -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl"
+      class="pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}
