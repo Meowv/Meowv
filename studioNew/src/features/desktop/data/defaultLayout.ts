@@ -53,7 +53,7 @@ const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
   widget('widget-stickyNote-default', 'StickyNote', 'stickyNote', 'medium', {
     widgetType: 'stickyNote',
     content: '',
-    color: 'blue',
+    color: 'yellow',
   }),
   widget('widget-weibo-hot-default', 'Weibo Hot', 'weiboHot', 'medium'),
   widget('widget-github-trending-default', 'GitHub Trending', 'githubTrending', 'tall'),

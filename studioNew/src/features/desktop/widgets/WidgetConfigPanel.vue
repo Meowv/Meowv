@@ -160,21 +160,21 @@ function save(): void {
       </select>
 
       <!-- colour -->
-      <div v-else-if="field.kind === 'color'" class="mb-3 flex gap-2">
+      <div v-else-if="field.kind === 'color'" class="mb-3 flex gap-3">
         <button
           v-for="color in field.options"
           :key="color"
           type="button"
-          class="h-7 w-7 rounded-full border-2 transition-transform hover:scale-110"
-          :class="draft[field.key] === color ? 'border-white' : 'border-white/20'"
+          class="h-8 w-8 rounded-full transition-transform hover:scale-110"
+          :class="draft[field.key] === color ? 'ring-2 ring-white ring-offset-2 ring-offset-black/40' : ''"
           :style="{
             backgroundColor:
-              color === 'yellow' ? '#e6c85a'
-              : color === 'pink' ? '#d678a0'
-              : color === 'green' ? '#5abe8c'
-              : color === 'blue' ? '#5a96dc'
-              : color === 'purple' ? '#9678dc'
-              : '#e69650',
+              color === 'yellow' ? '#F9E547'
+              : color === 'pink' ? '#F48FB1'
+              : color === 'green' ? '#81C784'
+              : color === 'blue' ? '#64B5F6'
+              : color === 'purple' ? '#BA68C8'
+              : '#FFB74D',
           }"
           :aria-label="color"
           @click="update(field.key, color)"

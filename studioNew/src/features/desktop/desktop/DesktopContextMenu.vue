@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
     tabindex="-1"
   >
     <template v-for="entry in entries" :key="entry.id">
-      <p v-if="entry.groupLabel" class="px-4 pb-1 pt-2 text-[11px] uppercase tracking-wide text-white/35">
+      <p v-if="entry.groupLabel" class="px-4 pb-1 pt-1.5 text-[11px] uppercase tracking-wide text-white/35">
         {{ entry.groupLabel }}
       </p>
       <div v-if="entry.divider" class="mx-2.5 my-1 h-[1px] bg-white/[0.08]" />

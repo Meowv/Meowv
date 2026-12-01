@@ -120,20 +120,13 @@ onMounted(() => {
 
       <p v-if="dirty" class="mt-4 text-[11px] text-amber-200/80">{{ t('desktop.unsavedHint') }}</p>
 
-      <div class="mt-6 flex gap-3">
+      <div class="mt-6">
         <button
           type="button"
-          class="studio-primary-button flex-1"
+          class="studio-primary-button w-full"
           @click="submit"
         >
           {{ mode === 'edit' ? t('desktop.save') : t('desktop.add') }}
-        </button>
-        <button
-          type="button"
-          class="studio-secondary-button min-w-24"
-          @click="emit('cancel')"
-        >
-          {{ t('common.cancel') }}
         </button>
       </div>
     </div>

@@ -6,12 +6,60 @@ defineOptions({ inheritAttrs: false })
 
 const props = defineProps<{ t: (key: string) => string }>()
 
-const BASIC_KEYS = ['C', '±', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '=']
-const SCIENCE_KEYS = [
-  ['sin', 'sin('], ['cos', 'cos('], ['tan', 'tan('], ['log', 'log10('],
-  ['ln', 'ln('], ['√', 'sqrt('], ['π', 'pi'], ['e', 'e'],
-  ['x²', '^2'], ['xʸ', '^'], ['(', '('], [')', ')'],
-] as const
+type KeyType = 'number' | 'operator' | 'function' | 'action' | 'equal'
+
+interface CalcKey {
+  label: string
+  value: string
+  type: KeyType
+  span?: number
+}
+
+const BASIC_KEYS: CalcKey[] = [
+  { label: 'C', value: 'clear', type: 'action' },
+  { label: '±', value: 'negate', type: 'action' },
+  { label: '%', value: '%', type: 'operator' },
+  { label: '÷', value: '/', type: 'operator' },
+  { label: '7', value: '7', type: 'number' },
+  { label: '8', value: '8', type: 'number' },
+  { label: '9', value: '9', type: 'number' },
+  { label: '×', value: '*', type: 'operator' },
+  { label: '4', value: '4', type: 'number' },
+  { label: '5', value: '5', type: 'number' },
+  { label: '6', value: '6', type: 'number' },
+  { label: '−', value: '-', type: 'operator' },
+  { label: '1', value: '1', type: 'number' },
+  { label: '2', value: '2', type: 'number' },
+  { label: '3', value: '3', type: 'number' },
+  { label: '+', value: '+', type: 'operator' },
+  { label: '0', value: '0', type: 'number', span: 2 },
+  { label: '.', value: '.', type: 'number' },
+  { label: '=', value: '=', type: 'equal' },
+]
+
+const SCIENCE_KEYS: CalcKey[] = [
+  { label: 'sin', value: 'sin(', type: 'function' },
+  { label: 'cos', value: 'cos(', type: 'function' },
+  { label: 'tan', value: 'tan(', type: 'function' },
+  { label: 'log', value: 'log10(', type: 'function' },
+  { label: 'ln', value: 'ln(', type: 'function' },
+  { label: '√', value: 'sqrt(', type: 'function' },
+  { label: 'π', value: 'pi', type: 'number' },
+  { label: 'e', value: 'e', type: 'number' },
+  { label: 'x²', value: '^2', type: 'operator' },
+  { label: '(', value: '(', type: 'operator' },
+  { label: ')', value: ')', type: 'operator' },
+  { label: 'xʸ', value: '^', type: 'operator' },
+]
+
+/** Key tint by role, matching the reference `getButtonStyle`. */
+const KEY_CLASS: Record<KeyType, string> = {
+  action: 'bg-white/[0.12] text-white/80 hover:bg-white/[0.18] active:bg-white/[0.08]',
+  operator: 'bg-amber-500/25 text-amber-300 hover:bg-amber-500/35 active:bg-amber-500/15',
+  equal: 'bg-[#72d565]/30 text-[#72d565] hover:bg-[#72d565]/40 active:bg-[#72d565]/20 font-bold',
+  function: 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 active:bg-indigo-500/10',
+  number: 'bg-white/[0.06] text-white/90 hover:bg-white/[0.12] active:bg-white/[0.04]',
+}
 
 const panel = ref<HTMLElement | null>(null)
 const expression = ref('')
@@ -22,6 +70,8 @@ const preview = computed(() => {
   const result = evaluate(expression.value)
   return !finished.value && result.ok ? formatNumber(result.value) : ''
 })
+const pretty = computed(() => expression.value.replace(/\*/g, '×').replace(/\//g, '÷'))
+const display = computed(() => (error.value ? 'Error' : preview.value || pretty.value || '0'))
 
 onMounted(() => {
   const node = panel.value
@@ -48,13 +98,13 @@ function equals(): void {
   else if (result.error !== 'empty') error.value = props.t('widget.calculator.error.' + result.error)
 }
 
-function basicKey(key: string): void {
-  if (key === '=') equals()
-  else if (key === 'C') update('')
-  else if (key === '±') {
+function basicKey(key: CalcKey): void {
+  if (key.value === '=') equals()
+  else if (key.value === 'clear') update('')
+  else if (key.value === 'negate') {
     if (expression.value) update(`-(${expression.value})`)
   } else {
-    append(({ '÷': '/', '×': '*', '−': '-' } as Record<string, string>)[key] ?? key)
+    append(key.value)
   }
 }
 
@@ -71,28 +121,63 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div ref="panel" tabindex="0" class="h-full overflow-y-auto p-4 text-white focus:outline-none" data-calculator-panel @keydown="onKeydown">
-    <output class="mb-3 block min-h-16 break-all rounded-xl bg-black/25 p-3 text-right text-xl tabular-nums" aria-live="polite">
-      {{ expression || '0' }}
-      <span v-if="preview" class="block text-sm text-white/60">= {{ preview }}</span>
-      <span v-if="error" class="block text-sm text-red-300">{{ error }}</span>
-    </output>
-    <div class="mb-2 flex gap-2">
-      <button type="button" :aria-pressed="science" class="rounded-lg bg-white/10 px-3 py-2 text-xs" @click="science = !science">{{ t('widget.calculator.scientific') }}</button>
-      <button type="button" class="ml-auto rounded-lg bg-white/10 px-3 py-2" :aria-label="t('widget.calculator.backspace')" @click="update(expression.slice(0, -1))">⌫</button>
+  <div
+    ref="panel"
+    tabindex="0"
+    class="desktop-scrollbar flex h-full flex-col gap-3 overflow-y-auto p-4 text-white focus:outline-none"
+    data-calculator-panel
+    @keydown="onKeydown"
+  >
+    <!-- Display: expression line over the large readout -->
+    <div class="rounded-xl border border-white/[0.06] bg-black/40 px-4 py-3" aria-live="polite">
+      <div class="mb-1 min-h-4 truncate text-right text-[11px] leading-tight text-white/30">
+        {{ pretty || '\u00a0' }}
+      </div>
+      <div class="truncate text-right text-[28px] font-light leading-none tabular-nums text-white">
+        {{ display }}
+      </div>
+      <div v-if="error" class="mt-1 text-right text-[11px] leading-tight text-red-300">{{ error }}</div>
     </div>
-    <div v-if="science" class="mb-2 grid grid-cols-4 gap-2">
-      <button v-for="[label, token] in SCIENCE_KEYS" :key="label" type="button" class="rounded-lg bg-indigo-500/20 py-2 text-xs" @click="append(token)">{{ label }}</button>
+
+    <!-- Scientific toggle + backspace -->
+    <div class="flex items-center justify-between">
+      <button
+        type="button"
+        :aria-pressed="science"
+        class="rounded-full px-3 py-1 text-[11px] transition-colors"
+        :class="science ? 'bg-indigo-500/25 text-indigo-300' : 'bg-white/[0.06] text-white/40 hover:text-white/60'"
+        @click="science = !science"
+      >{{ t('widget.calculator.scientific') }}</button>
+      <button
+        type="button"
+        class="rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-white/40 transition-colors hover:text-white/60"
+        :aria-label="t('widget.calculator.backspace')"
+        @click="update(expression.slice(0, -1))"
+      >⌫</button>
     </div>
-    <div class="grid grid-cols-4 gap-2">
+
+    <!-- Scientific row -->
+    <div v-if="science" class="grid grid-cols-6 gap-1.5">
+      <button
+        v-for="key in SCIENCE_KEYS"
+        :key="key.label"
+        type="button"
+        class="flex items-center justify-center rounded-lg py-2 text-[11px] font-medium transition-colors"
+        :class="KEY_CLASS[key.type]"
+        @click="append(key.value)"
+      >{{ key.label }}</button>
+    </div>
+
+    <!-- Main pad -->
+    <div class="grid grid-cols-4 gap-1.5">
       <button
         v-for="key in BASIC_KEYS"
-        :key="key"
+        :key="key.label"
         type="button"
-        class="rounded-lg bg-white/10 py-2 text-sm"
-        :class="{ 'col-span-2': key === '0', 'bg-[#72d565]/30': key === '=' }"
+        class="flex items-center justify-center rounded-xl py-3 text-[16px] font-medium transition-colors"
+        :class="[KEY_CLASS[key.type], key.span === 2 ? 'col-span-2' : '']"
         @click="basicKey(key)"
-      >{{ key }}</button>
+      >{{ key.label }}</button>
     </div>
   </div>
 </template>

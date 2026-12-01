@@ -119,7 +119,7 @@ describe('createDefaultConfig', () => {
   })
 
   it('gives a sticky note an empty body and a colour', () => {
-    expect(createDefaultConfig('stickyNote')).toMatchObject({ widgetType: 'stickyNote', content: '', color: 'blue' })
+    expect(createDefaultConfig('stickyNote')).toMatchObject({ widgetType: 'stickyNote', content: '', color: 'yellow' })
   })
 
   it('gives a countdown a target roughly 30 days out', () => {

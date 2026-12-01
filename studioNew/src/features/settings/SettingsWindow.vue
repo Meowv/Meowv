@@ -396,11 +396,11 @@ function resetDesktop(): void {
       </button>
     </nav>
 
-    <div class="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 window-content sm:p-6 md:p-8">
+    <div class="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto p-5 sm:p-6 md:p-8">
       <!-- Wallpaper -->
       <section v-if="tab === 'wallpaper'" class="space-y-4">
         <div>
-          <h3 class="studio-section-label">{{ t('settings.wallpaper.current') }}</h3>
+          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
           <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-cover bg-center shadow-lg transition-colors hover:border-white/30" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
           <p v-if="wallpaperUnavailable" role="alert" class="mt-1 text-[11px] text-red-400">
             {{ t(cloudWallpaper ? 'settings.wallpaper.cloud.unavailable' : 'settings.wallpaper.localUnavailable') }}
@@ -440,7 +440,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="studio-section-label">{{ t('settings.wallpaper.builtin') }}</h3>
+          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.builtin') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="url in DEFAULTS.builtinWallpapers"
@@ -457,7 +457,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="studio-section-label">{{ t('settings.wallpaper.local') }}</h3>
+          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.local') }}</h3>
           <input
             type="file"
             accept="image/*"
@@ -472,7 +472,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="studio-section-label">{{ t('settings.wallpaper.url') }}</h3>
+          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.url') }}</h3>
           <div class="flex gap-2">
             <input
               v-model="customUrl"
@@ -500,7 +500,7 @@ function resetDesktop(): void {
       <!-- General -->
       <section v-else-if="tab === 'general'" class="space-y-5">
         <div>
-          <h3 class="studio-section-label">{{ t('common.language') }}</h3>
+          <h3 class="mb-2 text-xl font-bold text-white">{{ t('common.language') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="locale in ['zh', 'en'] as const"
@@ -516,7 +516,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="studio-section-label">{{ t('settings.general.lockIdle') }}</h3>
+          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.general.lockIdle') }}</h3>
           <select
             class="studio-input max-w-[280px]"
             :value="settings.lockIdleTimeout"
@@ -529,7 +529,7 @@ function resetDesktop(): void {
         </div>
 
         <div>
-          <h3 class="studio-section-label">{{ t('settings.general.linkOpenMode') }}</h3>
+          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.general.linkOpenMode') }}</h3>
           <div class="flex gap-2">
             <button
               v-for="mode in ['new-tab', 'same-tab'] as const"
@@ -545,7 +545,7 @@ function resetDesktop(): void {
         </div>
 
         <div class="border-t border-white/10 pt-4">
-          <h3 class="studio-section-label">{{ t('settings.backup.title') }}</h3>
+          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.backup.title') }}</h3>
           <div class="flex flex-wrap gap-2">
             <button type="button" class="studio-primary-button" @click="exportLayout()">
               {{ t('settings.backup.export') }}

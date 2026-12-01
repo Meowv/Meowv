@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ClockWidgetConfig } from '@/types/desktop'
-import { supportedTimeZone, timeZoneLabel } from '../utils/timezones'
+import { supportedTimeZone } from '../utils/timezones'
 
-/** Analog clock using the selected IANA time zone. */
+/**
+ * iOS/macOS style clock.
+ *
+ * Geometry, colours and type scale are transcribed from the reference `ClockWidget.tsx`: a 56px
+ * translucent dial plus a digital column for `small`, and a 155px white macOS dial for `medium`.
+ */
 
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
@@ -11,7 +16,6 @@ const props = defineProps<{
   language: string
 }>()
 
-const faceId = 'clock-face-' + useId()
 const now = ref(new Date())
 let timer: ReturnType<typeof setInterval> | null = null
 
@@ -25,108 +29,292 @@ onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer)
 })
 
-const timeZone = computed(() => supportedTimeZone(props.config?.timezone))
 const chinese = computed(() => props.language.startsWith('zh'))
-const clockFormatter = computed(() => new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-  timeZone: timeZone.value,
-}))
-const dateFormatter = computed(() => new Intl.DateTimeFormat(chinese.value ? 'zh-CN' : 'en-US', {
-  month: 'long',
-  day: 'numeric',
+const timeZone = computed(() => supportedTimeZone(props.config?.timezone))
+
+const formatter = computed(() => new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
   weekday: 'short',
-  timeZone: timeZone.value,
+  day: 'numeric',
+  hour12: false,
+  ...(timeZone.value ? { timeZone: timeZone.value } : {}),
 }))
 
 const parts = computed(() => {
-  const [hour = '0', minute = '0', second = '0'] = clockFormatter.value.format(now.value).split(':')
-  return { hour: Number(hour), minute: Number(minute), second: Number(second) }
+  const list = formatter.value.formatToParts(now.value)
+  const get = (type: Intl.DateTimeFormatPartTypes): string => list.find((part) => part.type === type)?.value ?? ''
+  return {
+    // `hour12: false` reports 24 at midnight; the dial and the digital line both want 0.
+    hours: Number(get('hour')) % 24,
+    minutes: Number(get('minute')),
+    seconds: Number(get('second')),
+    dayNum: Number(get('day')),
+    weekday: get('weekday'),
+  }
 })
 
-const digital = computed(() => {
-  const { hour, minute } = parts.value
-  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+const WEEKDAY_ZH: Record<string, string> = {
+  Sun: '周日', Mon: '周一', Tue: '周二', Wed: '周三', Thu: '周四', Fri: '周五', Sat: '周六',
+}
+
+const dayOfWeekShort = computed(() => chinese.value ? (WEEKDAY_ZH[parts.value.weekday] ?? parts.value.weekday) : parts.value.weekday)
+const digital = computed(() => `${String(parts.value.hours).padStart(2, '0')}:${String(parts.value.minutes).padStart(2, '0')}`)
+const period = computed(() => parts.value.hours < 12 ? (chinese.value ? '上午' : 'AM') : (chinese.value ? '下午' : 'PM'))
+const timezoneLabel = computed(() => {
+  const zone = timeZone.value
+  if (!zone) return ''
+  if (zone === 'UTC') return 'UTC'
+  return (zone.includes('/') ? zone.split('/').pop()! : zone).replaceAll('_', ' ')
 })
 
-const dateParts = computed(() => dateFormatter.value.formatToParts(now.value))
-const day = computed(() => dateParts.value.find(part => part.type === 'day')?.value ?? '')
-const weekday = computed(() => dateParts.value.find(part => part.type === 'weekday')?.value ?? '')
-const tzLabel = computed(() => timeZone.value ? timeZoneLabel(timeZone.value, chinese.value) : '')
+const secondDeg = computed(() => parts.value.seconds * 6)
+const minuteDeg = computed(() => parts.value.minutes * 6 + parts.value.seconds * 0.1)
+const hourDeg = computed(() => (parts.value.hours % 12) * 30 + parts.value.minutes * 0.5)
 
-/** Hand angles: 30° per hour, 6° per minute/second. */
-const hourAngle = computed(() => ((parts.value.hour % 12) + parts.value.minute / 60) * 30)
-const minuteAngle = computed(() => (parts.value.minute + parts.value.second / 60) * 6)
-const secondAngle = computed(() => parts.value.second * 6)
+/** Small dial: 56px, 12 ticks, no numerals. */
+const SMALL_DIAMETER = 56
+const smallR = SMALL_DIAMETER / 2
+const smallTicks = Array.from({ length: 12 }, (_, index) => index)
 
-const ticks = Array.from({ length: 60 }, (_, index) => index)
-const hours = Array.from({ length: 12 }, (_, index) => {
-  const value = index + 1
-  const angle = (value * 30 - 90) * Math.PI / 180
-  return { value, x: 50 + Math.cos(angle) * 35, y: 50 + Math.sin(angle) * 35 }
+/** Large dial: 155px, 60 ticks and 1-12 numerals on a white face. */
+const LARGE_DIAMETER = 155
+const largeR = LARGE_DIAMETER / 2
+const largeTicks = Array.from({ length: 60 }, (_, index) => ({ angle: index * 6, isHourMark: index % 5 === 0 }))
+const numbers = Array.from({ length: 12 }, (_, index) => {
+  const value = index === 0 ? 12 : index
+  const angle = (index * 30 - 90) * (Math.PI / 180)
+  const radius = largeR - 18
+  return { value, x: largeR + radius * Math.cos(angle), y: largeR + radius * Math.sin(angle) }
 })
 </script>
 
 <template>
-  <div
-    class="flex h-full w-full items-center justify-center gap-3 overflow-hidden p-2"
-    :class="size === 'small' ? '' : 'flex-col'"
-  >
-    <svg
-      :class="size === 'small' ? 'h-14 w-14 shrink-0' : 'aspect-square w-full max-w-[155px]'"
-      viewBox="0 0 100 100"
-      role="img"
-      :aria-label="digital"
+  <!-- small (1×2): translucent dial + digital column -->
+  <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center gap-3 overflow-hidden">
+    <div
+      class="relative shrink-0 rounded-full"
+      :style="{
+        width: `${SMALL_DIAMETER}px`,
+        height: `${SMALL_DIAMETER}px`,
+        background: 'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)',
+        border: '1.5px solid rgba(255,255,255,0.2)',
+      }"
     >
-      <defs>
-        <radialGradient :id="faceId" cx="40%" cy="35%">
-          <stop offset="0%" stop-color="#f8f8f8" />
-          <stop offset="100%" stop-color="#e8e8e8" />
-        </radialGradient>
-      </defs>
-      <circle cx="50" cy="50" r="49" :fill="size === 'small' ? 'rgba(255,255,255,0.08)' : 'url(#' + faceId + ')'" :stroke="size === 'small' ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)'" />
-      <g>
-        <line
-          v-for="tick in ticks"
-          :key="tick"
-          x1="50"
-          y1="3"
-          x2="50"
-          :y2="tick % 5 === 0 ? 8 : 5.5"
-          :stroke="size === 'small' ? 'rgba(255,255,255,0.6)' : tick % 5 === 0 ? '#555' : '#aaa'"
-          :stroke-width="tick % 5 === 0 ? 1.3 : 0.6"
-          :transform="'rotate(' + tick * 6 + ' 50 50)'"
-        />
-      </g>
-      <g v-if="size !== 'small'">
-        <text
-          v-for="hour in hours"
-          :key="hour.value"
-          :x="hour.x"
-          :y="hour.y"
-          text-anchor="middle"
-          dominant-baseline="central"
-          fill="#3a3a3a"
-          font-size="9"
-          font-weight="600"
-        >{{ hour.value }}</text>
-        <rect x="35" y="27" width="30" height="9" rx="2" fill="white" stroke="#ddd" stroke-width="0.5" />
-        <text x="50" y="33" text-anchor="middle" fill="#555" font-size="6.5">{{ digital }}</text>
-        <text x="50" y="65" text-anchor="middle" fill="#2563eb" font-size="6">{{ day }} {{ weekday }}</text>
-        <text v-if="tzLabel" x="50" y="72" text-anchor="middle" fill="#777" font-size="5">{{ tzLabel }}</text>
-      </g>
-      <line x1="50" y1="50" x2="50" y2="26" :stroke="size === 'small' ? '#fff' : '#1a1a1a'" stroke-width="2.3" stroke-linecap="round" :transform="'rotate(' + hourAngle + ' 50 50)'" />
-      <line x1="50" y1="50" x2="50" y2="16" :stroke="size === 'small' ? '#fff' : '#1a1a1a'" stroke-width="1.6" stroke-linecap="round" :transform="'rotate(' + minuteAngle + ' 50 50)'" />
-      <line x1="50" y1="57" x2="50" y2="9" :stroke="size === 'small' ? '#ef4444' : '#2563eb'" stroke-width="0.7" :transform="'rotate(' + secondAngle + ' 50 50)'" />
-      <circle cx="50" cy="50" r="2" fill="white" :stroke="size === 'small' ? '#ef4444' : '#2563eb'" stroke-width="1.3" />
-    </svg>
-    <div v-if="size === 'small'" class="min-w-0">
-      <p class="text-[22px] font-light leading-none tabular-nums text-white">{{ digital }}</p>
-      <p class="mt-1 truncate text-[10px] text-white/65">
-        {{ parts.hour < 12 ? (chinese ? '上午' : 'AM') : (chinese ? '下午' : 'PM') }} · {{ weekday }}{{ tzLabel ? ' · ' + tzLabel : '' }}
-      </p>
+      <div
+        v-for="tick in smallTicks"
+        :key="tick"
+        class="absolute"
+        :style="{
+          width: `${tick % 3 === 0 ? 1.5 : 1}px`,
+          height: '4px',
+          background: tick % 3 === 0 ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.3)',
+          top: '3px',
+          left: `${smallR - 0.5}px`,
+          transformOrigin: `50% ${smallR - 3}px`,
+          transform: `rotate(${tick * 30}deg)`,
+        }"
+      />
+      <div
+        class="absolute rounded-full"
+        :style="{
+          width: '2px',
+          height: `${smallR * 0.5}px`,
+          background: 'rgba(255,255,255,0.9)',
+          top: `${smallR - smallR * 0.5}px`,
+          left: `${smallR - 1}px`,
+          transformOrigin: '50% 100%',
+          transform: `rotate(${hourDeg}deg)`,
+        }"
+      />
+      <div
+        class="absolute rounded-full"
+        :style="{
+          width: '1.5px',
+          height: `${smallR * 0.7}px`,
+          background: 'rgba(255,255,255,0.8)',
+          top: `${smallR - smallR * 0.7}px`,
+          left: `${smallR - 0.75}px`,
+          transformOrigin: '50% 100%',
+          transform: `rotate(${minuteDeg}deg)`,
+        }"
+      />
+      <div
+        class="absolute"
+        :style="{
+          width: '0.8px',
+          height: `${smallR * 0.75}px`,
+          background: '#ef4444',
+          top: `${smallR - smallR * 0.75}px`,
+          left: `${smallR - 0.4}px`,
+          transformOrigin: '50% 100%',
+          transform: `rotate(${secondDeg}deg)`,
+          borderRadius: '0.5px',
+        }"
+      />
+      <div
+        class="absolute rounded-full"
+        :style="{ width: '4px', height: '4px', background: '#ef4444', top: `${smallR - 2}px`, left: `${smallR - 2}px` }"
+      />
+    </div>
+
+    <div class="flex min-w-0 flex-col justify-center" :style="{ gap: '3px' }">
+      <span class="text-[22px] font-light leading-none tracking-tight text-white tabular-nums">{{ digital }}</span>
+      <span class="text-[11px] leading-none text-white/50">
+        {{ period }} · {{ dayOfWeekShort }}{{ timezoneLabel ? ` · ${timezoneLabel}` : '' }}
+      </span>
+    </div>
+  </div>
+
+  <!-- medium (2×2): macOS white dial -->
+  <div v-else class="flex h-full w-full select-none items-center justify-center overflow-hidden p-2">
+    <div
+      class="relative shrink-0 rounded-full"
+      :style="{
+        width: `${LARGE_DIAMETER}px`,
+        height: `${LARGE_DIAMETER}px`,
+        background: 'radial-gradient(circle at 40% 35%, #f8f8f8 0%, #e8e8e8 100%)',
+        boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.3)',
+      }"
+    >
+      <div
+        v-for="(tick, index) in largeTicks"
+        :key="index"
+        class="absolute"
+        :style="{
+          width: `${tick.isHourMark ? 2 : 1}px`,
+          height: `${tick.isHourMark ? 8 : 4}px`,
+          background: tick.isHourMark ? 'rgba(60,60,60,0.8)' : 'rgba(60,60,60,0.3)',
+          top: '4px',
+          left: `${largeR - (tick.isHourMark ? 1 : 0.5)}px`,
+          transformOrigin: `50% ${largeR - 4}px`,
+          transform: `rotate(${tick.angle}deg)`,
+        }"
+      />
+
+      <span
+        v-for="item in numbers"
+        :key="item.value"
+        class="absolute"
+        :style="{
+          fontSize: '14px',
+          fontWeight: 600,
+          color: '#3a3a3a',
+          transform: 'translate(-50%, -50%)',
+          left: `${item.x}px`,
+          top: `${item.y}px`,
+          fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Helvetica Neue\', sans-serif',
+        }"
+      >{{ item.value }}</span>
+
+      <div
+        class="absolute"
+        :style="{ top: `${largeR * 0.62}px`, left: '50%', transform: 'translate(-50%, -50%)' }"
+      >
+        <span
+          :style="{
+            fontSize: '11px',
+            fontWeight: 500,
+            color: '#555',
+            letterSpacing: '0.5px',
+            fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Helvetica Neue\', monospace',
+            background: 'rgba(255,255,255,0.6)',
+            padding: '1px 4px',
+            borderRadius: '3px',
+            border: '0.5px solid rgba(0,0,0,0.08)',
+          }"
+        >{{ digital }}</span>
+      </div>
+
+      <div
+        class="absolute flex flex-col items-center"
+        :style="{ bottom: `${timezoneLabel ? largeR - 32 : largeR - 24}px`, left: '50%', transform: 'translateX(-50%)' }"
+      >
+        <div class="flex items-center gap-1">
+          <span :style="{ fontSize: '9.5px', fontWeight: 600, color: '#2563eb', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
+            {{ parts.dayNum }}
+          </span>
+          <span :style="{ fontSize: '9px', fontWeight: 500, color: '#777', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
+            {{ dayOfWeekShort }}
+          </span>
+        </div>
+        <span
+          v-if="timezoneLabel"
+          :style="{
+            fontSize: '9px',
+            fontWeight: 500,
+            color: '#999',
+            fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif',
+            marginTop: '1px',
+            whiteSpace: 'nowrap',
+          }"
+        >{{ timezoneLabel }}</span>
+      </div>
+
+      <div
+        class="absolute"
+        :style="{
+          width: '3.5px',
+          height: `${largeR * 0.48}px`,
+          background: '#1a1a1a',
+          top: `${largeR - largeR * 0.48}px`,
+          left: `${largeR - 1.75}px`,
+          transformOrigin: '50% 100%',
+          transform: `rotate(${hourDeg}deg)`,
+          borderRadius: '2px',
+        }"
+      />
+      <div
+        class="absolute"
+        :style="{
+          width: '2.5px',
+          height: `${largeR * 0.68}px`,
+          background: '#1a1a1a',
+          top: `${largeR - largeR * 0.68}px`,
+          left: `${largeR - 1.25}px`,
+          transformOrigin: '50% 100%',
+          transform: `rotate(${minuteDeg}deg)`,
+          borderRadius: '2px',
+        }"
+      />
+      <div
+        class="absolute"
+        :style="{
+          width: '1px',
+          height: `${largeR * 0.82}px`,
+          background: '#2563eb',
+          top: `${largeR - largeR * 0.82 + largeR * 0.15}px`,
+          left: `${largeR - 0.5}px`,
+          transformOrigin: `50% ${largeR * 0.82 - largeR * 0.15}px`,
+          transform: `rotate(${secondDeg}deg)`,
+          borderRadius: '0.5px',
+        }"
+      />
+      <div
+        class="absolute rounded-full"
+        :style="{
+          width: '4px',
+          height: '4px',
+          background: '#2563eb',
+          top: `${largeR + largeR * 0.15 - 2}px`,
+          left: `${largeR - 2}px`,
+          transformOrigin: `2px ${-largeR * 0.15 + 2}px`,
+          transform: `rotate(${secondDeg}deg)`,
+        }"
+      />
+      <div
+        class="absolute rounded-full"
+        :style="{
+          width: '8px',
+          height: '8px',
+          background: '#fff',
+          border: '2px solid #2563eb',
+          top: `${largeR - 4}px`,
+          left: `${largeR - 4}px`,
+          zIndex: 10,
+        }"
+      />
     </div>
   </div>
 </template>

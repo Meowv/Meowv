@@ -70,7 +70,7 @@ function confirm(): void {
     @close="emit('cancel')"
   >
     <div class="flex h-full min-h-0 flex-col bg-gradient-to-br from-white/[0.02] to-transparent">
-      <div class="min-h-0 flex-1 overflow-y-auto p-5 window-content sm:p-6 md:p-8">
+      <div class="no-scrollbar min-h-0 flex-1 overflow-y-auto bg-gradient-to-br from-white/[0.02] to-transparent p-5 sm:p-6 md:p-8">
         <div v-if="!selected" class="animate-fadeIn">
           <h3 class="mb-1 text-xl font-bold text-white">{{ t('desktop.addWidget') }}</h3>
           <p class="mb-5 text-[13px] text-white/45">{{ t('widget.gallery.hint') }}</p>
@@ -99,12 +99,10 @@ function confirm(): void {
                 :class="index < visible.length - 1 ? 'border-b border-white/5' : ''"
                 @click="choose(definition)"
               >
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-[22px]">
-                  {{ definition.icon }}
-                </span>
+                <span class="shrink-0 text-2xl">{{ definition.icon }}</span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-[14px] font-medium text-white/90">{{ t(definition.labelKey) }}</span>
-                  <span class="mt-0.5 block truncate text-[11px] text-white/35">
+                  <span class="mt-0.5 block truncate text-[12px] text-white/40">
                     {{ definition.sizes.map(size => t('widget.size.' + size)).join(' / ') }}
                   </span>
                 </span>
@@ -129,7 +127,7 @@ function confirm(): void {
           </button>
 
           <div>
-            <span class="studio-section-label">{{ t('widget.gallery.size') }}</span>
+            <span class="studio-section-label ml-1">{{ t('widget.gallery.size') }}</span>
             <div class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
               <button
                 v-for="(size, index) in selected.sizes"
@@ -142,7 +140,7 @@ function confirm(): void {
                 ]"
                 @click="selectedSize = size"
               >
-                <span>{{ t('widget.size.' + size) }}</span>
+                <span>{{ t('widget.size.' + size) }} ({{ WIDGET_SIZE_MAP[size].rows }}×{{ WIDGET_SIZE_MAP[size].cols }})</span>
                 <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
               </button>
             </div>
