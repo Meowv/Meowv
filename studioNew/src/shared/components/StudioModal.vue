@@ -110,15 +110,15 @@ onBeforeUnmount(() => {
       <header
         ref="header"
         class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
-        :class="draggable ? 'cursor-grab active:cursor-grabbing' : ''"
         data-popup-drag-handle
         @pointerdown="onPointerDown"
       >
-        <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
+        <div class="hidden items-center gap-2.5 md:flex">
           <button
             type="button"
             class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
             :aria-label="closeLabel"
+            data-no-drag
             data-studio-modal-close
             @click="close"
           >

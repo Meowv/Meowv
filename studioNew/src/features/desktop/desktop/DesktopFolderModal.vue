@@ -148,7 +148,7 @@ function commitRename(): void {
       <!-- 文件夹标题位于圆角面板上方，与参考实现一致；整块标题区兼作拖拽手柄。 -->
       <div
         ref="dragHandle"
-        class="shrink-0 cursor-grab pb-5 pl-6 active:cursor-grabbing sm:pl-10"
+        class="shrink-0 pb-5 pl-6 sm:pl-10"
         data-popup-drag-handle
         @pointerdown="onPointerDown"
       >

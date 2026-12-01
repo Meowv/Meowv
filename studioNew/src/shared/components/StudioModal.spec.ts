@@ -37,3 +37,32 @@ it('标题栏拖动会更新面板的 fixed 位置', async () => {
   window.dispatchEvent(pointer('pointerup', 60, 40))
   wrapper.unmount()
 })
+
+it('标题栏左侧空白可以拖动，关闭按钮不会触发拖动', async () => {
+  const wrapper = mount(StudioModal, {
+    attachTo: document.body,
+    props: { title: '对话框', closeLabel: '关闭' },
+    slots: { default: '<p>内容</p>' },
+  })
+  await flushPromises()
+
+  const panel = document.querySelector('.studio-modal-panel') as HTMLElement
+  const closeButton = document.querySelector('[data-studio-modal-close]') as HTMLElement
+  const lights = closeButton.parentElement as HTMLElement
+
+  lights.dispatchEvent(pointer('pointerdown', 10, 10))
+  window.dispatchEvent(pointer('pointermove', 60, 40))
+  await flushPromises()
+  expect(panel.style.left).toBe('50px')
+  expect(panel.style.top).toBe('30px')
+  window.dispatchEvent(pointer('pointerup', 60, 40))
+
+  const leftBefore = panel.style.left
+  closeButton.dispatchEvent(pointer('pointerdown', 10, 10))
+  window.dispatchEvent(pointer('pointermove', 60, 40))
+  await flushPromises()
+  expect(panel.style.left).toBe(leftBefore)
+  window.dispatchEvent(pointer('pointerup', 60, 40))
+
+  wrapper.unmount()
+})

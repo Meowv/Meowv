@@ -113,7 +113,6 @@ function runAction(item: ToastItem): void {
   font-size: 12px;
   line-height: 1.5;
   pointer-events: auto;
-  cursor: grab;
 }
 
 .toast__icon {

@@ -11,8 +11,7 @@ import { showNoteColorPicker } from '../widgets/stickyNoteUi'
  * `rounded-[2rem]`、深阴影、48/56px 带红黄绿灯的标题栏、拖动标题栏移动、
  * 八向边缘缩放，以及记住此前几何的全屏切换。
  *
- * 交互期间给 `body` 设置 `window-dragging` / `window-resizing`，防止光标在子元素上闪烁；
- * 原实现使用同样的技巧（`floating-window-dragging`）。
+ * 拖动期间给 `body` 设置 `window-dragging` / `window-resizing`，避免拖动时误选文字。
  */
 
 const props = defineProps<{
@@ -156,10 +155,7 @@ onBeforeUnmount(() => {
       class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="[
-        fullscreen ? '' : 'cursor-grab active:cursor-grabbing',
-        noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]',
-      ]"
+      :class="noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]'"
       :style="noteHeaderBg ? { background: noteHeaderBg, borderBottom: '1px solid rgba(0,0,0,0.08)' } : undefined"
       @pointerdown="onDragPointerDown"
     >
