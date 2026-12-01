@@ -6,10 +6,10 @@ export type Locale = 'zh' | 'en'
 type MessageMap = Record<string, string>
 
 const zh: MessageMap = {
-  'widget.size.small': '小型',
-  'widget.size.medium': '中型',
-  'widget.size.large': '大型',
-  'widget.size.tall': '纵向',
+  'widget.size.small': '小',
+  'widget.size.medium': '中',
+  'widget.size.large': '宽',
+  'widget.size.tall': '高',
   'widget.size.xlarge': '超大',
   'nav.main': '主导航',
   'nav.desktop': '桌面',
@@ -428,9 +428,9 @@ const zh: MessageMap = {
 const en: MessageMap = {
   'widget.size.small': 'Small',
   'widget.size.medium': 'Medium',
-  'widget.size.large': 'Large',
+  'widget.size.large': 'Wide',
   'widget.size.tall': 'Tall',
-  'widget.size.xlarge': 'Extra large',
+  'widget.size.xlarge': 'Extra Large',
   'nav.main': 'Main navigation',
   'nav.desktop': 'Desktop',
   'nav.explore': 'Explore',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize, type WidgetType } from '@/types/desktop'
-import { WIDGET_CATEGORIES, WIDGET_REGISTRY, createDefaultConfig, type WidgetDefinition } from '../registry/widgetRegistry'
+import { WIDGET_CATEGORIES, WIDGET_REGISTRY, createDefaultConfig, widgetSizeLabel, type WidgetDefinition } from '../registry/widgetRegistry'
 import StudioModal from '@/shared/components/StudioModal.vue'
 import WidgetRenderer from './WidgetRenderer.vue'
 
@@ -140,7 +140,7 @@ function confirm(): void {
                 ]"
                 @click="selectedSize = size"
               >
-                <span>{{ t('widget.size.' + size) }} ({{ WIDGET_SIZE_MAP[size].rows }}×{{ WIDGET_SIZE_MAP[size].cols }})</span>
+                <span>{{ widgetSizeLabel(size, t) }}</span>
                 <span v-if="selectedSize === size" class="text-[#72d565]">✓</span>
               </button>
             </div>
@@ -152,7 +152,7 @@ function confirm(): void {
               <div class="min-w-0">
                 <p class="truncate text-[14px] font-semibold text-white/90">{{ t(selected.labelKey) }}</p>
                 <p class="mt-0.5 text-[11px] text-white/40">
-                  {{ t('widget.size.' + selectedSize) }} · {{ sizeFootprint.cols }}×{{ sizeFootprint.rows }}
+                  {{ widgetSizeLabel(selectedSize, t) }}
                 </p>
               </div>
             </div>
