@@ -253,7 +253,7 @@ describe('pointer drag boundaries', () => {
     // Settlement keeps `draggingId` so the source tile stays a placeholder while the ghost flies.
     expect(h.handle.draggingId.value).toBe('a')
     expect(h.handle.settling.value).toBe(true)
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(250)
     expect(h.handle.draggingId.value).toBeNull()
     expect(h.handle.settling.value).toBe(false)
     vi.useRealTimers()
@@ -291,12 +291,12 @@ describe('pointer drag boundaries', () => {
     expect(h.handle.draggingId.value).toBe('b')
 
     // The stale settle timer must not fire and clear the new gesture.
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(250)
     expect(h.handle.draggingId.value).toBe('b')
     expect(h.handle.isDragging.value).toBe(true)
 
     dispatch('pointerup', 120, 10)
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(250)
     expect(h.handle.draggingId.value).toBeNull()
     vi.useRealTimers()
   })
@@ -310,7 +310,7 @@ describe('pointer drag boundaries', () => {
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
     dispatch('pointerup', 30, 10)
-    vi.advanceTimersByTime(200)
+    vi.advanceTimersByTime(250)
     const inner = h.root.querySelector<HTMLElement>('[data-drag-preview] > div')!
     expect(inner.style.scale).toBe('')
 
@@ -318,7 +318,7 @@ describe('pointer drag boundaries', () => {
     // fire again in that case, so pickup must be replayed from the drag-start hook.
     h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
     dispatch('pointermove', 30, 10)
-    expect(inner.style.scale).toBe('1.04')
+    expect(inner.style.scale).toBe('1.1')
     dispatch('pointerup', 30, 10)
     vi.useRealTimers()
   })

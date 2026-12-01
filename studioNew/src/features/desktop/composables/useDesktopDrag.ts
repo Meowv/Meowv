@@ -24,18 +24,22 @@ export type KeyboardDirection = 'up' | 'down' | 'left' | 'right'
  * One animation timeline for the whole gesture. The values are shared by WAAPI keyframes and the
  * CSS placeholder settle (desktop.css), so both layers finish together.
  */
-const DROP_SETTLE_MS = 200
-const DROP_SETTLE_EASING = 'cubic-bezier(0.22, 0.9, 0.34, 1)'
+const DROP_SETTLE_MS = 250
+const DROP_SETTLE_EASING = 'cubic-bezier(0.18, 0.67, 0.6, 1.22)'
 const PREVIEW_ENTER_MS = 160
 const PREVIEW_ENTER_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
 
 /** Pickup: grow from slightly small to a gentle lift, never a pop. */
 const PREVIEW_ENTER_SCALE = 0.94
-const PREVIEW_LIFT_SCALE_ICON = 1.04
-const PREVIEW_LIFT_SCALE_WIDGET = 1.01
+const PREVIEW_LIFT_SCALE_ICON = 1.1
+const PREVIEW_LIFT_SCALE_WIDGET = 1.02
 const PREVIEW_SETTLE_SCALE = 0.98
 /** Resting opacity/scale of the overlay; kept here so CSS and WAAPI share one source of truth. */
-const PREVIEW_REST_OPACITY = 0.95
+const PREVIEW_REST_OPACITY = 0.9
+
+/** Reference throttling for multi-cell widgets: 150ms minimum between reorders + cycle guard. */
+const WIDGET_REORDER_INTERVAL_MS = 150
+const WIDGET_REORDER_HISTORY = 4
 
 /** Half-pixel snapping keeps the preview sharp without whole-pixel jitter on fast moves. */
 function snap(value: number): number {
@@ -78,7 +82,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let previewElement: HTMLElement | null = null
   /** Guards against replaying pickup when the same overlay element is reused for a new item. */
   let animatedPreviewId: string | null = null
-  let previewFrame: number | null = null
   let dropAnimation: Animation | null = null
   let dropInnerAnimation: Animation | null = null
   let enterAnimation: Animation | null = null
@@ -89,6 +92,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   /** Collision work is rAF-throttled: high-frequency mice emit pointermove faster than frames. */
   let targetFrame: number | null = null
   let pendingPointer: { x: number; y: number } | null = null
+  let lastWidgetReorderAt = 0
+  const recentWidgetReorders: string[] = []
   /** Candidate rects are frozen per drop zone for the whole gesture (layout only changes via FLIP). */
   let areaTargets: Array<{ id: string; rect: Rect }> | null = null
   let commitTargetOverride: string | null | undefined
@@ -184,15 +189,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function applyPreviewPosition(x: number, y: number): void {
     if (!previewElement) return
     previewElement.style.transform = `translate3d(${snap(x)}px, ${snap(y)}px, 0)`
-  }
-
-  function schedulePreviewPosition(x: number, y: number): void {
-    latestPreviewPoint = { x: x - grabOffset.x, y: y - grabOffset.y }
-    if (!previewElement || previewFrame !== null) return
-    previewFrame = requestAnimationFrame(() => {
-      previewFrame = null
-      applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
-    })
   }
 
   /** The lift layer is the first child of the overlay; all scale/opacity lives on it. */
@@ -309,9 +305,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const subject = engine.activeSubject
     const root = options.root.value
     if (!subject || !root) return
-    schedulePreviewPosition(clientX, clientY)
-
+    // Pixel tracking happens in the SAME frame as collision. Deferring it to a second rAF made the
+    // ghost permanently one frame behind the pointer; hit-testing first also avoids a forced style
+    // flush caused by writing the transform before `elementFromPoint`.
     const hit = document.elementFromPoint(clientX, clientY)
+    latestPreviewPoint = { x: clientX - grabOffset.x, y: clientY - grabOffset.y }
+    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
     const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
     const folder = hit?.closest('[data-folder-panel]')
@@ -360,7 +359,19 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       lookupType: options.lookupType,
       now: performance.now(),
     })[0]
-    immediateTargetId = top?.id ?? fallback
+    const incomingId = top?.id ?? fallback
+    // Multi-cell widgets reshuffle the grid dramatically. Without the reference's extra throttle
+    // and cycle guard, a new collision target appears immediately after every reorder and the
+    // icons ping-pong (A→B→C→A), which reads as stutter.
+    if (subject.type === 'widget' && top && top.id !== engine.target) {
+      const now = performance.now()
+      const reorderKey = `${subject.id}->${top.id}`
+      if (now - lastWidgetReorderAt < WIDGET_REORDER_INTERVAL_MS || recentWidgetReorders.includes(reorderKey)) return
+      lastWidgetReorderAt = now
+      recentWidgetReorders.push(reorderKey)
+      if (recentWidgetReorders.length > WIDGET_REORDER_HISTORY) recentWidgetReorders.shift()
+    }
+    immediateTargetId = incomingId
     const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
     const canMerge = !folder && covers >= FOLDER_OVERLAP_THRESHOLD
       && subject.type !== 'widget' && subject.type !== 'folder' && subject.container === 'page'
@@ -400,6 +411,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     targetArea = null
     areaTargets = null
     pendingPointer = null
+    lastWidgetReorderAt = 0
+    recentWidgetReorders.length = 0
     if (targetFrame !== null) {
       cancelAnimationFrame(targetFrame)
       targetFrame = null
@@ -410,6 +423,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       event.pointerType === 'touch' ? 'touch' : event.pointerType === 'pen' ? 'pen' : 'mouse',
     )
     window.addEventListener('pointermove', handleMove, { passive: false })
+    window.addEventListener('touchmove', handleTouchMove, { passive: false })
     window.addEventListener('pointerup', handleUp)
     window.addEventListener('pointercancel', handleCancel)
     window.addEventListener('keydown', handleKeydown, true)
@@ -423,9 +437,19 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     scheduleTargetUpdate(event.clientX, event.clientY)
   }
 
+  /**
+   * Pointermove preventDefault cannot stop native touch scrolling once the browser owns the
+   * gesture. The reference TouchSensor listens to touchmove; do the same, and only after the
+   * 500ms long-press has activated, so a quick swipe still pans pages.
+   */
+  function handleTouchMove(event: TouchEvent): void {
+    if (pointerId !== null && engine.isDragging) event.preventDefault()
+  }
+
   function endPointer(): void {
     pointerId = null
     window.removeEventListener('pointermove', handleMove)
+    window.removeEventListener('touchmove', handleTouchMove)
     window.removeEventListener('pointerup', handleUp)
     window.removeEventListener('pointercancel', handleCancel)
     window.removeEventListener('keydown', handleKeydown, true)
@@ -514,10 +538,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function beginSettlement(rect: DOMRect | null): void {
     if (settlementId === null) return
 
-    if (previewFrame !== null) {
-      cancelAnimationFrame(previewFrame)
-      previewFrame = null
-    }
     if (targetFrame !== null) {
       cancelAnimationFrame(targetFrame)
       targetFrame = null
@@ -695,7 +715,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   onBeforeUnmount(() => {
     cancel('unmount')
     endPointer()
-    if (previewFrame !== null) cancelAnimationFrame(previewFrame)
     if (targetFrame !== null) cancelAnimationFrame(targetFrame)
     finishSettlement()
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)

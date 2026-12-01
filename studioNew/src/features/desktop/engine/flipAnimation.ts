@@ -92,6 +92,9 @@ export class FlipManager {
    * is not a valid "First" state.
    */
   snapshot(entries: Iterable<readonly [string, FlipRect]>, exclude?: ReadonlySet<string>): void {
+    // A previous reorder may still be animating. Measuring that interpolated transform as "First"
+    // makes the next FLIP jump; cancel first so every rect is the element's true grid position.
+    this.cancelRunning()
     this.first.clear()
     for (const [key, rect] of entries) {
       if (exclude?.has(key)) continue
@@ -145,12 +148,16 @@ export class FlipManager {
       const delta = computeFlipDelta(before, after)
       if (isNegligible(delta)) continue
 
-      const from = `translate(${delta.x}px, ${delta.y}px) scale(${delta.scaleX}, ${delta.scaleY})`
-      const animation = element.animate([{ transform: from }, { transform: 'none' }], {
-        duration: this.duration,
-        easing: this.easing,
-        composite: 'replace',
-      })
+      const from = `translate3d(${delta.x}px, ${delta.y}px, 0) scale(${delta.scaleX}, ${delta.scaleY})`
+      const animation = element.animate(
+        [{ transform: from }, { transform: 'translate3d(0, 0, 0) scale(1, 1)' }],
+        {
+          duration: this.duration,
+          easing: this.easing,
+          composite: 'replace',
+          fill: 'none',
+        },
+      )
 
       this.animations.set(key, animation)
       animation.addEventListener('finish', () => this.animations.delete(key), { once: true })

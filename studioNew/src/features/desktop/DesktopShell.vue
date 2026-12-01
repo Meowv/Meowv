@@ -162,10 +162,10 @@ function showPreview(next: DesktopLayout | null): void {
   const generation = ++previewGeneration
   drag.snapshotForFlip(drag.draggingId.value ?? '')
   previewLayout.value = next
+  // Vue's nextTick is a microtask: the DOM is already patched when it runs, so the FLIP can start
+  // in that same frame. An extra rAF here made the slots visibly lag one frame behind the pointer.
   void nextTick(() => {
-    requestAnimationFrame(() => {
-      if (generation === previewGeneration) drag.playFlip()
-    })
+    if (generation === previewGeneration) drag.playFlip()
   })
 }
 
@@ -224,9 +224,7 @@ const drag = useDesktopDrag({
 
     if (store.layout === previous) return
     store.saveSnapshot(previous)
-    void nextTick(() => {
-      requestAnimationFrame(() => drag.playFlip())
-    })
+    void nextTick(() => drag.playFlip())
   },
 })
 
@@ -1012,7 +1010,7 @@ watch(openedFolder, (folder) => {
     >
       <!-- Scale/opacity are owned by one WAAPI timeline in useDesktopDrag; no class-based scale
            here (Tailwind v4 `scale-*` is a standalone property that `transition-transform` misses). -->
-      <div class="h-full w-full origin-center drop-shadow-[0_12px_24px_rgba(0,0,0,0.35)]">
+      <div class="h-full w-full origin-center drop-shadow-[0_16px_50px_rgba(0,0,0,0.4)]">
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
