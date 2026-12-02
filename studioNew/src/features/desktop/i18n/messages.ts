@@ -347,6 +347,7 @@ const zh: MessageMap = {
 
   "auth.loginTab": "登录",
   "auth.email": "邮箱",
+  "auth.emailInvalid": "请输入有效的邮箱地址。",
 
   "profile.title": "个人资料",
   "profile.avatarTooLarge": "头像不能超过 2 MB。",

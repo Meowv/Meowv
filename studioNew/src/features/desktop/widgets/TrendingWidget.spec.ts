@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, studioApi } from '@/core/api'
 import type { TrendingKind } from '@/core/api/types'
 import TrendingWidget from './TrendingWidget.vue'
+import { clearToasts, toastItems } from '@/shared/composables/useToast'
 
 const github = () => ({
   items: [{
@@ -24,6 +25,7 @@ function open(kind: TrendingKind = 'githubTrending', language = 'en') {
 
 afterEach(() => {
   wrapper?.unmount()
+  clearToasts()
   vi.restoreAllMocks()
 })
 
@@ -73,7 +75,11 @@ it('keeps the last matching feed during an outage, heals on reconnect and clears
   await view.setProps({ config: { widgetType: 'githubTrending', language: 'rust', since: 'monthly' } })
   await flushPromises()
   expect(lookup).toHaveBeenLastCalledWith({ language: 'rust', since: 'monthly' }, expect.any(AbortSignal))
-  expect(view.text()).toContain('widget.trending.loadFailed')
+  expect(view.text()).not.toContain('widget.trending.loadFailed')
+  expect(toastItems.value).toHaveLength(0)
+  await view.get('[aria-label="widget.trending.refresh"]').trigger('click')
+  await flushPromises()
+  expect(toastItems.value.map(({ message }) => message)).toEqual(['Feed · widget.trending.loadFailed'])
   expect(view.text()).not.toContain('owner/project')
 })
 

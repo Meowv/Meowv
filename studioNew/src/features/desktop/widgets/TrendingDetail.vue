@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { intlLocale } from '../i18n/messages'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import type { DesktopItem, GithubTrendingWidgetConfig } from '@/types/desktop'
 import { loadTrending, useRemoteData, type TrendingKind } from '@/features/providers'
 import { isAllowedLinkUrl } from '../utils/urlPolicy'
@@ -35,6 +36,19 @@ const { state, refresh } = useRemoteData(
   }, signal),
   () => [queryKey.value],
 )
+
+const loadToastKey = `trending-detail:${props.item.id}`
+watch(state, (result) => {
+  if (result.status === 'error') {
+    showToast(`${meta.value.title} · ${props.t('widget.trending.loadFailed')}`, {
+      kind: 'error', key: loadToastKey,
+      action: { label: props.t('common.retry'), run: refresh },
+    })
+  } else {
+    dismissToastKey(loadToastKey)
+  }
+})
+onBeforeUnmount(() => dismissToastKey(loadToastKey))
 
 const items = computed(() => state.value.status === 'ready' ? state.value.data.items : [])
 
@@ -93,7 +107,6 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
         </svg>
       </div>
       <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <span role="status" class="text-[12px] text-white/30">{{ t('widget.trending.loadFailed') }}</span>
         <button type="button" class="text-[11px] transition-colors" :style="{ color: meta.accent }" @click="refresh">{{ t('common.retry') }}</button>
       </div>
 

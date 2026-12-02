@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { defaultT } from '@/features/desktop/i18n/messages';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { useAuthStore } from '../stores/auth';
 import AuthModal from './AuthModal.vue';
 
@@ -23,6 +24,7 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount();
+  clearToasts();
   wrapper = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -189,7 +191,8 @@ it('clears a failed attempt and focuses the first field, allowing the same code 
   await paste(0, '123456');
   expect(values()).toEqual(['', '', '', '', '', '']);
   expect(document.activeElement).toBe(fields()[0]!.element);
-  expect(wrapper!.text()).toContain('请重新输入验证码');
+  expect(wrapper!.text()).not.toContain('请重新输入验证码');
+  expect(toastItems.value[0]?.message).toBe('请重新输入验证码');
   expect(fields()[0]!.attributes('aria-invalid')).toBe('true');
   await nextTick();
   expect(auth.signIn).toHaveBeenCalledTimes(1);
@@ -231,7 +234,8 @@ it('enables resend at the deadline and clears the old code only after a successf
 it('blocks expired codes and permits a new challenge', async () => {
   await open();
   await vi.advanceTimersByTimeAsync(300_000);
-  expect(wrapper!.text()).toContain('验证码已过期，请重新发送。');
+  expect(wrapper!.text()).not.toContain('验证码已过期，请重新发送。');
+  expect(toastItems.value[0]?.message).toBe('验证码已过期，请重新发送。');
   expect(fields().every((field) => field.element.disabled)).toBe(true);
   await paste(0, '123456');
   await wrapper!.get('form').trigger('submit');
