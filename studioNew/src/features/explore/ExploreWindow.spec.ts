@@ -39,7 +39,7 @@ beforeEach(() => {
   );
   setActivePinia(createPinia());
   const desktop = useDesktopStore();
-  desktop.restoreStorage(null, { version: 2, layout: { pages: [[]], dock: [] } });
+  desktop.restoreStorage(null, { layout: { pages: [[]] } });
   setApiClient(new ApiClient({ baseUrl: '/api/studio' }));
   vi.spyOn(studioApi.catalog, 'categories').mockResolvedValue({ categories });
   vi.spyOn(studioApi.catalog, 'sites').mockResolvedValue({ sites });
@@ -208,7 +208,6 @@ it('rejects a category folder that would exceed the layout limit', async () => {
     url: `https://existing-${index}.example`,
   }));
   desktop.restoreStorage(null, {
-    version: 2,
     layout: {
       pages: [
         [
@@ -220,7 +219,6 @@ it('rejects a category folder that would exceed the layout limit', async () => {
           },
         ],
       ],
-      dock: [],
     },
   });
   const layout = desktop.layout;

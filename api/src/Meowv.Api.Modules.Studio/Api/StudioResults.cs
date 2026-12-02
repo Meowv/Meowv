@@ -9,17 +9,13 @@ public static class StudioResults
 
         var status = result.ErrorCode switch
         {
-            StudioErrorCodes.Validation or StudioErrorCodes.InvalidToken => StatusCodes.Status400BadRequest,
+            StudioErrorCodes.Validation => StatusCodes.Status400BadRequest,
             StudioErrorCodes.Conflict => StatusCodes.Status409Conflict,
-            StudioErrorCodes.InvalidCredentials => StatusCodes.Status401Unauthorized,
             StudioErrorCodes.Unauthorized => StatusCodes.Status401Unauthorized,
-            StudioErrorCodes.EmailUnverified => StatusCodes.Status403Forbidden,
             StudioErrorCodes.Forbidden => StatusCodes.Status403Forbidden,
             StudioErrorCodes.NotFound => StatusCodes.Status404NotFound,
-            StudioErrorCodes.RegistrationDisabled => StatusCodes.Status403Forbidden,
-            StudioErrorCodes.LastAdmin or StudioErrorCodes.SelfDelete => StatusCodes.Status409Conflict,
             StudioErrorCodes.Throttled => StatusCodes.Status429TooManyRequests,
-            StudioErrorCodes.EmailNotConfigured => StatusCodes.Status503ServiceUnavailable,
+            "email_delivery_failed" => StatusCodes.Status503ServiceUnavailable,
             StudioErrorCodes.PayloadTooLarge => StatusCodes.Status413PayloadTooLarge,
             _ => StatusCodes.Status400BadRequest
         };

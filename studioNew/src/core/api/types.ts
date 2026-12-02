@@ -1,9 +1,4 @@
-/**
- * Studio API 的线上契约。
- *
- * 字段名遵循后端 JSON 约定：数据字段 camelCase，信封元数据 snake_case
- * （`updated_at`、`avatar_url`、`email_verified`、`request_id` 等）。
- */
+/** Studio 当前邮箱身份、布局同步与公开数据接口的类型。 */
 
 import type { DesktopLayout, LayoutEnvelope } from '@/types/desktop'
 
@@ -14,45 +9,17 @@ export interface BackgroundUploadResult {
   updatedAt: string
 }
 
-export interface AuthCapabilities {
-  registration_enabled: boolean
-  email_verification_required: boolean
-  mail_configured: boolean
+export interface EmailChallenge {
+  challengeId: string
+  expiresIn: number
+  resendAfter: number
 }
-
-export type StudioRole = 'user' | 'admin'
 
 export interface UserProfile {
   id: string
-  username: string
   email: string
-  role: StudioRole
-  email_verified: boolean
-  avatar_url: string | null
-  created_at: string
-  revision: number
-}
-
-export interface AuthSession {
-  token: string
-  expires_at: string
-  user: UserProfile
-}
-
-export interface RegisterOutcome {
-  requires_verification: boolean
-  token: string | null
-  expires_at: string | null
-  user: UserProfile | null
-  message: string
-}
-
-export interface SessionInfo {
-  id: string
-  created_at: string
-  expires_at: string
-  is_current: boolean
-  user_agent: string | null
+  avatarRevision: number
+  hasCustomAvatar: boolean
 }
 
 export interface Preferences {
@@ -63,43 +30,10 @@ export interface HealthResponse {
   status: string
 }
 
-export interface AdminStats {
-  user_count: number
-  admin_count: number
-  verified_count: number
-  active_session_count: number
-  session_count: number
-  layout_count: number
-  preference_count: number
-  database_bytes: number
-  database_note: string
-}
-
-export interface AdminUser {
-  id: string
-  username: string
-  email: string
-  role: StudioRole
-  email_verified: boolean
-  created_at: string
-  revision: number
-  session_count: number
-}
-
-export interface AdminSession {
-  id: string
-  token_id: string
-  created_at: string
-  expires_at: string
-  revoked_at: string | null
-  user_agent: string | null
-  active: boolean
-}
-
 /** `GET/PUT /api/studio/layout` 的线上信封。 */
 export type RemoteLayout = LayoutEnvelope
 
-export type SyncStrategy = 'merge' | 'cloudOverwriteLocal' | 'localOverwriteCloud'
+export type SyncStrategy = 'cloudOverwriteLocal' | 'localOverwriteCloud'
 
 export interface SyncConflict {
   local: DesktopLayout
@@ -200,34 +134,8 @@ export interface WeatherPayload {
 // ---------------------------------------------------------------------------
 
 export interface PreferencesEnvelope {
+  revision: number
   preferences: Preferences
   updated_at?: string | null
 }
 
-export interface VerifyEmailResult {
-  message: string
-  user: UserProfile
-}
-
-export interface AvatarUploadResult {
-  avatar_url: string
-  message?: string
-}
-
-export interface SetRoleResult {
-  id: string
-  role: StudioRole
-  revision: number
-}
-
-export interface RevokeSessionsResult {
-  revoked: number
-}
-
-export interface AdminUsersResult {
-  users: AdminUser[]
-}
-
-export interface AdminSessionsResult {
-  sessions: AdminSession[]
-}

@@ -1,6 +1,5 @@
 import { ref, shallowRef, watch, type Ref } from 'vue'
 import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
-import { getSessionToken } from '@/core/api/session'
 import { HydrationCoordinator } from '@/core/storage/hydration'
 import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
@@ -8,9 +7,15 @@ import { createStorage, type AsyncStorage } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore, useSettingsStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
+import { requestConfirm } from '@/shared/composables/useConfirm'
+import { clearWallpaperAssets } from '@/features/providers/wallpaperStorage'
+import { clearWallpaperFolder } from '@/features/settings/localWallpaperFolder'
+import type { DesktopLayout } from '@/types/desktop'
 
 export interface BootstrapResult {
   scopeReady: Ref<boolean>
+  guestLayout: Readonly<Ref<DesktopLayout | null>>
+  bringGuestLayout: () => Promise<boolean>
   scopeKey: Ref<number>
   storageError: Ref<boolean>
   scopeStorage: Readonly<Ref<ScopedStorage | null>>
@@ -23,6 +28,8 @@ interface BootstrapOptions {
 
 export async function bootstrap(options: BootstrapOptions = {}): Promise<BootstrapResult> {
   const apiBaseUrl = options.apiBaseUrl ?? resolveApiBaseUrl(import.meta.env.VITE_API_URL, window.location)
+  if (new URL(apiBaseUrl, window.location.origin).origin !== window.location.origin)
+    throw new Error('Studio requires a same-origin API for its browser session.')
   const serverOrigin = normalizeServerOrigin(apiBaseUrl)
   const storage = options.storageOverride ?? createStorage()
   const auth = useAuthStore()
@@ -31,6 +38,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const sync = useSyncStore()
   const hydration = new HydrationCoordinator()
   const scopeReady = ref(false)
+  const guestLayout = shallowRef<DesktopLayout | null>(null)
+  const visitor = new ScopedStorage(storage, { serverOrigin, userId: null })
   const scopeKey = ref(0)
   const storageError = ref(storage.kind === 'memory')
   const scopeStorage = shallowRef<ScopedStorage | null>(null)
@@ -39,21 +48,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   setApiClient(new ApiClient({
     baseUrl: apiBaseUrl,
-    getToken: getSessionToken,
-    onUnauthorized: () => { void auth.clearSession().catch(() => {}) },
+    getUserId: () => auth.userId,
+    getSessionGeneration: () => auth.isAuthenticated ? auth.sessionGeneration : null,
+    onUnauthorized: auth.clearSession,
   }))
 
-  // 先恢复凭据，登录态刷新时才能选中正确的布局作用域。
-  auth.bind(new ScopedStorage(storage, { serverOrigin, userId: null }))
-  try {
-    await auth.hydrate()
-  } catch {
-    storageError.value = true
-  }
+  auth.bind(visitor, async id => {
+    await previousWrite
+    const target = new ScopedStorage(storage, { serverOrigin, userId: id })
+    await settings.readStorage(target)
+    await Promise.all([
+      target.clear(), clearWallpaperAssets(target), clearWallpaperFolder(target.keyOf('wallpaper-folder')),
+    ])
+  })
+  await auth.hydrate()
 
   settings.bindRemote(
-    async (signal) => (await studioApi.user.preferences(signal)).preferences,
-    async (preferences, signal) => { await studioApi.user.mergePreferences(preferences, signal) },
+    studioApi.user.preferences,
+    studioApi.user.putPreferences,
     () => scopeStorageAvailable && scopeReady.value && auth.isAuthenticated,
   )
 
@@ -62,6 +74,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       previousWrite = desktop.flush().catch(() => { storageError.value = true })
     }
     scopeReady.value = false
+    guestLayout.value = null
     scopeStorage.value = null
     sync.stop()
     settings.stopRemote()
@@ -89,12 +102,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     }
     scopeKey.value++
     scopeReady.value = true
-    if (userId && result.status === 'applied') void settings.pullRemote()
+    if (userId && result.status === 'applied') {
+      const guest = await desktop.readStorage(visitor).catch(() => null)
+      if (scopeStorage.value === target && guest?.pendingSync) guestLayout.value = guest.layout
+      if (scopeStorage.value === target) void settings.pullRemote()
+    }
   }
 
   watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
   watch(
-    () => scopeReady.value && auth.isAuthenticated && auth.profile?.email_verified,
+    () => scopeReady.value && auth.isAuthenticated,
     (ready) => {
       if (ready && scopeStorageAvailable) void sync.start()
       else sync.stop()
@@ -103,15 +120,38 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   )
   await restoreScope(auth.userId)
 
+  async function bringGuestLayout(): Promise<boolean> {
+    const target = scopeStorage.value
+    const guest = guestLayout.value
+    if (!target || !guest || !auth.isAuthenticated) return false
+    if (!await sync.pull() || scopeStorage.value !== target || desktop.syncedRevision === null) return false
+    const revision = desktop.syncedRevision
+    const confirmed = await requestConfirm({
+      title: settings.t('sync.bringGuest'),
+      message: settings.t(revision === 0 ? 'sync.bringGuestEmpty' : 'sync.bringGuestReplace'),
+      confirmLabel: settings.t('sync.bringGuest'),
+      cancelLabel: settings.t('common.cancel'),
+      tone: revision === 0 ? 'default' : 'danger',
+    })
+    return confirmed && scopeStorage.value === target ? sync.importGuest(guest, revision) : false
+  }
+
   function flushLayout(): void {
     if (scopeReady.value) void desktop.flush().catch(() => { storageError.value = true })
   }
 
   window.addEventListener('pagehide', flushLayout)
-  window.addEventListener('online', () => { void settings.pullRemote() })
+  function refreshAccountData(): void {
+    if (!auth.isAuthenticated || !scopeReady.value) return
+    void settings.pullRemote()
+    void auth.refreshProfile()
+  }
+
+  window.addEventListener('online', refreshAccountData)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushLayout()
+    else refreshAccountData()
   })
 
-  return { scopeReady, scopeKey, storageError, scopeStorage }
+  return { scopeReady, scopeKey, storageError, scopeStorage, guestLayout, bringGuestLayout }
 }

@@ -16,7 +16,7 @@ function createPage(respond, storage = new Map()) {
   for (const tag of source.matchAll(/<[^>]+\bid="([^"]+)"[^>]*>/g)) {
     elements.set(tag[1], {
       hidden: /\bhidden\b/.test(tag[0]), value: '', textContent: '', innerHTML: '', disabled: false,
-      children: [], replaceChildren() { this.children = []; this.value = ''; }, appendChild(node) { this.children.push(node); if (!this.value && !node.disabled) this.value = node.value; }, dataset: {}, style: {}, querySelector() { return this.number ??= { textContent: '' }; },
+      children: [], append(...nodes) { this.children.push(...nodes); }, replaceChildren() { this.children = []; this.value = ''; }, appendChild(node) { this.children.push(node); if (!this.value && !node.disabled) this.value = node.value; }, dataset: {}, style: {}, querySelector() { return this.number ??= { textContent: '' }; },
       focus() {}, select() {}, removeAttribute(key) { delete this[key]; }, reset() {
         const children = { 'auth-form': ['token'], 'login-form': ['username', 'password'], 'verify-form': ['verification-code'] };
         for (const id of children[tag[1]] ?? []) elements.get(id).value = '';
@@ -90,9 +90,9 @@ async function settleStudio() {
 function standardResponse({ path, method }) {
   if (path === '/api/auth/access-code') return { body: { accessCode } };
   if (path === '/api/modules') return { body: [moduleName, studioModule] };
-  if (path === '/api/studio/setup/admin') {
+  if (path === '/api/studio/setup/stats') {
     assert.equal(method, 'GET');
-    return { body: { adminExists: false } };
+    return { body: { users: 3, challengeRetentionHours: 24 } };
   }
   if (path === '/api/xiaomi-camera/health') return { body: { status: 'ready' } };
   if (path === '/api/xiaomi-camera/setup/session') return method === 'DELETE' ? { status: 204 } : { body: { status: 'login_required' } };
@@ -405,30 +405,18 @@ test('daily chart snapshot can be refreshed from the setup page', async () => {
   assert.equal(page.element('message').textContent, '每日榜单快照已刷新。');
 });
 
-test('Studio setup hides the creation form when an admin already exists', async () => {
-  const page = createPage(request => {
-    if (request.path === '/api/studio/setup/admin') {
-      assert.equal(request.method, 'GET');
-      return { body: { adminExists: true } };
-    }
-    return standardResponse(request);
-  });
-  await page.authenticate();
-  await settleStudio();
-  assert.equal(page.element('studio-form').hidden, true);
-  assert.equal(page.element('studio-saved').hidden, false);
-  assert.equal(page.element('studio-password').value, '');
-  assert.match(page.element('studio-description').textContent, /已有管理员账号/);
-  assert.equal(page.element('studio-status').textContent, '已初始化');
-  assert.equal(page.requests.some(request => request.path === '/api/studio/setup/admin' && request.method === 'POST'), false);
-});
-
-test('Studio setup shows the creation form when no admin exists', async () => {
+test('Studio setup loads and clears authenticated aggregate statistics', async () => {
   const page = createPage(standardResponse);
+  assert.ok(!page.requests.some(request => request.path === '/api/studio/setup/stats'));
   await page.authenticate();
   await settleStudio();
-  assert.equal(page.element('studio-form').hidden, false);
-  assert.equal(page.element('studio-saved').hidden, true);
-  assert.equal(page.element('studio-status').textContent, '待初始化');
-  assert.match(page.element('studio-description').textContent, /创建第一个管理员/);
+  assert.equal(page.element('studio-stats').hidden, false);
+  assert.equal(page.element('studio-status').textContent, '已读取');
+  assert.match(page.element('studio-description').textContent, /最近 24 小时/);
+  assert.equal(page.element('studio-stats').children[1].textContent, '3');
+  await page.trigger('studio-refresh');
+  assert.equal(page.requests.filter(request => request.path === '/api/studio/setup/stats').length, 2);
+  await page.trigger('exit');
+  assert.equal(page.element('studio-stats').hidden, true);
+  assert.deepEqual(page.element('studio-stats').children, []);
 });

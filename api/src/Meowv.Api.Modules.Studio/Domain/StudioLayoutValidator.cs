@@ -8,11 +8,15 @@ public static class StudioLayoutValidator
 
         var result = new StudioLayoutValidationResult();
 
+        if (layout.Pages is null || layout.Pages.Count == 0)
+        {
+            result.Error("invalid_pages", "pages", "Layout must contain at least one page.");
+            return result;
+        }
+
         if (layout.Pages.Count > StudioDesktopLimits.MaxPages)
             result.Error("too_many_pages", "pages", $"Layout has {layout.Pages.Count} pages; the maximum is {StudioDesktopLimits.MaxPages}.");
 
-        if (layout.Dock.Count > StudioDesktopLimits.MaxDockItems)
-            result.Error("dock_overflow", "dock", $"Dock has {layout.Dock.Count} items; the maximum is {StudioDesktopLimits.MaxDockItems}.");
 
         var seenIds = new Dictionary<string, string>(StringComparer.Ordinal);
         var itemCount = 0;
@@ -30,8 +34,6 @@ public static class StudioLayoutValidator
                 ValidateItem(page[itemIndex], $"pages[{pageIndex}][{itemIndex}]", 1, seenIds, result, ref itemCount);
         }
 
-        for (var dockIndex = 0; dockIndex < layout.Dock.Count; dockIndex++)
-            ValidateItem(layout.Dock[dockIndex], $"dock[{dockIndex}]", 1, seenIds, result, ref itemCount);
 
         if (itemCount > StudioDesktopLimits.MaxItems)
             result.Error("too_many_items", "pages", $"Layout has {itemCount} items; the maximum is {StudioDesktopLimits.MaxItems}.");
@@ -72,7 +74,9 @@ public static class StudioLayoutValidator
         if (item.Icon is { Length: > StudioDesktopLimits.MaxIconLength })
             result.Error("icon_too_large", $"{path}.icon", $"Icon exceeds {StudioDesktopLimits.MaxIconLength} characters.");
 
-        ValidateExtraFields(item, path, result);
+
+        if (item.Type != DesktopItemType.Folder && item.Children is not null)
+            result.Error("children_on_non_folder", path, "Only folders may contain children.");
 
         switch (item.Type)
         {
@@ -82,9 +86,6 @@ public static class StudioLayoutValidator
                     result.Error("link_without_url", path, "Link item must have a url.");
                 else if (item.Url is not null && !StudioLinkUrlPolicy.IsAllowed(item.Url, out var reason))
                     result.Error("unsafe_url", $"{path}.url", reason ?? "URL is not allowed.");
-
-                if (item.Children is { Count: > 0 })
-                    result.Warn("children_on_non_folder", path, "Only folder items may have children; the extra items will be ignored.");
 
                 break;
 
@@ -124,20 +125,6 @@ public static class StudioLayoutValidator
         }
     }
 
-    private static void ValidateExtraFields(DesktopItem item, string path, StudioLayoutValidationResult result)
-    {
-        if (item.ExtraFields is null) return;
-
-        if (item.ExtraFields.Count > StudioDesktopLimits.MaxExtraFieldCount)
-            result.Error("too_many_extra_fields", path, $"Item has more than {StudioDesktopLimits.MaxExtraFieldCount} unknown fields.");
-
-        foreach (var (key, value) in item.ExtraFields)
-            if (key.Length > 64 || value.GetRawText().Length > StudioDesktopLimits.MaxExtraFieldLength)
-            {
-                result.Error("extra_field_too_large", $"{path}.{key}", "Unknown field is too large.");
-                return;
-            }
-    }
 
     private static void ValidateWidget(DesktopItem item, string path, StudioLayoutValidationResult result)
     {

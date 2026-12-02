@@ -2,13 +2,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '@/features/account/stores/auth'
 import { studioApi } from '@/core/api'
 
-/**
- * 将带鉴权的头像加载为 object URL。
- *
- * 头像接口位于 `/api/studio` 且需要 Bearer token，不能直接作为 `<img src>`
- * （浏览器加载图片时不会发送我们的 Authorization 头）。因此带头请求后转为 blob URL，
- * 并在地址变化或组件卸载时释放。
- */
+/** 读取当前用户头像，并在换号或卸载时释放对象 URL。 */
 export function useAvatarBlobUrl() {
   const auth = useAuthStore()
   const blobUrl = ref<string | null>(null)
@@ -26,8 +20,7 @@ export function useAvatarBlobUrl() {
     controller = new AbortController()
     const signal = controller.signal
     release()
-    const source = auth.avatarUrl
-    if (!source || !auth.isAuthenticated) return
+    if (!auth.isAuthenticated) return
 
     try {
       const blob = await studioApi.user.readAvatar(signal)
@@ -40,7 +33,7 @@ export function useAvatarBlobUrl() {
     }
   }
 
-  watch([() => auth.avatarUrl, () => auth.token, () => auth.userId], () => void load(), { immediate: true })
+  watch([() => auth.profile?.avatarRevision, () => auth.userId], () => void load(), { immediate: true })
   onBeforeUnmount(() => {
     controller?.abort()
     release()

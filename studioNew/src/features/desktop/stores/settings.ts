@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { ApiError } from '@/core/api'
+import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
@@ -11,7 +13,6 @@ import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
  * 以及所有桌面组件使用的 `t` 翻译函数。
  * 远端钩子由应用注入，因此本功能不直接调用账号 API。
  */
-type Preferences = Record<string, unknown>
 
 /**
  * 需要在刷新后保留的用户可见设置。
@@ -19,20 +20,20 @@ type Preferences = Record<string, unknown>
  * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言或壁纸不会泄漏到其他账号命名空间。
  *
  * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸状态解析内置标识，
- * 并保证 URL、旧版 data URI 与按作用域隔离的本地资源引用可读。
+ * 并保证 URL、按作用域隔离的本地资源引用可读。
  */
 
 const LOGICAL_KEY = 'settings'
 
 /** 账号会话可用后由应用注入的远端钩子。 */
-type PreferencesGetter = (signal: AbortSignal) => Promise<Preferences>
-type PreferencesSetter = (preferences: Preferences, signal: AbortSignal) => Promise<void>
+type PreferencesGetter = (signal: AbortSignal) => Promise<PreferencesEnvelope>
+type PreferencesSetter = (preferences: Preferences, revision: number, signal: AbortSignal) => Promise<PreferencesEnvelope>
 
 /**
  * 偏好文档中只保存内置标识、云端引用和较短的 HTTP(S) URL。
  * 本地照片及其作用域内引用留在浏览器存储中。
  */
-const MAX_REMOTE_WALLPAPER_LENGTH = 64 * 1024
+const MAX_REMOTE_WALLPAPER_LENGTH = 4096
 
 function isRemoteSafeWallpaper(value: string): boolean {
   if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
@@ -54,7 +55,8 @@ interface PreferenceValues {
 const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
-  pendingRemote?: boolean // 按字段记录出现之前写入的记录。
+  revision?: number | null
+  remoteBackground?: string | null
   pendingPreferenceKeys?: PreferenceKey[]
 }
 
@@ -69,7 +71,12 @@ export const useSettingsStore = defineStore('settings', () => {
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
-  let changeVersion = 0
+  let revision: number | null = null
+  let remoteBackground: string | null = null
+  const preferenceConflict = ref<PreferencesEnvelope | null>(null)
+  const preferenceError = ref(false)
+  const resolvingPreferences = ref(false)
+  let timer: ReturnType<typeof setTimeout> | undefined
   let pendingKeys: PreferenceKey[] = []
   let localQueue: Promise<void> = Promise.resolve()
 
@@ -87,6 +94,10 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function stopRemote(): void {
+    clearTimeout(timer)
+    preferenceConflict.value = null
+    preferenceError.value = false
+    resolvingPreferences.value = false
     controller.abort()
     controller = new AbortController()
     remoteQueue = Promise.resolve(true)
@@ -110,13 +121,13 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   /** 不安全的壁纸写为 null，以清除旧值。 */
-  function remotePayload(keys: PreferenceKey[]): Preferences {
+  function remotePayload(): Preferences {
     const wallpaper = builtinWallpaperReference(backgroundImage.value)
     const payload = {
       ...values(),
-      backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : null,
+      backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : remoteBackground,
     }
-    return Object.fromEntries(keys.map(key => [key, payload[key]]))
+    return payload
   }
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
@@ -138,13 +149,16 @@ export const useSettingsStore = defineStore('settings', () => {
     const storedPendingKeys = persisted?.pendingPreferenceKeys
     pendingKeys = Array.isArray(storedPendingKeys)
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
-      : persisted?.pendingRemote === true ? preferenceKeys.filter(key => persisted[key] !== undefined) : []
+      : []
+    revision = persisted?.revision ?? null
+    remoteBackground = persisted?.remoteBackground ?? null
     hydrated.value = true
   }
 
   function persist(
     change: PreferenceValues = {},
     updatePending: (keys: PreferenceKey[]) => PreferenceKey[] = (keys) => keys,
+    remote?: PreferencesEnvelope,
   ): Promise<boolean> {
     const target = storage
     const signal = controller.signal
@@ -154,6 +168,10 @@ export const useSettingsStore = defineStore('settings', () => {
         ...values(),
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys),
+        revision: remote ? remote.revision : revision,
+        remoteBackground: remote
+          ? typeof remote.preferences.backgroundImage === 'string' ? remote.preferences.backgroundImage : null
+          : remoteBackground,
       }
       payload.backgroundImage = builtinWallpaperReference(payload.backgroundImage ?? DEFAULT_WALLPAPER)
       await target?.setJson(LOGICAL_KEY, payload)
@@ -164,29 +182,36 @@ export const useSettingsStore = defineStore('settings', () => {
     return task
   }
 
-  /**
-   * 若有绑定账号，把当前设置推送到账号。失败返回 `false` 而不抛异常，
-   * 避免网络波动在 setter 中变成未处理的 Promise 拒绝。
-   */
-  function pushRemote(): Promise<boolean> {
-    const signal = controller.signal
-    const setter = remoteSetter
-    if (!setter || !canUseRemote()) return Promise.resolve(false)
+  function showRemoteError(cause: unknown): void {
+    const current = cause instanceof ApiError && cause.status === 409 && cause.code === 'revision_conflict'
+      ? (cause.body as { current?: PreferencesEnvelope } | undefined)?.current : undefined
+    if (current) preferenceConflict.value = current
+    else preferenceError.value = true
+  }
 
+  async function writePreferences(expected: number, signal: AbortSignal): Promise<boolean> {
+    const snapshot = remotePayload()
+    const saved = await remoteSetter!(snapshot, expected, signal)
+    if (signal.aborted) return false
+    await persist({}, keys => {
+      const latest = remotePayload()
+      return keys.filter(key => snapshot[key] !== latest[key])
+    }, saved)
+    if (signal.aborted) return false
+    preferenceConflict.value = null
+    preferenceError.value = false
+    return true
+  }
+
+  function queueRemote(operation: (signal: AbortSignal) => Promise<boolean>): Promise<boolean> {
+    const signal = controller.signal
     const task = remoteQueue.then(async () => {
       await localQueue
-      if (signal.aborted || !canUseRemote()) return false
-      if (pendingKeys.length === 0) return true
-      const snapshot = remotePayload(pendingKeys)
+      if (signal.aborted || !canUseRemoteGetter()) return false
       try {
-        await setter(snapshot, signal)
-        if (signal.aborted) return false
-        await persist({}, keys => {
-          const current = remotePayload(keys)
-          return keys.filter(key => !(key in snapshot) || snapshot[key] !== current[key])
-        })
-        return true
-      } catch {
+        return await operation(signal)
+      } catch (cause) {
+        if (!signal.aborted) showRemoteError(cause)
         return false
       }
     })
@@ -196,10 +221,17 @@ export const useSettingsStore = defineStore('settings', () => {
 
   async function saveChange(change: PreferenceValues): Promise<boolean> {
     const signal = controller.signal
-    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change) : []
-    changeVersion++
-    const saved = await persist(change, keys => [...new Set([...keys, ...changes])])
-    if (!signal.aborted && pendingKeys.length > 0) void pushRemote()
+    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change &&
+      (key !== 'backgroundImage' || isRemoteSafeWallpaper(builtinWallpaperReference(change.backgroundImage!)))) : []
+    const saved = await persist(change, keys => {
+      const edited = 'backgroundImage' in change && !changes.includes('backgroundImage')
+        ? keys.filter(key => key !== 'backgroundImage') : keys
+      return [...new Set([...edited, ...changes])]
+    })
+    if (!signal.aborted && pendingKeys.length > 0) {
+      clearTimeout(timer)
+      timer = setTimeout(() => void pullRemote(), 250)
+    }
     return saved
   }
 
@@ -208,62 +240,67 @@ export const useSettingsStore = defineStore('settings', () => {
    * 未知键和格式错误的值会被丢弃。值直接赋给 ref，不经过 setter，
    * 从而避免“远端 → 本地 → 远端”的循环。
    */
-  async function syncFromRemote(preferences: Preferences | null | undefined): Promise<void> {
-    if (!preferences || typeof preferences !== 'object') return
-    const change: PreferenceValues = {}
-
-    const remoteLanguage = preferences.language
-    if (isLocale(remoteLanguage) && language.value !== remoteLanguage) {
-      change.language = remoteLanguage
+  async function syncFromRemote(remote: PreferencesEnvelope): Promise<void> {
+    const { preferences } = remote
+    const change: PreferenceValues = {
+      language: isLocale(preferences.language) ? preferences.language : DEFAULT_LOCALE,
+      lockIdleTimeout: typeof preferences.lockIdleTimeout === 'number' &&
+        Number.isInteger(preferences.lockIdleTimeout) && preferences.lockIdleTimeout >= 0
+        ? preferences.lockIdleTimeout : 0,
+      linkOpenMode: preferences.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab',
     }
-
     const remoteWallpaper = preferences.backgroundImage
-    if (typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)) {
-      const resolved = builtinWallpaperUrl(remoteWallpaper) ?? remoteWallpaper
-      if (backgroundImage.value !== resolved) {
-        change.backgroundImage = resolved
-      }
-    } else if (remoteWallpaper === null && isCloudWallpaper(backgroundImage.value)) {
-      change.backgroundImage = DEFAULT_WALLPAPER
+    const localOnlyWallpaper = !isRemoteSafeWallpaper(builtinWallpaperReference(backgroundImage.value))
+    if (!localOnlyWallpaper) {
+      change.backgroundImage = typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)
+        ? builtinWallpaperUrl(remoteWallpaper) ?? remoteWallpaper : DEFAULT_WALLPAPER
     }
 
-    const remoteIdle = preferences.lockIdleTimeout
-    if (typeof remoteIdle === 'number' && Number.isFinite(remoteIdle) && remoteIdle >= 0) {
-      if (lockIdleTimeout.value !== remoteIdle) {
-        change.lockIdleTimeout = remoteIdle
-      }
-    }
-
-    const remoteMode = preferences.linkOpenMode
-    if (remoteMode === 'new-tab' || remoteMode === 'same-tab') {
-      if (linkOpenMode.value !== remoteMode) {
-        change.linkOpenMode = remoteMode
-      }
-    }
-
-    if (Object.keys(change).length > 0) await persist(change)
+    await persist(change, () => [], remote)
   }
 
-  /** 登录后使用的便捷拉取：取一次、本地应用、不抛异常。 */
-  async function pullRemote(refreshAfterPush = false): Promise<boolean> {
-    const signal = controller.signal
-    await localQueue
-    if (signal.aborted) return false
-    const getter = remoteGetter
-    if (!getter || !canUseRemoteGetter()) return false
-    if (pendingKeys.length > 0) {
-      const pushed = await pushRemote()
+  function pullRemote(): Promise<boolean> {
+    return queueRemote(async signal => {
+      if (preferenceConflict.value) return false
+      const remote = await remoteGetter!(signal)
       if (signal.aborted) return false
-      if (!refreshAfterPush || !pushed || pendingKeys.length > 0) return pushed
-    }
-    const version = changeVersion
+      await localQueue
+      if (signal.aborted) return false
+      if (pendingKeys.length === 0) {
+        await syncFromRemote(remote)
+        preferenceError.value = false
+        return true
+      }
+      if (remote.revision !== (revision ?? 0)) {
+        const current = remotePayload()
+        if (pendingKeys.every(key => current[key] === remote.preferences[key])) {
+          await syncFromRemote(remote)
+          preferenceError.value = false
+          return true
+        }
+        preferenceConflict.value = remote
+        return false
+      }
+      return writePreferences(remote.revision, signal)
+    })
+  }
+
+  async function resolvePreferences(useLocal: boolean): Promise<boolean> {
+    if (!preferenceConflict.value || resolvingPreferences.value) return false
+    const signal = controller.signal
+    resolvingPreferences.value = true
     try {
-      const preferences = await getter(signal)
-      if (signal.aborted || version !== changeVersion) return false
-      await syncFromRemote(preferences)
-      return true
-    } catch {
-      return false
+      return await queueRemote(async currentSignal => {
+        const remote = preferenceConflict.value
+        if (!remote) return false
+        if (useLocal) return writePreferences(remote.revision, currentSignal)
+        await syncFromRemote(remote)
+        preferenceConflict.value = null
+        preferenceError.value = false
+        return true
+      })
+    } finally {
+      if (!signal.aborted) resolvingPreferences.value = false
     }
   }
 
@@ -286,14 +323,18 @@ export const useSettingsStore = defineStore('settings', () => {
 
   /** 云端变更已在同一服务端事务中更新账号偏好。 */
   async function adoptCloudWallpaper(next: string): Promise<boolean> {
-    changeVersion++
-    return persist({ backgroundImage: next }, keys => keys.filter(key => key !== 'backgroundImage'))
+    const signal = controller.signal
+    const current = await remoteGetter!(signal)
+    if (signal.aborted) return false
+    return persist({ backgroundImage: next }, keys => keys.filter(key => key !== 'backgroundImage'), current)
   }
 
-  /** 显式上传或删除改变云端选择前，等待此前的偏好写入完成。 */
-  function queueCloudWallpaperMutation<T>(operation: () => Promise<T>): Promise<T> {
+  /** 云壁纸更新偏好版本前，先处理本机待提交设置。 */
+  async function queueCloudWallpaperMutation<T>(operation: () => Promise<T>): Promise<T> {
     const signal = controller.signal
-    const task = remoteQueue.then(() => {
+    if (!await pullRemote() || signal.aborted || preferenceConflict.value)
+      throw new Error(t('sync.preferenceConflict'))
+    const task = remoteQueue.then(async () => {
       signal.throwIfAborted()
       return operation()
     })
@@ -321,6 +362,10 @@ export const useSettingsStore = defineStore('settings', () => {
     lockIdleTimeout,
     linkOpenMode,
     hydrated,
+    preferenceConflict,
+    preferenceError,
+    resolvingPreferences,
+    resolvePreferences,
     readStorage,
     restoreStorage,
     stopRemote,

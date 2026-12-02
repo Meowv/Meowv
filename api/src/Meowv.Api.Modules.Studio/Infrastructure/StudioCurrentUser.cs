@@ -10,8 +10,8 @@ public static class StudioCurrentUser
         return Guid.TryParse(raw, out var id) ? id : null;
     }
 
-    public static string? TokenId(ClaimsPrincipal principal)
+    public static string? SessionHash(ClaimsPrincipal principal)
     {
-        return principal.FindFirst(StudioPolicies.TokenIdClaim)?.Value ?? principal.FindFirst("jti")?.Value;
+        return principal.FindFirst(StudioPolicies.SessionHashClaim)?.Value;
     }
 }

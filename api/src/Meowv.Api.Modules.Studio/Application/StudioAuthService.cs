@@ -1,296 +1,75 @@
-using System.Net;
+using System.Globalization;
+using System.Net.Mail;
+using System.Security.Cryptography;
 
 namespace Meowv.Api.Modules.Studio.Application;
 
 public sealed class StudioAuthService(
     IStudioStore store,
-    IStudioPasswordHasher hasher,
-    IStudioTokenService tokens,
-    IStudioEmailSender email,
-    IStudioOneTimeTokenService oneTimeTokens,
-    IStudioAttemptLimiter limiter,
     IStudioClock clock,
-    StudioOptions options)
+    IStudioEmailSender emailSender,
+    StudioCodeSecrets secrets)
 {
-    public async Task<StudioAccountResult<StudioRegisterOutcome>> RegisterAsync(
-        string usernameInput,
-        string emailInput,
-        string password,
-        string? userAgent,
-        CancellationToken cancellationToken)
+    public const int CodeSeconds = 300;
+    public const int ResendSeconds = 60;
+    public static readonly TimeSpan SessionDuration = TimeSpan.FromDays(30);
+
+    public async Task<StudioAccountResult<StudioEmailChallengeResponse>> IssueAsync(
+        string? input, Guid? userId, CancellationToken cancellationToken)
     {
-        if (!options.RegistrationEnabled)
-            return StudioAccountResult<StudioRegisterOutcome>.Failure(StudioErrorCodes.RegistrationDisabled, "当前未开放注册。");
-
-        var username = StudioAccountRules.NormaliseUsername(usernameInput);
-        var emailAddress = StudioAccountRules.NormaliseEmail(emailInput);
-        var validation = StudioAccountRules.ValidateUsername(username)
-                         ?? StudioAccountRules.ValidateEmail(emailAddress)
-                         ?? StudioAccountRules.ValidatePassword(password);
-        if (validation is not null)
-            return StudioAccountResult<StudioRegisterOutcome>.Failure(StudioErrorCodes.Validation, validation);
-
-        if (options.RequireEmailVerification && !email.IsConfigured)
-            return StudioAccountResult<StudioRegisterOutcome>.Failure(StudioErrorCodes.EmailNotConfigured, "服务器未配置邮件发送，暂时无法完成注册。请联系管理员。");
-
-        if (await store.EmailExistsAsync(emailAddress, cancellationToken) ||
-            await store.UsernameExistsAsync(username, cancellationToken))
-            return StudioAccountResult<StudioRegisterOutcome>.Failure(StudioErrorCodes.Conflict, "用户名或邮箱已被占用。");
-
-        var now = clock.UtcNow;
-        var user = new StudioUser
+        var email = (input ?? string.Empty).Trim().ToLowerInvariant();
+        if (userId is { } id)
         {
-            Username = username,
-            UsernameLower = username.ToLowerInvariant(),
-            Email = emailAddress,
-            PasswordHash = hasher.Hash(password),
-            Role = StudioUserRole.User,
-            EmailVerified = !options.RequireEmailVerification,
-            EmailVerifiedAt = options.RequireEmailVerification ? null : now,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-
-        StudioEmailToken? token = null;
-        StudioOutboxMessage? outbox = null;
-        if (options.RequireEmailVerification)
-        {
-            var plaintext = oneTimeTokens.CreateToken();
-            token = NewEmailToken(user, StudioEmailTokenPurpose.VerifyEmail, plaintext, now);
-            outbox = NewOutbox(user, StudioEmailTokenPurpose.VerifyEmail, plaintext, now);
+            var user = await store.FindUserByIdAsync(id, cancellationToken);
+            if (user is null)
+                return StudioAccountResult<StudioEmailChallengeResponse>.Failure(StudioErrorCodes.Unauthorized, "请重新登录。");
+            email = user.Email;
         }
 
+        if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.Address != email)
+            return StudioAccountResult<StudioEmailChallengeResponse>.Failure(StudioErrorCodes.Validation, "请输入有效的邮箱地址。");
+
+        if (!emailSender.IsConfigured)
+            return StudioAccountResult<StudioEmailChallengeResponse>.Failure("email_delivery_failed", "邮件服务暂不可用，请稍后重试。");
+
+        var now = clock.UtcNow;
+        var challengeId = Guid.CreateVersion7();
+        var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        var challenge = new StudioLoginChallenge(challengeId, email, userId is null ? "login" : "delete",
+            userId, secrets.CodeHash(challengeId, code), now, now.AddSeconds(CodeSeconds));
+        if (!await store.ReserveChallengeAsync(challenge, cancellationToken))
+            return StudioAccountResult<StudioEmailChallengeResponse>.Failure(StudioErrorCodes.Throttled, "请稍后重发验证码。");
+
+        using var send = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        send.CancelAfter(TimeSpan.FromSeconds(12));
+        var sent = false;
         try
         {
-            await store.AddUserAsync(user, token, outbox, cancellationToken);
+            await emailSender.SendCodeAsync(email, code, userId is not null, send.Token);
+            sent = true;
         }
-        catch (StudioConflictException)
+        catch (Exception exception) when (exception is SmtpException or OperationCanceledException or IOException)
         {
-            return StudioAccountResult<StudioRegisterOutcome>.Failure(StudioErrorCodes.Conflict, "用户名或邮箱已被占用。");
+            // SMTP 异常可能包含邮箱或响应正文，保留状态供统计。
         }
 
-        if (options.RequireEmailVerification)
-            return StudioAccountResult<StudioRegisterOutcome>.Success(new StudioRegisterOutcome(true, null));
+        if (!await store.FinishDeliveryAsync(challenge, sent, CancellationToken.None) || !sent)
+            return StudioAccountResult<StudioEmailChallengeResponse>.Failure("email_delivery_failed", "验证码未能发送，请稍后重试。");
 
-        var session = await CreateSessionAsync(user, now, userAgent, cancellationToken);
-        return StudioAccountResult<StudioRegisterOutcome>.Success(new StudioRegisterOutcome(false, session));
+        var elapsed = (int)Math.Max(0, (clock.UtcNow - now).TotalSeconds);
+        return StudioAccountResult<StudioEmailChallengeResponse>.Success(
+            new StudioEmailChallengeResponse(challengeId, Math.Max(0, CodeSeconds - elapsed), Math.Max(0, ResendSeconds - elapsed)));
     }
 
-    public async Task<StudioAccountResult<StudioAuthSession>> LoginAsync(
-        string? identifier,
-        string? password,
-        string clientKey,
-        string? userAgent,
+    public async Task<StudioChallengeResult?> VerifyAsync(StudioEmailVerificationRequest request, Guid? userId,
         CancellationToken cancellationToken)
     {
+        if (request.ChallengeId == Guid.Empty || request.Code is not { Length: 6 } code ||
+            code.Any(character => character is < '0' or > '9')) return null;
+
+        var token = userId is null ? Convert.ToHexString(RandomNumberGenerator.GetBytes(32)) : null;
         var now = clock.UtcNow;
-        var trimmed = identifier?.Trim() ?? string.Empty;
-        var throttleKey = $"login:{clientKey}:{trimmed.ToLowerInvariant()}";
-
-        if (limiter.IsBlocked(throttleKey, now, out var retryAfter))
-            return StudioAccountResult<StudioAuthSession>.Failure(
-                StudioErrorCodes.Throttled,
-                $"尝试次数过多，请在 {Math.Ceiling(retryAfter.TotalSeconds)} 秒后重试。");
-
-        if (!StudioAccountRules.IsPlausibleIdentifier(trimmed) || string.IsNullOrEmpty(password))
-        {
-            limiter.RecordFailure(throttleKey, now);
-            return StudioAccountResult<StudioAuthSession>.Failure(StudioErrorCodes.InvalidCredentials, "用户名或密码不正确。");
-        }
-
-        var user = await store.FindUserByIdentifierAsync(trimmed, cancellationToken);
-        if (user is null)
-        {
-            limiter.RecordFailure(throttleKey, now);
-            hasher.Verify(password ?? string.Empty, hasher.Hash("timing-equaliser"));
-            return StudioAccountResult<StudioAuthSession>.Failure(StudioErrorCodes.InvalidCredentials, "用户名或密码不正确。");
-        }
-
-        var verification = hasher.Verify(password ?? string.Empty, user.PasswordHash);
-        if (!verification.Success)
-        {
-            limiter.RecordFailure(throttleKey, now);
-            return StudioAccountResult<StudioAuthSession>.Failure(StudioErrorCodes.InvalidCredentials, "用户名或密码不正确。");
-        }
-
-        if (options.RequireEmailVerification && !user.EmailVerified)
-            return StudioAccountResult<StudioAuthSession>.Failure(StudioErrorCodes.EmailUnverified, "请先完成邮箱验证。");
-
-        limiter.Reset(throttleKey);
-
-        if (verification.NeedsRehash)
-        {
-            var previousHash = user.PasswordHash;
-            user.PasswordHash = hasher.Hash(password!);
-            user.UpdatedAt = now;
-            await store.RehashPasswordAsync(user, previousHash, cancellationToken);
-        }
-
-        return StudioAccountResult<StudioAuthSession>.Success(await CreateSessionAsync(user, now, userAgent, cancellationToken));
-    }
-
-    public async Task<StudioAccountResult<bool>> LogoutAsync(string tokenId, CancellationToken cancellationToken)
-    {
-        await store.RevokeSessionAsync(tokenId, clock.UtcNow, cancellationToken);
-        return StudioAccountResult<bool>.Success(true);
-    }
-
-    public async Task<StudioAccountResult<StudioUser>> VerifyEmailAsync(string token, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(token))
-            return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
-
-        var now = clock.UtcNow;
-        var record = await store.FindEmailTokenAsync(StudioEmailTokenPurpose.VerifyEmail, oneTimeTokens.Hash(token), cancellationToken);
-        if (record is null || !record.IsUsable(now))
-            return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
-
-        if (!await store.MarkEmailVerifiedAsync(record.Id, record.UserId, clock.UtcNow, cancellationToken))
-            return StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
-
-        var user = await store.FindUserByIdAsync(record.UserId, cancellationToken);
-        return user is not null
-            ? StudioAccountResult<StudioUser>.Success(user)
-            : StudioAccountResult<StudioUser>.Failure(StudioErrorCodes.InvalidToken, "验证链接无效或已过期。");
-    }
-
-    public async Task<StudioAccountResult<bool>> ResendVerificationAsync(string emailInput, CancellationToken cancellationToken)
-    {
-        if (!email.IsConfigured) return StudioAccountResult<bool>.Failure(StudioErrorCodes.EmailNotConfigured, "服务器未配置邮件发送。");
-
-        var address = StudioAccountRules.NormaliseEmail(emailInput);
-        if (StudioAccountRules.ValidateEmail(address) is not null)
-            return StudioAccountResult<bool>.Success(true);
-
-        var user = await store.FindUserByEmailAsync(address, cancellationToken);
-        if (user is null || user.EmailVerified) return StudioAccountResult<bool>.Success(true);
-
-        var now = clock.UtcNow;
-        var plaintext = oneTimeTokens.CreateToken();
-        var token = NewEmailToken(user, StudioEmailTokenPurpose.VerifyEmail, plaintext, now);
-        var outbox = NewOutbox(user, StudioEmailTokenPurpose.VerifyEmail, plaintext, now);
-        await store.IssueEmailTokenAsync(token, outbox, true, cancellationToken);
-        return StudioAccountResult<bool>.Success(true);
-    }
-
-    public async Task<StudioAccountResult<bool>> ForgotPasswordAsync(string emailInput, CancellationToken cancellationToken)
-    {
-        if (!email.IsConfigured)
-            return StudioAccountResult<bool>.Failure(StudioErrorCodes.EmailNotConfigured, "服务器未配置邮件发送，暂时无法找回密码。");
-
-        var address = StudioAccountRules.NormaliseEmail(emailInput);
-        if (StudioAccountRules.ValidateEmail(address) is not null)
-            return StudioAccountResult<bool>.Success(true);
-
-        var user = await store.FindUserByEmailAsync(address, cancellationToken);
-        if (user is null) return StudioAccountResult<bool>.Success(true);
-
-        var now = clock.UtcNow;
-        var plaintext = oneTimeTokens.CreateToken();
-        var token = NewEmailToken(user, StudioEmailTokenPurpose.ResetPassword, plaintext, now);
-        var outbox = NewOutbox(user, StudioEmailTokenPurpose.ResetPassword, plaintext, now);
-        await store.IssueEmailTokenAsync(token, outbox, true, cancellationToken);
-        return StudioAccountResult<bool>.Success(true);
-    }
-
-    public async Task<StudioAccountResult<bool>> ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(token))
-            return StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
-
-        var validation = StudioAccountRules.ValidatePassword(newPassword);
-        if (validation is not null) return StudioAccountResult<bool>.Failure(StudioErrorCodes.Validation, validation);
-
-        var now = clock.UtcNow;
-        var record = await store.FindEmailTokenAsync(StudioEmailTokenPurpose.ResetPassword, oneTimeTokens.Hash(token), cancellationToken);
-        if (record is null || !record.IsUsable(now))
-            return StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
-
-        return await store.ResetPasswordAsync(record.Id, record.UserId, hasher.Hash(newPassword), clock.UtcNow, cancellationToken)
-            ? StudioAccountResult<bool>.Success(true)
-            : StudioAccountResult<bool>.Failure(StudioErrorCodes.InvalidToken, "重置链接无效或已过期。");
-    }
-
-    private async Task<StudioAuthSession> CreateSessionAsync(StudioUser user, DateTimeOffset now, string? userAgent, CancellationToken cancellationToken)
-    {
-        var issued = tokens.Issue(user, now);
-        await store.AddSessionAsync(new StudioSession
-        {
-            UserId = user.Id,
-            TokenId = issued.TokenId,
-            CreatedAt = now,
-            ExpiresAt = issued.ExpiresAt,
-            UserAgent = TruncateUserAgent(userAgent)
-        }, cancellationToken);
-
-        return new StudioAuthSession { Token = issued.Token, ExpiresAt = issued.ExpiresAt, User = user };
-    }
-
-
-    private StudioEmailToken NewEmailToken(StudioUser user, StudioEmailTokenPurpose purpose, string plaintext, DateTimeOffset now)
-    {
-        var lifetime = purpose == StudioEmailTokenPurpose.VerifyEmail
-            ? TimeSpan.FromHours(Math.Max(1, options.EmailVerifyHours))
-            : TimeSpan.FromMinutes(Math.Max(1, options.PasswordResetMinutes));
-
-        return new StudioEmailToken
-        {
-            UserId = user.Id,
-            Purpose = purpose,
-            TokenHash = oneTimeTokens.Hash(plaintext),
-            CreatedAt = now,
-            ExpiresAt = now + lifetime
-        };
-    }
-
-    private StudioOutboxMessage NewOutbox(StudioUser user, StudioEmailTokenPurpose purpose, string plaintext, DateTimeOffset now)
-    {
-        var path = purpose == StudioEmailTokenPurpose.VerifyEmail ? "verify-email" : "reset-password";
-        var link = options.EmailLink(path, plaintext);
-
-        if (purpose == StudioEmailTokenPurpose.VerifyEmail)
-        {
-            var body = $"""
-                        <p>你好 {WebUtility.HtmlEncode(user.Username)}，</p>
-                        <p>请点击下面的链接完成邮箱验证（{Math.Max(1, options.EmailVerifyHours)} 小时内有效）：</p>
-                        <p><a href="{WebUtility.HtmlEncode(link)}">验证邮箱</a></p>
-                        <p>如果这不是你本人的操作，请忽略这封邮件。</p>
-                        """;
-
-            return new StudioOutboxMessage
-            {
-                UserId = user.Id,
-                Purpose = purpose,
-                Recipient = user.Email,
-                Subject = "验证你的 Studio 邮箱",
-                HtmlBody = body,
-                CreatedAt = now,
-                NextAttemptAt = now
-            };
-        }
-
-        var resetBody = $"""
-                         <p>你好 {WebUtility.HtmlEncode(user.Username)}，</p>
-                         <p>请点击下面的链接设置新密码（{Math.Max(1, options.PasswordResetMinutes)} 分钟内有效）：</p>
-                         <p><a href="{WebUtility.HtmlEncode(link)}">重置密码</a></p>
-                         <p>如果这不是你本人的操作，请忽略这封邮件，你的密码不会被修改。</p>
-                         """;
-
-        return new StudioOutboxMessage
-        {
-            UserId = user.Id,
-            Purpose = purpose,
-            Recipient = user.Email,
-            Subject = "重置你的 Studio 密码",
-            HtmlBody = resetBody,
-            CreatedAt = now,
-            NextAttemptAt = now
-        };
-    }
-
-    private static string? TruncateUserAgent(string? userAgent)
-    {
-        if (string.IsNullOrWhiteSpace(userAgent)) return null;
-        return userAgent.Length <= 200 ? userAgent : userAgent[..200];
+        return await store.ConsumeChallengeAsync(request.ChallengeId, userId, secrets.CodeHash(request.ChallengeId, code),
+            token, token is null ? null : StudioCodeSecrets.SessionHash(token), now, now.Add(SessionDuration), cancellationToken);
     }
 }

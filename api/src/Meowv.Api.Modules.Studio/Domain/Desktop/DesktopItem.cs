@@ -1,8 +1,8 @@
-using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Meowv.Api.Modules.Studio.Domain.Desktop;
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed class DesktopItem
 {
     public string Id { get; set; } = string.Empty;
@@ -26,6 +26,4 @@ public sealed class DesktopItem
     public WidgetConfig? WidgetConfig { get; set; }
 
     public int? WidgetOpacity { get; set; }
-
-    [JsonExtensionData] public Dictionary<string, JsonElement>? ExtraFields { get; set; }
 }

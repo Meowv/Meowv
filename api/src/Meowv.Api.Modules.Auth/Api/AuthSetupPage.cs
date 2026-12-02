@@ -106,6 +106,12 @@ internal static class AuthSetupPage
                                          padding: 26px 16px 20px; overflow-y: auto;
                                          background: #15203a; color: #9aa8bf;
                                        }
+                                       #studio-stats {
+                                         display: grid; grid-template-columns: minmax(0, 1fr) auto;
+                                         gap: 10px 32px; max-width: 560px; margin: 18px 0;
+                                       }
+                                       #studio-stats dt { font-size: 13px; color: #64748b; }
+                                       #studio-stats dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
                                        .side-heading {
                                          padding: 0 10px; font-size: 10px; font-weight: 700;
                                          letter-spacing: .16em; text-transform: uppercase; color: #6d7d9b;
@@ -374,7 +380,7 @@ internal static class AuthSetupPage
                                              <a class="nav-item" href="#panel-camera"><span class="nav-dot"></span>摄像头</a>
                                              <a class="nav-item" href="#panel-music"><span class="nav-dot"></span>音乐凭据</a>
                                              <a class="nav-item" href="#panel-qq"><span class="nav-dot"></span>QQ 会员</a>
-                                             <a class="nav-item" href="#panel-studio"><span class="nav-dot"></span>Studio 管理员</a>
+                                             <a class="nav-item" href="#panel-studio"><span class="nav-dot"></span>Studio 数据统计</a>
                                            </nav>
                                          </aside>
                                          <main class="main">
@@ -441,7 +447,7 @@ internal static class AuthSetupPage
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                  ></span>
-                                                 <span><strong>Studio 管理员</strong><small>创建首个工作台账号</small></span>
+                                                 <span><strong>Studio 数据统计</strong><small>查看用户、会话与同步汇总</small></span>
                                                </a>
                                              </div>
                                              <section id="panel-code" class="panel" aria-labelledby="code-title">
@@ -575,24 +581,13 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                    ></span>
-                                                   <div><h2 id="studio-title">Studio 管理员</h2><p class="caption">创建个人工作台的第一个管理员</p></div>
+                                                   <div><h2 id="studio-title">Studio 数据统计</h2><p class="caption">查看 Studio 服务的汇总状态</p></div>
                                                  </div>
                                                  <span id="studio-status" class="pill">待检查</span>
                                                </div>
                                                <p id="studio-description" class="status-note">正在检查 Studio 模块状态…</p>
-                                               <div id="studio-saved" class="saved-state" hidden>
-                                                 <span aria-hidden="true">✓</span>
-                                                 <div><strong>Studio 管理员已就绪</strong><p>可以使用管理员账号直接登录 Studio 工作台。</p></div>
-                                               </div>
-                                               <form id="studio-form" class="form-stack" hidden>
-                                                 <div class="form-row">
-                                                   <label for="studio-username">用户名<input id="studio-username" name="username" autocomplete="off" placeholder="管理员用户名" required /></label>
-                                                   <label for="studio-email">邮箱<input id="studio-email" name="email" type="email" autocomplete="off" placeholder="admin@example.com" required /></label>
-                                                 </div>
-                                                 <label for="studio-password">密码<input id="studio-password" name="password" type="password" autocomplete="new-password" placeholder="至少 12 个字符" minlength="12" required /></label>
-                                                 <div><button class="primary" data-private type="submit">创建管理员 <span aria-hidden="true">→</span></button></div>
-                                                 <p class="hint">仅当服务尚无管理员时可创建；首个管理员默认通过邮箱验证，创建后可直接登录。</p>
-                                               </form>
+                                               <dl id="studio-stats" hidden></dl>
+                                               <button id="studio-refresh" class="secondary" type="button" data-private hidden>刷新统计</button>
                                              </section>
                                            </div>
                                          </main>
@@ -1177,69 +1172,54 @@ internal static class AuthSetupPage
                                          await loadQQ(true);
                                        });
                                        const resetStudio = () => {
-                                         $("studio-form").hidden = true;
-                                         $("studio-saved").hidden = true;
-                                         $("studio-description").hidden = false;
-                                         $("studio-description").textContent = "正在检查 Studio 模块状态…";
-                                         $("studio-password").value = "";
+                                         $("studio-stats").replaceChildren();
+                                         $("studio-stats").hidden = true;
+                                         $("studio-refresh").hidden = true;
+                                         $("studio-description").textContent = "正在读取 Studio 统计…";
                                          badge("studio-status", "待检查");
                                        };
-                                       const showStudioReady = (message) => {
-                                         $("studio-form").hidden = true;
-                                         $("studio-saved").hidden = false;
-                                         $("studio-description").hidden = true;
-                                         $("studio-description").textContent = message;
-                                         badge("studio-status", "已初始化", "done");
-                                       };
                                        const loadStudio = async () => {
+                                         const epoch = managementEpoch;
                                          resetStudio();
-                                         const modules = await request("/api/modules");
-                                         if (!Array.isArray(modules))
-                                           throw new Error("无法读取模块信息，请重试。");
-                                         if (!modules.some((module) => module.name === "studio")) {
-                                           badge("studio-status", "未启用", "warning");
-                                           $("studio-description").textContent =
-                                             "Studio 模块未启用。启用 Modules:Studio 并重启服务后，可在这里创建管理员。";
-                                           return;
-                                         }
-                                        const status = await request("/api/studio/setup/admin", { method: "GET" });
-                                        if (status?.adminExists === true) {
-                                          showStudioReady("服务已有管理员账号，请直接使用现有账号登录 Studio。");
-                                          return;
-                                        }
-                                        $("studio-form").hidden = false;
-                                        $("studio-description").textContent = "填写账号信息创建第一个管理员。";
-                                        badge("studio-status", "待初始化");
-                                       };
-                                       $("studio-form").onsubmit = (event) => {
-                                         event.preventDefault();
-                                         run(async () => {
-                                           const input = {
-                                             username: $("studio-username").value.trim(),
-                                             email: $("studio-email").value.trim(),
-                                             password: $("studio-password").value,
-                                           };
-                                           if (!input.username || !input.email || input.password.length < 12)
-                                             throw new Error("请填写用户名和邮箱，密码至少 12 个字符。");
-                                           try {
-                                             const user = await request("/api/studio/setup/admin", {
-                                               method: "POST",
-                                               headers: { "Content-Type": "application/json" },
-                                               body: JSON.stringify(input),
-                                             });
-                                             $("studio-form").reset();
-                                             $("studio-password").value = "";
-                                             showStudioReady("管理员 " + (user?.username || input.username) + " 已创建。");
-                                             notify("Studio 管理员创建成功，可直接登录工作台。", "success");
-                                           } catch (error) {
-                                             $("studio-password").value = "";
-                                             if (error.message.includes("已存在")) {
-                                               $("studio-form").reset();
-                                               showStudioReady("服务已有管理员账号，请直接使用现有账号登录 Studio。");
-                                             } else throw error;
+                                         try {
+                                           const modules = await request("/api/modules");
+                                           if (epoch !== managementEpoch) return;
+                                           if (!Array.isArray(modules) || !modules.some((module) => module.name === "studio")) {
+                                             badge("studio-status", "未启用", "warning");
+                                             $("studio-description").textContent = "Studio 模块未启用。";
+                                             return;
                                            }
-                                         });
+                                           const stats = await request("/api/studio/setup/stats", { method: "GET" });
+                                           if (epoch !== managementEpoch) return;
+                                           const fields = [
+                                             ["users", "用户数"], ["customAvatars", "自定义头像"],
+                                             ["sessions", "会话总数"], ["activeSessions", "有效会话"],
+                                             ["expiredSessions", "过期会话"], ["revokedSessions", "撤销会话"],
+                                             ["codesSent", "发送成功"], ["codesFailed", "发送失败"], ["codesPending", "待验证"],
+                                             ["codesConsumed", "已消费"], ["codesExpired", "已过期"],
+                                             ["layouts", "云布局数"], ["layoutItems", "布局项目总数"],
+                                             ["preferences", "已保存偏好数"], ["backgrounds", "云壁纸数"],
+                                             ["backgroundBytes", "云壁纸字节数"], ["databaseBytes", "API 共享数据库字节数"],
+                                           ];
+                                           for (const [key, label] of fields) {
+                                             const dt = document.createElement("dt");
+                                             dt.textContent = label;
+                                             const dd = document.createElement("dd");
+                                             dd.textContent = Number(stats[key]).toLocaleString("zh-CN");
+                                             $("studio-stats").append(dt, dd);
+                                           }
+                                           $("studio-description").textContent = "验证码统计为最近 " + stats.challengeRetentionHours + " 小时。";
+                                           $("studio-stats").hidden = false;
+                                           badge("studio-status", "已读取", "done");
+                                         } catch (error) {
+                                           if (epoch !== managementEpoch) return;
+                                           $("studio-description").textContent = error.message;
+                                           badge("studio-status", "暂不可用", "warning");
+                                         } finally {
+                                           if (epoch === managementEpoch && authenticated) $("studio-refresh").hidden = false;
+                                         }
                                        };
+                                       $("studio-refresh").onclick = () => run(loadStudio);
                                         $("exit").onclick = () => {
                                           managementEpoch++;
                                           resetMusicDevices();

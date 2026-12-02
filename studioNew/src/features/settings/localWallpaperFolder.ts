@@ -47,3 +47,7 @@ export async function listWallpaperFiles(
     left.name.localeCompare(right.name, undefined, { numeric: true }),
   );
 }
+
+export function clearWallpaperFolder(key: string): Promise<undefined> {
+  return withIndexedDbStore(DB_NAME, STORE, 'readwrite', store => store.delete(key));
+}

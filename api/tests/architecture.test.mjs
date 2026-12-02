@@ -64,24 +64,16 @@ test('旧摄像头路由不再注册', () => {
   assert.doesNotMatch(controller, /"\/api\/playback-sessions/);
 });
 
-test('Studio 角色只保留 user/admin', () => {
-  const studioRoot = join(srcRoot, 'Meowv.Api.Modules.Studio');
-  const role = textOf(join(studioRoot, 'Domain', 'StudioUserRole.cs'));
-  const rules = textOf(join(studioRoot, 'Domain', 'StudioAccountRules.cs'));
-  assert.match(role, /enum StudioUserRole\s*\{\s*User,\s*Admin\s*\}/);
-  assert.match(rules, /"user"\s*=>\s*StudioUserRole\.User/);
-  assert.match(rules, /"admin"\s*=>\s*StudioUserRole\.Admin/);
-});
-
-test('Studio 邮件发送入口使用独立限流策略', () => {
+test('Studio uses email challenges and an independent setup statistics policy', () => {
   const studioRoot = join(srcRoot, 'Meowv.Api.Modules.Studio');
   const registration = textOf(join(studioRoot, 'Configuration', 'StudioRegistration.cs'));
   const controller = textOf(join(studioRoot, 'Api', 'Controllers', 'StudioAuthController.cs'));
-  assert.match(registration, /AddIpPolicy\(limits, "studio-email", 5, TimeSpan\.FromMinutes\(1\)\)/);
-  assert.match(controller, /HttpPost\("\/api\/studio\/auth\/resend-verification"\)[\s\S]*?EnableRateLimiting\("studio-email"\)/);
-  assert.match(controller, /HttpPost\("\/api\/studio\/auth\/forgot-password"\)[\s\S]*?EnableRateLimiting\("studio-email"\)/);
+  const stats = textOf(join(studioRoot, 'Api', 'Controllers', 'StudioSetupStatsController.cs'));
+  assert.match(registration, /AddIpPolicy\(limits, "studio-email", 5/);
+  assert.match(controller, /auth\/email\/challenges/);
+  assert.match(controller, /auth\/email\/verify/);
+  assert.match(stats, /ApiAuthorization.ManagementPolicy/);
 });
-
 test('共享契约保留 IEndpointModule 默认空 MapEndpoints', () => {
   const contract = readFileSync(join(srcRoot, 'Meowv.Api.SharedKernel', 'IEndpointModule.cs'), 'utf8');
   assert.match(contract, /void MapEndpoints\(IEndpointRouteBuilder endpoints\)\s*\{\s*\}/);

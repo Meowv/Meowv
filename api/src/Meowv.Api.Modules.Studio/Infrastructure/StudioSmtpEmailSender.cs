@@ -7,16 +7,15 @@ public sealed partial class StudioSmtpEmailSender(StudioSmtpOptions options, ILo
 {
     public bool IsConfigured => options.IsConfigured;
 
-    public async Task SendAsync(StudioOutboxMessage message, CancellationToken cancellationToken)
+    public async Task SendCodeAsync(string email, string code, bool deleting, CancellationToken cancellationToken)
     {
         if (!IsConfigured) throw new InvalidOperationException("SMTP is not configured.");
 
         using var mail = new MailMessage();
         mail.From = new MailAddress(options.From, options.FromName ?? "Studio");
-        mail.Subject = message.Subject;
-        mail.Body = message.HtmlBody;
-        mail.IsBodyHtml = true;
-        mail.To.Add(new MailAddress(message.Recipient));
+        mail.Subject = "Meowv Studio 验证码";
+        mail.Body = $"您的 Meowv Studio 验证码是 {code}，5 分钟内有效。";
+        mail.To.Add(new MailAddress(email));
 
         using var client = new SmtpClient(options.Host, options.Port);
         client.EnableSsl = string.Equals(options.Security, "StartTls", StringComparison.OrdinalIgnoreCase);
@@ -26,7 +25,7 @@ public sealed partial class StudioSmtpEmailSender(StudioSmtpOptions options, ILo
             client.Credentials = new NetworkCredential(options.Username, options.Password ?? string.Empty);
 
         await client.SendMailAsync(mail, cancellationToken);
-        LogSent(message.Purpose.ToString());
+        LogSent(deleting ? "delete" : "login");
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Sent Studio {Purpose} email.")]

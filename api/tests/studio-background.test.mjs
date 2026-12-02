@@ -15,7 +15,6 @@ const store = source('Infrastructure/StudioBackgroundStore.cs');
 const saveSql = sql(store, 'SaveSql');
 const deleteSql = sql(store, 'DeleteSql');
 const readDeletionStateSql = sql(store, 'ReadDeletionStateSql');
-const mergePreferencesSql = sql(source('Infrastructure/StudioAccountStore.cs'), 'MergePreferencesSql');
 const now = '2026-11-27T00:00:00.0000000+00:00';
 
 function setup() {
@@ -24,8 +23,7 @@ function setup() {
   db.exec(schema);
   db.exec(backgroundSchema);
   for (const id of ['a', 'b']) {
-    db.prepare(`INSERT INTO studio_users(id,username,username_lower,email,password_hash,role,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?)`).run(id,id,id,id+'@example.test','test','user',now,now);
+    db.prepare(`INSERT INTO studio_users(id,email,created_at) VALUES(?,?,?)`).run(id,id+'@example.test',now);
   }
   return db;
 }
@@ -59,48 +57,18 @@ test('additive background schema preserves existing account data and is repeatab
   db.exec(backgroundSchema);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM studio_users').get().count, 2);
   assert.match(source('Infrastructure/StudioDatabase.cs'), /EnsureSchema\(StudioBackgroundSchema.Owner/);
-  assert.match(source('Infrastructure/StudioSchema.cs'), /Version = 1/);
+  assert.match(source('Infrastructure/StudioSchema.cs'), /Version = 2/);
   db.close();
 });
 
 test('upload replaces one user asset atomically and preserves other preference fields', () => {
   const db = setup();
-  db.prepare('INSERT INTO studio_preferences VALUES(?,?,?)').run('a',JSON.stringify({ language:'zh', nested:{keep:true} }),now);
+  db.prepare('INSERT INTO studio_preferences(user_id,json,revision,updated_at) VALUES(?,?,0,?)').run('a',JSON.stringify({ language:'zh', nested:{keep:true} }),now);
   save(db);
   save(db);
   assert.deepEqual(preferences(db), { language:'zh', nested:{keep:true}, backgroundImage:'cloud-wallpaper:'+'1'.repeat(64) });
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM studio_backgrounds').get().count, 1);
   assert.equal(Buffer.from(background(db).content).toString(), 'first image');
-  db.close();
-});
-
-test('a stale device can save language without replacing the current cloud wallpaper', () => {
-  const db = setup();
-  const version = '2'.repeat(64);
-  save(db, 'a', '1'.repeat(64));
-  save(db, 'a', version);
-  const patch = db.prepare(mergePreferencesSql);
-  const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
-  assert.deepEqual(saveFields({ language: 'zh', legacyFlag: true }), {
-    backgroundImage: 'cloud-wallpaper:' + version, language:'zh', legacyFlag:true,
-  });
-  assert.deepEqual(saveFields({ backgroundImage: null }), { language:'zh', legacyFlag:true, backgroundImage:null });
-  assert.equal(background(db, 'a').revision, version);
-  db.close();
-});
-
-test('patch keeps JSON types, replaces nested fields and matches older key casing', () => {
-  const db = setup();
-  db.prepare('INSERT INTO studio_preferences VALUES(?,?,?)')
-    .run('a', '{"Language":"en","metadata":{"tags":[null,false,"2"]},"legacyFlag":false}', now);
-  const patch = db.prepare(mergePreferencesSql);
-  const saveFields = fields => JSON.parse(patch.get({ $id: 'a', $json: JSON.stringify(fields), $updatedAt: now }).json);
-  assert.deepEqual(saveFields({ language: 'zh' }), {
-    language:'zh', metadata:{tags:[null,false,"2"]}, legacyFlag:false,
-  });
-  assert.deepEqual(saveFields({ metadata: { enabled: true } }), {
-    language:'zh', metadata:{enabled: true}, legacyFlag:false,
-  });
   db.close();
 });
 
@@ -165,7 +133,7 @@ test('deletion reads the current image revision per account and only clears the 
 
 test('upload repairs malformed or non-object preference records', () => {
   const db = setup();
-  db.prepare('INSERT INTO studio_preferences VALUES(?,?,?)').run('a','malformed',now);
+  db.prepare('INSERT INTO studio_preferences(user_id,json,revision,updated_at) VALUES(?,?,0,?)').run('a','malformed',now);
   for (const value of ['malformed','[]','null','"text"']) {
     db.prepare('UPDATE studio_preferences SET json=? WHERE user_id=?').run(value,'a');
     save(db);

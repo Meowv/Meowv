@@ -2,7 +2,7 @@
  * API 错误体。
  *
  * Studio 端点使用 `{ error, code, request_id, details }`，主项目的 chat 风格使用
- * `{ code, message }`。两种结构都接受，避免迁移时丢失可操作的错误信息。
+ * `{ code, message }`。分别读取模块错误和平台错误。
  * 其他字段（如 409 布局冲突的 `current`）保留在 {@link ApiError} 的 `body` 上。
  */
 interface ApiErrorDetail {

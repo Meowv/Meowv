@@ -13,33 +13,20 @@ public static class StudioRegistration
     {
         var options = new StudioOptions();
         configuration.GetSection(StudioOptions.SectionName).Bind(options);
-        if (StudioOptions.ValidatePublicBaseUrl(options.PublicBaseUrl) is { } publicBaseUrlError)
-            throw new InvalidOperationException(publicBaseUrlError);
-
-        var jwt = new StudioJwtOptions();
-        configuration.GetSection($"{StudioOptions.SectionName}:Jwt").Bind(jwt);
-
         var smtp = new StudioSmtpOptions();
         configuration.GetSection($"{StudioOptions.SectionName}:Smtp").Bind(smtp);
 
         if (smtp.IsConfigured && !string.Equals(smtp.Security, "StartTls", StringComparison.OrdinalIgnoreCase) && !string.Equals(smtp.Security, "None", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Modules:Studio:Smtp:Security 仅支持 StartTls 或 None。");
 
         services.AddSingleton(options);
-        services.AddSingleton(jwt);
         services.AddSingleton(smtp);
 
         services.AddSingleton<IStudioClock, StudioSystemClock>();
         services.AddSingleton<StudioDatabase>();
         services.AddSingleton<IStudioStore, StudioAccountStore>();
         services.AddSingleton<IStudioBackgroundStore, StudioBackgroundStore>();
-        services.AddSingleton<IStudioPasswordHasher, StudioPasswordHasher>();
-        services.AddSingleton<IStudioOneTimeTokenService, StudioOneTimeTokenService>();
-        services.AddSingleton<IStudioAttemptLimiter, StudioAttemptLimiter>();
         services.AddSingleton<IStudioUserAssetStore, StudioUserAssetStore>();
         services.AddSingleton<IStudioEmailSender, StudioSmtpEmailSender>();
-        services.AddSingleton<StudioJwtKeyProvider>();
-        services.AddSingleton<StudioTokenService>();
-        services.AddSingleton<IStudioTokenService>(provider => provider.GetRequiredService<StudioTokenService>());
         services.AddSingleton<IStudioLayoutCodec, StudioLayoutCodec>();
         services.AddSingleton<IStudioCatalogSource, StudioCatalogSource>();
         services.AddSingleton<StudioCatalogService>();
@@ -93,32 +80,30 @@ public static class StudioRegistration
         services.AddScoped<StudioUserService>();
         services.AddScoped<StudioBackgroundService>();
         services.AddScoped<StudioLayoutService>();
-        services.AddScoped<StudioAdminService>();
 
         services.AddSingleton<IEndpointModule, StudioModule>();
         services.AddHostedService<StudioInitializationService>();
-        services.AddHostedService<StudioEmailDispatcher>();
 
         services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, StudioJsonContext.Default));
 
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, StudioAuthenticationHandler>(StudioPolicies.SchemeName, _ => { });
 
         services.AddAuthorization(auth =>
-        {
             auth.AddPolicy(StudioPolicies.User, policy => policy
                 .AddAuthenticationSchemes(StudioPolicies.SchemeName)
-                .RequireAuthenticatedUser());
+                .RequireAuthenticatedUser()));
 
-            auth.AddPolicy(StudioPolicies.Verified, policy => policy
-                .AddAuthenticationSchemes(StudioPolicies.SchemeName)
-                .RequireAuthenticatedUser()
-                .RequireClaim(StudioPolicies.EmailVerifiedClaim, "true"));
-
-            auth.AddPolicy(StudioPolicies.Admin, policy => policy
-                .AddAuthenticationSchemes(StudioPolicies.SchemeName)
-                .RequireAuthenticatedUser()
-                .RequireClaim(StudioPolicies.RoleClaim, "admin"));
+        services.AddSingleton<StudioCodeSecrets>();
+        services.AddHttpClient(StudioAvatarProvider.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(2);
+            client.MaxResponseContentBufferSize = StudioDesktopLimits.MaxAvatarBytes;
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false, UseCookies = false
         });
+        services.AddSingleton<StudioAvatarProvider>();
+        services.AddSingleton<StudioAvatarEncoder>();
 
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, StudioAuthorizationResultHandler>();
 
@@ -149,7 +134,6 @@ public static class StudioRegistration
             AddIpPolicy(limits, "studio-read", 120, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-favicon", 240, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-write", 60, TimeSpan.FromMinutes(1));
-            AddIpPolicy(limits, "studio-admin", 30, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "studio-setup", 6, TimeSpan.FromMinutes(1));
         });
 

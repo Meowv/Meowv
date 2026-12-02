@@ -4,7 +4,7 @@ public sealed class StudioModule : IEndpointModule
 {
     public string Name => "studio";
 
-    public string Description => "Studio 账号、会话、桌面布局与探索目录。";
+    public string Description => "Meowv Studio 后端服务。";
 
     public void ConfigureMiddleware(IApplicationBuilder application)
     {

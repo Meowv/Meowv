@@ -21,7 +21,7 @@ public sealed class StudioBackgroundService(IStudioBackgroundStore store, IStudi
                 return StudioAccountResult<StudioBackground>.Failure(StudioErrorCodes.PayloadTooLarge, "云壁纸不能超过 5 MiB。");
         }
 
-        var format = Formats.FirstOrDefault(candidate => StudioUserService.IsSupportedImage(content, candidate.Extension));
+        var format = Formats.FirstOrDefault(candidate => StudioImageFormat.IsSupportedImage(content, candidate.Extension));
         if (format.ContentType is null)
             return StudioAccountResult<StudioBackground>.Failure(StudioErrorCodes.Validation, "仅支持 PNG / JPEG / WebP / GIF。");
 

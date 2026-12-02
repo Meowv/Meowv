@@ -4,7 +4,6 @@ import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, WidgetConfig, WidgetSize, WidgetType } from '@/types/desktop'
 import { DESKTOP_LIMITS, clampStickyNoteContent } from '@/types/desktop'
 import {
-  absorbDockIntoPages,
   addToFolder,
   allItems,
   cleanEmptyPages,
@@ -38,7 +37,6 @@ const LOGICAL_KEY = 'layout'
 const PERSIST_DEBOUNCE_MS = 250
 
 interface PersistedLayout {
-  version: 2
   layout: DesktopLayout
   syncedRevision?: number | null
   pendingSync?: boolean
@@ -127,13 +125,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     storage = target
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
-    // `absorbDockIntoPages` 会把旧版 Dock 折入第一页；Dock 已不再渲染。
-    layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
-      ? absorbDockIntoPages({
-          // 旧版合并可能留下空洞，序列化后成为 null。保留后续页面的页码。
-          pages: saved.pages.length > 0 ? Array.from(saved.pages, (page) => Array.isArray(page) ? page : []) : [[]],
-          dock: saved.dock,
-        })
+    layout.value = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
+      ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
@@ -142,6 +135,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     pendingSync.value = typeof persisted?.pendingSync === 'boolean'
       ? persisted.pendingSync
       : JSON.stringify(layout.value) !== JSON.stringify(fallback)
+    if (persistTimer !== null) {
+      clearTimeout(persistTimer)
+      persistTimer = null
+    }
+    commitVersion++
     snapshots.value = []
     currentPage.value = 0
     previousLayout = null
@@ -181,7 +179,6 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (!storage) return
 
     const payload: PersistedLayout = {
-      version: 2,
       layout: layout.value,
       syncedRevision: syncedRevision.value,
       pendingSync: pendingSync.value,
@@ -285,7 +282,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const pages = ensurePageCount(layout.value.pages, targetPage)
     pages[targetPage] = [...pages[targetPage]!, safe]
 
-    commit({ pages, dock: layout.value.dock }, 'add', [safe.id])
+    commit({ pages }, 'add', [safe.id])
     return null
   }
 
@@ -320,7 +317,7 @@ export const useDesktopStore = defineStore('desktop', () => {
       updateItemInList(list, id, updates).map((item) => (item.id === id ? sanitizeItem(item) : item))
 
     const pages = layout.value.pages.map((page) => apply(page))
-    commit({ pages, dock: layout.value.dock }, 'update', [id])
+    commit({ pages }, 'update', [id])
   }
 
   /** 只更新组件配置，并与现有值合并。 */
@@ -336,7 +333,6 @@ export const useDesktopStore = defineStore('desktop', () => {
    * 在同一容器或跨容器重排。
    *
    * 忠实移植原算法；`reorderLayout` 的 Dock 分支现在不可达，
-   * 因为加载时 `absorbDockIntoPages` 已清空 Dock，但引擎仍保留该分支以兼容持久化格式。
    */
   function reorder(sourceId: string, targetId: string): void {
     const next = reorderLayout(layout.value, sourceId, targetId)
@@ -366,7 +362,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (!findItem(extracted.layout, folderId)) return false
 
     const withChild = addToFolder(extracted.layout, folderId, extracted.removed)
-    commit({ pages: cleanEmptyPages(withChild.pages), dock: withChild.dock }, 'to-folder', [sourceId, folderId])
+    commit({ pages: cleanEmptyPages(withChild.pages) }, 'to-folder', [sourceId, folderId])
     return true
   }
 
@@ -380,14 +376,13 @@ export const useDesktopStore = defineStore('desktop', () => {
     const page = pages[pageIndex] ?? []
     pages[pageIndex] = insertIndex === undefined ? [...page, extracted.removed] : insertAt(page, insertIndex, extracted.removed)
 
-    commit({ pages: cleanEmptyPages(pages), dock: extracted.layout.dock }, 'to-page', [sourceId])
+    commit({ pages: cleanEmptyPages(pages) }, 'to-page', [sourceId])
   }
 
   function reorderInsideFolder(folderId: string, sourceId: string, targetId: string): void {
     if (sourceId === targetId) return
     const pages = layout.value.pages.map((page) => reorderInsideFolderList(page, folderId, sourceId, targetId))
-    const dock = reorderInsideFolderList(layout.value.dock, folderId, sourceId, targetId)
-    commit({ pages, dock }, 'reorder', [sourceId, targetId])
+    commit({ pages }, 'reorder', [sourceId, targetId])
   }
 
   /** 把项从文件夹抽出到页面。 */
@@ -402,7 +397,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const pages = ensurePageCount(extracted.layout.pages, targetPage)
     pages[targetPage] = [...pages[targetPage]!, extracted.removed]
 
-    commit({ pages: cleanEmptyPages(pages), dock: extracted.layout.dock }, 'from-folder', [sourceId, folderId])
+    commit({ pages: cleanEmptyPages(pages) }, 'from-folder', [sourceId, folderId])
   }
 
   /**
@@ -436,18 +431,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     }
 
     const pages = [...remaining.pages]
-    let dock = remaining.dock
+    const page = [...pages[target.pageIndex]!]
+    page[target.index] = folder
+    pages[target.pageIndex] = page
 
-    if (target.container === 'page') {
-      const page = [...pages[target.pageIndex]!]
-      page[target.index] = folder
-      pages[target.pageIndex] = page
-    } else {
-      dock = [...dock]
-      dock[target.index] = folder
-    }
-
-    const next = { pages, dock }
+    const next = { pages }
     // 源文件夹折叠时，须按合并后的实际数量判断是否超限。
     if (!canCreateFolderByMerge.value && allItems(next).length > DESKTOP_LIMITS.maxItems) return false
 
@@ -464,15 +452,12 @@ export const useDesktopStore = defineStore('desktop', () => {
     currentPage.value = clamped
   }
 
-  /** 整体替换布局，如导入旧文件或拉取云端副本后。 */
+  /** 整体替换布局，如导入备份或拉取云端副本后。 */
   function replaceLayout(next: DesktopLayout, reason: MutationReason = 'reset'): void {
     saveSnapshot()
     currentPage.value = 0
     commit(
-      absorbDockIntoPages({
-        pages: next.pages.length > 0 ? next.pages : [[]],
-        dock: next.dock,
-      }),
+      { pages: next.pages.length > 0 ? next.pages : [[]] },
       reason,
       [],
     )

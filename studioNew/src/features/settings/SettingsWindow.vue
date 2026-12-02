@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useSettingsStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/desktop/stores/settings'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
-import { importLegacyLayout, describeImport, type ImportResult } from '@/features/layout-sync/sync/migrate'
+import { readLayoutBackup } from '@/features/layout-sync/sync/backup'
 import { DEFAULTS } from './defaults'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { canDisplayWallpaper, prepareLocalWallpaper, MAX_LOCAL_WALLPAPER_BYTES } from './wallpaper'
@@ -57,12 +57,12 @@ const pendingWallpaper = ref<string | null>(null)
 let pendingLocalReference: string | null = null
 const confirmCloudRemoval = ref<string | null>(null)
 const canUploadWallpaper = computed(() =>
-  isLocalWallpaper(settings.backgroundImage) || settings.backgroundImage.startsWith('data:image/'),
+  isLocalWallpaper(settings.backgroundImage),
 )
 const cloudWallpaper = computed(() => isCloudWallpaper(settings.backgroundImage))
 
 const importInput = ref<HTMLInputElement | null>(null)
-const importPreview = ref<ImportResult | null>(null)
+const importPreview = ref<Extract<ReturnType<typeof readLayoutBackup>, { layout: unknown }> | null>(null)
 let importRead = 0
 let wallpaperRequest: AbortController | undefined
 
@@ -239,15 +239,7 @@ async function uploadWallpaper(): Promise<void> {
   savingWallpaper.value = true
   try {
     if (!scope) throw new Error('Wallpaper storage is unavailable')
-    let image: Blob | null
-    if (isLocalWallpaper(source)) image = await readLocalWallpaper(scope, source)
-    else {
-      const match = /^data:(image\/[^;,]+);base64,([\s\S]+)$/.exec(source)
-      if (!match) throw new Error('Invalid local image')
-      const bytes = Uint8Array.from(atob(match[2]!), (character) => character.charCodeAt(0))
-      const file = new File([bytes], 'wallpaper', { type: match[1] })
-      image = await prepareLocalWallpaper(file, signal)
-    }
+    const image = await readLocalWallpaper(scope, source)
     if (signal.aborted) return
     if (!image || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(image.type)) {
       showToast(t('settings.wallpaper.cloud.unsupported'), { kind: 'error', key: 'wallpaper-error' })
@@ -296,7 +288,7 @@ async function removeCloudWallpaper(): Promise<void> {
   } catch (error) {
     if (signal.aborted) return
     if (error instanceof ApiError && error.status === 409) {
-      await settings.pullRemote(true)
+      await settings.pullRemote()
       if (!signal.aborted) showToast(t('settings.wallpaper.cloud.conflict'), { kind: 'error', key: 'wallpaper-error' })
     } else {
       showToast(t('settings.wallpaper.cloud.failed'), { kind: 'error', key: 'wallpaper-error' })
@@ -352,11 +344,9 @@ async function onImportFile(event: Event): Promise<void> {
     const text = await file.text()
     if (read !== importRead) return
     const parsed: unknown = JSON.parse(text)
-    const result = importLegacyLayout(parsed)
-
-    if (!result.ok || !result.layout) {
-      const firstError = result.issues.find((issue) => issue.severity === 'error')
-      showToast(firstError ? importIssueLabel(firstError) : t('import.failed'), { kind: 'error', key: 'import-error' })
+    const result = readLayoutBackup(parsed)
+    if ('errorPath' in result) {
+      showToast(t('import.issueAtPath', { path: result.errorPath, reason: t('import.currentFormat') }), { kind: 'error', key: 'import-error' })
       return
     }
 
@@ -369,22 +359,13 @@ async function onImportFile(event: Event): Promise<void> {
   }
 }
 
-function importIssueLabel(issue: ImportResult['issues'][number]): string {
-  const key = `import.issue.${issue.code}`
-  const reason = t(key)
-  return t('import.issueAtPath', {
-    path: issue.path,
-    reason: reason === key ? t('import.issue.unknown') : reason,
-  })
-}
-
 function applyImport(): void {
   const preview = importPreview.value
   if (!preview?.layout) return
 
   exportLayout('before-import')
   desktop.replaceLayout(preview.layout)
-  showToast(describeImport(preview, t), { kind: 'success', key: 'backup-summary' })
+  showToast(t('import.summary.total', { count: preview.itemCount, pages: preview.layout.pages.length }), { kind: 'success', key: 'backup-summary' })
   importPreview.value = null
 }
 
@@ -573,10 +554,8 @@ function resetDesktop(): void {
           </div>
           <section v-if="importPreview" class="mt-3 space-y-2 rounded-xl bg-white/[0.06] p-3 text-[12px]" data-import-preview>
             <p>{{ t('settings.backup.preview') }}</p>
-            <p>{{ describeImport(importPreview, t) }}</p>
-            <ul v-if="importPreview.issues.length" class="max-h-32 list-disc overflow-y-auto pl-4 text-white/65">
-              <li v-for="(issue, index) in importPreview.issues" :key="index">{{ importIssueLabel(issue) }}</li>
-            </ul>
+            <p>{{ t('import.summary.total', { count: importPreview.itemCount, pages: importPreview.layout.pages.length }) }}</p>
+
             <div class="flex flex-wrap gap-2">
               <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5" @click="applyImport">
                 {{ t('settings.backup.applyImport') }}

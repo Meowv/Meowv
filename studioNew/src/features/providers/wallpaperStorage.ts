@@ -1,3 +1,4 @@
+import { scopePrefix } from '@/core/storage/namespace';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { withIndexedDbStore } from '@/core/storage/indexedDbStore';
 
@@ -62,5 +63,12 @@ export async function removeCloudWallpaperCache(
   if (!isCloudWallpaper(reference)) return;
   await withIndexedDbStore(DB_NAME, STORE, 'readwrite', (store) =>
     store.delete(imageKey(scope, reference)),
+  );
+}
+
+export function clearWallpaperAssets(scope: ScopedStorage): Promise<undefined> {
+  const prefix = scopePrefix(scope.scope);
+  return withIndexedDbStore(DB_NAME, STORE, 'readwrite', store =>
+    store.delete(IDBKeyRange.bound(prefix, prefix + '\uffff')),
   );
 }
