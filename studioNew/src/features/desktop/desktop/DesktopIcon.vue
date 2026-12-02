@@ -89,7 +89,7 @@ function onContextMenu(event: MouseEvent): void {
     @contextmenu="onContextMenu"
     @dragstart.prevent
   >
-    <span :class="tileClasses">
+    <span :class="tileClasses" data-icon-tile>
       <!-- 文件夹缩略图：3×3 网格中最多九个叶子图标。 -->
       <span v-if="isFolder" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-1 p-2.5">
         <template v-if="previewNodes.length > 0">
