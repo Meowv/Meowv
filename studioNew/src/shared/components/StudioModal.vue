@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 
@@ -18,6 +19,7 @@ const props = withDefaults(
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
     closeOnBackdrop?: boolean
+    pointerReturnFocus?: HTMLElement
     /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
     draggable?: boolean
   }>(),
@@ -38,6 +40,7 @@ const panel = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
 let returnFocus: HTMLElement | null = null
+let keyboardNavigationUsed = false
 
 const rootStyle = computed<CSSProperties>(() => ({
   zIndex: props.zIndex,
@@ -63,6 +66,7 @@ function close(): void {
 
 function keepTabInPanel(event: KeyboardEvent): void {
   if (event.key !== 'Tab' || event.defaultPrevented || !panel.value) return
+  keyboardNavigationUsed = true
   const controls = [...panel.value.querySelectorAll<HTMLElement>(
     'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]',
   )].filter((element) => element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0)
@@ -95,7 +99,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
-  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true })
+  const pointerTrigger = props.pointerReturnFocus
+  if (pointerTrigger?.isConnected) restorePopupFocus(pointerTrigger, !keyboardNavigationUsed)
+  else restorePopupFocus(returnFocus)
 })
 </script>
 

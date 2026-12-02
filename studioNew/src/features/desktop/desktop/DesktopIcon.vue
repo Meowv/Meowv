@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
+import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
 import { FOLDER_PREVIEW_LIMIT, folderPreviewNodes } from '../utils/icon'
 import { useSiteIcon } from '@/features/providers/useSiteIcon'
 import { desktopItemTitle } from '../utils/itemTitle'
@@ -40,7 +41,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (event: 'activate', item: DesktopItem, trigger: HTMLElement): void
+  (event: 'activate', item: DesktopItem, trigger: HTMLElement, pointer: boolean): void
   (event: 'rename', title: string | null, restoreFocus: boolean): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
 }>()
@@ -95,7 +96,7 @@ const tileClasses = computed(() => [
 ].filter(Boolean))
 
 function activate(event: MouseEvent): void {
-  if (event.currentTarget instanceof HTMLElement) emit('activate', props.item, event.currentTarget)
+  if (event.currentTarget instanceof HTMLElement) emit('activate', props.item, event.currentTarget, event.detail > 0)
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -120,6 +121,9 @@ function onContextMenu(event: MouseEvent): void {
       :aria-label="label"
       :title="label"
       @click="activate"
+      @blur="clearPointerFocus"
+      @keydown="clearPointerFocus"
+      @pointerdown="markPointerFocus"
       @contextmenu="onContextMenu"
       @dragstart.prevent
     >
@@ -195,6 +199,17 @@ function onContextMenu(event: MouseEvent): void {
 </template>
 
 <style scoped>
+[data-pointer-focus]:focus-visible {
+  box-shadow: none;
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  .group:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
 .folder-icon-tile {
   border: 1px solid rgb(255 255 255 / 12%);
   background: rgb(255 255 255 / 10%);

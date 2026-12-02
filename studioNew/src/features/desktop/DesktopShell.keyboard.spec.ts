@@ -191,3 +191,71 @@ it('leaves Space on a nested widget button alone and accepts it on the widget ti
   await nextTick()
   expect(note.getAttribute('aria-grabbed')).toBe('false')
 })
+
+it.each([
+  { detail: 1, navigate: false, quiet: true },
+  { detail: 0, navigate: false, quiet: false },
+  { detail: 1, navigate: true, quiet: false },
+])('restores folder focus after Escape (click detail $detail, keyboard navigation $navigate)', async ({
+  detail, navigate, quiet,
+}) => {
+  const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
+  const trigger = tile(wrapper, 'folder')
+  trigger.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }))
+  await nextTick()
+  expect(wrapper.get('[data-folder-dropout]').element).toBe(document.activeElement)
+  if (navigate) await press('Tab')
+
+  expect(await press('Escape')).toBe(true)
+  expect(wrapper.find('[data-folder-dropout]').exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(quiet)
+
+  await press('Tab')
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
+})
+
+it.each([
+  { detail: 1, navigate: false, quiet: true },
+  { detail: 0, navigate: false, quiet: false },
+  { detail: 1, navigate: true, quiet: false },
+])('returns focus to Add when closing the link dialog (click detail $detail, keyboard navigation $navigate)', async ({
+  detail, navigate, quiet,
+}) => {
+  const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
+  tile(wrapper, 'folder').click()
+  await nextTick()
+
+  const add = wrapper.get<HTMLButtonElement>('[data-folder-add]').element
+  add.focus()
+  add.dispatchEvent(new MouseEvent('click', { detail, bubbles: true }))
+  await nextTick()
+  await nextTick()
+  expect(wrapper.find('#item-url').exists()).toBe(true)
+  if (navigate) await press('Tab')
+
+  expect(await press('Escape')).toBe(true)
+  expect(wrapper.find('#item-url').exists()).toBe(false)
+  expect(wrapper.find('[data-folder-dropout]').exists()).toBe(true)
+  expect(document.activeElement).toBe(add)
+  expect(add.hasAttribute('data-pointer-focus')).toBe(quiet)
+
+  await press('Tab')
+  expect(add.hasAttribute('data-pointer-focus')).toBe(false)
+})
+
+it('keeps an already focused folder in pointer mode while the mouse is held down', async () => {
+  const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
+  const trigger = tile(wrapper, 'folder')
+  trigger.focus()
+
+  trigger.dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse',
+  }))
+  await nextTick()
+  expect(document.activeElement).toBe(trigger)
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
+
+  await press('Tab')
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
+})
