@@ -112,11 +112,12 @@ interface ContextState {
 const context = ref<ContextState | null>(null)
 const openedFolderId = ref<string | null>(null)
 const folderTrigger = shallowRef<HTMLElement | null>(null)
+const folderPointerOpened = ref(false)
 const folderOrigin = shallowRef<DOMRect | null>(null)
 const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
 
 type DialogState =
-  | { mode: 'add-link'; pageIndex: number; parentFolderId?: string }
+  | { mode: 'add-link'; pageIndex: number; parentFolderId?: string; pointerTrigger?: HTMLElement }
   | { mode: 'add-widget'; pageIndex: number }
   | { mode: 'edit-link'; item: DesktopItem }
   | null
@@ -484,11 +485,12 @@ function activateWidget(item: DesktopItem): void {
   openWidget(item)
 }
 
-function activate(item: DesktopItem, trigger?: HTMLElement): void {
+function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): void {
   if (drag.consumeClickSuppression()) return
 
   if (item.type === 'folder') {
     folderTrigger.value = trigger ?? null
+    folderPointerOpened.value = pointer
     folderOrigin.value = (trigger?.querySelector('[data-icon-tile]') ?? trigger)?.getBoundingClientRect() ?? null
     openedFolderId.value = item.id
     return
@@ -617,7 +619,7 @@ function onItemContext(payload: { item: DesktopItem; x: number; y: number }): vo
  */
 function onRootContextMenu(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null
-  if (target?.closest('[data-window-frame], input, textarea, [contenteditable="true"]')) return
+  if (target?.closest('[data-window-frame]:not([data-window-id="folder"]), input, textarea, [contenteditable="true"]')) return
 
   event.preventDefault()
   const insideFolder = Boolean(target?.closest('[data-folder-panel]'))
@@ -715,10 +717,10 @@ async function handleItemMenu(id: string): Promise<void> {
   }
 }
 
-function openFolderLinkDialog(): void {
+function openFolderLinkDialog(pointerTrigger?: HTMLElement): void {
   if (!openedFolderId.value) return
   duplicateItem.value = null
-  dialog.value = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId.value }
+  dialog.value = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId.value, pointerTrigger }
 }
 
 function canCloseFolder(): boolean {
@@ -1228,6 +1230,7 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
       :favicon-base-url="faviconBaseUrl"
       :folder="displayedFolder"
       :trigger="folderTrigger"
+      :pointer-opened="folderPointerOpened"
       :origin="folderOrigin"
       :can-close="canCloseFolder"
       :renaming-id="renamingId"
@@ -1261,6 +1264,7 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
       v-if="dialog && dialog.mode !== 'add-widget'"
       :key="dialog.mode"
       :item="dialog.mode === 'edit-link' ? dialog.item : undefined"
+      :pointer-return-focus="dialog.mode === 'add-link' ? dialog.pointerTrigger : undefined"
       :favicon-base-url="faviconBaseUrl"
       :t="t"
       :duplicate="duplicateItem"

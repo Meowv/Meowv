@@ -38,6 +38,8 @@ const props = defineProps<{
   editLabel?: string
   /** 日历 / 便签 / 榜单弹窗使用参考实现的 35% 玻璃填充。 */
   strongGlass?: boolean
+  /** 调用方提供起点与终点动画时，交由调用方控制入场。 */
+  customEnterAnimation?: boolean
 }>()
 
 const NOTE_HEADER: Record<string, string> = {
@@ -148,8 +150,9 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="studio-window-frame animate-scaleIn pointer-events-auto fixed flex flex-col overflow-hidden border-0 sm:border"
+    class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0 sm:border"
     :class="[
+      customEnterAnimation ? '' : 'animate-scaleIn',
       fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
       !fullscreen && !noteColor ? 'desktop-glass-light' : '',
     ]"
@@ -176,7 +179,7 @@ onBeforeUnmount(() => {
       @pointerleave="clearGlow"
     >
       <span v-if="!fullscreen && !noteColor" ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-      <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
+      <div class="hidden items-center justify-self-start gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
           class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
@@ -209,14 +212,14 @@ onBeforeUnmount(() => {
       </div>
 
       <span
-        class="pointer-events-none col-start-2 truncate px-3 text-center text-[13px] font-semibold"
+        class="col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
         :class="noteColor ? '' : 'text-white/70'"
         :style="noteColor ? { color: 'rgba(0,0,0,0.5)' } : undefined"
       >
-        {{ title }}
+        <slot name="title">{{ title }}</slot>
       </span>
 
-      <div class="col-start-3 flex items-center justify-end gap-2" data-no-drag>
+      <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
         <button
           v-if="showEdit"
           type="button"

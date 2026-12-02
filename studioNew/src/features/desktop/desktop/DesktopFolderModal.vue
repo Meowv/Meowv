@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
-import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
-import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
+import { clearPointerFocus, markPointerFocus, restorePopupFocus } from '@/shared/windows/popupFocus'
+import { clampPopupRect } from '@/shared/composables/usePopupDrag'
+import { centredRect, type WindowRect } from '@/shared/windows/geometry'
+import WindowFrame from '../windows/WindowFrame.vue'
 import DesktopIcon from './DesktopIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
 
@@ -15,65 +17,131 @@ const props = defineProps<{
   faviconBaseUrl?: string
   origin?: DOMRect | null
   trigger?: HTMLElement | null
+  pointerOpened?: boolean
   canClose: () => boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
 const emit = defineEmits<{
   (event: 'close'): void
-  (event: 'activate', item: DesktopItem, trigger: HTMLElement): void
+  (event: 'activate', item: DesktopItem, trigger: HTMLElement, pointer: boolean): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
   (event: 'pointerdown', payload: { event: PointerEvent; item: DesktopItem }): void
   (event: 'rename', id: string, title: string | null): void
   (event: 'rename-child', id: string, title: string | null, restoreFocus: boolean): void
-  (event: 'add'): void
+  (event: 'add', pointerTrigger?: HTMLElement): void
 }>()
 
 const surface = ref<HTMLElement | null>(null)
 const backdrop = ref<HTMLElement | null>(null)
-const wrapper = ref<HTMLElement | null>(null)
-const dragHandle = ref<HTMLElement | null>(null)
-const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(dragHandle)
-const geometry = usePopupGeometry(wrapper)
-const moved = ref(false)
+const frame = ref<InstanceType<typeof WindowFrame> | null>(null)
+const wrapper = computed<HTMLElement | null>(() => frame.value?.$el instanceof HTMLElement ? frame.value.$el : null)
+const viewport = ref(readViewport())
+const rect = ref(defaultRect())
+const fullscreen = ref(false)
+let restoredRect: WindowRect | null = null
+let positioned = false
+
+function readViewport() {
+  return { width: window.innerWidth, height: window.innerHeight }
+}
+
+function defaultRect(): WindowRect {
+  const width = Math.min(1200, viewport.value.width - 32)
+  const height = Math.min(656, viewport.value.height - 32)
+  return centredRect(width, height, viewport.value)
+}
+
+function changeRect(next: WindowRect): void {
+  positioned = true
+  rect.value = next
+}
+
+function fitRect(next: WindowRect): WindowRect {
+  return clampPopupRect({
+    ...next,
+    width: Math.min(next.width, viewport.value.width - 32),
+    height: Math.min(next.height, viewport.value.height - 32),
+  }, viewport.value, 16)
+}
+
+function toggleFullscreen(): void {
+  fullscreen.value = !fullscreen.value
+  if (fullscreen.value) {
+    restoredRect = { ...rect.value }
+    rect.value = { x: 0, y: 0, ...viewport.value }
+  } else {
+    rect.value = restoredRect ? fitRect(restoredRect) : defaultRect()
+    restoredRect = null
+  }
+}
+
+function resizeViewport(): void {
+  viewport.value = readViewport()
+  rect.value = fullscreen.value ? { x: 0, y: 0, ...viewport.value }
+    : positioned ? fitRect(rect.value) : defaultRect()
+}
+
 const closing = ref(false)
 const renaming = ref(false)
 const titleButton = ref<HTMLButtonElement | null>(null)
 const children = computed(() => props.folder.children ?? [])
-const titleClasses = 'truncate px-1 text-left text-2xl leading-tight font-semibold tracking-wide text-white sm:text-[28px]'
+const titleClasses = 'max-w-full truncate px-1 text-center text-[13px] leading-5 font-semibold text-white/70'
 let panelMotion: Animation | undefined
 let backdropMotion: Animation | undefined
 let restoreTrigger = false
+let keyboardNavigationUsed = false
 
-const ICON_WIDTH = 80
-const GAP = 20
-const PADDING = 24
-const columns = computed(() => {
-  const available = geometry.viewport.value.width - 32 - PADDING * 2 - 2
-  const fit = Math.max(1, Math.floor((available + GAP) / (ICON_WIDTH + GAP)))
-  return Math.min(6, fit, children.value.length + 1)
+const scroller = ref<HTMLElement | null>(null)
+const scrollContent = ref<HTMLElement | null>(null)
+const scrollMetrics = ref({ height: 0, contentHeight: 0, top: 0 })
+const scrollbarInset = 10
+let scrollObserver: ResizeObserver | undefined
+let scrollbarDrag: { pointerId: number; offset: number } | null = null
+
+const scrollbar = computed(() => {
+  const { height, contentHeight, top } = scrollMetrics.value
+  const maxScroll = Math.max(0, contentHeight - height)
+  const trackHeight = Math.max(0, height - scrollbarInset * 2)
+  const thumbHeight = maxScroll ? Math.min(trackHeight, Math.max(24, trackHeight * height / contentHeight)) : 0
+  const travel = trackHeight - thumbHeight
+  const offset = maxScroll ? Math.min(1, Math.max(0, top / maxScroll)) * travel : 0
+  return { maxScroll, thumbHeight, travel, offset }
 })
-const folderStyle = computed(() => ({
-  width: `${Math.max(184, columns.value * ICON_WIDTH + (columns.value - 1) * GAP + PADDING * 2 + 2)}px`,
-  '--folder-columns': columns.value,
-  '--folder-gap': `${GAP}px`,
-  '--folder-padding': `${PADDING}px`,
-}))
-const { onPointerDown } = usePopupDrag({
-  handle: dragHandle,
-  getRect: () => {
-    const element = wrapper.value
-    return element ? {
-      x: element.offsetLeft, y: element.offsetTop,
-      width: element.offsetWidth, height: element.offsetHeight,
-    } : geometry.rect.value
-  },
-  setRect: (rect) => {
-    geometry.rect.value = rect
-    moved.value = true
-  },
-  viewport: geometry.viewport,
-})
+
+function updateScrollbar(): void {
+  if (!scroller.value) return
+  const { clientHeight, scrollHeight, scrollTop } = scroller.value
+  scrollMetrics.value = { height: clientHeight, contentHeight: scrollHeight, top: scrollTop }
+}
+
+function scrollbarPosition(event: PointerEvent, track: HTMLElement): number {
+  const rect = track.getBoundingClientRect()
+  return (event.clientY - rect.top) * track.clientHeight / rect.height
+}
+
+function moveScrollbar(event: PointerEvent): void {
+  const track = event.currentTarget
+  if (!scrollbarDrag || event.pointerId !== scrollbarDrag.pointerId || !(track instanceof HTMLElement) || !scroller.value) return
+  const { travel, maxScroll } = scrollbar.value
+  if (travel <= 0) return
+  scroller.value.scrollTop = (scrollbarPosition(event, track) - scrollbarDrag.offset) / travel * maxScroll
+}
+
+function startScrollbarDrag(event: PointerEvent): void {
+  const track = event.currentTarget
+  if (event.button !== 0 || !event.isPrimary || !(track instanceof HTMLElement)) return
+  event.preventDefault()
+  const { offset, thumbHeight } = scrollbar.value
+  const y = scrollbarPosition(event, track)
+  scrollbarDrag = { pointerId: event.pointerId, offset: event.target === track ? thumbHeight / 2 : y - offset }
+  track.setPointerCapture(event.pointerId)
+  moveScrollbar(event)
+}
+
+function stopScrollbarDrag(event: PointerEvent): void {
+  if (scrollbarDrag?.pointerId === event.pointerId) scrollbarDrag = null
+}
 
 function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -88,6 +156,13 @@ function collapsedTransform(box: DOMRect, target?: DOMRect | null): string {
 }
 
 onMounted(() => {
+  window.addEventListener('resize', resizeViewport)
+  updateScrollbar()
+  if (typeof ResizeObserver !== 'undefined' && scroller.value && scrollContent.value) {
+    scrollObserver = new ResizeObserver(updateScrollbar)
+    scrollObserver.observe(scroller.value)
+    scrollObserver.observe(scrollContent.value)
+  }
   document.addEventListener('keydown', onKeydown)
   surface.value?.focus({ preventScroll: true })
   const element = wrapper.value
@@ -125,17 +200,31 @@ function requestClose(): boolean {
 }
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', resizeViewport)
+  scrollObserver?.disconnect()
   document.removeEventListener('keydown', onKeydown)
   panelMotion?.cancel()
   backdropMotion?.cancel()
-  if ((restoreTrigger || surface.value?.contains(document.activeElement)) && props.trigger?.isConnected) {
-    props.trigger.focus({ preventScroll: true })
+  if (restoreTrigger || surface.value?.contains(document.activeElement)) {
+    restorePopupFocus(props.trigger, props.pointerOpened && !keyboardNavigationUsed)
   }
 })
+
+function trackKeyboardNavigation(event: KeyboardEvent): void {
+  if (event.isComposing) return
+  if (event.key === 'Tab' || event.key.startsWith('Arrow') || event.key === 'F2' || event.key === ' ' || event.key === 'Enter') {
+    keyboardNavigationUsed = true
+  }
+}
 
 function onKeydown(event: KeyboardEvent): void {
   if (props.keyboardDragging || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   if (requestClose()) event.preventDefault()
+}
+
+function addLink(event: MouseEvent): void {
+  const trigger = event.currentTarget
+  emit('add', event.detail > 0 && trigger instanceof HTMLElement ? trigger : undefined)
 }
 
 function finishRename(title: string | null, restoreFocus: boolean): void {
@@ -157,28 +246,29 @@ function retainLeavingPosition(element: Element): void {
     class="fixed inset-0 z-50 flex items-center justify-center p-4"
     tabindex="-1"
     data-folder-dropout
-    role="dialog"
-    aria-modal="true"
-    :aria-label="folder.title"
+    @keydown.capture="trackKeyboardNavigation"
     @click.self="requestClose"
   >
     <div ref="backdrop" class="folder-backdrop pointer-events-none absolute inset-0" aria-hidden="true" />
-    <div
-      ref="wrapper"
-      class="relative flex max-w-full flex-col"
-      :style="[folderStyle, moved ? geometry.style.value : {}]"
+    <WindowFrame
+      ref="frame"
+      window-id="folder"
+      :title="folder.title"
+      :close-label="t('common.close')"
+      :fullscreen-label="t('window.fullscreen')"
+      :rect="rect"
+      :viewport="viewport"
+      :fullscreen="fullscreen"
+      :z="1"
       :inert="closing"
+      resizable
+      custom-enter-animation
+      @move="changeRect"
+      @resize="changeRect"
+      @toggle-fullscreen="toggleFullscreen"
+      @close="requestClose"
     >
-      <div
-        ref="dragHandle"
-        class="relative isolate flex items-center overflow-hidden px-3 pb-3"
-        data-popup-drag-handle
-        @pointerdown.capture="clearGlow"
-        @pointerdown="onPointerDown"
-        @pointermove="moveGlow"
-        @pointerleave="clearGlow"
-      >
-        <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
+      <template #title>
         <DesktopRenameInput
           v-if="renaming"
           :title="folder.title"
@@ -188,11 +278,11 @@ function retainLeavingPosition(element: Element): void {
           fit-content
           @finish="finishRename"
         />
-        <h2 v-else class="min-w-0">
+        <span v-else class="block min-w-0">
           <button
             ref="titleButton"
             type="button"
-            class="group flex max-w-full items-center gap-1 rounded-sm focus-visible:outline-1 focus-visible:outline-white/60"
+            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:outline-1 focus-visible:outline-white/60"
             :title="t('desktop.folderRenameHint')"
             @click="renaming = true"
             @keydown.f2.prevent="renaming = true"
@@ -202,56 +292,85 @@ function retainLeavingPosition(element: Element): void {
               <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
             </svg>
           </button>
-        </h2>
-      </div>
+        </span>
+      </template>
 
-      <div class="folder-panel desktop-scrollbar flex w-full flex-col overflow-x-hidden overflow-y-auto" data-folder-panel>
-        <TransitionGroup
-          tag="div"
-          name="folder-item"
-          :move-class="draggingId ? 'folder-item-static' : 'folder-item-move'"
-          class="folder-grid relative grid justify-center"
-          :data-drag-active="Boolean(draggingId) || undefined"
-          data-drag-grid
-          @before-leave="retainLeavingPosition"
+      <div class="folder-panel" data-folder-panel>
+        <div
+          ref="scroller"
+          class="folder-scroller"
+          :tabindex="scrollbar.maxScroll > 0 ? 0 : undefined"
+          role="region"
+          :aria-label="folder.title"
+          data-folder-scroller
+          @scroll.passive="updateScrollbar"
         >
-          <div
-            v-for="child in children"
-            :key="child.id"
-            class="w-20"
-            @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
-          >
-            <DesktopIcon
-              :item="child"
-              :renaming="renamingId === child.id"
-              :is-dragging="draggingId === child.id"
-              :is-drop-target="targetId === child.id"
-              :favicon-base-url="faviconBaseUrl"
-              @activate="(item, trigger) => emit('activate', item, trigger)"
-              @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
-              @context="emit('context', $event)"
-            />
-          </div>
+          <div ref="scrollContent" class="folder-content">
+            <TransitionGroup
+              tag="div"
+              name="folder-item"
+              :move-class="draggingId ? 'folder-item-static' : 'folder-item-move'"
+              class="folder-grid relative grid justify-start"
+              :data-drag-active="Boolean(draggingId) || undefined"
+              data-drag-grid
+              @before-leave="retainLeavingPosition"
+            >
+              <div
+                v-for="child in children"
+                :key="child.id"
+                class="w-20"
+                @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
+              >
+                <DesktopIcon
+                  :item="child"
+                  :renaming="renamingId === child.id"
+                  :is-dragging="draggingId === child.id"
+                  :is-drop-target="targetId === child.id"
+                  :favicon-base-url="faviconBaseUrl"
+                  @activate="(item, trigger, pointer) => emit('activate', item, trigger, pointer)"
+                  @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
+                  @context="emit('context', $event)"
+                />
+              </div>
 
-          <button
-            key="folder-add"
-            type="button"
-            class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:outline-2 focus-visible:outline-white/70"
-            :aria-label="t('desktop.addLink')"
-            :title="t('desktop.addLink')"
-            data-folder-add
-            @click="emit('add')"
-          >
-            <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/55 md:size-[60px]">
-              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </span>
-            <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/65">{{ t('desktop.add') }}</span>
-          </button>
-        </TransitionGroup>
+              <button
+                key="folder-add"
+                type="button"
+                class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:outline-2 focus-visible:outline-white/70"
+                :aria-label="t('desktop.addLink')"
+                :title="t('desktop.addLink')"
+                data-folder-add
+                @click="addLink"
+                @blur="clearPointerFocus"
+                @keydown="clearPointerFocus"
+                @pointerdown="markPointerFocus"
+              >
+                <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/55 md:size-[60px]">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </span>
+                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/65">{{ t('desktop.add') }}</span>
+              </button>
+            </TransitionGroup>
+          </div>
+        </div>
+        <div
+          v-if="scrollbar.maxScroll > 0"
+          class="folder-scrollbar"
+          :style="{ insetBlock: scrollbarInset + 'px' }"
+          data-folder-scrollbar
+          aria-hidden="true"
+          @pointerdown="startScrollbarDrag"
+          @pointermove="moveScrollbar"
+          @pointerup="stopScrollbarDrag"
+          @pointercancel="stopScrollbarDrag"
+          @lostpointercapture="stopScrollbarDrag"
+        >
+          <div class="folder-scrollbar-thumb" :style="{ top: scrollbar.offset + 'px', height: scrollbar.thumbHeight + 'px' }" />
+        </div>
       </div>
-    </div>
+    </WindowFrame>
   </div>
 </template>
 
@@ -262,20 +381,98 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-panel {
-  min-height: min(160px, 65dvh);
-  max-height: 65dvh;
-  justify-content: safe center;
-  padding: var(--folder-padding) min(var(--folder-padding), 6vw);
-  border: 1px solid var(--glass-border);
-  border-radius: 28px;
-  background: rgb(24 28 38 / 44%);
-  backdrop-filter: blur(32px) saturate(140%);
-  box-shadow: 0 16px 48px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 6%);
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+.folder-scroller {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+
+.folder-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-scroller:focus-visible {
+  outline: 1px solid rgb(255 255 255 / 35%);
+  outline-offset: -2px;
+}
+
+.folder-content {
+  padding: 24px clamp(16px, 4vw, 24px);
 }
 
 .folder-grid {
-  grid-template-columns: repeat(var(--folder-columns), minmax(0, 80px));
-  gap: var(--folder-gap);
+  grid-template-columns: repeat(auto-fill, 80px);
+  gap: 20px;
+}
+
+.folder-scrollbar {
+  position: absolute;
+  inset-inline-end: 8px;
+  width: 8px;
+  border-radius: 999px;
+  touch-action: none;
+}
+
+.folder-scrollbar::before,
+.folder-scrollbar-thumb::before {
+  position: absolute;
+  inset: 0 2px;
+  border-radius: inherit;
+  content: '';
+}
+
+.folder-scrollbar::before {
+  background: rgb(255 255 255 / 8%);
+}
+
+.folder-scrollbar-thumb {
+  position: absolute;
+  inset-inline: 0;
+  border-radius: inherit;
+  cursor: grab;
+}
+
+.folder-scrollbar-thumb::before {
+  background: rgb(255 255 255 / 44%);
+}
+
+.folder-scrollbar-thumb:hover::before,
+.folder-scrollbar-thumb:active::before {
+  background: rgb(255 255 255 / 65%);
+}
+
+.folder-scrollbar-thumb:active {
+  cursor: grabbing;
+}
+
+@media (forced-colors: active) {
+  .folder-scrollbar { forced-color-adjust: none; }
+  .folder-scrollbar::before {
+    background: Canvas;
+    border: 1px solid CanvasText;
+  }
+  .folder-scrollbar-thumb::before,
+  .folder-scrollbar-thumb:hover::before,
+  .folder-scrollbar-thumb:active::before { background: CanvasText; }
+}
+
+[data-folder-add][data-pointer-focus]:focus-visible {
+  outline-style: none;
+}
+
+@media (forced-colors: active), (prefers-contrast: more) {
+  [data-folder-add]:focus-visible,
+  [data-folder-add][data-pointer-focus]:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
 }
 
 .folder-add-tile {
