@@ -2,6 +2,7 @@
 import { computed, shallowRef, inject, onMounted, onUnmounted } from 'vue'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import { ApiError } from '@/core/api'
+import { useWidgetRefreshToast } from './useWidgetRefreshToast'
 import type { WeatherWidgetConfig } from '@/types/desktop'
 import { loadWeather, useRemoteData, type WeatherPayload } from '@/features/providers'
 import { isRecentWeather, readWeatherCache, saveWeatherCache } from '@/features/providers/weatherCache'
@@ -62,6 +63,10 @@ const { state, refresh } = props.previewData
     }
   },
   () => [queryKey.value, scope.value],
+)
+
+const retry = useWidgetRefreshToast(() => state.value, refresh, (message) =>
+  `${props.t('widget.weather')} · ${message}`,
 )
 
 let timer: ReturnType<typeof setInterval>
@@ -141,7 +146,6 @@ const range = computed(() => {
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
     <span aria-hidden="true" class="text-2xl">🌐</span>
-    <span role="status" class="text-[12px] text-white/30">{{ state.message }}</span>
-    <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="refresh">{{ t('common.retry') }}</button>
+    <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="retry">{{ t('common.retry') }}</button>
   </div>
 </template>

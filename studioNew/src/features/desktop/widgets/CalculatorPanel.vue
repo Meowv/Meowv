@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import { evaluate, formatNumber } from '../utils/calc'
 
 defineOptions({ inheritAttrs: false })
@@ -65,13 +66,14 @@ const panel = ref<HTMLElement | null>(null)
 const expression = ref('')
 const science = ref(false)
 const finished = ref(false)
-const error = ref('')
+const hasError = ref(false)
+const errorToastKey = `calculator-error:${useId()}`
 const preview = computed(() => {
   const result = evaluate(expression.value)
   return !finished.value && result.ok ? formatNumber(result.value) : ''
 })
 const pretty = computed(() => expression.value.replace(/\*/g, '×').replace(/\//g, '÷'))
-const display = computed(() => (error.value ? props.t('widget.calculator.error') : preview.value || pretty.value || '0'))
+const display = computed(() => (hasError.value ? props.t('widget.calculator.error') : preview.value || pretty.value || '0'))
 
 onMounted(() => {
   const node = panel.value
@@ -79,12 +81,14 @@ onMounted(() => {
     node.focus({ preventScroll: true })
   }
 })
+onBeforeUnmount(() => dismissToastKey(errorToastKey))
 
 function update(value: string, evaluated = false): void {
   if (value.length > 512) return
   expression.value = value
   finished.value = evaluated
-  error.value = ''
+  hasError.value = false
+  dismissToastKey(errorToastKey)
 }
 
 function append(value: string): void {
@@ -95,7 +99,10 @@ function append(value: string): void {
 function equals(): void {
   const result = evaluate(expression.value)
   if (result.ok) update(formatNumber(result.value), true)
-  else if (result.error !== 'empty') error.value = props.t('widget.calculator.error.' + result.error)
+  else if (result.error !== 'empty') {
+    hasError.value = true
+    showToast(props.t('widget.calculator.error.' + result.error), { kind: 'error', key: errorToastKey })
+  }
 }
 
 function basicKey(key: CalcKey): void {
@@ -136,7 +143,6 @@ function onKeydown(event: KeyboardEvent): void {
       <div class="truncate text-right text-[28px] font-light leading-none tabular-nums text-white">
         {{ display }}
       </div>
-      <div v-if="error" class="mt-1 text-right text-[11px] leading-tight text-red-300">{{ error }}</div>
     </div>
 
     <!-- 科学计算切换 + 退格 -->

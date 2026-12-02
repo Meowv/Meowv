@@ -8,6 +8,7 @@ import { BOOT_RESULT_KEY } from '@/app/keys'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { readWeatherCache, saveWeatherCache } from '@/features/providers/weatherCache'
+import { clearToasts, toastItems } from '@/shared/composables/useToast'
 
 const reading = (): WeatherPayload => ({
   city: 'Wuhan',
@@ -36,6 +37,7 @@ function open(storage?: ScopedStorage) {
 
 afterEach(() => {
   wrapper?.unmount()
+  clearToasts()
   vi.restoreAllMocks()
 })
 
@@ -66,7 +68,8 @@ it('retains only the same city/locale/unit reading through an outage and refresh
   await view.setProps({ language: 'zh', config: { widgetType: 'weather', city: '北京', unit: 'F' } })
   await flushPromises()
   expect(api).toHaveBeenLastCalledWith('北京', 'zh', 'F', expect.any(AbortSignal))
-  expect(view.text()).toContain('widget.weather.unavailable')
+  expect(view.text()).toContain('common.retry')
+  expect(toastItems.value).toHaveLength(0)
   expect(view.text()).not.toContain('2°C')
 })
 
@@ -89,13 +92,18 @@ it('aborts an obsolete request when the language changes', async () => {
 it('identifies a city lookup failure and rejects a response with a mismatched unit', async () => {
   vi.spyOn(studioApi.weather, 'get')
     .mockRejectedValueOnce(new ApiError('unknown city', 404, 'weather_city_not_found'))
+    .mockRejectedValueOnce(new ApiError('unknown city', 404, 'weather_city_not_found'))
     .mockResolvedValueOnce({ ...reading(), unit: 'F' })
   const view = open()
   await flushPromises()
-  expect(view.text()).toContain('widget.weather.cityNotFound')
+  expect(view.text()).not.toContain('widget.weather.cityNotFound')
+  expect(toastItems.value).toHaveLength(0)
   await view.get('button').trigger('click')
   await flushPromises()
-  expect(view.text()).toContain('widget.weather.unavailable')
+  expect(toastItems.value.map(({ message }) => message)).toEqual(['widget.weather · widget.weather.cityNotFound'])
+  await view.get('button').trigger('click')
+  await flushPromises()
+  expect(toastItems.value.map(({ message }) => message)).toEqual(['widget.weather · widget.weather.unavailable'])
   expect(view.text()).not.toContain('0°F')
 })
 
@@ -116,7 +124,7 @@ it('restores weather on a new mount when offline and keeps the reading in its ac
 
   const other = open(second)
   await flushPromises()
-  expect(other.text()).toContain('widget.weather.unavailable')
+  expect(other.text()).toContain('common.retry')
   expect(other.text()).not.toContain('Wuhan')
 })
 

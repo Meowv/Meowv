@@ -5,6 +5,7 @@ import { isAllowedLinkUrl } from '../utils/urlPolicy'
 import type { GithubTrendingWidgetConfig } from '@/types/desktop'
 import { getFaviconBaseUrl, loadTrending, useRemoteData, type TrendingKind, type TrendingPayload } from '@/features/providers'
 import { useSiteIcon } from '@/features/providers/useSiteIcon'
+import { useWidgetRefreshToast } from './useWidgetRefreshToast'
 
 /**
  * 热榜：GitHub、微博与哔哩哔哩。
@@ -101,7 +102,9 @@ function formatDuration(seconds: number): string {
   return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 
-const errorText = computed(() => props.t('widget.trending.loadFailed'))
+const refreshFromControl = useWidgetRefreshToast(() => state.value, refresh, () =>
+  `${props.label} · ${props.t('widget.trending.loadFailed')}`,
+)
 const retryClass = computed(() => isWeibo.value
   ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
   : isBilibili.value
@@ -188,7 +191,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
           :title="t('widget.trending.refresh')"
           :disabled="state.status === 'loading'"
           @pointerdown.stop
-          @click.stop="refresh"
+          @click.stop="refreshFromControl"
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="state.status === 'loading' ? 'animate-spin' : ''">
             <path d="M21 12a9 9 0 1 1-6.22-8.56" stroke-linecap="round" />
@@ -206,8 +209,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
       </div>
 
       <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <span role="status" class="text-[12px] text-white/30">{{ errorText }}</span>
-        <button type="button" class="text-[11px] transition-colors" :class="retryClass" @pointerdown.stop @click.stop="refresh">
+        <button type="button" class="text-[11px] transition-colors" :class="retryClass" @pointerdown.stop @click.stop="refreshFromControl">
           {{ t('common.retry') }}
         </button>
       </div>

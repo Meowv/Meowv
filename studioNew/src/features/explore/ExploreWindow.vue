@@ -6,7 +6,7 @@ import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { useDesktopStore } from '@/features/desktop/stores/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
-import { showToast } from '@/shared/composables/useToast'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import {
   INITIAL_RENDER_COUNT,
   SEARCH_DEBOUNCE_MS,
@@ -100,6 +100,24 @@ const activeCategory = computed<PresetCategory | null>(
 const searchMode = computed(() => Boolean(searchQuery.value.trim()))
 const loading = computed(() => loadingCategories.value || (searchMode.value ? searchLoading.value : sitesLoading.value))
 const loadError = computed(() => categoriesError.value || (searchMode.value ? searchError.value : sitesError.value))
+const loadToastKey = 'explore-load-error'
+
+function retryLoad(): void {
+  if (categoriesError.value) void loadCategories()
+  else if (searchMode.value) searchRetryToken.value++
+  else if (activeCategory.value) void loadSitesForCategory(activeCategory.value.id)
+}
+
+watch(loadError, (message) => {
+  if (message) {
+    showToast(message, {
+      kind: 'error', key: loadToastKey,
+      action: { label: t('common.retry'), run: retryLoad },
+    })
+  } else {
+    dismissToastKey(loadToastKey)
+  }
+})
 const displaySites = computed<ExploreSite[]>(() => searchResults.value ?? activeSites.value)
 const visibleSites = computed(() => visibleSlice(displaySites.value, visibleCount.value))
 const hasMore = computed(() => visibleCount.value < displaySites.value.length)
@@ -381,6 +399,7 @@ async function copyUrl(site: ExploreSite): Promise<void> {
 
 onMounted(() => { void loadCategories() })
 onBeforeUnmount(() => {
+  dismissToastKey(loadToastKey)
   categoriesController.abort()
   sitesController?.abort()
   if (searchTimer !== null) clearTimeout(searchTimer)
@@ -537,16 +556,11 @@ onBeforeUnmount(() => {
             <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
           </div>
 
-          <!-- 明确的失败状态：绝不展示假数据 -->
           <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
-            <span class="text-4xl">⚠️</span>
-            <p class="text-[14px] font-medium text-white/70">
-              {{ loadError }}
-            </p>
             <button
               type="button"
               class="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-[12px] text-white/70 hover:bg-white/20 hover:text-white"
-              @click="categoriesError ? loadCategories() : searchMode ? (searchRetryToken += 1) : activeCategory && loadSitesForCategory(activeCategory.id)"
+              @click="retryLoad"
             >
               {{ t('common.retry') }}
             </button>

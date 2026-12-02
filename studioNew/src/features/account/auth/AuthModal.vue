@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import { useAuthStore } from '../stores/auth';
 import { useEmailCode } from './useEmailCode';
 
@@ -18,12 +19,8 @@ const { challengeId, code, wait, seconds, canVerify, send } = useEmailCode(() =>
   auth.requestCode(email.value),
 );
 const inputDisabled = computed(() => auth.busy || verifying.value || seconds.value === 0);
-const status = computed(() => {
-  if (verifying.value) return props.t('auth.verifying');
-  if (!seconds.value) return props.t('auth.codeExpired');
-  if (verificationFailed.value) return props.t('auth.codeRetry');
-  return props.t('auth.codeHint');
-});
+const status = computed(() => verifying.value ? props.t('auth.verifying') : seconds.value ? props.t('auth.codeHint') : '');
+const inputToastKey = 'auth-input';
 
 async function focusDigit(index: number): Promise<void> {
   await nextTick();
@@ -34,9 +31,16 @@ async function focusDigit(index: number): Promise<void> {
 }
 
 watch(challengeId, () => {
+  dismissToastKey(inputToastKey);
   digits.value = Array(6).fill('');
   verificationFailed.value = false;
   void focusDigit(0);
+});
+
+watch(seconds, (remaining, previous) => {
+  if (challengeId.value && remaining === 0 && previous > 0) {
+    showToast(props.t('auth.codeExpired'), { kind: 'warning', key: inputToastKey });
+  }
 });
 
 async function verify(): Promise<void> {
@@ -52,6 +56,7 @@ async function verify(): Promise<void> {
   digits.value = Array(6).fill('');
   code.value = '';
   verificationFailed.value = true;
+  if (!auth.lastError) showToast(props.t('auth.codeRetry'), { kind: 'warning', key: inputToastKey });
   void focusDigit(0);
 }
 
@@ -117,8 +122,14 @@ async function submit(): Promise<void> {
   else await verify();
 }
 
+function reportInvalidEmail(event: Event): void {
+  (event.currentTarget as HTMLInputElement).focus();
+  showToast(props.t('auth.emailInvalid'), { kind: 'warning', key: inputToastKey });
+}
+
 onBeforeUnmount(() => {
   disposed = true;
+  dismissToastKey(inputToastKey);
 });
 </script>
 
@@ -133,6 +144,8 @@ onBeforeUnmount(() => {
         class="studio-input"
         required
         :disabled="auth.busy"
+        @input="dismissToastKey(inputToastKey)"
+        @invalid.prevent="reportInvalidEmail"
       />
     </label>
     <template v-else>
@@ -173,7 +186,6 @@ onBeforeUnmount(() => {
           id="auth-code-status"
           class="auth-code-status"
           role="status"
-          :class="{ 'auth-code-warning': verificationFailed || !seconds }"
         >
           {{ status }}
         </p>
@@ -267,10 +279,6 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: center;
   margin-top: 0.5rem;
-}
-
-.auth-code-warning {
-  color: rgb(253 230 138 / 90%);
 }
 
 .auth-resend {

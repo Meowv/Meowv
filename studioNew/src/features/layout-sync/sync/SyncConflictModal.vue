@@ -13,7 +13,6 @@ const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
   conflict: SyncConflict
   busy: boolean
-  error: string | null
 }>()
 
 const emit = defineEmits<{ (event: 'resolve', strategy: SyncStrategy): void }>()
@@ -111,8 +110,6 @@ const choices: Array<{
             <p class="text-[11px] text-white/40">{{ props.t('sync.items') }}</p>
           </div>
         </div>
-
-        <p v-if="props.error" role="alert" class="mb-3 text-[12px] text-red-300">{{ props.error }}</p>
 
         <div class="space-y-3" :data-sync-strategies="choices.length">
           <button

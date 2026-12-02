@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import type { DesktopItem, WidgetConfig, WidgetSize, WidgetType } from '@/types/desktop'
 import { DESKTOP_LIMITS } from '@/types/desktop'
 import { dateTimeInputIso, dateTimeInputValue } from '../utils/dateTime'
@@ -29,17 +30,20 @@ const selectedSize = ref<WidgetSize>(props.item.widgetSize ?? definition.value?.
 const draft = ref<Record<string, unknown>>({ ...createDefaultConfig(type.value), ...(props.item.widgetConfig ?? {}) })
 
 const dateError = ref(false)
+const dateToastKey = `widget-config-date:${props.item.id}`
 
 const firstInput = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
 onMounted(() => {
   void nextTick(() => firstInput.value?.focus())
 })
+onBeforeUnmount(() => dismissToastKey(dateToastKey))
 
 function updateDate(key: string, event: Event): void {
   const value = (event.target as HTMLInputElement).value
   const iso = dateTimeInputIso(value)
   dateError.value = iso === null
+  dismissToastKey(dateToastKey)
   update(key, iso ?? '')
 }
 
@@ -50,6 +54,7 @@ function update(key: string, value: unknown): void {
 function save(): void {
   if (type.value === 'countdown' && !dateTimeInputValue(String(draft.value.targetDate ?? ''))) {
     dateError.value = true
+    showToast(props.t('widget.config.invalidDate'), { kind: 'warning', key: dateToastKey })
     return
   }
   const config = { ...draft.value, widgetType: type.value } as unknown as WidgetConfig
@@ -123,6 +128,7 @@ function save(): void {
             v-else-if="field.kind === 'datetime'"
             :id="`field-${field.key}`"
             type="datetime-local"
+            :aria-invalid="dateError"
             class="studio-input !py-3.5"
             :value="dateTimeInputValue(String(draft[field.key] ?? ''))"
             @input="updateDate(field.key, $event)"
@@ -178,12 +184,6 @@ function save(): void {
           </div>
         </div>
       </template>
-
-      <div
-        v-if="dateError"
-        role="alert"
-        class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-[13px] text-amber-300"
-      >{{ t('widget.config.invalidDate') }}</div>
 
       <div v-if="fields.length === 0 && definition?.sizes.length === 1" class="rounded-xl border border-white/[0.06] bg-black/20 p-4">
         <p class="text-[13px] leading-relaxed text-white/50">{{ t('widget.config.none') }}</p>

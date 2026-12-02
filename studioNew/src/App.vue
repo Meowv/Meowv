@@ -107,6 +107,15 @@ watch(
   { immediate: true },
 )
 
+watch(
+  () => sync.conflict ? sync.error : null,
+  (message) => {
+    if (message) showToast(message, { kind: 'error', key: 'sync-conflict-error' })
+    else dismissToastKey('sync-conflict-error')
+  },
+  { immediate: true },
+)
+
 onMounted(() => void checkHealth())
 </script>
 
@@ -125,7 +134,6 @@ onMounted(() => void checkHealth())
       v-if="sync.conflict"
       :conflict="sync.conflict"
       :busy="sync.resolving"
-      :error="sync.error"
       :t="settings.t"
       @resolve="(strategy) => void sync.resolve(strategy)"
     />

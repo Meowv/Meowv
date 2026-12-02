@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import StudioModal from '@/shared/components/StudioModal.vue'
+import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import { studioApi } from '@/core/api'
 import type { DesktopItem } from '@/types/desktop'
 import { prepareLinkUrl } from '../utils/urlPolicy'
 import DesktopIcon from './DesktopIcon.vue'
 
 type IconMode = 'auto' | 'emoji' | 'url'
+
+const LINK_URL_TOAST = 'desktop-link-url'
+const LINK_ICON_TOAST = 'desktop-link-icon'
 
 const props = defineProps<{
   item?: DesktopItem
@@ -35,7 +39,7 @@ const resolvedTitle = computed(() => title.value.trim() || automaticTitle.value 
 const icon = ref(props.item?.icon ?? '')
 const iconMode = ref<IconMode>(icon.value ? (/^https?:\/\//i.test(icon.value) ? 'url' : 'emoji') : 'auto')
 const iconDraft = ref(icon.value)
-const iconError = ref('')
+const iconInvalid = ref(false)
 const iconEditor = ref<HTMLElement | null>(null)
 const iconButton = ref<HTMLButtonElement | null>(null)
 const iconInput = ref<HTMLInputElement | null>(null)
@@ -45,9 +49,29 @@ const preview = computed<DesktopItem>(() => ({
   id: 'link-preview', type: 'link', title: resolvedTitle.value,
   url: validUrl.value ?? undefined, icon: icon.value, iconColor: props.item?.iconColor,
 }))
-const error = computed(() => props.duplicate
-  ? props.t('desktop.duplicate', { title: props.duplicate.title })
-  : urlTouched.value && url.value.trim() && !validUrl.value ? props.t('desktop.urlInvalid') : '')
+const urlInvalid = computed(() => Boolean(
+  props.duplicate || (urlTouched.value && url.value.trim() && !validUrl.value),
+))
+
+function reportDuplicate(item: DesktopItem): void {
+  showToast(props.t('desktop.duplicate', { title: item.title }), { kind: 'warning', key: LINK_URL_TOAST })
+}
+
+watch(() => props.duplicate, (item) => {
+  if (item) reportDuplicate(item)
+})
+
+function onUrlInput(): void {
+  dismissToastKey(LINK_URL_TOAST)
+  emit('clearError')
+}
+
+function validateUrl(): void {
+  urlTouched.value = true
+  if (url.value.trim() && !validUrl.value) {
+    showToast(props.t('desktop.urlInvalid'), { kind: 'warning', key: LINK_URL_TOAST })
+  }
+}
 
 function catalogHost(value: string): string {
   const url = prepareLinkUrl(value)
@@ -81,25 +105,35 @@ watch(hostname, (host, _, onCleanup) => {
 }, { flush: 'sync' })
 
 const emojiPattern = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3])[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3#*0-9\u{E0020}-\u{E007F}]+$/u
+
+function reportIconError(messageKey: string, kind: 'warning' | 'error'): void {
+  iconInvalid.value = true
+  showToast(props.t(messageKey), { kind, key: LINK_ICON_TOAST })
+}
+
 watch([iconMode, iconDraft], ([mode, draft], _, onCleanup) => {
-  iconError.value = ''
+  iconInvalid.value = false
+  dismissToastKey(LINK_ICON_TOAST)
   const value = draft.trim()
   if (mode === 'auto' || !value) return
-  if (mode === 'emoji') {
-    if (emojiPattern.test(value)) icon.value = value
-    else iconError.value = props.t('desktop.iconEmojiInvalid')
+
+  if (mode === 'emoji' && emojiPattern.test(value)) {
+    icon.value = value
     return
   }
-  const source = /^https?:\/\//i.test(value) ? prepareLinkUrl(value) : null
+  const source = mode === 'url' && /^https?:\/\//i.test(value) ? prepareLinkUrl(value) : null
   if (!source) {
-    iconError.value = props.t('desktop.iconUrlInvalid')
+    iconInvalid.value = true
+    const key = mode === 'emoji' ? 'desktop.iconEmojiInvalid' : 'desktop.iconUrlInvalid'
+    const timer = setTimeout(() => reportIconError(key, 'warning'), 350)
+    onCleanup(() => clearTimeout(timer))
     return
   }
   const image = new Image()
   const timeout = setTimeout(() => {
     image.onload = image.onerror = null
     image.removeAttribute('src')
-    iconError.value = props.t('desktop.iconLoadFailed')
+    reportIconError('desktop.iconLoadFailed', 'error')
   }, 5000)
   image.referrerPolicy = 'no-referrer'
   image.onload = () => {
@@ -108,7 +142,7 @@ watch([iconMode, iconDraft], ([mode, draft], _, onCleanup) => {
   }
   image.onerror = () => {
     clearTimeout(timeout)
-    iconError.value = props.t('desktop.iconLoadFailed')
+    reportIconError('desktop.iconLoadFailed', 'error')
   }
   image.src = source
   onCleanup(() => {
@@ -149,8 +183,12 @@ function blockFilePaste(event: ClipboardEvent): void {
 }
 
 function submit(): void {
-  urlTouched.value = true
-  if (!validUrl.value || props.duplicate) return
+  validateUrl()
+  if (props.duplicate) {
+    reportDuplicate(props.duplicate)
+    return
+  }
+  if (!validUrl.value) return
   emit('submit', { title: resolvedTitle.value, url: validUrl.value, icon: icon.value })
 }
 
@@ -171,7 +209,11 @@ onMounted(() => {
   document.addEventListener('pointerdown', closeIconOnOutsidePointer)
   void nextTick(() => urlInput.value?.focus())
 })
-onBeforeUnmount(() => document.removeEventListener('pointerdown', closeIconOnOutsidePointer))
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', closeIconOnOutsidePointer)
+  dismissToastKey(LINK_URL_TOAST)
+  dismissToastKey(LINK_ICON_TOAST)
+})
 </script>
 
 <template>
@@ -230,12 +272,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeIconOnOut
               class="studio-input mt-2"
               :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
               :placeholder="iconMode === 'emoji' ? '🎯' : 'https://…'"
+              :aria-invalid="iconInvalid"
               :inputmode="iconMode === 'url' ? 'url' : 'text'"
               :maxlength="iconMode === 'emoji' ? 32 : undefined"
               autocomplete="off"
               spellcheck="false"
             />
-            <p v-if="iconError" role="alert" class="mt-1 px-1 text-xs text-amber-300">{{ iconError }}</p>
           </div>
         </div>
       </div>
@@ -251,20 +293,17 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', closeIconOnOut
             inputmode="url"
             class="studio-input min-h-[42px]"
             :placeholder="t('desktop.itemUrlHint')"
-            :aria-invalid="Boolean(error)"
-            :aria-describedby="error ? 'desktop-link-error' : undefined"
+            :aria-invalid="urlInvalid"
             autocomplete="off"
             spellcheck="false"
-            @input="emit('clearError')"
-            @blur="urlTouched = true"
+            @input="onUrlInput"
+            @blur="validateUrl"
           />
         </div>
         <div>
           <label class="studio-section-label ml-1" for="item-title">{{ t('desktop.itemTitle') }}</label>
           <input id="item-title" v-model="title" type="text" class="studio-input min-h-[42px]" autocomplete="off" />
         </div>
-
-        <p v-if="error" id="desktop-link-error" role="alert" class="px-1 text-xs text-amber-300">{{ error }}</p>
 
         <div class="flex justify-end pt-1">
           <button type="button" class="studio-primary-button min-h-9! min-w-20 py-1.5! shadow-none!" :disabled="!validUrl || Boolean(duplicate)" @click="submit">

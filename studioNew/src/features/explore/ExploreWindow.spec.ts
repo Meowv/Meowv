@@ -159,12 +159,15 @@ it('preserves server search relevance and clears an in-flight search when select
 it('shows a retryable catalog error and uses letter icons after image errors', async () => {
   vi.mocked(studioApi.catalog.categories).mockRejectedValueOnce(new Error('offline'));
   await open();
-  expect(wrapper!.text()).toContain('explore.categoriesError');
+  expect(wrapper!.text()).not.toContain('explore.categoriesError');
+  expect(toastItems.value[0]?.message).toBe('explore.categoriesError');
+  expect(toastItems.value[0]?.action?.label).toBe('common.retry');
   await wrapper!
     .findAll('button')
     .find((button) => button.text() === 'common.retry')!
     .trigger('click');
   await flushPromises();
+  expect(toastItems.value).toHaveLength(0);
   expect(wrapper!.findAll('[data-explore-site]')).toHaveLength(30);
   const row = wrapper!.find('[data-explore-site="site-0"]');
   expect(row.find('img').attributes('src')).toBe('blob:explore-icon');
@@ -178,7 +181,8 @@ it('keeps search usable after a category request fails', async () => {
   vi.mocked(studioApi.catalog.sites).mockRejectedValueOnce(new Error('offline'));
   await categoryButton('b').trigger('click');
   await flushPromises();
-  expect(wrapper!.text()).toContain('explore.sitesError');
+  expect(wrapper!.text()).not.toContain('explore.sitesError');
+  expect(toastItems.value[0]?.message).toBe('explore.sitesError');
 
   vi.useFakeTimers();
   vi.spyOn(studioApi.catalog, 'search').mockResolvedValue({
