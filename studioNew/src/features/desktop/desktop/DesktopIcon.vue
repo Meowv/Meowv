@@ -19,9 +19,9 @@ const props = withDefaults(
     item: DesktopItem
     /** 当前被拖拽的项；原位以较低透明度呈现。 */
     isDragging?: boolean
-    /** 该项是被接受的放置目标。 */
+    /** 高亮键盘拖拽的放置目标。 */
     isDropTarget?: boolean
-    /** 该项因长按悬停进入文件夹合并待触发状态。 */
+    /** 在拖拽浮层上提示松手即可合并。 */
     isMergeArmed?: boolean
     /** 网站图标共用的 favicon 代理前缀。 */
     faviconBaseUrl?: string
@@ -152,12 +152,12 @@ function onContextMenu(event: MouseEvent): void {
         {{ icon.text }}
       </span>
 
-      <!-- 长按合并提示：圆环加加号角标，沿用原实现的视觉线索。 -->
       <span
         v-if="isMergeArmed"
-        class="pointer-events-none absolute inset-0 flex items-center justify-center rounded-[inherit] bg-white/25"
+        data-drag-merge-ready
+        class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold leading-none text-white shadow-md"
       >
-        <span class="text-[22px] font-light text-white/90">+</span>
+        +
       </span>
     </span>
 

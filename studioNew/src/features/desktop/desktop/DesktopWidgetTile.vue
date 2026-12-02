@@ -20,9 +20,8 @@ const props = withDefaults(
     item: DesktopItem
     isDragging?: boolean
     isDropTarget?: boolean
-    isMergeArmed?: boolean
   }>(),
-  { isDragging: false, isDropTarget: false, isMergeArmed: false },
+  { isDragging: false, isDropTarget: false },
 )
 
 const emit = defineEmits<{
@@ -81,12 +80,5 @@ function onContextMenu(event: MouseEvent): void {
     @dragstart.prevent
   >
     <slot />
-
-    <span
-      v-if="isMergeArmed"
-      class="pointer-events-none absolute inset-0 flex items-center justify-center bg-white/15 text-[26px] font-light text-white/90"
-    >
-      +
-    </span>
   </div>
 </template>

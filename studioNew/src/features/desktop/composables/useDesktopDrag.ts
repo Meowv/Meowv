@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
 import type { DesktopItem, DesktopItemType } from '@/types/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
@@ -37,9 +37,45 @@ const PREVIEW_SETTLE_SCALE = 0.98
 /** 浮层静止时的透明度/缩放；集中定义以便 CSS 与 WAAPI 共用同一来源。 */
 const PREVIEW_REST_OPACITY = 0.9
 
-/** 多格组件的参考节流：重排间隔至少 150ms，并带循环保护。 */
+/** 多格组件的预览重排间隔至少 150ms。 */
 const WIDGET_REORDER_INTERVAL_MS = 150
-const WIDGET_REORDER_HISTORY = 4
+const DROP_AREA_SELECTOR = '[data-page-drop], [data-folder-panel]'
+const MERGE_CENTER_INSET = 0.2
+
+interface Point {
+  x: number
+  y: number
+}
+
+interface SlotSnapshot {
+  anchor: HTMLElement
+  width: number
+  slots: Map<string, Rect>
+  targets: Array<{ id: string; rect: Rect }>
+}
+
+function containsPoint(rect: Rect | undefined, { x, y }: Point, inset = 0): boolean {
+  if (!rect) return false
+  const insetX = rect.width * inset
+  const insetY = rect.height * inset
+  return x >= rect.left + insetX && x < rect.left + rect.width - insetX
+    && y >= rect.top + insetY && y < rect.top + rect.height - insetY
+}
+
+function isMergeTarget(type: DesktopItemType | null): boolean {
+  return type === 'link' || type === 'folder'
+}
+
+function itemElements(areas: Iterable<HTMLElement>): Map<string, HTMLElement> {
+  const elements = new Map<string, HTMLElement>()
+  for (const area of areas) {
+    area.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+      const id = element.dataset.itemId
+      if (id) elements.set(id, element)
+    })
+  }
+  return elements
+}
 
 /** 半像素对齐让预览保持清晰，同时避免快速移动时出现整像素抖动。 */
 function snap(value: number): number {
@@ -76,7 +112,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let pointerId: number | null = null
   let suppressClick = false
   let releaseTimer: ReturnType<typeof setTimeout> | undefined
-  let targetArea: Element | null = null
+  let sourceElement: HTMLElement | null = null
+  let sourceArea: HTMLElement | null = null
+  let targetArea: HTMLElement | null = null
+  let flipAreas: HTMLElement[] = []
   let grabOffset = { x: 0, y: 0 }
   let latestPreviewPoint = { x: 0, y: 0 }
   let previewElement: HTMLElement | null = null
@@ -88,32 +127,45 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let liftEnterAnimation: Animation | null = null
   let settlementTimer: ReturnType<typeof setTimeout> | undefined
   let settlementId: string | null = null
-  let immediateTargetId: string | null = null
   /** 碰撞计算按 rAF 节流：高频鼠标的 pointermove 比帧率更快。 */
   let targetFrame: number | null = null
-  let pendingPointer: { x: number; y: number } | null = null
-  let lastWidgetReorderAt = 0
-  const recentWidgetReorders: string[] = []
-  /** 候选矩形按放置区在整个手势中冻结（布局只通过 FLIP 变化）。 */
-  let areaTargets: Array<{ id: string; rect: Rect }> | null = null
+  let pointerPoint: Point | null = null
+  let pendingRelease: Point | null = null
+  let lastWidgetReorderAt = -Infinity
+  let widgetPreviewTimer: ReturnType<typeof setTimeout> | undefined
+  const slotSnapshots = new Map<HTMLElement, SlotSnapshot>()
+  let geometryDirty = false
+  let reflowTask: object | null = null
   let commitTargetOverride: string | null | undefined
   let commitMergeOverride: string | null = null
   let previewTargetId: string | null = null
   const keyboardDrag = ref(false)
-  const originalRects = new Map<string, Rect>()
+  let keyboardSlots: {
+    rects: Map<string, Rect>
+    current: string
+    pageIndex: number
+    exitDirection: KeyboardDirection | null
+  } | null = null
 
   const engine = new DragEngine({
     onPhaseChange: (next) => {
       phase.value = next
       if (next === 'idle') {
         keyboardDrag.value = false
+        keyboardSlots = null
         targetId.value = null
         mergeTargetId.value = null
         if (settlementId === null) draggingId.value = null
       }
     },
     onStart: (subject) => {
-      captureLayout(subject.id)
+      if (pointerId === null) {
+        sourceElement = findItem(subject.id)
+        sourceArea = sourceElement?.closest<HTMLElement>(DROP_AREA_SELECTOR) ?? null
+        targetArea = null
+      } else if (sourceArea) {
+        captureSlots(sourceArea)
+      }
       draggingId.value = subject.id
       // 同一 tick 内开始新手势时 Vue 仍保留旧浮层，ref 回调不会再次执行。
       // 这里也重放拿起逻辑；id 守卫可避免元素全新挂载时动画执行两次。
@@ -124,7 +176,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     onCommit: (id) => {
       const subject = engine.activeSubject
       if (!subject) return
-      suppressClick = true
+      if (!keyboardDrag.value) suppressClick = true
       options.onCommit(
         subject,
         resolveTarget(
@@ -146,28 +198,37 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     height: `${grabSize.value.height}px`,
   }))
 
-  /**
-   * 一次几何测量同时供两个消费者使用。`getBoundingClientRect` 会触发同步布局，
-   * 每个手势测两次（冻结放置槽一次、FLIP 初始状态一次）在低端设备上有明显开销。
-   */
-  function measureItems(): Array<[string, Rect]> {
-    const entries: Array<[string, Rect]> = []
-    options.root.value?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      if (element.dataset.itemId) entries.push([element.dataset.itemId, toFlipRect(element.getBoundingClientRect())])
-    })
-    return entries
+  function findItem(id: string): HTMLElement | null {
+    return options.root.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`) ?? null
   }
 
-  /** 手势期间冻结槽位身份；FLIP 只移动视觉，不改变放置语义。 */
-  function captureLayout(excludeId: string): void {
-    const entries = measureItems()
-    originalRects.clear()
-    for (const [id, rect] of entries) originalRects.set(id, rect)
-    flip.snapshot(entries, new Set([excludeId]))
+  /** 槽位以格子容器为原点，滚动时只需重读原点。预览重排不改变槽位身份。 */
+  function captureSlots(
+    area: HTMLElement,
+    anchor = area.querySelector<HTMLElement>('[data-drag-grid]') ?? area,
+    origin = anchor.getBoundingClientRect(),
+  ): SlotSnapshot {
+    const slots = new Map<string, Rect>()
+    for (const [id, element] of itemElements([area])) {
+      const rect = toFlipRect(element.getBoundingClientRect())
+      slots.set(id, { ...rect, left: rect.left - origin.left, top: rect.top - origin.top })
+    }
+    const targets = [...slots].filter(([id]) => id !== engine.activeSubject?.id)
+      .map(([id, rect]) => ({ id, rect }))
+    const snapshot = { anchor, width: origin.width, slots, targets }
+    slotSnapshots.set(area, snapshot)
+    return snapshot
   }
 
   function snapshotForFlip(excludeId: string): void {
-    flip.snapshot(measureItems(), new Set([excludeId]))
+    const root = options.root.value
+    flipAreas = [...new Set([sourceArea, targetArea])]
+      .filter((area): area is HTMLElement => !!area && !!root?.contains(area))
+    flip.snapshot(
+      [...itemElements(flipAreas)]
+        .filter(([id]) => id !== excludeId)
+        .map(([id, element]) => [id, toFlipRect(element.getBoundingClientRect())] as const),
+    )
   }
 
   function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
@@ -272,118 +333,170 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     options.onPreview(subject, targetId)
   }
 
-  function setZone(id: string | null): void {
+  function setZone(subject: DragSubject, id: string | null, releasing: boolean): void {
     collision.reset()
-    targetArea = null
-    areaTargets = null
-    immediateTargetId = id
     engine.setCandidate(id, null, false)
-    if (engine.activeSubject) {
-      emitPreview(engine.activeSubject, null)
-    }
+    if (!releasing) emitPreview(subject, null)
   }
 
-  /**
-   * 碰撞解析每帧最多一次。游戏鼠标的指针事件可达帧率 2~4 倍，
-   * 过去每个样本都会触发 elementFromPoint 和完整矩形扫描。
-   */
-  function scheduleTargetUpdate(x: number, y: number): void {
-    pendingPointer = { x, y }
-    if (targetFrame !== null) return
+  /** 滚动或新指针采样都可请求更新，但一帧内只做一次命中检测。 */
+  function scheduleTargetUpdate(): void {
+    if (targetFrame !== null || pendingRelease) return
     targetFrame = requestAnimationFrame(() => {
       targetFrame = null
-      const point = pendingPointer
-      pendingPointer = null
-      if (point) performTargetUpdate(point.x, point.y)
+      if (pointerPoint) performTargetUpdate(pointerPoint)
     })
   }
 
-  function performTargetUpdate(clientX: number, clientY: number): void {
+  function refreshAfterReflow(subject: DragSubject, releasing: boolean): boolean {
+    const shouldWaitForLayout = previewTargetId !== null || (geometryDirty && releasing)
+    slotSnapshots.clear()
+    geometryDirty = false
+    if (!shouldWaitForLayout) return true
+    // 先恢复未重排的布局。Vue 更新后才能按原始顺序测量新尺寸的槽位。
+    const task = {}
+    reflowTask = task
+    emitPreview(subject, null)
+    void nextTick(() => {
+      if (reflowTask !== task) return
+      reflowTask = null
+      flip.cancelRunning()
+      if (pendingRelease) finishPointerDrop()
+      else if (pointerPoint) performTargetUpdate(pointerPoint)
+    })
+    return false
+  }
+
+  function performTargetUpdate(point: Point, releasing = false): Rect | null | undefined {
     const subject = engine.activeSubject
     const root = options.root.value
-    if (!subject || !root) return
-    // 像素跟踪与碰撞在**同一帧**完成。推迟到第二个 rAF 会让残影永远比指针晚一帧；
-    // 先做命中检测也避免在 `elementFromPoint` 之前写 transform 引发强制样式刷新。
-    const hit = document.elementFromPoint(clientX, clientY)
-    latestPreviewPoint = { x: clientX - grabOffset.x, y: clientY - grabOffset.y }
-    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
-    const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
-    const page = hit?.closest<HTMLElement>('[data-page-drop]')
-    const folder = hit?.closest('[data-folder-panel]')
+    if (!subject || !root) return null
+    if (reflowTask) return undefined
 
-    if (subject.container === 'folder' && !folder) {
-      setZone(FOLDER_DROP_OUT_ID)
-      return
+    const hit = document.elementFromPoint(point.x, point.y)
+    const folder = hit?.closest<HTMLElement>('[data-folder-panel]')
+    const page = hit?.closest<HTMLElement>('[data-page-drop]')
+    const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
+    const area = subject.container === 'folder' ? folder : page
+    const validArea = area && root.contains(area) && (subject.container === 'page' || area === sourceArea) ? area : null
+
+    if (targetArea !== validArea) {
+      collision.reset()
+      targetArea = validArea
+    }
+
+    const snapshot = validArea ? slotSnapshots.get(validArea) : undefined
+    const anchor = validArea
+      ? snapshot?.anchor ?? validArea.querySelector<HTMLElement>('[data-drag-grid]') ?? validArea
+      : null
+    const origin = anchor?.getBoundingClientRect()
+    if (geometryDirty || (snapshot && origin && snapshot.width !== origin.width)) {
+      if (!refreshAfterReflow(subject, releasing)) return undefined
+    }
+
+    const activeSlots = validArea && anchor && origin
+      ? slotSnapshots.get(validArea) ?? captureSlots(validArea, anchor, origin)
+      : null
+    if (sourceArea && root.contains(sourceArea)) {
+      const { slots } = slotSnapshots.get(sourceArea) ?? captureSlots(sourceArea)
+      const source = slots.get(subject.id)
+      const { width, height } = grabSize.value
+      if (source && source.width > 0 && source.height > 0 && (width !== source.width || height !== source.height)) {
+        grabOffset = {
+          x: width > 0 ? grabOffset.x * source.width / width : source.width / 2,
+          y: height > 0 ? grabOffset.y * source.height / height : source.height / 2,
+        }
+        grabSize.value = { width: source.width, height: source.height }
+      }
+    }
+
+    latestPreviewPoint = { x: point.x - grabOffset.x, y: point.y - grabOffset.y }
+    applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+
+    if (subject.container === 'folder' && !validArea) {
+      const dropout = hit?.closest('[data-folder-dropout]')
+      const sourceDropout = sourceArea?.closest('[data-folder-dropout]')
+      const canDropOut = !folder && dropout && dropout === sourceDropout && root.contains(dropout)
+      setZone(subject, canDropOut ? FOLDER_DROP_OUT_ID : null, releasing)
+      return null
     }
     if (pageTarget && root.contains(pageTarget)) {
-      setZone(PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget)
-      return
+      setZone(subject, PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget, releasing)
+      return null
+    }
+    if (!activeSlots || !origin) {
+      setZone(subject, null, releasing)
+      return null
     }
 
-    const area = subject.container === 'folder' ? folder : page
-    if (!area || !root.contains(area)) {
-      setZone(null)
-      return
-    }
-    if (targetArea !== area) {
-      collision.reset()
-      targetArea = area
-      areaTargets = null
-    }
-
-    const fallback = page ? PAGE_DROP_PREFIX + page.dataset.pageDrop : null
-    const rect: Rect = {
-      left: clientX - grabOffset.x,
-      top: clientY - grabOffset.y,
+    const { slots, targets } = activeSlots
+    const localPoint = { x: point.x - origin.left, y: point.y - origin.top }
+    const draggedRect: Rect = {
+      left: localPoint.x - grabOffset.x,
+      top: localPoint.y - grabOffset.y,
       width: grabSize.value.width,
       height: grabSize.value.height,
     }
-    if (areaTargets === null) {
-      areaTargets = [...area.querySelectorAll<HTMLElement>('[data-item-id]')]
-        .filter((element) => element.dataset.itemId && element.dataset.itemId !== subject.id)
-        .map((element) => ({
-          id: element.dataset.itemId!,
-          rect: originalRects.get(element.dataset.itemId!) ?? toFlipRect(element.getBoundingClientRect()),
-        }))
+    const sourceSlot = slots.get(subject.id)
+    const toViewport = (rect: Rect): Rect => ({
+      ...rect, left: rect.left + origin.left, top: rect.top + origin.top,
+    })
+    if (containsPoint(sourceSlot, localPoint)) {
+      setZone(subject, null, releasing)
+      return sourceSlot ? toViewport(sourceSlot) : null
     }
-    const targets = areaTargets
-    const candidates = nearestCandidates(rect, targets)
-      .filter((candidate) => candidate.distance <= Math.max(rect.width, rect.height) * COLLISION_DISTANCE_COEFFICIENT)
-    const top = collision.resolve(candidates, {
-      activeRect: rect,
+
+    const candidates = nearestCandidates(draggedRect, targets)
+      .filter(({ distance }) => distance <= Math.max(draggedRect.width, draggedRect.height) * COLLISION_DISTANCE_COEFFICIENT)
+    const canDragIntoFolder = subject.container === 'page' && (subject.type === 'link' || subject.type === 'app')
+    // 从图标边缘拾取时，仍能用指针指向目标中心并触发合并。
+    const centeredTarget = canDragIntoFolder ? candidates.find(({ id }) =>
+      containsPoint(slots.get(id), localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
+    ) : undefined
+    const closest = centeredTarget?.id ?? candidates[0]?.id ?? null
+    const closestRect = closest ? slots.get(closest) ?? null : null
+    const closestType = closest ? options.lookupType(closest) : null
+    const canHoldForMerge = canDragIntoFolder && isMergeTarget(closestType)
+    const canMerge = canHoldForMerge
+      && (centeredTarget !== undefined || overlapRatio(draggedRect, closestRect) >= FOLDER_OVERLAP_THRESHOLD)
+    const fallback = page ? PAGE_DROP_PREFIX + page.dataset.pageDrop : null
+
+    // 松手按最后的真实目标提交。合并仍要求同一目标已完成悬停计时，
+    // setCandidate 会清除其他目标的合并状态。
+    if (releasing) {
+      engine.setCandidate(closest ?? fallback, closestType, canMerge)
+      return closestRect ? toViewport(closestRect) : null
+    }
+
+    const now = performance.now()
+    const top = canHoldForMerge || subject.type === 'widget' ? closest : collision.resolve(candidates, {
+      activeRect: draggedRect,
       draggedType: subject.type,
       lookupType: options.lookupType,
-      now: performance.now(),
-    })[0]
-    const incomingId = top?.id ?? fallback
-    // 多格组件会大幅改变网格。没有参考实现的额外节流与循环保护时，
-    // 每次重排后立刻出现新碰撞目标，图标来回跳动（A→B→C→A），看起来像卡顿。
-    if (subject.type === 'widget' && top && top.id !== engine.target) {
-      const now = performance.now()
-      const reorderKey = `${subject.id}->${top.id}`
-      if (now - lastWidgetReorderAt < WIDGET_REORDER_INTERVAL_MS || recentWidgetReorders.includes(reorderKey)) return
+      now,
+    })[0]?.id ?? null
+    if (subject.type === 'widget' && top && top !== engine.target) {
+      const remaining = WIDGET_REORDER_INTERVAL_MS - (now - lastWidgetReorderAt)
+      if (remaining > 0) {
+        if (widgetPreviewTimer === undefined) {
+          widgetPreviewTimer = setTimeout(() => {
+            widgetPreviewTimer = undefined
+            scheduleTargetUpdate()
+          }, remaining)
+        }
+        return null
+      }
       lastWidgetReorderAt = now
-      recentWidgetReorders.push(reorderKey)
-      if (recentWidgetReorders.length > WIDGET_REORDER_HISTORY) recentWidgetReorders.shift()
     }
-    immediateTargetId = incomingId
-    const covers = overlapRatio(rect, targets.find(({ id }) => top?.id === id)?.rect ?? null)
-    const canMerge = !folder && covers >= FOLDER_OVERLAP_THRESHOLD
-      && subject.type !== 'widget' && subject.type !== 'folder' && subject.container === 'page'
-      && (top && ['link', 'folder'].includes(options.lookupType(top.id) ?? ''))
-    engine.setCandidate(
-      top?.id ?? fallback,
-      top ? options.lookupType(top.id) : null,
-      Boolean(canMerge),
-    )
-    emitPreview(
-      subject,
-      canMerge || !page || folder ? null : top?.id ?? null,
-    )
+
+    engine.setCandidate(top ?? fallback, top === closest ? closestType : null, canMerge)
+    // 从接近目标起保留图标位置，避免进入合并区域前就把目标挪走。
+    emitPreview(subject, canHoldForMerge || !page || folder ? null : top)
+    return null
   }
 
   function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
-    if (event.button !== 0 || !event.isPrimary || pointerId !== null) return
+    if (event.button !== 0 || !event.isPrimary || pointerId !== null || engine.currentPhase !== 'idle') return
     finishSettlement()
     // 新的按下事件必须测量真实布局，而不是上一次 FLIP 动画的尾帧。
     flip.cancelRunning()
@@ -391,27 +504,22 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     suppressClick = false
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)
 
-    const element = (event.target as Element | null)?.closest('[data-item-id]')
-    const rect = element?.getBoundingClientRect()
+    const hitItem = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-item-id]') : null
+    sourceElement = hitItem?.dataset.itemId === item.id ? hitItem : findItem(item.id)
+    sourceArea = sourceElement?.closest<HTMLElement>(DROP_AREA_SELECTOR) ?? null
+    const rect = sourceElement?.getBoundingClientRect()
     grabSize.value = { width: rect?.width ?? 60, height: rect?.height ?? 60 }
     grabOffset = rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 30, y: 30 }
     latestPreviewPoint = rect
       ? { x: rect.left, y: rect.top }
       : { x: event.clientX - grabOffset.x, y: event.clientY - grabOffset.y }
-    immediateTargetId = null
     commitTargetOverride = undefined
     commitMergeOverride = null
     previewTargetId = null
     collision.reset()
     targetArea = null
-    areaTargets = null
-    pendingPointer = null
-    lastWidgetReorderAt = 0
-    recentWidgetReorders.length = 0
-    if (targetFrame !== null) {
-      cancelAnimationFrame(targetFrame)
-      targetFrame = null
-    }
+    pointerPoint = { x: event.clientX, y: event.clientY }
+    lastWidgetReorderAt = -Infinity
     engine.begin(
       { id: item.id, type: item.type, container },
       { x: event.clientX, y: event.clientY, time: performance.now() },
@@ -423,13 +531,30 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     window.addEventListener('pointercancel', handleCancel)
     window.addEventListener('keydown', handleKeydown, true)
     window.addEventListener('blur', handleBlur)
+    window.addEventListener('scroll', handleScroll, true)
+    window.addEventListener('resize', handleResize)
   }
 
   function handleMove(event: PointerEvent): void {
-    if (event.pointerId !== pointerId) return
+    if (event.pointerId !== pointerId || pendingRelease) return
     if (!engine.move({ x: event.clientX, y: event.clientY, time: performance.now() })) return
     event.preventDefault()
-    scheduleTargetUpdate(event.clientX, event.clientY)
+    pointerPoint = { x: event.clientX, y: event.clientY }
+    scheduleTargetUpdate()
+  }
+
+  function handleScroll(event: Event): void {
+    if (!engine.isDragging) return
+    const scroller = event.target
+    if (!(scroller instanceof Element) || [sourceArea, targetArea].some(
+      (area) => area && (area.contains(scroller) || scroller.contains(area)),
+    )) scheduleTargetUpdate()
+  }
+
+  function handleResize(): void {
+    if (!engine.isDragging) return
+    geometryDirty = true
+    scheduleTargetUpdate()
   }
 
   /**
@@ -443,34 +568,58 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function endPointer(): void {
     pointerId = null
+    pointerPoint = null
+    pendingRelease = null
+    reflowTask = null
+    geometryDirty = false
+    sourceElement = null
+    sourceArea = null
+    targetArea = null
+    slotSnapshots.clear()
+    if (targetFrame !== null) {
+      cancelAnimationFrame(targetFrame)
+      targetFrame = null
+    }
+    if (widgetPreviewTimer !== undefined) {
+      clearTimeout(widgetPreviewTimer)
+      widgetPreviewTimer = undefined
+    }
     window.removeEventListener('pointermove', handleMove)
     window.removeEventListener('touchmove', handleTouchMove)
     window.removeEventListener('pointerup', handleUp)
     window.removeEventListener('pointercancel', handleCancel)
     window.removeEventListener('keydown', handleKeydown, true)
     window.removeEventListener('blur', handleBlur)
+    window.removeEventListener('scroll', handleScroll, true)
+    window.removeEventListener('resize', handleResize)
     if (suppressClick) releaseTimer = setTimeout(() => { suppressClick = false }, 0)
   }
 
   function handleUp(event: PointerEvent): void {
-    if (event.pointerId !== pointerId) return
+    if (event.pointerId !== pointerId || pendingRelease) return
     if (targetFrame !== null) {
       cancelAnimationFrame(targetFrame)
       targetFrame = null
-      pendingPointer = null
     }
-    // 最后一个采样点同步解析，保证提交与回飞使用同一坐标。
-    if (engine.isDragging) performTargetUpdate(event.clientX, event.clientY)
+    pendingRelease = { x: event.clientX, y: event.clientY }
+    finishPointerDrop()
+  }
+
+  function finishPointerDrop(): void {
+    if (!pendingRelease) return
     const subject = engine.activeSubject
-    const dropTargetId = immediateTargetId
-    const settleRect = settleRectFor(subject?.id ?? '', dropTargetId)
-    settlementId = subject?.id ?? null
+    const dragging = engine.isDragging && !!subject
+    const dropRect = dragging ? performTargetUpdate(pendingRelease, true) : null
+    if (dropRect === undefined) return
+    const settleRect = dragging ? dropRect ?? sourceRect() : null
+    if (dragging) {
+      if (engine.target !== null) snapshotForFlip(subject.id)
+      settlementId = subject.id
+    }
     try {
-      commitTargetOverride = dropTargetId
       engine.end()
       beginSettlement(settleRect)
     } finally {
-      commitTargetOverride = undefined
       previewTargetId = null
       options.onFinish()
       endPointer()
@@ -483,7 +632,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const subject = engine.activeSubject
     settlementId = subject?.id ?? null
     // 回飞到来源槽位；取消的拖拽不能让残影在屏幕中间突然消失。
-    const rect = subject ? settleRectFor(subject.id, null) : null
+    const rect = subject ? sourceRect() : null
     engine.cancel(reason)
     if (wasDragging) beginSettlement(rect)
     else finishSettlement()
@@ -506,20 +655,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (event.key !== 'Escape' || phase.value === 'idle' || event.isComposing) return
     event.preventDefault()
     cancel('escape')
+    endPointer()
   }
 
   function playFlip(): void {
-    flip.play((id) => options.root.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`) ?? null)
+    if (!flip.hasSnapshot) return
+    const elements = itemElements(flipAreas)
+    flip.play((id) => elements.get(id) ?? null)
   }
 
-  function settleRectFor(subjectId: string, acceptedId: string | null): DOMRect | null {
-    const root = options.root.value
-    if (!root) return null
-    if (acceptedId && !acceptedId.startsWith(PAGE_DROP_PREFIX)) {
-      const target = root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(acceptedId)}"]`)
-      if (target) return target.getBoundingClientRect()
+  function sourceRect(): Rect | null {
+    const subject = engine.activeSubject
+    const snapshot = sourceArea ? slotSnapshots.get(sourceArea) : null
+    const slot = subject ? snapshot?.slots.get(subject.id) : null
+    if (snapshot && slot) {
+      const origin = snapshot.anchor.getBoundingClientRect()
+      return { ...slot, left: slot.left + origin.left, top: slot.top + origin.top }
     }
-    return root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(subjectId)}"]`)?.getBoundingClientRect() ?? null
+    return sourceElement?.getBoundingClientRect() ?? null
   }
 
   /**
@@ -530,13 +683,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
    * 生命周期由计时器驱动，绝不依赖 `animation.finish`/`cancel` 事件。
    * 新手势可在任意时刻取消进行中的落位，不会递归卸载新浮层。
    */
-  function beginSettlement(rect: DOMRect | null): void {
+  function beginSettlement(rect: Rect | null): void {
     if (settlementId === null) return
 
     if (targetFrame !== null) {
       cancelAnimationFrame(targetFrame)
       targetFrame = null
-      pendingPointer = null
     }
     stopEnterAnimations()
     applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
@@ -620,8 +772,25 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function startKeyboardDrag(item: DesktopItem, container: DragSubject['container']): void {
     if (engine.currentPhase !== 'idle') return
+    const area = findItem(item.id)?.closest<HTMLElement>(DROP_AREA_SELECTOR)
+    if (!area || !options.root.value?.contains(area)) return
+
+    finishSettlement()
+    flip.cancelRunning()
+    const rects = new Map<string, Rect>()
+    for (const [id, element] of itemElements([area])) {
+      const rect = toFlipRect(element.getBoundingClientRect())
+      if (rect.width > 0 && rect.height > 0) rects.set(id, rect)
+    }
+    if (!rects.has(item.id)) return
+    // 预览会重排 DOM，方向键始终按拿起时的槽位移动。
+    keyboardSlots = {
+      rects,
+      current: item.id,
+      pageIndex: Number(area.dataset.pageDrop ?? options.pageIndex?.() ?? 0),
+      exitDirection: null,
+    }
     keyboardDrag.value = true
-    suppressClick = true
     commitTargetOverride = undefined
     commitMergeOverride = null
     previewTargetId = null
@@ -629,61 +798,66 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   function findKeyboardTarget(direction: KeyboardDirection): string | null {
-    const root = options.root.value
+    const slots = keyboardSlots
     const currentId = targetId.value
-    if (!root || !currentId) return null
-    const current = root.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(currentId)}"]`)
-    if (!current) return null
-    const box = current.getBoundingClientRect()
+    if (!slots || !currentId) return null
+    const step = direction === 'right' || direction === 'down' ? 1 : -1
+    const totalPages = options.totalPages?.() ?? 1
+    if (currentId.startsWith(PAGE_DROP_PREFIX)) {
+      const nextPage = Number(currentId.slice(PAGE_DROP_PREFIX.length)) + step
+      if (nextPage === slots.pageIndex) return slots.current
+      return nextPage >= 0 && nextPage < totalPages ? PAGE_DROP_PREFIX + nextPage : null
+    }
+    if (currentId === FOLDER_DROP_OUT_ID) {
+      return direction === slots.exitDirection ? null : slots.current
+    }
+
+    const box = slots.rects.get(currentId)
+    if (!box) return null
     const cx = box.left + box.width / 2
     const cy = box.top + box.height / 2
-    const area = current.closest<HTMLElement>('[data-page-drop], [data-folder-panel]') ?? root
-    const result: { best: { id: string; score: number } | null } = { best: null }
-    area.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      const id = element.dataset.itemId
-      if (!id || element === current || !element.offsetParent) return
-      const candidate = element.getBoundingClientRect()
+    const horizontal = direction === 'left' || direction === 'right'
+    let best: { id: string; score: number } | null = null
+    for (const [id, candidate] of slots.rects) {
+      if (id === currentId) continue
       const dx = candidate.left + candidate.width / 2 - cx
       const dy = candidate.top + candidate.height / 2 - cy
-      const primary = direction === 'right' ? dx : direction === 'left' ? -dx : direction === 'down' ? dy : -dy
-      const perpendicular = direction === 'left' || direction === 'right' ? Math.abs(dy) : Math.abs(dx)
-      if (primary <= 2 || perpendicular > Math.max(box.width, box.height) * 1.5) return
+      const primary = (horizontal ? dx : dy) * step
+      const perpendicular = Math.abs(horizontal ? dy : dx)
+      if (primary <= 2 || perpendicular > Math.max(box.width, box.height) * 1.5) continue
       const score = primary + perpendicular * 2
-      if (result.best === null || score < result.best.score) result.best = { id, score }
-    })
-    if (result.best) return result.best.id
-
-    // 当前区域内没有邻居：等价于指针悬停页面边缘或文件夹背景，
-    // 因此复用与指针路径相同的提交目标。
-    const subject = engine.activeSubject
-    if (subject?.container === 'folder') return FOLDER_DROP_OUT_ID
-    const pageArea = current.closest<HTMLElement>('[data-page-drop]')
-    const currentPage = pageArea ? Number(pageArea.dataset.pageDrop) : options.pageIndex?.() ?? 0
-    if (pageArea) {
-      const forward = direction === 'right' || direction === 'down'
-      const nextPage = currentPage + (forward ? 1 : -1)
-      const total = options.totalPages?.() ?? 1
-      if (nextPage >= 0 && nextPage < total) return PAGE_DROP_PREFIX + nextPage
+      if (!best || score < best.score) best = { id, score }
     }
-    return null
+    if (best) return best.id
+
+    if (engine.activeSubject?.container === 'folder') {
+      slots.exitDirection = direction
+      return FOLDER_DROP_OUT_ID
+    }
+    const nextPage = slots.pageIndex + step
+    return nextPage >= 0 && nextPage < totalPages ? PAGE_DROP_PREFIX + nextPage : null
   }
 
   function moveKeyboardTarget(direction: KeyboardDirection): void {
-    if (!keyboardDrag.value) return
+    if (!keyboardSlots) return
     const subject = engine.activeSubject
     const nextId = findKeyboardTarget(direction)
     if (!subject || !nextId || nextId === targetId.value) return
+    if (keyboardSlots.rects.has(nextId)) keyboardSlots.current = nextId
     engine.setCandidate(nextId, options.lookupType(nextId), false)
-    emitPreview(subject, nextId)
+    emitPreview(subject, keyboardSlots.rects.has(nextId) && nextId !== subject.id ? nextId : null)
   }
 
   function commitKeyboardDrag(intoFolder = false): void {
-    if (!keyboardDrag.value) return
-    keyboardDrag.value = false
+    const subject = engine.activeSubject
+    if (!keyboardDrag.value || !subject) return
     const target = targetId.value
-    commitTargetOverride = target
+    commitTargetOverride = target === subject.id ? null : target
     // 在文件夹上按 Enter 放入其中；Shift+Enter 保留文件夹的排序槽位。
-    commitMergeOverride = intoFolder && target && options.lookupType(target) === 'folder' ? target : null
+    commitMergeOverride =
+      intoFolder && target && target !== subject.id
+      && subject.container === 'page' && subject.type !== 'folder' && subject.type !== 'widget'
+      && options.lookupType(target) === 'folder' ? target : null
     try {
       engine.end()
     } finally {
@@ -695,8 +869,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function cancelKeyboardDrag(): void {
     if (!keyboardDrag.value) return
-    keyboardDrag.value = false
-    suppressClick = true
     engine.cancel('escape')
     options.onFinish()
   }

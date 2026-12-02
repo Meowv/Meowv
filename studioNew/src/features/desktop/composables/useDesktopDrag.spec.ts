@@ -33,8 +33,11 @@ interface Harness {
 const RECTS: Record<string, { left: number; top: number; width: number; height: number }> = {
   'a': { left: 0, top: 0, width: 60, height: 60 },
   'b': { left: 80, top: 0, width: 60, height: 60 },
+  'c': { left: 160, top: 0, width: 60, height: 60 },
+  'grid': { left: 0, top: 0, width: 600, height: 400 },
   'page': { left: 0, top: 0, width: 600, height: 400 },
 }
+let rects: typeof RECTS
 
 const ITEMS: Record<string, DesktopItem> = {
   a: { id: 'a', type: 'link', title: 'A' },
@@ -67,7 +70,12 @@ function dispatch(type: string, x: number, y: number, id = 1): void {
   window.dispatchEvent(pointer(type, x, y, id))
 }
 
-function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
+function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
+  types?: Record<string, DesktopItemType>
+  withThird?: boolean
+  folder?: boolean
+  onPreview?: (id: string | null) => void
+} = {}): Harness {
   const hit = { value: null as Element | null }
   const reduced = overrides.reduced ?? { value: false }
   const commits: Harness['commits'] = []
@@ -81,20 +89,32 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
       setup() {
         handle = useDesktopDrag({
           root: rootEl,
-          lookupType: (id) => ITEMS[id]?.type ?? (id.startsWith('app-') ? 'app' : null),
+          lookupType: (id) => overrides.types?.[id] ?? ITEMS[id]?.type ?? (id.startsWith('app-') ? 'app' : null),
           lookupItem: (id) => ITEMS[id] ?? makeItem(id),
           pageIndex: () => 0,
           totalPages: () => 2,
-          onPreview: (_subject, targetId) => previews.push(targetId),
+          onPreview: (_subject, targetId) => {
+            previews.push(targetId)
+            overrides.onPreview?.(targetId)
+          },
           onFinish: () => { finishes += 1 },
           onCommit: (_subject, target) => commits.push(target as Harness['commits'][number]),
         })
+        const tiles = () => h('div', { 'data-drag-grid': '' }, [
+          h('div', { 'data-item-id': 'a' }),
+          h('div', { 'data-item-id': 'b' }),
+          overrides.withThird ? h('div', { 'data-item-id': 'c' }) : null,
+        ])
         return () =>
           h('div', { ref: rootEl, 'data-desktop-root': '' }, [
-            h('div', { 'data-page-drop': '0' }, [
-              h('div', { 'data-item-id': 'a' }),
-              h('div', { 'data-item-id': 'b' }),
+            h('div', { 'data-page-drop': '0' }, overrides.folder ? [] : [tiles()]),
+            h('div', { 'data-page-drop': '1' }, [
+              h('div', { 'data-item-id': 'offscreen' }),
             ]),
+            overrides.folder ? h('div', { 'data-folder-dropout': 'current' }, [
+              h('div', { 'data-folder-panel': '' }, [tiles()]),
+            ]) : null,
+            overrides.folder ? h('div', { 'data-folder-dropout': 'other' }) : null,
             h('div', { 'data-page-target': '1' }),
             // 真实外壳只在拖拽时渲染它；测试中保持挂载，以便断言落位生命周期
             // （残影保持 DROP_SETTLE_MS 后释放）。
@@ -106,6 +126,7 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
           ])
       },
     }),
+    { attachTo: document.body },
   )
 
   const root = wrapper.element as HTMLElement
@@ -133,9 +154,10 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> = {}): Harness {
 
 beforeEach(() => {
   harness = undefined
+  rects = structuredClone(RECTS)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const key = this.dataset.itemId ?? (this.hasAttribute('data-page-drop') ? 'page' : 'a')
-    const r = RECTS[key] ?? RECTS.a
+    const key = this.dataset.itemId ?? (this.hasAttribute('data-drag-grid') ? 'grid' : 'page')
+    const r = rects[key] ?? rects.a
     return { ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON: () => r } as DOMRect
   })
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -149,6 +171,7 @@ beforeEach(() => {
 afterEach(() => {
   harness?.wrapper.unmount()
   harness = undefined
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   Reflect.deleteProperty(document, 'elementFromPoint')
@@ -185,6 +208,208 @@ describe('pointer drag boundaries', () => {
     expect(h.commits).toHaveLength(1)
     expect(h.commits[0].kind).toBe('reorder')
     expect(h.commits[0].targetId).toBe('b')
+  })
+
+  it('keeps the original slot after the pointer starts dragging on its own tile', () => {
+    const h = open()
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.itemA
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'page')
+    dispatch('pointermove', 22, 10)
+    expect(h.handle.isDragging.value).toBe(true)
+    dispatch('pointerup', 22, 10)
+    expect(h.previews).toEqual([])
+    expect(h.commits).toEqual([{ kind: 'none' }])
+  })
+
+  it.each([
+    { type: 'link', kind: 'merge-folder' },
+    { type: 'folder', kind: 'into-folder' },
+  ] as const)('keeps a $type still when approaching it, then arms a merge from a corner pickup', ({ type, kind }) => {
+    vi.useFakeTimers()
+    const h = open({ types: { b: type } })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA, 59, 1), ITEMS.a, 'page')
+
+    dispatch('pointermove', 86, 30)
+    vi.advanceTimersToNextFrame()
+    expect(h.handle.targetId.value).toBe('b')
+    vi.advanceTimersByTime(500)
+    expect(h.handle.mergeTargetId.value).toBeNull()
+    expect(h.previews).toEqual([])
+
+    dispatch('pointermove', 110, 30)
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersByTime(500)
+    expect(h.handle.mergeTargetId.value).toBe('b')
+    expect(h.previews).toEqual([])
+
+    dispatch('pointerup', 110, 30)
+    expect(h.commits).toEqual([{ kind, targetId: 'b' }])
+  })
+
+  it('reorders a desktop link if released on another link before its merge timer', () => {
+    vi.useFakeTimers()
+    const h = open()
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.itemB
+    h.handle.onPointerDown(downOn(h.itemA, 30, 30), ITEMS.a, 'page')
+    dispatch('pointermove', 110, 30)
+    vi.advanceTimersToNextFrame()
+    expect(h.handle.mergeTargetId.value).toBeNull()
+    dispatch('pointerup', 110, 30)
+    expect(h.commits).toEqual([{ kind: 'reorder', targetId: 'b' }])
+  })
+
+  it('returns a widget to the last pointed slot while throttling preview changes', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    const h = open({ withThird: true })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA), makeItem('a', 'widget'), 'page')
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersByTime(150)
+    dispatch('pointermove', 170, 10)
+    vi.advanceTimersToNextFrame()
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews).toEqual(['b', 'c'])
+    dispatch('pointerup', 90, 10)
+    expect(h.commits).toEqual([{ kind: 'reorder', targetId: 'b' }])
+  })
+
+  it.each([
+    { releaseX: 90, kind: 'merge-folder', targetId: 'b' },
+    { releaseX: 170, kind: 'reorder', targetId: 'c' },
+  ])('requires the armed merge target to match the release slot ($targetId)', ({ releaseX, kind, targetId }) => {
+    vi.useFakeTimers()
+    const h = open({ withThird: true })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'page')
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersToNextFrame()
+    vi.advanceTimersByTime(500)
+    expect(h.handle.mergeTargetId.value).toBe('b')
+    dispatch('pointerup', releaseX, 10)
+    expect(h.commits).toEqual([{ kind, targetId }])
+  })
+
+  it('uses the final raw target while a different reordering target is stable', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    const h = open({ withThird: true, types: { b: 'app', c: 'app' } })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'page')
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersByTime(100)
+    dispatch('pointermove', 91, 10)
+    vi.advanceTimersToNextFrame()
+    dispatch('pointermove', 170, 10)
+    vi.advanceTimersToNextFrame()
+    expect(h.handle.targetId.value).toBe('b')
+    dispatch('pointerup', 170, 10)
+    expect(h.commits).toEqual([{ kind: 'reorder', targetId: 'c' }])
+  })
+
+  it('follows the scrolled grid while keeping the original slot ids', () => {
+    vi.useFakeTimers()
+    const h = open({ withThird: true, types: { b: 'app', c: 'app' } })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    Object.assign(rects.b, { top: 80 })
+    Object.assign(rects.c, { left: 80, top: 260 })
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'page')
+    dispatch('pointermove', 90, 130)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews).toEqual(['b'])
+    // 滚动前预览交换了两个磁贴。原始槽位应整体平移，不能重新按当前磁贴取槽。
+    rects.grid.top -= 140
+    rects.a.left = 80
+    rects.a.top = -60
+    rects.b.left = 0
+    rects.b.top = -140
+    rects.c.top = 120
+    h.pageDrop.dispatchEvent(new Event('scroll'))
+    vi.advanceTimersToNextFrame()
+    expect(h.handle.targetId.value).toBe('c')
+    dispatch('pointerup', 90, 130)
+    expect(h.commits).toEqual([{ kind: 'reorder', targetId: 'c' }])
+  })
+
+  it('restores original slot identities before releasing in a resized grid', async () => {
+    vi.useFakeTimers()
+    const h = open({
+      types: { b: 'app' },
+      onPreview: (target) => {
+        const order = target === 'b' ? ['b', 'a'] : ['a', 'b']
+        void nextTick(() => {
+          order.forEach((id, index) => { rects[id].left = index * 80 })
+        })
+      },
+    })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'page')
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersToNextFrame()
+    await nextTick()
+    expect(rects.a.left).toBe(80)
+    rects.grid.width = 320
+    window.dispatchEvent(new Event('resize'))
+    dispatch('pointerup', 90, 10)
+    await nextTick()
+    expect(h.previews).toEqual(['b', null])
+    expect(h.commits).toEqual([{ kind: 'reorder', targetId: 'b' }])
+  })
+
+  it.each([
+    { destination: null, kind: 'none' },
+    { destination: '[data-page-drop="0"]', kind: 'none' },
+    { destination: '[data-folder-dropout="other"]', kind: 'none' },
+    { destination: '[data-folder-dropout="current"]', kind: 'folder-out' },
+  ])('only drops a child out over its own folder backdrop ($destination)', ({ destination, kind }) => {
+    const h = open({ folder: true })
+    harness = h
+    useElementFromPoint(h)
+    h.handle.onPointerDown(downOn(h.itemA), ITEMS.a, 'folder')
+    dispatch('pointermove', 170, 10)
+    h.hit.value = destination ? h.root.querySelector(destination) : null
+    dispatch('pointerup', 170, 10)
+    expect(h.commits).toEqual([{ kind }])
+  })
+
+  it('does not measure or look up tiles on other pages during capture, preview and FLIP', () => {
+    vi.useFakeTimers()
+    const h = open()
+    harness = h
+    useElementFromPoint(h)
+    const offscreen = h.root.querySelector<HTMLElement>('[data-page-drop="1"]')!
+    const queries = vi.spyOn(offscreen, 'querySelectorAll')
+    const measure = vi.fn(() => new DOMRect())
+    Object.defineProperty(offscreen.firstElementChild!, 'getBoundingClientRect', { value: measure })
+    h.hit.value = h.pageDrop
+    h.handle.onPointerDown(downOn(h.itemA), makeItem('a', 'widget'), 'page')
+    dispatch('pointermove', 90, 10)
+    vi.advanceTimersToNextFrame()
+    const animate = vi.fn(() => ({ addEventListener: vi.fn(), cancel: vi.fn() }))
+    Object.defineProperty(h.itemB, 'animate', { value: animate })
+    h.handle.snapshotForFlip('a')
+    rects.b.left = 100
+    h.handle.playFlip()
+    expect(animate).toHaveBeenCalledOnce()
+    expect(measure).not.toHaveBeenCalled()
+    expect(queries).not.toHaveBeenCalled()
   })
 
   it('leaving the desktop root commits a no-op instead of a stale target', () => {
