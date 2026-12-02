@@ -194,6 +194,7 @@ defineExpose({ openFeatureWindow, openWidgetConfig, openWidgetDetail })
       :rect="instance.rect"
       :fullscreen="instance.fullscreen"
       :resizable="!instance.placement.compact"
+      :content-sized="instance.placement.contentSized"
       :note-color="noteColorFor(instance.id)"
       :color-label="t('widget.stickyNote.color')"
       :show-edit="instance.id === 'widget-detail' && !!detailItem && isWidgetConfigurable(detailItem)"

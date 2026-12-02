@@ -13,7 +13,7 @@ export const accountFeature: FeatureApp = {
     {
       id: 'auth',
       load: () => import('./auth/AuthModal.vue'),
-      placement: { initialRect: authWindowRect, compact: true },
+      placement: { initialRect: authWindowRect, compact: true, contentSized: true },
       titleKey: 'auth.loginTab',
       props: (t) => ({ t }),
     },

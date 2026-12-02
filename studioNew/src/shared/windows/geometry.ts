@@ -27,6 +27,8 @@ export interface WindowPlacement {
   initialRect: (viewport: Viewport) => WindowRect
   /** 紧凑对话框使用自己的尺寸规则，不适用浮动窗口最小值。 */
   compact?: boolean
+  /** 内容较少的紧凑窗口按内容高度展示，初始矩形高度作为上限。 */
+  contentSized?: boolean
 }
 
 export type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'

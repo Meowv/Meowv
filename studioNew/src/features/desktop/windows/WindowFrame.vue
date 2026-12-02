@@ -2,7 +2,7 @@
 import { defaultT } from '@/features/desktop/i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
-import { usePopupDrag } from '@/shared/composables/usePopupDrag'
+import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
 import { showNoteColorPicker } from '../widgets/stickyNoteUi'
 
 /**
@@ -27,6 +27,8 @@ const props = defineProps<{
   windowId?: string
   /** 不可缩放对话框的隐藏指示灯。 */
   resizable?: boolean
+  /** 高度随内容变化，保持矩形中心和可用高度上限。 */
+  contentSized?: boolean
   /** 便签详情窗口使用参考实现的彩色标题栏，而非玻璃标题栏。 */
   noteColor?: string
   colorLabel?: string
@@ -52,11 +54,14 @@ const emit = defineEmits<{
   (event: 'edit'): void
 }>()
 
+const contentSized = computed(() => props.contentSized && !props.fullscreen)
 const style = computed(() => ({
   left: `${props.rect.x}px`,
-  top: `${props.rect.y}px`,
+  top: `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
-  height: `${props.rect.height}px`,
+  height: contentSized.value ? 'auto' : `${props.rect.height}px`,
+  maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
+  translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
   ...(props.strongGlass ? { background: 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
 }))
@@ -74,7 +79,9 @@ const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopu
   getRect: () => ({ ...props.rect }),
   setRect: (rect) => emit('move', rect),
   viewport: computed(() => props.viewport),
-  clamp: clampWindowRect,
+  clamp: (rect, viewport) => contentSized.value
+    ? clampPopupRect(rect, viewport)
+    : clampWindowRect(rect, viewport),
   disabled: () => props.fullscreen || props.viewport.width < 640 || resize !== null,
 })
 
@@ -282,7 +289,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-hidden">
+    <div class="min-h-0 flex-1" :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'">
       <slot />
     </div>
 
