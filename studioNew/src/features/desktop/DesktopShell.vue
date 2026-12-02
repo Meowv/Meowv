@@ -966,19 +966,22 @@ watch(openedFolder, (folder) => {
     </div>
 
     <!-- 分页圆点：下方已无其他内容，固定在底边。 -->
-    <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center gap-2 md:bottom-5">
-      <button
-        v-for="(_page, index) in store.visiblePages"
-        :key="index"
-        type="button"
-        class="pointer-events-auto flex h-6 w-7 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
-        :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
-        :aria-current="index === store.currentPage"
-        :data-page-target="index"
-        @click="!drag.consumeClickSuppression() && goToPage(index)"
-      >
-        <span class="pointer-events-none h-2 w-2 rounded-full transition-all duration-300" :class="index === store.currentPage ? 'scale-125 bg-white' : 'bg-white/35'" />
-      </button>
+    <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center md:bottom-5">
+      <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
+        <button
+          v-for="(_page, index) in store.visiblePages"
+          :key="index"
+          type="button"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
+          :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
+          :aria-current="index === store.currentPage"
+          :data-page-target="index"
+          @click="!drag.consumeClickSuppression() && goToPage(index)"
+        >
+          <span class="pointer-events-none size-2 rounded-full bg-white/35" />
+        </button>
+        <span class="desktop-page-dot-current absolute rounded-full bg-white" aria-hidden="true" />
+      </div>
     </div>
 
     <!-- 右键菜单 -->
