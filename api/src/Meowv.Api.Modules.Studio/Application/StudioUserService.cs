@@ -19,8 +19,7 @@ public sealed class StudioUserService(
         "language",
         "backgroundImage",
         "lockIdleTimeout",
-        "linkOpenMode",
-        "searchMode"
+        "linkOpenMode"
     };
 
     public async Task<StudioAccountResult<StudioUser>> GetProfileAsync(Guid userId, CancellationToken cancellationToken)
@@ -352,8 +351,6 @@ public sealed class StudioUserService(
                                  value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
             "linkOpenMode" => value.ValueKind == JsonValueKind.String &&
                               value.GetString() is "new-tab" or "same-tab",
-            "searchMode" => value.ValueKind == JsonValueKind.String &&
-                            value.GetString() is "web" or "bing" or "desktop",
             _ => false
         };
     }

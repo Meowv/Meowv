@@ -5,7 +5,6 @@ import {
   createDefaultConfig,
   getWidgetDefinition,
   supportsSize,
-  widgetsByCategory,
 } from '../registry/widgetRegistry'
 import { WIDGET_SIZES, type WidgetType } from '@/types/desktop'
 
@@ -72,17 +71,19 @@ describe('WIDGET_REGISTRY', () => {
   })
 
   it('places every type in exactly one category listing', () => {
-    const all = WIDGET_CATEGORIES.flatMap((category) => widgetsByCategory(category.id))
+    const inCategory = (category: string) => WIDGET_REGISTRY.filter((definition) => definition.category === category)
+    const all = WIDGET_CATEGORIES.flatMap((category) => inCategory(category.id))
     expect(all).toHaveLength(9)
     expect(new Set(all.map((definition) => definition.type)).size).toBe(9)
   })
 
   it('marks the four categories from the original picker', () => {
+    const count = (category: string) => WIDGET_REGISTRY.filter((definition) => definition.category === category).length
     expect(WIDGET_CATEGORIES.map((category) => category.id)).toEqual(['datetime', 'life', 'productivity', 'news'])
-    expect(widgetsByCategory('datetime')).toHaveLength(3)
-    expect(widgetsByCategory('life')).toHaveLength(1)
-    expect(widgetsByCategory('productivity')).toHaveLength(2)
-    expect(widgetsByCategory('news')).toHaveLength(3)
+    expect(count('datetime')).toBe(3)
+    expect(count('life')).toBe(1)
+    expect(count('productivity')).toBe(2)
+    expect(count('news')).toBe(3)
   })
 
   it('gives each remote widget a data source and each local one none', () => {

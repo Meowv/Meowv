@@ -156,19 +156,6 @@ async function saveWallpaper(url: string, signal: AbortSignal, alreadySynced = f
   }
 }
 
-async function validateAndSaveWallpaper(url: string, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return
-  checkingWallpaper.value = true
-  const usable = await canDisplayWallpaper(url, signal)
-  if (signal.aborted) return
-  checkingWallpaper.value = false
-  if (!usable) {
-    showToast(t('settings.wallpaper.loadFailed'), { kind: 'error', key: 'wallpaper-error' })
-    return
-  }
-  await saveWallpaper(url, signal)
-}
-
 async function validateAndPreviewWallpaper(url: string, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return
   checkingWallpaper.value = true

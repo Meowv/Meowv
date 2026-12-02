@@ -70,7 +70,8 @@ def check(origin, admin_session=None, asset_root=None):
             "searchMode": "desktop", "showPageDots": True,
         },
     })["preferences"]
-    assert preferences == {"backgroundImage": "/assets/bg-old-content-hash.webp", "searchMode": "desktop"}
+    # searchMode 已随桌面搜索框移除，与 showPageDots 一样按未知键丢弃。
+    assert preferences == {"backgroundImage": "/assets/bg-old-content-hash.webp"}
     print("PASS preferences reject malformed and retired values", flush=True)
     assert request("PUT", "/user/profile", 200, token=current, data={"username": "renamedfixture"})["username"] == "renamedfixture"
     sessions = request("GET", "/user/sessions", 200, token=current)

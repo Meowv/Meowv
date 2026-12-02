@@ -17,6 +17,5 @@ public static class StudioErrorCodes
     public const string InvalidToken = "invalid_token";
     public const string RevisionRequired = "revision_required";
     public const string RevisionConflict = "revision_conflict";
-    public const string SessionRevoked = "session_revoked";
     public const string PayloadTooLarge = "payload_too_large";
 }

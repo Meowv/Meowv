@@ -13,4 +13,4 @@ export type RemoteState<T> =
   | { status: 'empty' }
   | { status: 'error'; message: string }
 
-export type { TrendingItem, TrendingKind, TrendingPayload, WeatherPayload } from '@/core/api/types'
+export type { TrendingKind, TrendingPayload, WeatherPayload } from '@/core/api/types'

@@ -45,11 +45,6 @@ export function clampWindowRect(rect: WindowRect, viewport: Viewport): WindowRec
   return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length }
 }
 
-/** 把拖动增量应用到窗口位置，再做边界约束。 */
-export function moveWindowRect(rect: WindowRect, delta: { dx: number; dy: number }, viewport: Viewport): WindowRect {
-  return clampWindowRect({ ...rect, x: rect.x + delta.dx, y: rect.y + delta.dy }, viewport)
-}
-
 /**
  * 应用一次缩放拖动。
  *
