@@ -98,6 +98,8 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   const flatItems = computed(() => allItems(layout.value))
 
+  const canCreateFolderByMerge = computed(() => flatItems.value.length < DESKTOP_LIMITS.maxItems)
+
   // -------------------------------------------------------------------------
   // 持久化
   // -------------------------------------------------------------------------
@@ -127,7 +129,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     const saved = persisted?.layout
     // `absorbDockIntoPages` 会把旧版 Dock 折入第一页；Dock 已不再渲染。
     layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
-      ? absorbDockIntoPages(omitRetiredWidgets({ pages: saved.pages.length > 0 ? saved.pages : [[]], dock: saved.dock }))
+      ? absorbDockIntoPages(omitRetiredWidgets({
+          // 旧版合并可能留下空洞，序列化后成为 null。保留后续页面的页码。
+          pages: saved.pages.length > 0 ? Array.from(saved.pages, (page) => Array.isArray(page) ? page : []) : [[]],
+          dock: saved.dock,
+        }))
       : fallback
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
@@ -400,7 +406,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   /**
-   * 把两个同级项合并到目标位置的新文件夹中。
+   * 把两个项合并到目标的桌面位置，抽出源项时沿用文件夹折叠规则。
    *
    * 原实现把子项命名为 `[target, source]`，即被悬停的项在前。
    * 保留该顺序，因为它决定文件夹封面显示的图标。
@@ -408,39 +414,44 @@ export const useDesktopStore = defineStore('desktop', () => {
   function mergeToNewFolder(sourceId: string, targetId: string): boolean {
     if (sourceId === targetId) return false
 
-    const target = locateItem(layout.value, targetId)
-    if (!target) return false
-
-    const sourceItem = findItem(layout.value, sourceId)
-    const targetItem = findItem(layout.value, targetId)
+    const sourceItem = flatItems.value.find((item) => item.id === sourceId)
+    const targetItem = flatItems.value.find((item) => item.id === targetId)
     if (!sourceItem || !targetItem) return false
     if (sourceItem.type === 'widget' || targetItem.type === 'widget') return false
     if (sourceItem.type === 'folder' || targetItem.type === 'folder') return false
 
     const extractedSource = extractItem(layout.value, sourceId)
     if (!extractedSource.removed) return false
+    const { layout: remaining, removed: source } = extractedSource
 
-    const extractedTarget = extractItem(extractedSource.layout, targetId)
-    if (!extractedTarget.removed) return false
+    // 源项移除后才定位目标，直接替换目标槽位可保留页面和相邻项的顺序。
+    const target = locateItem(remaining, targetId)
+    if (!target || target.parentFolderId !== undefined) return false
 
     const folder: DesktopItem = {
       id: nextId('folder'),
       type: 'folder',
-      title: extractedTarget.removed.title || extractedSource.removed.title || 'New Folder',
-      children: [extractedTarget.removed, extractedSource.removed],
+      title: targetItem.title || source.title || 'New Folder',
+      children: [targetItem, source],
     }
 
-    const pages = extractedTarget.layout.pages.map((page) => [...page])
-    const dock = [...extractedTarget.layout.dock]
+    const pages = [...remaining.pages]
+    let dock = remaining.dock
 
     if (target.container === 'page') {
-      const page = pages[target.pageIndex] ?? []
-      pages[target.pageIndex] = insertAt(page, Math.min(target.index, page.length), folder)
+      const page = [...pages[target.pageIndex]!]
+      page[target.index] = folder
+      pages[target.pageIndex] = page
     } else {
-      dock.splice(Math.min(target.index, dock.length), 0, folder)
+      dock = [...dock]
+      dock[target.index] = folder
     }
 
-    commit({ pages: cleanEmptyPages(pages), dock }, 'merge', [sourceId, targetId, folder.id])
+    const next = { pages, dock }
+    // 源文件夹折叠时，须按合并后的实际数量判断是否超限。
+    if (!canCreateFolderByMerge.value && allItems(next).length > DESKTOP_LIMITS.maxItems) return false
+
+    commit(next, 'merge', [sourceId, targetId, folder.id])
     return true
   }
 
@@ -480,6 +491,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     totalPages,
     canRollback,
     flatItems,
+    canCreateFolderByMerge,
     // 生命周期
     readStorage,
     restoreStorage,

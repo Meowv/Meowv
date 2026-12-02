@@ -20,7 +20,7 @@ const props = defineProps<{
   folder: DesktopItem
   draggingId?: string | null
   targetId?: string | null
-  mergeTargetId?: string | null
+  keyboardDragging?: boolean
   faviconBaseUrl?: string
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
 })
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
+  if (props.keyboardDragging || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
   if (renaming.value) renaming.value = false
   else requestClose()
@@ -187,6 +187,7 @@ function commitRename(): void {
           <div
             class="mx-auto grid content-start select-none justify-items-center gap-[24px] md:gap-[60px]"
             style="max-width: 900px; grid-template-columns: repeat(auto-fit, 90px)"
+            data-drag-grid
           >
             <div
               v-for="child in children"
@@ -198,7 +199,6 @@ function commitRename(): void {
                 :item="child"
                 :is-dragging="draggingId === child.id"
                 :is-drop-target="targetId === child.id"
-                :is-merge-armed="mergeTargetId === child.id"
                 :favicon-base-url="faviconBaseUrl"
                 @activate="emit('activate', $event)"
                 @context="emit('context', $event)"

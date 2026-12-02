@@ -3,15 +3,17 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef
 import './styles/desktop.css'
 import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
-import { createDefaultConfig } from './registry/widgetRegistry'
+import { createDefaultConfig, getWidgetDefinition } from './registry/widgetRegistry'
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
 import { canEditItem } from './utils/widgetConfigurable'
+import { desktopItemTitle } from './utils/itemTitle'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
 import { getDesktopGridMetrics, getGridColumns, withVirtualTrailingPage } from './engine/gridMetrics'
 import { locateItem, reorderLayout } from './engine/layoutEngine'
 import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktopDrag'
+import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import DesktopIcon from './desktop/DesktopIcon.vue'
@@ -72,7 +74,10 @@ const gridStyle = computed(() => ({
 }))
 
 function measureViewport(): void {
-  viewport.value = { width: window.innerWidth, height: window.innerHeight }
+  const { innerWidth: width, innerHeight: height } = window
+  if (width === viewport.value.width && height === viewport.value.height) return
+  viewport.value = { width, height }
+  cancelKeyboardDragAndRestoreFocus()
 }
 
 // ---------------------------------------------------------------------------
@@ -145,6 +150,7 @@ useIdleTimer(
 
 const previewLayout = shallowRef<DesktopLayout | null>(null)
 const displayedPages = computed(() => withVirtualTrailingPage((previewLayout.value ?? store.layout).pages))
+const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
 let previewTarget: string | null = null
 let previewGeneration = 0
 
@@ -162,8 +168,8 @@ function showPreview(next: DesktopLayout | null): void {
 
 const drag = useDesktopDrag({
   root: rootRef,
-  lookupType: (id) => store.flatItems.find((item) => item.id === id)?.type ?? null,
-  lookupItem: (id) => store.flatItems.find((item) => item.id === id) ?? null,
+  lookupType: (id) => itemsById.value.get(id)?.type ?? null,
+  lookupItem: (id) => itemsById.value.get(id) ?? null,
   onPreview: (subject, targetId) => {
     if (previewTarget === targetId) return
     previewTarget = targetId
@@ -199,7 +205,11 @@ const drag = useDesktopDrag({
         store.moveToFolder(subject.id, target.targetId)
         break
       case 'merge-folder':
-        store.mergeToNewFolder(subject.id, target.targetId)
+        if (store.canCreateFolderByMerge) {
+          store.mergeToNewFolder(subject.id, target.targetId)
+        } else {
+          showToast(t('desktop.mergeFolderFull'), { kind: 'warning' })
+        }
         break
       case 'to-page': {
         if (subject.container === 'page' && target.pageIndex === store.currentPage) break
@@ -219,6 +229,15 @@ const drag = useDesktopDrag({
   },
 })
 
+const widgetDragIcon = computed(() => {
+  const type = drag.draggingItem.value?.widgetType
+  return type ? getWidgetDefinition(type)?.icon : undefined
+})
+
+const keyboardDropTargetId = computed(() =>
+  drag.isKeyboardDragging.value ? drag.targetId.value : null,
+)
+
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
   if (drag.isKeyboardDragging.value) return
   drag.onPointerDown(event, item, container)
@@ -228,56 +247,84 @@ function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: Dr
 const KEYBOARD_DIRECTIONS: Record<string, KeyboardDirection> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
 }
-let keyboardDragId: string | null = null
-const keyboardTargetTitle = computed(
-  () => store.flatItems.find((item) => item.id === drag.targetId.value)?.title ?? '',
-)
+const keyboardTargetTitle = computed(() => {
+  const id = drag.targetId.value
+  if (!id) return ''
+  if (id === FOLDER_DROP_OUT_ID) return t('desktop.keyboardDragOutsideFolder')
+  if (id.startsWith(PAGE_DROP_PREFIX)) {
+    return t('desktop.moveToPageNumber', { page: Number(id.slice(PAGE_DROP_PREFIX.length)) + 1 })
+  }
+  const item = itemsById.value.get(id)
+  return item ? desktopItemTitle(item, t) : ''
+})
 
 function focusDesktopItem(id: string): void {
-  void nextTick(() => {
-    rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
-  })
+  rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+}
+
+function cancelKeyboardDragAndRestoreFocus(): void {
+  if (!drag.isKeyboardDragging.value) return
+  const id = drag.draggingId.value
+  drag.cancelKeyboardDrag()
+  if (id) void nextTick(() => focusDesktopItem(id))
+}
+
+function finishKeyboardDrop(id: string): void {
+  const location = locateItem(store.layout, id)
+  if (!location) return
+  const parent = location.parentFolderId ?? null
+  const insideOpenFolder = parent === openedFolderId.value
+  if (!insideOpenFolder) openedFolderId.value = null
+  if (location.pageIndex !== store.currentPage) goToPage(location.pageIndex)
+  const focusId = insideOpenFolder ? id : parent ?? id
+  void nextTick(() => focusDesktopItem(focusId))
 }
 
 function onGlobalKeydown(event: KeyboardEvent): void {
-  if (event.isComposing || event.defaultPrevented || locked.value || dialog.value || galleryOpen.value ||
-    openedFolderId.value || windows.visible.length > 0) return
+  if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+    locked.value || dialog.value || galleryOpen.value || windows.visible.length > 0) return
 
   if (drag.isKeyboardDragging.value) {
     const direction = KEYBOARD_DIRECTIONS[event.key]
     if (direction) {
       event.preventDefault()
+      const id = drag.draggingId.value
       drag.moveKeyboardTarget(direction)
+      if (id) {
+        void nextTick(() => {
+          if (drag.isKeyboardDragging.value) focusDesktopItem(id)
+        })
+      }
       return
     }
     if (event.key === 'Escape') {
       event.preventDefault()
-      const id = keyboardDragId
-      drag.cancelKeyboardDrag()
-      if (id) focusDesktopItem(id)
+      cancelKeyboardDragAndRestoreFocus()
       return
     }
     if (event.key === 'Enter') {
       event.preventDefault()
-      const id = keyboardDragId
+      const id = drag.draggingId.value
       drag.commitKeyboardDrag(!event.shiftKey)
-      if (id) focusDesktopItem(id)
+      if (id) finishKeyboardDrop(id)
+    } else if (event.key === 'Tab') {
+      drag.cancelKeyboardDrag()
+    } else if (event.key === ' ') {
+      event.preventDefault()
     }
     return
   }
 
-  if (event.key !== ' ' || event.repeat) return
-  const active = document.activeElement
-  if (!(active instanceof HTMLElement)) return
-  const tile = active.closest<HTMLElement>('[data-item-id]')
-  if (!tile || !rootRef.value?.contains(tile)) return
-  const item = store.flatItems.find((entry) => entry.id === tile.dataset.itemId)
+  if (event.key !== ' ' || event.repeat || event.shiftKey) return
+  const tile = document.activeElement
+  if (!(tile instanceof HTMLElement) || !tile.hasAttribute('data-item-id') || !rootRef.value?.contains(tile)) return
+  const inFolder = Boolean(tile.closest('[data-folder-panel]'))
+  if (inFolder !== Boolean(openedFolderId.value)) return
+  const item = itemsById.value.get(tile.dataset.itemId ?? '')
   if (!item) return
 
   event.preventDefault()
-  keyboardDragId = item.id
-  const container = tile.closest('[data-folder-panel]') ? 'folder' : 'page'
-  drag.startKeyboardDrag(item, container)
+  drag.startKeyboardDrag(item, inFolder ? 'folder' : 'page')
 }
 
 // ---------------------------------------------------------------------------
@@ -734,6 +781,7 @@ watch(openedFolder, (folder) => {
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
+    @pointerdown.capture="drag.cancelKeyboardDrag"
     @contextmenu="onRootContextMenu"
   >
     <!-- 壁纸：使用真实默认图片，文档规定的渐变仅作为无图时的回退。 -->
@@ -842,18 +890,21 @@ watch(openedFolder, (folder) => {
           class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 no-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
+          :inert="pageIndex !== store.currentPage"
         >
           <div class="flex w-full flex-col items-center pt-2">
-            <div v-if="page.length > 0" class="grid w-full" :style="gridStyle">
+            <div v-if="page.length > 0" class="grid w-full" :style="gridStyle" data-drag-grid>
               <template v-for="item in page" :key="item.id">
                 <DesktopWidgetTile
                   v-if="item.type === 'widget'"
                   :item="item"
                   :is-dragging="drag.draggingId.value === item.id"
-                  :is-drop-target="drag.targetId.value === item.id"
-                  :is-merge-armed="drag.mergeTargetId.value === item.id"
+                  :is-drop-target="keyboardDropTargetId === item.id"
+                  tabindex="0"
+                  class="focus-visible:outline-2 focus-visible:outline-white/70"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
+                  @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
                   @click="activateWidget(item)"
                 >
                   <WidgetRenderer
@@ -873,8 +924,7 @@ watch(openedFolder, (folder) => {
                     :item="item"
                     :favicon-base-url="faviconBaseUrl"
                     :is-dragging="drag.draggingId.value === item.id"
-                    :is-drop-target="drag.targetId.value === item.id"
-                    :is-merge-armed="drag.mergeTargetId.value === item.id"
+                    :is-drop-target="keyboardDropTargetId === item.id"
                     @activate="activate"
                     @context="onItemContext($event)"
                   />
@@ -958,8 +1008,8 @@ watch(openedFolder, (folder) => {
       :favicon-base-url="faviconBaseUrl"
       :folder="openedFolder"
       :dragging-id="drag.draggingId.value"
-      :target-id="drag.targetId.value"
-      :merge-target-id="drag.mergeTargetId.value"
+      :target-id="keyboardDropTargetId"
+      :keyboard-dragging="drag.isKeyboardDragging.value"
       :t="t"
       @close="!drag.consumeClickSuppression() && (openedFolderId = null)"
       @activate="activate"
@@ -1009,6 +1059,7 @@ watch(openedFolder, (folder) => {
       :style="drag.previewStyle.value"
       data-drag-preview
       aria-hidden="true"
+      inert
     >
       <!-- 缩放/透明度由 useDesktopDrag 中唯一的 WAAPI 时间线控制；此处不按类名缩放
            （Tailwind v4 的 `scale-*` 是独立属性，`transition-transform` 不会过渡）。 -->
@@ -1017,11 +1068,19 @@ watch(openedFolder, (folder) => {
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
           class="!h-full !w-full"
-        />
+        >
+          <div class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
+            <span v-if="widgetDragIcon" class="text-xl">{{ widgetDragIcon }}</span>
+            <span class="w-full truncate text-xs font-medium text-white">
+              {{ desktopItemTitle(drag.draggingItem.value, t) }}
+            </span>
+          </div>
+        </DesktopWidgetTile>
         <DesktopIcon
           v-else
           :item="drag.draggingItem.value"
           :favicon-base-url="faviconBaseUrl"
+          :is-merge-armed="Boolean(drag.mergeTargetId.value)"
           preview
           class="!w-full"
         />
