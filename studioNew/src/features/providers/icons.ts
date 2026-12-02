@@ -73,18 +73,17 @@ export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon
   return { kind: 'letter', text: initialOf(fallbackText), color };
 }
 
-export function folderPreviewNodes(children: IconSource[]): IconSource[] {
-  const out: IconSource[] = [];
-  const visit = (nodes: IconSource[]): void => {
+export function folderPreviewNodes<T extends IconSource & { children?: T[] }>(children: T[]): T[] {
+  const out: T[] = [];
+  const visit = (nodes: T[]): void => {
     for (const node of nodes) {
       if (out.length >= 9) return;
-      const nested = (node as IconSource & { children?: IconSource[] }).children;
-      if (node.type === 'folder' && nested) visit(nested);
+      if (node.type === 'folder' && node.children) visit(node.children);
       else if (node.type === 'app' || node.icon || node.url) out.push(node);
     }
   };
   visit(children);
-  return out.slice(0, 9);
+  return out;
 }
 
 /** Studio 共用的 favicon 接口。 */

@@ -1,0 +1,29 @@
+<script setup lang="ts">
+import { useSiteIcon } from '@/features/providers/useSiteIcon'
+import type { DesktopItem } from '@/types/desktop'
+
+const props = defineProps<{ item: DesktopItem; faviconBaseUrl: string }>()
+const { icon, imageSrc, onImageError } = useSiteIcon(
+  () => props.item,
+  () => props.faviconBaseUrl,
+)
+</script>
+
+<template>
+  <span class="flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] text-[9px] leading-none">
+    <img
+      v-if="imageSrc"
+      :src="imageSrc"
+      alt=""
+      class="size-full object-contain"
+      loading="lazy"
+      decoding="async"
+      draggable="false"
+      @error="onImageError"
+    />
+    <span v-else-if="icon.kind === 'glyph'">{{ icon.text }}</span>
+    <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="size-[70%] text-white/50">
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71m2.25 5.82a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </svg>
+  </span>
+</template>
