@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Mail;
 
@@ -13,6 +14,8 @@ public sealed partial class StudioSmtpEmailSender(StudioSmtpOptions options, ILo
 
         using var mail = new MailMessage();
         mail.From = new MailAddress(options.From, options.FromName ?? "Studio");
+        var messageDomain = new IdnMapping().GetAscii(mail.From.Host);
+        mail.Headers.Add("Message-ID", $"<{Guid.NewGuid():N}@{messageDomain}>");
         mail.Subject = "Meowv Studio 验证码";
         mail.Body = $"您的 Meowv Studio 验证码是 {code}，5 分钟内有效。";
         mail.To.Add(new MailAddress(email));

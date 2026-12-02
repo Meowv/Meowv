@@ -12,6 +12,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from email import policy
 from email.parser import BytesParser
+from email.utils import parsedate_to_datetime
 from queue import Queue
 from threading import Thread
 from time import monotonic, sleep
@@ -114,9 +115,17 @@ def run_checks(base, db_path, command):
             verify = "/api/studio/auth/email/verify"
             send("POST", challenge, 403, data={"email": email}, origin="https://other.fixture.test")
 
+            message_ids = set()
+
             def read_code(recipient=email):
                 msg = BytesParser(policy=policy.default).parsebytes(smtp.messages.get(timeout=3))
                 assert msg["To"].addresses[0].addr_spec == recipient
+                assert len(msg.get_all("Message-ID", [])) == 1
+                message_id = str(msg["Message-ID"])
+                assert re.fullmatch(r"<[0-9a-f]{32}@fixture\.test>", message_id)
+                assert message_id not in message_ids
+                message_ids.add(message_id)
+                assert parsedate_to_datetime(str(msg["Date"])).tzinfo is not None
                 return re.search(r"(?<!\d)\d{6}(?!\d)", msg.get_body().get_content())[0]
 
             def advance_cooldown():
