@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale } from '../i18n/messages'
 import { computed, ref } from 'vue'
 import { DESKTOP_LIMITS } from '@/types/desktop'
 import { useDesktopStore } from '../stores/desktop'
@@ -34,26 +35,22 @@ const added = ref(false)
 const pickerOpen = ref(false)
 const pickerYear = ref(selected.value.getFullYear())
 const chinese = computed(() => settings.language === 'zh')
-const locale = computed(() => chinese.value ? 'zh-CN' : 'en-US')
-const weekdays = computed(() => Array.from({ length: 7 }, (_, day) =>
-  new Intl.DateTimeFormat(locale.value, { weekday: chinese.value ? 'short' : 'narrow' }).format(new Date(2024, 0, 7 + day)),
-))
-const WEEKDAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六']
-const weekdayLabels = computed(() => chinese.value ? WEEKDAYS_ZH : WEEKDAYS_EN)
-const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const MONTHS_ZH = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月']
+const locale = computed(() => intlLocale(settings.language))
+const weekdayLabels = computed(() => {
+  const format = new Intl.DateTimeFormat(locale.value, { weekday: 'narrow' })
+  return Array.from({ length: 7 }, (_, day) => format.format(new Date(2024, 0, 7 + day)))
+})
+const monthLabels = computed(() => {
+  const format = new Intl.DateTimeFormat(locale.value, { month: 'long' })
+  return Array.from({ length: 12 }, (_, month) => format.format(new Date(2024, month, 1)))
+})
 
 const selectedKey = computed(() => calendarDateKey(selected.value))
 const todayKey = calendarDateKey(new Date())
 const fullDate = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }))
 const fullDateText = computed(() => fullDate.value.format(selected.value))
-const monthTitle = computed(() => chinese.value
-  ? `${selected.value.getFullYear()}年${selected.value.getMonth() + 1}月`
-  : `${MONTHS_EN[selected.value.getMonth()]} ${selected.value.getFullYear()}`)
-const compactDate = computed(() => chinese.value
-  ? `${selected.value.getMonth() + 1}月${selected.value.getDate()}日`
-  : `${MONTHS_EN[selected.value.getMonth()]} ${selected.value.getDate()}`)
+const monthTitle = computed(() => selected.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
+const compactDate = computed(() => selected.value.toLocaleDateString(locale.value, { month: 'long', day: 'numeric' }))
 const selectedEvents = computed(() => calendarEvents(selected.value))
 const selectedLunar = computed(() => lunarLabel(selected.value, chinese.value))
 const canAdd = computed(() => desktop.flatItems.length < DESKTOP_LIMITS.maxItems)
@@ -187,7 +184,7 @@ function addCountdown(): void {
                   </div>
                   <div class="grid grid-cols-3 gap-1.5">
                     <button
-                      v-for="(label, index) in (chinese ? MONTHS_ZH : MONTHS_EN)"
+                      v-for="(label, index) in monthLabels"
                       :key="label"
                       type="button"
                       class="h-9 rounded-lg text-[12px] font-semibold transition-colors"
@@ -230,7 +227,7 @@ function addCountdown(): void {
 
         <div class="rounded-2xl border border-white/[0.08] bg-black/18 p-2.5 sm:p-3">
           <div class="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
-            <div v-for="label in weekdayLabels" :key="label" class="h-7 text-center text-[11px] font-semibold text-white/38 sm:text-[12px]">{{ label }}</div>
+            <div v-for="(label, index) in weekdayLabels" :key="index" class="h-7 text-center text-[11px] font-semibold text-white/38 sm:text-[12px]">{{ label }}</div>
           </div>
           <div class="grid grid-cols-7 gap-1 sm:gap-2">
             <button
@@ -265,7 +262,7 @@ function addCountdown(): void {
         <div class="space-y-5">
           <section>
             <div class="mb-2 flex items-center justify-between gap-3">
-              <h3 class="text-[13px] font-bold text-white/85">{{ chinese ? '当天详情' : 'Selected Day' }}</h3>
+              <h3 class="text-[13px] font-bold text-white/85">{{ t('widget.calendar.selectedDay') }}</h3>
               <span class="text-[11px] text-white/35">{{ selectedKey }}</span>
             </div>
             <div class="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
@@ -275,7 +272,7 @@ function addCountdown(): void {
                 <span v-for="event in selectedEvents" :key="event.name[0] + event.name[1]" class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="CATEGORY_TEXT[event.kind] + ' bg-white/[0.06]'">
                   {{ name(event) }}
                 </span>
-                <span v-if="!selectedEvents.length" class="text-[12px] text-white/35">{{ chinese ? '暂无节日或节气' : 'No festival or solar term' }}</span>
+                <span v-if="!selectedEvents.length" class="text-[12px] text-white/35">{{ t('widget.calendar.noEvents') }}</span>
               </div>
               <button
                 type="button"

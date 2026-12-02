@@ -51,7 +51,7 @@ export interface IconSource {
 
 /** 解析图标字形、图片 URL 与确定的字母磁贴。 */
 export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon {
-  const fallbackText = item.title || item.url || 'Untitled';
+  const fallbackText = item.title || item.url || '';
   const seed = item.url || item.title;
   const color = item.iconColor || fallbackColor(seed);
 

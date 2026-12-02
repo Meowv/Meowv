@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale } from '../i18n/messages'
 import { computed, onMounted, onUnmounted } from 'vue'
 import { isAllowedLinkUrl } from '../utils/urlPolicy'
 import type { GithubTrendingWidgetConfig } from '@/types/desktop'
@@ -82,22 +83,20 @@ function rowHref(url?: string): string | undefined {
 }
 
 /** 参照参考实现的格式：1.2k / 1.2万，不用 Intl 的大写 K。 */
-function formatStars(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n)
+const countFormat = computed(() => new Intl.NumberFormat(intlLocale(props.language), {
+  notation: 'compact', maximumFractionDigits: 1,
+}))
+function formatCount(n: number): string {
+  return countFormat.value.format(n)
 }
 
-function formatCount(n: number): string {
-  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}万`
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`
-  return String(n)
-}
 
 function formatDuration(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   return `${minutes}:${(seconds % 60).toString().padStart(2, '0')}`
 }
 
-const errorText = computed(() => props.language.startsWith('zh') ? '加载失败' : 'Failed to load')
+const errorText = computed(() => props.t('widget.trending.loadFailed'))
 const retryClass = computed(() => isWeibo.value
   ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
   : isBilibili.value
@@ -298,9 +297,9 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                 <span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[item.language] ?? '#888' }" />
                 {{ item.language }}
               </span>
-              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/30">★ {{ formatStars(item.stars) }}</span>
+              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/30">★ {{ formatCount(item.stars) }}</span>
               <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[#72d565]/60">
-                +{{ formatStars(item.gainedStars) }}
+                +{{ formatCount(item.gainedStars) }}
               </span>
             </div>
           </a>

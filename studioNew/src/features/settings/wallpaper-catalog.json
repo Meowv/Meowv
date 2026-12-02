@@ -1,4 +1,4 @@
 [
-  { "id": "ocean", "title": "Pink horizon", "titleZh": "粉色海岸", "image": "builtin-wallpaper:0" },
-  { "id": "clouds", "title": "Cloudscape", "titleZh": "云景", "image": "builtin-wallpaper:1" }
+  {"id": "ocean", "titleKey": "settings.wallpaper.catalog.ocean", "image": "builtin-wallpaper:0"},
+  {"id": "clouds", "titleKey": "settings.wallpaper.catalog.clouds", "image": "builtin-wallpaper:1"}
 ]

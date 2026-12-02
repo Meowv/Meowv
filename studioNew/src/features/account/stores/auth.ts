@@ -1,3 +1,5 @@
+import { defaultT } from '@/features/desktop/i18n/messages'
+import { readableError } from '@/core/shared/errors'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { ApiError, studioApi } from '@/core/api'
@@ -126,11 +128,6 @@ export const useAuthStore = defineStore('auth', () => {
     await persist()
   }
 
-  function describeError(error: unknown): string {
-    // API 客户端已把错误信封解析到 ApiError.message。
-    return error instanceof Error ? error.message : '操作失败，请稍后重试。'
-  }
-
   async function run<T>(operation: () => Promise<T>): Promise<T | null> {
     const generation = sessionGeneration
     busy.value = true
@@ -141,7 +138,7 @@ export const useAuthStore = defineStore('auth', () => {
       return generation === sessionGeneration ? result : null
     } catch (error) {
       if (generation === sessionGeneration) {
-        lastError.value = describeError(error)
+        lastError.value = readableError(error, defaultT)
         lastErrorCode.value = error instanceof ApiError ? error.code ?? null : null
       }
       return null

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/features/desktop/i18n/messages'
 import { ref } from 'vue'
 import { dismissToast, toastItems, type ToastItem, type ToastKind } from '@/shared/composables/useToast'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
@@ -9,8 +10,8 @@ withDefaults(
     closeLabel?: string
   }>(),
   {
-    regionLabel: '提示',
-    closeLabel: '关闭提示',
+    regionLabel: defaultT('common.toastRegion'),
+    closeLabel: defaultT('common.toastClose'),
   },
 )
 

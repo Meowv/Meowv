@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale } from '../i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { calendarDateKey, calendarEvents, calendarMonth } from '../utils/calendar'
 
@@ -15,10 +16,6 @@ const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
-const WEEK_DAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
-const WEEK_DAYS_ZH = ['日', '一', '二', '三', '四', '五', '六']
-const WEEKDAY_LONG_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
-const WEEKDAY_LONG_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 const today = ref(new Date())
 const displayed = ref(today.value)
@@ -38,20 +35,17 @@ onMounted(() => {
 onBeforeUnmount(() => clearInterval(timer))
 
 const chinese = computed(() => props.language.startsWith('zh'))
-const weekdayLabels = computed(() => chinese.value ? WEEK_DAYS_ZH : WEEK_DAYS_EN)
+const locale = computed(() => intlLocale(props.language))
+const weekdayLabels = computed(() => {
+  const format = new Intl.DateTimeFormat(locale.value, { weekday: 'narrow' })
+  return Array.from({ length: 7 }, (_, day) => format.format(new Date(2024, 0, 7 + day)))
+})
 
-const monthText = computed(() => chinese.value
-  ? `${today.value.getFullYear()}年${today.value.getMonth() + 1}月`
-  : today.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))
-const detailText = computed(() => today.value.toLocaleDateString(chinese.value ? 'zh-CN' : 'en-US', {
-  month: chinese.value ? 'numeric' : 'short',
-  day: 'numeric',
-}))
-const dayOfWeek = computed(() => (chinese.value ? WEEKDAY_LONG_ZH : WEEKDAY_LONG_EN)[today.value.getDay()]!)
-
-const monthLabel = computed(() => chinese.value
-  ? `${displayed.value.getFullYear()}年${displayed.value.getMonth() + 1}月`
-  : displayed.value.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))
+const monthFormat = computed(() => new Intl.DateTimeFormat(locale.value, { month: 'long', year: 'numeric' }))
+const monthText = computed(() => monthFormat.value.format(today.value))
+const detailText = computed(() => today.value.toLocaleDateString(locale.value, { month: 'short', day: 'numeric' }))
+const dayOfWeek = computed(() => today.value.toLocaleDateString(locale.value, { weekday: 'long' }))
+const monthLabel = computed(() => monthFormat.value.format(displayed.value))
 
 const cells = computed(() => calendarMonth(displayed.value).map((date) => {
   const key = calendarDateKey(date)
@@ -118,7 +112,7 @@ function goToToday(): void {
     </div>
 
     <div class="mb-0.5 grid shrink-0 grid-cols-7 gap-0">
-      <div v-for="label in weekdayLabels" :key="label" class="text-center text-[10px] font-medium text-white/40">{{ label }}</div>
+      <div v-for="(label, index) in weekdayLabels" :key="index" class="text-center text-[10px] font-medium text-white/40">{{ label }}</div>
     </div>
 
     <div class="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-[1px]">

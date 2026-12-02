@@ -1,3 +1,4 @@
+import { defaultT } from '@/features/desktop/i18n/messages'
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
@@ -30,6 +31,6 @@ start().catch((error: unknown) => {
   console.error('[studio] bootstrap failed', error)
   const root = document.getElementById('app')
   if (root) {
-    root.textContent = 'Meowv Studio 启动失败，请查看浏览器控制台。'
+    root.textContent = defaultT('boot.failed')
   }
 })

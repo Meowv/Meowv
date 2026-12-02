@@ -6,12 +6,11 @@ import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const props = defineProps<{
-  language: string
   disabled: boolean
   t: (key: string) => string
 }>()
 const emit = defineEmits<{ apply: [url: string] }>()
-type Entry = { id: string; title: string; titleZh?: string; image: string }
+type Entry = { id: string; titleKey: string; image: string }
 const items = ref<Entry[]>([])
 const selected = ref<Entry | null>(null)
 const state = ref<'loading' | 'ready'>('loading')
@@ -32,11 +31,11 @@ async function load(): Promise<void> {
     const entries: Entry[] = []
     const ids = new Set<string>()
     for (const item of raw) {
-      if (!item || typeof item.id !== 'string' || typeof item.title !== 'string' || typeof item.image !== 'string' || ids.has(item.id)) continue
+      if (!item || typeof item.id !== 'string' || typeof item.titleKey !== 'string' || typeof item.image !== 'string' || ids.has(item.id)) continue
       const image = builtinWallpaperUrl(item.image) ?? (isAllowedLinkUrl(item.image) ? item.image : null)
       if (!image) continue
       ids.add(item.id)
-      entries.push({ id: item.id, title: item.title, titleZh: typeof item.titleZh === 'string' ? item.titleZh : undefined, image })
+      entries.push({ id: item.id, titleKey: item.titleKey, image })
     }
     if (signal.aborted) return
     items.value = entries
@@ -55,7 +54,7 @@ async function load(): Promise<void> {
 }
 
 function title(entry: Entry): string {
-  return props.language === 'zh' ? entry.titleZh || entry.title : entry.title
+  return props.t(entry.titleKey)
 }
 
 onMounted(() => void load())

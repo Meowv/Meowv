@@ -41,7 +41,7 @@ const emit = defineEmits<{
 }>()
 
 const settings = useSettingsStore()
-const label = computed(() => desktopItemTitle(props.item, settings.t))
+const label = computed(() => desktopItemTitle(props.item, settings.t) || settings.t('common.untitled'))
 const { icon, imageSrc, onImageError } = useSiteIcon(
   () => props.item,
   () => props.faviconBaseUrl,
@@ -172,7 +172,7 @@ function onContextMenu(event: MouseEvent): void {
     <span
       class="pointer-events-none mt-1 w-full truncate px-0.5 text-center text-[11px] font-medium tracking-wide text-white drop-shadow-md transition-colors duration-150"
     >
-      {{ item.title || 'Untitled' }}
+      {{ label }}
     </span>
   </button>
 </template>
