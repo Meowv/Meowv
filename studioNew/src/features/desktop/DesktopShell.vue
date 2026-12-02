@@ -864,7 +864,7 @@ watch(openedFolder, (folder) => {
         data-account-avatar
         data-auth-state="in"
         type="button"
-        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#72d565] bg-[#72d565]/80 text-[13px] font-semibold text-black shadow-xl transition-transform hover:scale-110"
+        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-transparent text-[13px] font-semibold text-white transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('profile.title')"
         :title="auth.profile?.email"
         @click="openProfileWindow()"
@@ -877,7 +877,7 @@ watch(openedFolder, (folder) => {
         data-account-avatar
         data-auth-state="out"
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 shadow-xl transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        class="flex h-10 w-10 items-center justify-center rounded-full bg-transparent text-white/60 transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         :aria-label="t('desktop.signIn')"
         :title="t('desktop.signIn')"
         @click="openAuthWindow()"
