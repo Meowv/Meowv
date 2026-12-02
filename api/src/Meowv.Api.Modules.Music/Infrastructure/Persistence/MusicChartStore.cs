@@ -127,8 +127,8 @@ internal sealed class MusicChartStore(ApiDatabase database)
     {
         return entries is { Length: >= 1 and <= 100 } && entries.All(x => x.Rank is >= 1 and <= 100 && ValidKey(x.TrackKey) && ValidText(x.Title) &&
                                                                           x.Artists is { Length: >= 1 and <= 8 } && x.Artists.All(ValidText) &&
-                                                                          x.DurationMs is null or (> 0 and <= 86_400_000) &&
-                                                                          (x.Isrc is null || x.Isrc.Length == 12 && x.Isrc.All(char.IsAsciiLetterOrDigit))) &&
+                                                                          x.DurationMs is null or > 0 and <= 86_400_000 &&
+                                                                          (x.Isrc is null || (x.Isrc.Length == 12 && x.Isrc.All(char.IsAsciiLetterOrDigit)))) &&
                entries.Select(x => x.Rank).Distinct().Count() == entries.Length &&
                entries.Select(x => x.TrackKey).Distinct(StringComparer.Ordinal).Count() == entries.Length;
     }
