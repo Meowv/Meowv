@@ -3,11 +3,11 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { RemoteLayout, SyncConflict, SyncStrategy } from '@/core/api/types'
-import type { DesktopItem, DesktopLayout } from '@/types/desktop'
+import type { DesktopLayout } from '@/types/desktop'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
 import { allItems, cloneLayout } from '@/features/desktop/engine/layoutEngine'
-import { layoutsEqual, normalizeRemoteLayout, serializeLayoutForWire } from '../sync/normalize'
+import { layoutsEqual } from '../sync/normalize'
 
 const DEBOUNCE_MS = 250
 
@@ -19,37 +19,6 @@ interface SyncSession {
   hasRead: boolean
 }
 
-/** 保持云端顺序；本地独有项放回其原本的页面、Dock 或文件夹。 */
-function mergeLayouts(remote: DesktopLayout, local: DesktopLayout): DesktopLayout {
-  const merged = cloneLayout(remote)
-  const localCopy = cloneLayout(local)
-  const byId = new Map(allItems(merged).map((item) => [item.id, item]))
-
-  function addItems(source: DesktopItem[], target: DesktopItem[]): void {
-    for (const item of source) {
-      const existing = byId.get(item.id)
-      if (existing) {
-        if (existing.type === 'folder' && item.children) {
-          addItems(item.children, existing.children ??= [])
-        }
-        continue
-      }
-
-      const children = item.children
-      if (children) item.children = []
-      byId.set(item.id, item)
-      target.push(item)
-      if (children) addItems(children, item.children!)
-    }
-  }
-
-  localCopy.pages.forEach((page, index) => {
-    addItems(page, merged.pages[index] ??= [])
-  })
-  addItems(localCopy.dock, merged.dock)
-  return merged
-}
-
 export const useSyncStore = defineStore('sync', () => {
   const auth = useAuthStore()
   const desktop = useDesktopStore()
@@ -57,7 +26,7 @@ export const useSyncStore = defineStore('sync', () => {
   const error = ref<string | null>(null)
   const conflict = ref<SyncConflict | null>(null)
   const resolving = ref(false)
-  const enabled = computed(() => auth.isAuthenticated && auth.profile?.email_verified === true)
+  const enabled = computed(() => auth.isAuthenticated)
 
   let session: SyncSession | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -100,7 +69,7 @@ export const useSyncStore = defineStore('sync', () => {
     const stale = cause instanceof ApiError && cause.status === 409 && cause.code === 'revision_conflict'
     const current = stale ? (cause.body as { current?: RemoteLayout } | undefined)?.current : undefined
     if (current?.layout) {
-      setConflict(normalizeRemoteLayout(current))
+      setConflict(current)
       error.value = null
       return
     }
@@ -122,12 +91,16 @@ export const useSyncStore = defineStore('sync', () => {
     replaceLocal = false,
   ): Promise<boolean> {
     const { signal } = active.controller
+    const before = desktop.layout
     status.value = 'syncing'
     error.value = null
-    const envelope = await studioApi.layout.put(serializeLayoutForWire(layout), revision, signal)
+    await desktop.flush()
     if (signal.aborted) return false
-    if (replaceLocal) desktop.replaceLayout(layout, 'sync')
-    acceptSaved(envelope, replaceLocal ? desktop.layout : layout)
+    const envelope = await studioApi.layout.put(layout, revision, signal)
+    if (signal.aborted) return false
+    const replaced = replaceLocal && desktop.layout === before
+    if (replaced) desktop.replaceLayout(layout, 'sync')
+    acceptSaved(envelope, replaced ? desktop.layout : layout)
     return true
   }
 
@@ -137,12 +110,14 @@ export const useSyncStore = defineStore('sync', () => {
     const { signal } = active.controller
     status.value = 'syncing'
     error.value = null
-    const remote = normalizeRemoteLayout(await studioApi.layout.get(signal))
+    const remote = await studioApi.layout.get(signal)
     if (signal.aborted) return false
     active.hasRead = true
 
     if (!remote.exists) {
-      return write(active, desktop.layout, remote.revision)
+      if (desktop.pendingSync) return write(active, desktop.layout, remote.revision)
+      acceptSaved(remote, desktop.layout)
+      return true
     }
     if (!remote.layout) throw new Error(defaultT('sync.incompleteLayout'))
 
@@ -218,12 +193,14 @@ export const useSyncStore = defineStore('sync', () => {
         return true
       }
 
-      const merge = strategy === 'merge'
-      const layout = merge ? mergeLayouts(remoteLayout, desktop.layout) : desktop.layout
-      return write(active, layout, current.remote.revision, merge)
+      return write(active, desktop.layout, current.remote.revision)
     }).finally(() => {
       if (!signal.aborted) resolving.value = false
     })
+  }
+
+  function importGuest(layout: DesktopLayout, revision: number): Promise<boolean> {
+    return enqueue((active) => write(active, cloneLayout(layout), revision, true))
   }
 
   function stop(): void {
@@ -241,5 +218,5 @@ export const useSyncStore = defineStore('sync', () => {
     status.value = 'idle'
   }
 
-  return { status, error, conflict, resolving, start, stop, pull, resolve }
+  return { status, error, conflict, resolving, start, stop, pull, resolve, importGuest }
 })

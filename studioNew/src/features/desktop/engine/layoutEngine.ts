@@ -1,18 +1,4 @@
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/types/desktop'
-
-/**
- * 把所有 Dock 项移到第一页并清空 Dock。
- *
- * Dock 栏已不存在，残留在 `dock` 的项永远不会渲染。旧客户端写入的本地与云端布局
- * 仍含 Dock 项；追加到第一页可保持可见、可拖动且顺序不变。
- * `dock` 仍留在数据契约中，因为 API 信封与旧版导入器还会使用它。
- */
-export function absorbDockIntoPages(layout: DesktopLayout): DesktopLayout {
-  if (layout.dock.length === 0) return layout
-  const pages = layout.pages.length > 0 ? layout.pages.map((page) => [...page]) : [[]]
-  pages[0] = [...pages[0]!, ...layout.dock]
-  return { pages, dock: [] }
-}
+import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 
 /**
  * 纯布局操作。
@@ -23,9 +9,8 @@ export function absorbDockIntoPages(layout: DesktopLayout): DesktopLayout {
  * 语义转录自 `layoutStore.ts`；与原实现不同的地方会在调用点注释说明。
  */
 
-/** 项所在位置。Dock 项的 `pageIndex` 为 `-1`。 */
+/** 项所在位置。 */
 interface ItemLocation {
-  container: 'page' | 'dock'
   pageIndex: number
   index: number
   parentFolderId?: string
@@ -41,9 +26,9 @@ export function* walk(items: DesktopItem[]): Generator<DesktopItem> {
   }
 }
 
-/** 所有页面与 Dock 中的项，展平后的列表。 */
+/** 所有页面中的项，展平后的列表。 */
 export function allItems(layout: DesktopLayout): DesktopItem[] {
-  return [...layout.pages.flatMap((page) => [...walk(page)]), ...walk(layout.dock)]
+  return layout.pages.flatMap((page) => [...walk(page)])
 }
 
 /** 在布局中按 id 查找项。 */
@@ -58,20 +43,17 @@ export function findItem(layout: DesktopLayout, id: string): DesktopItem | null 
 export function locateItem(layout: DesktopLayout, id: string): ItemLocation | null {
   for (let pageIndex = 0; pageIndex < layout.pages.length; pageIndex++) {
     const found = locateInList(layout.pages[pageIndex]!, id, -1)
-    if (found) return { ...found, container: 'page', pageIndex }
+    if (found) return { ...found, pageIndex }
   }
-
-  const inDock = locateInList(layout.dock, id, -1)
-  if (inDock) return { ...inDock, container: 'dock', pageIndex: -1 }
 
   return null
 }
 
-function locateInList(list: DesktopItem[], id: string, parentFolderId: string | -1): Omit<ItemLocation, 'container' | 'pageIndex'> | null {
+function locateInList(list: DesktopItem[], id: string, parentFolderId: string | -1): Omit<ItemLocation, 'pageIndex'> | null {
   for (let index = 0; index < list.length; index++) {
     const item = list[index]!
     if (item.id === id) {
-      const result: Omit<ItemLocation, 'container' | 'pageIndex'> = { index }
+      const result: Omit<ItemLocation, 'pageIndex'> = { index }
       if (typeof parentFolderId === 'string') result.parentFolderId = parentFolderId
       return result
     }
@@ -140,41 +122,10 @@ function removeFromPages(pages: DesktopItem[][], id: string): { pages: DesktopIt
   return { pages: nextPages, removed }
 }
 
-/** 从 Dock 移除。 */
-export function removeFromDock(dock: DesktopItem[], id: string): { dock: DesktopItem[]; removed: DesktopItem | null } {
-  const result = removeItemFromList(dock, id)
-  return { dock: result.result, removed: result.removed }
-}
-
-/**
- * 从任意位置移除项，返回该项与移除后的布局。
- *
- * 原实现有三份近似代码（先页面后 Dock、先 Dock 后页面）；
- * 统一实现消除了“调用方漏掉 Dock 分支”这一类 bug。
- */
-export function extractItem(
-  layout: DesktopLayout,
-  id: string,
-): { layout: DesktopLayout; removed: DesktopItem | null; from: 'page' | 'dock' | null } {
-  const fromPages = removeFromPages(layout.pages, id)
-  if (fromPages.removed) {
-    return {
-      layout: { pages: cleanEmptyPages(fromPages.pages), dock: layout.dock },
-      removed: fromPages.removed,
-      from: 'page',
-    }
-  }
-
-  const fromDock = removeFromDock(layout.dock, id)
-  if (fromDock.removed) {
-    return {
-      layout: { pages: layout.pages, dock: fromDock.dock },
-      removed: fromDock.removed,
-      from: 'dock',
-    }
-  }
-
-  return { layout, removed: null, from: null }
+/** 从任意页面移除项，返回该项和更新后的布局。 */
+export function extractItem(layout: DesktopLayout, id: string): { layout: DesktopLayout; removed: DesktopItem | null } {
+  const { pages, removed } = removeFromPages(layout.pages, id)
+  return { layout: removed ? { pages: cleanEmptyPages(pages) } : layout, removed }
 }
 
 /**
@@ -210,7 +161,6 @@ function addToFolderInList(list: DesktopItem[], folderId: string, child: Desktop
 export function addToFolder(layout: DesktopLayout, folderId: string, child: DesktopItem): DesktopLayout {
   return {
     pages: layout.pages.map((page) => addToFolderInList(page, folderId, child)),
-    dock: addToFolderInList(layout.dock, folderId, child),
   }
 }
 
@@ -281,18 +231,12 @@ export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId:
   const source = locateItem(layout, sourceId)
   const target = locateItem(layout, targetId)
   if (!source || !target || source.parentFolderId || target.parentFolderId) return layout
-  if (source.container !== 'dock' && target.container === 'dock' && layout.dock.length >= DESKTOP_LIMITS.maxDockItems) return layout
 
   const extracted = extractItem(layout, sourceId)
   if (!extracted.removed) return layout
   const pages = extracted.layout.pages.map((page) => [...page])
-  const dock = [...extracted.layout.dock]
-  if (target.container === 'page') {
-    pages[target.pageIndex] = insertAt(pages[target.pageIndex] ?? [], target.index, extracted.removed)
-  } else {
-    dock.splice(Math.max(0, Math.min(target.index, dock.length)), 0, extracted.removed)
-  }
-  return { pages: cleanEmptyPages(pages), dock }
+  pages[target.pageIndex] = insertAt(pages[target.pageIndex] ?? [], target.index, extracted.removed)
+  return { pages: cleanEmptyPages(pages) }
 }
 
 /** URL 是否已在布局中（可限定在某个文件夹内）。 */

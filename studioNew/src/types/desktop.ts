@@ -1,14 +1,4 @@
-/**
- * 桌面核心数据契约。
- *
- * 字段与原布局 store 类型一一对应，旧前端导出的布局无需转换即可导入，
- * API 契约也有精确的客户端镜像。
- *
- * 与原实现有两处刻意差异：
- *   1. `WidgetConfig` 不含 `aiAgent` 成员 —— AI 不在范围内。
- *   2. `DesktopItem` 可带 `unknownFields`，对应服务端 `[JsonExtensionData]`，
- *      使往返不会丢失本版本未建模的字段。
- */
+/** 当前桌面布局、条目和组件配置的共享类型。 */
 
 /** 桌面条目四种类型。 */
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget'
@@ -107,7 +97,7 @@ export type WidgetConfig =
   | BilibiliHotWidgetConfig
   | WeiboHotWidgetConfig
 
-/** 运行时可接受的判别值列表，供校验器与迁移使用。 */
+/** 运行时可接受的判别值列表，供校验器使用。 */
 export const WIDGET_TYPES: readonly WidgetType[] = [
   'calendar',
   'weather',
@@ -137,14 +127,11 @@ export interface DesktopItem {
   widgetConfig?: WidgetConfig
   /** 0–100（含）；缺失或 100 表示完全不透明。 */
   widgetOpacity?: number
-  /** 从导入布局中带出、本版本未建模的字段。 */
-  unknownFields?: Record<string, unknown>
 }
 
 export interface DesktopLayout {
   /** 有序页面；每页是有序列表，位置由顺序与跨度决定。 */
   pages: DesktopItem[][]
-  dock: DesktopItem[]
 }
 
 /** `GET/PUT /api/studio/layout` 的线上信封。 */
@@ -163,8 +150,6 @@ export interface LayoutEnvelope {
 // ---------------------------------------------------------------------------
 
 export const DESKTOP_LIMITS = {
-  /** Dock 条目最大数量。 */
-  maxDockItems: 15,
   /** 便签最大长度（Unicode 码点）。 */
   maxStickyNoteCodePoints: 1000,
   /** 内存中最多保留的撤销快照数（从不持久化）。 */

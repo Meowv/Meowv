@@ -36,8 +36,8 @@ function reportSyncFailure(): void {
     action: {
       label: settings.t('common.retry'),
       // 状态未变化时 watch 不会重跑，这里补一次提示，保证重试也有反馈。
-      run: () => void sync.pull().then(() => {
-        if (sync.status === 'error') reportSyncFailure()
+      run: () => void Promise.all([sync.pull(), settings.pullRemote()]).then(() => {
+        if (sync.status === 'error' || settings.preferenceError) reportSyncFailure()
       }),
     },
   })
@@ -96,7 +96,7 @@ watch(
 )
 
 watch(
-  () => sync.status === 'error',
+  () => sync.status === 'error' || settings.preferenceError,
   (failed) => {
     if (!failed) {
       dismissToastKey('sync')
@@ -130,6 +130,16 @@ onMounted(() => void checkHealth())
       @resolve="(strategy) => void sync.resolve(strategy)"
     />
   </StudioShell>
+  <div v-if="settings.preferenceConflict && !sync.conflict" role="alert"
+    class="studio-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-white">
+    <p>{{ settings.t('sync.preferenceConflict') }}</p>
+    <div class="mt-3 flex gap-2">
+      <button type="button" class="studio-secondary-button" :disabled="settings.resolvingPreferences"
+        @click="settings.resolvePreferences(false)">{{ settings.t('sync.cloudOverwriteLocal') }}</button>
+      <button type="button" class="studio-secondary-button" :disabled="settings.resolvingPreferences"
+        @click="settings.resolvePreferences(true)">{{ settings.t('sync.localOverwriteCloud') }}</button>
+    </div>
+  </div>
   <GlobalToast
     :region-label="settings.t('common.toastRegion')"
     :close-label="settings.t('common.toastClose')"

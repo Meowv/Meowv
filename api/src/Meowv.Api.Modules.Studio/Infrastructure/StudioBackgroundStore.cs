@@ -10,13 +10,13 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
                                    ON CONFLICT(user_id) DO UPDATE SET content=excluded.content,
                                        content_type=excluded.content_type, revision=excluded.revision, updated_at=excluded.updated_at;
 
-                                   INSERT INTO studio_preferences(user_id, json, updated_at)
-                                   VALUES($user, json_object('backgroundImage', $reference), $now)
+                                   INSERT INTO studio_preferences(user_id, json, revision, updated_at)
+                                   VALUES($user, json_object('backgroundImage', $reference), 1, $now)
                                    ON CONFLICT(user_id) DO UPDATE SET
                                        json=json_set(CASE WHEN json_valid(studio_preferences.json) THEN
                                            CASE WHEN json_type(studio_preferences.json)='object'
                                                THEN studio_preferences.json ELSE '{}' END ELSE '{}' END,
-                                           '$.backgroundImage', $reference), updated_at=excluded.updated_at;
+                                           '$.backgroundImage', $reference), revision=studio_preferences.revision+1, updated_at=excluded.updated_at;
                                    """;
 
     private const string ReadDeletionStateSql = """
@@ -32,7 +32,7 @@ public sealed class StudioBackgroundStore(StudioDatabase database) : IStudioBack
                                              CASE WHEN json_valid(json) THEN
                                                  CASE WHEN json_type(json)='object' THEN json ELSE '{}' END
                                              ELSE '{}' END,
-                                             '$.backgroundImage', NULL), updated_at=$now
+                                             '$.backgroundImage', NULL), revision=revision+1, updated_at=$now
                                      WHERE user_id=$user AND CASE
                                          WHEN json_valid(json)=0 THEN 1
                                          WHEN json_type(json)<>'object' THEN 1

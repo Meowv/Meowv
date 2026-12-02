@@ -6,118 +6,60 @@ namespace Meowv.Api.Modules.Studio.Api.Controllers;
 
 [ApiController]
 [EndpointModule("studio", OptionsType = typeof(StudioOptions))]
-public sealed class StudioAuthController(StudioAuthService auth, IStudioStore store, IStudioEmailSender email, StudioOptions options) : StudioControllerBase
+public sealed class StudioAuthController(StudioAuthService auth, IStudioStore store, IStudioClock clock) : StudioControllerBase
 {
-    [HttpGet("/api/studio/auth/config")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("读取登录页所需的注册与邮件能力。")]
-    public async Task<IResult> Config(CancellationToken cancellationToken)
+    [HttpPost("/api/studio/auth/email/challenges")]
+    [EnableRateLimiting("studio-email")]
+    [RequestSizeLimit(4096)]
+    [EndpointSummary("发送登录验证码。")]
+    public async Task<IResult> Challenge([FromBody] StudioEmailChallengeRequest? request, CancellationToken cancellationToken)
     {
-        var users = await store.CountUsersAsync(cancellationToken);
-        return Results.Json(new StudioAuthCapabilitiesResponse
-        {
-            RegistrationEnabled = options.RegistrationEnabled,
-            EmailVerificationRequired = options.RequireEmailVerification,
-            MailConfigured = email.IsConfigured,
-            PasswordMinLength = StudioAccountRules.PasswordMinLength,
-            UsernameMinLength = StudioAccountRules.UsernameMinLength,
-            UsernameMaxLength = StudioAccountRules.UsernameMaxLength,
-            UserCount = users
-        }, StudioJson.Options);
+        var result = await auth.IssueAsync(request?.Email, null, cancellationToken);
+        return StudioResults.From(result, HttpContext, challenge =>
+            Results.Json(challenge, StudioJson.Options, statusCode: StatusCodes.Status202Accepted));
     }
 
-    [HttpPost("/api/studio/auth/register")]
-    [AllowAnonymous]
+    [HttpPost("/api/studio/auth/email/verify")]
     [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("注册账号；开启邮箱验证时先发送验证邮件。")]
-    public async Task<IResult> Register([FromBody] StudioRegisterRequest request, CancellationToken cancellationToken)
+    [RequestSizeLimit(4096)]
+    [EndpointSummary("验证邮箱验证码并建立浏览器会话。")]
+    public async Task<IResult> Verify([FromBody] StudioEmailVerificationRequest? request, CancellationToken cancellationToken)
     {
-        var result = await auth.RegisterAsync(request.Username, request.Email, request.Password, Request.Headers.UserAgent.ToString(), cancellationToken);
-
-        return StudioResults.From(result, HttpContext, outcome => Results.Json(new StudioRegisterResponse
-        {
-            RequiresVerification = outcome.RequiresVerification,
-            Token = outcome.Session?.Token,
-            ExpiresAt = outcome.Session?.ExpiresAt,
-            User = outcome.Session is null ? null : StudioUserProfileResponse.From(outcome.Session.User),
-            Message = outcome.RequiresVerification ? "验证邮件已发送，请查收后完成验证。" : "注册成功。"
-        }, StudioJson.Options, statusCode: StatusCodes.Status201Created));
-    }
-
-    [HttpPost("/api/studio/auth/login")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("使用用户名或邮箱登录，返回 Studio Bearer 令牌。")]
-    public async Task<IResult> Login([FromBody] StudioLoginRequest request, CancellationToken cancellationToken)
-    {
-        var clientKey = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        var result = await auth.LoginAsync(request.Identifier, request.Password, clientKey, Request.Headers.UserAgent.ToString(), cancellationToken);
-
-        return StudioResults.From(result, HttpContext, session => Results.Json(new StudioAuthSessionResponse
-        {
-            Token = session.Token,
-            ExpiresAt = session.ExpiresAt,
-            User = StudioUserProfileResponse.From(session.User)
-        }, StudioJson.Options));
+        var result = request is null ? null : await auth.VerifyAsync(request, null, cancellationToken);
+        if (result?.Token is not { } token)
+            return InvalidCode(HttpContext);
+        Response.Cookies.Append(StudioPolicies.Cookie, token, SessionCookie(StudioAuthService.SessionDuration));
+        return Results.Json(StudioUserProfileResponse.From(result.User), StudioJson.Options);
     }
 
     [HttpPost("/api/studio/auth/logout")]
     [Authorize(Policy = StudioPolicies.User)]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("撤销当前会话。")]
+    [EnableRateLimiting("studio-write")]
+    [EndpointSummary("撤销当前浏览器会话。")]
     public async Task<IResult> Logout(CancellationToken cancellationToken)
     {
-        var tokenId = StudioCurrentUser.TokenId(User);
-        if (tokenId is null) return StudioResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", StudioErrorCodes.Unauthorized, HttpContext);
-
-        var result = await auth.LogoutAsync(tokenId, cancellationToken);
-        return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("已退出登录。"), StudioJson.Options));
+        if (StudioCurrentUser.SessionHash(User) is { } hash)
+            await store.RevokeSessionAsync(hash, clock.UtcNow, cancellationToken);
+        ClearSession(Response);
+        return Results.NoContent();
     }
 
-    [HttpPost("/api/studio/auth/verify-email")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("使用邮件中的一次性令牌验证邮箱。")]
-    public async Task<IResult> VerifyEmail([FromBody] StudioVerifyEmailRequest request, CancellationToken cancellationToken)
+    internal static void ClearSession(HttpResponse response)
     {
-        var result = await auth.VerifyEmailAsync(request.Token, cancellationToken);
-        return StudioResults.From(result, HttpContext, user => Results.Json(new StudioVerifyEmailResponse
+        response.Cookies.Delete(StudioPolicies.Cookie, SessionCookie(null));
+    }
+
+    internal static IResult InvalidCode(HttpContext context)
+    {
+        return StudioResults.Error(400, "验证码无效或已过期。", "invalid_code", context);
+    }
+
+    private static CookieOptions SessionCookie(TimeSpan? lifetime)
+    {
+        return new CookieOptions
         {
-            Message = "邮箱验证成功。",
-            User = StudioUserProfileResponse.From(user)
-        }, StudioJson.Options));
-    }
-
-    [HttpPost("/api/studio/auth/resend-verification")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-email")]
-    [EndpointSummary("重新发送邮箱验证邮件；响应不区分邮箱是否存在或已验证。")]
-    public async Task<IResult> ResendVerification([FromBody] StudioResendVerificationRequest request, CancellationToken cancellationToken)
-    {
-        var result = await auth.ResendVerificationAsync(request.Email, cancellationToken);
-        return StudioResults.From(result, HttpContext, _ => Results.Json(
-            new StudioMessageResponse("如果该邮箱仍待验证，验证邮件已重新发送。"),
-            StudioJson.Options));
-    }
-
-    [HttpPost("/api/studio/auth/forgot-password")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-email")]
-    [EndpointSummary("发送密码重置邮件；响应不区分邮箱是否存在。")]
-    public async Task<IResult> ForgotPassword([FromBody] StudioForgotPasswordRequest request, CancellationToken cancellationToken)
-    {
-        var result = await auth.ForgotPasswordAsync(request.Email, cancellationToken);
-        return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("如果该邮箱已注册，重置邮件已发送。"), StudioJson.Options));
-    }
-
-    [HttpPost("/api/studio/auth/reset-password")]
-    [AllowAnonymous]
-    [EnableRateLimiting("studio-auth")]
-    [EndpointSummary("使用邮件令牌重置密码，并撤销全部会话。")]
-    public async Task<IResult> ResetPassword([FromBody] StudioResetPasswordRequest request, CancellationToken cancellationToken)
-    {
-        var result = await auth.ResetPasswordAsync(request.Token, request.NewPassword, cancellationToken);
-        return StudioResults.From(result, HttpContext, _ => Results.Json(new StudioMessageResponse("密码已重置，请重新登录。"), StudioJson.Options));
+            HttpOnly = true, Secure = true, SameSite = SameSiteMode.Lax, Path = StudioPolicies.CookiePath,
+            MaxAge = lifetime, IsEssential = true
+        };
     }
 }

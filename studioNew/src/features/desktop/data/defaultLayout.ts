@@ -2,18 +2,7 @@ import type { DesktopItem, DesktopLayout } from '@/types/desktop'
 import bgWebp from '../styles/wallpapers/bg.webp'
 import bg2Webp from '../styles/wallpapers/bg2.webp'
 
-/**
- * 首次使用时的默认桌面。
- *
- * 转录自 `layoutStore.ts` 的 `defaultDesktopItems` + `defaultDock`，**去掉了 `aiAgent` 组件**
- * （PRD §3.1）。这是唯一差异；ChatGPT / DeepSeek / Claude / Gemini 等普通网站快捷方式保留。
- *
- * 不再有 Dock 栏，原来位于 `defaultDock` 的系统应用成为页面项，`dock` 保持为空：
- * 新用户看到的一切都在页面上。
- *
- * 项目 id 与原实现逐字节一致，使导入布局与默认布局使用相同键，
- * 并保证 `docs/baseline/fixtures/default-layout-v1.json` 仍是有效期望值（迁移后 22 项）。
- */
+/** 首次打开桌面时显示的组件、网站和系统入口。 */
 
 const widget = (
   id: string,
@@ -74,7 +63,7 @@ const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
   link('default-reddit', 'Reddit', 'https://www.reddit.com'),
   link('default-wikipedia', 'Wikipedia', 'https://www.wikipedia.org'),
 
-  // 原本位于 Dock 的唯一系统应用。
+  // 系统入口。
   ...SYSTEM_APPS,
 ]
 
@@ -82,7 +71,6 @@ const DEFAULT_DESKTOP_ITEMS: readonly DesktopItem[] = [
 export function createDefaultLayout(): DesktopLayout {
   return {
     pages: [structuredClone(DEFAULT_DESKTOP_ITEMS) as DesktopItem[]],
-    dock: [],
   }
 }
 
@@ -95,16 +83,13 @@ export const BUILTIN_WALLPAPERS: readonly string[] = [bgWebp, bg2Webp]
 /** 默认壁纸资源：紫粉色海洋图片，不是 CSS 渐变。 */
 export const DEFAULT_WALLPAPER: string = BUILTIN_WALLPAPERS[0]!
 
-/** 下标即持久 id。新增内置项只能追加，保留既有顺序。 */
+/** 壁纸文件在同一标识下可随发布更新。 */
 export function builtinWallpaperUrl(reference: string): string | undefined {
-  const identifier = /^builtin-wallpaper:(\d+)$/.exec(reference)
-  if (identifier) return BUILTIN_WALLPAPERS[Number(identifier[1])]
-  const legacy = /^\/(?:assets\/|src\/features\/desktop\/styles\/wallpapers\/)(bg2?)(?:-[^/?#]+)?\.webp(?:[?#].*)?$/.exec(reference)
-  if (legacy) return BUILTIN_WALLPAPERS[legacy[1] === 'bg2' ? 1 : 0]
-  return BUILTIN_WALLPAPERS.find((url) => url === reference)
+  const match = /^builtin-wallpaper:(\d+)$/.exec(reference)
+  return match ? BUILTIN_WALLPAPERS[Number(match[1])] : undefined
 }
 
 export function builtinWallpaperReference(value: string): string {
-  const builtin = builtinWallpaperUrl(value)
-  return builtin ? `builtin-wallpaper:${BUILTIN_WALLPAPERS.indexOf(builtin)}` : value
+  const index = BUILTIN_WALLPAPERS.indexOf(value)
+  return index >= 0 ? `builtin-wallpaper:${index}` : value
 }

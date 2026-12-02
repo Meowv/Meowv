@@ -41,12 +41,6 @@ const choices: Array<{
   background: string
 }> = [
   {
-    key: 'merge',
-    icon: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 22V12',
-    colour: 'text-purple-400',
-    background: 'bg-purple-500/20',
-  },
-  {
     key: 'cloudOverwriteLocal',
     icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
     colour: 'text-blue-400',

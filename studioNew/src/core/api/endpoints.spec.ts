@@ -4,23 +4,23 @@ import { studioApi } from './endpoints'
 
 afterEach(() => setApiClient(null))
 
-it('uses PATCH for partial preference writes', async () => {
+it('requires a version when replacing preferences', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ preferences: {} }))
-  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session', fetchImpl }))
-  await studioApi.user.mergePreferences({ language: 'zh' })
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
+  await studioApi.user.putPreferences({ language: 'zh' }, 2)
   expect(fetchImpl.mock.calls[0]).toEqual(['/api/studio/user/preferences', expect.objectContaining({
-    method: 'PATCH', body: JSON.stringify({ preferences: { language: 'zh' } }),
+    method: 'PUT', headers: expect.objectContaining({ 'If-Match': '"preferences-2"' }), body: JSON.stringify({ preferences: { language: 'zh' } }),
   })])
 })
 
-it('uploads and downloads background images with the current bearer token', async () => {
+it('uploads and downloads background images with same-origin cookies', async () => {
   const image = new Blob(['image'], { type: 'image/png' })
   const fetchImpl = vi.fn<typeof fetch>(async (_url, options) =>
     options?.method === 'GET'
       ? new Response('image', { headers: { 'Content-Type': 'image/png' } })
       : Response.json({ reference: 'cloud-wallpaper:' + 'a'.repeat(64) }),
   )
-  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session-a', fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
   await studioApi.user.uploadBackground(image)
   const downloaded = await studioApi.user.background('a'.repeat(64))
   await studioApi.user.deleteBackground('a'.repeat(64))
@@ -36,15 +36,14 @@ it('uploads and downloads background images with the current bearer token', asyn
   )
   expect(fetchImpl.mock.calls[2]?.[0]).toBe(fetchImpl.mock.calls[1]?.[0])
   for (const [, options] of fetchImpl.mock.calls)
-    expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer session-a')
+    expect(options?.credentials).toBe('same-origin')
 })
 
 it('parses authenticated image errors using the existing API error envelope', async () => {
   const unauthorized = vi.fn()
   const client = new ApiClient({
     baseUrl: '/api/studio',
-    getToken: () => 'session',
-    onUnauthorized: unauthorized,
+    getSessionGeneration: () => 1, onUnauthorized: unauthorized,
     fetchImpl: async () =>
       Response.json({ error: 'Session expired', code: 'unauthorized' }, { status: 401 }),
   })
@@ -82,53 +81,50 @@ it('uses the Studio prefix once and keeps the host health path separate', async 
   const fetchImpl = vi.fn(async () => Response.json({ status: 'healthy' }))
   setApiClient(new ApiClient({
     baseUrl: resolveApiBaseUrl('http://localhost:4002/api/studio/'),
-    getToken: () => 'test-session',
-    fetchImpl,
+    getSessionGeneration: () => 1, fetchImpl,
   }))
 
   await studioApi.health()
-  await studioApi.auth.config()
-  await studioApi.auth.login('example', 'test-password')
+  await studioApi.auth.challenge('example@example.com')
+  await studioApi.auth.verify('challenge', '123456')
   await studioApi.layout.get()
-  await studioApi.admin.stats()
 
   expect(fetchImpl.mock.calls).toEqual([
     ['http://localhost:4002/api/health', expect.objectContaining({ method: 'GET' })],
-    ['http://localhost:4002/api/studio/auth/config', expect.objectContaining({ method: 'GET' })],
-    ['http://localhost:4002/api/studio/auth/login', expect.objectContaining({ method: 'POST' })],
+    ['http://localhost:4002/api/studio/auth/email/challenges', expect.objectContaining({ method: 'POST', credentials: 'omit' })],
+    ['http://localhost:4002/api/studio/auth/email/verify', expect.objectContaining({ method: 'POST', credentials: 'same-origin' })],
     ['http://localhost:4002/api/studio/layout', expect.objectContaining({ method: 'GET' })],
-    ['http://localhost:4002/api/studio/admin/stats', expect.objectContaining({ method: 'GET' })],
   ])
 })
 
 it('resends verification anonymously by email', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ message: 'sent' }))
-  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'session', fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
 
-  await studioApi.auth.resendVerification('user@example.com')
+  await studioApi.auth.challenge('user@example.com')
 
   expect(fetchImpl).toHaveBeenCalledOnce()
   const [url, options] = fetchImpl.mock.calls[0]!
-  expect(url).toBe('/api/studio/auth/resend-verification')
+  expect(url).toBe('/api/studio/auth/email/challenges')
   expect(options?.method).toBe('POST')
   expect(options?.body).toBe(JSON.stringify({ email: 'user@example.com' }))
   expect(new Headers(options?.headers).has('Authorization')).toBe(false)
 })
 
-it('clears only the current bearer session when the server rejects it', async () => {
-  let token = 'previous-session'
+it('clears only the current session when the server rejects it', async () => {
+  let generation = 1
   const onUnauthorized = vi.fn()
   const client = new ApiClient({
     baseUrl: '/api/studio',
-    getToken: () => token,
+    getSessionGeneration: () => generation,
     onUnauthorized,
     fetchImpl: async () => Response.json({ error: 'Unauthorized' }, { status: 401 }),
   })
   setApiClient(client)
 
-  await expect(studioApi.auth.login('example', 'test-password')).rejects.toMatchObject({ status: 401 })
+  await expect(studioApi.auth.verify('challenge', '123456')).rejects.toMatchObject({ status: 401 })
   const staleRequest = studioApi.user.profile()
-  token = 'current-session'
+  generation = 2
   await expect(staleRequest).rejects.toMatchObject({ status: 401 })
   expect(onUnauthorized).not.toHaveBeenCalled()
 
@@ -138,7 +134,7 @@ it('clears only the current bearer session when the server rejects it', async ()
 
 it('reads the public catalog through the new API without sending the session token', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ categories: [], sites: [], results: [] }))
-  const client = new ApiClient({ baseUrl: '/api/studio', getToken: () => 'private-session', fetchImpl })
+  const client = new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl })
   setApiClient(client)
   const controller = new AbortController()
 
@@ -160,7 +156,7 @@ it('reads the public catalog through the new API without sending the session tok
 
 it('requests weather through the public Studio API with the city, language and unit', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ temperature: 32 }))
-  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'test-session', fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
   await expect(studioApi.weather.get('  北京 & 周边  ', 'zh', 'F')).resolves.toEqual({ temperature: 32 })
   await studioApi.weather.get('  ', 'en', 'C')
 
@@ -177,7 +173,7 @@ it('requests weather through the public Studio API with the city, language and u
 
 it('requests the three feeds anonymously through the Studio API', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ items: [] }))
-  setApiClient(new ApiClient({ baseUrl: '/api/studio', getToken: () => 'test-session', fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
   await studioApi.trending.github({ language: 'c++', since: 'weekly' })
   await studioApi.trending.github({})
   await studioApi.trending.weibo()
@@ -190,4 +186,13 @@ it('requests the three feeds anonymously through the Studio API', async () => {
     ['/api/studio/trending/weibo', false],
     ['/api/studio/trending/bilibili', false],
   ])
+})
+
+it('binds writes to the displayed user so another tab changing the cookie cannot mix identities', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ revision: 1, preferences: {} }))
+  setApiClient(new ApiClient({
+    baseUrl: '/api/studio', getUserId: () => 'identity-a', getSessionGeneration: () => 1, fetchImpl,
+  }))
+  await studioApi.user.putPreferences({}, 0)
+  expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get('X-Studio-User')).toBe('identity-a')
 })

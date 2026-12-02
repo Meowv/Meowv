@@ -6,9 +6,10 @@ const STUDIO_API_PATH = '/api/studio'
 interface ApiClientOptions {
   /** 绝对地址或同源地址，如 `https://host/api/studio` 或 `/api/studio`。 */
   baseUrl: string
-  /** 返回当前 Bearer token；未登录时返回 `null`。 */
-  getToken?: () => string | null
-  /** 当前 Bearer 会话被拒绝时调用。 */
+  /** 请求发起时的会话代数，避免旧响应影响新会话。 */
+  getSessionGeneration?: () => number | null
+  getUserId?: () => string | null
+  /** 当前会话被拒绝时调用。 */
   onUnauthorized?: () => void
   /** 单请求超时时间（毫秒）。 */
   timeoutMs?: number
@@ -19,8 +20,9 @@ interface ApiClientOptions {
 interface RequestOptions {
   /** 覆盖默认请求头。 */
   headers?: Record<string, string>
-  /** 即使有 token 也不发送 Authorization（登录、注册、健康检查）。 */
+  /** 不使用当前会话，例如登录或公共资源。 */
   anonymous?: boolean
+  acceptSession?: boolean
   signal?: AbortSignal
   /**
    * 仅本次请求替换 base。健康检查在 `/api/health`，位于 Studio 前缀之外，
@@ -156,8 +158,9 @@ export class ApiClient {
     if (body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json'
     }
-    const token = options.anonymous ? null : this.options.getToken?.() ?? null
-    if (token) headers.Authorization = `Bearer ${token}`
+    const generation = options.anonymous ? null : this.options.getSessionGeneration?.() ?? null
+    const userId = options.anonymous ? null : this.options.getUserId?.()
+    if (userId) headers['X-Studio-User'] = userId
 
     // 合并调用方的 signal 与超时 signal，任一触发即可中止请求。
     const timeoutController = new AbortController()
@@ -171,6 +174,7 @@ export class ApiClient {
       const response = await this.fetchImpl(url, {
         method,
         headers,
+        credentials: options.anonymous && !options.acceptSession ? 'omit' : 'same-origin',
         body:
           body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
         signal,
@@ -179,8 +183,8 @@ export class ApiClient {
 
       if (
         response.status === 401 &&
-        token &&
-        token === this.options.getToken?.() &&
+        generation !== null &&
+        generation === this.options.getSessionGeneration?.() &&
         !signal.aborted
       ) {
         this.options.onUnauthorized?.()

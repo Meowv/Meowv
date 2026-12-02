@@ -28,8 +28,7 @@ it('rolls back a layout change and notifies listeners when persistence fails', a
     )
     const desktop = useDesktopStore()
     desktop.restoreStorage(storage, {
-      version: 2,
-      layout: { pages: [[link('before')]], dock: [] },
+      layout: { pages: [[link('before')]] },
       pendingSync: false,
     })
     const before = desktop.layout
@@ -48,42 +47,13 @@ it('rolls back a layout change and notifies listeners when persistence fails', a
   }
 })
 
-it('folds a persisted Dock into the first page and empties the dock', () => {
-  const desktop = useDesktopStore()
-  desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('first')]], dock: [link('docked-a'), link('docked-b')] },
-    pendingSync: false,
-  })
-
-  // 任何项都不能滞留在已不再渲染的 Dock 中。
-  expect(desktop.layout.dock).toEqual([])
-  expect(desktop.layout.pages).toEqual([[link('first'), link('docked-a'), link('docked-b')]])
-  expect(desktop.flatItems.map((item) => item.id)).toEqual(['first', 'docked-a', 'docked-b'])
-})
-
-it('restores old null pages as empty pages at the same indices', () => {
-  const desktop = useDesktopStore()
-  const pages = [[link('first')], null, [link('last')]]
-  desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: pages as never, dock: [] },
-    pendingSync: false,
-  })
-
-  expect(desktop.layout.pages).toEqual([[link('first')], [], [link('last')]])
-  expect(desktop.flatItems).toEqual([link('first'), link('last')])
-  expect(desktop.pendingSync).toBe(false)
-})
-
 it('merges links on the last page with an empty page before it', () => {
   const desktop = useDesktopStore()
-  const source = { ...link('source'), unknownFields: { sourceField: true } }
-  const target = { ...link('target'), unknownFields: { targetField: true } }
+  const source = { ...link('source'), icon: '🗂️' }
+  const target = { ...link('target'), iconColor: '#72d565' }
   const onMutation = vi.fn()
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('first')], [], [source, target]], dock: [] },
+    layout: { pages: [[link('first')], [], [source, target]] },
     pendingSync: false,
   })
   desktop.setCurrentPage(2)
@@ -103,8 +73,7 @@ it('replaces the target slot after a source earlier on the page is removed', () 
   const before = link('before')
   const after = link('after')
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('source'), before, link('target'), after]], dock: [] },
+    layout: { pages: [[link('source'), before, link('target'), after]] },
   })
 
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
@@ -118,8 +87,7 @@ it('allows a merge that brings the total to the item limit', () => {
     children: Array.from({ length: DESKTOP_LIMITS.maxItems - 4 }, (_, i) => link(`filler-${i}`)),
   }
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('source'), link('target'), fillers]], dock: [] },
+    layout: { pages: [[link('source'), link('target'), fillers]] },
   })
 
   expect(desktop.canCreateFolderByMerge).toBe(true)
@@ -136,8 +104,7 @@ it('rejects a merge over the item limit and allows moving into an existing folde
   }
   const onMutation = vi.fn()
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('source'), link('target'), fillers]], dock: [] },
+    layout: { pages: [[link('source'), link('target'), fillers]] },
     pendingSync: false,
   })
   desktop.onMutation(onMutation)
@@ -163,8 +130,7 @@ it('counts the source folder folding when a merge starts at the item limit', () 
     children: Array.from({ length: DESKTOP_LIMITS.maxItems - 5 }, (_, i) => link(`filler-${i}`)),
   }
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[sourceFolder, fillers], [], [link('target')]], dock: [] },
+    layout: { pages: [[sourceFolder, fillers], [], [link('target')]] },
   })
 
   expect(desktop.flatItems).toHaveLength(DESKTOP_LIMITS.maxItems)
@@ -180,8 +146,7 @@ it('counts the source folder folding when a merge starts at the item limit', () 
 it('rejects invalid page targets and clamps the current page when the layout shrinks', () => {
   const desktop = useDesktopStore()
   desktop.restoreStorage(null, {
-    version: 2,
-    layout: { pages: [[link('first')], [link('last')]], dock: [] },
+    layout: { pages: [[link('first')], [link('last')]] },
     pendingSync: false,
   })
   desktop.setCurrentPage(2)

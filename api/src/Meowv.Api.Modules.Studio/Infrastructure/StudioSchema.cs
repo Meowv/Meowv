@@ -3,85 +3,54 @@ namespace Meowv.Api.Modules.Studio.Infrastructure;
 public static class StudioSchema
 {
     public const string Owner = "studio";
-    public const int Version = 1;
+    public const int Version = 2;
 
     public const string Ddl = """
-                              CREATE TABLE IF NOT EXISTS studio_users (
+                              CREATE TABLE studio_users (
                                   id TEXT PRIMARY KEY,
-                                  username TEXT NOT NULL,
-                                  username_lower TEXT NOT NULL,
-                                  email TEXT NOT NULL,
-                                  password_hash TEXT NOT NULL,
-                                  role TEXT NOT NULL,
-                                  email_verified INTEGER NOT NULL DEFAULT 0,
-                                  email_verified_at TEXT NULL,
+                                  email TEXT NOT NULL UNIQUE,
+                                  created_at TEXT NOT NULL,
                                   avatar_path TEXT NULL,
-                                  created_at TEXT NOT NULL,
-                                  updated_at TEXT NOT NULL,
-                                  revision INTEGER NOT NULL DEFAULT 0
+                                  avatar_revision INTEGER NOT NULL DEFAULT 0
                               );
 
-                              CREATE UNIQUE INDEX IF NOT EXISTS ux_studio_users_email ON studio_users(email);
-                              CREATE UNIQUE INDEX IF NOT EXISTS ux_studio_users_username_lower ON studio_users(username_lower);
-
-                              CREATE TABLE IF NOT EXISTS studio_sessions (
-                                  id TEXT PRIMARY KEY,
-                                  user_id TEXT NOT NULL,
-                                  token_id TEXT NOT NULL,
+                              CREATE TABLE studio_sessions (
+                                  token_hash TEXT PRIMARY KEY,
+                                  user_id TEXT NOT NULL REFERENCES studio_users(id) ON DELETE CASCADE,
                                   created_at TEXT NOT NULL,
                                   expires_at TEXT NOT NULL,
-                                  revoked_at TEXT NULL,
-                                  user_agent TEXT NULL,
-                                  FOREIGN KEY (user_id) REFERENCES studio_users(id) ON DELETE CASCADE
+                                  revoked_at TEXT NULL
                               );
+                              CREATE INDEX ix_studio_sessions_user ON studio_sessions(user_id);
 
-                              CREATE UNIQUE INDEX IF NOT EXISTS ux_studio_sessions_token ON studio_sessions(token_id);
-                              CREATE INDEX IF NOT EXISTS ix_studio_sessions_user_expires ON studio_sessions(user_id, expires_at);
-
-                              CREATE TABLE IF NOT EXISTS studio_email_tokens (
+                              CREATE TABLE studio_login_challenges (
                                   id TEXT PRIMARY KEY,
-                                  user_id TEXT NOT NULL,
-                                  purpose TEXT NOT NULL,
-                                  token_hash TEXT NOT NULL,
+                                  email TEXT NOT NULL,
+                                  purpose TEXT NOT NULL CHECK (purpose IN ('login', 'delete')),
+                                  user_id TEXT NULL REFERENCES studio_users(id) ON DELETE CASCADE,
+                                  code_hash TEXT NOT NULL,
                                   created_at TEXT NOT NULL,
                                   expires_at TEXT NOT NULL,
-                                  used_at TEXT NULL,
-                                  FOREIGN KEY (user_id) REFERENCES studio_users(id) ON DELETE CASCADE
+                                  delivery TEXT NOT NULL CHECK (delivery IN ('sending', 'sent', 'failed')),
+                                  attempts INTEGER NOT NULL DEFAULT 0,
+                                  consumed_at TEXT NULL,
+                                  invalidated_at TEXT NULL
                               );
+                              CREATE INDEX ix_studio_challenges_email ON studio_login_challenges(email, created_at);
+                              CREATE INDEX ix_studio_challenges_user ON studio_login_challenges(user_id);
 
-                              CREATE UNIQUE INDEX IF NOT EXISTS ux_studio_email_tokens_purpose_hash ON studio_email_tokens(purpose, token_hash);
-                              CREATE INDEX IF NOT EXISTS ix_studio_email_tokens_user_purpose ON studio_email_tokens(user_id, purpose);
-
-                              CREATE TABLE IF NOT EXISTS studio_preferences (
-                                  user_id TEXT PRIMARY KEY,
-                                  json TEXT NOT NULL,
-                                  updated_at TEXT NOT NULL,
-                                  FOREIGN KEY (user_id) REFERENCES studio_users(id) ON DELETE CASCADE
-                              );
-
-                              CREATE TABLE IF NOT EXISTS studio_layouts (
-                                  user_id TEXT PRIMARY KEY,
+                              CREATE TABLE studio_preferences (
+                                  user_id TEXT PRIMARY KEY REFERENCES studio_users(id) ON DELETE CASCADE,
                                   json TEXT NOT NULL,
                                   revision INTEGER NOT NULL,
-                                  updated_at TEXT NOT NULL,
-                                  FOREIGN KEY (user_id) REFERENCES studio_users(id) ON DELETE CASCADE
+                                  updated_at TEXT NOT NULL
                               );
 
-                              CREATE TABLE IF NOT EXISTS studio_email_outbox (
-                                  id TEXT PRIMARY KEY,
-                                  user_id TEXT NOT NULL,
-                                  purpose TEXT NOT NULL,
-                                  recipient TEXT NOT NULL,
-                                  subject TEXT NOT NULL,
-                                  html_body TEXT NOT NULL,
-                                  created_at TEXT NOT NULL,
-                                  attempts INTEGER NOT NULL DEFAULT 0,
-                                  next_attempt_at TEXT NOT NULL,
-                                  sent_at TEXT NULL,
-                                  last_error TEXT NULL,
-                                  FOREIGN KEY (user_id) REFERENCES studio_users(id) ON DELETE CASCADE
+                              CREATE TABLE studio_layouts (
+                                  user_id TEXT PRIMARY KEY REFERENCES studio_users(id) ON DELETE CASCADE,
+                                  json TEXT NOT NULL,
+                                  revision INTEGER NOT NULL,
+                                  updated_at TEXT NOT NULL
                               );
-
-                              CREATE INDEX IF NOT EXISTS ix_studio_email_outbox_pending ON studio_email_outbox(sent_at, next_attempt_at);
                               """;
 }

@@ -70,7 +70,7 @@ dotnet run --project api/src/Meowv.Api -- --contentRoot /YOUR_CHECKOUT/api/src/M
 | `GET /api/modules` | 已装配模块及接口清单，不表示业务就绪 |
 | `GET /api/docs` | 按模块查看接口路径、描述、请求方式和认证要求，支持搜索与筛选 |
 | `GET /setup` | 统一初始化向导：系统授权码和摄像头登录，密钥保存在浏览器本地，退出管理时清除 |
-| `GET /api/studio/setup/admin` | 管理密钥；查询是否已有可登录 Studio 管理员，初始化向导据此隐藏或显示创建表单 |
+| `GET /api/studio/setup/stats` | 管理密钥请求头；读取 Studio 聚合统计 |
 | `POST /api/auth/access-code` | `X-Api-Bootstrap-Token`；首次返回授权码，已存在时返回 `accessCode: null` |
 | `POST /api/auth/access-code/rotate` | 同上；轮换所有模块共用的授权码 |
 | `/api/xiaomi-camera/setup/...` | 同样使用 `X-Api-Bootstrap-Token`；小米账号登录、验证码验证和会话重置 |
@@ -185,57 +185,42 @@ node --test api/tests/publish-layout.test.mjs
 
 `setup-page.test.mjs` 使用内存 DOM 和合成响应检查初始化、验证码、模块故障、授权码轮换、密钥记忆与清除、设备激活与撤销、QQ 设备列表及退出清理；`publish-layout.test.mjs` 使用发布和下载替身检查各 RID 的目录布局、缓存校验和打包白名单。
 
-`bash api/scripts/check-studio.sh --no-build --account-only` 使用现有 Release 产物和临时 SQLite 验证 Studio 资料、头像、会话、密码、角色权限与注销。验收头像移除需要包含 `DELETE /api/studio/user/avatar` 的产物。
-
-`bash api/scripts/check-studio.sh --no-build --mail-only` 启动临时的本机 SMTP 收件箱和隔离 API。检查注册关闭、验证邮件、重置邮件、链接目的地、令牌顺序重复提交和会话撤销。使用合成账号与收件地址，链接令牌只保留在检查进程内。
+`bash api/scripts/check-studio.sh --no-build` 使用已有 Release、临时 SQLite 和本机合成 SMTP 验证验证码、Cookie 会话、头像、同步、注销及平台统计。
 
 这些检查不构建完整 API，不连接真实账号或摄像头，也不执行真实发布。完整构建、目标平台启动、真实设备预览及生产验证需分别确认。
 
-## Studio 账号与桌面布局
+## Studio 邮箱身份与桌面同步
 
-Studio 模块挂载在 `/api/studio`，使用模块内 per-user JWT（`Authorization: Bearer`），与公共授权码相互独立；共享同一 SQLite 数据库，但只读写 `studio_*` 表。模块默认启用，表由 `studio` schema（version 1）在启动时创建。
+Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次验证后生成身份，布局、偏好和图片都按内部身份隔离。浏览器同源提交写请求并携带 30 天可撤销的安全 Cookie。部署时让 Studio 网页和 `/api/studio` 使用同一个 HTTPS origin，并保留原 Host 和可信代理的 HTTPS 转发头。
 
-| 配置 | 默认值 | 作用 |
-| --- | --- | --- |
-| `Modules:Studio:Enabled` | `true` | 启用模块与后台邮件发送 |
-| `Modules:Studio:RegistrationEnabled` | `false` | 开放公开注册 |
-| `Modules:Studio:RequireEmailVerification` | `true` | 未验证邮箱禁止登录 |
-| `Modules:Studio:TokenDays` | `30` | 用户 JWT 有效期 |
-| `Modules:Studio:PublicBaseUrl` | 空 | 邮件链接使用的前端站点地址。空时使用 StudioNew 开发地址 `http://localhost:4002`，部署时配置实际提供 `/verify-email` 和 `/reset-password` 的前端地址 |
-| `Modules:Studio:AvatarDirectory` | `studio/user-assets` | 头像私有目录，相对内容根 |
-| `Modules:Studio:Jwt:SigningKey` | 空 | 可选；空时用 HKDF 从 `Security:BootstrapToken` 派生 |
-| `Modules:Studio:Smtp:*` | 空 | 验证/重置邮件 SMTP；未配置时相关流程返回 503 |
-
-首个管理员通过 `POST /api/studio/setup/admin` 创建，请求头为 `X-Api-Bootstrap-Token`，请求体 `{username,email,password}`，密码至少 12 字符；已存在可登录管理员时返回 `409`。之后使用 `POST /api/studio/auth/login` 获取 Bearer 令牌。
-
-| 路径 | 用途 |
+| 配置 | 用途 |
 | --- | --- |
-| `/api/studio/auth/*` | 注册、登录、登出、邮箱验证、重发验证、找回/重置密码 |
-| `/api/studio/user/*` | 资料、偏好、改密、头像、会话、注销 |
-| `/api/studio/layout` | 布局读写；`PUT` 必须带 `If-Match: "layout-N"`，冲突返回 `409` |
-| `/api/studio/admin/*` | 用户、角色、会话、统计；要求管理员角色 |
+| `Modules:Studio:Enabled` | 启用 Studio |
+| `Modules:Studio:Smtp:*` | 验证码 SMTP 配置；未配置时发码返回 503 |
+| `Modules:Studio:AvatarDirectory` | Studio 私有头像目录，相对内容根 |
+| `Modules:Studio:AvatarMaxBytes` | 头像输入字节上限，默认 2 MiB |
+| `Tools:FFmpeg:Path` | 可选，指定头像重编码所用的 FFmpeg；默认优先使用随 API 发布的文件 |
 
-头像读取使用 `GET /api/studio/user/avatar`，仅允许本人或管理员。前端带 Bearer 下载后以 `blob:` URL 显示。本人可以通过 `DELETE /api/studio/user/avatar` 移除头像，成功返回 204。头像更新、移除和账号删除会尝试清理旧文件。默认头像目录 `studio/user-assets` 已由仓库 `.gitignore` 忽略。
+| 接口 | 行为 |
+| --- | --- |
+| `POST /api/studio/auth/email/challenges` | 输入邮箱，发码成功返回 202、挑战 ID、有效期和重发间隔 |
+| `POST /api/studio/auth/email/verify` | 验证挑战 ID 与验证码，创建或恢复邮箱身份并设置 Cookie |
+| `GET /api/studio/user/profile` | 读取邮箱及头像版本 |
+| `POST /api/studio/auth/logout` | 撤销当前会话、清除 Cookie |
+| `POST /api/studio/user/account/challenges` / `DELETE /api/studio/user/account` | 发送注销验证码，验证后删除当前身份与资料 |
+| `GET / POST / DELETE /api/studio/user/avatar` | 读取自定义头像或 Cravatar、上传重编码头像、移除自定义头像 |
+| `GET / PUT /api/studio/layout` | 双向同步布局，写入使用 `If-Match: "layout-N"` |
+| `GET / PUT /api/studio/user/preferences` | 双向同步偏好，写入使用 `If-Match: "preferences-N"` |
+| `POST / GET / DELETE /api/studio/user/background` | 上传、按内容版本读取和删除云壁纸，变更同步偏好版本 |
+| `GET /api/studio/setup/stats` | `/setup/` 在管理解锁后读取 Studio 汇总，仅接受平台管理密钥请求头 |
 
-Studio 只提供 `user` 和 `admin` 两种角色；后台角色修改接口会拒绝其他值。
+旧版本写入返回 `409 revision_conflict` 及当前版本。账户切换隔离本机分区，访客布局只有在明确选择带入后才上传。验证码和默认头像使用短期状态，应用重启后尚未使用的验证码需要重新发送。
 
-注册、验证和重置邮件由数据库 outbox 异步发送，并按指数退避重试。达到 `Modules:Studio:DispatcherMaxAttempts` 后删除待发送记录。`Modules:Studio:Enabled=false` 会取消注册全部 `/api/studio` 端点。
+### 空库初始化
 
-`POST /api/studio/auth/resend-verification` 为匿名接口，请求体使用 `{ "email": "user@example.com" }`。响应不区分邮箱不存在、已验证或仍待验证，避免泄露账号状态；只有仍待验证的账号会生成新邮件并作废旧验证链接。重发验证和找回密码共用更严格的 `studio-email` 限流：每客户端 IP 每分钟 5 次。
+本版没有旧数据兼容。Studio 使用共享数据库中的独立表，既有环境需先停服并核对实际 SQLite 与头像目录路径。经确认后在事务中清理 `studio_backgrounds`、`studio_layouts`、`studio_preferences`、`studio_sessions`、`studio_email_outbox`、`studio_email_tokens`、`studio_login_challenges`、`studio_users` 及 `schema_migrations` 中 `studio`、`studio-backgrounds` 两条记录，然后清理 Studio 私有头像目录。其他模块表和平台管理配置保留。浏览器使用 Studio v3 命名空间，旧版匿名、账号和资产缓存可用开发者工具手动清理。应用启动时按新结构建表。
 
-### Studio 云壁纸
-
-登录用户通过 `POST /api/studio/user/background` 主动上传图片，使用 multipart 字段 `file`。上限为 5 MiB，服务端按文件内容识别 PNG、JPEG、WebP 或 GIF。成功返回 `{reference,fileSize,contentType,updatedAt}`，其中 `reference` 为 `cloud-wallpaper:<SHA256>`。
-
-每个账号保留一张云壁纸。图片二进制和 `backgroundImage` 偏好在同一 SQLite 事务内保存，其他偏好字段保留。相同图片重复上传使用相同内容版本。`GET /api/studio/user/background?revision=<SHA256>` 使用 Bearer 读取本人图片，版本不匹配返回 404，响应使用 `private, no-store`。Studio 删除时发送 `DELETE /api/studio/user/background?revision=<SHA256>`，图片已被替换时返回 409，否则删除图片及其仍在使用的偏好。省略版本时继续支持删除当前图片。删除账号时图片随外键级联清理。
-
-`PATCH /api/studio/user/preferences` 使用 `{ "preferences": { "language": "zh" } }` 之类的请求体，只合并已知且实际提供的字段。显式 `null` 作为字段值保留。原 `PUT` 仍支持整份替换。新版桌面按字段提交偏好，云壁纸上传和删除继续由专用接口、在同次数据库事务中更新图片与偏好。
-
-表 `studio_backgrounds` 由模块启动时的独立 `studio-backgrounds` schema（version 1）创建，已有账号 schema 继续使用 version 1。原数据库升级时追加这张表，保留已有账号、布局和偏好。该能力复用当前 SQLite 和账号授权。
-
-`node --test api/tests/studio-background.test.mjs` 使用 SQLite 执行源码中的 SQL，检查原数据保留、事务回滚、重复上传、账号隔离与级联删除。控制器编译和 HTTP 运行验收单独记录。
-
-`bash api/scripts/check-studio.sh --no-build --wallpaper-only` 使用临时 SQLite 和同账号的两个独立登录会话。检查图片原样下载、账号隔离、旧版本删除冲突、新版本删除以及其他偏好保留。
+定向检查使用 `bash api/scripts/check-studio.sh --no-build`。新增源码可在隔离测试宿主复验，Release 产物未更新前无需对运行数据库做任何清理。
 
 ### Studio 探索目录
 
@@ -266,7 +251,7 @@ Studio 只提供 `user` 和 `admin` 两种角色；后台角色修改接口会�
 
 图标代理依次查询 Google S2、DuckDuckGo、Favicone，再尝试站点的 `/favicon.ico`、页面图标链接和 web app manifest。图标需通过格式与尺寸检查。仅找到小图标时会短期缓存，以便后续再次查找。站点发现使用 HTTPS，每次连接只尝试 DNS 解析中通过公网地址检查的 IP，并限制重定向次数、读取大小及耗时。图标代理与目录文件分别维护。
 
-仓库根目录下可运行 `bash api/scripts/check-studio.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。省略 `--no-build` 会先编译 Release。
+仓库根目录下可运行 `bash api/scripts/check-studio.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。显式传入 `--build` 才会编译 Release。
 
 `bash api/scripts/check-studio.sh --no-build --catalog-only` 独立检查 C2。它验证图标二进制与响应头、目录限流 429、关闭 Studio 后目录和图标不可用，以及重启恢复自定义文件。图标正向用例需要可访问的图标来源。
 

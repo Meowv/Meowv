@@ -5,7 +5,7 @@
  * 1. **账号串数据**：在看过用户 A 数据的浏览器登录用户 B 时，
  *    服务端响应到达前会短暂渲染 A 的桌面。
  * 2. **服务端串数据**：客户端切换到另一服务端时，仍会读取并可能写入旧服务端的缓存。
- * 现在所有记录都位于 `studio:v2:<origin>:<user>:<logicalKey>` 下。
+ * 现在所有记录都位于 `studio:v3:<origin>:<user>:<logicalKey>` 下。
  */
 
 /** 记录所属的服务端与登录用户。 */
@@ -17,7 +17,7 @@ export interface StorageScope {
 }
 
 /** 仅在布局数据结构迁移时递增。 */
-const STORAGE_SCHEMA_VERSION = 2
+const STORAGE_SCHEMA_VERSION = 3
 
 const KEY_PREFIX = 'studio'
 const ANON_SEGMENT = 'anon'

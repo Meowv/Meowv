@@ -8,7 +8,6 @@ import { useSyncStore } from './sync'
 
 const layoutWith = (id: string): DesktopLayout => ({
   pages: [[{ id, type: 'link', title: id, url: `https://example.test/${id}` }]],
-  dock: [],
 })
 
 const envelope = (layout: DesktopLayout, revision: number) => ({
@@ -21,15 +20,11 @@ const envelope = (layout: DesktopLayout, revision: number) => ({
 beforeEach(() => {
   setActivePinia(createPinia())
   useAuthStore().$patch({
-    token: 'test-session',
     profile: {
       id: 'account',
-      username: 'example',
       email: 'example@example.test',
-      role: 'user',
-      email_verified: true,
-      avatar_url: null,
-      created_at: '',
+      avatarRevision: 0,
+      hasCustomAvatar: false,
     },
   })
 })
@@ -58,7 +53,7 @@ it('restores a newer cloud layout without sending an untouched local layout', as
 
 it('serializes local writes and preserves edits made while a write is in flight', async () => {
   const desktop = useDesktopStore()
-  desktop.restoreStorage(null, { version: 2, layout: layoutWith('original'), syncedRevision: 1, pendingSync: false })
+  desktop.restoreStorage(null, { layout: layoutWith('original'), syncedRevision: 1, pendingSync: false })
   const versions: string[] = []
   let finishFirstWrite: ((value: Response) => void) | undefined
   useApi(async (_url, request) => {
@@ -82,7 +77,7 @@ it('serializes local writes and preserves edits made while a write is in flight'
 
 it('keeps local edits on a stale write and handles a second revision conflict', async () => {
   const desktop = useDesktopStore()
-  desktop.restoreStorage(null, { version: 2, layout: layoutWith('original'), syncedRevision: 1, pendingSync: false })
+  desktop.restoreStorage(null, { layout: layoutWith('original'), syncedRevision: 1, pendingSync: false })
   let cloud = envelope(layoutWith('original'), 1)
   useApi(async (_url, request) => {
     if (request?.method === 'GET') return Response.json(cloud)
@@ -98,7 +93,7 @@ it('keeps local edits on a stale write and handles a second revision conflict', 
   expect(desktop.layout).toEqual(local)
 
   cloud = envelope(layoutWith('remote-again'), 3)
-  expect(await sync.resolve('merge')).toBe(false)
+  expect(await sync.resolve('localOverwriteCloud')).toBe(false)
   expect(sync.conflict?.remote.revision).toBe(3)
   expect(desktop.layout).toEqual(local)
 
@@ -121,7 +116,7 @@ it('ignores an old account response after its sync session stops', async () => {
   const oldRequest = sync.start()
   await vi.waitFor(() => expect(respond).toBeTypeOf('function'))
   sync.stop()
-  desktop.restoreStorage(null, { version: 2, layout: layoutWith('other-account') })
+  desktop.restoreStorage(null, { layout: layoutWith('other-account') })
   respond!(Response.json(envelope(layoutWith('old-account'), 2)))
   expect(await oldRequest).toBe(false)
   expect(oldSignal?.aborted).toBe(true)
@@ -134,7 +129,7 @@ it('keeps the local layout only after saving against the conflicting cloud revis
   const original = layoutWith('original')
   const local = layoutWith('local')
   const remote = envelope(layoutWith('remote'), 2)
-  desktop.restoreStorage(null, { version: 2, layout: original, syncedRevision: 1, pendingSync: false })
+  desktop.restoreStorage(null, { layout: original, syncedRevision: 1, pendingSync: false })
   const writes: string[] = []
   useApi(async (_url, request) => {
     if (request?.method === 'GET') return Response.json(envelope(original, 1))

@@ -95,7 +95,7 @@ const { url: wallpaperUrl } = useWallpaperUrl(
   DEFAULT_WALLPAPER,
 )
 
-// provider 层决定是否配置旧版 favicon 代理。base 为空时，
+// provider 层提供 favicon 服务地址。base 为空时，
 // `resolveIcon` 会退回到字母图标，不向失败路径发请求。
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
@@ -182,7 +182,7 @@ const drag = useDesktopDrag({
     previewTarget = targetId
     const source = locateItem(store.layout, subject.id)
     const target = targetId ? locateItem(store.layout, targetId) : null
-    if (!target || !source || source.container !== 'page' || target.container !== 'page'
+    if (!target || !source
       || source.pageIndex !== target.pageIndex || source.parentFolderId || target.parentFolderId) {
       showPreview(null)
       return
@@ -866,11 +866,11 @@ watch(openedFolder, (folder) => {
         type="button"
         class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#72d565] bg-[#72d565]/80 text-[13px] font-semibold text-black shadow-xl transition-transform hover:scale-110"
         :aria-label="t('profile.title')"
-        :title="auth.profile?.username"
+        :title="auth.profile?.email"
         @click="openProfileWindow()"
       >
         <img v-if="avatarSrc" :src="avatarSrc" alt="" class="h-full w-full object-cover" />
-        <span v-else>{{ (auth.profile?.username ?? '?').slice(0, 1).toUpperCase() }}</span>
+        <span v-else>{{ (auth.profile?.email ?? '?').slice(0, 1).toUpperCase() }}</span>
       </button>
       <button
         v-else

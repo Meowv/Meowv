@@ -12,6 +12,18 @@ public sealed partial class StudioExceptionMiddleware(RequestDelegate next, ILog
 
         try
         {
+            var request = context.Request;
+            if (request.Path.StartsWithSegments("/api/studio/auth") || request.Path.StartsWithSegments("/api/studio/user") ||
+                request.Path.StartsWithSegments("/api/studio/layout") || request.Path.StartsWithSegments("/api/studio/setup"))
+                context.Response.Headers.CacheControl = "no-store";
+            if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method))
+            {
+                var expected = $"{request.Scheme}://{request.Host}";
+                if (request.Headers.Origin.Count != 1 ||
+                    !string.Equals(request.Headers.Origin[0], expected, StringComparison.OrdinalIgnoreCase))
+                    throw new StudioApiException(403, "请求来源无效。", StudioErrorCodes.Forbidden);
+            }
+
             await next(context);
         }
         catch (Exception ex) when (!context.Response.HasStarted)

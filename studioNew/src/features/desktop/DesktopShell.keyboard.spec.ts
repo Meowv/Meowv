@@ -17,7 +17,7 @@ function link(id: string): DesktopItem {
 function mountDesktop(pages: DesktopItem[][]) {
   const pinia = createPinia()
   const store = useDesktopStore(pinia)
-  store.restoreStorage(null, { version: 2, layout: { pages, dock: [] }, pendingSync: false })
+  store.restoreStorage(null, { layout: { pages }, pendingSync: false })
   const wrapper = mount(DesktopShell, {
     attachTo: document.body,
     global: { plugins: [pinia], provide: { [BOOT_RESULT_KEY as symbol]: undefined } },
