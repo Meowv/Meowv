@@ -61,3 +61,61 @@ export function withVirtualTrailingPage(pages: DesktopItem[][]): DesktopItem[][]
   if (last && last.length > 0) return [...pages, []]
   return pages
 }
+
+/** 页面以顺序持久化。找出插入一格后能落到的原有空位，优先贴近右键位置。 */
+export function nearestFolderInsertion(
+  items: readonly DesktopItem[],
+  columns: number,
+  point: { col: number; row: number },
+): number {
+  const occupied = new Set<number>()
+  let cursor = 0
+
+  function firstFit(cols: number, rows: number): number {
+    let cell = cursor
+    while (true) {
+      const column = cell % columns
+      if (column + cols > columns) {
+        cell += columns - column
+        continue
+      }
+      let fits = true
+      for (let row = 0; row < rows && fits; row++) {
+        for (let col = 0; col < cols; col++) {
+          if (occupied.has(cell + row * columns + col)) {
+            fits = false
+            break
+          }
+        }
+      }
+      if (fits) return cell
+      cell++
+    }
+  }
+
+  const candidates = items.map((item) => {
+    const free = firstFit(1, 1)
+    const { cols, rows } = item.type === 'widget' ? WIDGET_SIZE_MAP[item.widgetSize ?? 'medium'] : { cols: 1, rows: 1 }
+    const width = Math.min(cols, columns)
+    cursor = firstFit(width, rows)
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < width; col++) {
+        occupied.add(cursor + row * columns + col)
+      }
+    }
+    return free
+  })
+  candidates.push(firstFit(1, 1))
+
+  let bestIndex = items.length
+  let bestDistance = Infinity
+  candidates.forEach((cell, index) => {
+    if (occupied.has(cell)) return
+    const distance = Math.hypot(cell % columns - point.col, Math.floor(cell / columns) - point.row)
+    if (distance < bestDistance) {
+      bestIndex = index
+      bestDistance = distance
+    }
+  })
+  return bestIndex
+}

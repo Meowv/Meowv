@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   getDesktopGridMetrics,
   getGridColumns,
+  nearestFolderInsertion,
   withVirtualTrailingPage,
 } from '../engine/gridMetrics'
 import type { DesktopItem } from '@/types/desktop'
@@ -76,5 +77,21 @@ describe('withVirtualTrailingPage', () => {
     const pages = [[{ id: 'a' } as DesktopItem]]
     withVirtualTrailingPage(pages)
     expect(pages).toHaveLength(1)
+  })
+})
+
+describe('nearestFolderInsertion', () => {
+  const links: DesktopItem[] = Array.from({ length: 6 }, (_, index) => ({
+    id: `link-${index}`, type: 'link', title: `Link ${index}`,
+  }))
+  const widget: DesktopItem = { id: 'wide', type: 'widget', title: 'Wide', widgetSize: 'large' }
+
+  it('fills the gap skipped by a wide widget without moving its slot', () => {
+    expect(nearestFolderInsertion([...links, widget], 8, { col: 6, row: 0 })).toBe(6)
+  })
+
+  it('appends for the available slot after the widget or on an empty page', () => {
+    expect(nearestFolderInsertion([...links, widget], 8, { col: 4, row: 1 })).toBe(7)
+    expect(nearestFolderInsertion([], 8, { col: 7, row: 4 })).toBe(0)
   })
 })
