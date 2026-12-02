@@ -1,4 +1,4 @@
-import { WIDGET_SIZE_MAP, type StickyNoteColor, type WidgetSize, type WidgetType } from '@/types/desktop'
+import { WIDGET_SIZE_MAP, type StickyNoteColor, type WidgetConfig, type WidgetSize, type WidgetType } from '@/types/desktop'
 
 /** 参考 `sizeLabel`：先显示行，再显示列，如“宽 (2×4)”。 */
 export function widgetSizeLabel(size: WidgetSize, t: (key: string) => string): string {
@@ -25,22 +25,6 @@ export const STICKY_NOTE_COLORS = {
   orange: '#e69650',
 } satisfies Record<StickyNoteColor, string>
 
-type WidgetCategory = 'datetime' | 'life' | 'productivity' | 'news'
-
-interface WidgetCategoryMeta {
-  id: WidgetCategory
-  /** 分类标签的翻译键。 */
-  labelKey: string
-  icon: string
-}
-
-export const WIDGET_CATEGORIES: readonly WidgetCategoryMeta[] = [
-  { id: 'datetime', labelKey: 'widget.category.datetime', icon: '🕐' },
-  { id: 'life', labelKey: 'widget.category.life', icon: '🌤️' },
-  { id: 'productivity', labelKey: 'widget.category.productivity', icon: '🛠️' },
-  { id: 'news', labelKey: 'widget.category.news', icon: '📰' },
-]
-
 /** 一个可编辑配置项，由 `WidgetConfigPanel` 渲染。 */
 export type ConfigField =
   | { key: string; kind: 'text'; labelKey: string; placeholderKey?: string; maxLength?: number }
@@ -50,9 +34,10 @@ export type ConfigField =
 
 export interface WidgetDefinition {
   type: WidgetType
-  /** 选择器中显示的 emoji，与原实现的分类图标一致。 */
+  /** 选择器中显示的图标。 */
   icon: string
-  category: WidgetCategory
+  order: number
+  keywords?: readonly string[]
   /** 组件名称的翻译键。 */
   labelKey: string
   /** 从选择器添加时的默认尺寸。 */
@@ -70,13 +55,14 @@ export interface WidgetDefinition {
 }
 
 /**
- * 支持的组件。顺序沿用原选择器，使画廊读起来一致。
+ * 支持的组件及其画廊顺序。
  */
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'calendar',
     icon: '📅',
-    category: 'datetime',
+    order: 20,
+    keywords: ['calendar', '日期', '月历'],
     labelKey: 'widget.calendar',
     defaultSize: 'medium',
     sizes: ['small', 'medium'],
@@ -87,7 +73,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'clock',
     icon: '🕐',
-    category: 'datetime',
+    order: 10,
+    keywords: ['clock', '时间', '时区'],
     labelKey: 'widget.clock',
     defaultSize: 'medium',
     sizes: ['small', 'medium'],
@@ -104,7 +91,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'countdown',
     icon: '⏱️',
-    category: 'datetime',
+    order: 50,
+    keywords: ['countdown', '计时'],
     labelKey: 'widget.countdown',
     defaultSize: 'medium',
     sizes: ['small', 'medium'],
@@ -118,7 +106,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'weather',
     icon: '🌤️',
-    category: 'life',
+    order: 30,
+    keywords: ['weather', '气温', '预报'],
     labelKey: 'widget.weather',
     defaultSize: 'medium',
     sizes: ['small', 'medium'],
@@ -140,7 +129,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'stickyNote',
     icon: '📝',
-    category: 'productivity',
+    order: 40,
+    keywords: ['note', 'sticky', '备忘录'],
     labelKey: 'widget.stickyNote',
     defaultSize: 'medium',
     sizes: ['small', 'medium'],
@@ -159,7 +149,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'calculator',
     icon: '🧮',
-    category: 'productivity',
+    order: 60,
+    keywords: ['calculator', '计算'],
     labelKey: 'widget.calculator',
     defaultSize: 'small',
     sizes: ['small'],
@@ -170,7 +161,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'githubTrending',
     icon: '🐙',
-    category: 'news',
+    order: 70,
+    keywords: ['github', 'trending', '开源'],
     labelKey: 'widget.githubTrending',
     defaultSize: 'tall',
     sizes: ['medium', 'large', 'tall', 'xlarge'],
@@ -206,7 +198,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'bilibiliHot',
     icon: '📺',
-    category: 'news',
+    order: 80,
+    keywords: ['bilibili', 'b站', '热榜'],
     labelKey: 'widget.bilibiliHot',
     defaultSize: 'medium',
     sizes: ['medium', 'large', 'tall', 'xlarge'],
@@ -217,7 +210,8 @@ export const WIDGET_REGISTRY: readonly WidgetDefinition[] = [
   {
     type: 'weiboHot',
     icon: '🔥',
-    category: 'news',
+    order: 90,
+    keywords: ['weibo', '热榜', '热搜'],
     labelKey: 'widget.weiboHot',
     defaultSize: 'medium',
     sizes: ['medium', 'large', 'tall', 'xlarge'],
@@ -235,7 +229,7 @@ export function getWidgetDefinition(type: WidgetType): WidgetDefinition | undefi
 }
 
 /** 构造某类型的默认配置，并应用指定尺寸。 */
-export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
+export function createDefaultConfig(type: WidgetType): WidgetConfig {
   switch (type) {
     case 'stickyNote':
       return { widgetType: type, content: '', color: 'yellow' }

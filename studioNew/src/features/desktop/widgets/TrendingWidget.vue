@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { intlLocale } from '../i18n/messages'
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, shallowRef, onMounted, onUnmounted } from 'vue'
 import { isAllowedLinkUrl } from '../utils/urlPolicy'
 import type { GithubTrendingWidgetConfig } from '@/types/desktop'
 import { getFaviconBaseUrl, loadTrending, useRemoteData, type TrendingKind, type TrendingPayload } from '@/features/providers'
@@ -19,6 +19,7 @@ const props = defineProps<{
   config?: GithubTrendingWidgetConfig
   label: string
   language: string
+  previewData?: TrendingPayload
   icon: string
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
@@ -28,7 +29,9 @@ const queryKey = computed(() => JSON.stringify([props.kind, props.config?.langua
 const MAX_STALE_MS = 3 * 60 * 60 * 1000
 let lastFeed: { key: string; data: TrendingPayload } | undefined
 
-const { refresh, state } = useRemoteData(
+const { state, refresh } = props.previewData
+  ? { state: shallowRef({ status: 'ready' as const, data: props.previewData }), refresh: () => {} }
+  : useRemoteData(
   async (signal) => {
     const key = queryKey.value
     try {
@@ -49,10 +52,12 @@ const { refresh, state } = useRemoteData(
 
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
+  if (props.previewData) return
   window.addEventListener('online', refresh)
   timer = setInterval(refresh, 30 * 60 * 1000)
 })
 onUnmounted(() => {
+  if (props.previewData) return
   window.removeEventListener('online', refresh)
   clearInterval(timer)
 })
@@ -122,6 +127,7 @@ const TAG_COLORS: Record<string, string> = {
 
 /** favicon 代理前缀仅在 bootstrap 后存在；组件测试可能在此之前挂载。 */
 function faviconBase(): string {
+  if (props.previewData) return ''
   try {
     return getFaviconBaseUrl()
   } catch {

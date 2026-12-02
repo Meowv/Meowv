@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { previewDate } from './widgetPreviewData'
 import { intlLocale } from '../i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { calendarDateKey, calendarEvents, calendarMonth } from '../utils/calendar'
@@ -13,15 +14,17 @@ import { calendarDateKey, calendarEvents, calendarMonth } from '../utils/calenda
 const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
   language: string
+  preview?: boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
 
-const today = ref(new Date())
+const today = ref(props.preview ? new Date(previewDate()) : new Date())
 const displayed = ref(today.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
+  if (props.preview) return
   timer = setInterval(() => {
     const next = new Date()
     if (calendarDateKey(next) === calendarDateKey(today.value)) return

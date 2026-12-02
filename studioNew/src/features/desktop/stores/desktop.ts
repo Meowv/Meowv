@@ -286,13 +286,25 @@ export const useDesktopStore = defineStore('desktop', () => {
     return null
   }
 
+  function canAddWidgetToPage(pageIndex: number): boolean {
+    return Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < DESKTOP_LIMITS.maxPages &&
+      flatItems.value.length < DESKTOP_LIMITS.maxItems
+  }
+
   /** 向页面添加组件。id 沿用原实现的 `widget-${type}-${timestamp}` 形式。 */
   function addWidget(
     widgetType: WidgetType,
     widgetSize: WidgetSize,
     config: WidgetConfig,
-    pageIndex?: number,
-  ): void {
+    pageIndex = layout.value.pages.length - 1,
+    beforeId?: string,
+  ): boolean {
+    if (!canAddWidgetToPage(pageIndex)) return false
+
+    const page = layout.value.pages[pageIndex] ?? []
+    const index = beforeId === undefined ? page.length : page.findIndex((item) => item.id === beforeId)
+    if (index < 0) return false
+
     const item: DesktopItem = {
       id: nextId(`widget-${widgetType}`),
       type: 'widget',
@@ -301,7 +313,10 @@ export const useDesktopStore = defineStore('desktop', () => {
       widgetSize,
       widgetConfig: config,
     }
-    addItem(item, pageIndex)
+    const pages = ensurePageCount(layout.value.pages, pageIndex)
+    pages[pageIndex] = insertAt(page, index, sanitizeItem(item))
+    commit({ pages }, 'add', [item.id])
+    return true
   }
 
   function removeItem(id: string): void {
@@ -491,6 +506,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     // 增删改查
     checkDuplicate,
     addItem,
+    canAddWidgetToPage,
     addWidget,
     removeItem,
     updateItem,

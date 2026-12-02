@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { previewDate } from './widgetPreviewData'
 import { intlLocale } from '../i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ClockWidgetConfig } from '@/types/desktop'
@@ -15,12 +16,14 @@ const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
   config?: ClockWidgetConfig
   language: string
+  preview?: boolean
 }>()
 
-const now = ref(new Date())
+const now = ref(props.preview ? new Date(previewDate()) : new Date())
 let timer: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
+  if (props.preview) return
   timer = setInterval(() => {
     now.value = new Date()
   }, 1000)

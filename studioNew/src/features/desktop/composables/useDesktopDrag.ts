@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import type { DesktopItem, DesktopItemType } from '@/types/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
@@ -106,6 +106,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const mergeTargetId = ref<string | null>(null)
   const grabSize = ref({ width: 0, height: 0 })
   const settling = ref(false)
+  const externalItem = shallowRef<DesktopItem | null>(null)
   const collision = new CollisionEngine()
   const flip = new FlipManager()
 
@@ -170,6 +171,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       // 同一 tick 内开始新手势时 Vue 仍保留旧浮层，ref 回调不会再次执行。
       // 这里也重放拿起逻辑；id 守卫可避免元素全新挂载时动画执行两次。
       playPreviewEnter()
+      if (externalItem.value) scheduleTargetUpdate()
     },
     onTargetChange: (id) => { targetId.value = id },
     onMergeArm: (id) => { mergeTargetId.value = id },
@@ -188,7 +190,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     onCancel: () => flip.clear(),
   })
 
-  const draggingItem = computed(() => draggingId.value ? options.lookupItem(draggingId.value) : null)
+  const draggingItem = computed(() => draggingId.value ? externalItem.value ?? options.lookupItem(draggingId.value) : null)
   const isDragging = computed(() => phase.value === 'dragging' || phase.value === 'targeting')
   const isKeyboardDragging = computed(() => keyboardDrag.value && isDragging.value)
   const previewStyle = computed(() => ({
@@ -421,7 +423,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       return null
     }
     if (pageTarget && root.contains(pageTarget)) {
-      setZone(subject, PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget, releasing)
+      const id = PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget
+      if (externalItem.value) {
+        engine.setCandidate(id, null, false)
+        if (!releasing) emitPreview(subject, id)
+      } else {
+        setZone(subject, id, releasing)
+      }
       return null
     }
     if (!activeSlots || !origin) {
@@ -461,6 +469,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       && (centeredTarget !== undefined || overlapRatio(draggedRect, closestRect) >= FOLDER_OVERLAP_THRESHOLD)
     const fallback = page ? PAGE_DROP_PREFIX + page.dataset.pageDrop : null
 
+    if (externalItem.value) {
+      const target = closest ?? fallback
+      engine.setCandidate(target, closestType, false)
+      if (!releasing) emitPreview(subject, target)
+      return releasing && target === previewTargetId
+        ? page?.querySelector('[data-gallery-drop-slot]')?.getBoundingClientRect() ?? null
+        : null
+    }
+
     // 松手按最后的真实目标提交。合并仍要求同一目标已完成悬停计时，
     // setCandidate 会清除其他目标的合并状态。
     if (releasing) {
@@ -495,8 +512,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     return null
   }
 
-  function onPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
-    if (event.button !== 0 || !event.isPrimary || pointerId !== null || engine.currentPhase !== 'idle') return
+  function onPointerDown(
+    event: PointerEvent,
+    item: DesktopItem,
+    container: DragSubject['container'],
+    external?: { width: number; height: number },
+  ): boolean {
+    if (event.button !== 0 || !event.isPrimary || pointerId !== null || engine.currentPhase !== 'idle') return false
     finishSettlement()
     // 新的按下事件必须测量真实布局，而不是上一次 FLIP 动画的尾帧。
     flip.cancelRunning()
@@ -505,14 +527,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (releaseTimer !== undefined) clearTimeout(releaseTimer)
 
     const hitItem = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-item-id]') : null
-    sourceElement = hitItem?.dataset.itemId === item.id ? hitItem : findItem(item.id)
+    externalItem.value = external ? item : null
+    sourceElement = external && event.currentTarget instanceof HTMLElement
+      ? event.currentTarget
+      : hitItem?.dataset.itemId === item.id ? hitItem : findItem(item.id)
     sourceArea = sourceElement?.closest<HTMLElement>(DROP_AREA_SELECTOR) ?? null
     const rect = sourceElement?.getBoundingClientRect()
-    grabSize.value = { width: rect?.width ?? 60, height: rect?.height ?? 60 }
+    grabSize.value = external ?? { width: rect?.width ?? 60, height: rect?.height ?? 60 }
     grabOffset = rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : { x: 30, y: 30 }
     latestPreviewPoint = rect
       ? { x: rect.left, y: rect.top }
       : { x: event.clientX - grabOffset.x, y: event.clientY - grabOffset.y }
+    if (external) {
+      grabOffset = {
+        x: rect?.width ? grabOffset.x / rect.width * external.width : external.width / 2,
+        y: rect?.height ? grabOffset.y / rect.height * external.height : external.height / 2,
+      }
+      latestPreviewPoint = { x: event.clientX - grabOffset.x, y: event.clientY - grabOffset.y }
+    }
     commitTargetOverride = undefined
     commitMergeOverride = null
     previewTargetId = null
@@ -533,6 +565,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     window.addEventListener('blur', handleBlur)
     window.addEventListener('scroll', handleScroll, true)
     window.addEventListener('resize', handleResize)
+    return true
   }
 
   function handleMove(event: PointerEvent): void {
@@ -592,6 +625,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     window.removeEventListener('blur', handleBlur)
     window.removeEventListener('scroll', handleScroll, true)
     window.removeEventListener('resize', handleResize)
+    if (!settling.value) externalItem.value = null
     if (suppressClick) releaseTimer = setTimeout(() => { suppressClick = false }, 0)
   }
 
@@ -611,7 +645,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const dragging = engine.isDragging && !!subject
     const dropRect = dragging ? performTargetUpdate(pendingRelease, true) : null
     if (dropRect === undefined) return
-    const settleRect = dragging ? dropRect ?? sourceRect() : null
+    const shouldReturn = !externalItem.value || engine.target === null
+    const settleRect = dragging ? dropRect ?? (shouldReturn ? sourceRect() : null) : null
     if (dragging) {
       if (engine.target !== null) snapshotForFlip(subject.id)
       settlementId = subject.id
@@ -764,6 +799,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     animatedPreviewId = null
     settling.value = false
     draggingId.value = null
+    externalItem.value = null
   }
 
   // ---------------------------------------------------------------------------

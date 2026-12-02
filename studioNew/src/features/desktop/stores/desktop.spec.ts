@@ -160,3 +160,30 @@ it('rejects invalid page targets and clamps the current page when the layout shr
   expect(desktop.currentPage).toBe(1)
   expect(desktop.visiblePages).toHaveLength(2)
 })
+
+it('inserts a new widget at its drop target and publishes one layout change', () => {
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(null, { layout: { pages: [[link('before'), link('target')]] } })
+  const onMutation = vi.fn()
+  desktop.onMutation(onMutation)
+
+  expect(desktop.addWidget('calculator', 'small', { widgetType: 'calculator' }, 0, 'target')).toBe(true)
+
+  const [before, widget, target] = desktop.layout.pages[0]!
+  expect([before?.id, widget?.widgetType, target?.id]).toEqual(['before', 'calculator', 'target'])
+  expect(onMutation).toHaveBeenCalledExactlyOnceWith({ reason: 'add', itemIds: [widget!.id] })
+})
+
+it('keeps the layout unchanged when a drop target disappears or the page is beyond capacity', () => {
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(null, { layout: { pages: [[link('before')]] } })
+  const previous = desktop.layout
+  const onMutation = vi.fn()
+  desktop.onMutation(onMutation)
+  const config = { widgetType: 'calculator' } as const
+
+  expect(desktop.addWidget('calculator', 'small', config, 0, 'missing')).toBe(false)
+  expect(desktop.addWidget('calculator', 'small', config, DESKTOP_LIMITS.maxPages)).toBe(false)
+  expect(desktop.layout).toBe(previous)
+  expect(onMutation).not.toHaveBeenCalled()
+})

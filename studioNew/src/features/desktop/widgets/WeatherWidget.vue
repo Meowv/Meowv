@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted } from 'vue'
+import { computed, shallowRef, inject, onMounted, onUnmounted } from 'vue'
 import { BOOT_RESULT_KEY } from '@/app/keys'
 import { ApiError } from '@/core/api'
 import type { WeatherWidgetConfig } from '@/types/desktop'
@@ -19,6 +19,7 @@ const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
   config?: WeatherWidgetConfig
   language: string
+  previewData?: WeatherPayload
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
@@ -30,7 +31,9 @@ const boot = inject(BOOT_RESULT_KEY)
 const scope = computed(() => boot?.scopeStorage.value ?? null)
 let lastReading: { key: string; storage: typeof scope.value; data: WeatherPayload } | undefined
 
-const { state, refresh } = useRemoteData(
+const { state, refresh } = props.previewData
+  ? { state: shallowRef({ status: 'ready' as const, data: props.previewData }), refresh: () => {} }
+  : useRemoteData(
   async (signal) => {
     const key = queryKey.value
     const storage = scope.value
@@ -63,10 +66,12 @@ const { state, refresh } = useRemoteData(
 
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
+  if (props.previewData) return
   window.addEventListener('online', refresh)
   timer = setInterval(refresh, REFRESH_MS)
 })
 onUnmounted(() => {
+  if (props.previewData) return
   window.removeEventListener('online', refresh)
   clearInterval(timer)
 })

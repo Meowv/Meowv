@@ -1,4 +1,4 @@
-import type { DesktopItem } from '@/types/desktop'
+import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/types/desktop'
 
 /**
  * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见
@@ -8,7 +8,7 @@ import type { DesktopItem } from '@/types/desktop'
  * 原实现把数值同时写在 `index.css` 媒体查询和 JS 辅助函数中，这正是漂移的起点。
  */
 
-interface GridMetrics {
+export interface GridMetrics {
   /** 方形网格单元的边长（CSS 像素）。 */
   cellSize: number
   /** 单元间距（CSS 像素）。 */
@@ -27,6 +27,11 @@ export function getDesktopGridMetrics(width: number, height: number): GridMetric
   if (width < 768) return { cellSize: 72, gap: 32 }
   if (isCompactDesktop) return { cellSize: width < 1024 ? 72 : 76, gap: width < 1024 ? 28 : 32 }
   return { cellSize: 80, gap: width >= 1280 ? 44 : width >= 1024 ? 40 : 36 }
+}
+
+export function getWidgetPixelSize(size: WidgetSize, { cellSize, gap }: GridMetrics) {
+  const { cols, rows } = WIDGET_SIZE_MAP[size]
+  return { width: cols * cellSize + (cols - 1) * gap, height: rows * cellSize + (rows - 1) * gap }
 }
 
 /** 来自 `index.css` 的断点表（`docs/baseline/tokens.md` §2）。 */
