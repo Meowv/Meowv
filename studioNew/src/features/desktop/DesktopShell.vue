@@ -945,11 +945,6 @@ watch(openedFolder, (folder) => {
                 </div>
               </template>
             </div>
-
-            <p v-else class="flex flex-col items-center gap-2 text-center">
-              <span class="text-[13px] text-white/35">{{ t('desktop.emptyPage') }}</span>
-              <span class="text-[11px] text-white/20">{{ t('desktop.emptyPageHint') }}</span>
-            </p>
           </div>
         </section>
       </div>
