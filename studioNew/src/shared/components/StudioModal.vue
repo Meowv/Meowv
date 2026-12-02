@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 
 /**
  * 共享的 macOS 风格模态框，供不属于功能窗口的桌面对话框使用。
@@ -35,6 +36,7 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 
 const panel = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
 let returnFocus: HTMLElement | null = null
 
 const rootStyle = computed<CSSProperties>(() => ({
@@ -116,10 +118,10 @@ onBeforeUnmount(() => {
 
     <section
       ref="panel"
-      class="studio-modal-panel animate-scaleIn relative flex flex-col overflow-hidden"
+      class="studio-modal-panel desktop-glass-light animate-scaleIn relative flex flex-col overflow-hidden"
       :class="
         fullscreenOnMobile
-          ? 'h-full w-full rounded-none border-0 sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
+          ? 'h-full w-full rounded-none border-0 max-sm:after:hidden sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
           : 'max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]'
       "
       :style="panelStyle"
@@ -132,10 +134,14 @@ onBeforeUnmount(() => {
     >
       <header
         ref="header"
-        class="grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+        class="relative isolate grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center overflow-hidden border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
         data-popup-drag-handle
+        @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
+        @pointermove="moveGlow"
+        @pointerleave="clearGlow"
       >
+        <span ref="glowRef" class="popup-header-glow" :class="{ 'max-sm:hidden': fullscreenOnMobile }" aria-hidden="true" />
         <div class="hidden items-center gap-2.5 md:flex">
           <button
             type="button"

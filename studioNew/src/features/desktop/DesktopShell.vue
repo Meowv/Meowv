@@ -16,7 +16,7 @@ import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktop
 import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
-import { useLinkDissolve } from './composables/useLinkDissolve'
+import { useItemDissolve } from './composables/useItemDissolve'
 import DesktopIcon from './desktop/DesktopIcon.vue'
 import DesktopWidgetTile from './desktop/DesktopWidgetTile.vue'
 import DesktopContextMenu from './desktop/DesktopContextMenu.vue'
@@ -61,7 +61,7 @@ const t = (key: string, params?: Record<string, string | number>) => settings.t(
 
 const rootRef = ref<HTMLElement | null>(null)
 const dissolveLayer = ref<HTMLElement | null>(null)
-const dissolve = useLinkDissolve(dissolveLayer)
+const dissolve = useItemDissolve(dissolveLayer)
 const viewport = ref({ width: 1280, height: 800 })
 
 const metrics = computed(() => getDesktopGridMetrics(viewport.value.width, viewport.value.height))
@@ -677,14 +677,15 @@ async function handleItemMenu(id: string): Promise<void> {
       cancelLabel: t('common.cancel'),
       tone: 'danger',
     })
-    if (!confirmed || !itemsById.value.has(item.id)) return
-    const tile = item.type === 'link' ? rootRef.value?.querySelector<HTMLElement>(
-      `[data-item-id="${CSS.escape(item.id)}"] [data-icon-tile]`,
-    ) : null
+    const current = itemsById.value.get(item.id)
+    if (!confirmed || !current || current.type === 'app') return
+    const element = rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`)
+    const tile = current.type === 'widget' ? element : element?.querySelector<HTMLElement>('[data-icon-tile]')
     store.saveSnapshot()
     store.removeItem(item.id)
     if (tile && !tile.closest('[inert], [data-drag-preview]')) {
-      dissolve.play(item.id, tile, item.iconColor || fallbackColor(item.url || item.title))
+      const color = current.iconColor || fallbackColor(current.url || current.widgetType || current.title)
+      dissolve.play(item.id, tile, color, current.type === 'link' ? 'icon' : 'tile')
     }
     if (openedFolderId.value === item.id) openedFolderId.value = null
   }

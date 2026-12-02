@@ -3,6 +3,7 @@ import { defaultT } from '@/features/desktop/i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 import { showNoteColorPicker } from '../widgets/stickyNoteUi'
 
 /**
@@ -67,10 +68,7 @@ const style = computed(() => ({
 }))
 
 const headerRef = ref<HTMLElement | null>(null)
-const headerGlowRef = ref<HTMLElement | null>(null)
-let headerGlowFrame: number | null = null
-let pointerX = 0
-let allowHeaderGlow: MediaQueryList | undefined
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(headerRef)
 let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
 
 // 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
@@ -130,49 +128,16 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
   { handle: 'se', class: 'bottom-1 right-1 h-5 w-5 cursor-nwse-resize' },
 ]
 
-function moveHeaderGlow(event: PointerEvent): void {
-  if (event.pointerType !== 'mouse' || event.buttons !== 0 || !allowHeaderGlow?.matches || !headerGlowRef.value) return
-  pointerX = event.clientX
-  if (headerGlowFrame !== null) return
-  headerGlowFrame = requestAnimationFrame(() => {
-    headerGlowFrame = null
-    const header = headerRef.value
-    const glow = headerGlowRef.value
-    if (!header || !glow) return
-    const x = pointerX - header.getBoundingClientRect().left
-    glow.style.transform = `translateX(${x}px)`
-    glow.setAttribute('data-active', '')
-  })
-}
-
-function clearHeaderGlow(): void {
-  if (headerGlowFrame !== null) {
-    cancelAnimationFrame(headerGlowFrame)
-    headerGlowFrame = null
-  }
-  headerGlowRef.value?.removeAttribute('data-active')
-}
-
-function onHeaderPointerDown(event: PointerEvent): void {
-  clearHeaderGlow()
-  onDragPointerDown(event)
-}
-
 function onWindowBlur(): void {
-  clearHeaderGlow()
   stopDrag()
   endResize()
 }
 
 onMounted(() => {
-  allowHeaderGlow = window.matchMedia?.('(any-hover: hover) and (prefers-reduced-motion: no-preference)')
-  allowHeaderGlow?.addEventListener('change', clearHeaderGlow)
   window.addEventListener('blur', onWindowBlur)
 })
 
 onBeforeUnmount(() => {
-  allowHeaderGlow?.removeEventListener('change', clearHeaderGlow)
-  clearHeaderGlow()
   window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
@@ -205,11 +170,12 @@ onBeforeUnmount(() => {
       data-popup-drag-handle
       :class="noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]'"
       :style="noteHeaderBg ? { background: noteHeaderBg, borderBottom: '1px solid rgba(0,0,0,0.08)' } : undefined"
-      @pointerdown="onHeaderPointerDown"
-      @pointermove="moveHeaderGlow"
-      @pointerleave="clearHeaderGlow"
+      @pointerdown.capture="clearGlow"
+      @pointerdown="onDragPointerDown"
+      @pointermove="moveGlow"
+      @pointerleave="clearGlow"
     >
-      <span v-if="!fullscreen && !noteColor" ref="headerGlowRef" class="desktop-window-glow" aria-hidden="true" />
+      <span v-if="!fullscreen && !noteColor" ref="glowRef" class="popup-header-glow" aria-hidden="true" />
       <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
         <button
           type="button"

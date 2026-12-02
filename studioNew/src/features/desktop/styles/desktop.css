@@ -27,38 +27,6 @@
   background-color: rgb(24 28 37 / 60%);
 }
 
-.desktop-glass-light::after {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 1px 0 rgb(230 239 255 / 12%);
-  background: linear-gradient(90deg, transparent, rgb(225 237 255 / 24%), transparent) 0 0 /
-    100% 1px no-repeat;
-  content: '';
-}
-
-.desktop-window-glow {
-  position: absolute;
-  z-index: -1;
-  inset-block: 0;
-  left: -7rem;
-  width: 14rem;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse 50% 105% at 50% 3%,
-    rgb(208 224 255 / 22%),
-    transparent 92%
-  );
-  opacity: 0;
-  transition: opacity 150ms ease-out;
-}
-
-.desktop-window-glow[data-active] {
-  opacity: 1;
-}
-
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -147,10 +115,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .desktop-window-glow {
-    display: none;
-  }
-
   [data-desktop-root][data-drag-settling] [data-dragging='true'],
   .desktop-page-dot-current {
     transition: none;
