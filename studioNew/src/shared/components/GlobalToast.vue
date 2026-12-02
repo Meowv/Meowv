@@ -21,10 +21,19 @@ withDefaults(
  */
 const stackRef = ref<HTMLElement | null>(null)
 const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' })
+const hasMoved = ref(false)
 const { onPointerDown } = usePopupDrag({
   handle: stackRef,
-  getRect: () => ({ ...geometry.rect.value }),
-  setRect: (rect) => { geometry.rect.value = rect },
+  getRect: () => {
+    const bounds = stackRef.value?.getBoundingClientRect()
+    if (!bounds) return { ...geometry.rect.value }
+    const { x, y, width, height } = bounds
+    return { x, y, width, height }
+  },
+  setRect: (rect) => {
+    geometry.rect.value = rect
+    hasMoved.value = true
+  },
   viewport: geometry.viewport,
   // 操作按钮与关闭按钮保持点击语义。
   ignoreSelector: 'button, [data-no-drag]',
@@ -49,7 +58,7 @@ function runAction(item: ToastItem): void {
     <div
       ref="stackRef"
       class="toast-stack"
-      :style="geometry.style.value"
+      :style="hasMoved ? { ...geometry.style.value, right: 'auto' } : undefined"
       role="region"
       :aria-label="regionLabel"
       data-popup-drag-handle
@@ -85,6 +94,8 @@ function runAction(item: ToastItem): void {
 <style scoped>
 .toast-stack {
   position: fixed;
+  top: 1rem;
+  right: 1rem;
   z-index: 700;
   display: flex;
   width: min(380px, calc(100vw - 2rem));
@@ -97,7 +108,8 @@ function runAction(item: ToastItem): void {
 .toast {
   position: relative;
   display: flex;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   align-items: flex-start;
   gap: 0.625rem;
   padding: 0.75rem 0.75rem 0.75rem 0.875rem;
