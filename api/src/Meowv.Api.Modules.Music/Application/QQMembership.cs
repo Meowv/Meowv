@@ -388,7 +388,7 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
 
     private static bool RequestError(Exception error, CancellationToken ct)
     {
-        return error is MusicException or HttpRequestException or IOException or JsonException or UriFormatException || error is OperationCanceledException && !ct.IsCancellationRequested;
+        return error is MusicException or HttpRequestException or IOException or JsonException or UriFormatException || (error is OperationCanceledException && !ct.IsCancellationRequested);
     }
 
     private static bool StorageError(Exception error)
