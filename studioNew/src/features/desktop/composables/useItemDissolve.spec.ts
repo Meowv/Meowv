@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
-import { useLinkDissolve } from './useLinkDissolve'
+import { useItemDissolve } from './useItemDissolve'
 
 let unmount: (() => void) | undefined
 
@@ -19,11 +19,11 @@ function setup(reduced = false) {
     return { canvas: this, scale() {}, clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D
   })
 
-  let dissolve!: ReturnType<typeof useLinkDissolve>
+  let dissolve!: ReturnType<typeof useItemDissolve>
   const wrapper = mount(defineComponent({
     setup() {
       const layer = ref<HTMLElement | null>(null)
-      dissolve = useLinkDissolve(layer)
+      dissolve = useItemDissolve(layer)
       return () => h('div', { ref: layer })
     },
   }))
@@ -42,10 +42,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('cancels restored links individually and stops drawing once the other burst finishes', () => {
+it('cancels restored items individually and stops drawing once the other burst finishes', () => {
   const { dissolve, tile, canvases } = setup()
   dissolve.play('a', tile, '#2f9e9e')
-  dissolve.play('b', tile, '#e6793f')
+  dissolve.play('b', tile, '#e6793f', 'tile')
   expect(canvases()).toBe(2)
   expect(vi.getTimerCount()).toBe(1)
 

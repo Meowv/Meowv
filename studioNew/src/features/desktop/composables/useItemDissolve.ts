@@ -5,6 +5,8 @@ const PARTICLE_COUNT = 120
 const MAX_BURSTS = 4
 const SAMPLE_SIZE = 32
 const PADDING = 48
+const TILE_COLUMNS = 12
+const TILE_ROWS = PARTICLE_COUNT / TILE_COLUMNS
 
 interface Seed {
   x: number
@@ -66,9 +68,17 @@ function sampleIcon(tile: HTMLElement): Seed[] {
   }
 }
 
-function makeParticles(tile: HTMLElement, color: string): Particle[] {
-  const sampled = sampleIcon(tile)
+function makeParticles(tile: HTMLElement, color: string, source: 'icon' | 'tile'): Particle[] {
+  const sampled = source === 'icon' ? sampleIcon(tile) : []
   const seeds = sampled.length > 0 ? sampled : Array.from({ length: PARTICLE_COUNT }, (_, index) => {
+    if (source === 'tile') {
+      // 在整个磁贴上分布粒子，避免误用文件夹缩略图或组件内容中的首张图片。
+      return {
+        x: 0.06 + 0.88 * ((index % TILE_COLUMNS + Math.random()) / TILE_COLUMNS),
+        y: 0.06 + 0.88 * ((Math.floor(index / TILE_COLUMNS) + Math.random()) / TILE_ROWS),
+        color,
+      }
+    }
     const angle = index * 2.399963
     const radius = 0.4 * Math.sqrt((index + 0.5) / PARTICLE_COUNT)
     return { x: 0.5 + Math.cos(angle) * radius, y: 0.5 + Math.sin(angle) * radius, color }
@@ -83,8 +93,8 @@ function makeParticles(tile: HTMLElement, color: string): Particle[] {
   }))
 }
 
-/** 删除已提交后，用小块画布在图标原位播放一次。所有画布共用同一帧循环。 */
-export function useLinkDissolve(layer: Ref<HTMLElement | null>) {
+/** 删除已提交后，在磁贴原位播放一次。所有画布共用同一帧循环。 */
+export function useItemDissolve(layer: Ref<HTMLElement | null>) {
   const bursts = new Map<string, Burst>()
   let frame: number | null = null
   let motion: MediaQueryList | undefined
@@ -135,7 +145,7 @@ export function useLinkDissolve(layer: Ref<HTMLElement | null>) {
     if (bursts.size > 0) frame = requestAnimationFrame(paint)
   }
 
-  function play(id: string, tile: HTMLElement, color: string): void {
+  function play(id: string, tile: HTMLElement, color: string, source: 'icon' | 'tile' = 'icon'): void {
     const surface = layer.value
     if (!surface || document.hidden || motion?.matches) return
     const bounds = surface.getBoundingClientRect()
@@ -164,7 +174,7 @@ export function useLinkDissolve(layer: Ref<HTMLElement | null>) {
     const oldest = bursts.keys().next().value
     if (bursts.size >= MAX_BURSTS && oldest !== undefined) remove(oldest)
 
-    const particles = makeParticles(tile, color)
+    const particles = makeParticles(tile, color, source)
     surface.append(canvas)
     bursts.set(id, { context, width: rect.width, height: rect.height, particles, start: performance.now() })
     if (frame === null) frame = requestAnimationFrame(paint)

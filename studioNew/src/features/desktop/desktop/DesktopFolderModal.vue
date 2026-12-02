@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 import DesktopIcon from './DesktopIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
 
@@ -41,6 +42,7 @@ const surface = ref<HTMLElement | null>(null)
 const panel = ref<HTMLElement | null>(null)
 const wrapper = ref<HTMLElement | null>(null)
 const dragHandle = ref<HTMLElement | null>(null)
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(dragHandle)
 const geometry = usePopupGeometry(wrapper)
 const { onPointerDown } = usePopupDrag({
   handle: dragHandle,
@@ -139,10 +141,14 @@ function finishRename(title: string | null, restoreFocus: boolean): void {
       <!-- 文件夹标题位于圆角面板上方，与参考实现一致；整块标题区兼作拖拽手柄。 -->
       <div
         ref="dragHandle"
-        class="shrink-0 pb-5 pl-6 sm:pl-10"
+        class="relative isolate shrink-0 self-stretch overflow-hidden pb-5 pl-6 sm:pl-10"
         data-popup-drag-handle
+        @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
+        @pointermove="moveGlow"
+        @pointerleave="clearGlow"
       >
+        <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
         <DesktopRenameInput
           v-if="renaming"
           :title="folder.title"
@@ -168,7 +174,7 @@ function finishRename(title: string | null, restoreFocus: boolean): void {
 
       <div
         ref="panel"
-        class="flex max-h-[75vh] w-full flex-col overflow-hidden rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl animate-scaleIn"
+        class="desktop-glass-light relative flex max-h-[75vh] w-full flex-col overflow-hidden rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl animate-scaleIn"
         data-folder-panel
         @click.stop
       >
