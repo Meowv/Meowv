@@ -61,8 +61,53 @@
   transition: opacity 250ms cubic-bezier(0.18, 0.67, 0.6, 1.22);
 }
 
+@property --desktop-page-dot-lead {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --desktop-page-dot-tail {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.desktop-page-dots {
+  --desktop-page-dot-button-width: 1.75rem;
+  --desktop-page-dot-gap: 0.5rem;
+  gap: var(--desktop-page-dot-gap);
+}
+
+.desktop-page-dot-button {
+  flex: 0 0 var(--desktop-page-dot-button-width);
+}
+
+.desktop-page-dot-current {
+  --desktop-page-dot-position: calc(
+    var(--desktop-page-dot-button-width) / 2 +
+    var(--desktop-page-index) * (var(--desktop-page-dot-button-width) + var(--desktop-page-dot-gap))
+  );
+  --desktop-page-dot-lead: var(--desktop-page-dot-position);
+  --desktop-page-dot-tail: var(--desktop-page-dot-position);
+  /* 前端先走、尾端稍后跟上。限制拉伸长度，跳过多页时也保持水滴大小。 */
+  --desktop-page-dot-stretch: max(
+    var(--desktop-page-dot-lead) - var(--desktop-page-dot-tail),
+    var(--desktop-page-dot-tail) - var(--desktop-page-dot-lead)
+  );
+  top: 50%;
+  left: calc((var(--desktop-page-dot-lead) + var(--desktop-page-dot-tail)) / 2);
+  width: calc(0.625rem + min(var(--desktop-page-dot-stretch), 1.25rem));
+  height: 0.625rem;
+  transform: translate(-50%, -50%);
+  transition:
+    --desktop-page-dot-lead 270ms cubic-bezier(0.24, 0.7, 0.3, 1),
+    --desktop-page-dot-tail 270ms cubic-bezier(0.24, 0.7, 0.3, 1) 65ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-desktop-root][data-drag-settling] [data-dragging='true'] {
+  [data-desktop-root][data-drag-settling] [data-dragging='true'],
+  .desktop-page-dot-current {
     transition: none;
   }
 }
