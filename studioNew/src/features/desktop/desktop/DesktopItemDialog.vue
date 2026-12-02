@@ -69,7 +69,7 @@ function faviconBase(): string {
   }
 }
 const { icon: previewIcon, imageSrc: previewImage, onImageError } = useSiteIcon(
-  () => ({ type: isFolder.value ? 'folder' : 'link', title: title.value || (isFolder.value ? 'Folder' : 'Untitled'), url: url.value, icon: icon.value }),
+  () => ({ type: isFolder.value ? 'folder' : 'link', title: title.value || props.t(isFolder.value ? 'desktop.folder' : 'common.untitled'), url: url.value, icon: icon.value }),
   faviconBase,
 )
 
@@ -150,7 +150,7 @@ onMounted(() => {
           </span>
         </div>
         <span class="max-w-[150px] truncate text-[12px] font-medium text-white/60">
-          {{ title || (isFolder ? 'Folder' : 'Untitled') }}
+          {{ title || t(isFolder ? 'desktop.folder' : 'common.untitled') }}
         </span>
       </div>
 

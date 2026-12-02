@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale } from '../i18n/messages'
 import { computed } from 'vue'
 import type { DesktopItem, GithubTrendingWidgetConfig } from '@/types/desktop'
 import { loadTrending, useRemoteData, type TrendingKind } from '@/features/providers'
@@ -36,15 +37,12 @@ const { state, refresh } = useRemoteData(
 )
 
 const items = computed(() => state.value.status === 'ready' ? state.value.data.items : [])
-const chinese = computed(() => props.language.startsWith('zh'))
 
-function formatStars(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k` : String(n)
-}
+const countFormat = computed(() => new Intl.NumberFormat(intlLocale(props.language), {
+  notation: 'compact', maximumFractionDigits: 1,
+}))
 function formatCount(n: number): string {
-  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')}万`
-  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`
-  return String(n)
+  return countFormat.value.format(n)
 }
 function formatDuration(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${(seconds % 60).toString().padStart(2, '0')}`
@@ -63,10 +61,10 @@ const TAG_COLORS: Record<string, string> = {
   '热': '#FF8C00', '沸': '#FF4500', '爆': '#FF0000', '新': '#1890FF', '暖': '#FF69B4',
 }
 const periodLabel = computed(() => config.value?.since === 'weekly'
-  ? (chinese.value ? '本周' : 'this week')
+  ? props.t('widget.trending.weekly')
   : config.value?.since === 'monthly'
-    ? (chinese.value ? '本月' : 'this month')
-    : (chinese.value ? '今天' : 'today'))
+    ? props.t('widget.trending.monthly')
+    : props.t('widget.calendar.today'))
 </script>
 
 <template>
@@ -95,7 +93,7 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
         </svg>
       </div>
       <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-2 text-center">
-        <span role="status" class="text-[12px] text-white/30">{{ chinese ? '加载失败' : 'Failed to load' }}</span>
+        <span role="status" class="text-[12px] text-white/30">{{ t('widget.trending.loadFailed') }}</span>
         <button type="button" class="text-[11px] transition-colors" :style="{ color: meta.accent }" @click="refresh">{{ t('common.retry') }}</button>
       </div>
 
@@ -123,9 +121,9 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
               <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[row.language] ?? '#888' }" />
               {{ row.language }}
             </span>
-            <span v-if="row.stars !== undefined">★ {{ formatStars(row.stars) }}</span>
+            <span v-if="row.stars !== undefined">★ {{ formatCount(row.stars) }}</span>
             <span v-if="row.gainedStars !== undefined && row.gainedStars > 0" class="text-[#72d565]/70">
-              +{{ formatStars(row.gainedStars) }} {{ periodLabel }}
+              +{{ formatCount(row.gainedStars) }} {{ periodLabel }}
             </span>
             <span v-if="row.tag" class="rounded px-1 py-0.5 text-[10px] font-bold" :style="{ color: TAG_COLORS[row.tag] ?? '#888', backgroundColor: `${TAG_COLORS[row.tag] ?? '#888'}20` }">
               {{ row.tag }}

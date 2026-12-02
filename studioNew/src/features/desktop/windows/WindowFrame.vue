@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/features/desktop/i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 import { usePopupDrag } from '@/shared/composables/usePopupDrag'
@@ -247,20 +248,20 @@ onBeforeUnmount(() => {
           v-if="showEdit"
           type="button"
           class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.08] px-2.5 text-[12px] font-semibold text-white/55 transition-colors hover:bg-white/15 hover:text-white/85"
-          :title="editLabel ?? 'Edit'"
+          :title="editLabel ?? defaultT('common.edit')"
           data-window-edit
           @click.stop="emit('edit')"
         >
           <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
           </svg>
-          <span class="hidden sm:inline">{{ editLabel ?? 'Edit' }}</span>
+          <span class="hidden sm:inline">{{ editLabel ?? defaultT('common.edit') }}</span>
         </button>
         <button
           v-if="noteColor"
           type="button"
           class="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/10"
-          :aria-label="colorLabel ?? 'Color'"
+          :aria-label="colorLabel ?? defaultT('common.color')"
           data-note-color-toggle
           @click.stop="showNoteColorPicker = !showNoteColorPicker"
         >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { intlLocale } from '../i18n/messages'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ClockWidgetConfig } from '@/types/desktop'
 import { supportedTimeZone } from '../utils/timezones'
@@ -29,10 +30,11 @@ onBeforeUnmount(() => {
   if (timer !== null) clearInterval(timer)
 })
 
-const chinese = computed(() => props.language.startsWith('zh'))
+const locale = computed(() => intlLocale(props.language))
 const timeZone = computed(() => supportedTimeZone(props.config?.timezone))
 
-const formatter = computed(() => new Intl.DateTimeFormat('en-US', {
+const formatter = computed(() => new Intl.DateTimeFormat(locale.value, {
+  numberingSystem: 'latn',
   hour: 'numeric',
   minute: 'numeric',
   second: 'numeric',
@@ -55,13 +57,12 @@ const parts = computed(() => {
   }
 })
 
-const WEEKDAY_ZH: Record<string, string> = {
-  Sun: '周日', Mon: '周一', Tue: '周二', Wed: '周三', Thu: '周四', Fri: '周五', Sat: '周六',
-}
-
-const dayOfWeekShort = computed(() => chinese.value ? (WEEKDAY_ZH[parts.value.weekday] ?? parts.value.weekday) : parts.value.weekday)
+const dayOfWeekShort = computed(() => parts.value.weekday)
 const digital = computed(() => `${String(parts.value.hours).padStart(2, '0')}:${String(parts.value.minutes).padStart(2, '0')}`)
-const period = computed(() => parts.value.hours < 12 ? (chinese.value ? '上午' : 'AM') : (chinese.value ? '下午' : 'PM'))
+const periodFormatter = computed(() => new Intl.DateTimeFormat(locale.value, {
+  hour: 'numeric', hour12: true, timeZone: timeZone.value,
+}))
+const period = computed(() => periodFormatter.value.formatToParts(now.value).find(part => part.type === 'dayPeriod')?.value ?? '')
 const timezoneLabel = computed(() => {
   const zone = timeZone.value
   if (!zone) return ''

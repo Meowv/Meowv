@@ -369,17 +369,26 @@ async function onImportFile(event: Event): Promise<void> {
 
     if (!result.ok || !result.layout) {
       const firstError = result.issues.find((issue) => issue.severity === 'error')
-      showToast(firstError ? `${firstError.path}: ${firstError.message}` : t('import.failed'), { kind: 'error', key: 'import-error' })
+      showToast(firstError ? importIssueLabel(firstError) : t('import.failed'), { kind: 'error', key: 'import-error' })
       return
     }
 
     importPreview.value = result
-  } catch (error) {
-    if (read === importRead) showToast(error instanceof Error ? error.message : t('import.failed'), { kind: 'error', key: 'import-error' })
+  } catch {
+    if (read === importRead) showToast(t('import.failed'), { kind: 'error', key: 'import-error' })
   } finally {
     // 允许重新选择同一个文件。
     if (read === importRead && importInput.value) importInput.value.value = ''
   }
+}
+
+function importIssueLabel(issue: ImportResult['issues'][number]): string {
+  const key = `import.issue.${issue.code}`
+  const reason = t(key)
+  return t('import.issueAtPath', {
+    path: issue.path,
+    reason: reason === key ? t('import.issue.unknown') : reason,
+  })
 }
 
 function applyImport(): void {
@@ -388,7 +397,7 @@ function applyImport(): void {
 
   exportLayout('before-import')
   desktop.replaceLayout(preview.layout)
-  showToast(describeImport(preview), { kind: 'success', key: 'backup-summary' })
+  showToast(describeImport(preview, t), { kind: 'success', key: 'backup-summary' })
   importPreview.value = null
 }
 
@@ -509,7 +518,7 @@ function resetDesktop(): void {
           <button type="button" :aria-expanded="catalogOpen" class="underline" @click="catalogOpen = !catalogOpen">
             {{ t('settings.wallpaper.catalog.title') }}
           </button>
-          <WallpaperCatalog v-if="catalogOpen" :language="settings.language" :disabled="savingWallpaper || checkingWallpaper"
+          <WallpaperCatalog v-if="catalogOpen" :disabled="savingWallpaper || checkingWallpaper"
             :t="t" @apply="(url) => validateAndPreviewWallpaper(url, startWallpaperChoice())" />
         </section>
       </section>
@@ -577,9 +586,9 @@ function resetDesktop(): void {
           </div>
           <section v-if="importPreview" class="mt-3 space-y-2 rounded-xl bg-white/[0.06] p-3 text-[12px]" data-import-preview>
             <p>{{ t('settings.backup.preview') }}</p>
-            <p>{{ describeImport(importPreview) }}</p>
+            <p>{{ describeImport(importPreview, t) }}</p>
             <ul v-if="importPreview.issues.length" class="max-h-32 list-disc overflow-y-auto pl-4 text-white/65">
-              <li v-for="(issue, index) in importPreview.issues" :key="index">{{ issue.path }}: {{ issue.message }}</li>
+              <li v-for="(issue, index) in importPreview.issues" :key="index">{{ importIssueLabel(issue) }}</li>
             </ul>
             <div class="flex flex-wrap gap-2">
               <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5" @click="applyImport">

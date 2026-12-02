@@ -14,9 +14,9 @@ const github = () => ({
 })
 
 let wrapper: VueWrapper | undefined
-function open(kind: TrendingKind = 'githubTrending') {
+function open(kind: TrendingKind = 'githubTrending', language = 'en') {
   wrapper = mount(TrendingWidget, {
-    props: { kind, size: 'medium', icon: '★', label: 'Feed', language: 'en',
+    props: { kind, size: 'medium', icon: '★', label: 'Feed', language,
       t: (key, params) => params?.count ? `${key} ${params.count}` : key },
   })
   return wrapper
@@ -33,7 +33,7 @@ it('shows the actual GitHub fallback period and opens the matching source', asyn
   await flushPromises()
   expect(view.text()).toContain('Repository description')
   expect(view.text()).toContain('Python')
-  expect(view.text()).toContain('1.2k')
+  expect(view.text()).toContain('1.2K')
   expect(view.text()).toContain('+80')
   expect(view.text()).toContain('widget.trending.weekly')
   await view.get('[aria-label="widget.trending.openSource"]').trigger('click')
@@ -46,7 +46,7 @@ it('preserves the Weibo rank and heat and rejects an unsafe destination', async 
       { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 }],
     updatedAt: Date.now(),
   })
-  const view = open('weiboHot')
+  const view = open('weiboHot', 'zh')
   await flushPromises()
   expect(view.text()).toMatch(/3Hot topic热1.2万/)
   const rows = view.findAll('[title="Hot topic"], [title="Broken destination"]')
@@ -73,7 +73,7 @@ it('keeps the last matching feed during an outage, heals on reconnect and clears
   await view.setProps({ config: { widgetType: 'githubTrending', language: 'rust', since: 'monthly' } })
   await flushPromises()
   expect(lookup).toHaveBeenLastCalledWith({ language: 'rust', since: 'monthly' }, expect.any(AbortSignal))
-  expect(view.text()).toContain('Failed to load')
+  expect(view.text()).toContain('widget.trending.loadFailed')
   expect(view.text()).not.toContain('owner/project')
 })
 
@@ -94,7 +94,7 @@ it('renders a video cover, creator, plays and duration and opens the video', asy
       coverUrl: 'https://i0.hdslb.com/example.jpg', creator: 'Video creator', views: 12000, durationSeconds: 125 }],
     updatedAt: Date.now(),
   })
-  const view = open('bilibiliHot')
+  const view = open('bilibiliHot', 'zh')
   await flushPromises()
   expect(lookup).toHaveBeenCalledWith('bilibili', expect.any(AbortSignal))
   expect(view.get('img').attributes('src')).toBe('https://i0.hdslb.com/example.jpg')

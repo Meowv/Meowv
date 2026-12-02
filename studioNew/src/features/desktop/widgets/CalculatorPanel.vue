@@ -71,7 +71,7 @@ const preview = computed(() => {
   return !finished.value && result.ok ? formatNumber(result.value) : ''
 })
 const pretty = computed(() => expression.value.replace(/\*/g, '×').replace(/\//g, '÷'))
-const display = computed(() => (error.value ? 'Error' : preview.value || pretty.value || '0'))
+const display = computed(() => (error.value ? props.t('widget.calculator.error') : preview.value || pretty.value || '0'))
 
 onMounted(() => {
   const node = panel.value

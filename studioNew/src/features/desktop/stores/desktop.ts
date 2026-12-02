@@ -1,3 +1,4 @@
+import { defaultT } from '@/features/desktop/i18n/messages'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, WidgetConfig, WidgetSize, WidgetType } from '@/types/desktop'
@@ -431,7 +432,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const folder: DesktopItem = {
       id: nextId('folder'),
       type: 'folder',
-      title: targetItem.title || source.title || 'New Folder',
+      title: targetItem.title || source.title || defaultT('desktop.newFolder'),
       children: [targetItem, source],
     }
 

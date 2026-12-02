@@ -544,14 +544,17 @@ export function importLegacyLayout(raw: unknown, options: ImportOptions = {}): I
 }
 
 /** 用于导入确认对话框的可读摘要。 */
-export function describeImport(result: ImportResult): string {
-  const parts: string[] = []
-  parts.push(`${result.stats.keptItems} items across ${result.stats.pages} page(s)`)
-  if (result.stats.dockItems > 0) parts.push(`${result.stats.dockItems} in the dock`)
-  if (result.stats.removedAiItems > 0) parts.push(`${result.stats.removedAiItems} AI widget(s) removed`)
-  if (result.stats.removedRetiredItems > 0) parts.push(`${result.stats.removedRetiredItems} retired item(s) removed`)
-  if (result.stats.repairedUrls > 0) parts.push(`${result.stats.repairedUrls} unsafe link(s) dropped`)
-  if (result.stats.clampedNotes > 0) parts.push(`${result.stats.clampedNotes} note(s) shortened`)
-  if (result.stats.regeneratedIds > 0) parts.push(`${result.stats.regeneratedIds} id(s) regenerated`)
-  return parts.join(', ') + '.'
+export function describeImport(
+  result: ImportResult,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const { stats } = result
+  const parts = [t('import.summary.total', { count: stats.keptItems, pages: stats.pages })]
+  const counts = [
+    'dockItems', 'removedAiItems', 'removedRetiredItems', 'repairedUrls', 'clampedNotes', 'regeneratedIds',
+  ] as const
+  for (const key of counts) {
+    if (stats[key] > 0) parts.push(t(`import.summary.${key}`, { count: stats[key] }))
+  }
+  return parts.join(t('import.summary.separator'))
 }

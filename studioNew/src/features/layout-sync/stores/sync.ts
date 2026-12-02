@@ -1,3 +1,4 @@
+import { defaultT } from '@/features/desktop/i18n/messages'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
@@ -104,7 +105,7 @@ export const useSyncStore = defineStore('sync', () => {
       return
     }
     status.value = conflict.value ? 'conflict' : 'error'
-    error.value = cause instanceof Error ? cause.message : '同步失败'
+    error.value = defaultT('sync.error')
   }
 
   function acceptSaved(envelope: RemoteLayout, saved: DesktopLayout): void {
@@ -143,7 +144,7 @@ export const useSyncStore = defineStore('sync', () => {
     if (!remote.exists) {
       return write(active, desktop.layout, remote.revision)
     }
-    if (!remote.layout) throw new Error('云端布局响应不完整。')
+    if (!remote.layout) throw new Error(defaultT('sync.incompleteLayout'))
 
     if (layoutsEqual(desktop.layout, remote.layout)) {
       acceptSaved(remote, desktop.layout)

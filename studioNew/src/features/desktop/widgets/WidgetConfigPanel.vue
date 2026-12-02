@@ -172,7 +172,7 @@ function save(): void {
                   : color === 'purple' ? '#BA68C8'
                   : '#FFB74D',
               }"
-              :aria-label="color"
+              :aria-label="t(`widget.stickyNote.color.${color}`)"
               @click="update(field.key, color)"
             />
           </div>
