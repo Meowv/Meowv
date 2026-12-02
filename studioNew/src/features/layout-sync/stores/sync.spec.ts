@@ -56,19 +56,6 @@ it('restores a newer cloud layout without sending an untouched local layout', as
   expect(fetchImpl).toHaveBeenCalledTimes(1)
 })
 
-it('omits retired widgets from an older server snapshot and retains its revision', async () => {
-  const live = layoutWith('kept')
-  const old = { ...live, dock: [{ id: 'retired', type: 'widget', title: 'Old widget', widgetType: 'stock' }] }
-  const fetchImpl = vi.fn(async () => Response.json({ ...envelope(live, 5), layout: old }))
-  useDesktopStore().restoreStorage(null, null)
-  useApi(fetchImpl)
-
-  await useSyncStore().start()
-  expect(useDesktopStore().layout).toEqual(live)
-  expect(useDesktopStore().syncedRevision).toBe(5)
-  expect(fetchImpl).toHaveBeenCalledTimes(1)
-})
-
 it('serializes local writes and preserves edits made while a write is in flight', async () => {
   const desktop = useDesktopStore()
   desktop.restoreStorage(null, { version: 2, layout: layoutWith('original'), syncedRevision: 1, pendingSync: false })

@@ -2,7 +2,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/types/desktop'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
-import { importLegacyLayout } from '@/features/layout-sync/sync/migrate'
 import { useDesktopStore } from './desktop'
 
 const link = (id: string): DesktopItem => ({
@@ -47,34 +46,6 @@ it('rolls back a layout change and notifies listeners when persistence fails', a
   } finally {
     vi.useRealTimers()
   }
-})
-
-it('omits retired widgets from restored layouts and backup imports', () => {
-  const saved = {
-    pages: [[
-      { id: 'stocks', type: 'widget', title: 'Stocks', widgetType: 'stock' },
-      { id: 'folder', type: 'folder', title: 'Folder', children: [
-        link('kept'),
-        { id: 'app-history', type: 'app', title: 'Browser history' },
-        { id: 'rates', type: 'widget', title: 'Rates', widgetConfig: { widgetType: 'exchangeRate' } },
-      ] },
-    ]],
-    dock: [
-      { id: 'hot', type: 'widget', title: 'Hot', widgetType: 'xiaohongshuHot' },
-      { id: 'metrics', type: 'widget', title: 'Monitor', widgetType: 'systemMonitor' },
-      { id: 'app-bookmarks', type: 'app', title: 'Browser bookmarks' },
-    ],
-  }
-  const expected = { pages: [[{ id: 'folder', type: 'folder', title: 'Folder', children: [link('kept')] }]], dock: [] }
-  const desktop = useDesktopStore()
-  desktop.restoreStorage(null, { version: 2, layout: saved as never, pendingSync: false })
-  expect(desktop.layout).toEqual(expected)
-  expect(desktop.pendingSync).toBe(false)
-
-  const imported = importLegacyLayout(saved, { onUnknownWidget: 'reject' })
-  expect(imported.ok).toBe(true)
-  expect(imported.stats.removedRetiredItems).toBe(6)
-  expect(imported.layout).toEqual(expected)
 })
 
 it('folds a persisted Dock into the first page and empties the dock', () => {

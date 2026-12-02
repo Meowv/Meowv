@@ -259,7 +259,7 @@ describe('targets and folder merge', () => {
   })
 
   it('never arms a merge for a folder child', () => {
-    const { engine, clock } = startDrag({ id: 'app-bookmarks', type: 'app', container: 'folder' })
+    const { engine, clock } = startDrag({ id: 'app-a', type: 'app', container: 'folder' })
     engine.setCandidate('folder-a', 'folder')
     clock.advance(FOLDER_MERGE_HOVER_MS)
     expect(engine.mergeTarget).toBeNull()

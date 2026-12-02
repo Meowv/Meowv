@@ -19,7 +19,6 @@ public sealed class StudioLayoutService(
         long expectedRevision,
         CancellationToken cancellationToken)
     {
-        RemoveRetiredApps(layout);
         var validation = StudioLayoutValidator.Validate(layout);
         if (!validation.IsValid)
         {
@@ -43,23 +42,6 @@ public sealed class StudioLayoutService(
     {
         if (row is null) return new LayoutEnvelope { Layout = null, UpdatedAt = null, Revision = 0, Exists = false };
         var layout = codec.Deserialize(row.Json);
-        RemoveRetiredApps(layout);
         return new LayoutEnvelope { Layout = layout, UpdatedAt = row.UpdatedAt, Revision = row.Revision, Exists = true };
-    }
-
-    private static void RemoveRetiredApps(DesktopLayout layout)
-    {
-        foreach (var page in layout.Pages)
-            RemoveRetiredApps(page);
-        RemoveRetiredApps(layout.Dock);
-    }
-
-    private static void RemoveRetiredApps(List<DesktopItem>? items)
-    {
-        if (items is null) return;
-        items.RemoveAll(item => item is { Type: DesktopItemType.App, Id: "app-bookmarks" or "app-history" });
-        foreach (var item in items)
-            if (item.Children is { } children)
-                RemoveRetiredApps(children);
     }
 }

@@ -1,6 +1,5 @@
 import type { DesktopLayout } from '@/types/desktop'
 import type { RemoteLayout } from '@/core/api/types'
-import { omitRetiredWidgets } from '@/features/desktop/engine/layoutEngine'
 
 /**
  * `[JsonExtensionData]` 的结构桥接。
@@ -107,7 +106,7 @@ function mapLayout(
 export function normalizeRemoteLayout(envelope: RemoteLayout): RemoteLayout {
   const next = clone(envelope) as unknown as Record<string, unknown>
   if (isRecord(next.layout)) {
-    next.layout = omitRetiredWidgets(mapLayout(next.layout as unknown as DesktopLayout, normalizeItem))
+    next.layout = mapLayout(next.layout as unknown as DesktopLayout, normalizeItem)
   }
   return next as unknown as RemoteLayout
 }

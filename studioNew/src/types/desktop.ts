@@ -120,16 +120,6 @@ export const WIDGET_TYPES: readonly WidgetType[] = [
   'weiboHot',
 ]
 
-/** 仅为读取旧布局与备份而保留的判别值。 */
-export function isRetiredWidgetType(value: unknown): boolean {
-  return value === 'stock' || value === 'exchangeRate' || value === 'xiaohongshuHot' || value === 'systemMonitor' ||
-    value === 'itTools' || value === 'bbcNews'
-}
-
-export function isRetiredAppId(value: unknown): boolean {
-  return value === 'app-bookmarks' || value === 'app-history'
-}
-
 // ---------------------------------------------------------------------------
 // 项与布局
 // ---------------------------------------------------------------------------

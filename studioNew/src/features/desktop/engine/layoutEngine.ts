@@ -1,13 +1,4 @@
-import { DESKTOP_LIMITS, isRetiredAppId, isRetiredWidgetType, type DesktopItem, type DesktopLayout } from '@/types/desktop'
-
-export function omitRetiredWidgets(layout: DesktopLayout): DesktopLayout {
-  const keep = (items: DesktopItem[]): DesktopItem[] => items.flatMap((item) => {
-    if (item.type === 'app' && isRetiredAppId(item.id)) return []
-    if (item.type === 'widget' && isRetiredWidgetType(item.widgetType ?? item.widgetConfig?.widgetType)) return []
-    return [Array.isArray(item.children) ? { ...item, children: keep(item.children) } : item]
-  })
-  return { pages: layout.pages.map(keep), dock: keep(layout.dock) }
-}
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/types/desktop'
 
 /**
  * 把所有 Dock 项移到第一页并清空 Dock。
