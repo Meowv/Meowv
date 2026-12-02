@@ -281,11 +281,6 @@ export function cloneLayout(layout: DesktopLayout): DesktopLayout {
   return JSON.parse(JSON.stringify(layout)) as DesktopLayout
 }
 
-/** 两个布局结构是否相同；用于跳过无变化的写入。 */
-export function layoutsEqual(a: DesktopLayout, b: DesktopLayout): boolean {
-  return JSON.stringify(a) === JSON.stringify(b)
-}
-
 /**
  * 为拖拽预览与最终布局重排顶层项。
  * 返回同一布局可让调用方区分无效放置与真实变化。

@@ -234,11 +234,6 @@ export function getWidgetDefinition(type: WidgetType): WidgetDefinition | undefi
   return BY_TYPE.get(type)
 }
 
-/** 某分类下的组件，保持注册表顺序。 */
-export function widgetsByCategory(category: WidgetCategory): WidgetDefinition[] {
-  return WIDGET_REGISTRY.filter((definition) => definition.category === category)
-}
-
 /** 构造某类型的默认配置，并应用指定尺寸。 */
 export function createDefaultConfig(type: WidgetType): Record<string, unknown> {
   switch (type) {

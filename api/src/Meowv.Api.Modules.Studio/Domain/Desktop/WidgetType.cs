@@ -8,16 +8,10 @@ public enum WidgetType
     Calendar,
     Weather,
     Countdown,
-    SystemMonitor,
     Clock,
-    ItTools,
     StickyNote,
-    Stock,
-    ExchangeRate,
     Calculator,
     GithubTrending,
     BilibiliHot,
-    XiaohongshuHot,
-    WeiboHot,
-    BbcNews
+    WeiboHot
 }

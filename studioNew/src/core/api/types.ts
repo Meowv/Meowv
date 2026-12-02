@@ -14,20 +14,6 @@ export interface BackgroundUploadResult {
   updatedAt: string
 }
 
-// 桌面数据契约由 `types/desktop.ts` 定义；在此重新导出，
-// 让功能代码从同一处导入 API 数据与本地布局类型。
-export type {
-  DesktopItem,
-  DesktopItemType,
-  DesktopLayout,
-  LayoutEnvelope,
-  WidgetConfig,
-  WidgetSize,
-  WidgetType,
-} from '@/types/desktop'
-
-export { DESKTOP_LIMITS, WIDGET_SIZES, WIDGET_TYPES, WIDGET_SIZE_MAP } from '@/types/desktop'
-
 export interface AuthCapabilities {
   registration_enabled: boolean
   email_verification_required: boolean

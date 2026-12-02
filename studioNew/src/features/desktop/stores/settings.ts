@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '../i18n/messages'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '../data/defaultLayout'
-import { isSearchMode, type SearchMode } from '../utils/search'
 import { isCloudWallpaper } from '@/features/providers/wallpaperStorage'
 
 /**
@@ -50,10 +49,9 @@ interface PreferenceValues {
   backgroundImage?: string
   lockIdleTimeout?: number
   linkOpenMode?: LinkOpenMode
-  searchMode?: SearchMode
 }
 
-const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode', 'searchMode'] as const
+const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
   pendingRemote?: boolean // 按字段记录出现之前写入的记录。
@@ -68,7 +66,6 @@ export const useSettingsStore = defineStore('settings', () => {
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
-  const searchMode = ref<SearchMode>('web')
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
@@ -108,7 +105,6 @@ export const useSettingsStore = defineStore('settings', () => {
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
-      searchMode: searchMode.value,
       backgroundImage: backgroundImage.value,
     }
   }
@@ -139,7 +135,6 @@ export const useSettingsStore = defineStore('settings', () => {
       ? persisted.lockIdleTimeout
       : 0
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
-    searchMode.value = isSearchMode(persisted?.searchMode) ? persisted.searchMode : 'web'
     const storedPendingKeys = persisted?.pendingPreferenceKeys
     pendingKeys = Array.isArray(storedPendingKeys)
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
@@ -246,10 +241,6 @@ export const useSettingsStore = defineStore('settings', () => {
       }
     }
 
-    if (isSearchMode(preferences.searchMode) && searchMode.value !== preferences.searchMode) {
-      change.searchMode = preferences.searchMode
-    }
-
     if (Object.keys(change).length > 0) await persist(change)
   }
 
@@ -318,10 +309,6 @@ export const useSettingsStore = defineStore('settings', () => {
     await saveChange({ linkOpenMode: mode })
   }
 
-  async function setSearchMode(mode: SearchMode): Promise<void> {
-    await saveChange({ searchMode: mode })
-  }
-
   function t(key: string, params?: Record<string, string | number>): string {
     return translate(language.value, key, params)
   }
@@ -333,7 +320,6 @@ export const useSettingsStore = defineStore('settings', () => {
     wallpaperPreview,
     lockIdleTimeout,
     linkOpenMode,
-    searchMode,
     hydrated,
     readStorage,
     restoreStorage,
@@ -348,7 +334,6 @@ export const useSettingsStore = defineStore('settings', () => {
     queueCloudWallpaperMutation,
     setLockIdleTimeout,
     setLinkOpenMode,
-    setSearchMode,
     t,
   }
 })

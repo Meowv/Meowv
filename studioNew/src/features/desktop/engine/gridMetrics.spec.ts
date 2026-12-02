@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   getDesktopGridMetrics,
   getGridColumns,
-  getItemSpan,
-  measurePage,
   withVirtualTrailingPage,
 } from '../engine/gridMetrics'
 import type { DesktopItem } from '@/types/desktop'
@@ -13,10 +11,6 @@ import type { DesktopItem } from '@/types/desktop'
  *
  * 每个期望值都来自原 CSS/JS 组合；“整理”这些数字的重构会在此失败，而不是悄悄改变布局。
  */
-
-function item(type: DesktopItem['type'], widgetSize?: DesktopItem['widgetSize']): Pick<DesktopItem, 'type' | 'widgetSize'> {
-  return widgetSize ? { type, widgetSize } : { type }
-}
 
 describe('getDesktopGridMetrics', () => {
   it('uses 64/28 for the 540–767 band', () => {
@@ -64,54 +58,6 @@ describe('getGridColumns', () => {
     expect(getGridColumns(1024)).toBe(8)
     expect(getGridColumns(1280)).toBe(10)
     expect(getGridColumns(1920)).toBe(12)
-  })
-})
-
-describe('getItemSpan', () => {
-  it('gives non-widget items a single cell', () => {
-    expect(getItemSpan(item('link'))).toEqual({ cols: 1, rows: 1 })
-    expect(getItemSpan(item('folder'))).toEqual({ cols: 1, rows: 1 })
-    expect(getItemSpan(item('app'))).toEqual({ cols: 1, rows: 1 })
-  })
-
-  it('uses the size map for widgets', () => {
-    expect(getItemSpan(item('widget', 'small'))).toEqual({ cols: 2, rows: 1 })
-    expect(getItemSpan(item('widget', 'medium'))).toEqual({ cols: 2, rows: 2 })
-    expect(getItemSpan(item('widget', 'large'))).toEqual({ cols: 4, rows: 2 })
-    expect(getItemSpan(item('widget', 'tall'))).toEqual({ cols: 2, rows: 4 })
-    expect(getItemSpan(item('widget', 'xlarge'))).toEqual({ cols: 4, rows: 4 })
-  })
-
-  it('defaults a widget without a size to medium', () => {
-    expect(getItemSpan(item('widget'))).toEqual({ cols: 2, rows: 2 })
-  })
-})
-
-describe('measurePage', () => {
-  it('counts rows for a single row of icons', () => {
-    const page = Array.from({ length: 12 }, () => item('link'))
-    expect(measurePage(page, 12)).toEqual({ rows: 1, cells: 12 })
-  })
-
-  it('wraps to a new row when the span does not fit', () => {
-    // 11 个链接占满 12 列中的 11 列；2 列组件放不下，只能另起一行。
-    const page = [...Array.from({ length: 11 }, () => item('link')), item('widget', 'medium')]
-    const measured = measurePage(page, 12)
-    expect(measured.rows).toBe(3)
-  })
-
-  it('accounts for a tall widget occupying four rows', () => {
-    const page = [item('widget', 'tall')]
-    expect(measurePage(page, 12)).toEqual({ rows: 4, cells: 48 })
-  })
-
-  it('clamps a widget wider than the grid to the grid width', () => {
-    // 4 列组件放在 4 列手机网格上不得产生幽灵列。
-    expect(measurePage([item('widget', 'xlarge')], 4)).toEqual({ rows: 4, cells: 16 })
-  })
-
-  it('returns zeros for a zero-column grid instead of dividing by zero', () => {
-    expect(measurePage([item('link')], 0)).toEqual({ rows: 0, cells: 0 })
   })
 })
 

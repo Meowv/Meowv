@@ -1,5 +1,4 @@
 import type { DesktopItem } from '@/types/desktop'
-import { WIDGET_SIZE_MAP } from '@/types/desktop'
 
 /**
  * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见
@@ -45,47 +44,6 @@ export function getGridColumns(width: number): number {
     if (width >= breakpoint.minWidth) return breakpoint.columns
   }
   return 4
-}
-
-/** 项的网格跨度；组件用尺寸预设，其他项一律一格。 */
-export function getItemSpan(item: Pick<DesktopItem, 'type' | 'widgetSize'>): { cols: number; rows: number } {
-  if (item.type !== 'widget') return { cols: 1, rows: 1 }
-  return WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
-}
-
-/**
- * 按行优先顺序计算一页占用的格空间。
- *
- * 用于判断页面是否溢出及占用多少行。它不替代 CSS Grid 自动布局——浏览器仍负责定位——
- * 但让应用无需在每次指针移动时测量 DOM 就能判断容量。
- */
-export function measurePage(items: Array<Pick<DesktopItem, 'type' | 'widgetSize'>>, columns: number): { rows: number; cells: number } {
-  if (columns <= 0) return { rows: 0, cells: 0 }
-
-  let row = 0
-  let col = 0
-  let rows = 0
-
-  for (const item of items) {
-    const span = getItemSpan(item)
-    const cols = Math.min(span.cols, columns)
-
-    // 剩余列不足以容纳跨度时换到下一行。
-    if (col + cols > columns) {
-      row += 1
-      col = 0
-    }
-
-    rows = Math.max(rows, row + span.rows)
-    col += cols
-
-    if (col >= columns) {
-      row += 1
-      col = 0
-    }
-  }
-
-  return { rows, cells: rows * columns }
 }
 
 /**

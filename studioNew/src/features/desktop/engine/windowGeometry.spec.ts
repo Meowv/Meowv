@@ -10,7 +10,6 @@ import {
   exploreWindowRect,
   profileWindowRect,
   PROFILE_WINDOW_SPEC,
-  moveWindowRect,
   resizeWindowRect,
   settingsWindowRect,
   toggleFullscreen,
@@ -61,19 +60,6 @@ describe('clampWindowRect', () => {
   it('fits a viewport smaller than the desktop minimums', () => {
     const clamped = clampWindowRect(BASE, { width: 300, height: 300 })
     expect(clamped).toEqual({ x: 0, y: 0, width: 300, height: 300 })
-  })
-})
-
-describe('moveWindowRect', () => {
-  it('applies the delta and clamps', () => {
-    const moved = moveWindowRect(BASE, { dx: 100, dy: 50 }, VIEWPORT)
-    expect(moved.x).toBe(300)
-    expect(moved.y).toBe(200)
-  })
-
-  it('cannot be dragged out of the viewport', () => {
-    const moved = moveWindowRect(BASE, { dx: 10000, dy: 10000 }, VIEWPORT)
-    expect(moved.x).toBe(VIEWPORT.width - BASE.width - VIEWPORT_MARGIN)
   })
 })
 

@@ -2,8 +2,6 @@ import { createRouter, createWebHistory, type RouteRecordRaw, type Router } from
 import { enabledFeatures } from '@/app/registry'
 import { routeLoading } from '@/core/shared/route-state'
 
-export { routeLoading }
-
 declare module 'vue-router' {
   interface RouteMeta {
     shell?: 'viewport' | 'scroll'
