@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
-import { fallbackColor, folderPreviewNodes, initialOf } from '../utils/icon'
+import { folderPreviewNodes } from '../utils/icon'
 import { useSiteIcon } from '@/features/providers/useSiteIcon'
 import { desktopItemTitle } from '../utils/itemTitle'
 import { useSettingsStore } from '../stores/settings'
+import DesktopFolderPreviewIcon from './DesktopFolderPreviewIcon.vue'
 
 /**
  * 单个桌面图标：磁贴、可选文件夹缩略图和标题。
@@ -49,6 +50,24 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 const isFolder = computed(() => props.item.type === 'folder')
 const showImage = computed(() => Boolean(imageSrc.value))
 const previewNodes = computed(() => (isFolder.value && props.item.children ? folderPreviewNodes(props.item.children) : []))
+const folderGrid = ref<HTMLElement | null>(null)
+const loadPreviewIcons = ref(false)
+
+watch(folderGrid, (grid, _, onCleanup) => {
+  if (!grid || loadPreviewIcons.value) return
+  if (typeof IntersectionObserver === 'undefined') {
+    loadPreviewIcons.value = true
+    return
+  }
+  // 页面轨道会同时挂载多页，封面进入视口再加载站点图标。
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry?.isIntersecting) return
+    loadPreviewIcons.value = true
+    observer.disconnect()
+  })
+  observer.observe(grid)
+  onCleanup(() => observer.disconnect())
+})
 
 const tileClasses = computed(() => [
   'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
@@ -91,29 +110,18 @@ function onContextMenu(event: MouseEvent): void {
   >
     <span :class="tileClasses" data-icon-tile>
       <!-- 文件夹缩略图：3×3 网格中最多九个叶子图标。 -->
-      <span v-if="isFolder" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-1 p-2.5">
+      <span v-if="isFolder" ref="folderGrid" class="grid h-full w-full grid-cols-3 grid-rows-3 gap-[3px] p-2" aria-hidden="true">
         <template v-if="previewNodes.length > 0">
-          <span
-            v-for="(node, index) in previewNodes"
-            :key="`${node.title}-${index}`"
-            class="flex items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] text-[9px] leading-none"
-          >
-            <img
-              v-if="node.icon && /^https?:\/\//i.test(node.icon)"
-              :src="node.icon"
-              alt=""
-              class="h-[88%] w-[88%] object-contain"
-              loading="lazy"
-              decoding="async"
-              draggable="false"
+          <template v-if="loadPreviewIcons">
+            <DesktopFolderPreviewIcon
+              v-for="node in previewNodes"
+              :key="node.id"
+              :item="node"
+              :favicon-base-url="faviconBaseUrl"
             />
-            <span v-else-if="node.icon" class="text-[9px]">{{ node.icon }}</span>
-            <span v-else class="text-[9px] font-semibold" :style="{ color: fallbackColor(node.url || node.title) }">
-              {{ initialOf(node.title || node.url || '?') }}
-            </span>
-          </span>
+          </template>
           <span
-            v-for="empty in Math.max(0, 9 - previewNodes.length)"
+            v-for="empty in (loadPreviewIcons ? 9 - previewNodes.length : 9)"
             :key="`empty-${empty}`"
             class="rounded-[3px] bg-white/[0.04]"
           />

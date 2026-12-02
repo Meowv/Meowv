@@ -1,0 +1,80 @@
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { resolveFaviconUrl } from '@/features/providers/faviconCache'
+import type { DesktopItem } from '@/types/desktop'
+import DesktopIcon from './DesktopIcon.vue'
+
+vi.mock('@/features/providers/faviconCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/providers/faviconCache')>()),
+  invalidateFavicon: vi.fn(async () => {}),
+  resolveFaviconUrl: vi.fn(),
+}))
+
+const base = '/api/studio/favicon?size=64'
+const NativeURL = URL
+let wrapper: VueWrapper | undefined
+let enterViewport: () => void
+
+function link(id: string, icon?: string): DesktopItem {
+  return { id, type: 'link', title: id, url: `https://${id}.example.test`, icon }
+}
+
+function open(children: DesktopItem[]) {
+  wrapper = mount(DesktopIcon, {
+    props: {
+      item: { id: 'folder', type: 'folder', title: '视频', children },
+      faviconBaseUrl: base,
+    },
+    global: { plugins: [createPinia()] },
+  })
+  return wrapper
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.stubGlobal('URL', class extends NativeURL { static revokeObjectURL = vi.fn() })
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback: IntersectionObserverCallback) {
+      enterViewport = () => callback([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+    }
+    observe() {}
+    disconnect() {}
+  })
+  vi.mocked(resolveFaviconUrl).mockResolvedValue('blob:icon')
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = undefined
+  vi.unstubAllGlobals()
+})
+
+it('loads favicon previews when the folder enters the viewport and caps them at nine', async () => {
+  const children = Array.from({ length: 10 }, (_, i) => link(`site-${i}`))
+  const icon = open(children)
+  await flushPromises()
+  expect(resolveFaviconUrl).not.toHaveBeenCalled()
+
+  enterViewport()
+  await flushPromises()
+  expect(icon.findAll('img')).toHaveLength(9)
+  expect(vi.mocked(resolveFaviconUrl).mock.calls.map(([, key]) => key)).toEqual(
+    children.slice(0, 9).map((child) => `64:${child.url}`),
+  )
+})
+
+it('keeps explicit icons and uses a link symbol when an image does not load', async () => {
+  vi.mocked(resolveFaviconUrl).mockRejectedValue(new Error('offline'))
+  const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing')])
+  await flushPromises()
+  enterViewport()
+  await flushPromises()
+
+  const grid = icon.get('[data-icon-tile] > [aria-hidden=true]')
+  expect(grid.text()).toContain('📺')
+  expect(grid.text()).not.toContain('M')
+  expect(grid.findAll('svg')).toHaveLength(1)
+  await grid.get('img').trigger('error')
+  expect(grid.findAll('svg')).toHaveLength(2)
+})
