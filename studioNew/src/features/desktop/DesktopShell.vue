@@ -16,6 +16,7 @@ import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktop
 import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
+import { useLinkDissolve } from './composables/useLinkDissolve'
 import DesktopIcon from './desktop/DesktopIcon.vue'
 import DesktopWidgetTile from './desktop/DesktopWidgetTile.vue'
 import DesktopContextMenu from './desktop/DesktopContextMenu.vue'
@@ -32,6 +33,7 @@ import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from './data/defaultLayout'
 import { showToast } from '@/shared/composables/useToast'
 import { requestConfirm } from '@/shared/composables/useConfirm'
+import { fallbackColor } from './utils/icon'
 
 /**
  * 桌面外壳。
@@ -58,6 +60,8 @@ const t = (key: string, params?: Record<string, string | number>) => settings.t(
 // ---------------------------------------------------------------------------
 
 const rootRef = ref<HTMLElement | null>(null)
+const dissolveLayer = ref<HTMLElement | null>(null)
+const dissolve = useLinkDissolve(dissolveLayer)
 const viewport = ref({ width: 1280, height: 800 })
 
 const metrics = computed(() => getDesktopGridMetrics(viewport.value.width, viewport.value.height))
@@ -127,9 +131,10 @@ function onWidgetAdded(payload: { type: DesktopItem['widgetType']; size: NonNull
   galleryOpen.value = false
 }
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
-const stopPersistFailure = store.onPersistFailure(() =>
-  showToast(t('desktop.saveFailed'), { kind: 'error' }),
-)
+const stopPersistFailure = store.onPersistFailure(() => {
+  dissolve.clear()
+  showToast(t('desktop.saveFailed'), { kind: 'error' })
+})
 
 const locked = ref(false)
 
@@ -151,6 +156,8 @@ useIdleTimer(
 const previewLayout = shallowRef<DesktopLayout | null>(null)
 const displayedPages = computed(() => withVirtualTrailingPage((previewLayout.value ?? store.layout).pages))
 const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
+watch(itemsById, dissolve.removeRestored)
+watch([() => store.currentPage, locked], dissolve.clear)
 let previewTarget: string | null = null
 let previewGeneration = 0
 
@@ -541,9 +548,15 @@ async function handleItemMenu(id: string): Promise<void> {
       cancelLabel: t('common.cancel'),
       tone: 'danger',
     })
-    if (!confirmed) return
+    if (!confirmed || !itemsById.value.has(item.id)) return
+    const tile = item.type === 'link' ? rootRef.value?.querySelector<HTMLElement>(
+      `[data-item-id="${CSS.escape(item.id)}"] [data-icon-tile]`,
+    ) : null
     store.saveSnapshot()
     store.removeItem(item.id)
+    if (tile && !tile.closest('[inert], [data-drag-preview]')) {
+      dissolve.play(item.id, tile, item.iconColor || fallbackColor(item.url || item.title))
+    }
     if (openedFolderId.value === item.id) openedFolderId.value = null
   }
 }
@@ -789,6 +802,7 @@ watch(openedFolder, (folder) => {
       class="absolute inset-0 -z-10 bg-cover bg-center"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
     />
+    <div ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 角落控件 -->
     <div class="absolute left-4 top-4 z-30 flex items-center gap-2">

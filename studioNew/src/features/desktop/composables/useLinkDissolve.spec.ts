@@ -1,0 +1,64 @@
+import { mount } from '@vue/test-utils'
+import { afterEach, expect, it, vi } from 'vitest'
+import { defineComponent, h, ref } from 'vue'
+import { useLinkDissolve } from './useLinkDissolve'
+
+let unmount: (() => void) | undefined
+
+function setup(reduced = false) {
+  vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+  vi.stubGlobal('matchMedia', () => ({
+    matches: reduced,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+    this: HTMLCanvasElement,
+  ) {
+    return { canvas: this, scale() {}, clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D
+  })
+
+  let dissolve!: ReturnType<typeof useLinkDissolve>
+  const wrapper = mount(defineComponent({
+    setup() {
+      const layer = ref<HTMLElement | null>(null)
+      dissolve = useLinkDissolve(layer)
+      return () => h('div', { ref: layer })
+    },
+  }))
+  unmount = () => wrapper.unmount()
+  const tile = document.createElement('span')
+  vi.spyOn(tile, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 120, 60, 60))
+  vi.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600))
+  return { dissolve, tile, canvases: () => wrapper.findAll('canvas').length }
+}
+
+afterEach(() => {
+  unmount?.()
+  unmount = undefined
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('cancels restored links individually and stops drawing once the other burst finishes', () => {
+  const { dissolve, tile, canvases } = setup()
+  dissolve.play('a', tile, '#2f9e9e')
+  dissolve.play('b', tile, '#e6793f')
+  expect(canvases()).toBe(2)
+  expect(vi.getTimerCount()).toBe(1)
+
+  dissolve.removeRestored(new Map([['b', {}]]))
+  expect(canvases()).toBe(1)
+  vi.advanceTimersByTime(400)
+  expect(canvases()).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('skips drawing for reduced motion', () => {
+  const { dissolve, tile, canvases } = setup(true)
+  dissolve.play('a', tile, '#2f9e9e')
+  expect(canvases()).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
+})

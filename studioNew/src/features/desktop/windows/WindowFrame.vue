@@ -57,10 +57,14 @@ const style = computed(() => ({
   width: `${props.rect.width}px`,
   height: `${props.rect.height}px`,
   zIndex: props.z,
-  ...(props.strongGlass ? { background: 'rgb(0 0 0 / 35%)' } : {}),
+  ...(props.strongGlass ? { background: 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
 }))
 
 const headerRef = ref<HTMLElement | null>(null)
+const headerGlowRef = ref<HTMLElement | null>(null)
+let headerGlowFrame: number | null = null
+let pointerX = 0
+let allowHeaderGlow: MediaQueryList | undefined
 let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
 
 // 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
@@ -118,16 +122,49 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
   { handle: 'se', class: 'bottom-1 right-1 h-5 w-5 cursor-nwse-resize' },
 ]
 
+function moveHeaderGlow(event: PointerEvent): void {
+  if (event.pointerType !== 'mouse' || event.buttons !== 0 || !allowHeaderGlow?.matches || !headerGlowRef.value) return
+  pointerX = event.clientX
+  if (headerGlowFrame !== null) return
+  headerGlowFrame = requestAnimationFrame(() => {
+    headerGlowFrame = null
+    const header = headerRef.value
+    const glow = headerGlowRef.value
+    if (!header || !glow) return
+    const x = pointerX - header.getBoundingClientRect().left
+    glow.style.transform = `translateX(${x}px)`
+    glow.setAttribute('data-active', '')
+  })
+}
+
+function clearHeaderGlow(): void {
+  if (headerGlowFrame !== null) {
+    cancelAnimationFrame(headerGlowFrame)
+    headerGlowFrame = null
+  }
+  headerGlowRef.value?.removeAttribute('data-active')
+}
+
+function onHeaderPointerDown(event: PointerEvent): void {
+  clearHeaderGlow()
+  onDragPointerDown(event)
+}
+
 function onWindowBlur(): void {
+  clearHeaderGlow()
   stopDrag()
   endResize()
 }
 
 onMounted(() => {
+  allowHeaderGlow = window.matchMedia?.('(any-hover: hover) and (prefers-reduced-motion: no-preference)')
+  allowHeaderGlow?.addEventListener('change', clearHeaderGlow)
   window.addEventListener('blur', onWindowBlur)
 })
 
 onBeforeUnmount(() => {
+  allowHeaderGlow?.removeEventListener('change', clearHeaderGlow)
+  clearHeaderGlow()
   window.removeEventListener('blur', onWindowBlur)
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
@@ -139,7 +176,10 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="studio-window-frame animate-scaleIn pointer-events-auto fixed flex flex-col overflow-hidden border-0 sm:border"
-    :class="fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]'"
+    :class="[
+      fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
+      !fullscreen && !noteColor ? 'desktop-glass-light' : '',
+    ]"
     :style="style"
     data-window-frame
     :data-window-id="windowId"
@@ -152,13 +192,16 @@ onBeforeUnmount(() => {
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div
       ref="headerRef"
-      class="grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center px-3 md:h-14 md:px-5"
+      class="relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
       :class="noteColor ? '' : 'border-b border-white/10 bg-white/[0.02]'"
       :style="noteHeaderBg ? { background: noteHeaderBg, borderBottom: '1px solid rgba(0,0,0,0.08)' } : undefined"
-      @pointerdown="onDragPointerDown"
+      @pointerdown="onHeaderPointerDown"
+      @pointermove="moveHeaderGlow"
+      @pointerleave="clearHeaderGlow"
     >
+      <span v-if="!fullscreen && !noteColor" ref="headerGlowRef" class="desktop-window-glow" aria-hidden="true" />
       <div class="hidden items-center gap-2.5 md:flex" data-no-drag>
         <button
           type="button"

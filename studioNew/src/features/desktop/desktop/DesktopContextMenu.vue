@@ -106,7 +106,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="menuRef"
-    class="context-menu-glass animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    class="context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
     :style="{ left: `${position.left}px`, top: `${position.top}px`, minWidth: `${minWidth ?? 190}px` }"
     role="menu"
     tabindex="-1"
