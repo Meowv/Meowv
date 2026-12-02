@@ -508,7 +508,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
     engine.setCandidate(top ?? fallback, top === closest ? closestType : null, canMerge)
     // 从接近目标起保留图标位置，避免进入合并区域前就把目标挪走。
-    emitPreview(subject, canHoldForMerge || !page || folder ? null : top)
+    emitPreview(subject, canHoldForMerge ? null : top)
     return null
   }
 

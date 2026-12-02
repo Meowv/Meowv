@@ -40,10 +40,9 @@ const icon = ref(props.item?.icon ?? '')
 const iconMode = ref<IconMode>(icon.value ? (/^https?:\/\//i.test(icon.value) ? 'url' : 'emoji') : 'auto')
 const iconDraft = ref(icon.value)
 const iconInvalid = ref(false)
-const iconEditor = ref<HTMLElement | null>(null)
 const iconButton = ref<HTMLButtonElement | null>(null)
 const iconInput = ref<HTMLInputElement | null>(null)
-const iconPopup = ref<HTMLElement | null>(null)
+const iconPanel = ref<HTMLElement | null>(null)
 const iconOpen = ref(false)
 const preview = computed<DesktopItem>(() => ({
   id: 'link-preview', type: 'link', title: resolvedTitle.value,
@@ -164,11 +163,7 @@ function chooseIcon(mode: IconMode): void {
 
 function toggleIcon(): void {
   iconOpen.value = !iconOpen.value
-  if (iconOpen.value) void nextTick(() => (iconInput.value ?? iconPopup.value?.querySelector('button'))?.focus())
-}
-
-function closeIconOnOutsidePointer(event: PointerEvent): void {
-  if (iconOpen.value && event.target instanceof Node && !iconEditor.value?.contains(event.target)) iconOpen.value = false
+  if (iconOpen.value) void nextTick(() => (iconInput.value ?? iconPanel.value?.querySelector('button'))?.focus())
 }
 
 function blockFileDrop(event: DragEvent): void {
@@ -199,18 +194,16 @@ function onKeydown(event: KeyboardEvent): void {
     iconOpen.value = false
     iconButton.value?.focus()
   }
-  if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !iconPopup.value?.contains(event.target)) {
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !iconPanel.value?.contains(event.target)) {
     event.preventDefault()
     submit()
   }
 }
 
 onMounted(() => {
-  document.addEventListener('pointerdown', closeIconOnOutsidePointer)
   void nextTick(() => urlInput.value?.focus())
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('pointerdown', closeIconOnOutsidePointer)
   dismissToastKey(LINK_URL_TOAST)
   dismissToastKey(LINK_ICON_TOAST)
 })
@@ -229,14 +222,15 @@ onBeforeUnmount(() => {
   >
     <div class="desktop-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
       <div class="mb-4 flex justify-center">
-        <div ref="iconEditor" class="relative">
-          <DesktopIcon :item="preview" :favicon-base-url="faviconBaseUrl" preview inert aria-hidden="true" />
+        <div class="relative">
+          <DesktopIcon :item="preview" :favicon-base-url="faviconBaseUrl" preview hide-label inert aria-hidden="true" />
           <button
             ref="iconButton"
             type="button"
             class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 focus-visible:outline-2 focus-visible:outline-white/70 md:size-[60px]"
             :aria-label="t('desktop.editIcon')"
             :aria-expanded="iconOpen"
+            aria-controls="desktop-link-icon-editor"
             @click="toggleIcon"
           >
             <span class="grid size-6 place-items-center rounded-full bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
@@ -246,41 +240,48 @@ onBeforeUnmount(() => {
             </span>
           </button>
 
-          <div
-            v-if="iconOpen"
-            ref="iconPopup"
-            role="group"
-            :aria-label="t('desktop.editIcon')"
-            class="studio-modal-panel absolute top-16 left-1/2 z-20 w-[min(260px,calc(100vw-5rem))] -translate-x-1/2 rounded-xl border p-2 shadow-xl"
-          >
-            <div class="grid grid-cols-3 gap-1">
-              <button
-                v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
-                :key="option.mode"
-                type="button"
-                class="rounded-md px-1 py-2 text-xs text-white/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white/65"
-                :class="{ 'bg-white/15 text-white!': iconMode === option.mode }"
-                :aria-pressed="iconMode === option.mode"
-                @click="chooseIcon(option.mode)"
-              >{{ t(option.key) }}</button>
-            </div>
-            <input
-              v-if="iconMode !== 'auto'"
-              ref="iconInput"
-              v-model="iconDraft"
-              type="text"
-              class="studio-input mt-2"
-              :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
-              :placeholder="iconMode === 'emoji' ? '🎯' : 'https://…'"
-              :aria-invalid="iconInvalid"
-              :inputmode="iconMode === 'url' ? 'url' : 'text'"
-              :maxlength="iconMode === 'emoji' ? 32 : undefined"
-              autocomplete="off"
-              spellcheck="false"
-            />
-          </div>
         </div>
       </div>
+
+      <Transition name="link-icon-editor">
+        <div v-if="iconOpen" class="link-icon-editor">
+          <div class="min-h-0 overflow-hidden">
+            <div
+              id="desktop-link-icon-editor"
+              ref="iconPanel"
+              role="group"
+              :aria-label="t('desktop.editIcon')"
+              class="mb-4 rounded-xl border border-white/10 bg-white/[0.04] p-2"
+            >
+              <div class="grid grid-cols-3 gap-1">
+                <button
+                  v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
+                  :key="option.mode"
+                  type="button"
+                  class="rounded-md px-1 py-2 text-xs text-white/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white/65"
+                  :class="{ 'bg-white/15 text-white!': iconMode === option.mode }"
+                  :aria-pressed="iconMode === option.mode"
+                  @click="chooseIcon(option.mode)"
+                >{{ t(option.key) }}</button>
+              </div>
+              <input
+                v-if="iconMode !== 'auto'"
+                ref="iconInput"
+                v-model="iconDraft"
+                type="text"
+                class="studio-input mt-2"
+                :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
+                :placeholder="iconMode === 'emoji' ? '🎯' : 'https://…'"
+                :aria-invalid="iconInvalid"
+                :inputmode="iconMode === 'url' ? 'url' : 'text'"
+                :maxlength="iconMode === 'emoji' ? 32 : undefined"
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </div>
+          </div>
+        </div>
+      </Transition>
 
       <div class="space-y-3">
         <div>
@@ -314,3 +315,25 @@ onBeforeUnmount(() => {
     </div>
   </StudioModal>
 </template>
+
+<style scoped>
+.link-icon-editor {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.link-icon-editor-enter-active,
+.link-icon-editor-leave-active {
+  transition: grid-template-rows 180ms var(--ease-out), opacity 180ms var(--ease-out);
+}
+
+.link-icon-editor-enter-from,
+.link-icon-editor-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-icon-editor-enter-active, .link-icon-editor-leave-active { transition: none; }
+}
+</style>

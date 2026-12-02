@@ -6,18 +6,6 @@ import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 import DesktopIcon from './DesktopIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
 
-/**
- * 文件夹展开视图。
- *
- * 视觉参数取自 `tokens.md` §4 / `Desktop.tsx:2381-2398`：40% 黑色遮罩 + 8px 模糊，
- * `max-h-[75vh]` 面板、`rounded-[2.5rem]`、12% 白色填充与 90px 自动列网格。
- *
- * 两个关键行为：
- *   • 遮罩带 `data-folder-dropout`，把子项拖出面板时是拖拽引擎识别的真实放置目标
- *     （对应原实现的 `FOLDER_DROP_OUT_ID`）。
- *   • 标题可就地编辑，文件夹视图内改名路径最短，原实现也是如此。
- */
-
 const props = defineProps<{
   folder: DesktopItem
   draggingId?: string | null
@@ -25,12 +13,15 @@ const props = defineProps<{
   keyboardDragging?: boolean
   renamingId?: string | null
   faviconBaseUrl?: string
+  origin?: DOMRect | null
+  trigger?: HTMLElement | null
+  canClose: () => boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
 const emit = defineEmits<{
   (event: 'close'): void
-  (event: 'activate', item: DesktopItem): void
+  (event: 'activate', item: DesktopItem, trigger: HTMLElement): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
   (event: 'pointerdown', payload: { event: PointerEvent; item: DesktopItem }): void
   (event: 'rename', id: string, title: string | null): void
@@ -39,78 +30,113 @@ const emit = defineEmits<{
 }>()
 
 const surface = ref<HTMLElement | null>(null)
-const panel = ref<HTMLElement | null>(null)
+const backdrop = ref<HTMLElement | null>(null)
 const wrapper = ref<HTMLElement | null>(null)
 const dragHandle = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(dragHandle)
 const geometry = usePopupGeometry(wrapper)
+const moved = ref(false)
+const closing = ref(false)
+const renaming = ref(false)
+const titleButton = ref<HTMLButtonElement | null>(null)
+const children = computed(() => props.folder.children ?? [])
+const titleClasses = 'truncate px-1 text-left text-2xl leading-tight font-semibold tracking-wide text-white sm:text-[28px]'
+let panelMotion: Animation | undefined
+let backdropMotion: Animation | undefined
+let restoreTrigger = false
+
+const ICON_WIDTH = 80
+const GAP = 20
+const PADDING = 24
+const columns = computed(() => {
+  const available = geometry.viewport.value.width - 32 - PADDING * 2 - 2
+  const fit = Math.max(1, Math.floor((available + GAP) / (ICON_WIDTH + GAP)))
+  return Math.min(6, fit, children.value.length + 1)
+})
+const folderStyle = computed(() => ({
+  width: `${Math.max(184, columns.value * ICON_WIDTH + (columns.value - 1) * GAP + PADDING * 2 + 2)}px`,
+  '--folder-columns': columns.value,
+  '--folder-gap': `${GAP}px`,
+  '--folder-padding': `${PADDING}px`,
+}))
 const { onPointerDown } = usePopupDrag({
   handle: dragHandle,
-  getRect: () => ({ ...geometry.rect.value }),
-  setRect: (rect) => { geometry.rect.value = rect },
+  getRect: () => {
+    const element = wrapper.value
+    return element ? {
+      x: element.offsetLeft, y: element.offsetTop,
+      width: element.offsetWidth, height: element.offsetHeight,
+    } : geometry.rect.value
+  },
+  setRect: (rect) => {
+    geometry.rect.value = rect
+    moved.value = true
+  },
   viewport: geometry.viewport,
 })
-let trigger: HTMLElement | null = null
-let triggerRect: DOMRect | null = null
-let closing = false
 
-function prefersReducedMotion(): boolean {
+function reducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** 把面板定位到它所来自的文件夹图标上。 */
-function collapsedTransform(): string {
-  const target = panel.value?.getBoundingClientRect()
-  if (!target) return 'scale(0.95)'
-  if (!triggerRect) return 'scale(0.95)'
-  const dx = triggerRect.left + triggerRect.width / 2 - (target.left + target.width / 2)
-  const dy = triggerRect.top + triggerRect.height / 2 - (target.top + target.height / 2)
-  const scale = Math.min(0.6, Math.max(0.12, triggerRect.width / target.width))
-  return `translate(${dx}px, ${dy}px) scale(${scale})`
+function collapsedTransform(box: DOMRect, target?: DOMRect | null): string {
+  if (!target || !box.width) return 'scale(0.94)'
+  const x = target.left + target.width / 2 - (box.left + box.width / 2)
+  const y = target.top + target.height / 2 - (box.top + box.height / 2)
+  const scale = Math.min(0.55, Math.max(0.1, target.width / box.width))
+  return `translate(${x}px, ${y}px) scale(${scale})`
 }
 
 onMounted(() => {
-  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  triggerRect = trigger?.getBoundingClientRect() ?? null
+  document.addEventListener('keydown', onKeydown)
   surface.value?.focus({ preventScroll: true })
-  const element = panel.value
-  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') return
-  element.animate(
-    [{ transform: collapsedTransform(), opacity: 0.65 }, { transform: 'none', opacity: 1 }],
-    { duration: 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+  const element = wrapper.value
+  if (!element || reducedMotion() || typeof element.animate !== 'function') return
+  panelMotion = element.animate(
+    [{ transform: collapsedTransform(element.getBoundingClientRect(), props.origin), opacity: 0.4 }, { transform: 'none', opacity: 1 }],
+    { duration: 240, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
   )
+  backdropMotion = backdrop.value?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 })
 })
 
-/** 卸载前反向播放展开动画。 */
-function requestClose(): void {
-  if (closing) return
-  const element = panel.value
-  if (!element || prefersReducedMotion() || typeof element.animate !== 'function') {
+function requestClose(): boolean {
+  if (closing.value || !props.canClose()) return false
+  restoreTrigger = document.activeElement === document.body || Boolean(surface.value?.contains(document.activeElement))
+  const element = wrapper.value
+  if (!element || reducedMotion() || typeof element.animate !== 'function') {
     emit('close')
-    return
+    return true
   }
-  closing = true
-  const animation = element.animate(
-    [{ transform: 'none', opacity: 1 }, { transform: collapsedTransform(), opacity: 0.6 }],
-    { duration: 160, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' },
+
+  closing.value = true
+  const { transform, opacity } = getComputedStyle(element)
+  const backdropOpacity = backdrop.value ? getComputedStyle(backdrop.value).opacity : '1'
+  panelMotion?.cancel()
+  backdropMotion?.cancel()
+  const triggerTile = props.trigger?.isConnected ? props.trigger.querySelector('[data-icon-tile]') ?? props.trigger : null
+  const target = triggerTile?.getBoundingClientRect() ?? props.origin
+  panelMotion = element.animate(
+    [{ transform, opacity }, { transform: collapsedTransform(element.getBoundingClientRect(), target), opacity: 0 }],
+    { duration: 200, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' },
   )
-  void animation.finished.then(() => emit('close'), () => emit('close'))
+  backdropMotion = backdrop.value?.animate([{ opacity: backdropOpacity }, { opacity: 0 }], { duration: 200, fill: 'forwards' })
+  void panelMotion.finished.then(() => emit('close'), () => {})
+  return true
 }
+
 onBeforeUnmount(() => {
-  if (surface.value?.contains(document.activeElement) && trigger?.isConnected) {
-    trigger.focus({ preventScroll: true })
+  document.removeEventListener('keydown', onKeydown)
+  panelMotion?.cancel()
+  backdropMotion?.cancel()
+  if ((restoreTrigger || surface.value?.contains(document.activeElement)) && props.trigger?.isConnected) {
+    props.trigger.focus({ preventScroll: true })
   }
 })
 
 function onKeydown(event: KeyboardEvent): void {
   if (props.keyboardDragging || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
-  event.preventDefault()
-  requestClose()
+  if (requestClose()) event.preventDefault()
 }
-
-const renaming = ref(false)
-const titleButton = ref<HTMLButtonElement | null>(null)
-const children = computed(() => props.folder.children ?? [])
 
 function finishRename(title: string | null, restoreFocus: boolean): void {
   renaming.value = false
@@ -118,30 +144,34 @@ function finishRename(title: string | null, restoreFocus: boolean): void {
   if (restoreFocus) void nextTick(() => titleButton.value?.focus({ preventScroll: true }))
 }
 
+function retainLeavingPosition(element: Element): void {
+  if (!(element instanceof HTMLElement)) return
+  element.style.left = `${element.offsetLeft}px`
+  element.style.top = `${element.offsetTop}px`
+}
 </script>
 
 <template>
   <div
-    class="fixed inset-0 z-50 flex animate-fadeIn items-center justify-center bg-black/40 p-4 backdrop-blur-lg sm:p-12"
     ref="surface"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4"
     tabindex="-1"
     data-folder-dropout
-    @keydown="onKeydown"
     role="dialog"
     aria-modal="true"
     :aria-label="folder.title"
-    @click.self="requestClose()"
+    @click.self="requestClose"
   >
+    <div ref="backdrop" class="folder-backdrop pointer-events-none absolute inset-0" aria-hidden="true" />
     <div
       ref="wrapper"
-      class="flex w-auto max-w-[90vw] flex-col items-start"
-      :style="geometry.style.value"
-      @click.self="emit('close')"
+      class="relative flex max-w-full flex-col"
+      :style="[folderStyle, moved ? geometry.style.value : {}]"
+      :inert="closing"
     >
-      <!-- 文件夹标题位于圆角面板上方，与参考实现一致；整块标题区兼作拖拽手柄。 -->
       <div
         ref="dragHandle"
-        class="relative isolate shrink-0 self-stretch overflow-hidden pb-5 pl-6 sm:pl-10"
+        class="relative isolate flex items-center overflow-hidden px-3 pb-3"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
@@ -153,75 +183,137 @@ function finishRename(title: string | null, restoreFocus: boolean): void {
           v-if="renaming"
           :title="folder.title"
           :label="t('desktop.rename')"
-          class="max-w-[min(400px,70vw)] px-1 text-2xl font-bold tracking-wide sm:text-3xl"
+          :class="titleClasses"
+          class="max-w-full"
+          fit-content
           @finish="finishRename"
         />
-        <button
-          v-else
-          ref="titleButton"
-          type="button"
-          class="group flex items-center gap-2 transition-opacity hover:opacity-80"
-          :title="t('desktop.folderRenameHint')"
-          @click="renaming = true"
-          @keydown.f2.prevent="renaming = true"
-        >
-          <h2 class="text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl">{{ folder.title }}</h2>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-white/30 transition-colors group-hover:text-white/60">
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-          </svg>
-        </button>
+        <h2 v-else class="min-w-0">
+          <button
+            ref="titleButton"
+            type="button"
+            class="group flex max-w-full items-center gap-1 rounded-sm focus-visible:outline-1 focus-visible:outline-white/60"
+            :title="t('desktop.folderRenameHint')"
+            @click="renaming = true"
+            @keydown.f2.prevent="renaming = true"
+          >
+            <span :class="titleClasses">{{ folder.title }}</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-white/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+            </svg>
+          </button>
+        </h2>
       </div>
 
-      <div
-        ref="panel"
-        class="desktop-glass-light relative flex max-h-[75vh] w-full flex-col overflow-hidden rounded-[2.5rem] border border-white/20 bg-white/[0.12] shadow-2xl backdrop-blur-3xl animate-scaleIn"
-        data-folder-panel
-        @click.stop
-      >
-        <div class="no-scrollbar w-full flex-1 overflow-y-auto px-1 py-6 sm:px-6 sm:py-10 md:px-10 lg:px-14">
+      <div class="folder-panel desktop-scrollbar flex w-full flex-col overflow-x-hidden overflow-y-auto" data-folder-panel>
+        <TransitionGroup
+          tag="div"
+          name="folder-item"
+          :move-class="draggingId ? 'folder-item-static' : 'folder-item-move'"
+          class="folder-grid relative grid justify-center"
+          :data-drag-active="Boolean(draggingId) || undefined"
+          data-drag-grid
+          @before-leave="retainLeavingPosition"
+        >
           <div
-            class="mx-auto grid content-start select-none justify-items-center gap-[24px] md:gap-[60px]"
-            style="max-width: 900px; grid-template-columns: repeat(auto-fit, 90px)"
-            data-drag-grid
+            v-for="child in children"
+            :key="child.id"
+            class="w-20"
+            @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
           >
-            <div
-              v-for="child in children"
-              :key="child.id"
-              class="border-0 bg-transparent p-0 focus:outline-none"
-              @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
-            >
-              <DesktopIcon
-                :item="child"
-                :renaming="renamingId === child.id"
-                :is-dragging="draggingId === child.id"
-                :is-drop-target="targetId === child.id"
-                :favicon-base-url="faviconBaseUrl"
-                @activate="emit('activate', $event)"
-                @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
-                @context="emit('context', $event)"
-              />
-            </div>
-
-            <!-- 文件夹内直接新增链接，写入当前文件夹。 -->
-            <button
-              type="button"
-              class="group flex w-[80px] flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-              :title="t('desktop.addLink')"
-              data-folder-add
-              @click="emit('add')"
-            >
-              <span class="flex h-[56px] w-[56px] items-center justify-center rounded-[18px] border-2 border-dashed border-white/15 bg-white/[0.06] transition-all duration-300 group-hover:scale-110 group-hover:border-white/30 group-hover:bg-white/10">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="text-white/30 transition-colors group-hover:text-white/70"><path d="M12 5v14M5 12h14" /></svg>
-              </span>
-              <span class="mt-1 text-[11px] font-medium tracking-wide text-white/30 group-hover:text-white/70">{{ t('desktop.addLink') }}</span>
-            </button>
-
-            <div v-if="children.length === 0" class="col-span-full w-full py-12 text-center text-white/50">
-              {{ t('desktop.folderEmpty') }}
-            </div>
+            <DesktopIcon
+              :item="child"
+              :renaming="renamingId === child.id"
+              :is-dragging="draggingId === child.id"
+              :is-drop-target="targetId === child.id"
+              :favicon-base-url="faviconBaseUrl"
+              @activate="(item, trigger) => emit('activate', item, trigger)"
+              @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
+              @context="emit('context', $event)"
+            />
           </div>
-        </div>
+
+          <button
+            key="folder-add"
+            type="button"
+            class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:outline-2 focus-visible:outline-white/70"
+            :aria-label="t('desktop.addLink')"
+            :title="t('desktop.addLink')"
+            data-folder-add
+            @click="emit('add')"
+          >
+            <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/55 md:size-[60px]">
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/65">{{ t('desktop.add') }}</span>
+          </button>
+        </TransitionGroup>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.folder-backdrop {
+  background: rgb(0 0 0 / 24%);
+  backdrop-filter: blur(6px);
+}
+
+.folder-panel {
+  min-height: min(160px, 65dvh);
+  max-height: 65dvh;
+  justify-content: safe center;
+  padding: var(--folder-padding) min(var(--folder-padding), 6vw);
+  border: 1px solid var(--glass-border);
+  border-radius: 28px;
+  background: rgb(24 28 38 / 44%);
+  backdrop-filter: blur(32px) saturate(140%);
+  box-shadow: 0 16px 48px rgb(0 0 0 / 18%), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
+
+.folder-grid {
+  grid-template-columns: repeat(var(--folder-columns), minmax(0, 80px));
+  gap: var(--folder-gap);
+}
+
+.folder-add-tile {
+  border: 1px solid var(--glass-border);
+  background: rgb(255 255 255 / 8%);
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+
+.group:hover .folder-add-tile {
+  background: rgb(255 255 255 / 14%);
+  color: white;
+}
+
+.folder-item-move,
+.folder-item-enter-active,
+.folder-item-leave-active {
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.folder-item-enter-from,
+.folder-item-leave-to {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.folder-item-leave-active {
+  position: absolute;
+  pointer-events: none;
+}
+
+[data-drag-active] .folder-item-enter-active,
+[data-drag-active] .folder-item-leave-active {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder-add-tile, .folder-item-move, .folder-item-enter-active, .folder-item-leave-active {
+    transition: none;
+  }
+}
+</style>

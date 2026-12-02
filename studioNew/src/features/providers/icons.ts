@@ -73,11 +73,13 @@ export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon
   return { kind: 'letter', text: initialOf(fallbackText), color };
 }
 
+export const FOLDER_PREVIEW_LIMIT = 9;
+
 export function folderPreviewNodes<T extends IconSource & { children?: T[] }>(children: T[]): T[] {
   const out: T[] = [];
   const visit = (nodes: T[]): void => {
     for (const node of nodes) {
-      if (out.length >= 9) return;
+      if (out.length >= FOLDER_PREVIEW_LIMIT) return;
       if (node.type === 'folder' && node.children) visit(node.children);
       else if (node.type === 'app' || node.icon || node.url) out.push(node);
     }

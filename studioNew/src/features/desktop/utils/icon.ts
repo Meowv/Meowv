@@ -7,4 +7,4 @@
  *
  * 本模块保留原有导入路径，桌面组件无需修改。
  */
-export { fallbackColor, folderPreviewNodes } from '@/features/providers/icons'
+export { fallbackColor, FOLDER_PREVIEW_LIMIT, folderPreviewNodes } from '@/features/providers/icons'
