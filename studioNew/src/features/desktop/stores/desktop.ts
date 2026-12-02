@@ -15,7 +15,6 @@ import {
   findItem,
   insertAt,
   locateItem,
-  omitRetiredWidgets,
   reorderInsideFolderList,
   reorderLayout,
   updateItemInList,
@@ -130,11 +129,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     const saved = persisted?.layout
     // `absorbDockIntoPages` 会把旧版 Dock 折入第一页；Dock 已不再渲染。
     layout.value = saved && Array.isArray(saved.pages) && Array.isArray(saved.dock)
-      ? absorbDockIntoPages(omitRetiredWidgets({
+      ? absorbDockIntoPages({
           // 旧版合并可能留下空洞，序列化后成为 null。保留后续页面的页码。
           pages: saved.pages.length > 0 ? Array.from(saved.pages, (page) => Array.isArray(page) ? page : []) : [[]],
           dock: saved.dock,
-        }))
+        })
       : fallback
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0

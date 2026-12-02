@@ -4,8 +4,6 @@ import {
   WIDGET_TYPES,
   clampStickyNoteContent,
   countCodePoints,
-  isRetiredAppId,
-  isRetiredWidgetType,
   type DesktopItem,
   type DesktopItemType,
   type DesktopLayout,
@@ -39,7 +37,6 @@ interface ImportIssue {
 
 interface ImportStats {
   removedAiItems: number
-  removedRetiredItems: number
   sourceItems: number
   keptItems: number
   repairedUrls: number
@@ -318,23 +315,11 @@ function normalizeItem(
   const configWidgetType = isRecord(raw.widgetConfig) ? asString(raw.widgetConfig.widgetType) : undefined
   const widgetTypeCandidate = declaredWidgetType ?? configWidgetType
 
-  if (type === 'app' && isRetiredAppId(raw.id)) {
-    ctx.stats.removedRetiredItems++
-    issue(ctx, 'warning', 'retired_app', path, 'Removed a retired browser app.')
-    return null
-  }
-
   if (type === 'widget' && widgetTypeCandidate && REMOVED_WIDGET_TYPES.has(widgetTypeCandidate)) {
     ctx.stats.removedAiItems++
     issue(ctx, 'warning', 'removed_ai_widget', path, `Removed AI widget '${widgetTypeCandidate}'.`)
     return null
   }
-  if (type === 'widget' && isRetiredWidgetType(widgetTypeCandidate)) {
-    ctx.stats.removedRetiredItems++
-    issue(ctx, 'warning', 'retired_widget', path, `Removed retired widget '${widgetTypeCandidate}'.`)
-    return null
-  }
-
   const id = resolveId(ctx, raw.id, path)
   const title = asString(raw.title)?.trim() ?? ''
   if (title === '') {
@@ -444,7 +429,6 @@ function normalizeItem(
 function emptyStats(): ImportStats {
   return {
     removedAiItems: 0,
-    removedRetiredItems: 0,
     sourceItems: 0,
     keptItems: 0,
     repairedUrls: 0,
@@ -551,7 +535,7 @@ export function describeImport(
   const { stats } = result
   const parts = [t('import.summary.total', { count: stats.keptItems, pages: stats.pages })]
   const counts = [
-    'dockItems', 'removedAiItems', 'removedRetiredItems', 'repairedUrls', 'clampedNotes', 'regeneratedIds',
+    'dockItems', 'removedAiItems', 'repairedUrls', 'clampedNotes', 'regeneratedIds',
   ] as const
   for (const key of counts) {
     if (stats[key] > 0) parts.push(t(`import.summary.${key}`, { count: stats[key] }))
