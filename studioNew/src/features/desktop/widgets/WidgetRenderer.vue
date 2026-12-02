@@ -9,6 +9,7 @@ import CalculatorWidget from '../widgets/CalculatorWidget.vue'
 import StickyNoteWidget from '../widgets/StickyNoteWidget.vue'
 import WeatherWidget from '../widgets/WeatherWidget.vue'
 import TrendingWidget from '../widgets/TrendingWidget.vue'
+import { previewTrending, previewWeather } from './widgetPreviewData'
 
 /**
  * 组件渲染器。
@@ -23,6 +24,7 @@ import TrendingWidget from '../widgets/TrendingWidget.vue'
 const props = defineProps<{
   item: DesktopItem
   language: string
+  preview?: boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
@@ -33,7 +35,19 @@ const emit = defineEmits<{
 
 const definition = computed(() => (props.item.widgetType ? getWidgetDefinition(props.item.widgetType) : undefined))
 const size = computed(() => props.item.widgetSize ?? 'medium')
-const config = computed(() => props.item.widgetConfig)
+const config = computed(() => {
+  if (props.preview && props.item.widgetType === 'stickyNote') {
+    return { widgetType: 'stickyNote', content: props.t('widget.gallery.sampleNote'), color: 'yellow' }
+  }
+  if (props.preview && props.item.widgetType === 'countdown') {
+    return { widgetType: 'countdown', eventName: props.t('widget.gallery.sampleEvent') }
+  }
+  return props.item.widgetConfig
+})
+const weather = computed(() => props.preview ? previewWeather(props.t) : undefined)
+const trending = computed(() => props.preview && isTrending.value
+  ? previewTrending(props.item.widgetType, props.t)
+  : undefined)
 
 const TRENDING_LABEL_KEY: Record<string, string> = {
   githubTrending: 'widget.githubTrending',
@@ -59,17 +73,17 @@ function asType(value: WidgetType | undefined): WidgetType {
 </script>
 
 <template>
-  <div class="h-full w-full" :data-widget-body="item.widgetType">
+  <div class="h-full w-full" :inert="preview" :data-widget-body="item.widgetType">
     <template v-if="item.widgetType === 'clock'">
-      <ClockWidget :size="size" :config="config as never" :language="language" />
+      <ClockWidget :preview="preview" :size="size" :config="config as never" :language="language" />
     </template>
 
     <template v-else-if="item.widgetType === 'calendar'">
-      <CalendarWidget :size="size" :language="language" :t="t" @open-detail="emit('open-detail', item)" />
+      <CalendarWidget :preview="preview" :size="size" :language="language" :t="t" @open-detail="emit('open-detail', item)" />
     </template>
 
     <template v-else-if="item.widgetType === 'countdown'">
-      <CountdownWidget :size="size" :config="config as never" :language="language" :t="t" />
+      <CountdownWidget :preview="preview" :size="size" :config="config as never" :language="language" :t="t" />
     </template>
 
     <template v-else-if="item.widgetType === 'calculator'">
@@ -83,11 +97,12 @@ function asType(value: WidgetType | undefined): WidgetType {
     </template>
 
     <template v-else-if="item.widgetType === 'weather'">
-      <WeatherWidget :size="size" :config="config as never" :language="language" :t="t" />
+      <WeatherWidget :preview-data="weather" :size="size" :config="config as never" :language="language" :t="t" />
     </template>
 
     <template v-else-if="isTrending && item.widgetType">
       <TrendingWidget
+        :preview-data="trending"
         :kind="item.widgetType as never"
         :size="size"
         :language="language"

@@ -10,7 +10,7 @@ const props = withDefaults(
   defineProps<{
     title: string
     closeLabel: string
-    maxWidth?: number
+    maxWidth?: number | string
     maxHeight?: string
     zIndex?: number
     fullscreenOnMobile?: boolean
@@ -37,7 +37,7 @@ let returnFocus: HTMLElement | null = null
 
 const rootStyle = computed<CSSProperties>(() => ({
   zIndex: props.zIndex,
-  '--studio-modal-width': `${props.maxWidth}px`,
+  '--studio-modal-width': typeof props.maxWidth === 'number' ? `${props.maxWidth}px` : props.maxWidth,
   '--studio-modal-height': props.maxHeight,
 }))
 

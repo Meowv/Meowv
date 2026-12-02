@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { previewDate } from './widgetPreviewData'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { CountdownWidgetConfig } from '@/types/desktop'
 
@@ -13,17 +14,19 @@ const props = defineProps<{
   size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
   config?: CountdownWidgetConfig
   language: string
+  preview?: boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
 
-const fallbackTarget = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+const now = ref(props.preview ? previewDate() : Date.now())
+const fallbackTarget = new Date(now.value + 30 * 24 * 60 * 60 * 1000).toISOString()
 const target = computed(() => props.config?.targetDate || fallbackTarget)
 const eventName = computed(() => props.config?.eventName || props.t('widget.countdown.unnamed'))
 
-const now = ref(Date.now())
 let timer: ReturnType<typeof setInterval> | null = null
 
 onMounted(() => {
+  if (props.preview) return
   timer = setInterval(() => {
     now.value = Date.now()
   }, 1000)

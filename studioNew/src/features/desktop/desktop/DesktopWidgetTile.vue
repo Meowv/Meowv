@@ -18,6 +18,7 @@ import { useSettingsStore } from '../stores/settings'
 const props = withDefaults(
   defineProps<{
     item: DesktopItem
+    preview?: boolean
     isDragging?: boolean
     isDropTarget?: boolean
   }>(),
@@ -65,17 +66,17 @@ function onContextMenu(event: MouseEvent): void {
   <div
     class="relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
     :class="[
-      span,
+      preview ? '' : span,
       isDropTarget ? 'ring-1 ring-white/35' : '',
-      isDragging ? 'opacity-30' : isDropTarget ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
+      isDragging ? 'opacity-30' : isDropTarget || preview ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
     :style="{ backgroundColor: `rgba(0, 0, 0, ${backgroundAlpha})` }"
-    :data-item-id="item.id"
-    :data-widget="item.widgetType"
+    :data-item-id="preview ? undefined : item.id"
+    :data-widget="preview ? undefined : item.widgetType"
     :data-dragging="isDragging ? 'true' : undefined"
     :aria-grabbed="isDragging"
     :aria-label="label"
-    :title="`${label} · ${dimensions.cols}×${dimensions.rows}`"
+    :title="preview ? undefined : `${label} · ${dimensions.cols}×${dimensions.rows}`"
     @contextmenu="onContextMenu"
     @dragstart.prevent
   >

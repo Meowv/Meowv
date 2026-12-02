@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import type { DesktopItem, DesktopLayout, WidgetSize, WidgetType } from '@/types/desktop'
+import { WIDGET_SIZE_MAP, type DesktopItem, type DesktopLayout, type WidgetSize, type WidgetType } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
-import { createDefaultConfig, getWidgetDefinition } from './registry/widgetRegistry'
+import { createDefaultConfig, getWidgetDefinition, supportsSize } from './registry/widgetRegistry'
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
 import { canEditItem } from './utils/widgetConfigurable'
 import { desktopItemTitle } from './utils/itemTitle'
 import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
-import { getDesktopGridMetrics, getGridColumns, withVirtualTrailingPage } from './engine/gridMetrics'
-import { locateItem, reorderLayout } from './engine/layoutEngine'
+import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize } from './engine/gridMetrics'
+import { ensurePageCount, insertAt, locateItem, reorderLayout } from './engine/layoutEngine'
 import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktopDrag'
 import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
 import type { DragSubject } from './engine/dragEngine'
@@ -123,13 +123,75 @@ type DialogState =
 const dialog = ref<DialogState>(null)
 const duplicateItem = ref<DesktopItem | null>(null)
 
-function onWidgetAdded(payload: { type: WidgetType; size: WidgetSize }): void {
-  const state = dialog.value
-  if (state?.mode !== 'add-widget') return
-  store.saveSnapshot()
-  store.addWidget(payload.type, payload.size, createDefaultConfig(payload.type) as never, state.pageIndex)
-  dialog.value = null
+type WidgetSelection = { type: WidgetType; size: WidgetSize }
+
+const GALLERY_WIDGET_ID = 'gallery-placement'
+const galleryWidget = shallowRef<DesktopItem | null>(null)
+const galleryFeedback = shallowRef<WidgetSelection | null>(null)
+
+function addGalleryWidget(selection: WidgetSelection, pageIndex: number, beforeId?: string): void {
+  const { type, size } = selection
+  if (dialog.value?.mode !== 'add-widget' || !supportsSize(type, size)) return
+  const previous = store.layout
+  if (!store.canAddWidgetToPage(pageIndex)) {
+    showToast(t('widget.gallery.full'), { kind: 'warning' })
+    return
+  }
+  if (!store.addWidget(type, size, createDefaultConfig(type), pageIndex, beforeId)) {
+    showToast(t('desktop.saveFailed'), { kind: 'error' })
+    return
+  }
+  store.saveSnapshot(previous)
+  galleryFeedback.value = selection
+  if (pageIndex !== store.currentPage) goToPage(pageIndex)
 }
+
+function onWidgetAdded(selection: WidgetSelection, event: MouseEvent): void {
+  if (event.detail !== 0 && drag.consumeClickSuppression()) return
+  if (dialog.value?.mode === 'add-widget') addGalleryWidget(selection, dialog.value.pageIndex)
+}
+
+function onWidgetGrab(selection: WidgetSelection, event: PointerEvent): void {
+  if (event.button !== 0 || !event.isPrimary || galleryWidget.value || drag.isDragging.value) return
+  const item: DesktopItem = {
+    id: GALLERY_WIDGET_ID,
+    type: 'widget',
+    title: '',
+    widgetType: selection.type,
+    widgetSize: selection.size,
+  }
+  if (drag.onPointerDown(event, item, 'page', getWidgetPixelSize(selection.size, metrics.value))) {
+    galleryWidget.value = item
+  }
+}
+
+function galleryDestination(targetId: string): { pageIndex: number; beforeId?: string } | null {
+  if (targetId.startsWith(PAGE_DROP_PREFIX)) {
+    return { pageIndex: Number(targetId.slice(PAGE_DROP_PREFIX.length)) }
+  }
+  const location = locateItem(store.layout, targetId)
+  return location && !location.parentFolderId ? { pageIndex: location.pageIndex, beforeId: targetId } : null
+}
+
+function previewGalleryDrop(targetId: string | null): void {
+  const item = galleryWidget.value
+  const destination = targetId ? galleryDestination(targetId) : null
+  if (!item || !destination || !store.canAddWidgetToPage(destination.pageIndex)) {
+    showPreview(null)
+    return
+  }
+  const { pageIndex, beforeId } = destination
+  const pages = ensurePageCount(store.layout.pages, pageIndex)
+  const page = pages[pageIndex]!
+  const index = beforeId === undefined ? page.length : page.findIndex(({ id }) => id === beforeId)
+  if (index < 0) {
+    showPreview(null)
+    return
+  }
+  pages[pageIndex] = insertAt(page, index, item)
+  showPreview({ pages })
+}
+
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => {
   dissolve.clear()
@@ -154,7 +216,9 @@ useIdleTimer(
 // ---------------------------------------------------------------------------
 
 const previewLayout = shallowRef<DesktopLayout | null>(null)
-const displayedPages = computed(() => withVirtualTrailingPage((previewLayout.value ?? store.layout).pages))
+const displayedPages = computed(() =>
+  store.visiblePages.map((page, index) => previewLayout.value?.pages[index] ?? page),
+)
 const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
 watch(itemsById, dissolve.removeRestored)
 watch([() => store.currentPage, locked], dissolve.clear)
@@ -180,6 +244,10 @@ const drag = useDesktopDrag({
   onPreview: (subject, targetId) => {
     if (previewTarget === targetId) return
     previewTarget = targetId
+    if (subject.id === GALLERY_WIDGET_ID) {
+      previewGalleryDrop(targetId)
+      return
+    }
     const source = locateItem(store.layout, subject.id)
     const target = targetId ? locateItem(store.layout, targetId) : null
     if (!target || !source
@@ -191,12 +259,25 @@ const drag = useDesktopDrag({
     showPreview(layout === store.layout ? null : layout)
   },
   onFinish: () => {
+    galleryWidget.value = null
     previewTarget = null
     showPreview(null)
   },
   pageIndex: () => store.currentPage,
   totalPages: () => store.totalPages,
   onCommit: (subject, target) => {
+    if (subject.id === GALLERY_WIDGET_ID) {
+      const item = galleryWidget.value
+      const destination = target.kind === 'to-page'
+        ? { pageIndex: target.pageIndex }
+        : target.kind === 'reorder' ? galleryDestination(target.targetId) : null
+      if (item?.widgetType && item.widgetSize && destination) {
+        addGalleryWidget({ type: item.widgetType, size: item.widgetSize }, destination.pageIndex, destination.beforeId)
+      } else if (target.kind === 'reorder') {
+        showToast(t('desktop.saveFailed'), { kind: 'error' })
+      }
+      return
+    }
     const previous = store.layout
     const folder = openedFolder.value
 
@@ -234,6 +315,12 @@ const drag = useDesktopDrag({
     store.saveSnapshot(previous)
     void nextTick(() => drag.playFlip())
   },
+})
+
+const galleryDragging = computed(() => drag.isDragging.value && drag.draggingId.value === GALLERY_WIDGET_ID)
+const galleryDropStyle = computed(() => {
+  const { cols, rows } = WIDGET_SIZE_MAP[galleryWidget.value?.widgetSize ?? 'medium']
+  return { gridColumn: `span ${cols}`, gridRow: `span ${rows}` }
 })
 
 const widgetDragIcon = computed(() => {
@@ -567,6 +654,7 @@ function handleBlankMenu(id: string): void {
 
   if (id === 'add-link' || id === 'add-folder' || id === 'add-widget') {
     duplicateItem.value = null
+    galleryFeedback.value = null
     dialog.value = { mode: id, pageIndex: state.pageIndex }
     return
   }
@@ -886,10 +974,17 @@ watch(openedFolder, (folder) => {
           :inert="pageIndex !== store.currentPage"
         >
           <div class="flex w-full flex-col items-center pt-2">
-            <div v-if="page.length > 0" class="grid w-full" :style="gridStyle" data-drag-grid>
+            <div class="grid w-full" :style="gridStyle" data-drag-grid>
               <template v-for="item in page" :key="item.id">
+                <div
+                  v-if="item.id === GALLERY_WIDGET_ID"
+                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-white/50 bg-white/10"
+                  :style="galleryDropStyle"
+                  data-gallery-drop-slot
+                  aria-hidden="true"
+                />
                 <DesktopWidgetTile
-                  v-if="item.type === 'widget'"
+                  v-else-if="item.type === 'widget'"
                   :item="item"
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
@@ -1010,15 +1105,21 @@ watch(openedFolder, (folder) => {
       @add="openedFolderId && (dialog = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId })"
     />
 
-    <WidgetGallery
-      v-if="dialog?.mode === 'add-widget'"
-      :t="t"
-      :language="settings.language"
-      @add="onWidgetAdded"
-      @cancel="dialog = null"
-    />
+    <Transition name="widget-gallery">
+      <WidgetGallery
+        v-if="dialog?.mode === 'add-widget'"
+        :t="t"
+        :language="settings.language"
+        :metrics="metrics"
+        :dragging="galleryDragging"
+        :last-added="galleryFeedback"
+        @add="onWidgetAdded"
+        @grab="onWidgetGrab"
+        @cancel="dialog = null"
+      />
+    </Transition>
     <DesktopItemDialog
-      v-else-if="dialog"
+      v-if="dialog && dialog.mode !== 'add-widget'"
       :key="dialog.mode"
       :mode="dialog.mode"
       :item="dialog.mode === 'edit' ? dialog.item : null"
@@ -1061,9 +1162,18 @@ watch(openedFolder, (folder) => {
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
+          :preview="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
           class="!h-full !w-full"
+          :class="galleryDragging && !previewLayout ? 'outline-2 -outline-offset-2 outline-red-400/70' : ''"
         >
-          <div class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
+          <WidgetRenderer
+            v-if="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
+            :item="drag.draggingItem.value"
+            :language="settings.language"
+            :t="t"
+            preview
+          />
+          <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
             <span v-if="widgetDragIcon" class="text-xl">{{ widgetDragIcon }}</span>
             <span class="w-full truncate text-xs font-medium text-white">
               {{ desktopItemTitle(drag.draggingItem.value, t) }}
