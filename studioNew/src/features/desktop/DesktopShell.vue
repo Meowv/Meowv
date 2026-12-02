@@ -11,7 +11,7 @@ import { useSettingsStore } from './stores/settings'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/features/providers'
 import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize, nearestFolderInsertion } from './engine/gridMetrics'
-import { ensurePageCount, insertAt, locateItem, reorderLayout } from './engine/layoutEngine'
+import { ensurePageCount, findItem, insertAt, locateItem, reorderInsideFolderList, reorderLayout, walk } from './engine/layoutEngine'
 import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktopDrag'
 import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
 import type { DragSubject } from './engine/dragEngine'
@@ -32,7 +32,7 @@ import { BOOT_RESULT_KEY } from '@/app/keys'
 import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
 import { DEFAULT_WALLPAPER } from './data/defaultLayout'
 import { showToast } from '@/shared/composables/useToast'
-import { requestConfirm } from '@/shared/composables/useConfirm'
+import { confirmRequest, requestConfirm } from '@/shared/composables/useConfirm'
 import { fallbackColor } from './utils/icon'
 
 /**
@@ -111,6 +111,8 @@ interface ContextState {
 
 const context = ref<ContextState | null>(null)
 const openedFolderId = ref<string | null>(null)
+const folderTrigger = shallowRef<HTMLElement | null>(null)
+const folderOrigin = shallowRef<DOMRect | null>(null)
 const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
 
 type DialogState =
@@ -216,6 +218,11 @@ useIdleTimer(
 // ---------------------------------------------------------------------------
 
 const previewLayout = shallowRef<DesktopLayout | null>(null)
+const displayedFolder = computed(() => {
+  const id = openedFolderId.value
+  const layout = previewLayout.value
+  return (id && layout ? findItem(layout, id) : null) ?? openedFolder.value
+})
 const displayedPages = computed(() =>
   store.visiblePages.map((page, index) => previewLayout.value?.pages[index] ?? page),
 )
@@ -250,12 +257,16 @@ const drag = useDesktopDrag({
     }
     const source = locateItem(store.layout, subject.id)
     const target = targetId ? locateItem(store.layout, targetId) : null
-    if (!target || !source
-      || source.pageIndex !== target.pageIndex || source.parentFolderId || target.parentFolderId) {
+    if (!target || !source || !targetId || source.pageIndex !== target.pageIndex ||
+      source.parentFolderId !== target.parentFolderId || subject.id === targetId) {
       showPreview(null)
       return
     }
-    const layout = reorderLayout(store.layout, subject.id, targetId!)
+    const folderId = source.parentFolderId
+    const layout = folderId
+      ? { pages: store.layout.pages.map((page, index) => index === source.pageIndex
+        ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
+      : reorderLayout(store.layout, subject.id, targetId)
     showPreview(layout === store.layout ? null : layout)
   },
   onFinish: () => {
@@ -473,10 +484,12 @@ function activateWidget(item: DesktopItem): void {
   openWidget(item)
 }
 
-function activate(item: DesktopItem): void {
+function activate(item: DesktopItem, trigger?: HTMLElement): void {
   if (drag.consumeClickSuppression()) return
 
   if (item.type === 'folder') {
+    folderTrigger.value = trigger ?? null
+    folderOrigin.value = (trigger?.querySelector('[data-icon-tile]') ?? trigger)?.getBoundingClientRect() ?? null
     openedFolderId.value = item.id
     return
   }
@@ -558,8 +571,10 @@ const ITEM_MENU = computed<MenuEntry[]>(() => {
 const blankMenu = ref<{ x: number; y: number; pageIndex: number } | null>(null)
 
 const BLANK_MENU = computed<MenuEntry[]>(() => {
+  const addLink: MenuEntry = { id: 'add-link', label: t('desktop.addLink'), icon: ['M12 5v14', 'M5 12h14'] }
+  if (openedFolderId.value) return [addLink]
   const entries: MenuEntry[] = [
-    { id: 'add-link', label: t('desktop.addLink'), icon: ['M12 5v14', 'M5 12h14'] },
+    addLink,
     { id: 'new-folder', label: t('desktop.newFolder'), icon: ['M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'] },
     {
       id: 'add-widget',
@@ -605,12 +620,13 @@ function onRootContextMenu(event: MouseEvent): void {
   if (target?.closest('[data-window-frame], input, textarea, [contenteditable="true"]')) return
 
   event.preventDefault()
+  const insideFolder = Boolean(target?.closest('[data-folder-panel]'))
   if (
-    target?.closest('[role="menu"], [data-item-id], [data-folder-dropout], [data-lock-screen]') ||
+    target?.closest('[role="menu"], [data-item-id], [data-lock-screen]') ||
     drag.isDragging.value ||
     dialog.value ||
     windows.visible.length > 0 ||
-    openedFolderId.value ||
+    Boolean(openedFolderId.value) !== insideFolder ||
     locked.value
   ) return
 
@@ -669,21 +685,29 @@ async function handleItemMenu(id: string): Promise<void> {
     return
   }
   if (id === 'delete') {
+    const folderItemIds = new Set(item.type === 'folder' ? Array.from(walk(item.children ?? []), ({ id }) => id) : [])
+    const label = t(item.type === 'folder' ? 'desktop.deleteFolder' : 'desktop.deleteItem')
     // 删除前走应用内确认，避免浏览器原生弹窗破坏桌面体验。
     const confirmed = await requestConfirm({
-      title: t('desktop.deleteItem'),
-      message: t('desktop.deleteConfirm', { title: item.title }),
-      confirmLabel: t('desktop.deleteItem'),
+      title: label,
+      message: folderItemIds.size
+        ? t('desktop.deleteFolderWithItems', { title: item.title, count: folderItemIds.size })
+        : t('desktop.deleteConfirm', { title: item.title }),
+      confirmLabel: label,
       cancelLabel: t('common.cancel'),
       tone: 'danger',
     })
     const current = itemsById.value.get(item.id)
     if (!confirmed || !current || current.type === 'app') return
+    if (current.type === 'folder' && [...walk(current.children ?? [])].some(({ id }) => !folderItemIds.has(id))) {
+      showToast(t('desktop.deleteFolderChanged'), { kind: 'warning' })
+      return
+    }
     const element = rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`)
     const tile = current.type === 'widget' ? element : element?.querySelector<HTMLElement>('[data-icon-tile]')
     store.saveSnapshot()
     store.removeItem(item.id)
-    if (tile && !tile.closest('[inert], [data-drag-preview]')) {
+    if (tile && !tile.closest('[inert], [data-drag-preview], [data-folder-panel]')) {
       const color = current.iconColor || fallbackColor(current.url || current.widgetType || current.title)
       dissolve.play(item.id, tile, color, current.type === 'link' ? 'icon' : 'tile')
     }
@@ -691,11 +715,26 @@ async function handleItemMenu(id: string): Promise<void> {
   }
 }
 
+function openFolderLinkDialog(): void {
+  if (!openedFolderId.value) return
+  duplicateItem.value = null
+  dialog.value = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId.value }
+}
+
+function canCloseFolder(): boolean {
+  return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
+    !windows.visible.length && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
+}
+
 function handleBlankMenu(id: string): void {
   const state = blankMenu.value
   blankMenu.value = null
   if (!state) return
 
+  if (id === 'add-link' && openedFolderId.value) {
+    openFolderLinkDialog()
+    return
+  }
   if (id === 'new-folder') {
     createDesktopFolder(state)
     return
@@ -745,14 +784,21 @@ function createDesktopFolder({ pageIndex, x, y }: NonNullable<typeof blankMenu.v
   startRename(folder)
 }
 
-function closeLinkDialog(focusId?: string): void {
+function closeLinkDialog(added = false): void {
   const state = dialog.value
   dialog.value = null
   duplicateItem.value = null
   const existingId = state?.mode === 'edit-link' ? state.item.id : undefined
   void nextTick(() => {
-    const id = focusId ?? existingId
-    if (id) focusDesktopItem(id)
+    if (added) {
+      const folder = state?.mode === 'add-link' && state.parentFolderId
+        ? rootRef.value?.querySelector<HTMLElement>('[data-folder-dropout]')
+        : null
+      const returnFocus = folder ?? rootRef.value
+      returnFocus?.focus({ preventScroll: true })
+      return
+    }
+    if (existingId) focusDesktopItem(existingId)
     if (!rootRef.value?.contains(document.activeElement)) rootRef.value?.focus({ preventScroll: true })
   })
 }
@@ -799,7 +845,7 @@ function submitLink(value: { title: string; url: string; icon: string }): void {
     return
   }
   store.saveSnapshot(previous)
-  closeLinkDialog(item.id)
+  closeLinkDialog(true)
 }
 
 // ---------------------------------------------------------------------------
@@ -1098,6 +1144,7 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
                     :favicon-base-url="faviconBaseUrl"
                     :is-dragging="drag.draggingId.value === item.id"
                     :is-drop-target="keyboardDropTargetId === item.id"
+                    :is-folder-drop-target="item.type === 'folder' && drag.mergeTargetId.value === item.id"
                     @activate="activate"
                     @rename="(title, restore) => finishRename(item.id, title, restore)"
                     @context="onItemContext($event)"
@@ -1176,21 +1223,25 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
 
     <!-- 文件夹浮层 -->
     <DesktopFolderModal
-      v-if="openedFolder"
+      v-if="displayedFolder"
+      :key="displayedFolder.id"
       :favicon-base-url="faviconBaseUrl"
-      :folder="openedFolder"
+      :folder="displayedFolder"
+      :trigger="folderTrigger"
+      :origin="folderOrigin"
+      :can-close="canCloseFolder"
       :renaming-id="renamingId"
       :dragging-id="drag.draggingId.value"
       :target-id="keyboardDropTargetId"
       :keyboard-dragging="drag.isKeyboardDragging.value"
       :t="t"
-      @close="!drag.consumeClickSuppression() && (openedFolderId = null)"
+      @close="openedFolderId = null"
       @activate="activate"
       @context="onItemContext($event)"
       @pointerdown="onItemPointerDown($event.event, $event.item, 'folder')"
       @rename="saveItemName"
       @rename-child="finishRename"
-      @add="openedFolderId && (dialog = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId })"
+      @add="openFolderLinkDialog"
     />
 
     <Transition name="widget-gallery">

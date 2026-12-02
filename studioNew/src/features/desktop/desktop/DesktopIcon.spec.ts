@@ -64,6 +64,25 @@ it('loads favicon previews when the folder enters the viewport and caps them at 
   )
 })
 
+it('clears the truncated label while renaming so only the input text is visible', async () => {
+  const icon = open([])
+  await icon.setProps({ item: { id: 'folder', type: 'folder', title: '未命名文件夹' } })
+  expect(icon.get('button').text()).toBe('未命名文件夹')
+  await icon.setProps({ renaming: true })
+  expect(icon.get('button').text()).toBe('')
+  expect(icon.get<HTMLInputElement>('input').element.value).toBe('未命名文件夹')
+})
+
+it('distinguishes an empty folder from a single-item preview', async () => {
+  const icon = open([])
+  expect(icon.find('[data-empty-folder-glyph]').exists()).toBe(true)
+  await icon.setProps({ item: { id: 'folder', type: 'folder', title: '视频', children: [link('one', '📺')] } })
+  enterViewport()
+  await flushPromises()
+  expect(icon.find('[data-empty-folder-glyph]').exists()).toBe(false)
+  expect(icon.get('.folder-icon-grid--single').text()).toBe('📺')
+})
+
 it('keeps explicit icons and uses a link symbol when an image does not load', async () => {
   vi.mocked(resolveFaviconUrl).mockRejectedValue(new Error('offline'))
   const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing')])
