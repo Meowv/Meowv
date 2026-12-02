@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import type { DesktopItem, DesktopLayout } from '@/types/desktop'
+import type { DesktopItem, DesktopLayout, WidgetSize, WidgetType } from '@/types/desktop'
 import { useDesktopStore } from './stores/desktop'
 import { createDefaultConfig, getWidgetDefinition } from './registry/widgetRegistry'
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
@@ -115,20 +115,20 @@ const openedFolder = computed(() => store.flatItems.find((item) => item.id === o
 
 type DialogState =
   | { mode: 'add-link'; pageIndex: number; parentFolderId?: string }
-  | { mode: 'add-folder'; pageIndex: number; parentFolderId?: string }
+  | { mode: 'add-folder'; pageIndex: number }
+  | { mode: 'add-widget'; pageIndex: number }
   | { mode: 'edit'; item: DesktopItem }
   | null
 
 const dialog = ref<DialogState>(null)
 const duplicateItem = ref<DesktopItem | null>(null)
-const galleryOpen = ref(false)
-const galleryPage = ref(0)
 
-function onWidgetAdded(payload: { type: DesktopItem['widgetType']; size: NonNullable<DesktopItem['widgetSize']> }): void {
-  if (!payload.type) return
+function onWidgetAdded(payload: { type: WidgetType; size: WidgetSize }): void {
+  const state = dialog.value
+  if (state?.mode !== 'add-widget') return
   store.saveSnapshot()
-  store.addWidget(payload.type, payload.size, createDefaultConfig(payload.type) as never, galleryPage.value)
-  galleryOpen.value = false
+  store.addWidget(payload.type, payload.size, createDefaultConfig(payload.type) as never, state.pageIndex)
+  dialog.value = null
 }
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => {
@@ -289,7 +289,7 @@ function finishKeyboardDrop(id: string): void {
 
 function onGlobalKeydown(event: KeyboardEvent): void {
   if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-    locked.value || dialog.value || galleryOpen.value || windows.visible.length > 0) return
+    locked.value || dialog.value || windows.visible.length > 0) return
 
   if (drag.isKeyboardDragging.value) {
     const direction = KEYBOARD_DIRECTIONS[event.key]
@@ -465,7 +465,7 @@ const BLANK_MENU = computed<MenuEntry[]>(() => {
 })
 
 function onItemContext(payload: { item: DesktopItem; x: number; y: number }): void {
-  if (drag.isDragging.value || dialog.value || galleryOpen.value || windows.visible.length > 0) return
+  if (drag.isDragging.value || dialog.value || windows.visible.length > 0) return
   blankMenu.value = null
   context.value = { ...payload }
 }
@@ -487,7 +487,6 @@ function onRootContextMenu(event: MouseEvent): void {
     target?.closest('[role="menu"], [data-item-id], [data-folder-dropout], [data-lock-screen]') ||
     drag.isDragging.value ||
     dialog.value ||
-    galleryOpen.value ||
     windows.visible.length > 0 ||
     openedFolderId.value ||
     locked.value
@@ -566,18 +565,9 @@ function handleBlankMenu(id: string): void {
   blankMenu.value = null
   if (!state) return
 
-  if (id === 'add-link') {
+  if (id === 'add-link' || id === 'add-folder' || id === 'add-widget') {
     duplicateItem.value = null
-    dialog.value = { mode: 'add-link', pageIndex: state.pageIndex }
-    return
-  }
-  if (id === 'add-folder') {
-    dialog.value = { mode: 'add-folder', pageIndex: state.pageIndex }
-    return
-  }
-  if (id === 'add-widget') {
-    galleryPage.value = state.pageIndex
-    galleryOpen.value = true
+    dialog.value = { mode: id, pageIndex: state.pageIndex }
     return
   }
   if (id === 'undo') {
@@ -593,22 +583,11 @@ function handleBlankMenu(id: string): void {
 // 对话框提交
 // ---------------------------------------------------------------------------
 
-function switchToWidgetGallery(): void {
-  const page = dialog.value && 'pageIndex' in dialog.value ? dialog.value.pageIndex : store.currentPage
-  dialog.value = null
-  duplicateItem.value = null
-  galleryPage.value = page
-  galleryOpen.value = true
-}
-
-function submitDialog(value: { title: string; url?: string; icon?: string; mode?: 'add-link' | 'add-folder' | 'edit' }): void {
+function submitDialog(value: { title: string; url?: string; icon?: string }): void {
   const state = dialog.value
-  if (!state) return
-  const mode = value.mode ?? state.mode
-  const pageIndex = 'pageIndex' in state ? state.pageIndex : store.currentPage
-  const parentFolderId = 'parentFolderId' in state ? state.parentFolderId : undefined
+  if (!state || state.mode === 'add-widget') return
 
-  if (mode === 'edit' && state.mode === 'edit') {
+  if (state.mode === 'edit') {
     store.saveSnapshot()
     store.updateItem(state.item.id, {
       title: value.title,
@@ -621,7 +600,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
 
   store.saveSnapshot()
 
-  if (mode === 'add-folder') {
+  if (state.mode === 'add-folder') {
     const folder: DesktopItem = {
       id:
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -631,7 +610,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
       title: value.title,
       children: [],
     }
-    store.addItem(folder, pageIndex, parentFolderId)
+    store.addItem(folder, state.pageIndex)
     dialog.value = null
     return
   }
@@ -649,7 +628,7 @@ function submitDialog(value: { title: string; url?: string; icon?: string; mode?
     icon: value.icon ?? '',
   }
 
-  const duplicate = store.addItem(item, pageIndex, parentFolderId)
+  const duplicate = store.addItem(item, state.pageIndex, state.parentFolderId)
   if (duplicate) {
     duplicateItem.value = duplicate
     return
@@ -869,7 +848,7 @@ watch(openedFolder, (folder) => {
         :title="auth.profile?.email"
         @click="openProfileWindow()"
       >
-        <img v-if="avatarSrc" :src="avatarSrc" alt="" class="h-full w-full object-cover" />
+        <img v-if="avatarSrc" :src="avatarSrc" alt="" class="h-8 w-8 rounded-full object-cover" />
         <span v-else>{{ (auth.profile?.email ?? '?').slice(0, 1).toUpperCase() }}</span>
       </button>
       <button
@@ -1031,20 +1010,23 @@ watch(openedFolder, (folder) => {
       @add="openedFolderId && (dialog = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId })"
     />
 
-    <!-- 新增 / 编辑对话框 -->
+    <WidgetGallery
+      v-if="dialog?.mode === 'add-widget'"
+      :t="t"
+      :language="settings.language"
+      @add="onWidgetAdded"
+      @cancel="dialog = null"
+    />
     <DesktopItemDialog
-      v-if="dialog"
+      v-else-if="dialog"
+      :key="dialog.mode"
       :mode="dialog.mode"
       :item="dialog.mode === 'edit' ? dialog.item : null"
       :t="t"
       :duplicate="duplicateItem"
       @submit="submitDialog"
       @cancel="dialog = null; duplicateItem = null"
-      @switch-to-widget="switchToWidgetGallery"
     />
-
-    <!-- 组件画廊 -->
-    <WidgetGallery v-if="galleryOpen" :t="t" :language="settings.language" @add="onWidgetAdded" @cancel="galleryOpen = false" />
 
     <!-- 浮动窗口 -->
     <WindowHost ref="windowHost" />
