@@ -50,3 +50,17 @@ export function checkLinkUrl(url: unknown): UrlCheck {
 export function isAllowedLinkUrl(url: unknown): url is string {
   return checkLinkUrl(url).ok
 }
+
+/** 只在新增或编辑链接时补全网址，已有链接仍按绝对 URL 校验。 */
+export function prepareLinkUrl(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed || /[\s\\]/.test(trimmed) || /^https?:\/\/\//i.test(trimmed)) return null
+  const explicit = /^https?:\/\//i.test(trimmed)
+  if (!explicit && /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return null
+  const candidate = explicit ? trimmed : `https://${trimmed}`
+  if (!isAllowedLinkUrl(candidate)) return null
+  const parsed = new URL(candidate)
+  if (!explicit && (trimmed.startsWith('/') || parsed.username || parsed.password ||
+    !(parsed.hostname.includes('.') || parsed.hostname.startsWith('[') || parsed.hostname === 'localhost'))) return null
+  return candidate
+}

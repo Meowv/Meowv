@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import StudioModal from '@/shared/components/StudioModal.vue'
+import { studioApi } from '@/core/api'
+import type { DesktopItem } from '@/types/desktop'
+import { prepareLinkUrl } from '../utils/urlPolicy'
+import DesktopIcon from './DesktopIcon.vue'
+
+type IconMode = 'auto' | 'emoji' | 'url'
+
+const props = defineProps<{
+  item?: DesktopItem
+  duplicate: DesktopItem | null
+  faviconBaseUrl: string
+  t: (key: string, params?: Record<string, string | number>) => string
+}>()
+const emit = defineEmits<{
+  submit: [value: { title: string; url: string; icon: string }]
+  clearError: []
+  cancel: []
+}>()
+
+const url = ref(props.item?.url ?? '')
+const urlInput = ref<HTMLInputElement | null>(null)
+const urlTouched = ref(false)
+const validUrl = computed(() => prepareLinkUrl(url.value))
+const hostname = computed(() => validUrl.value ? new URL(validUrl.value).hostname : '')
+const automaticTitle = ref('')
+const manualTitle = ref<string | null>(props.item?.title ?? null)
+const title = computed({
+  get: () => manualTitle.value ?? (automaticTitle.value || hostname.value),
+  set: (value) => { manualTitle.value = value },
+})
+const resolvedTitle = computed(() => title.value.trim() || automaticTitle.value || hostname.value)
+const icon = ref(props.item?.icon ?? '')
+const iconMode = ref<IconMode>(icon.value ? (/^https?:\/\//i.test(icon.value) ? 'url' : 'emoji') : 'auto')
+const iconDraft = ref(icon.value)
+const iconError = ref('')
+const iconEditor = ref<HTMLElement | null>(null)
+const iconButton = ref<HTMLButtonElement | null>(null)
+const iconInput = ref<HTMLInputElement | null>(null)
+const iconPopup = ref<HTMLElement | null>(null)
+const iconOpen = ref(false)
+const preview = computed<DesktopItem>(() => ({
+  id: 'link-preview', type: 'link', title: resolvedTitle.value,
+  url: validUrl.value ?? undefined, icon: icon.value, iconColor: props.item?.iconColor,
+}))
+const error = computed(() => props.duplicate
+  ? props.t('desktop.duplicate', { title: props.duplicate.title })
+  : urlTouched.value && url.value.trim() && !validUrl.value ? props.t('desktop.urlInvalid') : '')
+
+function catalogHost(value: string): string {
+  const url = prepareLinkUrl(value)
+  return url ? new URL(url).hostname.replace(/^www\./i, '') : ''
+}
+
+watch(hostname, (host, _, onCleanup) => {
+  automaticTitle.value = ''
+  if (!host.includes('.') || manualTitle.value !== null) return
+  const key = host.replace(/^www\./i, '')
+  const controller = new AbortController()
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  const delay = setTimeout(async () => {
+    timeout = setTimeout(() => controller.abort(), 3000)
+    try {
+      const { results } = await studioApi.catalog.search(key, 20, controller.signal)
+      if (controller.signal.aborted) return
+      const match = results.find((site) => catalogHost(site.url) === key)
+      automaticTitle.value = match?.title.trim() ?? ''
+    } catch {
+      // 目录未命中或暂不可用时继续使用域名。
+    } finally {
+      clearTimeout(timeout)
+    }
+  }, 220)
+  onCleanup(() => {
+    clearTimeout(delay)
+    clearTimeout(timeout)
+    controller.abort()
+  })
+}, { flush: 'sync' })
+
+const emojiPattern = /^(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3])[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3#*0-9\u{E0020}-\u{E007F}]+$/u
+watch([iconMode, iconDraft], ([mode, draft], _, onCleanup) => {
+  iconError.value = ''
+  const value = draft.trim()
+  if (mode === 'auto' || !value) return
+  if (mode === 'emoji') {
+    if (emojiPattern.test(value)) icon.value = value
+    else iconError.value = props.t('desktop.iconEmojiInvalid')
+    return
+  }
+  const source = /^https?:\/\//i.test(value) ? prepareLinkUrl(value) : null
+  if (!source) {
+    iconError.value = props.t('desktop.iconUrlInvalid')
+    return
+  }
+  const image = new Image()
+  const timeout = setTimeout(() => {
+    image.onload = image.onerror = null
+    image.removeAttribute('src')
+    iconError.value = props.t('desktop.iconLoadFailed')
+  }, 5000)
+  image.referrerPolicy = 'no-referrer'
+  image.onload = () => {
+    clearTimeout(timeout)
+    icon.value = source
+  }
+  image.onerror = () => {
+    clearTimeout(timeout)
+    iconError.value = props.t('desktop.iconLoadFailed')
+  }
+  image.src = source
+  onCleanup(() => {
+    clearTimeout(timeout)
+    image.onload = image.onerror = null
+    image.removeAttribute('src')
+  })
+})
+
+function chooseIcon(mode: IconMode): void {
+  if (iconMode.value !== mode) {
+    iconMode.value = mode
+    iconDraft.value = (mode === 'url' && /^https?:\/\//i.test(icon.value)) ||
+      (mode === 'emoji' && emojiPattern.test(icon.value)) ? icon.value : ''
+  }
+  if (mode === 'auto') icon.value = ''
+  else void nextTick(() => iconInput.value?.focus())
+}
+
+function toggleIcon(): void {
+  iconOpen.value = !iconOpen.value
+  if (iconOpen.value) void nextTick(() => (iconInput.value ?? iconPopup.value?.querySelector('button'))?.focus())
+}
+
+function closeIconOnOutsidePointer(event: PointerEvent): void {
+  if (iconOpen.value && event.target instanceof Node && !iconEditor.value?.contains(event.target)) iconOpen.value = false
+}
+
+function blockFileDrop(event: DragEvent): void {
+  if (!event.dataTransfer?.types.includes('Files')) return
+  event.preventDefault()
+  event.dataTransfer.dropEffect = 'none'
+}
+
+function blockFilePaste(event: ClipboardEvent): void {
+  const clipboard = event.clipboardData
+  if (clipboard?.files.length && !clipboard.getData('text/plain')) event.preventDefault()
+}
+
+function submit(): void {
+  urlTouched.value = true
+  if (!validUrl.value || props.duplicate) return
+  emit('submit', { title: resolvedTitle.value, url: validUrl.value, icon: icon.value })
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Escape' && iconOpen.value) {
+    event.preventDefault()
+    iconOpen.value = false
+    iconButton.value?.focus()
+  }
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement && !iconPopup.value?.contains(event.target)) {
+    event.preventDefault()
+    submit()
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('pointerdown', closeIconOnOutsidePointer)
+  void nextTick(() => urlInput.value?.focus())
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', closeIconOnOutsidePointer))
+</script>
+
+<template>
+  <StudioModal
+    :title="t(item ? 'desktop.editLink' : 'desktop.addLink')"
+    :close-label="t('common.close')"
+    :max-width="420"
+    :close-on-backdrop="false"
+    @close="emit('cancel')"
+    @dragover="blockFileDrop"
+    @drop="blockFileDrop"
+    @paste="blockFilePaste"
+  >
+    <div class="desktop-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
+      <div class="mb-4 flex justify-center">
+        <div ref="iconEditor" class="relative">
+          <DesktopIcon :item="preview" :favicon-base-url="faviconBaseUrl" preview inert aria-hidden="true" />
+          <button
+            ref="iconButton"
+            type="button"
+            class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 focus-visible:outline-2 focus-visible:outline-white/70 md:size-[60px]"
+            :aria-label="t('desktop.editIcon')"
+            :aria-expanded="iconOpen"
+            @click="toggleIcon"
+          >
+            <span class="grid size-6 place-items-center rounded-full bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              </svg>
+            </span>
+          </button>
+
+          <div
+            v-if="iconOpen"
+            ref="iconPopup"
+            role="group"
+            :aria-label="t('desktop.editIcon')"
+            class="studio-modal-panel absolute top-16 left-1/2 z-20 w-[min(260px,calc(100vw-5rem))] -translate-x-1/2 rounded-xl border p-2 shadow-xl"
+          >
+            <div class="grid grid-cols-3 gap-1">
+              <button
+                v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
+                :key="option.mode"
+                type="button"
+                class="rounded-md px-1 py-2 text-xs text-white/70 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white/65"
+                :class="{ 'bg-white/15 text-white!': iconMode === option.mode }"
+                :aria-pressed="iconMode === option.mode"
+                @click="chooseIcon(option.mode)"
+              >{{ t(option.key) }}</button>
+            </div>
+            <input
+              v-if="iconMode !== 'auto'"
+              ref="iconInput"
+              v-model="iconDraft"
+              type="text"
+              class="studio-input mt-2"
+              :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
+              :placeholder="iconMode === 'emoji' ? '🎯' : 'https://…'"
+              :inputmode="iconMode === 'url' ? 'url' : 'text'"
+              :maxlength="iconMode === 'emoji' ? 32 : undefined"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <p v-if="iconError" role="alert" class="mt-1 px-1 text-xs text-amber-300">{{ iconError }}</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="studio-section-label ml-1" for="item-url">{{ t('desktop.itemUrl') }}</label>
+          <input
+            id="item-url"
+            ref="urlInput"
+            v-model="url"
+            type="text"
+            inputmode="url"
+            class="studio-input min-h-[42px]"
+            :placeholder="t('desktop.itemUrlHint')"
+            :aria-invalid="Boolean(error)"
+            :aria-describedby="error ? 'desktop-link-error' : undefined"
+            autocomplete="off"
+            spellcheck="false"
+            @input="emit('clearError')"
+            @blur="urlTouched = true"
+          />
+        </div>
+        <div>
+          <label class="studio-section-label ml-1" for="item-title">{{ t('desktop.itemTitle') }}</label>
+          <input id="item-title" v-model="title" type="text" class="studio-input min-h-[42px]" autocomplete="off" />
+        </div>
+
+        <p v-if="error" id="desktop-link-error" role="alert" class="px-1 text-xs text-amber-300">{{ error }}</p>
+
+        <div class="flex justify-end pt-1">
+          <button type="button" class="studio-primary-button min-h-9! min-w-20 py-1.5! shadow-none!" :disabled="!validUrl || Boolean(duplicate)" @click="submit">
+            {{ t(item ? 'desktop.save' : 'desktop.add') }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </StudioModal>
+</template>

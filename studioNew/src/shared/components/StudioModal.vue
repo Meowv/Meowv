@@ -16,6 +16,7 @@ const props = withDefaults(
     fullscreenOnMobile?: boolean
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
+    closeOnBackdrop?: boolean
     /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
     draggable?: boolean
   }>(),
@@ -25,6 +26,7 @@ const props = withDefaults(
     zIndex: 300,
     fullscreenOnMobile: false,
     dirty: false,
+    closeOnBackdrop: true,
     draggable: true,
   },
 )
@@ -57,6 +59,24 @@ function close(): void {
   emit('close')
 }
 
+function keepTabInPanel(event: KeyboardEvent): void {
+  if (event.key !== 'Tab' || event.defaultPrevented || !panel.value) return
+  const controls = [...panel.value.querySelectorAll<HTMLElement>(
+    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]',
+  )].filter((element) => element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0)
+  const edge = event.shiftKey ? controls[0] : controls.at(-1)
+  if (document.activeElement !== edge && document.activeElement !== panel.value) return
+  event.preventDefault()
+  const next = event.shiftKey ? controls.at(-1) : controls[0]
+  next?.focus()
+}
+
+function onContextMenu(event: MouseEvent): void {
+  if (!(event.target instanceof Element) || !event.target.closest('input, textarea, [contenteditable="true"]')) {
+    event.preventDefault()
+  }
+}
+
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
   event.preventDefault()
@@ -86,10 +106,12 @@ onBeforeUnmount(() => {
     <button
       type="button"
       class="studio-modal-backdrop absolute inset-0 animate-fadeIn cursor-default"
-      :aria-label="closeLabel"
+      :aria-label="closeOnBackdrop ? closeLabel : undefined"
+      :aria-hidden="!closeOnBackdrop"
       data-studio-modal-backdrop
       tabindex="-1"
-      @click="close"
+      @pointerdown="!closeOnBackdrop && $event.preventDefault()"
+      @click="closeOnBackdrop && close()"
     />
 
     <section
@@ -105,7 +127,8 @@ onBeforeUnmount(() => {
       aria-modal="true"
       :aria-label="title"
       tabindex="-1"
-      @contextmenu.prevent.stop
+      @keydown="keepTabInPanel"
+      @contextmenu.stop="onContextMenu"
     >
       <header
         ref="header"

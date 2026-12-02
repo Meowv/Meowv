@@ -208,13 +208,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
         </section>
       </div>
 
-      <footer class="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 px-3 py-3 sm:px-5">
-        <p class="text-xs text-white/65">{{ t('widget.gallery.hint') }}</p>
-        <p class="sr-only" role="status">{{ added ? addLabel('widget.gallery.added', added) : '' }}</p>
-        <button type="button" class="studio-primary-button shrink-0" @click="emit('cancel')">
-          {{ t('widget.gallery.done') }}
-        </button>
-      </footer>
+      <p class="sr-only" role="status">{{ added ? addLabel('widget.gallery.added', added) : '' }}</p>
     </div>
   </StudioModal>
 </template>

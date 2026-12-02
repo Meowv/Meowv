@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { DesktopItem } from '@/types/desktop'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
-import DesktopIcon from '../desktop/DesktopIcon.vue'
+import DesktopIcon from './DesktopIcon.vue'
+import DesktopRenameInput from './DesktopRenameInput.vue'
 
 /**
  * 文件夹展开视图。
@@ -21,6 +22,7 @@ const props = defineProps<{
   draggingId?: string | null
   targetId?: string | null
   keyboardDragging?: boolean
+  renamingId?: string | null
   faviconBaseUrl?: string
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
@@ -30,7 +32,8 @@ const emit = defineEmits<{
   (event: 'activate', item: DesktopItem): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
   (event: 'pointerdown', payload: { event: PointerEvent; item: DesktopItem }): void
-  (event: 'rename', title: string): void
+  (event: 'rename', id: string, title: string | null): void
+  (event: 'rename-child', id: string, title: string | null, restoreFocus: boolean): void
   (event: 'add'): void
 }>()
 
@@ -100,29 +103,17 @@ onBeforeUnmount(() => {
 function onKeydown(event: KeyboardEvent): void {
   if (props.keyboardDragging || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
-  if (renaming.value) renaming.value = false
-  else requestClose()
+  requestClose()
 }
 
 const renaming = ref(false)
-const draftTitle = ref(props.folder.title)
-const titleInput = ref<HTMLInputElement | null>(null)
-
+const titleButton = ref<HTMLButtonElement | null>(null)
 const children = computed(() => props.folder.children ?? [])
 
-function startRename(): void {
-  draftTitle.value = props.folder.title
-  renaming.value = true
-  void nextTick(() => {
-    titleInput.value?.focus()
-    titleInput.value?.select()
-  })
-}
-
-function commitRename(): void {
-  const next = draftTitle.value.trim()
+function finishRename(title: string | null, restoreFocus: boolean): void {
   renaming.value = false
-  if (next !== '' && next !== props.folder.title) emit('rename', next)
+  emit('rename', props.folder.id, title)
+  if (restoreFocus) void nextTick(() => titleButton.value?.focus({ preventScroll: true }))
 }
 
 </script>
@@ -152,23 +143,21 @@ function commitRename(): void {
         data-popup-drag-handle
         @pointerdown="onPointerDown"
       >
-        <input
+        <DesktopRenameInput
           v-if="renaming"
-          ref="titleInput"
-          v-model="draftTitle"
-          type="text"
-          data-no-drag
-          class="max-w-[400px] border-b-2 border-white/40 bg-transparent pb-1 text-2xl font-bold tracking-wide text-white outline-none placeholder:text-white/30 sm:text-3xl"
-          @blur="commitRename"
-          @keydown.enter.prevent="commitRename"
-          @keydown.esc.prevent="renaming = false"
+          :title="folder.title"
+          :label="t('desktop.rename')"
+          class="max-w-[min(400px,70vw)] px-1 text-2xl font-bold tracking-wide sm:text-3xl"
+          @finish="finishRename"
         />
         <button
           v-else
+          ref="titleButton"
           type="button"
           class="group flex items-center gap-2 transition-opacity hover:opacity-80"
           :title="t('desktop.folderRenameHint')"
-          @click="startRename"
+          @click="renaming = true"
+          @keydown.f2.prevent="renaming = true"
         >
           <h2 class="text-2xl font-bold tracking-wide text-white drop-shadow-lg sm:text-3xl">{{ folder.title }}</h2>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-white/30 transition-colors group-hover:text-white/60">
@@ -193,14 +182,16 @@ function commitRename(): void {
               v-for="child in children"
               :key="child.id"
               class="border-0 bg-transparent p-0 focus:outline-none"
-              @pointerdown="emit('pointerdown', { event: $event, item: child })"
+              @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
             >
               <DesktopIcon
                 :item="child"
+                :renaming="renamingId === child.id"
                 :is-dragging="draggingId === child.id"
                 :is-drop-target="targetId === child.id"
                 :favicon-base-url="faviconBaseUrl"
                 @activate="emit('activate', $event)"
+                @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
                 @context="emit('context', $event)"
               />
             </div>

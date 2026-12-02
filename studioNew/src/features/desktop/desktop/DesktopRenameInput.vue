@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+
+const props = defineProps<{ title: string; label: string }>()
+const emit = defineEmits<{ finish: [title: string | null, restoreFocus: boolean] }>()
+const draft = ref(props.title)
+const input = ref<HTMLInputElement | null>(null)
+let finished = false
+
+function finish(title: string | null, restoreFocus: boolean): void {
+  if (finished) return
+  finished = true
+  emit('finish', title, restoreFocus)
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) return
+  if (event.key === 'Enter' || event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    finish(event.key === 'Enter' ? draft.value : null, true)
+  }
+}
+
+onMounted(() => {
+  input.value?.focus()
+  input.value?.select()
+})
+</script>
+
+<template>
+  <input
+    ref="input"
+    v-model="draft"
+    type="text"
+    :aria-label="label"
+    autocomplete="off"
+    data-rename-input
+    data-no-drag
+    class="min-w-0 rounded border border-[#72d565]/60 bg-black/65 text-white outline-none"
+    @blur="finish(draft, false)"
+    @keydown="onKeydown"
+  />
+</template>

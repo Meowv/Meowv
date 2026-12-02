@@ -265,7 +265,7 @@ export const useDesktopStore = defineStore('desktop', () => {
    * 原实现返回重复项，让调用方提供“改为打开它”；
    * 新增对话框依赖该契约，因此予以保留。
    */
-  function addItem(item: DesktopItem, pageIndex?: number, parentFolderId?: string): DesktopItem | null {
+  function addItem(item: DesktopItem, pageIndex?: number, parentFolderId?: string, index?: number): DesktopItem | null {
     if (item.url) {
       const duplicate = findDuplicateByUrl(layout.value, item.url, parentFolderId)
       if (duplicate) return duplicate
@@ -280,15 +280,23 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const targetPage = pageIndex ?? Math.max(0, layout.value.pages.length - 1)
     const pages = ensurePageCount(layout.value.pages, targetPage)
-    pages[targetPage] = [...pages[targetPage]!, safe]
+    const page = pages[targetPage]!
+    pages[targetPage] = insertAt(page, index ?? page.length, safe)
 
     commit({ pages }, 'add', [safe.id])
     return null
   }
 
-  function canAddWidgetToPage(pageIndex: number): boolean {
+  function canAddToPage(pageIndex: number): boolean {
     return Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < DESKTOP_LIMITS.maxPages &&
       flatItems.value.length < DESKTOP_LIMITS.maxItems
+  }
+
+  function createFolder(title: string, pageIndex: number, index?: number): DesktopItem | null {
+    if (!canAddToPage(pageIndex)) return null
+    const folder: DesktopItem = { id: nextId('folder'), type: 'folder', title, children: [] }
+    addItem(folder, pageIndex, undefined, index)
+    return folder
   }
 
   /** 向页面添加组件。id 沿用原实现的 `widget-${type}-${timestamp}` 形式。 */
@@ -299,7 +307,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     pageIndex = layout.value.pages.length - 1,
     beforeId?: string,
   ): boolean {
-    if (!canAddWidgetToPage(pageIndex)) return false
+    if (!canAddToPage(pageIndex)) return false
 
     const page = layout.value.pages[pageIndex] ?? []
     const index = beforeId === undefined ? page.length : page.findIndex((item) => item.id === beforeId)
@@ -506,7 +514,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     // 增删改查
     checkDuplicate,
     addItem,
-    canAddWidgetToPage,
+    canAddToPage,
+    createFolder,
     addWidget,
     removeItem,
     updateItem,

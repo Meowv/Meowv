@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkLinkUrl, isAllowedLinkUrl } from '../utils/urlPolicy'
+import { checkLinkUrl, isAllowedLinkUrl, prepareLinkUrl } from '../utils/urlPolicy'
 
 /**
  * URL 策略测试。
@@ -64,4 +64,18 @@ describe('checkLinkUrl', () => {
     expect(checkLinkUrl(undefined).ok).toBe(false)
     expect(checkLinkUrl(42).ok).toBe(false)
   })
+})
+
+describe('prepareLinkUrl', () => {
+  it('adds HTTPS to a hostname and keeps an explicit HTTP address', () => {
+    expect(prepareLinkUrl('  github.com/owner  ')).toBe('https://github.com/owner')
+    expect(prepareLinkUrl('http://localhost:4002')).toBe('http://localhost:4002')
+    expect(prepareLinkUrl('example.com:8443')).toBe('https://example.com:8443')
+  })
+
+  it.each(['/relative', '//example.com', 'a@example.com', 'not a website', 'https:///example.com',
+    'javascript:alert(1)', 'data:image/png;base64,AAAA', 'file:///tmp/icon.png', 'ftp://example.com'])(
+    'rejects unsupported or malformed input %s',
+    (value) => expect(prepareLinkUrl(value)).toBeNull(),
+  )
 })
