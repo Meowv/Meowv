@@ -17,7 +17,7 @@ const emit = defineEmits<{ change: [checked: boolean] }>();
     <span
       aria-hidden="true"
       class="relative h-5 w-9 shrink-0 rounded-full transition-colors motion-reduce:transition-none"
-      :class="checked ? 'bg-[#4c84e8]' : 'bg-white/20'"
+      :class="checked ? 'bg-[var(--accent)]' : 'bg-white/20'"
     >
       <span
         class="absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none"

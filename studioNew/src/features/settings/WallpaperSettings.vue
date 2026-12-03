@@ -61,7 +61,7 @@ const {
               :key="url"
               type="button"
               class="h-16 w-24 overflow-hidden rounded-xl border bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
-              :class="settings.displayBackgroundImage === url ? 'border-[#72d565] ring-1 ring-[#72d565]/30' : 'border-transparent'"
+              :class="settings.displayBackgroundImage === url ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/30' : 'border-transparent'"
               :style="{ backgroundImage: `url(${url})` }"
               :aria-label="url"
               :disabled="savingWallpaper"

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { LOCK_IDLE_OPTIONS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
-import { MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
+import { MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { StudioIcon } from '@/shared/icons'
 import type { IconName } from '@/shared/icons/types'
 import { showToast } from '@/shared/composables/useToast'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
-import { version } from '../../../package.json'
+import SettingsSelect from './SettingsSelect.vue'
 import ProfileSettings from './ProfileSettings.vue'
 import WallpaperSettings from './WallpaperSettings.vue'
 import './settings.css'
@@ -21,102 +21,32 @@ const auth = useAuthStore()
 const { blobUrl } = useAvatarBlobUrl()
 const header = inject(WINDOW_HEADER_TITLE, ref(null))
 const content = ref<HTMLElement>()
-const query = ref('')
-const history = ref<Tab[]>(['profile'])
-const index = ref(0)
-let highlighted: HTMLElement | undefined
-let highlightTimer: ReturnType<typeof setTimeout> | undefined
+const tab = ref<Tab>('profile')
 
 const NAV: { id: Exclude<Tab, 'profile'>; icon: IconName; label: string }[] = [
   { id: 'general', icon: 'gear', label: 'settings.tab.general' },
   { id: 'wallpaper', icon: 'image', label: 'settings.tab.wallpaper' },
   { id: 'dock', icon: 'dock', label: 'settings.tab.dock' },
   { id: 'stage', icon: 'stage', label: 'stage.manager' },
-  { id: 'about', icon: 'info', label: 'settings.tab.about' },
 ]
-type Tab = 'profile' | 'general' | 'wallpaper' | 'dock' | 'stage' | 'about'
-type SettingResult = { tab: Tab; label: string; target?: string; keywords?: string }
-const SEARCH: SettingResult[] = [
-  { tab: 'profile', label: 'profile.uploadAvatar', target: 'profile-avatar' },
-  { tab: 'profile', label: 'settings.profile.sync', target: 'profile-sync' },
-  { tab: 'profile', label: 'settings.backup.title', target: 'profile-backup', keywords: '恢复默认布局 导入 导出' },
-  { tab: 'general', label: 'settings.general.language', target: 'general-language' },
-  { tab: 'general', label: 'settings.general.lockIdle', target: 'general-lock' },
-  { tab: 'general', label: 'settings.general.linkOpenMode', target: 'general-links' },
-  { tab: 'wallpaper', label: 'settings.wallpaper.builtin', target: 'wallpaper-builtin' },
-  { tab: 'wallpaper', label: 'settings.wallpaper.catalog.title', target: 'wallpaper-catalog', keywords: '在线' },
-  { tab: 'wallpaper', label: 'settings.wallpaper.local', target: 'wallpaper-local', keywords: '文件夹 图片地址' },
-  { tab: 'dock', label: 'settings.tab.dock', target: 'dock-size', keywords: 'Dock' },
-  { tab: 'dock', label: 'settings.dock.magnification', target: 'dock-magnification' },
-  { tab: 'dock', label: 'settings.dock.minimize', target: 'dock-minimize', keywords: '神奇效果 缩放效果' },
-  { tab: 'dock', label: 'settings.dock.titleAction', target: 'dock-title', keywords: '双击 填充 缩放' },
-  { tab: 'dock', label: 'settings.dock.autoHide', target: 'dock-hide' },
-  { tab: 'dock', label: 'settings.dock.bounce', target: 'dock-bounce' },
-  { tab: 'dock', label: 'settings.dock.indicators', target: 'dock-indicators' },
-  { tab: 'stage', label: 'stage.manager', target: 'stage-enable', keywords: 'Stage Manager 前台调度' },
-  { tab: 'stage', label: 'stage.autoHide', target: 'stage-hide' },
-  { tab: 'about', label: 'settings.tab.about', keywords: '版本 GitHub 更新日志' },
-]
-const tab = computed(() => history.value[index.value] ?? 'profile')
-const searching = computed(() => !!query.value.trim())
-const results = computed(() => {
-  const words = query.value.trim().toLowerCase().split(/\s+/)
-  return SEARCH.filter(({ label, keywords }) => {
-    const haystack = `${t(label)} ${keywords ?? ''}`.toLowerCase()
-    return words.every(word => haystack.includes(word))
-  })
-})
+type Tab = 'profile' | 'general' | 'wallpaper' | 'dock' | 'stage'
 const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
   value,
   label: value ? t('settings.general.minutes', { count: value / 60 }) : t('settings.general.never'),
 })))
 
+const linkOptions = (['new-tab', 'same-tab'] as const satisfies readonly LinkOpenMode[])
+  .map(value => ({ value, label: t('settings.general.linkOpenMode.' + value) }))
+
 function pageLabel(page: Tab): string {
   return t(NAV.find(item => item.id === page)?.label ?? 'profile.title')
 }
 
-function navigate(page: Tab, target?: string): void {
-  query.value = ''
-  highlighted?.classList.remove('settings-highlight')
-  if (tab.value !== page) {
-    history.value = [...history.value.slice(0, index.value + 1), page]
-    index.value++
-  }
-  if (!target) return
-  clearTimeout(highlightTimer)
-  void nextTick(() => {
-    const element = content.value?.querySelector<HTMLElement>(`#setting-${target}`)
-    if (!element) return
-    element.scrollIntoView?.({ block: 'nearest' })
-    const control = element.matches('button, input, select, summary, a')
-      ? element : element.querySelector<HTMLElement>('button, input:not([type="hidden"]), select, summary, a')
-    if (!control) element.tabIndex = -1
-    const focusTarget = control ?? element
-    focusTarget.focus({ preventScroll: true })
-    highlighted = element
-    element.classList.add('settings-highlight')
-    highlightTimer = setTimeout(() => element.classList.remove('settings-highlight'), 1600)
-  })
-}
-
-function clearSearch(event: KeyboardEvent): void {
-  if (!query.value) return
-  event.stopPropagation()
-  query.value = ''
-}
-
-function travel(direction: number): void {
-  const next = index.value + direction
-  if (next < 0 || next >= history.value.length) return
-  index.value = next
-  query.value = ''
-  highlighted?.classList.remove('settings-highlight')
-}
+function navigate(page: Tab): void { tab.value = page }
 
 watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
 watch(() => props.destination, value => { if (value?.startsWith('profile:')) navigate('profile') })
 onBeforeUnmount(() => {
-  clearTimeout(highlightTimer)
   settings.previewDock(null)
 })
 
@@ -145,35 +75,13 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
 <template>
   <Teleport v-if="header" :to="header">
     <div class="settings-header">
-      <div class="settings-history" data-no-drag>
-        <button type="button" :aria-label="t('settings.back')" :disabled="index === 0" @click="travel(-1)">
-          <StudioIcon name="chevron-right" variant="line" :size="17" class="rotate-180" />
-        </button>
-        <button type="button" :aria-label="t('settings.forward')" :disabled="index >= history.length - 1" @click="travel(1)">
-          <StudioIcon name="chevron-right" variant="line" :size="17" />
-        </button>
-      </div>
       <span class="truncate">{{ pageLabel(tab) }}</span>
     </div>
   </Teleport>
   <div class="settings-shell">
     <div class="settings-layout">
       <nav class="settings-nav" :aria-label="t('desktop.settings')">
-        <label class="settings-search">
-          <StudioIcon name="search" variant="line" :size="16" />
-          <input v-model="query" type="search" :placeholder="t('settings.search')" :aria-label="t('settings.search')"
-            @keydown.esc="clearSearch"
-            @keydown.enter.prevent="results[0] && searching && navigate(results[0].tab, results[0].target)" />
-        </label>
-        <div v-if="searching" class="settings-results">
-          <button v-for="result in results" :key="result.label" type="button" class="settings-nav-item settings-result"
-            @click="navigate(result.tab, result.target)">
-            <span class="truncate">{{ t(result.label) }}</span>
-            <small>{{ pageLabel(result.tab) }}</small>
-          </button>
-          <p v-if="!results.length" class="p-2 text-xs text-white/65" role="status">{{ t('settings.searchEmpty') }}</p>
-        </div>
-        <div v-else class="settings-nav-items">
+        <div class="settings-nav-items">
           <button type="button" class="settings-nav-item settings-account-nav" :aria-current="tab === 'profile' ? 'page' : undefined" @click="navigate('profile')">
             <span class="settings-account-icon">
               <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
@@ -190,7 +98,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
         </div>
       </nav>
 
-      <div ref="content" class="settings-content" :data-settings-page="tab">
+      <div ref="content" class="settings-content studio-scrollbar" :data-settings-page="tab">
         <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
         <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" />
         <section v-else-if="tab === 'general'" class="space-y-6">
@@ -203,18 +111,16 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
           <div class="space-y-2">
             <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
             <div class="settings-group">
-              <label id="setting-general-lock" class="settings-row">
+              <div id="setting-general-lock" class="settings-row">
                 <span>{{ t('settings.general.lockIdle') }}</span>
-                <select class="settings-select" :value="settings.lockIdleTimeout" @change="save(() => settings.setLockIdleTimeout(Number(($event.target as HTMLSelectElement).value)))">
-                  <option v-for="option in lockOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
-                </select>
-              </label>
-              <label id="setting-general-links" class="settings-row">
+                <SettingsSelect :label="t('settings.general.lockIdle')" :value="settings.lockIdleTimeout"
+                  :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
+              </div>
+              <div id="setting-general-links" class="settings-row">
                 <span>{{ t('settings.general.linkOpenMode') }}</span>
-                <select class="settings-select" :value="settings.linkOpenMode" @change="save(() => settings.setLinkOpenMode(($event.target as HTMLSelectElement).value as LinkOpenMode))">
-                  <option v-for="mode in ['new-tab', 'same-tab']" :key="mode" :value="mode">{{ t(`settings.general.linkOpenMode.${mode}`) }}</option>
-                </select>
-              </label>
+                <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
+                  :options="linkOptions" @change="value => save(() => settings.setLinkOpenMode(value))" />
+              </div>
             </div>
           </div>
         </section>
@@ -232,24 +138,19 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                 @input="previewRange('dockMagnification', $event)" @change="saveRange('dockMagnification', $event)" />
             </label>
           </div>
-          <div class="settings-dock-preview" :style="{ '--preview-size': `${settings.dock.dockSize * 0.72}px`, '--preview-scale': settings.dock.dockMagnification, '--preview-neighbor': 1 + (settings.dock.dockMagnification - 1) * 0.42 }" aria-hidden="true">
-            <div>
-              <span v-for="icon in (['globe', 'calendar', 'clock', 'gear'] as const)" :key="icon"><StudioIcon :name="icon" size="100%" /></span>
-            </div>
-          </div>
           <div class="space-y-2">
             <h2 class="settings-group-title">{{ t('settings.dock.windows') }}</h2>
             <div class="settings-group">
-              <label id="setting-dock-minimize" class="settings-row"><span>{{ t('settings.dock.minimize') }}</span>
-                <select class="settings-select" :value="settings.dock.dockMinimizeEffect" @change="setDock('dockMinimizeEffect', ($event.target as HTMLSelectElement).value as MinimizeEffect)">
-                  <option v-for="effect in MINIMIZE_EFFECTS" :key="effect" :value="effect">{{ t(`settings.dock.effect.${effect}`) }}</option>
-                </select>
-              </label>
-              <label id="setting-dock-title" class="settings-row"><span>{{ t('settings.dock.titleAction') }}</span>
-                <select class="settings-select" :value="settings.dock.titleDoubleClick" @change="setDock('titleDoubleClick', ($event.target as HTMLSelectElement).value as TitleDoubleClick)">
-                  <option v-for="action in TITLE_DOUBLE_CLICK_ACTIONS" :key="action" :value="action">{{ t(`settings.dock.title.${action}`) }}</option>
-                </select>
-              </label>
+              <div id="setting-dock-minimize" class="settings-row">
+                <span>{{ t('settings.dock.minimize') }}</span>
+                <SettingsSelect :label="t('settings.dock.minimize')" :value="settings.dock.dockMinimizeEffect"
+                  :options="MINIMIZE_EFFECTS.map(value => ({ value, label: t(`settings.dock.effect.${value}`) }))" @change="value => setDock('dockMinimizeEffect', value)" />
+              </div>
+              <div id="setting-dock-title" class="settings-row">
+                <span>{{ t('settings.dock.titleAction') }}</span>
+                <SettingsSelect :label="t('settings.dock.titleAction')" :value="settings.dock.titleDoubleClick"
+                  :options="TITLE_DOUBLE_CLICK_ACTIONS.map(value => ({ value, label: t(`settings.dock.title.${value}`) }))" @change="value => setDock('titleDoubleClick', value)" />
+              </div>
             </div>
           </div>
           <div class="space-y-2">
@@ -273,22 +174,6 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <SettingSwitch id="setting-stage-hide" :label="t('stage.autoHide')" :checked="settings.stageAutoHide" :disabled="!settings.stageManager"
               data-settings-stage-auto-hide @change="value => save(() => settings.setStageAutoHide(value))" />
           </div>
-          <p class="px-1 text-sm text-white/65">{{ t('settings.stage.description') }}</p>
-        </section>
-        <section v-else class="space-y-6">
-          <div class="grid justify-items-center gap-2 pt-8 pb-4 text-center">
-            <StudioIcon name="gear" :size="72" class="mb-2" />
-            <h2 class="text-xl font-semibold">Meowv Studio</h2>
-            <p class="text-sm text-white/65">{{ t('settings.about.description') }}</p>
-            <p class="text-xs text-white/65">{{ t('settings.about.version') }} {{ version }}</p>
-          </div>
-          <div class="settings-group">
-            <a v-for="link in [{ label: 'settings.about.website', url: 'https://meowv.com' }, { label: 'GitHub', url: 'https://github.com/Meowv/meowv.com' }, { label: 'settings.about.releases', url: 'https://github.com/Meowv/meowv.com/releases' }]"
-              :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="settings-row settings-link-row">
-              {{ link.label === 'GitHub' ? link.label : t(link.label) }} <StudioIcon name="chevron-right" variant="line" :size="15" />
-            </a>
-          </div>
-          <p class="text-center text-xs text-white/55">{{ t('settings.about.license') }}</p>
         </section>
       </div>
     </div>

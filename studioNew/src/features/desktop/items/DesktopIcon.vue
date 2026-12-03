@@ -338,8 +338,8 @@ function onPreviewClick(event: MouseEvent): void {
 }
 
 .folder-icon-grid--single > :first-child {
-  width: 28px;
-  height: 28px;
+  width: min(44px, 100%);
+  height: min(44px, 100%);
 }
 
 /* 按实际网格跨度铺满外框，在底部留出独立的标题行。 */
