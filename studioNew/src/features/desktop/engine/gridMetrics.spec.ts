@@ -5,7 +5,7 @@ import {
   nearestFolderInsertion,
   withVirtualTrailingPage,
 } from '../engine/gridMetrics'
-import type { DesktopItem } from '@/types/desktop'
+import type { DesktopItem } from '@/domain/desktop'
 
 /**
  * 网格度量测试。

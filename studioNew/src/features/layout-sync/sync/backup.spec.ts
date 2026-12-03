@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { createDefaultLayout } from '@/features/desktop/data/defaultLayout'
+import { createDefaultLayout } from '@/features/desktop'
 import { readLayoutBackup } from './backup'
 
 it('round-trips a current desktop backup with widget configuration', () => {

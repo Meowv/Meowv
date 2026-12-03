@@ -1,12 +1,13 @@
-import { defaultT } from '@/features/desktop/i18n/messages'
+import { defaultT } from '@/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
-import type { RemoteLayout, SyncConflict, SyncStrategy } from '@/core/api/types'
-import type { DesktopLayout } from '@/types/desktop'
+import type { SyncConflict, SyncStrategy } from '../sync/types'
+import type { RemoteLayout } from '@/core/api/types'
+import type { DesktopLayout } from '@/domain/desktop'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
-import { allItems, cloneLayout } from '@/features/desktop/engine/layoutEngine'
+import { allItems, cloneLayout } from '@/features/desktop'
 import { layoutsEqual } from '../sync/normalize'
 
 const DEBOUNCE_MS = 250

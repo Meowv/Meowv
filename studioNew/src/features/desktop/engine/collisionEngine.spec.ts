@@ -12,7 +12,7 @@ import {
   type Rect,
 } from '../engine/collisionEngine'
 import { SORT_DEBOUNCE_FOLDER_MS, SORT_DEBOUNCE_ICON_MS } from '../engine/collisionEngine'
-import type { DesktopItemType } from '@/types/desktop'
+import type { DesktopItemType } from '@/domain/desktop'
 
 /**
  * 碰撞测试。

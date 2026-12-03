@@ -1,0 +1,87 @@
+import type { AsyncComponentLoader, Component, CSSProperties } from 'vue';
+import type { WindowPlacement } from '@/shared/windows/geometry';
+import type { DesktopItem, WidgetSize } from '@/domain/desktop';
+import type { WidgetConfig, WidgetType } from '@/domain/widget';
+import type { Translate } from '@/i18n';
+
+export interface WidgetCardProps {
+  item: DesktopItem;
+  size: WidgetSize;
+  language: string;
+  preview?: boolean;
+  t: Translate;
+}
+
+export interface WidgetHost {
+  canAddWidget: () => boolean;
+  addWidget: (type: WidgetType, size: WidgetSize, config: WidgetConfig) => void;
+  updateConfig: (itemId: string, config: WidgetConfig, snapshot: boolean) => void;
+}
+
+export interface WidgetDetailProps {
+  item: DesktopItem;
+  language: string;
+  t: Translate;
+  host: WidgetHost;
+}
+
+export type WidgetDetailEvents = {
+  edit: [];
+  'update-config': [config: WidgetConfig, snapshot: boolean];
+  'add-widget': [type: WidgetType, size: WidgetSize, config: WidgetConfig];
+  close: [];
+};
+
+export interface WidgetConfigEditorProps {
+  draft: Readonly<Record<string, unknown>>;
+  language: string;
+  t: Translate;
+}
+
+type Field = { key: string; labelKey: string };
+type Option = { value: string; labelKey: string };
+export type ConfigField =
+  | (Field & { kind: 'text' | 'textarea'; placeholderKey?: string; maxLength?: number })
+  | (Field & { kind: 'select'; options: readonly Option[] })
+  | (Field & { kind: 'datetime' })
+  | (Field & { kind: 'color'; options: readonly (Option & { color: string })[] });
+
+export interface WidgetDetailDefinition {
+  load: AsyncComponentLoader;
+  titleKey: string;
+  placement: WindowPlacement;
+  frame?: (item: DesktopItem) => {
+    headerStyle: CSSProperties;
+    titleStyle: CSSProperties;
+    tintedHeader: boolean;
+    titleAction?: Component;
+  };
+}
+
+export interface WidgetDefinition<T extends WidgetType = WidgetType> {
+  type: T;
+  meta: {
+    icon: string;
+    order: number;
+    labelKey: string;
+    keywords: readonly string[];
+    legacyTitles?: readonly string[];
+    source: 'local' | 'remote' | 'platform';
+  };
+  card: AsyncComponentLoader;
+  detail?: WidgetDetailDefinition;
+  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[] };
+  config: {
+    fields?: readonly ConfigField[];
+    default: () => WidgetConfig<T>;
+    normalize?: (config: WidgetConfig) => WidgetConfig;
+    validate?: (
+      draft: Record<string, unknown>,
+    ) => { field: string; messageKey: string } | undefined;
+    backupKeys?: readonly string[];
+    backupErrorField?: (draft: Record<string, unknown>) => string | undefined;
+  };
+  configEditor?: AsyncComponentLoader;
+}
+
+export type WidgetSelection = { type: WidgetType; size: WidgetSize };

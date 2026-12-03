@@ -10,10 +10,11 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "vue-tsc --noEmit && tsc -p tsconfig.node.json",
-    "lint": "prettier --check \"src/**/*.{ts,vue,css}\" \"*.{ts,html,json}\" --single-quote --semi --trailing-comma all --print-width 100",
+    "lint": "pnpm lint:architecture && prettier --check \"src/**/*.{ts,vue,css}\" \"*.{js,ts,html,json}\"",
     "test": "vitest run",
     "build": "pnpm typecheck && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint:architecture": "eslint \"src/**/*.{ts,vue}\""
   },
   "dependencies": {
     "pinia": "^4.0.2",
@@ -25,10 +26,13 @@
     "@types/node": "^24.10.9",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/test-utils": "^2.6.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-vue": "^10.13.0",
     "jsdom": "^31.0.1",
     "prettier": "^3.8.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^8.1.5",
     "vitest": "^4.1.11",
     "vue-tsc": "^3.3.9"

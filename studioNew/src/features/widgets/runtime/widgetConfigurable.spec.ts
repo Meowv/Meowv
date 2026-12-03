@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import type { DesktopItem } from '@/domain/desktop'
+import type { WidgetType } from '@/domain/widget'
+import { isWidgetConfigurable } from './widgetConfigurable'
+
+const widget = (widgetType: WidgetType): DesktopItem => ({
+  id: `widget-${widgetType}`,
+  type: 'widget',
+  title: widgetType,
+  widgetType,
+})
+
+const noConfigWidgets: WidgetType[] = ['calendar', 'calculator', 'bilibiliHot', 'weiboHot']
+const configurableWidgets: WidgetType[] = ['clock', 'countdown', 'weather', 'stickyNote', 'githubTrending']
+
+describe('isWidgetConfigurable', () => {
+  it('无配置字段的组件不可配置', () => {
+    for (const type of noConfigWidgets) {
+      expect(isWidgetConfigurable(widget(type))).toBe(false)
+    }
+  })
+
+  it('有配置字段的组件可配置', () => {
+    for (const type of configurableWidgets) {
+      expect(isWidgetConfigurable(widget(type))).toBe(true)
+    }
+  })
+
+  it('缺少 widgetType 或非组件返回 false', () => {
+    expect(isWidgetConfigurable({ ...widget('clock'), widgetType: undefined })).toBe(false)
+    expect(isWidgetConfigurable({ id: 'link-1', type: 'link', title: 'Link', url: 'https://example.com' })).toBe(false)
+    expect(isWidgetConfigurable({ id: 'folder-1', type: 'folder', title: 'Folder' })).toBe(false)
+  })
+})

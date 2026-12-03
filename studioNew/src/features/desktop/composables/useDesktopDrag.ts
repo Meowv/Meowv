@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import type { DesktopItem, DesktopItemType } from '@/types/desktop'
+import type { DesktopItem, DesktopItemType } from '@/domain/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
@@ -82,7 +82,7 @@ function snap(value: number): number {
   return Math.round(value * 2) / 2
 }
 
-type CommitTarget =
+export type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'folder-out' | 'none' }

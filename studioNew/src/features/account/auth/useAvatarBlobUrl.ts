@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { useAuthStore } from '@/features/account/stores/auth'
+import { useAuthStore } from '../stores/auth'
 import { studioApi } from '@/core/api'
 
 /** 读取当前用户头像，并在换号或卸载时释放对象 URL。 */

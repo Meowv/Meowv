@@ -3,13 +3,13 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ApiClient, setApiClient, studioApi } from '@/core/api';
 import type { PresetCategory, PresetSite, SearchResult, SitesResponse } from '@/core/api/types';
-import { DESKTOP_LIMITS } from '@/types/desktop';
-import { useDesktopStore } from '@/features/desktop/stores/desktop';
+import { DESKTOP_LIMITS } from '@/domain/desktop';
+import { useDesktopStore } from '@/features/desktop';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import ExploreWindow from './ExploreWindow.vue';
 
-vi.mock('@/features/providers/faviconCache', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/features/providers/faviconCache')>()),
+vi.mock('@/shared/site-icons/faviconCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/site-icons/faviconCache')>()),
   resolveFaviconUrl: vi.fn(async () => 'blob:explore-icon'),
   invalidateFavicon: vi.fn(async () => {}),
 }));

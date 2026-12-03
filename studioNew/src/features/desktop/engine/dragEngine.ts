@@ -1,4 +1,4 @@
-import type { DesktopItemType } from '@/types/desktop'
+import type { DesktopItemType } from '@/domain/desktop'
 
 /**
  * 指针驱动的拖拽事务。

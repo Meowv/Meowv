@@ -1,39 +1,40 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import { WIDGET_SIZE_MAP, type DesktopItem, type DesktopLayout, type WidgetSize, type WidgetType } from '@/types/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type WidgetSize } from '@/domain/desktop'
+import { useDesktopFolder } from './shell/useDesktopFolder'
+import { useDesktopMenu } from './shell/useDesktopMenu'
+import { useDesktopRename } from './shell/useDesktopRename'
+import { useDesktopKeyboard } from './shell/useDesktopKeyboard'
+import { usePageSwipe } from './shell/usePageSwipe'
+import { GALLERY_WIDGET_ID, useWidgetGallery } from './shell/useWidgetGallery'
 import { useDesktopStore } from './stores/desktop'
-import { createDefaultConfig, getWidgetDefinition, supportsSize } from './registry/widgetRegistry'
-import { buildWidgetSizeMenu, widgetSizeFromMenuId } from './desktop/widgetSizeMenu'
-import { canEditItem } from './utils/widgetConfigurable'
-import { desktopItemTitle } from './utils/itemTitle'
-import { useSettingsStore } from './stores/settings'
+import { getWidgetDefinition } from '@/features/widgets'
+import { desktopItemTitle } from './items/itemTitle'
+import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { getFaviconBaseUrl } from '@/features/providers'
-import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize, nearestFolderInsertion } from './engine/gridMetrics'
-import { ensurePageCount, findItem, insertAt, locateItem, reorderInsideFolderList, reorderLayout, walk } from './engine/layoutEngine'
-import { useDesktopDrag, type KeyboardDirection } from './composables/useDesktopDrag'
-import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from './engine/collisionEngine'
+import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
+import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize } from './engine/gridMetrics'
+import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
+import { useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import { useItemDissolve } from './composables/useItemDissolve'
-import DesktopIcon from './desktop/DesktopIcon.vue'
-import DesktopWidgetTile from './desktop/DesktopWidgetTile.vue'
-import DesktopContextMenu from './desktop/DesktopContextMenu.vue'
-import type { MenuEntry } from './desktop/menuTypes'
-import DesktopLinkDialog from './desktop/DesktopLinkDialog.vue'
-import DesktopFolderModal from './desktop/DesktopFolderModal.vue'
-import LockScreen from './desktop/LockScreen.vue'
-import WidgetRenderer from './widgets/WidgetRenderer.vue'
-import WidgetGallery from './widgets/WidgetGallery.vue'
-import WindowHost from './windows/WindowHost.vue'
-import { useWindowsStore } from './stores/windows'
-import { BOOT_RESULT_KEY } from '@/app/keys'
-import { useWallpaperUrl } from '@/features/providers/useWallpaperUrl'
-import { DEFAULT_WALLPAPER } from './data/defaultLayout'
+import DesktopIcon from './items/DesktopIcon.vue'
+import DesktopWidgetTile from './items/DesktopWidgetTile.vue'
+import DesktopContextMenu from './items/DesktopContextMenu.vue'
+import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
+import DesktopFolderModal from './items/DesktopFolderModal.vue'
+import LockScreen from './items/LockScreen.vue'
+import { WidgetRenderer, WidgetGallery, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
+import type { WindowGateway } from '@/contracts/windows'
+import type { WidgetConfig } from '@/domain/widget'
+import WindowHost from '@/app/windows/WindowHost.vue'
+import { useWindowsStore } from '@/app/windows/windows'
+import { BOOT_RESULT_KEY } from '@/contracts/boot'
+import { DEFAULT_WALLPAPER, useWallpaperUrl } from '@/features/wallpaper'
 import { showToast } from '@/shared/composables/useToast'
-import { confirmRequest, requestConfirm } from '@/shared/composables/useConfirm'
-import { fallbackColor } from './utils/icon'
+import { confirmRequest } from '@/shared/composables/useConfirm'
 
 /**
  * 桌面外壳。
@@ -46,12 +47,33 @@ import { fallbackColor } from './utils/icon'
  */
 
 const store = useDesktopStore()
-const settings = useSettingsStore()
+const settings = usePreferencesStore()
 const windows = useWindowsStore()
 const auth = useAuthStore()
 // 头像接口需要 Bearer 鉴权；`<img src>` 无法携带，故通过账号 composable 获取并渲染 blob URL。
 const { blobUrl: avatarSrc } = useAvatarBlobUrl()
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
+const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
+const windowGateway: WindowGateway = {
+  openWindow: (...args) => windowHost.value?.openWindow(...args),
+  closeWindow: (...args) => windowHost.value?.closeWindow(...args),
+  payloadFor: (id) => windowHost.value?.payloadFor(id),
+}
+const widgetHost: WidgetHost = {
+  canAddWidget: () => store.flatItems.length < DESKTOP_LIMITS.maxItems,
+  addWidget(type, size, config) {
+    store.saveSnapshot()
+    store.addWidget(type, size, config, store.currentPage)
+  },
+  updateConfig(id, config, snapshot) {
+    if (snapshot) store.saveSnapshot()
+    store.updateWidgetConfig(id, config)
+  },
+}
+function saveWidgetConfig(id: string, config: WidgetConfig, size: WidgetSize) {
+  store.saveSnapshot()
+  store.updateItem(id, { widgetConfig: config, widgetSize: size })
+}
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
 
@@ -95,105 +117,36 @@ const { url: wallpaperUrl } = useWallpaperUrl(
   DEFAULT_WALLPAPER,
 )
 
-// provider 层提供 favicon 服务地址。base 为空时，
-// `resolveIcon` 会退回到字母图标，不向失败路径发请求。
+// favicon 地址为空时，图标降级为站点首字母。
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
 // ---------------------------------------------------------------------------
 // 菜单、对话框、文件夹、锁屏
 // ---------------------------------------------------------------------------
 
-interface ContextState {
-  x: number
-  y: number
-  item?: DesktopItem
+function focusDesktopItem(id: string): void {
+  rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
 }
 
-const context = ref<ContextState | null>(null)
-const openedFolderId = ref<string | null>(null)
-const folderTrigger = shallowRef<HTMLElement | null>(null)
-const folderPointerOpened = ref(false)
-const folderOrigin = shallowRef<DOMRect | null>(null)
-const openedFolder = computed(() => store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'))
-
-type DialogState =
-  | { mode: 'add-link'; pageIndex: number; parentFolderId?: string; pointerTrigger?: HTMLElement }
-  | { mode: 'add-widget'; pageIndex: number }
-  | { mode: 'edit-link'; item: DesktopItem }
-  | null
-
-const dialog = ref<DialogState>(null)
-const duplicateItem = ref<DesktopItem | null>(null)
-const renamingId = ref<string | null>(null)
-
-type WidgetSelection = { type: WidgetType; size: WidgetSize }
-
-const GALLERY_WIDGET_ID = 'gallery-placement'
-const galleryWidget = shallowRef<DesktopItem | null>(null)
-const galleryFeedback = shallowRef<WidgetSelection | null>(null)
-
-function addGalleryWidget(selection: WidgetSelection, pageIndex: number, beforeId?: string): void {
-  const { type, size } = selection
-  if (dialog.value?.mode !== 'add-widget' || !supportsSize(type, size)) return
-  const previous = store.layout
-  if (!store.canAddToPage(pageIndex)) {
-    showToast(t('widget.gallery.full'), { kind: 'warning' })
-    return
-  }
-  if (!store.addWidget(type, size, createDefaultConfig(type), pageIndex, beforeId)) {
-    showToast(t('desktop.saveFailed'), { kind: 'error' })
-    return
-  }
-  store.saveSnapshot(previous)
-  galleryFeedback.value = selection
-  if (pageIndex !== store.currentPage) goToPage(pageIndex)
-}
-
-function onWidgetAdded(selection: WidgetSelection, event: MouseEvent): void {
-  if (event.detail !== 0 && drag.consumeClickSuppression()) return
-  if (dialog.value?.mode === 'add-widget') addGalleryWidget(selection, dialog.value.pageIndex)
-}
-
-function onWidgetGrab(selection: WidgetSelection, event: PointerEvent): void {
-  if (event.button !== 0 || !event.isPrimary || galleryWidget.value || drag.isDragging.value) return
-  const item: DesktopItem = {
-    id: GALLERY_WIDGET_ID,
-    type: 'widget',
-    title: '',
-    widgetType: selection.type,
-    widgetSize: selection.size,
-  }
-  if (drag.onPointerDown(event, item, 'page', getWidgetPixelSize(selection.size, metrics.value))) {
-    galleryWidget.value = item
-  }
-}
-
-function galleryDestination(targetId: string): { pageIndex: number; beforeId?: string } | null {
-  if (targetId.startsWith(PAGE_DROP_PREFIX)) {
-    return { pageIndex: Number(targetId.slice(PAGE_DROP_PREFIX.length)) }
-  }
-  const location = locateItem(store.layout, targetId)
-  return location && !location.parentFolderId ? { pageIndex: location.pageIndex, beforeId: targetId } : null
-}
-
-function previewGalleryDrop(targetId: string | null): void {
-  const item = galleryWidget.value
-  const destination = targetId ? galleryDestination(targetId) : null
-  if (!item || !destination || !store.canAddToPage(destination.pageIndex)) {
-    showPreview(null)
-    return
-  }
-  const { pageIndex, beforeId } = destination
-  const pages = ensurePageCount(store.layout.pages, pageIndex)
-  const page = pages[pageIndex]!
-  const index = beforeId === undefined ? page.length : page.findIndex(({ id }) => id === beforeId)
-  if (index < 0) {
-    showPreview(null)
-    return
-  }
-  pages[pageIndex] = insertAt(page, index, item)
-  showPreview({ pages })
-}
+const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
+const {
+  openedFolderId, openedFolder, folderTrigger, folderPointerOpened, folderOrigin, openFolder,
+  dialog, duplicateItem, openFolderLinkDialog, createDesktopFolder, closeLinkDialog, submitLink,
+} = useDesktopFolder({
+  store, rootRef, t, itemsById, metrics, columns, startRename: (item) => startRename(item), focusDesktopItem,
+})
+const { renamingId, canRename, startRename, saveItemName, finishRename } =
+  useDesktopRename(store, openedFolderId, itemsById, focusDesktopItem)
+const { trackStyle, pageStyle, goToPage, onPagesPointerDown, onPagesPointerMove, onPagesPointerCancel, onPagesPointerUp } =
+  usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
+const {
+  galleryWidget, galleryFeedback, onWidgetAdded, onWidgetGrab, previewGalleryDrop,
+  commit: commitGallery, galleryDragging, galleryDropStyle,
+} = useWidgetGallery({
+  store, metrics, getDrag: () => drag,
+  pageIndexForGallery: () => dialog.value?.mode === 'add-widget' ? dialog.value.pageIndex : undefined,
+  goToPage, showPreview, t,
+})
 
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => {
@@ -227,7 +180,6 @@ const displayedFolder = computed(() => {
 const displayedPages = computed(() =>
   store.visiblePages.map((page, index) => previewLayout.value?.pages[index] ?? page),
 )
-const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
 watch(itemsById, dissolve.removeRestored)
 watch([() => store.currentPage, locked], dissolve.clear)
 let previewTarget: string | null = null
@@ -279,15 +231,7 @@ const drag = useDesktopDrag({
   totalPages: () => store.totalPages,
   onCommit: (subject, target) => {
     if (subject.id === GALLERY_WIDGET_ID) {
-      const item = galleryWidget.value
-      const destination = target.kind === 'to-page'
-        ? { pageIndex: target.pageIndex }
-        : target.kind === 'reorder' ? galleryDestination(target.targetId) : null
-      if (item?.widgetType && item.widgetSize && destination) {
-        addGalleryWidget({ type: item.widgetType, size: item.widgetSize }, destination.pageIndex, destination.beforeId)
-      } else if (target.kind === 'reorder') {
-        showToast(t('desktop.saveFailed'), { kind: 'error' })
-      }
+      commitGallery(target)
       return
     }
     const previous = store.layout
@@ -329,138 +273,20 @@ const drag = useDesktopDrag({
   },
 })
 
-const galleryDragging = computed(() => drag.isDragging.value && drag.draggingId.value === GALLERY_WIDGET_ID)
-const galleryDropStyle = computed(() => {
-  const { cols, rows } = WIDGET_SIZE_MAP[galleryWidget.value?.widgetSize ?? 'medium']
-  return { gridColumn: `span ${cols}`, gridRow: `span ${rows}` }
-})
-
 const widgetDragIcon = computed(() => {
   const type = drag.draggingItem.value?.widgetType
-  return type ? getWidgetDefinition(type)?.icon : undefined
+  return type ? getWidgetDefinition(type)?.meta.icon : undefined
 })
 
-const keyboardDropTargetId = computed(() =>
-  drag.isKeyboardDragging.value ? drag.targetId.value : null,
-)
+const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
+  useDesktopKeyboard({
+    store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
+    blocked: () => locked.value || !!dialog.value || !!renamingId.value || windows.visible.length > 0,
+  })
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
   if (renamingId.value || drag.isKeyboardDragging.value) return
   drag.onPointerDown(event, item, container)
-}
-
-// 键盘拖拽：空格拿起焦点项，方向键选择槽位，Enter 放下，Esc 取消。
-const KEYBOARD_DIRECTIONS: Record<string, KeyboardDirection> = {
-  ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
-}
-const keyboardTargetTitle = computed(() => {
-  const id = drag.targetId.value
-  if (!id) return ''
-  if (id === FOLDER_DROP_OUT_ID) return t('desktop.keyboardDragOutsideFolder')
-  if (id.startsWith(PAGE_DROP_PREFIX)) {
-    return t('desktop.moveToPageNumber', { page: Number(id.slice(PAGE_DROP_PREFIX.length)) + 1 })
-  }
-  const item = itemsById.value.get(id)
-  return item ? desktopItemTitle(item, t) : ''
-})
-
-function focusDesktopItem(id: string): void {
-  rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
-}
-
-function cancelKeyboardDragAndRestoreFocus(): void {
-  if (!drag.isKeyboardDragging.value) return
-  const id = drag.draggingId.value
-  drag.cancelKeyboardDrag()
-  if (id) void nextTick(() => focusDesktopItem(id))
-}
-
-function finishKeyboardDrop(id: string): void {
-  const location = locateItem(store.layout, id)
-  if (!location) return
-  const parent = location.parentFolderId ?? null
-  const insideOpenFolder = parent === openedFolderId.value
-  if (!insideOpenFolder) openedFolderId.value = null
-  if (location.pageIndex !== store.currentPage) goToPage(location.pageIndex)
-  const focusId = insideOpenFolder ? id : parent ?? id
-  void nextTick(() => focusDesktopItem(focusId))
-}
-
-function canRename(item: DesktopItem): boolean {
-  return item.type === 'link' || item.type === 'folder'
-}
-
-function startRename(item: DesktopItem): void {
-  if (canRename(item)) renamingId.value = item.id
-}
-
-function saveItemName(id: string, value: string | null): void {
-  const title = value?.trim()
-  const item = itemsById.value.get(id)
-  if (item && title && title !== item.title) {
-    store.saveSnapshot()
-    store.updateItem(id, { title })
-  }
-}
-
-function finishRename(id: string, title: string | null, restoreFocus: boolean): void {
-  if (renamingId.value !== id) return
-  renamingId.value = null
-  saveItemName(id, title)
-  if (restoreFocus) void nextTick(() => focusDesktopItem(id))
-}
-
-function onGlobalKeydown(event: KeyboardEvent): void {
-  if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
-    locked.value || dialog.value || renamingId.value || windows.visible.length > 0) return
-
-  if (drag.isKeyboardDragging.value) {
-    const direction = KEYBOARD_DIRECTIONS[event.key]
-    if (direction) {
-      event.preventDefault()
-      const id = drag.draggingId.value
-      drag.moveKeyboardTarget(direction)
-      if (id) {
-        void nextTick(() => {
-          if (drag.isKeyboardDragging.value) focusDesktopItem(id)
-        })
-      }
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      cancelKeyboardDragAndRestoreFocus()
-      return
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      const id = drag.draggingId.value
-      drag.commitKeyboardDrag(!event.shiftKey)
-      if (id) finishKeyboardDrop(id)
-    } else if (event.key === 'Tab') {
-      drag.cancelKeyboardDrag()
-    } else if (event.key === ' ') {
-      event.preventDefault()
-    }
-    return
-  }
-
-  if ((event.key !== ' ' && event.key !== 'F2') || event.repeat || event.shiftKey || drag.isDragging.value) return
-  const tile = document.activeElement
-  if (!(tile instanceof HTMLElement) || !tile.hasAttribute('data-item-id') || !rootRef.value?.contains(tile)) return
-  const inFolder = Boolean(tile.closest('[data-folder-panel]'))
-  if (inFolder !== Boolean(openedFolderId.value)) return
-  const item = itemsById.value.get(tile.dataset.itemId ?? '')
-  if (!item) return
-  if (event.key === 'F2') {
-    if (!canRename(item)) return
-    event.preventDefault()
-    startRename(item)
-    return
-  }
-
-  event.preventDefault()
-  drag.startKeyboardDrag(item, inFolder ? 'folder' : 'page')
 }
 
 // ---------------------------------------------------------------------------
@@ -477,7 +303,7 @@ function openExternal(url: string): void {
 
 /** 点击组件会打开设置；在此之前先抑制拖拽尾随点击。 */
 function openWidget(item: DesktopItem): void {
-  windowHost.value?.openWidgetDetail(item)
+  widgetWindows.value?.openWidgetDetail(item)
 }
 
 function activateWidget(item: DesktopItem): void {
@@ -489,10 +315,7 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
   if (drag.consumeClickSuppression()) return
 
   if (item.type === 'folder') {
-    folderTrigger.value = trigger ?? null
-    folderPointerOpened.value = pointer
-    folderOrigin.value = (trigger?.querySelector('[data-icon-tile]') ?? trigger)?.getBoundingClientRect() ?? null
-    openedFolderId.value = item.id
+    openFolder(item, trigger, pointer)
     return
   }
 
@@ -514,133 +337,23 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
 // 右键菜单
 // ---------------------------------------------------------------------------
 
-const ITEM_MENU = computed<MenuEntry[]>(() => {
-  const state = context.value
-  if (!state?.item) return []
-
-  const item = state.item
-  const entries: MenuEntry[] = []
-
-  if (canRename(item)) {
-    entries.push({
-      id: 'rename',
-      label: t('desktop.rename'),
-      icon: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
-    })
-  }
-  if ((item.type === 'link' || item.type === 'widget') && canEditItem(item)) {
-    entries.push({
-      id: 'edit',
-      label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editLink'),
-      icon: ['M4 7h16M4 12h16M4 17h16'],
-    })
-  }
-
-  entries.push(...buildWidgetSizeMenu(item, t))
-
-  // “移动到页面”只在多页时有意义。参考实现不显示当前页，而不是显示禁用行。
-  if (store.totalPages > 1) {
-    const itemPageIndex = store.layout.pages.findIndex((page) => page.some((entry) => entry.id === item.id))
-    let firstOtherPage = true
-    store.visiblePages.forEach((_page, index) => {
-      if (index === itemPageIndex) return
-      entries.push({
-        id: `page:${index}`,
-        label: t('desktop.moveToPageNumber', { page: index + 1 }),
-        divider: firstOtherPage,
-        groupLabel: firstOtherPage ? t('desktop.moveToPage') : undefined,
-        icon: ['M3 4h18v16H3z', 'M8 4v16'],
-      })
-      firstOtherPage = false
-    })
-  }
-
-  if (item.type !== 'app') {
-    entries.push({
-      id: 'delete',
-      label: item.type === 'widget'
-        ? t('widget.deleteWidget')
-        : item.type === 'folder' ? t('desktop.deleteFolder') : t('desktop.deleteItem'),
-      danger: true,
-      divider: true,
-      icon: ['M3 6h18', 'M19 6v14H5V6', 'M8 6V3h8v3'],
-    })
-  }
-
-  return entries
-})
-
-const blankMenu = ref<{ x: number; y: number; pageIndex: number } | null>(null)
-
-const BLANK_MENU = computed<MenuEntry[]>(() => {
-  const addLink: MenuEntry = { id: 'add-link', label: t('desktop.addLink'), icon: ['M12 5v14', 'M5 12h14'] }
-  if (openedFolderId.value) return [addLink]
-  const entries: MenuEntry[] = [
-    addLink,
-    { id: 'new-folder', label: t('desktop.newFolder'), icon: ['M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'] },
-    {
-      id: 'add-widget',
-      label: t('desktop.addWidget'),
-      icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
+const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onRootContextMenu, handleItemMenu, handleBlankMenu } =
+  useDesktopMenu({
+    store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
+    blocked: () => drag.isDragging.value || !!dialog.value || windows.visible.length > 0,
+    canRename, startRename, openFolderLinkDialog, createDesktopFolder,
+    openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
+    openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
+    openLinkEdit: (item) => {
+      duplicateItem.value = null
+      dialog.value = { mode: 'edit-link', item }
     },
-    {
-      id: 'explore',
-      label: t('explore.title'),
-      divider: true,
-      icon: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M2 12h20', 'M12 2c3 3 3 17 0 20'],
+    openCreationDialog: (mode, pageIndex) => {
+      duplicateItem.value = null
+      galleryFeedback.value = null
+      dialog.value = { mode, pageIndex }
     },
-    {
-      id: 'settings',
-      label: t('desktop.wallpaperSettings'),
-      icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
-    },
-  ]
-
-  if (store.canRollback) {
-    entries.push({ id: 'undo', label: t('desktop.undo'), divider: true, icon: ['M9 7 4 12l5 5', 'M4 12h9a7 7 0 1 1-2 5'] })
-  }
-
-  return entries
-})
-
-function onItemContext(payload: { item: DesktopItem; x: number; y: number }): void {
-  if (drag.isDragging.value || dialog.value || windows.visible.length > 0) return
-  blankMenu.value = null
-  context.value = { ...payload }
-}
-
-/**
- * 整个桌面共用一个右键菜单处理器。
- *
- * 只监听页面区域会让顶部条、网格外边距、角落控件和分页圆点成为盲区。
- * 图标会阻止冒泡并打开自己的菜单，因此到达根节点的右键必然发生在空白处。
- * 自带遮罩的浮层（文件夹、锁屏、浮动窗口）被排除；
- * 文本框保留原生菜单，保证粘贴可用。
- */
-function onRootContextMenu(event: MouseEvent): void {
-  const target = event.target instanceof Element ? event.target : null
-  if (target?.closest('[data-window-frame]:not([data-window-id="folder"]), input, textarea, [contenteditable="true"]')) return
-
-  event.preventDefault()
-  const insideFolder = Boolean(target?.closest('[data-folder-panel]'))
-  if (
-    target?.closest('[role="menu"], [data-item-id], [data-lock-screen]') ||
-    drag.isDragging.value ||
-    dialog.value ||
-    windows.visible.length > 0 ||
-    Boolean(openedFolderId.value) !== insideFolder ||
-    locked.value
-  ) return
-
-  if (!rootRef.value?.contains(document.activeElement)) rootRef.value?.focus({ preventScroll: true })
-  const pageIndex = Number(target?.closest<HTMLElement>('[data-page-drop]')?.dataset.pageDrop)
-  context.value = null
-  blankMenu.value = {
-    x: event.clientX,
-    y: event.clientY,
-    pageIndex: Number.isInteger(pageIndex) ? pageIndex : store.currentPage,
-  }
-}
+  })
 
 function openAuthWindow(): void {
   windowHost.value?.openFeatureWindow('auth')
@@ -650,302 +363,9 @@ function openProfileWindow(): void {
   windowHost.value?.openFeatureWindow('profile')
 }
 
-async function handleItemMenu(id: string): Promise<void> {
-  const state = context.value
-  context.value = null
-  if (!state?.item) return
-
-  const item = state.item
-
-  if (id === 'rename') {
-    startRename(item)
-    return
-  }
-  if (id === 'edit') {
-    if (item.type === 'widget') {
-      windowHost.value?.openWidgetConfig(item)
-      return
-    }
-    if (item.type === 'link') {
-      duplicateItem.value = null
-      dialog.value = { mode: 'edit-link', item }
-    }
-    return
-  }
-  // 尺寸切换即时生效：先存快照以支持撤销，再用 updateItem 走统一清洗与持久化。
-  if (id.startsWith('size:')) {
-    const size = widgetSizeFromMenuId(id, item)
-    if (size) {
-      store.saveSnapshot()
-      store.updateItem(item.id, { widgetSize: size })
-    }
-    return
-  }
-  if (id.startsWith('page:')) {
-    const pageIndex = Number.parseInt(id.slice(5), 10)
-    if (Number.isFinite(pageIndex)) store.moveToPage(item.id, pageIndex)
-    return
-  }
-  if (id === 'delete') {
-    const folderItemIds = new Set(item.type === 'folder' ? Array.from(walk(item.children ?? []), ({ id }) => id) : [])
-    const label = t(item.type === 'folder' ? 'desktop.deleteFolder' : 'desktop.deleteItem')
-    // 删除前走应用内确认，避免浏览器原生弹窗破坏桌面体验。
-    const confirmed = await requestConfirm({
-      title: label,
-      message: folderItemIds.size
-        ? t('desktop.deleteFolderWithItems', { title: item.title, count: folderItemIds.size })
-        : t('desktop.deleteConfirm', { title: item.title }),
-      confirmLabel: label,
-      cancelLabel: t('common.cancel'),
-      tone: 'danger',
-    })
-    const current = itemsById.value.get(item.id)
-    if (!confirmed || !current || current.type === 'app') return
-    if (current.type === 'folder' && [...walk(current.children ?? [])].some(({ id }) => !folderItemIds.has(id))) {
-      showToast(t('desktop.deleteFolderChanged'), { kind: 'warning' })
-      return
-    }
-    const element = rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(item.id)}"]`)
-    const tile = current.type === 'widget' ? element : element?.querySelector<HTMLElement>('[data-icon-tile]')
-    store.saveSnapshot()
-    store.removeItem(item.id)
-    if (tile && !tile.closest('[inert], [data-drag-preview], [data-folder-panel]')) {
-      const color = current.iconColor || fallbackColor(current.url || current.widgetType || current.title)
-      dissolve.play(item.id, tile, color, current.type === 'link' ? 'icon' : 'tile')
-    }
-    if (openedFolderId.value === item.id) openedFolderId.value = null
-  }
-}
-
-function openFolderLinkDialog(pointerTrigger?: HTMLElement): void {
-  if (!openedFolderId.value) return
-  duplicateItem.value = null
-  dialog.value = { mode: 'add-link', pageIndex: store.currentPage, parentFolderId: openedFolderId.value, pointerTrigger }
-}
-
 function canCloseFolder(): boolean {
   return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
     !windows.visible.length && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
-}
-
-function handleBlankMenu(id: string): void {
-  const state = blankMenu.value
-  blankMenu.value = null
-  if (!state) return
-
-  if (id === 'add-link' && openedFolderId.value) {
-    openFolderLinkDialog()
-    return
-  }
-  if (id === 'new-folder') {
-    createDesktopFolder(state)
-    return
-  }
-  if (id === 'add-link' || id === 'add-widget') {
-    duplicateItem.value = null
-    galleryFeedback.value = null
-    dialog.value = { mode: id, pageIndex: state.pageIndex }
-    return
-  }
-  if (id === 'undo') {
-    store.rollback()
-    return
-  }
-  if (id === 'explore' || id === 'settings') {
-    windowHost.value?.openFeatureWindow(id)
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 对话框提交
-// ---------------------------------------------------------------------------
-
-function createDesktopFolder({ pageIndex, x, y }: NonNullable<typeof blankMenu.value>): void {
-  const titles = new Set(store.layout.pages.flatMap((page) =>
-    page.filter((item) => item.type === 'folder').map((item) => item.title),
-  ))
-  const base = t('desktop.untitledFolder')
-  let title = base
-  for (let suffix = 2; titles.has(title); suffix++) title = `${base} ${suffix}`
-
-  const grid = rootRef.value?.querySelector<HTMLElement>(`[data-page-drop="${pageIndex}"] [data-drag-grid]`)
-  const rect = grid?.getBoundingClientRect()
-  const { cellSize, gap } = metrics.value
-  const pitch = cellSize + gap
-  const index = rect && nearestFolderInsertion(store.layout.pages[pageIndex] ?? [], columns.value, {
-    col: Math.max(0, Math.min(columns.value - 1, Math.round((x - rect.left - cellSize / 2) / pitch))),
-    row: Math.max(0, Math.round((y - rect.top - cellSize / 2) / pitch)),
-  })
-  const previous = store.layout
-  const folder = store.createFolder(title, pageIndex, index)
-  if (!folder) {
-    showToast(t('desktop.full'), { kind: 'warning' })
-    return
-  }
-  store.saveSnapshot(previous)
-  startRename(folder)
-}
-
-function closeLinkDialog(added = false): void {
-  const state = dialog.value
-  dialog.value = null
-  duplicateItem.value = null
-  const existingId = state?.mode === 'edit-link' ? state.item.id : undefined
-  void nextTick(() => {
-    if (added) {
-      const folder = state?.mode === 'add-link' && state.parentFolderId
-        ? rootRef.value?.querySelector<HTMLElement>('[data-folder-dropout]')
-        : null
-      const returnFocus = folder ?? rootRef.value
-      returnFocus?.focus({ preventScroll: true })
-      return
-    }
-    if (existingId) focusDesktopItem(existingId)
-    if (!rootRef.value?.contains(document.activeElement)) rootRef.value?.focus({ preventScroll: true })
-  })
-}
-
-function submitLink(value: { title: string; url: string; icon: string }): void {
-  const state = dialog.value
-  if (!state || state.mode === 'add-widget') return
-
-  if (state.mode === 'edit-link') {
-    const current = itemsById.value.get(state.item.id)
-    if (!current) {
-      showToast(t('desktop.saveFailed'), { kind: 'error' })
-      return
-    }
-    if (value.url !== current.url) {
-      const parent = locateItem(store.layout, current.id)?.parentFolderId
-      const duplicate = store.checkDuplicate(value.url, parent)
-      if (duplicate && duplicate.id !== current.id) {
-        duplicateItem.value = duplicate
-        return
-      }
-    }
-    if (value.title !== current.title || value.url !== current.url || value.icon !== (current.icon ?? '')) {
-      store.saveSnapshot()
-      store.updateItem(current.id, value)
-    }
-    closeLinkDialog()
-    return
-  }
-
-  if (!store.canAddToPage(state.pageIndex) || (state.parentFolderId && !itemsById.value.has(state.parentFolderId))) {
-    showToast(t('desktop.full'), { kind: 'warning' })
-    return
-  }
-  const item: DesktopItem = {
-    id: `link-${typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Date.now()}`,
-    type: 'link',
-    ...value,
-  }
-  const previous = store.layout
-  const duplicate = store.addItem(item, state.pageIndex, state.parentFolderId)
-  if (duplicate) {
-    duplicateItem.value = duplicate
-    return
-  }
-  store.saveSnapshot(previous)
-  closeLinkDialog(true)
-}
-
-// ---------------------------------------------------------------------------
-// 翻页：轨道位移、滑动、圆点
-// ---------------------------------------------------------------------------
-
-const trackOffset = ref(0)
-const trackAnimated = ref(true)
-
-const pageWidth = computed(() => viewport.value.width)
-
-const trackStyle = computed(() => ({
-  width: `${pageWidth.value * store.visiblePages.length}px`,
-  transform: `translate3d(${trackOffset.value}px, 0, 0)`,
-  transition: trackAnimated.value ? 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)' : 'none',
-}))
-
-const pageStyle = computed(() => ({ width: `${pageWidth.value}px` }))
-
-function applyPageOffset(animated = true): void {
-  trackAnimated.value = animated
-  trackOffset.value = -store.currentPage * pageWidth.value
-}
-
-function goToPage(index: number): void {
-  store.setCurrentPage(index)
-  applyPageOffset(true)
-}
-
-// 滑动状态
-const SWIPE_DIRECTION_LOCK_PX = 10
-const SWIPE_DISTANCE_RATIO = 0.2
-const SWIPE_VELOCITY = 0.3
-const EDGE_DAMPING = 0.3
-
-let swipe: { pointerId: number; startX: number; startY: number; startTime: number; currentX: number; horizontal: boolean | null } | null = null
-
-function onPagesPointerDown(event: PointerEvent): void {
-  if (renamingId.value || drag.isDragging.value || swipe || !event.isPrimary || event.button !== 0) return
-  if ((event.target as HTMLElement).closest('[data-item-id], button, input')) return
-
-  swipe = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTime: performance.now(), currentX: event.clientX, horizontal: null }
-  trackAnimated.value = false
-}
-
-function onPagesPointerMove(event: PointerEvent): void {
-  if (swipe?.pointerId !== event.pointerId || drag.isDragging.value) return
-
-  const dx = event.clientX - swipe.startX
-  const dy = event.clientY - swipe.startY
-
-  if (swipe.horizontal === null) {
-    if (Math.abs(dx) > SWIPE_DIRECTION_LOCK_PX || Math.abs(dy) > SWIPE_DIRECTION_LOCK_PX) {
-      swipe.horizontal = Math.abs(dx) > Math.abs(dy)
-      if (swipe.horizontal) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
-    }
-    if (swipe.horizontal !== true) return
-  }
-  if (swipe.horizontal !== true) return
-
-  swipe.currentX = event.clientX
-
-  // 首页和末页做橡皮筋回弹，与原实现一致（阻尼 0.3）。
-  const atStart = store.currentPage === 0 && dx > 0
-  const atEnd = store.currentPage === store.totalPages - 1 && dx < 0
-  const delta = atStart || atEnd ? dx * EDGE_DAMPING : dx
-
-  trackOffset.value = -store.currentPage * pageWidth.value + delta
-}
-
-function onPagesPointerCancel(event: PointerEvent): void {
-  if (swipe?.pointerId !== event.pointerId) return
-  swipe = null
-  applyPageOffset(true)
-}
-
-function onPagesPointerUp(event: PointerEvent): void {
-  if (swipe?.pointerId !== event.pointerId) return
-  const state = swipe
-  swipe = null
-
-  if (state.horizontal !== true) {
-    applyPageOffset(true)
-    return
-  }
-
-  const dx = state.currentX - state.startX
-  const elapsed = Math.max(1, performance.now() - state.startTime)
-  const velocity = Math.abs(dx) / elapsed
-
-  const passedDistance = Math.abs(dx) > pageWidth.value * SWIPE_DISTANCE_RATIO
-  const passedVelocity = velocity > SWIPE_VELOCITY
-
-  if (passedDistance || passedVelocity) {
-    goToPage(dx < 0 ? store.currentPage + 1 : store.currentPage - 1)
-  } else {
-    applyPageOffset(true)
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -955,35 +375,14 @@ function onPagesPointerUp(event: PointerEvent): void {
 onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
-  window.addEventListener('keydown', onGlobalKeydown)
-  applyPageOffset(false)
 })
-
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
-  window.removeEventListener('keydown', onGlobalKeydown)
   stopPersistFailure()
   windows.closeAll()
 })
 
-// 页数在用户操作中变化时（增删引起级联），保持轨道对齐。
-watch(
-  () => [store.currentPage, store.totalPages, pageWidth.value],
-  () => applyPageOffset(true),
-)
-
-// 文件夹可能在打开期间消失（最后一个子项移出，或文件夹被删除）。
-watch(openedFolder, (folder) => {
-  if (!folder) openedFolderId.value = null
-})
-watch([() => store.currentPage, openedFolderId, itemsById], () => {
-  const id = renamingId.value
-  if (!id) return
-  const location = locateItem(store.layout, id)
-  if (!location || location.pageIndex !== store.currentPage ||
-    (location.parentFolderId ?? null) !== openedFolderId.value) renamingId.value = null
-})
 </script>
 
 <template>
@@ -1251,14 +650,19 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
       <WidgetGallery
         v-if="dialog?.mode === 'add-widget'"
         :t="t"
-        :language="settings.language"
-        :metrics="metrics"
+        :pixel-size="(size) => getWidgetPixelSize(size, metrics)"
         :dragging="galleryDragging"
         :last-added="galleryFeedback"
         @add="onWidgetAdded"
         @grab="onWidgetGrab"
         @cancel="dialog = null"
-      />
+      >
+        <template #preview="{ item }">
+          <DesktopWidgetTile :item="item" preview class="gallery-tile-content absolute top-0 left-0 origin-top-left" aria-hidden="true" inert>
+            <WidgetRenderer :item="item" :language="settings.language" :t="t" preview />
+          </DesktopWidgetTile>
+        </template>
+      </WidgetGallery>
     </Transition>
     <DesktopLinkDialog
       v-if="dialog && dialog.mode !== 'add-widget'"
@@ -1274,10 +678,19 @@ watch([() => store.currentPage, openedFolderId, itemsById], () => {
     />
 
     <!-- 浮动窗口 -->
-    <WindowHost ref="windowHost" />
-
-    <!-- 布局同步冲突：三种明确策略，不静默覆盖。 -->
-
+    <WidgetWindowLayer
+      ref="widgetWindows"
+      v-slot="{ resolveWindow }"
+      :windows="windowGateway"
+      :host="widgetHost"
+      :language="settings.language"
+      :t="t"
+      :find-item="(id) => itemsById.get(id)"
+      :item-title="(item) => desktopItemTitle(item, t)"
+      :save-config="saveWidgetConfig"
+    >
+      <WindowHost ref="windowHost" :t="t" :resolve-window="resolveWindow" />
+    </WidgetWindowLayer>
 
     <!-- 锁屏 -->
     <LockScreen

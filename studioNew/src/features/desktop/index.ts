@@ -1,5 +1,5 @@
 import type { RouteRecordRaw } from 'vue-router'
-import type { FeatureApp } from '@/app/registry'
+import type { FeatureApp } from '@/contracts/feature'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -12,7 +12,7 @@ const routes: RouteRecordRaw[] = [
 
 /**
  * 桌面功能应用。注册是唯一接入点；外壳、路由和 bootstrap 中没有 `isDesktopPage` 分支。
- * `setup` 中不发网络请求；远程组件由各自组件通过 `@/features/providers` 按开关延迟获取。
+ * `setup` 中不发网络请求；远程组件自行加载数据。
  */
 export const desktopFeature: FeatureApp = {
   id: 'desktop',
@@ -21,8 +21,6 @@ export const desktopFeature: FeatureApp = {
   routes,
 }
 
-// 本地共享的 store。`@/features/settings` 与 `@/features/explore` 也使用它们，
-// 使桌面、设置窗口与探索窗口读取同一份按作用域隔离的布局/偏好。
 export { useDesktopStore } from './stores/desktop'
-export { useSettingsStore } from './stores/settings'
-export { BUILTIN_WALLPAPERS } from './data/defaultLayout'
+export { createDefaultLayout } from './data/defaultLayout'
+export { allItems, cloneLayout } from './engine/layoutEngine'

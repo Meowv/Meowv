@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useSiteIcon } from '@/features/providers/useSiteIcon';
+import { useSiteIcon } from '@/shared/site-icons/useSiteIcon';
 import type { ExploreSite } from './types';
 
 const props = defineProps<{ site: ExploreSite; faviconBaseUrl: string }>();

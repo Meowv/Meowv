@@ -3,7 +3,7 @@
  * 无需挂载组件或安装 API 客户端即可单测。
  */
 
-import type { DesktopItem } from '@/types/desktop'
+import type { DesktopItem } from '@/domain/desktop'
 import type { ExploreSite, PresetCategory, PresetSite } from './types'
 
 /** 窗口先渲染较小的一段，滚动或点击按钮时再增长。 */

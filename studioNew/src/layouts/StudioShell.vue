@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router'
 import { visibleNavigation } from '@/app/registry'
-import { useSettingsStore } from '@/features/desktop/stores/settings'
+import { usePreferencesStore } from '@/features/preferences'
 
 /** 通用外壳：导航由注册表元数据生成，绝不从当前路由推导。 */
 const navigation = visibleNavigation()
-const { t } = useSettingsStore()
+const { t } = usePreferencesStore()
 const route = useRoute()
 </script>
 

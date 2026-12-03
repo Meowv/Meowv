@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { ApiClient, setApiClient } from '@/core/api'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
-import type { DesktopLayout } from '@/types/desktop'
+import type { DesktopLayout } from '@/domain/desktop'
 import { useSyncStore } from './sync'
 
 const layoutWith = (id: string): DesktopLayout => ({

@@ -1,5 +1,5 @@
-import { useSettingsStore } from '@/features/desktop/stores/settings'
+import { usePreferencesStore } from '@/features/preferences'
 
 export function accountT(key: string, params?: Record<string, string | number>): string {
-  return useSettingsStore().t(key, params)
+  return usePreferencesStore().t(key, params)
 }
