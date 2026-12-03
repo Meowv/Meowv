@@ -318,6 +318,22 @@ it('adds the gallery selection and renders its lazy preview', async () => {
   expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
 })
 
+it('locks the desktop from the blank-area context menu', async () => {
+  const { wrapper } = mountDesktop([[link('Google')]])
+  expect(wrapper.find('button[title="锁定"]').exists()).toBe(false)
+
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const lock = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((item) => item.textContent?.trim() === defaultT('desktop.lock'))
+  expect(lock).toBeDefined()
+  lock!.click()
+  await nextTick()
+  expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+
+  await wrapper.get('[data-lock-screen]').trigger('keydown', { key: 'Escape' })
+  await vi.waitFor(() => expect(wrapper.find('[data-lock-screen]').exists()).toBe(false))
+})
+
 it('switches to the next page on a horizontal swipe', async () => {
   const { store, wrapper } = mountDesktop([[link('First')], [link('Second')]])
   const area = wrapper.get<HTMLElement>('.desktop-pages-area').element

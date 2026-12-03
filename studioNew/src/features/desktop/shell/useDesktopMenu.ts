@@ -149,6 +149,11 @@ export function useDesktopMenu({
         label: t('desktop.wallpaperSettings'),
         icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
       },
+      {
+        id: 'lock',
+        label: t('desktop.lock'),
+        icon: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+      },
     ];
 
     if (store.canRollback) {
@@ -303,6 +308,10 @@ export function useDesktopMenu({
     }
     if (id === 'undo') {
       store.rollback();
+      return;
+    }
+    if (id === 'lock') {
+      locked.value = true;
       return;
     }
     if (id === 'explore' || id === 'settings') {
