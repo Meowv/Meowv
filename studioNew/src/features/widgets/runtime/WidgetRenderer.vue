@@ -1,32 +1,75 @@
 <script lang="ts">
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, defineComponent, h, inject, type InjectionKey } from 'vue';
+import { defaultT, type Translate } from '@/i18n';
 import { WIDGET_REGISTRY } from '../registry';
 
+const cardTranslator: InjectionKey<Translate> = Symbol('widget-card-translator');
+function cardStatus(message: string, loading: boolean) {
+  return defineComponent({
+    inheritAttrs: false,
+    setup() {
+      const t = inject(cardTranslator, defaultT);
+      return () =>
+        h(
+          'div',
+          {
+            class:
+              'grid h-full place-content-center gap-2 px-3 text-center text-[11px] text-white/85',
+            role: 'status',
+            'data-widget-card-status': loading ? 'loading' : 'error',
+          },
+          [
+            loading
+              ? h('span', {
+                  class:
+                    'mx-auto block size-4 animate-spin rounded-full border-2 border-white/20 border-t-white/80 motion-reduce:animate-none',
+                  'aria-hidden': 'true',
+                })
+              : null,
+            h('span', t(message)),
+          ],
+        );
+    },
+  });
+}
+
+const cardLoading = cardStatus('widget.cardLoading', true);
+const cardError = cardStatus('widget.cardLoadFailed', false);
 const cards = new Map(
   WIDGET_REGISTRY.map(({ type, card }) => [
     type,
-    defineAsyncComponent({ loader: card, delay: 0, suspensible: false }),
+    defineAsyncComponent({
+      loader: card,
+      delay: 100,
+      timeout: 15000,
+      suspensible: false,
+      loadingComponent: cardLoading,
+      errorComponent: cardError,
+    }),
   ]),
 );
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, provide } from 'vue';
 import type { DesktopItem } from '@/domain/desktop';
-import type { Translate } from '@/i18n';
-
 const props = defineProps<{
   item: DesktopItem;
   language: string;
   preview?: boolean;
   t: Translate;
 }>();
+provide(cardTranslator, (key, params) => props.t(key, params));
 const emit = defineEmits<{ 'open-detail': [item: DesktopItem]; 'open-url': [url: string] }>();
 const card = computed(() => props.item.widgetType && cards.get(props.item.widgetType));
 </script>
 
 <template>
-  <div class="h-full w-full" :inert="preview ? '' : undefined" :data-widget-body="item.widgetType">
+  <div
+    class="h-full w-full"
+    :inert="preview ? true : undefined"
+    :data-widget-body="item.widgetType"
+  >
     <component
       :is="card"
       v-if="card"

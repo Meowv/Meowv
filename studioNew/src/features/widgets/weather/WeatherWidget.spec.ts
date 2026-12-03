@@ -96,7 +96,7 @@ it('identifies a city lookup failure and rejects a response with a mismatched un
     .mockResolvedValueOnce({ ...reading(), unit: 'F' })
   const view = open()
   await flushPromises()
-  expect(view.text()).not.toContain('widget.weather.cityNotFound')
+  expect(view.text()).toContain('widget.weather.cityNotFound')
   expect(toastItems.value).toHaveLength(0)
   await view.get('button').trigger('click')
   await flushPromises()
@@ -139,4 +139,16 @@ it('bounds concurrent cache writes and ignores expired, malformed, and out-of-or
   expect(await readWeatherCache(storage, 'city-19', 'F')).toBeUndefined()
   expect(await readWeatherCache(storage, 'city-0', 'C')).toBeUndefined()
   expect(Object.keys((await storage.getJson('weather-readings')) ?? {})).toHaveLength(16)
+})
+
+it('renders the wide weather card with current metrics and daily range', async () => {
+  wrapper = mount(WeatherWidget, {
+    props: { size: 'large', language: 'zh', t: (key) => key, previewData: reading() },
+  })
+  const wide = wrapper.get('[data-weather-wide]')
+  expect(wide.text()).toContain('0°C')
+  expect(wide.text()).toContain('widget.weather.feelsLike')
+  expect(wide.text()).toContain('widget.weather.wind')
+  expect(wide.text()).toContain('m/s')
+  expect(wide.text()).toContain('widget.weather.dayRange')
 })

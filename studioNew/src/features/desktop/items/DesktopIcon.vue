@@ -83,10 +83,6 @@ watch(folderGrid, (grid, _, onCleanup) => {
 const tileClasses = computed(() => [
   'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
   'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
-  // 有图案的项保持透明；无图案的项加玻璃卡片，保证标题可读。
-  isFolder.value || showImage.value || icon.value.kind === 'glyph'
-    ? ''
-    : 'bg-white/[0.08] border border-white/15 shadow-lg',
   isFolder.value ? 'folder-icon-tile' : '',
   props.isFolderDropTarget ? 'folder-icon-drop-target' : '',
   props.isDropTarget && !props.isDragging
@@ -150,7 +146,7 @@ function onContextMenu(event: MouseEvent): void {
           v-else-if="showImage"
           :src="imageSrc"
           alt=""
-          class="h-[78%] w-[78%] object-contain"
+          class="h-[72%] w-[72%] object-contain drop-shadow-sm"
           loading="lazy"
           decoding="async"
           draggable="false"
@@ -167,7 +163,7 @@ function onContextMenu(event: MouseEvent): void {
         <span
           v-else
           class="flex h-full w-full items-center justify-center text-2xl font-bold leading-none text-white drop-shadow-sm md:text-3xl"
-          :style="{ backgroundColor: icon.color }"
+          :style="{ backgroundColor: item.type === 'link' ? undefined : icon.color }"
         >
           {{ icon.text }}
         </span>
@@ -183,7 +179,7 @@ function onContextMenu(event: MouseEvent): void {
 
       <span
         v-if="!hideLabel"
-        class="pointer-events-none mt-1 h-4 w-full truncate px-0.5 text-center text-[11px] leading-4 font-medium tracking-wide text-white drop-shadow-md transition-colors duration-150"
+        class="desktop-icon-label pointer-events-none mt-1 h-4 w-full truncate px-0.5 text-center text-[11px] leading-4 font-semibold text-white transition-colors duration-150"
       >
         {{ renaming ? '' : label }}
       </span>
@@ -211,7 +207,6 @@ function onContextMenu(event: MouseEvent): void {
 }
 
 .folder-icon-tile {
-  border: 1px solid rgb(255 255 255 / 12%);
   background: rgb(255 255 255 / 10%);
   backdrop-filter: blur(var(--glass-blur));
 }

@@ -123,10 +123,43 @@
 
 /* The window Dock shares this inset with the desktop grid and page controls. */
 [data-desktop-root] {
-  --desktop-dock-inset: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  --desktop-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --desktop-dock-inset: 4.25rem;
+  --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));
 }
 
-[data-window-dock-open] .desktop-pages-area,
-[data-window-dock-open] .desktop-page-controls {
-  margin-bottom: var(--desktop-dock-inset);
+.desktop-pages-area,
+.desktop-page-controls {
+  margin-bottom: var(--desktop-bottom-inset);
+}
+
+
+.desktop-widget-material {
+  --widget-background: linear-gradient(155deg, rgb(67 76 93 / 76%), rgb(21 26 37 / 85%));
+  box-shadow: 0 6px 18px rgb(8 13 25 / 20%);
+  backdrop-filter: blur(10px);
+}
+
+.desktop-widget-material::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: var(--widget-background);
+  opacity: var(--widget-fill-opacity, 1);
+}
+
+.desktop-widget-material[data-widget-material='weather'] {
+  --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
+    linear-gradient(140deg, #385c86, #18354f);
+}
+
+.desktop-widget-material[data-widget-material='feed'] {
+  --widget-background: linear-gradient(155deg, rgb(40 47 60 / 95%), rgb(15 20 29 / 97%));
+  backdrop-filter: blur(5px);
+}
+
+.desktop-icon-label {
+  text-shadow: 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%);
 }

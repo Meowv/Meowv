@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { WIDGET_SIZE_MAP } from '@/domain/desktop'
 import { desktopItemTitle } from './itemTitle'
+import { getWidgetDefinition } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
 
 /**
@@ -45,14 +46,15 @@ const settings = usePreferencesStore()
 const label = computed(() => desktopItemTitle(props.item, settings.t))
 const size = computed(() => props.item.widgetSize ?? 'medium')
 const span = computed(() => SPAN_CLASS[size.value] ?? SPAN_CLASS.medium)
+const material = computed(() => getWidgetDefinition(props.item.widgetType)?.layout.material ?? 'neutral')
 const dimensions = computed(() => WIDGET_SIZE_MAP[size.value])
 
 /** 透明度只作用于玻璃背景，低值时文字仍然清晰。 */
 const backgroundAlpha = computed(() => {
   const opacity = props.item.widgetOpacity
-  if (typeof opacity !== 'number' || Number.isNaN(opacity)) return 0.3
+  if (typeof opacity !== 'number' || Number.isNaN(opacity)) return 1
   const clamped = Math.min(100, Math.max(0, opacity))
-  return 0.3 * (clamped / 100)
+  return clamped / 100
 })
 
 function onContextMenu(event: MouseEvent): void {
@@ -64,13 +66,14 @@ function onContextMenu(event: MouseEvent): void {
 
 <template>
   <div
-    class="relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] backdrop-blur-2xl transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
+    class="desktop-widget-material relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
     :class="[
       preview ? '' : span,
       isDropTarget ? 'ring-1 ring-white/35' : '',
       isDragging ? 'opacity-30' : isDropTarget || preview ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
-    :style="{ backgroundColor: `rgba(0, 0, 0, ${backgroundAlpha})` }"
+    :style="{ '--widget-fill-opacity': backgroundAlpha }"
+    :data-widget-material="material"
     :data-item-id="preview ? undefined : item.id"
     :data-widget="preview ? undefined : item.widgetType"
     :data-dragging="isDragging ? 'true' : undefined"

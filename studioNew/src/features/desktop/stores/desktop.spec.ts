@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
+import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useDesktopStore } from './desktop'
 
 const link = (id: string): DesktopItem => ({
@@ -186,4 +187,29 @@ it('keeps the layout unchanged when a drop target disappears or the page is beyo
   expect(desktop.addWidget('calculator', 'small', config, DESKTOP_LIMITS.maxPages)).toBe(false)
   expect(desktop.layout).toBe(previous)
   expect(onMutation).not.toHaveBeenCalled()
+})
+
+it('persists ordered Dock pins separately from the desktop and per account', async () => {
+  const adapter = new MemoryStorageAdapter()
+  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
+  const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
+  const desktop = useDesktopStore()
+  const layout = { pages: [[link('first'), link('second')]] }
+  desktop.restoreStorage(storage, { layout, dockPins: [] })
+  desktop.pinToDock('first')
+  desktop.pinToDock('second', 0)
+  desktop.pinToDock('first', 0)
+  desktop.pinToDock('missing')
+  expect(desktop.dockPins).toEqual(['first', 'second'])
+  expect(desktop.layout).toEqual(layout)
+
+  await desktop.flush()
+  expect((await storage.getJson('layout'))).not.toHaveProperty('dockPins')
+  expect(await other.getJson('dock-pins')).toBeNull()
+  desktop.restoreStorage(storage, await desktop.readStorage(storage))
+  expect(desktop.dockPins).toEqual(['first', 'second'])
+  desktop.unpinFromDock('first')
+  await desktop.flush()
+  expect(await storage.getJson('dock-pins')).toEqual(['second'])
+  expect(desktop.layout).toEqual(layout)
 })

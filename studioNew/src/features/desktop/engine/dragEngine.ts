@@ -44,7 +44,7 @@ export interface DragSubject {
   id: string
   type: DesktopItemType
   /** 起始位置。文件夹子项不能合并进文件夹。 */
-  container: 'page' | 'folder'
+  container: 'page' | 'folder' | 'dock'
 }
 
 interface DragTimers {

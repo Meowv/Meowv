@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus, restorePopupFocus } from '@/shared/windows/popupFocus'
 import { clampPopupRect } from '@/shared/composables/usePopupDrag'
@@ -47,8 +47,12 @@ function readViewport() {
 }
 
 function defaultRect(): WindowRect {
-  const width = Math.min(1200, viewport.value.width - 32)
-  const height = Math.min(656, viewport.value.height - 32)
+  const count = (props.folder.children?.length ?? 0) + 1
+  const room = Math.max(0, viewport.value.width - 32)
+  const width = Math.min(room, Math.max(280, Math.min(6, count) * 96 + 40))
+  const columns = Math.max(1, Math.floor((width - 24 + 16) / 96))
+  const rows = Math.ceil(count / columns)
+  const height = Math.min(viewport.value.height - 32, 94 + 92 * rows, 570)
   return centredRect(width, height, viewport.value)
 }
 
@@ -86,6 +90,9 @@ const closing = ref(false)
 const renaming = ref(false)
 const titleButton = ref<HTMLButtonElement | null>(null)
 const children = computed(() => props.folder.children ?? [])
+watch([() => children.value.length, () => props.draggingId], () => {
+  if (!props.draggingId && !positioned && !fullscreen.value) rect.value = defaultRect()
+})
 const titleClasses = 'max-w-full truncate px-1 text-center text-[13px] leading-5 font-semibold text-white/70'
 let panelMotion: Animation | undefined
 let backdropMotion: Animation | undefined
@@ -260,7 +267,8 @@ function retainLeavingPosition(element: Element): void {
       :viewport="viewport"
       :fullscreen="fullscreen"
       :z="1"
-      :inert="closing"
+      borderless
+      :inert="closing ? '' : undefined"
       resizable
       custom-enter-animation
       @move="changeRect"
@@ -305,7 +313,8 @@ function retainLeavingPosition(element: Element): void {
           data-folder-scroller
           @scroll.passive="updateScrollbar"
         >
-          <div ref="scrollContent" class="folder-content">
+          <div ref="scrollContent" class="folder-content"
+            :class="{ 'folder-content--empty': !children.length }">
             <TransitionGroup
               tag="div"
               name="folder-item"
@@ -345,12 +354,12 @@ function retainLeavingPosition(element: Element): void {
                 @keydown="clearPointerFocus"
                 @pointerdown="markPointerFocus"
               >
-                <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/55 md:size-[60px]">
+                <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/80 md:size-[60px]">
                   <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
                     <path d="M12 5v14M5 12h14" />
                   </svg>
                 </span>
-                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/65">{{ t('desktop.add') }}</span>
+                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/85">{{ t('desktop.add') }}</span>
               </button>
             </TransitionGroup>
           </div>
@@ -404,12 +413,17 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-content {
-  padding: 24px clamp(16px, 4vw, 24px);
+  padding: 14px 12px 18px;
 }
 
 .folder-grid {
   grid-template-columns: repeat(auto-fill, 80px);
-  gap: 20px;
+  gap: 16px;
+}
+
+.folder-content--empty .folder-grid {
+  display: flex;
+  justify-content: center;
 }
 
 .folder-scrollbar {
@@ -476,7 +490,6 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-add-tile {
-  border: 1px solid var(--glass-border);
   background: rgb(255 255 255 / 8%);
   transition: background-color var(--duration-fast), color var(--duration-fast);
 }

@@ -226,7 +226,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 }
 .gallery-add { cursor: grab; transition: scale var(--duration-fast); }
 .gallery-add:active { cursor: grabbing; scale: 0.985; }
-.gallery-add-glyph { opacity: 0; transition: opacity var(--duration-fast); }
+.gallery-add-glyph { opacity: 0.6; transition: opacity var(--duration-fast); }
 .gallery-add:hover .gallery-add-glyph,
 .gallery-add:focus-visible .gallery-add-glyph,
 .gallery-add-glyph--added { opacity: 1; }

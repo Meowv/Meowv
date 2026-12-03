@@ -22,7 +22,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calendar: ['small', 'medium'],
   clock: ['small', 'medium'],
   countdown: ['small', 'medium'],
-  weather: ['small', 'medium'],
+  weather: ['small', 'medium', 'large'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
   githubTrending: ['medium', 'large', 'tall', 'xlarge'],

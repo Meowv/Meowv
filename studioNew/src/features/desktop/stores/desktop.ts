@@ -36,12 +36,15 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
  */
 
 const LOGICAL_KEY = 'layout'
+const DOCK_KEY = 'dock-pins'
+const DEFAULT_DOCK_IDS = ['app-explore', 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
 const PERSIST_DEBOUNCE_MS = 250
 
 interface PersistedLayout {
   layout: DesktopLayout
   syncedRevision?: number | null
   pendingSync?: boolean
+  dockPins?: unknown
 }
 
 type MutationReason =
@@ -69,6 +72,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   const syncedRevision = ref<number | null>(null)
   const pendingSync = ref(false)
   const currentPage = ref(0)
+  const dockPins = shallowRef([...DEFAULT_DOCK_IDS])
+  let dockWrite: Promise<void> = Promise.resolve()
 
   /**
    * 撤销历史，仅存在于运行时。原实现会持久化它，导致载荷无上限增长；
@@ -119,12 +124,51 @@ export const useDesktopStore = defineStore('desktop', () => {
     for (const listener of listeners) listener(event)
   }
 
-  function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
-    return target?.getJson<PersistedLayout>(LOGICAL_KEY) ?? Promise.resolve(null)
+  async function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
+    if (!target) return null
+    const [persisted, pins] = await Promise.all([
+      target.getJson<PersistedLayout>(LOGICAL_KEY),
+      target.getJson<unknown>(DOCK_KEY).catch(() => null),
+    ])
+    return pins === null
+      ? persisted
+      : { ...(persisted ?? { layout: createDefaultLayout() }), dockPins: pins }
+  }
+
+  function updateDockPins(next: string[]): void {
+    const previous = dockPins.value
+    if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
+    dockPins.value = next
+    const target = storage
+    if (!target) return
+    dockWrite = dockWrite.then(() => target.setJson(DOCK_KEY, next)).catch(() => {
+      if (storage !== target || dockPins.value !== next) return
+      dockPins.value = previous
+      for (const listener of persistFailureListeners) listener()
+    })
+  }
+
+  function pinToDock(id: string, index = dockPins.value.length): void {
+    const known = new Set(flatItems.value.map((item) => item.id))
+    if (!known.has(id)) return
+    const pins = dockPins.value.filter((pin) => known.has(pin))
+    const oldIndex = pins.indexOf(id)
+    const next = pins.filter((pin) => pin !== id)
+    const position = oldIndex >= 0 && oldIndex < index ? index - 1 : index
+    next.splice(Math.max(0, position), 0, id)
+    updateDockPins(next)
+  }
+
+  function unpinFromDock(id: string): void {
+    updateDockPins(dockPins.value.filter((pin) => pin !== id))
   }
 
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     storage = target
+    const pins = persisted?.dockPins
+    dockPins.value = Array.isArray(pins)
+      ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
+      : [...DEFAULT_DOCK_IDS]
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
     layout.value = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
@@ -185,7 +229,7 @@ export const useDesktopStore = defineStore('desktop', () => {
       syncedRevision: syncedRevision.value,
       pendingSync: pendingSync.value,
     }
-    await storage.setJson(LOGICAL_KEY, payload)
+    await Promise.all([storage.setJson(LOGICAL_KEY, payload), dockWrite])
     previousLayout = null
     persistError.value = null
   }
@@ -387,8 +431,12 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   /** 把项移到指定页面，可指定索引。 */
+  function canMoveToPage(pageIndex: number): boolean {
+    return Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < DESKTOP_LIMITS.maxPages
+  }
+
   function moveToPage(sourceId: string, pageIndex: number, insertIndex?: number): void {
-    if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= DESKTOP_LIMITS.maxPages) return
+    if (!canMoveToPage(pageIndex)) return
     const extracted = extractItem(layout.value, sourceId)
     if (!extracted.removed) return
 
@@ -500,6 +548,9 @@ export const useDesktopStore = defineStore('desktop', () => {
     // 生命周期
     readStorage,
     restoreStorage,
+    dockPins,
+    pinToDock,
+    unpinFromDock,
     acknowledgeSync,
     flush,
     onMutation,
@@ -519,6 +570,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateWidgetConfig,
     reorder,
     moveToFolder,
+    canMoveToPage,
     moveToPage,
     reorderInsideFolder,
     moveOutOfFolder,

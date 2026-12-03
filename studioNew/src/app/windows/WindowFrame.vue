@@ -23,6 +23,7 @@ const props = defineProps<{
   minimizeLabel?: string
   minimized?: boolean
   modal?: boolean
+  borderless?: boolean
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -59,7 +60,7 @@ const style = computed(() => ({
   top: `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
   height: props.fullscreen && props.minimizeLabel
-    ? 'calc(100dvh - var(--desktop-dock-inset, 0px))'
+    ? 'calc(100dvh - var(--desktop-bottom-inset, 0px))'
     : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
@@ -154,9 +155,10 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0 sm:border"
+    class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0"
     :class="[
       customEnterAnimation ? '' : 'animate-scaleIn',
+      !borderless && 'sm:border',
       fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
       !fullscreen && !tintedHeader ? 'desktop-glass-light' : '',
     ]"
@@ -176,7 +178,7 @@ onBeforeUnmount(() => {
       class="relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="tintedHeader ? '' : 'border-b border-white/10 bg-white/[0.02]'"
+      :class="tintedHeader || borderless ? '' : 'border-b border-white/10 bg-white/[0.02]'"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="onDragPointerDown"
