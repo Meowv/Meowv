@@ -91,17 +91,16 @@ describe('resizeWindowRect', () => {
 })
 
 describe('default sizes', () => {
-  it('sizes the settings dialog to 90% width capped at 1152, 68% height', () => {
+  it('uses the preferred settings window size on a large desktop', () => {
     const rect = settingsWindowRect(VIEWPORT)
-    expect(rect.width).toBe(SETTINGS_WINDOW_SPEC.maxWidth)
-    expect(rect.height).toBe(Math.round(VIEWPORT.height * SETTINGS_WINDOW_SPEC.heightRatio))
+    expect(rect.width).toBe(SETTINGS_WINDOW_SPEC.width)
+    expect(rect.height).toBe(SETTINGS_WINDOW_SPEC.height)
   })
 
   it('caps the settings dialog on a narrow viewport, respecting the 48px margin', () => {
-    // 810 是 900 的 90%，但浮动窗口约束要求两侧各留 48px。
     const rect = settingsWindowRect({ width: 900, height: 700 })
     expect(rect.width).toBe(900 - VIEWPORT_MARGIN * 2)
-    expect(rect.width).toBeLessThanOrEqual(Math.round(900 * SETTINGS_WINDOW_SPEC.widthRatio))
+    expect(rect.height).toBe(700 - VIEWPORT_MARGIN * 2)
   })
 
   it('centres the auth dialog and caps its height', () => {

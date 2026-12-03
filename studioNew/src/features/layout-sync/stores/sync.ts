@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { SyncConflict, SyncStrategy } from '../sync/types'
 import type { RemoteLayout } from '@/core/api/types'
+import { withSettingsApp } from '@/domain/systemApps'
 import type { DesktopLayout } from '@/domain/desktop'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
@@ -122,7 +123,7 @@ export const useSyncStore = defineStore('sync', () => {
     }
     if (!remote.layout) throw new Error(defaultT('sync.incompleteLayout'))
 
-    if (layoutsEqual(desktop.layout, remote.layout)) {
+    if (layoutsEqual(desktop.layout, withSettingsApp(remote.layout))) {
       acceptSaved(remote, desktop.layout)
       return true
     }

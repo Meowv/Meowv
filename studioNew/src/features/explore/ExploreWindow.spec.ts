@@ -83,21 +83,24 @@ it('adds every category row, including rows beyond the visible slice, and allows
   await open();
   expect(wrapper!.findAll('[data-explore-site]')).toHaveLength(30);
   await folderButton().trigger('click');
+  await chooseFirstPage();
   const desktop = useDesktopStore();
-  expect(desktop.layout.pages[0]?.[0]?.children).toHaveLength(45);
+  expect(desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children).toHaveLength(45);
   expect(folderButton().attributes('disabled')).toBeDefined();
 
   desktop.rollback();
   await flushPromises();
   expect(folderButton().attributes('disabled')).toBeUndefined();
   await folderButton().trigger('click');
-  expect(desktop.layout.pages[0]?.[0]?.children).toHaveLength(45);
+  await chooseFirstPage();
+  expect(desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children).toHaveLength(45);
 });
 
 it('keeps duplicate URLs out of a category folder and restores the single-site button after undo', async () => {
   await open();
   const addButton = () => wrapper!.find('[data-explore-site="site-0"] button:last-child');
   await addButton().trigger('click');
+  await chooseFirstPage();
   const desktop = useDesktopStore();
   expect(addButton().attributes('disabled')).toBeDefined();
   desktop.rollback();
@@ -107,7 +110,7 @@ it('keeps duplicate URLs out of a category folder and restores the single-site b
   await chooseFirstPage();
   await folderButton().trigger('click');
   await chooseFirstPage();
-  const children = desktop.layout.pages[0]?.[1]?.children;
+  const children = desktop.layout.pages[0]?.find(item => item.type === 'folder')?.children;
   expect(children).toHaveLength(44);
   expect(children?.some((site) => site.url === sites[0]!.url)).toBe(false);
 });

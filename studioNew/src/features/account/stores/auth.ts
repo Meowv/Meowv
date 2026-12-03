@@ -51,14 +51,17 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function refreshProfile(): Promise<void> {
-    if (!profile.value) return
+  async function refreshProfile(): Promise<boolean> {
+    if (!profile.value) return false
     const generation = sessionGeneration.value
     try {
       const user = await studioApi.user.profile()
-      if (generation === sessionGeneration.value) setProfile(user)
+      if (generation !== sessionGeneration.value) return false
+      setProfile(user)
+      return true
     } catch {
       // 断网时继续使用当前分区，服务端拒绝会话时由 API 客户端处理。
+      return false
     }
   }
 

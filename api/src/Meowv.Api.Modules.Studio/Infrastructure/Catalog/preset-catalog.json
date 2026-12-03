@@ -2,7 +2,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000001",
     "name": "Video",
-    "icon": "🎬",
+    "icon": "film",
     "sort_order": 1,
     "sites": [
       {
@@ -1956,13 +1956,125 @@
         "sort_order": 427,
         "description": "强大视频播放器",
         "id": "c88bc5c1-f54e-5e5c-93ac-7bd7efa6d57e"
+      },
+      {
+        "title": "追剧么指南",
+        "url": "https://zhuiju.me",
+        "icon": "https://zhuiju.me/icon.svg",
+        "sort_order": 428,
+        "description": "",
+        "id": "zhuiju"
+      },
+      {
+        "title": "在线视频下载网站",
+        "url": "https://botvod.com",
+        "icon": "https://botvod.com/favicon.ico",
+        "sort_order": 429,
+        "description": "",
+        "id": "botvod"
+      },
+      {
+        "title": "奈飞工厂",
+        "url": "https://www.netflixgc.com",
+        "icon": "https://www.netflixgc.com/upload/site/20241029-1/708c271d0bbf43725b96fad94d0c1eb4.png",
+        "sort_order": 430,
+        "description": "",
+        "id": "netflixgc"
+      },
+      {
+        "title": "在线影视网站导航",
+        "url": "https://i8k.tv",
+        "icon": "https://best.i8k.tv/favicon.ico",
+        "sort_order": 431,
+        "description": "",
+        "id": "i8k"
+      },
+      {
+        "title": "PPnix - 在线看电影看电视",
+        "url": "https://www.ppnix.com",
+        "icon": "https://www.ppnix.com/favicon.ico",
+        "sort_order": 432,
+        "description": "",
+        "id": "ppnix"
+      },
+      {
+        "title": "Moovie 影牛",
+        "url": "https://moovie.c2v2.com",
+        "icon": "https://moovie.c2v2.com/static/img/moovie-app.png",
+        "sort_order": 433,
+        "description": "",
+        "id": "moovie"
+      },
+      {
+        "title": "懂片帝",
+        "url": "https://dongpian17.com",
+        "icon": "https://dongpian17.com/assets/app-icon-64.png",
+        "sort_order": 434,
+        "description": "",
+        "id": "dongpian17"
+      },
+      {
+        "title": "FreeOK",
+        "url": "http://www.1234yy.cc",
+        "icon": "http://www.1234yy.cc/template/MB-002/statics/img/favicon.ico",
+        "sort_order": 435,
+        "description": "",
+        "id": "1234yy"
+      },
+      {
+        "title": "NO视频",
+        "url": "https://www.novipnoad.ca",
+        "icon": "https://www.novipnoad.ca/favicon.ico",
+        "sort_order": 436,
+        "description": "",
+        "id": "novipnoad"
+      },
+      {
+        "title": "搜剧AI",
+        "url": "https://bpz7.app",
+        "icon": "https://bpz7.app/assets/app-icon-64.png",
+        "sort_order": 437,
+        "description": "",
+        "id": "bpz7"
+      },
+      {
+        "title": "人人电影网",
+        "url": "https://www.rrdynb.com",
+        "icon": "https://www.rrdynb.com/favicon.ico",
+        "sort_order": 438,
+        "description": "",
+        "id": "rrdynb"
+      },
+      {
+        "title": "BT之家1LOU站",
+        "url": "https://1lou.me",
+        "icon": "https://1lou.me/view/img/favicon.ico",
+        "sort_order": 439,
+        "description": "",
+        "id": "1lou"
+      },
+      {
+        "title": "LIBVIO",
+        "url": "https://libvio.lol",
+        "icon": "https://libvio.lol/favicon.ico",
+        "sort_order": 440,
+        "description": "",
+        "id": "libvio"
+      },
+      {
+        "title": "flysheep资源避难所",
+        "url": "https://www.flysheep6.com",
+        "icon": "https://r534.com/flysheep/i/2023/02/25/5fgq.jpg",
+        "sort_order": 441,
+        "description": "",
+        "id": "flysheep6"
       }
     ]
   },
   {
     "id": "a0000000-0000-0000-0000-000000000002",
     "name": "Live",
-    "icon": "📺",
+    "icon": "tv",
     "sort_order": 2,
     "sites": [
       {
@@ -2610,7 +2722,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000003",
     "name": "AI",
-    "icon": "🤖",
+    "icon": "sparkles",
     "sort_order": 3,
     "sites": [
       {
@@ -4066,7 +4178,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000004",
     "name": "News",
-    "icon": "📰",
+    "icon": "newspaper",
     "sort_order": 4,
     "sites": [
       {
@@ -5244,13 +5356,45 @@
         "sort_order": 196,
         "description": "参考消息",
         "id": "4cde74bb-9fe6-5d76-a6e5-23c18fda79c3"
+      },
+      {
+        "title": "今日热榜",
+        "url": "https://tophub.today",
+        "icon": "https://i.imgur.com/wEdxAPV.png",
+        "sort_order": 197,
+        "description": "",
+        "id": "tophub"
+      },
+      {
+        "title": "全网热榜",
+        "url": "https://rebang.today",
+        "icon": "https://rebang.today/favicon.ico",
+        "sort_order": 198,
+        "description": "",
+        "id": "rebang"
+      },
+      {
+        "title": "NewsNow",
+        "url": "https://newsnow.busiyi.world",
+        "icon": "https://newsnow.busiyi.world/icon.svg",
+        "sort_order": 199,
+        "description": "",
+        "id": "newsnow"
+      },
+      {
+        "title": "什么火了",
+        "url": "https://whatshot.top",
+        "icon": "https://whatshot.top/favicon.ico",
+        "sort_order": 200,
+        "description": "",
+        "id": "whatshot"
       }
     ]
   },
   {
     "id": "a0000000-0000-0000-0000-000000000005",
     "name": "Social",
-    "icon": "💬",
+    "icon": "message-circle",
     "sort_order": 5,
     "sites": [
       {
@@ -6098,7 +6242,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000006",
     "name": "Developer",
-    "icon": "💻",
+    "icon": "code",
     "sort_order": 6,
     "sites": [
       {
@@ -7210,7 +7354,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000007",
     "name": "Shopping",
-    "icon": "🛒",
+    "icon": "shopping-cart",
     "sort_order": 7,
     "sites": [
       {
@@ -8058,7 +8202,7 @@
   {
     "id": "a0000000-0000-0000-0000-000000000008",
     "name": "Music",
-    "icon": "🎵",
+    "icon": "music",
     "sort_order": 8,
     "sites": [
       {
@@ -8892,13 +9036,29 @@
         "sort_order": 153,
         "description": "采样音色库",
         "id": "48b9528f-b9df-5bbf-a53a-9c6942f940c9"
+      },
+      {
+        "title": "Radio Garden",
+        "url": "https://radio.garden",
+        "icon": "https://radio.garden/icons/favicon.png",
+        "sort_order": 154,
+        "description": "",
+        "id": "radio"
+      },
+      {
+        "title": "GD音乐台",
+        "url": "https://music.gdstudio.xyz",
+        "icon": "https://music.gdstudio.xyz/favicon.ico",
+        "sort_order": 155,
+        "description": "",
+        "id": "gdstudio"
       }
     ]
   },
   {
     "id": "a0000000-0000-0000-0000-000000000009",
     "name": "Tools",
-    "icon": "🔧",
+    "icon": "wrench",
     "sort_order": 9,
     "sites": [
       {
@@ -10004,13 +10164,85 @@
         "sort_order": 180,
         "description": "文件搜索工具",
         "id": "bf10b3e6-ca61-560f-b506-5ef56e1312ef"
+      },
+      {
+        "title": "IT - Tools",
+        "url": "https://it-tools.tech",
+        "icon": "https://it-tools.tech/favicon.ico",
+        "sort_order": 181,
+        "description": "Handy tools for developers",
+        "id": "it-tools"
+      },
+      {
+        "title": "WebScreen",
+        "url": "https://webscreen.net",
+        "icon": "https://webscreen.net/favicon.ico",
+        "sort_order": 182,
+        "description": "超级在线网页屏保",
+        "id": "webscreen"
+      },
+      {
+        "title": "Microsoft Activation Scripts",
+        "url": "https://massgrave.dev",
+        "icon": "https://massgrave.dev/img/favicon.ico",
+        "sort_order": 183,
+        "description": "",
+        "id": "massgrave"
+      },
+      {
+        "title": "NEXT, ITELLYOU",
+        "url": "https://next.itellyou.cn",
+        "icon": "https://next.itellyou.cn/favicon.ico",
+        "sort_order": 184,
+        "description": "",
+        "id": "itellyou"
+      },
+      {
+        "title": "独特工具箱",
+        "url": "https://www.dute.org",
+        "icon": "https://static-r1.tool.dute.me/assets/images/web/favicon.ico",
+        "sort_order": 185,
+        "description": "",
+        "id": "dute"
+      },
+      {
+        "title": "帮小忙",
+        "url": "https://tool.browser.qq.com",
+        "icon": "https://tool.browser.qq.com/favicon.ico",
+        "sort_order": 186,
+        "description": "",
+        "id": "tool-browser"
+      },
+      {
+        "title": "短视频去水印解析工具",
+        "url": "https://sv.bugpk.com",
+        "icon": "https://static.esa.ifphp.com/img/bugpk-Api-256%C3%97256.ico",
+        "sort_order": 187,
+        "description": "",
+        "id": "sv-bugpk"
+      },
+      {
+        "title": "聚合全网优质修改版软件资源",
+        "url": "https://zoo.ink",
+        "icon": "https://zoo.ink/wp-content/themes/zoo/assets/img/favicon.png",
+        "sort_order": 188,
+        "description": "",
+        "id": "zoo"
+      },
+      {
+        "title": "Copychar",
+        "url": "https://copychar.cc",
+        "icon": "https://copychar.cc/assets/images/icons/favicon-32x32.png",
+        "sort_order": 189,
+        "description": "",
+        "id": "copychar"
       }
     ]
   },
   {
     "id": "a0000000-0000-0000-0000-000000000010",
     "name": "Design",
-    "icon": "🎨",
+    "icon": "palette",
     "sort_order": 10,
     "sites": [
       {
@@ -11026,7 +11258,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000001",
     "name": "Popular",
-    "icon": "⭐",
+    "icon": "star",
     "sort_order": 11,
     "sites": [
       {
@@ -11090,7 +11322,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000002",
     "name": "Bioinformatics",
-    "icon": "🧬",
+    "icon": "dna",
     "sort_order": 12,
     "sites": [
       {
@@ -11146,7 +11378,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000003",
     "name": "Cloud",
-    "icon": "☁️",
+    "icon": "cloud",
     "sort_order": 13,
     "sites": [
       {
@@ -11202,7 +11434,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000004",
     "name": "Office",
-    "icon": "📝",
+    "icon": "file-text",
     "sort_order": 14,
     "sites": [
       {
@@ -11236,13 +11468,21 @@
         "sort_order": 4,
         "description": "免费在线作图、实时协作",
         "id": "05e0b608-0089-5866-91b7-4a1fab00dcd0"
+      },
+      {
+        "title": "Office Tool Plus",
+        "url": "https://www.officetool.plus",
+        "icon": "https://www.officetool.plus/favicon.ico",
+        "sort_order": 5,
+        "description": "",
+        "id": "officetool"
       }
     ]
   },
   {
     "id": "b0000000-0000-0000-0000-000000000006",
     "name": "Cloud Storage",
-    "icon": "💾",
+    "icon": "hard-drive",
     "sort_order": 16,
     "sites": [
       {
@@ -11282,7 +11522,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000007",
     "name": "Icons",
-    "icon": "🎯",
+    "icon": "shapes",
     "sort_order": 17,
     "sites": [
       {
@@ -11394,7 +11634,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000008",
     "name": "Icon Design",
-    "icon": "✏️",
+    "icon": "pen-tool",
     "sort_order": 18,
     "sites": [
       {
@@ -11434,7 +11674,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000009",
     "name": "Graphics",
-    "icon": "🖼️",
+    "icon": "image",
     "sort_order": 19,
     "sites": [
       {
@@ -11540,13 +11780,37 @@
         "sort_order": 13,
         "description": "免费素材共享平台",
         "id": "467a4b8a-1d6a-5211-b2df-e89f2860d19e"
+      },
+      {
+        "title": "Lorem Picsum",
+        "url": "https://picsum.photos",
+        "icon": "https://picsum.photos/favicon.ico",
+        "sort_order": 14,
+        "description": "",
+        "id": "picsum"
+      },
+      {
+        "title": "消除或者替换图像背景",
+        "url": "https://bgsub.cn",
+        "icon": "https://bgsub.cn/favicon.ico",
+        "sort_order": 15,
+        "description": "",
+        "id": "bgsub"
+      },
+      {
+        "title": "在线PS",
+        "url": "https://ps.gaoding.com",
+        "icon": "https://ps.gaoding.com/favicon.ico",
+        "sort_order": 16,
+        "description": "",
+        "id": "ps-gaoding"
       }
     ]
   },
   {
     "id": "b0000000-0000-0000-0000-000000000010",
     "name": "Fonts",
-    "icon": "🔤",
+    "icon": "type",
     "sort_order": 20,
     "sites": [
       {
@@ -11674,7 +11938,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000011",
     "name": "Creative",
-    "icon": "🎨",
+    "icon": "palette",
     "sort_order": 21,
     "sites": [
       {
@@ -11738,7 +12002,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000012",
     "name": "UI Design",
-    "icon": "📐",
+    "icon": "layout-grid",
     "sort_order": 22,
     "sites": [
       {
@@ -11786,7 +12050,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000013",
     "name": "Colors",
-    "icon": "🌈",
+    "icon": "droplet",
     "sort_order": 23,
     "sites": [
       {
@@ -11914,7 +12178,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000014",
     "name": "Extensions",
-    "icon": "🧩",
+    "icon": "puzzle",
     "sort_order": 24,
     "sites": [
       {
@@ -11970,7 +12234,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000016",
     "name": "Blogs",
-    "icon": "📝",
+    "icon": "pen-line",
     "sort_order": 26,
     "sites": [
       {
@@ -12010,7 +12274,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000017",
     "name": "Design Systems",
-    "icon": "📏",
+    "icon": "ruler",
     "sort_order": 27,
     "sites": [
       {
@@ -12058,7 +12322,7 @@
   {
     "id": "b0000000-0000-0000-0000-000000000018",
     "name": "Tutorials",
-    "icon": "🎓",
+    "icon": "graduation-cap",
     "sort_order": 28,
     "sites": [
       {
@@ -12098,7 +12362,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000001",
     "name": "Search Engine",
-    "icon": "🔍",
+    "icon": "search",
     "sort_order": 31,
     "sites": [
       {
@@ -12908,13 +13172,45 @@
         "sort_order": 142,
         "description": "开源库搜索",
         "id": "6fcb9e45-6a91-5d8d-b2cf-00f87e7a902d"
+      },
+      {
+        "title": "易搜",
+        "url": "https://yiso.fun",
+        "icon": "https://i.imgur.com/ngVYS9s.png",
+        "sort_order": 143,
+        "description": "",
+        "id": "yiso"
+      },
+      {
+        "title": "UP云搜",
+        "url": "https://www.upyunso.com",
+        "icon": "https://www.upyunso.com/favicon.ico",
+        "sort_order": 144,
+        "description": "",
+        "id": "upyunso"
+      },
+      {
+        "title": "橘子盘搜",
+        "url": "https://www.nmme.xyz",
+        "icon": "https://www.nmme.xyz/favicon.ico",
+        "sort_order": 145,
+        "description": "",
+        "id": "nmme"
+      },
+      {
+        "title": "开心搜",
+        "url": "https://kaixinso.com",
+        "icon": "https://kaixinso.com/favicon.ico",
+        "sort_order": 146,
+        "description": "",
+        "id": "kaixinso"
       }
     ]
   },
   {
     "id": "c0000000-0000-0000-0000-000000000002",
     "name": "Email",
-    "icon": "📧",
+    "icon": "mail",
     "sort_order": 32,
     "sites": [
       {
@@ -13786,7 +14082,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000003",
     "name": "Finance",
-    "icon": "💰",
+    "icon": "banknote",
     "sort_order": 33,
     "sites": [
       {
@@ -14642,7 +14938,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000004",
     "name": "Education",
-    "icon": "🎓",
+    "icon": "graduation-cap",
     "sort_order": 34,
     "sites": [
       {
@@ -15524,13 +15820,21 @@
         "sort_order": 196,
         "description": "微软教育团队",
         "id": "58528a34-3062-5cf2-8691-1cc40808ce51"
+      },
+      {
+        "title": "字帖生成",
+        "url": "https://studio.meowv.com/zitie",
+        "icon": "https://studio.meowv.com/zitie/icon.png",
+        "sort_order": 197,
+        "description": "",
+        "id": "zitie"
       }
     ]
   },
   {
     "id": "c0000000-0000-0000-0000-000000000005",
     "name": "Travel",
-    "icon": "✈️",
+    "icon": "plane",
     "sort_order": 35,
     "sites": [
       {
@@ -16618,7 +16922,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000006",
     "name": "Food",
-    "icon": "🍔",
+    "icon": "utensils",
     "sort_order": 36,
     "sites": [
       {
@@ -17674,7 +17978,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000007",
     "name": "Health",
-    "icon": "🏥",
+    "icon": "heart-pulse",
     "sort_order": 37,
     "sites": [
       {
@@ -18762,7 +19066,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000008",
     "name": "Sports",
-    "icon": "⚽",
+    "icon": "trophy",
     "sort_order": 38,
     "sites": [
       {
@@ -19778,7 +20082,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000009",
     "name": "Real Estate",
-    "icon": "🏠",
+    "icon": "building",
     "sort_order": 39,
     "sites": [
       {
@@ -20850,7 +21154,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000010",
     "name": "Automotive",
-    "icon": "🚗",
+    "icon": "car",
     "sort_order": 40,
     "sites": [
       {
@@ -21882,7 +22186,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000011",
     "name": "Job",
-    "icon": "💼",
+    "icon": "briefcase",
     "sort_order": 41,
     "sites": [
       {
@@ -22698,7 +23002,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000012",
     "name": "Government",
-    "icon": "🏛️",
+    "icon": "landmark",
     "sort_order": 42,
     "sites": [
       {
@@ -23674,7 +23978,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000013",
     "name": "Photography",
-    "icon": "📷",
+    "icon": "camera",
     "sort_order": 43,
     "sites": [
       {
@@ -24482,7 +24786,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000014",
     "name": "Anime",
-    "icon": "🎌",
+    "icon": "tv",
     "sort_order": 44,
     "sites": [
       {
@@ -25314,7 +25618,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000015",
     "name": "Cryptocurrency",
-    "icon": "₿",
+    "icon": "bitcoin",
     "sort_order": 45,
     "sites": [
       {
@@ -26250,7 +26554,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000016",
     "name": "Science",
-    "icon": "🔬",
+    "icon": "flask",
     "sort_order": 46,
     "sites": [
       {
@@ -27226,7 +27530,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000017",
     "name": "Writing",
-    "icon": "✍️",
+    "icon": "pen-line",
     "sort_order": 47,
     "sites": [
       {
@@ -28010,7 +28314,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000018",
     "name": "Podcast",
-    "icon": "🎙️",
+    "icon": "mic",
     "sort_order": 48,
     "sites": [
       {
@@ -28850,7 +29154,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000019",
     "name": "Startup",
-    "icon": "🚀",
+    "icon": "rocket",
     "sort_order": 49,
     "sites": [
       {
@@ -29722,7 +30026,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000020",
     "name": "Legal",
-    "icon": "⚖️",
+    "icon": "scale",
     "sort_order": 50,
     "sites": [
       {
@@ -30666,7 +30970,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000021",
     "name": "Pets",
-    "icon": "🐾",
+    "icon": "paw",
     "sort_order": 51,
     "sites": [
       {
@@ -31658,7 +31962,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000022",
     "name": "Fashion",
-    "icon": "👗",
+    "icon": "shirt",
     "sort_order": 52,
     "sites": [
       {
@@ -32418,7 +32722,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000023",
     "name": "Kids",
-    "icon": "👶",
+    "icon": "baby",
     "sort_order": 53,
     "sites": [
       {
@@ -33428,13 +33732,29 @@
         "sort_order": 161,
         "description": "游戏学习",
         "id": "d8a92d3a-3114-56dc-988e-6932dd0fd430"
+      },
+      {
+        "title": "动动乐园",
+        "url": "https://dongdongpark.com",
+        "icon": "https://dongdongpark.com/favicon.svg",
+        "sort_order": 162,
+        "description": "用摄像头玩的儿童体感游戏",
+        "id": "dongdongpark"
+      },
+      {
+        "title": "史前动物博物馆",
+        "url": "https://leon-made-this.work/museum",
+        "icon": "https://leon-made-this.work/museum/favicon.svg",
+        "sort_order": 163,
+        "description": "亲子 3D 史前动物展",
+        "id": "museum"
       }
     ]
   },
   {
     "id": "c0000000-0000-0000-0000-000000000024",
     "name": "Agriculture",
-    "icon": "🌾",
+    "icon": "wheat",
     "sort_order": 54,
     "sites": [
       {
@@ -34474,7 +34794,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000025",
     "name": "Environment",
-    "icon": "🌍",
+    "icon": "leaf",
     "sort_order": 55,
     "sites": [
       {
@@ -35490,7 +35810,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000026",
     "name": "Logistics",
-    "icon": "📦",
+    "icon": "package",
     "sort_order": 56,
     "sites": [
       {
@@ -36426,7 +36746,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000027",
     "name": "Telecom",
-    "icon": "📱",
+    "icon": "smartphone",
     "sort_order": 57,
     "sites": [
       {
@@ -37306,7 +37626,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000028",
     "name": "Map",
-    "icon": "🗺️",
+    "icon": "map",
     "sort_order": 58,
     "sites": [
       {
@@ -38122,7 +38442,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000029",
     "name": "Weather",
-    "icon": "🌤️",
+    "icon": "sun-cloud",
     "sort_order": 59,
     "sites": [
       {
@@ -38970,7 +39290,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000030",
     "name": "Forum",
-    "icon": "💭",
+    "icon": "messages",
     "sort_order": 60,
     "sites": [
       {
@@ -39650,7 +39970,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000031",
     "name": "Wiki",
-    "icon": "📖",
+    "icon": "book-open",
     "sort_order": 61,
     "sites": [
       {
@@ -40418,7 +40738,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000032",
     "name": "Cloud Service",
-    "icon": "☁️",
+    "icon": "cloud",
     "sort_order": 62,
     "sites": [
       {
@@ -41210,7 +41530,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000033",
     "name": "Hosting",
-    "icon": "🖥️",
+    "icon": "server",
     "sort_order": 63,
     "sites": [
       {
@@ -42010,7 +42330,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000034",
     "name": "Database",
-    "icon": "🗄️",
+    "icon": "database",
     "sort_order": 64,
     "sites": [
       {
@@ -42778,7 +43098,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000035",
     "name": "DevOps",
-    "icon": "⚙️",
+    "icon": "terminal",
     "sort_order": 65,
     "sites": [
       {
@@ -43586,7 +43906,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000036",
     "name": "Security",
-    "icon": "🔒",
+    "icon": "lock",
     "sort_order": 66,
     "sites": [
       {
@@ -44402,7 +44722,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000037",
     "name": "Frontend",
-    "icon": "🖌️",
+    "icon": "brush",
     "sort_order": 67,
     "sites": [
       {
@@ -45074,7 +45394,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000038",
     "name": "Backend",
-    "icon": "🔩",
+    "icon": "server",
     "sort_order": 68,
     "sites": [
       {
@@ -45818,7 +46138,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000039",
     "name": "Mobile Dev",
-    "icon": "📲",
+    "icon": "smartphone",
     "sort_order": 69,
     "sites": [
       {
@@ -46634,7 +46954,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000040",
     "name": "Data Science",
-    "icon": "📊",
+    "icon": "bar-chart",
     "sort_order": 70,
     "sites": [
       {
@@ -47266,7 +47586,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000041",
     "name": "Game Dev",
-    "icon": "🕹️",
+    "icon": "gamepad",
     "sort_order": 71,
     "sites": [
       {
@@ -48034,7 +48354,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000042",
     "name": "Open Source",
-    "icon": "🐙",
+    "icon": "github",
     "sort_order": 72,
     "sites": [
       {
@@ -48620,13 +48940,21 @@
         "sort_order": 143,
         "description": "开源办公套件",
         "id": "0979acb4-4b14-5229-8bcf-6d153cf66aaa"
+      },
+      {
+        "title": "免费和开源软件列表",
+        "url": "https://xszn.org",
+        "icon": "https://xszn.org/favicon.ico",
+        "sort_order": 144,
+        "description": "",
+        "id": "xszn"
       }
     ]
   },
   {
     "id": "c0000000-0000-0000-0000-000000000043",
     "name": "API",
-    "icon": "🔌",
+    "icon": "plug",
     "sort_order": 73,
     "sites": [
       {
@@ -49188,13 +49516,21 @@
         "sort_order": 139,
         "description": "GraphQL客户端",
         "id": "cbd15d7e-1498-5a5a-8f14-2c8aaa65b9d5"
+      },
+      {
+        "title": "Postwoman",
+        "url": "https://postwoman.com.cn",
+        "icon": "https://postwoman.com.cn/favicon.ico",
+        "sort_order": 140,
+        "description": "A free, fast and beautiful API request builder",
+        "id": "postwoman"
       }
     ]
   },
   {
     "id": "c0000000-0000-0000-0000-000000000044",
     "name": "Marketing",
-    "icon": "📢",
+    "icon": "megaphone",
     "sort_order": 74,
     "sites": [
       {
@@ -49850,7 +50186,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000045",
     "name": "Freelance",
-    "icon": "🏡",
+    "icon": "house",
     "sort_order": 75,
     "sites": [
       {
@@ -50330,7 +50666,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000046",
     "name": "3D & AR",
-    "icon": "🥽",
+    "icon": "cube",
     "sort_order": 76,
     "sites": [
       {
@@ -51098,7 +51434,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000047",
     "name": "No-Code",
-    "icon": "🧩",
+    "icon": "puzzle",
     "sort_order": 77,
     "sites": [
       {
@@ -51634,7 +51970,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000048",
     "name": "Lifestyle",
-    "icon": "🛎️",
+    "icon": "bell",
     "sort_order": 78,
     "sites": [
       {
@@ -51906,7 +52242,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000049",
     "name": "Reading",
-    "icon": "📚",
+    "icon": "book-open",
     "sort_order": 79,
     "sites": [
       {
@@ -52354,7 +52690,7 @@
   {
     "id": "c0000000-0000-0000-0000-000000000050",
     "name": "Gaming",
-    "icon": "🎮",
+    "icon": "gamepad",
     "sort_order": 80,
     "sites": [
       {
@@ -53132,6 +53468,38 @@
         "sort_order": 1002,
         "description": "台服 AVA 战地之王",
         "id": "a95b6f93-6179-5c99-8876-b4db80585896"
+      },
+      {
+        "title": "Quenq Vice City",
+        "url": "https://vc.quenqsvicecity.com",
+        "icon": "https://quenqsvicecity.com/wp-content/uploads/2026/08/cropped-ChatGPT-Image-Aug-1-2026-05_27_50-AM-32x32.png",
+        "sort_order": 1003,
+        "description": "Play GTA Vice City Online in Browser",
+        "id": "quenqsvicecity"
+      },
+      {
+        "title": "Plonky",
+        "url": "https://cdn.vietdp.com/file/vietdp-games/games/t52025/plonky/index.html",
+        "icon": "https://cdn.vietdp.com/file/vietdp-games/games/t52025/plonky/icons/icon-32.png",
+        "sort_order": 1004,
+        "description": "基于物理引擎的趣味解谜闯关游戏",
+        "id": "plonky"
+      },
+      {
+        "title": "竹知了",
+        "url": "https://imsai.top",
+        "icon": "https://imsai.top/icon-192.png",
+        "sort_order": 1005,
+        "description": "传统竹蝉玩具的网页模拟版：按住画圈甩起来，转得越快叫得越响",
+        "id": "imsai"
+      },
+      {
+        "title": "拍哇哇",
+        "url": "https://paiwawa.site",
+        "icon": "https://paiwawa.site/favicon.ico",
+        "sort_order": 1006,
+        "description": "3D 街景拍照解谜游戏",
+        "id": "paiwawa"
       }
     ]
   }

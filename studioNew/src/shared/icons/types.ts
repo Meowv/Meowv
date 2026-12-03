@@ -22,6 +22,9 @@ export type IconName =
   | 'image'
   | 'info'
   | 'layout'
+  | 'user'
+  | 'dock'
+  | 'stage'
   // 状态与操作
   | 'search'
   | 'plug'

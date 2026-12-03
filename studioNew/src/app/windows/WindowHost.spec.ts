@@ -1,4 +1,5 @@
-import { mount } from '@vue/test-utils';
+import { DOCK_DEFAULTS } from '@/domain/dock';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { defineComponent, h, nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -48,6 +49,7 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
     global: { plugins: [createPinia()] },
     props: {
       t: defaultT,
+      dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'genie', dockBounce: false },
       resolveWindow: () => ({
         title: 'Widget',
         component: content,
@@ -77,5 +79,39 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
   } finally {
     wrapper.unmount();
     Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+  }
+});
+
+
+it('opens Settings with its own navigation and restores the same page from the Dock', async () => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: { t: defaultT, dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false } },
+  });
+  try {
+    expect(wrapper.vm.openFeatureWindow('settings')).toBe(true);
+    await vi.waitFor(() => expect(wrapper.find('.settings-header').exists()).toBe(true));
+    expect(wrapper.find('[data-window-backdrop]').exists()).toBe(false);
+    await wrapper.get<HTMLInputElement>('input[type="search"]').setValue('锁屏');
+    await wrapper.get('.settings-result').trigger('click');
+    expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('general');
+    expect(document.activeElement).toBe(wrapper.get('#setting-general-lock select').element);
+    await wrapper.get('.settings-history button:first-child').trigger('click');
+    expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('profile');
+    await wrapper.get('.settings-history button:last-child').trigger('click');
+    await wrapper.get('[data-window-minimize]').trigger('click');
+    expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
+    await wrapper.get('[data-dock-window="settings"]').trigger('click');
+    expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
+    expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('general');
+    wrapper.vm.openFeatureWindow('settings', 'profile:1');
+    await flushPromises();
+    expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('profile');
+    await wrapper.get('.settings-content .studio-primary-button').trigger('click');
+    expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(true);
+    expect(wrapper.find('[data-window-id="settings"]').exists()).toBe(true);
+  } finally {
+    wrapper.unmount();
   }
 });

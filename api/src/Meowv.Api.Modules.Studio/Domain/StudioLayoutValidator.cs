@@ -55,7 +55,9 @@ public static class StudioLayoutValidator
             return;
         }
 
-        itemCount++;
+        // Settings is supplied by the desktop and does not use a slot in an existing layout.
+        if (item is not { Id: "app-settings", Type: DesktopItemType.App })
+            itemCount++;
 
         if (string.IsNullOrWhiteSpace(item.Id))
             result.Error("missing_id", path, "Item id is required.");

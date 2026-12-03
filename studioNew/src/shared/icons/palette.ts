@@ -49,6 +49,9 @@ const TINT_OF: Record<IconName, TintName> = {
   image: 'teal',
   info: 'blue',
   layout: 'slate',
+  user: 'slate',
+  dock: 'blue',
+  stage: 'violet',
   // 状态与操作
   search: 'slate',
   plug: 'green',

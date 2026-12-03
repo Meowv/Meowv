@@ -1,271 +1,296 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { usePreferencesStore, LOCK_IDLE_OPTIONS, type LinkOpenMode } from '@/features/preferences'
-import { useDesktopStore } from '@/features/desktop'
-import { useLayoutBackup } from '@/features/layout-sync'
-import { BUILTIN_WALLPAPERS, LocalWallpaperFolder, WallpaperCatalog, useWallpaperSettings } from '@/features/wallpaper'
-import { useAuthStore } from '@/features/account'
-import { SUPPORTED_LOCALES, type Translate } from '@/i18n'
-import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
-import { showToast } from '@/shared/composables/useToast'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
+import { LOCK_IDLE_OPTIONS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
+import { MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { StudioIcon } from '@/shared/icons'
 import type { IconName } from '@/shared/icons/types'
+import { showToast } from '@/shared/composables/useToast'
+import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
+import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
+import { version } from '../../../package.json'
+import ProfileSettings from './ProfileSettings.vue'
+import WallpaperSettings from './WallpaperSettings.vue'
+import './settings.css'
 
+const props = defineProps<{ destination?: string }>()
+const emit = defineEmits<{ openAuth: [] }>()
 const settings = usePreferencesStore()
+const t = settings.t
 const auth = useAuthStore()
-const t: Translate = (key, params) => settings.t(key, params)
-const {
-  folderStorageKey, wallpaperUrl, customUrl, catalogOpen, checkingWallpaper, savingWallpaper,
-  pendingWallpaper, confirmCloudRemoval, canUploadWallpaper, cloudWallpaper,
-  uploadWallpaper, removeCloudWallpaper, applyWallpaperPreview, cancelWallpaperPreview,
-  chooseBuiltin, onLocalFile, applyLocalFile, applyCustomUrl, validateAndPreviewWallpaper,
-  startWallpaperChoice,
-} = useWallpaperSettings(settings, () => auth.isAuthenticated, t)
-const { importInput, importPreview, exportLayout, onImportFile, applyImport, resetDesktop } =
-  useLayoutBackup(useDesktopStore(), t)
+const { blobUrl } = useAvatarBlobUrl()
+const header = inject(WINDOW_HEADER_TITLE, ref(null))
+const content = ref<HTMLElement>()
+const query = ref('')
+const history = ref<Tab[]>(['profile'])
+const index = ref(0)
+let highlighted: HTMLElement | undefined
+let highlightTimer: ReturnType<typeof setTimeout> | undefined
 
-const APP_VERSION = '1.0.5'
+const NAV: { id: Exclude<Tab, 'profile'>; icon: IconName; label: string }[] = [
+  { id: 'general', icon: 'gear', label: 'settings.tab.general' },
+  { id: 'wallpaper', icon: 'image', label: 'settings.tab.wallpaper' },
+  { id: 'dock', icon: 'dock', label: 'settings.tab.dock' },
+  { id: 'stage', icon: 'stage', label: 'stage.manager' },
+  { id: 'about', icon: 'info', label: 'settings.tab.about' },
+]
+type Tab = 'profile' | 'general' | 'wallpaper' | 'dock' | 'stage' | 'about'
+type SettingResult = { tab: Tab; label: string; target?: string; keywords?: string }
+const SEARCH: SettingResult[] = [
+  { tab: 'profile', label: 'profile.uploadAvatar', target: 'profile-avatar' },
+  { tab: 'profile', label: 'settings.profile.sync', target: 'profile-sync' },
+  { tab: 'profile', label: 'settings.backup.title', target: 'profile-backup', keywords: '恢复默认布局 导入 导出' },
+  { tab: 'general', label: 'settings.general.language', target: 'general-language' },
+  { tab: 'general', label: 'settings.general.lockIdle', target: 'general-lock' },
+  { tab: 'general', label: 'settings.general.linkOpenMode', target: 'general-links' },
+  { tab: 'wallpaper', label: 'settings.wallpaper.builtin', target: 'wallpaper-builtin' },
+  { tab: 'wallpaper', label: 'settings.wallpaper.catalog.title', target: 'wallpaper-catalog', keywords: '在线' },
+  { tab: 'wallpaper', label: 'settings.wallpaper.local', target: 'wallpaper-local', keywords: '文件夹 图片地址' },
+  { tab: 'dock', label: 'settings.tab.dock', target: 'dock-size', keywords: 'Dock' },
+  { tab: 'dock', label: 'settings.dock.magnification', target: 'dock-magnification' },
+  { tab: 'dock', label: 'settings.dock.minimize', target: 'dock-minimize', keywords: '神奇效果 缩放效果' },
+  { tab: 'dock', label: 'settings.dock.titleAction', target: 'dock-title', keywords: '双击 填充 缩放' },
+  { tab: 'dock', label: 'settings.dock.autoHide', target: 'dock-hide' },
+  { tab: 'dock', label: 'settings.dock.bounce', target: 'dock-bounce' },
+  { tab: 'dock', label: 'settings.dock.indicators', target: 'dock-indicators' },
+  { tab: 'stage', label: 'stage.manager', target: 'stage-enable', keywords: 'Stage Manager 前台调度' },
+  { tab: 'stage', label: 'stage.autoHide', target: 'stage-hide' },
+  { tab: 'about', label: 'settings.tab.about', keywords: '版本 GitHub 更新日志' },
+]
+const tab = computed(() => history.value[index.value] ?? 'profile')
+const searching = computed(() => !!query.value.trim())
+const results = computed(() => {
+  const words = query.value.trim().toLowerCase().split(/\s+/)
+  return SEARCH.filter(({ label, keywords }) => {
+    const haystack = `${t(label)} ${keywords ?? ''}`.toLowerCase()
+    return words.every(word => haystack.includes(word))
+  })
+})
+const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
+  value,
+  label: value ? t('settings.general.minutes', { count: value / 60 }) : t('settings.general.never'),
+})))
 
-const TABS = ['wallpaper', 'general', 'desktop', 'about'] as const
-type Tab = (typeof TABS)[number]
-const TAB_META: Record<Tab, { icon: IconName; label: string }> = {
-  wallpaper: { icon: 'image', label: 'settings.tab.wallpaper' },
-  general: { icon: 'gear', label: 'settings.tab.general' },
-  desktop: { icon: 'layout', label: 'stage.settingsTab' },
-  about: { icon: 'info', label: 'settings.tab.about' },
+function pageLabel(page: Tab): string {
+  return t(NAV.find(item => item.id === page)?.label ?? 'profile.title')
 }
-const tab = ref<Tab>('wallpaper')
 
-const lockOptions = computed(() =>
-  LOCK_IDLE_OPTIONS.map((seconds) => ({
-    value: seconds,
-    label: seconds === 0 ? t('settings.general.never') : t('settings.general.minutes', { count: Math.round(seconds / 60) }),
-  })),
-)
-
-async function setLock(seconds: number): Promise<void> {
-  await settings.setLockIdleTimeout(seconds)
+function navigate(page: Tab, target?: string): void {
+  query.value = ''
+  highlighted?.classList.remove('settings-highlight')
+  if (tab.value !== page) {
+    history.value = [...history.value.slice(0, index.value + 1), page]
+    index.value++
+  }
+  if (!target) return
+  clearTimeout(highlightTimer)
+  void nextTick(() => {
+    const element = content.value?.querySelector<HTMLElement>(`#setting-${target}`)
+    if (!element) return
+    element.scrollIntoView?.({ block: 'nearest' })
+    const control = element.matches('button, input, select, summary, a')
+      ? element : element.querySelector<HTMLElement>('button, input:not([type="hidden"]), select, summary, a')
+    if (!control) element.tabIndex = -1
+    const focusTarget = control ?? element
+    focusTarget.focus({ preventScroll: true })
+    highlighted = element
+    element.classList.add('settings-highlight')
+    highlightTimer = setTimeout(() => element.classList.remove('settings-highlight'), 1600)
+  })
 }
 
-async function setLinkMode(mode: LinkOpenMode): Promise<void> {
-  await settings.setLinkOpenMode(mode)
+function clearSearch(event: KeyboardEvent): void {
+  if (!query.value) return
+  event.stopPropagation()
+  query.value = ''
 }
 
-function setStageOption(save: (value: boolean) => Promise<boolean>, value: boolean): void {
-  void save(value).catch(() => showToast(t('desktop.saveFailed'), { kind: 'error' }))
+function travel(direction: number): void {
+  const next = index.value + direction
+  if (next < 0 || next >= history.value.length) return
+  index.value = next
+  query.value = ''
+  highlighted?.classList.remove('settings-highlight')
 }
 
+watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
+watch(() => props.destination, value => { if (value?.startsWith('profile:')) navigate('profile') })
+onBeforeUnmount(() => {
+  clearTimeout(highlightTimer)
+  settings.previewDock(null)
+})
+
+function save(operation: () => Promise<unknown>): void {
+  void operation().catch(() => showToast(t('desktop.saveFailed'), {
+    kind: 'error', key: 'save-settings', action: { label: t('common.retry'), run: () => save(operation) },
+  }))
+}
+
+function setDock<K extends keyof DockPreferences>(key: K, value: DockPreferences[K]): void {
+  save(() => settings.setDock(key, value))
+}
+
+function rangeValue(event: Event): number { return Number((event.target as HTMLInputElement).value) }
+function previewRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
+  settings.previewDock({ [key]: rangeValue(event) })
+}
+function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
+  const value = rangeValue(event)
+  save(async () => {
+    try { await settings.setDock(key, value) } finally { settings.clearDockPreview(key, value) }
+  })
+}
 </script>
 
 <template>
-  <div class="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-white/[0.02] to-transparent md:flex-row">
-    <!-- 侧栏 -->
-    <nav class="no-scrollbar flex w-full shrink-0 flex-row gap-2 overflow-x-auto border-b border-transparent bg-black/20 px-3 py-2 md:w-[224px] md:flex-col md:border-b-0 md:border-r md:p-6">
-      <button
-        v-for="entry in TABS"
-        :key="entry"
-        type="button"
-        class="flex shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-left text-[13px] font-semibold tracking-wide whitespace-nowrap transition-all md:w-full md:rounded-2xl md:py-3.5"
-        :class="tab === entry ? 'bg-white/20 text-white shadow-md' : 'text-white/50 hover:bg-white/5 hover:text-white/80'"
-        @click="tab = entry"
-      >
-        <StudioIcon :name="TAB_META[entry].icon" :size="20" />
-        <span>{{ t(TAB_META[entry].label) }}</span>
-      </button>
-    </nav>
-
-    <div class="no-scrollbar min-h-0 min-w-0 flex-1 overflow-y-auto p-5 sm:p-6 md:p-8">
-      <!-- 壁纸 -->
-      <section v-if="tab === 'wallpaper'" class="space-y-4">
-        <div>
-          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
-          <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-transparent bg-cover bg-center shadow-lg transition-colors" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
-          <div class="mt-2 space-y-2 text-[11px] text-white/55" data-wallpaper-cloud>
-            <p v-if="canUploadWallpaper">{{ t(auth.isAuthenticated ? 'settings.wallpaper.cloud.localHint' : 'settings.wallpaper.cloud.loginHint') }}</p>
-            <button v-if="canUploadWallpaper && auth.isAuthenticated" type="button" :disabled="savingWallpaper || checkingWallpaper" class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px] text-white/80" data-cloud-upload @click="uploadWallpaper">
-              {{ t('settings.wallpaper.cloud.upload') }}
-            </button>
-            <template v-if="cloudWallpaper && auth.isAuthenticated">
-              <p>{{ t('settings.wallpaper.cloud.active') }}</p>
-              <button v-if="!confirmCloudRemoval" type="button" :disabled="savingWallpaper" class="text-red-400 underline" data-cloud-delete @click="confirmCloudRemoval = settings.backgroundImage">{{ t('settings.wallpaper.cloud.delete') }}</button>
-              <div v-else class="flex flex-wrap items-center gap-2" data-cloud-confirm>
-                <p>{{ t('settings.wallpaper.cloud.deleteConfirm') }}</p>
-                <button type="button" :disabled="savingWallpaper" class="rounded-lg bg-red-500/20 px-3 py-1.5 text-red-300" data-cloud-delete-confirm @click="removeCloudWallpaper">{{ t('common.confirm') }}</button>
-                <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = null">{{ t('common.cancel') }}</button>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <div
-          v-if="pendingWallpaper"
-          class="flex flex-wrap items-center gap-2 rounded-xl border border-[#72d565]/30 bg-[#72d565]/[0.08] px-3 py-2 text-[12px] text-white/80"
-          data-wallpaper-preview-bar
-          role="status"
-        >
-          <span>{{ t('settings.wallpaper.previewHint') }}</span>
-          <button type="button" class="studio-primary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-apply @click="applyWallpaperPreview">
-            {{ t('settings.wallpaper.apply') }}
+  <Teleport v-if="header" :to="header">
+    <div class="settings-header">
+      <div class="settings-history" data-no-drag>
+        <button type="button" :aria-label="t('settings.back')" :disabled="index === 0" @click="travel(-1)">
+          <StudioIcon name="chevron-right" variant="line" :size="17" class="rotate-180" />
+        </button>
+        <button type="button" :aria-label="t('settings.forward')" :disabled="index >= history.length - 1" @click="travel(1)">
+          <StudioIcon name="chevron-right" variant="line" :size="17" />
+        </button>
+      </div>
+      <span class="truncate">{{ pageLabel(tab) }}</span>
+    </div>
+  </Teleport>
+  <div class="settings-shell">
+    <div class="settings-layout">
+      <nav class="settings-nav" :aria-label="t('desktop.settings')">
+        <label class="settings-search">
+          <StudioIcon name="search" variant="line" :size="16" />
+          <input v-model="query" type="search" :placeholder="t('settings.search')" :aria-label="t('settings.search')"
+            @keydown.esc="clearSearch"
+            @keydown.enter.prevent="results[0] && searching && navigate(results[0].tab, results[0].target)" />
+        </label>
+        <div v-if="searching" class="settings-results">
+          <button v-for="result in results" :key="result.label" type="button" class="settings-nav-item settings-result"
+            @click="navigate(result.tab, result.target)">
+            <span class="truncate">{{ t(result.label) }}</span>
+            <small>{{ pageLabel(result.tab) }}</small>
           </button>
-          <button type="button" class="studio-secondary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-cancel @click="cancelWallpaperPreview">
-            {{ t('common.cancel') }}
+          <p v-if="!results.length" class="p-2 text-xs text-white/65" role="status">{{ t('settings.searchEmpty') }}</p>
+        </div>
+        <div v-else class="settings-nav-items">
+          <button type="button" class="settings-nav-item settings-account-nav" :aria-current="tab === 'profile' ? 'page' : undefined" @click="navigate('profile')">
+            <span class="settings-account-icon">
+              <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
+              <span v-else-if="auth.profile">{{ auth.profile.email[0]?.toUpperCase() }}</span>
+              <StudioIcon v-else name="user" variant="line" :size="21" />
+            </span>
+            <span class="min-w-0"><span class="block truncate">{{ auth.profile?.email ?? t('settings.profile.guest') }}</span>
+              <small class="settings-account-caption">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInPrompt') }}</small></span>
+          </button>
+          <button v-for="page in NAV" :key="page.id" type="button" class="settings-nav-item"
+            :aria-current="tab === page.id ? 'page' : undefined" @click="navigate(page.id)">
+            <StudioIcon :name="page.icon" :size="23" /> <span>{{ t(page.label) }}</span>
           </button>
         </div>
+      </nav>
 
-        <div>
-          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.builtin') }}</h3>
-          <div class="flex gap-2">
-            <button
-              v-for="url in BUILTIN_WALLPAPERS"
-              :key="url"
-              type="button"
-              class="h-16 w-24 overflow-hidden rounded-xl border bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
-              :class="settings.displayBackgroundImage === url ? 'border-[#72d565] ring-1 ring-[#72d565]/30' : 'border-transparent'"
-              :style="{ backgroundImage: `url(${url})` }"
-              :aria-label="url"
-              :disabled="savingWallpaper"
-              @click="chooseBuiltin(url)"
-            />
-          </div>
-        </div>
-
-        <div>
-          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.local') }}</h3>
-          <input
-            type="file"
-            accept="image/*"
-            :disabled="savingWallpaper"
-            class="block w-full text-[11px] text-white/50 file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-[11px] file:text-white/80"
-            @change="onLocalFile"
-          />
-        </div>
-
-        <div>
-          <LocalWallpaperFolder :t="t" :storage-key="folderStorageKey" :disabled="savingWallpaper" @select="applyLocalFile" />
-        </div>
-
-        <div>
-          <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.url') }}</h3>
-          <div class="flex gap-2">
-            <input
-              v-model="customUrl"
-              type="text"
-              class="studio-input min-w-0 flex-1"
-              placeholder="https://example.com/wallpaper.jpg"
-            />
-            <button type="button" :disabled="savingWallpaper" class="studio-secondary-button" @click="applyCustomUrl">
-              {{ t('common.confirm') }}
-            </button>
-          </div>
-          <p v-if="checkingWallpaper" role="status" class="mt-1 text-[11px] text-white/55">{{ t('common.loading') }}</p>
-        </div>
-
-        <section class="rounded-xl border border-transparent bg-white/[0.04] p-3 text-[12px] text-white/80">
-          <button type="button" :aria-expanded="catalogOpen" class="underline" @click="catalogOpen = !catalogOpen">
-            {{ t('settings.wallpaper.catalog.title') }}
-          </button>
-          <WallpaperCatalog v-if="catalogOpen" :disabled="savingWallpaper || checkingWallpaper"
-            :t="t" @apply="(url) => validateAndPreviewWallpaper(url, startWallpaperChoice())" />
-        </section>
-      </section>
-
-      <!-- 通用 -->
-      <section v-else-if="tab === 'general'" class="space-y-5">
-        <div>
-          <h3 class="mb-2 text-xl font-bold text-white">{{ t('common.language') }}</h3>
-          <div class="flex gap-2">
-            <button
-              v-for="locale in SUPPORTED_LOCALES"
-              :key="locale"
-              type="button"
-              class="rounded-lg px-3 py-1.5 text-[12px] transition-colors"
-              :class="settings.language === locale ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-white/55 hover:bg-white/[0.12]'"
-              @click="settings.setLanguage(locale)"
-            >
-              {{ t(`common.language.${locale}`) }}
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.general.lockIdle') }}</h3>
-          <select
-            class="studio-input max-w-[280px]"
-            :value="settings.lockIdleTimeout"
-            @change="setLock(Number(($event.target as HTMLSelectElement).value))"
-          >
-            <option v-for="option in lockOptions" :key="option.value" :value="option.value" class="bg-[#1a1a2e]">
-              {{ option.label }}
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.general.linkOpenMode') }}</h3>
-          <div class="flex gap-2">
-            <button
-              v-for="mode in ['new-tab', 'same-tab'] as const"
-              :key="mode"
-              type="button"
-              class="rounded-lg px-3 py-1.5 text-[12px] transition-colors"
-              :class="settings.linkOpenMode === mode ? 'bg-white/20 text-white' : 'bg-white/[0.06] text-white/55 hover:bg-white/[0.12]'"
-              @click="setLinkMode(mode)"
-            >
-              {{ t(`settings.general.linkOpenMode.${mode}`) }}
-            </button>
-          </div>
-        </div>
-
-        <div class="border-t border-transparent pt-4">
-          <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.backup.title') }}</h3>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class="studio-primary-button" @click="exportLayout()">
-              {{ t('settings.backup.export') }}
-            </button>
-            <input ref="importInput" type="file" accept="application/json,.json" class="hidden" @change="onImportFile" />
-            <button type="button" class="studio-secondary-button" @click="importInput?.click()">
-              {{ t('settings.backup.import') }}
-            </button>
-            <button type="button" class="studio-danger-button" @click="resetDesktop">
-              {{ t('settings.backup.reset') }}
-            </button>
-          </div>
-          <section v-if="importPreview" class="mt-3 space-y-2 rounded-xl bg-white/[0.06] p-3 text-[12px]" data-import-preview>
-            <p>{{ t('settings.backup.preview') }}</p>
-            <p>{{ t('import.summary.total', { count: importPreview.itemCount, pages: importPreview.layout.pages.length }) }}</p>
-
-            <div class="flex flex-wrap gap-2">
-              <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5" @click="applyImport">
-                {{ t('settings.backup.applyImport') }}
-              </button>
-              <button type="button" class="rounded-lg border border-transparent px-3 py-1.5" @click="importPreview = null">
-                {{ t('common.cancel') }}
-              </button>
+      <div ref="content" class="settings-content" :data-settings-page="tab">
+        <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
+        <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" />
+        <section v-else-if="tab === 'general'" class="space-y-6">
+          <div class="space-y-2">
+            <h2 class="settings-group-title">{{ t('common.language') }}</h2>
+            <div class="settings-group">
+              <div id="setting-general-language" class="settings-row"><span>{{ t('settings.general.language') }}</span><span class="text-white/65">{{ t('common.language.zh') }}</span></div>
             </div>
-          </section>
-        </div>
-      </section>
-
-      <!-- 关于 -->
-      <section v-else-if="tab === 'desktop'" class="max-w-lg space-y-2">
-        <SettingSwitch class="bg-white/[0.04]" :label="t('stage.manager')" :checked="settings.stageManager"
-          data-settings-stage-manager @change="setStageOption(settings.setStageManager, $event)" />
-        <SettingSwitch class="bg-white/[0.04]" :label="t('stage.autoHide')" :checked="settings.stageAutoHide"
-          data-settings-stage-auto-hide @change="setStageOption(settings.setStageAutoHide, $event)" />
-      </section>
-
-      <section v-else class="space-y-3 text-[12px] leading-relaxed text-white/60">
-        <h3 class="text-[15px] font-semibold text-white">Meowv Studio</h3>
-        <p>{{ t('settings.about.version') }} {{ APP_VERSION }}</p>
-        <p>{{ t('settings.about.license') }}</p>
-        <p class="text-[11px] text-white/40">{{ t('settings.about.upstream') }}</p>
-        <a
-          href="https://github.com/meowv"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-block text-[12px] text-[#72d565] underline"
-        >github.com/meowv</a>
-      </section>
+          </div>
+          <div class="space-y-2">
+            <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
+            <div class="settings-group">
+              <label id="setting-general-lock" class="settings-row">
+                <span>{{ t('settings.general.lockIdle') }}</span>
+                <select class="settings-select" :value="settings.lockIdleTimeout" @change="save(() => settings.setLockIdleTimeout(Number(($event.target as HTMLSelectElement).value)))">
+                  <option v-for="option in lockOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </label>
+              <label id="setting-general-links" class="settings-row">
+                <span>{{ t('settings.general.linkOpenMode') }}</span>
+                <select class="settings-select" :value="settings.linkOpenMode" @change="save(() => settings.setLinkOpenMode(($event.target as HTMLSelectElement).value as LinkOpenMode))">
+                  <option v-for="mode in ['new-tab', 'same-tab']" :key="mode" :value="mode">{{ t(`settings.general.linkOpenMode.${mode}`) }}</option>
+                </select>
+              </label>
+            </div>
+          </div>
+        </section>
+        <section v-else-if="tab === 'dock'" class="space-y-5">
+          <div class="settings-group">
+            <label id="setting-dock-size" class="settings-row">
+              <span>{{ t('settings.dock.size') }}</span>
+              <input type="range" min="32" max="80" step="2" :value="settings.dock.dockSize" :aria-valuetext="`${settings.dock.dockSize} px`"
+                @input="previewRange('dockSize', $event)" @change="saveRange('dockSize', $event)" />
+            </label>
+            <label id="setting-dock-magnification" class="settings-row">
+              <span>{{ t('settings.dock.magnification') }}</span>
+              <input type="range" min="1" max="2" step="0.1" :value="settings.dock.dockMagnification"
+                :aria-valuetext="settings.dock.dockMagnification === 1 ? t('settings.dock.effect.off') : `${settings.dock.dockMagnification}×`"
+                @input="previewRange('dockMagnification', $event)" @change="saveRange('dockMagnification', $event)" />
+            </label>
+          </div>
+          <div class="settings-dock-preview" :style="{ '--preview-size': `${settings.dock.dockSize * 0.72}px`, '--preview-scale': settings.dock.dockMagnification, '--preview-neighbor': 1 + (settings.dock.dockMagnification - 1) * 0.42 }" aria-hidden="true">
+            <div>
+              <span v-for="icon in (['globe', 'calendar', 'clock', 'gear'] as const)" :key="icon"><StudioIcon :name="icon" size="100%" /></span>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <h2 class="settings-group-title">{{ t('settings.dock.windows') }}</h2>
+            <div class="settings-group">
+              <label id="setting-dock-minimize" class="settings-row"><span>{{ t('settings.dock.minimize') }}</span>
+                <select class="settings-select" :value="settings.dock.dockMinimizeEffect" @change="setDock('dockMinimizeEffect', ($event.target as HTMLSelectElement).value as MinimizeEffect)">
+                  <option v-for="effect in MINIMIZE_EFFECTS" :key="effect" :value="effect">{{ t(`settings.dock.effect.${effect}`) }}</option>
+                </select>
+              </label>
+              <label id="setting-dock-title" class="settings-row"><span>{{ t('settings.dock.titleAction') }}</span>
+                <select class="settings-select" :value="settings.dock.titleDoubleClick" @change="setDock('titleDoubleClick', ($event.target as HTMLSelectElement).value as TitleDoubleClick)">
+                  <option v-for="action in TITLE_DOUBLE_CLICK_ACTIONS" :key="action" :value="action">{{ t(`settings.dock.title.${action}`) }}</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <h2 class="settings-group-title">{{ t('settings.dock.behavior') }}</h2>
+            <div class="settings-group">
+              <SettingSwitch id="setting-dock-hide" :label="t('settings.dock.autoHide')" :checked="settings.dock.dockAutoHide" @change="setDock('dockAutoHide', $event)" />
+              <SettingSwitch id="setting-dock-bounce" :label="t('settings.dock.bounce')" :checked="settings.dock.dockBounce" @change="setDock('dockBounce', $event)" />
+              <SettingSwitch id="setting-dock-indicators" :label="t('settings.dock.indicators')" :checked="settings.dock.dockIndicators" @change="setDock('dockIndicators', $event)" />
+            </div>
+          </div>
+        </section>
+        <section v-else-if="tab === 'stage'" class="space-y-5">
+          <div class="settings-stage-preview" :class="{ 'stage-on': settings.stageManager, 'stage-auto-hide': settings.stageAutoHide }" aria-hidden="true">
+            <span><StudioIcon name="calendar" :size="22" /></span>
+            <span><StudioIcon name="globe" :size="22" /></span>
+            <span><StudioIcon name="gear" :size="34" /></span>
+          </div>
+          <div class="settings-group">
+            <SettingSwitch id="setting-stage-enable" :label="t('stage.manager')" :checked="settings.stageManager"
+              data-settings-stage-manager @change="value => save(() => settings.setStageManager(value))" />
+            <SettingSwitch id="setting-stage-hide" :label="t('stage.autoHide')" :checked="settings.stageAutoHide" :disabled="!settings.stageManager"
+              data-settings-stage-auto-hide @change="value => save(() => settings.setStageAutoHide(value))" />
+          </div>
+          <p class="px-1 text-sm text-white/65">{{ t('settings.stage.description') }}</p>
+        </section>
+        <section v-else class="space-y-6">
+          <div class="grid justify-items-center gap-2 pt-8 pb-4 text-center">
+            <StudioIcon name="gear" :size="72" class="mb-2" />
+            <h2 class="text-xl font-semibold">Meowv Studio</h2>
+            <p class="text-sm text-white/65">{{ t('settings.about.description') }}</p>
+            <p class="text-xs text-white/65">{{ t('settings.about.version') }} {{ version }}</p>
+          </div>
+          <div class="settings-group">
+            <a v-for="link in [{ label: 'settings.about.website', url: 'https://meowv.com' }, { label: 'GitHub', url: 'https://github.com/Meowv/meowv.com' }, { label: 'settings.about.releases', url: 'https://github.com/Meowv/meowv.com/releases' }]"
+              :key="link.url" :href="link.url" target="_blank" rel="noopener noreferrer" class="settings-row settings-link-row">
+              {{ link.label === 'GitHub' ? link.label : t(link.label) }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+            </a>
+          </div>
+          <p class="text-center text-xs text-white/55">{{ t('settings.about.license') }}</p>
+        </section>
+      </div>
     </div>
   </div>
 </template>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 import { defaultT } from '@/i18n'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
+import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 
 /**
@@ -25,6 +26,9 @@ const props = defineProps<{
   modal?: boolean
   borderless?: boolean
   stageStyle?: CSSProperties
+  minimum?: Viewport
+  bottomInset?: number
+  customTitle?: boolean
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -53,16 +57,18 @@ const emit = defineEmits<{
   (event: 'focus'): void
   (event: 'toggle-fullscreen'): void
   (event: 'edit'): void
+  (event: 'title-double-click'): void
   (event: 'stage-grab', pointer: PointerEvent): void
 }>()
 
 const contentSized = computed(() => props.contentSized && !props.fullscreen)
+const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle)
 const style = computed(() => ({
   left: `${props.rect.x}px`,
-  top: `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
+  top: fillsDesktop.value ? 'var(--desktop-top-inset, 0px)' : `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
-  height: props.fullscreen && props.minimizeLabel && !props.stageStyle
-    ? 'calc(100dvh - var(--desktop-bottom-inset, 0px))'
+  height: fillsDesktop.value
+    ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-top-inset, 0px) - var(--desktop-safe-bottom, 0px)))`
     : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
@@ -70,6 +76,15 @@ const style = computed(() => ({
   ...(props.strongGlass ? { background: 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
   ...props.stageStyle,
 }))
+
+const customTitleRef = ref<HTMLElement | null>(null)
+provide(WINDOW_HEADER_TITLE, customTitleRef)
+
+function onTitleDoubleClick(event: MouseEvent): void {
+  if (event.target instanceof Element && !event.target.closest('[data-no-drag], button, input, select, a')) {
+    emit('title-double-click')
+  }
+}
 
 const headerRef = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(headerRef)
@@ -83,7 +98,7 @@ const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopu
   viewport: computed(() => props.viewport),
   clamp: (rect, viewport) => contentSized.value
     ? clampPopupRect(rect, viewport)
-    : clampWindowRect(rect, viewport),
+    : clampWindowRect(rect, viewport, props.minimum),
   disabled: () => !!props.stageStyle || props.fullscreen || props.viewport.width < 640 || resize !== null,
 })
 
@@ -116,6 +131,7 @@ function onResizeMove(event: PointerEvent): void {
       resize.handle,
       { dx: event.clientX - resize.startX, dy: event.clientY - resize.startY },
       props.viewport,
+      props.minimum,
     ),
   )
 }
@@ -190,10 +206,11 @@ onBeforeUnmount(() => {
       class="relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="tintedHeader || borderless ? '' : 'border-b border-transparent bg-white/[0.02]'"
+      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-white/[0.02]']"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
+      @dblclick="onTitleDoubleClick"
       @pointermove="moveGlow"
       @pointerleave="clearGlow"
     >
@@ -224,7 +241,7 @@ onBeforeUnmount(() => {
         </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50" aria-hidden="true" />
         <button
-          v-if="resizable !== false && !stageStyle"
+          v-if="resizable !== false"
           type="button"
           class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
           :aria-label="fullscreenLabel"
@@ -239,12 +256,15 @@ onBeforeUnmount(() => {
       </div>
 
       <span
+        v-if="!customTitle"
         class="col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
         :class="tintedHeader ? '' : 'text-white/70'"
         :style="titleStyle"
       >
         <slot name="title">{{ title }}</slot>
       </span>
+
+      <div v-else ref="customTitleRef" data-custom-window-title class="col-start-2 min-w-0 text-center text-[13px] font-semibold text-white/90" />
 
       <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
         <button
@@ -314,5 +334,15 @@ onBeforeUnmount(() => {
 
 @media (prefers-reduced-motion: reduce) {
   .stage-window-arranged { transition: none; }
+}
+</style>
+
+<style scoped>
+.has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
+@media (max-width: 767px) {
+  .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
+  .has-custom-title > [data-custom-window-title] { grid-column: 1; }
+  .has-custom-title > .col-start-3 { grid-column: 2; }
+  .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
 }
 </style>

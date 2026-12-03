@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError } from '@/core/api'
 import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
+import { DOCK_DEFAULTS, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '@/features/wallpaper'
 import { isCloudWallpaper } from '@/features/wallpaper'
@@ -45,24 +46,38 @@ function isRemoteSafeWallpaper(value: string): boolean {
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
-interface PreferenceValues {
+interface PreferenceValues extends Partial<DockPreferences> {
   language?: Locale
   backgroundImage?: string
   lockIdleTimeout?: number
   linkOpenMode?: LinkOpenMode
-}
-
-interface StagePreferences {
   stageManager?: boolean
   stageAutoHide?: boolean
 }
 
-const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode'] as const
+const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode', 'stageManager', 'stageAutoHide',
+  'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
-interface PersistedSettings extends PreferenceValues, StagePreferences {
+interface PersistedSettings extends PreferenceValues {
   revision?: number | null
   remoteBackground?: string | null
   pendingPreferenceKeys?: PreferenceKey[]
+}
+
+function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): DockPreferences {
+  return {
+    dockSize: typeof source.dockSize === 'number' && Number.isInteger(source.dockSize) &&
+      source.dockSize >= 32 && source.dockSize <= 80 ? source.dockSize : DOCK_DEFAULTS.dockSize,
+    dockMagnification: typeof source.dockMagnification === 'number' &&
+      source.dockMagnification >= 1 && source.dockMagnification <= 2 ? source.dockMagnification : DOCK_DEFAULTS.dockMagnification,
+    dockMinimizeEffect: MINIMIZE_EFFECTS.includes(source.dockMinimizeEffect as MinimizeEffect)
+      ? source.dockMinimizeEffect as MinimizeEffect : DOCK_DEFAULTS.dockMinimizeEffect,
+    titleDoubleClick: TITLE_DOUBLE_CLICK_ACTIONS.includes(source.titleDoubleClick as TitleDoubleClick)
+      ? source.titleDoubleClick as TitleDoubleClick : DOCK_DEFAULTS.titleDoubleClick,
+    dockAutoHide: source.dockAutoHide === true,
+    dockBounce: source.dockBounce !== false,
+    dockIndicators: source.dockIndicators !== false,
+  }
 }
 
 export const usePreferencesStore = defineStore('settings', () => {
@@ -75,6 +90,13 @@ export const usePreferencesStore = defineStore('settings', () => {
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
+  const savedDock = ref({ ...DOCK_DEFAULTS })
+  const draftDock = ref<Partial<DockPreferences>>({})
+  const dock = computed(() => ({ ...savedDock.value, ...draftDock.value }))
+  const pendingKeys = ref<PreferenceKey[]>([])
+  const preferencePending = computed(() => pendingKeys.value.length > 0)
+  const preferenceSyncCount = ref(0)
+  const preferenceSyncing = computed(() => preferenceSyncCount.value > 0)
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
@@ -84,7 +106,6 @@ export const usePreferencesStore = defineStore('settings', () => {
   const preferenceError = ref(false)
   const resolvingPreferences = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
-  let pendingKeys: PreferenceKey[] = []
   let localQueue: Promise<void> = Promise.resolve()
 
   // 远端偏好是可选的：没有会话时 store 完全在本地工作。
@@ -108,6 +129,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     controller.abort()
     controller = new AbortController()
     remoteQueue = Promise.resolve(true)
+    preferenceSyncCount.value = 0
+    draftDock.value = {}
   }
 
   function canUseRemote(): boolean {
@@ -124,6 +147,9 @@ export const usePreferencesStore = defineStore('settings', () => {
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
       backgroundImage: backgroundImage.value,
+      stageManager: stageManager.value,
+      stageAutoHide: stageAutoHide.value,
+      ...savedDock.value,
     }
   }
 
@@ -155,8 +181,9 @@ export const usePreferencesStore = defineStore('settings', () => {
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
+    savedDock.value = readDock(persisted ?? {})
     const storedPendingKeys = persisted?.pendingPreferenceKeys
-    pendingKeys = Array.isArray(storedPendingKeys)
+    pendingKeys.value = Array.isArray(storedPendingKeys)
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
       : []
     revision = persisted?.revision ?? null
@@ -165,7 +192,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   function persist(
-    change: PreferenceValues & StagePreferences = {},
+    change: PreferenceValues = {},
     updatePending: (keys: PreferenceKey[]) => PreferenceKey[] = (keys) => keys,
     remote?: PreferencesEnvelope,
   ): Promise<boolean> {
@@ -175,10 +202,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       if (signal.aborted) return false
       const payload: PersistedSettings = {
         ...values(),
-        stageManager: stageManager.value,
-        stageAutoHide: stageAutoHide.value,
         ...change,
-        pendingPreferenceKeys: updatePending(pendingKeys),
+        pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
         remoteBackground: remote
           ? typeof remote.preferences.backgroundImage === 'string' ? remote.preferences.backgroundImage : null
@@ -216,6 +241,7 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   function queueRemote(operation: (signal: AbortSignal) => Promise<boolean>): Promise<boolean> {
     const signal = controller.signal
+    preferenceSyncCount.value++
     const task = remoteQueue.then(async () => {
       await localQueue
       if (signal.aborted || !canUseRemoteGetter()) return false
@@ -225,6 +251,8 @@ export const usePreferencesStore = defineStore('settings', () => {
         if (!signal.aborted) showRemoteError(cause)
         return false
       }
+    }).finally(() => {
+      if (!signal.aborted) preferenceSyncCount.value--
     })
     remoteQueue = task
     return task
@@ -239,7 +267,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         ? keys.filter(key => key !== 'backgroundImage') : keys
       return [...new Set([...edited, ...changes])]
     })
-    if (!signal.aborted && pendingKeys.length > 0) {
+    if (!signal.aborted && pendingKeys.value.length > 0) {
       clearTimeout(timer)
       timer = setTimeout(() => void pullRemote(), 250)
     }
@@ -259,6 +287,9 @@ export const usePreferencesStore = defineStore('settings', () => {
         Number.isInteger(preferences.lockIdleTimeout) && preferences.lockIdleTimeout >= 0
         ? preferences.lockIdleTimeout : 0,
       linkOpenMode: preferences.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab',
+      stageManager: typeof preferences.stageManager === 'boolean' ? preferences.stageManager : stageManager.value,
+      stageAutoHide: typeof preferences.stageAutoHide === 'boolean' ? preferences.stageAutoHide : stageAutoHide.value,
+      ...readDock({ ...savedDock.value, ...preferences }),
     }
     const remoteWallpaper = preferences.backgroundImage
     const localOnlyWallpaper = !isRemoteSafeWallpaper(builtinWallpaperReference(backgroundImage.value))
@@ -277,14 +308,18 @@ export const usePreferencesStore = defineStore('settings', () => {
       if (signal.aborted) return false
       await localQueue
       if (signal.aborted) return false
-      if (pendingKeys.length === 0) {
+      if (pendingKeys.value.length === 0) {
+        const migrateStage = (remote.preferences.stageManager === undefined && stageManager.value) ||
+          (remote.preferences.stageAutoHide === undefined && stageAutoHide.value)
         await syncFromRemote(remote)
+        if (signal.aborted) return false
+        if (migrateStage) return writePreferences(remote.revision, signal)
         preferenceError.value = false
         return true
       }
       if (remote.revision !== (revision ?? 0)) {
         const current = remotePayload()
-        if (pendingKeys.every(key => current[key] === remote.preferences[key])) {
+        if (pendingKeys.value.every(key => current[key] === remote.preferences[key])) {
           await syncFromRemote(remote)
           preferenceError.value = false
           return true
@@ -362,11 +397,23 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   function setStageManager(enabled: boolean): Promise<boolean> {
-    return persist({ stageManager: enabled })
+    return saveChange({ stageManager: enabled })
   }
 
   function setStageAutoHide(enabled: boolean): Promise<boolean> {
-    return persist({ stageAutoHide: enabled })
+    return saveChange({ stageAutoHide: enabled })
+  }
+
+  function previewDock(draft: Partial<DockPreferences> | null): void {
+    draftDock.value = draft ? { ...draftDock.value, ...draft } : {}
+  }
+
+  function clearDockPreview(key: keyof DockPreferences, value: number): void {
+    if (draftDock.value[key] === value) delete draftDock.value[key]
+  }
+
+  function setDock<K extends keyof DockPreferences>(key: K, value: DockPreferences[K]): Promise<boolean> {
+    return saveChange({ [key]: value })
   }
 
   function t(key: string, params?: Record<string, string | number>): string {
@@ -382,6 +429,12 @@ export const usePreferencesStore = defineStore('settings', () => {
     linkOpenMode,
     stageManager,
     stageAutoHide,
+    dock,
+    setDock,
+    previewDock,
+    clearDockPreview,
+    preferencePending,
+    preferenceSyncing,
     hydrated,
     preferenceConflict,
     preferenceError,

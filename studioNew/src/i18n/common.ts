@@ -12,7 +12,6 @@ export const common = {
   'stage.autoHide': '自动隐藏左侧调度区',
   'stage.activateGroup': '切换到 {title}',
   'stage.activateWindow': '切换到 {title}',
-  'stage.settingsTab': '桌面与程序坞',
   'desktop.controlCenter': '控制中心',
   'window.closeWindow': '关闭窗口',
   'window.bringToFront': '置于前台',

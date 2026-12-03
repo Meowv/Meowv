@@ -21,6 +21,7 @@ import {
   updateItemInList,
 } from '../engine/layoutEngine'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
+import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
@@ -103,7 +104,8 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   const flatItems = computed(() => allItems(layout.value))
 
-  const canCreateFolderByMerge = computed(() => flatItems.value.length < DESKTOP_LIMITS.maxItems)
+  const itemCount = computed(() => flatItems.value.filter(item => !isSettingsApp(item)).length)
+  const canCreateFolderByMerge = computed(() => itemCount.value < DESKTOP_LIMITS.maxItems)
 
   // -------------------------------------------------------------------------
   // 持久化
@@ -171,9 +173,10 @@ export const useDesktopStore = defineStore('desktop', () => {
       : [...DEFAULT_DOCK_IDS]
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
-    layout.value = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
+    const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
+    layout.value = withSettingsApp(restored)
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
@@ -248,7 +251,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     if (previousLayout === null) previousLayout = layout.value
     commitVersion += 1
-    layout.value = next
+    layout.value = withSettingsApp(next)
     currentPage.value = Math.min(currentPage.value, Math.max(0, visiblePages.value.length - 1))
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
@@ -330,7 +333,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function canAddToPage(pageIndex: number): boolean {
     return Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < DESKTOP_LIMITS.maxPages &&
-      flatItems.value.length < DESKTOP_LIMITS.maxItems
+      itemCount.value < DESKTOP_LIMITS.maxItems
   }
 
   function createFolder(title: string, pageIndex: number, index?: number): DesktopItem | null {
@@ -369,12 +372,14 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function removeItem(id: string): void {
+    if (findItem(layout.value, id)?.type === 'app') return
     const extracted = extractItem(layout.value, id)
     if (!extracted.removed) return
     commit(extracted.layout, 'remove', [id])
   }
 
   function updateItem(id: string, updates: Partial<DesktopItem>): void {
+    if (id === SETTINGS_APP_ID) return
     // 在入口处清洗，而非出口处：原实现把 `sanitizeDesktopItem` 放在列表更新函数里，
     // 所以过长的便签在那里被截断，而不是在这里。
     const apply = (list: DesktopItem[]): DesktopItem[] =>
@@ -505,7 +510,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const next = { pages }
     // 源文件夹折叠时，须按合并后的实际数量判断是否超限。
-    if (!canCreateFolderByMerge.value && allItems(next).length > DESKTOP_LIMITS.maxItems) return false
+    if (!canCreateFolderByMerge.value && allItems(next).filter(item => !isSettingsApp(item)).length > DESKTOP_LIMITS.maxItems) return false
 
     commit(next, 'merge', [sourceId, targetId, folder.id])
     return true
@@ -544,6 +549,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     totalPages,
     canRollback,
     flatItems,
+    itemCount,
     canCreateFolderByMerge,
     // 生命周期
     readStorage,

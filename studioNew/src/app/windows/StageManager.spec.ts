@@ -198,7 +198,7 @@ it('hides and reveals recents, follows Dock minimization, and preserves modal is
     expect(rail.element.style.opacity).toBe('0');
     expect(rail.element.style.transform).toContain('translateX');
     await view.get('[data-stage-reveal]').trigger('pointerenter', { pointerType: 'mouse' });
-    expect(rail.attributes('inert')).toBeUndefined();
+    await vi.waitFor(() => expect(rail.attributes('inert')).toBeUndefined());
     expect(rail.element.style.opacity).toBe('1');
     expect(rail.element.style.transform).toBe('none');
     await rail.trigger('pointerleave', { pointerType: 'mouse' });
@@ -246,6 +246,7 @@ it.each(['pointercancel', 'blur', 'Escape', 'outside', 'group'])(
       const row = source.element.closest('.stage-item')!;
       await view.setProps({ stageAutoHide: true });
       await view.get('[data-stage-reveal]').trigger('pointerenter', { pointerType: 'mouse' });
+      await vi.waitFor(() => expect(view.get('[data-stage-rail]').attributes('inert')).toBeUndefined());
       row.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
       await nextTick();
       const decoration = row.querySelector<HTMLElement>('.stage-decoration')!;
@@ -332,14 +333,14 @@ it.each(['pointercancel', 'blur', 'Escape', 'outside', 'group'])(
   },
 );
 
-it('restores settings as an ordinary modal when Stage Manager is turned off', async () => {
+it('restores a stage-managed modal to a modal when Stage Manager is turned off', async () => {
   const { view, open, windows } = openHost();
   try {
-    await open('settings', true);
+    await open('legacy-modal', true);
     expect(windows.activeModal).toBeUndefined();
-    expect(view.get('[data-window-id="settings"]').attributes('data-stage-view')).toBe('workspace');
+    expect(view.get('[data-window-id="legacy-modal"]').attributes('data-stage-view')).toBe('workspace');
     await view.setProps({ stageEnabled: false });
-    expect(windows.activeModal?.id).toBe('settings');
+    expect(windows.activeModal?.id).toBe('legacy-modal');
     expect(view.find('[data-window-backdrop]').exists()).toBe(true);
     expect(mounted).toBe(1);
     expect(unmounted).toBe(0);

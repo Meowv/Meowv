@@ -5,6 +5,7 @@ import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { StudioIcon, categoryIcon } from '@/shared/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
+import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore } from '@/features/desktop'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
@@ -45,6 +46,7 @@ const props = defineProps<{ t: ExploreTranslate }>()
 const t = props.t
 
 const desktop = useDesktopStore()
+const settings = usePreferencesStore()
 
 // ---------------------------------------------------------------------------
 // 状态
@@ -290,7 +292,7 @@ function uniqueId(prefix: string): string {
 }
 
 function canAddToPage(pageIndex: number, incoming: number): boolean {
-  if (exceedsItemLimit(desktop.flatItems.length, incoming, DESKTOP_LIMITS.maxItems)) {
+  if (exceedsItemLimit(desktop.itemCount, incoming, DESKTOP_LIMITS.maxItems)) {
     showToast(t('explore.desktopFull'), { kind: 'error' })
     return false
   }
@@ -386,7 +388,8 @@ function openSite(site: ExploreSite): void {
     showToast(t('explore.unsafeUrl'), { kind: 'warning' })
     return
   }
-  window.open(site.url, '_blank', 'noopener,noreferrer')
+  if (settings.linkOpenMode === 'same-tab') window.location.assign(site.url)
+  else window.open(site.url, '_blank', 'noopener,noreferrer')
 }
 
 async function copyUrl(site: ExploreSite): Promise<void> {
@@ -449,7 +452,7 @@ onBeforeUnmount(() => {
             @click="selectCategory(category)"
           >
             <span class="flex min-w-0 items-center gap-3">
-              <StudioIcon :name="categoryIcon(category.name)" :size="18" />
+              <StudioIcon :name="categoryIcon(category.name, category.icon)" :size="18" />
               <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
             </span>
             <span class="text-[12px] font-semibold opacity-50">{{ category.site_count }}</span>
@@ -484,7 +487,7 @@ onBeforeUnmount(() => {
         >
           <span class="flex min-w-0 items-center gap-3">
             <StudioIcon
-              :name="categoryIcon(category.name)"
+              :name="categoryIcon(category.name, category.icon)"
               :size="18"
               :class="category.id === activeCategoryId && !searchResults ? 'opacity-100' : 'opacity-80'"
             />
@@ -529,7 +532,7 @@ onBeforeUnmount(() => {
           :class="category.id === activeCategoryId && !searchResults ? 'bg-[#72d565] font-semibold text-black' : 'bg-white/5 text-white/60'"
           @click="selectCategory(category)"
         >
-          <StudioIcon :name="categoryIcon(category.name)" :size="16" />
+          <StudioIcon :name="categoryIcon(category.name, category.icon)" :size="16" />
           {{ getCategoryLabel(category.name) }}
         </button>
       </div>
@@ -538,7 +541,7 @@ onBeforeUnmount(() => {
         <h1 class="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-white md:text-xl">
           <StudioIcon
             v-if="!searchMode && activeCategory"
-            :name="categoryIcon(activeCategory.name)"
+            :name="categoryIcon(activeCategory.name, activeCategory.icon)"
             :size="20"
           />
           <span class="truncate">{{ headerTitle }}</span>
@@ -600,7 +603,7 @@ onBeforeUnmount(() => {
                   <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
                   <span class="mt-0.5 truncate text-[11px] text-white/30">{{ site.url }}</span>
                   <span v-if="categoryOf(site)" class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-white/35">
-                    <StudioIcon :name="categoryIcon(categoryOf(site)!.name)" :size="12" />
+                    <StudioIcon :name="categoryIcon(categoryOf(site)!.name, categoryOf(site)!.icon)" :size="12" />
                     {{ getCategoryLabel(categoryOf(site)!.name) }}
                   </span>
                 </span>

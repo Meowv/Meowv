@@ -15,6 +15,8 @@ export interface FeatureWindow {
   id: string;
   load: AsyncComponentLoader;
   placement: WindowPlacement;
+  floating?: boolean;
+  customTitle?: boolean;
   stage?: { key: string; icon: IconName };
   titleKey: string | ((payload?: string) => string);
   props?: (translate: Translate, payload?: string) => Record<string, unknown>;

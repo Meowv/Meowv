@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
 import DockEntryIcon from './DockEntryIcon.vue';
 import AppIcon from './AppIcon.vue';
@@ -9,6 +10,9 @@ import type { MenuEntry } from '@/shared/ui/contextMenu';
 
 const props = defineProps<{
   entries: readonly DockEntry[];
+  preferences?: DockPreferences;
+  viewportWidth?: number;
+  holdOpen?: boolean;
   dropIndex?: number;
   faviconBaseUrl?: string;
   activeId?: string;
@@ -26,6 +30,81 @@ const emit = defineEmits<{
 
 const hint = ref<{ title: string; trigger: HTMLElement; x: number; y: number }>();
 const menu = ref<{ key: string; x: number; y: number; trigger: HTMLElement }>();
+const dock = computed(() => props.preferences ?? DOCK_DEFAULTS);
+const metrics = computed(() => dockMetrics(dock.value.dockSize));
+const tray = ref<HTMLElement>();
+const revealed = ref(false);
+const focused = ref(false);
+const hovered = ref<number>();
+const bouncing = ref(0);
+const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || bouncing.value > 0);
+const overflow = computed(() => {
+  const { button, gap, padding } = metrics.value;
+  return props.entries.length * (button + gap) + padding * 2 + 32 > (props.viewportWidth ?? 1280) - 24;
+});
+let timer: ReturnType<typeof setTimeout> | undefined;
+let pointerFrame = 0;
+
+function reveal(delay = 0): void {
+  clearTimeout(timer);
+  if (!delay) revealed.value = true;
+  else timer = setTimeout(() => { revealed.value = true; }, delay);
+}
+
+function leave(): void {
+  clearTimeout(timer);
+  timer = setTimeout(() => { revealed.value = false; }, 350);
+}
+
+function onFocusOut(event: FocusEvent): void {
+  focused.value = event.relatedTarget instanceof Node && !!tray.value?.contains(event.relatedTarget);
+}
+
+function focusDock(): void {
+  reveal();
+  void nextTick(() => tray.value?.querySelector('button')?.focus({ preventScroll: true }));
+}
+
+function magnify(event: PointerEvent, index: number): void {
+  if (event.pointerType === 'touch') return;
+  cancelAnimationFrame(pointerFrame);
+  pointerFrame = requestAnimationFrame(() => { hovered.value = index; });
+}
+
+function clearMagnification(): void {
+  cancelAnimationFrame(pointerFrame);
+  hovered.value = undefined;
+}
+
+function magnification(index: number): number {
+  if (hovered.value === undefined) return 1;
+  const distance = Math.abs(index - hovered.value);
+  const weight = [1, 0.42, 0.12][distance] ?? 0;
+  return 1 + (dock.value.dockMagnification - 1) * weight;
+}
+
+watch(() => props.entries.filter(entry => entry.windowId).map(entry => entry.key), (running, previous) => {
+  if (!dock.value.dockBounce || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  for (const key of running) {
+    if (previous.includes(key)) continue;
+    const element = tray.value?.querySelector(`[data-dock-item="${CSS.escape(key)}"] [data-dock-visual]`);
+    if (!element?.animate) continue;
+    const animation = element.animate([
+      { transform: 'none' }, { transform: 'translateY(-13px)', offset: 0.26 },
+      { transform: 'none', offset: 0.49 }, { transform: 'translateY(-5px)', offset: 0.69 },
+      { transform: 'none' },
+    ], { duration: 510, easing: 'ease-in-out' });
+    bouncing.value++;
+    const done = () => { bouncing.value--; };
+    void animation.finished.then(done, done);
+  }
+}, { flush: 'post' });
+
+onBeforeUnmount(() => {
+  clearTimeout(timer);
+  cancelAnimationFrame(pointerFrame);
+});
+
 const menuItem = computed(() => props.entries.find((entry) => entry.key === menu.value?.key));
 const menuEntries = computed<MenuEntry[]>(() => {
   const entry = menuItem.value;
@@ -131,11 +210,24 @@ watch(
     class="window-dock pointer-events-none absolute inset-x-0 flex justify-center px-3"
     :aria-label="t('window.dock')"
     data-window-dock
+    :style="{
+      '--dock-icon-size': `${dock.dockSize}px`, '--dock-button-size': `${metrics.button}px`,
+      '--dock-item-gap': `${metrics.gap}px`, '--dock-tray-padding': `${metrics.padding}px`,
+    }"
     @contextmenu.prevent.stop
   >
+    <button v-if="dock.dockAutoHide" type="button" class="dock-reveal" :tabindex="visible ? -1 : 0"
+      :aria-hidden="visible || undefined" :aria-label="t('settings.dock.reveal')"
+      @pointerenter="reveal(100)" @pointerleave="leave" @click="focusDock" />
     <ul
-      class="window-dock-tray pointer-events-auto flex min-w-0 max-w-full items-center overflow-x-auto"
-      :class="{ 'is-drop-target': dropIndex !== undefined }"
+      ref="tray"
+      class="window-dock-tray flex min-w-0 max-w-full items-center"
+      :class="{ 'is-drop-target': dropIndex !== undefined, 'is-hidden': !visible, 'overflow-x-auto': overflow }"
+      :inert="!visible || undefined"
+      @pointerenter="reveal()"
+      @pointerleave="leave(); clearMagnification()"
+      @focusin="focused = true"
+      @focusout="onFocusOut"
       data-dock-tray
       @scroll.passive="hint = undefined"
     >
@@ -147,6 +239,7 @@ watch(
         :key="entry.key"
         class="window-dock-entry shrink-0"
         :class="{ 'has-separator': index > 0 && !entry.pinned && entries[index - 1]?.pinned }"
+        :style="{ zIndex: hovered === index ? 1 : undefined }"
       >
         <button
           type="button"
@@ -175,7 +268,7 @@ watch(
           :aria-current="entry.windowId && activeId === entry.windowId ? 'true' : undefined"
           aria-haspopup="menu"
           :aria-expanded="menu?.key === entry.key"
-          @pointerenter="(event) => event.pointerType !== 'touch' && showHint(event, entry.title)"
+          @pointerenter="(event) => { if (event.pointerType !== 'touch') { showHint(event, entry.title); magnify(event, index) } }"
           @pointerleave="hideHint"
           @focus="showHint($event, entry.title)"
           @blur="hideHint"
@@ -188,27 +281,30 @@ watch(
             aria-hidden="true"
             class="window-dock-icon"
             :class="entry.minimized ? 'opacity-65' : ''"
+            :style="{ '--dock-scale': magnification(index) }"
           >
+            <span class="block" data-dock-visual>
             <DockEntryIcon
               v-if="entry.site"
               :item="entry.site"
               :favicon-base-url="faviconBaseUrl ?? ''"
             />
             <AppIcon v-else :icon="entry.icon" />
+            </span>
           </span>
           <span
-            v-if="entry.windowId"
+            v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
             class="window-dock-running absolute size-1 rounded-full"
-            :class="entry.minimized ? 'bg-white/40' : 'bg-white/80'"
+            :class="entry.minimized ? 'border border-white/60' : 'bg-white/80'"
           />
         </button>
       </li>
     </ul>
     <div
-      v-if="hint && !menu"
+      v-if="visible && hint && !menu"
       class="window-dock-hint fixed whitespace-normal break-words rounded-lg border border-transparent bg-zinc-900/95 px-3 py-1.5 text-center text-xs text-white shadow-lg"
-      :style="{ '--dock-hint-x': `${hint.x}px`, top: `${hint.y - 9}px` }"
+      :style="{ '--dock-hint-x': `${hint.x}px`, top: `${hint.y - 9 - (hovered !== undefined ? Math.max(0, (dock.dockMagnification - 1) * dock.dockSize - metrics.gap) : 0)}px` }"
       aria-hidden="true"
       data-dock-tooltip
     >
@@ -231,10 +327,6 @@ watch(
 
 <style scoped>
 .window-dock {
-  --dock-icon-size: 48px;
-  --dock-button-size: 60px;
-  --dock-item-gap: 8px;
-  --dock-tray-padding: 10px;
   --app-icon-size: var(--dock-icon-size);
   bottom: calc(0.75rem + var(--desktop-safe-bottom, 0px));
 }
@@ -250,8 +342,23 @@ watch(
   backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
   -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
   scrollbar-width: none;
-  transition: background-color 150ms ease;
+  pointer-events: auto;
+  transition: transform 220ms ease, opacity 180ms ease, background-color 150ms ease;
 }
+.window-dock-tray.is-hidden {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(calc(100% + 0.75rem + var(--desktop-safe-bottom, 0px)));
+  transition-duration: 180ms;
+}
+.dock-reveal {
+  position: fixed;
+  inset: auto 0 0;
+  height: 8px;
+  pointer-events: auto;
+}
+.dock-reveal[aria-hidden='true'] { pointer-events: none; }
+.dock-reveal:focus-visible { background: rgb(255 255 255 / 25%); }
 .window-dock-tray.is-drop-target {
   background-color: rgb(213 230 255 / 35%);
 }
@@ -275,7 +382,7 @@ watch(
 .window-dock-button {
   width: var(--dock-button-size);
   height: var(--dock-button-size);
-  border-radius: var(--radius-icon, 18px);
+  border-radius: calc(var(--dock-icon-size) * 0.32);
   transition: background-color 150ms ease;
 }
 .window-dock-button:hover,
@@ -290,7 +397,7 @@ watch(
   height: var(--dock-icon-size);
 }
 .window-dock-running {
-  bottom: -5px;
+  bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
 }
 .window-dock-hint {
   left: clamp(7rem, var(--dock-hint-x), calc(100vw - 7rem));
@@ -298,12 +405,6 @@ watch(
   transform: translate(-50%, -100%);
 }
 @media (max-width: 639px) {
-  .window-dock {
-    --dock-icon-size: 38px;
-    --dock-button-size: 48px;
-    --dock-item-gap: 5px;
-    --dock-tray-padding: 8px;
-  }
   .window-dock-entry.has-separator {
     padding-left: 12px;
     margin-left: 3px;
@@ -320,8 +421,9 @@ watch(
   .window-dock-icon {
     transition: transform 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
   }
-  .window-dock-button:hover .window-dock-icon {
-    transform: translateY(-4px) scale(1.09);
+  .window-dock-icon {
+    transform: scale(var(--dock-scale, 1));
+    transform-origin: bottom center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

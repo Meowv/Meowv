@@ -1,3 +1,4 @@
+import type { MinimizeEffect } from '@/domain/dock';
 import { nextTick, onBeforeUnmount, ref, type Ref } from 'vue';
 
 type Flight = { animation?: Animation };
@@ -30,16 +31,27 @@ function genieFrames(frame: DOMRect, dock: DOMRect): Keyframe[] {
   ];
 }
 
-export function useDockMotion(host: Ref<HTMLElement | null>) {
+function scaleFrames(frame: DOMRect, dock: DOMRect): Keyframe[] {
+  const x = dock.x + dock.width / 2 - frame.x - frame.width / 2;
+  const y = dock.y + dock.height / 2 - frame.y - frame.height / 2;
+  const scale = Math.min(1, dock.width / frame.width, dock.height / frame.height);
+  return [
+    { transform: 'none', opacity: 1 },
+    { transform: `translate3d(${x}px,${y}px,0) scale(${scale})`, opacity: 0.12 },
+  ];
+}
+
+export function useDockMotion(host: Ref<HTMLElement | null>, effect: () => MinimizeEffect) {
   const flights = new Map<string, Flight>();
   // The store minimizes immediately. Only the rendering is kept alive until the effect ends.
+  const flying = ref(0);
   const departing = ref(new Set<string>());
   const preference =
     typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
 
   function cancel(id: string): void {
     const flight = flights.get(id);
-    flights.delete(id);
+    if (flights.delete(id)) flying.value--;
     flight?.animation?.cancel();
     departing.value.delete(id);
   }
@@ -57,7 +69,9 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
     const tray = item?.closest('[data-dock-tray]')?.getBoundingClientRect();
     const rect = item?.getBoundingClientRect();
     if (!tray || !rect?.width || !rect.height || item?.closest('[inert]')) return undefined;
-    return rect.left >= tray.left && rect.right <= tray.right ? rect : undefined;
+    if (rect.left < tray.left - 1 || rect.right > tray.right + 1) return undefined;
+    const nav = item?.closest('[data-window-dock]')?.getBoundingClientRect();
+    return nav ? new DOMRect(rect.x, rect.y + nav.top - tray.top, rect.width, rect.height) : rect;
   }
 
   function finish(id: string, flight: Flight): void {
@@ -68,11 +82,13 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
     id: string,
     flight: Flight,
     element: HTMLElement,
-    frames: Keyframe[],
+    frame: DOMRect,
+    dock: DOMRect,
     restoring: boolean,
   ): void {
-    flight.animation = element.animate(frames, {
-      duration: restoring ? 365 : 315,
+    const genie = effect() === 'genie';
+    flight.animation = element.animate(genie ? genieFrames(frame, dock) : scaleFrames(frame, dock), {
+      duration: genie ? 365 : 240,
       easing: restoring ? 'cubic-bezier(.19,.8,.27,1)' : 'cubic-bezier(.43,.06,.67,.43)',
       direction: restoring ? 'reverse' : 'normal',
       fill: 'both',
@@ -85,14 +101,16 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
 
   function minimize(id: string, key: string, element?: HTMLElement | null): void {
     cancel(id);
+    if (effect() === 'off') return;
     const destination = dockRect(key);
     if (!element || !destination || !canAnimate(element)) return;
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     const flight: Flight = {};
     flights.set(id, flight);
+    flying.value++;
     departing.value.add(id);
-    play(id, flight, element, genieFrames(rect, destination), false);
+    play(id, flight, element, rect, destination, false);
   }
 
   function restore(
@@ -102,9 +120,10 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
     fallbackOrigin?: DOMRect,
   ): void {
     cancel(id);
-    if (preference?.matches) return;
+    if (preference?.matches || effect() === 'off') return;
     const flight: Flight = {};
     flights.set(id, flight);
+    flying.value++;
     void nextTick(() => {
       if (flights.get(id) !== flight) return;
       const element = frameFor();
@@ -114,7 +133,7 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
         finish(id, flight);
         return;
       }
-      play(id, flight, element, genieFrames(rect, origin), true);
+      play(id, flight, element, rect, origin, true);
     });
   }
 
@@ -123,5 +142,5 @@ export function useDockMotion(host: Ref<HTMLElement | null>) {
     preference?.removeEventListener?.('change', cancelAll);
     cancelAll();
   });
-  return { departing, minimize, restore, forget: cancel, cancelAll };
+  return { flying, departing, minimize, restore, forget: cancel, cancelAll };
 }

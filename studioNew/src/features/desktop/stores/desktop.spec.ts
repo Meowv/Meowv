@@ -1,3 +1,4 @@
+import { SETTINGS_APP, withSettingsApp } from '@/domain/systemApps'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
@@ -63,7 +64,7 @@ it('merges links on the last page with an empty page before it', () => {
   expect(desktop.mergeToNewFolder(source.id, target.id)).toBe(true)
   const folder = desktop.layout.pages[2]?.[0]
   expect(folder).toMatchObject({ type: 'folder', title: target.title, children: [target, source] })
-  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first')], [], [folder]])
+  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first'), SETTINGS_APP], [], [folder]])
   expect(desktop.currentPage).toBe(2)
   expect(desktop.pendingSync).toBe(true)
   expect(onMutation).toHaveBeenCalledExactlyOnceWith({ reason: 'merge', itemIds: [source.id, target.id, folder!.id] })
@@ -78,7 +79,7 @@ it('replaces the target slot after a source earlier on the page is removed', () 
   })
 
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
-  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after]])
+  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after, SETTINGS_APP]])
 })
 
 it('allows a merge that brings the total to the item limit', () => {
@@ -93,7 +94,7 @@ it('allows a merge that brings the total to the item limit', () => {
 
   expect(desktop.canCreateFolderByMerge).toBe(true)
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
-  expect(desktop.flatItems).toHaveLength(DESKTOP_LIMITS.maxItems)
+  expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
   expect(desktop.canCreateFolderByMerge).toBe(false)
 })
 
@@ -118,7 +119,7 @@ it('rejects a merge over the item limit and allows moving into an existing folde
   expect(onMutation).not.toHaveBeenCalled()
 
   expect(desktop.moveToFolder('source', fillers.id)).toBe(true)
-  expect(desktop.flatItems).toHaveLength(DESKTOP_LIMITS.maxItems)
+  expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
   expect(desktop.layout.pages[0]?.[1]?.children?.at(-1)).toEqual(link('source'))
 })
 
@@ -134,14 +135,14 @@ it('counts the source folder folding when a merge starts at the item limit', () 
     layout: { pages: [[sourceFolder, fillers], [], [link('target')]] },
   })
 
-  expect(desktop.flatItems).toHaveLength(DESKTOP_LIMITS.maxItems)
+  expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
   expect(desktop.layout.pages).toEqual([
-    [remaining, fillers],
+    [remaining, fillers, SETTINGS_APP],
     [],
     [expect.objectContaining({ type: 'folder', children: [link('target'), link('source')] })],
   ])
-  expect(desktop.flatItems).toHaveLength(DESKTOP_LIMITS.maxItems)
+  expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
 })
 
 it('rejects invalid page targets and clamps the current page when the layout shrinks', () => {
@@ -201,7 +202,7 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   desktop.pinToDock('first', 0)
   desktop.pinToDock('missing')
   expect(desktop.dockPins).toEqual(['first', 'second'])
-  expect(desktop.layout).toEqual(layout)
+  expect(desktop.layout).toEqual(withSettingsApp(layout))
 
   await desktop.flush()
   expect((await storage.getJson('layout'))).not.toHaveProperty('dockPins')
@@ -211,5 +212,5 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   desktop.unpinFromDock('first')
   await desktop.flush()
   expect(await storage.getJson('dock-pins')).toEqual(['second'])
-  expect(desktop.layout).toEqual(layout)
+  expect(desktop.layout).toEqual(withSettingsApp(layout))
 })

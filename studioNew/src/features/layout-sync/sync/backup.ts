@@ -1,4 +1,5 @@
 import { DESKTOP_LIMITS, type DesktopLayout } from '@/domain/desktop'
+import { isSettingsApp } from '@/domain/systemApps'
 import { getWidgetDefinition } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
@@ -20,13 +21,14 @@ export function readLayoutBackup(raw: unknown): BackupResult {
   if (new TextEncoder().encode(JSON.stringify(raw.layout)).byteLength > DESKTOP_LIMITS.maxLayoutJsonBytes)
     return { errorPath: 'layout' }
   const ids = new Set<string>()
+  let count = 0
   const keys = new Set(['id','type','title','url','icon','iconColor','children','widgetType','widgetSize','widgetConfig','widgetOpacity'])
   function itemError(value: unknown, path: string, depth: number): string | null {
     if (!record(value) || depth > DESKTOP_LIMITS.maxFolderDepth) return path
     const extra = Object.keys(value).find(key => !keys.has(key))
     if (extra) return path + '.' + extra
-    if (typeof value.id !== 'string' || !value.id || value.id.length > 128 || ids.has(value.id)
-      || ids.size >= DESKTOP_LIMITS.maxItems) return path + '.id'
+    if (typeof value.id !== 'string' || !value.id || value.id.length > 128 || ids.has(value.id)) return path + '.id'
+    if (!isSettingsApp(value) && ++count > DESKTOP_LIMITS.maxItems) return path + '.id'
     if (typeof value.title !== 'string' || value.title.length > 256) return path + '.title'
     if (!['link', 'app', 'folder', 'widget'].includes(String(value.type))) return path + '.type'
     if ((value.type === 'link' || value.url !== undefined) && (!isAllowedLinkUrl(value.url) || String(value.url).length > 4096)) return path + '.url'

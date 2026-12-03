@@ -37,6 +37,7 @@ import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { DEFAULT_WALLPAPER, useWallpaperUrl } from '@/features/wallpaper'
 import { showToast } from '@/shared/composables/useToast'
+import { dockMetrics } from '@/domain/dock'
 import { confirmRequest } from '@/shared/composables/useConfirm'
 
 /**
@@ -63,7 +64,7 @@ const windowGateway: WindowGateway = {
   activateWindow: (id) => windowHost.value?.activateWindow(id) ?? false,
 }
 const widgetHost: WidgetHost = {
-  canAddWidget: () => store.flatItems.length < DESKTOP_LIMITS.maxItems,
+  canAddWidget: () => store.itemCount < DESKTOP_LIMITS.maxItems,
   addWidget(type, size, config) {
     store.saveSnapshot()
     store.addWidget(type, size, config, store.currentPage)
@@ -348,7 +349,7 @@ function activateWidget(item: DesktopItem): void {
 function startDockDrag(id: string, event: PointerEvent): void {
   const item = itemsById.value.get(id)
   if (!item || !store.dockPins.includes(id) || drag.isKeyboardDragging.value) return
-  drag.onPointerDown(event, item, 'dock', { width: 44, height: 44 })
+  drag.onPointerDown(event, item, 'dock', { width: settings.dock.dockSize, height: settings.dock.dockSize })
 }
 
 function activateDockPin(id: string, trigger: HTMLElement): void {
@@ -416,8 +417,9 @@ function openAuthWindow(): void {
   windowHost.value?.openFeatureWindow('auth')
 }
 
+let profileOpenCount = 0
 function openProfileWindow(): void {
-  windowHost.value?.openFeatureWindow('profile')
+  windowHost.value?.openFeatureWindow('settings', `profile:${Date.now()}:${++profileOpenCount}`)
 }
 
 function canCloseFolder(): boolean {
@@ -437,7 +439,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
   stopPersistFailure()
-  windows.closeAll()
+  windows.closeAll(boot && !boot.scopeReady.value ? 'settings' : undefined)
 })
 
 </script>
@@ -447,6 +449,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
+    :style="{ '--desktop-dock-inset': `${settings.dock.dockAutoHide ? 0 : dockMetrics(settings.dock.dockSize).inset}px` }"
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="drag.cancelKeyboardDrag"
@@ -720,6 +723,8 @@ onBeforeUnmount(() => {
         @drag-pin="startDockDrag"
         :suspended="locked"
         :stage-enabled="settings.stageManager"
+        :dock-preferences="settings.dock"
+        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value"
         :stage-auto-hide="settings.stageAutoHide"
         :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
       />
