@@ -1,10 +1,10 @@
-import { defaultT } from '@/features/desktop/i18n/messages'
+import { defaultT } from '@/i18n'
 import { createApp } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { bootstrap } from '@/app/bootstrap'
 import { createAppRouter } from '@/router'
-import { BOOT_RESULT_KEY } from '@/app/keys'
+import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import '@/shared/styles/index.css'
 
 /**

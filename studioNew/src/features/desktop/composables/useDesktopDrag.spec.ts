@@ -1,7 +1,7 @@
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DesktopItem, DesktopItemType } from '@/types/desktop'
+import type { DesktopItem, DesktopItemType } from '@/domain/desktop'
 import { useDesktopDrag, type KeyboardDirection } from './useDesktopDrag'
 import { PAGE_DROP_PREFIX } from '../engine/collisionEngine'
 

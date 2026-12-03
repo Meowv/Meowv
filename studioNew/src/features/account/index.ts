@@ -1,4 +1,4 @@
-import type { FeatureApp } from '@/app/registry'
+import type { FeatureApp } from '@/contracts/feature'
 import { useAuthStore } from './stores/auth'
 import { authWindowRect, profileWindowRect } from '@/shared/windows/geometry'
 

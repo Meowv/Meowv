@@ -1,0 +1,30 @@
+import type { AsyncComponentLoader } from 'vue';
+import type { RouteRecordRaw } from 'vue-router';
+import type { WindowPlacement } from '@/shared/windows/geometry';
+import type { Translate } from '@/i18n';
+
+/** 功能提供的导航元数据；应用外壳完全由它驱动。 */
+export interface FeatureNav {
+  labelKey: string;
+  icon: string;
+  order?: number;
+}
+
+export interface FeatureWindow {
+  id: string;
+  load: AsyncComponentLoader;
+  placement: WindowPlacement;
+  titleKey: string | ((payload?: string) => string);
+  props?: (translate: Translate, payload?: string) => Record<string, unknown>;
+}
+
+/** 每个功能目录的 barrel 文件都必须导出的契约。 */
+export interface FeatureApp {
+  id: string;
+  path?: string;
+  nav?: FeatureNav;
+  /** 只有提供整页入口的功能才填写；纯窗口功能留空。 */
+  routes?: RouteRecordRaw[];
+  windows?: readonly FeatureWindow[];
+  capability?: string;
+}

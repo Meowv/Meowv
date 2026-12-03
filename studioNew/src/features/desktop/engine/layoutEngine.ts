@@ -1,4 +1,4 @@
-import type { DesktopItem, DesktopLayout } from '@/types/desktop'
+import type { DesktopItem, DesktopLayout } from '@/domain/desktop'
 
 /**
  * 纯布局操作。

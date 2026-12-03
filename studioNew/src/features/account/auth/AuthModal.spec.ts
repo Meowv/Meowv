@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { defaultT } from '@/features/desktop/i18n/messages';
+import { defaultT } from '@/i18n';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { useAuthStore } from '../stores/auth';
 import AuthModal from './AuthModal.vue';

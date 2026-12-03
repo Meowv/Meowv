@@ -1,0 +1,13 @@
+export {
+  WIDGET_TYPES,
+  createDefaultConfig,
+  getWidgetDefinition,
+  normalizeWidgetConfig,
+  supportsSize,
+  widgetSizeLabel,
+} from './registry';
+export { isWidgetConfigurable } from './runtime/widgetConfigurable';
+export { default as WidgetRenderer } from './runtime/WidgetRenderer.vue';
+export { default as WidgetGallery } from './runtime/WidgetGallery.vue';
+export type { WidgetHost, WidgetSelection } from './contract';
+export { default as WidgetWindowLayer } from './runtime/WidgetWindowLayer.vue';

@@ -2,21 +2,21 @@
 import { inject, onMounted, ref, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
-import AppErrorBoundary from '@/shared/components/AppErrorBoundary.vue'
-import GlobalToast from '@/shared/components/GlobalToast.vue'
-import GlobalConfirm from '@/shared/components/GlobalConfirm.vue'
+import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue'
+import GlobalToast from '@/shared/ui/GlobalToast.vue'
+import GlobalConfirm from '@/shared/ui/GlobalConfirm.vue'
 import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
-import { BOOT_RESULT_KEY } from '@/app/keys'
-import { useSettingsStore } from '@/features/desktop'
+import { BOOT_RESULT_KEY } from '@/contracts/boot'
+import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore } from '@/features/account'
-import { LOCALE_META } from '@/features/desktop/i18n/messages'
+import { LOCALE_META } from '@/i18n'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
-const settings = useSettingsStore()
+const settings = usePreferencesStore()
 const sync = useSyncStore()
 const auth = useAuthStore()
 const healthFailed = ref(false)

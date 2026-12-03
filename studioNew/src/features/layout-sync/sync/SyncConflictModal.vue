@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { SyncConflict, SyncStrategy } from '@/core/api/types'
+import type { SyncConflict, SyncStrategy } from './types'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 

@@ -4,7 +4,7 @@ import { ApiError, studioApi } from '@/core/api'
 import type { UserProfile } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { readableError } from '@/core/shared/errors'
-import { defaultT } from '@/features/desktop/i18n/messages'
+import { defaultT } from '@/i18n'
 
 const IDENTITY_KEY = 'identity'
 

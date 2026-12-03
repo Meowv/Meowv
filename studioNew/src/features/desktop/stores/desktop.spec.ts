@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { DESKTOP_LIMITS, type DesktopItem } from '@/types/desktop'
+import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { useDesktopStore } from './desktop'
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { studioApi } from '@/core/api'
-import { getFaviconBaseUrl } from '@/features/providers'
+import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
-import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
-import { useDesktopStore } from '@/features/desktop/stores/desktop'
-import { DESKTOP_LIMITS } from '@/types/desktop'
+import { isAllowedLinkUrl } from '@/shared/urlPolicy'
+import { useDesktopStore } from '@/features/desktop'
+import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import {
   INITIAL_RENDER_COUNT,

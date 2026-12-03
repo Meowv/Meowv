@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { inject, ref } from 'vue'
-import { BOOT_RESULT_KEY } from '@/app/keys'
-import { useSettingsStore } from '@/features/desktop'
+import { BOOT_RESULT_KEY } from '@/contracts/boot'
+import { usePreferencesStore } from '@/features/preferences'
 import { useSyncStore } from '@/features/layout-sync'
 import { useAuthStore } from '../stores/auth'
 import { useAvatarBlobUrl } from './useAvatarBlobUrl'
@@ -14,7 +14,7 @@ const { blobUrl } = useAvatarBlobUrl()
 const deleting = ref(false)
 const boot = inject(BOOT_RESULT_KEY)
 const sync = useSyncStore()
-const settings = useSettingsStore()
+const settings = usePreferencesStore()
 const bringing = ref(false)
 
 async function bringGuest(): Promise<void> {

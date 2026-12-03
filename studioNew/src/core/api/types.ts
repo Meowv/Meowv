@@ -1,6 +1,6 @@
 /** Studio 当前邮箱身份、布局同步与公开数据接口的类型。 */
 
-import type { DesktopLayout, LayoutEnvelope } from '@/types/desktop'
+import type { DesktopLayout } from '@/domain/desktop'
 
 export interface BackgroundUploadResult {
   reference: string
@@ -31,15 +31,14 @@ export interface HealthResponse {
 }
 
 /** `GET/PUT /api/studio/layout` 的线上信封。 */
-export type RemoteLayout = LayoutEnvelope
-
-export type SyncStrategy = 'cloudOverwriteLocal' | 'localOverwriteCloud'
-
-export interface SyncConflict {
-  local: DesktopLayout
-  remote: RemoteLayout
-  localCount: number
-  remoteCount: number
+export interface RemoteLayout {
+  layout: DesktopLayout | null
+  /** 线上字段名为 snake_case，与 API 信封一致。 */
+  updated_at: string | null
+  /** 单调递增的修订号，用于乐观并发；0 表示尚无存储内容。 */
+  revision: number
+  /** 是否存在布局记录。不要从 `layout === null` 推断。 */
+  exists: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -82,13 +81,8 @@ export interface SearchResponse {
 }
 
 // ---------------------------------------------------------------------------
-// 远程组件数据开关（供 provider 适配层保留）
+// 远程组件响应载荷
 // ---------------------------------------------------------------------------
-
-export type TrendingKind =
-  | 'githubTrending'
-  | 'bilibiliHot'
-  | 'weiboHot'
 
 export interface TrendingItem {
   title: string

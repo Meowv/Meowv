@@ -2,9 +2,10 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { BOOT_RESULT_KEY } from '@/app/keys'
+import { BOOT_RESULT_KEY } from '@/contracts/boot'
+import { defaultT } from '@/i18n'
 import { ApiClient, setApiClient } from '@/core/api/client'
-import type { DesktopItem } from '@/types/desktop'
+import type { DesktopItem } from '@/domain/desktop'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 
@@ -175,6 +176,7 @@ it('leaves Space on a nested widget button alone and accepts it on the widget ti
     { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
   ]])
   const note = tile(wrapper, 'note')
+  await vi.waitFor(() => expect(note.querySelector('button')).toBeTruthy())
   const button = note.querySelector('button')!
   button.focus()
   expect(await press(' ')).toBe(false)
@@ -258,4 +260,75 @@ it('keeps an already focused folder in pointer mode while the mouse is held down
 
   await press('Tab')
   expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
+})
+
+it('edits a sticky note through its window and returns focus through the config window', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
+  ]])
+  const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>('[data-item-id="note"] button').element)
+  trigger.focus()
+  trigger.click()
+
+  const editor = await vi.waitFor(() => wrapper.get('[data-sticky-note-editor] textarea'))
+  await editor.setValue('From the window')
+  expect(store.flatItems[0]?.widgetConfig).toMatchObject({ content: 'From the window' })
+  expect(store.canRollback).toBe(true)
+
+  await wrapper.get('[data-note-color-toggle]').trigger('click')
+  expect(wrapper.get('[data-sticky-note-editor] [role="group"]').exists()).toBe(true)
+  await wrapper.get('[data-window-edit]').trigger('click')
+  expect(wrapper.find('[data-window-id="widget-detail"]').exists()).toBe(false)
+  expect(wrapper.get<HTMLTextAreaElement>('[data-widget-config] textarea').element.value).toBe('From the window')
+
+  await press('Escape')
+  expect(wrapper.find('[data-window-id="widget-config"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger)
+})
+
+it('adds a countdown from the calendar detail through the desktop host', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'calendar', type: 'widget', title: 'Calendar', widgetType: 'calendar' },
+  ]])
+  tile(wrapper, 'calendar').focus()
+  tile(wrapper, 'calendar').click()
+  const calendar = await vi.waitFor(() => wrapper.get('[data-calendar-detail]'))
+  const add = calendar.findAll('button').find((button) => button.text() === defaultT('widget.calendar.addCountdown'))
+  expect(add).toBeDefined()
+  await add!.trigger('click')
+  expect(store.flatItems.find((item) => item.widgetType === 'countdown')?.widgetConfig).toMatchObject({
+    widgetType: 'countdown',
+    targetDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  expect(store.canRollback).toBe(true)
+})
+
+it('adds the gallery selection and renders its lazy preview', async () => {
+  const { store, wrapper } = mountDesktop([[link('Home')]])
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const entry = document.querySelector<HTMLElement>('[role="menu"] button[data-menu-id="add-widget"]')
+    ?? [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes(defaultT('desktop.addWidget')))
+  expect(entry).toBeDefined()
+  entry!.click()
+  const gallery = await vi.waitFor(() => wrapper.get('[data-widget-gallery]'))
+  await gallery.get('[data-widget-option="stickyNote"]').trigger('click')
+  const preview = gallery.get('[data-preview-size="small"]')
+  await vi.waitFor(() => expect(preview.text()).toContain(defaultT('widget.gallery.sampleNote')))
+  await preview.get('.gallery-add').trigger('click')
+  expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
+})
+
+it('switches to the next page on a horizontal swipe', async () => {
+  const { store, wrapper } = mountDesktop([[link('First')], [link('Second')]])
+  const area = wrapper.get<HTMLElement>('.desktop-pages-area').element
+  area.setPointerCapture = vi.fn()
+  const dispatch = (name: string, x: number) => area.dispatchEvent(new PointerEvent(name, {
+    bubbles: true, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: 100,
+  }))
+  dispatch('pointerdown', 900)
+  dispatch('pointermove', 300)
+  dispatch('pointerup', 300)
+  await nextTick()
+  expect(store.currentPage).toBe(1)
+  expect(area.setPointerCapture).toHaveBeenCalledWith(1)
 })

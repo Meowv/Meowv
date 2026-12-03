@@ -18,7 +18,7 @@ import type {
   UserProfile,
   WeatherPayload,
 } from './types'
-import type { DesktopLayout } from '@/types/desktop'
+import type { DesktopLayout } from '@/domain/desktop'
 import type { RemoteLayout } from './types'
 
 const HEALTH_PATH = '/api/health'

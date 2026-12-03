@@ -1,25 +1,19 @@
-import { ref, shallowRef, watch, type Ref } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
 import { HydrationCoordinator } from '@/core/storage/hydration'
 import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { createStorage, type AsyncStorage } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
-import { useDesktopStore, useSettingsStore } from '@/features/desktop'
+import { usePreferencesStore } from '@/features/preferences'
+import { useDesktopStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
 import { requestConfirm } from '@/shared/composables/useConfirm'
-import { clearWallpaperAssets } from '@/features/providers/wallpaperStorage'
-import { clearWallpaperFolder } from '@/features/settings/localWallpaperFolder'
-import type { DesktopLayout } from '@/types/desktop'
+import { clearWallpaperAssets } from '@/features/wallpaper'
+import { clearWallpaperFolder } from '@/features/wallpaper'
+import type { DesktopLayout } from '@/domain/desktop'
 
-export interface BootstrapResult {
-  scopeReady: Ref<boolean>
-  guestLayout: Readonly<Ref<DesktopLayout | null>>
-  bringGuestLayout: () => Promise<boolean>
-  scopeKey: Ref<number>
-  storageError: Ref<boolean>
-  scopeStorage: Readonly<Ref<ScopedStorage | null>>
-}
+import type { BootstrapResult } from '@/contracts/boot'
 
 interface BootstrapOptions {
   apiBaseUrl?: string
@@ -34,7 +28,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const storage = options.storageOverride ?? createStorage()
   const auth = useAuthStore()
   const desktop = useDesktopStore()
-  const settings = useSettingsStore()
+  const settings = usePreferencesStore()
   const sync = useSyncStore()
   const hydration = new HydrationCoordinator()
   const scopeReady = ref(false)

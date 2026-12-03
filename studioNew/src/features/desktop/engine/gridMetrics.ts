@@ -1,4 +1,4 @@
-import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/types/desktop'
+import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/domain/desktop'
 
 /**
  * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见

@@ -1,44 +1,15 @@
-import { defineAsyncComponent, type AsyncComponentLoader } from 'vue'
-import type { RouteRecordRaw } from 'vue-router'
-import type { WindowPlacement } from '@/shared/windows/geometry'
+import { defineAsyncComponent } from 'vue'
+import type { FeatureApp, FeatureNav, FeatureWindow } from '@/contracts/feature'
 import { isCapabilityEnabled } from './capability'
 import { desktopFeature } from '@/features/desktop'
 import { accountFeature } from '@/features/account'
 import { exploreFeature } from '@/features/explore'
 import { settingsFeature } from '@/features/settings'
 
-/** 功能提供的导航元数据；应用外壳完全由它驱动。 */
-interface FeatureNav {
-  labelKey: string
-  icon: string
-  order?: number
-}
-
 /** 若某能力确实被配置关闭，则返回其开关名。 */
 function capabilityGate(capability?: string): string | undefined {
   if (capability === undefined) return undefined
   return capability
-}
-
-type WindowTranslate = (key: string, params?: Record<string, string | number>) => string
-
-interface FeatureWindow {
-  id: string
-  load: AsyncComponentLoader
-  placement: WindowPlacement
-  titleKey: string | ((payload?: string) => string)
-  props?: (translate: WindowTranslate, payload?: string) => Record<string, unknown>
-}
-
-/** 每个功能目录的 barrel 文件都必须导出的契约。 */
-export interface FeatureApp {
-  id: string
-  path?: string
-  nav?: FeatureNav
-  /** 只有提供整页入口的功能才填写；纯窗口功能留空。 */
-  routes?: RouteRecordRaw[]
-  windows?: readonly FeatureWindow[]
-  capability?: string
 }
 
 /**

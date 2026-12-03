@@ -1,8 +1,10 @@
-import { defaultT } from '@/features/desktop/i18n/messages'
+import { defaultT } from '@/i18n'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import type { DesktopItem, DesktopLayout, WidgetConfig, WidgetSize, WidgetType } from '@/types/desktop'
-import { DESKTOP_LIMITS, clampStickyNoteContent } from '@/types/desktop'
+import type { DesktopItem, DesktopLayout, WidgetSize } from '@/domain/desktop'
+import type { WidgetConfig, WidgetType } from '@/domain/widget'
+import { DESKTOP_LIMITS } from '@/domain/desktop'
+import { normalizeWidgetConfig } from '@/features/widgets'
 import {
   addToFolder,
   allItems,
@@ -194,14 +196,9 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   /** 按原实现 `sanitizeWidgetConfig` 的方式规范化组件配置。 */
   function sanitizeItem(item: DesktopItem): DesktopItem {
-    if (item.type !== 'widget') return item
-    if (item.widgetConfig?.widgetType !== 'stickyNote') return item
-
-    const content = item.widgetConfig.content ?? ''
-    const clamped = clampStickyNoteContent(content)
-    if (clamped === content) return item
-
-    return { ...item, widgetConfig: { ...item.widgetConfig, content: clamped } }
+    if (item.type !== 'widget' || !item.widgetConfig) return item
+    const widgetConfig = normalizeWidgetConfig(item.widgetConfig)
+    return widgetConfig === item.widgetConfig ? item : { ...item, widgetConfig }
   }
 
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {

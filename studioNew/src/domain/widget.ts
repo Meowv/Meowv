@@ -1,0 +1,43 @@
+interface WeatherConfig {
+  /** 城市名；为空或缺失表示通过 IP 定位自动检测。 */
+  city?: string;
+  /** 温度单位。缺失表示使用 provider 默认值（C）。 */
+  unit?: 'C' | 'F';
+}
+
+interface CountdownConfig {
+  /** ISO 8601 目标日期时间。 */
+  targetDate: string;
+  eventName: string;
+}
+
+interface ClockConfig {
+  /** IANA 时区 id；为空或缺失表示使用浏览器本地时间。 */
+  timezone?: string;
+}
+
+export type StickyNoteColor = 'yellow' | 'pink' | 'green' | 'blue' | 'purple' | 'orange';
+
+interface StickyNoteConfig {
+  /** 纯文本，上限为 1000 个 Unicode 码点。 */
+  content?: string;
+  color?: StickyNoteColor;
+}
+
+export interface WidgetConfigMap {
+  calendar: Record<never, never>;
+  weather: WeatherConfig;
+  countdown: CountdownConfig;
+  clock: ClockConfig;
+  stickyNote: StickyNoteConfig;
+  calculator: Record<never, never>;
+  githubTrending: { language?: string; since?: string };
+  bilibiliHot: Record<never, never>;
+  weiboHot: Record<never, never>;
+}
+
+export type WidgetType = keyof WidgetConfigMap;
+
+export type WidgetConfig<T extends WidgetType = WidgetType> = {
+  [K in T]: { widgetType: K } & WidgetConfigMap[K];
+}[T];

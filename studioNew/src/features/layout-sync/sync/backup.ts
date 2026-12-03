@@ -1,7 +1,7 @@
-import { DESKTOP_LIMITS, WIDGET_TYPES, type WidgetType, type DesktopLayout } from '@/types/desktop'
-import { getWidgetDefinition, supportsSize } from '@/features/desktop/registry/widgetRegistry'
-import type { WidgetSize } from '@/types/desktop'
-import { isAllowedLinkUrl } from '@/features/desktop/utils/urlPolicy'
+import { DESKTOP_LIMITS, type DesktopLayout } from '@/domain/desktop'
+import { getWidgetDefinition } from '@/features/widgets'
+import type { WidgetSize } from '@/domain/desktop'
+import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 
 type BackupResult =
   | { layout: DesktopLayout; itemCount: number }
@@ -35,18 +35,18 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (value.widgetOpacity !== undefined && (!Number.isInteger(value.widgetOpacity) ||
       Number(value.widgetOpacity) < 0 || Number(value.widgetOpacity) > 100)) return path + '.widgetOpacity'
     if (value.type === 'widget') {
-      const type = value.widgetType as WidgetType
-      if (!WIDGET_TYPES.includes(type)) return path + '.widgetType'
-      if (value.widgetSize !== undefined && !supportsSize(type, value.widgetSize as WidgetSize))
+      const definition = getWidgetDefinition(value.widgetType)
+      if (!definition) return path + '.widgetType'
+      if (value.widgetSize !== undefined && !definition.layout.sizes.includes(value.widgetSize as WidgetSize))
         return path + '.widgetSize'
       if (value.widgetConfig !== undefined) {
         const config = value.widgetConfig
-        if (!record(config) || config.widgetType !== type) return path + '.widgetConfig'
-        const fields = new Set(['widgetType', ...getWidgetDefinition(type)!.configFields.map(field => field.key)])
+        if (!record(config) || config.widgetType !== definition.type) return path + '.widgetConfig'
+        const fields = new Set(['widgetType', ...(definition.config.backupKeys ?? definition.config.fields?.map(field => field.key) ?? [])])
         if (Object.entries(config).some(([key, v]) => !fields.has(key) || typeof v !== 'string'))
           return path + '.widgetConfig'
-        if (type === 'stickyNote' && Array.from(String(config.content ?? '')).length > DESKTOP_LIMITS.maxStickyNoteCodePoints)
-          return path + '.widgetConfig.content'
+        const errorField = definition.config.backupErrorField?.(config)
+        if (errorField) return path + '.widgetConfig.' + errorField
       }
     }
     ids.add(value.id)

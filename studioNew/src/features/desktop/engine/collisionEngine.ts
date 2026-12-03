@@ -1,4 +1,4 @@
-import type { DesktopItemType } from '@/types/desktop'
+import type { DesktopItemType } from '@/domain/desktop'
 
 /**
  * 桌面拖拽的碰撞解析。
