@@ -242,6 +242,11 @@ const groupLayouts = computed(() => new Map(stage.groups.value.map((group) => {
   const workspace = geometry.value.workspace
   const rectangles = stageWindowRects(group.windows.map((instance) => stageZoomed.value.has(instance.id)
     ? instance.placement.initialRect(windows.viewport) : instance.rect), workspace)
+  const [onlyWindow] = group.windows
+  // 设置窗口切换前台调度时保留当前几何，显式铺满和多窗口分组仍使用工作区布局。
+  if (group.windows.length === 1 && onlyWindow?.id === 'settings' && !stageZoomed.value.has(onlyWindow.id)) {
+    rectangles[0] = onlyWindow.rect
+  }
   const filling = group.windows.findIndex(({ id }) => group.leader.id === id && stageFilled.value.has(id))
   if (filling >= 0) rectangles[filling] = workspace
   return [group.id, { rectangles, bounds: stageGroupRect(rectangles) }] as const

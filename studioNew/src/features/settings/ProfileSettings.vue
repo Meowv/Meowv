@@ -18,7 +18,7 @@ const desktop = useDesktopStore()
 const sync = useSyncStore()
 const settings = usePreferencesStore()
 const boot = inject(BOOT_RESULT_KEY)
-const { importInput, importPreview, exportLayout, onImportFile, applyImport, resetDesktop } = useLayoutBackup(desktop, t)
+const { importInput, importPreview, exportLayout, onImportFile, applyImport } = useLayoutBackup(desktop, t)
 const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(auth.requestDeletionCode)
 const avatarInput = ref<HTMLInputElement>()
 const avatarMenu = ref<HTMLDetailsElement>()
@@ -193,9 +193,6 @@ watch(seconds, (remaining, previous) => {
         </button>
         <button v-if="auth.profile && boot?.guestLayout.value" type="button" class="settings-row settings-link-row" :disabled="bringing" @click="bringGuest">
           {{ t('sync.bringGuest') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
-        </button>
-        <button type="button" class="settings-row settings-link-row text-red-300" @click="resetDesktop">
-          {{ t('settings.backup.reset') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
         </button>
         <input ref="importInput" type="file" accept="application/json,.json" hidden @change="onImportFile" />
       </div>

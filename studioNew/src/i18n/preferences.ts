@@ -2,8 +2,6 @@ export const preferences = {
   'settings.tab.dock': '程序坞',
   'settings.back': '返回上一项设置',
   'settings.forward': '前进到下一项设置',
-  'settings.search': '搜索设置项',
-  'settings.searchEmpty': '找不到匹配的设置',
   'settings.profile.guest': '未登录',
   'settings.profile.account': 'Meowv Studio 账户',
   'settings.profile.signInPrompt': '登录以同步您的数据',
@@ -42,8 +40,6 @@ export const preferences = {
   'settings.stage.description': '将其他打开的窗口收纳在桌面左侧，点击缩略图即可切换。',
   'settings.backup.resetConfirm': '将下载当前布局的备份，然后恢复默认桌面布局。',
   'settings.about.description': '您的专属桌面空间',
-  'settings.about.website': '官方网站',
-  'settings.about.releases': '更新日志',
   'settings.wallpaper.catalog.ocean': '粉色海岸',
   'settings.wallpaper.catalog.clouds': '云景',
   'settings.tab.wallpaper': '壁纸',
@@ -107,5 +103,4 @@ export const preferences = {
   'settings.backup.reset': '恢复默认布局',
   'settings.backup.resetDone': '已恢复默认布局，可撤销',
   'settings.about.version': '版本',
-  'settings.about.license': '许可证：AGPL-3.0-or-later',
 };

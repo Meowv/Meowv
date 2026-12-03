@@ -222,7 +222,7 @@ onBeforeUnmount(() => {
     @drop="blockFileDrop"
     @paste="blockFilePaste"
   >
-    <div class="desktop-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
+    <div class="studio-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
       <div class="mb-4 flex justify-center">
         <div class="relative">
           <DesktopIcon :item="preview" :favicon-base-url="faviconBaseUrl" preview hide-label inert aria-hidden="true" />

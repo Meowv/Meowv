@@ -36,28 +36,6 @@
   display: none;
 }
 
-.desktop-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
-}
-
-.desktop-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-
-.desktop-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.desktop-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-}
-
-.desktop-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
 /**
  * 放置/取消落位：残影回飞时淡出，原位占位符（仍带 `data-dragging`）在
  * 与参考拖放动画相同的 250ms 曲线上淡入。没有这段时，
