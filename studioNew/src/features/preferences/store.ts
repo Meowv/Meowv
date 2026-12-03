@@ -52,9 +52,14 @@ interface PreferenceValues {
   linkOpenMode?: LinkOpenMode
 }
 
+interface StagePreferences {
+  stageManager?: boolean
+  stageAutoHide?: boolean
+}
+
 const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
-interface PersistedSettings extends PreferenceValues {
+interface PersistedSettings extends PreferenceValues, StagePreferences {
   revision?: number | null
   remoteBackground?: string | null
   pendingPreferenceKeys?: PreferenceKey[]
@@ -68,6 +73,8 @@ export const usePreferencesStore = defineStore('settings', () => {
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
+  const stageManager = ref(false)
+  const stageAutoHide = ref(false)
   const hydrated = ref(false)
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
@@ -146,6 +153,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       ? persisted.lockIdleTimeout
       : 0
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
+    stageManager.value = persisted?.stageManager === true
+    stageAutoHide.value = persisted?.stageAutoHide === true
     const storedPendingKeys = persisted?.pendingPreferenceKeys
     pendingKeys = Array.isArray(storedPendingKeys)
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
@@ -156,7 +165,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   function persist(
-    change: PreferenceValues = {},
+    change: PreferenceValues & StagePreferences = {},
     updatePending: (keys: PreferenceKey[]) => PreferenceKey[] = (keys) => keys,
     remote?: PreferencesEnvelope,
   ): Promise<boolean> {
@@ -166,6 +175,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       if (signal.aborted) return false
       const payload: PersistedSettings = {
         ...values(),
+        stageManager: stageManager.value,
+        stageAutoHide: stageAutoHide.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys),
         revision: remote ? remote.revision : revision,
@@ -350,6 +361,14 @@ export const usePreferencesStore = defineStore('settings', () => {
     await saveChange({ linkOpenMode: mode })
   }
 
+  function setStageManager(enabled: boolean): Promise<boolean> {
+    return persist({ stageManager: enabled })
+  }
+
+  function setStageAutoHide(enabled: boolean): Promise<boolean> {
+    return persist({ stageAutoHide: enabled })
+  }
+
   function t(key: string, params?: Record<string, string | number>): string {
     return translate(language.value, key, params)
   }
@@ -361,6 +380,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     wallpaperPreview,
     lockIdleTimeout,
     linkOpenMode,
+    stageManager,
+    stageAutoHide,
     hydrated,
     preferenceConflict,
     preferenceError,
@@ -379,6 +400,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     queueCloudWallpaperMutation,
     setLockIdleTimeout,
     setLinkOpenMode,
+    setStageManager,
+    setStageAutoHide,
     t,
   }
 })

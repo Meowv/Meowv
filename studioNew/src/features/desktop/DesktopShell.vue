@@ -26,6 +26,7 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
+import DesktopControlCenter from './shell/DesktopControlCenter.vue'
 import { WidgetRenderer, WidgetGallery, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import type { DockPin, WindowGateway } from '@/contracts/windows'
 import type { WidgetConfig } from '@/domain/widget'
@@ -396,6 +397,10 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     },
   })
 
+function setStageManager(value: boolean): void {
+  void settings.setStageManager(value).catch(() => showToast(t('desktop.saveFailed'), { kind: 'error' }))
+}
+
 function openAuthWindow(): void {
   windowHost.value?.openFeatureWindow('auth')
 }
@@ -445,6 +450,13 @@ onBeforeUnmount(() => {
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
     />
     <div ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
+
+    <DesktopControlCenter
+      :t="t" :stage-enabled="settings.stageManager"
+      :disabled="locked || !!windows.activeModal || !!dialog || !!confirmRequest || !!openedFolder"
+      @stage="setStageManager"
+      @settings="windowHost?.openFeatureWindow('settings')"
+    />
 
     <!-- 账号头像：仅在真实会话下渲染；未接通的阶段不放置无效按钮。 -->
     <div class="absolute right-4 top-4 z-30">
@@ -696,6 +708,8 @@ onBeforeUnmount(() => {
         @unpin="store.unpinFromDock"
         @drag-pin="startDockDrag"
         :suspended="locked"
+        :stage-enabled="settings.stageManager"
+        :stage-auto-hide="settings.stageAutoHide"
         :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
       />
     </WidgetWindowLayer>

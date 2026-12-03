@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import type { DockEntry } from '@/contracts/windows';
 import DockEntryIcon from './DockEntryIcon.vue';
+import AppIcon from './AppIcon.vue';
 import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -133,20 +134,25 @@ watch(
     @contextmenu.prevent.stop
   >
     <ul
-      class="window-dock-tray pointer-events-auto flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto rounded-[22px] bg-black/50 px-1.5 py-1 shadow-[0_2px_28px_rgba(0,0,0,0.45)] backdrop-blur-xl"
-      :class="{ 'bg-white/20': dropIndex !== undefined }"
+      class="window-dock-tray pointer-events-auto flex min-w-0 max-w-full items-center overflow-x-auto"
+      :class="{ 'is-drop-target': dropIndex !== undefined }"
       data-dock-tray
       @scroll.passive="hint = undefined"
     >
       <li v-if="!entries.length" class="flex h-11 items-center px-3 text-xs text-white/75">
         {{ t('window.dockEmpty') }}
       </li>
-      <li v-for="entry in entries" :key="entry.key" class="shrink-0">
+      <li
+        v-for="(entry, index) in entries"
+        :key="entry.key"
+        class="window-dock-entry shrink-0"
+        :class="{ 'has-separator': index > 0 && !entry.pinned && entries[index - 1]?.pinned }"
+      >
         <button
           type="button"
-          class="window-dock-button group relative flex h-11 w-11 items-center justify-center rounded-xl text-xl transition-colors hover:bg-white/15 focus-visible:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/75 motion-reduce:transition-none"
+          class="window-dock-button group relative flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/85"
           :class="[
-            entry.windowId && activeId === entry.windowId && 'bg-white/10',
+            entry.windowId && activeId === entry.windowId && 'is-active',
             entry.pinned && 'touch-pan-x',
           ]"
           :data-dock-window="entry.windowId"
@@ -188,12 +194,12 @@ watch(
               :item="entry.site"
               :favicon-base-url="faviconBaseUrl ?? ''"
             />
-            <template v-else>{{ entry.icon }}</template>
+            <AppIcon v-else :icon="entry.icon" />
           </span>
           <span
             v-if="entry.windowId"
             aria-hidden="true"
-            class="absolute bottom-0.5 h-1 w-1 rounded-full"
+            class="window-dock-running absolute size-1 rounded-full"
             :class="entry.minimized ? 'ring-1 ring-white/65' : 'bg-white/80'"
           />
         </button>
@@ -225,22 +231,109 @@ watch(
 
 <style scoped>
 .window-dock {
-  bottom: calc(0.5rem + var(--desktop-safe-bottom, 0px));
+  --dock-icon-size: 48px;
+  --dock-button-size: 60px;
+  --dock-item-gap: 8px;
+  --dock-tray-padding: 10px;
+  --app-icon-size: var(--dock-icon-size);
+  bottom: calc(0.75rem + var(--desktop-safe-bottom, 0px));
 }
 .window-dock-tray {
+  gap: var(--dock-item-gap);
+  padding: var(--dock-tray-padding);
+  border-radius: calc(var(--radius-icon, 18px) + var(--dock-tray-padding));
+  background:
+    linear-gradient(145deg, rgb(244 248 255 / 22%), rgb(176 190 212 / 11%)), rgb(165 180 203 / 22%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 34%),
+    inset 0 -1px 0 rgb(32 45 68 / 9%),
+    0 10px 30px rgb(12 22 40 / 15%);
+  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
   scrollbar-width: none;
+  transition: background-color 150ms ease;
+}
+.window-dock-tray.is-drop-target {
+  background-color: rgb(213 230 255 / 35%);
+}
+.window-dock-entry {
+  position: relative;
+}
+.window-dock-entry.has-separator {
+  padding-left: 18px;
+  margin-left: 6px;
+}
+.window-dock-entry.has-separator::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 0;
+  width: 1px;
+  background: rgb(238 244 255 / 36%);
+  box-shadow: 1px 0 0 rgb(35 48 71 / 11%);
+}
+.window-dock-button {
+  width: var(--dock-button-size);
+  height: var(--dock-button-size);
+  border-radius: var(--radius-icon, 18px);
+  transition: background-color 150ms ease;
+}
+.window-dock-button:hover,
+.window-dock-button:focus-visible,
+.window-dock-button.is-active {
+  background: rgb(255 255 255 / 11%);
+}
+.window-dock-icon {
+  display: grid;
+  place-items: center;
+  width: var(--dock-icon-size);
+  height: var(--dock-icon-size);
+}
+.window-dock-running {
+  bottom: -5px;
 }
 .window-dock-hint {
   left: clamp(7rem, var(--dock-hint-x), calc(100vw - 7rem));
   max-width: min(13rem, calc(100vw - 2rem));
   transform: translate(-50%, -100%);
 }
+@media (max-width: 639px) {
+  .window-dock {
+    --dock-icon-size: 38px;
+    --dock-button-size: 48px;
+    --dock-item-gap: 5px;
+    --dock-tray-padding: 8px;
+  }
+  .window-dock-entry.has-separator {
+    padding-left: 12px;
+    margin-left: 3px;
+  }
+  .window-dock-entry.has-separator::before {
+    top: 8px;
+    bottom: 8px;
+  }
+  .window-dock-running {
+    bottom: -4px;
+  }
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .window-dock-icon {
-    transition: transform 150ms ease-out;
+    transition: transform 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
   }
   .window-dock-button:hover .window-dock-icon {
-    transform: translateY(-3px) scale(1.12);
+    transform: translateY(-4px) scale(1.09);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .window-dock-tray,
+  .window-dock-button {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .window-dock-tray {
+    outline: 1px solid CanvasText;
   }
 }
 </style>

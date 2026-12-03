@@ -5,6 +5,10 @@ import type { WindowPlacement } from '@/shared/windows/geometry';
 export interface WindowOpenOptions {
   modal?: boolean;
   replaceId?: string;
+  /** Application identity, stable when one window view is replaced by another. */
+  stageKey?: string;
+  /** A feature window can join the workspace while retaining its ordinary modal behavior. */
+  stageManaged?: boolean;
 }
 
 export interface WindowViewSource {

@@ -24,6 +24,7 @@ const props = defineProps<{
   minimized?: boolean
   modal?: boolean
   borderless?: boolean
+  stageStyle?: CSSProperties
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -52,6 +53,7 @@ const emit = defineEmits<{
   (event: 'focus'): void
   (event: 'toggle-fullscreen'): void
   (event: 'edit'): void
+  (event: 'stage-grab', pointer: PointerEvent): void
 }>()
 
 const contentSized = computed(() => props.contentSized && !props.fullscreen)
@@ -59,13 +61,14 @@ const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
-  height: props.fullscreen && props.minimizeLabel
+  height: props.fullscreen && props.minimizeLabel && !props.stageStyle
     ? 'calc(100dvh - var(--desktop-bottom-inset, 0px))'
     : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
   ...(props.strongGlass ? { background: 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
+  ...props.stageStyle,
 }))
 
 const headerRef = ref<HTMLElement | null>(null)
@@ -81,11 +84,19 @@ const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopu
   clamp: (rect, viewport) => contentSized.value
     ? clampPopupRect(rect, viewport)
     : clampWindowRect(rect, viewport),
-  disabled: () => props.fullscreen || props.viewport.width < 640 || resize !== null,
+  disabled: () => !!props.stageStyle || props.fullscreen || props.viewport.width < 640 || resize !== null,
 })
 
+function startHeaderGesture(event: PointerEvent): void {
+  if (!props.stageStyle) {
+    onDragPointerDown(event)
+  } else if (event.target instanceof Element && !event.target.closest('[data-no-drag], button, input, a')) {
+    emit('stage-grab', event)
+  }
+}
+
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
-  if (props.minimized || props.fullscreen || props.resizable === false || isDragging.value || resize) return
+  if (props.minimized || props.stageStyle || props.fullscreen || props.resizable === false || isDragging.value || resize) return
   if (event.button !== 0 || !event.isPrimary) return
   event.stopPropagation()
 
@@ -159,8 +170,9 @@ onBeforeUnmount(() => {
     :class="[
       customEnterAnimation ? '' : 'animate-scaleIn',
       !borderless && 'sm:border',
-      fullscreen ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
-      !fullscreen && !tintedHeader ? 'desktop-glass-light' : '',
+      stageStyle && 'stage-window-arranged',
+      fullscreen && !stageStyle ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
+      (!fullscreen || stageStyle) && !tintedHeader ? 'desktop-glass-light' : '',
     ]"
     :style="style"
     data-window-frame
@@ -181,7 +193,7 @@ onBeforeUnmount(() => {
       :class="tintedHeader || borderless ? '' : 'border-b border-white/10 bg-white/[0.02]'"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
-      @pointerdown="onDragPointerDown"
+      @pointerdown="startHeaderGesture"
       @pointermove="moveGlow"
       @pointerleave="clearGlow"
     >
@@ -212,7 +224,7 @@ onBeforeUnmount(() => {
         </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50" aria-hidden="true" />
         <button
-          v-if="resizable !== false"
+          v-if="resizable !== false && !stageStyle"
           type="button"
           class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
           :aria-label="fullscreenLabel"
@@ -280,7 +292,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 缩放手柄 -->
-    <template v-if="!fullscreen && resizable !== false">
+    <template v-if="!fullscreen && resizable !== false && !stageStyle">
       <span
         v-for="entry in HANDLES"
         :key="entry.handle"
@@ -292,3 +304,15 @@ onBeforeUnmount(() => {
     </template>
   </div>
 </template>
+
+
+<style scoped>
+.stage-window-arranged {
+  transition: transform 310ms cubic-bezier(.2,.75,.24,1), opacity 220ms ease;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-window-arranged { transition: none; }
+}
+</style>

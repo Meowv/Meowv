@@ -19,6 +19,8 @@ import {
 
 export interface WindowInstance extends WindowViewSource {
   modal: boolean
+  stageKey?: string
+  stageManaged?: boolean
   placement: WindowPlacement
   title: string
   rect: WindowRect
@@ -31,15 +33,20 @@ export interface WindowInstance extends WindowViewSource {
 export const useWindowsStore = defineStore('windows', () => {
   const instances = ref<WindowInstance[]>([])
   const viewport = ref<Viewport>({ width: 1280, height: 800 })
+  const stageMode = ref(false)
   let nextZ = WINDOW_Z_BASE + 1
 
+  function isModal(window: WindowInstance): boolean {
+    return window.modal && !(stageMode.value && window.stageManaged)
+  }
+
   const ordered = computed(() => [...instances.value].sort(
-    (a, b) => Number(a.modal) - Number(b.modal) || a.z - b.z,
+    (a, b) => Number(isModal(a)) - Number(isModal(b)) || a.z - b.z,
   ))
   const visible = computed(() => ordered.value.filter((instance) => !instance.minimized))
   const activeModal = computed(() => {
     const topmost = visible.value.at(-1)
-    return topmost?.modal ? topmost : undefined
+    return topmost && isModal(topmost) ? topmost : undefined
   })
 
   function isOpen(id: string): boolean {
@@ -78,6 +85,8 @@ export const useWindowsStore = defineStore('windows', () => {
     const instance: WindowInstance = {
       id, title, placement, payloadId,
       modal: options.modal ?? true,
+      stageKey: options.stageKey ?? payloadId,
+      stageManaged: options.stageManaged,
       minimized: false,
       rect: fitRect(placement, placement.initialRect(viewport.value)),
       fullscreen: false, restored: null, z: nextZ++,
@@ -104,7 +113,7 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function minimize(id: string): void {
     const instance = get(id)
-    if (!instance || instance.modal) return
+    if (!instance || isModal(instance)) return
     instance.minimized = true
   }
 
@@ -142,6 +151,8 @@ export const useWindowsStore = defineStore('windows', () => {
     visible,
     activeModal,
     viewport,
+    stageMode,
+    isModal,
     isOpen,
     get,
     setViewport,
