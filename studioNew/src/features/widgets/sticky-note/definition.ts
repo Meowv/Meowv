@@ -2,7 +2,7 @@ import type { WidgetDefinition } from '../contract';
 import { centredRect } from '@/shared/windows/geometry';
 import { DESKTOP_LIMITS } from '@/domain/desktop';
 import { clampStickyNoteContent, countCodePoints } from './content';
-import { noteColorOptions, noteWindowStyle } from './stickyNoteUi';
+import { createNoteWindowState, noteColorOptions, noteWindowStyle } from './stickyNoteUi';
 import NoteTitleAction from './NoteTitleAction.vue';
 
 export const stickyNoteDefinition: WidgetDefinition<'stickyNote'> = {
@@ -17,6 +17,7 @@ export const stickyNoteDefinition: WidgetDefinition<'stickyNote'> = {
   card: () => import('./StickyNoteWidget.vue'),
   detail: {
     load: () => import('./StickyNoteEditor.vue'),
+    createState: createNoteWindowState,
     titleKey: 'widget.stickyNote',
     placement: {
       initialRect: (viewport) =>

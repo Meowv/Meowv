@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, watch } from 'vue';
+import { defineAsyncComponent } from 'vue';
 import type { DesktopItem, WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
-import type { WindowGateway, WindowView } from '@/contracts/windows';
+import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
 import { centredRect } from '@/shared/windows/geometry';
 import type { WidgetHost } from '../contract';
 import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
@@ -20,19 +20,15 @@ const props = defineProps<{
   saveConfig: (id: string, config: WidgetConfig, size: WidgetSize) => void;
 }>();
 
-const DETAIL = 'widget-detail';
-const CONFIG = 'widget-config';
+const DETAIL = 'widget-detail:';
+const CONFIG = 'widget-config:';
 const detailComponents = new Map(
   WIDGET_REGISTRY.flatMap(({ type, detail }) =>
     detail ? [[type, defineAsyncComponent(detail.load)] as const] : [],
   ),
 );
-const detailId = computed(() => props.windows.payloadFor(DETAIL));
-const detailItem = computed(() => (detailId.value ? props.findItem(detailId.value) : undefined));
-
-watch(detailItem, (item) => {
-  if (!item && detailId.value) props.windows.closeWindow(DETAIL);
-});
+// State shared by the title action and body belongs to this window instance.
+const detailStates = new WeakMap<WindowViewSource, object>();
 
 function configTitle(item: DesktopItem): string {
   return `${props.itemTitle(item)} · ${props.t('widget.config.title')}`;
@@ -41,58 +37,67 @@ function configTitle(item: DesktopItem): string {
 function openWidgetConfig(item: DesktopItem): void {
   if (!isWidgetConfigurable(item)) return;
   props.windows.openWindow(
-    CONFIG,
+    CONFIG + item.id,
     configTitle(item),
-    {
-      initialRect: (viewport) => centredRect(640, 560, viewport),
-    },
+    { initialRect: (viewport) => centredRect(640, 560, viewport) },
     item.id,
+    { modal: false, replaceId: DETAIL + item.id },
   );
 }
 
 function openWidgetDetail(item: DesktopItem): void {
+  if (props.windows.activateWindow(CONFIG + item.id)) return;
   const detail = getWidgetDefinition(item.widgetType)?.detail;
   if (!detail) {
     openWidgetConfig(item);
     return;
   }
-  props.windows.openWindow(DETAIL, props.t(detail.titleKey), detail.placement, item.id);
+  props.windows.openWindow(DETAIL + item.id, props.t(detail.titleKey), detail.placement, item.id, {
+    modal: false,
+    replaceId: CONFIG + item.id,
+  });
 }
 
-function save(id: string, config: WidgetConfig, size: WidgetSize): void {
-  props.saveConfig(id, config, size);
-  props.windows.closeWindow(CONFIG);
-}
-
-function resolveWindow(id: string): WindowView | undefined {
-  const payloadId = props.windows.payloadFor(id);
-  if (!payloadId) return undefined;
+function resolveWindow(window: WindowViewSource): WindowView | undefined {
+  const { id, payloadId, minimized } = window;
+  if (!payloadId || (!id.startsWith(DETAIL) && !id.startsWith(CONFIG))) return undefined;
   const item = props.findItem(payloadId);
-  if (!item) return undefined;
-  if (id === CONFIG) {
+  const definition = getWidgetDefinition(item?.widgetType);
+  if (item?.type !== 'widget' || !definition) return undefined;
+
+  const dock = { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
+  const context = { item, language: props.language, t: props.t };
+  if (id.startsWith(CONFIG)) {
     return {
       title: configTitle(item),
+      dock,
       component: WidgetConfigPanel,
-      key: item.id,
-      props: { item, language: props.language, t: props.t },
-      listeners: { save },
+      props: context,
+      listeners: {
+        save: (itemId: string, config: WidgetConfig, size: WidgetSize) => {
+          props.saveConfig(itemId, config, size);
+          props.windows.closeWindow(id);
+        },
+      },
     };
   }
-  if (id !== DETAIL || !item.widgetType) return undefined;
-  const detail = getWidgetDefinition(item.widgetType)?.detail;
-  const component = detailComponents.get(item.widgetType);
+
+  const detail = definition.detail;
+  const component = detailComponents.get(definition.type);
   if (!detail || !component) return undefined;
   const frame = detail.frame?.(item);
-  const edit = () => {
-    if (!isWidgetConfigurable(item)) return;
-    openWidgetConfig(item);
-    props.windows.closeWindow(DETAIL, CONFIG);
-  };
+  const edit = () => openWidgetConfig(item);
+  let detailState = detailStates.get(window);
+  if (!detailState && detail.createState) {
+    detailState = detail.createState();
+    detailStates.set(window, detailState);
+  }
+  const stateProps = detailState ? { detailState } : {};
   return {
     title: props.t(detail.titleKey),
+    dock,
     component,
-    key: item.id,
-    props: { item, language: props.language, t: props.t, host: props.host },
+    props: { ...context, ...stateProps, minimized, host: props.host },
     listeners: {
       edit,
       'update-config': (config: WidgetConfig, snapshot: boolean) =>
@@ -107,7 +112,7 @@ function resolveWindow(id: string): WindowView | undefined {
       ? { label: props.t('desktop.editItem'), run: edit }
       : undefined,
     titleAction: frame?.titleAction
-      ? { component: frame.titleAction, props: { item, t: props.t } }
+      ? { component: frame.titleAction, props: { item, t: props.t, ...stateProps } }
       : undefined,
   };
 }

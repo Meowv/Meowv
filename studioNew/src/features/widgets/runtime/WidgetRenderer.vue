@@ -26,7 +26,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
 </script>
 
 <template>
-  <div class="h-full w-full" :inert="preview" :data-widget-body="item.widgetType">
+  <div class="h-full w-full" :inert="preview ? '' : undefined" :data-widget-body="item.widgetType">
     <component
       :is="card"
       v-if="card"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CSSProperties } from 'vue'
 import { defaultT } from '@/i18n'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
@@ -20,6 +20,9 @@ const props = defineProps<{
   title: string
   closeLabel: string
   fullscreenLabel: string
+  minimizeLabel?: string
+  minimized?: boolean
+  modal?: boolean
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -44,6 +47,7 @@ const emit = defineEmits<{
   (event: 'move', rect: WindowRect): void
   (event: 'resize', rect: WindowRect): void
   (event: 'close'): void
+  (event: 'minimize'): void
   (event: 'focus'): void
   (event: 'toggle-fullscreen'): void
   (event: 'edit'): void
@@ -54,7 +58,9 @@ const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
-  height: contentSized.value ? 'auto' : `${props.rect.height}px`,
+  height: props.fullscreen && props.minimizeLabel
+    ? 'calc(100dvh - var(--desktop-dock-inset, 0px))'
+    : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
@@ -78,7 +84,7 @@ const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopu
 })
 
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
-  if (props.fullscreen || props.resizable === false || isDragging.value || resize) return
+  if (props.minimized || props.fullscreen || props.resizable === false || isDragging.value || resize) return
   if (event.button !== 0 || !event.isPrimary) return
   event.stopPropagation()
 
@@ -103,7 +109,7 @@ function onResizeMove(event: PointerEvent): void {
 }
 
 function endResize(event?: PointerEvent): void {
-  if (event && event.pointerId !== resize?.pointerId) return
+  if (!resize || (event && event.pointerId !== resize.pointerId)) return
   resize = null
   document.body.classList.remove('window-resizing')
   window.removeEventListener('pointermove', onResizeMove)
@@ -131,12 +137,18 @@ onMounted(() => {
   window.addEventListener('blur', onWindowBlur)
 })
 
+watch(() => props.minimized, (minimized) => {
+  if (minimized) {
+    onWindowBlur()
+    window.removeEventListener('blur', onWindowBlur)
+  } else {
+    window.addEventListener('blur', onWindowBlur)
+  }
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('blur', onWindowBlur)
-  window.removeEventListener('pointermove', onResizeMove)
-  window.removeEventListener('pointerup', endResize)
-  window.removeEventListener('pointercancel', endResize)
-  document.body.classList.remove('window-resizing')
+  endResize()
 })
 </script>
 
@@ -153,9 +165,10 @@ onBeforeUnmount(() => {
     :data-window-id="windowId"
     tabindex="-1"
     role="dialog"
-    aria-modal="true"
+    :aria-modal="modal !== false ? true : undefined"
+    :data-window-minimized="minimized ? '' : undefined"
     :aria-label="title"
-    @pointerdown="emit('focus')"
+    @pointerdown.capture="emit('focus')"
   >
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div
@@ -183,11 +196,19 @@ onBeforeUnmount(() => {
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
-        <span class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true">
-          <svg class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+        <button
+          v-if="minimizeLabel"
+          type="button"
+          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
+          :aria-label="minimizeLabel"
+          data-window-minimize
+          @click.stop="emit('minimize')"
+        >
+          <svg class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
             <path d="M5 12h14" />
           </svg>
-        </span>
+        </button>
+        <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50" aria-hidden="true" />
         <button
           v-if="resizable !== false"
           type="button"
@@ -226,6 +247,17 @@ onBeforeUnmount(() => {
           <span class="hidden sm:inline">{{ editLabel ?? defaultT('common.edit') }}</span>
         </button>
         <slot name="title-actions" />
+        <button
+          v-if="minimizeLabel"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-lg md:hidden"
+          :class="tintedHeader ? 'bg-black/10 text-black/50' : 'bg-white/10 text-white/70'"
+          :aria-label="minimizeLabel"
+          data-window-mobile-minimize
+          @click.stop="emit('minimize')"
+        >
+          <span class="h-0.5 w-3 rounded-full bg-current" aria-hidden="true" />
+        </button>
         <button
           type="button"
           class="flex h-8 w-8 items-center justify-center rounded-lg md:hidden"

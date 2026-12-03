@@ -23,6 +23,7 @@ export interface WidgetDetailProps {
   language: string;
   t: Translate;
   host: WidgetHost;
+  minimized?: boolean;
 }
 
 export type WidgetDetailEvents = {
@@ -50,6 +51,7 @@ export interface WidgetDetailDefinition {
   load: AsyncComponentLoader;
   titleKey: string;
   placement: WindowPlacement;
+  createState?: () => object;
   frame?: (item: DesktopItem) => {
     headerStyle: CSSProperties;
     titleStyle: CSSProperties;

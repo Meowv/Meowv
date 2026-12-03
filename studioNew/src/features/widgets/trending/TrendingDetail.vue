@@ -34,11 +34,12 @@ const { state, refresh } = useRemoteData(
     since: config.value?.since,
   }, signal),
   () => [queryKey.value],
+  { enabled: () => !props.minimized },
 )
 
 const loadToastKey = `trending-detail:${props.item.id}`
-watch(state, (result) => {
-  if (result.status === 'error') {
+watch([state, () => props.minimized], ([result, minimized]) => {
+  if (!minimized && result.status === 'error') {
     showToast(`${meta.value.title} · ${props.t('widget.trending.loadFailed')}`, {
       kind: 'error', key: loadToastKey,
       action: { label: props.t('common.retry'), run: refresh },

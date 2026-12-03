@@ -277,12 +277,14 @@ it('edits a sticky note through its window and returns focus through the config 
 
   await wrapper.get('[data-note-color-toggle]').trigger('click')
   expect(wrapper.get('[data-sticky-note-editor] [role="group"]').exists()).toBe(true)
+  const dock = wrapper.get('[data-dock-item="note"]').element
   await wrapper.get('[data-window-edit]').trigger('click')
-  expect(wrapper.find('[data-window-id="widget-detail"]').exists()).toBe(false)
+  expect(wrapper.get('[data-dock-item="note"]').element).toBe(dock)
+  expect(wrapper.find('[data-window-id="widget-detail:note"]').exists()).toBe(false)
   expect(wrapper.get<HTMLTextAreaElement>('[data-widget-config] textarea').element.value).toBe('From the window')
 
   await press('Escape')
-  expect(wrapper.find('[data-window-id="widget-config"]').exists()).toBe(false)
+  expect(wrapper.find('[data-window-id="widget-config:note"]').exists()).toBe(false)
   expect(document.activeElement).toBe(trigger)
 })
 
@@ -347,4 +349,106 @@ it('switches to the next page on a horizontal swipe', async () => {
   await nextTick()
   expect(store.currentPage).toBe(1)
   expect(area.setPointerCapture).toHaveBeenCalledWith(1)
+})
+
+it('keeps two notes independent and restores the same minimized window from the Dock', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'note-a', type: 'widget', title: 'Note A', widgetType: 'stickyNote' },
+    { id: 'note-b', type: 'widget', title: 'Note B', widgetType: 'stickyNote' },
+  ]])
+  const initialLayout = store.layout
+  const open = async (id: string) => {
+    const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>(`[data-item-id="${id}"] button`).element)
+    trigger.focus()
+    trigger.click()
+    return vi.waitFor(() => {
+      const frame = wrapper.get<HTMLElement>(`[data-window-id="widget-detail:${id}"]`)
+      frame.get('textarea')
+      return frame
+    })
+  }
+  const a = await open('note-a')
+  await a.get('[data-note-color-toggle]').trigger('click')
+  const editor = a.get<HTMLElement>('textarea').element
+  editor.focus()
+  const b = await open('note-b')
+
+  expect(wrapper.find('[data-window-backdrop]').exists()).toBe(false)
+  expect(wrapper.findAll('[data-dock-item]').map((button) => button.attributes('data-dock-item')))
+    .toEqual(['note-a', 'note-b'])
+  expect(a.find('[role="group"]').exists()).toBe(true)
+  expect(b.find('[role="group"]').exists()).toBe(false)
+
+  const originalPosition = a.element.style.left
+  const dockA = wrapper.get('[data-dock-item="note-a"]')
+  await dockA.trigger('click')
+  expect(document.activeElement).toBe(editor)
+  await a.get('[data-window-minimize]').trigger('click')
+  expect(a.isVisible()).toBe(false)
+  expect(dockA.attributes()).toHaveProperty('data-dock-minimized')
+  expect(b.isVisible()).toBe(true)
+  expect(document.activeElement).toBe(dockA.element)
+
+  await dockA.trigger('click')
+  expect(a.isVisible()).toBe(true)
+  expect(a.element.style.left).toBe(originalPosition)
+  expect(a.get('textarea').element).toBe(editor)
+  expect(a.find('[role="group"]').exists()).toBe(true)
+  expect(document.activeElement).toBe(editor)
+
+  await a.get('[data-window-close]').trigger('click')
+  expect(editor.isConnected).toBe(false)
+  expect(wrapper.find('[data-dock-item="note-a"]').exists()).toBe(false)
+  expect(wrapper.find('[data-dock-item="note-b"]').exists()).toBe(true)
+  expect(store.layout).toBe(initialLayout)
+})
+
+it('restores an unsaved settings draft and removes its Dock entry if the desktop widget is deleted', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'countdown', type: 'widget', title: 'Countdown', widgetType: 'countdown' },
+  ]])
+  tile(wrapper, 'countdown').focus()
+  tile(wrapper, 'countdown').click()
+  await nextTick()
+  const window = wrapper.get('[data-window-id="widget-config:countdown"]')
+  const input = window.get<HTMLInputElement>('#field-eventName')
+  await input.setValue('A draft')
+  await window.get('[data-window-mobile-minimize]').trigger('click')
+  expect(window.isVisible()).toBe(false)
+  expect(store.flatItems[0]?.widgetConfig).toBeUndefined()
+
+  tile(wrapper, 'countdown').click()
+  await nextTick()
+  expect(window.isVisible()).toBe(true)
+  expect(window.get('#field-eventName').element).toBe(input.element)
+  expect(input.element.value).toBe('A draft')
+
+  await window.get('[data-window-minimize]').trigger('click')
+  store.removeItem('countdown')
+  await nextTick()
+  expect(wrapper.find('[data-window-id="widget-config:countdown"]').exists()).toBe(false)
+  expect(wrapper.find('[data-window-dock]').exists()).toBe(false)
+})
+
+it('blocks the desktop and Dock while a login modal is open', async () => {
+  const { wrapper } = mountDesktop([[
+    { id: 'calendar', type: 'widget', title: 'Calendar', widgetType: 'calendar' },
+  ]])
+  tile(wrapper, 'calendar').click()
+  await nextTick()
+  const calendar = wrapper.get('[data-window-id="widget-detail:calendar"]')
+  const dock = wrapper.get('[data-window-dock]')
+  expect(calendar.attributes('aria-modal')).toBeUndefined()
+  expect(dock.attributes('inert')).toBeUndefined()
+
+  await wrapper.get('[data-auth-state="out"]').trigger('click')
+  expect(wrapper.get('[data-window-id="auth"]').attributes('aria-modal')).toBe('true')
+  expect(wrapper.find('[data-window-backdrop]').exists()).toBe(true)
+  expect(calendar.attributes()).toHaveProperty('inert')
+  expect(dock.attributes()).toHaveProperty('inert')
+
+  await wrapper.get('[data-window-backdrop]').trigger('click')
+  expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(false)
+  expect(calendar.attributes('inert')).toBeUndefined()
+  expect(dock.attributes('inert')).toBeUndefined()
 })
