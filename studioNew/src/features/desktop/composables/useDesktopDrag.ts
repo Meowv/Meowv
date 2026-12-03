@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import type { DesktopItem, DesktopItemType } from '@/domain/desktop'
+import type { DesktopItem, DesktopItemType, DesktopPosition } from '@/domain/desktop'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
@@ -43,6 +43,7 @@ export const DOCK_DROP_PREFIX = 'dock-insert:'
 export const DOCK_REMOVE_ID = 'dock-remove'
 const DROP_AREA_SELECTOR = '[data-page-drop], [data-folder-panel]'
 const MERGE_CENTER_INSET = 0.2
+const GRID_DROP_ID = '__desktop-grid-drop'
 
 interface Point {
   x: number
@@ -79,6 +80,11 @@ function itemElements(areas: Iterable<HTMLElement>): Map<string, HTMLElement> {
   return elements
 }
 
+function flipElement(element: HTMLElement): HTMLElement {
+  // 文件夹封面链接在打开按钮之外，重排时让两者一起移动。
+  return element.closest<HTMLElement>('[data-folder-icon-root]') ?? element
+}
+
 /** 半像素对齐让预览保持清晰，同时避免快速移动时出现整像素抖动。 */
 function snap(value: number): number {
   return Math.round(value * 2) / 2
@@ -88,7 +94,15 @@ export type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'pin-to-dock'; index: number }
+  | { kind: 'place'; pageIndex: number; position: DesktopPosition }
   | { kind: 'unpin-from-dock' | 'folder-out' | 'none' }
+
+interface GridDrop {
+  pageIndex: number
+  position: DesktopPosition
+  /** 相对网格原点的落点矩形。 */
+  rect: Rect
+}
 
 interface UseDesktopDragOptions {
   root: Ref<HTMLElement | null>
@@ -98,6 +112,7 @@ interface UseDesktopDragOptions {
   onPreview: (subject: DragSubject, targetId: string | null) => void
   onFinish: () => void
   dockEnabled?: (subject: DragSubject) => boolean
+  findGridDrop?: (id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect) => GridDrop | null
   /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
   totalPages?: () => number
@@ -108,6 +123,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const draggingId = ref<string | null>(null)
   const targetId = ref<string | null>(null)
   const mergeTargetId = ref<string | null>(null)
+  const gridDrop = shallowRef<GridDrop | null>(null)
   const grabSize = ref({ width: 0, height: 0 })
   const settling = ref(false)
   const externalItem = shallowRef<DesktopItem | null>(null)
@@ -233,7 +249,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     flip.snapshot(
       [...itemElements(flipAreas)]
         .filter(([id]) => id !== excludeId)
-        .map(([id, element]) => [id, toFlipRect(element.getBoundingClientRect())] as const),
+        .map(([id, element]) => [id, toFlipRect(flipElement(element).getBoundingClientRect())] as const),
     )
   }
 
@@ -241,6 +257,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (id === DOCK_REMOVE_ID) return { kind: 'unpin-from-dock' }
     if (id?.startsWith(DOCK_DROP_PREFIX)) return { kind: 'pin-to-dock', index: Number(id.slice(DOCK_DROP_PREFIX.length)) }
     if (!id) return { kind: 'none' }
+    if (id === GRID_DROP_ID && gridDrop.value) {
+      const { pageIndex, position } = gridDrop.value
+      return { kind: 'place', pageIndex, position }
+    }
     if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
     if (id.startsWith(PAGE_DROP_PREFIX)) {
       return { kind: 'to-page', pageIndex: Number(id.slice(PAGE_DROP_PREFIX.length)) }
@@ -380,6 +400,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const root = options.root.value
     if (!subject || !root) return null
     if (reflowTask) return undefined
+    gridDrop.value = null
 
     const hit = document.elementFromPoint(point.x, point.y)
     const tray = hit?.closest('[data-dock-tray]')
@@ -465,6 +486,20 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const toViewport = (rect: Rect): Rect => ({
       ...rect, left: rect.left + origin.left, top: rect.top + origin.top,
     })
+    // 指针落在空白处时先试放到网格。已有磁贴继续走原来的合并与重排。
+    const hoveredTile = targets.find(({ rect }) => containsPoint(rect, localPoint))
+    if (options.findGridDrop && page && subject.container === 'page' && !externalItem.value && !hoveredTile) {
+      const drop = options.findGridDrop(subject.id, Number(page.dataset.pageDrop), origin, localPoint, draggedRect)
+      gridDrop.value = drop
+      setZone(subject, drop ? GRID_DROP_ID : null, releasing)
+      return drop ? toViewport({
+        left: drop.rect.left + (drop.rect.width - grabSize.value.width) / 2,
+        top: drop.rect.top,
+        width: grabSize.value.width,
+        height: grabSize.value.height,
+      }) : null
+    }
+
     if (containsPoint(sourceSlot, localPoint)) {
       setZone(subject, null, releasing)
       return sourceSlot ? toViewport(sourceSlot) : null
@@ -477,7 +512,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const centeredTarget = canDragIntoFolder ? candidates.find(({ id }) =>
       containsPoint(slots.get(id), localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
     ) : undefined
-    const closest = centeredTarget?.id ?? candidates[0]?.id ?? null
+    const directTarget = options.findGridDrop && subject.container === 'page' ? hoveredTile?.id : undefined
+    const closest = centeredTarget?.id ?? directTarget ?? candidates[0]?.id ?? null
     const closestRect = closest ? slots.get(closest) ?? null : null
     const closestType = closest ? options.lookupType(closest) : null
     const canHoldForMerge = canDragIntoFolder && isMergeTarget(closestType)
@@ -624,6 +660,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     sourceElement = null
     sourceArea = null
     targetArea = null
+    gridDrop.value = null
     slotSnapshots.clear()
     if (targetFrame !== null) {
       cancelAnimationFrame(targetFrame)
@@ -712,7 +749,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function playFlip(): void {
     if (!flip.hasSnapshot) return
     const elements = itemElements(flipAreas)
-    flip.play((id) => elements.get(id) ?? null)
+    flip.play((id) => {
+      const element = elements.get(id)
+      return element ? flipElement(element) : null
+    })
   }
 
   function sourceRect(): Rect | null {
@@ -946,6 +986,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     draggingId,
     draggingItem,
     targetId,
+    gridDrop,
     mergeTargetId,
     previewStyle,
     settling,

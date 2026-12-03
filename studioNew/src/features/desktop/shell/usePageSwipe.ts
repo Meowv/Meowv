@@ -48,7 +48,7 @@ export function usePageSwipe(
   function onPagesPointerDown(event: PointerEvent): void {
     if (blocked() || swipe || !event.isPrimary || event.button !== 0) return;
     suppressClick = false;
-    if ((event.target as Element).closest('[data-item-id], button, input')) return;
+    if ((event.target as Element).closest('[data-item-id], a, button, input')) return;
 
     swipe = {
       pointerId: event.pointerId,

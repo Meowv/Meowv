@@ -3,7 +3,9 @@ import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { FOLDER_PREVIEW_GRID, WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
-import { folderPreviewNodes } from './icon'
+import { isAllowedLinkUrl } from '@/shared/urlPolicy'
+import { walk } from '../engine/layoutEngine'
+import { getFolderCoverLayout } from '../engine/folderCoverLayout'
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
@@ -35,6 +37,7 @@ const props = withDefaults(
     faviconBaseUrl?: string
     /** 拖拽浮层：保持静止尺寸，使预览与源图标一致。 */
     preview?: boolean
+    suppressPreviewClick?: () => boolean
   }>(),
   {
     isDragging: false, isDropTarget: false,
@@ -61,27 +64,53 @@ const sizedFolder = computed(() => isFolder.value && props.item.widgetSize !== u
 const folderSpanClass = computed(() =>
   sizedFolder.value ? WIDGET_SPAN_CLASS[props.item.widgetSize!] : '',
 )
-/** 内部预览网格：1×1 用 3×3 小格，其余尺寸按截图语义展开。 */
-const previewGrid = computed(() =>
-  props.item.widgetSize ? FOLDER_PREVIEW_GRID[props.item.widgetSize] : { cols: 3, rows: 3 },
+const fallbackPreviewGrid = computed(() =>
+  (props.item.widgetSize && FOLDER_PREVIEW_GRID[props.item.widgetSize]) || { cols: 3, rows: 3 },
 )
-const previewLimit = computed(() => previewGrid.value.cols * previewGrid.value.rows)
 const showImage = computed(() => Boolean(imageSrc.value))
-const previewNodes = computed(() =>
-  isFolder.value && props.item.children
-    ? folderPreviewNodes(props.item.children).slice(0, previewLimit.value)
-    : [],
-)
+const previewLinks = computed(() => isFolder.value && props.item.children
+  ? Array.from(walk(props.item.children)).filter(item => item.type === 'link' && isAllowedLinkUrl(item.url))
+  : [])
+const coverSize = ref({ width: 0, height: 0 })
+const coverLayout = computed(() => {
+  const { width, height } = coverSize.value
+  if (!sizedFolder.value || !width || !height) return null
+  return getFolderCoverLayout(width, height, previewLinks.value.length)
+})
+const previewLimit = computed(() => coverLayout.value?.count ?? fallbackPreviewGrid.value.cols * fallbackPreviewGrid.value.rows)
+const previewNodes = computed(() => previewLinks.value.slice(0, previewLimit.value))
+const previewGridStyle = computed(() => {
+  const layout = coverLayout.value
+  if (layout) return {
+    '--folder-cols': layout.cols, '--folder-rows': layout.rows,
+    '--folder-gap': `${layout.gap}px`, '--folder-inset': `${layout.padding}px`,
+    '--folder-thumbnail': `${layout.size}px`,
+  }
+  const { cols, rows } = fallbackPreviewGrid.value
+  if (!sizedFolder.value) return { '--folder-cols': cols, '--folder-rows': rows }
+  const count = Math.max(1, previewNodes.value.length)
+  return { '--folder-cols': Math.min(cols, count), '--folder-rows': Math.ceil(count / cols) }
+})
 const folderGrid = ref<HTMLElement | null>(null)
 const loadPreviewIcons = ref(false)
 const emptyPreviewSlots = computed(() => {
   const count = previewNodes.value.length
-  if (count < 2) return 0
+  if (sizedFolder.value || count < 2) return 0
   return previewLimit.value - (loadPreviewIcons.value ? count : 0)
 })
 
 watch(folderGrid, (grid, _, onCleanup) => {
-  if (!grid || loadPreviewIcons.value) return
+  if (!grid) return
+  const measure = () => {
+    coverSize.value = { width: grid.clientWidth, height: grid.clientHeight }
+  }
+  measure()
+  if (typeof ResizeObserver !== 'undefined') {
+    const observer = new ResizeObserver(measure)
+    observer.observe(grid, { box: 'border-box' })
+    onCleanup(() => observer.disconnect())
+  }
+  if (loadPreviewIcons.value) return
   if (typeof IntersectionObserver === 'undefined') {
     loadPreviewIcons.value = true
     return
@@ -118,11 +147,16 @@ function onContextMenu(event: MouseEvent): void {
   event.stopPropagation()
   emit('context', { item: props.item, x: event.clientX, y: event.clientY })
 }
+
+function onPreviewClick(event: MouseEvent): void {
+  if (event.detail > 0 && props.suppressPreviewClick?.()) event.preventDefault()
+}
 </script>
 
 <template>
   <div
     class="relative min-w-0"
+    :data-folder-icon-root="isFolder || undefined"
     :class="sizedFolder ? [folderSpanClass, 'desktop-folder-sized'] : 'w-20 max-w-full self-start justify-self-center'"
   >
     <button
@@ -145,29 +179,11 @@ function onContextMenu(event: MouseEvent): void {
       @dragstart.prevent
     >
       <span :class="tileClasses" data-icon-tile>
-        <span
-          v-if="isFolder"
-          ref="folderGrid"
-          class="folder-icon-grid"
-          :class="{ 'folder-icon-grid--single': previewNodes.length === 1 }"
-          :style="{ '--folder-cols': previewGrid.cols, '--folder-rows': previewGrid.rows }"
-          aria-hidden="true"
-        >
-          <DesktopFolderPreviewIcon
-            v-for="node in loadPreviewIcons ? previewNodes : []"
-            :key="node.id"
-            :item="node"
-            :favicon-base-url="faviconBaseUrl"
-          />
-          <span
-            v-for="slot in emptyPreviewSlots"
-            :key="`empty-${slot}`"
-            class="rounded-[3px] bg-white/[0.04]"
-          />
-          <svg v-if="!previewNodes.length" data-empty-folder-glyph viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-white/65">
+        <template v-if="isFolder">
+          <svg v-if="!previewLinks.length" data-empty-folder-glyph aria-hidden="true" viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-white/65">
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
           </svg>
-        </span>
+        </template>
 
         <!-- 非方形图案保持比例，与原实现的 78% contain 区域一致。 -->
         <img
@@ -218,6 +234,46 @@ function onContextMenu(event: MouseEvent): void {
         {{ renaming ? '' : label }}
       </span>
     </button>
+    <span
+      v-if="isFolder && previewLinks.length"
+      ref="folderGrid"
+      class="folder-icon-grid pointer-events-none"
+      :class="[
+        sizedFolder ? 'folder-icon-grid--compact' : { 'folder-icon-grid--single': previewNodes.length === 1 },
+        hideLabel ? 'folder-icon-grid--no-label' : '',
+        isDragging ? 'opacity-30' : '',
+      ]"
+      :style="previewGridStyle"
+      :aria-hidden="preview || undefined"
+      :inert="renaming || undefined"
+    >
+      <component
+        :is="preview ? 'span' : 'a'"
+        v-for="node in loadPreviewIcons ? previewNodes : []"
+        :key="node.id"
+        v-bind="preview ? {} : {
+          href: node.url,
+          target: settings.linkOpenMode === 'new-tab' ? '_blank' : undefined,
+          rel: 'noopener noreferrer',
+          title: node.title || node.url,
+          draggable: false,
+        }"
+        class="folder-cover-link grid min-h-0 min-w-0 rounded-[8px]"
+        :class="{ 'pointer-events-auto': !preview }"
+        :aria-label="node.title || node.url"
+        @click.stop="onPreviewClick"
+        @contextmenu="onContextMenu"
+        @dragstart.prevent
+      >
+        <DesktopFolderPreviewIcon :item="node" :favicon-base-url="faviconBaseUrl" :compact="sizedFolder" />
+      </component>
+      <span
+        v-for="slot in emptyPreviewSlots"
+        :key="`empty-${slot}`"
+        class="rounded-[3px] bg-white/[0.04]"
+        aria-hidden="true"
+      />
+    </span>
     <DesktopRenameInput
       v-if="renaming"
       :title="item.title"
@@ -250,15 +306,25 @@ function onContextMenu(event: MouseEvent): void {
 
 .folder-icon-grid {
   display: grid;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translateX(-50%);
   grid-template: repeat(var(--folder-rows, 3), minmax(0, 1fr)) / repeat(var(--folder-cols, 3), minmax(0, 1fr));
   gap: clamp(2px, 0.35vw, 5px);
   padding: clamp(4px, 0.7vw, 10px);
 }
 
-.folder-icon-grid--single,
-.folder-icon-grid:has([data-empty-folder-glyph]) {
+@media (min-width: 768px) {
+  .folder-icon-grid:not(.folder-icon-grid--compact) {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+.folder-icon-grid--single {
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
 }
@@ -277,13 +343,37 @@ function onContextMenu(event: MouseEvent): void {
   height: 100%;
 }
 
-.desktop-folder-sized .desktop-icon-label {
-  flex-shrink: 0;
+.folder-icon-grid--compact {
+  inset: 0 0 20px;
+  width: auto;
+  height: auto;
+  transform: none;
+  place-items: center;
+  gap: var(--folder-gap, 5px);
+  padding: var(--folder-inset, 6px);
 }
 
-.desktop-folder-sized .folder-icon-grid--single > :first-child {
-  width: min(60%, 48px);
-  height: min(60%, 48px);
+.folder-icon-grid--compact.folder-icon-grid--no-label {
+  bottom: 0;
+}
+
+.folder-icon-grid--compact .folder-cover-link {
+  width: min(100%, var(--folder-thumbnail, 36px));
+  height: min(100%, var(--folder-thumbnail, 36px));
+}
+
+.folder-cover-link[href]:hover,
+.folder-cover-link[href]:focus-visible {
+  background: rgb(255 255 255 / 14%);
+}
+
+.folder-cover-link[href]:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 75%);
+  outline-offset: 1px;
+}
+
+.desktop-folder-sized .desktop-icon-label {
+  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

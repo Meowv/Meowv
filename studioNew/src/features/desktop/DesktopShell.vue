@@ -15,7 +15,10 @@ import { usePreferencesStore } from '@/features/preferences'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import type { IconName } from '@/shared/icons/types'
 import { StudioIcon } from '@/shared/icons'
-import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize } from './engine/gridMetrics'
+import {
+  canDropInSlot, getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
+  resolvePageSlots, samePosition, type GridSlot,
+} from './engine/gridMetrics'
 import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
 import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
@@ -140,7 +143,7 @@ const {
   usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
 const {
   galleryWidget, galleryFeedback, onWidgetAdded, onWidgetGrab, previewGalleryDrop,
-  commit: commitGallery, galleryDragging, galleryDropStyle,
+  commit: commitGallery, galleryDragging,
 } = useWidgetGallery({
   store, metrics, getDrag: () => drag,
   pageIndexForGallery: () => dialog.value?.mode === 'add-widget' ? dialog.value.pageIndex : undefined,
@@ -179,6 +182,18 @@ const displayedFolder = computed(() => {
 const displayedPages = computed(() =>
   store.visiblePages.map((page, index) => previewLayout.value?.pages[index] ?? page),
 )
+const committedPageSlots = computed(() => store.visiblePages.map(page => resolvePageSlots(page, columns.value)))
+const displayedPageSlots = computed(() => previewLayout.value
+  ? displayedPages.value.map(page => resolvePageSlots(page, columns.value))
+  : committedPageSlots.value)
+
+function slotStyle(slot: GridSlot | undefined) {
+  return slot ? {
+    gridColumn: `${slot.col + 1} / span ${slot.cols}`,
+    gridRow: `${slot.row + 1} / span ${slot.rows}`,
+  } : undefined
+}
+
 watch(itemsById, dissolve.removeRestored)
 watch([() => store.currentPage, locked], dissolve.clear)
 let previewTarget: string | null = null
@@ -223,6 +238,26 @@ const drag = useDesktopDrag({
   root: rootRef,
   lookupType: (id) => itemsById.value.get(id)?.type ?? null,
   lookupItem: (id) => itemsById.value.get(id) ?? null,
+  findGridDrop: (id, pageIndex, origin, point, draggedRect) => {
+    const slots = committedPageSlots.value[pageIndex]
+    const current = slots?.get(id)
+    if (!slots || !current || point.x < 0 || point.x >= origin.width) return null
+    const { cellSize, gap } = metrics.value
+    const pitch = cellSize + gap
+    const position = {
+      col: Math.max(0, Math.min(columns.value - current.cols, Math.round(draggedRect.left / pitch))),
+      row: Math.max(0, Math.round(draggedRect.top / pitch)),
+    }
+    if (samePosition(current, position) || !canDropInSlot({ ...current, ...position }, columns.value, slots, id)) return null
+    return {
+      pageIndex,
+      position,
+      rect: {
+        left: position.col * pitch, top: position.row * pitch,
+        width: current.cols * pitch - gap, height: current.rows * pitch - gap,
+      },
+    }
+  },
   dockEnabled: (subject) => !locked.value && !dialog.value && !confirmRequest.value && !openedFolder.value &&
     !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
   onPreview: (subject, targetId) => {
@@ -243,7 +278,7 @@ const drag = useDesktopDrag({
     const layout = folderId
       ? { pages: store.layout.pages.map((page, index) => index === source.pageIndex
         ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
-      : reorderLayout(store.layout, subject.id, targetId)
+      : reorderLayout(store.layout, subject.id, targetId, columns.value)
     showPreview(layout === store.layout ? null : layout)
   },
   onFinish: () => {
@@ -266,8 +301,11 @@ const drag = useDesktopDrag({
         if (subject.container === 'folder' && folder) {
           store.reorderInsideFolder(folder.id, subject.id, target.targetId)
         } else {
-          store.reorder(subject.id, target.targetId)
+          store.reorder(subject.id, target.targetId, columns.value)
         }
+        break
+      case 'place':
+        store.placeOnPage(subject.id, target.pageIndex, target.position, columns.value)
         break
       case 'into-folder':
         store.moveToFolder(subject.id, target.targetId)
@@ -301,6 +339,11 @@ const drag = useDesktopDrag({
     store.saveSnapshot(previous)
     void nextTick(() => drag.playFlip())
   },
+})
+
+const gridDropStyle = computed(() => {
+  const rect = drag.gridDrop.value?.rect
+  return rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : undefined
 })
 
 const widgetDragIcon = computed(() => {
@@ -470,18 +513,26 @@ onBeforeUnmount(() => {
           :inert="pageIndex !== store.currentPage ? true : undefined"
         >
           <div class="flex w-full flex-col items-center pt-2">
-            <div class="grid w-full" :style="gridStyle" data-drag-grid>
+            <div class="relative grid w-full" :style="gridStyle" data-drag-grid>
+              <div
+                v-if="drag.gridDrop.value?.pageIndex === pageIndex"
+                class="desktop-grid-drop pointer-events-none absolute rounded-[var(--radius-icon)]"
+                :style="gridDropStyle"
+                data-grid-drop
+                aria-hidden="true"
+              />
               <template v-for="item in page" :key="item.id">
                 <div
                   v-if="item.id === GALLERY_WIDGET_ID"
                   class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-white/10"
-                  :style="galleryDropStyle"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   data-gallery-drop-slot
                   aria-hidden="true"
                 />
                 <DesktopWidgetTile
                   v-else-if="item.type === 'widget'"
                   :item="item"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
                   tabindex="0"
@@ -502,11 +553,13 @@ onBeforeUnmount(() => {
                 <DesktopIcon
                   v-else
                   :item="item"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   :renaming="renamingId === item.id"
                   :favicon-base-url="faviconBaseUrl"
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
                   :is-folder-drop-target="item.type === 'folder' && drag.mergeTargetId.value === item.id"
+                  :suppress-preview-click="drag.consumeClickSuppression"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @activate="activate"
                   @rename="(title, restore) => finishRename(item.id, title, restore)"
@@ -590,6 +643,7 @@ onBeforeUnmount(() => {
       v-if="displayedFolder"
       :key="displayedFolder.id"
       :favicon-base-url="faviconBaseUrl"
+      :suppress-preview-click="drag.consumeClickSuppression"
       :folder="displayedFolder"
       :trigger="folderTrigger"
       :pointer-opened="folderPointerOpened"

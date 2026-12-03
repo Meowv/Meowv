@@ -1,4 +1,5 @@
 import type { DesktopItem, DesktopLayout } from '@/domain/desktop'
+import { swapPageSlots } from './freePlacement'
 
 /**
  * 纯布局操作。
@@ -91,7 +92,8 @@ function removeItemFromList(list: DesktopItem[], id: string): { result: DesktopI
         if (item.type === 'folder') {
           if (nested.result.length === 0) continue
           if (nested.result.length === 1) {
-            result.push(nested.result[0]!)
+            const child = nested.result[0]!
+            result.push(item.position ? { ...child, position: item.position } : child)
             continue
           }
         }
@@ -226,17 +228,34 @@ export function cloneLayout(layout: DesktopLayout): DesktopLayout {
  * 为拖拽预览与最终布局重排顶层项。
  * 返回同一布局可让调用方区分无效放置与真实变化。
  */
-export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId: string): DesktopLayout {
+export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId: string, columns?: number): DesktopLayout {
   if (sourceId === targetId) return layout
   const source = locateItem(layout, sourceId)
   const target = locateItem(layout, targetId)
   if (!source || !target || source.parentFolderId || target.parentFolderId) return layout
 
+  const page = layout.pages[source.pageIndex]!
+  if (source.pageIndex === target.pageIndex && columns && page.some(item => item.position)) {
+    const next = swapPageSlots(page, sourceId, targetId, columns)
+    if (next === page) return layout
+    const pages = [...layout.pages]
+    pages[source.pageIndex] = next
+    return { pages }
+  }
+
   const extracted = extractItem(layout, sourceId)
   if (!extracted.removed) return layout
   const pages = extracted.layout.pages.map((page) => [...page])
-  pages[target.pageIndex] = insertAt(pages[target.pageIndex] ?? [], target.index, extracted.removed)
+  const item = source.pageIndex === target.pageIndex ? extracted.removed : withoutPosition(extracted.removed)
+  pages[target.pageIndex] = insertAt(pages[target.pageIndex] ?? [], target.index, item)
   return { pages: cleanEmptyPages(pages) }
+}
+
+export function withoutPosition(item: DesktopItem): DesktopItem {
+  if (!item.position) return item
+  const next = { ...item }
+  delete next.position
+  return next
 }
 
 /** URL 是否已在布局中（可限定在某个文件夹内）。 */

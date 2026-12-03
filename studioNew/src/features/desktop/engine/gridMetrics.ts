@@ -1,4 +1,4 @@
-import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/domain/desktop'
+import { isDesktopPosition, WIDGET_SIZE_MAP, type DesktopItem, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
 
 /**
  * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见
@@ -64,8 +64,8 @@ export function withVirtualTrailingPage(pages: DesktopItem[][]): DesktopItem[][]
 
 /** 桌面网格的实际跨度，和磁贴外框保持一致。 */
 export function itemSpan(item: DesktopItem): { cols: number; rows: number } {
-  if (item.type === 'widget') return WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
-  if (item.type === 'folder' && item.widgetSize) return WIDGET_SIZE_MAP[item.widgetSize]
+  if (item.type === 'widget') return WIDGET_SIZE_MAP[item.widgetSize ?? 'medium'] ?? WIDGET_SIZE_MAP.medium
+  if (item.type === 'folder' && item.widgetSize && WIDGET_SIZE_MAP[item.widgetSize]) return WIDGET_SIZE_MAP[item.widgetSize]
   return { cols: 1, rows: 1 }
 }
 
@@ -82,36 +82,94 @@ export function createGridPlacement(columns: number) {
         cell += columns - column
         continue
       }
-      let fits = true
-      for (let row = 0; row < rows && fits; row++) {
-        for (let col = 0; col < cols; col++) {
-          if (occupied.has(cell + row * columns + col)) {
-            fits = false
-            break
-          }
-        }
-      }
-      if (fits) return cell
+      if (canReserve(cell, cols, rows)) return cell
       cell++
+    }
+  }
+
+  function canReserve(cell: number, cols: number, rows: number): boolean {
+    if (cell % columns + cols > columns) return false
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        if (occupied.has(cell + row * columns + col)) return false
+      }
+    }
+    return true
+  }
+
+  function occupy(cell: number, cols: number, rows: number): void {
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) occupied.add(cell + row * columns + col)
     }
   }
 
   function place({ cols, rows }: { cols: number; rows: number }): number {
     const width = Math.min(cols, columns)
     cursor = firstFit(width, rows)
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < width; col++) {
-        occupied.add(cursor + row * columns + col)
-      }
-    }
+    occupy(cursor, width, rows)
     return cursor
   }
 
   return {
     place,
+    reserve(position: DesktopPosition, { cols, rows }: GridSpan): boolean {
+      if (position.col >= columns) return false
+      const cell = position.row * columns + position.col
+      if (!canReserve(cell, cols, rows)) return false
+      occupy(cell, cols, rows)
+      return true
+    },
     nextIconCell: () => firstFit(1, 1),
     isOccupied: (cell: number) => occupied.has(cell),
   }
+}
+
+type GridSpan = ReturnType<typeof itemSpan>
+
+export interface GridSlot extends DesktopPosition, GridSpan {}
+
+export function positionAtCell(cell: number, columns: number): DesktopPosition {
+  return { col: cell % columns, row: Math.floor(cell / columns) }
+}
+
+/** 保留能放下的手动位置，旧布局和窄屏上放不下的项按原顺序落位。 */
+export function resolvePageSlots(items: readonly DesktopItem[], columns: number): Map<string, GridSlot> {
+  const placement = createGridPlacement(columns)
+  const slots = new Map<string, GridSlot>()
+  for (const item of items) {
+    const span = itemSpan(item)
+    if (isDesktopPosition(item.position) && placement.reserve(item.position, span)) {
+      slots.set(item.id, { ...item.position, ...span })
+    }
+  }
+  for (const item of items) {
+    if (slots.has(item.id)) continue
+    const span = itemSpan(item)
+    slots.set(item.id, { ...positionAtCell(placement.place(span), columns), ...span })
+  }
+  return slots
+}
+
+export function slotsOverlap(first: GridSlot, second: GridSlot): boolean {
+  return first.col < second.col + second.cols && second.col < first.col + first.cols &&
+    first.row < second.row + second.rows && second.row < first.row + first.rows
+}
+
+export function canDropInSlot(slot: GridSlot, columns: number, slots: ReadonlyMap<string, GridSlot>, ignoredId?: string): boolean {
+  if (!isDesktopPosition(slot) || slot.col + slot.cols > columns) return false
+  for (const [id, other] of slots) {
+    if (id !== ignoredId && slotsOverlap(slot, other)) return false
+  }
+  return true
+}
+
+export function samePosition(first: DesktopPosition | undefined, second: DesktopPosition): boolean {
+  return first?.col === second.col && first.row === second.row
+}
+
+export function withPosition(item: DesktopItem, { col, row }: DesktopPosition): DesktopItem {
+  const position = { col, row }
+  return !isDesktopPosition(position) || samePosition(item.position, position) ? item : { ...item, position }
 }
 
 /** 页面以顺序持久化。找出插入一格后能落到的原有空位，优先贴近右键位置。 */
