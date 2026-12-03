@@ -98,7 +98,7 @@ watch(folderGrid, (grid, _, onCleanup) => {
 
 const tileClasses = computed(() => [
   sizedFolder.value
-    ? 'h-full w-full rounded-[var(--radius-widget)]'
+    ? 'h-full min-h-0 w-full flex-1 rounded-[var(--radius-widget)]'
     : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
   'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
   isFolder.value ? 'folder-icon-tile' : '',
@@ -121,7 +121,10 @@ function onContextMenu(event: MouseEvent): void {
 </script>
 
 <template>
-  <div class="relative" :class="[sizedFolder ? folderSpanClass : 'w-[80px]', sizedFolder ? 'desktop-folder-sized' : '']">
+  <div
+    class="relative min-w-0"
+    :class="sizedFolder ? [folderSpanClass, 'desktop-folder-sized'] : 'w-20 max-w-full self-start justify-self-center'"
+  >
     <button
       type="button"
       class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:bg-white/10"
@@ -263,31 +266,24 @@ function onContextMenu(event: MouseEvent): void {
 .folder-icon-grid--single > :first-child {
   width: 28px;
   height: 28px;
-  font-size: 15px;
 }
 
-/* 自定义尺寸的文件夹铺满网格单元：外框占满 span，标题浮在底部，不挤压预览。 */
+/* 按实际网格跨度铺满外框，在底部留出独立的标题行。 */
+.desktop-folder-sized {
+  height: 100%;
+}
+
 .desktop-folder-sized > button {
   height: 100%;
 }
 
-.desktop-folder-sized [data-icon-tile] {
-  flex: 1;
-  min-height: 0;
-}
-
 .desktop-folder-sized .desktop-icon-label {
-  position: absolute;
-  right: 0;
-  bottom: 3px;
-  left: 0;
-  height: auto;
+  flex-shrink: 0;
 }
 
 .desktop-folder-sized .folder-icon-grid--single > :first-child {
   width: min(60%, 48px);
   height: min(60%, 48px);
-  font-size: clamp(16px, 2vw, 24px);
 }
 
 @media (prefers-reduced-motion: reduce) {

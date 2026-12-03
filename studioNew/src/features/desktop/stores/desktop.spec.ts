@@ -60,8 +60,8 @@ it('tidies the current page and can roll it back', () => {
   })
   const ids = () => desktop.layout.pages[0]?.map(({ id }) => id).filter((id) => id !== SETTINGS_APP.id)
 
-  desktop.tidyIcons(0)
-  expect(ids()).toEqual(['big', 'a', 'b'])
+  desktop.tidyIcons(0, 4)
+  expect(ids()).toEqual(['a', 'b', 'big'])
   expect(desktop.canRollback).toBe(true)
 
   desktop.rollback()
@@ -77,7 +77,7 @@ it('does not record a no-op tidy', () => {
     layout: { pages: [[big, link('a')]] },
     pendingSync: false,
   })
-  desktop.tidyIcons(0)
+  desktop.tidyIcons(0, 4)
   expect(desktop.canRollback).toBe(false)
 })
 

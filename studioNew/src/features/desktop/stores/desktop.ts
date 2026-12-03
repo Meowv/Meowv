@@ -417,10 +417,10 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   /** 整理当前页：紧凑重排，支持撤销；已经整齐时不写入历史。 */
-  function tidyIcons(pageIndex: number): void {
+  function tidyIcons(pageIndex: number, columns: number): void {
     const page = layout.value.pages[pageIndex]
     if (!page) return
-    const tidied = tidyPage(page)
+    const tidied = tidyPage(page, columns)
     if (sameOrder(page, tidied)) return
     const pages = layout.value.pages.map((entry, index) => index === pageIndex ? tidied : entry)
     saveSnapshot()

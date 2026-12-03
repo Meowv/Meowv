@@ -324,23 +324,19 @@ function retainLeavingPosition(element: Element): void {
               data-drag-grid
               @before-leave="retainLeavingPosition"
             >
-              <div
+              <DesktopIcon
                 v-for="child in children"
                 :key="child.id"
-                class="w-20"
+                :item="child"
+                :renaming="renamingId === child.id"
+                :is-dragging="draggingId === child.id"
+                :is-drop-target="targetId === child.id"
+                :favicon-base-url="faviconBaseUrl"
                 @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
-              >
-                <DesktopIcon
-                  :item="child"
-                  :renaming="renamingId === child.id"
-                  :is-dragging="draggingId === child.id"
-                  :is-drop-target="targetId === child.id"
-                  :favicon-base-url="faviconBaseUrl"
-                  @activate="(item, trigger, pointer) => emit('activate', item, trigger, pointer)"
-                  @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
-                  @context="emit('context', $event)"
-                />
-              </div>
+                @activate="(item, trigger, pointer) => emit('activate', item, trigger, pointer)"
+                @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
+                @context="emit('context', $event)"
+              />
 
               <button
                 key="folder-add"
@@ -413,6 +409,7 @@ function retainLeavingPosition(element: Element): void {
 
 .folder-grid {
   grid-template-columns: repeat(auto-fill, 80px);
+  grid-auto-rows: 80px;
   gap: 16px;
 }
 

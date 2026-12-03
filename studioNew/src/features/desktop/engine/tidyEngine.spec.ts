@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DesktopItem } from '@/domain/desktop'
-import { itemSpan, sameOrder, tidyPage } from './tidyEngine'
+import { createGridPlacement, itemSpan } from './gridMetrics'
+import { sameOrder, tidyPage } from './tidyEngine'
 
 const link = (id: string): DesktopItem => ({ id, type: 'link', title: id, url: `https://${id}.test` })
 const widget = (id: string, widgetSize: DesktopItem['widgetSize']): DesktopItem => ({
@@ -8,33 +9,36 @@ const widget = (id: string, widgetSize: DesktopItem['widgetSize']): DesktopItem 
 })
 
 describe('tidyPage', () => {
-  it('puts large items first and preserves the order within each size', () => {
-    const items = [link('a'), widget('tall', 'tall'), link('b'), widget('medium', 'medium'), link('c')]
-    expect(tidyPage(items).map(({ id }) => id)).toEqual(['tall', 'medium', 'a', 'b', 'c'])
-  })
-
-  it('accounts for sized folders as large items', () => {
+  it('fills earlier gaps in icon order and keeps widgets and large folders in their original cells', () => {
     const folder: DesktopItem = {
       id: 'games', type: 'folder', title: 'Games', widgetSize: 'tall', children: [link('x')],
     }
-    expect(itemSpan(folder)).toEqual({ cols: 2, rows: 4 })
-    expect(tidyPage([link('a'), folder])[0]?.id).toBe('games')
+    const items = [link('a'), link('b'), link('c'), folder, link('d'), widget('wide', 'large'), link('e')]
+    const tidy = tidyPage(items, 4)
+    expect(tidy.map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd', 'games', 'e', 'wide'])
+    const positions = (page: DesktopItem[]) => {
+      const grid = createGridPlacement(4)
+      const result = new Map(page.map((item) => [item.id, grid.place(itemSpan(item))]))
+      return [result.get('games'), result.get('wide')]
+    }
+    expect(positions(tidy)).toEqual(positions(items))
+    expect(sameOrder(tidy, tidyPage(tidy, 4))).toBe(true)
   })
 
   it('is idempotent and leaves pages with fewer than two items untouched', () => {
     const items = [link('a'), widget('large', 'large'), link('b')]
-    const once = tidyPage(items)
-    expect(tidyPage(once)).toEqual(once)
-    expect(sameOrder(once, tidyPage(once))).toBe(true)
+    const once = tidyPage(items, 4)
+    expect(tidyPage(once, 4)).toEqual(once)
+    expect(sameOrder(once, tidyPage(once, 4))).toBe(true)
 
     const single = [link('only')]
-    expect(sameOrder(single, tidyPage(single))).toBe(true)
-    expect(tidyPage(single)).not.toBe(single)
+    expect(sameOrder(single, tidyPage(single, 4))).toBe(true)
+    expect(tidyPage(single, 4)).not.toBe(single)
   })
 
   it('does not mutate the source page', () => {
     const items = [link('a'), widget('large', 'large')]
-    tidyPage(items)
+    tidyPage(items, 4)
     expect(items.map(({ id }) => id)).toEqual(['a', 'large'])
   })
 })

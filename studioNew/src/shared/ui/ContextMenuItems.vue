@@ -12,14 +12,38 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 
 <template>
   <template v-for="entry in entries" :key="entry.id">
-    <p
-      v-if="entry.groupLabel"
-      class="px-4 pb-1 pt-1.5 text-[11px] uppercase tracking-wide text-white/35"
-    >
-      {{ entry.groupLabel }}
-    </p>
     <div v-if="entry.divider" class="mx-2.5 my-1 h-[1px] bg-white/[0.08]" />
+    <div
+      v-if="entry.grid"
+      class="px-3.5 pb-2 pt-1.5"
+      role="group"
+      :aria-label="entry.label"
+      @pointerenter="$emit('hover', entry)"
+    >
+      <p class="mb-2 flex items-center justify-center gap-2 text-[17px] font-semibold text-white/95">
+        <StudioIcon name="layout-grid" variant="line" :size="20" />
+        {{ entry.label }}
+      </p>
+      <div class="grid min-w-[14.25rem] grid-cols-3 gap-2.5">
+        <button
+          v-for="option in entry.grid"
+          :key="option.id"
+          :ref="(element) => remember(option.id, element as Element | null)"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="option.checked"
+          :disabled="option.disabled"
+          :data-menu-id="option.id"
+          class="h-11 rounded-xl text-center text-[15px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 disabled:opacity-35"
+          :class="option.checked ? 'bg-white/25 ring-1 ring-inset ring-white/35' : 'bg-white/10'"
+          @click="$emit('select', option)"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+    </div>
     <button
+      v-else
       :ref="(element) => remember(entry.id, element as Element | null)"
       type="button"
       class="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"

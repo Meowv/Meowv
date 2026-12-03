@@ -13,10 +13,10 @@ import {
   weiboHotDefinition,
 } from './trending/definition';
 
-/** 参考 `sizeLabel`：先显示行，再显示列，如“宽 (2×4)”。 */
-export function widgetSizeLabel(size: WidgetSize, t: (key: string) => string): string {
+/** 网格布局按列 × 行显示。 */
+export function widgetSizeLabel(size: WidgetSize): string {
   const { cols, rows } = WIDGET_SIZE_MAP[size];
-  return `${t('widget.size.' + size)} (${rows}×${cols})`;
+  return `${cols}x${rows}`;
 }
 
 export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {

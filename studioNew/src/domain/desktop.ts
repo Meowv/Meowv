@@ -36,18 +36,18 @@ export const WIDGET_SPAN_CLASS: Record<WidgetSize, string> = {
 };
 
 /** 文件夹可用的尺寸；1×1 用「未设置 widgetSize」表示。 */
-export const FOLDER_SIZES: readonly WidgetSize[] = ['small', 'slim', 'medium', 'portrait', 'tall'];
+export const FOLDER_SIZES: readonly WidgetSize[] = ['slim', 'small', 'medium', 'portrait', 'tall'];
 
 /**
- * 文件夹内部预览网格。按 macOS 文件夹图标行为：图标越大，显示的子项越少、单个越大。
- * 1×1 是普通桌面图标，仍展示 3×3 小格预览。
+ * 文件夹内部预览网格。窄高与宽扁布局分别沿纵向和横向排开。
+ * 未设置尺寸的 1×1 文件夹使用 3×3 小格预览。
  */
 export const FOLDER_PREVIEW_GRID: Record<WidgetSize, { cols: number; rows: number }> = {
   small: { cols: 3, rows: 1 },
   slim: { cols: 1, rows: 3 },
   medium: { cols: 2, rows: 2 },
   portrait: { cols: 2, rows: 3 },
-  tall: { cols: 4, rows: 2 },
+  tall: { cols: 2, rows: 4 },
   large: { cols: 4, rows: 2 },
   xlarge: { cols: 4, rows: 4 },
 };

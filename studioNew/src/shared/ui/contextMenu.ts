@@ -11,8 +11,8 @@ export interface MenuEntry {
   danger?: boolean;
   /** 在该行上方渲染分割线。 */
   divider?: boolean;
-  /** 在该行上方渲染不可点击的分组标题。 */
-  groupLabel?: string;
+  /** 在菜单内横向排列的快捷选项。 */
+  grid?: readonly MenuEntry[];
   /** 可选的右对齐提示，如 `15/15`。 */
   hint?: string;
   /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */

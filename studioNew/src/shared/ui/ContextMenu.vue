@@ -93,7 +93,7 @@ function scheduleClose(): void {
 }
 
 function focusEntry(entries: readonly MenuEntry[]): void {
-  const first = entries.find((entry) => !entry.disabled);
+  const first = entries.flatMap((entry) => entry.grid ?? [entry]).find((entry) => !entry.disabled);
   if (first) itemRefs.get(first.id)?.focus({ preventScroll: true });
 }
 
@@ -134,6 +134,24 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
   const entries = inSubmenu ? (parentEntry.value?.children ?? []) : props.entries;
+  const grid = entries.find((entry) => entry.grid?.some(({ id }) => itemRefs.get(id) === current))?.grid;
+  if (grid) {
+    const index = grid.findIndex(({ id }) => itemRefs.get(id) === current);
+    const shifts: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+    const shift = shifts[event.key];
+    if (shift !== undefined) {
+      const next = index + shift;
+      const horizontal = Math.abs(shift) === 1;
+      const option = grid[next];
+      if (horizontal || option) {
+        event.preventDefault();
+        if (option && !option.disabled && (!horizontal || Math.floor(index / 3) === Math.floor(next / 3))) {
+          itemRefs.get(option.id)?.focus();
+        }
+        return;
+      }
+    }
+  }
   if (event.key === 'ArrowRight' && !inSubmenu) {
     const selected = entries.find((entry) => itemRefs.get(entry.id) === current);
     if (selected?.children?.length) {
@@ -146,14 +164,15 @@ function onKeydown(event: KeyboardEvent): void {
     emit('close');
     return;
   }
-  const enabled = entries
+  const enabled = entries.flatMap((entry) => entry.grid ?? [entry])
     .filter((entry) => !entry.disabled)
     .flatMap((entry) => {
       const element = itemRefs.get(entry.id);
       return element ? [element] : [];
     });
   if (!enabled.length) return;
-  const index = enabled.indexOf(current);
+  const gridEdge = event.key === 'ArrowUp' ? grid?.[0] : event.key === 'ArrowDown' ? grid?.at(-1) : undefined;
+  const index = enabled.indexOf(gridEdge ? (itemRefs.get(gridEdge.id) ?? current) : current);
   let next: number | undefined;
   if (event.key === 'ArrowDown') next = (index + 1) % enabled.length;
   if (event.key === 'ArrowUp')

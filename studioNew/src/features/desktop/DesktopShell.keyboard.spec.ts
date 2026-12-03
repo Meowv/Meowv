@@ -330,6 +330,7 @@ it('locks the desktop from the blank-area context menu', async () => {
 })
 
 it('tidies scattered icons from the desktop context menu', async () => {
+  vi.stubGlobal('innerWidth', 400)
   const big: DesktopItem = {
     ...link('Big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
   }
@@ -342,7 +343,7 @@ it('tidies scattered icons from the desktop context menu', async () => {
   await nextTick()
 
   const ids = store.layout.pages[0]?.map(({ id }) => id) ?? []
-  expect(ids.indexOf('Big')).toBeLessThan(ids.indexOf('A'))
+  expect(ids.filter((id) => id !== 'app-settings')).toEqual(['A', 'B', 'Big'])
   expect(store.canRollback).toBe(true)
 })
 

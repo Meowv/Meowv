@@ -392,7 +392,7 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
     blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
-    tidyIcons: (pageIndex) => store.tidyIcons(pageIndex),
+    tidyIcons: (pageIndex) => store.tidyIcons(pageIndex, columns.value),
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
     openLinkEdit: (item) => {
@@ -499,23 +499,19 @@ onBeforeUnmount(() => {
                     @open-url="openExternal"
                   />
                 </DesktopWidgetTile>
-                <div
+                <DesktopIcon
                   v-else
-                  class="flex items-start justify-center"
+                  :item="item"
+                  :renaming="renamingId === item.id"
+                  :favicon-base-url="faviconBaseUrl"
+                  :is-dragging="drag.draggingId.value === item.id"
+                  :is-drop-target="keyboardDropTargetId === item.id"
+                  :is-folder-drop-target="item.type === 'folder' && drag.mergeTargetId.value === item.id"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
-                >
-                  <DesktopIcon
-                    :item="item"
-                    :renaming="renamingId === item.id"
-                    :favicon-base-url="faviconBaseUrl"
-                    :is-dragging="drag.draggingId.value === item.id"
-                    :is-drop-target="keyboardDropTargetId === item.id"
-                    :is-folder-drop-target="item.type === 'folder' && drag.mergeTargetId.value === item.id"
-                    @activate="activate"
-                    @rename="(title, restore) => finishRename(item.id, title, restore)"
-                    @context="onItemContext($event)"
-                  />
-                </div>
+                  @activate="activate"
+                  @rename="(title, restore) => finishRename(item.id, title, restore)"
+                  @context="onItemContext($event)"
+                />
               </template>
             </div>
           </div>
@@ -729,7 +725,7 @@ onBeforeUnmount(() => {
           :favicon-base-url="faviconBaseUrl"
           :is-merge-armed="Boolean(drag.mergeTargetId.value)"
           preview
-          class="!w-full"
+          class="!h-full !w-full"
         />
       </div>
     </div>
