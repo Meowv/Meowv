@@ -4,7 +4,7 @@ import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { type StickyNoteColor } from '@/domain/widget'
 import { clampStickyNoteContent, countCodePoints } from './content'
 import type { WidgetDetailProps, WidgetDetailEvents } from '../contract'
-import { showNoteColorPicker } from './stickyNoteUi'
+import type { NoteWindowState } from './stickyNoteUi'
 
 /**
  * 便签编辑界面主体。
@@ -13,7 +13,7 @@ import { showNoteColorPicker } from './stickyNoteUi'
  * 窗口外框复用共享的 `WindowFrame`，因此只有内部区域带便签颜色。
  */
 
-const props = defineProps<WidgetDetailProps>()
+const props = defineProps<WidgetDetailProps & { detailState: NoteWindowState }>()
 const emit = defineEmits<WidgetDetailEvents>()
 
 interface ColorStyle {
@@ -70,7 +70,6 @@ let hasSnapshot = false
 let composing = false
 
 onMounted(() => {
-  showNoteColorPicker.value = false
   const editor = textarea.value
   if (editor?.closest('[data-window-frame]')?.contains(document.activeElement)) {
     editor.focus({ preventScroll: true })
@@ -108,7 +107,7 @@ function onInput(event: Event): void {
     data-sticky-note-editor
   >
     <div
-      v-if="showNoteColorPicker"
+      v-if="detailState.colorPickerOpen"
       role="group"
       :aria-label="t('widget.stickyNote.color')"
       class="flex shrink-0 items-center justify-center gap-3 px-4 py-3"

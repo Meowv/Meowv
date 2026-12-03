@@ -1,9 +1,13 @@
 import type { DesktopItem } from '@/domain/desktop';
 import type { StickyNoteColor } from '@/domain/widget';
-import { ref } from 'vue';
+import { reactive } from 'vue';
 
 /** 参考实现的便签编辑器把色板藏在页眉开关之后。 */
-export const showNoteColorPicker = ref(false);
+export function createNoteWindowState() {
+  return reactive({ colorPickerOpen: false });
+}
+
+export type NoteWindowState = ReturnType<typeof createNoteWindowState>;
 
 const headerColors = {
   yellow: '#F9E547',

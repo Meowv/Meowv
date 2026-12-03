@@ -120,3 +120,13 @@
     transition: none;
   }
 }
+
+/* The window Dock shares this inset with the desktop grid and page controls. */
+[data-desktop-root] {
+  --desktop-dock-inset: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+[data-window-dock-open] .desktop-pages-area,
+[data-window-dock-open] .desktop-page-controls {
+  margin-bottom: var(--desktop-dock-inset);
+}

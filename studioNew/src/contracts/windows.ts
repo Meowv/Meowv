@@ -1,14 +1,32 @@
 import type { Component, CSSProperties } from 'vue';
 import type { WindowPlacement } from '@/shared/windows/geometry';
 
+export interface WindowOpenOptions {
+  modal?: boolean;
+  replaceId?: string;
+}
+
+export interface WindowViewSource {
+  id: string;
+  payloadId?: string;
+  minimized: boolean;
+}
+
 export interface WindowGateway {
-  openWindow: (id: string, title: string, placement: WindowPlacement, payloadId?: string) => void;
-  closeWindow: (id: string, transferFocusTo?: string) => void;
-  payloadFor: (id: string) => string | undefined;
+  openWindow: (
+    id: string,
+    title: string,
+    placement: WindowPlacement,
+    payloadId?: string,
+    options?: WindowOpenOptions,
+  ) => void;
+  closeWindow: (id: string) => void;
+  activateWindow: (id: string) => boolean;
 }
 
 export interface WindowView {
   title: string;
+  dock?: { key: string; icon: string; title: string };
   component: Component;
   key?: string;
   props?: Record<string, unknown>;

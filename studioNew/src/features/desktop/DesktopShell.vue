@@ -49,6 +49,7 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 const store = useDesktopStore()
 const settings = usePreferencesStore()
 const windows = useWindowsStore()
+const hasDock = computed(() => windows.instances.some((instance) => !instance.modal))
 const auth = useAuthStore()
 // 头像接口需要 Bearer 鉴权；`<img src>` 无法携带，故通过账号 composable 获取并渲染 blob URL。
 const { blobUrl: avatarSrc } = useAvatarBlobUrl()
@@ -57,7 +58,7 @@ const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
 const windowGateway: WindowGateway = {
   openWindow: (...args) => windowHost.value?.openWindow(...args),
   closeWindow: (...args) => windowHost.value?.closeWindow(...args),
-  payloadFor: (id) => windowHost.value?.payloadFor(id),
+  activateWindow: (id) => windowHost.value?.activateWindow(id) ?? false,
 }
 const widgetHost: WidgetHost = {
   canAddWidget: () => store.flatItems.length < DESKTOP_LIMITS.maxItems,
@@ -281,7 +282,7 @@ const widgetDragIcon = computed(() => {
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
-    blocked: () => locked.value || !!dialog.value || !!renamingId.value || windows.visible.length > 0,
+    blocked: () => locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal,
   })
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
@@ -340,7 +341,7 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
 const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
-    blocked: () => drag.isDragging.value || !!dialog.value || windows.visible.length > 0,
+    blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
@@ -365,7 +366,7 @@ function openProfileWindow(): void {
 
 function canCloseFolder(): boolean {
   return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
-    !windows.visible.length && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
+    !windows.activeModal && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
 }
 
 // ---------------------------------------------------------------------------
@@ -391,10 +392,12 @@ onBeforeUnmount(() => {
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
     tabindex="-1"
+    :data-window-dock-open="hasDock ? '' : undefined"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="drag.cancelKeyboardDrag"
     @contextmenu="onRootContextMenu"
   >
+    <div class="contents" :inert="locked || windows.activeModal ? '' : undefined">
     <!-- 壁纸：使用真实默认图片，文档规定的渐变仅作为无图时的回退。 -->
     <div
       class="absolute inset-0 -z-10 bg-cover bg-center"
@@ -449,7 +452,7 @@ onBeforeUnmount(() => {
           class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 no-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
-          :inert="pageIndex !== store.currentPage"
+          :inert="pageIndex !== store.currentPage ? '' : undefined"
         >
           <div class="flex w-full flex-col items-center pt-2">
             <div class="grid w-full" :style="gridStyle" data-drag-grid>
@@ -529,8 +532,8 @@ onBeforeUnmount(() => {
       </button>
     </div>
 
-    <!-- 分页圆点：下方已无其他内容，固定在底边。 -->
-    <div class="pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center md:bottom-5">
+    <!-- 分页圆点随 Dock 的出现让出底部空间。 -->
+    <div class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center md:bottom-5">
       <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
         <button
           v-for="(_page, index) in store.visiblePages"
@@ -624,6 +627,8 @@ onBeforeUnmount(() => {
       @cancel="closeLinkDialog()"
     />
 
+    </div>
+
     <!-- 浮动窗口 -->
     <WidgetWindowLayer
       ref="widgetWindows"
@@ -636,7 +641,13 @@ onBeforeUnmount(() => {
       :item-title="(item) => desktopItemTitle(item, t)"
       :save-config="saveWidgetConfig"
     >
-      <WindowHost ref="windowHost" :t="t" :resolve-window="resolveWindow" />
+      <WindowHost
+        ref="windowHost"
+        :t="t"
+        :resolve-window="resolveWindow"
+        :suspended="locked"
+        :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
+      />
     </WidgetWindowLayer>
 
     <!-- 锁屏 -->

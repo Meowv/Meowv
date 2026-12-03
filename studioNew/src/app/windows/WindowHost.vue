@@ -1,64 +1,135 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { featureWindow } from '@/app/registry'
-import type { WindowView } from '@/contracts/windows'
+import type { WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement } from '@/shared/windows/geometry'
 import { useWindowsStore } from './windows'
+import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
 
-const props = defineProps<{ t: Translate; resolveWindow?: (id: string) => WindowView | undefined }>()
+const props = defineProps<{
+  t: Translate
+  resolveWindow?: (window: WindowViewSource) => WindowView | undefined
+  suspended?: boolean
+  dockDisabled?: boolean
+}>()
 const windows = useWindowsStore()
-
 const host = ref<HTMLElement | null>(null)
 const returnFocus = new Map<string, HTMLElement>()
+const contentFocus = new Map<string, HTMLElement>()
+
 function frameFor(id: string): HTMLElement | null | undefined {
   return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
 }
 
-function openWindow(id: string, title: string, placement: WindowPlacement, payloadId?: string): void {
-  const trigger = document.activeElement
-  if (trigger instanceof HTMLElement && trigger !== document.body && !frameFor(id)?.contains(trigger)) {
-    returnFocus.set(id, trigger)
-  }
-  windows.open(id, title, placement, payloadId)
+function focusFrame(id: string, restoreContent = false): void {
   void nextTick(() => {
-    if (windows.visible.at(-1)?.id !== id) return
+    if (props.suspended || windows.visible.at(-1)?.id !== id) return
     const frame = frameFor(id)
-    if (!frame?.contains(document.activeElement)) frame?.focus({ preventScroll: true })
+    if (!frame || frame.contains(document.activeElement)) return
+    const previous = restoreContent ? contentFocus.get(id) : undefined
+    const target = previous?.isConnected && frame.contains(previous) && !previous.closest('[inert]')
+      ? previous
+      : frame
+    target.focus({ preventScroll: true })
   })
 }
 
-function closeWindow(id: string, transferFocusTo?: string): void {
-  const isTop = windows.visible.at(-1)?.id === id
+function openWindow(
+  id: string, title: string, placement: WindowPlacement, payloadId?: string, options?: WindowOpenOptions,
+): void {
+  const sourceId = options?.replaceId
+  if (!windows.isOpen(id)) {
+    const previousTrigger = sourceId ? returnFocus.get(sourceId) : undefined
+    const trigger = previousTrigger ?? document.activeElement
+    if (trigger instanceof HTMLElement && trigger !== document.body &&
+        (!sourceId || !frameFor(sourceId)?.contains(trigger))) {
+      returnFocus.set(id, trigger)
+    }
+  }
+  if (sourceId) {
+    returnFocus.delete(sourceId)
+    contentFocus.delete(sourceId)
+  }
+  windows.open(id, title, placement, payloadId, options)
+  focusFrame(id, true)
+}
+
+function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
+  const nextTop = windows.visible.at(-1)
+  void nextTick(() => {
+    if (props.suspended || windows.visible.at(-1)?.id !== nextTop?.id) return
+    const dockButton = dockId
+      ? host.value?.querySelector<HTMLElement>(`[data-dock-window="${CSS.escape(dockId)}"]`)
+      : undefined
+    const fallback = nextTop ? frameFor(nextTop.id) : host.value?.closest<HTMLElement>('[data-desktop-root]')
+    const target = [nextTop?.modal ? fallback : undefined, trigger, dockButton, fallback]
+      .find((candidate) => candidate?.isConnected && !candidate.closest('[inert], [data-window-minimized]'))
+    target?.focus({ preventScroll: true })
+  })
+}
+
+function closeWindow(id: string): void {
+  const active = frameFor(id)?.contains(document.activeElement) ||
+    (windows.activeModal?.id === id && !props.suspended)
   const trigger = returnFocus.get(id)
   returnFocus.delete(id)
-  if (transferFocusTo && trigger) returnFocus.set(transferFocusTo, trigger)
+  contentFocus.delete(id)
   windows.close(id)
-  const nextTop = windows.visible.at(-1)?.id
-  if (isTop) {
-    void nextTick(() => {
-      if (windows.visible.at(-1)?.id !== nextTop) return
-      const target = trigger?.isConnected ? trigger : nextTop ? frameFor(nextTop) : null
-      target?.focus({ preventScroll: true })
-    })
+  if (active) restoreAfterHide(trigger)
+}
+
+function minimizeWindow(id: string): void {
+  windows.minimize(id)
+  restoreAfterHide(undefined, id)
+}
+
+function activateWindow(id: string): boolean {
+  if (!windows.isOpen(id)) return false
+  if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id)) {
+    windows.activate(id)
+    focusFrame(id, true)
   }
+  return true
 }
 
-function closeTopmostWindow(): void {
-  const topmost = windows.visible.at(-1)
-  if (topmost) closeWindow(topmost.id)
+function activateFromDock(id: string): void {
+  if (!props.dockDisabled) activateWindow(id)
 }
 
-function measure(): void {
-  windows.setViewport({ width: window.innerWidth, height: window.innerHeight })
+function rememberContentFocus(id: string, event: FocusEvent): void {
+  if (event.target instanceof HTMLElement && !event.target.closest('[data-window-header]') &&
+      event.target !== event.currentTarget) {
+    contentFocus.set(id, event.target)
+  }
+  if (windows.visible.at(-1)?.id !== id) activateWindow(id)
 }
 
-const renderedWindows = computed(() => windows.visible.map((instance) => ({
+const renderedWindows = computed(() => windows.ordered.map((instance, index) => ({
   instance,
-  view: props.resolveWindow?.(instance.id) ?? featureView(instance.id, instance.payloadId),
+  z: (index + 1) * 3,
+  view: props.resolveWindow?.(instance) ?? featureView(instance.id, instance.payloadId),
 })))
-const hasWindows = computed(() => renderedWindows.value.length > 0)
+const modalZ = computed(() => renderedWindows.value.find(
+  ({ instance }) => instance.id === windows.activeModal?.id,
+)?.z)
+const dockZ = computed(() => renderedWindows.value.filter(({ instance }) => !instance.modal).length * 3 + 1)
+
+const dockEntries = computed(() => {
+  const byId = new Map(renderedWindows.value.map((entry) => [entry.instance.id, entry]))
+  return windows.instances.flatMap((instance) => {
+    const item = byId.get(instance.id)?.view?.dock
+    return item ? [{ ...item, windowId: instance.id, minimized: instance.minimized }] : []
+  })
+})
+
+// A desktop item may be removed or replaced while its window is open or minimized.
+watch(renderedWindows, (entries) => {
+  for (const { instance, view } of entries) {
+    if (!instance.modal && !view) closeWindow(instance.id)
+  }
+})
 
 function featureView(id: string, payloadId?: string): WindowView | undefined {
   const entry = featureWindow(id)
@@ -75,14 +146,18 @@ function openFeatureWindow(id: string, payloadId?: string): boolean {
   return true
 }
 
-function payloadFor(id: string): string | undefined {
-  return windows.get(id)?.payloadId
+function measure(): void {
+  windows.setViewport({ width: window.innerWidth, height: window.innerHeight })
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+  if (props.suspended || (props.dockDisabled && !windows.activeModal) || event.key !== 'Escape' ||
+      event.defaultPrevented || event.isComposing) return
   const topmost = windows.visible.at(-1)
-  if (topmost) closeWindow(topmost.id)
+  if (topmost && (topmost.modal || frameFor(topmost.id)?.contains(document.activeElement))) {
+    event.preventDefault()
+    closeWindow(topmost.id)
+  }
 }
 
 onMounted(() => {
@@ -96,26 +171,30 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
 })
 
-defineExpose({ openFeatureWindow, openWindow, closeWindow, payloadFor })
+defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow })
 </script>
 
 <template>
-  <div ref="host" class="pointer-events-none fixed inset-0 z-[250]">
+  <div ref="host" v-show="!suspended" class="pointer-events-none fixed inset-0 z-[250]">
     <button
-      v-if="hasWindows"
+      v-if="windows.activeModal && modalZ !== undefined"
       type="button"
-      class="pointer-events-auto absolute inset-0 z-0 animate-fadeIn cursor-default bg-black/20 backdrop-blur-[2px]"
+      class="pointer-events-auto absolute inset-0 animate-fadeIn cursor-default bg-black/20 backdrop-blur-[2px]"
+      :style="{ zIndex: modalZ - 1 }"
       :aria-label="t('window.close')"
       data-window-backdrop
       tabindex="-1"
-      @click="closeTopmostWindow"
+      @click="closeWindow(windows.activeModal.id)"
     />
     <WindowFrame
-      v-for="{ instance, view } in renderedWindows"
+      v-for="{ instance, view, z } in renderedWindows"
+      v-show="!instance.minimized"
       :key="instance.id"
+      :id="instance.id"
       :title="view?.title ?? instance.title"
       :close-label="t('window.close')"
       :fullscreen-label="t(instance.fullscreen ? 'window.restore' : 'window.fullscreen')"
+      :minimize-label="view?.dock ? t('window.minimize') : undefined"
       :window-id="instance.id"
       :rect="instance.rect"
       :fullscreen="instance.fullscreen"
@@ -127,12 +206,17 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, payloadFor })
       :show-edit="!!view?.edit"
       :edit-label="view?.edit?.label"
       :strong-glass="view?.strongGlass"
-      :z="instance.z"
+      :minimized="instance.minimized"
+      :modal="instance.modal"
+      :inert="instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
+      :z="z"
       :viewport="windows.viewport"
       @move="windows.setRect(instance.id, $event)"
       @resize="windows.setRect(instance.id, $event)"
-      @focus="windows.focus(instance.id)"
+      @focus="activateWindow(instance.id)"
+      @focusin="rememberContentFocus(instance.id, $event)"
       @close="closeWindow(instance.id)"
+      @minimize="minimizeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
       @edit="view?.edit?.run()"
     >
@@ -148,5 +232,14 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, payloadFor })
         @close="closeWindow(instance.id)"
       />
     </WindowFrame>
+    <WindowDock
+      v-if="dockEntries.length"
+      :entries="dockEntries"
+      :active-id="windows.visible.at(-1)?.id"
+      :inert="windows.activeModal || dockDisabled ? '' : undefined"
+      :style="{ zIndex: dockZ }"
+      :t="t"
+      @activate="activateFromDock"
+    />
   </div>
 </template>

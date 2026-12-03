@@ -39,12 +39,18 @@ function describeError(error: unknown): string {
 export function useRemoteData<T>(
   loader: (signal: AbortSignal) => Promise<T>,
   deps: () => unknown[] = () => [],
-  options: { immediate?: boolean } = {},
+  options: { immediate?: boolean; enabled?: () => boolean } = {},
 ): RemoteDataHandle<T> {
   const state = shallowRef<RemoteState<T>>({ status: 'idle' });
   let controller: AbortController | null = null;
+  let pending = false;
 
   function run(): void {
+    if (options.enabled?.() === false) {
+      pending = true;
+      return;
+    }
+    pending = false;
     controller?.abort();
     controller = new AbortController();
     const signal = controller.signal;
@@ -64,6 +70,19 @@ export function useRemoteData<T>(
   if (options.immediate !== false) run();
 
   watch(deps, () => run(), { deep: true });
+
+  if (options.enabled) {
+    watch(options.enabled, (enabled) => {
+      if (enabled) {
+        if (pending) run();
+      } else if (state.value.status === 'loading') {
+        controller?.abort();
+        controller = null;
+        pending = true;
+        state.value = { status: 'idle' };
+      }
+    });
+  }
 
   onBeforeUnmount(() => {
     controller?.abort();

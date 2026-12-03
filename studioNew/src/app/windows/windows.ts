@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import type { WindowOpenOptions, WindowViewSource } from '@/contracts/windows'
 import {
   clampWindowRect,
   WINDOW_Z_BASE,
@@ -16,8 +17,8 @@ import {
  * 每个注册窗口提供自己的定位规则，store 保存其当前矩形。
  */
 
-interface WindowInstance {
-  id: string
+export interface WindowInstance extends WindowViewSource {
+  modal: boolean
   placement: WindowPlacement
   title: string
   rect: WindowRect
@@ -25,8 +26,6 @@ interface WindowInstance {
   /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null
   z: number
-  /** 可选载荷，如正在配置的组件。 */
-  payloadId?: string
 }
 
 export const useWindowsStore = defineStore('windows', () => {
@@ -34,7 +33,14 @@ export const useWindowsStore = defineStore('windows', () => {
   const viewport = ref<Viewport>({ width: 1280, height: 800 })
   let nextZ = WINDOW_Z_BASE + 1
 
-  const visible = computed(() => [...instances.value].sort((a, b) => a.z - b.z))
+  const ordered = computed(() => [...instances.value].sort(
+    (a, b) => Number(a.modal) - Number(b.modal) || a.z - b.z,
+  ))
+  const visible = computed(() => ordered.value.filter((instance) => !instance.minimized))
+  const activeModal = computed(() => {
+    const topmost = visible.value.at(-1)
+    return topmost?.modal ? topmost : undefined
+  })
 
   function isOpen(id: string): boolean {
     return instances.value.some((instance) => instance.id === id)
@@ -58,18 +64,27 @@ export const useWindowsStore = defineStore('windows', () => {
     }
   }
 
-  function open(id: string, title: string, placement: WindowPlacement, payloadId?: string): void {
+  function open(
+    id: string, title: string, placement: WindowPlacement, payloadId?: string,
+    options: WindowOpenOptions = {},
+  ): void {
     const existing = get(id)
     if (existing) {
       existing.title = title
       existing.payloadId = payloadId
-      focus(id)
+      activate(id)
       return
     }
-    instances.value = [
-      ...instances.value,
-      { id, title, placement, rect: fitRect(placement, placement.initialRect(viewport.value)), fullscreen: false, restored: null, z: nextZ++, ...(payloadId ? { payloadId } : {}) },
-    ]
+    const instance: WindowInstance = {
+      id, title, placement, payloadId,
+      modal: options.modal ?? true,
+      minimized: false,
+      rect: fitRect(placement, placement.initialRect(viewport.value)),
+      fullscreen: false, restored: null, z: nextZ++,
+    }
+    const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId)
+    if (replaceIndex === -1) instances.value.push(instance)
+    else instances.value.splice(replaceIndex, 1, instance)
   }
 
   function close(id: string): void {
@@ -80,21 +95,28 @@ export const useWindowsStore = defineStore('windows', () => {
     instances.value = []
   }
 
-  function focus(id: string): void {
+  function activate(id: string): void {
     const instance = get(id)
     if (!instance) return
+    instance.minimized = false
     instance.z = nextZ++
+  }
+
+  function minimize(id: string): void {
+    const instance = get(id)
+    if (!instance || instance.modal) return
+    instance.minimized = true
   }
 
   function setRect(id: string, rect: WindowRect): void {
     const instance = get(id)
-    if (!instance || instance.fullscreen) return
+    if (!instance || instance.minimized || instance.fullscreen) return
     instance.rect = fitRect(instance.placement, rect)
   }
 
   function setFullscreen(id: string, fullscreen: boolean): void {
     const instance = get(id)
-    if (!instance) return
+    if (!instance || instance.minimized) return
     if (fullscreen === instance.fullscreen) return
 
     if (fullscreen) {
@@ -116,7 +138,9 @@ export const useWindowsStore = defineStore('windows', () => {
 
   return {
     instances,
+    ordered,
     visible,
+    activeModal,
     viewport,
     isOpen,
     get,
@@ -124,7 +148,8 @@ export const useWindowsStore = defineStore('windows', () => {
     open,
     close,
     closeAll,
-    focus,
+    activate,
+    minimize,
     setRect,
     setFullscreen,
     setTitle,
