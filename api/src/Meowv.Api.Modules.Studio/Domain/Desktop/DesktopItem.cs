@@ -25,5 +25,7 @@ public sealed class DesktopItem
 
     public WidgetConfig? WidgetConfig { get; set; }
 
+    public DesktopPosition? Position { get; set; }
+
     public int? WidgetOpacity { get; set; }
 }
