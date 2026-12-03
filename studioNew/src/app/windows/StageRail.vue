@@ -37,6 +37,7 @@ const draggedGroup = computed(() =>
   props.drag?.source.kind === 'group' ? props.drag.source.id : undefined,
 );
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
+let revealTimer: ReturnType<typeof setTimeout> | undefined;
 
 function emphasize(id?: string): void {
   if (props.drag) return;
@@ -49,11 +50,20 @@ function leaveItem(event: PointerEvent): void {
 }
 
 function reveal(): void {
+  clearTimeout(revealTimer);
   clearTimeout(hideTimer);
   emit('reveal', true);
 }
 
+function revealFromEdge(event: PointerEvent): void {
+  if (event.pointerType !== 'touch') {
+    clearTimeout(hideTimer);
+    revealTimer = setTimeout(reveal, 100);
+  }
+}
+
 function leave(): void {
+  clearTimeout(revealTimer);
   clearTimeout(hideTimer);
   if (props.drag) return;
   hideTimer = setTimeout(() => {
@@ -61,10 +71,13 @@ function leave(): void {
       emphasize();
       emit('reveal', false);
     }
-  }, 160);
+  }, 350);
 }
 
-onBeforeUnmount(() => clearTimeout(hideTimer));
+onBeforeUnmount(() => {
+  clearTimeout(hideTimer);
+  clearTimeout(revealTimer);
+});
 
 function onFocusOut(event: FocusEvent): void {
   if (props.drag) return;
@@ -117,9 +130,9 @@ watch(
       :aria-hidden="visible ? true : undefined"
       data-stage-reveal
       :aria-label="t('stage.reveal')"
-      class="pointer-events-auto absolute left-0 w-3 touch-manipulation bg-transparent focus-visible:w-4 focus-visible:bg-white/15"
+      class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent focus-visible:w-4 focus-visible:bg-white/15"
       :style="{ top: `${geometry.rail.y}px`, height: `${geometry.rail.height}px` }"
-      @pointerenter="(event) => event.pointerType !== 'touch' && reveal()"
+      @pointerenter="revealFromEdge"
       @click="revealByKeyboard"
       @pointerleave="leave"
     />

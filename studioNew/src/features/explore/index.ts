@@ -7,6 +7,7 @@ export const exploreFeature: FeatureApp = {
   windows: [{
     id: 'explore',
     titleKey: 'explore.title',
+    floating: true,
     stage: { key: 'app-explore', icon: 'globe' },
     load: () => import('./ExploreWindow.vue'),
     placement: { initialRect: exploreWindowRect },

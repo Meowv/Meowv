@@ -40,6 +40,9 @@ export const GLYPHS: Record<IconName, string> = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 10.8v6"/><circle cx="12" cy="7.6" r=".95" fill="currentColor" stroke="none"/>',
   layout:
     '<rect x="3.2" y="4.4" width="17.6" height="15.2" rx="2.4"/><path d="M9.6 4.4v15.2M9.6 11.8h11.2"/>',
+  user: '<circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1.5a7 7 0 0 1 14 0V20"/>',
+  dock: '<rect x="3" y="12" width="18" height="7" rx="2"/><path d="M7 15.5h.01m5 0h.01m5 0h.01M6 8V6h12v2"/>',
+  stage: '<rect x="9" y="4" width="12" height="16" rx="2"/><path d="M3 6h2v4H3zm0 8h2v4H3z"/>',
   // 状态与操作
   search: '<circle cx="10.6" cy="10.6" r="6.6"/><path d="M15.6 15.6 20.6 20.6"/>',
   plug: '<path d="M9 3.4v4.2M15 3.4v4.2"/><path d="M6.4 7.6h11.2v2.2a5.6 5.6 0 0 1-11.2 0z"/><path d="M12 15.4v5.2"/>',

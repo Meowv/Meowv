@@ -27,6 +27,7 @@ export interface WindowInstance extends WindowViewSource {
   fullscreen: boolean
   /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null
+  zoomRestored?: WindowRect
   z: number
 }
 
@@ -59,7 +60,7 @@ export const useWindowsStore = defineStore('windows', () => {
 
   function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
     if (placement.compact) return rect
-    return clampWindowRect(rect, viewport.value)
+    return clampWindowRect(rect, viewport.value, placement.minimum)
   }
 
   function setViewport(next: Viewport): void {
@@ -100,8 +101,9 @@ export const useWindowsStore = defineStore('windows', () => {
     instances.value = instances.value.filter((instance) => instance.id !== id)
   }
 
-  function closeAll(): void {
-    instances.value = []
+  function closeAll(keepId?: string): void {
+    const kept = keepId ? get(keepId) : null
+    instances.value = kept ? [kept] : []
   }
 
   function activate(id: string): void {
@@ -140,6 +142,15 @@ export const useWindowsStore = defineStore('windows', () => {
     }
   }
 
+  function toggleZoom(id: string): void {
+    const instance = get(id)
+    if (!instance || instance.placement.compact) return
+    if (instance.fullscreen) setFullscreen(id, false)
+    const previous = instance.zoomRestored
+    instance.zoomRestored = previous ? undefined : instance.rect
+    setRect(id, previous ?? instance.placement.initialRect(viewport.value))
+  }
+
   function setTitle(id: string, title: string): void {
     const instance = get(id)
     if (instance) instance.title = title
@@ -163,6 +174,7 @@ export const useWindowsStore = defineStore('windows', () => {
     minimize,
     setRect,
     setFullscreen,
+    toggleZoom,
     setTitle,
   }
 })

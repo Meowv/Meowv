@@ -224,7 +224,7 @@ it('applies defaults when the user explicitly chooses an empty cloud preference 
   settings.stopRemote()
 })
 
-it('persists Stage Manager locally per account and preserves it during remote preference updates', async () => {
+it('syncs new Dock and Stage preferences and keeps existing local Stage preferences', async () => {
   const { settings, target } = setupStorage('stage-user')
   expect(settings.stageManager).toBe(false)
   expect(settings.stageAutoHide).toBe(false)
@@ -235,16 +235,26 @@ it('persists Stage Manager locally per account and preserves it during remote pr
   expect(settings.stageManager).toBe(true)
   expect(settings.stageAutoHide).toBe(true)
   const savedRemote: Record<string, unknown>[] = []
+  let revision = 0
+  let remote: Record<string, unknown> = { language: 'zh', lockIdleTimeout: 300 }
   settings.bindRemote(
-    async () => ({ revision: 1, preferences: { language: 'zh', lockIdleTimeout: 300 } }),
-    async (preferences) => { savedRemote.push(preferences); return { revision: 2, preferences } },
+    async () => ({ revision, preferences: remote }),
+    async (preferences) => {
+      savedRemote.push(preferences)
+      remote = preferences
+      return { revision: ++revision, preferences }
+    },
     () => true,
   )
   await settings.pullRemote()
   expect(settings.stageManager).toBe(true)
   expect(settings.stageAutoHide).toBe(true)
+  await settings.setDock('dockSize', 56)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(savedRemote).toContainEqual(expect.objectContaining({ stageManager: true, stageAutoHide: true, dockSize: 56 }))
+  settings.stopRemote()
   settings.restoreStorage(null, null)
   expect(settings.stageManager).toBe(false)
   expect(settings.stageAutoHide).toBe(false)
-  expect(savedRemote.every((preferences) => !('stageManager' in preferences))).toBe(true)
+  expect(settings.dock.dockSize).toBe(44)
 })

@@ -2,6 +2,7 @@ import { onBeforeUnmount, ref } from 'vue';
 import type { useDesktopStore } from '@/features/desktop';
 import type { Translate } from '@/i18n';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
+import { requestConfirm } from '@/shared/composables/useConfirm';
 import { readLayoutBackup } from './backup';
 
 export function useLayoutBackup(
@@ -14,7 +15,8 @@ export function useLayoutBackup(
     { layout: unknown }
   > | null>(null);
   let importRead = 0;
-  function exportLayout(kind: 'layout' | 'before-import' = 'layout'): void {
+  let active = true;
+  function exportLayout(kind: 'layout' | 'before-import' | 'before-reset' = 'layout'): void {
     const payload = JSON.stringify(
       { layout: desktop.layout, exported_at: new Date().toISOString() },
       null,
@@ -74,7 +76,16 @@ export function useLayoutBackup(
     importPreview.value = null;
   }
 
-  function resetDesktop(): void {
+  async function resetDesktop(): Promise<void> {
+    const confirmed = await requestConfirm({
+      title: t('settings.backup.reset'),
+      message: t('settings.backup.resetConfirm'),
+      confirmLabel: t('settings.backup.reset'),
+      cancelLabel: t('common.cancel'),
+      tone: 'danger',
+    });
+    if (!confirmed || !active) return;
+    exportLayout('before-reset');
     importRead++;
     if (importInput.value) importInput.value.value = '';
     importPreview.value = null;
@@ -83,6 +94,7 @@ export function useLayoutBackup(
     dismissToastKey('import-error');
   }
   onBeforeUnmount(() => {
+    active = false;
     importRead++;
   });
   return { importInput, importPreview, exportLayout, onImportFile, applyImport, resetDesktop };

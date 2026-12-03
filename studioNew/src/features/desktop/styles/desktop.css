@@ -123,6 +123,7 @@
 
 /* The window Dock shares this inset with the desktop grid and page controls. */
 [data-desktop-root] {
+  --desktop-top-inset: 52px;
   --desktop-safe-bottom: env(safe-area-inset-bottom, 0px);
   --desktop-dock-inset: 6.5rem;
   --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));

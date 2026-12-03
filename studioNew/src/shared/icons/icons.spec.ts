@@ -32,7 +32,11 @@ describe('built-in icon set', () => {
     // 🎨 同时用于 Design 与 Creative，按名字才能区分语义
     expect(categoryIcon('Design')).toBe('palette');
     expect(categoryIcon('Creative')).toBe('palette');
-    expect(categoryIcon('Unknown Category')).toBe('globe');
+    expect(categoryIcon('Unknown Category')).toBe('globe')
+    // 后端数据已改为图标名时以数据为准
+    expect(categoryIcon('Video', 'tv')).toBe('tv')
+    // 线上运行文件仍是 Emoji 时按分类名回退
+    expect(categoryIcon('Video', '🎬')).toBe('film');
   });
 
   it('maps backend weather emoji and preview icon names', () => {

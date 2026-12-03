@@ -53,6 +53,7 @@ export interface WindowView {
   strongGlass?: boolean;
   headerStyle?: CSSProperties;
   titleStyle?: CSSProperties;
+  customTitle?: boolean;
   tintedHeader?: boolean;
   edit?: { label: string; run: () => void };
   titleAction?: { component: Component; props: Record<string, unknown> };

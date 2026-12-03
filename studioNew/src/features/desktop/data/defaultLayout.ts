@@ -1,4 +1,5 @@
 import type { DesktopItem, DesktopLayout, WidgetSize } from '@/domain/desktop'
+import { SETTINGS_APP } from '@/domain/systemApps'
 import type { WidgetType } from '@/domain/widget'
 
 function widget(id: string, title: string, widgetType: WidgetType, widgetSize: WidgetSize): DesktopItem {
@@ -31,6 +32,7 @@ const DEFAULT_PAGES: DesktopItem[][] = [
     ]),
     link('default-google', 'Google', 'https://www.google.com'),
     { id: 'app-explore', type: 'app', title: 'Explore', icon: 'globe' },
+    SETTINGS_APP,
   ],
   [
     widget('widget-github-trending-default', 'GitHub Trending', 'githubTrending', 'tall'),

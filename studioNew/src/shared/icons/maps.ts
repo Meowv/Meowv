@@ -102,7 +102,16 @@ const CATEGORY_ICONS: Record<string, IconName> = {
   gaming: 'gamepad',
 };
 
-export function categoryIcon(name: string): IconName {
+/**
+ * 探索分类 → 图标。
+ *
+ * 后端 `preset-catalog.json` 的 `icon` 现在直接是图标名，优先采用；线上已有的运行文件
+ * 可能仍是 Emoji，此时按分类名回退到本地映射（键与 i18n 的 `explore.cat_*` 同构）。
+ * 两处都匹配不上才退回通用图标。
+ */
+export function categoryIcon(name: string, icon?: string): IconName {
+  const raw = (icon ?? '').trim();
+  if (raw && Object.prototype.hasOwnProperty.call(GLYPHS, raw)) return raw as IconName;
   return CATEGORY_ICONS[name.trim().toLowerCase()] ?? 'globe';
 }
 

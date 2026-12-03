@@ -27,6 +27,7 @@ export interface WindowPlacement {
   initialRect: (viewport: Viewport) => WindowRect
   /** 紧凑对话框使用自己的尺寸规则，不适用浮动窗口最小值。 */
   compact?: boolean
+  minimum?: Viewport
   /** 内容较少的紧凑窗口按内容高度展示，初始矩形高度作为上限。 */
   contentSized?: boolean
 }
@@ -41,9 +42,9 @@ function fitAxis(position: number, size: number, available: number, preferredMin
 }
 
 /** 在小屏幕上仍保持桌面最小值与边距，同时让浮动窗口能放下。 */
-export function clampWindowRect(rect: WindowRect, viewport: Viewport): WindowRect {
-  const horizontal = fitAxis(rect.x, rect.width, viewport.width, WINDOW_MIN_WIDTH)
-  const vertical = fitAxis(rect.y, rect.height, viewport.height, WINDOW_MIN_HEIGHT)
+export function clampWindowRect(rect: WindowRect, viewport: Viewport, minimum?: Viewport): WindowRect {
+  const horizontal = fitAxis(rect.x, rect.width, viewport.width, minimum?.width ?? WINDOW_MIN_WIDTH)
+  const vertical = fitAxis(rect.y, rect.height, viewport.height, minimum?.height ?? WINDOW_MIN_HEIGHT)
   return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length }
 }
 
@@ -58,36 +59,37 @@ export function resizeWindowRect(
   handle: ResizeHandle,
   delta: { dx: number; dy: number },
   viewport: Viewport,
+  minimum?: Viewport,
 ): WindowRect {
+  const minWidth = Math.min(viewport.width, minimum?.width ?? WINDOW_MIN_WIDTH)
+  const minHeight = Math.min(viewport.height, minimum?.height ?? WINDOW_MIN_HEIGHT)
   let { x, y, width, height } = rect
 
   if (handle.includes('e')) {
-    width = Math.max(WINDOW_MIN_WIDTH, width + delta.dx)
+    width = Math.max(minWidth, width + delta.dx)
   }
   if (handle.includes('s')) {
-    height = Math.max(WINDOW_MIN_HEIGHT, height + delta.dy)
+    height = Math.max(minHeight, height + delta.dy)
   }
   if (handle.includes('w')) {
-    const nextWidth = Math.max(WINDOW_MIN_WIDTH, width - delta.dx)
+    const nextWidth = Math.max(minWidth, width - delta.dx)
     x += width - nextWidth
     width = nextWidth
   }
   if (handle.includes('n')) {
-    const nextHeight = Math.max(WINDOW_MIN_HEIGHT, height - delta.dy)
+    const nextHeight = Math.max(minHeight, height - delta.dy)
     y += height - nextHeight
     height = nextHeight
   }
 
-  return clampWindowRect({ x, y, width, height }, viewport)
+  return clampWindowRect({ x, y, width, height }, viewport, minimum)
 }
 
 /** 原实现各对话框的尺寸偏好。 */
 export const SETTINGS_WINDOW_SPEC = {
-  /** `min(1152, innerWidth × 0.9)` */
-  maxWidth: 1152,
-  widthRatio: 0.9,
-  /** 视口高度的 68% */
-  heightRatio: 0.68,
+  width: 960,
+  height: 680,
+  minimum: { width: 720, height: 480 },
 } as const
 
 export const EXPLORE_WINDOW_SPEC = {
@@ -121,9 +123,8 @@ export function centredRect(width: number, height: number, viewport: Viewport): 
 
 /** 设置对话框的默认几何。 */
 export function settingsWindowRect(viewport: Viewport): WindowRect {
-  const width = Math.min(SETTINGS_WINDOW_SPEC.maxWidth, Math.round(viewport.width * SETTINGS_WINDOW_SPEC.widthRatio))
-  const height = Math.round(viewport.height * SETTINGS_WINDOW_SPEC.heightRatio)
-  return clampWindowRect(centredRect(width, height, viewport), viewport)
+  const { width, height, minimum } = SETTINGS_WINDOW_SPEC
+  return clampWindowRect(centredRect(width, height, viewport), viewport, minimum)
 }
 
 /** 探索浏览器窗口的默认几何。 */

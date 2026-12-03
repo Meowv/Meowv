@@ -1,5 +1,6 @@
 import type { FeatureApp } from '@/contracts/feature'
-import { settingsWindowRect } from '@/shared/windows/geometry'
+import { SETTINGS_APP_ID } from '@/domain/systemApps'
+import { SETTINGS_WINDOW_SPEC, settingsWindowRect } from '@/shared/windows/geometry'
 
 /** 设置只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
 export const settingsFeature: FeatureApp = {
@@ -7,8 +8,14 @@ export const settingsFeature: FeatureApp = {
   windows: [{
     id: 'settings',
     titleKey: 'desktop.settings',
-    stage: { key: 'settings', icon: 'gear' },
+    stage: { key: SETTINGS_APP_ID, icon: 'gear' },
+    floating: true,
+    customTitle: true,
+    props: (_t, payload) => ({ destination: payload }),
     load: () => import('./SettingsWindow.vue'),
-    placement: { initialRect: settingsWindowRect },
+    placement: {
+      initialRect: settingsWindowRect,
+      minimum: SETTINGS_WINDOW_SPEC.minimum,
+    },
   }],
 }

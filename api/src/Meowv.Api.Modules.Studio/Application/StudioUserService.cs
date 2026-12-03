@@ -45,6 +45,14 @@ public sealed class StudioUserService(IStudioStore store, IStudioClock clock)
             "lockIdleTimeout" => pair.Value.ValueKind == JsonValueKind.Number &&
                                  pair.Value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
             "linkOpenMode" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "new-tab" or "same-tab",
+            "stageManager" or "stageAutoHide" or "dockAutoHide" or "dockBounce" or "dockIndicators" =>
+                pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "dockSize" => pair.Value.ValueKind == JsonValueKind.Number &&
+                          pair.Value.TryGetInt32(out var size) && size is >= 32 and <= 80,
+            "dockMagnification" => pair.Value.ValueKind == JsonValueKind.Number &&
+                                   pair.Value.TryGetDouble(out var magnification) && magnification is >= 1 and <= 2,
+            "dockMinimizeEffect" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "off" or "genie" or "scale",
+            "titleDoubleClick" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "fill" or "zoom" or "minimize" or "none",
             _ => false
         }).ToDictionary();
     }
