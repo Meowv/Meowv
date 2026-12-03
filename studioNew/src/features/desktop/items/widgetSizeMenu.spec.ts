@@ -14,19 +14,20 @@ const widget = (widgetType: string, widgetSize?: string): DesktopItem => ({
 
 describe('buildWidgetSizeMenu', () => {
   it('为多尺寸组件生成尺寸分组，并勾选当前尺寸', () => {
-    const entries = buildWidgetSizeMenu(widget('clock', 'small'), t)
+    const [group] = buildWidgetSizeMenu(widget('clock', 'small'), t)
+    const entries = group?.grid ?? []
 
     expect(entries.map((entry) => entry.id)).toEqual(['size:small', 'size:medium'])
-    expect(entries[0]?.groupLabel).toBe('widget.gallery.size')
-    expect(entries[0]?.divider).toBe(true)
+    expect(entries.map((entry) => entry.label)).toEqual(['2x1', '2x2'])
+    expect(group?.label).toBe('widget.gallery.size')
+    expect(group?.divider).toBe(true)
     expect(entries[0]?.checked).toBe(true)
     expect(entries[1]?.checked).toBe(false)
-    expect(entries[1]?.groupLabel).toBeUndefined()
   })
 
   it('缺少 widgetSize 时勾选默认尺寸', () => {
-    const entries = buildWidgetSizeMenu(widget('clock'), t)
-    expect(entries.find((entry) => entry.checked)?.id).toBe('size:medium')
+    const [group] = buildWidgetSizeMenu(widget('clock'), t)
+    expect(group?.grid?.find((entry) => entry.checked)?.id).toBe('size:medium')
   })
 
   it('单尺寸组件与 non-widget 不显示尺寸分组', () => {
@@ -44,14 +45,15 @@ describe('folder sizes', () => {
   })
 
   it('文件夹提供 1×1 与五种尺寸，1×1 用 reset 表示', () => {
-    const entries = buildWidgetSizeMenu(folder(), t)
+    const [group] = buildWidgetSizeMenu(folder(), t)
+    const entries = group?.grid ?? []
     expect(entries.map((entry) => entry.id)).toEqual([
-      'size:reset', 'size:small', 'size:slim', 'size:medium', 'size:portrait', 'size:tall',
+      'size:reset', 'size:slim', 'size:small', 'size:medium', 'size:portrait', 'size:tall',
     ])
+    expect(entries.map((entry) => entry.label)).toEqual(['1x1', '1x2', '2x1', '2x2', '2x3', '2x4'])
     expect(entries[0]?.checked).toBe(true)
-    expect(entries[0]?.divider).toBe(true)
     expect(entries.find((entry) => entry.id === 'size:portrait')?.checked).toBe(false)
-    expect(buildWidgetSizeMenu(folder('portrait'), t).find((entry) => entry.checked)?.id).toBe('size:portrait')
+    expect(buildWidgetSizeMenu(folder('portrait'), t)[0]?.grid?.find((entry) => entry.checked)?.id).toBe('size:portrait')
   })
 
   it('解析文件夹尺寸，reset 不解析为组件尺寸', () => {

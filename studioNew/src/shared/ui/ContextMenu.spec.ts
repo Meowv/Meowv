@@ -87,6 +87,33 @@ it('选中项渲染勾号并暴露单选语义', async () => {
   wrapper.unmount();
 });
 
+it('moves through the inline layout grid with arrow keys and selects the focused layout', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  const grid = ['1x1', '1x2', '2x1', '2x2', '2x3', '2x4'].map((label, index) => ({
+    id: label, label, checked: index === 0,
+  }));
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: { x: 100, y: 100, entries: [{ id: 'layout', label: '布局', grid }, { id: 'edit', label: '编辑' }] },
+  });
+  await wrapper.vm.$nextTick();
+  const group = wrapper.get('[role="group"][aria-label="布局"]');
+  expect(group.findAll('button').map((button) => button.text())).toEqual(grid.map(({ label }) => label));
+  expect(document.activeElement?.textContent?.trim()).toBe('1x1');
+  for (const key of ['ArrowRight', 'ArrowDown']) {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  }
+  expect(document.activeElement?.textContent?.trim()).toBe('2x3');
+  (document.activeElement as HTMLElement).click();
+  expect(wrapper.emitted('select')).toEqual([['2x3']]);
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  expect(document.activeElement?.textContent).toContain('编辑');
+  wrapper.unmount();
+});
+
 it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     callback(0);

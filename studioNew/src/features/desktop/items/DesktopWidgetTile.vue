@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
-import { WIDGET_SIZE_MAP, WIDGET_SPAN_CLASS } from '@/domain/desktop'
+import { WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { desktopItemTitle } from './itemTitle'
-import { getWidgetDefinition } from '@/features/widgets'
+import { getWidgetDefinition, widgetSizeLabel } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
 
 /**
@@ -36,10 +36,10 @@ const emit = defineEmits<{
  */
 const settings = usePreferencesStore()
 const label = computed(() => desktopItemTitle(props.item, settings.t))
+const definition = computed(() => getWidgetDefinition(props.item.widgetType))
 const size = computed(() => props.item.widgetSize ?? 'medium')
 const span = computed(() => WIDGET_SPAN_CLASS[size.value] ?? WIDGET_SPAN_CLASS.medium)
-const material = computed(() => getWidgetDefinition(props.item.widgetType)?.layout.material ?? 'neutral')
-const dimensions = computed(() => WIDGET_SIZE_MAP[size.value])
+const material = computed(() => definition.value?.layout.material ?? 'neutral')
 
 /** 透明度只作用于玻璃背景，低值时文字仍然清晰。 */
 const backgroundAlpha = computed(() => {
@@ -71,7 +71,7 @@ function onContextMenu(event: MouseEvent): void {
     :data-dragging="isDragging ? 'true' : undefined"
     :aria-grabbed="isDragging"
     :aria-label="label"
-    :title="preview ? undefined : `${label} · ${dimensions.cols}×${dimensions.rows}`"
+    :title="preview ? undefined : `${label} · ${widgetSizeLabel(size)}`"
     @contextmenu="onContextMenu"
     @dragstart.prevent
   >

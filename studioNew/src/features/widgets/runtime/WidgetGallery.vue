@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
-import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/domain/desktop'
+import type { DesktopItem, WidgetSize } from '@/domain/desktop'
 import { type WidgetType } from '@/domain/widget'
 import StudioModal from '@/shared/ui/StudioModal.vue'
 import { StudioIcon } from '@/shared/icons'
-import { WIDGET_REGISTRY } from '../registry'
+import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry'
 import type { WidgetSelection } from '../contract'
 
 const props = defineProps<{
@@ -43,7 +43,6 @@ const previews = computed(() => {
   if (!definition) return []
   return definition.layout.sizes.map((size) => {
     const { width, height } = props.pixelSize(size)
-    const { cols, rows } = WIDGET_SIZE_MAP[size]
     const item: DesktopItem = {
       id: `gallery-${definition.type}-${size}`,
       type: 'widget',
@@ -51,7 +50,7 @@ const previews = computed(() => {
       widgetType: definition.type,
       widgetSize: size,
     }
-    return { item, size, width, height, grid: `${cols} × ${rows}` }
+    return { item, size, width, height }
   }).sort((a, b) => a.width * a.height - b.width * b.height)
 })
 
@@ -112,7 +111,7 @@ function sizeStyle({ width, height }: { width: number; height: number }): CSSPro
 
 function addLabel(key: string, selection: WidgetSelection): string {
   const definition = definitions.find(({ type }) => type === selection.type)
-  return props.t(key, { name: props.t(definition!.meta.labelKey), size: props.t('widget.size.' + selection.size) })
+  return props.t(key, { name: props.t(definition!.meta.labelKey), size: widgetSizeLabel(selection.size) })
 }
 </script>
 
@@ -199,10 +198,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
                     </span>
                   </button>
                 </div>
-                <div class="text-center">
-                  <p class="text-[13px] font-medium text-white/85">{{ t('widget.size.' + entry.size) }}</p>
-                  <p class="text-[11px] tabular-nums text-white/45">{{ entry.grid }}</p>
-                </div>
+                <p class="text-center text-[13px] font-medium tabular-nums text-white/85">{{ widgetSizeLabel(entry.size) }}</p>
               </div>
             </div>
           </div>

@@ -288,16 +288,14 @@ export function useDesktopMenu({
     }
     // 尺寸切换即时生效：先存快照以支持撤销，再用 updateItem 走统一清洗与持久化。
     if (id.startsWith('size:')) {
-      if (id === 'size:reset' && item.type === 'folder') {
-        store.saveSnapshot();
-        store.updateItem(item.id, { widgetSize: undefined });
-        return;
-      }
-      const size = widgetSizeFromMenuId(id, item);
-      if (size) {
-        store.saveSnapshot();
-        store.updateItem(item.id, { widgetSize: size });
-      }
+      const current = itemsById.value.get(item.id);
+      if (!current) return;
+      const resetFolder = id === 'size:reset' && current.type === 'folder';
+      const size = widgetSizeFromMenuId(id, current) ?? undefined;
+      const currentSize = current.widgetSize ?? (current.type === 'widget' ? 'medium' : undefined);
+      if ((!resetFolder && !size) || size === currentSize) return;
+      store.saveSnapshot();
+      store.updateItem(current.id, { widgetSize: size });
       return;
     }
     if (id.startsWith('page:')) {

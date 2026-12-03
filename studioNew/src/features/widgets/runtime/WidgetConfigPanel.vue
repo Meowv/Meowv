@@ -81,7 +81,7 @@ function save(): void {
             ]"
             @click="selectedSize = size"
           >
-            <span>{{ widgetSizeLabel(size, t) }}</span>
+            <span>{{ widgetSizeLabel(size) }}</span>
             <StudioIcon
               v-if="selectedSize === size"
               name="check"

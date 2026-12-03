@@ -62,12 +62,15 @@ export function withVirtualTrailingPage(pages: DesktopItem[][]): DesktopItem[][]
   return pages
 }
 
-/** 页面以顺序持久化。找出插入一格后能落到的原有空位，优先贴近右键位置。 */
-export function nearestFolderInsertion(
-  items: readonly DesktopItem[],
-  columns: number,
-  point: { col: number; row: number },
-): number {
+/** 桌面网格的实际跨度，和磁贴外框保持一致。 */
+export function itemSpan(item: DesktopItem): { cols: number; rows: number } {
+  if (item.type === 'widget') return WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
+  if (item.type === 'folder' && item.widgetSize) return WIDGET_SIZE_MAP[item.widgetSize]
+  return { cols: 1, rows: 1 }
+}
+
+/** 按 CSS Grid 的逐行自动放置顺序，从上一次放置的位置继续找空位。 */
+export function createGridPlacement(columns: number) {
   const occupied = new Set<number>()
   let cursor = 0
 
@@ -93,13 +96,7 @@ export function nearestFolderInsertion(
     }
   }
 
-  const candidates = items.map((item) => {
-    const free = firstFit(1, 1)
-    const { cols, rows } = item.type === 'widget'
-      ? WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
-      : item.type === 'folder' && item.widgetSize
-        ? WIDGET_SIZE_MAP[item.widgetSize]
-        : { cols: 1, rows: 1 }
+  function place({ cols, rows }: { cols: number; rows: number }): number {
     const width = Math.min(cols, columns)
     cursor = firstFit(width, rows)
     for (let row = 0; row < rows; row++) {
@@ -107,14 +104,34 @@ export function nearestFolderInsertion(
         occupied.add(cursor + row * columns + col)
       }
     }
+    return cursor
+  }
+
+  return {
+    place,
+    nextIconCell: () => firstFit(1, 1),
+    isOccupied: (cell: number) => occupied.has(cell),
+  }
+}
+
+/** 页面以顺序持久化。找出插入一格后能落到的原有空位，优先贴近右键位置。 */
+export function nearestFolderInsertion(
+  items: readonly DesktopItem[],
+  columns: number,
+  point: { col: number; row: number },
+): number {
+  const placement = createGridPlacement(columns)
+  const candidates = items.map((item) => {
+    const free = placement.nextIconCell()
+    placement.place(itemSpan(item))
     return free
   })
-  candidates.push(firstFit(1, 1))
+  candidates.push(placement.nextIconCell())
 
   let bestIndex = items.length
   let bestDistance = Infinity
   candidates.forEach((cell, index) => {
-    if (occupied.has(cell)) return
+    if (placement.isOccupied(cell)) return
     const distance = Math.hypot(cell % columns - point.col, Math.floor(cell / columns) - point.row)
     if (distance < bestDistance) {
       bestIndex = index
