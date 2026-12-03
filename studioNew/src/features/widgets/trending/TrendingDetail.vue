@@ -20,7 +20,7 @@ import { StudioIcon } from '@/shared/icons'
 const props = defineProps<WidgetDetailProps>()
 
 const KIND: Record<string, { kind: TrendingKind; title: string; accent: string }> = {
-  githubTrending: { kind: 'githubTrending', title: 'GitHub Trending', accent: '#72d565' },
+  githubTrending: { kind: 'githubTrending', title: 'GitHub Trending', accent: 'var(--accent)' },
   bilibiliHot: { kind: 'bilibiliHot', title: 'Bilibili Hot', accent: '#00A1D6' },
   weiboHot: { kind: 'weiboHot', title: 'Weibo Hot', accent: '#E6162D' },
 }
@@ -138,7 +138,7 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
             <span v-if="row.stars !== undefined" class="flex items-center gap-1">
               <StudioIcon name="star" variant="line" :size="11" />{{ formatCount(row.stars) }}
             </span>
-            <span v-if="row.gainedStars !== undefined && row.gainedStars > 0" class="text-[#72d565]/70">
+            <span v-if="row.gainedStars !== undefined && row.gainedStars > 0" class="text-[var(--accent)]/70">
               +{{ formatCount(row.gainedStars) }} {{ periodLabel }}
             </span>
             <span v-if="row.tag" class="rounded px-1 py-0.5 text-[10px] font-bold" :style="{ color: TAG_COLORS[row.tag] ?? '#888', backgroundColor: `${TAG_COLORS[row.tag] ?? '#888'}20` }">

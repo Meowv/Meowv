@@ -4,7 +4,9 @@
   --border: #2a2f3a;
   --text: #f4f6fb;
   --text-muted: #aab1c0;
-  --accent: #6ea8fe;
+  --accent: #62b644;
+  --accent-ink: #11141b;
+  accent-color: var(--accent);
 
   /* 圆角：桌面各表面共用同一套刻度。 */
   --radius-icon: 18px;

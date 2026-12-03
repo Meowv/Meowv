@@ -83,7 +83,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
         variant="line"
         :size="13"
         :stroke-width="2.4"
-        class="menu-check shrink-0 text-[#72d565]"
+        class="menu-check shrink-0 text-[var(--accent)]"
       />
       <StudioIcon
         v-if="entry.children?.length"

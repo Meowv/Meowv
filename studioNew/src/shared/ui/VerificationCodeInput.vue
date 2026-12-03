@@ -121,15 +121,15 @@ function onKeydown(index: number, event: KeyboardEvent): void {
   font-size: 1.5rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  caret-color: #72d565;
+  caret-color: var(--accent);
   transition:
     border-color 150ms,
     box-shadow 150ms;
 }
 
 .auth-code-input:focus {
-  border-color: #72d565;
-  box-shadow: 0 0 0 3px rgb(114 213 101 / 12%);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .auth-code-input:disabled {

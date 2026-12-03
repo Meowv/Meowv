@@ -234,7 +234,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 .gallery-add:hover .gallery-add-glyph,
 .gallery-add:focus-visible .gallery-add-glyph,
 .gallery-add-glyph--added { opacity: 1; }
-.gallery-add-glyph--added { color: #72d565; }
+.gallery-add-glyph--added { color: var(--accent); }
 
 @media (min-width: 640px) {
   .gallery-body { height: calc(86dvh - 3rem - 2px); }

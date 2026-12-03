@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { LOCK_IDLE_OPTIONS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
+import { LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
 import { MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { StudioIcon } from '@/shared/icons'
 import type { IconName } from '@/shared/icons/types'
@@ -106,6 +106,15 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <h2 class="settings-group-title">{{ t('common.language') }}</h2>
             <div class="settings-group">
               <div id="setting-general-language" class="settings-row"><span>{{ t('settings.general.language') }}</span><span class="text-white/65">{{ t('common.language.zh') }}</span></div>
+              <div class="settings-row">
+                <span>{{ t('settings.general.themeColor') }}</span>
+                <div class="settings-theme-colors" role="group" :aria-label="t('settings.general.themeColor')">
+                  <button v-for="(color, key) in THEME_COLORS" :key="key" type="button"
+                    class="settings-theme-color" :style="{ '--swatch': color }"
+                    :aria-label="t('settings.themeColor.' + key)" :title="t('settings.themeColor.' + key)"
+                    :aria-pressed="settings.themeColor === key" @click="save(() => settings.setThemeColor(key))" />
+                </div>
+              </div>
             </div>
           </div>
           <div class="space-y-2">

@@ -138,10 +138,10 @@ body.popup-dragging * {
 }
 
 .studio-input:focus {
-  border-color: rgb(114 213 101 / 50%);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   background: rgb(0 0 0 / 55%);
   box-shadow:
-    0 0 0 1px rgb(114 213 101 / 18%),
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
     inset 0 1px 2px rgb(0 0 0 / 22%);
   outline: none;
 }
@@ -167,15 +167,15 @@ body.popup-dragging * {
 }
 
 .studio-primary-button {
-  border: 1px solid #5bb84f;
-  background: #72d565;
-  color: #091009;
-  box-shadow: 0 0 15px rgb(114 213 101 / 30%);
+  border: 1px solid color-mix(in srgb, var(--accent) 88%, black);
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .studio-primary-button:hover {
-  background: #5bb84f;
-  box-shadow: 0 0 20px rgb(114 213 101 / 45%);
+  background: color-mix(in srgb, var(--accent) 88%, black);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .studio-primary-button:active,

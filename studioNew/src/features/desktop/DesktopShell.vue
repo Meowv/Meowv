@@ -835,7 +835,7 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}
-      <span v-if="keyboardTargetTitle" class="ml-2 text-[#72d565]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
+      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
   </div>

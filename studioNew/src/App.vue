@@ -8,7 +8,7 @@ import GlobalConfirm from '@/shared/ui/GlobalConfirm.vue'
 import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
-import { usePreferencesStore } from '@/features/preferences'
+import { THEME_COLORS, usePreferencesStore } from '@/features/preferences'
 import { useAuthStore } from '@/features/account'
 import { LOCALE_META } from '@/i18n'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
@@ -20,6 +20,11 @@ const settings = usePreferencesStore()
 const sync = useSyncStore()
 const auth = useAuthStore()
 const healthFailed = ref(false)
+
+watch(() => settings.themeColor, (theme) => {
+  document.documentElement.style.setProperty('--accent', THEME_COLORS[theme])
+  document.documentElement.style.setProperty('--accent-ink', theme === 'purple' ? '#fff' : '#11141b')
+}, { immediate: true, flush: 'sync' })
 
 function reportHealthFailure(): void {
   showToast(settings.t('boot.unavailable'), {
@@ -178,7 +183,7 @@ onMounted(() => void checkHealth())
   height: 1.5rem;
   margin: 0 auto;
   border: 2px solid var(--border, #2a2f3a);
-  border-top-color: var(--accent, #6ea8fe);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

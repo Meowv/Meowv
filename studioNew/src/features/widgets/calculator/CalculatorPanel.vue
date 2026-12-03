@@ -60,7 +60,7 @@ const SCIENCE_KEYS: CalcKey[] = [
 const KEY_CLASS: Record<KeyType, string> = {
   action: 'bg-white/[0.12] text-white/80 hover:bg-white/[0.18] active:bg-white/[0.08]',
   operator: 'bg-amber-500/25 text-amber-300 hover:bg-amber-500/35 active:bg-amber-500/15',
-  equal: 'bg-[#72d565]/30 text-[#72d565] hover:bg-[#72d565]/40 active:bg-[#72d565]/20 font-bold',
+  equal: 'bg-[var(--accent)]/30 text-[var(--accent)] hover:bg-[var(--accent)]/40 active:bg-[var(--accent)]/20 font-bold',
   function: 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 active:bg-indigo-500/10',
   number: 'bg-white/[0.06] text-white/90 hover:bg-white/[0.12] active:bg-white/[0.04]',
 }

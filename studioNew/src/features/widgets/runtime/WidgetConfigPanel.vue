@@ -88,7 +88,7 @@ function save(): void {
               variant="line"
               :size="14"
               :stroke-width="2.4"
-              class="text-[#72d565]"
+              class="text-[var(--accent)]"
             />
           </button>
         </div>
@@ -175,7 +175,7 @@ function save(): void {
                 variant="line"
                 :size="14"
                 :stroke-width="2.4"
-                class="text-[#72d565]"
+                class="text-[var(--accent)]"
               />
             </button>
           </div>

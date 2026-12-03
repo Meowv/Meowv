@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="mt-2 space-y-2" data-wallpaper-catalog>
     <div v-if="state === 'loading'" class="flex h-28 items-center justify-center gap-2 text-[12px] text-white/45" role="status">
-      <span class="h-5 w-5 animate-spin rounded-full border-2 border-transparent border-t-[#72d565]" />
+      <span class="h-5 w-5 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)]" />
       <span>{{ t('common.loading') }}</span>
     </div>
     <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-transparent bg-black/20 text-center">
@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
     <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <button v-for="item in items" :key="item.id" type="button" :disabled="disabled"
         class="group min-w-0 overflow-hidden rounded-xl border bg-black/25 text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-        :class="selected?.id === item.id ? 'border-[#72d565] ring-1 ring-[#72d565]/25' : 'border-transparent'"
+        :class="selected?.id === item.id ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25' : 'border-transparent'"
         @click="selected = item">
         <img :src="item.image" alt="" loading="lazy" class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
         <span class="block truncate px-2.5 py-2 text-[11px] text-white/65 group-hover:text-white">{{ title(item) }}</span>

@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-if="folderName" class="break-all text-[11px] text-white/60">{{ folderName }}</p>
     <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-white/50">
-      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[#72d565]" />
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)]" />
       {{ t('common.loading') }}
     </div>
     <p
@@ -332,7 +332,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             :disabled="disabled"
-            class="rounded-lg bg-[#72d565]/20 px-3 py-2 text-[12px] text-[#72d565]"
+            class="rounded-lg bg-[var(--accent)]/20 px-3 py-2 text-[12px] text-[var(--accent)]"
             data-folder-apply
             @click="selectPreview"
           >

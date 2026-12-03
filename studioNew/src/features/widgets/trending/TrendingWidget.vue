@@ -115,7 +115,7 @@ const retryClass = computed(() => isWeibo.value
   ? 'text-[#E6162D]/70 hover:text-[#E6162D]'
   : isBilibili.value
     ? 'text-[#00A1D6]/70 hover:text-[#00A1D6]'
-    : 'text-[#72d565]/70 hover:text-[#72d565]')
+    : 'text-[var(--accent)]/70 hover:text-[var(--accent)]')
 
 const isGithub = computed(() => props.kind === 'githubTrending')
 const isWeibo = computed(() => props.kind === 'weiboHot')
@@ -328,7 +328,7 @@ onUnmounted(() => rowsObserver?.disconnect())
             @click.stop
           >
             <div class="flex items-center gap-1.5">
-              <span class="truncate text-[12px] font-medium text-white/80 transition-colors hover:text-[#72d565]">{{ item.title }}</span>
+              <span class="truncate text-[12px] font-medium text-white/80 transition-colors hover:text-[var(--accent)]">{{ item.title }}</span>
             </div>
             <p v-if="item.description" class="mt-0.5 line-clamp-1 text-[11px] leading-tight text-white/70">{{ item.description }}</p>
             <div class="mt-0.5 flex flex-nowrap items-center gap-3 overflow-hidden">
@@ -339,7 +339,7 @@ onUnmounted(() => rowsObserver?.disconnect())
               <span v-if="item.stars !== undefined" class="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-white/65">
                 <StudioIcon name="star" variant="line" :size="10" />{{ formatCount(item.stars) }}
               </span>
-              <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[#72d565]/60">
+              <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[var(--accent)]/60">
                 +{{ formatCount(item.gainedStars) }}
               </span>
             </div>
