@@ -3,7 +3,7 @@ import type { WidgetDefinition } from '../contract';
 export const weatherDefinition: WidgetDefinition<'weather'> = {
   type: 'weather',
   meta: {
-    icon: '🌤️',
+    icon: 'sun-cloud',
     order: 30,
     keywords: ['weather', '气温', '预报'],
     labelKey: 'widget.weather',

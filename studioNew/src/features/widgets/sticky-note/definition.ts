@@ -8,7 +8,7 @@ import NoteTitleAction from './NoteTitleAction.vue';
 export const stickyNoteDefinition: WidgetDefinition<'stickyNote'> = {
   type: 'stickyNote',
   meta: {
-    icon: '📝',
+    icon: 'notebook',
     order: 40,
     keywords: ['note', 'sticky', '备忘录'],
     labelKey: 'widget.stickyNote',

@@ -3,7 +3,7 @@ import type { WidgetDefinition } from '../contract';
 export const clockDefinition: WidgetDefinition<'clock'> = {
   type: 'clock',
   meta: {
-    icon: '🕐',
+    icon: 'clock',
     order: 10,
     keywords: ['clock', '时间', '时区'],
     labelKey: 'widget.clock',

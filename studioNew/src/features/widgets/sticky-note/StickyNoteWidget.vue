@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { WidgetCardProps } from '../contract'
 import { computed, type CSSProperties } from 'vue'
+import { StudioIcon } from '@/shared/icons'
 
 /**
  * 便签卡片。
@@ -102,9 +103,9 @@ const glassStyle = computed<CSSProperties>(() => ({
   >
     <div class="flex shrink-0 items-center px-3" :style="{ height: '26px', background: preset.headerBg }">
       <span
-        class="text-[11px] font-bold leading-none tracking-wide"
+        class="flex items-center gap-1 text-[11px] font-bold leading-none tracking-wide"
         :style="{ color: preset.headerTextColor, textShadow: '0 1px 2px rgba(0,0,0,0.2)' }"
-      ><span aria-hidden="true">📝 </span>{{ t('widget.stickyNote.label') }}</span>
+      ><StudioIcon name="notebook" variant="line" :size="12" />{{ t('widget.stickyNote.label') }}</span>
     </div>
 
     <div class="relative flex-1 overflow-hidden px-3 py-1.5">
@@ -131,9 +132,9 @@ const glassStyle = computed<CSSProperties>(() => ({
   >
     <div class="flex shrink-0 items-center justify-between px-4" :style="{ height: '32px', background: preset.headerBg }">
       <span
-        class="text-[12px] font-bold leading-none tracking-wide"
+        class="flex items-center gap-1 text-[12px] font-bold leading-none tracking-wide"
         :style="{ color: preset.headerTextColor, textShadow: '0 1px 2px rgba(0,0,0,0.2)' }"
-      ><span aria-hidden="true">📝 </span>{{ t('widget.stickyNote.label') }}</span>
+      ><StudioIcon name="notebook" variant="line" :size="13" />{{ t('widget.stickyNote.label') }}</span>
       <div class="flex items-center gap-1">
         <div class="rounded-full" :style="{ width: '8px', height: '8px', background: preset.dotColor }" />
       </div>

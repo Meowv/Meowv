@@ -1,23 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import type { IconName } from '@/shared/icons/types'
+import { StudioIcon } from '@/shared/icons'
 
-const props = defineProps<{ icon: string }>();
-const surfaces: Record<string, string> = {
-  '🌍': 'linear-gradient(150deg, #51b4ea, #3476ce 64%, #2757ac)',
-  '🌤️': 'linear-gradient(150deg, #88cefa, #4d9cdc 65%, #477abc)',
-  '📅': 'linear-gradient(180deg, #f4757d 0%, #e65c69 22%, #fafbfc 23%, #dce4ec 100%)',
-  '🕐': 'linear-gradient(150deg, #f9fafc, #d5dfe8)',
-  '🧮': 'linear-gradient(150deg, #606772, #363d49 75%)',
-  '📝': 'linear-gradient(180deg, #f9d961 0%, #eec747 22%, #fff9df 23%, #e9ddb2 100%)',
-  '⚙️': 'linear-gradient(150deg, #d0d7df, #818e9f)',
-};
-const background = computed(
-  () => surfaces[props.icon] ?? 'linear-gradient(150deg, #8f9bb1, #606d86)',
-);
+/**
+ * Dock / Stage / 桌面磁贴统一入口。外观由 `IconTile` 提供（拟物渐变 + 高光 + 内阴影），
+ * 尺寸跟随 CSS 变量 `--app-icon-size`，与旧实现保持同一布局契约。
+ */
+defineProps<{ icon: IconName }>()
 </script>
 
 <template>
-  <span aria-hidden="true" class="studio-app-icon" :style="{ background }">{{ icon }}</span>
+  <span aria-hidden="true" class="studio-app-icon">
+    <StudioIcon :name="icon" size="100%" />
+  </span>
 </template>
 
 <style scoped>
@@ -27,11 +22,10 @@ const background = computed(
   flex-shrink: 0;
   width: var(--app-icon-size, 48px);
   height: var(--app-icon-size, 48px);
-  border-radius: 27%;
-  font-size: calc(var(--app-icon-size, 48px) * 0.64);
-  line-height: 1;
-  box-shadow: 0 3px 7px rgb(15 24 42 / 22%);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 12%);
   user-select: none;
+}
+.studio-app-icon :deep(svg) {
+  width: 100%;
+  height: 100%;
 }
 </style>

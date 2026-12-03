@@ -9,6 +9,7 @@ import {
 } from './registry';
 import { WIDGET_SIZES } from '@/domain/desktop';
 import { type WidgetType } from '@/domain/widget';
+import { GLYPHS } from '@/shared/icons/glyphs';
 
 /**
  * 注册表测试。
@@ -79,7 +80,7 @@ describe('WIDGET_REGISTRY', () => {
     );
     expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
     for (const definition of WIDGET_REGISTRY) {
-      expect(definition.meta.icon, definition.type).not.toBe('');
+      expect(Object.prototype.hasOwnProperty.call(GLYPHS, definition.meta.icon), definition.type).toBe(true);
       expect(definition.meta.labelKey, definition.type).toMatch(/^widget\./);
     }
   });

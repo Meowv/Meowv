@@ -143,7 +143,7 @@ export function makeCategoryFolder(options: MakeCategoryFolderOptions): {
     folder: {
       id: folderId,
       type: 'folder',
-      title: `${category.icon} ${displayName}`.trim(),
+      title: displayName,
       children: fresh.map((site, index) => makeSiteItem(site, childId(site, index))),
     },
     skipped: duplicates.length,

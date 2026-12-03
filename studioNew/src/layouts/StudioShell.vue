@@ -2,6 +2,7 @@
 import { RouterLink, useRoute } from 'vue-router'
 import { visibleNavigation } from '@/app/registry'
 import { usePreferencesStore } from '@/features/preferences'
+import { StudioIcon } from '@/shared/icons'
 
 /** 通用外壳：导航由注册表元数据生成，绝不从当前路由推导。 */
 const navigation = visibleNavigation()
@@ -15,7 +16,7 @@ const route = useRoute()
       <RouterLink class="shell__brand" to="/">Meowv Studio</RouterLink>
       <nav class="shell__nav" :aria-label="t('nav.main')">
         <RouterLink v-for="feature in navigation" :key="feature.id" class="shell__link" :to="feature.path ?? '/'">
-          <span class="shell__icon" aria-hidden="true">{{ feature.nav.icon }}</span>
+          <span class="shell__icon" aria-hidden="true"><StudioIcon :name="feature.nav.icon" :size="20" /></span>
           <span>{{ t(feature.nav.labelKey) }}</span>
         </RouterLink>
       </nav>

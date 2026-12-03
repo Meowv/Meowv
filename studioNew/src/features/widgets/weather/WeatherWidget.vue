@@ -8,6 +8,7 @@ import { loadWeather } from './loadWeather'
 import { useRemoteData } from '@/shared/composables/useRemoteData'
 import type { WeatherPayload } from '@/core/api/types'
 import { isRecentWeather, readWeatherCache, saveWeatherCache } from './weatherCache'
+import { StudioIcon, weatherIcon } from '@/shared/icons'
 
 /**
  * 天气组件。
@@ -101,7 +102,7 @@ const range = computed(() => {
     <!-- small（1×2）：图标 + 温度，下一行为城市 / 天气 / 温度范围 -->
     <div v-if="size === 'small'" class="flex h-full w-full items-center justify-center gap-3 px-4">
       <div class="flex shrink-0 items-center gap-1">
-        <span aria-hidden="true" class="text-[26px] leading-none">{{ data.icon }}</span>
+        <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="26" />
         <span class="text-[26px] font-[200] leading-none text-white">{{ degrees }}</span>
       </div>
       <div class="flex min-w-0 flex-col justify-center gap-[1px]">
@@ -115,7 +116,7 @@ const range = computed(() => {
       <div class="min-w-0">
         <p class="truncate text-[12px] font-semibold text-white/90" :title="data.city">{{ data.city }}</p>
         <div class="my-1 flex items-center gap-2">
-          <span aria-hidden="true" class="text-[26px] leading-none sm:text-[34px]">{{ data.icon }}</span>
+          <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="34" />
           <span class="whitespace-nowrap text-[32px] leading-none font-light tabular-nums sm:text-[42px]">{{ degrees }}</span>
         </div>
         <p class="truncate text-[12px] text-white/85" :title="data.condition">{{ data.condition }}</p>
@@ -144,7 +145,7 @@ const range = computed(() => {
           <span class="mt-1 text-xs text-white/60">{{ data.condition }}</span>
           <span class="mt-0.5 truncate text-[11px] text-white/40">{{ data.city }}</span>
         </div>
-        <span aria-hidden="true" class="mt-[-2px] text-[40px] leading-none">{{ data.icon }}</span>
+        <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="40" />
       </div>
 
       <!-- 底部：三项目关键数据排成一行（参考 WeatherWidget.tsx） -->
@@ -172,7 +173,7 @@ const range = computed(() => {
   </div>
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
-    <span aria-hidden="true" class="text-2xl">🌐</span>
+    <StudioIcon name="cloud-off" variant="line" :size="24" class="text-white/40" />
     <span class="line-clamp-2 px-2 text-[11px] text-white/80">{{ state.message }}</span>
     <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="retry">{{ t('common.retry') }}</button>
   </div>

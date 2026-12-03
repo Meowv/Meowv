@@ -8,7 +8,7 @@ export function previewWeather(t: (key: string) => string): WeatherPayload {
     temperature: 24,
     low: 20,
     high: 27,
-    icon: '☀️',
+    icon: 'clear-day',
     unit: 'C',
     humidity: 54,
     windSpeed: 12,

@@ -8,6 +8,7 @@ import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
 import DesktopFolderPreviewIcon from './DesktopFolderPreviewIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
+import { StudioIcon } from '@/shared/icons'
 
 /**
  * 单个桌面图标：磁贴、可选文件夹缩略图和标题。
@@ -151,6 +152,12 @@ function onContextMenu(event: MouseEvent): void {
           decoding="async"
           draggable="false"
           @error="onImageError"
+        />
+
+        <StudioIcon
+          v-else-if="icon.kind === 'icon'"
+          :name="icon.icon ?? 'app-default'"
+          size="100%"
         />
 
         <span

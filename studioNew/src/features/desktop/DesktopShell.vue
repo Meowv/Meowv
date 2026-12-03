@@ -13,7 +13,9 @@ import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
+import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
+import type { IconName } from '@/shared/icons/types'
+import { StudioIcon } from '@/shared/icons'
 import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize } from './engine/gridMetrics'
 import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
 import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
@@ -198,12 +200,21 @@ function showPreview(next: DesktopLayout | null): void {
   })
 }
 
+/** Dock 项图标：Widget 用定义里的图标，文件夹与应用用内置图标名。 */
+function dockIconOf(item: DesktopItem): IconName {
+  const widget = getWidgetDefinition(item.widgetType)?.meta.icon
+  if (widget) return widget
+  if (item.type === 'folder') return 'folder'
+  if (item.type === 'app') return resolveIcon(item).icon ?? 'app-default'
+  return 'app-default'
+}
+
 const dockPins = computed<DockPin[]>(() => store.dockPins.flatMap((id) => {
   const item = itemsById.value.get(id)
   if (!item) return []
   return [{
     key: id, title: desktopItemTitle(item, t),
-    icon: getWidgetDefinition(item.widgetType)?.meta.icon ?? (item.type === 'folder' ? '📁' : item.icon || '◈'),
+    icon: dockIconOf(item),
     site: item.type === 'link' ? item : undefined,
   }]
 }))
@@ -753,7 +764,7 @@ onBeforeUnmount(() => {
             preview
           />
           <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
-            <span v-if="widgetDragIcon" class="text-xl">{{ widgetDragIcon }}</span>
+            <StudioIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />
             <span class="w-full truncate text-xs font-medium text-white">
               {{ desktopItemTitle(drag.draggingItem.value, t) }}
             </span>

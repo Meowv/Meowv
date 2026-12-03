@@ -1,4 +1,5 @@
 import type { IconSource } from '@/shared/site-icons/icons';
+import type { IconName } from '@/shared/icons/types';
 import type { Component, CSSProperties } from 'vue';
 import type { WindowPlacement } from '@/shared/windows/geometry';
 
@@ -32,7 +33,7 @@ export interface WindowGateway {
 export interface DockPin {
   key: string;
   title: string;
-  icon: string;
+  icon: IconName;
   site?: IconSource;
 }
 
@@ -44,7 +45,7 @@ export interface DockEntry extends DockPin {
 
 export interface WindowView {
   title: string;
-  dock?: { key: string; icon: string; title: string };
+  dock?: { key: string; icon: IconName; title: string };
   component: Component;
   key?: string;
   props?: Record<string, unknown>;

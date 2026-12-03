@@ -17,7 +17,7 @@ const routes: RouteRecordRaw[] = [
 export const desktopFeature: FeatureApp = {
   id: 'desktop',
   path: '/',
-  nav: { labelKey: 'nav.desktop', icon: '🏠', order: 0 },
+  nav: { labelKey: 'nav.desktop', icon: 'house', order: 0 },
   routes,
 }
 

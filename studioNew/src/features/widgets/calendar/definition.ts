@@ -4,7 +4,7 @@ import { centredRect } from '@/shared/windows/geometry';
 export const calendarDefinition: WidgetDefinition<'calendar'> = {
   type: 'calendar',
   meta: {
-    icon: '📅',
+    icon: 'calendar',
     order: 20,
     keywords: ['calendar', '日期', '月历'],
     labelKey: 'widget.calendar',

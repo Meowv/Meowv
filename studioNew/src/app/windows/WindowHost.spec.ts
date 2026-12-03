@@ -51,7 +51,7 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
       resolveWindow: () => ({
         title: 'Widget',
         component: content,
-        dock: { key: 'widget-item', icon: '📝', title: 'Widget' },
+        dock: { key: 'widget-item', icon: 'notebook', title: 'Widget' },
       }),
     },
   });
