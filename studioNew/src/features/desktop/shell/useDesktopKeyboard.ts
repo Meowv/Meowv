@@ -115,6 +115,27 @@ export function useDesktopKeyboard({
       return;
     }
 
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const root = rootRef.value;
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (!root || event.shiftKey || drag.isDragging.value || openedFolderId.value) return;
+      if (target && target !== document.body && target !== document.documentElement) {
+        if (
+          !root.contains(target) ||
+          target.closest('input, textarea, select, [role="menu"], [data-window-host], [data-window-id]') ||
+          (target instanceof HTMLElement && target.isContentEditable)
+        )
+          return;
+      }
+
+      const page = store.currentPage + (event.key === 'ArrowLeft' ? -1 : 1);
+      if (page < 0 || page >= store.totalPages) return;
+      event.preventDefault();
+      if (target?.closest('[data-page-drop]')) root.focus({ preventScroll: true });
+      goToPage(page);
+      return;
+    }
+
     if (
       (event.key !== ' ' && event.key !== 'F2') ||
       event.repeat ||

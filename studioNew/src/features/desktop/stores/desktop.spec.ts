@@ -49,6 +49,38 @@ it('rolls back a layout change and notifies listeners when persistence fails', a
   }
 })
 
+it('tidies the current page and can roll it back', () => {
+  const desktop = useDesktopStore()
+  const big: DesktopItem = {
+    ...link('big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
+  }
+  desktop.restoreStorage(null, {
+    layout: { pages: [[link('a'), big, link('b')]] },
+    pendingSync: false,
+  })
+  const ids = () => desktop.layout.pages[0]?.map(({ id }) => id).filter((id) => id !== SETTINGS_APP.id)
+
+  desktop.tidyIcons(0)
+  expect(ids()).toEqual(['big', 'a', 'b'])
+  expect(desktop.canRollback).toBe(true)
+
+  desktop.rollback()
+  expect(ids()).toEqual(['a', 'big', 'b'])
+})
+
+it('does not record a no-op tidy', () => {
+  const desktop = useDesktopStore()
+  const big: DesktopItem = {
+    ...link('big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
+  }
+  desktop.restoreStorage(null, {
+    layout: { pages: [[big, link('a')]] },
+    pendingSync: false,
+  })
+  desktop.tidyIcons(0)
+  expect(desktop.canRollback).toBe(false)
+})
+
 it('merges links on the last page with an empty page before it', () => {
   const desktop = useDesktopStore()
   const source = { ...link('source'), icon: '🗂️' }
@@ -161,6 +193,34 @@ it('rejects invalid page targets and clamps the current page when the layout shr
   desktop.removeItem('last')
   expect(desktop.currentPage).toBe(1)
   expect(desktop.visiblePages).toHaveLength(2)
+})
+
+it('restores the last page per account and clamps it when a remote layout has fewer pages', async () => {
+  const adapter = new MemoryStorageAdapter()
+  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
+  const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
+  const layout = { pages: [[link('first')], [link('second')], [link('third')]] }
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(storage, { layout, pendingSync: false })
+  await desktop.flush()
+  const onMutation = vi.fn()
+  desktop.onMutation(onMutation)
+  desktop.setCurrentPage(2)
+  expect(onMutation).not.toHaveBeenCalled()
+  expect(desktop.pendingSync).toBe(false)
+
+  const reloaded = useDesktopStore(createPinia())
+  reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
+  expect(reloaded.currentPage).toBe(2)
+  reloaded.replaceLayout({ pages: [[link('updated')], ...layout.pages.slice(1)] }, 'sync')
+  expect(reloaded.currentPage).toBe(2)
+  reloaded.replaceLayout({ pages: [layout.pages[0]!] }, 'sync')
+  expect(reloaded.currentPage).toBe(1)
+  expect(await storage.getJson('current-page')).toBe(1)
+  await reloaded.flush()
+
+  reloaded.restoreStorage(other, await reloaded.readStorage(other))
+  expect(reloaded.currentPage).toBe(0)
 })
 
 it('inserts a new widget at its drop target and publishes one layout change', () => {

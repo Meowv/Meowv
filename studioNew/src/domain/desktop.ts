@@ -3,7 +3,7 @@ import type { WidgetConfig, WidgetType } from './widget';
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget';
 
 /** 组件尺寸预设。网格跨度定义在 `WIDGET_SIZE_MAP` 中。 */
-export type WidgetSize = 'small' | 'medium' | 'large' | 'tall' | 'xlarge';
+export type WidgetSize = 'small' | 'medium' | 'large' | 'tall' | 'xlarge' | 'slim' | 'portrait';
 
 /** 各尺寸预设的网格跨度。 */
 export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }> = {
@@ -12,10 +12,45 @@ export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }>
   large: { cols: 4, rows: 2 },
   tall: { cols: 2, rows: 4 },
   xlarge: { cols: 4, rows: 4 },
+  slim: { cols: 1, rows: 2 },
+  portrait: { cols: 2, rows: 3 },
 };
 
 /** 所有组件尺寸，按选择器展示顺序排列。 */
-export const WIDGET_SIZES: readonly WidgetSize[] = ['small', 'medium', 'large', 'tall', 'xlarge'];
+export const WIDGET_SIZES: readonly WidgetSize[] = [
+  'small', 'medium', 'large', 'tall', 'xlarge', 'slim', 'portrait',
+];
+
+/**
+ * 跨列/跨行类名必须是字面量，Tailwind 扫描器看不到模板拼出的类名。
+ * widget 外框与自定义尺寸的文件夹共用这份映射。
+ */
+export const WIDGET_SPAN_CLASS: Record<WidgetSize, string> = {
+  small: 'col-span-2 row-span-1',
+  medium: 'col-span-2 row-span-2',
+  large: 'col-span-4 row-span-2',
+  tall: 'col-span-2 row-span-4',
+  xlarge: 'col-span-4 row-span-4',
+  slim: 'col-span-1 row-span-2',
+  portrait: 'col-span-2 row-span-3',
+};
+
+/** 文件夹可用的尺寸；1×1 用「未设置 widgetSize」表示。 */
+export const FOLDER_SIZES: readonly WidgetSize[] = ['small', 'slim', 'medium', 'portrait', 'tall'];
+
+/**
+ * 文件夹内部预览网格。按 macOS 文件夹图标行为：图标越大，显示的子项越少、单个越大。
+ * 1×1 是普通桌面图标，仍展示 3×3 小格预览。
+ */
+export const FOLDER_PREVIEW_GRID: Record<WidgetSize, { cols: number; rows: number }> = {
+  small: { cols: 3, rows: 1 },
+  slim: { cols: 1, rows: 3 },
+  medium: { cols: 2, rows: 2 },
+  portrait: { cols: 2, rows: 3 },
+  tall: { cols: 4, rows: 2 },
+  large: { cols: 4, rows: 2 },
+  xlarge: { cols: 4, rows: 4 },
+};
 
 export interface DesktopItem {
   id: string;

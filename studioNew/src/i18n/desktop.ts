@@ -20,6 +20,7 @@ export const desktop = {
   'desktop.settings': '设置',
   'desktop.wallpaperSettings': '壁纸与设置',
   'desktop.lock': '锁定',
+  'desktop.tidyIcons': '整理图标',
   'desktop.signIn': '登录',
   'desktop.itemTitle': '名称',
   'desktop.itemUrl': '网址',
@@ -36,7 +37,7 @@ export const desktop = {
   'desktop.urlInvalid': '请输入有效的 http/https 网址',
   'desktop.duplicate': '该网址已在桌面上：{title}',
   'desktop.keyboardDragHint':
-    '空格拾取 · 方向键移动/跨页 · 回车放置（文件夹内放入，Shift+回车排序）· Esc 取消',
+    '空格拾取 · 方向键移动 · 回车放置（文件夹内放入，Shift+回车排序）· Esc 取消',
   'desktop.keyboardDragTarget': '目标：{title}',
   'desktop.keyboardDragOutsideFolder': '移出文件夹',
   'desktop.saveFailed': '布局保存失败，已撤销本次改动，请重试',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
-import { WIDGET_SIZE_MAP } from '@/domain/desktop'
+import { WIDGET_SIZE_MAP, WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { desktopItemTitle } from './itemTitle'
 import { getWidgetDefinition } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
@@ -34,18 +34,10 @@ const emit = defineEmits<{
  * 跨列/跨行类名必须是字面量：Tailwind 扫描器看不到模板拼出的类名，
  * 计算得到的 `col-span-${n}` 会静默失去对应 CSS。
  */
-const SPAN_CLASS: Record<string, string> = {
-  small: 'col-span-2 row-span-1',
-  medium: 'col-span-2 row-span-2',
-  large: 'col-span-4 row-span-2',
-  tall: 'col-span-2 row-span-4',
-  xlarge: 'col-span-4 row-span-4',
-}
-
 const settings = usePreferencesStore()
 const label = computed(() => desktopItemTitle(props.item, settings.t))
 const size = computed(() => props.item.widgetSize ?? 'medium')
-const span = computed(() => SPAN_CLASS[size.value] ?? SPAN_CLASS.medium)
+const span = computed(() => WIDGET_SPAN_CLASS[size.value] ?? WIDGET_SPAN_CLASS.medium)
 const material = computed(() => getWidgetDefinition(props.item.widgetType)?.layout.material ?? 'neutral')
 const dimensions = computed(() => WIDGET_SIZE_MAP[size.value])
 

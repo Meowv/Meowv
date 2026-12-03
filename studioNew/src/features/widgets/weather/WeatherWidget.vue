@@ -4,6 +4,7 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { ApiError } from '@/core/api'
 import { useWidgetRefreshToast } from '../runtime/useWidgetRefreshToast'
 import type { WidgetConfig } from '@/domain/widget'
+import type { WidgetSize } from '@/domain/desktop'
 import { loadWeather } from './loadWeather'
 import { useRemoteData } from '@/shared/composables/useRemoteData'
 import type { WeatherPayload } from '@/core/api/types'
@@ -20,7 +21,7 @@ import { StudioIcon, weatherIcon } from '@/shared/icons'
 const REFRESH_MS = 30 * 60 * 1000
 
 const props = defineProps<{
-  size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
+  size: WidgetSize
   config?: WidgetConfig<'weather'>
   language: string
   previewData?: WeatherPayload

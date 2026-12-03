@@ -21,6 +21,7 @@ import {
   updateItemInList,
 } from '../engine/layoutEngine'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
+import { sameOrder, tidyPage } from '../engine/tidyEngine'
 import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
@@ -38,6 +39,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
 const LOGICAL_KEY = 'layout'
 const DOCK_KEY = 'dock-pins'
+const CURRENT_PAGE_KEY = 'current-page'
 const DEFAULT_DOCK_IDS = ['app-explore', 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
 const PERSIST_DEBOUNCE_MS = 250
 
@@ -46,6 +48,7 @@ interface PersistedLayout {
   syncedRevision?: number | null
   pendingSync?: boolean
   dockPins?: unknown
+  currentPage?: number
 }
 
 type MutationReason =
@@ -58,6 +61,7 @@ type MutationReason =
   | 'from-folder'
   | 'to-page'
   | 'merge'
+  | 'tidy'
   | 'rollback'
   | 'reset'
 
@@ -128,13 +132,14 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
     if (!target) return null
-    const [persisted, pins] = await Promise.all([
+    const [persisted, pins, page] = await Promise.all([
       target.getJson<PersistedLayout>(LOGICAL_KEY),
       target.getJson<unknown>(DOCK_KEY).catch(() => null),
+      target.getJson<number>(CURRENT_PAGE_KEY).catch(() => null),
     ])
-    return pins === null
+    return pins === null && page === null
       ? persisted
-      : { ...(persisted ?? { layout: createDefaultLayout() }), dockPins: pins }
+      : { ...(persisted ?? { layout: createDefaultLayout() }), dockPins: pins, currentPage: page ?? undefined }
   }
 
   function updateDockPins(next: string[]): void {
@@ -190,7 +195,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     }
     commitVersion++
     snapshots.value = []
-    currentPage.value = 0
+    currentPage.value = clampPage(persisted?.currentPage ?? 0)
     previousLayout = null
     persistError.value = null
     hydrated.value = true
@@ -212,7 +217,10 @@ export const useDesktopStore = defineStore('desktop', () => {
         if (version !== commitVersion) return
         const rollback = previousLayout
         previousLayout = null
-        if (rollback) layout.value = rollback
+        if (rollback) {
+          layout.value = rollback
+          setCurrentPage(currentPage.value)
+        }
         persistError.value = error instanceof Error ? error.message : String(error)
         for (const listener of persistFailureListeners) listener()
       })
@@ -252,7 +260,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (previousLayout === null) previousLayout = layout.value
     commitVersion += 1
     layout.value = withSettingsApp(next)
-    currentPage.value = Math.min(currentPage.value, Math.max(0, visiblePages.value.length - 1))
+    setCurrentPage(currentPage.value)
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
     emit(reason, itemIds)
@@ -290,7 +298,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   function resetToDefault(): void {
     saveSnapshot()
     const fresh = createDefaultLayout()
-    currentPage.value = 0
+    setCurrentPage(0)
     commit(fresh, 'reset')
   }
 
@@ -408,6 +416,17 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (next !== layout.value) commit(next, 'reorder', [sourceId, targetId])
   }
 
+  /** 整理当前页：紧凑重排，支持撤销；已经整齐时不写入历史。 */
+  function tidyIcons(pageIndex: number): void {
+    const page = layout.value.pages[pageIndex]
+    if (!page) return
+    const tidied = tidyPage(page)
+    if (sameOrder(page, tidied)) return
+    const pages = layout.value.pages.map((entry, index) => index === pageIndex ? tidied : entry)
+    saveSnapshot()
+    commit({ pages }, 'tidy', tidied.map((item) => item.id))
+  }
+
   /** 把项移入已有文件夹。与原实现一致，拒绝组件和文件夹。 */
   function moveToFolder(sourceId: string, folderId: string): boolean {
     if (sourceId === folderId) return false
@@ -520,15 +539,22 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 导航
   // -------------------------------------------------------------------------
 
+  function clampPage(page: number): number {
+    return Number.isSafeInteger(page) ? Math.max(0, Math.min(page, totalPages.value - 1)) : 0
+  }
+
   function setCurrentPage(page: number): void {
-    const clamped = Math.max(0, Math.min(page, totalPages.value - 1))
+    const clamped = clampPage(page)
+    if (clamped === currentPage.value) return
     currentPage.value = clamped
+    // 页码是本机界面状态，立即保存，避免刷新或同步布局时丢失。
+    void storage?.setJson(CURRENT_PAGE_KEY, clamped).catch(() => {})
   }
 
   /** 整体替换布局，如导入备份或拉取云端副本后。 */
   function replaceLayout(next: DesktopLayout, reason: MutationReason = 'reset'): void {
     saveSnapshot()
-    currentPage.value = 0
+    if (reason !== 'sync') setCurrentPage(0)
     commit(
       { pages: next.pages.length > 0 ? next.pages : [[]] },
       reason,
@@ -575,6 +601,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateItem,
     updateWidgetConfig,
     reorder,
+    tidyIcons,
     moveToFolder,
     canMoveToPage,
     moveToPage,

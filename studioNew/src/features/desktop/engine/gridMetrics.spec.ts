@@ -94,4 +94,10 @@ describe('nearestFolderInsertion', () => {
     expect(nearestFolderInsertion([...links, widget], 8, { col: 4, row: 1 })).toBe(7)
     expect(nearestFolderInsertion([], 8, { col: 7, row: 4 })).toBe(0)
   })
+
+  it('inserts after a sized folder instead of onto its reserved cells', () => {
+    const tall: DesktopItem = { id: 'folder-tall', type: 'folder', title: 'Games', widgetSize: 'tall' }
+    // 2×4 文件夹占据行首，新项只能插到它之后。
+    expect(nearestFolderInsertion([tall], 8, { col: 0, row: 0 })).toBe(1)
+  })
 })

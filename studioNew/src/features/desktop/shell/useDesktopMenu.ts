@@ -35,6 +35,7 @@ interface DesktopMenuOptions {
   openFolderLinkDialog: () => void;
   openFeatureWindow: (id: string) => void;
   createDesktopFolder: (state: { x: number; y: number; pageIndex: number }) => void;
+  tidyIcons: (pageIndex: number) => void;
 }
 
 export function useDesktopMenu({
@@ -54,6 +55,7 @@ export function useDesktopMenu({
   openFolderLinkDialog,
   openFeatureWindow,
   createDesktopFolder,
+  tidyIcons,
 }: DesktopMenuOptions) {
   const context = ref<ContextState | null>(null);
 
@@ -150,6 +152,11 @@ export function useDesktopMenu({
         id: 'settings',
         label: t('desktop.wallpaperSettings'),
         icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
+      },
+      {
+        id: 'tidy',
+        label: t('desktop.tidyIcons'),
+        icon: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
       },
       {
         id: 'lock',
@@ -281,6 +288,11 @@ export function useDesktopMenu({
     }
     // 尺寸切换即时生效：先存快照以支持撤销，再用 updateItem 走统一清洗与持久化。
     if (id.startsWith('size:')) {
+      if (id === 'size:reset' && item.type === 'folder') {
+        store.saveSnapshot();
+        store.updateItem(item.id, { widgetSize: undefined });
+        return;
+      }
       const size = widgetSizeFromMenuId(id, item);
       if (size) {
         store.saveSnapshot();
@@ -350,6 +362,10 @@ export function useDesktopMenu({
     }
     if (id === 'add-link' || id === 'add-widget') {
       openCreationDialog(id, state.pageIndex);
+      return;
+    }
+    if (id === 'tidy') {
+      tidyIcons(state.pageIndex);
       return;
     }
     if (id === 'undo') {

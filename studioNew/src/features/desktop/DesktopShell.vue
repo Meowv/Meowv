@@ -43,9 +43,6 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
  *
  * 只负责组合：本组件管理可见区域的布局，并把 store 变更转换为所需的引擎调用。
  * 布局计算、碰撞、拖拽事务与 FLIP 位于 `engine/`，持久化位于 `stores/desktop`。
- * 交互阈值沿用原实现（见 `docs/baseline/behavior.md` §3）：鼠标 8px 激活、
- * 触摸 500ms/10px、碰撞防抖 60/300ms、文件夹合并 500ms、
- * 翻页 10px 方向锁定，距离阈值 20%、速度阈值 0.3px·ms⁻¹。
  */
 
 const store = useDesktopStore()
@@ -136,7 +133,10 @@ const {
 })
 const { renamingId, canRename, startRename, saveItemName, finishRename } =
   useDesktopRename(store, openedFolderId, itemsById, focusDesktopItem)
-const { trackStyle, pageStyle, goToPage, onPagesPointerDown, onPagesPointerMove, onPagesPointerCancel, onPagesPointerUp } =
+const {
+  trackStyle, pageStyle, goToPage, onPagesPointerDown, onPagesPointerMove,
+  onPagesPointerCancel, onPagesPointerUp, onPagesClickCapture,
+} =
   usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
 const {
   galleryWidget, galleryFeedback, onWidgetAdded, onWidgetGrab, previewGalleryDrop,
@@ -311,7 +311,8 @@ const widgetDragIcon = computed(() => {
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
-    blocked: () => locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal,
+    blocked: () => locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
+      !!confirmRequest.value || !!context.value || !!blankMenu.value,
   })
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
@@ -391,6 +392,7 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
     blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
+    tidyIcons: (pageIndex) => store.tidyIcons(pageIndex),
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
     openLinkEdit: (item) => {
@@ -453,8 +455,10 @@ onBeforeUnmount(() => {
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
+      @pointerleave="onPagesPointerCancel"
       @pointercancel="onPagesPointerCancel"
       @lostpointercapture.self="onPagesPointerCancel"
+      @click.capture="onPagesClickCapture"
     >
       <div class="desktop-pages-track flex h-full" :style="trackStyle">
         <section
@@ -556,7 +560,7 @@ onBeforeUnmount(() => {
           :data-page-target="index"
           @click="!drag.consumeClickSuppression() && goToPage(index)"
         >
-          <span class="pointer-events-none size-2 rounded-full bg-white/35" />
+          <span class="pointer-events-none size-1.5 rounded-full bg-white/35" />
         </button>
         <span class="desktop-page-dot-current absolute rounded-full bg-white" aria-hidden="true" />
       </div>

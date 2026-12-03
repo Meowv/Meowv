@@ -1,4 +1,4 @@
-import { computed, onMounted, ref, watch, type Ref } from 'vue';
+import { computed, ref, watch, type Ref } from 'vue';
 import type { useDesktopStore } from '../stores/desktop';
 
 export function usePageSwipe(
@@ -6,57 +6,57 @@ export function usePageSwipe(
   viewport: Readonly<Ref<{ width: number; height: number }>>,
   blocked: () => boolean,
 ) {
-  const trackOffset = ref(0);
-  const trackAnimated = ref(true);
+  const dragOffset = ref(0);
+  const trackAnimated = ref(false);
 
   const pageWidth = computed(() => viewport.value.width);
 
   const trackStyle = computed(() => ({
     width: `${pageWidth.value * store.visiblePages.length}px`,
-    transform: `translate3d(${trackOffset.value}px, 0, 0)`,
+    transform: `translate3d(${dragOffset.value - store.currentPage * pageWidth.value}px, 0, 0)`,
     transition: trackAnimated.value ? 'transform 0.4s cubic-bezier(0.25, 1, 0.5, 1)' : 'none',
   }));
 
   const pageStyle = computed(() => ({ width: `${pageWidth.value}px` }));
 
-  function applyPageOffset(animated = true): void {
-    trackAnimated.value = animated;
-    trackOffset.value = -store.currentPage * pageWidth.value;
+  function settlePage(): void {
+    trackAnimated.value = true;
+    dragOffset.value = 0;
   }
 
   function goToPage(index: number): void {
+    swipe = null;
     store.setCurrentPage(index);
-    applyPageOffset(true);
+    settlePage();
   }
 
-  // 滑动状态
-  const SWIPE_DIRECTION_LOCK_PX = 10;
-  const SWIPE_DISTANCE_RATIO = 0.2;
-  const SWIPE_VELOCITY = 0.3;
+  const SWIPE_DIRECTION_LOCK_PX = 8;
+  const MOUSE_SWIPE_DISTANCE_PX = 24;
+  const SWIPE_FLICK_MIN_PX = 16;
+  const SWIPE_FLICK_SPEED = 0.18;
   const EDGE_DAMPING = 0.3;
 
+  let suppressClick = false;
   let swipe: {
     pointerId: number;
     startX: number;
     startY: number;
     startTime: number;
-    currentX: number;
     horizontal: boolean | null;
   } | null = null;
 
   function onPagesPointerDown(event: PointerEvent): void {
     if (blocked() || swipe || !event.isPrimary || event.button !== 0) return;
-    if ((event.target as HTMLElement).closest('[data-item-id], button, input')) return;
+    suppressClick = false;
+    if ((event.target as Element).closest('[data-item-id], button, input')) return;
 
     swipe = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      startTime: performance.now(),
-      currentX: event.clientX,
+      startTime: event.timeStamp,
       horizontal: null,
     };
-    trackAnimated.value = false;
   }
 
   function onPagesPointerMove(event: PointerEvent): void {
@@ -65,30 +65,27 @@ export function usePageSwipe(
     const dx = event.clientX - swipe.startX;
     const dy = event.clientY - swipe.startY;
 
-    if (swipe.horizontal === null) {
-      if (Math.abs(dx) > SWIPE_DIRECTION_LOCK_PX || Math.abs(dy) > SWIPE_DIRECTION_LOCK_PX) {
-        swipe.horizontal = Math.abs(dx) > Math.abs(dy);
-        if (swipe.horizontal)
-          (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    if (swipe.horizontal === null && Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_DIRECTION_LOCK_PX) {
+      swipe.horizontal = Math.abs(dx) > Math.abs(dy);
+      if (swipe.horizontal) {
+        (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+        trackAnimated.value = false;
+        suppressClick = true;
       }
-      if (swipe.horizontal !== true) return;
     }
     if (swipe.horizontal !== true) return;
-
-    swipe.currentX = event.clientX;
 
     // 首页和末页做橡皮筋回弹，与原实现一致（阻尼 0.3）。
     const atStart = store.currentPage === 0 && dx > 0;
     const atEnd = store.currentPage === store.totalPages - 1 && dx < 0;
-    const delta = atStart || atEnd ? dx * EDGE_DAMPING : dx;
-
-    trackOffset.value = -store.currentPage * pageWidth.value + delta;
+    dragOffset.value = atStart || atEnd ? dx * EDGE_DAMPING : dx;
   }
 
   function onPagesPointerCancel(event: PointerEvent): void {
     if (swipe?.pointerId !== event.pointerId) return;
+    const wasHorizontal = swipe.horizontal === true;
     swipe = null;
-    applyPageOffset(true);
+    if (wasHorizontal) settlePage();
   }
 
   function onPagesPointerUp(event: PointerEvent): void {
@@ -96,31 +93,39 @@ export function usePageSwipe(
     const state = swipe;
     swipe = null;
 
-    if (state.horizontal !== true) {
-      applyPageOffset(true);
-      return;
-    }
+    const dx = event.clientX - state.startX;
+    const dy = event.clientY - state.startY;
+    const distance = Math.abs(dx);
+    const horizontal = state.horizontal ?? distance > Math.abs(dy);
+    const elapsed = Math.max(1, event.timeStamp - state.startTime);
+    const threshold = event.pointerType === 'mouse'
+      ? MOUSE_SWIPE_DISTANCE_PX
+      : Math.min(56, Math.max(32, pageWidth.value * 0.05));
+    const passedDistance = distance >= threshold;
+    const passedVelocity = distance >= SWIPE_FLICK_MIN_PX && distance / elapsed >= SWIPE_FLICK_SPEED;
 
-    const dx = state.currentX - state.startX;
-    const elapsed = Math.max(1, performance.now() - state.startTime);
-    const velocity = Math.abs(dx) / elapsed;
-
-    const passedDistance = Math.abs(dx) > pageWidth.value * SWIPE_DISTANCE_RATIO;
-    const passedVelocity = velocity > SWIPE_VELOCITY;
-
-    if (passedDistance || passedVelocity) {
+    if (!blocked() && horizontal && (passedDistance || passedVelocity)) {
+      suppressClick = true;
       goToPage(dx < 0 ? store.currentPage + 1 : store.currentPage - 1);
-    } else {
-      applyPageOffset(true);
+    } else if (state.horizontal) {
+      settlePage();
     }
   }
 
-  onMounted(() => applyPageOffset(false));
+  function onPagesClickCapture(event: MouseEvent): void {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   // 页数在用户操作中变化时（增删引起级联），保持轨道对齐。
   watch(
     () => [store.currentPage, store.totalPages, pageWidth.value],
-    () => applyPageOffset(true),
+    () => {
+      swipe = null;
+      dragOffset.value = 0;
+    },
   );
 
   return {
@@ -131,5 +136,6 @@ export function usePageSwipe(
     onPagesPointerMove,
     onPagesPointerCancel,
     onPagesPointerUp,
+    onPagesClickCapture,
   };
 }
