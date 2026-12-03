@@ -52,6 +52,12 @@ export const FOLDER_PREVIEW_GRID: Record<WidgetSize, { cols: number; rows: numbe
   xlarge: { cols: 4, rows: 4 },
 };
 
+/** 以桌面网格左上角为原点，行列均从零开始。 */
+export interface DesktopPosition {
+  col: number;
+  row: number;
+}
+
 export interface DesktopItem {
   id: string;
   type: DesktopItemType;
@@ -63,12 +69,13 @@ export interface DesktopItem {
   widgetType?: WidgetType;
   widgetSize?: WidgetSize;
   widgetConfig?: WidgetConfig;
+  position?: DesktopPosition;
   /** 0–100（含）；缺失或 100 表示完全不透明。 */
   widgetOpacity?: number;
 }
 
 export interface DesktopLayout {
-  /** 有序页面；每页是有序列表，位置由顺序与跨度决定。 */
+  /** 有序页面。无手动位置的项目按原顺序及跨度自动落位。 */
   pages: DesktopItem[][];
 }
 
@@ -82,6 +89,8 @@ export const DESKTOP_LIMITS = {
   maxSnapshots: 10,
   /** 服务端接受的最大页数。 */
   maxPages: 100,
+  maxGridColumn: 11,
+  maxGridRow: 999,
   /** 服务端接受的条目总数上限。 */
   maxItems: 5000,
   /** 最大文件夹嵌套深度；深度 1 表示桌面上的文件夹。 */
@@ -91,3 +100,11 @@ export const DESKTOP_LIMITS = {
   minWidgetOpacity: 0,
   maxWidgetOpacity: 100,
 } as const;
+
+export function isDesktopPosition(value: unknown): value is DesktopPosition {
+  if (value === null || typeof value !== 'object' || !('col' in value) || !('row' in value)) return false;
+  return typeof value.col === 'number' && Number.isInteger(value.col) &&
+    value.col >= 0 && value.col <= DESKTOP_LIMITS.maxGridColumn &&
+    typeof value.row === 'number' && Number.isInteger(value.row) &&
+    value.row >= 0 && value.row <= DESKTOP_LIMITS.maxGridRow;
+}

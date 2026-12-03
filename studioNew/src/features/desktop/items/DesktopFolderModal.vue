@@ -15,6 +15,7 @@ const props = defineProps<{
   keyboardDragging?: boolean
   renamingId?: string | null
   faviconBaseUrl?: string
+  suppressPreviewClick?: () => boolean
   origin?: DOMRect | null
   trigger?: HTMLElement | null
   pointerOpened?: boolean
@@ -332,6 +333,7 @@ function retainLeavingPosition(element: Element): void {
                 :is-dragging="draggingId === child.id"
                 :is-drop-target="targetId === child.id"
                 :favicon-base-url="faviconBaseUrl"
+                :suppress-preview-click="suppressPreviewClick"
                 @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
                 @activate="(item, trigger, pointer) => emit('activate', item, trigger, pointer)"
                 @rename="(title, restore) => emit('rename-child', child.id, title, restore)"

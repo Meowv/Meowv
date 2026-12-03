@@ -1,5 +1,5 @@
 import { computed, shallowRef, type Ref } from 'vue';
-import { WIDGET_SIZE_MAP, type DesktopItem, type DesktopLayout } from '@/domain/desktop';
+import type { DesktopItem, DesktopLayout } from '@/domain/desktop';
 import type { Translate } from '@/i18n';
 import { createDefaultConfig, supportsSize, type WidgetSelection } from '@/features/widgets';
 import { showToast } from '@/shared/composables/useToast';
@@ -134,11 +134,6 @@ export function useWidgetGallery({
   const galleryDragging = computed(
     () => getDrag().isDragging.value && getDrag().draggingId.value === GALLERY_WIDGET_ID,
   );
-  const galleryDropStyle = computed(() => {
-    const { cols, rows } = WIDGET_SIZE_MAP[galleryWidget.value?.widgetSize ?? 'medium'];
-    return { gridColumn: `span ${cols}`, gridRow: `span ${rows}` };
-  });
-
   return {
     galleryWidget,
     galleryFeedback,
@@ -147,6 +142,5 @@ export function useWidgetGallery({
     previewGalleryDrop,
     commit,
     galleryDragging,
-    galleryDropStyle,
   };
 }

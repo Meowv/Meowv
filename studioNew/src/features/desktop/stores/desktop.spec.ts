@@ -5,6 +5,7 @@ import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useDesktopStore } from './desktop'
+import { resolvePageSlots } from '../engine/gridMetrics'
 
 const link = (id: string): DesktopItem => ({
   id,
@@ -79,6 +80,32 @@ it('does not record a no-op tidy', () => {
   })
   desktop.tidyIcons(0, 4)
   expect(desktop.canRollback).toBe(false)
+})
+
+it('keeps an arbitrary empty slot through persistence and leaves the other items in place', async () => {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
+  const desktop = useDesktopStore()
+  const clock: DesktopItem = { id: 'clock', type: 'widget', title: 'Clock', widgetType: 'clock' }
+  desktop.restoreStorage(storage, { layout: { pages: [[link('a'), clock, link('b')], [link('later')]] } })
+  const original = desktop.layout
+  const originalSlots = resolvePageSlots(original.pages[0]!, 6)
+  desktop.placeOnPage('a', 0, { col: 5, row: 4 }, 6)
+  desktop.saveSnapshot(original)
+  expect(desktop.layout.pages[0]?.find(item => item.id === 'a')?.position).toEqual({ col: 5, row: 4 })
+  expect(resolvePageSlots(desktop.layout.pages[0]!, 6).get('clock')).toEqual(originalSlots.get('clock'))
+  expect(desktop.layout.pages[1]).toBe(original.pages[1])
+  const placed = desktop.layout
+  desktop.placeOnPage('clock', 0, { col: 4, row: 3 }, 6)
+  desktop.placeOnPage('clock', 0, { col: 5, row: 6 }, 6)
+  expect(desktop.layout).toBe(placed)
+
+  await desktop.flush()
+  const reloaded = useDesktopStore(createPinia())
+  reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
+  expect(resolvePageSlots(reloaded.layout.pages[0]!, 6).get('a')).toMatchObject({ col: 5, row: 4 })
+  expect(resolvePageSlots(reloaded.layout.pages[0]!, 4).get('a')?.col).toBeLessThan(4)
+  desktop.rollback()
+  expect(desktop.layout).toEqual(original)
 })
 
 it('merges links on the last page with an empty page before it', () => {

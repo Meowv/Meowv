@@ -19,3 +19,14 @@ it('rejects old containers, unsafe URLs and malformed widget configs before appl
     widgetConfig: { widgetType: 'stickyNote', content: { bad: true } } }
   expect(readLayoutBackup({ layout: { pages: [[widget]] } })).toHaveProperty('errorPath', 'layout.pages[0][0].widgetConfig')
 })
+
+it('preserves top-level grid positions and rejects invalid or nested positions', () => {
+  const icon = { id: 'a', type: 'link', title: 'A', url: 'https://example.test', position: { col: 4, row: 6 } }
+  const layout = { pages: [[icon]] }
+  expect(readLayoutBackup({ layout })).toMatchObject({ layout })
+  expect(readLayoutBackup({ layout: { pages: [[{ ...icon, position: { col: -1, row: 0 } }]] } }))
+    .toEqual({ errorPath: 'layout.pages[0][0].position' })
+  const folder = { id: 'folder', title: 'Folder', type: 'folder', children: [icon] }
+  expect(readLayoutBackup({ layout: { pages: [[folder]] } }))
+    .toEqual({ errorPath: 'layout.pages[0][0].children[0].position' })
+})

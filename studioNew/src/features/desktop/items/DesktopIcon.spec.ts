@@ -92,6 +92,30 @@ it.each([
   }
 })
 
+it('omits unused thumbnail slots in expanded folders and keeps the 1x1 preview grid', async () => {
+  const children = [link('a', '📺'), link('b', '🎵'), link('c', '🎨')]
+  const icon = open(children)
+  const original = { id: 'folder', type: 'folder' as const, title: '视频', children }
+  await flushPromises()
+  enterViewport()
+  await flushPromises()
+  expect(icon.get('.folder-icon-grid').element.children).toHaveLength(9)
+  expect(icon.findAll('.folder-preview-cell')).toHaveLength(3)
+  expect(icon.find('.folder-preview-cell--compact').exists()).toBe(false)
+
+  await icon.setProps({ item: { ...original, widgetSize: 'tall' } })
+  const preview = icon.get('.folder-icon-grid--compact')
+  expect(preview.attributes('style')).toContain('--folder-cols: 2')
+  expect(preview.attributes('style')).toContain('--folder-rows: 2')
+  expect(preview.element.children).toHaveLength(3)
+  expect(preview.findAll('.folder-preview-cell--compact')).toHaveLength(3)
+
+  await icon.setProps({ item: { ...original, widgetSize: 'tall', children: children.slice(0, 1) } })
+  expect(preview.attributes('style')).toContain('--folder-cols: 1')
+  expect(preview.attributes('style')).toContain('--folder-rows: 1')
+  expect(preview.element.children).toHaveLength(1)
+})
+
 it('clears the truncated label while renaming so only the input text is visible', async () => {
   const icon = open([])
   await icon.setProps({ item: { id: 'folder', type: 'folder', title: '未命名文件夹' } })
@@ -127,10 +151,27 @@ it('keeps explicit icons and uses a link symbol when an image does not load', as
   enterViewport()
   await flushPromises()
 
-  const grid = icon.get('[data-icon-tile] > [aria-hidden=true]')
+  const grid = icon.get('.folder-icon-grid')
   expect(grid.text()).toContain('📺')
   expect(grid.text()).not.toContain('M')
   expect(grid.findAll('svg')).toHaveLength(1)
   await grid.get('img').trigger('error')
   expect(grid.findAll('svg')).toHaveLength(2)
+})
+
+it('renders each visible preview as its own safe link outside the folder button', async () => {
+  const target = link('one', '📺')
+  const icon = open([target, { ...link('unsafe'), url: 'javascript:alert(1)' }])
+  await flushPromises()
+  enterViewport()
+  await flushPromises()
+
+  const preview = icon.get('a')
+  expect(preview.attributes('href')).toBe(target.url)
+  expect(preview.attributes('target')).toBe('_blank')
+  expect(preview.attributes('rel')).toBe('noopener noreferrer')
+  expect(icon.get('button').find('a').exists()).toBe(false)
+  expect(icon.findAll('a')).toHaveLength(1)
+  await preview.trigger('click')
+  expect(icon.emitted('activate')).toBeUndefined()
 })

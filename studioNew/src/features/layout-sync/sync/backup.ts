@@ -1,4 +1,4 @@
-import { DESKTOP_LIMITS, FOLDER_SIZES, type DesktopLayout } from '@/domain/desktop'
+import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopLayout } from '@/domain/desktop'
 import { isSettingsApp } from '@/domain/systemApps'
 import { getWidgetDefinition } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
@@ -22,7 +22,7 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     return { errorPath: 'layout' }
   const ids = new Set<string>()
   let count = 0
-  const keys = new Set(['id','type','title','url','icon','iconColor','children','widgetType','widgetSize','widgetConfig','widgetOpacity'])
+  const keys = new Set(['id','type','title','url','icon','iconColor','children','widgetType','widgetSize','widgetConfig','widgetOpacity','position'])
   function itemError(value: unknown, path: string, depth: number): string | null {
     if (!record(value) || depth > DESKTOP_LIMITS.maxFolderDepth) return path
     const extra = Object.keys(value).find(key => !keys.has(key))
@@ -36,6 +36,8 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (value.iconColor !== undefined && typeof value.iconColor !== 'string') return path + '.iconColor'
     if (value.widgetOpacity !== undefined && (!Number.isInteger(value.widgetOpacity) ||
       Number(value.widgetOpacity) < 0 || Number(value.widgetOpacity) > 100)) return path + '.widgetOpacity'
+    if (value.position !== undefined && (depth !== 1 || !isDesktopPosition(value.position) ||
+      Object.keys(value.position).length !== 2)) return path + '.position'
     if (value.type === 'folder' && value.widgetSize !== undefined &&
       !FOLDER_SIZES.includes(value.widgetSize as WidgetSize)) return path + '.widgetSize'
     if (value.type === 'widget') {

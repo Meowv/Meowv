@@ -1,7 +1,7 @@
 import { defaultT } from '@/i18n'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import type { DesktopItem, DesktopLayout, WidgetSize } from '@/domain/desktop'
+import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/domain/desktop'
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { normalizeWidgetConfig } from '@/features/widgets'
@@ -19,7 +19,9 @@ import {
   reorderInsideFolderList,
   reorderLayout,
   updateItemInList,
+  withoutPosition,
 } from '../engine/layoutEngine'
+import { movePageItemToSlot } from '../engine/freePlacement'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
 import { sameOrder, tidyPage } from '../engine/tidyEngine'
 import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
@@ -57,6 +59,7 @@ type MutationReason =
   | 'remove'
   | 'update'
   | 'reorder'
+  | 'place'
   | 'to-folder'
   | 'from-folder'
   | 'to-page'
@@ -411,9 +414,14 @@ export const useDesktopStore = defineStore('desktop', () => {
    *
    * 忠实移植原算法；`reorderLayout` 的 Dock 分支现在不可达，
    */
-  function reorder(sourceId: string, targetId: string): void {
-    const next = reorderLayout(layout.value, sourceId, targetId)
+  function reorder(sourceId: string, targetId: string, columns?: number): void {
+    const next = reorderLayout(layout.value, sourceId, targetId, columns)
     if (next !== layout.value) commit(next, 'reorder', [sourceId, targetId])
+  }
+
+  function placeOnPage(id: string, pageIndex: number, position: DesktopPosition, columns: number): void {
+    const next = movePageItemToSlot(layout.value, pageIndex, id, position, columns)
+    if (next !== layout.value) commit(next, 'place', [id])
   }
 
   /** 整理当前页：紧凑重排，支持撤销；已经整齐时不写入历史。 */
@@ -449,7 +457,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     // 尚未写入任何内容，直接中止。
     if (!findItem(extracted.layout, folderId)) return false
 
-    const withChild = addToFolder(extracted.layout, folderId, extracted.removed)
+    const withChild = addToFolder(extracted.layout, folderId, withoutPosition(extracted.removed))
     commit({ pages: cleanEmptyPages(withChild.pages) }, 'to-folder', [sourceId, folderId])
     return true
   }
@@ -466,7 +474,8 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const pages = ensurePageCount(extracted.layout.pages, pageIndex)
     const page = pages[pageIndex] ?? []
-    pages[pageIndex] = insertIndex === undefined ? [...page, extracted.removed] : insertAt(page, insertIndex, extracted.removed)
+    const item = withoutPosition(extracted.removed)
+    pages[pageIndex] = insertIndex === undefined ? [...page, item] : insertAt(page, insertIndex, item)
 
     commit({ pages: cleanEmptyPages(pages) }, 'to-page', [sourceId])
   }
@@ -487,7 +496,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const targetPage = Math.max(0, pageIndex ?? extracted.layout.pages.length - 1)
     const pages = ensurePageCount(extracted.layout.pages, targetPage)
-    pages[targetPage] = [...pages[targetPage]!, extracted.removed]
+    pages[targetPage] = [...pages[targetPage]!, withoutPosition(extracted.removed)]
 
     commit({ pages: cleanEmptyPages(pages) }, 'from-folder', [sourceId, folderId])
   }
@@ -519,7 +528,8 @@ export const useDesktopStore = defineStore('desktop', () => {
       id: nextId('folder'),
       type: 'folder',
       title: targetItem.title || source.title || defaultT('desktop.newFolder'),
-      children: [targetItem, source],
+      children: [withoutPosition(targetItem), withoutPosition(source)],
+      ...(targetItem.position ? { position: targetItem.position } : {}),
     }
 
     const pages = [...remaining.pages]
@@ -601,6 +611,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateItem,
     updateWidgetConfig,
     reorder,
+    placeOnPage,
     tidyIcons,
     moveToFolder,
     canMoveToPage,

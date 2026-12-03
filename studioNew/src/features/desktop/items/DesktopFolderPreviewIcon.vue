@@ -3,7 +3,7 @@ import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import type { DesktopItem } from '@/domain/desktop'
 import { StudioIcon } from '@/shared/icons'
 
-const props = defineProps<{ item: DesktopItem; faviconBaseUrl: string }>()
+const props = defineProps<{ item: DesktopItem; faviconBaseUrl: string; compact?: boolean }>()
 const { icon, imageSrc, onImageError } = useSiteIcon(
   () => props.item,
   () => props.faviconBaseUrl,
@@ -11,7 +11,10 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 </script>
 
 <template>
-  <span class="folder-preview-cell flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] leading-none">
+  <span
+    class="folder-preview-cell flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] leading-none"
+    :class="{ 'folder-preview-cell--compact': compact }"
+  >
     <img
       v-if="imageSrc"
       :src="imageSrc"
@@ -25,7 +28,7 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
     <StudioIcon
       v-else-if="icon.kind === 'icon'"
       :name="icon.icon ?? 'app-default'"
-      size="100%"
+      :size="compact ? '76%' : '100%'"
     />
     <span v-else-if="icon.kind === 'glyph'" class="folder-preview-glyph">{{ icon.text }}</span>
     <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="size-[70%] text-white/50">
@@ -37,6 +40,17 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 <style scoped>
 .folder-preview-cell {
   container-type: size;
+}
+
+.folder-preview-cell--compact {
+  border-radius: 9px;
+  background: rgb(255 255 255 / 5%);
+}
+
+.folder-preview-cell--compact > img {
+  width: 76%;
+  height: 76%;
+  border-radius: 4px;
 }
 
 .folder-preview-glyph {
