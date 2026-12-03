@@ -147,11 +147,11 @@ onBeforeUnmount(() => {
         @pointermove="moveGlow"
         @pointerleave="clearGlow"
       >
-        <span ref="glowRef" class="popup-header-glow" :class="{ 'max-sm:hidden': fullscreenOnMobile }" aria-hidden="true" />
+        <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
         <div class="hidden items-center gap-2.5 md:flex">
           <button
             type="button"
-            class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+            class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
             :aria-label="closeLabel"
             data-no-drag
             data-studio-modal-close

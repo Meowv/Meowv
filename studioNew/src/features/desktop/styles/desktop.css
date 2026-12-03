@@ -23,10 +23,6 @@
   --desktop-glass-strong-bg: rgb(10 15 25 / 60%);
 }
 
-.context-menu-glass.desktop-glass-light {
-  background-color: rgb(24 28 37 / 60%);
-}
-
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -131,7 +127,7 @@
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: var(--widget-background);
+  background: var(--glass-reflection), var(--widget-background);
   opacity: var(--widget-fill-opacity, 1);
 }
 

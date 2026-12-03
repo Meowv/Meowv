@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { defaultT, type Translate } from '@/i18n';
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow';
 import { canDisplayWallpaper } from './wallpaper';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import {
@@ -27,6 +28,8 @@ const totalPages = computed(() => Math.max(1, Math.ceil(entries.value.length / P
 const images = shallowRef<Array<{ entry: WallpaperFile; url: string }>>([]);
 const preview = shallowRef<{ file: File; url: string } | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
+const previewHeader = ref<HTMLElement | null>(null);
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(previewHeader);
 let scanController = new AbortController();
 let previewController = new AbortController();
 let pageRequest = 0;
@@ -37,6 +40,7 @@ function clearImages(): void {
 }
 
 function closePreview(): void {
+  clearGlow();
   previewController.abort();
   dialog.value?.close();
   if (preview.value) URL.revokeObjectURL(preview.value.url);
@@ -309,13 +313,17 @@ onBeforeUnmount(() => {
     </div>
     <dialog
       ref="dialog"
-      class="m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border border-transparent bg-[#161819]/95 p-4 text-white shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      class="studio-modal-panel m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       data-folder-preview
       @cancel.prevent="closePreview"
       @keydown.esc.stop.prevent="closePreview"
     >
-      <div v-if="preview" class="space-y-3">
-        <p class="break-all text-[12px]">{{ preview.file.name }}</p>
+      <div v-if="preview" class="space-y-3 p-4">
+        <header ref="previewHeader" class="relative isolate overflow-hidden rounded-lg bg-white/5 px-3 py-2"
+          @pointermove="moveGlow" @pointerleave="clearGlow">
+          <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
+          <p class="break-all text-[12px]">{{ preview.file.name }}</p>
+        </header>
         <img
           :src="preview.url"
           :alt="preview.file.name"
@@ -324,7 +332,7 @@ onBeforeUnmount(() => {
         <div class="flex justify-end gap-2">
           <button
             type="button"
-            class="rounded-lg bg-white/10 px-3 py-2 text-[12px]"
+            class="studio-secondary-button !min-h-8 !py-1.5"
             @click="closePreview"
           >
             {{ t('common.cancel') }}
@@ -332,7 +340,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             :disabled="disabled"
-            class="rounded-lg bg-[var(--accent)]/20 px-3 py-2 text-[12px] text-[var(--accent)]"
+            class="studio-primary-button !min-h-8 !py-1.5"
             data-folder-apply
             @click="selectPreview"
           >

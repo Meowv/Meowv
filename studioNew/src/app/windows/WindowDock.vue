@@ -243,7 +243,7 @@ watch(
       >
         <button
           type="button"
-          class="window-dock-button group relative flex items-center justify-center focus-visible:bg-white/10"
+          class="window-dock-button studio-control-glow group relative flex items-center justify-center focus-visible:bg-white/10"
           :class="[
             entry.windowId && activeId === entry.windowId && 'is-active',
             entry.pinned && 'touch-pan-x',
@@ -303,7 +303,7 @@ watch(
     </ul>
     <div
       v-if="visible && hint && !menu"
-      class="window-dock-hint fixed whitespace-normal break-words rounded-lg border border-transparent bg-zinc-900/95 px-3 py-1.5 text-center text-xs text-white shadow-lg"
+      class="window-dock-hint studio-glass-surface fixed whitespace-normal break-words rounded-lg border px-3 py-1.5 text-center text-xs text-white"
       :style="{ '--dock-hint-x': `${hint.x}px`, top: `${hint.y - 9 - (hovered !== undefined ? Math.max(0, (dock.dockMagnification - 1) * dock.dockSize - metrics.gap) : 0)}px` }"
       aria-hidden="true"
       data-dock-tooltip

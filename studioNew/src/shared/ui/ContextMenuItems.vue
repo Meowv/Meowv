@@ -46,7 +46,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       v-else
       :ref="(element) => remember(entry.id, element as Element | null)"
       type="button"
-      class="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
+      class="studio-control-glow flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
       :class="[
         entry.danger
           ? 'text-red-400 hover:bg-red-500/[0.12] focus-visible:bg-red-500/[0.12]'

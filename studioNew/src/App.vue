@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onMounted, ref, watch } from 'vue'
+import { inject, onMounted, provide, ref, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue'
@@ -12,7 +12,11 @@ import { THEME_COLORS, usePreferencesStore } from '@/features/preferences'
 import { useAuthStore } from '@/features/account'
 import { LOCALE_META } from '@/i18n'
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
+import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
+
+const dissolveLayer = ref<HTMLElement | null>(null)
+provide(ITEM_DISSOLVE, useItemDissolve(dissolveLayer))
 
 const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
@@ -125,6 +129,9 @@ onMounted(() => void checkHealth())
 </script>
 
 <template>
+  <Teleport to="body">
+    <div ref="dissolveLayer" class="studio-particle-layer" aria-hidden="true" />
+  </Teleport>
   <StudioShell>
     <div class="route-content" :data-shell="route.meta.shell ?? 'scroll'">
       <AppErrorBoundary>

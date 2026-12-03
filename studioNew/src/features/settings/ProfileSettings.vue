@@ -9,10 +9,13 @@ import type { Translate } from '@/i18n'
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
 import { StudioIcon } from '@/shared/icons'
 import { requestConfirm } from '@/shared/composables/useConfirm'
+import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 import { showToast } from '@/shared/composables/useToast'
 
 const { t } = defineProps<{ t: Translate; avatar?: string | null }>()
 const emit = defineEmits<{ openAuth: [] }>()
+const dissolve = inject(ITEM_DISSOLVE, null)
+const profileAvatar = ref<HTMLElement | null>(null)
 const auth = useAuthStore()
 const desktop = useDesktopStore()
 const sync = useSyncStore()
@@ -75,10 +78,12 @@ async function bringGuest(): Promise<void> {
 }
 
 async function changeAvatar(file?: File): Promise<void> {
+  const removal = !file && auth.profile?.hasCustomAvatar
+    ? dissolve?.capture(profileAvatar.value, undefined, 'icon') : undefined
   if (avatarMenu.value) avatarMenu.value.open = false
   avatarBusy.value = true
   try {
-    if (!await auth.changeAvatar(file) && auth.lastError) showToast(auth.lastError, { kind: 'error' })
+    if (await auth.changeAvatar(file)) dissolve?.playCaptured('profile:avatar', removal)
   } finally {
     avatarBusy.value = false
   }
@@ -117,8 +122,12 @@ async function signOut(): Promise<void> {
   }
 }
 
-async function deleteAccount(): Promise<void> {
-  if (canVerify.value) await auth.deleteAccount(challengeId.value, code.value)
+async function deleteAccount(event: SubmitEvent): Promise<void> {
+  if (!canVerify.value || auth.busy) return
+  const snapshot = dissolve?.capture(event.submitter instanceof HTMLElement ? event.submitter : profileAvatar.value)
+  if (await auth.deleteAccount(challengeId.value, code.value)) {
+    dissolve?.playCaptured('profile:account', snapshot)
+  }
 }
 
 watch(seconds, (remaining, previous) => {
@@ -132,7 +141,7 @@ watch(seconds, (remaining, previous) => {
   <section class="space-y-6">
     <div v-if="auth.profile" class="flex min-w-0 items-center gap-4 py-3">
       <details id="setting-profile-avatar" ref="avatarMenu" class="relative shrink-0">
-        <summary class="group relative grid size-[72px] cursor-pointer list-none place-items-center rounded-full bg-white/10 text-2xl font-semibold" :aria-label="t('profile.uploadAvatar')">
+        <summary ref="profileAvatar" class="studio-control-glow group relative grid size-[72px] cursor-pointer list-none place-items-center rounded-full bg-white/10 text-2xl font-semibold" :aria-label="t('profile.uploadAvatar')">
           <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
           <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
           <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-black/50">
@@ -142,7 +151,7 @@ watch(seconds, (remaining, previous) => {
             <StudioIcon name="pen-line" variant="line" :size="16" />
           </span>
         </summary>
-        <div class="studio-modal-panel absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
+        <div class="studio-glass-surface absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
           <button type="button" class="settings-action" :disabled="auth.busy" @click="pickAvatar">{{ t('profile.uploadAvatar') }}</button>
           <button v-if="auth.profile.hasCustomAvatar" type="button" class="settings-action" :disabled="auth.busy" @click="changeAvatar()">{{ t('profile.removeAvatar') }}</button>
         </div>

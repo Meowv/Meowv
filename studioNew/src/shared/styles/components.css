@@ -53,7 +53,7 @@ body.popup-dragging * {
   left: -7rem;
   width: 14rem;
   pointer-events: none;
-  background: radial-gradient(ellipse 50% 105% at 50% 3%, rgb(208 224 255 / 22%), transparent 92%);
+  background: radial-gradient(ellipse 50% 105% at 50% 3%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 92%);
   opacity: 0;
   transition: opacity 150ms ease-out;
 }
@@ -69,21 +69,41 @@ body.popup-dragging * {
 }
 
 .studio-modal-panel,
-.studio-window-frame {
-  background: var(--glass-bg);
+.studio-window-frame,
+.studio-glass-surface,
+.context-menu-glass {
+  background: var(--glass-reflection), var(--studio-glass-surface, var(--glass-bg));
   border-color: var(--glass-border);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
+  backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   box-shadow: var(--panel-shadow);
 }
 
 .context-menu-glass {
-  background: rgb(30 30 30 / 45%);
+  --studio-glass-surface: rgb(24 28 37 / 68%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-menu);
-  -webkit-backdrop-filter: saturate(180%) blur(40px);
-  backdrop-filter: saturate(180%) blur(40px);
-  box-shadow: 0 8px 40px rgb(0 0 0 / 45%);
+}
+
+.studio-glass-surface {
+  --studio-glass-surface: rgb(23 28 37 / 78%);
+}
+
+.studio-particle-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+:where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):not(:disabled):is(:hover, :focus-visible) {
+  background-image: radial-gradient(ellipse at 50% 0%, rgb(226 240 255 / 16%), transparent 72%);
+}
+
+:where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .window-content {
@@ -101,7 +121,7 @@ body.popup-dragging * {
 
 .window-content::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgb(255 255 255 / 10%);
+  background-color: rgb(255 255 255 / 10%);
 }
 
 .window-content::-webkit-scrollbar-thumb:hover {
@@ -168,13 +188,13 @@ body.popup-dragging * {
 
 .studio-primary-button {
   border: 1px solid color-mix(in srgb, var(--accent) 88%, black);
-  background: var(--accent);
+  background-color: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .studio-primary-button:hover {
-  background: color-mix(in srgb, var(--accent) 88%, black);
+  background-color: color-mix(in srgb, var(--accent) 88%, black);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
@@ -186,23 +206,23 @@ body.popup-dragging * {
 
 .studio-secondary-button {
   border: 1px solid transparent;
-  background: rgb(255 255 255 / 10%);
+  background-color: rgb(255 255 255 / 10%);
   color: rgb(255 255 255 / 72%);
 }
 
 .studio-secondary-button:hover {
-  background: rgb(255 255 255 / 18%);
+  background-color: rgb(255 255 255 / 18%);
   color: white;
 }
 
 .studio-danger-button {
   border: 1px solid rgb(255 120 120 / 30%);
-  background: rgb(255 80 80 / 8%);
+  background-color: rgb(255 80 80 / 8%);
   color: rgb(255 155 155);
 }
 
 .studio-danger-button:hover {
-  background: rgb(255 80 80 / 16%);
+  background-color: rgb(255 80 80 / 16%);
 }
 
 .studio-primary-button:disabled,
@@ -227,7 +247,7 @@ body.popup-dragging * {
 
 .studio-list-row[aria-current='true'],
 .studio-list-row[aria-selected='true'] {
-  background: rgb(255 255 255 / 10%);
+  background-color: rgb(255 255 255 / 10%);
   color: white;
 }
 
@@ -240,6 +260,17 @@ body.popup-dragging * {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .studio-primary-button,
+  .studio-secondary-button,
+  .studio-danger-button {
+    transition: none;
+    transform: none;
+  }
+
+  .studio-primary-button:active,
+  .studio-secondary-button:active,
+  .studio-danger-button:active { transform: none; }
+
   .animate-fadeIn,
   .animate-scaleIn,
   .animate-slideIn {

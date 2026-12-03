@@ -24,7 +24,7 @@ import { FlipManager, toFlipRect } from './engine/flipAnimation'
 import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
-import { useItemDissolve } from './composables/useItemDissolve'
+import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve'
 import DesktopIcon from './items/DesktopIcon.vue'
 import DesktopWidgetTile from './items/DesktopWidgetTile.vue'
 import ContextMenu from '@/shared/ui/ContextMenu.vue'
@@ -83,7 +83,8 @@ const t = (key: string, params?: Record<string, string | number>) => settings.t(
 
 const rootRef = ref<HTMLElement | null>(null)
 const dissolveLayer = ref<HTMLElement | null>(null)
-const dissolve = useItemDissolve(dissolveLayer)
+const sharedDissolve = inject(ITEM_DISSOLVE, null)
+const dissolve = sharedDissolve ?? useItemDissolve(dissolveLayer)
 const viewport = ref({ width: 1280, height: 800 })
 
 const metrics = computed(() => getDesktopGridMetrics(viewport.value.width, viewport.value.height))
@@ -153,7 +154,8 @@ const {
 
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => {
-  dissolve.clear()
+  dissolve.clear('desktop:')
+  dissolve.clear('dock:')
   showToast(t('desktop.saveFailed'), { kind: 'error' })
 })
 
@@ -195,8 +197,10 @@ function slotStyle(slot: GridSlot | undefined) {
   } : undefined
 }
 
-watch(itemsById, dissolve.removeRestored)
-watch([() => store.currentPage, locked], dissolve.clear)
+watch(itemsById, items => dissolve.removeRestored(items, 'desktop:'))
+watch([() => store.currentPage, () => store.layout, locked], ([page, layout, isLocked], [oldPage, oldLayout]) => {
+  if (isLocked || (page !== oldPage && layout === oldLayout)) dissolve.clear('desktop:')
+})
 let previewTarget: string | null = null
 let previewGeneration = 0
 
@@ -329,7 +333,7 @@ const drag = useDesktopDrag({
         store.pinToDock(subject.id, target.index)
         return
       case 'unpin-from-dock':
-        store.unpinFromDock(subject.id)
+        unpinDockItem(subject.id)
         return
       case 'folder-out':
         if (folder) store.moveOutOfFolder(subject.id, folder.id, store.currentPage)
@@ -386,6 +390,22 @@ function activateWidget(item: DesktopItem): void {
   if (drag.consumeClickSuppression()) return
   openWidget(item)
 }
+
+function unpinDockItem(id: string): void {
+  const wasPinned = store.dockPins.includes(id)
+  const button = rootRef.value?.querySelector<HTMLElement>(`[data-dock-pinned][data-dock-item="${CSS.escape(id)}"]`)
+  // 取消固定后，正在运行的窗口图标仍会留在程序坞。
+  const target = button && !button.hasAttribute('data-dock-window')
+    ? button.querySelector<HTMLElement>('[data-dock-visual]') ?? button
+    : undefined
+  const snapshot = wasPinned ? dissolve.capture(target, undefined, 'icon') : undefined
+  store.unpinFromDock(id)
+  if (wasPinned && !store.dockPins.includes(id)) dissolve.playCaptured(`dock:${id}`, snapshot)
+}
+
+watch(() => store.dockPins, pins => {
+  for (const id of pins) dissolve.remove(`dock:${id}`)
+})
 
 function startDockDrag(id: string, event: PointerEvent): void {
   const item = itemsById.value.get(id)
@@ -534,7 +554,7 @@ onBeforeUnmount(() => {
       class="absolute inset-0 -z-10 bg-cover bg-center"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
     />
-    <div ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
+    <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
     <div
@@ -621,7 +641,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage > 0"
         type="button"
-        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage - 1)"
       >
@@ -632,7 +652,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage < store.totalPages - 1"
         type="button"
-        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage + 1)"
       >
@@ -761,7 +781,7 @@ onBeforeUnmount(() => {
         :dock-favicon-base-url="faviconBaseUrl"
         :suppress-dock-click="drag.consumeClickSuppression"
         @activate-pin="activateDockPin"
-        @unpin="store.unpinFromDock"
+        @unpin="unpinDockItem"
         @drag-pin="startDockDrag"
         :suspended="locked"
         :stage-enabled="settings.stageManager"
@@ -831,7 +851,7 @@ onBeforeUnmount(() => {
     <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border border-transparent bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl md:top-16"
+      class="studio-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-white/80 md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}
