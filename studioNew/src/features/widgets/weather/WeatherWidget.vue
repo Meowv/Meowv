@@ -170,13 +170,13 @@ const range = computed(() => {
   </div>
 
   <div v-else-if="state.status === 'loading'" class="flex h-full w-full items-center justify-center" :aria-label="t('common.loading')">
-    <span class="h-6 w-6 animate-spin rounded-full border-2 border-transparent border-t-[#72d565]" />
+    <span class="h-6 w-6 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)]" />
   </div>
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
     <StudioIcon name="cloud-off" variant="line" :size="24" class="text-white/40" />
     <span class="line-clamp-2 px-2 text-[11px] text-white/80">{{ state.message }}</span>
-    <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="retry">{{ t('common.retry') }}</button>
+    <button type="button" class="text-[11px] text-[var(--accent)]/70 transition-colors hover:text-[var(--accent)]" @click.stop="retry">{{ t('common.retry') }}</button>
   </div>
   <div v-else class="grid h-full place-items-center px-3 text-center text-xs text-white/80" role="status">
     {{ t('widget.weather.noReading') }}

@@ -22,7 +22,7 @@ function cardStatus(message: string, loading: boolean) {
             loading
               ? h('span', {
                   class:
-                    'mx-auto block size-4 animate-spin rounded-full border-2 border-transparent border-t-[#72d565] motion-reduce:animate-none',
+                    'mx-auto block size-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)] motion-reduce:animate-none',
                   'aria-hidden': 'true',
                 })
               : null,

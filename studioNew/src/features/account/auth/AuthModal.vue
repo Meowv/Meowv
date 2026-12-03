@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   min-height: 2.75rem;
   border-radius: 0.5rem;
   padding: 0 0.5rem;
-  color: #72d565;
+  color: var(--accent);
   font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
 }
 
 .auth-resend:hover:enabled {
-  color: #9ee794;
+  color: color-mix(in srgb, var(--accent) 74%, white);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
 }
 
 .auth-resend:focus-visible {
-  outline: 2px solid #72d565;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 </style>

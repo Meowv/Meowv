@@ -40,7 +40,7 @@ const {
 
         <div
           v-if="pendingWallpaper"
-          class="flex flex-wrap items-center gap-2 rounded-xl border border-[#72d565]/30 bg-[#72d565]/[0.08] px-3 py-2 text-[12px] text-white/80"
+          class="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/[0.08] px-3 py-2 text-[12px] text-white/80"
           data-wallpaper-preview-bar
           role="status"
         >

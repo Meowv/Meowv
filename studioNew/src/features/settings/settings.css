@@ -140,3 +140,17 @@
   .settings-account-caption { display: none; }
   .settings-nav-item > span { max-width: 110px; }
 }
+
+.settings-theme-colors { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.settings-theme-color {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1px solid rgb(0 0 0 / 15%);
+}
+.settings-theme-color[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px white, 0 0 0 4px var(--swatch);
+}
+.settings-theme-color:focus-visible { outline: 2px solid white; outline-offset: 4px; }

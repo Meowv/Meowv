@@ -44,8 +44,8 @@ const choices: Array<{
   {
     key: 'cloudOverwriteLocal',
     icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
-    colour: 'text-blue-400',
-    background: 'bg-blue-500/20',
+    colour: 'text-[var(--accent)]',
+    background: 'bg-[var(--accent)]/20',
   },
   {
     key: 'localOverwriteCloud',

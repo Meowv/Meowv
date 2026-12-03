@@ -273,7 +273,7 @@ function addCountdown(): void {
               <button
                 type="button"
                 class="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                :class="added ? 'bg-[#72d565]/20 text-[#9ae88f]' : 'bg-white/[0.07] text-white/70 hover:bg-white/15 hover:text-white'"
+                :class="added ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'bg-white/[0.07] text-white/70 hover:bg-white/15 hover:text-white'"
                 :disabled="added || !canAdd"
                 @click="addCountdown"
               >

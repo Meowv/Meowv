@@ -296,7 +296,7 @@ watch(
             v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
             class="window-dock-running absolute size-1 rounded-full"
-            :class="entry.minimized ? 'border border-slate-200/60' : 'bg-white/80'"
+            :class="entry.minimized ? 'border border-[var(--accent)]/65' : 'bg-[var(--accent)]'"
           />
         </button>
       </li>

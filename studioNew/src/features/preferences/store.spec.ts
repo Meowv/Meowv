@@ -7,6 +7,14 @@ import { BUILTIN_WALLPAPERS } from '@/features/wallpaper'
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it('defaults to green and restores the selected theme from local storage', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.themeColor).toBe('green')
+  await settings.setThemeColor('purple')
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.themeColor).toBe('purple')
+})
+
 it('starts without automatic locking and preserves an existing chosen interval', () => {
   const settings = usePreferencesStore()
   settings.restoreStorage(null, null)

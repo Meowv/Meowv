@@ -46,7 +46,18 @@ function isRemoteSafeWallpaper(value: string): boolean {
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
+export const THEME_COLORS = {
+  blue: '#007aff', purple: '#903b96', pink: '#f54498', red: '#e43236',
+  orange: '#fb8517', yellow: '#ffc624', green: '#62b644', gray: '#999999',
+} as const
+export type ThemeColor = keyof typeof THEME_COLORS
+
+function isThemeColor(value: unknown): value is ThemeColor {
+  return typeof value === 'string' && Object.hasOwn(THEME_COLORS, value)
+}
+
 interface PreferenceValues extends Partial<DockPreferences> {
+  themeColor?: ThemeColor
   language?: Locale
   backgroundImage?: string
   lockIdleTimeout?: number
@@ -91,6 +102,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
   const savedDock = ref({ ...DOCK_DEFAULTS })
+  const themeColor = ref<ThemeColor>('green')
   const draftDock = ref<Partial<DockPreferences>>({})
   const dock = computed(() => ({ ...savedDock.value, ...draftDock.value }))
   const pendingKeys = ref<PreferenceKey[]>([])
@@ -143,6 +155,7 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   function values(): Required<PreferenceValues> {
     return {
+      themeColor: themeColor.value,
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
@@ -156,11 +169,12 @@ export const usePreferencesStore = defineStore('settings', () => {
   /** 不安全的壁纸写为 null，以清除旧值。 */
   function remotePayload(): Preferences {
     const wallpaper = builtinWallpaperReference(backgroundImage.value)
-    const payload = {
-      ...values(),
+    const payload: Partial<Required<PreferenceValues>> = { ...values() }
+    delete payload.themeColor
+    return {
+      ...payload,
       backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : remoteBackground,
     }
-    return payload
   }
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedSettings | null> {
@@ -170,6 +184,7 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedSettings | null): void {
     storage = target
+    themeColor.value = isThemeColor(persisted?.themeColor) ? persisted.themeColor : 'green'
     language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
       ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
@@ -422,6 +437,8 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   return {
     language,
+    themeColor,
+    setThemeColor: (color: ThemeColor) => persist({ themeColor: color }),
     backgroundImage,
     displayBackgroundImage,
     wallpaperPreview,

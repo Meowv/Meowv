@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
               v-model="searchQuery"
               type="search"
               :placeholder="t('explore.searchPlaceholder')"
-              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
+              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[var(--accent)]/50"
             />
           </div>
         </div>
@@ -448,7 +448,7 @@ onBeforeUnmount(() => {
             :data-explore-category="category.id"
             type="button"
             class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors"
-            :class="category.id === activeCategoryId && !searchResults ? 'bg-[#72d565] text-black shadow-lg shadow-[#72d565]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
+            :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-lg shadow-[var(--accent)]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
             @click="selectCategory(category)"
           >
             <span class="flex min-w-0 items-center gap-3">
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:border-[#72d565]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:border-[var(--accent)]/50"
           />
         </div>
       </div>
@@ -482,7 +482,7 @@ onBeforeUnmount(() => {
           :data-explore-category="category.id"
           type="button"
           class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all"
-          :class="category.id === activeCategoryId && !searchResults ? 'bg-[#72d565] text-black shadow-lg shadow-[#72d565]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
+          :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-lg shadow-[var(--accent)]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
           @click="selectCategory(category)"
         >
           <span class="flex min-w-0 items-center gap-3">
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
             />
             <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
           </span>
-          <span class="text-[12px] font-semibold" :class="category.id === activeCategoryId && !searchResults ? 'text-black/60' : 'text-white/30'">{{ category.site_count }}</span>
+          <span class="text-[12px] font-semibold" :class="category.id === activeCategoryId && !searchResults ? 'text-[var(--accent-ink)]/60' : 'text-white/30'">{{ category.site_count }}</span>
         </button>
       </nav>
     </aside>
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[var(--accent)]/50"
           />
         </div>
       </div>
@@ -529,7 +529,7 @@ onBeforeUnmount(() => {
           :data-explore-category="category.id"
           type="button"
           class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors"
-          :class="category.id === activeCategoryId && !searchResults ? 'bg-[#72d565] font-semibold text-black' : 'bg-white/5 text-white/60'"
+          :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] font-semibold text-[var(--accent-ink)]' : 'bg-white/5 text-white/60'"
           @click="selectCategory(category)"
         >
           <StudioIcon :name="categoryIcon(category.name, category.icon)" :size="16" />
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
             type="button"
             :disabled="folderAddedIds.has(activeCategory.id) || loadingCategories || sitesLoading || !!sitesError"
             class="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors md:px-3"
-            :class="folderAddedIds.has(activeCategory.id) ? 'cursor-default border-green-500/25 bg-green-500/15 text-green-400' : 'cursor-pointer border-blue-500/20 bg-blue-500/10 text-blue-400 hover:border-blue-500/40 hover:bg-blue-500/25'"
+            :class="folderAddedIds.has(activeCategory.id) ? 'cursor-default border-green-500/25 bg-green-500/15 text-green-400' : 'cursor-pointer border-[var(--accent)]/20 bg-[var(--accent)]/10 text-[var(--accent)] hover:border-[var(--accent)]/40 hover:bg-[var(--accent)]/25'"
             @click="openPicker($event, { kind: 'folder', category: activeCategory })"
           >
             <svg v-if="folderAddedIds.has(activeCategory.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
         <div class="p-4 md:p-6">
           <!-- 加载中 -->
           <div v-if="loading" class="flex h-64 items-center justify-center">
-            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-transparent border-t-[#72d565]" />
+            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--accent)]" />
           </div>
 
           <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
@@ -630,7 +630,7 @@ onBeforeUnmount(() => {
                   type="button"
                   :disabled="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))"
                   class="flex h-7 w-7 items-center justify-center rounded-full border transition-all"
-                  :class="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url)) ? 'cursor-default border-green-500/30 bg-green-500/20 text-green-400' : 'border-blue-500/25 bg-blue-500/15 text-blue-400 hover:border-blue-500 hover:bg-blue-500/90 hover:text-white'"
+                  :class="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url)) ? 'cursor-default border-green-500/30 bg-green-500/20 text-green-400' : 'border-[var(--accent)]/25 bg-[var(--accent)]/15 text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/90 hover:text-[var(--accent-ink)]'"
                   :title="addedSiteIds.has(site.id) ? t('explore.added') : existingUrls.has(normalizeUrlForCompare(site.url)) ? t('explore.alreadyOnDesktop') : t('explore.addToDesktop')"
                   @click.stop="openPicker($event, { kind: 'site', site })"
                 >
