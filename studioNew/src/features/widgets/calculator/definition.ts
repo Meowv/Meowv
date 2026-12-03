@@ -4,7 +4,7 @@ import { centredRect } from '@/shared/windows/geometry';
 export const calculatorDefinition: WidgetDefinition<'calculator'> = {
   type: 'calculator',
   meta: {
-    icon: '🧮',
+    icon: 'calculator',
     order: 60,
     keywords: ['calculator', '计算'],
     labelKey: 'widget.calculator',

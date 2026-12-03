@@ -78,8 +78,8 @@ it('选中项渲染勾号并暴露单选语义', async () => {
   expect(radios).toHaveLength(2);
   expect(radios[0]?.attributes('aria-checked')).toBe('true');
   expect(radios[1]?.attributes('aria-checked')).toBe('false');
-  expect(radios[0]?.text()).toContain('✓');
-  expect(radios[1]?.text()).not.toContain('✓');
+  expect(radios[0]?.find('.menu-check').exists()).toBe(true);
+  expect(radios[1]?.find('.menu-check').exists()).toBe(false);
   expect(wrapper.find('[role="menuitem"]').attributes('aria-checked')).toBeUndefined();
 
   radios[1]?.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));

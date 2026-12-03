@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSPro
 import { WIDGET_SIZE_MAP, type DesktopItem, type WidgetSize } from '@/domain/desktop'
 import { type WidgetType } from '@/domain/widget'
 import StudioModal from '@/shared/ui/StudioModal.vue'
+import { StudioIcon } from '@/shared/icons'
 import { WIDGET_REGISTRY } from '../registry'
 import type { WidgetSelection } from '../contract'
 
@@ -157,7 +158,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
                 :class="{ 'bg-white/[0.12] text-white': definition.type === selected?.type }"
                 @click="selectedType = definition.type"
               >
-                <span class="shrink-0 text-base" aria-hidden="true">{{ definition.meta.icon }}</span>
+                <StudioIcon :name="definition.meta.icon" :size="20" />
                 <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
               </button>
             </div>
@@ -188,7 +189,14 @@ function addLabel(key: string, selection: WidgetSelection): string {
                       class="gallery-add-glyph grid h-7 w-7 place-items-center rounded-full border border-transparent bg-black/60 text-base text-white"
                       :class="{ 'gallery-add-glyph--added': added?.type === selected.type && added.size === entry.size }"
                       aria-hidden="true"
-                    >{{ added?.type === selected.type && added.size === entry.size ? '✓' : '+' }}</span>
+                    >
+                      <StudioIcon
+                        :name="added?.type === selected.type && added.size === entry.size ? 'check' : 'plus'"
+                        variant="line"
+                        :size="14"
+                        :stroke-width="2.4"
+                      />
+                    </span>
                   </button>
                 </div>
                 <div class="text-center">

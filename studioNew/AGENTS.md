@@ -18,6 +18,14 @@
 3. 在 `src/features/widgets/registry.ts` 登记定义，填写排序、支持尺寸、默认配置和异步加载器。通过 schema 声明通用配置字段，组件专有规则写在定义中。复杂编辑界面可提供 `configEditor`。
 4. 在 `src/i18n/widgets.ts` 添加文案，补充注册表、卡片预览、配置或详情的定向测试。预览使用本地样例数据。
 
+## 图标
+
+- 内置图标统一走 `src/shared/icons`，组件里禁止再写 Emoji 或裸字形字符。入口是 `StudioIcon`。
+- 两种变体：`tile` 是拟物磁贴（三段渐变、顶部高光、底部内阴影、内描边、glyph 浮雕投影），用于应用、Widget、探索分类、空态；`line` 只画 glyph 并继承 `currentColor`，用于按钮内的勾选、加号、退格、箭头等控件符号。小尺寸控件不要套磁贴。
+- 新增图标：在 `types.ts` 加 `IconName`，在 `palette.ts` 分配色系，在 `glyphs.ts` 写 24×24 路径（实心图标登记到 `FILLED`）。齿轮这类需要特殊结构的图标单独建组件，由 `IconTile` 分支渲染。
+- 用户为链接自选的 Emoji 保留在 `shared/site-icons/icons.ts` 的 glyph 分支，不纳入统一图标集。
+- 后端仍返回 Emoji 的字段（探索分类、天气状态）在 `shared/icons/maps.ts` 映射成图标名；新增分类或天气码时同步维护该表。
+
 ## 验证
 
 - 执行 `pnpm lint:architecture` 和受影响模块的定向 Vitest。编辑过的文档、脚本和代码执行对应格式或语法检查。

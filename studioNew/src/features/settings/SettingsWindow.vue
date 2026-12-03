@@ -8,6 +8,8 @@ import { useAuthStore } from '@/features/account'
 import { SUPPORTED_LOCALES, type Translate } from '@/i18n'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import { showToast } from '@/shared/composables/useToast'
+import { StudioIcon } from '@/shared/icons'
+import type { IconName } from '@/shared/icons/types'
 
 const settings = usePreferencesStore()
 const auth = useAuthStore()
@@ -26,11 +28,11 @@ const APP_VERSION = '1.0.5'
 
 const TABS = ['wallpaper', 'general', 'desktop', 'about'] as const
 type Tab = (typeof TABS)[number]
-const TAB_META: Record<Tab, { icon: string; label: string }> = {
-  wallpaper: { icon: '🖼️', label: 'settings.tab.wallpaper' },
-  general: { icon: '⚙️', label: 'settings.tab.general' },
-  desktop: { icon: '▥', label: 'stage.settingsTab' },
-  about: { icon: 'ℹ️', label: 'settings.tab.about' },
+const TAB_META: Record<Tab, { icon: IconName; label: string }> = {
+  wallpaper: { icon: 'image', label: 'settings.tab.wallpaper' },
+  general: { icon: 'gear', label: 'settings.tab.general' },
+  desktop: { icon: 'layout', label: 'stage.settingsTab' },
+  about: { icon: 'info', label: 'settings.tab.about' },
 }
 const tab = ref<Tab>('wallpaper')
 
@@ -67,7 +69,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
         :class="tab === entry ? 'bg-white/20 text-white shadow-md' : 'text-white/50 hover:bg-white/5 hover:text-white/80'"
         @click="tab = entry"
       >
-        <span class="flex h-5 w-5 shrink-0 items-center justify-center">{{ TAB_META[entry].icon }}</span>
+        <StudioIcon :name="TAB_META[entry].icon" :size="20" />
         <span>{{ t(TAB_META[entry].label) }}</span>
       </button>
     </nav>

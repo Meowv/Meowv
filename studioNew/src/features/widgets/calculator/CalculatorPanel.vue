@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import { evaluate, formatNumber } from './calc'
+import { StudioIcon } from '@/shared/icons'
 
 defineOptions({ inheritAttrs: false })
 
@@ -158,10 +159,12 @@ function onKeydown(event: KeyboardEvent): void {
       >{{ t('widget.calculator.scientific') }}</button>
       <button
         type="button"
-        class="rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-white/40 transition-colors hover:text-white/60"
+        class="flex items-center justify-center rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-white/40 transition-colors hover:text-white/60"
         :aria-label="t('widget.calculator.backspace')"
         @click="update(expression.slice(0, -1))"
-      >⌫</button>
+      >
+        <StudioIcon name="backspace" variant="line" :size="14" :stroke-width="2" />
+      </button>
     </div>
 
     <!-- 科学计算行 -->

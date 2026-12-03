@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import type { StageGeometry, StageSlot } from './stageGeometry';
 import type { StageDragPreview } from './useStageDrag';
+import type { IconName } from '@/shared/icons/types';
 import AppIcon from './AppIcon.vue';
 
 const props = defineProps<{
@@ -10,7 +11,7 @@ const props = defineProps<{
     id: string;
     title: string;
     count: number;
-    icons: readonly string[];
+    icons: readonly IconName[];
     slot: StageSlot;
   }[];
   geometry: StageGeometry;

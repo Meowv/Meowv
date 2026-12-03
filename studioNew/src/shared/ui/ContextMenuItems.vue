@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MenuEntry } from './contextMenu';
+import { StudioIcon } from '@/shared/icons';
 
 defineProps<{
   entries: readonly MenuEntry[];
@@ -52,10 +53,21 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
         <path v-for="path in entry.icon" :key="path" :d="path" />
       </svg>
       <span class="flex-1 truncate">{{ entry.label }}</span>
-      <span v-if="entry.checked" class="shrink-0 text-[13px] text-[#72d565]" aria-hidden="true"
-        >✓</span
-      >
-      <span v-if="entry.children?.length" aria-hidden="true" class="text-white/55">›</span>
+      <StudioIcon
+        v-if="entry.checked"
+        name="check"
+        variant="line"
+        :size="13"
+        :stroke-width="2.4"
+        class="menu-check shrink-0 text-[#72d565]"
+      />
+      <StudioIcon
+        v-if="entry.children?.length"
+        name="chevron-right"
+        variant="line"
+        :size="13"
+        class="shrink-0 text-white/55"
+      />
       <span v-if="entry.hint" class="shrink-0 text-[11px] text-white/30">{{ entry.hint }}</span>
     </button>
   </template>

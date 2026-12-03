@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
                 type="text"
                 class="studio-input mt-2"
                 :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
-                :placeholder="iconMode === 'emoji' ? '🎯' : 'https://…'"
+                :placeholder="iconMode === 'emoji' ? 'Aa' : 'https://…'"
                 :aria-invalid="iconInvalid"
                 :inputmode="iconMode === 'url' ? 'url' : 'text'"
                 :maxlength="iconMode === 'emoji' ? 32 : undefined"

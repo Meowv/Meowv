@@ -30,7 +30,7 @@ const DEFAULT_PAGES: DesktopItem[][] = [
       link('default-gemini', 'Gemini', 'https://gemini.google.com'),
     ]),
     link('default-google', 'Google', 'https://www.google.com'),
-    { id: 'app-explore', type: 'app', title: 'Explore', icon: '🌍' },
+    { id: 'app-explore', type: 'app', title: 'Explore', icon: 'globe' },
   ],
   [
     widget('widget-github-trending-default', 'GitHub Trending', 'githubTrending', 'tall'),

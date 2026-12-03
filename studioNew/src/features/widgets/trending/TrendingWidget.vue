@@ -10,6 +10,7 @@ import type { TrendingPayload } from '@/core/api/types'
 import type { TrendingKind } from './types'
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import { useWidgetRefreshToast } from '../runtime/useWidgetRefreshToast'
+import { StudioIcon } from '@/shared/icons'
 
 /**
  * 热榜：GitHub、微博与哔哩哔哩。
@@ -334,7 +335,9 @@ onUnmounted(() => rowsObserver?.disconnect())
                 <span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[item.language] ?? '#888' }" />
                 {{ item.language }}
               </span>
-              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/65">★ {{ formatCount(item.stars) }}</span>
+              <span v-if="item.stars !== undefined" class="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-white/65">
+                <StudioIcon name="star" variant="line" :size="10" />{{ formatCount(item.stars) }}
+              </span>
               <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[#72d565]/60">
                 +{{ formatCount(item.gainedStars) }}
               </span>

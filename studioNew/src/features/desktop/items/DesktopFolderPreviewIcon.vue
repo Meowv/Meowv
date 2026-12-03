@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import type { DesktopItem } from '@/domain/desktop'
+import { StudioIcon } from '@/shared/icons'
 
 const props = defineProps<{ item: DesktopItem; faviconBaseUrl: string }>()
 const { icon, imageSrc, onImageError } = useSiteIcon(
@@ -20,6 +21,11 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
       decoding="async"
       draggable="false"
       @error="onImageError"
+    />
+    <StudioIcon
+      v-else-if="icon.kind === 'icon'"
+      :name="icon.icon ?? 'app-default'"
+      size="100%"
     />
     <span v-else-if="icon.kind === 'glyph'">{{ icon.text }}</span>
     <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" class="size-[70%] text-white/50">

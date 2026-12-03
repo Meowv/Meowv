@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
+import { StudioIcon, categoryIcon } from '@/shared/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import { useDesktopStore } from '@/features/desktop'
@@ -448,7 +449,7 @@ onBeforeUnmount(() => {
             @click="selectCategory(category)"
           >
             <span class="flex min-w-0 items-center gap-3">
-              <span class="shrink-0 text-[18px]">{{ category.icon }}</span>
+              <StudioIcon :name="categoryIcon(category.name)" :size="18" />
               <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
             </span>
             <span class="text-[12px] font-semibold opacity-50">{{ category.site_count }}</span>
@@ -482,7 +483,11 @@ onBeforeUnmount(() => {
           @click="selectCategory(category)"
         >
           <span class="flex min-w-0 items-center gap-3">
-            <span class="shrink-0 text-[18px]" :class="category.id === activeCategoryId && !searchResults ? 'opacity-100' : 'opacity-80'">{{ category.icon }}</span>
+            <StudioIcon
+              :name="categoryIcon(category.name)"
+              :size="18"
+              :class="category.id === activeCategoryId && !searchResults ? 'opacity-100' : 'opacity-80'"
+            />
             <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
           </span>
           <span class="text-[12px] font-semibold" :class="category.id === activeCategoryId && !searchResults ? 'text-black/60' : 'text-white/30'">{{ category.site_count }}</span>
@@ -520,17 +525,23 @@ onBeforeUnmount(() => {
           :key="category.id"
           :data-explore-category="category.id"
           type="button"
-          class="shrink-0 rounded-full px-3 py-1.5 text-[12px] transition-colors"
+          class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors"
           :class="category.id === activeCategoryId && !searchResults ? 'bg-[#72d565] font-semibold text-black' : 'bg-white/5 text-white/60'"
           @click="selectCategory(category)"
         >
-          {{ category.icon }} {{ getCategoryLabel(category.name) }}
+          <StudioIcon :name="categoryIcon(category.name)" :size="16" />
+          {{ getCategoryLabel(category.name) }}
         </button>
       </div>
 
       <header class="flex items-center justify-between gap-3 border-b border-transparent px-4 py-3 md:px-6">
-        <h1 class="min-w-0 truncate text-base font-bold tracking-tight text-white md:text-xl">
-          {{ searchMode ? headerTitle : activeCategory ? `${activeCategory.icon} ${headerTitle}` : headerTitle }}
+        <h1 class="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-white md:text-xl">
+          <StudioIcon
+            v-if="!searchMode && activeCategory"
+            :name="categoryIcon(activeCategory.name)"
+            :size="20"
+          />
+          <span class="truncate">{{ headerTitle }}</span>
         </h1>
         <div class="flex shrink-0 items-center gap-2">
           <button
@@ -568,7 +579,7 @@ onBeforeUnmount(() => {
 
           <!-- 空状态 -->
           <div v-else-if="categories.length === 0 || displaySites.length === 0" class="flex h-64 flex-col items-center justify-center text-center text-white/30">
-            <span class="mb-3 text-5xl">{{ searchQuery ? '🔍' : '🔌' }}</span>
+            <StudioIcon :name="searchQuery ? 'search' : 'plug'" :size="56" class="mb-3" />
             <p class="text-[15px] font-medium text-white/40">{{ searchQuery ? t('explore.noResults') : t('explore.noData') }}</p>
             <p class="mt-2 text-[13px]">{{ searchQuery ? t('explore.searchPlaceholder') : t('explore.connectServer') }}</p>
           </div>
@@ -588,8 +599,9 @@ onBeforeUnmount(() => {
                   <span class="truncate text-[13px] font-semibold text-white/90 transition-colors group-hover:text-white">{{ site.title }}</span>
                   <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
                   <span class="mt-0.5 truncate text-[11px] text-white/30">{{ site.url }}</span>
-                  <span v-if="categoryOf(site)" class="mt-0.5 truncate text-[11px] text-white/35">
-                    {{ categoryOf(site)?.icon }} {{ getCategoryLabel(categoryOf(site)!.name) }}
+                  <span v-if="categoryOf(site)" class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-white/35">
+                    <StudioIcon :name="categoryIcon(categoryOf(site)!.name)" :size="12" />
+                    {{ getCategoryLabel(categoryOf(site)!.name) }}
                   </span>
                 </span>
               </div>

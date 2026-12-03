@@ -8,6 +8,7 @@ import { loadTrending } from './loadTrending'
 import { useRemoteData } from '@/shared/composables/useRemoteData'
 import type { TrendingKind } from './types'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
+import { StudioIcon } from '@/shared/icons'
 
 /**
  * 热榜详情窗口。
@@ -134,7 +135,9 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
               <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[row.language] ?? '#888' }" />
               {{ row.language }}
             </span>
-            <span v-if="row.stars !== undefined">★ {{ formatCount(row.stars) }}</span>
+            <span v-if="row.stars !== undefined" class="flex items-center gap-1">
+              <StudioIcon name="star" variant="line" :size="11" />{{ formatCount(row.stars) }}
+            </span>
             <span v-if="row.gainedStars !== undefined && row.gainedStars > 0" class="text-[#72d565]/70">
               +{{ formatCount(row.gainedStars) }} {{ periodLabel }}
             </span>

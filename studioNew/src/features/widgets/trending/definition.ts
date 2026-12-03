@@ -4,7 +4,7 @@ import { centredRect } from '@/shared/windows/geometry';
 export const githubTrendingDefinition: WidgetDefinition<'githubTrending'> = {
   type: 'githubTrending',
   meta: {
-    icon: '🐙',
+    icon: 'github',
     order: 70,
     keywords: ['github', 'trending', '开源'],
     labelKey: 'widget.githubTrending',
@@ -59,7 +59,7 @@ export const githubTrendingDefinition: WidgetDefinition<'githubTrending'> = {
 export const bilibiliHotDefinition: WidgetDefinition<'bilibiliHot'> = {
   type: 'bilibiliHot',
   meta: {
-    icon: '📺',
+    icon: 'bilibili',
     order: 80,
     keywords: ['bilibili', 'b站', '热榜'],
     labelKey: 'widget.bilibiliHot',
@@ -87,7 +87,7 @@ export const bilibiliHotDefinition: WidgetDefinition<'bilibiliHot'> = {
 export const weiboHotDefinition: WidgetDefinition<'weiboHot'> = {
   type: 'weiboHot',
   meta: {
-    icon: '🔥',
+    icon: 'flame',
     order: 90,
     keywords: ['weibo', '热榜', '热搜'],
     labelKey: 'widget.weiboHot',
