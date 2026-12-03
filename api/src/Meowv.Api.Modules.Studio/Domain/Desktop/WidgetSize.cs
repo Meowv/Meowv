@@ -9,5 +9,7 @@ public enum WidgetSize
     Medium,
     Large,
     Tall,
-    XLarge
+    XLarge,
+    Slim,
+    Portrait
 }
