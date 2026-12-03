@@ -129,7 +129,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
   >
     <div class="gallery-body flex flex-col" data-widget-gallery>
       <div class="gallery-columns grid min-h-0 flex-1">
-        <aside class="flex min-h-0 min-w-0 flex-col border-r border-white/10">
+        <aside class="flex min-h-0 min-w-0 flex-col border-r border-transparent">
           <div class="relative shrink-0 p-2 sm:p-4">
             <svg class="gallery-search-icon pointer-events-none absolute text-white/45" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" stroke-linecap="round" />
@@ -153,7 +153,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
                 :aria-selected="definition.type === selected?.type"
                 :tabindex="definition.type === selected?.type ? 0 : -1"
                 :data-widget-option="definition.type"
-                class="gallery-option flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-xs text-white/70 hover:bg-white/[0.08] hover:text-white focus-visible:outline-2 focus-visible:outline-white/65 sm:gap-3 sm:px-3 sm:text-[13px]"
+                class="gallery-option flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-xs text-white/70 hover:bg-white/[0.08] hover:text-white focus-visible:bg-white/10 sm:gap-3 sm:px-3 sm:text-[13px]"
                 :class="{ 'bg-white/[0.12] text-white': definition.type === selected?.type }"
                 @click="selectedType = definition.type"
               >
@@ -179,13 +179,13 @@ function addLabel(key: string, selection: WidgetSelection): string {
                   <slot name="preview" :item="entry.item" />
                   <button
                     type="button"
-                    class="gallery-add absolute inset-0 z-10 flex touch-pan-y items-start justify-end rounded-[var(--radius-widget)] p-2 focus-visible:outline-2 focus-visible:outline-white/75"
+                    class="gallery-add absolute inset-0 z-10 flex touch-pan-y items-start justify-end rounded-[var(--radius-widget)] p-2 focus-visible:bg-white/10"
                     :aria-label="addLabel('widget.gallery.add', { type: selected.type, size: entry.size })"
                     @pointerdown="grab({ type: selected.type, size: entry.size }, $event)"
                     @click="emit('add', { type: selected.type, size: entry.size }, $event)"
                   >
                     <span
-                      class="gallery-add-glyph grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-black/60 text-base text-white"
+                      class="gallery-add-glyph grid h-7 w-7 place-items-center rounded-full border border-transparent bg-black/60 text-base text-white"
                       :class="{ 'gallery-add-glyph--added': added?.type === selected.type && added.size === entry.size }"
                       aria-hidden="true"
                     >{{ added?.type === selected.type && added.size === entry.size ? '✓' : '+' }}</span>

@@ -113,15 +113,12 @@ function runAction(item: ToastItem): void {
   align-items: flex-start;
   gap: 0.625rem;
   padding: 0.75rem 0.75rem 0.75rem 0.875rem;
-  border: 1px solid var(--glass-border, rgb(255 255 255 / 10%));
+  border: 1px solid var(--glass-border, transparent);
   border-radius: 12px;
   background: rgb(30 30 30 / 55%);
   -webkit-backdrop-filter: saturate(180%) blur(40px);
   backdrop-filter: saturate(180%) blur(40px);
-  box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 6%),
-    0 12px 40px rgb(0 0 0 / 45%),
-    inset 0 0.5px 0 rgb(255 255 255 / 12%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
   color: rgb(255 255 255 / 88%);
   font-size: 12px;
   line-height: 1.5;
@@ -144,7 +141,7 @@ function runAction(item: ToastItem): void {
 
 .toast__action {
   flex: none;
-  border: 1px solid rgb(255 255 255 / 16%);
+  border: 1px solid transparent;
   border-radius: 7px;
   background: rgb(255 255 255 / 8%);
   color: inherit;

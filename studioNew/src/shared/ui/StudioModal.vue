@@ -140,7 +140,7 @@ onBeforeUnmount(() => {
     >
       <header
         ref="header"
-        class="relative isolate grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center overflow-hidden border-b border-white/10 bg-white/[0.02] px-3 md:h-14 md:px-5"
+        class="relative isolate grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center overflow-hidden border-b border-transparent bg-white/[0.02] px-3 md:h-14 md:px-5"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"

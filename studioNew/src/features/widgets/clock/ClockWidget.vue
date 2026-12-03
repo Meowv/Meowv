@@ -99,7 +99,6 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         width: `${SMALL_DIAMETER}px`,
         height: `${SMALL_DIAMETER}px`,
         background: 'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)',
-        border: '1.5px solid rgba(255,255,255,0.2)',
       }"
     >
       <div

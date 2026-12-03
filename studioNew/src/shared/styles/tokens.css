@@ -18,7 +18,7 @@
   /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
   --glass-bg: rgb(0 0 0 / 30%);
   --glass-blur: 24px;
-  --glass-border: rgb(255 255 255 / 10%);
+  --glass-border: transparent;
   --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
   --panel-shadow: 0 30px 80px rgb(0 0 0 / 55%);
 

@@ -167,7 +167,7 @@ watch(
             })
           "
           aria-keyshortcuts="Shift+Enter"
-          class="stage-target absolute touch-pan-y rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/80"
+          class="stage-target absolute touch-pan-y rounded-xl focus-visible:bg-white/10"
           :class="{ 'stage-drop-target': dropping === item.id }"
           :style="{
             left: '22px',
@@ -218,7 +218,7 @@ watch(
             >
             <button
               type="button"
-              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-zinc-900/90 text-white shadow-md focus-visible:outline-2 focus-visible:outline-white"
+              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-zinc-900/90 text-white shadow-md focus-visible:bg-white/10"
               :aria-label="
                 t(item.count > 1 ? 'stage.closeGroup' : 'stage.closeWindow', { title: item.title })
               "

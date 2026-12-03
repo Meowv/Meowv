@@ -59,7 +59,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       :aria-label="t('desktop.controlCenter')"
       :aria-expanded="open"
       :title="t('desktop.controlCenter')"
-      class="flex size-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white/70"
+      class="flex size-10 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white focus-visible:bg-white/10"
       @click="toggle"
       @keydown.esc.prevent.stop="close(true)"
     >
@@ -95,7 +95,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
       <button
         type="button"
         data-control-open-settings
-        class="w-full rounded-xl px-3 py-2.5 text-left text-sm text-white/80 hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-white/70"
+        class="w-full rounded-xl px-3 py-2.5 text-left text-sm text-white/80 hover:bg-white/[0.07] focus-visible:bg-white/10"
         @click="settings"
       >
         {{ t('desktop.settings') }}

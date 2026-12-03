@@ -58,7 +58,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
 <template>
   <div class="flex h-full w-full flex-col overflow-hidden bg-gradient-to-br from-white/[0.02] to-transparent md:flex-row">
     <!-- 侧栏 -->
-    <nav class="no-scrollbar flex w-full shrink-0 flex-row gap-2 overflow-x-auto border-b border-white/10 bg-black/20 px-3 py-2 md:w-[224px] md:flex-col md:border-b-0 md:border-r md:p-6">
+    <nav class="no-scrollbar flex w-full shrink-0 flex-row gap-2 overflow-x-auto border-b border-transparent bg-black/20 px-3 py-2 md:w-[224px] md:flex-col md:border-b-0 md:border-r md:p-6">
       <button
         v-for="entry in TABS"
         :key="entry"
@@ -77,7 +77,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
       <section v-if="tab === 'wallpaper'" class="space-y-4">
         <div>
           <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
-          <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-white/10 bg-cover bg-center shadow-lg transition-colors hover:border-white/30" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
+          <div class="aspect-video w-full max-w-md overflow-hidden rounded-xl border border-transparent bg-cover bg-center shadow-lg transition-colors" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
           <div class="mt-2 space-y-2 text-[11px] text-white/55" data-wallpaper-cloud>
             <p v-if="canUploadWallpaper">{{ t(auth.isAuthenticated ? 'settings.wallpaper.cloud.localHint' : 'settings.wallpaper.cloud.loginHint') }}</p>
             <button v-if="canUploadWallpaper && auth.isAuthenticated" type="button" :disabled="savingWallpaper || checkingWallpaper" class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px] text-white/80" data-cloud-upload @click="uploadWallpaper">
@@ -118,7 +118,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
               :key="url"
               type="button"
               class="h-16 w-24 overflow-hidden rounded-xl border bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
-              :class="settings.displayBackgroundImage === url ? 'border-[#72d565] ring-1 ring-[#72d565]/30' : 'border-white/10 hover:border-white/40'"
+              :class="settings.displayBackgroundImage === url ? 'border-[#72d565] ring-1 ring-[#72d565]/30' : 'border-transparent'"
               :style="{ backgroundImage: `url(${url})` }"
               :aria-label="url"
               :disabled="savingWallpaper"
@@ -158,7 +158,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
           <p v-if="checkingWallpaper" role="status" class="mt-1 text-[11px] text-white/55">{{ t('common.loading') }}</p>
         </div>
 
-        <section class="rounded-xl border border-white/10 bg-white/[0.04] p-3 text-[12px] text-white/80">
+        <section class="rounded-xl border border-transparent bg-white/[0.04] p-3 text-[12px] text-white/80">
           <button type="button" :aria-expanded="catalogOpen" class="underline" @click="catalogOpen = !catalogOpen">
             {{ t('settings.wallpaper.catalog.title') }}
           </button>
@@ -214,7 +214,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
           </div>
         </div>
 
-        <div class="border-t border-white/10 pt-4">
+        <div class="border-t border-transparent pt-4">
           <h3 class="mb-2 text-xl font-bold text-white">{{ t('settings.backup.title') }}</h3>
           <div class="flex flex-wrap gap-2">
             <button type="button" class="studio-primary-button" @click="exportLayout()">
@@ -236,7 +236,7 @@ function setStageOption(save: (value: boolean) => Promise<boolean>, value: boole
               <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5" @click="applyImport">
                 {{ t('settings.backup.applyImport') }}
               </button>
-              <button type="button" class="rounded-lg border border-white/15 px-3 py-1.5" @click="importPreview = null">
+              <button type="button" class="rounded-lg border border-transparent px-3 py-1.5" @click="importPreview = null">
                 {{ t('common.cancel') }}
               </button>
             </div>

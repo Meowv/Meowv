@@ -290,7 +290,7 @@ function retainLeavingPosition(element: Element): void {
           <button
             ref="titleButton"
             type="button"
-            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:outline-1 focus-visible:outline-white/60"
+            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:bg-white/10"
             :title="t('desktop.folderRenameHint')"
             @click="renaming = true"
             @keydown.f2.prevent="renaming = true"
@@ -345,7 +345,7 @@ function retainLeavingPosition(element: Element): void {
               <button
                 key="folder-add"
                 type="button"
-                class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:outline-2 focus-visible:outline-white/70"
+                class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:bg-white/10"
                 :aria-label="t('desktop.addLink')"
                 :title="t('desktop.addLink')"
                 data-folder-add
@@ -407,11 +407,6 @@ function retainLeavingPosition(element: Element): void {
   display: none;
 }
 
-.folder-scroller:focus-visible {
-  outline: 1px solid rgb(255 255 255 / 35%);
-  outline-offset: -2px;
-}
-
 .folder-content {
   padding: 14px 12px 18px;
 }
@@ -470,7 +465,7 @@ function retainLeavingPosition(element: Element): void {
   .folder-scrollbar { forced-color-adjust: none; }
   .folder-scrollbar::before {
     background: Canvas;
-    border: 1px solid CanvasText;
+    border: 0;
   }
   .folder-scrollbar-thumb::before,
   .folder-scrollbar-thumb:hover::before,
@@ -479,14 +474,6 @@ function retainLeavingPosition(element: Element): void {
 
 [data-folder-add][data-pointer-focus]:focus-visible {
   outline-style: none;
-}
-
-@media (forced-colors: active), (prefers-contrast: more) {
-  [data-folder-add]:focus-visible,
-  [data-folder-add][data-pointer-focus]:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
 }
 
 .folder-add-tile {

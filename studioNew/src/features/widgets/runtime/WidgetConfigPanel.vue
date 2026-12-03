@@ -64,7 +64,7 @@ function save(): void {
     <div class="space-y-5">
       <fieldset v-if="definition && definition.layout.sizes.length > 1">
         <legend class="studio-section-label ml-1">{{ t('widget.gallery.size') }}</legend>
-        <div class="overflow-hidden rounded-xl border border-white/10 bg-black/40">
+        <div class="overflow-hidden rounded-xl border border-transparent bg-black/40">
           <button
             v-for="(size, index) in definition.layout.sizes"
             :key="size"
@@ -73,7 +73,7 @@ function save(): void {
             :data-widget-size="size"
             class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
             :class="[
-              index < definition.layout.sizes.length - 1 ? 'border-b border-white/5' : '',
+              index < definition.layout.sizes.length - 1 ? 'border-b border-transparent' : '',
               selectedSize === size
                 ? 'bg-white/5 text-white/90'
                 : 'text-white/50 hover:bg-white/5 hover:text-white/90',
@@ -144,7 +144,7 @@ function save(): void {
           <!-- select：参考实现使用全宽分段行，而非原生 select -->
           <div
             v-else-if="field.kind === 'select'"
-            class="overflow-hidden rounded-xl border border-white/10 bg-black/40"
+            class="overflow-hidden rounded-xl border border-transparent bg-black/40"
           >
             <button
               v-for="(option, index) in field.options"
@@ -152,7 +152,7 @@ function save(): void {
               type="button"
               class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
               :class="[
-                index < field.options.length - 1 ? 'border-b border-white/5' : '',
+                index < field.options.length - 1 ? 'border-b border-transparent' : '',
                 draft[field.key] === option.value
                   ? 'bg-white/5 text-white/90'
                   : 'text-white/50 hover:bg-white/5 hover:text-white/90',
@@ -174,7 +174,7 @@ function save(): void {
               class="h-8 w-8 rounded-full transition-transform hover:scale-110"
               :class="
                 draft[field.key] === color.value
-                  ? 'ring-2 ring-white ring-offset-2 ring-offset-black/40'
+                  ? 'scale-110'
                   : ''
               "
               :style="{ backgroundColor: color.color }"
@@ -187,7 +187,7 @@ function save(): void {
 
       <div
         v-if="!customEditor && fields.length === 0 && definition?.layout.sizes.length === 1"
-        class="rounded-xl border border-white/[0.06] bg-black/20 p-4"
+        class="rounded-xl border border-transparent bg-black/20 p-4"
       >
         <p class="text-[13px] leading-relaxed text-white/50">{{ t('widget.config.none') }}</p>
       </div>

@@ -16,7 +16,7 @@ defineProps<{ item: DesktopItem; t: Translate; detailState: NoteWindowState }>()
     @click.stop="detailState.colorPickerOpen = !detailState.colorPickerOpen"
   >
     <span
-      class="h-4 w-4 rounded-full border-2 border-white shadow-sm"
+      class="h-4 w-4 rounded-full border-2 border-transparent shadow-sm"
       :style="{ background: noteHeaderColor(item) }"
     />
   </button>

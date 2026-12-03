@@ -73,7 +73,7 @@ async function deleteAccount(): Promise<void> {
         :disabled="bringing" @click="bringGuest">{{ props.t('sync.bringGuest') }}</button>
     </div>
     <button v-if="!deleting" type="button" class="studio-danger-button self-start" @click="deleting = true">{{ props.t('profile.deleteAccount') }}</button>
-    <form v-else class="flex flex-col gap-3 border-t border-white/10 pt-4" @submit.prevent="deleteAccount">
+    <form v-else class="flex flex-col gap-3 border-t border-transparent pt-4" @submit.prevent="deleteAccount">
       <p class="text-sm">{{ props.t('profile.deleteByCode') }}</p>
       <button type="button" class="studio-secondary-button self-start" :disabled="auth.busy || wait > 0" @click="send">
         {{ wait ? props.t('auth.resendIn', { seconds: wait }) : props.t('auth.sendCode') }}

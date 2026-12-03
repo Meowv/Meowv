@@ -190,7 +190,7 @@ onBeforeUnmount(() => {
       class="relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="tintedHeader || borderless ? '' : 'border-b border-white/10 bg-white/[0.02]'"
+      :class="tintedHeader || borderless ? '' : 'border-b border-transparent bg-white/[0.02]'"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
