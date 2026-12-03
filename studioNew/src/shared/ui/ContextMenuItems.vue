@@ -11,8 +11,8 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 </script>
 
 <template>
-  <template v-for="entry in entries" :key="entry.id">
-    <div v-if="entry.divider" class="mx-2.5 my-1 h-[1px] bg-white/[0.08]" />
+  <template v-for="(entry, index) in entries" :key="entry.id">
+    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-white/[0.08]" />
     <div
       v-if="entry.grid"
       class="px-3.5 pb-2 pt-1.5"
@@ -20,11 +20,11 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       :aria-label="entry.label"
       @pointerenter="$emit('hover', entry)"
     >
-      <p class="mb-2 flex items-center justify-center gap-2 text-[17px] font-semibold text-white/95">
-        <StudioIcon name="layout-grid" variant="line" :size="20" />
+      <p class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-white/95">
+        <StudioIcon name="layout-grid" variant="line" :size="15" />
         {{ entry.label }}
       </p>
-      <div class="grid min-w-[14.25rem] grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-[repeat(3,3.25rem)] gap-1.5">
         <button
           v-for="option in entry.grid"
           :key="option.id"
@@ -34,7 +34,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
           :aria-checked="option.checked"
           :disabled="option.disabled"
           :data-menu-id="option.id"
-          class="h-11 rounded-xl text-center text-[15px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 disabled:opacity-35"
+          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 disabled:opacity-35"
           :class="option.checked ? 'bg-white/25 ring-1 ring-inset ring-white/35' : 'bg-white/10'"
           @click="$emit('select', option)"
         >
