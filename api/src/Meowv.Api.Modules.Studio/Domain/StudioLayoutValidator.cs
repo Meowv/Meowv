@@ -76,6 +76,11 @@ public static class StudioLayoutValidator
         if (item.Icon is { Length: > StudioDesktopLimits.MaxIconLength })
             result.Error("icon_too_large", $"{path}.icon", $"Icon exceeds {StudioDesktopLimits.MaxIconLength} characters.");
 
+        if (item.Position is { } position &&
+            (depth != 1 || position.Col is < 0 or > StudioDesktopLimits.MaxGridColumn ||
+             position.Row is < 0 or > StudioDesktopLimits.MaxGridRow))
+            result.Error("invalid_position", $"{path}.position", "A desktop position must be on the page grid.");
+
 
         if (item.Type != DesktopItemType.Folder && item.Children is not null)
             result.Error("children_on_non_folder", path, "Only folders may contain children.");

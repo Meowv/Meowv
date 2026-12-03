@@ -4,6 +4,8 @@ public static class StudioDesktopLimits
 {
     public const int MaxLayoutJsonBytes = 2 * 1024 * 1024;
     public const int MaxPages = 100;
+    public const int MaxGridColumn = 11;
+    public const int MaxGridRow = 999;
     public const int MaxItems = 5000;
     public const int MaxFolderDepth = 8;
     public const int MaxStickyNoteCodePoints = 1000;
