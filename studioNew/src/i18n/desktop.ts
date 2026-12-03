@@ -20,7 +20,7 @@ export const desktop = {
   'desktop.settings': '设置',
   'desktop.wallpaperSettings': '壁纸与设置',
   'desktop.lock': '锁定',
-  'desktop.tidyIcons': '整理图标',
+  'desktop.tidyLayout': '整理布局',
   'desktop.signIn': '登录',
   'desktop.itemTitle': '名称',
   'desktop.itemUrl': '网址',

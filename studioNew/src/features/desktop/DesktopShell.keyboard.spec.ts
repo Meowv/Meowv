@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { defaultT } from '@/i18n'
+import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
 import DesktopShell from './DesktopShell.vue'
@@ -329,22 +330,31 @@ it('locks the desktop from the blank-area context menu', async () => {
   await vi.waitFor(() => expect(wrapper.find('[data-lock-screen]').exists()).toBe(false))
 })
 
-it('tidies scattered icons from the desktop context menu', async () => {
-  vi.stubGlobal('innerWidth', 400)
+it('tidies the current layout from the context menu and undoes it from the menu without a toast', async () => {
   const big: DesktopItem = {
-    ...link('Big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
+    id: 'Big', title: 'Big', type: 'widget', widgetType: 'clock', widgetSize: 'medium', position: { col: 0, row: 0 },
   }
-  const { store, wrapper } = mountDesktop([[link('A'), big, link('B')]])
+  const { store, wrapper } = mountDesktop([[link('Other')], [big, { ...link('A'), position: { col: 3, row: 0 } }]])
+  store.setCurrentPage(1)
+  await nextTick()
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const tidy = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    .find((item) => item.textContent?.trim() === defaultT('desktop.tidyIcons'))
+    .find((item) => item.textContent?.trim() === '整理布局')
   expect(tidy).toBeDefined()
   tidy!.click()
   await nextTick()
 
-  const ids = store.layout.pages[0]?.map(({ id }) => id) ?? []
-  expect(ids.filter((id) => id !== 'app-settings')).toEqual(['A', 'B', 'Big'])
+  expect(store.layout.pages[1]?.find(item => item.id === 'A')?.position).toEqual({ col: 2, row: 0 })
   expect(store.canRollback).toBe(true)
+  expect(toastItems.value.some(item => item.key === 'desktop-tidy-layout')).toBe(false)
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const undo = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === defaultT('desktop.undo'))
+  expect(undo).toBeDefined()
+  undo!.click()
+  await nextTick()
+  expect(store.layout.pages[1]?.find(item => item.id === 'A')?.position).toEqual({ col: 3, row: 0 })
+  expect(store.canRollback).toBe(false)
 })
 
 it('switches to the next page on a horizontal swipe', async () => {

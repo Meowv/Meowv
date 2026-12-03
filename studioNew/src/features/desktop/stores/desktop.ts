@@ -23,7 +23,7 @@ import {
 } from '../engine/layoutEngine'
 import { movePageItemToSlot } from '../engine/freePlacement'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
-import { sameOrder, tidyPage } from '../engine/tidyEngine'
+import { tidyPage } from '../engine/tidyEngine'
 import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
@@ -424,15 +424,17 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (next !== layout.value) commit(next, 'place', [id])
   }
 
-  /** 整理当前页：紧凑重排，支持撤销；已经整齐时不写入历史。 */
-  function tidyIcons(pageIndex: number, columns: number): void {
+  /** 整理当前页，只有位置发生变化时才写入历史。 */
+  function tidyLayout(pageIndex: number, columns: number): boolean {
     const page = layout.value.pages[pageIndex]
-    if (!page) return
+    if (!page) return false
     const tidied = tidyPage(page, columns)
-    if (sameOrder(page, tidied)) return
+    const changed = tidied.filter((item, index) => item !== page[index])
+    if (!changed.length) return false
     const pages = layout.value.pages.map((entry, index) => index === pageIndex ? tidied : entry)
     saveSnapshot()
-    commit({ pages }, 'tidy', tidied.map((item) => item.id))
+    commit({ pages }, 'tidy', changed.map((item) => item.id))
+    return true
   }
 
   /** 把项移入已有文件夹。与原实现一致，拒绝组件和文件夹。 */
@@ -612,7 +614,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateWidgetConfig,
     reorder,
     placeOnPage,
-    tidyIcons,
+    tidyLayout,
     moveToFolder,
     canMoveToPage,
     moveToPage,

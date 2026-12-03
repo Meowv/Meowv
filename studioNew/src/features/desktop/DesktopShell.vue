@@ -20,6 +20,7 @@ import {
   resolvePageSlots, samePosition, type GridSlot,
 } from './engine/gridMetrics'
 import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
+import { FlipManager, toFlipRect } from './engine/flipAnimation'
 import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
@@ -360,6 +361,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
   if (renamingId.value || drag.isKeyboardDragging.value) return
+  layoutFlip.cancelRunning()
   drag.onPointerDown(event, item, container)
 }
 
@@ -430,12 +432,53 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
 // 右键菜单
 // ---------------------------------------------------------------------------
 
+const layoutFlip = new FlipManager({ durationMs: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+
+function layoutElements(pageIndex: number): Map<string, HTMLElement> {
+  const grid = rootRef.value?.querySelector(`[data-page-drop="${pageIndex}"] [data-drag-grid]`)
+  const elements = new Map<string, HTMLElement>()
+  grid?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+    const id = element.dataset.itemId
+    if (id) elements.set(id, element.closest<HTMLElement>('[data-folder-icon-root]') ?? element)
+  })
+  return elements
+}
+
+function withLayoutMotion(pageIndex: number, update: () => boolean): boolean {
+  layoutFlip.cancelRunning()
+  layoutFlip.snapshot([...layoutElements(pageIndex)].map(([id, tile]) => [id, toFlipRect(tile.getBoundingClientRect())]))
+  if (!update()) {
+    layoutFlip.clear()
+    return false
+  }
+  void nextTick(() => {
+    const elements = layoutElements(pageIndex)
+    layoutFlip.play(id => store.currentPage === pageIndex ? (elements.get(id) ?? null) : null)
+  })
+  return true
+}
+
+function undoLayout(): void {
+  if (drag.isDragging.value) return
+  withLayoutMotion(store.currentPage, () => store.rollback())
+}
+
+function tidyLayout(): void {
+  if (drag.isDragging.value) return
+  const pageIndex = store.currentPage
+  try {
+    withLayoutMotion(pageIndex, () => store.tidyLayout(pageIndex, columns.value))
+  } catch {
+    layoutFlip.clear()
+  }
+}
+
 const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
     blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
-    tidyIcons: (pageIndex) => store.tidyIcons(pageIndex, columns.value),
+    tidyLayout, undoLayout,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
     openLinkEdit: (item) => {
@@ -465,6 +508,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
+  layoutFlip.clear()
   stopPersistFailure()
   windows.closeAll(boot && !boot.scopeReady.value ? 'settings' : undefined)
 })

@@ -64,13 +64,17 @@ const sizedFolder = computed(() => isFolder.value && props.item.widgetSize !== u
 const folderSpanClass = computed(() =>
   sizedFolder.value ? WIDGET_SPAN_CLASS[props.item.widgetSize!] : '',
 )
-const fallbackPreviewGrid = computed(() =>
-  (props.item.widgetSize && FOLDER_PREVIEW_GRID[props.item.widgetSize]) || { cols: 3, rows: 3 },
-)
 const showImage = computed(() => Boolean(imageSrc.value))
 const previewLinks = computed(() => isFolder.value && props.item.children
   ? Array.from(walk(props.item.children)).filter(item => item.type === 'link' && isAllowedLinkUrl(item.url))
   : [])
+const fallbackPreviewGrid = computed(() => {
+  const count = previewLinks.value.length
+  const size = props.item.widgetSize
+  if (size && count !== 4) return FOLDER_PREVIEW_GRID[size] ?? { cols: 3, rows: 3 }
+  const side = count < 4 ? 1 : count < 9 ? 2 : 3
+  return { cols: side, rows: side }
+})
 const coverSize = ref({ width: 0, height: 0 })
 const coverLayout = computed(() => {
   const { width, height } = coverSize.value
@@ -161,12 +165,12 @@ function onPreviewClick(event: MouseEvent): void {
   >
     <button
       type="button"
-      class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:bg-white/10"
+      class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none"
       :data-item-id="item.id"
       :data-folder-drop-target="isFolderDropTarget || undefined"
       :data-icon-still="preview || renaming || isDragging || undefined"
       :data-dragging="isDragging ? 'true' : undefined"
-      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming }"
+      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming, 'focus-visible:bg-white/10': !isFolder }"
       :tabindex="renaming ? -1 : undefined"
       :aria-grabbed="isDragging"
       :aria-label="label"
@@ -292,6 +296,10 @@ function onPreviewClick(event: MouseEvent): void {
 .folder-icon-tile {
   background: rgb(255 255 255 / 10%);
   backdrop-filter: blur(var(--glass-blur));
+}
+
+.group:focus-visible .folder-icon-tile {
+  background-color: rgb(255 255 255 / 16%);
 }
 
 .group:not([data-icon-still]):hover .folder-icon-tile {

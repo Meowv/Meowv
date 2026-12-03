@@ -35,7 +35,8 @@ interface DesktopMenuOptions {
   openFolderLinkDialog: () => void;
   openFeatureWindow: (id: string) => void;
   createDesktopFolder: (state: { x: number; y: number; pageIndex: number }) => void;
-  tidyIcons: (pageIndex: number) => void;
+  tidyLayout: () => void;
+  undoLayout: () => void;
 }
 
 export function useDesktopMenu({
@@ -55,7 +56,8 @@ export function useDesktopMenu({
   openFolderLinkDialog,
   openFeatureWindow,
   createDesktopFolder,
-  tidyIcons,
+  tidyLayout,
+  undoLayout,
 }: DesktopMenuOptions) {
   const context = ref<ContextState | null>(null);
 
@@ -143,6 +145,12 @@ export function useDesktopMenu({
         icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
       },
       {
+        id: 'tidy',
+        label: t('desktop.tidyLayout'),
+        divider: true,
+        icon: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
+      },
+      {
         id: 'explore',
         label: t('explore.title'),
         divider: true,
@@ -152,11 +160,6 @@ export function useDesktopMenu({
         id: 'settings',
         label: t('desktop.wallpaperSettings'),
         icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
-      },
-      {
-        id: 'tidy',
-        label: t('desktop.tidyIcons'),
-        icon: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
       },
       {
         id: 'lock',
@@ -363,11 +366,11 @@ export function useDesktopMenu({
       return;
     }
     if (id === 'tidy') {
-      tidyIcons(state.pageIndex);
+      tidyLayout();
       return;
     }
     if (id === 'undo') {
-      store.rollback();
+      undoLayout();
       return;
     }
     if (id === 'lock') {

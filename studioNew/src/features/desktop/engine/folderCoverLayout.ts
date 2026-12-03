@@ -7,6 +7,10 @@ export function getFolderCoverLayout(width: number, height: number, linkCount: n
   const gap = Math.min(9, Math.max(4, Math.round(shortSide * 0.065)))
   const innerWidth = Math.max(1, width - padding * 2)
   const innerHeight = Math.max(1, height - padding * 2)
+  if (linkCount === 4) {
+    const size = Math.max(1, Math.floor((Math.min(innerWidth, innerHeight) - gap) / 2))
+    return { count: 4, cols: 2, rows: 2, gap, padding, size: Math.min(MAX_ICON_SIZE, size) }
+  }
   const maxCols = Math.max(1, Math.floor((innerWidth + gap) / (MIN_ICON_SIZE + gap)))
   const maxRows = Math.max(1, Math.floor((innerHeight + gap) / (MIN_ICON_SIZE + gap)))
   const count = Math.min(linkCount, maxCols * maxRows)
