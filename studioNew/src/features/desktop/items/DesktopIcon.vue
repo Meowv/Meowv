@@ -274,7 +274,6 @@ function onPreviewClick(event: MouseEvent): void {
       <span
         v-for="slot in emptyPreviewSlots"
         :key="`empty-${slot}`"
-        class="rounded-[3px] bg-white/[0.04]"
         aria-hidden="true"
       />
     </span>
@@ -293,18 +292,8 @@ function onPreviewClick(event: MouseEvent): void {
   box-shadow: none;
 }
 
-.folder-icon-tile {
-  background: rgb(255 255 255 / 10%);
-  backdrop-filter: blur(var(--glass-blur));
-}
-
 .group:focus-visible .folder-icon-tile {
-  background-color: rgb(255 255 255 / 16%);
-}
-
-.group:not([data-icon-still]):hover .folder-icon-tile {
-  background-color: rgb(255 255 255 / 15%);
-  scale: 1.04;
+  outline: 2px solid var(--accent);
 }
 
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
@@ -370,9 +359,14 @@ function onPreviewClick(event: MouseEvent): void {
   height: min(100%, var(--folder-thumbnail, 36px));
 }
 
-.folder-cover-link[href]:hover,
-.folder-cover-link[href]:focus-visible {
-  background: rgb(255 255 255 / 14%);
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .folder-cover-link[href] {
+    transition: scale 200ms ease-out;
+  }
+
+  .folder-cover-link[href]:hover {
+    scale: 1.1;
+  }
 }
 
 .folder-cover-link[href]:focus-visible {
@@ -386,7 +380,6 @@ function onPreviewClick(event: MouseEvent): void {
 
 @media (prefers-reduced-motion: reduce) {
   .folder-icon-tile { transition: none; }
-  .group:not([data-icon-still]):hover .folder-icon-tile,
-  .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target { scale: 1; }
+    .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target { scale: 1; }
 }
 </style>
