@@ -77,7 +77,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 
     <div
       v-if="open"
-      class="absolute left-0 top-full z-30 mt-2 w-full rounded-2xl border border-transparent bg-[#1a1c1a]/95 p-2 shadow-2xl backdrop-blur-2xl"
+      class="studio-glass-surface absolute left-0 top-full z-30 mt-2 w-full rounded-2xl border p-2"
       role="listbox"
     >
       <input

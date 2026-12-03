@@ -63,7 +63,7 @@ const choices: Array<{
 
     <div
       ref="panel"
-      class="desktop-glass-light animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-transparent bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
+      class="studio-modal-panel animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]"
       :style="panelStyle"
       role="dialog"
       aria-modal="true"

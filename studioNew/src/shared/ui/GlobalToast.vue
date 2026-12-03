@@ -68,7 +68,7 @@ function runAction(item: ToastItem): void {
         <div
           v-for="item in toastItems"
           :key="item.id"
-          class="toast"
+          class="toast studio-glass-surface"
           :class="`toast--${item.kind}`"
           role="status"
           :aria-live="item.kind === 'error' ? 'assertive' : 'polite'"
@@ -77,10 +77,10 @@ function runAction(item: ToastItem): void {
             <path :d="glyphs[item.kind]" />
           </svg>
           <span class="toast__text">{{ item.message }}</span>
-          <button v-if="item.action" type="button" class="toast__action" @click="runAction(item)">
+          <button v-if="item.action" type="button" class="toast__action studio-control-glow" @click="runAction(item)">
             {{ item.action.label }}
           </button>
-          <button type="button" class="toast__close" :aria-label="closeLabel" @click="dismissToast(item.id)">
+          <button type="button" class="toast__close studio-control-glow" :aria-label="closeLabel" @click="dismissToast(item.id)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
@@ -115,10 +115,6 @@ function runAction(item: ToastItem): void {
   padding: 0.75rem 0.75rem 0.75rem 0.875rem;
   border: 1px solid var(--glass-border, transparent);
   border-radius: 12px;
-  background: rgb(30 30 30 / 55%);
-  -webkit-backdrop-filter: saturate(180%) blur(40px);
-  backdrop-filter: saturate(180%) blur(40px);
-  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
   color: rgb(255 255 255 / 88%);
   font-size: 12px;
   line-height: 1.5;
@@ -143,7 +139,7 @@ function runAction(item: ToastItem): void {
   flex: none;
   border: 1px solid transparent;
   border-radius: 7px;
-  background: rgb(255 255 255 / 8%);
+  background-color: rgb(255 255 255 / 8%);
   color: inherit;
   cursor: pointer;
   padding: 0.15rem 0.5rem;
@@ -151,7 +147,7 @@ function runAction(item: ToastItem): void {
 }
 
 .toast__action:hover {
-  background: rgb(255 255 255 / 16%);
+  background-color: rgb(255 255 255 / 16%);
 }
 
 .toast__close {
@@ -162,14 +158,14 @@ function runAction(item: ToastItem): void {
   place-items: center;
   border: 0;
   border-radius: 5px;
-  background: transparent;
+  background-color: transparent;
   color: rgb(255 255 255 / 45%);
   cursor: pointer;
   padding: 0;
 }
 
 .toast__close:hover {
-  background: rgb(255 255 255 / 10%);
+  background-color: rgb(255 255 255 / 10%);
   color: rgb(255 255 255 / 85%);
 }
 
@@ -179,11 +175,11 @@ function runAction(item: ToastItem): void {
 }
 
 .toast--info {
-  border-color: rgb(110 168 254 / 32%);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 
 .toast--info .toast__icon {
-  color: #8bbcff;
+  color: var(--accent);
 }
 
 .toast--success {

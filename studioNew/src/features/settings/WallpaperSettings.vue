@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { inject, ref } from 'vue'
+import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore } from '@/features/account'
 import { BUILTIN_WALLPAPERS, LocalWallpaperFolder, WallpaperCatalog, useWallpaperSettings } from '@/features/wallpaper'
 import type { Translate } from '@/i18n'
 
 const { t } = defineProps<{ t: Translate }>()
+const dissolve = inject(ITEM_DISSOLVE, null)
+const wallpaperTile = ref<HTMLElement | null>(null)
 const settings = usePreferencesStore()
 const auth = useAuthStore()
 const {
@@ -14,13 +18,18 @@ const {
   chooseBuiltin, onLocalFile, applyLocalFile, applyCustomUrl, validateAndPreviewWallpaper,
   startWallpaperChoice,
 } = useWallpaperSettings(settings, () => auth.isAuthenticated, t)
+
+async function confirmWallpaperRemoval(): Promise<void> {
+  const snapshot = dissolve?.capture(wallpaperTile.value)
+  if (await removeCloudWallpaper()) dissolve?.playCaptured('wallpaper:cloud', snapshot)
+}
 </script>
 
 <template>
 <section class="space-y-4">
         <div>
           <h3 class="mb-2 text-lg font-bold text-white">{{ t('settings.wallpaper.current') }}</h3>
-          <div class="aspect-video w-full max-w-xl overflow-hidden rounded-xl border border-transparent bg-cover bg-center shadow-lg transition-colors" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
+          <div ref="wallpaperTile" class="aspect-video w-full max-w-xl overflow-hidden rounded-xl border border-transparent bg-cover bg-center shadow-lg transition-colors" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
           <div class="mt-2 space-y-2 text-[11px] text-white/55" data-wallpaper-cloud>
             <p v-if="canUploadWallpaper">{{ t(auth.isAuthenticated ? 'settings.wallpaper.cloud.localHint' : 'settings.wallpaper.cloud.loginHint') }}</p>
             <button v-if="canUploadWallpaper && auth.isAuthenticated" type="button" :disabled="savingWallpaper || checkingWallpaper" class="rounded-lg bg-white/10 px-3 py-1.5 text-[12px] text-white/80" data-cloud-upload @click="uploadWallpaper">
@@ -31,7 +40,7 @@ const {
               <button v-if="!confirmCloudRemoval" type="button" :disabled="savingWallpaper" class="text-red-400 underline" data-cloud-delete @click="confirmCloudRemoval = settings.backgroundImage">{{ t('settings.wallpaper.cloud.delete') }}</button>
               <div v-else class="flex flex-wrap items-center gap-2" data-cloud-confirm>
                 <p>{{ t('settings.wallpaper.cloud.deleteConfirm') }}</p>
-                <button type="button" :disabled="savingWallpaper" class="rounded-lg bg-red-500/20 px-3 py-1.5 text-red-300" data-cloud-delete-confirm @click="removeCloudWallpaper">{{ t('common.confirm') }}</button>
+                <button type="button" :disabled="savingWallpaper" class="studio-danger-button !min-h-8 !py-1" data-cloud-delete-confirm @click="confirmWallpaperRemoval">{{ t('common.confirm') }}</button>
                 <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = null">{{ t('common.cancel') }}</button>
               </div>
             </template>

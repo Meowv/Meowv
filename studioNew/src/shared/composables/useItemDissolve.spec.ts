@@ -62,3 +62,32 @@ it('skips drawing for reduced motion', () => {
   expect(canvases()).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('finishes icons before large tiles and keeps only three simultaneous bursts', () => {
+  const { dissolve, tile, canvases } = setup()
+  dissolve.play('old', tile, '#62b644')
+  dissolve.play('icon', tile, '#62b644')
+  dissolve.play('tile-1', tile, '#62b644', 'tile')
+  dissolve.play('tile-2', tile, '#62b644', 'tile')
+  expect(canvases()).toBe(3)
+  expect(vi.getTimerCount()).toBe(1)
+
+  vi.advanceTimersByTime(340)
+  expect(canvases()).toBe(2)
+  vi.advanceTimersByTime(64)
+  expect(canvases()).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('allows an asynchronous removal to use its original bounds and discards stale captures on resize', () => {
+  const { dissolve, tile, canvases } = setup()
+  const snapshot = dissolve.capture(tile, '#62b644')
+  expect(canvases()).toBe(0)
+  dissolve.playCaptured('removed', snapshot)
+  expect(canvases()).toBe(1)
+
+  window.dispatchEvent(new Event('resize'))
+  dissolve.playCaptured('stale', snapshot)
+  expect(canvases()).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
+})

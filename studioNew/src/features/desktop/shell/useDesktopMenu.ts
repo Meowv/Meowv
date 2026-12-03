@@ -5,7 +5,7 @@ import { requestConfirm } from '@/shared/composables/useConfirm';
 import { showToast } from '@/shared/composables/useToast';
 import { fallbackColor } from '@/shared/site-icons/icons';
 import type { useDesktopStore } from '../stores/desktop';
-import type { useItemDissolve } from '../composables/useItemDissolve';
+import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { walk } from '../engine/layoutEngine';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
@@ -339,13 +339,13 @@ export function useDesktopMenu({
         current.type === 'widget'
           ? element
           : element?.querySelector<HTMLElement>('[data-icon-tile]');
+      const color = current.iconColor || fallbackColor(current.url || current.widgetType || current.title);
+      const snapshot = tile && !tile.closest('[inert], [data-drag-preview]')
+        ? dissolve.capture(tile, color, current.type === 'link' ? 'icon' : 'tile')
+        : undefined;
       store.saveSnapshot();
       store.removeItem(item.id);
-      if (tile && !tile.closest('[inert], [data-drag-preview], [data-folder-panel]')) {
-        const color =
-          current.iconColor || fallbackColor(current.url || current.widgetType || current.title);
-        dissolve.play(item.id, tile, color, current.type === 'link' ? 'icon' : 'tile');
-      }
+      dissolve.playCaptured(`desktop:${item.id}`, snapshot);
       if (openedFolderId.value === item.id) openedFolderId.value = null;
     }
   }

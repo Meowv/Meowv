@@ -417,7 +417,7 @@ onBeforeUnmount(() => {
     <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
       <div class="absolute inset-0 bg-black/50" />
       <aside
-        class="absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r border-transparent bg-[#1c1c1e]/95 backdrop-blur-xl"
+        class="studio-glass-surface absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r"
         @click.stop
       >
         <div class="flex items-center justify-between px-4 pb-1 pt-4">

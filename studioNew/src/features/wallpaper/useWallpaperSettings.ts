@@ -290,18 +290,18 @@ export function useWallpaperSettings(
     }
   }
 
-  async function removeCloudWallpaper(): Promise<void> {
+  async function removeCloudWallpaper(): Promise<boolean> {
     const selected = confirmCloudRemoval.value;
     if (savingWallpaper.value || !isAuthenticated() || !selected || !isCloudWallpaper(selected))
-      return;
+      return false;
     const signal = startWallpaperChoice();
     const scope = boot?.scopeStorage.value;
     savingWallpaper.value = true;
     try {
-      await settings.queueCloudWallpaperMutation(async () => {
-        if (signal.aborted || boot?.scopeStorage.value !== scope) return;
+      return await settings.queueCloudWallpaperMutation(async () => {
+        if (signal.aborted || boot?.scopeStorage.value !== scope) return false;
         await studioApi.user.deleteBackground(selected.slice('cloud-wallpaper:'.length), signal);
-        if (signal.aborted) return;
+        if (signal.aborted) return false;
         if (await saveWallpaper(DEFAULT_WALLPAPER, signal, true)) {
           pendingWallpaper.value = null;
           pendingLocalReference = null;
@@ -310,10 +310,12 @@ export function useWallpaperSettings(
               kind: 'success',
               key: 'cloud-message',
             });
+          return !signal.aborted;
         }
+        return false;
       });
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (error instanceof ApiError && error.status === 409) {
         await settings.pullRemote();
         if (!signal.aborted)
@@ -324,6 +326,7 @@ export function useWallpaperSettings(
       } else {
         showToast(t('settings.wallpaper.cloud.failed'), { kind: 'error', key: 'wallpaper-error' });
       }
+      return false;
     } finally {
       if (!signal.aborted) savingWallpaper.value = false;
     }

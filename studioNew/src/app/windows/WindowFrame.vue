@@ -73,7 +73,7 @@ const style = computed(() => ({
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
-  ...(props.strongGlass ? { background: 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
+  ...(props.strongGlass ? { '--studio-glass-surface': 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
   ...props.stageStyle,
 }))
 
@@ -214,11 +214,11 @@ onBeforeUnmount(() => {
       @pointermove="moveGlow"
       @pointerleave="clearGlow"
     >
-      <span v-if="!fullscreen && !tintedHeader" ref="glowRef" class="popup-header-glow" aria-hidden="true" />
+      <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
       <div class="hidden items-center justify-self-start gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
-          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
           :aria-label="closeLabel"
           data-window-close
           @click.stop="emit('close')"
@@ -230,7 +230,7 @@ onBeforeUnmount(() => {
         <button
           v-if="minimizeLabel"
           type="button"
-          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
+          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
           :aria-label="minimizeLabel"
           data-window-minimize
           @click.stop="emit('minimize')"
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
         <button
           v-if="resizable !== false"
           type="button"
-          class="group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
           :aria-label="fullscreenLabel"
           data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"

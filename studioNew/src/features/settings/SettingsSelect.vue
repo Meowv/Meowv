@@ -25,7 +25,7 @@ function choose(id: string): void {
 </script>
 
 <template>
-  <button type="button" class="settings-select" :aria-label="label + '：' + (entries.find(item => item.checked)?.label ?? '')"
+  <button type="button" class="settings-select studio-control-glow" :aria-label="label + '：' + (entries.find(item => item.checked)?.label ?? '')"
     aria-haspopup="menu" :aria-expanded="!!anchor" @click="open" @keydown.down.prevent="open">
     <span>{{ entries.find(item => item.checked)?.label }}</span>
     <StudioIcon name="chevron-right" variant="line" :size="14" class="settings-select-arrow" />
