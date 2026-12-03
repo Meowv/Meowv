@@ -8,6 +8,8 @@ import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
+import { useWindowsStore } from '@/app/windows/windows'
+import { featureWindow } from '@/app/registry'
 
 let desktop: VueWrapper | undefined
 
@@ -24,7 +26,7 @@ function mountDesktop(pages: DesktopItem[][]) {
     global: { plugins: [pinia], provide: { [BOOT_RESULT_KEY as symbol]: undefined } },
   })
   desktop = wrapper
-  return { store, wrapper }
+  return { store, wrapper, pinia }
 }
 
 function tile(wrapper: VueWrapper, id: string): HTMLElement {
@@ -436,7 +438,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
 })
 
 it('blocks the desktop and Dock while a login modal is open', async () => {
-  const { wrapper } = mountDesktop([[
+  const { wrapper, pinia } = mountDesktop([[
     { id: 'calendar', type: 'widget', title: 'Calendar', widgetType: 'calendar' },
   ]])
   tile(wrapper, 'calendar').click()
@@ -446,7 +448,11 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   expect(calendar.attributes('aria-modal')).toBeUndefined()
   expect(dock.attributes('inert')).toBeUndefined()
 
-  await wrapper.get('[data-auth-state="out"]').trigger('click')
+  // 头像入口已移除，登录窗口由窗口宿主直接打开。
+  const authDefinition = featureWindow('auth')
+  expect(authDefinition).toBeDefined()
+  useWindowsStore(pinia).open('auth', '登录', authDefinition!.placement, undefined, { modal: true })
+  await nextTick()
   expect(wrapper.get('[data-window-id="auth"]').attributes('aria-modal')).toBe('true')
   expect(wrapper.find('[data-window-backdrop]').exists()).toBe(true)
   expect(calendar.attributes()).toHaveProperty('inert')

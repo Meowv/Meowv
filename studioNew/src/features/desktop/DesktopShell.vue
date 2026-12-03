@@ -12,7 +12,6 @@ import { useDesktopStore } from './stores/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
-import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import type { IconName } from '@/shared/icons/types'
 import { StudioIcon } from '@/shared/icons'
@@ -28,7 +27,6 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
-import DesktopControlCenter from './shell/DesktopControlCenter.vue'
 import { WidgetRenderer, WidgetGallery, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import type { DockPin, WindowGateway } from '@/contracts/windows'
 import type { WidgetConfig } from '@/domain/widget'
@@ -53,9 +51,6 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 const store = useDesktopStore()
 const settings = usePreferencesStore()
 const windows = useWindowsStore()
-const auth = useAuthStore()
-// 头像接口需要 Bearer 鉴权；`<img src>` 无法携带，故通过账号 composable 获取并渲染 blob URL。
-const { blobUrl: avatarSrc } = useAvatarBlobUrl()
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
 const windowGateway: WindowGateway = {
@@ -409,19 +404,6 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     },
   })
 
-function setStageManager(value: boolean): void {
-  void settings.setStageManager(value).catch(() => showToast(t('desktop.saveFailed'), { kind: 'error' }))
-}
-
-function openAuthWindow(): void {
-  windowHost.value?.openFeatureWindow('auth')
-}
-
-let profileOpenCount = 0
-function openProfileWindow(): void {
-  windowHost.value?.openFeatureWindow('settings', `profile:${Date.now()}:${++profileOpenCount}`)
-}
-
 function canCloseFolder(): boolean {
   return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
     !windows.activeModal && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
@@ -464,44 +446,6 @@ onBeforeUnmount(() => {
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
     />
     <div ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
-
-    <DesktopControlCenter
-      :t="t" :stage-enabled="settings.stageManager"
-      :disabled="locked || !!windows.activeModal || !!dialog || !!confirmRequest || !!openedFolder"
-      @stage="setStageManager"
-      @settings="windowHost?.openFeatureWindow('settings')"
-    />
-
-    <!-- 账号头像：仅在真实会话下渲染；未接通的阶段不放置无效按钮。 -->
-    <div class="absolute right-4 top-4 z-30">
-      <button
-        v-if="auth.isAuthenticated"
-        data-account-avatar
-        data-auth-state="in"
-        type="button"
-        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-transparent text-[13px] font-semibold text-white transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:bg-white/10"
-        :aria-label="t('profile.title')"
-        :title="auth.profile?.email"
-        @click="openProfileWindow()"
-      >
-        <img v-if="avatarSrc" :src="avatarSrc" alt="" class="h-8 w-8 rounded-full object-cover" />
-        <span v-else>{{ (auth.profile?.email ?? '?').slice(0, 1).toUpperCase() }}</span>
-      </button>
-      <button
-        v-else
-        data-account-avatar
-        data-auth-state="out"
-        type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full bg-transparent text-white/60 transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:bg-white/10"
-        :aria-label="t('desktop.signIn')"
-        :title="t('desktop.signIn')"
-        @click="openAuthWindow()"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" />
-        </svg>
-      </button>
-    </div>
 
     <!-- 页面 -->
     <div
