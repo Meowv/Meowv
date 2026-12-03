@@ -1,0 +1,240 @@
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { usePopupDrag } from '@/shared/composables/usePopupDrag';
+import ContextMenuItems from './ContextMenuItems.vue';
+import type { MenuEntry } from './contextMenu';
+
+defineOptions({ inheritAttrs: false });
+
+const props = defineProps<{
+  x: number;
+  y: number;
+  entries: readonly MenuEntry[];
+  returnTarget?: HTMLElement;
+  upward?: boolean;
+  minWidth?: number;
+}>();
+const emit = defineEmits<{ select: [id: string]; close: [] }>();
+
+const menuRef = ref<HTMLElement | null>(null);
+const submenuRef = ref<HTMLElement | null>(null);
+const parentEntry = ref<MenuEntry>();
+const position = ref({ left: props.x, top: props.y });
+const submenuPosition = ref<{ left: number; top: number }>();
+const itemRefs = new Map<string, HTMLElement>();
+let returnFocus: HTMLElement | null = null;
+let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+const PAD = 8;
+const HOVER_TOLERANCE_MS = 180;
+
+const { onPointerDown } = usePopupDrag({
+  handle: menuRef,
+  getRect: () => ({
+    x: position.value.left,
+    y: position.value.top,
+    width: menuRef.value?.offsetWidth ?? 0,
+    height: menuRef.value?.offsetHeight ?? 0,
+  }),
+  setRect: (rect) => {
+    position.value = { left: rect.x, top: rect.y };
+  },
+  ignoreSelector: 'button, input, [data-no-drag]',
+});
+
+function clamp(value: number, length: number, available: number): number {
+  return Math.max(PAD, Math.min(value, available - length - PAD));
+}
+
+function positionMain(): void {
+  const element = menuRef.value;
+  if (!element) return;
+  const y = props.upward ? props.y - element.offsetHeight - PAD : props.y;
+  position.value = {
+    left: clamp(props.x, element.offsetWidth, innerWidth),
+    top: clamp(y, element.offsetHeight, innerHeight),
+  };
+}
+
+function positionSubmenu(): void {
+  const anchor = parentEntry.value && itemRefs.get(parentEntry.value.id);
+  const panel = submenuRef.value;
+  const main = menuRef.value?.getBoundingClientRect();
+  if (!anchor || !panel || !main) return;
+  const x = main.right - 1;
+  submenuPosition.value = {
+    left: clamp(
+      x + panel.offsetWidth < innerWidth - PAD ? x : main.left - panel.offsetWidth + 1,
+      panel.offsetWidth,
+      innerWidth,
+    ),
+    top: clamp(anchor.getBoundingClientRect().top, panel.offsetHeight, innerHeight),
+  };
+}
+
+function remember(id: string, element: Element | null): void {
+  if (element instanceof HTMLElement) itemRefs.set(id, element);
+  else itemRefs.delete(id);
+}
+
+function keepOpen(): void {
+  clearTimeout(hoverTimer);
+}
+
+function leaveSubmenu(focusParent = false): void {
+  const id = parentEntry.value?.id;
+  parentEntry.value = undefined;
+  submenuPosition.value = undefined;
+  if (id && focusParent) itemRefs.get(id)?.focus({ preventScroll: true });
+}
+
+function scheduleClose(): void {
+  keepOpen();
+  if (parentEntry.value) hoverTimer = setTimeout(leaveSubmenu, HOVER_TOLERANCE_MS);
+}
+
+function focusEntry(entries: readonly MenuEntry[]): void {
+  const first = entries.find((entry) => !entry.disabled);
+  if (first) itemRefs.get(first.id)?.focus({ preventScroll: true });
+}
+
+function openSubmenu(entry: MenuEntry, keyboard: boolean): void {
+  keepOpen();
+  if (entry.disabled || !entry.children?.length) return;
+  if (parentEntry.value?.id !== entry.id) {
+    submenuPosition.value = undefined;
+    parentEntry.value = entry;
+  }
+  void nextTick(() => {
+    positionSubmenu();
+    if (keyboard && entry.children) focusEntry(entry.children);
+  });
+}
+
+function choose(entry: MenuEntry): void {
+  if (entry.children?.length) openSubmenu(entry, true);
+  else emit('select', entry.id);
+}
+
+function isInside(node: Node | null): boolean {
+  return !!node && (!!menuRef.value?.contains(node) || !!submenuRef.value?.contains(node));
+}
+
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (!isInside(event.target as Node)) emit('close');
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  const current = document.activeElement as HTMLElement;
+  if (!isInside(current) || event.isComposing) return;
+  const inSubmenu = submenuRef.value?.contains(current);
+  if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inSubmenu)) {
+    event.preventDefault();
+    if (inSubmenu) leaveSubmenu(true);
+    else emit('close');
+    return;
+  }
+  const entries = inSubmenu ? (parentEntry.value?.children ?? []) : props.entries;
+  if (event.key === 'ArrowRight' && !inSubmenu) {
+    const selected = entries.find((entry) => itemRefs.get(entry.id) === current);
+    if (selected?.children?.length) {
+      event.preventDefault();
+      openSubmenu(selected, true);
+    }
+    return;
+  }
+  if (event.key === 'Tab') {
+    emit('close');
+    return;
+  }
+  const enabled = entries
+    .filter((entry) => !entry.disabled)
+    .flatMap((entry) => {
+      const element = itemRefs.get(entry.id);
+      return element ? [element] : [];
+    });
+  if (!enabled.length) return;
+  const index = enabled.indexOf(current);
+  let next: number | undefined;
+  if (event.key === 'ArrowDown') next = (index + 1) % enabled.length;
+  if (event.key === 'ArrowUp')
+    next = index < 0 ? enabled.length - 1 : (index - 1 + enabled.length) % enabled.length;
+  if (event.key === 'Home') next = 0;
+  if (event.key === 'End') next = enabled.length - 1;
+  if (next !== undefined) {
+    event.preventDefault();
+    if (!inSubmenu) leaveSubmenu();
+    enabled[next]?.focus();
+  }
+}
+
+function resize(): void {
+  positionMain();
+  positionSubmenu();
+}
+
+watch(position, positionSubmenu);
+onMounted(() => {
+  returnFocus =
+    props.returnTarget ??
+    (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  positionMain();
+  document.addEventListener('pointerdown', onDocumentPointerDown, true);
+  document.addEventListener('keydown', onKeydown);
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(() => {
+    if (!parentEntry.value) focusEntry(props.entries);
+  });
+});
+onBeforeUnmount(() => {
+  keepOpen();
+  document.removeEventListener('pointerdown', onDocumentPointerDown, true);
+  document.removeEventListener('keydown', onKeydown);
+  window.removeEventListener('resize', resize);
+  if (returnFocus?.isConnected && !returnFocus.closest('[inert]'))
+    returnFocus.focus({ preventScroll: true });
+});
+</script>
+
+<template>
+  <div
+    ref="menuRef"
+    v-bind="$attrs"
+    class="pointer-events-auto context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    :style="{
+      left: `${position.left}px`,
+      top: `${position.top}px`,
+      minWidth: `${minWidth ?? 190}px`,
+    }"
+    role="menu"
+    tabindex="-1"
+    data-popup-drag-handle
+    @pointerdown="onPointerDown"
+    @pointerleave="scheduleClose"
+    @scroll.passive="positionSubmenu"
+  >
+    <ContextMenuItems
+      :entries="entries"
+      :remember="remember"
+      :expanded="parentEntry?.id"
+      @select="choose"
+      @hover="(entry) => (entry.children?.length ? openSubmenu(entry, false) : scheduleClose())"
+    />
+  </div>
+  <div
+    v-if="parentEntry?.children"
+    ref="submenuRef"
+    class="pointer-events-auto context-menu-glass desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    :style="
+      submenuPosition
+        ? { left: `${submenuPosition.left}px`, top: `${submenuPosition.top}px` }
+        : { visibility: 'hidden' }
+    "
+    :aria-label="parentEntry.label"
+    role="menu"
+    data-context-submenu
+    @pointerenter="keepOpen"
+    @pointerleave="scheduleClose"
+  >
+    <ContextMenuItems :entries="parentEntry.children" :remember="remember" @select="choose" />
+  </div>
+</template>

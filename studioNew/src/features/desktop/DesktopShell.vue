@@ -16,18 +16,18 @@ import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { getDesktopGridMetrics, getGridColumns, getWidgetPixelSize } from './engine/gridMetrics'
 import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
-import { useDesktopDrag } from './composables/useDesktopDrag'
+import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import { useItemDissolve } from './composables/useItemDissolve'
 import DesktopIcon from './items/DesktopIcon.vue'
 import DesktopWidgetTile from './items/DesktopWidgetTile.vue'
-import DesktopContextMenu from './items/DesktopContextMenu.vue'
+import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
 import { WidgetRenderer, WidgetGallery, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
-import type { WindowGateway } from '@/contracts/windows'
+import type { DockPin, WindowGateway } from '@/contracts/windows'
 import type { WidgetConfig } from '@/domain/widget'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -49,7 +49,6 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 const store = useDesktopStore()
 const settings = usePreferencesStore()
 const windows = useWindowsStore()
-const hasDock = computed(() => windows.instances.some((instance) => !instance.modal))
 const auth = useAuthStore()
 // 头像接口需要 Bearer 鉴权；`<img src>` 无法携带，故通过账号 composable 获取并渲染 blob URL。
 const { blobUrl: avatarSrc } = useAvatarBlobUrl()
@@ -198,10 +197,26 @@ function showPreview(next: DesktopLayout | null): void {
   })
 }
 
+const dockPins = computed<DockPin[]>(() => store.dockPins.flatMap((id) => {
+  const item = itemsById.value.get(id)
+  if (!item) return []
+  return [{
+    key: id, title: desktopItemTitle(item, t),
+    icon: getWidgetDefinition(item.widgetType)?.meta.icon ?? (item.type === 'folder' ? '📁' : item.icon || '◈'),
+    site: item.type === 'link' ? item : undefined,
+  }]
+}))
+const dockDropIndex = computed(() => {
+  const id = drag.targetId.value
+  return id?.startsWith(DOCK_DROP_PREFIX) ? Number(id.slice(DOCK_DROP_PREFIX.length)) : undefined
+})
+
 const drag = useDesktopDrag({
   root: rootRef,
   lookupType: (id) => itemsById.value.get(id)?.type ?? null,
   lookupItem: (id) => itemsById.value.get(id) ?? null,
+  dockEnabled: (subject) => !locked.value && !dialog.value && !confirmRequest.value && !openedFolder.value &&
+    !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
   onPreview: (subject, targetId) => {
     if (previewTarget === targetId) return
     previewTarget = targetId
@@ -263,6 +278,12 @@ const drag = useDesktopDrag({
         if (destination >= 0 && store.layout !== previous) goToPage(destination)
         break
       }
+      case 'pin-to-dock':
+        store.pinToDock(subject.id, target.index)
+        return
+      case 'unpin-from-dock':
+        store.unpinFromDock(subject.id)
+        return
       case 'folder-out':
         if (folder) store.moveOutOfFolder(subject.id, folder.id, store.currentPage)
         break
@@ -312,6 +333,25 @@ function activateWidget(item: DesktopItem): void {
   openWidget(item)
 }
 
+function startDockDrag(id: string, event: PointerEvent): void {
+  const item = itemsById.value.get(id)
+  if (!item || !store.dockPins.includes(id) || drag.isKeyboardDragging.value) return
+  drag.onPointerDown(event, item, 'dock', { width: 44, height: 44 })
+}
+
+function activateDockPin(id: string, trigger: HTMLElement): void {
+  const item = itemsById.value.get(id)
+  if (item) activate(item, trigger, true)
+}
+
+function blankDesktopClick(event: MouseEvent): void {
+  const target = event.target
+  if (!(target instanceof Element) || locked.value || dialog.value || confirmRequest.value ||
+      openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
+      target.closest('[data-item-id], [data-window-host], [role="menu"], button, input, textarea, a')) return
+  if (!drag.consumeClickSuppression()) windowHost.value?.minimizeDesktopWindows()
+}
+
 function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): void {
   if (drag.consumeClickSuppression()) return
 
@@ -338,7 +378,7 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
 // 右键菜单
 // ---------------------------------------------------------------------------
 
-const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onRootContextMenu, handleItemMenu, handleBlankMenu } =
+const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
     blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
@@ -392,12 +432,13 @@ onBeforeUnmount(() => {
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
     tabindex="-1"
-    :data-window-dock-open="hasDock ? '' : undefined"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="drag.cancelKeyboardDrag"
     @contextmenu="onRootContextMenu"
+    @keydown="onContextKeydown"
+    @click="blankDesktopClick"
   >
-    <div class="contents" :inert="locked || windows.activeModal ? '' : undefined">
+    <div class="contents" :inert="locked || windows.activeModal ? true : undefined">
     <!-- 壁纸：使用真实默认图片，文档规定的渐变仅作为无图时的回退。 -->
     <div
       class="absolute inset-0 -z-10 bg-cover bg-center"
@@ -452,7 +493,7 @@ onBeforeUnmount(() => {
           class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 no-scrollbar"
           :style="pageStyle"
           :data-page-drop="pageIndex"
-          :inert="pageIndex !== store.currentPage ? '' : undefined"
+          :inert="pageIndex !== store.currentPage ? true : undefined"
         >
           <div class="flex w-full flex-col items-center pt-2">
             <div class="grid w-full" :style="gridStyle" data-drag-grid>
@@ -552,22 +593,24 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 右键菜单 -->
-    <DesktopContextMenu
+    <ContextMenu
       v-if="context"
       :key="`item-${context.x}-${context.y}`"
       :x="context.x"
       :y="context.y"
       :entries="ITEM_MENU"
+      :return-target="context.trigger"
       @select="handleItemMenu"
       @close="context = null"
     />
-    <DesktopContextMenu
+    <ContextMenu
       v-if="blankMenu"
       :key="`blank-${blankMenu.x}-${blankMenu.y}`"
       :x="blankMenu.x"
       :y="blankMenu.y"
       :min-width="200"
       :entries="BLANK_MENU"
+      :return-target="blankMenu.trigger"
       @select="handleBlankMenu"
       @close="blankMenu = null"
     />
@@ -645,6 +688,13 @@ onBeforeUnmount(() => {
         ref="windowHost"
         :t="t"
         :resolve-window="resolveWindow"
+        :dock-pins="dockPins"
+        :dock-drop-index="dockDropIndex"
+        :dock-favicon-base-url="faviconBaseUrl"
+        :suppress-dock-click="drag.consumeClickSuppression"
+        @activate-pin="activateDockPin"
+        @unpin="store.unpinFromDock"
+        @drag-pin="startDockDrag"
         :suspended="locked"
         :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
       />

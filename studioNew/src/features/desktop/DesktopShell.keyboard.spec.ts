@@ -276,7 +276,7 @@ it('edits a sticky note through its window and returns focus through the config 
   expect(store.canRollback).toBe(true)
 
   await wrapper.get('[data-note-color-toggle]').trigger('click')
-  expect(wrapper.get('[data-sticky-note-editor] [role="group"]').exists()).toBe(true)
+  expect(wrapper.find('[data-sticky-note-editor] [role="group"]').exists()).toBe(true)
   const dock = wrapper.get('[data-dock-item="note"]').element
   await wrapper.get('[data-window-edit]').trigger('click')
   expect(wrapper.get('[data-dock-item="note"]').element).toBe(dock)
@@ -427,7 +427,8 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   store.removeItem('countdown')
   await nextTick()
   expect(wrapper.find('[data-window-id="widget-config:countdown"]').exists()).toBe(false)
-  expect(wrapper.find('[data-window-dock]').exists()).toBe(false)
+  expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
+  expect(wrapper.findAll('[data-dock-item]')).toHaveLength(0)
 })
 
 it('blocks the desktop and Dock while a login modal is open', async () => {
@@ -451,4 +452,82 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(false)
   expect(calendar.attributes('inert')).toBeUndefined()
   expect(dock.attributes('inert')).toBeUndefined()
+})
+
+it('opens an item menu with Shift+F10, traverses pages, and returns focus on Escape', async () => {
+  const { wrapper } = mountDesktop([[link('Keyboard menu')], [link('Second page')]])
+  const trigger = tile(wrapper, 'Keyboard menu')
+  trigger.focus()
+  expect(await press('F10', { shiftKey: true })).toBe(true)
+  await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe(defaultT('desktop.rename')))
+  await press('ArrowDown')
+  await press('ArrowDown')
+  expect(document.activeElement?.getAttribute('aria-haspopup')).toBe('menu')
+  await press('ArrowRight')
+  await nextTick()
+  expect(document.activeElement?.textContent?.trim()).toBe(defaultT('desktop.moveToPageNumber', { page: 2 }))
+  await press('Escape')
+  expect(document.activeElement?.getAttribute('aria-haspopup')).toBe('menu')
+  await press('Escape')
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger)
+})
+
+it('shows the Dock menu for the current window state and keeps the tray after the last running entry closes', async () => {
+  const { wrapper } = mountDesktop([[
+    { id: 'menu-clock', type: 'widget', title: 'Clock', widgetType: 'clock' },
+  ]])
+  tile(wrapper, 'menu-clock').focus()
+  tile(wrapper, 'menu-clock').click()
+  await nextTick()
+  const dockItem = wrapper.get<HTMLElement>('[data-dock-item="menu-clock"]')
+  dockItem.element.focus()
+  await press('F10', { shiftKey: true })
+  const menu = wrapper.get('[data-dock-menu]')
+  expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+    defaultT('window.bringToFront'), defaultT('window.minimize'), defaultT('window.closeWindow'),
+  ])
+  await vi.waitFor(() => expect(menu.element.contains(document.activeElement)).toBe(true))
+  await press('Escape')
+  expect(wrapper.find('[data-dock-menu]').exists()).toBe(false)
+  expect(document.activeElement).toBe(dockItem.element)
+
+  await dockItem.trigger('contextmenu')
+  await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
+  expect(dockItem.attributes()).toHaveProperty('data-dock-minimized')
+  await dockItem.trigger('contextmenu')
+  expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
+    defaultT('window.restoreWindow'), defaultT('window.closeWindow'),
+  ])
+  await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
+  expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
+  expect(wrapper.findAll('[data-dock-item]')).toHaveLength(0)
+  expect(wrapper.find('.desktop-page-controls').exists()).toBe(true)
+})
+
+it('minimizes both open widgets from the desktop and restores a pinned widget from its single entry', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'clock-a', type: 'widget', title: 'Clock A', widgetType: 'clock' },
+    { id: 'clock-b', type: 'widget', title: 'Clock B', widgetType: 'clock' },
+  ]])
+  store.pinToDock('clock-a')
+  await nextTick()
+  const pin = wrapper.get('[data-dock-item="clock-a"]')
+  await pin.trigger('click')
+  tile(wrapper, 'clock-b').click()
+  await nextTick()
+  const a = wrapper.get('[data-window-id="widget-config:clock-a"]')
+  const b = wrapper.get('[data-window-id="widget-config:clock-b"]')
+  expect(a.isVisible()).toBe(true)
+  expect(b.isVisible()).toBe(true)
+  expect(wrapper.findAll('[data-dock-item="clock-a"]')).toHaveLength(1)
+  await wrapper.get('.desktop-pages-area').trigger('click')
+  expect(a.isVisible()).toBe(false)
+  expect(b.isVisible()).toBe(false)
+  await pin.trigger('click')
+  expect(a.isVisible()).toBe(true)
+  expect(b.isVisible()).toBe(false)
+  await a.get('[data-window-close]').trigger('click')
+  expect(wrapper.find('[data-dock-item="clock-a"][data-dock-pinned]').exists()).toBe(true)
+  expect(wrapper.find('[data-dock-item="clock-a"][data-dock-window]').exists()).toBe(false)
 })

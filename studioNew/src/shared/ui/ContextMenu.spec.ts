@@ -1,0 +1,148 @@
+import { mount } from '@vue/test-utils';
+import { afterEach, expect, it, vi } from 'vitest';
+import ContextMenu from './ContextMenu.vue';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+  document.body.classList.remove('popup-dragging', 'window-dragging');
+});
+
+function pointer(type: string, x: number, y: number): PointerEvent {
+  const event = new PointerEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'pointerId', { configurable: true, value: 1 });
+  Object.defineProperty(event, 'isPrimary', { configurable: true, value: true });
+  Object.defineProperty(event, 'button', { configurable: true, value: 0 });
+  return event;
+}
+
+it('clamps to the viewport and supports keyboard navigation', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(220);
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(180);
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 210,
+      y: 170,
+      entries: [
+        { id: 'disabled', label: 'Disabled', disabled: true },
+        { id: 'edit', label: 'Edit' },
+        { id: 'delete', label: 'Delete', danger: true, hint: 'Del' },
+      ],
+    },
+  });
+  await wrapper.vm.$nextTick();
+
+  expect((wrapper.get('[data-popup-drag-handle]').element as HTMLElement).style.left).toBe('12px');
+  expect((wrapper.get('[data-popup-drag-handle]').element as HTMLElement).style.top).toBe('12px');
+  expect(document.activeElement?.textContent).toContain('Edit');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  expect(document.activeElement?.textContent).toContain('Delete');
+  expect(document.activeElement?.textContent).toContain('Del');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  expect(wrapper.emitted('close')).toHaveLength(1);
+  wrapper.unmount();
+});
+
+it('选中项渲染勾号并暴露单选语义', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [
+        { id: 'size:small', label: '小', checked: true },
+        { id: 'size:medium', label: '中', checked: false },
+        { id: 'edit', label: '编辑' },
+      ],
+    },
+  });
+  await wrapper.vm.$nextTick();
+
+  const radios = wrapper.findAll('[role="menuitemradio"]');
+  expect(radios).toHaveLength(2);
+  expect(radios[0]?.attributes('aria-checked')).toBe('true');
+  expect(radios[1]?.attributes('aria-checked')).toBe('false');
+  expect(radios[0]?.text()).toContain('✓');
+  expect(radios[1]?.text()).not.toContain('✓');
+  expect(wrapper.find('[role="menuitem"]').attributes('aria-checked')).toBeUndefined();
+
+  radios[1]?.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(wrapper.emitted('select')?.[0]).toEqual(['size:medium']);
+  wrapper.unmount();
+});
+
+it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+  vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(800);
+  vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600);
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [{ id: 'edit', label: 'Edit' }],
+    },
+  });
+  await wrapper.vm.$nextTick();
+
+  const menu = wrapper.get('[data-popup-drag-handle]').element as HTMLElement;
+  menu.dispatchEvent(pointer('pointerdown', 20, 20));
+  window.dispatchEvent(pointer('pointermove', 55, 65));
+  await wrapper.vm.$nextTick();
+  expect(menu.style.left).toBe('135px');
+  expect(menu.style.top).toBe('145px');
+  expect(wrapper.emitted('close')).toBeUndefined();
+
+  window.dispatchEvent(pointer('pointerup', 55, 65));
+  const item = menu.querySelector('button') as HTMLButtonElement;
+  item.click();
+  expect(wrapper.emitted('select')?.[0]).toEqual(['edit']);
+  wrapper.unmount();
+});
+
+it('opens a side submenu on hover without replacing the parent or adding a back action', async () => {
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 40,
+      y: 40,
+      entries: [
+        { id: 'pages', label: 'Move', children: [{ id: 'page:1', label: 'Page 2' }] },
+        { id: 'delete', label: 'Delete' },
+      ],
+    },
+  });
+  try {
+    await wrapper.get('[aria-haspopup="menu"]').trigger('pointerenter');
+    const submenu = wrapper.get('[data-context-submenu]');
+    expect(submenu.findAll('button').map((button) => button.text())).toEqual(['Page 2']);
+    expect(wrapper.get('[aria-haspopup="menu"]').attributes('aria-expanded')).toBe('true');
+    expect(wrapper.text()).toContain('Delete');
+    await submenu.get('button').trigger('click');
+    expect(wrapper.emitted('select')).toEqual([['page:1']]);
+  } finally {
+    wrapper.unmount();
+  }
+});

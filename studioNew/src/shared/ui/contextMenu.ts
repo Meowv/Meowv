@@ -5,18 +5,19 @@
  * 而外壳构建菜单项列表时也需要同一类型。
  */
 export interface MenuEntry {
-  id: string
-  label: string
-  disabled?: boolean
-  danger?: boolean
+  id: string;
+  label: string;
+  disabled?: boolean;
+  danger?: boolean;
   /** 在该行上方渲染分割线。 */
-  divider?: boolean
+  divider?: boolean;
   /** 在该行上方渲染不可点击的分组标题。 */
-  groupLabel?: string
+  groupLabel?: string;
   /** 可选的右对齐提示，如 `15/15`。 */
-  hint?: string
+  hint?: string;
   /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
-  checked?: boolean
+  checked?: boolean;
   /** 一个或多个 SVG path `d` 值，渲染为 14px 描边图标。 */
-  icon?: readonly string[]
+  icon?: readonly string[];
+  children?: readonly MenuEntry[];
 }

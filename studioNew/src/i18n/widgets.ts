@@ -1,4 +1,10 @@
 export const widgets = {
+  'widget.cardLoading': '正在加载小组件…',
+  'widget.cardLoadFailed': '小组件加载失败',
+  'widget.weather.noReading': '暂无天气数据',
+  'widget.weather.dayRange': '最低 / 最高',
+  'widget.trending.noRows': '暂无榜单条目',
+
   'widget.size.small': '小',
   'widget.size.medium': '中',
   'widget.size.large': '宽',

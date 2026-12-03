@@ -24,7 +24,7 @@ export const githubTrendingDefinition: WidgetDefinition<'githubTrending'> = {
         ),
     },
   },
-  layout: { defaultSize: 'tall', sizes: ['medium', 'large', 'tall', 'xlarge'] },
+  layout: { defaultSize: 'tall', sizes: ['medium', 'large', 'tall', 'xlarge'], material: 'feed' },
   config: {
     fields: [
       {
@@ -78,7 +78,7 @@ export const bilibiliHotDefinition: WidgetDefinition<'bilibiliHot'> = {
         ),
     },
   },
-  layout: { defaultSize: 'medium', sizes: ['medium', 'large', 'tall', 'xlarge'] },
+  layout: { defaultSize: 'medium', sizes: ['medium', 'large', 'tall', 'xlarge'], material: 'feed' },
   config: {
     default: () => ({ widgetType: 'bilibiliHot' }),
   },
@@ -107,7 +107,7 @@ export const weiboHotDefinition: WidgetDefinition<'weiboHot'> = {
         ),
     },
   },
-  layout: { defaultSize: 'medium', sizes: ['medium', 'large', 'tall', 'xlarge'] },
+  layout: { defaultSize: 'medium', sizes: ['medium', 'large', 'tall', 'xlarge'], material: 'feed' },
   config: {
     default: () => ({ widgetType: 'weiboHot' }),
   },

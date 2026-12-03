@@ -72,7 +72,7 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
-  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[] };
+  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed' };
   config: {
     fields?: readonly ConfigField[];
     default: () => WidgetConfig<T>;

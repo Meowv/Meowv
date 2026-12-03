@@ -10,7 +10,7 @@ export const weatherDefinition: WidgetDefinition<'weather'> = {
     source: 'remote',
   },
   card: () => import('./WeatherCard.vue'),
-  layout: { defaultSize: 'medium', sizes: ['small', 'medium'] },
+  layout: { defaultSize: 'medium', sizes: ['small', 'medium', 'large'], material: 'weather' },
   config: {
     fields: [
       {

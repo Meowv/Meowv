@@ -39,6 +39,8 @@ const PREVIEW_REST_OPACITY = 0.9
 
 /** 多格组件的预览重排间隔至少 150ms。 */
 const WIDGET_REORDER_INTERVAL_MS = 150
+export const DOCK_DROP_PREFIX = 'dock-insert:'
+export const DOCK_REMOVE_ID = 'dock-remove'
 const DROP_AREA_SELECTOR = '[data-page-drop], [data-folder-panel]'
 const MERGE_CENTER_INSET = 0.2
 
@@ -85,7 +87,8 @@ function snap(value: number): number {
 export type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
-  | { kind: 'folder-out' | 'none' }
+  | { kind: 'pin-to-dock'; index: number }
+  | { kind: 'unpin-from-dock' | 'folder-out' | 'none' }
 
 interface UseDesktopDragOptions {
   root: Ref<HTMLElement | null>
@@ -94,6 +97,7 @@ interface UseDesktopDragOptions {
   onCommit: (subject: DragSubject, target: CommitTarget) => void
   onPreview: (subject: DragSubject, targetId: string | null) => void
   onFinish: () => void
+  dockEnabled?: (subject: DragSubject) => boolean
   /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
   totalPages?: () => number
@@ -234,6 +238,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
+    if (id === DOCK_REMOVE_ID) return { kind: 'unpin-from-dock' }
+    if (id?.startsWith(DOCK_DROP_PREFIX)) return { kind: 'pin-to-dock', index: Number(id.slice(DOCK_DROP_PREFIX.length)) }
     if (!id) return { kind: 'none' }
     if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
     if (id.startsWith(PAGE_DROP_PREFIX)) {
@@ -376,6 +382,25 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (reflowTask) return undefined
 
     const hit = document.elementFromPoint(point.x, point.y)
+    const tray = hit?.closest('[data-dock-tray]')
+    const dockTarget = options.dockEnabled?.(subject) && tray && root.contains(tray) && !tray.closest('[inert]')
+    if (dockTarget || subject.container === 'dock') {
+      latestPreviewPoint = { x: point.x - grabOffset.x, y: point.y - grabOffset.y }
+      applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
+      if (dockTarget) {
+        const slots = Array.from(tray.querySelectorAll<HTMLElement>('[data-dock-pinned]'))
+        const next = slots.findIndex((slot) => {
+          const rect = slot.getBoundingClientRect()
+          return point.x < rect.left + rect.width / 2
+        })
+        const index = next === -1 ? slots.length : next
+        setZone(subject, DOCK_DROP_PREFIX + index, releasing)
+      } else {
+        const desktop = hit?.closest('[data-page-drop], .desktop-pages-area')
+        setZone(subject, desktop && root.contains(desktop) ? DOCK_REMOVE_ID : null, releasing)
+      }
+      return null
+    }
     const folder = hit?.closest<HTMLElement>('[data-folder-panel]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
     const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')

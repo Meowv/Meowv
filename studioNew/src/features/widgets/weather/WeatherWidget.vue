@@ -30,7 +30,7 @@ const unit = computed<'C' | 'F'>(() => (props.config?.unit === 'F' ? 'F' : 'C'))
 const city = computed(() => props.config?.city?.trim() ?? '')
 const language = computed(() => props.language === 'zh' ? 'zh' : 'en')
 const queryKey = computed(() => JSON.stringify([city.value, language.value, unit.value]))
-const boot = inject(BOOT_RESULT_KEY)
+const boot = inject(BOOT_RESULT_KEY, undefined)
 const scope = computed(() => boot?.scopeStorage.value ?? null)
 let lastReading: { key: string; storage: typeof scope.value; data: WeatherPayload } | undefined
 
@@ -111,6 +111,31 @@ const range = computed(() => {
       </div>
     </div>
 
+    <div v-else-if="size === 'large'" class="grid h-full grid-cols-[1fr_0.95fr] items-center gap-3 px-4 text-white sm:px-5" data-weather-wide>
+      <div class="min-w-0">
+        <p class="truncate text-[12px] font-semibold text-white/90" :title="data.city">{{ data.city }}</p>
+        <div class="my-1 flex items-center gap-2">
+          <span aria-hidden="true" class="text-[26px] leading-none sm:text-[34px]">{{ data.icon }}</span>
+          <span class="whitespace-nowrap text-[32px] leading-none font-light tabular-nums sm:text-[42px]">{{ degrees }}</span>
+        </div>
+        <p class="truncate text-[12px] text-white/85" :title="data.condition">{{ data.condition }}</p>
+      </div>
+      <dl class="flex min-w-0 flex-col gap-1.5 border-l border-white/20 pl-3 text-[11px] tabular-nums sm:gap-2 sm:pl-4">
+        <div v-if="data.feelsLike !== undefined" class="flex flex-wrap items-baseline justify-between gap-x-1">
+          <dt class="text-white/85">{{ t('widget.weather.feelsLike') }}</dt><dd>{{ Math.round(data.feelsLike) }}°</dd>
+        </div>
+        <div v-if="data.windSpeed !== undefined" class="flex flex-wrap items-baseline justify-between gap-x-1">
+          <dt class="text-white/85">{{ t('widget.weather.wind') }}</dt><dd>{{ Math.round(data.windSpeed) }} m/s</dd>
+        </div>
+        <div v-if="range" class="flex flex-wrap items-baseline justify-between gap-x-1">
+          <dt class="text-white/85">{{ t('widget.weather.dayRange') }}</dt><dd class="whitespace-nowrap">{{ range }}</dd>
+        </div>
+        <div v-if="data.humidity !== undefined && data.feelsLike === undefined && data.windSpeed === undefined && !range" class="flex flex-wrap items-baseline justify-between gap-x-1">
+          <dt class="text-white/85">{{ t('widget.weather.humidity') }}</dt><dd>{{ Math.round(data.humidity) }}%</dd>
+        </div>
+      </dl>
+    </div>
+
     <!-- medium（2×2）：大号温度 + 带分隔线的数据条 -->
     <div v-else class="flex h-full w-full flex-col justify-center gap-3 overflow-hidden p-3.5">
       <div class="flex items-start justify-between">
@@ -125,17 +150,17 @@ const range = computed(() => {
       <!-- 底部：三项目关键数据排成一行（参考 WeatherWidget.tsx） -->
       <dl class="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 tabular-nums">
         <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.feelsLike') }}</dt>
+          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.feelsLike') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ Math.round(data.feelsLike) }}°</dd>
         </div>
         <div v-if="data.humidity !== undefined" class="w-px h-5 bg-white/[0.08]" />
         <div v-if="data.humidity !== undefined" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.humidity') }}</dt>
+          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.humidity') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ Math.round(data.humidity) }}%</dd>
         </div>
         <div v-if="range" class="w-px h-5 bg-white/[0.08]" />
         <div v-if="range" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/30">{{ t('widget.weather.range') }}</dt>
+          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.range') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ range }}</dd>
         </div>
       </dl>
@@ -148,6 +173,10 @@ const range = computed(() => {
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
     <span aria-hidden="true" class="text-2xl">🌐</span>
+    <span class="line-clamp-2 px-2 text-[11px] text-white/80">{{ state.message }}</span>
     <button type="button" class="text-[11px] text-[#72d565]/70 transition-colors hover:text-[#72d565]" @click.stop="retry">{{ t('common.retry') }}</button>
+  </div>
+  <div v-else class="grid h-full place-items-center px-3 text-center text-xs text-white/80" role="status">
+    {{ t('widget.weather.noReading') }}
   </div>
 </template>

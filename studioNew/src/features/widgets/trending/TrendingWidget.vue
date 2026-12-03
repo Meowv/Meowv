@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { intlLocale } from '@/i18n'
-import { computed, shallowRef, onMounted, onUnmounted } from 'vue'
+import { computed, ref, shallowRef, onMounted, onUnmounted } from 'vue'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import type { WidgetConfig } from '@/domain/widget'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
@@ -146,6 +146,25 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
   () => ({ type: 'link', title: 'Weibo', url: 'https://weibo.com' }),
   faviconBase,
 )
+const rowsPane = ref<HTMLElement | null>(null)
+const rowsHeight = ref(0)
+let rowsObserver: ResizeObserver | undefined
+const rowHeight = computed(() => isBilibili.value ? 60 : isWeibo.value ? 34 : 52)
+const maxRows = computed(() => {
+  const bySize = props.size === 'tall' || props.size === 'xlarge' ? 6 : 3
+  return rowsHeight.value ? Math.min(bySize, Math.floor(rowsHeight.value / rowHeight.value)) : bySize
+})
+const visibleRows = computed(() => items.value.slice(0, maxRows.value))
+
+onMounted(() => {
+  const pane = rowsPane.value
+  if (!pane || typeof ResizeObserver === 'undefined') return
+  rowsObserver = new ResizeObserver(([entry]) => {
+    if (entry) rowsHeight.value = entry.contentRect.height
+  })
+  rowsObserver.observe(pane)
+})
+onUnmounted(() => rowsObserver?.disconnect())
 </script>
 
 <template>
@@ -190,7 +209,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
       <div class="flex shrink-0 items-center">
         <button
           type="button"
-          class="rounded p-1 text-white/30 transition-colors hover:text-white/60 disabled:opacity-50"
+          class="rounded p-1 text-white/65 transition-colors hover:text-white/60 disabled:opacity-50"
           :aria-label="t('widget.trending.refresh')"
           :title="t('widget.trending.refresh')"
           :disabled="state.status === 'loading'"
@@ -205,37 +224,43 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
     </div>
 
     <!-- 内容 -->
-    <div class="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pb-2 no-scrollbar" :class="isWeibo ? 'px-0.5' : 'px-1.5'" @pointerdown.stop @click.stop>
+    <div ref="rowsPane" class="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pb-2 no-scrollbar"
+      :style="{ '--feed-row-height': `${rowHeight}px` }" :class="isWeibo ? 'px-0.5' : 'px-1.5'" @pointerdown.stop @click.stop>
       <div v-if="state.status === 'loading' && !items.length" class="flex h-full items-center justify-center">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" class="animate-spin opacity-30">
           <path d="M12 2v4m0 12v4m-7.07-3.93l2.83-2.83m8.48-8.48l2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83" />
         </svg>
       </div>
 
-      <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-2 text-center">
+      <div v-else-if="state.status === 'error'" class="flex h-full flex-col items-center justify-center gap-1 px-2 text-center">
+        <span class="line-clamp-2 text-[11px] text-white/80">{{ t('widget.trending.loadFailed') }}</span>
         <button type="button" class="text-[11px] transition-colors" :class="retryClass" @pointerdown.stop @click.stop="refreshFromControl">
           {{ t('common.retry') }}
         </button>
+      </div>
+
+      <div v-else-if="!items.length" class="grid h-full place-items-center text-center text-xs text-white/75" role="status">
+        {{ t('widget.trending.noRows') }}
       </div>
 
       <template v-else>
         <!-- 微博：排名 + 标题 + 标签 + 热度 -->
         <template v-if="isWeibo">
           <a
-            v-for="(item, index) in items"
+            v-for="(item, index) in visibleRows"
             :key="`${item.title}-${index}`"
             :href="rowHref(item.url)"
             :target="rowHref(item.url) ? '_blank' : undefined"
             :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
             :aria-disabled="rowHref(item.url) ? undefined : 'true'"
             :title="item.title"
-            class="flex items-start gap-1 rounded-lg px-1 py-1.5 transition-colors"
+            class="feed-row flex items-start gap-1 rounded-lg px-1 py-1 transition-colors"
             :class="rowHref(item.url) ? 'cursor-pointer hover:bg-white/[0.06]' : 'cursor-default'"
             @click.stop
           >
             <span
               class="mt-0.5 w-3.5 shrink-0 text-right font-mono text-[11px]"
-              :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[#E6162D]' : 'text-white/25'"
+              :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[#E6162D]' : 'text-white/60'"
             >{{ item.rank ?? index + 1 }}</span>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
@@ -246,7 +271,7 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
                   :style="{ color: TAG_COLORS[item.tag] ?? '#888', backgroundColor: `${TAG_COLORS[item.tag] ?? '#888'}20` }"
                 >{{ item.tag }}</span>
               </div>
-              <span v-if="item.heat !== undefined && item.heat > 0" class="mt-0.5 block text-[10px] text-white/25">
+              <span v-if="item.heat !== undefined && item.heat > 0" class="mt-0.5 block text-[10px] text-white/60">
                 {{ formatCount(item.heat) }}
               </span>
             </div>
@@ -256,14 +281,14 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
         <!-- 哔哩哔哩：封面 + 两行标题 + 作者 / 播放 / 时长 -->
         <template v-else-if="isBilibili">
           <a
-            v-for="(item, index) in items"
+            v-for="(item, index) in visibleRows"
             :key="`${item.title}-${index}`"
             :href="rowHref(item.url)"
             :target="rowHref(item.url) ? '_blank' : undefined"
             :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
             :aria-disabled="rowHref(item.url) ? undefined : 'true'"
             :title="item.title"
-            class="flex items-start gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors"
+            class="feed-row flex items-start gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors"
             :class="rowHref(item.url) ? 'cursor-pointer hover:bg-white/[0.06]' : 'cursor-default'"
             @click.stop
           >
@@ -273,12 +298,12 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
             <div class="min-w-0 flex-1">
               <p class="line-clamp-2 text-[12px] font-medium leading-tight text-white/80">{{ item.title }}</p>
               <div class="mt-1 flex items-center gap-2.5">
-                <span v-if="item.creator" class="truncate text-[10px] text-white/30">{{ item.creator }}</span>
-                <span v-if="item.views !== undefined" class="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-white/25">
+                <span v-if="item.creator" class="truncate text-[10px] text-white/65">{{ item.creator }}</span>
+                <span v-if="item.views !== undefined" class="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-white/60">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3" /></svg>
                   {{ t('widget.trending.views', { count: formatCount(item.views) }) }}
                 </span>
-                <span v-if="item.durationSeconds !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/25">
+                <span v-if="item.durationSeconds !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/60">
                   {{ formatDuration(item.durationSeconds) }}
                 </span>
               </div>
@@ -289,27 +314,27 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
         <!-- GitHub：仓库 + 描述 + 语言 / 星标 / 今日 -->
         <template v-else>
           <a
-            v-for="(item, index) in items"
+            v-for="(item, index) in visibleRows"
             :key="`${item.title}-${index}`"
             :href="rowHref(item.url)"
             :target="rowHref(item.url) ? '_blank' : undefined"
             :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
             :aria-disabled="rowHref(item.url) ? undefined : 'true'"
             :title="item.title"
-            class="block rounded-lg px-2.5 py-1.5 transition-colors"
+            class="feed-row block rounded-lg px-2.5 py-1.5 transition-colors"
             :class="rowHref(item.url) ? 'cursor-pointer hover:bg-white/[0.06]' : 'cursor-default'"
             @click.stop
           >
             <div class="flex items-center gap-1.5">
               <span class="truncate text-[12px] font-medium text-white/80 transition-colors hover:text-[#72d565]">{{ item.title }}</span>
             </div>
-            <p v-if="item.description" class="mt-0.5 line-clamp-1 text-[11px] leading-tight text-white/35">{{ item.description }}</p>
+            <p v-if="item.description" class="mt-0.5 line-clamp-1 text-[11px] leading-tight text-white/70">{{ item.description }}</p>
             <div class="mt-0.5 flex flex-nowrap items-center gap-3 overflow-hidden">
-              <span v-if="item.language" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-white/30">
+              <span v-if="item.language" class="flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] text-white/65">
                 <span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: LANGUAGE_COLORS[item.language] ?? '#888' }" />
                 {{ item.language }}
               </span>
-              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/30">★ {{ formatCount(item.stars) }}</span>
+              <span v-if="item.stars !== undefined" class="shrink-0 whitespace-nowrap text-[10px] text-white/65">★ {{ formatCount(item.stars) }}</span>
               <span v-if="item.gainedStars !== undefined && item.gainedStars > 0" class="shrink-0 whitespace-nowrap text-[10px] text-[#72d565]/60">
                 +{{ formatCount(item.gainedStars) }}
               </span>
@@ -320,3 +345,11 @@ const { icon: weiboIcon, imageSrc: weiboImage, onImageError: onWeiboImageError }
     </div>
   </div>
 </template>
+
+
+<style scoped>
+.feed-row {
+  block-size: var(--feed-row-height);
+  overflow: hidden;
+}
+</style>

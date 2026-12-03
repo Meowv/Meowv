@@ -1,3 +1,4 @@
+import type { IconSource } from '@/shared/site-icons/icons';
 import type { Component, CSSProperties } from 'vue';
 import type { WindowPlacement } from '@/shared/windows/geometry';
 
@@ -22,6 +23,19 @@ export interface WindowGateway {
   ) => void;
   closeWindow: (id: string) => void;
   activateWindow: (id: string) => boolean;
+}
+
+export interface DockPin {
+  key: string;
+  title: string;
+  icon: string;
+  site?: IconSource;
+}
+
+export interface DockEntry extends DockPin {
+  pinned?: boolean;
+  windowId?: string;
+  minimized?: boolean;
 }
 
 export interface WindowView {

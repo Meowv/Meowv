@@ -9,12 +9,13 @@ import type { useItemDissolve } from '../composables/useItemDissolve';
 import { walk } from '../engine/layoutEngine';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
-import type { MenuEntry } from '../items/menuTypes';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
 
 interface ContextState {
   x: number;
   y: number;
   item?: DesktopItem;
+  trigger?: HTMLElement;
 }
 
 interface DesktopMenuOptions {
@@ -80,22 +81,21 @@ export function useDesktopMenu({
 
     entries.push(...buildWidgetSizeMenu(item, t));
 
-    // “移动到页面”只在多页时有意义。参考实现不显示当前页，而不是显示禁用行。
-    if (store.totalPages > 1) {
-      const itemPageIndex = store.layout.pages.findIndex((page) =>
-        page.some((entry) => entry.id === item.id),
-      );
-      let firstOtherPage = true;
-      store.visiblePages.forEach((_page, index) => {
-        if (index === itemPageIndex) return;
-        entries.push({
-          id: `page:${index}`,
-          label: t('desktop.moveToPageNumber', { page: index + 1 }),
-          divider: firstOtherPage,
-          groupLabel: firstOtherPage ? t('desktop.moveToPage') : undefined,
-          icon: ['M3 4h18v16H3z', 'M8 4v16'],
-        });
-        firstOtherPage = false;
+    const itemPageIndex = store.layout.pages.findIndex((page) =>
+      page.some((entry) => entry.id === item.id),
+    );
+    const destinations = store.visiblePages.flatMap((_page, index) =>
+      index === itemPageIndex || !store.canMoveToPage(index)
+        ? []
+        : [{ id: `page:${index}`, label: t('desktop.moveToPageNumber', { page: index + 1 }) }],
+    );
+    if (destinations.length) {
+      entries.push({
+        id: 'pages',
+        label: t('desktop.moveToPage'),
+        divider: true,
+        icon: ['M3 4h18v16H3z', 'M8 4v16'],
+        children: destinations,
       });
     }
 
@@ -117,7 +117,9 @@ export function useDesktopMenu({
     return entries;
   });
 
-  const blankMenu = ref<{ x: number; y: number; pageIndex: number } | null>(null);
+  const blankMenu = ref<{ x: number; y: number; pageIndex: number; trigger?: HTMLElement } | null>(
+    null,
+  );
 
   const BLANK_MENU = computed<MenuEntry[]>(() => {
     const addLink: MenuEntry = {
@@ -168,10 +170,54 @@ export function useDesktopMenu({
     return entries;
   });
 
-  function onItemContext(payload: { item: DesktopItem; x: number; y: number }): void {
+  function onItemContext(payload: {
+    item: DesktopItem;
+    x: number;
+    y: number;
+    trigger?: HTMLElement;
+  }): void {
     if (blocked()) return;
     blankMenu.value = null;
-    context.value = { ...payload };
+    const trigger =
+      payload.trigger ??
+      rootRef.value?.querySelector<HTMLElement>(
+        `[data-item-id="${CSS.escape(payload.item.id)}"]`,
+      ) ??
+      undefined;
+    context.value = { ...payload, trigger };
+  }
+
+  function onContextKeydown(event: KeyboardEvent): void {
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      blocked() ||
+      locked.value ||
+      (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10'))
+    )
+      return;
+    const trigger = event.target;
+    if (
+      !(trigger instanceof HTMLElement) ||
+      trigger.closest(
+        '[role="menu"], [data-window-dock], [data-studio-modal], input, textarea, [contenteditable="true"]',
+      ) ||
+      Boolean(trigger.closest('[data-folder-dropout]')) !== Boolean(openedFolderId.value)
+    )
+      return;
+    const itemElement = trigger.closest<HTMLElement>('[data-item-id]');
+    const item = itemElement?.dataset.itemId && itemsById.value.get(itemElement.dataset.itemId);
+    const box = (itemElement ?? trigger).getBoundingClientRect();
+    const anchor = { x: box.left + Math.min(24, box.width / 2), y: box.bottom, trigger };
+
+    if (item) {
+      event.preventDefault();
+      onItemContext({ ...anchor, item });
+    } else if (trigger === rootRef.value || trigger.matches('[data-folder-dropout]')) {
+      event.preventDefault();
+      context.value = null;
+      blankMenu.value = { ...anchor, pageIndex: store.currentPage };
+    }
   }
 
   /**
@@ -325,6 +371,7 @@ export function useDesktopMenu({
     ITEM_MENU,
     BLANK_MENU,
     onItemContext,
+    onContextKeydown,
     onRootContextMenu,
     handleItemMenu,
     handleBlankMenu,

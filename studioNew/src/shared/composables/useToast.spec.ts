@@ -16,7 +16,7 @@ it('shows a toast and removes it automatically', () => {
   expect(toastItems.value).toHaveLength(1)
   expect(toastItems.value[0]?.kind).toBe('success')
 
-  vi.advanceTimersByTime(3999)
+  vi.advanceTimersByTime(1999)
   expect(toastItems.value).toHaveLength(1)
 
   vi.advanceTimersByTime(1)
@@ -27,22 +27,22 @@ it('keeps a toast with an action visible longer', () => {
   const action = { label: '重试', run: vi.fn() }
   showToast('同步失败', { kind: 'error', action })
 
-  vi.advanceTimersByTime(4000)
+  vi.advanceTimersByTime(2000)
   expect(toastItems.value).toHaveLength(1)
 
-  vi.advanceTimersByTime(4000)
+  vi.advanceTimersByTime(2000)
   expect(toastItems.value).toHaveLength(0)
 })
 
 it('reuses the same entry for a persistent status key', () => {
   const first = showToast('连接失败', { kind: 'error', key: 'health' })
-  vi.advanceTimersByTime(2000)
+  vi.advanceTimersByTime(1500)
   const second = showToast('连接失败', { kind: 'error', key: 'health' })
 
   expect(second).toBe(first)
   expect(toastItems.value).toHaveLength(1)
 
-  vi.advanceTimersByTime(3999)
+  vi.advanceTimersByTime(1999)
   expect(toastItems.value).toHaveLength(1)
 })
 

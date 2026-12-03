@@ -1,6 +1,6 @@
 import type { DesktopItem, WidgetSize } from '@/domain/desktop'
 import { getWidgetDefinition, supportsSize, widgetSizeLabel } from '@/features/widgets'
-import type { MenuEntry } from './menuTypes'
+import type { MenuEntry } from '@/shared/ui/contextMenu'
 
 type Translate = (key: string, params?: Record<string, string | number>) => string
 
