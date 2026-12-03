@@ -12,7 +12,7 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 
 <template>
   <span
-    class="folder-preview-cell flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[3px] bg-white/[0.04] leading-none"
+    class="folder-preview-cell flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[3px] leading-none"
     :class="{ 'folder-preview-cell--compact': compact }"
   >
     <img
@@ -44,7 +44,6 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 
 .folder-preview-cell--compact {
   border-radius: 9px;
-  background: rgb(255 255 255 / 5%);
 }
 
 .folder-preview-cell--compact > img {
