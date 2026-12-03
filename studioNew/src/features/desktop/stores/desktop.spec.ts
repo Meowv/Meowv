@@ -50,35 +50,34 @@ it('rolls back a layout change and notifies listeners when persistence fails', a
   }
 })
 
-it('tidies the current page and can roll it back', () => {
+it('tidies only the selected page and can roll it back', () => {
   const desktop = useDesktopStore()
   const big: DesktopItem = {
-    ...link('big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
+    id: 'big', title: 'Big', type: 'widget', widgetType: 'clock', widgetSize: 'medium', position: { col: 0, row: 0 },
   }
-  desktop.restoreStorage(null, {
-    layout: { pages: [[link('a'), big, link('b')]] },
-    pendingSync: false,
-  })
-  const ids = () => desktop.layout.pages[0]?.map(({ id }) => id).filter((id) => id !== SETTINGS_APP.id)
+  const item = { ...link('nearby'), position: { col: 3, row: 0 } }
+  desktop.restoreStorage(null, { layout: { pages: [[link('other')], [big, item]] }, pendingSync: false })
+  const before = desktop.layout
+  desktop.setCurrentPage(1)
 
-  desktop.tidyIcons(0, 4)
-  expect(ids()).toEqual(['a', 'b', 'big'])
+  expect(desktop.tidyLayout(1, 6)).toBe(true)
+  expect(desktop.layout.pages[0]).toBe(before.pages[0])
+  expect(desktop.layout.pages[1]?.[0]).toBe(before.pages[1]?.[0])
+  expect(desktop.layout.pages[1]?.[1]?.position).toEqual({ col: 2, row: 0 })
+  expect(desktop.tidyLayout(1, 6)).toBe(false)
   expect(desktop.canRollback).toBe(true)
 
   desktop.rollback()
-  expect(ids()).toEqual(['a', 'big', 'b'])
+  expect(desktop.layout).toEqual(before)
+  expect(desktop.canRollback).toBe(false)
 })
 
 it('does not record a no-op tidy', () => {
   const desktop = useDesktopStore()
-  const big: DesktopItem = {
-    ...link('big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
-  }
-  desktop.restoreStorage(null, {
-    layout: { pages: [[big, link('a')]] },
-    pendingSync: false,
-  })
-  desktop.tidyIcons(0, 4)
+  desktop.restoreStorage(null, { layout: { pages: [[link('a'), link('b')]] }, pendingSync: false })
+  const before = desktop.layout
+  expect(desktop.tidyLayout(0, 4)).toBe(false)
+  expect(desktop.layout).toBe(before)
   expect(desktop.canRollback).toBe(false)
 })
 

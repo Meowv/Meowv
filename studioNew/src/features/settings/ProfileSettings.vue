@@ -6,6 +6,7 @@ import { useDesktopStore } from '@/features/desktop'
 import { useLayoutBackup, useSyncStore } from '@/features/layout-sync'
 import { usePreferencesStore } from '@/features/preferences'
 import type { Translate } from '@/i18n'
+import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
 import { StudioIcon } from '@/shared/icons'
 import { requestConfirm } from '@/shared/composables/useConfirm'
 import { showToast } from '@/shared/composables/useToast'
@@ -117,10 +118,14 @@ async function signOut(): Promise<void> {
 }
 
 async function deleteAccount(): Promise<void> {
-  if (canVerify.value && !await auth.deleteAccount(challengeId.value, code.value) && auth.lastError) {
-    showToast(auth.lastError, { kind: 'error' })
-  }
+  if (canVerify.value) await auth.deleteAccount(challengeId.value, code.value)
 }
+
+watch(seconds, (remaining, previous) => {
+  if (deleting.value && challengeId.value && remaining === 0 && previous > 0 && !auth.lastError) {
+    showToast(t('auth.codeExpired'), { kind: 'warning', key: 'auth-error' })
+  }
+})
 </script>
 
 <template>
@@ -214,10 +219,8 @@ async function deleteAccount(): Promise<void> {
         <button type="button" class="studio-secondary-button" :disabled="auth.busy || wait > 0" @click="send">
           {{ wait ? t('auth.resendIn', { seconds: wait }) : t('auth.sendCode') }}
         </button>
-        <input v-if="challengeId" v-model.trim="code" type="text" inputmode="numeric" autocomplete="one-time-code"
-          maxlength="6" pattern="[0-9]{6}" :placeholder="t('auth.code')" :aria-label="t('auth.code')" class="studio-input w-full" />
-        <p v-if="challengeId && !seconds" class="text-sm">{{ t('auth.codeExpired') }}</p>
-        <p v-if="auth.lastError" class="text-sm text-red-300" role="alert">{{ auth.lastError }}</p>
+        <VerificationCodeInput v-if="challengeId" :key="challengeId" v-model="code"
+          :t="t" :disabled="auth.busy || !seconds" role="group" :aria-label="t('auth.code')" class="w-full" />
         <div class="flex flex-wrap gap-2">
           <button type="submit" class="studio-danger-button" :disabled="auth.busy || !canVerify">{{ t('profile.deleteAccount') }}</button>
           <button type="button" class="studio-secondary-button" @click="deleting = false; reset()">{{ t('common.cancel') }}</button>

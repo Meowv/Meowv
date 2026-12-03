@@ -1,44 +1,57 @@
 import { describe, expect, it } from 'vitest'
-import type { DesktopItem } from '@/domain/desktop'
-import { createGridPlacement, itemSpan } from './gridMetrics'
-import { sameOrder, tidyPage } from './tidyEngine'
+import type { DesktopItem, WidgetSize } from '@/domain/desktop'
+import { resolvePageSlots } from './gridMetrics'
+import { tidyPage } from './tidyEngine'
 
-const link = (id: string): DesktopItem => ({ id, type: 'link', title: id, url: `https://${id}.test` })
-const widget = (id: string, widgetSize: DesktopItem['widgetSize']): DesktopItem => ({
-  id, type: 'widget', title: id, widgetType: 'clock', widgetSize,
-})
+function tile(id: string, col: number, row: number, size?: WidgetSize): DesktopItem {
+  return {
+    id, title: id, type: size ? 'widget' : 'link', position: { col, row },
+    ...(size ? { widgetType: 'clock' as const, widgetSize: size } : { url: `https://${id}.test` }),
+  }
+}
+
+function places(items: readonly DesktopItem[]) {
+  return Object.fromEntries([...resolvePageSlots(items, 10)].map(([id, { col, row }]) => [id, [col, row]]))
+}
 
 describe('tidyPage', () => {
-  it('fills earlier gaps in icon order and keeps widgets and large folders in their original cells', () => {
-    const folder: DesktopItem = {
-      id: 'games', type: 'folder', title: 'Games', widgetSize: 'tall', children: [link('x')],
-    }
-    const items = [link('a'), link('b'), link('c'), folder, link('d'), widget('wide', 'large'), link('e')]
-    const tidy = tidyPage(items, 4)
-    expect(tidy.map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd', 'games', 'e', 'wide'])
-    const positions = (page: DesktopItem[]) => {
-      const grid = createGridPlacement(4)
-      const result = new Map(page.map((item) => [item.id, grid.place(itemSpan(item))]))
-      return [result.get('games'), result.get('wide')]
-    }
-    expect(positions(tidy)).toEqual(positions(items))
-    expect(sameOrder(tidy, tidyPage(tidy, 4))).toBe(true)
+  it('closes local gaps around an anchor in both rows without changing order or size', () => {
+    const items = [tile('a', 0, 0, 'medium'), tile('b', 3, 0), tile('c', 5, 0), tile('d', 3, 1), tile('e', 5, 1)]
+    const tidy = tidyPage(items, 10)
+    expect(places(tidy)).toEqual({ a: [0, 0], b: [2, 0], c: [3, 0], d: [2, 1], e: [3, 1] })
+    expect(tidy.map(({ id, widgetSize }) => [id, widgetSize])).toEqual(items.map(({ id, widgetSize }) => [id, widgetSize]))
+    expect(places(items)).toMatchObject({ b: [3, 0], c: [5, 0] })
+    expect(tidyPage(tidy, 10)).toEqual(tidy)
   })
 
-  it('is idempotent and leaves pages with fewer than two items untouched', () => {
-    const items = [link('a'), widget('large', 'large'), link('b')]
-    const once = tidyPage(items, 4)
-    expect(tidyPage(once, 4)).toEqual(once)
-    expect(sameOrder(once, tidyPage(once, 4))).toBe(true)
-
-    const single = [link('only')]
-    expect(sameOrder(single, tidyPage(single, 4))).toBe(true)
-    expect(tidyPage(single, 4)).not.toBe(single)
+  it('preserves blank bands between regions and compacts toward anchors in either direction', () => {
+    const items = [
+      tile('left', 0, 0, 'medium'), tile('near-left', 3, 0), tile('near-left-below', 3, 1),
+      tile('right', 8, 0, 'medium'), tile('near-right', 6, 0),
+      tile('bottom', 4, 5), tile('near-bottom', 4, 3),
+      tile('alone', 9, 7),
+    ]
+    const tidy = tidyPage(items, 10)
+    expect(places(tidy)).toEqual({
+      left: [0, 0], 'near-left': [2, 0], 'near-left-below': [2, 1],
+      right: [8, 0], 'near-right': [7, 0],
+      bottom: [4, 5], 'near-bottom': [4, 4],
+      alone: [9, 7],
+    })
+    expect(tidyPage(tidy, 10)).toEqual(tidy)
   })
 
-  it('does not mutate the source page', () => {
-    const items = [link('a'), widget('large', 'large')]
-    tidyPage(items, 4)
-    expect(items.map(({ id }) => id)).toEqual(['a', 'large'])
+  it('moves a touching group together when moving one item would break its alignment', () => {
+    const items = [tile('anchor', 0, 4, 'portrait'), tile('widget', 3, 4, 'medium'), tile('icon', 5, 4)]
+    const tidy = tidyPage(items, 10)
+    expect(places(tidy)).toEqual({ anchor: [0, 4], widget: [2, 4], icon: [4, 4] })
+    expect(tidyPage(tidy, 10)).toEqual(tidy)
+  })
+
+  it('retains isolated tiles, intentional wide gaps and already aligned layouts', () => {
+    const items = [tile('a', 0, 1, 'medium'), tile('b', 6, 1, 'medium'), tile('c', 8, 2)]
+    expect(tidyPage(items, 10).every((item, index) => item === items[index])).toBe(true)
+    const single = [tile('only', 7, 8)]
+    expect(tidyPage(single, 10)[0]).toBe(single[0])
   })
 })

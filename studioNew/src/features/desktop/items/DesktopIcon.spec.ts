@@ -92,6 +92,19 @@ it.each([
   }
 })
 
+it.each([[1, 1], [2, 1], [3, 1], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 3], [12, 3]])(
+  'shows %i links using the expected 1x1 folder preview grid', async (count, side) => {
+  const icon = open(Array.from({ length: count }, (_, index) => link(`preview-${index}`, '🎵')))
+  await flushPromises()
+  enterViewport()
+  await flushPromises()
+  const grid = icon.get('.folder-icon-grid')
+  expect(grid.attributes('style')).toContain(`--folder-cols: ${side}`)
+  expect(grid.attributes('style')).toContain(`--folder-rows: ${side}`)
+  expect(grid.findAll('a')).toHaveLength(side * side)
+  expect(grid.element.children).toHaveLength(side * side)
+})
+
 it('omits unused thumbnail slots in expanded folders and keeps the 1x1 preview grid', async () => {
   const children = [link('a', '📺'), link('b', '🎵'), link('c', '🎨')]
   const icon = open(children)
@@ -99,8 +112,8 @@ it('omits unused thumbnail slots in expanded folders and keeps the 1x1 preview g
   await flushPromises()
   enterViewport()
   await flushPromises()
-  expect(icon.get('.folder-icon-grid').element.children).toHaveLength(9)
-  expect(icon.findAll('.folder-preview-cell')).toHaveLength(3)
+  expect(icon.get('.folder-icon-grid').element.children).toHaveLength(1)
+  expect(icon.findAll('.folder-preview-cell')).toHaveLength(1)
   expect(icon.find('.folder-preview-cell--compact').exists()).toBe(false)
 
   await icon.setProps({ item: { ...original, widgetSize: 'tall' } })
@@ -137,7 +150,7 @@ it('distinguishes an empty folder from a single-item preview', async () => {
 
 it('uses fill-based keyboard focus and drop feedback without a white ring', async () => {
   const icon = open([])
-  expect(icon.get('button').classes()).toContain('focus-visible:bg-white/10')
+  expect(icon.get('button').classes()).not.toContain('focus-visible:bg-white/10')
   expect(icon.get('button').classes().some((name) => name.includes('ring-'))).toBe(false)
   await icon.setProps({ isDropTarget: true })
   expect(icon.get('[data-icon-tile]').classes()).toContain('bg-white/10')
@@ -146,7 +159,7 @@ it('uses fill-based keyboard focus and drop feedback without a white ring', asyn
 
 it('keeps explicit icons and uses a link symbol when an image does not load', async () => {
   vi.mocked(resolveFaviconUrl).mockRejectedValue(new Error('offline'))
-  const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing')])
+  const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing'), link('extra', '🎵')])
   await flushPromises()
   enterViewport()
   await flushPromises()
