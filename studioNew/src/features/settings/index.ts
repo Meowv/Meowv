@@ -7,6 +7,7 @@ export const settingsFeature: FeatureApp = {
   windows: [{
     id: 'settings',
     titleKey: 'desktop.settings',
+    stage: { key: 'settings', icon: '⚙️' },
     load: () => import('./SettingsWindow.vue'),
     placement: { initialRect: settingsWindowRect },
   }],

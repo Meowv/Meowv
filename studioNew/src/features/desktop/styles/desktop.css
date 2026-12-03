@@ -124,7 +124,7 @@
 /* The window Dock shares this inset with the desktop grid and page controls. */
 [data-desktop-root] {
   --desktop-safe-bottom: env(safe-area-inset-bottom, 0px);
-  --desktop-dock-inset: 4.25rem;
+  --desktop-dock-inset: 6.5rem;
   --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));
 }
 
@@ -162,4 +162,8 @@
 
 .desktop-icon-label {
   text-shadow: 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%);
+}
+
+@media (max-width: 639px) {
+  [data-desktop-root] { --desktop-dock-inset: 5.25rem; }
 }

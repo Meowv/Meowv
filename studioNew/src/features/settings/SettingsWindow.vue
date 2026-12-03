@@ -6,6 +6,8 @@ import { useLayoutBackup } from '@/features/layout-sync'
 import { BUILTIN_WALLPAPERS, LocalWallpaperFolder, WallpaperCatalog, useWallpaperSettings } from '@/features/wallpaper'
 import { useAuthStore } from '@/features/account'
 import { SUPPORTED_LOCALES, type Translate } from '@/i18n'
+import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
+import { showToast } from '@/shared/composables/useToast'
 
 const settings = usePreferencesStore()
 const auth = useAuthStore()
@@ -22,11 +24,12 @@ const { importInput, importPreview, exportLayout, onImportFile, applyImport, res
 
 const APP_VERSION = '1.0.5'
 
-const TABS = ['wallpaper', 'general', 'about'] as const
+const TABS = ['wallpaper', 'general', 'desktop', 'about'] as const
 type Tab = (typeof TABS)[number]
 const TAB_META: Record<Tab, { icon: string; label: string }> = {
   wallpaper: { icon: '🖼️', label: 'settings.tab.wallpaper' },
   general: { icon: '⚙️', label: 'settings.tab.general' },
+  desktop: { icon: '▥', label: 'stage.settingsTab' },
   about: { icon: 'ℹ️', label: 'settings.tab.about' },
 }
 const tab = ref<Tab>('wallpaper')
@@ -44,6 +47,10 @@ async function setLock(seconds: number): Promise<void> {
 
 async function setLinkMode(mode: LinkOpenMode): Promise<void> {
   await settings.setLinkOpenMode(mode)
+}
+
+function setStageOption(save: (value: boolean) => Promise<boolean>, value: boolean): void {
+  void save(value).catch(() => showToast(t('desktop.saveFailed'), { kind: 'error' }))
 }
 
 </script>
@@ -238,6 +245,13 @@ async function setLinkMode(mode: LinkOpenMode): Promise<void> {
       </section>
 
       <!-- 关于 -->
+      <section v-else-if="tab === 'desktop'" class="max-w-lg space-y-2">
+        <SettingSwitch class="bg-white/[0.04]" :label="t('stage.manager')" :checked="settings.stageManager"
+          data-settings-stage-manager @change="setStageOption(settings.setStageManager, $event)" />
+        <SettingSwitch class="bg-white/[0.04]" :label="t('stage.autoHide')" :checked="settings.stageAutoHide"
+          data-settings-stage-auto-hide @change="setStageOption(settings.setStageAutoHide, $event)" />
+      </section>
+
       <section v-else class="space-y-3 text-[12px] leading-relaxed text-white/60">
         <h3 class="text-[15px] font-semibold text-white">Meowv Studio</h3>
         <p>{{ t('settings.about.version') }} {{ APP_VERSION }}</p>

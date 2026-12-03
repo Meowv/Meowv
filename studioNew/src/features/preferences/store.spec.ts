@@ -223,3 +223,28 @@ it('applies defaults when the user explicitly chooses an empty cloud preference 
   expect(settings.lockIdleTimeout).toBe(0)
   settings.stopRemote()
 })
+
+it('persists Stage Manager locally per account and preserves it during remote preference updates', async () => {
+  const { settings, target } = setupStorage('stage-user')
+  expect(settings.stageManager).toBe(false)
+  expect(settings.stageAutoHide).toBe(false)
+  await Promise.all([settings.setStageManager(true), settings.setStageAutoHide(true)])
+  expect(settings.stageManager).toBe(true)
+  expect(settings.stageAutoHide).toBe(true)
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.stageManager).toBe(true)
+  expect(settings.stageAutoHide).toBe(true)
+  const savedRemote: Record<string, unknown>[] = []
+  settings.bindRemote(
+    async () => ({ revision: 1, preferences: { language: 'zh', lockIdleTimeout: 300 } }),
+    async (preferences) => { savedRemote.push(preferences); return { revision: 2, preferences } },
+    () => true,
+  )
+  await settings.pullRemote()
+  expect(settings.stageManager).toBe(true)
+  expect(settings.stageAutoHide).toBe(true)
+  settings.restoreStorage(null, null)
+  expect(settings.stageManager).toBe(false)
+  expect(settings.stageAutoHide).toBe(false)
+  expect(savedRemote.every((preferences) => !('stageManager' in preferences))).toBe(true)
+})

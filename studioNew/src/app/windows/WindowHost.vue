@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { featureWindow } from '@/app/registry'
 import type { DockEntry, DockPin, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
-import type { WindowPlacement } from '@/shared/windows/geometry'
-import { useWindowsStore } from './windows'
+import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
+import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
 import { useDockMotion } from './useDockMotion'
+import StageRail from './StageRail.vue'
+import { stageGeometry, stageGroupRect, stageThumbnailStyle, stageThumbnailSlots, stageWindowRects } from './stageGeometry'
+import { useStageManager } from './useStageManager'
+import { useStageDrag, type StageDragSource, type StageDrop } from './useStageDrag'
 
 const props = defineProps<{
   t: Translate
@@ -18,6 +22,8 @@ const props = defineProps<{
   dockDropIndex?: number
   dockFaviconBaseUrl?: string
   suppressDockClick?: () => boolean
+  stageEnabled?: boolean
+  stageAutoHide?: boolean
 }>()
 const emit = defineEmits<{
   activatePin: [id: string, trigger: HTMLElement]
@@ -27,6 +33,12 @@ const emit = defineEmits<{
 const windows = useWindowsStore()
 const host = ref<HTMLElement | null>(null)
 const motion = useDockMotion(host)
+const stage = useStageManager(windows)
+const railRevealed = ref(false)
+const railScroll = ref(0)
+const railEmphasis = ref<string>()
+const bottomInset = ref(76)
+
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
 
@@ -75,7 +87,9 @@ function openWindow(
     return
   }
   windows.open(id, title, placement, payloadId, options)
-  if (opening && payloadId && options?.modal === false && !dockBlocked.value) {
+  const instance = windows.get(id)
+  if (instance && windows.stageMode && stage.canManage(instance)) stage.activate()
+  if (!windows.stageMode && opening && payloadId && options?.modal === false && !dockBlocked.value) {
     motion.restore(id, payloadId, () => frameFor(id), origin)
   }
   focusFrame(id, true)
@@ -89,7 +103,7 @@ function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
       ? host.value?.querySelector<HTMLElement>(`[data-dock-window="${CSS.escape(dockId)}"]`)
       : undefined
     const fallback = nextTop ? frameFor(nextTop.id) : host.value?.closest<HTMLElement>('[data-desktop-root]')
-    const target = [nextTop?.modal ? fallback : undefined, trigger, dockButton, fallback]
+    const target = [nextTop && windows.isModal(nextTop) ? fallback : undefined, trigger, dockButton, fallback]
       .find((candidate) => candidate?.isConnected && !candidate.closest('[inert], [data-window-minimized]'))
     target?.focus({ preventScroll: true })
   })
@@ -110,16 +124,21 @@ function minimizeWindow(id: string, moveFocus = true): boolean {
   const instance = windows.get(id)
   const entry = dockEntries.value.find((item) => item.windowId === id)
   if (!instance || instance.minimized || !entry || dockBlocked.value) return false
-  motion.minimize(id, entry.key, frameFor(id))
+  if (!windows.stageMode) motion.minimize(id, entry.key, frameFor(id))
   windows.minimize(id)
   if (moveFocus) restoreAfterHide(undefined, id)
   return true
 }
 
 function minimizeDesktopWindows(): void {
+  if (stageDrag.consumeClick()) return
+  if (windows.stageMode) {
+    stage.desktopShown.value = true
+    return
+  }
   let last: string | undefined
   for (const instance of windows.visible) {
-    if (!instance.modal && minimizeWindow(instance.id, false)) last = instance.id
+    if (!windows.isModal(instance) && minimizeWindow(instance.id, false)) last = instance.id
   }
   if (last) restoreAfterHide(undefined, last)
 }
@@ -128,9 +147,11 @@ function activateWindow(id: string): boolean {
   const instance = windows.get(id)
   if (!instance) return false
   if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id)) {
-    const entry = instance.minimized && !dockBlocked.value
+    const useStage = windows.stageMode && stage.canManage(instance)
+    const entry = !useStage && instance.minimized && !dockBlocked.value
       ? dockEntries.value.find((item) => item.windowId === id)
       : undefined
+    if (useStage) stage.activate()
     if (windows.visible.at(-1)?.id !== id) windows.activate(id)
     if (entry) motion.restore(id, entry.key, () => frameFor(id))
     focusFrame(id, true)
@@ -160,7 +181,7 @@ const renderedWindows = computed(() => windows.ordered.map((instance, index) => 
 const modalZ = computed(() => renderedWindows.value.find(
   ({ instance }) => instance.id === windows.activeModal?.id,
 )?.z)
-const dockZ = computed(() => renderedWindows.value.filter(({ instance }) => !instance.modal).length * 3 + 1)
+const dockZ = computed(() => renderedWindows.value.filter(({ instance }) => !windows.isModal(instance)).length * 3 + 1)
 
 const dockEntries = computed<DockEntry[]>(() => {
   const byId = new Map(renderedWindows.value.map((entry) => [entry.instance.id, entry]))
@@ -178,33 +199,206 @@ const dockEntries = computed<DockEntry[]>(() => {
 
 const dockBlocked = computed(() => !!windows.activeModal || !!props.suspended || !!props.dockDisabled)
 watch(dockBlocked, (blocked) => {
-  if (blocked) motion.cancelAll()
+  if (blocked) {
+    motion.cancelAll()
+    stageDrag.cancel()
+  }
 })
 
 // A desktop item may be removed or replaced while its window is open or minimized.
 watch(renderedWindows, (entries) => {
   for (const { instance, view } of entries) {
-    if (!instance.modal && !view) closeWindow(instance.id)
+    if (!windows.isModal(instance) && !view) closeWindow(instance.id)
   }
 })
+
+const geometry = computed(() => stageGeometry(windows.viewport, bottomInset.value))
+const railVisible = computed(() => !props.stageAutoHide || railRevealed.value || stage.desktopShown.value || !!stageDrag.preview.value)
+const groupLayouts = computed(() => new Map(stage.groups.value.map((group) => {
+  const rectangles = stageWindowRects(group.windows.map(({ rect }) => rect), geometry.value.workspace)
+  return [group.id, { rectangles, bounds: stageGroupRect(rectangles) }] as const
+})))
+const railSlots = computed(() => stageThumbnailSlots(
+  stage.recentGroups.value.map((group) => groupLayouts.value.get(group.id)!.bounds), geometry.value, railScroll.value,
+))
+const railItems = computed(() => stage.recentGroups.value.map((group, index) => ({
+  id: group.id,
+  count: group.windows.length,
+  icons: group.windows.map(({ id }) => renderedWindows.value.find((entry) => entry.instance.id === id)?.view?.dock?.icon ?? '◈'),
+  slot: railSlots.value[index]!,
+  title: group.windows.map(({ id, title }) =>
+    renderedWindows.value.find((entry) => entry.instance.id === id)?.view?.title ?? title,
+  ).join('、'),
+})))
+
+interface StagePresentation {
+  rect: WindowRect
+  preview: boolean
+  style: CSSProperties
+}
+
+const presentations = computed(() => {
+  const entries = new Map<string, StagePresentation>()
+  const { rail } = geometry.value
+  for (const group of stage.groups.value) {
+    const { rectangles, bounds } = groupLayouts.value.get(group.id)!
+    const preview = group.id !== stage.activeGroup.value?.id
+    const index = stage.recentGroups.value.findIndex((item) => item.id === group.id)
+    const slot = railSlots.value[index]
+    const shown = !!slot && railVisible.value && slot.y + slot.height > rail.y && slot.y < rail.y + rail.height
+    group.windows.forEach((window, windowIndex) => {
+      const rect = rectangles[windowIndex]!
+      entries.set(window.id, {
+        rect, preview,
+        style: preview && slot ? stageThumbnailStyle(rect, bounds, slot, shown, railEmphasis.value === group.id) : { transform: 'none', opacity: 1 },
+      })
+    })
+  }
+  return entries
+})
+
+const stageEntries = computed(() => renderedWindows.value.map((entry) => {
+  const presentation = presentations.value.get(entry.instance.id)
+  const drag = stageDrag.preview.value
+  const dragged = !!drag && (drag.source.kind === 'window'
+    ? drag.source.id === entry.instance.id
+    : stage.groups.value.find((group) => group.id === drag.source.id)?.windows.some((window) => window.id === entry.instance.id))
+  if (!presentation || !dragged || !drag) return { ...entry, presentation }
+  return {
+    ...entry,
+    z: dockZ.value + 2,
+    presentation: {
+      ...presentation,
+      style: {
+        ...presentation.style,
+        transform: `translate3d(${drag.dx}px, ${drag.dy}px, 0) ${presentation.style.transform === 'none' ? '' : presentation.style.transform}`,
+        pointerEvents: 'none' as const,
+        transition: 'none',
+        opacity: 0.96,
+      },
+    },
+  }
+}))
+
+function resolveStageDrop(source: StageDragSource, event: PointerEvent): StageDrop {
+  if (dockBlocked.value || !windows.stageMode) return undefined
+  const hit = document.elementFromPoint(event.clientX, event.clientY)
+  const previewId = hit?.closest<HTMLElement>('[data-stage-group]')?.dataset.stageGroup
+  if (previewId) return source.id === previewId ? undefined : { group: previewId }
+  if (source.kind === 'window' && hit?.closest('[data-stage-rail]')) return { separate: true }
+
+  const { workspace } = geometry.value
+  const { clientX: x, clientY: y } = event
+  if (source.kind === 'group' &&
+      x >= workspace.x && x <= workspace.x + workspace.width &&
+      y >= workspace.y && y <= workspace.y + workspace.height &&
+      !hit?.closest('[data-window-dock], [data-control-center]')) {
+    return stage.activeGroup.value ? { group: stage.activeGroup.value.id } : { workspace: true }
+  }
+  return undefined
+}
+
+function commitStageDrop(source: StageDragSource, drop: NonNullable<StageDrop>): void {
+  const window = source.kind === 'window' ? windows.get(source.id) : undefined
+  if ('separate' in drop) {
+    const leader = window ? stage.separate(window) : undefined
+    if (leader) activateWindow(leader.id)
+    return
+  }
+  if ('workspace' in drop) {
+    const sourceGroup = stage.groups.value.find((group) => group.id === source.id)
+    if (sourceGroup) activateWindow(sourceGroup.leader.id)
+    return
+  }
+  const target = stage.groups.value.find((group) => group.id === drop.group)
+  if (!target) return
+  const sourceGroup = stage.groups.value.find((group) => group.id === source.id)
+  const participants = window ? [window] : sourceGroup ? stage.members(sourceGroup) : []
+  stage.merge(participants, target)
+  activateWindow(target.leader.id)
+}
+
+const stageDrag = useStageDrag(resolveStageDrop, commitStageDrop)
+watch(() => !!props.stageEnabled, (enabled) => {
+  motion.cancelAll()
+  stageDrag.cancel()
+  windows.stageMode = enabled
+  if (!enabled) {
+    for (const instance of windows.instances) {
+      if (windows.isModal(instance) && instance.minimized) windows.activate(instance.id)
+    }
+  }
+  railScroll.value = 0
+  railRevealed.value = false
+})
+const stageDropGroup = computed(() => {
+  const drop = stageDrag.target.value
+  return drop && 'group' in drop ? drop.group : undefined
+})
+
+function grabStageGroup(id: string, event: PointerEvent): void {
+  const entry = railItems.value.find((item) => item.id === id)
+  if (entry && !dockBlocked.value) stageDrag.begin({ kind: 'group', id, title: entry.title }, event)
+}
+
+function grabStageWindow(instance: WindowInstance, event: PointerEvent): void {
+  if (!dockBlocked.value && !presentations.value.get(instance.id)?.preview) {
+    const title = renderedWindows.value.find(({ instance: window }) => window.id === instance.id)?.view?.title
+    stageDrag.begin({ kind: 'window', id: instance.id, title: title ?? instance.title }, event)
+    railRevealed.value = true
+  }
+}
+
+function activateStageGroup(id: string, event?: MouseEvent): void {
+  if (dockBlocked.value || (event?.detail !== 0 && stageDrag.consumeClick())) return
+  const group = stage.groups.value.find((entry) => entry.id === id)
+  if (group) activateWindow(group.leader.id)
+}
+
+function closeStageGroup(id: string): void {
+  if (dockBlocked.value) return
+  const group = stage.groups.value.find((entry) => entry.id === id)
+  if (!group) return
+  stageDrag.cancel()
+  for (const instance of stage.members(group)) closeWindow(instance.id)
+  const active = stage.activeGroup.value?.leader
+  if (active) focusFrame(active.id, true)
+  else host.value?.closest<HTMLElement>('[data-desktop-root]')?.focus({ preventScroll: true })
+}
+
+function groupFromKeyboard(id: string): void {
+  if (dockBlocked.value || !stage.activeGroup.value) return
+  commitStageDrop({ kind: 'group', id, title: '' }, { group: stage.activeGroup.value.id })
+}
 
 function featureView(id: string, payloadId?: string): WindowView | undefined {
   const entry = featureWindow(id)
   if (!entry) return undefined
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
-  return { title: props.t(key), component: entry.component, props: entry.props?.(props.t, payloadId) }
+  const title = props.t(key)
+  return {
+    title,
+    component: entry.component,
+    props: entry.props?.(props.t, payloadId),
+    dock: entry.stage && windows.stageMode ? { ...entry.stage, title } : undefined,
+  }
 }
 
 function openFeatureWindow(id: string, payloadId?: string): boolean {
   const entry = featureWindow(id)
   if (!entry) return false
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
-  openWindow(id, props.t(key), entry.placement, payloadId)
+  openWindow(id, props.t(key), entry.placement, payloadId, { stageKey: entry.stage?.key, stageManaged: !!entry.stage })
   return true
 }
 
 function measure(): void {
   motion.cancelAll()
+  stageDrag.cancel()
+  const desktop = host.value?.closest('[data-desktop-root]')
+  const dock = host.value?.querySelector('[data-window-dock]')
+  const bottom = desktop && dock ? dock.getBoundingClientRect().top : undefined
+  bottomInset.value = bottom ? window.innerHeight - bottom + 12 : 76
   windows.setViewport({ width: window.innerWidth, height: window.innerHeight })
 }
 
@@ -212,13 +406,14 @@ function onKeydown(event: KeyboardEvent): void {
   if (props.suspended || (props.dockDisabled && !windows.activeModal) || event.key !== 'Escape' ||
       event.defaultPrevented || event.isComposing) return
   const topmost = windows.visible.at(-1)
-  if (topmost && (topmost.modal || frameFor(topmost.id)?.contains(document.activeElement))) {
+  if (topmost && (windows.isModal(topmost) || frameFor(topmost.id)?.contains(document.activeElement))) {
     event.preventDefault()
     closeWindow(topmost.id)
   }
 }
 
 onMounted(() => {
+  windows.stageMode = !!props.stageEnabled
   measure()
   window.addEventListener('resize', measure)
   window.addEventListener('keydown', onKeydown)
@@ -227,6 +422,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   window.removeEventListener('keydown', onKeydown)
+  windows.stageMode = false
 })
 
 defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
@@ -245,7 +441,7 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       @click="closeWindow(windows.activeModal.id)"
     />
     <WindowFrame
-      v-for="{ instance, view, z } in renderedWindows"
+      v-for="{ instance, view, z, presentation } in stageEntries"
       v-show="!instance.minimized || motion.departing.value.has(instance.id)"
       :key="instance.id"
       :id="instance.id"
@@ -254,7 +450,10 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       :fullscreen-label="t(instance.fullscreen ? 'window.restore' : 'window.fullscreen')"
       :minimize-label="view?.dock ? t('window.minimize') : undefined"
       :window-id="instance.id"
-      :rect="instance.rect"
+      :rect="presentation?.rect ?? instance.rect"
+      :stage-style="presentation?.style"
+      :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
+      :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen"
       :resizable="!instance.placement.compact"
       :content-sized="instance.placement.contentSized"
@@ -265,10 +464,10 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       :edit-label="view?.edit?.label"
       :strong-glass="view?.strongGlass"
       :minimized="instance.minimized"
-      :custom-enter-animation="!!view?.dock"
+      :custom-enter-animation="!!view?.dock || !!presentation"
       :borderless="!!view?.dock"
-      :modal="instance.modal"
-      :inert="instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
+      :modal="windows.isModal(instance)"
+      :inert="presentation?.preview || instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
       :z="z"
       :viewport="windows.viewport"
       @move="windows.setRect(instance.id, $event)"
@@ -279,6 +478,7 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       @minimize="minimizeWindow(instance.id)"
       @toggle-fullscreen="windows.setFullscreen(instance.id, !instance.fullscreen)"
       @edit="view?.edit?.run()"
+      @stage-grab="grabStageWindow(instance, $event)"
     >
       <template v-if="view?.titleAction" #title-actions>
         <component :is="view.titleAction.component" v-bind="view.titleAction.props" />
@@ -292,12 +492,30 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
         @close="closeWindow(instance.id)"
       />
     </WindowFrame>
+    <StageRail
+      v-if="windows.stageMode"
+      :items="railItems"
+      :geometry="geometry"
+      :visible="railVisible"
+      :disabled="dockBlocked"
+      :dropping="stageDropGroup"
+      :drag="stageDrag.preview.value"
+      :style="{ zIndex: stageDrag.preview.value ? dockZ + 3 : dockZ - 1 }"
+      :t="t"
+      @reveal="railRevealed = $event"
+      @scroll="railScroll = $event"
+      @emphasis="railEmphasis = $event"
+      @close="closeStageGroup"
+      @activate="activateStageGroup"
+      @grab="grabStageGroup"
+      @group="groupFromKeyboard"
+    />
     <WindowDock
       v-if="dockPins || dockEntries.length"
       :entries="dockEntries"
       :drop-index="dockDropIndex"
       :favicon-base-url="dockFaviconBaseUrl"
-      :active-id="windows.visible.at(-1)?.id"
+      :active-id="windows.stageMode && !windows.activeModal ? stage.activeGroup.value?.leader.id : windows.visible.at(-1)?.id"
       :disabled="dockBlocked"
       :inert="dockBlocked ? '' : undefined"
       :style="{ zIndex: dockZ }"

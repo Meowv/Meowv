@@ -13,7 +13,7 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
   <img
     v-if="imageSrc"
     :src="imageSrc"
-    class="size-7 object-contain"
+    class="h-[86%] w-[86%] object-contain drop-shadow-sm"
     alt=""
     draggable="false"
     @error="onImageError"
