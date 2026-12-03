@@ -1,4 +1,4 @@
-import { DESKTOP_LIMITS, type DesktopLayout } from '@/domain/desktop'
+import { DESKTOP_LIMITS, FOLDER_SIZES, type DesktopLayout } from '@/domain/desktop'
 import { isSettingsApp } from '@/domain/systemApps'
 import { getWidgetDefinition } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
@@ -36,6 +36,8 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (value.iconColor !== undefined && typeof value.iconColor !== 'string') return path + '.iconColor'
     if (value.widgetOpacity !== undefined && (!Number.isInteger(value.widgetOpacity) ||
       Number(value.widgetOpacity) < 0 || Number(value.widgetOpacity) > 100)) return path + '.widgetOpacity'
+    if (value.type === 'folder' && value.widgetSize !== undefined &&
+      !FOLDER_SIZES.includes(value.widgetSize as WidgetSize)) return path + '.widgetSize'
     if (value.type === 'widget') {
       const definition = getWidgetDefinition(value.widgetType)
       if (!definition) return path + '.widgetType'

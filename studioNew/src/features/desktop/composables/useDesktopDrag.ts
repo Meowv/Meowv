@@ -403,9 +403,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
     const folder = hit?.closest<HTMLElement>('[data-folder-panel]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
-    const pageTarget = hit?.closest<HTMLElement>('[data-page-target]')
     const area = subject.container === 'folder' ? folder : page
-    const validArea = area && root.contains(area) && (subject.container === 'page' || area === sourceArea) ? area : null
+    // 拖动只落在起始页/起始文件夹内：画廊拖出的新项没有起始页，落到当前可见页即可。
+    const validArea = area && root.contains(area) && (externalItem.value || area === sourceArea) ? area : null
 
     if (targetArea !== validArea) {
       collision.reset()
@@ -447,16 +447,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       setZone(subject, canDropOut ? FOLDER_DROP_OUT_ID : null, releasing)
       return null
     }
-    if (pageTarget && root.contains(pageTarget)) {
-      const id = PAGE_DROP_PREFIX + pageTarget.dataset.pageTarget
-      if (externalItem.value) {
-        engine.setCandidate(id, null, false)
-        if (!releasing) emitPreview(subject, id)
-      } else {
-        setZone(subject, id, releasing)
-      }
-      return null
-    }
+    // 页码圆点不再接受拖放：拖动范围限定在当前布局（当前页）内。
     if (!activeSlots || !origin) {
       setZone(subject, null, releasing)
       return null
@@ -895,8 +886,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       slots.exitDirection = direction
       return FOLDER_DROP_OUT_ID
     }
-    const nextPage = slots.pageIndex + step
-    return nextPage >= 0 && nextPage < totalPages ? PAGE_DROP_PREFIX + nextPage : null
+    // 键盘拖动同样停在当前页，不再跨页移动。
+    return null
   }
 
   function moveKeyboardTarget(direction: KeyboardDirection): void {

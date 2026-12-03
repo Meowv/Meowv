@@ -95,7 +95,11 @@ export function nearestFolderInsertion(
 
   const candidates = items.map((item) => {
     const free = firstFit(1, 1)
-    const { cols, rows } = item.type === 'widget' ? WIDGET_SIZE_MAP[item.widgetSize ?? 'medium'] : { cols: 1, rows: 1 }
+    const { cols, rows } = item.type === 'widget'
+      ? WIDGET_SIZE_MAP[item.widgetSize ?? 'medium']
+      : item.type === 'folder' && item.widgetSize
+        ? WIDGET_SIZE_MAP[item.widgetSize]
+        : { cols: 1, rows: 1 }
     const width = Math.min(cols, columns)
     cursor = firstFit(width, rows)
     for (let row = 0; row < rows; row++) {

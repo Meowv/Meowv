@@ -570,16 +570,16 @@ describe('keyboard drag boundaries', () => {
     expect(h.handle.targetId.value).toBe('b')
   })
 
-  it('falls through to the next page when there is no neighbour in that direction', () => {
+  it('stays on the current page when there is no neighbour in that direction', () => {
     const h = open()
     harness = h
-    // 从最右侧磁贴开始，使“向右”在区域内没有邻居。
+    // 从最右侧磁贴开始，使“向右”在区域内没有邻居；不得落到其它页。
     h.handle.startKeyboardDrag(ITEMS.b, 'page')
     h.handle.moveKeyboardTarget('right' as KeyboardDirection)
-    expect(h.handle.targetId.value).toBe(`${PAGE_DROP_PREFIX}1`)
+    expect(h.handle.targetId.value).toBe('b')
 
     h.handle.commitKeyboardDrag()
-    expect(h.commits).toEqual([{ kind: 'to-page', pageIndex: 1 }])
+    expect(h.commits).toEqual([{ kind: 'none' }])
   })
 
   it('cancel by keyboard never commits', () => {

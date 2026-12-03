@@ -64,6 +64,32 @@ it('loads favicon previews when the folder enters the viewport and caps them at 
   )
 })
 
+it('adapts the preview grid and span to a sized folder', async () => {
+  const children = Array.from({ length: 12 }, (_, i) => link(`site-${i}`))
+  const icon = open(children)
+  await icon.setProps({
+    item: { id: 'folder', type: 'folder', title: '视频', children, widgetSize: 'portrait' },
+  })
+  enterViewport()
+  await flushPromises()
+
+  // 2×3 → 2 列 3 行，最多 6 个预览，且铺满网格占位。
+  expect(icon.findAll('img')).toHaveLength(6)
+  expect(icon.get('.folder-icon-grid').attributes('style')).toContain('--folder-cols: 2')
+  expect(icon.get('.folder-icon-grid').attributes('style')).toContain('--folder-rows: 3')
+  expect(icon.get('.desktop-folder-sized').classes()).toContain('col-span-2')
+  expect(icon.get('.desktop-folder-sized').classes()).toContain('row-span-3')
+  expect(icon.get('[data-icon-tile]').classes()).toContain('h-full')
+
+  // 1×1 → 3×3 小格，普通图标尺寸不变。
+  await icon.setProps({ item: { id: 'folder', type: 'folder', title: '视频', children } })
+  enterViewport()
+  await flushPromises()
+  expect(icon.findAll('img')).toHaveLength(9)
+  expect(icon.find('.desktop-folder-sized').exists()).toBe(false)
+  expect(icon.get('[data-icon-tile]').classes()).toContain('w-[56px]')
+})
+
 it('clears the truncated label while renaming so only the input text is visible', async () => {
   const icon = open([])
   await icon.setProps({ item: { id: 'folder', type: 'folder', title: '未命名文件夹' } })

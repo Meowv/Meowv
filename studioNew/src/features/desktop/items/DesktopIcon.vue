@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
+import { FOLDER_PREVIEW_GRID, WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
-import { FOLDER_PREVIEW_LIMIT, folderPreviewNodes } from './icon'
+import { folderPreviewNodes } from './icon'
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
@@ -55,14 +56,28 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
 )
 
 const isFolder = computed(() => props.item.type === 'folder')
+/** 文件夹设置了尺寸时按 widget 栅格占位并铺满外框；未设置即 1×1 普通图标。 */
+const sizedFolder = computed(() => isFolder.value && props.item.widgetSize !== undefined)
+const folderSpanClass = computed(() =>
+  sizedFolder.value ? WIDGET_SPAN_CLASS[props.item.widgetSize!] : '',
+)
+/** 内部预览网格：1×1 用 3×3 小格，其余尺寸按截图语义展开。 */
+const previewGrid = computed(() =>
+  props.item.widgetSize ? FOLDER_PREVIEW_GRID[props.item.widgetSize] : { cols: 3, rows: 3 },
+)
+const previewLimit = computed(() => previewGrid.value.cols * previewGrid.value.rows)
 const showImage = computed(() => Boolean(imageSrc.value))
-const previewNodes = computed(() => (isFolder.value && props.item.children ? folderPreviewNodes(props.item.children) : []))
+const previewNodes = computed(() =>
+  isFolder.value && props.item.children
+    ? folderPreviewNodes(props.item.children).slice(0, previewLimit.value)
+    : [],
+)
 const folderGrid = ref<HTMLElement | null>(null)
 const loadPreviewIcons = ref(false)
 const emptyPreviewSlots = computed(() => {
   const count = previewNodes.value.length
   if (count < 2) return 0
-  return FOLDER_PREVIEW_LIMIT - (loadPreviewIcons.value ? count : 0)
+  return previewLimit.value - (loadPreviewIcons.value ? count : 0)
 })
 
 watch(folderGrid, (grid, _, onCleanup) => {
@@ -82,7 +97,9 @@ watch(folderGrid, (grid, _, onCleanup) => {
 })
 
 const tileClasses = computed(() => [
-  'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
+  sizedFolder.value
+    ? 'h-full w-full rounded-[var(--radius-widget)]'
+    : 'w-[56px] h-[56px] md:w-[60px] md:h-[60px] rounded-[var(--radius-icon)]',
   'relative flex items-center justify-center overflow-hidden transition-[transform,scale,box-shadow,background-color] duration-200 ease-out isolate will-change-transform',
   isFolder.value ? 'folder-icon-tile' : '',
   props.isFolderDropTarget ? 'folder-icon-drop-target' : '',
@@ -104,7 +121,7 @@ function onContextMenu(event: MouseEvent): void {
 </script>
 
 <template>
-  <div class="relative w-[80px]">
+  <div class="relative" :class="[sizedFolder ? folderSpanClass : 'w-[80px]', sizedFolder ? 'desktop-folder-sized' : '']">
     <button
       type="button"
       class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:bg-white/10"
@@ -125,7 +142,14 @@ function onContextMenu(event: MouseEvent): void {
       @dragstart.prevent
     >
       <span :class="tileClasses" data-icon-tile>
-        <span v-if="isFolder" ref="folderGrid" class="folder-icon-grid" :class="{ 'folder-icon-grid--single': previewNodes.length === 1 }" aria-hidden="true">
+        <span
+          v-if="isFolder"
+          ref="folderGrid"
+          class="folder-icon-grid"
+          :class="{ 'folder-icon-grid--single': previewNodes.length === 1 }"
+          :style="{ '--folder-cols': previewGrid.cols, '--folder-rows': previewGrid.rows }"
+          aria-hidden="true"
+        >
           <DesktopFolderPreviewIcon
             v-for="node in loadPreviewIcons ? previewNodes : []"
             :key="node.id"
@@ -225,9 +249,9 @@ function onContextMenu(event: MouseEvent): void {
   display: grid;
   width: 100%;
   height: 100%;
-  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 8px;
+  grid-template: repeat(var(--folder-rows, 3), minmax(0, 1fr)) / repeat(var(--folder-cols, 3), minmax(0, 1fr));
+  gap: clamp(2px, 0.35vw, 5px);
+  padding: clamp(4px, 0.7vw, 10px);
 }
 
 .folder-icon-grid--single,
@@ -240,6 +264,30 @@ function onContextMenu(event: MouseEvent): void {
   width: 28px;
   height: 28px;
   font-size: 15px;
+}
+
+/* 自定义尺寸的文件夹铺满网格单元：外框占满 span，标题浮在底部，不挤压预览。 */
+.desktop-folder-sized > button {
+  height: 100%;
+}
+
+.desktop-folder-sized [data-icon-tile] {
+  flex: 1;
+  min-height: 0;
+}
+
+.desktop-folder-sized .desktop-icon-label {
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: auto;
+}
+
+.desktop-folder-sized .folder-icon-grid--single > :first-child {
+  width: min(60%, 48px);
+  height: min(60%, 48px);
+  font-size: clamp(16px, 2vw, 24px);
 }
 
 @media (prefers-reduced-motion: reduce) {

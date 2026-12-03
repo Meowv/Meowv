@@ -3,6 +3,7 @@ import { intlLocale } from '@/i18n'
 import { computed, ref, shallowRef, onMounted, onUnmounted } from 'vue'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import type { WidgetConfig } from '@/domain/widget'
+import type { WidgetSize } from '@/domain/desktop'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { loadTrending } from './loadTrending'
 import { useRemoteData } from '@/shared/composables/useRemoteData'
@@ -21,7 +22,7 @@ import { StudioIcon } from '@/shared/icons'
 
 const props = defineProps<{
   kind: TrendingKind
-  size: 'small' | 'medium' | 'large' | 'tall' | 'xlarge'
+  size: WidgetSize
   config?: WidgetConfig<'githubTrending'>
   label: string
   language: string

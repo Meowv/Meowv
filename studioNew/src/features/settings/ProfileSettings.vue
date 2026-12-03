@@ -131,7 +131,7 @@ async function deleteAccount(): Promise<void> {
           <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
           <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
           <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-black/50">
-            <span class="size-5 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-spin" />
+            <span class="size-5 rounded-full border-2 border-slate-200/40 border-t-slate-100 motion-safe:animate-spin" />
           </span>
           <span v-else class="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-slate-700 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-open:opacity-100">
             <StudioIcon name="pen-line" variant="line" :size="16" />

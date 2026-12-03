@@ -148,33 +148,20 @@ it('lets Escape cancel a folder child drag, then reorders and moves the child on
   expect(document.activeElement).toBe(tile(wrapper, 'Alpha'))
 })
 
-it('focuses the moved tile on a new page and the folder tile after moving inside it', async () => {
+it('keeps keyboard drag within the current page', async () => {
   const folder: DesktopItem = { id: 'folder', type: 'folder', title: 'Folder', children: [link('Beta')] }
-  const { store, wrapper } = mountDesktop([[link('Alpha'), link('First')], [link('Second'), folder]])
+  const { store, wrapper } = mountDesktop([[link('Alpha'), link('First'), folder], [link('Second')]])
   tile(wrapper, 'First').focus()
   await press(' ')
-  await press('ArrowRight')
-  expect(wrapper.get('[role="status"]').text()).toContain('目标：设置')
-  await press('ArrowRight')
-  expect(wrapper.get('[role="status"]').text()).toContain('目标：第 2 页')
-  await press('ArrowLeft')
-  await press('ArrowLeft')
-  expect(wrapper.get('[role="status"]').text()).toContain('目标：First')
+  // 连续向右：没有邻居时停在当前页，不再落到第 2 页。
   await press('ArrowRight')
   await press('ArrowRight')
-  await press('Enter')
-  expect(store.currentPage).toBe(1)
-  expect(document.activeElement).toBe(tile(wrapper, 'First'))
-
-  await press(' ')
-  await press('ArrowLeft')
-  await press('Enter')
-  expect(store.layout.pages[1]?.find(({ id }) => id === 'folder')?.children?.map(({ id }) => id))
-    .toEqual(['Beta', 'First'])
-  expect(document.activeElement).toBe(tile(wrapper, 'folder'))
-  tile(wrapper, 'folder').click()
-  await nextTick()
-  expect(wrapper.find('[data-folder-panel]').exists()).toBe(true)
+  await press('ArrowRight')
+  expect(wrapper.get('[role="status"]').text()).not.toContain('第 2 页')
+  await press('Escape')
+  expect(store.currentPage).toBe(0)
+  expect(store.layout.pages[0]?.some(({ id }) => id === 'First')).toBe(true)
+  expect(store.layout.pages[1]?.some(({ id }) => id === 'First')).toBe(false)
 })
 
 it('leaves Space on a nested widget button alone and accepts it on the widget tile', async () => {
@@ -342,6 +329,23 @@ it('locks the desktop from the blank-area context menu', async () => {
   await vi.waitFor(() => expect(wrapper.find('[data-lock-screen]').exists()).toBe(false))
 })
 
+it('tidies scattered icons from the desktop context menu', async () => {
+  const big: DesktopItem = {
+    ...link('Big'), type: 'widget', widgetType: 'clock', widgetSize: 'large',
+  }
+  const { store, wrapper } = mountDesktop([[link('A'), big, link('B')]])
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const tidy = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((item) => item.textContent?.trim() === defaultT('desktop.tidyIcons'))
+  expect(tidy).toBeDefined()
+  tidy!.click()
+  await nextTick()
+
+  const ids = store.layout.pages[0]?.map(({ id }) => id) ?? []
+  expect(ids.indexOf('Big')).toBeLessThan(ids.indexOf('A'))
+  expect(store.canRollback).toBe(true)
+})
+
 it('switches to the next page on a horizontal swipe', async () => {
   const { store, wrapper } = mountDesktop([[link('First')], [link('Second')]])
   const area = wrapper.get<HTMLElement>('.desktop-pages-area').element
@@ -355,6 +359,67 @@ it('switches to the next page on a horizontal swipe', async () => {
   await nextTick()
   expect(store.currentPage).toBe(1)
   expect(area.setPointerCapture).toHaveBeenCalledWith(1)
+})
+
+it('accepts a short flick in either direction even when the final movement arrives on release', async () => {
+  const { store, wrapper } = mountDesktop([[link('First')], [link('Second')]])
+  const area = wrapper.get<HTMLElement>('.desktop-pages-area').element
+  area.setPointerCapture = vi.fn()
+  const dispatch = (name: string, x: number, y: number, time: number) => {
+    const event = new PointerEvent(name, {
+      bubbles: true, isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y,
+    })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    area.dispatchEvent(event)
+  }
+
+  dispatch('pointerdown', 500, 100, 0)
+  dispatch('pointermove', 491, 100, 25)
+  dispatch('pointerup', 478, 100, 80)
+  await nextTick()
+  expect(store.currentPage).toBe(1)
+
+  dispatch('pointerdown', 500, 100, 100)
+  dispatch('pointerup', 523, 101, 170)
+  await nextTick()
+  expect(store.currentPage).toBe(0)
+
+  dispatch('pointerdown', 500, 100, 200)
+  dispatch('pointerup', 491, 100, 210)
+  dispatch('pointerdown', 500, 100, 250)
+  dispatch('pointermove', 498, 135, 270)
+  dispatch('pointerup', 475, 145, 290)
+  expect(store.currentPage).toBe(0)
+
+  dispatch('pointerdown', 500, 100, 300)
+  dispatch('pointermove', 486, 100, 500)
+  dispatch('pointerup', 476, 100, 750)
+  expect(store.currentPage).toBe(1)
+})
+
+it('uses left and right to change desktop pages and keeps arrow keys inside an open folder', async () => {
+  const folder: DesktopItem = { id: 'folder', type: 'folder', title: 'Folder', children: [link('Child')] }
+  const { store, wrapper } = mountDesktop([[link('First')], [folder]])
+  tile(wrapper, 'First').focus()
+
+  expect(await press('ArrowLeft')).toBe(false)
+  expect(await press('ArrowRight')).toBe(true)
+  expect(store.currentPage).toBe(1)
+  expect(document.activeElement).toBe(wrapper.get('[data-desktop-root]').element)
+  expect(await press('ArrowRight')).toBe(true)
+  expect(store.currentPage).toBe(2)
+  expect(await press('ArrowRight')).toBe(false)
+  expect(await press('ArrowLeft')).toBe(true)
+
+  tile(wrapper, 'folder').focus()
+  tile(wrapper, 'folder').click()
+  await nextTick()
+  await press('ArrowLeft')
+  expect(store.currentPage).toBe(1)
+
+  await press('Escape')
+  expect(await press('ArrowLeft')).toBe(true)
+  expect(store.currentPage).toBe(0)
 })
 
 it('keeps two notes independent and restores the same minimized window from the Dock', async () => {
