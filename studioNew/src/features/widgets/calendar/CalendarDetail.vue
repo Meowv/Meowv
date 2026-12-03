@@ -109,9 +109,9 @@ function selectYearMonth(year: number, month: number): void {
 
 function cellClass(day: { key: string; date: Date; visibleMonth: boolean }): string {
   if (day.key === selectedKey.value) return 'border-red-300/55 bg-red-500/22 shadow-[0_0_0_1px_rgba(252,165,165,0.15),0_14px_40px_rgba(239,68,68,0.12)]'
-  if (day.key === todayKey) return 'border-white/18 bg-white/[0.08]'
-  if (day.visibleMonth) return 'border-white/[0.06] bg-white/[0.035] hover:border-white/15 hover:bg-white/[0.07]'
-  return 'border-white/[0.035] bg-white/[0.018] text-white/25 hover:bg-white/[0.04]'
+  if (day.key === todayKey) return 'border-transparent bg-white/[0.08]'
+  if (day.visibleMonth) return 'border-transparent bg-white/[0.035] hover:bg-white/[0.07]'
+  return 'border-transparent bg-white/[0.018] text-white/25 hover:bg-white/[0.04]'
 }
 
 function relativeDays(date: Date): string {
@@ -156,7 +156,7 @@ function addCountdown(): void {
                 </button>
                 <div
                   v-if="pickerOpen"
-                  class="absolute left-0 top-full z-30 mt-2 w-[268px] rounded-2xl border border-white/[0.15] p-3 shadow-[0_8px_40px_rgba(0,0,0,0.5)]"
+                  class="absolute left-0 top-full z-30 mt-2 w-[268px] rounded-2xl border border-transparent p-3 shadow-[0_8px_40px_rgba(0,0,0,0.5)]"
                   style="background: rgba(30, 32, 36, 0.95); backdrop-filter: saturate(180%) blur(40px)"
                 >
                   <div class="mb-2 flex items-center justify-between">
@@ -221,7 +221,7 @@ function addCountdown(): void {
           </div>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.08] bg-black/18 p-2.5 sm:p-3">
+        <div class="rounded-2xl border border-transparent bg-black/18 p-2.5 sm:p-3">
           <div class="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
             <div v-for="(label, index) in weekdayLabels" :key="index" class="h-7 text-center text-[11px] font-semibold text-white/38 sm:text-[12px]">{{ label }}</div>
           </div>
@@ -254,14 +254,14 @@ function addCountdown(): void {
         </div>
       </main>
 
-      <aside class="min-w-0 border-t border-white/10 bg-black/18 p-3 sm:p-5 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-t-0 no-scrollbar">
+      <aside class="min-w-0 border-t border-transparent bg-black/18 p-3 sm:p-5 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-t-0 no-scrollbar">
         <div class="space-y-5">
           <section>
             <div class="mb-2 flex items-center justify-between gap-3">
               <h3 class="text-[13px] font-bold text-white/85">{{ t('widget.calendar.selectedDay') }}</h3>
               <span class="text-[11px] text-white/35">{{ selectedKey }}</span>
             </div>
-            <div class="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
+            <div class="rounded-2xl border border-transparent bg-white/[0.04] p-4">
               <div class="text-[24px] font-bold leading-none text-white">{{ compactDate }}</div>
               <div class="mt-2 text-[12px] leading-relaxed text-white/48">{{ selectedLunar }}</div>
               <div class="mt-3 flex flex-wrap gap-2">
@@ -287,7 +287,7 @@ function addCountdown(): void {
               <h3 class="text-[13px] font-bold text-white/85">{{ group.title }}</h3>
               <span class="text-[11px] text-white/35">{{ group.events.length }}</span>
             </div>
-            <div class="space-y-1 rounded-xl border border-white/[0.06] bg-white/[0.02] p-2">
+            <div class="space-y-1 rounded-xl border border-transparent bg-white/[0.02] p-2">
               <button
                 v-for="event in group.events"
                 :key="calendarDateKey(event.date) + name(event)"

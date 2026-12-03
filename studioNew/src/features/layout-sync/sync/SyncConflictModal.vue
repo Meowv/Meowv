@@ -63,7 +63,7 @@ const choices: Array<{
 
     <div
       ref="panel"
-      class="desktop-glass-light animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
+      class="desktop-glass-light animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[1.5rem] border border-transparent bg-black/40 shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-xl md:rounded-[2rem]"
       :style="panelStyle"
       role="dialog"
       aria-modal="true"
@@ -71,7 +71,7 @@ const choices: Array<{
     >
       <div
         ref="header"
-        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-white/10 bg-white/[0.02] px-3 md:h-14"
+        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-white/[0.02] px-3 md:h-14"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
@@ -105,12 +105,12 @@ const choices: Array<{
         </div>
 
         <div class="mb-6 flex gap-3">
-          <div class="flex-1 rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+          <div class="flex-1 rounded-xl border border-transparent bg-white/5 p-3 text-center">
             <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-white/40">{{ props.t('sync.localData') }}</p>
             <p class="text-xl font-bold text-white">{{ props.conflict.localCount }}</p>
             <p class="text-[11px] text-white/40">{{ props.t('sync.items') }}</p>
           </div>
-          <div class="flex-1 rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+          <div class="flex-1 rounded-xl border border-transparent bg-white/5 p-3 text-center">
             <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-white/40">{{ props.t('sync.cloudData') }}</p>
             <p class="text-xl font-bold text-white">{{ props.conflict.remoteCount }}</p>
             <p class="text-[11px] text-white/40">{{ props.t('sync.items') }}</p>
@@ -124,7 +124,7 @@ const choices: Array<{
             type="button"
             :disabled="props.busy"
             :data-sync-strategy="choice.key"
-            class="w-full rounded-xl border border-white/10 bg-white/5 p-4 text-left transition-all hover:bg-white/10 active:scale-[0.98] disabled:opacity-50"
+            class="w-full rounded-xl border border-transparent bg-white/5 p-4 text-left transition-all hover:bg-white/10 active:scale-[0.98] disabled:opacity-50"
             @click="emit('resolve', choice.key)"
           >
             <span class="flex items-center gap-3">

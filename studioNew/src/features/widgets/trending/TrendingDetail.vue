@@ -83,7 +83,7 @@ const periodLabel = computed(() => config.value?.since === 'weekly'
 
 <template>
   <div class="flex h-full min-h-0 flex-col text-white">
-    <div class="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-3">
+    <div class="flex shrink-0 items-center justify-between border-b border-transparent px-4 py-3">
       <div class="flex items-center gap-2">
         <span class="h-2.5 w-2.5 rounded-full" :style="{ background: meta.accent }" />
         <span class="text-[15px] font-semibold text-white/90">{{ meta.title }}</span>

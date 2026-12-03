@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-if="folderName" class="break-all text-[11px] text-white/60">{{ folderName }}</p>
     <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-white/50">
-      <span class="h-4 w-4 animate-spin rounded-full border-2 border-white/15 border-t-white/70" />
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[#72d565]" />
       {{ t('common.loading') }}
     </div>
     <p
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
         :key="image.entry.name"
         type="button"
         :disabled="disabled || scanning"
-        class="group min-w-0 overflow-hidden rounded-xl border-2 border-white/10 text-left shadow-md transition-all hover:-translate-y-0.5 hover:border-white/30 hover:shadow-lg"
+        class="group min-w-0 overflow-hidden rounded-xl border-2 border-transparent text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"
         :aria-label="image.entry.name"
         data-folder-image
         @click="openPreview(image.entry)"
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
     </div>
     <dialog
       ref="dialog"
-      class="m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border border-white/15 bg-[#161819]/95 p-4 text-white shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      class="m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border border-transparent bg-[#161819]/95 p-4 text-white shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       data-folder-preview
       @cancel.prevent="closePreview"
       @keydown.esc.stop.prevent="closePreview"

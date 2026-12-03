@@ -86,7 +86,7 @@ const tileClasses = computed(() => [
   isFolder.value ? 'folder-icon-tile' : '',
   props.isFolderDropTarget ? 'folder-icon-drop-target' : '',
   props.isDropTarget && !props.isDragging
-    ? 'ring-1 ring-white/35'
+    ? 'bg-white/10'
     : '',
   isFolder.value || props.isDropTarget || props.isDragging || props.preview || props.renaming ? '' : 'group-hover:scale-110 group-active:scale-95',
 ].filter(Boolean))
@@ -106,7 +106,7 @@ function onContextMenu(event: MouseEvent): void {
   <div class="relative w-[80px]">
     <button
       type="button"
-      class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+      class="group flex w-full cursor-pointer flex-col items-center rounded-xl border-0 bg-transparent p-0 text-center transition-opacity duration-150 focus:outline-none focus-visible:bg-white/10"
       :data-item-id="item.id"
       :data-folder-drop-target="isFolderDropTarget || undefined"
       :data-icon-still="preview || renaming || isDragging || undefined"
@@ -199,13 +199,6 @@ function onContextMenu(event: MouseEvent): void {
   box-shadow: none;
 }
 
-@media (forced-colors: active), (prefers-contrast: more) {
-  .group:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
-  }
-}
-
 .folder-icon-tile {
   background: rgb(255 255 255 / 10%);
   backdrop-filter: blur(var(--glass-blur));
@@ -218,7 +211,6 @@ function onContextMenu(event: MouseEvent): void {
 
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
   background-color: rgb(255 255 255 / 22%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 48%);
   scale: 1.09;
 }
 

@@ -30,9 +30,7 @@ const background = computed(
   border-radius: 27%;
   font-size: calc(var(--app-icon-size, 48px) * 0.64);
   line-height: 1;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 42%),
-    0 3px 7px rgb(15 24 42 / 22%);
+  box-shadow: 0 3px 7px rgb(15 24 42 / 22%);
   text-shadow: 0 1px 2px rgb(0 0 0 / 12%);
   user-select: none;
 }

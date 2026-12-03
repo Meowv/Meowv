@@ -120,7 +120,7 @@ const range = computed(() => {
         </div>
         <p class="truncate text-[12px] text-white/85" :title="data.condition">{{ data.condition }}</p>
       </div>
-      <dl class="flex min-w-0 flex-col gap-1.5 border-l border-white/20 pl-3 text-[11px] tabular-nums sm:gap-2 sm:pl-4">
+      <dl class="flex min-w-0 flex-col gap-1.5 border-l border-transparent pl-3 text-[11px] tabular-nums sm:gap-2 sm:pl-4">
         <div v-if="data.feelsLike !== undefined" class="flex flex-wrap items-baseline justify-between gap-x-1">
           <dt class="text-white/85">{{ t('widget.weather.feelsLike') }}</dt><dd>{{ Math.round(data.feelsLike) }}°</dd>
         </div>
@@ -148,7 +148,7 @@ const range = computed(() => {
       </div>
 
       <!-- 底部：三项目关键数据排成一行（参考 WeatherWidget.tsx） -->
-      <dl class="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2 tabular-nums">
+      <dl class="flex items-center justify-between gap-1 border-t border-transparent pt-2 tabular-nums">
         <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
           <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.feelsLike') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ Math.round(data.feelsLike) }}°</dd>
@@ -168,7 +168,7 @@ const range = computed(() => {
   </div>
 
   <div v-else-if="state.status === 'loading'" class="flex h-full w-full items-center justify-center" :aria-label="t('common.loading')">
-    <span class="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-white/70" />
+    <span class="h-6 w-6 animate-spin rounded-full border-2 border-transparent border-t-[#72d565]" />
   </div>
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">

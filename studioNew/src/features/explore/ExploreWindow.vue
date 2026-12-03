@@ -413,7 +413,7 @@ onBeforeUnmount(() => {
     <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
       <div class="absolute inset-0 bg-black/50" />
       <aside
-        class="absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r border-white/10 bg-[#1c1c1e]/95 backdrop-blur-xl"
+        class="absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r border-transparent bg-[#1c1c1e]/95 backdrop-blur-xl"
         @click.stop
       >
         <div class="flex items-center justify-between px-4 pb-1 pt-4">
@@ -433,7 +433,7 @@ onBeforeUnmount(() => {
               v-model="searchQuery"
               type="search"
               :placeholder="t('explore.searchPlaceholder')"
-              class="w-full rounded-xl border border-white/10 bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
+              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
             />
           </div>
         </div>
@@ -458,7 +458,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 桌面端侧栏 -->
-    <aside class="hidden w-[260px] shrink-0 flex-col border-r border-white/10 md:flex">
+    <aside class="hidden w-[260px] shrink-0 flex-col border-r border-transparent md:flex">
       <div class="p-5 pb-2">
         <div class="relative">
           <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-white/10 bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:border-[#72d565]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:border-[#72d565]/50"
           />
         </div>
       </div>
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
     <!-- 主面板 -->
     <section class="flex min-w-0 flex-1 flex-col">
       <!-- 移动端工具栏：抽屉按钮 + 行内搜索 -->
-      <div class="flex items-center gap-2 border-b border-white/10 px-3 py-2 md:hidden">
+      <div class="flex items-center gap-2 border-b border-transparent px-3 py-2 md:hidden">
         <button
           type="button"
           class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/70 hover:bg-white/20"
@@ -508,13 +508,13 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-white/10 bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[#72d565]/50"
           />
         </div>
       </div>
 
       <!-- 移动端横向分类标签 -->
-      <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2 md:hidden">
+      <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-transparent px-3 py-2 md:hidden">
         <button
           v-for="category in categories"
           :key="category.id"
@@ -528,7 +528,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <header class="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 md:px-6">
+      <header class="flex items-center justify-between gap-3 border-b border-transparent px-4 py-3 md:px-6">
         <h1 class="min-w-0 truncate text-base font-bold tracking-tight text-white md:text-xl">
           {{ searchMode ? headerTitle : activeCategory ? `${activeCategory.icon} ${headerTitle}` : headerTitle }}
         </h1>
@@ -553,13 +553,13 @@ onBeforeUnmount(() => {
         <div class="p-4 md:p-6">
           <!-- 加载中 -->
           <div v-if="loading" class="flex h-64 items-center justify-center">
-            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-white/20 border-t-white" />
+            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-transparent border-t-[#72d565]" />
           </div>
 
           <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
             <button
               type="button"
-              class="rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-[12px] text-white/70 hover:bg-white/20 hover:text-white"
+              class="rounded-full border border-transparent bg-white/10 px-4 py-1.5 text-[12px] text-white/70 hover:bg-white/20 hover:text-white"
               @click="retryLoad"
             >
               {{ t('common.retry') }}
@@ -628,7 +628,7 @@ onBeforeUnmount(() => {
             <div v-if="hasMore" class="flex justify-center py-4">
               <button
                 type="button"
-                class="rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-[12px] text-white/50 hover:bg-white/10 hover:text-white"
+                class="rounded-full border border-transparent bg-white/5 px-4 py-1.5 text-[12px] text-white/50 hover:bg-white/10 hover:text-white"
                 @click="loadMore"
               >
                 {{ t('explore.loadMore') }}

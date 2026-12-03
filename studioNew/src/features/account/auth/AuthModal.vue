@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
   width: 100%;
   min-width: 0;
   height: 3.5rem;
-  border: 1px solid rgb(255 255 255 / 16%);
+  border: 1px solid transparent;
   border-radius: 0.75rem;
   outline: none;
   background: rgb(0 0 0 / 20%);

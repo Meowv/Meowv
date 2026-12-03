@@ -46,18 +46,6 @@ body.popup-dragging * {
   user-select: none !important;
 }
 
-.desktop-glass-light::after {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  box-shadow: inset 0 1px 0 rgb(230 239 255 / 12%);
-  background: linear-gradient(90deg, transparent, rgb(225 237 255 / 24%), transparent) 0 0 /
-    100% 1px no-repeat;
-  content: '';
-}
-
 .popup-header-glow {
   position: absolute;
   z-index: -1;
@@ -65,11 +53,7 @@ body.popup-dragging * {
   left: -7rem;
   width: 14rem;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 50% 105% at 50% 3%,
-    rgb(208 224 255 / 22%),
-    transparent 92%
-  );
+  background: radial-gradient(ellipse 50% 105% at 50% 3%, rgb(208 224 255 / 22%), transparent 92%);
   opacity: 0;
   transition: opacity 150ms ease-out;
 }
@@ -99,10 +83,7 @@ body.popup-dragging * {
   border-radius: var(--radius-menu);
   -webkit-backdrop-filter: saturate(180%) blur(40px);
   backdrop-filter: saturate(180%) blur(40px);
-  box-shadow:
-    0 0 0 0.5px rgb(255 255 255 / 6%),
-    0 8px 40px rgb(0 0 0 / 45%),
-    inset 0 0.5px 0 rgb(255 255 255 / 12%);
+  box-shadow: 0 8px 40px rgb(0 0 0 / 45%);
 }
 
 .window-content {
@@ -139,7 +120,7 @@ body.popup-dragging * {
 
 .studio-input {
   width: 100%;
-  border: 1px solid rgb(255 255 255 / 10%);
+  border: 1px solid transparent;
   border-radius: 0.75rem;
   background: rgb(0 0 0 / 40%);
   padding: 0.75rem 1rem;
@@ -154,10 +135,6 @@ body.popup-dragging * {
 
 .studio-input::placeholder {
   color: rgb(255 255 255 / 30%);
-}
-
-.studio-input:hover {
-  border-color: rgb(255 255 255 / 30%);
 }
 
 .studio-input:focus {
@@ -208,7 +185,7 @@ body.popup-dragging * {
 }
 
 .studio-secondary-button {
-  border: 1px solid rgb(255 255 255 / 20%);
+  border: 1px solid transparent;
   background: rgb(255 255 255 / 10%);
   color: rgb(255 255 255 / 72%);
 }
@@ -245,13 +222,11 @@ body.popup-dragging * {
 }
 
 .studio-list-row:hover {
-  border-color: rgb(255 255 255 / 5%);
   background: rgb(255 255 255 / 8%);
 }
 
-.studio-list-row[aria-current="true"],
-.studio-list-row[aria-selected="true"] {
-  border-color: rgb(255 255 255 / 10%);
+.studio-list-row[aria-current='true'],
+.studio-list-row[aria-selected='true'] {
   background: rgb(255 255 255 / 10%);
   color: white;
 }
@@ -260,9 +235,7 @@ body.popup-dragging * {
   .context-menu-glass,
   .studio-modal-panel,
   .studio-window-frame {
-    box-shadow:
-      0 0 0 0.5px rgb(255 255 255 / 6%),
-      var(--panel-shadow);
+    box-shadow: var(--panel-shadow);
   }
 }
 

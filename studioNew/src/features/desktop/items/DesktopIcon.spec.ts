@@ -83,6 +83,15 @@ it('distinguishes an empty folder from a single-item preview', async () => {
   expect(icon.get('.folder-icon-grid--single').text()).toBe('📺')
 })
 
+it('uses fill-based keyboard focus and drop feedback without a white ring', async () => {
+  const icon = open([])
+  expect(icon.get('button').classes()).toContain('focus-visible:bg-white/10')
+  expect(icon.get('button').classes().some((name) => name.includes('ring-'))).toBe(false)
+  await icon.setProps({ isDropTarget: true })
+  expect(icon.get('[data-icon-tile]').classes()).toContain('bg-white/10')
+  expect(icon.get('[data-icon-tile]').classes().some((name) => name.startsWith('ring-'))).toBe(false)
+})
+
 it('keeps explicit icons and uses a link symbol when an image does not load', async () => {
   vi.mocked(resolveFaviconUrl).mockRejectedValue(new Error('offline'))
   const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing')])

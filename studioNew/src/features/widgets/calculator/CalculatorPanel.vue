@@ -138,7 +138,7 @@ function onKeydown(event: KeyboardEvent): void {
     @keydown="onKeydown"
   >
     <!-- 显示区：上方算式，下方大号读数 -->
-    <div class="rounded-xl border border-white/[0.06] bg-black/40 px-4 py-3" aria-live="polite">
+    <div class="rounded-xl border border-transparent bg-black/40 px-4 py-3" aria-live="polite">
       <div class="mb-1 min-h-4 truncate text-right text-[11px] leading-tight text-white/30">
         {{ pretty || '\u00a0' }}
       </div>

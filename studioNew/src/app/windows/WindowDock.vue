@@ -150,7 +150,7 @@ watch(
       >
         <button
           type="button"
-          class="window-dock-button group relative flex items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/85"
+          class="window-dock-button group relative flex items-center justify-center focus-visible:bg-white/10"
           :class="[
             entry.windowId && activeId === entry.windowId && 'is-active',
             entry.pinned && 'touch-pan-x',
@@ -200,14 +200,14 @@ watch(
             v-if="entry.windowId"
             aria-hidden="true"
             class="window-dock-running absolute size-1 rounded-full"
-            :class="entry.minimized ? 'ring-1 ring-white/65' : 'bg-white/80'"
+            :class="entry.minimized ? 'bg-white/40' : 'bg-white/80'"
           />
         </button>
       </li>
     </ul>
     <div
       v-if="hint && !menu"
-      class="window-dock-hint fixed whitespace-normal break-words rounded-lg border border-white/15 bg-zinc-900/95 px-3 py-1.5 text-center text-xs text-white shadow-lg"
+      class="window-dock-hint fixed whitespace-normal break-words rounded-lg border border-transparent bg-zinc-900/95 px-3 py-1.5 text-center text-xs text-white shadow-lg"
       :style="{ '--dock-hint-x': `${hint.x}px`, top: `${hint.y - 9}px` }"
       aria-hidden="true"
       data-dock-tooltip
@@ -245,7 +245,6 @@ watch(
   background:
     linear-gradient(145deg, rgb(244 248 255 / 22%), rgb(176 190 212 / 11%)), rgb(165 180 203 / 22%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 34%),
     inset 0 -1px 0 rgb(32 45 68 / 9%),
     0 10px 30px rgb(12 22 40 / 15%);
   backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
@@ -329,11 +328,6 @@ watch(
   .window-dock-tray,
   .window-dock-button {
     transition: none;
-  }
-}
-@media (forced-colors: active) {
-  .window-dock-tray {
-    outline: 1px solid CanvasText;
   }
 }
 </style>

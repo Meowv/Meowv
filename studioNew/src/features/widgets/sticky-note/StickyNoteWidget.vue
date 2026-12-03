@@ -5,7 +5,7 @@ import { computed, type CSSProperties } from 'vue'
 /**
  * 便签卡片。
  *
- * 各颜色的半透明色调、横线与页眉转录自参考实现 `StickyNoteWidget.tsx`
+ * 各颜色的半透明色调与页眉转录自参考实现 `StickyNoteWidget.tsx`
  * （`COLOR_PRESETS`），使便签颜色与原实现一致。
  */
 
@@ -19,7 +19,6 @@ const emit = defineEmits<{ 'open-detail': [] }>()
 interface Preset {
   bg: string
   headerBg: string
-  lineColor: string
   textColor: string
   titleColor: string
   headerTextColor: string
@@ -30,7 +29,6 @@ const PRESETS: Record<string, Preset> = {
   yellow: {
     bg: 'linear-gradient(180deg, rgba(255,249,196,0.22) 0%, rgba(255,245,157,0.09) 100%)',
     headerBg: 'rgba(249,229,71,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -39,7 +37,6 @@ const PRESETS: Record<string, Preset> = {
   pink: {
     bg: 'linear-gradient(180deg, rgba(252,228,236,0.22) 0%, rgba(248,187,208,0.09) 100%)',
     headerBg: 'rgba(244,143,177,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -48,7 +45,6 @@ const PRESETS: Record<string, Preset> = {
   green: {
     bg: 'linear-gradient(180deg, rgba(232,245,233,0.22) 0%, rgba(200,230,201,0.09) 100%)',
     headerBg: 'rgba(129,199,132,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -57,7 +53,6 @@ const PRESETS: Record<string, Preset> = {
   blue: {
     bg: 'linear-gradient(180deg, rgba(227,242,253,0.22) 0%, rgba(187,222,251,0.09) 100%)',
     headerBg: 'rgba(100,181,246,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -66,7 +61,6 @@ const PRESETS: Record<string, Preset> = {
   purple: {
     bg: 'linear-gradient(180deg, rgba(243,229,245,0.22) 0%, rgba(225,190,231,0.09) 100%)',
     headerBg: 'rgba(186,104,200,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -75,7 +69,6 @@ const PRESETS: Record<string, Preset> = {
   orange: {
     bg: 'linear-gradient(180deg, rgba(255,243,224,0.22) 0%, rgba(255,224,178,0.09) 100%)',
     headerBg: 'rgba(255,183,77,0.24)',
-    lineColor: 'rgba(255,255,255,0.16)',
     textColor: 'rgba(255,255,255,0.84)',
     titleColor: 'rgba(255,255,255,0.68)',
     headerTextColor: 'rgba(255,255,255,0.82)',
@@ -96,7 +89,6 @@ const glassStyle = computed<CSSProperties>(() => ({
   borderRadius: 'inherit',
   backgroundClip: 'padding-box',
   isolation: 'isolate',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16), inset 0 -1px 0 rgba(255,255,255,0.06)',
 }))
 </script>
 
@@ -158,7 +150,6 @@ const glassStyle = computed<CSSProperties>(() => ({
               fontSize: '13px',
               lineHeight: '22px',
               color: preset.textColor,
-              borderBottom: `1px solid ${preset.lineColor}`,
               fontFamily: FONT,
             }"
           >
@@ -169,7 +160,7 @@ const glassStyle = computed<CSSProperties>(() => ({
           <div
             v-for="index in 6"
             :key="index"
-            :style="{ height: '22px', borderBottom: `1px solid ${preset.lineColor}` }"
+            :style="{ height: '22px' }"
           >
             <span
               v-if="index === 1"

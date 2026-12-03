@@ -12,7 +12,7 @@ import { usePreferencesStore } from '@/features/preferences'
  * 负责网格占位、玻璃外壳与放置提示；内容由调用方插槽提供，
  * 因此本组件无需知道承载的是 15 个组件中的哪一个。
  * 数值取自 `DesktopWidget.tsx:106-121` / `tokens.md` §4：
- * `rounded-[20px] border border-white/[0.15] shadow-[0_4px_24px_rgba(0,0,0,0.3)] bg-black/30
+ * `rounded-[20px] border border-transparent shadow-[0_4px_24px_rgba(0,0,0,0.3)] bg-black/30
  * backdrop-blur-2xl isolate`。
  */
 
@@ -69,7 +69,7 @@ function onContextMenu(event: MouseEvent): void {
     class="desktop-widget-material relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
     :class="[
       preview ? '' : span,
-      isDropTarget ? 'ring-1 ring-white/35' : '',
+      isDropTarget ? 'brightness-110' : '',
       isDragging ? 'opacity-30' : isDropTarget || preview ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
     :style="{ '--widget-fill-opacity': backgroundAlpha }"

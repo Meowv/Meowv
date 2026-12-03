@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
         data-account-avatar
         data-auth-state="in"
         type="button"
-        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-transparent text-[13px] font-semibold text-white transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-transparent text-[13px] font-semibold text-white transition-transform hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:bg-white/10"
         :aria-label="t('profile.title')"
         :title="auth.profile?.email"
         @click="openProfileWindow()"
@@ -478,7 +478,7 @@ onBeforeUnmount(() => {
         data-account-avatar
         data-auth-state="out"
         type="button"
-        class="flex h-10 w-10 items-center justify-center rounded-full bg-transparent text-white/60 transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        class="flex h-10 w-10 items-center justify-center rounded-full bg-transparent text-white/60 transition-transform hover:scale-110 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:bg-white/10"
         :aria-label="t('desktop.signIn')"
         :title="t('desktop.signIn')"
         @click="openAuthWindow()"
@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
               <template v-for="item in page" :key="item.id">
                 <div
                   v-if="item.id === GALLERY_WIDGET_ID"
-                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-white/50 bg-white/10"
+                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-white/10"
                   :style="galleryDropStyle"
                   data-gallery-drop-slot
                   aria-hidden="true"
@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
                   tabindex="0"
-                  class="focus-visible:outline-2 focus-visible:outline-white/70"
+                  class="focus-visible:bg-white/10"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
                   @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
@@ -566,7 +566,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage > 0"
         type="button"
-        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage - 1)"
       >
@@ -577,7 +577,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage < store.totalPages - 1"
         type="button"
-        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage + 1)"
       >
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
           v-for="(_page, index) in store.visiblePages"
           :key="index"
           type="button"
-          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:bg-white/10"
           :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
           :aria-current="index === store.currentPage"
           :data-page-target="index"
@@ -773,7 +773,7 @@ onBeforeUnmount(() => {
     <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl md:top-16"
+      class="pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border border-transparent bg-black/60 px-4 py-2 text-[12px] text-white/80 backdrop-blur-xl md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}

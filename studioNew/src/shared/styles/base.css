@@ -14,12 +14,28 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    sans-serif;
   line-height: 1.5;
 }
 
 a {
   color: inherit;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: transparent;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
 }
 
 /* 所有由 CSS 驱动的过渡与动画都尊重操作系统设置。 */
