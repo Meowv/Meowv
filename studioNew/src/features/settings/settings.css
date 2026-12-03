@@ -85,9 +85,6 @@
 }
 
 .settings-select-menu.context-menu-glass { z-index: 1000; }
-.settings-select-menu [role='menuitemradio'][aria-checked='true'] {
-  background: color-mix(in srgb, var(--accent) 27%, transparent);
-}
 .settings-select-menu .menu-check { color: var(--accent); }
 
 .settings-row input[type='range'] { width: min(52%, 245px); accent-color: var(--accent); }

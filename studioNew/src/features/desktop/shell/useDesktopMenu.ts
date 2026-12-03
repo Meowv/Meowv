@@ -61,6 +61,8 @@ export function useDesktopMenu({
 }: DesktopMenuOptions) {
   const context = ref<ContextState | null>(null);
 
+  const pencilIcon = ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'];
+
   const ITEM_MENU = computed<MenuEntry[]>(() => {
     const state = context.value;
     if (!state?.item) return [];
@@ -72,14 +74,14 @@ export function useDesktopMenu({
       entries.push({
         id: 'rename',
         label: t('desktop.rename'),
-        icon: ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'],
+        icon: pencilIcon,
       });
     }
     if ((item.type === 'link' || item.type === 'widget') && canEditItem(item)) {
       entries.push({
         id: 'edit',
         label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editLink'),
-        icon: ['M4 7h16M4 12h16M4 17h16'],
+        icon: item.type === 'widget' ? pencilIcon : ['M4 7h16M4 12h16M4 17h16'],
       });
     }
 
