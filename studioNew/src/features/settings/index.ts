@@ -8,7 +8,7 @@ export const settingsFeature: FeatureApp = {
   windows: [{
     id: 'settings',
     titleKey: 'desktop.settings',
-    stage: { key: SETTINGS_APP_ID, icon: 'gear' },
+    stage: { key: SETTINGS_APP_ID, icon: 'settings' },
     floating: true,
     customTitle: true,
     props: (_t, payload) => ({ destination: payload }),

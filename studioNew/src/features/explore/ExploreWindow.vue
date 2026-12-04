@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { studioApi } from '@/core/api'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
-import { StudioIcon, categoryIcon } from '@/shared/icons'
+import { UiIcon, categoryIcon } from '@/shared/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import { usePreferencesStore } from '@/features/preferences'
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="px-4 pb-2 pt-2">
           <div class="relative">
-            <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
             <input
               v-model="searchQuery"
               type="search"
@@ -452,7 +452,7 @@ onBeforeUnmount(() => {
             @click="selectCategory(category)"
           >
             <span class="flex min-w-0 items-center gap-3">
-              <StudioIcon :name="categoryIcon(category.name, category.icon)" :size="18" />
+              <UiIcon :name="categoryIcon(category.name, category.icon)" :size="18" />
               <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
             </span>
             <span class="text-[12px] font-semibold opacity-50">{{ category.site_count }}</span>
@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
     <aside class="hidden w-[260px] shrink-0 flex-col border-r border-transparent md:flex">
       <div class="p-5 pb-2">
         <div class="relative">
-          <svg class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
           <input
             v-model="searchQuery"
             type="search"
@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
           @click="selectCategory(category)"
         >
           <span class="flex min-w-0 items-center gap-3">
-            <StudioIcon
+            <UiIcon
               :name="categoryIcon(category.name, category.icon)"
               :size="18"
               :class="category.id === activeCategoryId && !searchResults ? 'opacity-100' : 'opacity-80'"
@@ -508,10 +508,10 @@ onBeforeUnmount(() => {
           :aria-label="t('explore.title')"
           @click="showSidebar = true"
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/></svg>
+          <UiIcon name="list" :size="18" />
         </button>
         <div class="relative min-w-0 flex-1">
-          <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
           <input
             v-model="searchQuery"
             type="search"
@@ -532,14 +532,14 @@ onBeforeUnmount(() => {
           :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] font-semibold text-[var(--accent-ink)]' : 'bg-white/5 text-white/60'"
           @click="selectCategory(category)"
         >
-          <StudioIcon :name="categoryIcon(category.name, category.icon)" :size="16" />
+          <UiIcon :name="categoryIcon(category.name, category.icon)" :size="16" />
           {{ getCategoryLabel(category.name) }}
         </button>
       </div>
 
       <header class="flex items-center justify-between gap-3 border-b border-transparent px-4 py-3 md:px-6">
         <h1 class="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-white md:text-xl">
-          <StudioIcon
+          <UiIcon
             v-if="!searchMode && activeCategory"
             :name="categoryIcon(activeCategory.name, activeCategory.icon)"
             :size="20"
@@ -555,8 +555,8 @@ onBeforeUnmount(() => {
             :class="folderAddedIds.has(activeCategory.id) ? 'cursor-default border-green-500/25 bg-green-500/15 text-green-400' : 'cursor-pointer border-[var(--accent)]/20 bg-[var(--accent)]/10 text-[var(--accent)] hover:border-[var(--accent)]/40 hover:bg-[var(--accent)]/25'"
             @click="openPicker($event, { kind: 'folder', category: activeCategory })"
           >
-            <svg v-if="folderAddedIds.has(activeCategory.id)" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-            <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+            <UiIcon name="confirm" :size="16" v-if="folderAddedIds.has(activeCategory.id)" :stroke="2" />
+            <UiIcon name="folder-add" :size="16" v-else />
             {{ folderAddedIds.has(activeCategory.id) ? t('explore.folderAdded') : t('explore.addCategoryAsFolder') }}
           </button>
           <span class="rounded-full bg-white/5 px-2.5 py-1 text-[12px] font-medium text-white/40">{{ displaySites.length }} {{ t('explore.sites') }}</span>
@@ -582,7 +582,7 @@ onBeforeUnmount(() => {
 
           <!-- 空状态 -->
           <div v-else-if="categories.length === 0 || displaySites.length === 0" class="flex h-64 flex-col items-center justify-center text-center text-white/30">
-            <StudioIcon :name="searchQuery ? 'search' : 'plug'" :size="56" class="mb-3" />
+            <UiIcon :name="searchQuery ? 'search' : 'plug'" :size="44" :stroke="1.5" class="mb-3 text-white/55" />
             <p class="text-[15px] font-medium text-white/40">{{ searchQuery ? t('explore.noResults') : t('explore.noData') }}</p>
             <p class="mt-2 text-[13px]">{{ searchQuery ? t('explore.searchPlaceholder') : t('explore.connectServer') }}</p>
           </div>
@@ -603,7 +603,7 @@ onBeforeUnmount(() => {
                   <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
                   <span class="mt-0.5 truncate text-[11px] text-white/30">{{ site.url }}</span>
                   <span v-if="categoryOf(site)" class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-white/35">
-                    <StudioIcon :name="categoryIcon(categoryOf(site)!.name, categoryOf(site)!.icon)" :size="12" />
+                    <UiIcon :name="categoryIcon(categoryOf(site)!.name, categoryOf(site)!.icon)" :size="12" />
                     {{ getCategoryLabel(categoryOf(site)!.name) }}
                   </span>
                 </span>
@@ -616,7 +616,7 @@ onBeforeUnmount(() => {
                   :title="t('explore.copyUrl')"
                   @click.stop="copyUrl(site)"
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  <UiIcon name="copy" :size="16" />
                 </button>
                 <button
                   type="button"
@@ -624,7 +624,7 @@ onBeforeUnmount(() => {
                   :title="t('explore.open')"
                   @click.stop="openSite(site)"
                 >
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                  <UiIcon name="open-external" :size="16" />
                 </button>
                 <button
                   type="button"
@@ -634,8 +634,8 @@ onBeforeUnmount(() => {
                   :title="addedSiteIds.has(site.id) ? t('explore.added') : existingUrls.has(normalizeUrlForCompare(site.url)) ? t('explore.alreadyOnDesktop') : t('explore.addToDesktop')"
                   @click.stop="openPicker($event, { kind: 'site', site })"
                 >
-                  <svg v-if="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
-                  <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+                  <UiIcon name="confirm" :size="16" v-if="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))" :stroke="2" />
+                  <UiIcon name="add" :size="16" v-else />
                 </button>
               </div>
             </div>

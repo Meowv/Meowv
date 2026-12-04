@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@tabler/icons-vue':
+        specifier: ^3.55.0
+        version: 3.55.0(vue@3.5.46(typescript@5.9.3))
       pinia:
         specifier: ^4.0.2
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.9.3)(vue@3.5.46(typescript@5.9.3))
@@ -294,6 +297,14 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tabler/icons-vue@3.55.0':
+    resolution: {integrity: sha512-mLsTSckG/eCOHvwfraE+J/R6iG70TXizFUljNulHkXcWyN/4hg45ncu+9qdvl+fXqa+O3r+1HbiLm5XGWZI/Pg==}
+    peerDependencies:
+      vue: '>=3.0.1'
+
+  '@tabler/icons@3.55.0':
+    resolution: {integrity: sha512-ngGMQcduaI9os/6YY7tcWaJamGBNSwZXdpPtfuqw+zV42//tb1JFMZNqJoFeXnLQU9EwHqX9UfR9vxUodNKZkg==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -1643,6 +1654,13 @@ snapshots:
   '@rolldown/pluginutils@1.1.1': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@tabler/icons-vue@3.55.0(vue@3.5.46(typescript@5.9.3))':
+    dependencies:
+      '@tabler/icons': 3.55.0
+      vue: 3.5.46(typescript@5.9.3)
+
+  '@tabler/icons@3.55.0': {}
 
   '@tailwindcss/node@4.3.5':
     dependencies:

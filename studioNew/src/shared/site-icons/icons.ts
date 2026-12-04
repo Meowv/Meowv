@@ -1,6 +1,6 @@
 import { studioApi } from '@/core/api';
-import { GLYPHS } from '@/shared/icons/glyphs';
-import type { IconName } from '@/shared/icons/types';
+import { resolveAppIcon } from '@/shared/icons/aliases';
+import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
 export const ICON_FALLBACK_COLORS = [
   '#6d5bd0',
@@ -40,7 +40,7 @@ export interface ResolvedIcon {
   kind: IconKind;
   text: string;
   /** `kind === 'icon'` 时的内置图标名。 */
-  icon?: IconName;
+  icon?: AppIconName | UiIconName;
   src?: string;
   color: string;
 }
@@ -53,32 +53,6 @@ export interface IconSource {
   url?: string;
 }
 
-/** 旧布局里内置应用存的是 Emoji，读取时映射到图标名，避免历史数据失效。 */
-const APP_ICON_ALIAS: Record<string, IconName> = {
-  '🌍': 'globe',
-  '⚙️': 'gear',
-  '🏠': 'house',
-  '🌤️': 'sun-cloud',
-  '📅': 'calendar',
-  '🕐': 'clock',
-  '🧮': 'calculator',
-  '📝': 'notebook',
-  '⏱️': 'timer',
-  '🐙': 'github',
-  '📺': 'bilibili',
-  '🔥': 'flame',
-  '📁': 'folder',
-  '📦': 'box',
-  '◈': 'app-default',
-};
-
-function builtinIcon(value: string | undefined): IconName | undefined {
-  const raw = (value ?? '').trim();
-  if (!raw) return undefined;
-  if (Object.prototype.hasOwnProperty.call(GLYPHS, raw)) return raw as IconName;
-  return APP_ICON_ALIAS[raw];
-}
-
 /** 解析图标字形、图片 URL 与确定的字母磁贴。 */
 export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon {
   const fallbackText = item.title || item.url || '';
@@ -86,7 +60,7 @@ export function resolveIcon(item: IconSource, faviconBaseUrl = ''): ResolvedIcon
   const color = item.iconColor || fallbackColor(seed);
 
   if (item.type === 'app') {
-    return { kind: 'icon', icon: builtinIcon(item.icon) ?? 'app-default', text: '', color };
+    return { kind: 'icon', icon: resolveAppIcon(item.icon), text: '', color };
   }
 
   const custom = item.icon?.trim() ?? '';

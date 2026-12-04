@@ -9,7 +9,7 @@ import {
 } from './registry';
 import { WIDGET_SIZES } from '@/domain/desktop';
 import { type WidgetType } from '@/domain/widget';
-import { GLYPHS } from '@/shared/icons/glyphs';
+import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 
 /**
  * 注册表测试。
@@ -77,11 +77,9 @@ describe('WIDGET_REGISTRY', () => {
       WIDGET_REGISTRY.length,
     );
     expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
+    expect(new Set(WIDGET_REGISTRY.map(({ meta }) => meta.icon)).size).toBe(WIDGET_REGISTRY.length);
     for (const definition of WIDGET_REGISTRY) {
-      expect(
-        Object.prototype.hasOwnProperty.call(GLYPHS, definition.meta.icon),
-        definition.type,
-      ).toBe(true);
+      expect(APP_ICON_NAMES, definition.type).toContain(definition.meta.icon);
       expect(definition.meta.labelKey, definition.type).toMatch(/^widget\./);
     }
   });

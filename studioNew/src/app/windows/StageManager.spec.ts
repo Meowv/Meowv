@@ -37,7 +37,7 @@ function openHost(stageEnabled = true) {
       resolveWindow: (window) => ({
         title: window.id,
         component: editor,
-        dock: { key: window.id, icon: 'notebook', title: window.id },
+        dock: { key: window.id, icon: 'notes', title: window.id },
       }),
     },
   });
@@ -362,7 +362,7 @@ it('reveals thumbnail controls on hover and closes only the targeted window whil
     await nextTick();
     expect(row.classList.contains('is-emphasized')).toBe(true);
     expect(a.element.style.transform).toContain('rotateY(0deg)');
-    expect(row.querySelector('.stage-app-badge svg')).not.toBeNull();
+    expect(row.querySelector('.stage-app-badge img')?.getAttribute('src')).toContain('notes');
     await view.get('[data-stage-close="window:A"]').trigger('click');
     expect(savedElement.isConnected).toBe(false);
     expect(frame('B').get('textarea').element).toBe(activeElement);

@@ -5,12 +5,12 @@ import { FOLDER_PREVIEW_GRID, WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
 import { compactFolderSide, folderCoverLinks } from './icon'
 import { getFolderCoverLayout } from '../engine/folderCoverLayout'
-import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
+import SiteIcon from '@/shared/site-icons/SiteIcon.vue'
 import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
 import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
-import { StudioIcon } from '@/shared/icons'
+import { AppIcon, UiIcon } from '@/shared/icons'
 
 /**
  * 单个桌面图标：磁贴、可选文件夹缩略图和标题。
@@ -52,18 +52,12 @@ const emit = defineEmits<{
 
 const settings = usePreferencesStore()
 const label = computed(() => desktopItemTitle(props.item, settings.t) || settings.t('common.untitled'))
-const { icon, imageSrc, onImageError } = useSiteIcon(
-  () => props.item,
-  () => props.faviconBaseUrl,
-)
-
 const isFolder = computed(() => props.item.type === 'folder')
 /** 文件夹设置了尺寸时按 widget 栅格占位并铺满外框；未设置即 1×1 普通图标。 */
 const sizedFolder = computed(() => isFolder.value && props.item.widgetSize !== undefined)
 const folderSpanClass = computed(() =>
   sizedFolder.value ? WIDGET_SPAN_CLASS[props.item.widgetSize!] : '',
 )
-const showImage = computed(() => Boolean(imageSrc.value))
 const previewLinks = computed(() => folderCoverLinks(props.item))
 const fallbackPreviewGrid = computed(() => {
   const count = previewLinks.value.length
@@ -181,50 +175,16 @@ function onPreviewClick(event: MouseEvent): void {
     >
       <span :class="tileClasses" data-icon-tile>
         <template v-if="isFolder">
-          <svg v-if="!previewLinks.length" data-empty-folder-glyph aria-hidden="true" viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="text-white/65">
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
-          </svg>
+          <AppIcon v-if="!previewLinks.length" name="folder" :size="40" data-empty-folder-glyph />
         </template>
-
-        <!-- 非方形图案保持比例，与原实现的 78% contain 区域一致。 -->
-        <img
-          v-else-if="showImage"
-          :src="imageSrc"
-          alt=""
-          class="h-[72%] w-[72%] object-contain drop-shadow-sm"
-          loading="lazy"
-          decoding="async"
-          draggable="false"
-          @error="onImageError"
-        />
-
-        <StudioIcon
-          v-else-if="icon.kind === 'icon'"
-          :name="icon.icon ?? 'app-default'"
-          size="100%"
-        />
-
-        <span
-          v-else-if="icon.kind === 'glyph'"
-          class="flex h-full w-full items-center justify-center text-3xl leading-none md:text-4xl"
-        >
-          {{ icon.text }}
-        </span>
-
-        <span
-          v-else
-          class="flex h-full w-full items-center justify-center text-2xl font-bold leading-none text-white drop-shadow-sm md:text-3xl"
-          :style="{ backgroundColor: item.type === 'link' ? undefined : icon.color }"
-        >
-          {{ icon.text }}
-        </span>
+        <SiteIcon v-else :item="item" :favicon-base-url="faviconBaseUrl" appearance="desktop" />
 
         <span
           v-if="isMergeArmed"
           data-drag-merge-ready
           class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold leading-none text-white shadow-md"
         >
-          +
+          <UiIcon name="add" :size="14" :stroke="2" />
         </span>
       </span>
 

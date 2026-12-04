@@ -259,7 +259,7 @@ const railSlots = computed(() => stageThumbnailSlots(
 const railItems = computed(() => stage.recentGroups.value.map((group, index) => ({
   id: group.id,
   count: group.windows.length,
-  icons: group.windows.map(({ id }) => renderedWindows.value.find((entry) => entry.instance.id === id)?.view?.dock?.icon ?? 'app-default'),
+  icons: group.windows.map(({ id }) => renderedWindows.value.find((entry) => entry.instance.id === id)?.view?.dock?.icon ?? 'default'),
   slot: railSlots.value[index]!,
   title: group.windows.map(({ id, title }) =>
     renderedWindows.value.find((entry) => entry.instance.id === id)?.view?.title ?? title,

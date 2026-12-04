@@ -10,6 +10,10 @@ StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、
 - `pnpm lint` 先检查架构依赖，再检查 Prettier 格式。只检查架构时使用 `pnpm lint:architecture`。
 - `pnpm build` 生成前端产物，命令和输出目录以 [package.json](package.json) 和 [Vite 配置](vite.config.ts) 为准。
 
+## 本机 macOS 图标
+
+在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/import-macos-icons.sh`。脚本从系统应用和 CoreTypes 提取 256px、512px 两种 WebP 到 `src/shared/icons/assets/macos.local/`。开发时重新加载页面即可查看。构建时 Vite 使用工作区中存在的图标，个人使用可在本机保留该目录。公开构建应使用干净检出，其中包含项目自带的 SVG。
+
 ## 源码职责
 
 | 目录 | 职责 |

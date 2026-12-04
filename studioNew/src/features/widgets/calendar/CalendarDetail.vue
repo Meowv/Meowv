@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n'
 import { computed, ref } from 'vue'
 import {
@@ -150,9 +151,7 @@ function addCountdown(): void {
                   @click="pickerOpen = !pickerOpen"
                 >
                   {{ monthTitle }}
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="pickerOpen ? 'rotate-180' : ''">
-                    <path d="m6 9 6 6 6-6" />
-                  </svg>
+                  <UiIcon name="chevron-down" :size="14" :class="pickerOpen ? 'rotate-180' : ''" />
                 </button>
                 <div
                   v-if="pickerOpen"
@@ -166,7 +165,7 @@ function addCountdown(): void {
                       :disabled="pickerYear <= MIN_YEAR"
                       @click="pickerYear = Math.max(MIN_YEAR, pickerYear - 1)"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6" /></svg>
+                      <UiIcon name="chevron-left" :size="14" />
                     </button>
                     <span class="rounded-lg px-3 py-1 text-[13px] font-semibold text-white/90">{{ pickerYear }}</span>
                     <button
@@ -175,7 +174,7 @@ function addCountdown(): void {
                       :disabled="pickerYear >= MAX_YEAR"
                       @click="pickerYear = Math.min(MAX_YEAR, pickerYear + 1)"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6" /></svg>
+                      <UiIcon name="chevron-right" :size="14" />
                     </button>
                   </div>
                   <div class="grid grid-cols-3 gap-1.5">
@@ -203,7 +202,7 @@ function addCountdown(): void {
               :title="t('widget.calendar.previous')"
               @click="moveMonth(-1)"
             >
-              <svg class="mx-auto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6" /></svg>
+              <UiIcon name="chevron-left" :size="16" class="mx-auto" />
             </button>
             <button
               type="button"
@@ -216,7 +215,7 @@ function addCountdown(): void {
               :title="t('widget.calendar.next')"
               @click="moveMonth(1)"
             >
-              <svg class="mx-auto" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6" /></svg>
+              <UiIcon name="chevron-right" :size="16" class="mx-auto" />
             </button>
           </div>
         </div>

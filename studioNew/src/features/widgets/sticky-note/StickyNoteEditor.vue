@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, onMounted, ref } from 'vue'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { type StickyNoteColor } from '@/domain/widget'
@@ -129,20 +130,7 @@ function onInput(event: Event): void {
         }"
         @click="update(content, swatch.key)"
       >
-        <svg
-          v-if="color === swatch.key"
-          class="absolute inset-0 m-auto"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="rgba(0,0,0,0.5)"
-          stroke-width="3"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
+        <UiIcon name="confirm" :size="14" v-if="color === swatch.key" class="absolute inset-0 m-auto" :stroke="2" style="color: rgb(0 0 0 / 55%)" />
       </button>
     </div>
 

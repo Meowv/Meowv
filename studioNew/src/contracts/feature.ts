@@ -2,12 +2,12 @@ import type { AsyncComponentLoader } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import type { WindowPlacement } from '@/shared/windows/geometry';
 import type { Translate } from '@/i18n';
-import type { IconName } from '@/shared/icons/types';
+import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
 /** 功能提供的导航元数据；应用外壳完全由它驱动。 */
 export interface FeatureNav {
   labelKey: string;
-  icon: IconName;
+  icon: UiIconName;
   order?: number;
 }
 
@@ -17,7 +17,7 @@ export interface FeatureWindow {
   placement: WindowPlacement;
   floating?: boolean;
   customTitle?: boolean;
-  stage?: { key: string; icon: IconName };
+  stage?: { key: string; icon: AppIconName };
   titleKey: string | ((payload?: string) => string);
   props?: (translate: Translate, payload?: string) => Record<string, unknown>;
 }

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import type { StageGeometry, StageSlot } from './stageGeometry';
 import type { StageDragPreview } from './useStageDrag';
-import type { IconName } from '@/shared/icons/types';
+import type { AppIconName, UiIconName } from '@/shared/icons/types';
 import AppIcon from './AppIcon.vue';
 
 const props = defineProps<{
@@ -11,7 +12,7 @@ const props = defineProps<{
     id: string;
     title: string;
     count: number;
-    icons: readonly IconName[];
+    icons: readonly (AppIconName | UiIconName)[];
     slot: StageSlot;
   }[];
   geometry: StageGeometry;
@@ -240,18 +241,7 @@ watch(
               @click.stop="emit('close', item.id)"
               @pointerdown.stop
             >
-              <svg
-                aria-hidden="true"
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.7"
-                stroke-linecap="round"
-              >
-                <path d="m3 3 10 10M13 3 3 13" />
-              </svg>
+              <UiIcon name="close" :size="16" />
             </button>
           </div>
         </Teleport>

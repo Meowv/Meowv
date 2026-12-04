@@ -3,8 +3,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
-import { StudioIcon } from '@/shared/icons'
-import type { IconName } from '@/shared/icons/types'
+import { AppIcon, SystemIcon, UiIcon, type SystemIconName } from '@/shared/icons'
 import { showToast } from '@/shared/composables/useToast'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
@@ -23,9 +22,9 @@ const header = inject(WINDOW_HEADER_TITLE, ref(null))
 const content = ref<HTMLElement>()
 const tab = ref<Tab>('profile')
 
-const NAV: { id: Exclude<Tab, 'profile'>; icon: IconName; label: string }[] = [
-  { id: 'general', icon: 'gear', label: 'settings.tab.general' },
-  { id: 'wallpaper', icon: 'image', label: 'settings.tab.wallpaper' },
+const NAV: { id: Exclude<Tab, 'profile'>; icon: SystemIconName; label: string }[] = [
+  { id: 'general', icon: 'preferences', label: 'settings.tab.general' },
+  { id: 'wallpaper', icon: 'wallpaper', label: 'settings.tab.wallpaper' },
   { id: 'dock', icon: 'dock', label: 'settings.tab.dock' },
   { id: 'stage', icon: 'stage', label: 'stage.manager' },
 ]
@@ -92,14 +91,14 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <span class="settings-account-icon">
               <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
               <span v-else-if="auth.profile">{{ auth.profile.email[0]?.toUpperCase() }}</span>
-              <StudioIcon v-else name="user" variant="line" :size="21" />
+              <UiIcon v-else name="user" :size="21" />
             </span>
             <span class="min-w-0"><span class="block truncate">{{ auth.profile?.email ?? t('settings.profile.guest') }}</span>
               <small class="settings-account-caption">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInPrompt') }}</small></span>
           </button>
           <button v-for="page in NAV" :key="page.id" type="button" class="settings-nav-item"
             :aria-current="tab === page.id ? 'page' : undefined" @click="navigate(page.id)">
-            <StudioIcon :name="page.icon" :size="23" /> <span>{{ t(page.label) }}</span>
+            <SystemIcon :name="page.icon" :size="23" /> <span>{{ t(page.label) }}</span>
           </button>
         </div>
       </nav>
@@ -179,9 +178,9 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
         </section>
         <section v-else-if="tab === 'stage'" class="space-y-5">
           <div class="settings-stage-preview" :class="{ 'stage-on': settings.stageManager, 'stage-auto-hide': settings.stageAutoHide }" aria-hidden="true">
-            <span><StudioIcon name="calendar" :size="22" /></span>
-            <span><StudioIcon name="globe" :size="22" /></span>
-            <span><StudioIcon name="gear" :size="34" /></span>
+            <span><AppIcon name="calendar" :size="22" /></span>
+            <span><AppIcon name="explore" :size="22" /></span>
+            <span><AppIcon name="settings" :size="34" /></span>
           </div>
           <div class="settings-group">
             <SettingSwitch id="setting-stage-enable" :label="t('stage.manager')" :checked="settings.stageManager"

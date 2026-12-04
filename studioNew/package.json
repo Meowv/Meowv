@@ -17,6 +17,7 @@
     "lint:architecture": "eslint \"src/**/*.{ts,vue}\""
   },
   "dependencies": {
+    "@tabler/icons-vue": "^3.55.0",
     "pinia": "^4.0.2",
     "vue": "^3.5.40",
     "vue-router": "4.6.4"

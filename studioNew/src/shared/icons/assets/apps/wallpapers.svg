@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs><linearGradient id="sky" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#8dedff"/><stop offset="1" stop-color="#4b8de0"/></linearGradient><linearGradient id="slope" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#65cda4"/><stop offset="1" stop-color="#155d60"/></linearGradient></defs>
+  <ellipse cx="64" cy="118" rx="43" ry="4" fill="#101827" opacity=".23"/>
+  <clipPath id="frame"><rect x="12" y="13" width="104" height="102" rx="23"/></clipPath>
+  <g clip-path="url(#frame)">
+  <path d="M12 13h104v102H12z" fill="url(#sky)"/>
+  <circle cx="86" cy="42" r="14" fill="#fff0a2"/>
+  <path d="m0 101 44-64 36 49 26-32 26 47v28H0Z" fill="#436f9b"/>
+  <path d="m35 50 9-13 17 23-14-6-10 8Z" fill="#effaff"/>
+  <path d="M0 106q20-24 57-23t71-10v55H0Z" fill="url(#slope)"/>
+  <path d="M0 115q41-18 92-7l36 7v13H0Z" fill="#0a525a"/>
+  </g>
+</svg>

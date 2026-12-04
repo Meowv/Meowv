@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import type { WidgetCardProps } from '../contract'
 import { previewDate } from '../runtime/previewDate'
 import { intlLocale } from '@/i18n'
@@ -89,7 +90,7 @@ function goToToday(): void {
         :aria-label="t('widget.calendar.previous')"
         @click.stop="moveMonth(-1)"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m15 18-6-6 6-6" /></svg>
+        <UiIcon name="chevron-left" :size="12" />
       </button>
       <button
         type="button"
@@ -106,7 +107,7 @@ function goToToday(): void {
         :aria-label="t('widget.calendar.next')"
         @click.stop="moveMonth(1)"
       >
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m9 18 6-6-6-6" /></svg>
+        <UiIcon name="chevron-right" :size="12" />
       </button>
     </div>
 

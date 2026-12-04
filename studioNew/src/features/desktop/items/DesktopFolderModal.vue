@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus, restorePopupFocus } from '@/shared/windows/popupFocus'
@@ -297,9 +298,7 @@ function retainLeavingPosition(element: Element): void {
             @keydown.f2.prevent="renaming = true"
           >
             <span :class="titleClasses">{{ folder.title }}</span>
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-white/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
-              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-            </svg>
+            <UiIcon name="rename" :size="14" class="shrink-0 text-white/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </button>
         </span>
       </template>
@@ -353,9 +352,7 @@ function retainLeavingPosition(element: Element): void {
                 @pointerdown="markPointerFocus"
               >
                 <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/80 md:size-[60px]">
-                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" />
-                  </svg>
+                  <UiIcon name="add" :size="22" />
                 </span>
                 <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/85">{{ t('desktop.add') }}</span>
               </button>

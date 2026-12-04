@@ -7,7 +7,7 @@ import { useLayoutBackup, useSyncStore } from '@/features/layout-sync'
 import { usePreferencesStore } from '@/features/preferences'
 import type { Translate } from '@/i18n'
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
-import { StudioIcon } from '@/shared/icons'
+import { UiIcon, type UiIconName } from '@/shared/icons'
 import { requestConfirm } from '@/shared/composables/useConfirm'
 import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 import { showToast } from '@/shared/composables/useToast'
@@ -42,6 +42,16 @@ const syncStatus = computed(() => {
   if (pending.value || sync.status === 'idle') return 'pending'
   return 'saved'
 })
+
+const syncIcons: Record<typeof syncStatus.value, UiIconName> = {
+  local: 'system',
+  offline: 'cloud-off',
+  conflict: 'warning',
+  syncing: 'refresh',
+  error: 'cloud-off',
+  pending: 'cloud',
+  saved: 'cloud-check',
+}
 
 function onConnection(): void { online.value = navigator.onLine }
 onMounted(() => {
@@ -148,7 +158,7 @@ watch(seconds, (remaining, previous) => {
             <span class="size-5 rounded-full border-2 border-slate-200/40 border-t-slate-100 motion-safe:animate-spin" />
           </span>
           <span v-else class="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-slate-700 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-open:opacity-100">
-            <StudioIcon name="pen-line" variant="line" :size="16" />
+            <UiIcon name="avatar-edit" :size="16" />
           </span>
         </summary>
         <div class="studio-glass-surface absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
@@ -164,7 +174,7 @@ watch(seconds, (remaining, previous) => {
     </div>
     <div v-else id="setting-profile-avatar" class="flex flex-col items-center gap-3 pt-8 pb-4 text-center">
       <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-white/10 text-white/75">
-        <StudioIcon name="user" variant="line" :size="39" />
+        <UiIcon name="user" :size="39" />
       </span>
       <h2 class="text-xl font-semibold">{{ t('settings.profile.signInPrompt') }}</h2>
       <p class="text-sm text-white/65">{{ t('settings.profile.signInHint') }}</p>
@@ -175,7 +185,7 @@ watch(seconds, (remaining, previous) => {
       <h3 class="settings-group-title">{{ t('profile.title') }}</h3>
       <div class="settings-group">
         <button type="button" class="settings-row settings-link-row" :disabled="auth.busy" @click="pickAvatar">
-          {{ t('profile.uploadAvatar') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+          {{ t('profile.uploadAvatar') }} <UiIcon name="avatar-edit" :size="16" />
         </button>
         <div class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-white/70">{{ auth.profile.email }}</span></div>
       </div>
@@ -184,9 +194,15 @@ watch(seconds, (remaining, previous) => {
     <div id="setting-profile-sync" class="space-y-2">
       <h3 class="settings-group-title">{{ t('settings.profile.sync') }}</h3>
       <div class="settings-group">
-        <div class="settings-row"><span>{{ t('settings.profile.syncStatus') }}</span><span class="text-right text-white/70" role="status">{{ t(`settings.sync.${syncStatus}`) }}</span></div>
+        <div class="settings-row">
+          <span>{{ t('settings.profile.syncStatus') }}</span>
+          <span class="flex items-center gap-2 text-right text-white/70" role="status">
+            <UiIcon :name="syncIcons[syncStatus]" :size="16" :class="{ 'motion-safe:animate-spin': syncStatus === 'syncing' }" />
+            {{ t(`settings.sync.${syncStatus}`) }}
+          </span>
+        </div>
         <button v-if="auth.profile" type="button" class="settings-row settings-link-row" :disabled="syncing || !online || auth.busy || signingOut" @click="syncNow">
-          {{ t('sync.now') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+          {{ t('sync.now') }} <UiIcon name="refresh" :size="16" />
         </button>
       </div>
     </div>
@@ -195,13 +211,13 @@ watch(seconds, (remaining, previous) => {
       <h3 class="settings-group-title">{{ t('settings.backup.title') }}</h3>
       <div class="settings-group">
         <button type="button" class="settings-row settings-link-row" @click="exportLayout()">
-          {{ t('settings.backup.export') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+          {{ t('settings.backup.export') }} <UiIcon name="backup" :size="16" />
         </button>
         <button type="button" class="settings-row settings-link-row" @click="importInput?.click()">
-          {{ t('settings.backup.import') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+          {{ t('settings.backup.import') }} <UiIcon name="import" :size="16" />
         </button>
         <button v-if="auth.profile && boot?.guestLayout.value" type="button" class="settings-row settings-link-row" :disabled="bringing" @click="bringGuest">
-          {{ t('sync.bringGuest') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+          {{ t('sync.bringGuest') }} <UiIcon name="upload" :size="16" />
         </button>
         <input ref="importInput" type="file" accept="application/json,.json" hidden @change="onImportFile" />
       </div>
@@ -217,7 +233,7 @@ watch(seconds, (remaining, previous) => {
 
     <div v-if="auth.profile" class="space-y-4 pb-1">
       <button type="button" class="settings-row settings-link-row settings-group text-red-300" :disabled="auth.busy || signingOut || syncing" @click="signOut">
-        {{ t('profile.signOut') }} <StudioIcon name="chevron-right" variant="line" :size="15" />
+        {{ t('profile.signOut') }} <UiIcon name="logout" :size="16" />
       </button>
       <button v-if="!deleting" type="button" class="settings-action text-red-300/85" @click="deleting = true">{{ t('profile.deleteAccount') }}</button>
       <form v-else class="settings-group flex flex-col items-start gap-3 p-3" @submit.prevent="deleteAccount">

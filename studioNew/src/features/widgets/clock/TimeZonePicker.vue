@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { supportedTimeZone, timeZoneLabel, timeZones } from './timezones'
 
@@ -70,9 +71,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       @click="open = !open"
     >
       <span class="min-w-0 truncate">{{ selectedLabel }}</span>
-      <svg class="ml-2 h-3.5 w-3.5 shrink-0 text-white/40 transition-transform" :class="open ? 'rotate-180' : ''" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="m6 9 6 6 6-6" />
-      </svg>
+      <UiIcon name="chevron-down" :size="14" class="ml-2 h-3.5 w-3.5 shrink-0 text-white/40 transition-transform" :class="open ? 'rotate-180' : ''" />
     </button>
 
     <div

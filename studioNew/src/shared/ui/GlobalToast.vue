@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { defaultT } from '@/i18n'
 import { ref } from 'vue'
-import { dismissToast, toastItems, type ToastItem, type ToastKind } from '@/shared/composables/useToast'
+import { dismissToast, toastItems, type ToastItem } from '@/shared/composables/useToast'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 
 withDefaults(
@@ -39,13 +40,6 @@ const { onPointerDown } = usePopupDrag({
   ignoreSelector: 'button, [data-no-drag]',
 })
 
-const glyphs: Record<ToastKind, string> = {
-  info: 'M12 16v-4m0-4h.01M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z',
-  success: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM8 12l3 3 5-6',
-  warning: 'M12 9v4m0 4h.01M10.3 3.9 2.4 17.5a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
-  error: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9l-6 6m0-6 6 6',
-}
-
 function runAction(item: ToastItem): void {
   const action = item.action
   dismissToast(item.id)
@@ -73,17 +67,13 @@ function runAction(item: ToastItem): void {
           role="status"
           :aria-live="item.kind === 'error' ? 'assertive' : 'polite'"
         >
-          <svg class="toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path :d="glyphs[item.kind]" />
-          </svg>
+          <UiIcon :name="item.kind" :size="18" class="toast__icon" />
           <span class="toast__text">{{ item.message }}</span>
           <button v-if="item.action" type="button" class="toast__action studio-control-glow" @click="runAction(item)">
             {{ item.action.label }}
           </button>
           <button type="button" class="toast__close studio-control-glow" :aria-label="closeLabel" @click="dismissToast(item.id)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <UiIcon name="close" :size="16" />
           </button>
         </div>
       </TransitionGroup>
