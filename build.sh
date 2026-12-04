@@ -25,18 +25,20 @@ usage() {
   ./build.sh all             编译全部项目
   ./build.sh <project> [...] 编译一个或多个指定项目
   ./build.sh studio --with-wallpapers 构建 Studio，并在构建前生成壁纸目录
-  ./build.sh wallpapers      只生成 Studio 壁纸目录，不执行项目构建
+  ./build.sh studioNew [--with-wallpapers] 构建新版 Studio 到独立目录
+  ./build.sh wallpapers      生成壁纸目录并同步至两版 Studio，不执行项目构建
   ./build.sh livewall --with-dmg 构建 livewall，并额外打出可分发的 DMG
   ./build.sh api [--rid <RID>] 构建统一 API 服务，默认 win-x64
 
 可选项目：
   blog, b    -> build/meowv.com
   studio, s  -> build/studio.meowv.com
+  studioNew  -> build/studio-new
   livewall, lw -> build/livewall/LiveWall.app
   api, a -> build/studio.meowv.com/api/<RID>/（含 FFmpeg）
 
 选项：
-  --with-wallpapers  仅可配合 studio
+  --with-wallpapers  仅可配合 studio 或 studioNew
   --with-dmg         仅可配合 livewall，额外把 .app 打成 DMG，
                      DMG、version.json 与它的签名 version.json.sig
                      输出到 build/studio.meowv.com/data/livewall/
@@ -49,6 +51,8 @@ WITH_DMG=0
 API_RID="win-x64"
 API_RID_SPECIFIED=0
 HAS_STUDIO=0
+HAS_STUDIO_NEW=0
+BUILD_EVERY_PROJECT=0
 HAS_API=0
 HAS_LIVEWALL=0
 LIVEWALL_CATALOG_READY=0
@@ -102,13 +106,16 @@ publish_wallpapers_only() {
   node "$ROOT_DIR/studio/scripts/encrypt-wallpaper.mjs" "$source_dir" \
     --key-file "$WALLPAPER_KEY_FILE" --reuse-key
 
+  node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
+
   # 已存在构建产物时同步一份，便于直接部署 build/studio.meowv.com。
   if [ -d "$BUILD_DIR/studio.meowv.com" ]; then
-    mkdir -p "$build_data_dir"
-    rm -f "$build_data_dir"/wallpapers.catalog.*.bin
-    rm -f "$build_data_dir"/wallpapers.catalog.*.json
-    cp "$source_dir"/wallpapers.catalog.json "$source_dir"/wallpapers.catalog.*.bin "$build_data_dir"/
+    node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$build_data_dir"
     echo "[wallpapers] 加密目录数据已同步到 $build_data_dir"
+  fi
+
+  if [ -d "$BUILD_DIR/studio-new" ]; then
+    node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$BUILD_DIR/studio-new/data"
   fi
 
   local promotion=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$source_dir/livewall" "-" "$source_dir/livewall.json")
@@ -136,6 +143,7 @@ destination_name() {
   case "$1" in
     blog) echo "meowv.com" ;;
     studio) echo "studio.meowv.com" ;;
+    studioNew) echo "studio-new" ;;
     livewall) echo "livewall" ;;
     api) echo "studio.meowv.com/api" ;;
   esac
@@ -145,6 +153,7 @@ source_path() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/public" ;;
     studio) echo "$ROOT_DIR/studio/dist" ;;
+    studioNew) echo "$ROOT_DIR/studioNew/dist" ;;
     livewall) echo "$ROOT_DIR/livewall/build/LiveWall.app" ;;
     api) echo "$ROOT_DIR/api/build/$API_RID" ;;
   esac
@@ -154,6 +163,7 @@ project_binary() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
     studio) echo "$ROOT_DIR/studio/node_modules/.bin/vite" ;;
+    studioNew) echo "$ROOT_DIR/studioNew/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
     api) echo "$ROOT_DIR/api/scripts/publish.sh" ;;
   esac
@@ -163,6 +173,7 @@ install_hint() {
   case "$1" in
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
     studio) echo "cd studio && pnpm install --frozen-lockfile" ;;
+    studioNew) echo "cd studioNew && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./build.sh" ;;
     api) echo "cd api && dotnet restore" ;;
   esac
@@ -212,16 +223,21 @@ check_project() {
   fi
 
   case "$project" in
-    studio)
+    studio | studioNew)
       binaries=(
-        "$ROOT_DIR/studio/node_modules/.bin/vue-tsc"
-        "$ROOT_DIR/studio/node_modules/.bin/vite"
+        "$ROOT_DIR/$project/node_modules/.bin/vue-tsc"
+        "$ROOT_DIR/$project/node_modules/.bin/vite"
       )
       ;;
     *)
       binaries=("$(project_binary "$project")")
       ;;
   esac
+
+  if [ "$project" = "studioNew" ] && ! command -v pnpm >/dev/null 2>&1; then
+    echo "错误：未找到 pnpm，无法构建 studioNew。" >&2
+    exit 1
+  fi
 
   for binary in "${binaries[@]}"; do
     if [ ! -x "$binary" ]; then
@@ -254,6 +270,13 @@ build_project() {
         cd "$ROOT_DIR/studio"
         ./node_modules/.bin/vue-tsc --noEmit
         ./node_modules/.bin/vite build
+      )
+      ;;
+    studioNew)
+      node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
+      (
+        cd "$ROOT_DIR/studioNew"
+        pnpm build
       )
       ;;
     livewall)
@@ -569,6 +592,7 @@ fi
 
 if [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "all" ]; }; then
   SELECTED_PROJECTS=("${ALL_PROJECTS[@]}")
+  BUILD_EVERY_PROJECT=1
 elif [ "$#" -eq 1 ] && { [ "$1" = "-h" ] || [ "$1" = "--help" ]; }; then
   usage
   exit 0
@@ -583,6 +607,7 @@ else
       --with-dmg) WITH_DMG=1 ;;
       blog | b) add_project "blog" ;;
       studio | s) add_project "studio" ;;
+      studioNew) add_project "studioNew" ;;
       livewall | lw) add_project "livewall" ;;
       api | a) add_project "api" ;;
       all)
@@ -601,11 +626,12 @@ fi
 
 for project in "${SELECTED_PROJECTS[@]}"; do
   [ "$project" = "studio" ] && HAS_STUDIO=1
+  [ "$project" = "studioNew" ] && HAS_STUDIO_NEW=1
   [ "$project" = "api" ] && HAS_API=1
   [ "$project" = "livewall" ] && HAS_LIVEWALL=1
 done
 
-if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_STUDIO" -eq 1 ]; then lock_livewall_build; fi
+if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_STUDIO" -eq 1 ] || [ "$HAS_STUDIO_NEW" -eq 1 ]; then lock_livewall_build; fi
 
 if [ "$API_RID_SPECIFIED" -eq 1 ] && [ "$HAS_API" -eq 0 ]; then
   echo "错误：--rid 只能与 api 项目一起使用。" >&2
@@ -617,14 +643,11 @@ for project in "${SELECTED_PROJECTS[@]}"; do
 done
 
 if [ "$WITH_WALLPAPERS" -eq 1 ]; then
-  found_studio=0
-  for project in "${SELECTED_PROJECTS[@]}"; do
-    [ "$project" = "studio" ] && found_studio=1
-  done
-  if [ "$found_studio" -eq 0 ]; then
-    echo "错误：--with-wallpapers 只能与 studio 项目一起使用。" >&2
+  if [ "$HAS_STUDIO" -eq 0 ] && [ "$HAS_STUDIO_NEW" -eq 0 ]; then
+    echo "错误：--with-wallpapers 只能与 studio 或 studioNew 一起使用。" >&2
     exit 1
   fi
+  resolve_wallpapers_python
 fi
 
 if [ "$WITH_DMG" -eq 1 ]; then
@@ -649,7 +672,7 @@ trap 'exit 143' TERM
 
 mkdir "$STAGING_DIR"
 
-if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$WITH_WALLPAPERS" -eq 1 ]; then
+if [ "$HAS_LIVEWALL" -eq 1 ] || { [ "$HAS_STUDIO" -eq 1 ] && [ "$WITH_WALLPAPERS" -eq 1 ]; }; then
   mkdir "$LIVEWALL_STAGE_DIR"
   if [ "$HAS_LIVEWALL" -eq 1 ]; then
     LIVEWALL_KEY_TEMP="$LIVEWALL_STAGE_DIR/key"
@@ -661,15 +684,16 @@ if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$WITH_WALLPAPERS" -eq 1 ]; then
   fi
 fi
 
+if [ "$WITH_WALLPAPERS" -eq 1 ]; then
+  (
+    cd "$ROOT_DIR/wallpapers"
+    PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/studio/public/data"
+  )
+  node "$ROOT_DIR/studio/scripts/encrypt-wallpaper.mjs" "$ROOT_DIR/studio/public/data" --key-file "$WALLPAPER_KEY_FILE" --reuse-key
+  node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
+fi
+
 for project in "${SELECTED_PROJECTS[@]}"; do
-  if [ "$project" = "studio" ] && [ "$WITH_WALLPAPERS" -eq 1 ]; then
-    (
-      cd "$ROOT_DIR/wallpapers"
-      PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/studio/public/data"
-    )
-    node "$ROOT_DIR/studio/scripts/encrypt-wallpaper.mjs" \
-      "$ROOT_DIR/studio/public/data" --key-file "$WALLPAPER_KEY_FILE"
-  fi
   build_project "$project"
   # DMG 必须在 .app 打完之后生成（make-dmg.sh 打的就是这个包）。
   if [ "$project" = "livewall" ] && [ "$WITH_DMG" -eq 1 ]; then
@@ -712,7 +736,7 @@ if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
 fi
 
 PROMOTION=()
-if [ "${#SELECTED_PROJECTS[@]}" -eq "${#ALL_PROJECTS[@]}" ]; then
+if [ "$BUILD_EVERY_PROJECT" -eq 1 ]; then
   PROMOTION+=("$STAGING_DIR" "$BUILD_DIR")
 else
   for project in "${SELECTED_PROJECTS[@]}"; do
@@ -741,7 +765,7 @@ if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
   node "$ROOT_DIR/tools/livewall-artifacts.mjs" promote --journal "$LIVEWALL_PROMOTION_JOURNAL" "${PROMOTION[@]}"
 else
   # 无 LiveWall 清单改动的项目沿用原发布逻辑及依赖。
-  if [ "${#SELECTED_PROJECTS[@]}" -eq "${#ALL_PROJECTS[@]}" ]; then
+  if [ "$BUILD_EVERY_PROJECT" -eq 1 ]; then
     publish_all
   else
     for project in "${SELECTED_PROJECTS[@]}"; do

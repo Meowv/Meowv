@@ -27,6 +27,7 @@ let returnFocus: HTMLElement | null = null;
 let returnPointer = false;
 let keyboardNavigationUsed = false;
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+let sizeObserver: ResizeObserver | undefined;
 const PAD = 8;
 const HOVER_TOLERANCE_MS = 180;
 
@@ -204,6 +205,10 @@ onMounted(() => {
     (document.activeElement instanceof HTMLElement ? document.activeElement : null);
   returnPointer = !!returnFocus?.hasAttribute('data-pointer-focus');
   positionMain();
+  if (typeof ResizeObserver !== 'undefined' && menuRef.value) {
+    sizeObserver = new ResizeObserver(positionMain);
+    sizeObserver.observe(menuRef.value);
+  }
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('resize', resize);
@@ -212,6 +217,7 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => {
+  sizeObserver?.disconnect();
   keepOpen();
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onKeydown);

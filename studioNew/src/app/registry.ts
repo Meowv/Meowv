@@ -4,6 +4,7 @@ import { isCapabilityEnabled } from './capability'
 import { desktopFeature } from '@/features/desktop'
 import { accountFeature } from '@/features/account'
 import { exploreFeature } from '@/features/explore'
+import { wallpaperFeature } from '@/features/wallpaper'
 import { settingsFeature } from '@/features/settings'
 
 /** 若某能力确实被配置关闭，则返回其开关名。 */
@@ -21,6 +22,7 @@ const featureApps: FeatureApp[] = [
   accountFeature,
   exploreFeature,
   settingsFeature,
+  wallpaperFeature,
 ]
 
 export function enabledFeatures(): FeatureApp[] {

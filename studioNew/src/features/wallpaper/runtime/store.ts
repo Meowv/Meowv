@@ -1,0 +1,537 @@
+import { defineStore } from 'pinia';
+import { computed, ref, shallowRef, watch } from 'vue';
+import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import {
+  defaultWallpaperConfig,
+  wallpaperSourceKey,
+  wallpaperUrlIsAllowed,
+  type WallpaperAppPreferences,
+  type WallpaperConfig,
+  type WallpaperEffects,
+  type WallpaperSource,
+} from '@/domain/wallpaper';
+import { defaultT } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
+import { wallpaperRepository, resetWallpaperRepository } from '../catalog/repository';
+import type { WallpaperItem } from '../catalog/types';
+import { prepareWallpaper, wallpaperFile } from './media';
+import { migrateWallpaper, restoreWallpaper } from './persistence';
+import { removeLocalWallpaper, saveLocalWallpaper } from '../wallpaperStorage';
+import { prepareLocalWallpaper } from '../wallpaper';
+
+const KEY = 'wallpaper-config:v1';
+const HISTORY_LIMIT = 40;
+type ApplicationSource = Extract<WallpaperSource, { kind: 'catalog' }>;
+type Target = 'manual' | 'lockScreen' | 'app';
+type Changes = Partial<State>;
+
+interface State {
+  config: WallpaperConfig;
+  favorites: WallpaperItem[];
+  history: ApplicationSource[];
+  historyIndex: number;
+  awaitingLegacy: boolean;
+}
+
+function initialState(config = defaultWallpaperConfig()): State {
+  return { config, favorites: [], history: [], historyIndex: -1, awaitingLegacy: true };
+}
+
+function copyConfig(config: WallpaperConfig): WallpaperConfig {
+  const next = structuredClone(config);
+  // Keep media identities stable while an effect slider is moving.
+  next.desktop.manual.source = config.desktop.manual.source;
+  next.desktop.app.current = config.desktop.app.current;
+  next.lockScreen.independent.source = config.lockScreen.independent.source;
+  return next;
+}
+
+export function catalogSource(item: WallpaperItem): ApplicationSource | null {
+  if (
+    !Number.isSafeInteger(item.id) ||
+    item.id < 1 ||
+    !['desktop', 'mobile'].includes(item.deviceType) ||
+    !['static', 'dynamic'].includes(item.contentType)
+  )
+    return null;
+  const mediaType = item.contentType === 'dynamic' ? 'video' : 'image';
+  const url = mediaType === 'video' ? item.previewVideoUrl : item.coverUrl;
+  if (!url || !wallpaperUrlIsAllowed(url)) return null;
+  return {
+    kind: 'catalog',
+    mediaType,
+    url,
+    device: item.deviceType,
+    wallpaperId: item.id,
+    title: item.title ?? undefined,
+    posterUrl: item.coverUrl ?? undefined,
+  };
+}
+
+export function wallpaperError(error: unknown): string {
+  const reason = error instanceof Error ? error.message : '';
+  const key = ['url', 'format', 'size', 'storage', 'empty', 'missing', 'save'].includes(reason)
+    ? reason
+    : 'media';
+  return defaultT('wallpaper.error.' + key);
+}
+
+export const useWallpaperStore = defineStore('wallpaper', () => {
+  const state = shallowRef(initialState());
+  const storage = shallowRef<ScopedStorage | null>(null);
+  const scopeVersion = ref(0);
+  const loading = ref(false);
+  const unavailable = ref(false);
+  const previews = ref<Partial<Record<Target, Partial<WallpaperEffects>>>>({});
+  const active = computed(() => {
+    const { desktop } = state.value.config;
+    return desktop.manager === 'app' && desktop.app.current
+      ? {
+          source: desktop.app.current,
+          effects: { ...desktop.app.preferences.effects, ...previews.value.app },
+        }
+      : { ...desktop.manual, effects: { ...desktop.manual.effects, ...previews.value.manual } };
+  });
+  const lockScreen = computed(() => {
+    const { lockScreen } = state.value.config;
+    return lockScreen.followDesktop
+      ? active.value
+      : {
+          ...lockScreen.independent,
+          effects: { ...lockScreen.independent.effects, ...previews.value.lockScreen },
+        };
+  });
+  let migrationReserved = false;
+  let queue = Promise.resolve();
+  let currentRequest: AbortController | null = null;
+  let scopeRequest = new AbortController();
+
+  async function read(target: ScopedStorage): Promise<State | null> {
+    await queue;
+    return target.getJson<State>(KEY);
+  }
+
+  function resetScope(): void {
+    currentRequest?.abort();
+    scopeRequest.abort();
+    scopeRequest = new AbortController();
+    currentRequest = null;
+    loading.value = false;
+    unavailable.value = false;
+    previews.value = {};
+    scopeVersion.value++;
+    storage.value = null;
+    state.value = initialState();
+    migrationReserved = false;
+    resetWallpaperRepository();
+  }
+
+  function restore(scope: ScopedStorage | null, data: State | null, legacy?: string | null): void {
+    storage.value = scope;
+    const config = restoreWallpaper(data?.config ?? null, legacy);
+    const history = Array.isArray(data?.history)
+      ? data.history
+          .filter(
+            (entry) =>
+              entry?.kind === 'catalog' &&
+              typeof entry.url === 'string' &&
+              wallpaperUrlIsAllowed(entry.url),
+          )
+          .slice(-HISTORY_LIMIT)
+      : [];
+    const index = Number.isInteger(data?.historyIndex) ? data!.historyIndex : history.length - 1;
+    state.value = {
+      config,
+      history,
+      historyIndex: Math.min(history.length - 1, Math.max(-1, index)),
+      favorites: Array.isArray(data?.favorites)
+        ? data.favorites.filter((item) => item && catalogSource(item))
+        : [],
+      awaitingLegacy:
+        data?.config?.schemaVersion === 1
+          ? data.awaitingLegacy === true
+          : !!scope?.scope.userId && config.desktop.manual.source.kind === 'color',
+    };
+    // Remember the default color before any unrelated settings can write an old backgroundImage.
+    if (!data && scope) {
+      void persist(
+        (previous) => ({ awaitingLegacy: previous.awaitingLegacy }),
+        scopeRequest.signal,
+      ).catch(() => {});
+    }
+  }
+
+  function persist(update: (previous: State) => Changes, signal: AbortSignal): Promise<boolean> {
+    const scope = storage.value;
+    const version = scopeVersion.value;
+    const task = queue.then(async () => {
+      if (signal.aborted || version !== scopeVersion.value) return false;
+      const result = { ...state.value, awaitingLegacy: false, ...update(state.value) };
+      if (scope) {
+        try {
+          await scope.setJson(KEY, result);
+        } catch {
+          throw new Error('save');
+        }
+      }
+      if (version !== scopeVersion.value) return false;
+      state.value = result;
+      return true;
+    });
+    queue = task.then(
+      () => {},
+      () => {},
+    );
+    return task;
+  }
+
+  async function importRemoteLegacy(reference?: string | null): Promise<boolean> {
+    if (migrationReserved || !state.value.awaitingLegacy || !reference) return false;
+    const migrated = migrateWallpaper(reference);
+    if (migrated.desktop.manual.source.kind === 'color') return false;
+    migrationReserved = true;
+    const version = scopeVersion.value;
+    try {
+      return await persist(
+        (previous) => (previous.awaitingLegacy ? { config: migrated } : {}),
+        scopeRequest.signal,
+      );
+    } finally {
+      if (version === scopeVersion.value) migrationReserved = false;
+    }
+  }
+
+  function localReferences(config: WallpaperConfig): Set<string> {
+    return new Set(
+      [
+        config.desktop.manual.source,
+        config.desktop.app.current,
+        config.lockScreen.independent.source,
+      ].flatMap((source) => (source?.kind === 'local' ? [source.reference] : [])),
+    );
+  }
+
+  async function saveSource(
+    target: Target,
+    source: WallpaperSource,
+    signal: AbortSignal,
+    fixed = false,
+    historyIndex?: number,
+  ): Promise<boolean> {
+    source = { ...source };
+    const scope = storage.value;
+    const prepared = await prepareWallpaper(source, scope, signal);
+    let before: Set<string> | undefined;
+    try {
+      const saved = await persist((previous) => {
+        before = localReferences(previous.config);
+        const config = copyConfig(previous.config);
+        if (target === 'manual') {
+          config.desktop.manual.source = source;
+          config.desktop.manager = 'manual';
+        } else if (target === 'lockScreen') {
+          config.lockScreen.independent.source = source;
+          config.lockScreen.followDesktop = false;
+        } else {
+          config.desktop.app.current = source;
+          config.desktop.manager = 'app';
+          if (fixed) config.desktop.app.preferences.mode = 'fixed';
+          if (source.kind === 'catalog') {
+            if (historyIndex !== undefined) return { config, historyIndex };
+            const history = [
+              ...previous.history
+                .slice(0, previous.historyIndex + 1)
+                .filter((entry) => entry.wallpaperId !== source.wallpaperId),
+              source,
+            ].slice(-HISTORY_LIMIT);
+            return { config, history, historyIndex: history.length - 1 };
+          }
+        }
+        return { config };
+      }, signal);
+      if (saved && scope && scope === storage.value && before) {
+        const retained = localReferences(state.value.config);
+        for (const reference of before) {
+          if (!retained.has(reference)) void removeLocalWallpaper(scope, reference).catch(() => {});
+        }
+      }
+      return saved;
+    } finally {
+      prepared.release();
+    }
+  }
+
+  async function run(
+    operation: (signal: AbortSignal) => Promise<boolean>,
+    automatic = false,
+  ): Promise<boolean> {
+    if (automatic && currentRequest) return false;
+    currentRequest?.abort();
+    const request = new AbortController();
+    currentRequest = request;
+    loading.value = true;
+    try {
+      return await operation(request.signal);
+    } catch (error) {
+      if (request.signal.aborted) return false;
+      throw error;
+    } finally {
+      if (currentRequest === request) {
+        currentRequest = null;
+        loading.value = false;
+      }
+    }
+  }
+
+  function setWallpaper(
+    target: 'manual' | 'lockScreen',
+    source: WallpaperSource,
+  ): Promise<boolean> {
+    if (source.kind === 'remote' && !wallpaperUrlIsAllowed(source.url))
+      return Promise.reject(new Error('url'));
+    return run((signal) => saveSource(target, source, signal));
+  }
+
+  function importFile(target: 'manual' | 'lockScreen', file: File): Promise<boolean> {
+    return run(async (signal) => {
+      const scope = storage.value;
+      if (!scope) throw new Error('storage');
+      const { blob, mediaType } = wallpaperFile(file);
+      const input = blob === file ? file : new File([blob], file.name, { type: blob.type });
+      const prepared =
+        mediaType === 'image' ? await prepareLocalWallpaper(input, signal, 'desktop') : blob;
+      signal.throwIfAborted();
+      if (!prepared) throw new Error('media');
+      const normalized = prepared.type.startsWith(mediaType + '/')
+        ? prepared
+        : new Blob([prepared], { type: blob.type });
+      const reference = await saveLocalWallpaper(scope, normalized);
+      let saved = false;
+      try {
+        signal.throwIfAborted();
+        saved = await saveSource(
+          target,
+          { kind: 'local', mediaType, reference, fileName: file.name },
+          signal,
+        );
+        return saved;
+      } finally {
+        if (!saved) await removeLocalWallpaper(scope, reference).catch(() => {});
+      }
+    });
+  }
+
+  function applyCatalog(item: WallpaperItem): Promise<boolean> {
+    const source = catalogSource(item);
+    if (!source) return Promise.reject(new Error('media'));
+    return run((signal) => saveSource('app', source, signal, true));
+  }
+
+  function updateConfig(change: (config: WallpaperConfig) => void): Promise<boolean> {
+    return persist((previous) => {
+      const config = copyConfig(previous.config);
+      change(config);
+      return { config };
+    }, scopeRequest.signal);
+  }
+
+  function previewEffects(target: Target, patch?: Partial<WallpaperEffects>): void {
+    previews.value = {
+      ...previews.value,
+      [target]: patch ? { ...previews.value[target], ...patch } : undefined,
+    };
+  }
+
+  async function setEffects(target: Target, patch: Partial<WallpaperEffects>): Promise<boolean> {
+    const version = scopeVersion.value;
+    try {
+      return await updateConfig((config) => {
+        const effects =
+          target === 'app'
+            ? config.desktop.app.preferences.effects
+            : target === 'lockScreen'
+              ? config.lockScreen.independent.effects
+              : config.desktop.manual.effects;
+        Object.assign(effects, patch);
+      });
+    } finally {
+      const draft = previews.value[target];
+      if (version === scopeVersion.value && draft) {
+        const remaining = Object.fromEntries(
+          Object.entries(draft).filter(
+            ([key, value]) => patch[key as keyof WallpaperEffects] !== value,
+          ),
+        );
+        previews.value = { ...previews.value, [target]: remaining };
+      }
+    }
+  }
+
+  function updateAppPreferences(
+    change: (options: WallpaperAppPreferences) => void,
+  ): Promise<boolean> {
+    return updateConfig((config) => change(config.desktop.app.preferences));
+  }
+
+  function setLockScreenFollowDesktop(follow: boolean): Promise<boolean> {
+    return updateConfig((config) => {
+      config.lockScreen.followDesktop = follow;
+    });
+  }
+
+  function toggleFavorite(item: WallpaperItem): Promise<boolean> {
+    return persist(
+      (previous) => ({
+        favorites: previous.favorites.some((value) => value.id === item.id)
+          ? previous.favorites.filter((value) => value.id !== item.id)
+          : [...previous.favorites, item],
+      }),
+      scopeRequest.signal,
+    );
+  }
+
+  async function nextWallpaper(automatic = false, takeOver = false): Promise<boolean> {
+    if (!takeOver && state.value.config.desktop.manager !== 'app') return false;
+    return run(async (signal) => {
+      const { config, favorites, history } = state.value;
+      const { random } = config.desktop.app.preferences;
+      const current = config.desktop.app.current;
+      const forwardIndex = state.value.historyIndex + 1;
+      const forward = state.value.historyIndex >= 0 ? history[forwardIndex] : undefined;
+      if (!automatic && !takeOver && forward)
+        return saveSource('app', forward, signal, false, forwardIndex);
+      const excludeIds = current?.kind === 'catalog' ? [current.wallpaperId] : [];
+      const recentIds = random.avoidRepeat ? history.slice(-8).map((item) => item.wallpaperId) : [];
+      const query = {
+        devices: random.devices,
+        contents: random.content === 'all' ? (['static', 'dynamic'] as const) : [random.content],
+        categoryIds: random.scope === 'categories' ? random.categoryIds : undefined,
+        favoriteIds: random.scope === 'favorites' ? favorites.map((item) => item.id) : undefined,
+        avoidRepeat: random.avoidRepeat,
+      };
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const [item] = await wallpaperRepository.random(
+          { ...query, contents: [...query.contents], excludeIds, recentIds },
+          signal,
+        );
+        if (!item) {
+          if (attempt === 0) throw new Error('empty');
+          break;
+        }
+        if (attempt === 0 && current?.kind === 'catalog' && item.id === current.wallpaperId)
+          return false;
+        excludeIds.push(item.id);
+        const candidate = catalogSource(item);
+        if (
+          !candidate ||
+          (current && wallpaperSourceKey(candidate) === wallpaperSourceKey(current))
+        )
+          continue;
+        try {
+          if (await saveSource('app', candidate, signal)) return true;
+        } catch (error) {
+          if (signal.aborted) throw error;
+        }
+      }
+      throw new Error('media');
+    }, automatic);
+  }
+
+  function previousWallpaper(): Promise<boolean> {
+    const index = state.value.historyIndex - 1;
+    const previous = state.value.history[index];
+    if (!previous || state.value.config.desktop.manager !== 'app') return Promise.resolve(false);
+    return run((signal) => saveSource('app', previous, signal, false, index));
+  }
+
+  function clearHistory(): Promise<boolean> {
+    return persist(() => ({ history: [], historyIndex: -1 }), scopeRequest.signal);
+  }
+
+  function setManager(on: boolean): Promise<boolean> {
+    if (!on) {
+      currentRequest?.abort();
+      return updateConfig((config) => {
+        config.desktop.manager = 'manual';
+      });
+    }
+    const current = state.value.config.desktop.app.current;
+    return current
+      ? run((signal) => saveSource('app', current, signal, false, state.value.historyIndex))
+      : nextWallpaper(false, true);
+  }
+
+  return {
+    state,
+    storage,
+    scopeVersion,
+    active,
+    lockScreen,
+    loading,
+    unavailable,
+    read,
+    restore,
+    resetScope,
+    importRemoteLegacy,
+    setWallpaper,
+    importFile,
+    applyCatalog,
+    setEffects,
+    previewEffects,
+    previews,
+    updateAppPreferences,
+    setManager,
+    setLockScreenFollowDesktop,
+    toggleFavorite,
+    nextWallpaper,
+    previousWallpaper,
+    clearHistory,
+  };
+});
+
+export function useWallpaperScheduler(wallpaper: ReturnType<typeof useWallpaperStore>): void {
+  const schedule = computed(() => {
+    const { desktop } = wallpaper.state.config;
+    const options = desktop.app.preferences;
+    return desktop.manager === 'app' && options.mode === 'random' && options.schedule.enabled
+      ? options.schedule.intervalMinutes * 60_000
+      : 0;
+  });
+  watch(
+    [schedule, () => wallpaper.scopeVersion],
+    ([interval], _, onCleanup) => {
+      if (!interval) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let disposed = false;
+      let running = false;
+      let due = Date.now() + interval;
+      function arm() {
+        clearTimeout(timer);
+        if (!disposed && !running && !document.hidden)
+          timer = setTimeout(tick, Math.max(0, due - Date.now()));
+      }
+      async function tick() {
+        if (disposed || running || document.hidden) return;
+        running = true;
+        try {
+          await wallpaper.nextWallpaper(true);
+        } catch (error) {
+          if (!disposed)
+            showToast(wallpaperError(error), { kind: 'warning', key: 'wallpaper-schedule' });
+        } finally {
+          running = false;
+          due = Date.now() + interval;
+          arm();
+        }
+      }
+      document.addEventListener('visibilitychange', arm);
+      arm();
+      onCleanup(() => {
+        disposed = true;
+        clearTimeout(timer);
+        document.removeEventListener('visibilitychange', arm);
+      });
+    },
+    { immediate: true },
+  );
+}

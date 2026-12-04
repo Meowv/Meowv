@@ -49,6 +49,7 @@ export const common = {
   'common.retry': '重试',
   'common.cancel': '取消',
   'common.confirm': '确定',
+  'common.apply': '应用',
   'common.clearSearch': '清除搜索',
   'common.close': '关闭',
   'common.toastRegion': '提示',

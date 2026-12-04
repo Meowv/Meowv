@@ -39,7 +39,8 @@ import type { WidgetConfig } from '@/domain/widget'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
-import { DEFAULT_WALLPAPER, useWallpaperUrl } from '@/features/wallpaper'
+import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
+import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
 import { showToast } from '@/shared/composables/useToast'
 import { dockMetrics } from '@/domain/dock'
 import { confirmRequest } from '@/shared/composables/useConfirm'
@@ -117,11 +118,16 @@ function measureViewport(): void {
 // ---------------------------------------------------------------------------
 
 const boot = inject(BOOT_RESULT_KEY)
-const { url: wallpaperUrl } = useWallpaperUrl(
-  () => settings.displayBackgroundImage,
-  () => boot?.scopeStorage.value ?? null,
-  DEFAULT_WALLPAPER,
-)
+const wallpaper = useWallpaperStore()
+useWallpaperScheduler(wallpaper)
+const wallpaperShortcut = useWallpaperShortcut()
+
+function nextWallpaper(): void {
+  if (wallpaper.loading) return
+  void wallpaper.nextWallpaper().catch(error => showToast(wallpaperError(error), {
+    kind: 'warning', key: 'wallpaper-switch',
+  }))
+}
 
 // favicon 地址为空时，图标降级为站点首字母。
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
@@ -455,8 +461,18 @@ function blankDesktopClick(event: MouseEvent): void {
   const target = event.target
   if (!(target instanceof Element) || locked.value || dialog.value || confirmRequest.value ||
       openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
-      target.closest('[data-item-id], [data-window-host], [role="menu"], button, input, textarea, a')) return
-  if (!drag.consumeClickSuppression()) windowHost.value?.minimizeDesktopWindows()
+      drag.isDragging.value || drag.isKeyboardDragging.value || renamingId.value ||
+      target.closest('[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]')) {
+    wallpaperShortcut(event, 0)
+    return
+  }
+  if (drag.consumeClickSuppression()) {
+    wallpaperShortcut(event, 0)
+    return
+  }
+  const desktop = wallpaper.state.config.desktop
+  if (desktop.manager === 'app' && wallpaperShortcut(event, desktop.app.preferences.shortcut.clickCount)) nextWallpaper()
+  windowHost.value?.minimizeDesktopWindows()
 }
 
 function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): void {
@@ -534,6 +550,7 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     tidyLayout, undoLayout,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
+    nextWallpaper, canChangeWallpaper: () => wallpaper.state.config.desktop.manager === 'app' && !wallpaper.loading,
     openLinkEdit: (item) => {
       duplicateItem.value = null
       dialog.value = { mode: 'edit-link', item }
@@ -582,10 +599,12 @@ onBeforeUnmount(() => {
     @click="blankDesktopClick"
   >
     <div class="contents" :inert="locked || windows.activeModal ? true : undefined">
-    <!-- 壁纸：使用真实默认图片，文档规定的渐变仅作为无图时的回退。 -->
-    <div
-      class="absolute inset-0 -z-10 bg-cover bg-center"
-      :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : { background: 'var(--gradient-desktop)' }"
+    <WallpaperSurface
+      class="-z-10"
+      :profile="locked ? wallpaper.lockScreen : wallpaper.active"
+      :scope="wallpaper.storage"
+      :scope-version="wallpaper.scopeVersion"
+      @availability="value => wallpaper.unavailable = !value"
     />
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
@@ -831,7 +850,7 @@ onBeforeUnmount(() => {
     <!-- 锁屏 -->
     <LockScreen
       v-if="locked"
-      :wallpaper-url="wallpaperUrl"
+      shared-wallpaper
       :language="settings.language"
       :unlock-label="t('lockScreen.unlock')"
       @unlock="locked = false"

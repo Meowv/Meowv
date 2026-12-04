@@ -9,8 +9,7 @@ import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
 import { requestConfirm } from '@/shared/composables/useConfirm'
-import { clearWallpaperAssets } from '@/features/wallpaper'
-import { clearWallpaperFolder } from '@/features/wallpaper'
+import { clearWallpaperAssets, clearWallpaperFolder, useWallpaperStore } from '@/features/wallpaper'
 import type { DesktopLayout } from '@/domain/desktop'
 
 import type { BootstrapResult } from '@/contracts/boot'
@@ -29,6 +28,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const auth = useAuthStore()
   const desktop = useDesktopStore()
   const settings = usePreferencesStore()
+  const wallpaper = useWallpaperStore()
   const sync = useSyncStore()
   const hydration = new HydrationCoordinator()
   const scopeReady = ref(false)
@@ -50,7 +50,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   auth.bind(visitor, async id => {
     await previousWrite
     const target = new ScopedStorage(storage, { serverOrigin, userId: id })
-    await settings.readStorage(target)
+    await Promise.all([settings.readStorage(target), wallpaper.read(target)])
     await Promise.all([
       target.clear(), clearWallpaperAssets(target), clearWallpaperFolder(target.keyOf('wallpaper-folder')),
     ])
@@ -72,6 +72,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     scopeStorage.value = null
     sync.stop()
     settings.stopRemote()
+    wallpaper.resetScope()
 
     const scope = { serverOrigin, userId }
     const target = new ScopedStorage(storage, scope)
@@ -79,11 +80,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       scope,
       async () => {
         await previousWrite
-        return Promise.all([desktop.readStorage(target), settings.readStorage(target)])
+        return Promise.all([desktop.readStorage(target), settings.readStorage(target), wallpaper.read(target).catch(() => null)])
       },
-      ([layout, preferences]) => {
+      ([layout, preferences, storedWallpaper]) => {
         desktop.restoreStorage(target, layout)
         settings.restoreStorage(target, preferences)
+        wallpaper.restore(target, storedWallpaper, preferences?.backgroundImage)
       },
     )
     if (result.status === 'superseded') return
@@ -93,6 +95,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       storageError.value = true
       desktop.restoreStorage(null, null)
       settings.restoreStorage(null, null)
+      wallpaper.restore(null, null)
     }
     scopeKey.value++
     scopeReady.value = true
@@ -113,6 +116,20 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     { flush: 'sync' },
   )
   await restoreScope(auth.userId)
+
+  watch(
+    [() => settings.backgroundImage, () => settings.preferenceSyncing, scopeReady, scopeStorage],
+    async ([, syncing, ready, target]) => {
+      if (!ready || syncing || !target || !wallpaper.state.awaitingLegacy) return
+      try {
+        const saved = await settings.readStorage(target)
+        if (scopeStorage.value === target && scopeReady.value) await wallpaper.importRemoteLegacy(saved?.remoteBackground)
+      } catch {
+        storageError.value = true
+      }
+    },
+    { immediate: true },
+  )
 
   async function bringGuestLayout(): Promise<boolean> {
     const target = scopeStorage.value
