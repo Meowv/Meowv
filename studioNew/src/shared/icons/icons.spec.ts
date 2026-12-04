@@ -21,7 +21,7 @@ describe('built-in icon set', () => {
 
   it('maps every widget type to an existing icon', () => {
     expect(widgetIcon('weather')).toBe('sun-cloud');
-    expect(widgetIcon('githubTrending')).toBe('github');
+    expect(widgetIcon('weiboHot')).toBe('flame');
     expect(Object.prototype.hasOwnProperty.call(GLYPHS, widgetIcon('stickyNote'))).toBe(true);
   });
 

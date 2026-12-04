@@ -119,21 +119,8 @@ export const studioApi = {
   },
 
   trending: {
-    async github(filters: { language?: string; since?: string }, signal?: AbortSignal): Promise<TrendingPayload> {
-      const query = new URLSearchParams()
-      if (filters.language) query.set('language', filters.language)
-      if (filters.since) query.set('since', filters.since)
-      return (await getApiClient().get<TrendingPayload>(`/trending/github${query.size ? `?${query}` : ''}`, {
-        anonymous: true, signal,
-      })).data
-    },
-
     async weibo(signal?: AbortSignal): Promise<TrendingPayload> {
       return (await getApiClient().get<TrendingPayload>('/trending/weibo', { anonymous: true, signal })).data
-    },
-
-    async list(feed: 'bilibili', signal?: AbortSignal): Promise<TrendingPayload> {
-      return (await getApiClient().get<TrendingPayload>(`/trending/${feed}`, { anonymous: true, signal })).data
     },
   },
 

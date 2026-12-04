@@ -1,23 +1,18 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { ApiError, studioApi } from '@/core/api'
-import type { TrendingKind } from './types'
 import TrendingWidget from './TrendingWidget.vue'
 import { clearToasts, toastItems } from '@/shared/composables/useToast'
 
-const github = () => ({
-  items: [{
-    title: 'owner/project', url: 'https://github.com/owner/project',
-    description: 'Repository description', language: 'Python', stars: 1200, gainedStars: 80,
-  }],
+const weibo = () => ({
+  items: [{ title: 'Hot topic', url: 'https://s.weibo.com/weibo?q=hot', rank: 3, heat: 12000, tag: '热' }],
   updatedAt: Date.now(),
-  period: 'weekly' as const,
 })
 
 let wrapper: VueWrapper | undefined
-function open(kind: TrendingKind = 'githubTrending', language = 'en') {
+function open() {
   wrapper = mount(TrendingWidget, {
-    props: { kind, size: 'medium', icon: '★', label: 'Feed', language,
+    props: { size: 'medium', label: 'Feed', language: 'zh',
       t: (key, params) => params?.count ? `${key} ${params.count}` : key },
   })
   return wrapper
@@ -29,26 +24,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('shows the actual GitHub fallback period and opens the matching source', async () => {
-  vi.spyOn(studioApi.trending, 'github').mockResolvedValue(github())
-  const view = open()
-  await flushPromises()
-  expect(view.text()).toContain('Repository description')
-  expect(view.text()).toContain('Python')
-  expect(view.text()).toContain('1.2K')
-  expect(view.text()).toContain('+80')
-  expect(view.text()).toContain('widget.trending.weekly')
-  await view.get('[aria-label="widget.trending.openSource"]').trigger('click')
-  expect(view.emitted('open-source')).toEqual([['https://github.com/trending?since=weekly']])
-})
-
-it('preserves the Weibo rank and heat and rejects an unsafe destination', async () => {
+it('renders rank, tag and heat and rejects an unsafe destination', async () => {
   vi.spyOn(studioApi.trending, 'weibo').mockResolvedValue({
-    items: [{ title: 'Hot topic', url: 'https://s.weibo.com/weibo?q=hot', rank: 3, heat: 12000, tag: '热' },
-      { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 }],
+    items: [weibo().items[0]!, { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 }],
     updatedAt: Date.now(),
   })
-  const view = open('weiboHot', 'zh')
+  const view = open()
   await flushPromises()
   expect(view.text()).toMatch(/3Hot topic热1.2万/)
   const rows = view.findAll('[title="Hot topic"], [title="Broken destination"]')
@@ -60,53 +41,52 @@ it('preserves the Weibo rank and heat and rejects an unsafe destination', async 
   expect(rows[1]!.attributes('aria-disabled')).toBe('true')
 })
 
-it('keeps the last matching feed during an outage, heals on reconnect and clears it for new filters', async () => {
-  const lookup = vi.spyOn(studioApi.trending, 'github').mockResolvedValueOnce(github())
+it('keeps the last feed during an outage and heals on reconnect', async () => {
+  const lookup = vi.spyOn(studioApi.trending, 'weibo').mockResolvedValueOnce(weibo())
     .mockRejectedValueOnce(new ApiError('offline', 0))
-    .mockResolvedValueOnce(github())
-    .mockRejectedValue(new ApiError('offline', 0))
+    .mockResolvedValueOnce(weibo())
   const view = open()
   await flushPromises()
   await view.get('[aria-label="widget.trending.refresh"]').trigger('click')
   await flushPromises()
-  expect(view.text()).toContain('owner/project')
+  expect(view.text()).toContain('Hot topic')
   window.dispatchEvent(new Event('online'))
   await flushPromises()
-  await view.setProps({ config: { widgetType: 'githubTrending', language: 'rust', since: 'monthly' } })
-  await flushPromises()
-  expect(lookup).toHaveBeenLastCalledWith({ language: 'rust', since: 'monthly' }, expect.any(AbortSignal))
-  expect(view.text()).toContain('widget.trending.loadFailed')
+  expect(lookup).toHaveBeenCalledTimes(3)
   expect(toastItems.value).toHaveLength(0)
+})
+
+it('reports a manual refresh that fails without a cached feed', async () => {
+  vi.spyOn(studioApi.trending, 'weibo').mockRejectedValue(new ApiError('offline', 0))
+  const view = open()
+  await flushPromises()
   await view.get('[aria-label="widget.trending.refresh"]').trigger('click')
   await flushPromises()
   expect(toastItems.value.map(({ message }) => message)).toEqual(['Feed · widget.trending.loadFailed'])
-  expect(view.text()).not.toContain('owner/project')
 })
 
 it('renders a valid empty feed and retries to a populated feed', async () => {
-  vi.spyOn(studioApi.trending, 'github').mockResolvedValueOnce({ ...github(), items: [] })
-    .mockResolvedValueOnce(github())
+  vi.spyOn(studioApi.trending, 'weibo').mockResolvedValueOnce({ ...weibo(), items: [] })
+    .mockResolvedValueOnce(weibo())
   const view = open()
   await flushPromises()
   expect(view.text()).toContain('widget.trending.noRows')
-  expect(view.text()).not.toContain('owner/project')
+  expect(view.text()).not.toContain('Hot topic')
   await view.get('[aria-label="widget.trending.refresh"]').trigger('click')
   await flushPromises()
-  expect(view.text()).toContain('owner/project')
+  expect(view.text()).toContain('Hot topic')
 })
 
-it('renders a video cover, creator, plays and duration and opens the video', async () => {
-  const lookup = vi.spyOn(studioApi.trending, 'list').mockResolvedValue({
-    items: [{ title: 'Popular video', url: 'https://www.bilibili.com/video/BV1xx411c7mD',
-      coverUrl: 'https://i0.hdslb.com/example.jpg', creator: 'Video creator', views: 12000, durationSeconds: 125 }],
-    updatedAt: Date.now(),
+it('renders preview data without calling the API', async () => {
+  const lookup = vi.spyOn(studioApi.trending, 'weibo')
+  wrapper = mount(TrendingWidget, {
+    props: {
+      size: 'medium', label: 'Feed', language: 'zh',
+      previewData: weibo(),
+      t: (key) => key,
+    },
   })
-  const view = open('bilibiliHot', 'zh')
   await flushPromises()
-  expect(lookup).toHaveBeenCalledWith('bilibili', expect.any(AbortSignal))
-  expect(view.get('img').attributes('src')).toBe('https://i0.hdslb.com/example.jpg')
-  expect(view.text()).toContain('Video creator')
-  expect(view.text()).toContain('widget.trending.views 1.2万')
-  expect(view.text()).toContain('2:05')
-  expect(view.get('[title="Popular video"]').attributes('href')).toBe('https://www.bilibili.com/video/BV1xx411c7mD')
+  expect(wrapper.text()).toContain('Hot topic')
+  expect(lookup).not.toHaveBeenCalled()
 })

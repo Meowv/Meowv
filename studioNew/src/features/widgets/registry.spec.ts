@@ -14,7 +14,7 @@ import { GLYPHS } from '@/shared/icons/glyphs';
 /**
  * 注册表测试。
  *
- * 验收标准是“注册表恰好包含 9 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
+ * 验收标准是“注册表恰好包含 7 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
  * 各类型尺寸列表一起硬断言，因为悄悄多出的类型或原实现从未提供的尺寸都会改变布局语言。
  */
 
@@ -26,14 +26,12 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   weather: ['small', 'medium', 'large'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
-  githubTrending: ['medium', 'large', 'tall', 'xlarge'],
-  bilibiliHot: ['medium', 'large', 'tall', 'xlarge'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
 };
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 9 retained types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(9);
+  it('contains exactly the 7 retained types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(7);
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(
       Object.keys(EXPECTED_SIZES).sort(),
     );
@@ -102,8 +100,8 @@ describe('WIDGET_REGISTRY', () => {
     expect(supportsSize('calculator', 'small')).toBe(true);
     // 原实现从未提供更大的计算器磁贴。
     expect(supportsSize('calculator', 'medium')).toBe(false);
-    expect(supportsSize('githubTrending', 'tall')).toBe(true);
-    expect(supportsSize('githubTrending', 'small')).toBe(false);
+    expect(supportsSize('weiboHot', 'tall')).toBe(true);
+    expect(supportsSize('weiboHot', 'small')).toBe(false);
   });
 });
 
@@ -131,10 +129,6 @@ describe('createDefaultConfig', () => {
 
   it('gives weather a unit and an empty city (auto-detect)', () => {
     expect(createDefaultConfig('weather')).toMatchObject({ city: '', unit: 'C' });
-  });
-
-  it('defaults GitHub trending to automatic across all languages', () => {
-    expect(createDefaultConfig('githubTrending')).toMatchObject({ language: '', since: '' });
   });
 });
 

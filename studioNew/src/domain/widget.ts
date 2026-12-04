@@ -31,8 +31,6 @@ export interface WidgetConfigMap {
   clock: ClockConfig;
   stickyNote: StickyNoteConfig;
   calculator: Record<never, never>;
-  githubTrending: { language?: string; since?: string };
-  bilibiliHot: Record<never, never>;
   weiboHot: Record<never, never>;
 }
 

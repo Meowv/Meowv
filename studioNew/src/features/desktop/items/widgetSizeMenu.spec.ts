@@ -66,7 +66,7 @@ describe('folder sizes', () => {
 
 describe('widgetSizeFromMenuId', () => {
   it('解析合法尺寸', () => {
-    expect(widgetSizeFromMenuId('size:large', widget('githubTrending'))).toBe('large')
+    expect(widgetSizeFromMenuId('size:large', widget('weiboHot'))).toBe('large')
   })
 
   it('非法尺寸或组件不支持的尺寸返回 null', () => {

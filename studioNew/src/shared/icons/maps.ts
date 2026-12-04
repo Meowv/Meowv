@@ -10,8 +10,6 @@ const WIDGET_ICONS: Record<WidgetType, IconName> = {
   calculator: 'calculator',
   stickyNote: 'notebook',
   countdown: 'timer',
-  githubTrending: 'github',
-  bilibiliHot: 'bilibili',
   weiboHot: 'flame',
 };
 
