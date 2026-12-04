@@ -13,10 +13,16 @@ function setup(reduced = false) {
     removeEventListener() {},
   }))
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const draws: { alpha: number; size: number }[] = []
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
     this: HTMLCanvasElement,
   ) {
-    return { canvas: this, scale() {}, clearRect() {}, fillRect() {} } as unknown as CanvasRenderingContext2D
+    return {
+      canvas: this, globalAlpha: 1, scale() {}, clearRect() {},
+      fillRect(this: { globalAlpha: number }, _x: number, _y: number, size: number) {
+        draws.push({ alpha: this.globalAlpha, size })
+      },
+    } as unknown as CanvasRenderingContext2D
   })
 
   let dissolve!: ReturnType<typeof useItemDissolve>
@@ -31,7 +37,7 @@ function setup(reduced = false) {
   const tile = document.createElement('span')
   vi.spyOn(tile, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 120, 60, 60))
   vi.spyOn(wrapper.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 800, 600))
-  return { dissolve, tile, canvases: () => wrapper.findAll('canvas').length }
+  return { dissolve, tile, draws, canvases: () => wrapper.findAll('canvas').length }
 }
 
 afterEach(() => {
@@ -51,7 +57,7 @@ it('cancels restored items individually and stops drawing once the other burst f
 
   dissolve.removeRestored(new Map([['b', {}]]))
   expect(canvases()).toBe(1)
-  vi.advanceTimersByTime(400)
+  vi.advanceTimersByTime(600)
   expect(canvases()).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -72,9 +78,32 @@ it('finishes icons before large tiles and keeps only three simultaneous bursts',
   expect(canvases()).toBe(3)
   expect(vi.getTimerCount()).toBe(1)
 
-  vi.advanceTimersByTime(340)
+  vi.advanceTimersByTime(600)
   expect(canvases()).toBe(2)
-  vi.advanceTimersByTime(64)
+  vi.advanceTimersByTime(120)
+  expect(canvases()).toBe(0)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('gradually fades and shrinks for the configured duration before removing the canvas', () => {
+  const { dissolve, tile, draws, canvases } = setup()
+  dissolve.play('custom', tile, '#62b644', 'icon', { durationMs: 900 })
+  vi.advanceTimersByTime(16)
+  const first = draws.at(-1)!
+  expect(first.alpha).toBe(1)
+
+  vi.advanceTimersByTime(450)
+  const middle = draws.at(-1)!
+  expect(middle.alpha).toBeGreaterThan(0)
+  expect(middle.alpha).toBeLessThan(first.alpha)
+  expect(middle.size).toBeLessThan(first.size)
+
+  vi.advanceTimersByTime(410)
+  const end = draws.at(-1)!
+  expect(end.alpha).toBeLessThan(middle.alpha)
+  expect(end.size).toBeLessThan(middle.size)
+  expect(canvases()).toBe(1)
+  vi.advanceTimersByTime(70)
   expect(canvases()).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
 })
