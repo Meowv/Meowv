@@ -20,6 +20,7 @@ const props = defineProps<{
   suspended?: boolean
   dockDisabled?: boolean
   dockPreferences?: DockPreferences
+  dockMagnificationPreview?: boolean
   dockInteraction?: boolean
   dockPins?: readonly DockPin[]
   dockDropIndex?: number
@@ -594,6 +595,7 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       v-if="dockPins || dockEntries.length"
       :entries="dockEntries"
       :preferences="dock"
+      :preview-magnification="dockMagnificationPreview"
       :viewport-width="windows.viewport.width"
       :hold-open="!!dockInteraction || motion.flying.value > 0"
       :drop-index="dockDropIndex"

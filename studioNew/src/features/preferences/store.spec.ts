@@ -7,6 +7,18 @@ import { BUILTIN_WALLPAPERS } from '@/features/wallpaper'
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it('retains the stronger Dock magnification after reloading settings', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.dock.dockMagnification).toBe(1.8)
+  settings.previewDock({ dockMagnification: 2.5 })
+  expect(settings.previewingDockMagnification).toBe(true)
+  await settings.setDock('dockMagnification', 2.5)
+  settings.clearDockPreview('dockMagnification', 2.5)
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.previewingDockMagnification).toBe(false)
+  expect(settings.dock.dockMagnification).toBe(2.5)
+})
+
 it('defaults to green and restores the selected theme from local storage', async () => {
   const { settings, target } = setupStorage()
   expect(settings.themeColor).toBe('green')
