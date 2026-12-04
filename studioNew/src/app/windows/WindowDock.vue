@@ -5,7 +5,7 @@ import type { DockEntry } from '@/contracts/windows';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
 import AppIcon from './AppIcon.vue';
 import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue';
-import { AppIcon as StudioAppIcon } from '@/shared/icons';
+import { FolderGlyph } from '@/shared/icons';
 import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -464,7 +464,7 @@ watch(
                   <FolderPreviewIcon v-for="item in entry.folderCover.items" :key="item.id"
                     :item="item" :favicon-base-url="faviconBaseUrl ?? ''" />
                 </span>
-                <StudioAppIcon v-else name="folder" size="72%" />
+                <FolderGlyph v-else size="72%" data-dock-empty-folder />
               </template>
               <SiteIcon v-else-if="entry.site" appearance="dock" :item="entry.site" :favicon-base-url="faviconBaseUrl ?? ''" />
               <AppIcon v-else :icon="entry.icon" />

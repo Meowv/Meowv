@@ -153,7 +153,7 @@ it('uses fill-based keyboard focus and drop feedback without a white ring', asyn
   expect(icon.get('button').classes()).not.toContain('focus-visible:bg-white/10')
   expect(icon.get('button').classes().some((name) => name.includes('ring-'))).toBe(false)
   await icon.setProps({ isDropTarget: true })
-  expect(icon.get('[data-icon-tile]').classes()).toContain('bg-white/10')
+  expect(icon.get('[data-icon-tile]').classes()).toContain('folder-icon-drop-target-soft')
   expect(icon.get('[data-icon-tile]').classes().some((name) => name.startsWith('ring-'))).toBe(false)
 })
 

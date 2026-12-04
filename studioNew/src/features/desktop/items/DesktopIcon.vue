@@ -10,7 +10,7 @@ import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
 import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
-import { AppIcon, UiIcon } from '@/shared/icons'
+import { FolderGlyph, UiIcon } from '@/shared/icons'
 
 /**
  * 单个桌面图标：磁贴、可选文件夹缩略图和标题。
@@ -128,7 +128,7 @@ const tileClasses = computed(() => [
   isFolder.value ? 'folder-icon-tile' : '',
   props.isFolderDropTarget ? 'folder-icon-drop-target' : '',
   props.isDropTarget && !props.isDragging
-    ? 'bg-white/10'
+    ? 'folder-icon-drop-target-soft'
     : '',
   isFolder.value || props.isDropTarget || props.isDragging || props.preview || props.renaming ? '' : 'group-hover:scale-110 group-active:scale-95',
 ].filter(Boolean))
@@ -175,7 +175,7 @@ function onPreviewClick(event: MouseEvent): void {
     >
       <span :class="tileClasses" data-icon-tile>
         <template v-if="isFolder">
-          <AppIcon v-if="!previewLinks.length" name="folder" :size="40" data-empty-folder-glyph />
+          <FolderGlyph v-if="!previewLinks.length" :size="40" data-empty-folder-glyph />
         </template>
         <SiteIcon v-else :item="item" :favicon-base-url="faviconBaseUrl" appearance="desktop" />
 
@@ -251,8 +251,12 @@ function onPreviewClick(event: MouseEvent): void {
 }
 
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
-  background-color: rgb(255 255 255 / 22%);
+  background-color: color-mix(in srgb, var(--accent) 28%, rgb(255 255 255 / 22%));
   scale: 1.09;
+}
+
+.folder-icon-drop-target-soft {
+  background-color: color-mix(in srgb, var(--accent) 22%, rgb(255 255 255 / 10%));
 }
 
 .folder-icon-grid {
