@@ -414,7 +414,9 @@ watch(() => store.dockPins, pins => {
 function startDockDrag(id: string, event: PointerEvent): void {
   const item = itemsById.value.get(id)
   if (!item || !store.dockPins.includes(id) || drag.isKeyboardDragging.value) return
-  drag.onPointerDown(event, item, 'dock', { width: settings.dock.dockSize, height: settings.dock.dockSize })
+  const icon = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-dock-visual]')
+  const size = icon?.getBoundingClientRect().width || settings.dock.dockSize
+  drag.onPointerDown(event, item, 'dock', { width: size, height: size })
 }
 
 function activateDockPin(id: string, trigger: HTMLElement): void {
@@ -544,7 +546,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
-    :style="{ '--desktop-dock-inset': `${settings.dock.dockAutoHide ? 0 : dockMetrics(settings.dock.dockSize).inset}px` }"
+    :style="{ '--desktop-dock-inset': `${settings.dock.dockAutoHide ? 0 : (windowHost?.dockInset ?? dockMetrics(settings.dock.dockSize).inset)}px` }"
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="drag.cancelKeyboardDrag"
@@ -802,8 +804,7 @@ onBeforeUnmount(() => {
       v-if="locked"
       :wallpaper-url="wallpaperUrl"
       :language="settings.language"
-      :hint="t('lockScreen.unlockHint')"
-      :web-notice="t('lockScreen.webNotice')"
+      :unlock-label="t('lockScreen.unlock')"
       @unlock="locked = false"
     />
 

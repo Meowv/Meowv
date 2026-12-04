@@ -45,6 +45,5 @@ export const desktop = {
   'desktop.undo': '撤销上一步',
   'desktop.pageIndicator': '第 {current} / {total} 页',
   'desktop.appPending': '该应用将在后续阶段接入',
-  'lockScreen.unlockHint': '向上滑动或点击解锁',
-  'lockScreen.webNotice': 'Web 版锁屏仅为应用内遮罩，不提供系统级锁定',
+  'lockScreen.unlock': '解锁',
 };
