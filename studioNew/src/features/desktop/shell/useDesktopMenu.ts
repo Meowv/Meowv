@@ -1,12 +1,9 @@
 import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
-import { requestConfirm } from '@/shared/composables/useConfirm';
-import { showToast } from '@/shared/composables/useToast';
 import { fallbackColor } from '@/shared/site-icons/icons';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
-import { walk } from '../engine/layoutEngine';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -111,7 +108,7 @@ export function useDesktopMenu({
             ? t('widget.deleteWidget')
             : item.type === 'folder'
               ? t('desktop.deleteFolder')
-              : t('desktop.deleteItem'),
+              : t('desktop.deleteLink'),
         danger: true,
         divider: true,
         icon: 'delete',
@@ -268,7 +265,7 @@ export function useDesktopMenu({
     };
   }
 
-  async function handleItemMenu(id: string): Promise<void> {
+  function handleItemMenu(id: string): void {
     const state = context.value;
     context.value = null;
     if (!state?.item) return;
@@ -307,29 +304,8 @@ export function useDesktopMenu({
       return;
     }
     if (id === 'delete') {
-      const folderItemIds = new Set(
-        item.type === 'folder' ? Array.from(walk(item.children ?? []), ({ id }) => id) : [],
-      );
-      const label = t(item.type === 'folder' ? 'desktop.deleteFolder' : 'desktop.deleteItem');
-      // 删除前走应用内确认，避免浏览器原生弹窗破坏桌面体验。
-      const confirmed = await requestConfirm({
-        title: label,
-        message: folderItemIds.size
-          ? t('desktop.deleteFolderWithItems', { title: item.title, count: folderItemIds.size })
-          : t('desktop.deleteConfirm', { title: item.title }),
-        confirmLabel: label,
-        cancelLabel: t('common.cancel'),
-        tone: 'danger',
-      });
       const current = itemsById.value.get(item.id);
-      if (!confirmed || !current || current.type === 'app') return;
-      if (
-        current.type === 'folder' &&
-        [...walk(current.children ?? [])].some(({ id }) => !folderItemIds.has(id))
-      ) {
-        showToast(t('desktop.deleteFolderChanged'), { kind: 'warning' });
-        return;
-      }
+      if (!current || current.type === 'app') return;
       const element = rootRef.value?.querySelector<HTMLElement>(
         `[data-item-id="${CSS.escape(item.id)}"]`,
       );
