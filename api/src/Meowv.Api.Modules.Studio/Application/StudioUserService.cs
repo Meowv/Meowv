@@ -50,7 +50,7 @@ public sealed class StudioUserService(IStudioStore store, IStudioClock clock)
             "dockSize" => pair.Value.ValueKind == JsonValueKind.Number &&
                           pair.Value.TryGetInt32(out var size) && size is >= 32 and <= 80,
             "dockMagnification" => pair.Value.ValueKind == JsonValueKind.Number &&
-                                   pair.Value.TryGetDouble(out var magnification) && magnification is >= 1 and <= 2,
+                                   pair.Value.TryGetDouble(out var magnification) && magnification is >= 1 and <= 2.5,
             "dockMinimizeEffect" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "off" or "genie" or "scale",
             "titleDoubleClick" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "fill" or "zoom" or "minimize" or "none",
             _ => false

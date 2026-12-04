@@ -17,6 +17,7 @@ const props = defineProps<{
   preferences?: DockPreferences;
   viewportWidth?: number;
   holdOpen?: boolean;
+  previewMagnification?: boolean;
   dropIndex?: number;
   faviconBaseUrl?: string;
   activeId?: string;
@@ -70,7 +71,9 @@ let hoverPreference: MediaQueryList | undefined;
 let reducePreference: MediaQueryList | undefined;
 const animations = new Map<string, Animation>();
 const bouncing = ref(0);
-const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || bouncing.value > 0);
+const previewActive = computed(() => props.previewMagnification && canMagnify.value && !overflow.value &&
+  !props.disabled && props.dropIndex === undefined && dock.value.dockMagnification > 1);
+const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || previewActive.value || bouncing.value > 0);
 const baseGeometry = computed(() => {
   const { button, gap, padding } = metrics.value;
   let position = padding;
@@ -131,7 +134,8 @@ function animateMagnification(now: number): void {
   lastFrame = now;
   const { width, centers } = baseGeometry.value;
   const size = effectiveSize.value;
-  const logicalX = pointerX === undefined ? undefined : pointerX - trayCenter;
+  const previewCenter = previewActive.value ? centers[Math.floor(centers.length / 2)] : undefined;
+  const logicalX = pointerX === undefined ? previewCenter : pointerX - trayCenter;
   const radius = (metrics.value.button + metrics.value.gap) * motionPresets.dock.radius;
   const target = centers.map(center => logicalX === undefined ? 0 : size *
     (dock.value.dockMagnification - 1) * dockWeight(logicalX - center, radius));
@@ -172,18 +176,27 @@ function animateMagnification(now: number): void {
   }
 }
 
+function captureTrack(): boolean {
+  const bounds = tray.value?.getBoundingClientRect();
+  if (!tray.value || !bounds || !props.entries.length) return false;
+  trayCenter = bounds.left + bounds.width / 2 - shift;
+  animatedEntries = Array.from(tray.value.querySelectorAll<HTMLElement>(':scope > .window-dock-entry'));
+  return true;
+}
+
+function scheduleMagnification(): void {
+  if (!animatedEntries.length && !captureTrack()) return;
+  if (!pointerFrame) pointerFrame = requestAnimationFrame(animateMagnification);
+}
+
 function magnify(event: PointerEvent): void {
   if (event.pointerType !== 'mouse' || !canMagnify.value || overflow.value ||
     props.disabled || props.dropIndex !== undefined || dock.value.dockMagnification === 1 || event.buttons !== 0 ||
     !tray.value || !props.entries.length || pointerX === event.clientX) return;
-  if (pointerX === undefined) {
-    const bounds = tray.value.getBoundingClientRect();
-    // Re-entry during the settling animation uses the original center, independent of the tray translation.
-    trayCenter = bounds.left + bounds.width / 2 - shift;
-    animatedEntries = Array.from(tray.value.querySelectorAll<HTMLElement>(':scope > .window-dock-entry'));
-  }
+  // Re-entry while settling uses the original center, independent of tray translation.
+  if (pointerX === undefined && !captureTrack()) return;
   pointerX = event.clientX;
-  if (!pointerFrame) pointerFrame = requestAnimationFrame(animateMagnification);
+  scheduleMagnification();
 }
 
 function clearMagnification(immediately = false): void {
@@ -209,9 +222,14 @@ function clearMotion(): void {
   bouncing.value = 0;
 }
 
-watch([trackOrder, effectiveSize, () => props.viewportWidth, () => dock.value.dockMagnification, overflow,
-  () => props.disabled, () => props.dropIndex],
-  () => clearMagnification(true));
+watch([trackOrder, effectiveSize, () => props.viewportWidth, overflow, () => props.disabled, () => props.dropIndex], () => {
+  clearMagnification(true);
+  if (previewActive.value) scheduleMagnification();
+}, { flush: 'post' });
+
+watch([previewActive, () => dock.value.dockMagnification], () => {
+  if (previewActive.value || pointerX !== undefined || extras.some(extra => extra > 0)) scheduleMagnification();
+}, { flush: 'post' });
 
 watch(() => props.entries.filter(entry => entry.windowId).map(entry => entry.key), (running, previous) => {
   for (const [key, animation] of animations) if (!running.includes(key)) animation.cancel();

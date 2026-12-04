@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError } from '@/core/api'
 import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
-import { DOCK_DEFAULTS, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
+import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
 import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '@/features/wallpaper'
 import { isCloudWallpaper } from '@/features/wallpaper'
@@ -80,7 +80,7 @@ function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): Dock
     dockSize: typeof source.dockSize === 'number' && Number.isInteger(source.dockSize) &&
       source.dockSize >= 32 && source.dockSize <= 80 ? source.dockSize : DOCK_DEFAULTS.dockSize,
     dockMagnification: typeof source.dockMagnification === 'number' &&
-      source.dockMagnification >= 1 && source.dockMagnification <= 2 ? source.dockMagnification : DOCK_DEFAULTS.dockMagnification,
+      source.dockMagnification >= DOCK_MAGNIFICATION.min && source.dockMagnification <= DOCK_MAGNIFICATION.max ? source.dockMagnification : DOCK_DEFAULTS.dockMagnification,
     dockMinimizeEffect: MINIMIZE_EFFECTS.includes(source.dockMinimizeEffect as MinimizeEffect)
       ? source.dockMinimizeEffect as MinimizeEffect : DOCK_DEFAULTS.dockMinimizeEffect,
     titleDoubleClick: TITLE_DOUBLE_CLICK_ACTIONS.includes(source.titleDoubleClick as TitleDoubleClick)
@@ -448,6 +448,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     stageAutoHide,
     dock,
     setDock,
+    previewingDockMagnification: computed(() => draftDock.value.dockMagnification !== undefined),
     previewDock,
     clearDockPreview,
     preferencePending,

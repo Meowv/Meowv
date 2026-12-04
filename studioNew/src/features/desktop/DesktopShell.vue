@@ -790,6 +790,7 @@ onBeforeUnmount(() => {
         :suspended="locked"
         :stage-enabled="settings.stageManager"
         :dock-preferences="settings.dock"
+        :dock-magnification-preview="settings.previewingDockMagnification"
         :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value"
         :stage-auto-hide="settings.stageAutoHide"
         :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
