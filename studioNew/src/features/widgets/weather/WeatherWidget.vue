@@ -161,23 +161,8 @@ const updatedLabel = computed(() =>
       </dl>
     </div>
 
-    <footer v-if="!previewData" class="weather-footer">
-      <span class="weather-attribution" :title="t('widget.weather.attribution')">
-        <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" @click.stop
-          >Open-Meteo</a
-        >
-        <template v-if="variant === 'weatherDetails' && data.airQuality">
-          <a
-            href="https://atmosphere.copernicus.eu/"
-            target="_blank"
-            rel="noopener noreferrer"
-            @click.stop
-            >CAMS</a
-          >
-        </template>
-      </span>
+    <footer v-if="!previewData && data.stale" class="weather-footer">
       <button
-        v-if="data.stale"
         type="button"
         class="weather-retry"
         :title="updatedLabel"
@@ -404,20 +389,24 @@ const updatedLabel = computed(() =>
 }
 .weather-footer {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: baseline;
   gap: 3px;
   margin-top: 0.25em;
   font-size: clamp(8px, 4.8cqmin, 10px);
   color: rgb(255 255 255 / 78%);
 }
-.weather-attribution {
-  display: flex;
-  gap: 0.4em;
-}
-.weather-attribution a:hover,
 .weather-retry {
   text-decoration: underline;
+}
+.weather-metrics,
+.weather-card[data-weather-variant='weatherDaily'] :deep(.weather-days) {
+  flex: 1;
+  align-content: stretch;
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+.weather-metrics div {
+  align-items: center;
 }
 @container (max-height: 145px) {
   .weather-size-medium .weather-content {
