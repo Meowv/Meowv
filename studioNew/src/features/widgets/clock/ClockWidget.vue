@@ -98,7 +98,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
       :style="{
         width: `${SMALL_DIAMETER}px`,
         height: `${SMALL_DIAMETER}px`,
-        background: 'radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.04) 100%)',
+        background: 'radial-gradient(circle, var(--studio-control), var(--studio-hover))',
       }"
     >
       <div
@@ -108,7 +108,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: `${tick % 3 === 0 ? 1.5 : 1}px`,
           height: '4px',
-          background: tick % 3 === 0 ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.3)',
+          background: tick % 3 === 0 ? 'var(--text-secondary)' : 'var(--studio-range-track)',
           top: '3px',
           left: `${smallR - 0.5}px`,
           transformOrigin: `50% ${smallR - 3}px`,
@@ -120,7 +120,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '2px',
           height: `${smallR * 0.5}px`,
-          background: 'rgba(255,255,255,0.9)',
+          background: 'var(--text)',
           top: `${smallR - smallR * 0.5}px`,
           left: `${smallR - 1}px`,
           transformOrigin: '50% 100%',
@@ -132,7 +132,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '1.5px',
           height: `${smallR * 0.7}px`,
-          background: 'rgba(255,255,255,0.8)',
+          background: 'var(--text-secondary)',
           top: `${smallR - smallR * 0.7}px`,
           left: `${smallR - 0.75}px`,
           transformOrigin: '50% 100%',
@@ -144,7 +144,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '0.8px',
           height: `${smallR * 0.75}px`,
-          background: '#ef4444',
+          background: 'var(--studio-danger)',
           top: `${smallR - smallR * 0.75}px`,
           left: `${smallR - 0.4}px`,
           transformOrigin: '50% 100%',
@@ -154,13 +154,13 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
       />
       <div
         class="absolute rounded-full"
-        :style="{ width: '4px', height: '4px', background: '#ef4444', top: `${smallR - 2}px`, left: `${smallR - 2}px` }"
+        :style="{ width: '4px', height: '4px', background: 'var(--studio-danger)', top: `${smallR - 2}px`, left: `${smallR - 2}px` }"
       />
     </div>
 
     <div class="flex min-w-0 flex-col justify-center" :style="{ gap: '3px' }">
-      <span class="text-[22px] font-light leading-none tracking-tight text-white tabular-nums">{{ digital }}</span>
-      <span class="text-[11px] leading-none text-white/50">
+      <span class="text-[22px] font-light leading-none tracking-tight text-[var(--text)] tabular-nums">{{ digital }}</span>
+      <span class="text-[11px] leading-none text-[var(--text-muted)]">
         {{ period }} · {{ dayOfWeekShort }}{{ timezoneLabel ? ` · ${timezoneLabel}` : '' }}
       </span>
     </div>
@@ -173,7 +173,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
       :style="{
         width: `${LARGE_DIAMETER}px`,
         height: `${LARGE_DIAMETER}px`,
-        background: 'radial-gradient(circle at 40% 35%, #f8f8f8 0%, #e8e8e8 100%)',
+        background: 'radial-gradient(circle at 40% 35%, var(--studio-widget-top), var(--studio-widget-bottom))',
         boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.3)',
       }"
     >
@@ -184,7 +184,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: `${tick.isHourMark ? 2 : 1}px`,
           height: `${tick.isHourMark ? 8 : 4}px`,
-          background: tick.isHourMark ? 'rgba(60,60,60,0.8)' : 'rgba(60,60,60,0.3)',
+          background: tick.isHourMark ? 'var(--text-secondary)' : 'var(--studio-range-track)',
           top: '4px',
           left: `${largeR - (tick.isHourMark ? 1 : 0.5)}px`,
           transformOrigin: `50% ${largeR - 4}px`,
@@ -199,7 +199,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           fontSize: '14px',
           fontWeight: 600,
-          color: '#3a3a3a',
+          color: 'var(--text)',
           transform: 'translate(-50%, -50%)',
           left: `${item.x}px`,
           top: `${item.y}px`,
@@ -215,10 +215,10 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
           :style="{
             fontSize: '11px',
             fontWeight: 500,
-            color: '#555',
+            color: 'var(--text-secondary)',
             letterSpacing: '0.5px',
             fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', \'Helvetica Neue\', monospace',
-            background: 'rgba(255,255,255,0.6)',
+            background: 'var(--studio-control)',
             padding: '1px 4px',
             borderRadius: '3px',
             border: '0.5px solid rgba(0,0,0,0.08)',
@@ -231,10 +231,10 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{ bottom: `${timezoneLabel ? largeR - 32 : largeR - 24}px`, left: '50%', transform: 'translateX(-50%)' }"
       >
         <div class="flex items-center gap-1">
-          <span :style="{ fontSize: '9.5px', fontWeight: 600, color: '#2563eb', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
+          <span :style="{ fontSize: '9.5px', fontWeight: 600, color: 'var(--studio-accent)', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
             {{ parts.dayNum }}
           </span>
-          <span :style="{ fontSize: '9px', fontWeight: 500, color: '#777', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
+          <span :style="{ fontSize: '9px', fontWeight: 500, color: 'var(--text-muted)', fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif' }">
             {{ dayOfWeekShort }}
           </span>
         </div>
@@ -243,7 +243,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
           :style="{
             fontSize: '9px',
             fontWeight: 500,
-            color: '#999',
+            color: 'var(--studio-range-track)',
             fontFamily: '-apple-system, BlinkMacSystemFont, \'SF Pro Text\', sans-serif',
             marginTop: '1px',
             whiteSpace: 'nowrap',
@@ -256,7 +256,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '3.5px',
           height: `${largeR * 0.48}px`,
-          background: '#1a1a1a',
+          background: 'var(--text)',
           top: `${largeR - largeR * 0.48}px`,
           left: `${largeR - 1.75}px`,
           transformOrigin: '50% 100%',
@@ -269,7 +269,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '2.5px',
           height: `${largeR * 0.68}px`,
-          background: '#1a1a1a',
+          background: 'var(--text)',
           top: `${largeR - largeR * 0.68}px`,
           left: `${largeR - 1.25}px`,
           transformOrigin: '50% 100%',
@@ -282,7 +282,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '1px',
           height: `${largeR * 0.82}px`,
-          background: '#2563eb',
+          background: 'var(--studio-accent)',
           top: `${largeR - largeR * 0.82 + largeR * 0.15}px`,
           left: `${largeR - 0.5}px`,
           transformOrigin: `50% ${largeR * 0.82 - largeR * 0.15}px`,
@@ -295,7 +295,7 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '4px',
           height: '4px',
-          background: '#2563eb',
+          background: 'var(--studio-accent)',
           top: `${largeR + largeR * 0.15 - 2}px`,
           left: `${largeR - 2}px`,
           transformOrigin: `2px ${-largeR * 0.15 + 2}px`,
@@ -307,8 +307,8 @@ const numbers = Array.from({ length: 12 }, (_, index) => {
         :style="{
           width: '8px',
           height: '8px',
-          background: '#fff',
-          border: '2px solid #2563eb',
+          background: 'var(--bg)',
+          border: '2px solid var(--studio-accent)',
           top: `${largeR - 4}px`,
           left: `${largeR - 4}px`,
           zIndex: 10,

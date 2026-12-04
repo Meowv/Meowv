@@ -434,6 +434,7 @@ function featureView(id: string, payloadId?: string): WindowView | undefined {
     title,
     component: entry.component,
     customTitle: entry.customTitle,
+    desktopApp: entry.desktopApp,
     props: entry.props?.(props.t, payloadId),
     dock: entry.stage && (entry.floating || windows.stageMode) ? { ...entry.stage, title } : undefined,
   }
@@ -448,6 +449,8 @@ function openFeatureWindow(id: string, payloadId?: string): boolean {
   })
   return true
 }
+
+watch(bottomInset, windows.setDockInset, { immediate: true })
 
 function measure(): void {
   motion.cancelAll()
@@ -519,7 +522,7 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
     <button
       v-if="windows.activeModal && modalZ !== undefined"
       type="button"
-      class="pointer-events-auto absolute inset-0 animate-fadeIn cursor-default bg-black/20 backdrop-blur-[2px]"
+      class="pointer-events-auto absolute inset-0 animate-fadeIn cursor-default bg-[var(--studio-scrim)] backdrop-blur-[2px]"
       :style="{ zIndex: modalZ - 1 }"
       :aria-label="t('window.close')"
       data-window-backdrop
@@ -537,6 +540,7 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
       :minimize-label="view?.dock ? t('window.minimize') : undefined"
       :window-id="instance.id"
       :custom-title="view?.customTitle"
+      :desktop-app="view?.desktopApp"
       :minimum="instance.placement.minimum"
       :bottom-inset="bottomInset"
       :rect="presentation?.rect ?? instance.rect"
@@ -558,7 +562,7 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
       :modal="windows.isModal(instance)"
       :inert="presentation?.preview || presentation?.covered || instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
       :z="z"
-      :viewport="windows.viewport"
+      :viewport="windows.placementViewport(instance.placement)"
       @move="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @resize="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @focus="activateWindow(instance.id)"

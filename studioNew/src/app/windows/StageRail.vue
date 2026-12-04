@@ -131,7 +131,7 @@ watch(
       :aria-hidden="visible ? true : undefined"
       data-stage-reveal
       :aria-label="t('stage.reveal')"
-      class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent focus-visible:w-4 focus-visible:bg-white/15"
+      class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent focus-visible:w-4 focus-visible:bg-[var(--studio-focus)]"
       :style="{ top: `${geometry.rail.y}px`, height: `${geometry.rail.height}px` }"
       @pointerenter="revealFromEdge"
       @click="revealByKeyboard"
@@ -182,7 +182,7 @@ watch(
             })
           "
           aria-keyshortcuts="Shift+Enter"
-          class="stage-target absolute touch-pan-y rounded-xl focus-visible:bg-white/10"
+          class="stage-target absolute touch-pan-y rounded-xl focus-visible:bg-[var(--studio-focus)]"
           :class="{ 'stage-drop-target': dropping === item.id }"
           :style="{
             left: '22px',
@@ -227,13 +227,13 @@ watch(
             </div>
             <span
               aria-hidden="true"
-              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-black/75 px-2 py-1 text-[12px] font-medium text-white"
+              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-[var(--studio-raised)] px-2 py-1 text-[12px] font-medium text-[var(--text)]"
               :style="{ top: `${item.slot.height + 18}px` }"
               >{{ item.title }}</span
             >
             <button
               type="button"
-              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-zinc-900/90 text-white shadow-md focus-visible:bg-white/10"
+              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)] shadow-md focus-visible:bg-[var(--studio-focus)]"
               :aria-label="
                 t(item.count > 1 ? 'stage.closeGroup' : 'stage.closeWindow', { title: item.title })
               "
@@ -263,8 +263,8 @@ watch(
   transition: background 140ms ease;
 }
 .stage-target.stage-drop-target {
-  background: rgb(140 186 255 / 14%);
-  outline: 1px solid rgb(182 215 255 / 68%);
+  background: var(--studio-selected);
+  outline: 1px solid var(--studio-accent);
   outline-offset: -2px;
 }
 .stage-app-icon {

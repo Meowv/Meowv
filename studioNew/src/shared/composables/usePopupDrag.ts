@@ -8,6 +8,7 @@ export interface PopupGeometryOptions {
   anchor?: PopupAnchor
   /** 距视口边缘的间距，仅用于 top-right。 */
   margin?: number
+  bottomInset?: MaybeRefOrGetter<number>
 }
 
 export interface PopupDragOptions {
@@ -54,7 +55,11 @@ export function clampPopupRect(rect: WindowRect, viewport: Viewport, margin = 8)
  */
 export function usePopupGeometry(panel: Ref<HTMLElement | null>, options: PopupGeometryOptions = {}) {
   const { anchor = 'center', margin = 16 } = options
-  const viewport = ref<Viewport>(readViewport())
+  function availableViewport(): Viewport {
+    const area = readViewport()
+    return { ...area, height: Math.max(1, area.height - (toValue(options.bottomInset) ?? 0)) }
+  }
+  const viewport = ref<Viewport>(availableViewport())
   const rect = ref<WindowRect>({ x: 0, y: 0, width: 0, height: 0 })
   let observer: ResizeObserver | null = null
 
@@ -66,7 +71,7 @@ export function usePopupGeometry(panel: Ref<HTMLElement | null>, options: PopupG
     // 空提示队列高度为 0，但仍需先确定右上角 x 坐标。
     if (width === 0 || (height === 0 && anchor !== 'top-right')) return
 
-    viewport.value = readViewport()
+    viewport.value = availableViewport()
     rect.value = reset
       ? clampPopupRect(
           anchor === 'top-right'

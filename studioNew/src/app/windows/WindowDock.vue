@@ -409,7 +409,7 @@ watch(
       data-dock-tray
       @scroll.passive="hint = undefined"
     >
-      <li v-if="!entries.length" class="flex h-11 items-center px-3 text-xs text-white/75">
+      <li v-if="!entries.length" class="flex h-11 items-center px-3 text-xs text-[var(--text-secondary)]">
         {{ t('window.dockEmpty') }}
       </li>
       <li
@@ -474,14 +474,14 @@ watch(
             v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
             class="window-dock-running absolute rounded-full"
-            :class="entry.minimized ? 'border border-[var(--accent)]/65' : 'bg-[var(--accent)]'"
+            :class="entry.minimized ? 'border border-[var(--studio-accent)]/65' : 'bg-[var(--studio-accent)]'"
           />
         </button>
       </li>
     </ul>
     <div
       v-if="visible && hint && !menu"
-      class="window-dock-hint studio-glass-surface fixed whitespace-normal break-words rounded-lg border px-3 py-1.5 text-center text-xs text-white"
+      class="window-dock-hint studio-glass-surface fixed whitespace-normal break-words rounded-lg border px-3 py-1.5 text-center text-xs text-[var(--text)]"
       :style="{ '--dock-hint-y': `${hint.y}px` }"
       aria-hidden="true"
       data-dock-tooltip
@@ -512,11 +512,11 @@ watch(
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
   border-radius: var(--dock-tray-radius);
-  /* 中性深色基底 + 顶部柔光：浅色壁纸靠基底拉开对比，深色壁纸靠高光和模糊建立层次。 */
+  /* 托盘和窗口使用同一深浅色来源，保留程序坞的顶部反光。 */
   background:
     linear-gradient(180deg, rgb(238 245 255 / 17%), rgb(238 245 255 / 4%) 42%, transparent 68%),
     linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 8%)),
-    rgb(23 30 43 / 48%);
+    var(--studio-dock-surface);
   /* 内高光与内外分层阴影沿圆角自然衰减，不占布局尺寸，也不使用纯白描边。 */
   box-shadow:
     inset 0 1px 0 rgb(240 246 255 / 28%),
@@ -546,10 +546,10 @@ watch(
   pointer-events: auto;
 }
 .dock-reveal[aria-hidden='true'] { pointer-events: none; }
-.dock-reveal:focus-visible { background: rgb(240 246 255 / 28%); }
+.dock-reveal:focus-visible { background: var(--studio-focus); }
 .window-dock-tray.is-drop-target {
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
-  background-color: color-mix(in srgb, var(--accent) 22%, rgb(23 30 43 / 48%));
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-dock-surface));
   box-shadow:
     inset 0 1px 0 rgb(240 246 255 / 34%),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
@@ -572,7 +572,7 @@ watch(
   inset-block: calc(var(--dock-button-size) * 0.2);
   left: 0;
   width: 1px;
-  background: rgb(238 244 255 / 36%);
+  background: var(--studio-divider);
   box-shadow: 1px 0 0 rgb(35 48 71 / 11%);
 }
 .window-dock-button {
@@ -585,12 +585,11 @@ watch(
   transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 .window-dock-button[data-dock-dragging] {
-  background: rgb(240 246 255 / 14%);
+  background: var(--studio-hover);
   opacity: 0.35;
 }
-.window-dock-button:focus-visible {
-  background: rgb(240 246 255 / 20%);
-}
+.window-dock-button[aria-current='true'] { background: var(--studio-selected); }
+.window-dock-button:focus-visible { background: var(--studio-focus); }
 .window-dock-icon {
   --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
   position: absolute;

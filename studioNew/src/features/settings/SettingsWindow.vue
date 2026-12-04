@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
+import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { AppIcon, SystemIcon, UiIcon, type SystemIconName } from '@/shared/icons'
 import { showToast } from '@/shared/composables/useToast'
+import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
 import SettingsSelect from './SettingsSelect.vue'
@@ -56,10 +58,26 @@ function save(operation: () => Promise<unknown>): void {
   }))
 }
 
+function changeAppearance(mode: AppearanceMode, event: Event): void {
+  const group = (event.currentTarget as HTMLInputElement).closest('[role="radiogroup"]')
+  save(async () => {
+    try {
+      await settings.setAppearance(mode)
+    } finally {
+      // Native radios change before storage completes. Restore the saved value if writing fails.
+      const selected = group?.querySelector<HTMLInputElement>(`input[value="${settings.appearance}"]`)
+      if (selected) selected.checked = true
+    }
+  })
+}
+
 function setDock<K extends keyof DockPreferences>(key: K, value: DockPreferences[K]): void {
   save(() => settings.setDock(key, value))
 }
 
+function rangeProgress(value: number, { min, max }: { min: number; max: number }): string {
+  return `${(value - min) / (max - min) * 100}%`
+}
 function rangeValue(event: Event): number { return Number((event.target as HTMLInputElement).value) }
 let dockPreviewFrame = 0
 function previewRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
@@ -83,112 +101,146 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
       <span class="truncate">{{ pageLabel(tab) }}</span>
     </div>
   </Teleport>
-  <div class="settings-shell">
-    <div class="settings-layout">
-      <nav class="settings-nav" :aria-label="t('desktop.settings')">
-        <div class="settings-nav-items">
-          <button type="button" class="settings-nav-item settings-account-nav" :aria-current="tab === 'profile' ? 'page' : undefined" @click="navigate('profile')">
-            <span class="settings-account-icon">
-              <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
-              <span v-else-if="auth.profile">{{ auth.profile.email[0]?.toUpperCase() }}</span>
-              <UiIcon v-else name="user" :size="21" />
-            </span>
-            <span class="min-w-0"><span class="block truncate">{{ auth.profile?.email ?? t('settings.profile.guest') }}</span>
-              <small class="settings-account-caption">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInPrompt') }}</small></span>
-          </button>
-          <button v-for="page in NAV" :key="page.id" type="button" class="settings-nav-item"
-            :aria-current="tab === page.id ? 'page' : undefined" @click="navigate(page.id)">
-            <SystemIcon :name="page.icon" :size="23" /> <span>{{ t(page.label) }}</span>
-          </button>
-        </div>
-      </nav>
+  <div class="desktop-split">
+    <div class="desktop-split-columns settings-layout">
+      <aside class="desktop-sidebar settings-sidebar">
+        <DesktopSidebarItem class="settings-nav-item settings-account-nav" :selected="tab === 'profile'" @click="navigate('profile')">
+          <span class="settings-account-icon">
+            <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
+            <span v-else-if="auth.profile">{{ auth.profile.email[0]?.toUpperCase() }}</span>
+            <UiIcon v-else name="user" :size="21" />
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block truncate">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInStudio') }}</span>
+            <small class="desktop-caption block truncate">{{ auth.profile?.email ?? t('settings.profile.syncDesktop') }}</small>
+          </span>
+          <UiIcon name="chevron-right" :size="16" class="settings-account-chevron" />
+        </DesktopSidebarItem>
 
-      <div ref="content" class="settings-content studio-scrollbar" :data-settings-page="tab">
-        <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
-        <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" />
-        <section v-else-if="tab === 'general'" class="space-y-6">
-          <div class="space-y-2">
-            <h2 class="settings-group-title">{{ t('common.language') }}</h2>
-            <div class="settings-group">
-              <div id="setting-general-language" class="settings-row"><span>{{ t('settings.general.language') }}</span><span class="text-white/65">{{ t('common.language.zh') }}</span></div>
-              <div class="settings-row">
-                <span>{{ t('settings.general.themeColor') }}</span>
-                <div class="settings-theme-colors" role="group" :aria-label="t('settings.general.themeColor')">
-                  <button v-for="(color, key) in THEME_COLORS" :key="key" type="button"
-                    class="settings-theme-color" :style="{ '--swatch': color }"
-                    :aria-label="t('settings.themeColor.' + key)" :title="t('settings.themeColor.' + key)"
-                    :aria-pressed="settings.themeColor === key" @click="save(() => settings.setThemeColor(key))" />
+        <nav v-reveal-scrollbar class="desktop-nav desktop-app-scroll settings-nav-items" :aria-label="t('desktop.settings')">
+          <DesktopSidebarItem
+            v-for="page in NAV"
+            :key="page.id"
+            class="settings-nav-item"
+            :selected="tab === page.id"
+            @click="navigate(page.id)"
+          >
+            <SystemIcon :name="page.icon" :size="24" />
+            <span class="min-w-0 truncate">{{ t(page.label) }}</span>
+          </DesktopSidebarItem>
+        </nav>
+      </aside>
+
+      <div v-reveal-scrollbar ref="content" class="settings-content desktop-app-scroll" :data-settings-page="tab">
+        <div :key="tab" class="settings-page desktop-content-enter">
+          <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
+          <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" />
+          <section v-else-if="tab === 'general'" class="space-y-6">
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('common.language') }}</h2>
+              <div class="settings-group">
+                <div id="setting-general-language" class="settings-row"><span>{{ t('settings.general.language') }}</span><span class="desktop-caption">{{ t('common.language.zh') }}</span></div>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('settings.general.appearance') }}</h2>
+              <div class="settings-group">
+                <div class="settings-row settings-appearance-row">
+                <span id="settings-appearance-label">{{ t('settings.appearance.label') }}</span>
+                <div class="settings-appearance-options" role="radiogroup" aria-labelledby="settings-appearance-label">
+                  <label v-for="mode in APPEARANCE_MODES" :key="mode" class="settings-appearance-option">
+                    <input
+                      class="sr-only"
+                      type="radio"
+                      name="studio-appearance"
+                      :value="mode"
+                      :checked="settings.appearance === mode"
+                      @change="changeAppearance(mode, $event)"
+                    />
+                    <span>{{ t('settings.appearance.' + mode) }}</span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-row settings-theme-row">
+                  <span>{{ t('settings.general.themeColor') }}</span>
+                  <div class="settings-theme-colors" role="group" :aria-label="t('settings.general.themeColor')">
+                    <button v-for="(color, key) in THEME_COLORS" :key="key" type="button"
+                      class="settings-theme-color" :style="{ '--swatch': color }"
+                      :aria-label="t('settings.themeColor.' + key)" :title="t('settings.themeColor.' + key)"
+                      :aria-pressed="settings.themeColor === key" @click="save(() => settings.setThemeColor(key))" />
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-          <div class="space-y-2">
-            <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
-            <div class="settings-group">
-              <div id="setting-general-lock" class="settings-row">
-                <span>{{ t('settings.general.lockIdle') }}</span>
-                <SettingsSelect :label="t('settings.general.lockIdle')" :value="settings.lockIdleTimeout"
-                  :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
-              </div>
-              <div id="setting-general-links" class="settings-row">
-                <span>{{ t('settings.general.linkOpenMode') }}</span>
-                <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
-                  :options="linkOptions" @change="value => save(() => settings.setLinkOpenMode(value))" />
-              </div>
-            </div>
-          </div>
-        </section>
-        <section v-else-if="tab === 'dock'" class="space-y-5">
-          <div class="settings-group">
-            <label id="setting-dock-size" class="settings-row">
-              <span>{{ t('settings.dock.size') }}</span>
-              <input type="range" :min="DOCK_SIZE.min" :max="DOCK_SIZE.max" :step="DOCK_SIZE.step" :value="settings.dock.dockSize" :aria-valuetext="`${settings.dock.dockSize} px`"
-                @input="previewRange('dockSize', $event)" @change="saveRange('dockSize', $event)" />
-            </label>
-            <label id="setting-dock-magnification" class="settings-row">
-              <span>{{ t('settings.dock.magnification') }}</span>
-              <input type="range" :min="DOCK_MAGNIFICATION.min" :max="DOCK_MAGNIFICATION.max" :step="DOCK_MAGNIFICATION.step" :value="settings.dock.dockMagnification"
-                :aria-valuetext="settings.dock.dockMagnification === 1 ? t('settings.dock.effect.off') : `${settings.dock.dockMagnification}×`"
-                @input="previewRange('dockMagnification', $event)" @change="saveRange('dockMagnification', $event)" />
-            </label>
-          </div>
-          <div class="space-y-2">
-            <h2 class="settings-group-title">{{ t('settings.dock.windows') }}</h2>
-            <div class="settings-group">
-              <div id="setting-dock-minimize" class="settings-row">
-                <span>{{ t('settings.dock.minimize') }}</span>
-                <SettingsSelect :label="t('settings.dock.minimize')" :value="settings.dock.dockMinimizeEffect"
-                  :options="MINIMIZE_EFFECTS.map(value => ({ value, label: t(`settings.dock.effect.${value}`) }))" @change="value => setDock('dockMinimizeEffect', value)" />
-              </div>
-              <div id="setting-dock-title" class="settings-row">
-                <span>{{ t('settings.dock.titleAction') }}</span>
-                <SettingsSelect :label="t('settings.dock.titleAction')" :value="settings.dock.titleDoubleClick"
-                  :options="TITLE_DOUBLE_CLICK_ACTIONS.map(value => ({ value, label: t(`settings.dock.title.${value}`) }))" @change="value => setDock('titleDoubleClick', value)" />
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
+              <div class="settings-group">
+                <div id="setting-general-lock" class="settings-row">
+                  <span>{{ t('settings.general.lockIdle') }}</span>
+                  <SettingsSelect :label="t('settings.general.lockIdle')" :value="settings.lockIdleTimeout"
+                    :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
+                </div>
+                <div id="setting-general-links" class="settings-row">
+                  <span>{{ t('settings.general.linkOpenMode') }}</span>
+                  <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
+                    :options="linkOptions" @change="value => save(() => settings.setLinkOpenMode(value))" />
+                </div>
               </div>
             </div>
-          </div>
-          <div class="space-y-2">
-            <h2 class="settings-group-title">{{ t('settings.dock.behavior') }}</h2>
+          </section>
+          <section v-else-if="tab === 'dock'" class="space-y-5">
             <div class="settings-group">
-              <SettingSwitch id="setting-dock-hide" :label="t('settings.dock.autoHide')" :checked="settings.dock.dockAutoHide" @change="setDock('dockAutoHide', $event)" />
-              <SettingSwitch id="setting-dock-bounce" :label="t('settings.dock.bounce')" :checked="settings.dock.dockBounce" @change="setDock('dockBounce', $event)" />
-              <SettingSwitch id="setting-dock-indicators" :label="t('settings.dock.indicators')" :checked="settings.dock.dockIndicators" @change="setDock('dockIndicators', $event)" />
+              <label id="setting-dock-size" class="settings-row">
+                <span>{{ t('settings.dock.size') }}</span>
+                <input type="range" :min="DOCK_SIZE.min" :max="DOCK_SIZE.max" :step="DOCK_SIZE.step" :value="settings.dock.dockSize" :style="{ '--range-progress': rangeProgress(settings.dock.dockSize, DOCK_SIZE) }" :aria-valuetext="`${settings.dock.dockSize} px`"
+                  @input="previewRange('dockSize', $event)" @change="saveRange('dockSize', $event)" />
+              </label>
+              <label id="setting-dock-magnification" class="settings-row">
+                <span>{{ t('settings.dock.magnification') }}</span>
+                <input type="range" :min="DOCK_MAGNIFICATION.min" :max="DOCK_MAGNIFICATION.max" :step="DOCK_MAGNIFICATION.step" :value="settings.dock.dockMagnification"
+                  :style="{ '--range-progress': rangeProgress(settings.dock.dockMagnification, DOCK_MAGNIFICATION) }"
+                  :aria-valuetext="settings.dock.dockMagnification === 1 ? t('settings.dock.effect.off') : `${settings.dock.dockMagnification}×`"
+                  @input="previewRange('dockMagnification', $event)" @change="saveRange('dockMagnification', $event)" />
+              </label>
             </div>
-          </div>
-        </section>
-        <section v-else-if="tab === 'stage'" class="space-y-5">
-          <div class="settings-stage-preview" :class="{ 'stage-on': settings.stageManager, 'stage-auto-hide': settings.stageAutoHide }" aria-hidden="true">
-            <span><AppIcon name="calendar" :size="22" /></span>
-            <span><AppIcon name="explore" :size="22" /></span>
-            <span><AppIcon name="settings" :size="34" /></span>
-          </div>
-          <div class="settings-group">
-            <SettingSwitch id="setting-stage-enable" :label="t('stage.manager')" :checked="settings.stageManager"
-              data-settings-stage-manager @change="value => save(() => settings.setStageManager(value))" />
-            <SettingSwitch id="setting-stage-hide" :label="t('stage.autoHide')" :checked="settings.stageAutoHide" :disabled="!settings.stageManager"
-              data-settings-stage-auto-hide @change="value => save(() => settings.setStageAutoHide(value))" />
-          </div>
-        </section>
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('settings.dock.windows') }}</h2>
+              <div class="settings-group">
+                <div id="setting-dock-minimize" class="settings-row">
+                  <span>{{ t('settings.dock.minimize') }}</span>
+                  <SettingsSelect :label="t('settings.dock.minimize')" :value="settings.dock.dockMinimizeEffect"
+                    :options="MINIMIZE_EFFECTS.map(value => ({ value, label: t(`settings.dock.effect.${value}`) }))" @change="value => setDock('dockMinimizeEffect', value)" />
+                </div>
+                <div id="setting-dock-title" class="settings-row">
+                  <span>{{ t('settings.dock.titleAction') }}</span>
+                  <SettingsSelect :label="t('settings.dock.titleAction')" :value="settings.dock.titleDoubleClick"
+                    :options="TITLE_DOUBLE_CLICK_ACTIONS.map(value => ({ value, label: t(`settings.dock.title.${value}`) }))" @change="value => setDock('titleDoubleClick', value)" />
+                </div>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('settings.dock.behavior') }}</h2>
+              <div class="settings-group">
+                <SettingSwitch id="setting-dock-hide" :label="t('settings.dock.autoHide')" :checked="settings.dock.dockAutoHide" @change="setDock('dockAutoHide', $event)" />
+                <SettingSwitch id="setting-dock-bounce" :label="t('settings.dock.bounce')" :checked="settings.dock.dockBounce" @change="setDock('dockBounce', $event)" />
+                <SettingSwitch id="setting-dock-indicators" :label="t('settings.dock.indicators')" :checked="settings.dock.dockIndicators" @change="setDock('dockIndicators', $event)" />
+              </div>
+            </div>
+          </section>
+          <section v-else-if="tab === 'stage'" class="space-y-5">
+            <div class="settings-stage-preview" :class="{ 'stage-on': settings.stageManager, 'stage-auto-hide': settings.stageAutoHide }" aria-hidden="true">
+              <span><AppIcon name="calendar" :size="22" /></span>
+              <span><AppIcon name="explore" :size="22" /></span>
+              <span><AppIcon name="settings" :size="34" /></span>
+            </div>
+            <div class="settings-group">
+              <SettingSwitch id="setting-stage-enable" :label="t('stage.manager')" :checked="settings.stageManager"
+                data-settings-stage-manager @change="value => save(() => settings.setStageManager(value))" />
+              <SettingSwitch id="setting-stage-hide" :label="t('stage.autoHide')" :checked="settings.stageAutoHide" :disabled="!settings.stageManager"
+                data-settings-stage-auto-hide @change="value => save(() => settings.setStageAutoHide(value))" />
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   </div>

@@ -4,6 +4,9 @@ import { studioApi } from '@/core/api'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { UiIcon, categoryIcon } from '@/shared/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
+import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore } from '@/features/desktop'
@@ -73,7 +76,6 @@ const searchError = ref<string | null>(null)
 
 const visibleCount = ref(INITIAL_RENDER_COUNT)
 const contentEl = ref<HTMLElement | null>(null)
-const showSidebar = ref(false)
 
 const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
@@ -148,9 +150,13 @@ function getCategoryLabel(name: string): string {
   return translated === key ? name : translated
 }
 
-function categoryOf(site: ExploreSite): { name: string; icon: string } | null {
-  if (!('category_name' in site)) return null
-  return { name: site.category_name, icon: site.category_icon }
+function siteSubtitle(site: ExploreSite): string {
+  if (site.description?.trim()) return site.description
+  try {
+    return new URL(site.url).hostname
+  } catch {
+    return ''
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -226,7 +232,6 @@ function selectCategory(category: PresetCategory): void {
   searchResults.value = null
   searchError.value = null
   visibleCount.value = INITIAL_RENDER_COUNT
-  showSidebar.value = false
   picker.value = null
   if (contentEl.value) contentEl.value.scrollTop = 0
   void loadSitesForCategory(category.id)
@@ -364,10 +369,15 @@ function openPicker(event: MouseEvent, state: Pick<PickerState, 'kind' | 'site' 
     return
   }
   const menuHeight = pageCount.value * 36 + 52
+  const anchor = event.currentTarget instanceof HTMLElement
+    ? event.currentTarget.getBoundingClientRect()
+    : null
+  const x = event.detail || !anchor ? event.clientX : anchor.left
+  const y = event.detail || !anchor ? event.clientY : anchor.bottom
   picker.value = {
     ...state,
-    x: Math.max(8, Math.min(event.clientX, window.innerWidth - 190)),
-    y: Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight)),
+    x: Math.max(8, Math.min(x, window.innerWidth - 190)),
+    y: Math.max(8, Math.min(y, window.innerHeight - menuHeight)),
   }
 }
 
@@ -412,263 +422,118 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="explore-shell relative flex h-full w-full min-h-0 overflow-hidden text-white">
-    <!-- 移动端分类抽屉 -->
-    <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
-      <div class="absolute inset-0 bg-black/50" />
-      <aside
-        class="studio-glass-surface absolute inset-y-0 left-0 flex w-[min(280px,86vw)] animate-slideIn flex-col border-r border-white/10"
-        @click.stop
-      >
-        <div class="flex justify-end px-4 pb-1 pt-4">
-          <button
-            type="button"
-            class="rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white/60 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
-            @click="showSidebar = false"
-          >
-            {{ t('explore.closeSidebar') }}
-          </button>
-        </div>
-        <div class="px-4 pb-2 pt-2">
-          <div class="relative">
-            <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-            <input
-              v-model="searchQuery"
-              type="search"
-              :placeholder="t('explore.searchPlaceholder')"
-              class="explore-search py-2.5 pl-10 pr-3"
-            />
-          </div>
-        </div>
-        <nav class="desktop-scrollbar flex-1 space-y-1 overflow-y-auto px-3 pb-8 pt-2">
-          <button
+  <div class="desktop-split">
+    <div class="desktop-split-columns explore-columns">
+      <aside class="desktop-sidebar">
+        <DesktopSearch v-model="searchQuery" :label="t('explore.searchPlaceholder')" :clear-label="t('common.clearSearch')" />
+        <nav v-reveal-scrollbar class="desktop-nav desktop-app-scroll explore-nav" :aria-label="t('explore.title')">
+          <DesktopSidebarItem
             v-for="category in categories"
             :key="category.id"
             :data-explore-category="category.id"
-            type="button"
-            class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-colors"
-            :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-lg shadow-[var(--accent)]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
+            :selected="category.id === activeCategoryId && !searchMode"
             @click="selectCategory(category)"
           >
-            <span class="flex min-w-0 items-center gap-3">
-              <UiIcon :name="categoryIcon(category.name, category.icon)" :size="18" />
-              <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
-            </span>
-            <span class="text-[12px] font-semibold opacity-50">{{ category.site_count }}</span>
-          </button>
+            <UiIcon :name="categoryIcon(category.name, category.icon)" :size="18" />
+            <span class="min-w-0 flex-1 truncate">{{ getCategoryLabel(category.name) }}</span>
+            <span class="desktop-caption tabular-nums">{{ category.site_count }}</span>
+          </DesktopSidebarItem>
         </nav>
       </aside>
-    </div>
 
-    <!-- 桌面端侧栏 -->
-    <aside class="hidden w-[236px] shrink-0 flex-col border-r border-white/[0.06] bg-white/[0.02] md:flex lg:w-[260px]">
-      <div class="p-4 pb-2 lg:p-5 lg:pb-2">
-        <div class="relative">
-          <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            :placeholder="t('explore.searchPlaceholder')"
-            class="explore-search py-2.5 pl-10 pr-4"
-          />
-        </div>
-      </div>
-      <nav class="desktop-scrollbar flex-1 space-y-1 overflow-y-auto pb-6 pl-4 pr-2 pt-2">
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          :data-explore-category="category.id"
-          type="button"
-          class="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left transition-all"
-          :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] text-[var(--accent-ink)] shadow-lg shadow-[var(--accent)]/20' : 'text-white/70 hover:bg-white/10 hover:text-white'"
-          @click="selectCategory(category)"
-        >
-          <span class="flex min-w-0 items-center gap-3">
-            <UiIcon
-              :name="categoryIcon(category.name, category.icon)"
-              :size="18"
-              :class="category.id === activeCategoryId && !searchResults ? 'opacity-100' : 'opacity-80'"
-            />
-            <span class="truncate text-[14px] font-medium">{{ getCategoryLabel(category.name) }}</span>
-          </span>
-          <span class="text-[12px] font-semibold" :class="category.id === activeCategoryId && !searchResults ? 'text-[var(--accent-ink)]/60' : 'text-white/30'">{{ category.site_count }}</span>
-        </button>
-      </nav>
-    </aside>
-
-    <!-- 主面板 -->
-    <section class="flex min-w-0 flex-1 flex-col">
-      <!-- 移动端工具栏：抽屉按钮 + 行内搜索 -->
-      <div class="flex items-center gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-2 md:hidden">
-        <button
-          type="button"
-          class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/70 hover:bg-white/20"
-          :aria-label="t('explore.title')"
-          @click="showSidebar = true"
-        >
-          <UiIcon name="list" :size="18" />
-        </button>
-        <div class="relative min-w-0 flex-1">
-          <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            :placeholder="t('explore.searchPlaceholder')"
-            class="explore-search py-2 pl-9 pr-3"
-          />
-        </div>
-      </div>
-
-      <!-- 移动端横向分类标签 -->
-      <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-white/[0.06] bg-white/[0.015] px-3 py-2 md:hidden">
-        <button
-          v-for="category in categories"
-          :key="category.id"
-          :data-explore-category="category.id"
-          type="button"
-          class="flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] transition-colors"
-          :class="category.id === activeCategoryId && !searchResults ? 'bg-[var(--accent)] font-semibold text-[var(--accent-ink)]' : 'bg-white/5 text-white/60'"
-          @click="selectCategory(category)"
-        >
-          <UiIcon :name="categoryIcon(category.name, category.icon)" :size="16" />
-          {{ getCategoryLabel(category.name) }}
-        </button>
-      </div>
-
-      <header class="flex items-center justify-between gap-3 border-b border-white/[0.06] bg-white/[0.015] px-4 py-3 lg:px-6">
-        <h1 class="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-white md:text-xl">
-          <UiIcon
-            v-if="!searchMode && activeCategory"
-            :name="categoryIcon(activeCategory.name, activeCategory.icon)"
-            :size="20"
-          />
-          <span class="truncate">{{ headerTitle }}</span>
-        </h1>
-        <div class="flex shrink-0 items-center gap-2">
+      <section class="flex min-h-0 min-w-0 flex-col">
+        <header class="explore-header">
+          <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <h1 class="desktop-content-title min-w-0 truncate">{{ headerTitle }}</h1>
+            <span v-if="!loading && !loadError" class="desktop-caption whitespace-nowrap">{{ displaySites.length }} {{ t('explore.sites') }}</span>
+          </div>
           <button
             v-if="activeCategory && !searchMode"
             type="button"
+            class="desktop-app-button explore-folder-button"
             :disabled="folderAddedIds.has(activeCategory.id) || loadingCategories || sitesLoading || !!sitesError"
-            class="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors md:px-3"
-            :class="folderAddedIds.has(activeCategory.id) ? 'cursor-default border-green-500/25 bg-green-500/15 text-green-400' : 'cursor-pointer border-[var(--accent)]/20 bg-[var(--accent)]/10 text-[var(--accent)] hover:border-[var(--accent)]/40 hover:bg-[var(--accent)]/25'"
             @click="openPicker($event, { kind: 'folder', category: activeCategory })"
           >
-            <UiIcon name="confirm" :size="16" v-if="folderAddedIds.has(activeCategory.id)" :stroke="2" />
-            <UiIcon name="folder-add" :size="16" v-else />
+            <UiIcon :name="folderAddedIds.has(activeCategory.id) ? 'confirm' : 'folder-add'" :size="18" />
             {{ folderAddedIds.has(activeCategory.id) ? t('explore.folderAdded') : t('explore.addCategoryAsFolder') }}
           </button>
-          <span class="rounded-full bg-white/5 px-2.5 py-1 text-[12px] font-medium text-white/40">{{ displaySites.length }} {{ t('explore.sites') }}</span>
-        </div>
-      </header>
+        </header>
 
-      <div ref="contentEl" class="window-content desktop-scrollbar min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
-        <div class="p-4 lg:p-6">
-          <!-- 加载中 -->
-          <div v-if="loading" class="flex h-64 items-center justify-center">
-            <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--accent)]" />
+        <div v-reveal-scrollbar ref="contentEl" class="explore-scroll desktop-app-scroll flex-1" @scroll.passive="onScroll">
+          <div v-if="loading" class="grid h-32 place-items-center" role="status" :aria-label="t('common.loading')">
+            <div class="size-6 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--studio-accent)]" />
+          </div>
+          <div v-else-if="loadError" class="grid h-32 place-items-center">
+            <button type="button" class="desktop-app-button explore-folder-button" @click="retryLoad">{{ t('common.retry') }}</button>
+          </div>
+          <div v-else-if="!displaySites.length" class="desktop-caption flex h-32 flex-col items-center justify-center gap-2 text-center">
+            <UiIcon :name="searchMode ? 'search' : 'plug'" :size="32" />
+            {{ searchMode ? t('explore.noResults') : t('explore.noData') }}
           </div>
 
-          <div v-else-if="loadError" class="flex h-64 flex-col items-center justify-center gap-3 text-center">
-            <button
-              type="button"
-              class="rounded-full border border-transparent bg-white/10 px-4 py-1.5 text-[12px] text-white/70 hover:bg-white/20 hover:text-white"
-              @click="retryLoad"
-            >
-              {{ t('common.retry') }}
-            </button>
-          </div>
-
-          <!-- 空状态 -->
-          <div v-else-if="categories.length === 0 || displaySites.length === 0" class="flex h-64 flex-col items-center justify-center text-center text-white/30">
-            <UiIcon :name="searchQuery ? 'search' : 'plug'" :size="44" :stroke="1.5" class="mb-3 text-white/55" />
-            <p class="text-[15px] font-medium text-white/40">{{ searchQuery ? t('explore.noResults') : t('explore.noData') }}</p>
-            <p class="mt-2 text-[13px]">{{ searchQuery ? t('explore.searchPlaceholder') : t('explore.connectServer') }}</p>
-          </div>
-
-          <!-- 站点行 -->
-          <div v-else class="flex w-full flex-col gap-1">
-            <div
-              v-for="site in visibleSites"
-              :key="site.id"
-              :data-explore-site="site.id"
-              class="studio-list-row group flex cursor-pointer items-center px-3 py-2 active:scale-[0.99] md:px-4 md:py-2.5"
-              @click="openSite(site)"
-            >
-              <div class="flex min-w-0 flex-1 items-center gap-3">
-                <ExploreSiteIcon :site="site" :favicon-base-url="faviconBaseUrl" />
-                <span class="flex min-w-0 flex-1 flex-col">
-                  <span class="truncate text-[13px] font-semibold text-white/90 transition-colors group-hover:text-white">{{ site.title }}</span>
-                  <span v-if="site.description" class="mt-0.5 truncate text-[11px] text-white/45">{{ site.description }}</span>
-                  <span class="mt-0.5 truncate text-[11px] text-white/30">{{ site.url }}</span>
-                  <span v-if="categoryOf(site)" class="mt-0.5 flex items-center gap-1 truncate text-[11px] text-white/35">
-                    <UiIcon :name="categoryIcon(categoryOf(site)!.name, categoryOf(site)!.icon)" :size="12" />
-                    {{ getCategoryLabel(categoryOf(site)!.name) }}
+          <Transition v-else name="explore-list">
+            <div :key="searchMode ? 'search' : activeCategoryId" class="explore-list">
+              <div v-for="site in visibleSites" :key="site.id" :data-explore-site="site.id" class="explore-site">
+                <a
+                  class="explore-site-link"
+                  :href="isAllowedLinkUrl(site.url) ? site.url : undefined"
+                  :title="site.url"
+                  :tabindex="isAllowedLinkUrl(site.url) ? undefined : 0"
+                  @click.prevent="openSite(site)"
+                >
+                  <ExploreSiteIcon :site="site" :favicon-base-url="faviconBaseUrl" />
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm font-semibold">{{ site.title }}</span>
+                    <span class="desktop-caption block truncate">{{ siteSubtitle(site) }}</span>
                   </span>
-                </span>
+                </a>
+                <span v-if="'category_name' in site" class="desktop-caption explore-site-category truncate">{{ getCategoryLabel(site.category_name) }}</span>
+
+                <div class="explore-site-actions">
+                  <button type="button" class="desktop-app-button desktop-app-button--icon" :aria-label="t('explore.copyUrl')" :title="t('explore.copyUrl')" @click="copyUrl(site)">
+                    <UiIcon name="copy" :size="18" />
+                  </button>
+                  <button type="button" class="desktop-app-button desktop-app-button--icon" :aria-label="t('explore.open')" :title="t('explore.open')" @click="openSite(site)">
+                    <UiIcon name="open-external" :size="18" />
+                  </button>
+                  <button
+                    type="button"
+                    class="desktop-app-button desktop-app-button--icon"
+                    :disabled="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))"
+                    :aria-label="addedSiteIds.has(site.id) ? t('explore.added') : existingUrls.has(normalizeUrlForCompare(site.url)) ? t('explore.alreadyOnDesktop') : t('explore.addToDesktop')"
+                    @click="openPicker($event, { kind: 'site', site })"
+                  >
+                    <UiIcon :name="existingUrls.has(normalizeUrlForCompare(site.url)) ? 'confirm' : 'add'" :size="18" />
+                  </button>
+                </div>
               </div>
 
-              <div class="ml-2 flex shrink-0 items-center gap-1.5 opacity-100 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
-                <button
-                  type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
-                  :title="t('explore.copyUrl')"
-                  @click.stop="copyUrl(site)"
-                >
-                  <UiIcon name="copy" :size="16" />
-                </button>
-                <button
-                  type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
-                  :title="t('explore.open')"
-                  @click.stop="openSite(site)"
-                >
-                  <UiIcon name="open-external" :size="16" />
-                </button>
-                <button
-                  type="button"
-                  :disabled="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))"
-                  class="flex h-7 w-7 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
-                  :class="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url)) ? 'cursor-default border-green-500/30 bg-green-500/20 text-green-400' : 'border-[var(--accent)]/25 bg-[var(--accent)]/15 text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/90 hover:text-[var(--accent-ink)]'"
-                  :title="addedSiteIds.has(site.id) ? t('explore.added') : existingUrls.has(normalizeUrlForCompare(site.url)) ? t('explore.alreadyOnDesktop') : t('explore.addToDesktop')"
-                  @click.stop="openPicker($event, { kind: 'site', site })"
-                >
-                  <UiIcon name="confirm" :size="16" v-if="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))" :stroke="2" />
-                  <UiIcon name="add" :size="16" v-else />
-                </button>
+              <div v-if="hasMore" class="flex justify-center py-2">
+                <button type="button" class="desktop-app-button" @click="loadMore">{{ t('explore.loadMore') }}</button>
               </div>
             </div>
-
-            <div v-if="hasMore" class="flex justify-center py-4">
-              <button
-                type="button"
-                class="rounded-full border border-transparent bg-white/5 px-4 py-1.5 text-[12px] text-white/50 hover:bg-white/10 hover:text-white"
-                @click="loadMore"
-              >
-                {{ t('explore.loadMore') }}
-              </button>
-            </div>
-          </div>
+          </Transition>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
     <!-- 分页选择：Teleport 到 body，避免被窗口的 overflow-hidden 与 transform 裁剪。 -->
     <Teleport to="body">
       <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
         <div
-          class="context-menu-glass absolute w-[180px] animate-scaleIn rounded-xl p-1.5"
+          class="context-menu-glass studio-scrollbar absolute max-h-[calc(100dvh_-_16px)] w-[180px] animate-scaleIn overflow-y-auto rounded-xl p-1.5"
           :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
           @click.stop
         >
-          <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white/35">{{ t('explore.choosePage') }}</div>
+          <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">{{ t('explore.choosePage') }}</div>
           <button
             v-for="index in pageCount"
             :key="index"
             type="button"
-            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-white/80 hover:bg-white/10 hover:text-white"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
             @click="choosePage(index - 1)"
           >
-            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-white/10 text-[10px] font-bold text-white/50">{{ index }}</span>
+            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--studio-hover)] text-[10px] font-bold text-[var(--text-muted)]">{{ index }}</span>
             {{ t('explore.addToPage', { page: index }) }}
           </button>
         </div>
@@ -678,47 +543,52 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.explore-shell {
-  background:
-    radial-gradient(
-      ellipse 70% 42% at 10% 0%,
-      color-mix(in srgb, var(--accent) 10%, transparent),
-      transparent 82%
-    ),
-    linear-gradient(180deg, rgb(255 255 255 / 3%), transparent 46%);
+.explore-header {
+  display: flex;
+  min-height: var(--desktop-search-height);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
 }
-
-.explore-search {
-  width: 100%;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 0.75rem;
-  background: rgb(255 255 255 / 6%);
-  color: rgb(255 255 255 / 92%);
-  font-size: 13px;
-  outline: none;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
+.explore-folder-button { background: var(--studio-tile); }
+.explore-list-enter-active { transition: opacity var(--duration-normal) var(--ease-out); }
+.explore-list-enter-from { opacity: 0; }
+.explore-site {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  transition: background var(--duration-fast);
 }
-
-.explore-search::placeholder {
-  color: rgb(255 255 255 / 32%);
+.explore-site:hover, .explore-site:focus-within { background: var(--studio-accent-hover); }
+.explore-site-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 62px;
+  padding-inline: 8px;
+  border-radius: 10px;
 }
-
-.explore-search:hover {
-  background: rgb(255 255 255 / 9%);
+.explore-site-link:focus-visible { background: var(--studio-focus); }
+.explore-site-category { max-width: 25%; padding-inline: 4px; }
+.explore-site-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding-inline-end: 4px;
+  transition: opacity var(--duration-normal);
 }
-
-.explore-search:focus {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  background: rgb(255 255 255 / 10%);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .explore-site:not(:hover, :focus-within) .explore-site-actions { opacity: 0; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .explore-search {
-    transition: none;
-  }
+@container (max-width: 600px) {
+  .explore-columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .explore-nav { display: flex; padding-bottom: 4px; }
+  .explore-nav .desktop-nav-item { flex: none; width: auto; white-space: nowrap; }
+}
+@container (max-width: 425px) {
+  .explore-site-category { display: none; }
 }
 </style>

@@ -9,7 +9,7 @@ defineProps<{ item: DesktopItem; t: Translate; detailState: NoteWindowState }>()
 <template>
   <button
     type="button"
-    class="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-black/10"
+    class="flex h-7 w-7 items-center justify-center rounded-lg transition-colors hover:bg-[var(--studio-selected)]"
     :aria-label="t('widget.stickyNote.color')"
     :aria-expanded="detailState.colorPickerOpen"
     data-note-color-toggle

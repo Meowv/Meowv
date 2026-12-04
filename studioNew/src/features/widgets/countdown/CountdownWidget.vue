@@ -62,37 +62,37 @@ const units = computed(() => [
 <template>
   <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center gap-3 px-5">
     <div class="flex shrink-0 items-baseline gap-1">
-      <span class="text-[42px] font-[200] leading-none tabular-nums text-white">{{ timeLeft.days }}</span>
-      <span class="text-[13px] text-white/40">{{ t('widget.countdown.days') }}</span>
+      <span class="text-[42px] font-[200] leading-none tabular-nums text-[var(--text)]">{{ timeLeft.days }}</span>
+      <span class="text-[13px] text-[var(--text-muted)]">{{ t('widget.countdown.days') }}</span>
     </div>
     <div class="flex min-w-0 flex-col justify-center gap-[1px]">
-      <span class="truncate text-[13px] font-semibold leading-snug text-white/85">{{ eventName }}</span>
+      <span class="truncate text-[13px] font-semibold leading-snug text-[var(--text)]">{{ eventName }}</span>
       <span
         class="truncate text-[12px] font-semibold leading-snug"
-        :class="timeLeft.isPast ? 'text-white/40' : 'text-orange-400'"
+        :class="timeLeft.isPast ? 'text-[var(--text-muted)]' : 'text-[var(--studio-warning)]'"
       >
         {{ timeLeft.isPast ? t('widget.countdown.passed') : t('widget.countdown.toGo') }}
       </span>
-      <span class="text-[11px] leading-snug tabular-nums text-white/35">{{ clockText }}</span>
+      <span class="text-[11px] leading-snug tabular-nums text-[var(--text-muted)]">{{ clockText }}</span>
     </div>
   </div>
 
   <div v-else class="flex h-full w-full select-none flex-col items-center justify-center gap-1.5 px-3 py-3">
-    <span class="max-w-full truncate text-sm font-semibold text-white/90">{{ eventName }}</span>
+    <span class="max-w-full truncate text-sm font-semibold text-[var(--text)]">{{ eventName }}</span>
 
     <div class="flex items-baseline gap-1">
-      <span class="text-[52px] font-[200] leading-none tracking-tight tabular-nums text-white">{{ timeLeft.days }}</span>
-      <span class="text-base text-white/50">{{ t('widget.countdown.daysLong') }}</span>
+      <span class="text-[52px] font-[200] leading-none tracking-tight tabular-nums text-[var(--text)]">{{ timeLeft.days }}</span>
+      <span class="text-base text-[var(--text-muted)]">{{ t('widget.countdown.daysLong') }}</span>
     </div>
 
     <div class="mt-1 flex gap-4">
       <div v-for="unit in units" :key="unit.label" class="flex flex-col items-center">
-        <span class="text-xl font-light text-white/80">{{ String(unit.value).padStart(2, '0') }}</span>
-        <span class="text-[10px] text-white/40">{{ unit.label }}</span>
+        <span class="text-xl font-light text-[var(--text-secondary)]">{{ String(unit.value).padStart(2, '0') }}</span>
+        <span class="text-[10px] text-[var(--text-muted)]">{{ unit.label }}</span>
       </div>
     </div>
 
-    <div class="mt-1 flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-xs text-white/50">
+    <div class="mt-1 flex items-center gap-1 rounded-full bg-[var(--studio-hover)] px-3 py-1 text-xs text-[var(--text-muted)]">
       <UiIcon :name="timeLeft.isPast ? 'flag' : 'hourglass'" :size="12" />
       <span>{{ timeLeft.isPast ? t('widget.countdown.passed') : t('widget.countdown.toGo') }}</span>
     </div>

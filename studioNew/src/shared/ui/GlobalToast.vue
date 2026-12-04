@@ -96,8 +96,7 @@ function runAction(item: ToastItem): void {
 }
 
 .toast {
-  --studio-glass-surface: rgb(24 28 37 / 72%);
-  --glass-border: rgb(255 255 255 / 10%);
+  --glass-border: var(--studio-divider);
   position: relative;
   display: flex;
   width: fit-content;
@@ -108,7 +107,7 @@ function runAction(item: ToastItem): void {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-menu, 14px);
   box-shadow: var(--glass-shadow, 0 8px 32px rgb(0 0 0 / 30%));
-  color: rgb(255 255 255 / 90%);
+  color: var(--text);
   font-size: 12px;
   line-height: 1.5;
   pointer-events: auto;
@@ -140,10 +139,10 @@ function runAction(item: ToastItem): void {
 
 .toast__action {
   flex: none;
-  border: 1px solid rgb(255 255 255 / 10%);
+  border: 1px solid var(--studio-divider);
   border-radius: 8px;
-  background-color: rgb(255 255 255 / 8%);
-  color: rgb(255 255 255 / 88%);
+  background-color: var(--studio-tile);
+  color: var(--text);
   cursor: pointer;
   padding: 0.3rem 0.625rem;
   font-size: 11px;
@@ -154,13 +153,12 @@ function runAction(item: ToastItem): void {
 }
 
 .toast__action:hover {
-  border-color: rgb(255 255 255 / 18%);
-  background-color: rgb(255 255 255 / 14%);
+  background-color: var(--studio-selected);
 }
 
 .toast__action:focus-visible {
-  outline: 2px solid var(--toast-tone, var(--accent));
-  outline-offset: 2px;
+  background-color: var(--studio-focus);
+  color: var(--text);
 }
 
 .toast__close {
@@ -172,7 +170,7 @@ function runAction(item: ToastItem): void {
   border: 0;
   border-radius: 7px;
   background-color: transparent;
-  color: rgb(255 255 255 / 50%);
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0;
   transition:
@@ -181,13 +179,13 @@ function runAction(item: ToastItem): void {
 }
 
 .toast__close:hover {
-  background-color: rgb(255 255 255 / 12%);
-  color: rgb(255 255 255 / 90%);
+  background-color: var(--studio-hover);
+  color: var(--text);
 }
 
 .toast__close:focus-visible {
-  outline: 2px solid var(--toast-tone, var(--accent));
-  outline-offset: 2px;
+  background-color: var(--studio-focus);
+  color: var(--text);
 }
 
 .toast__close svg {
@@ -196,19 +194,19 @@ function runAction(item: ToastItem): void {
 }
 
 .toast--info {
-  --toast-tone: var(--accent);
+  --toast-tone: var(--studio-accent);
 }
 
 .toast--success {
-  --toast-tone: #8fdc85;
+  --toast-tone: var(--studio-success);
 }
 
 .toast--warning {
-  --toast-tone: #ffd166;
+  --toast-tone: var(--studio-warning);
 }
 
 .toast--error {
-  --toast-tone: #ff8e8e;
+  --toast-tone: var(--studio-danger);
 }
 
 .toast-enter-active,

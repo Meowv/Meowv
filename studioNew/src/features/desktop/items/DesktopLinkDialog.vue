@@ -236,13 +236,13 @@ onBeforeUnmount(() => {
           <button
             ref="iconButton"
             type="button"
-            class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 focus-visible:bg-white/10 md:size-[60px]"
+            class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 focus-visible:bg-[var(--studio-focus)] md:size-[60px]"
             :aria-label="t('desktop.editIcon')"
             :aria-expanded="iconOpen"
             aria-controls="desktop-link-icon-editor"
             @click="toggleIcon"
           >
-            <span class="grid size-6 place-items-center rounded-full bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
+            <span class="grid size-6 place-items-center rounded-full bg-[var(--studio-image-badge)] text-[var(--studio-on-image)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
               <UiIcon name="edit" :size="12" />
             </span>
           </button>
@@ -258,15 +258,15 @@ onBeforeUnmount(() => {
               ref="iconPanel"
               role="group"
               :aria-label="t('desktop.editIcon')"
-              class="mb-4 rounded-xl border border-transparent bg-white/[0.04] p-2"
+              class="mb-4 rounded-xl border border-transparent bg-[var(--studio-tile)] p-2"
             >
               <div class="grid grid-cols-3 gap-1">
                 <button
                   v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
                   :key="option.mode"
                   type="button"
-                  class="rounded-md px-1 py-2 text-xs text-white/70 hover:bg-white/10 focus-visible:bg-white/10"
-                  :class="{ 'bg-white/15 text-white!': iconMode === option.mode }"
+                  class="rounded-md px-1 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] focus-visible:bg-[var(--studio-focus)]"
+                  :class="{ 'bg-[var(--studio-selected)] text-[var(--text)]!': iconMode === option.mode }"
                   :aria-pressed="iconMode === option.mode"
                   @click="chooseIcon(option.mode)"
                 >{{ t(option.key) }}</button>

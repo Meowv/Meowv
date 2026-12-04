@@ -1,1 +1,1 @@
-export { usePreferencesStore, LOCK_IDLE_OPTIONS, THEME_COLORS, type LinkOpenMode } from './store'
+export { usePreferencesStore, LOCK_IDLE_OPTIONS, APPEARANCE_MODES, THEME_COLORS, type AppearanceMode, type LinkOpenMode } from './store'

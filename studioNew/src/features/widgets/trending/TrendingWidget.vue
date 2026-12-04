@@ -96,11 +96,11 @@ const refreshFromControl = useWidgetRefreshToast(
 );
 
 const TAG_COLORS: Record<string, string> = {
-  热: '#FF8C00',
-  沸: '#FF4500',
-  爆: '#FF0000',
-  新: '#1890FF',
-  暖: '#FF69B4',
+  热: 'var(--studio-warning)',
+  沸: 'var(--studio-danger)',
+  爆: 'var(--studio-danger)',
+  新: 'var(--studio-info)',
+  暖: 'var(--studio-danger)',
 };
 
 /** favicon 代理前缀仅在 bootstrap 后存在；组件测试可能在此之前挂载。 */
@@ -139,16 +139,16 @@ const {
             loading="lazy"
             @error="onWeiboImageError"
           />
-          <span v-else class="text-[11px] font-semibold text-white/70">{{ weiboIcon.text }}</span>
+          <span v-else class="text-[11px] font-semibold text-[var(--text-secondary)]">{{ weiboIcon.text }}</span>
         </span>
-        <span class="min-w-0 truncate text-[13px] font-semibold leading-[18px] text-white/80">
+        <span class="min-w-0 truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]">
           {{ label }}
         </span>
       </div>
 
       <button
         type="button"
-        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:text-white active:opacity-80 focus-visible:bg-white/10 focus-visible:text-white disabled:cursor-default disabled:opacity-100"
+        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 focus-visible:bg-[var(--studio-focus)] focus-visible:text-[var(--text)] disabled:cursor-default disabled:opacity-100"
         :aria-label="t('widget.trending.refresh')"
         :title="t('widget.trending.refresh')"
         :aria-busy="state.status === 'loading' ? 'true' : undefined"
@@ -177,12 +177,12 @@ const {
         v-else-if="state.status === 'error'"
         class="flex h-full flex-col items-center justify-center gap-1 px-2 text-center"
       >
-        <span class="line-clamp-2 text-[11px] text-white/80">{{
+        <span class="line-clamp-2 text-[11px] text-[var(--text-secondary)]">{{
           t('widget.trending.loadFailed')
         }}</span>
         <button
           type="button"
-          class="text-[11px] text-[#E6162D]/70 transition-colors hover:text-[#E6162D]"
+          class="text-[11px] text-[var(--studio-danger)] transition-colors hover:text-[var(--studio-danger)] hover:underline"
           @pointerdown.stop
           @click.stop="refreshFromControl"
         >
@@ -192,7 +192,7 @@ const {
 
       <div
         v-else-if="!items.length"
-        class="grid h-full place-items-center text-center text-xs text-white/75"
+        class="grid h-full place-items-center text-center text-xs text-[var(--text-secondary)]"
         role="status"
       >
         {{ t('widget.trending.noRows') }}
@@ -208,33 +208,33 @@ const {
           :aria-disabled="rowHref(item.url) ? undefined : 'true'"
           :title="item.title"
           class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors"
-          :class="rowHref(item.url) ? 'cursor-pointer hover:bg-white/[0.06]' : 'cursor-default'"
+          :class="rowHref(item.url) ? 'cursor-pointer hover:bg-[var(--studio-tile)]' : 'cursor-default'"
           data-trending-row
           @click.stop
         >
           <span
             class="text-right font-mono text-[10px] leading-[16px] tabular-nums"
-            :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[#E6162D]' : 'text-white/60'"
+            :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[var(--studio-danger)]' : 'text-[var(--text-secondary)]'"
           >
             {{ item.rank ?? index + 1 }}
           </span>
           <div class="flex h-[18px] min-w-0 items-center gap-1">
-            <p class="min-w-0 flex-1 truncate text-[12px] font-medium leading-[18px] text-white/80">
+            <p class="min-w-0 flex-1 truncate text-[12px] font-medium leading-[18px] text-[var(--text-secondary)]">
               {{ item.title }}
             </p>
             <span
               v-if="item.tag"
               class="max-w-[2.5rem] shrink-0 truncate rounded px-1 text-[9px] font-bold leading-[14px]"
               :style="{
-                color: TAG_COLORS[item.tag] ?? '#888',
-                backgroundColor: `${TAG_COLORS[item.tag] ?? '#888'}20`,
+                color: TAG_COLORS[item.tag] ?? 'var(--text-muted)',
+                backgroundColor: 'var(--studio-control)',
               }"
             >
               {{ item.tag }}
             </span>
             <span
               v-if="item.heat !== undefined && item.heat > 0"
-              class="trending-heat shrink-0 text-[9px] leading-[14px] tabular-nums text-white/40"
+              class="trending-heat shrink-0 text-[9px] leading-[14px] tabular-nums text-[var(--text-muted)]"
             >
               {{ formatCount(item.heat) }}
             </span>

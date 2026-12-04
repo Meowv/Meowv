@@ -58,11 +58,11 @@ const SCIENCE_KEYS: CalcKey[] = [
 
 /** 按键按角色着色，与参考实现 `getButtonStyle` 一致。 */
 const KEY_CLASS: Record<KeyType, string> = {
-  action: 'bg-white/[0.12] text-white/80 hover:bg-white/[0.18] active:bg-white/[0.08]',
-  operator: 'bg-amber-500/25 text-amber-300 hover:bg-amber-500/35 active:bg-amber-500/15',
-  equal: 'bg-[var(--accent)]/30 text-[var(--accent)] hover:bg-[var(--accent)]/40 active:bg-[var(--accent)]/20 font-bold',
-  function: 'bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 active:bg-indigo-500/10',
-  number: 'bg-white/[0.06] text-white/90 hover:bg-white/[0.12] active:bg-white/[0.04]',
+  action: 'bg-[var(--studio-control)] text-[var(--text-secondary)] hover:bg-[var(--studio-control)] active:bg-[var(--studio-hover)]',
+  operator: 'bg-[var(--studio-tile)] text-[var(--studio-warning)] hover:bg-[var(--studio-selected)] active:bg-[var(--studio-focus)]',
+  equal: 'bg-[var(--studio-accent)] text-[var(--studio-accent-ink)] hover:brightness-95 active:scale-95 font-bold',
+  function: 'bg-[var(--studio-tile)] text-[var(--studio-info)] hover:bg-[var(--studio-selected)] active:bg-[var(--studio-focus)]',
+  number: 'bg-[var(--studio-tile)] text-[var(--text)] hover:bg-[var(--studio-control)] active:bg-[var(--studio-tile)]',
 }
 
 const panel = ref<HTMLElement | null>(null)
@@ -134,16 +134,16 @@ function onKeydown(event: KeyboardEvent): void {
   <div
     ref="panel"
     tabindex="0"
-    class="desktop-scrollbar flex h-full flex-col gap-3 overflow-y-auto p-4 text-white focus:outline-none"
+    class="desktop-scrollbar flex h-full flex-col gap-3 overflow-y-auto p-4 text-[var(--text)] focus:outline-none"
     data-calculator-panel
     @keydown="onKeydown"
   >
     <!-- 显示区：上方算式，下方大号读数 -->
-    <div class="rounded-xl border border-transparent bg-black/40 px-4 py-3" aria-live="polite">
-      <div class="mb-1 min-h-4 truncate text-right text-[11px] leading-tight text-white/30">
+    <div class="rounded-xl border border-transparent bg-[var(--studio-input-bg)] px-4 py-3" aria-live="polite">
+      <div class="mb-1 min-h-4 truncate text-right text-[11px] leading-tight text-[var(--text-subtle)]">
         {{ pretty || '\u00a0' }}
       </div>
-      <div class="truncate text-right text-[28px] font-light leading-none tabular-nums text-white">
+      <div class="truncate text-right text-[28px] font-light leading-none tabular-nums text-[var(--text)]">
         {{ display }}
       </div>
     </div>
@@ -154,12 +154,12 @@ function onKeydown(event: KeyboardEvent): void {
         type="button"
         :aria-pressed="science"
         class="rounded-full px-3 py-1 text-[11px] transition-colors"
-        :class="science ? 'bg-indigo-500/25 text-indigo-300' : 'bg-white/[0.06] text-white/40 hover:text-white/60'"
+        :class="science ? 'bg-[var(--studio-selected)] text-[var(--studio-accent)]' : 'bg-[var(--studio-tile)] text-[var(--text-muted)] hover:text-[var(--text-secondary)]'"
         @click="science = !science"
       >{{ t('widget.calculator.scientific') }}</button>
       <button
         type="button"
-        class="flex items-center justify-center rounded-full bg-white/[0.06] px-3 py-1 text-[11px] text-white/40 transition-colors hover:text-white/60"
+        class="flex items-center justify-center rounded-full bg-[var(--studio-tile)] px-3 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]"
         :aria-label="t('widget.calculator.backspace')"
         @click="update(expression.slice(0, -1))"
       >

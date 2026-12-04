@@ -17,6 +17,7 @@ export interface FeatureWindow {
   placement: WindowPlacement;
   floating?: boolean;
   customTitle?: boolean;
+  desktopApp?: boolean;
   stage?: { key: string; icon: AppIconName };
   titleKey: string | ((payload?: string) => string);
   props?: (translate: Translate, payload?: string) => Record<string, unknown>;

@@ -74,19 +74,20 @@ body.popup-dragging * {
 .context-menu-glass {
   background: var(--glass-reflection), var(--studio-glass-surface, var(--glass-bg));
   border-color: var(--glass-border);
+  color: var(--text);
   -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   box-shadow: var(--panel-shadow);
 }
 
 .context-menu-glass {
-  --studio-glass-surface: rgb(24 28 37 / 66%);
-  border: 1px solid rgb(255 255 255 / 10%);
+  --studio-glass-surface: var(--studio-raised);
+  border: 1px solid var(--studio-divider);
   border-radius: var(--radius-menu);
 }
 
 .studio-glass-surface {
-  --studio-glass-surface: rgb(23 28 37 / 78%);
+  --studio-glass-surface: var(--studio-raised);
 }
 
 .studio-particle-layer {
@@ -98,41 +99,40 @@ body.popup-dragging * {
 }
 
 :where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):not(:disabled):is(:hover, :focus-visible) {
-  background-image: radial-gradient(ellipse at 50% 0%, rgb(226 240 255 / 16%), transparent 72%);
+  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--studio-accent) 22%, transparent), transparent 72%);
 }
 
-.window-content,
-.desktop-scrollbar {
+:root,
+.studio-scrollbar,
+.desktop-scrollbar,
+.desktop-app-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 14%) transparent;
+  scrollbar-color: var(--studio-scrollbar-thumb) transparent;
 }
 
-.window-content::-webkit-scrollbar,
-.desktop-scrollbar::-webkit-scrollbar {
+:is(.studio-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.window-content::-webkit-scrollbar-track,
-.desktop-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.window-content::-webkit-scrollbar-thumb,
-.desktop-scrollbar::-webkit-scrollbar-thumb {
+:is(.studio-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background-color: rgb(255 255 255 / 12%);
+  background: var(--studio-scrollbar-thumb);
 }
 
-.window-content::-webkit-scrollbar-thumb:hover,
-.desktop-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgb(255 255 255 / 24%);
+@media (forced-colors: active) {
+  :root { scrollbar-color: auto; }
+}
+
+:where(.studio-modal-panel, .studio-window-frame, .studio-glass-surface)
+  :where(button:not(.studio-window-light), a, summary):focus-visible:not(:disabled) {
+  background-color: var(--studio-focus);
 }
 
 .studio-section-label {
   display: block;
   margin-bottom: 0.5rem;
-  color: rgb(255 255 255 / 40%);
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -143,9 +143,10 @@ body.popup-dragging * {
   width: 100%;
   border: 1px solid transparent;
   border-radius: 0.75rem;
-  background: rgb(0 0 0 / 40%);
+  background: var(--studio-input-bg);
   padding: 0.75rem 1rem;
-  color: white;
+  color: var(--text);
+  caret-color: var(--studio-accent);
   font-size: 14px;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
   transition:
@@ -155,15 +156,17 @@ body.popup-dragging * {
 }
 
 .studio-input::placeholder {
-  color: rgb(255 255 255 / 30%);
+  color: var(--text-muted);
 }
 
 .studio-input:focus {
   border-color: transparent;
-  background: rgb(0 0 0 / 55%);
+  background: var(--studio-focus);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
   outline: none;
 }
+
+.studio-input[aria-invalid='true'] { background: var(--studio-danger-bg); }
 
 .studio-primary-button,
 .studio-secondary-button,
@@ -186,14 +189,15 @@ body.popup-dragging * {
 }
 
 .studio-primary-button {
-  border: 1px solid color-mix(in srgb, var(--accent) 88%, black);
-  background-color: var(--accent);
-  color: var(--accent-ink);
+  border: 1px solid transparent;
+  background-color: var(--studio-accent);
+  color: var(--studio-accent-ink);
   box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.studio-primary-button:hover {
-  background-color: color-mix(in srgb, var(--accent) 88%, black);
+.studio-primary-button:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in srgb, var(--studio-accent) 92%, var(--text));
+  color: var(--studio-accent-ink);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
@@ -205,23 +209,23 @@ body.popup-dragging * {
 
 .studio-secondary-button {
   border: 1px solid transparent;
-  background-color: rgb(255 255 255 / 10%);
-  color: rgb(255 255 255 / 72%);
+  background-color: var(--studio-control);
+  color: var(--text-secondary);
 }
 
 .studio-secondary-button:hover {
-  background-color: rgb(255 255 255 / 18%);
-  color: white;
+  background-color: var(--studio-selected);
+  color: var(--text);
 }
 
 .studio-danger-button {
-  border: 1px solid rgb(255 120 120 / 30%);
-  background-color: rgb(255 80 80 / 8%);
-  color: rgb(255 155 155);
+  border: 1px solid transparent;
+  background-color: var(--studio-danger-bg);
+  color: var(--studio-danger);
 }
 
 .studio-danger-button:hover {
-  background-color: rgb(255 80 80 / 16%);
+  background-color: color-mix(in srgb, var(--studio-danger) 18%, transparent);
 }
 
 .studio-primary-button:disabled,
@@ -241,13 +245,13 @@ body.popup-dragging * {
 }
 
 .studio-list-row:hover {
-  background: rgb(255 255 255 / 8%);
+  background: var(--studio-accent-hover);
 }
 
 .studio-list-row[aria-current='true'],
 .studio-list-row[aria-selected='true'] {
-  background-color: rgb(255 255 255 / 10%);
-  color: white;
+  background-color: var(--studio-selected);
+  color: var(--text);
 }
 
 @media (min-resolution: 2dppx) {
@@ -275,28 +279,6 @@ body.popup-dragging * {
   .animate-slideIn {
     animation-duration: 1ms;
   }
-}
-
-.studio-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
-}
-
-.studio-scrollbar::-webkit-scrollbar {
-  width: 8px;
-}
-
-.studio-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.studio-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
-}
-
-.studio-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.3);
 }
 
 [data-genie-source] { opacity: 0 !important; }

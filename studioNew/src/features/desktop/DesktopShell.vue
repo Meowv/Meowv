@@ -55,6 +55,9 @@ const store = useDesktopStore()
 const settings = usePreferencesStore()
 const windows = useWindowsStore()
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
+const desktopDockInset = computed(() =>
+  settings.dock.dockAutoHide ? 0 : (windowHost.value?.dockInset ?? dockMetrics(settings.dock.dockSize).inset),
+)
 const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
 const windowGateway: WindowGateway = {
   openWindow: (...args) => windowHost.value?.openWindow(...args),
@@ -570,7 +573,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
-    :style="{ '--desktop-dock-inset': `${settings.dock.dockAutoHide ? 0 : (windowHost?.dockInset ?? dockMetrics(settings.dock.dockSize).inset)}px` }"
+    :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="drag.cancelKeyboardDrag"
@@ -618,7 +621,7 @@ onBeforeUnmount(() => {
               <template v-for="item in page" :key="item.id">
                 <div
                   v-if="item.id === GALLERY_WIDGET_ID"
-                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-white/10"
+                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-[var(--studio-selected)]"
                   :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   data-gallery-drop-slot
                   aria-hidden="true"
@@ -630,7 +633,7 @@ onBeforeUnmount(() => {
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
                   tabindex="0"
-                  class="focus-visible:bg-white/10"
+                  class="focus-visible:bg-[var(--studio-focus)]"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
                   @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
@@ -671,7 +674,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage > 0"
         type="button"
-        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--studio-raised)] hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage - 1)"
       >
@@ -682,7 +685,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage < store.totalPages - 1"
         type="button"
-        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-black/20 text-white/70 opacity-0 backdrop-blur-md transition-opacity hover:bg-black/40 hover:opacity-100"
+        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--studio-raised)] hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage + 1)"
       >
@@ -697,15 +700,15 @@ onBeforeUnmount(() => {
           v-for="(_page, index) in store.visiblePages"
           :key="index"
           type="button"
-          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:bg-white/10"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:bg-[var(--studio-focus)]"
           :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
           :aria-current="index === store.currentPage"
           :data-page-target="index"
           @click="!drag.consumeClickSuppression() && goToPage(index)"
         >
-          <span class="pointer-events-none size-1.5 rounded-full bg-white/35" />
+          <span class="pointer-events-none size-1.5 rounded-full bg-[var(--glass-bg)]" />
         </button>
-        <span class="desktop-page-dot-current absolute rounded-full bg-white" aria-hidden="true" />
+        <span class="desktop-page-dot-current absolute rounded-full bg-[var(--studio-accent)]" aria-hidden="true" />
       </div>
     </div>
 
@@ -763,6 +766,7 @@ onBeforeUnmount(() => {
         :t="t"
         :pixel-size="(size) => getWidgetPixelSize(size, metrics)"
         :dragging="galleryDragging"
+        :bottom-inset="desktopDockInset"
         :last-added="galleryFeedback"
         @add="onWidgetAdded"
         @grab="onWidgetGrab"
@@ -863,7 +867,7 @@ onBeforeUnmount(() => {
           />
           <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
             <AppIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />
-            <span class="w-full truncate text-xs font-medium text-white">
+            <span class="w-full truncate desktop-icon-label text-xs font-medium">
               {{ desktopItemTitle(drag.draggingItem.value, t) }}
             </span>
           </div>
@@ -882,11 +886,11 @@ onBeforeUnmount(() => {
     <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="studio-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-white/80 md:top-16"
+      class="studio-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-[var(--text-secondary)] md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}
-      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
+      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--studio-accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
   </div>

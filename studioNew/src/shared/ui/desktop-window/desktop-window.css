@@ -1,0 +1,166 @@
+.desktop-app-window {
+  --desktop-window-radius: 22px;
+  --desktop-window-titlebar: 48px;
+  --desktop-window-padding: 16px;
+  --desktop-sidebar-width: 220px;
+  --desktop-column-gap: 24px;
+  --desktop-nav-height: 40px;
+  --desktop-nav-gap: 4px;
+  --desktop-control-radius: 8px;
+  --desktop-search-height: 40px;
+  color: var(--text);
+}
+
+:is(.studio-window-frame, .studio-modal-panel).desktop-app-window:not([data-app-window-flush]) {
+  border-radius: var(--desktop-window-radius);
+  border: 0;
+  box-shadow:
+    var(--panel-shadow),
+    inset 0 0 0 1px rgb(15 22 34 / 16%);
+}
+.desktop-app-window .desktop-app-titlebar {
+  height: var(--desktop-window-titlebar);
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  padding-inline: var(--desktop-window-padding);
+  border: 0;
+  background: transparent;
+}
+.desktop-app-window .desktop-app-titlebar .desktop-app-title {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.desktop-app-window .desktop-app-titlebar .desktop-app-traffic {
+  gap: 8px;
+}
+.desktop-app-window .desktop-app-titlebar .desktop-app-traffic > * {
+  width: 12px;
+  height: 12px;
+}
+.desktop-app-window .desktop-app-titlebar .desktop-app-mobile-control {
+  background: var(--studio-tile);
+  color: var(--text);
+}
+.desktop-app-window :is(button:not(.studio-window-light), summary, input):focus-visible {
+  background-color: var(--studio-focus);
+}
+
+.desktop-split {
+  container-type: inline-size;
+  height: 100%;
+  min-height: 0;
+}
+.desktop-split-columns {
+  display: grid;
+  grid-template-columns: clamp(144px, 30%, var(--desktop-sidebar-width)) minmax(0, 1fr);
+  gap: var(--desktop-column-gap);
+  height: 100%;
+  padding: 8px var(--desktop-window-padding) var(--desktop-window-padding);
+}
+.desktop-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+.desktop-nav {
+  display: grid;
+  align-content: start;
+  gap: var(--desktop-nav-gap);
+}
+.desktop-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--desktop-nav-height);
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: var(--desktop-control-radius);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast);
+}
+.desktop-nav-item > svg {
+  flex: none;
+}
+.desktop-nav-item:hover {
+  background: var(--studio-accent-hover);
+  color: var(--text);
+}
+.desktop-nav-item[aria-current='page'],
+.desktop-nav-item[aria-selected='true'] {
+  background: var(--studio-selected);
+  color: var(--text);
+}
+.desktop-app-window .desktop-nav-item:focus-visible {
+  background: var(--studio-focus);
+}
+.desktop-content-title {
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.desktop-caption {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.desktop-content-enter {
+  animation: studio-fade-in var(--duration-normal) var(--ease-out);
+}
+.desktop-app-scroll {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 200ms var(--ease-out);
+}
+.desktop-app-scroll:is(:hover, :focus-within, [data-scrolling]) {
+  scrollbar-color: var(--studio-scrollbar-thumb) transparent;
+}
+.desktop-app-scroll:not(:hover, :focus-within, [data-scrolling])::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+.desktop-app-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 8px;
+  border-radius: var(--desktop-control-radius);
+  color: var(--text-secondary);
+  font-size: 12px;
+  transition:
+    background-color var(--duration-fast),
+    color var(--duration-fast),
+    scale 100ms;
+}
+.desktop-app-button:hover {
+  background: var(--studio-accent-hover);
+  color: var(--text);
+}
+.desktop-app-button:active:not(:disabled) {
+  scale: 0.94;
+}
+.desktop-app-button:disabled {
+  opacity: 0.55;
+}
+.desktop-app-button--icon {
+  width: 32px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+@container (max-width: 560px) {
+  .desktop-split-columns {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+}

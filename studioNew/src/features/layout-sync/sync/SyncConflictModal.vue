@@ -25,8 +25,8 @@ const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
 const geometry = usePopupGeometry(panel)
 const panelStyle = computed(() => ({
   ...geometry.style.value,
-  width: '448px',
-  height: `${Math.max(420, Math.min(620, geometry.viewport.value.height - 96))}px`,
+  width: 'clamp(1px, calc(100dvw - 32px), 448px)',
+  height: `${Math.min(620, Math.max(420, geometry.viewport.value.height - 96), Math.max(1, geometry.viewport.value.height - 32))}px`,
   zIndex: 1,
 }))
 const { onPointerDown } = usePopupDrag({
@@ -45,14 +45,14 @@ const choices: Array<{
   {
     key: 'cloudOverwriteLocal',
     icon: 'download',
-    colour: 'text-[var(--accent)]',
-    background: 'bg-[var(--accent)]/20',
+    colour: 'text-[var(--studio-accent)]',
+    background: 'bg-[var(--studio-accent)]/20',
   },
   {
     key: 'localOverwriteCloud',
     icon: 'upload',
-    colour: 'text-orange-400',
-    background: 'bg-orange-500/20',
+    colour: 'text-[var(--studio-warning)]',
+    background: 'bg-[var(--studio-selected)]',
   },
 ]
 
@@ -60,7 +60,7 @@ const choices: Array<{
 
 <template>
   <div class="pointer-events-auto fixed inset-0 z-[260] flex items-center justify-center p-4" data-sync-conflict>
-    <div class="absolute inset-0 animate-fadeIn bg-black/40 backdrop-blur-sm" />
+    <div class="absolute inset-0 animate-fadeIn bg-[var(--studio-scrim)] backdrop-blur-sm" />
 
     <div
       ref="panel"
@@ -72,7 +72,7 @@ const choices: Array<{
     >
       <div
         ref="header"
-        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-white/[0.02] px-3 md:h-14"
+        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-[var(--studio-tile)] px-3 md:h-14"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
@@ -80,27 +80,27 @@ const choices: Array<{
         @pointerleave="clearGlow"
       >
         <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-        <span class="text-[13px] font-semibold text-white/70">{{ props.t('sync.conflictTitle') }}</span>
+        <span class="text-[13px] font-semibold text-[var(--text-secondary)]">{{ props.t('sync.conflictTitle') }}</span>
       </div>
 
-      <div class="desktop-scrollbar flex-1 overflow-y-auto p-6 md:p-8">
+      <div class="desktop-scrollbar min-h-0 flex-1 overflow-y-auto p-6 md:p-8">
         <div class="mb-6 text-center">
-          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10">
-            <UiIcon name="warning" :size="28" class="text-amber-400" />
+          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-transparent bg-[var(--studio-tile)]">
+            <UiIcon name="warning" :size="28" class="text-[var(--studio-warning)]" />
           </div>
-          <p class="text-[13px] leading-relaxed text-white/60">{{ props.t('sync.conflictDesc') }}</p>
+          <p class="text-[13px] leading-relaxed text-[var(--text-secondary)]">{{ props.t('sync.conflictDesc') }}</p>
         </div>
 
         <div class="mb-6 flex gap-3">
-          <div class="flex-1 rounded-xl border border-transparent bg-white/5 p-3 text-center">
-            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-white/40">{{ props.t('sync.localData') }}</p>
-            <p class="text-xl font-bold text-white">{{ props.conflict.localCount }}</p>
-            <p class="text-[11px] text-white/40">{{ props.t('sync.items') }}</p>
+          <div class="flex-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-3 text-center">
+            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.localData') }}</p>
+            <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.localCount }}</p>
+            <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
           </div>
-          <div class="flex-1 rounded-xl border border-transparent bg-white/5 p-3 text-center">
-            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-white/40">{{ props.t('sync.cloudData') }}</p>
-            <p class="text-xl font-bold text-white">{{ props.conflict.remoteCount }}</p>
-            <p class="text-[11px] text-white/40">{{ props.t('sync.items') }}</p>
+          <div class="flex-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-3 text-center">
+            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.cloudData') }}</p>
+            <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.remoteCount }}</p>
+            <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
           </div>
         </div>
 
@@ -111,7 +111,7 @@ const choices: Array<{
             type="button"
             :disabled="props.busy"
             :data-sync-strategy="choice.key"
-            class="w-full rounded-xl border border-transparent bg-white/5 p-4 text-left transition-all hover:bg-white/10 active:scale-[0.98] disabled:opacity-50"
+            class="w-full rounded-xl border border-transparent bg-[var(--studio-tile)] p-4 text-left transition-all hover:bg-[var(--studio-hover)] active:scale-[0.98] disabled:opacity-50"
             @click="emit('resolve', choice.key)"
           >
             <span class="flex items-center gap-3">
@@ -122,8 +122,8 @@ const choices: Array<{
                 <UiIcon :name="choice.icon" :size="24" />
               </span>
               <span class="min-w-0">
-                <span class="block text-[13px] font-semibold text-white/85">{{ props.t(`sync.${choice.key}`) }}</span>
-                <span class="block text-[11px] leading-relaxed text-white/45">
+                <span class="block text-[13px] font-semibold text-[var(--text)]">{{ props.t(`sync.${choice.key}`) }}</span>
+                <span class="block text-[11px] leading-relaxed text-[var(--text-muted)]">
                   {{ props.t(`sync.${choice.key}Desc`) }}
                 </span>
               </span>

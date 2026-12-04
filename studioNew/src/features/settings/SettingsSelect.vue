@@ -17,6 +17,12 @@ function open(event: Event): void {
   anchor.value = { x: rect.left, y: rect.bottom + 4, width: rect.width, trigger }
 }
 
+function dismiss(event: KeyboardEvent): void {
+  if (!anchor.value) return
+  event.preventDefault()
+  anchor.value = undefined
+}
+
 function choose(id: string): void {
   anchor.value = undefined
   const option = props.options.find(option => String(option.value) === id)
@@ -26,7 +32,7 @@ function choose(id: string): void {
 
 <template>
   <button type="button" class="settings-select studio-control-glow" :aria-label="label + '：' + (entries.find(item => item.checked)?.label ?? '')"
-    aria-haspopup="menu" :aria-expanded="!!anchor" @click="open" @keydown.down.prevent="open">
+    aria-haspopup="menu" :aria-expanded="!!anchor" @click="open" @keydown.down.prevent="open" @keydown.esc="dismiss">
     <span>{{ entries.find(item => item.checked)?.label }}</span>
     <UiIcon name="chevron-right" :size="14" class="settings-select-arrow" />
   </button>

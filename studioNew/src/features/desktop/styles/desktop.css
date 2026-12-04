@@ -6,7 +6,7 @@
  */
 
 :root {
-  --gradient-desktop: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  --gradient-desktop: linear-gradient(135deg, var(--studio-widget-top), var(--studio-widget-bottom));
 }
 
 .glass-panel-dark {
@@ -16,11 +16,6 @@
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
   border-radius: 1rem;
-}
-
-.studio-window-frame.desktop-glass-light {
-  --glass-bg: rgb(10 15 25 / 54%);
-  --desktop-glass-strong-bg: rgb(10 15 25 / 60%);
 }
 
 .no-scrollbar {
@@ -109,14 +104,14 @@
 }
 
 .desktop-grid-drop {
-  background: rgb(20 23 29 / 22%);
+  background: var(--studio-selected);
   border: 1px solid rgb(16 19 24 / 12%);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 7%), 0 1px 0 rgb(255 255 255 / 18%);
 }
 
 
 .desktop-widget-material {
-  --widget-background: linear-gradient(155deg, rgb(67 76 93 / 76%), rgb(21 26 37 / 85%));
+  --widget-background: linear-gradient(155deg, var(--studio-widget-top), var(--studio-widget-bottom));
   box-shadow: 0 6px 18px rgb(8 13 25 / 20%);
   backdrop-filter: blur(10px);
 }
@@ -133,7 +128,7 @@
 
 .desktop-widget-material[data-widget-material='weather'] {
   --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
-    linear-gradient(140deg, #385c86, #18354f);
+    linear-gradient(140deg, light-dark(#c4d9ef, #385c86), light-dark(#a8c6e8, #18354f));
 }
 
 .desktop-widget-material[data-widget-material='weather']:has(.weather-card)::before {
@@ -141,12 +136,12 @@
 }
 
 .desktop-widget-material[data-widget-material='feed'] {
-  --widget-background: linear-gradient(155deg, rgb(40 47 60 / 95%), rgb(15 20 29 / 97%));
   backdrop-filter: blur(5px);
 }
 
 .desktop-icon-label {
-  text-shadow: 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%);
+  color: var(--shortcut-label, var(--studio-on-image));
+  text-shadow: var(--shortcut-label-shadow, 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%));
 }
 
 @media (max-width: 639px) {

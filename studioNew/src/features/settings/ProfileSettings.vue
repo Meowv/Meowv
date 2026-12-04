@@ -151,33 +151,33 @@ watch(seconds, (remaining, previous) => {
   <section class="space-y-6">
     <div v-if="auth.profile" class="flex min-w-0 items-center gap-4 py-3">
       <details id="setting-profile-avatar" ref="avatarMenu" class="relative shrink-0">
-        <summary ref="profileAvatar" class="studio-control-glow group relative grid size-[72px] cursor-pointer list-none place-items-center rounded-full bg-white/10 text-2xl font-semibold" :aria-label="t('profile.uploadAvatar')">
+        <summary ref="profileAvatar" class="studio-control-glow group relative grid size-[72px] cursor-pointer list-none place-items-center rounded-full bg-[var(--studio-tile)] text-2xl font-semibold" :aria-label="t('profile.uploadAvatar')">
           <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
           <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
-          <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-black/50">
-            <span class="size-5 rounded-full border-2 border-slate-200/40 border-t-slate-100 motion-safe:animate-spin" />
+          <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-[var(--studio-image-badge)]">
+            <span class="size-5 rounded-full border-2 border-transparent border-t-[var(--studio-on-image)] motion-safe:animate-spin" />
           </span>
-          <span v-else class="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-slate-700 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 group-open:opacity-100">
+          <span v-else aria-hidden="true" class="settings-avatar-edit absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-open:opacity-100">
             <UiIcon name="avatar-edit" :size="16" />
           </span>
         </summary>
-        <div class="studio-glass-surface absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
+        <div class="context-menu-glass absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
           <button type="button" class="settings-action" :disabled="auth.busy" @click="pickAvatar">{{ t('profile.uploadAvatar') }}</button>
           <button v-if="auth.profile.hasCustomAvatar" type="button" class="settings-action" :disabled="auth.busy" @click="changeAvatar()">{{ t('profile.removeAvatar') }}</button>
         </div>
       </details>
       <div class="min-w-0">
         <h2 class="break-all text-lg font-semibold">{{ auth.profile.email }}</h2>
-        <p class="mt-0.5 text-xs text-white/65">{{ t('settings.profile.account') }}</p>
+        <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{{ t('settings.profile.account') }}</p>
       </div>
       <input ref="avatarInput" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" @change="upload" />
     </div>
     <div v-else id="setting-profile-avatar" class="flex flex-col items-center gap-3 pt-8 pb-4 text-center">
-      <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-white/10 text-white/75">
+      <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-[var(--studio-tile)] text-[var(--text-secondary)]">
         <UiIcon name="user" :size="39" />
       </span>
       <h2 class="text-xl font-semibold">{{ t('settings.profile.signInPrompt') }}</h2>
-      <p class="text-sm text-white/65">{{ t('settings.profile.signInHint') }}</p>
+      <p class="text-sm text-[var(--text-secondary)]">{{ t('settings.profile.signInHint') }}</p>
       <button type="button" class="studio-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
     </div>
 
@@ -187,7 +187,7 @@ watch(seconds, (remaining, previous) => {
         <button type="button" class="settings-row settings-link-row" :disabled="auth.busy" @click="pickAvatar">
           {{ t('profile.uploadAvatar') }} <UiIcon name="avatar-edit" :size="16" />
         </button>
-        <div class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-white/70">{{ auth.profile.email }}</span></div>
+        <div class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-[var(--text-secondary)]">{{ auth.profile.email }}</span></div>
       </div>
     </div>
 
@@ -196,7 +196,7 @@ watch(seconds, (remaining, previous) => {
       <div class="settings-group">
         <div class="settings-row">
           <span>{{ t('settings.profile.syncStatus') }}</span>
-          <span class="flex items-center gap-2 text-right text-white/70" role="status">
+          <span class="flex items-center gap-2 text-right text-[var(--text-secondary)]" role="status">
             <UiIcon :name="syncIcons[syncStatus]" :size="16" :class="{ 'motion-safe:animate-spin': syncStatus === 'syncing' }" />
             {{ t(`settings.sync.${syncStatus}`) }}
           </span>
@@ -223,7 +223,7 @@ watch(seconds, (remaining, previous) => {
       </div>
       <section v-if="importPreview" class="settings-group space-y-2 p-3 text-sm" data-import-preview>
         <h4>{{ t('settings.backup.preview') }}</h4>
-        <p class="text-white/65">{{ t('import.summary.total', { count: importPreview.itemCount, pages: importPreview.layout.pages.length }) }}</p>
+        <p class="text-[var(--text-secondary)]">{{ t('import.summary.total', { count: importPreview.itemCount, pages: importPreview.layout.pages.length }) }}</p>
         <div class="flex flex-wrap gap-2">
           <button type="button" class="studio-primary-button" @click="applyImport">{{ t('settings.backup.applyImport') }}</button>
           <button type="button" class="studio-secondary-button" @click="importPreview = null">{{ t('common.cancel') }}</button>
@@ -232,10 +232,10 @@ watch(seconds, (remaining, previous) => {
     </div>
 
     <div v-if="auth.profile" class="space-y-4 pb-1">
-      <button type="button" class="settings-row settings-link-row settings-group text-red-300" :disabled="auth.busy || signingOut || syncing" @click="signOut">
+      <button type="button" class="settings-row settings-link-row settings-group settings-destructive" :disabled="auth.busy || signingOut || syncing" @click="signOut">
         {{ t('profile.signOut') }} <UiIcon name="logout" :size="16" />
       </button>
-      <button v-if="!deleting" type="button" class="settings-action text-red-300/85" @click="deleting = true">{{ t('profile.deleteAccount') }}</button>
+      <button v-if="!deleting" type="button" class="settings-action settings-destructive" @click="deleting = true">{{ t('profile.deleteAccount') }}</button>
       <form v-else class="settings-group flex flex-col items-start gap-3 p-3" @submit.prevent="deleteAccount">
         <p class="text-sm">{{ t('profile.deleteByCode') }}</p>
         <button type="button" class="studio-secondary-button" :disabled="auth.busy || wait > 0" @click="send">

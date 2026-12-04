@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AUTH_WINDOW_SPEC,
+  EXPLORE_WINDOW_SPEC,
   SETTINGS_WINDOW_SPEC,
   VIEWPORT_MARGIN,
   WINDOW_MIN_HEIGHT,
@@ -98,9 +99,9 @@ describe('default sizes', () => {
   })
 
   it('caps the settings dialog on a narrow viewport, respecting the 48px margin', () => {
-    const rect = settingsWindowRect({ width: 900, height: 700 })
+    const rect = settingsWindowRect({ width: 900, height: 630 })
     expect(rect.width).toBe(900 - VIEWPORT_MARGIN * 2)
-    expect(rect.height).toBe(700 - VIEWPORT_MARGIN * 2)
+    expect(rect.height).toBe(630 - VIEWPORT_MARGIN * 2)
   })
 
   it('centres the auth dialog and caps its height', () => {
@@ -131,8 +132,8 @@ describe('default sizes', () => {
 
   it('matches the Explore browser default size', () => {
     const rect = exploreWindowRect(VIEWPORT)
-    expect(rect.width).toBe(900)
-    expect(rect.height).toBe(Math.round(VIEWPORT.height * 0.8))
+    expect(rect.width).toBe(EXPLORE_WINDOW_SPEC.width)
+    expect(rect.height).toBe(EXPLORE_WINDOW_SPEC.height)
   })
 })
 

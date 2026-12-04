@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { SystemIcon, UiIcon } from '@/shared/icons';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { defaultT } from '@/i18n'
 import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import type { WindowRect } from '@/shared/windows/geometry'
-import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
+import { clampPopupRect, usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
+import './desktop-window/desktop-window.css'
 
 /**
  * 共享的 macOS 风格模态框，供不属于功能窗口的桌面对话框使用。
@@ -19,6 +20,8 @@ const props = withDefaults(
     maxHeight?: string
     zIndex?: number
     fullscreenOnMobile?: boolean
+    desktopApp?: boolean
+    bottomInset?: number
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
     closeOnBackdrop?: boolean
@@ -61,15 +64,20 @@ const rootStyle = computed<CSSProperties>(() => ({
   zIndex: props.zIndex,
   '--studio-modal-width': typeof props.maxWidth === 'number' ? `${props.maxWidth}px` : props.maxWidth,
   '--studio-modal-height': props.maxHeight,
+  '--studio-modal-bottom-inset': `${props.bottomInset ?? 0}px`,
 }))
 
 // 共享几何与拖拽：面板默认居中，拖动后只改 fixed 定位，不动入场动画使用的 transform。
-const geometry = usePopupGeometry(panel)
+const geometry = usePopupGeometry(panel, {
+  margin: props.desktopApp ? 0 : undefined,
+  bottomInset: () => props.bottomInset ?? 0,
+})
+watch(() => props.bottomInset, () => void nextTick(() => geometry.measure(false)))
 const panelStyle = computed<CSSProperties>(() => ({
   ...geometry.style.value,
   zIndex: 1,
   ...(maximized.value
-    ? { width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
+    ? { width: '100vw', height: props.desktopApp ? 'calc(100dvh - var(--studio-modal-bottom-inset))' : '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
     : {}),
 }))
 const { onPointerDown } = usePopupDrag({
@@ -78,6 +86,7 @@ const { onPointerDown } = usePopupDrag({
   setRect: (rect) => { geometry.rect.value = rect },
   viewport: geometry.viewport,
   disabled: computed(() => !props.draggable || maximized.value),
+  clamp: props.desktopApp ? (rect, viewport) => clampPopupRect(rect, viewport, 0) : undefined,
 })
 
 function close(): void {
@@ -147,6 +156,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     class="studio-modal-root fixed inset-0 flex items-center justify-center p-0 sm:p-6 md:p-12"
+    :class="{ 'studio-app-modal': desktopApp }"
     :style="rootStyle"
     data-studio-modal
   >
@@ -164,11 +174,13 @@ onBeforeUnmount(() => {
     <section
       ref="panel"
       class="studio-modal-panel desktop-glass-light animate-scaleIn relative flex flex-col overflow-hidden"
-      :class="
+      :class="[
+        { 'desktop-app-window': desktopApp },
         fullscreenOnMobile
           ? 'h-full w-full rounded-none border-0 max-sm:after:hidden sm:h-auto sm:max-h-[var(--studio-modal-height)] sm:w-[min(100%,var(--studio-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
-          : 'max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]'
-      "
+          : 'max-h-[var(--studio-modal-height)] w-[min(calc(100vw-2rem),var(--studio-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]',
+      ]"
+      :data-app-window-flush="maximized ? '' : undefined"
       :style="panelStyle"
       role="dialog"
       aria-modal="true"
@@ -180,7 +192,7 @@ onBeforeUnmount(() => {
     >
       <header
         ref="header"
-        class="relative isolate grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center overflow-hidden border-b border-transparent bg-white/[0.02] px-3 md:h-14 md:px-5"
+        class="desktop-app-titlebar relative isolate grid h-12 shrink-0 grid-cols-[1fr_auto_1fr] items-center overflow-hidden border-b border-transparent bg-[var(--studio-tile)] px-3 md:h-14 md:px-5"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
@@ -188,22 +200,22 @@ onBeforeUnmount(() => {
         @pointerleave="clearGlow"
       >
         <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-        <div class="hidden items-center gap-2.5 md:flex">
+        <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex">
           <button
             type="button"
-            class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+            class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
             :aria-label="closeLabel"
             data-no-drag
             data-studio-modal-close
             @click="close"
           >
-            <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" />
+            <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </button>
           <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
           <button
             v-if="maximizable"
             type="button"
-            class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+            class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
             :aria-label="maximized ? defaultT('window.restore') : defaultT('window.fullscreen')"
             :aria-pressed="maximized"
             data-no-drag
@@ -223,7 +235,7 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <span class="col-start-2 truncate px-3 text-center text-[13px] font-semibold text-white/70">
+        <span class="desktop-app-title col-start-2 truncate px-3 text-center text-[13px] font-semibold text-[var(--text-secondary)]">
           {{ title }}
         </span>
 
@@ -231,7 +243,7 @@ onBeforeUnmount(() => {
           <button
             v-if="confirmLabel"
             type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-transparent text-[var(--accent)] transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-40"
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-transparent text-[var(--studio-accent)] transition-colors hover:bg-[var(--studio-selected)] focus-visible:bg-[var(--studio-focus)] disabled:cursor-not-allowed disabled:opacity-40"
             :aria-label="confirmLabel"
             :title="confirmLabel"
             :disabled="confirmDisabled"
@@ -243,7 +255,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white md:hidden"
+            class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--studio-control)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-selected)] hover:text-[var(--text)] md:hidden"
             :aria-label="closeLabel"
             data-no-drag
             data-studio-modal-mobile-close
@@ -263,12 +275,25 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .studio-modal-backdrop {
-  background: rgb(0 0 0 / 20%);
+  background: var(--studio-scrim);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
 
+.desktop-app-window .studio-modal-content { background: transparent; }
+
+@media (min-width: 640px) {
+  .studio-app-modal { padding: 16px; }
+}
+
+@media (max-width: 639px) {
+  .studio-modal-panel.desktop-app-window:not([data-app-window-flush]) {
+    height: calc(100dvh - var(--studio-modal-bottom-inset));
+    border-radius: 0;
+  }
+}
+
 .studio-modal-content {
-  background: linear-gradient(180deg, rgb(255 255 255 / 2%), transparent 44%);
+  background: transparent;
 }
 </style>

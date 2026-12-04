@@ -135,10 +135,10 @@ onBeforeUnmount(() => {
   >
     <div
       class="absolute inset-0 bg-cover bg-center"
-      :class="wallpaperUrl ? '' : 'bg-gray-900'"
+      :class="wallpaperUrl ? '' : 'bg-[var(--bg)]'"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : undefined"
     />
-    <div class="absolute inset-0 bg-black/40" />
+    <div class="studio-lock-scrim absolute inset-0" />
 
     <div
       class="pointer-events-none absolute inset-x-0 top-10 flex w-full flex-col items-center px-6 text-center md:top-14"
@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
-      <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-white/50" />
+      <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-[var(--text-secondary)]" />
     </div>
   </div>
 </template>
@@ -170,18 +170,18 @@ onBeforeUnmount(() => {
   animation: studio-lock-out 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
 }
 
+.studio-lock-scrim { background: light-dark(rgb(235 240 248 / 72%), rgb(14 19 29 / 58%)); }
+
 .studio-lock-date {
-  color: rgb(255 255 255 / 85%);
+  color: var(--text-secondary);
   text-shadow:
-    0 2px 14px rgb(0 0 0 / 28%),
-    0 0 24px rgb(255 255 255 / 15%);
+    0 2px 14px light-dark(rgb(13 20 32 / 10%), rgb(0 0 0 / 28%));
 }
 
 .studio-lock-time {
-  color: #fff;
+  color: var(--text);
   text-shadow:
-    0 4px 26px rgb(0 0 0 / 30%),
-    0 0 36px rgb(255 255 255 / 18%);
+    0 4px 26px light-dark(rgb(13 20 32 / 12%), rgb(0 0 0 / 30%));
 }
 
 /* 冒号字形按小写 x-height 排布，放大的等宽数字视觉中心更高，单独上移对齐。 */

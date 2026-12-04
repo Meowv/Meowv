@@ -1,12 +1,38 @@
 :root {
-  --bg: #11141b;
-  --surface: #1b202b;
-  --border: #2a2f3a;
-  --text: #f4f6fb;
-  --text-muted: #aab1c0;
+  color-scheme: light;
+  --bg: light-dark(#eef2f7, #11141b);
+  --surface: light-dark(#fff, #1b202b);
+  --border: light-dark(#c9d3e0, #2a2f3a);
+  --text: light-dark(#19212f, #f4f6fb);
+  --text-secondary: light-dark(#384356, #d3d7e0);
+  --text-muted: light-dark(#48566b, #bcc1cd);
+  --text-subtle: light-dark(#59667a, #aab1c0);
   --accent: #62b644;
-  --accent-ink: #11141b;
-  accent-color: var(--accent);
+  --studio-accent: light-dark(
+    color-mix(in srgb, var(--accent) 58%, #111827),
+    color-mix(in srgb, var(--accent) 68%, #f4f6fb)
+  );
+  --studio-accent-ink: light-dark(#fff, #111827);
+  --studio-accent-hover: color-mix(in srgb, var(--studio-accent) 11%, var(--studio-hover));
+  --studio-selected: color-mix(in srgb, var(--studio-accent) 19%, var(--studio-hover));
+  --studio-focus: color-mix(in srgb, var(--studio-accent) 32%, var(--studio-hover));
+  --studio-scrollbar-thumb: color-mix(in srgb, var(--studio-accent) 75%, var(--text-muted));
+  --studio-scrollbar-track: color-mix(in srgb, var(--studio-accent) 16%, transparent);
+  --studio-tile: light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 6%));
+  --studio-hover: light-dark(rgb(28 42 68 / 8%), rgb(255 255 255 / 8%));
+  --studio-control: light-dark(rgb(28 42 68 / 13%), rgb(255 255 255 / 13%));
+  --studio-divider: light-dark(rgb(28 42 68 / 16%), rgb(186 198 223 / 14%));
+  --studio-input-bg: light-dark(rgb(28 42 68 / 8%), rgb(0 0 0 / 26%));
+  --studio-range-track: light-dark(#8290a3, #758399);
+  --studio-scrim: light-dark(rgb(25 34 53 / 22%), rgb(0 0 0 / 40%));
+  --studio-on-image: #f8fafc;
+  --studio-image-badge: rgb(21 27 39 / 88%);
+  --studio-danger: light-dark(#a5233b, #ffabb3);
+  --studio-danger-bg: light-dark(rgb(178 35 56 / 10%), rgb(255 95 105 / 14%));
+  --studio-warning: light-dark(#865000, #ffd166);
+  --studio-success: light-dark(#2d6a2f, #8fdc85);
+  --studio-info: light-dark(#176182, #9adafa);
+  accent-color: var(--studio-accent);
 
   /* 圆角：桌面各表面共用同一套刻度。 */
   --radius-icon: 18px;
@@ -18,17 +44,43 @@
   --radius-control: 0.75rem;
 
   /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
-  --glass-bg: rgb(0 0 0 / 30%);
+  --glass-bg: light-dark(rgb(235 240 248 / 88%), rgb(14 19 29 / 78%));
+  --studio-raised: light-dark(rgb(243 247 252 / 96%), rgb(25 32 46 / 96%));
+  --studio-dock-surface: light-dark(rgb(227 234 245 / 78%), rgb(23 30 43 / 58%));
+  --studio-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
+  --studio-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
   --glass-reflection: linear-gradient(155deg, rgb(220 235 255 / 8%), transparent 45%);
   --glass-saturation: 145%;
   --glass-blur: 24px;
   --glass-border: transparent;
   --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
-  --panel-shadow: 0 30px 80px rgb(0 0 0 / 55%);
+  --panel-shadow: 0 24px 72px light-dark(rgb(22 39 64 / 28%), rgb(0 0 0 / 50%));
 
   /* 动效：名称与既有时间参数一致，使重构在视觉上保持中立。 */
   --duration-fast: 120ms;
   --duration-normal: 150ms;
   --duration-slow: 250ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; }
+}
+
+:root[data-studio-appearance='light'] {
+  color-scheme: light;
+}
+
+:root[data-studio-appearance='dark'] {
+  color-scheme: dark;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --studio-accent: Highlight;
+    --studio-accent-ink: HighlightText;
+    --studio-selected: Highlight;
+    --studio-focus: Highlight;
+    --studio-scrollbar-thumb: CanvasText;
+  }
 }

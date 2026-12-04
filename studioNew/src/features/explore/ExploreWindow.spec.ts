@@ -234,3 +234,21 @@ it('rejects a category folder that would exceed the layout limit', async () => {
   expect(desktop.layout).toBe(layout);
   expect(toastItems.value.some((item) => item.message === 'explore.desktopFull')).toBe(true);
 });
+
+it('shows the hostname for a site without a description and exposes the URL as a tooltip', async () => {
+  const view = await open();
+  const siteLink = view.get('[data-explore-site="site-0"] a');
+  expect(siteLink.text()).toContain('site-0.example');
+  expect(siteLink.text()).not.toContain(sites[0]!.url);
+  expect(siteLink.attributes('title')).toBe(sites[0]!.url);
+});
+
+it('clears the search and restores the active category', async () => {
+  const view = await open();
+  await view.get('input[type="search"]').setValue('video');
+  expect(categoryButton('a').attributes('aria-current')).toBeUndefined();
+  await view.get('button[aria-label="common.clearSearch"]').trigger('click');
+  expect(view.get<HTMLInputElement>('input[type="search"]').element.value).toBe('');
+  expect(categoryButton('a').attributes('aria-current')).toBe('page');
+  expect(view.findAll('[data-explore-site]')).toHaveLength(30);
+});

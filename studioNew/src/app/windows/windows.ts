@@ -35,6 +35,7 @@ export const useWindowsStore = defineStore('windows', () => {
   const instances = ref<WindowInstance[]>([])
   const viewport = ref<Viewport>({ width: 1280, height: 800 })
   const stageMode = ref(false)
+  const dockInset = ref(0)
   let nextZ = WINDOW_Z_BASE + 1
 
   function isModal(window: WindowInstance): boolean {
@@ -58,9 +59,25 @@ export const useWindowsStore = defineStore('windows', () => {
     return instances.value.find((instance) => instance.id === id) ?? null
   }
 
+  function placementViewport(placement: WindowPlacement): Viewport {
+    const area = viewport.value
+    return placement.aboveDock
+      ? { width: area.width, height: Math.max(1, area.height - dockInset.value) }
+      : area
+  }
+
+  function setDockInset(inset: number): void {
+    dockInset.value = inset
+    for (const instance of instances.value) {
+      if (instance.placement.aboveDock && !instance.fullscreen) {
+        instance.rect = fitRect(instance.placement, instance.rect)
+      }
+    }
+  }
+
   function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
     if (placement.compact) return rect
-    return clampWindowRect(rect, viewport.value, placement.minimum)
+    return clampWindowRect(rect, placementViewport(placement), placement.minimum)
   }
 
   function setViewport(next: Viewport): void {
@@ -89,7 +106,7 @@ export const useWindowsStore = defineStore('windows', () => {
       stageKey: options.stageKey ?? payloadId,
       stageManaged: options.stageManaged,
       minimized: false,
-      rect: fitRect(placement, placement.initialRect(viewport.value)),
+      rect: fitRect(placement, placement.initialRect(placementViewport(placement))),
       fullscreen: false, restored: null, z: nextZ++,
     }
     const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId)
@@ -148,7 +165,7 @@ export const useWindowsStore = defineStore('windows', () => {
     if (instance.fullscreen) setFullscreen(id, false)
     const previous = instance.zoomRestored
     instance.zoomRestored = previous ? undefined : instance.rect
-    setRect(id, previous ?? instance.placement.initialRect(viewport.value))
+    setRect(id, previous ?? instance.placement.initialRect(placementViewport(instance.placement)))
   }
 
   function setTitle(id: string, title: string): void {
@@ -167,6 +184,8 @@ export const useWindowsStore = defineStore('windows', () => {
     isOpen,
     get,
     setViewport,
+    placementViewport,
+    setDockInset,
     open,
     close,
     closeAll,

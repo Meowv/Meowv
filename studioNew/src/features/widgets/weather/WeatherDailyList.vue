@@ -87,7 +87,7 @@ function tempRange(day: WeatherDaily) {
 }
 .weather-low,
 .weather-empty {
-  color: rgb(255 255 255 / 76%);
+  color: var(--text-secondary);
 }
 .weather-empty {
   font-size: 0.9em;
@@ -97,13 +97,13 @@ function tempRange(day: WeatherDaily) {
   position: relative;
   height: 0.32em;
   border-radius: 1em;
-  background: rgb(0 0 0 / 20%);
+  background: var(--studio-control);
 }
 .weather-track i {
   position: absolute;
   inset-block: 0;
   min-width: 0.25em;
   border-radius: inherit;
-  background: linear-gradient(90deg, #9ae7ff, #fee18e);
+  background: linear-gradient(90deg, var(--studio-info), var(--studio-warning));
 }
 </style>

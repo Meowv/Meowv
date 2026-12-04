@@ -37,7 +37,7 @@ import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
 }
 
 .confirm-message {
-  color: rgb(255 255 255 / 78%);
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.65;
   overflow-wrap: anywhere;

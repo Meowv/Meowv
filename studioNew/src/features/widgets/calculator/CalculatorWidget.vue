@@ -14,8 +14,8 @@ const emit = defineEmits<{ 'open-detail': [] }>()
   >
     <AppIcon name="calculator" :size="44" />
     <span class="flex min-w-0 flex-col justify-center" :style="{ gap: '3px' }">
-      <span class="truncate text-[15px] font-semibold leading-none tracking-tight text-white/90">{{ t('widget.calculator') }}</span>
-      <span class="truncate text-[11px] leading-none text-white/45">{{ t('widget.calculator.open') }}</span>
+      <span class="truncate text-[15px] font-semibold leading-none tracking-tight text-[var(--text)]">{{ t('widget.calculator') }}</span>
+      <span class="truncate text-[11px] leading-none text-[var(--text-muted)]">{{ t('widget.calculator.open') }}</span>
     </span>
   </button>
 </template>

@@ -1,5 +1,5 @@
 /**
- * 探索窗口的纯辅助函数。不依赖 Vue、Pinia 和网络，
+ * 收藏夹窗口的纯辅助函数。不依赖 Vue、Pinia 和网络，
  * 无需挂载组件或安装 API 客户端即可单测。
  */
 
@@ -19,7 +19,7 @@ export function sortBySortOrder<T extends { sort_order: number }>(items: readonl
 }
 
 /**
- * 规范化 URL 以判重，与原实现 ExploreWorld 辅助函数一致。
+ * 规范化 URL 以判重，与原实现收藏夹辅助函数一致。
  * `https://www.a.com/x/` 与 `a.com/x` 会归为同一个键。
  */
 export function normalizeUrlForCompare(url: string): string {

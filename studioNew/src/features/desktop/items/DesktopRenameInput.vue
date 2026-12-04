@@ -39,7 +39,7 @@ onMounted(() => {
     autocomplete="off"
     data-rename-input
     data-no-drag
-    class="min-w-0 rounded-sm border-0 bg-white/[0.07] text-white outline-none selection:bg-[var(--accent)]/30"
+    class="min-w-0 rounded-sm border-0 bg-[var(--studio-raised)] text-[var(--text)] outline-none"
     @blur="finish(draft, false)"
     @keydown="onKeydown"
   />
