@@ -20,11 +20,10 @@
 
 ## 图标
 
-- 内置图标统一走 `src/shared/icons`，组件里禁止再写 Emoji 或裸字形字符。入口是 `StudioIcon`。
-- 两种变体：`tile` 是拟物磁贴（三段渐变、顶部高光、底部内阴影、内描边、glyph 浮雕投影），用于应用、Widget、探索分类、空态；`line` 只画 glyph 并继承 `currentColor`，用于按钮内的勾选、加号、退格、箭头等控件符号。小尺寸控件不要套磁贴。
-- 新增图标：在 `types.ts` 加 `IconName`，在 `palette.ts` 分配色系，在 `glyphs.ts` 写 24×24 路径（实心图标登记到 `FILLED`）。齿轮这类需要特殊结构的图标单独建组件，由 `IconTile` 分支渲染。
-- 用户为链接自选的 Emoji 保留在 `shared/site-icons/icons.ts` 的 glyph 分支，不纳入统一图标集。
-- 后端仍返回 Emoji 的字段（探索分类、天气状态）在 `shared/icons/maps.ts` 映射成图标名；新增分类或天气码时同步维护该表。
+- 桌面、Dock、台前调度和小组件入口使用 `AppIcon`，共用应用资源与名称。新增图标在 `src/shared/icons/registry/apps.ts` 登记，并提供同名的独立透明 SVG。旧布局名称和 Emoji 在 `aliases.ts` 解析，布局字段沿用原值。
+- 操作图标使用 `UiIcon`，通过 `registry/ui.ts` 按语义登记 Tabler 组件。默认继承 `currentColor`，描边 1.75，无投影。菜单使用 16px，工具栏使用 18px，按钮的点击区域由外层样式负责。
+- 窗口交通灯及设置侧栏的系统图形使用 `SystemIcon`。天气卡片用 `WeatherIcon`，探索分类与天气状态的历史映射在 `maps.ts`。
+- 网站图标统一走 `shared/site-icons/SiteIcon.vue`。保留用户选择的 Emoji 和图片 URL，加载失败显示字母占位；文件夹预览沿用现有网格。
 
 ## 验证
 

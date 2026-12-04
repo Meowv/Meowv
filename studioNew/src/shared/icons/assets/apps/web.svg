@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs><linearGradient id="sea" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#a9efff"/><stop offset="1" stop-color="#2a6bc3"/></linearGradient></defs>
+  <ellipse cx="64" cy="118" rx="43" ry="4" fill="#101827" opacity=".23"/>
+  <circle cx="64" cy="62" r="49" fill="url(#sea)" stroke="#3a73b9" stroke-width="2"/>
+  <g fill="none" stroke="#e3f7ff" stroke-width="2.5" opacity=".9">
+    <ellipse cx="64" cy="62" rx="23" ry="49"/><path d="M64 13v98M15 62h98M23 35q41 21 82 0m-82 54q41-21 82 0"/>
+  </g>
+</svg>

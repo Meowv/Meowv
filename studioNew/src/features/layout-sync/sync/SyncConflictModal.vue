@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon, type UiIconName } from '@/shared/icons';
 import { computed, ref } from 'vue'
 import type { SyncConflict, SyncStrategy } from './types'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
@@ -37,19 +38,19 @@ const { onPointerDown } = usePopupDrag({
 
 const choices: Array<{
   key: SyncStrategy
-  icon: string
+  icon: UiIconName
   colour: string
   background: string
 }> = [
   {
     key: 'cloudOverwriteLocal',
-    icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+    icon: 'download',
     colour: 'text-[var(--accent)]',
     background: 'bg-[var(--accent)]/20',
   },
   {
     key: 'localOverwriteCloud',
-    icon: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
+    icon: 'upload',
     colour: 'text-orange-400',
     background: 'bg-orange-500/20',
   },
@@ -85,21 +86,7 @@ const choices: Array<{
       <div class="desktop-scrollbar flex-1 overflow-y-auto p-6 md:p-8">
         <div class="mb-6 text-center">
           <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-amber-500/20 bg-amber-500/10">
-            <svg
-              width="28"
-              height="28"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              class="text-amber-400"
-            >
-              <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-              <line x1="12" y1="9" x2="12" y2="13" />
-              <line x1="12" y1="17" x2="12.01" y2="17" />
-            </svg>
+            <UiIcon name="warning" :size="28" class="text-amber-400" />
           </div>
           <p class="text-[13px] leading-relaxed text-white/60">{{ props.t('sync.conflictDesc') }}</p>
         </div>
@@ -132,18 +119,7 @@ const choices: Array<{
                 class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                 :class="[choice.background, choice.colour]"
               >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path :d="choice.icon" />
-                </svg>
+                <UiIcon :name="choice.icon" :size="24" />
               </span>
               <span class="min-w-0">
                 <span class="block text-[13px] font-semibold text-white/85">{{ props.t(`sync.${choice.key}`) }}</span>

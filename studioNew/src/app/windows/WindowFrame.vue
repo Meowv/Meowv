@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SystemIcon, UiIcon } from '@/shared/icons';
 import type { CSSProperties } from 'vue'
 import { defaultT } from '@/i18n'
 import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
@@ -227,9 +228,7 @@ onBeforeUnmount(() => {
           data-window-close
           @click.stop="emit('close')"
         >
-          <svg class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
         <button
           v-if="minimizeLabel"
@@ -239,9 +238,7 @@ onBeforeUnmount(() => {
           data-window-minimize
           @click.stop="emit('minimize')"
         >
-          <svg class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-            <path d="M5 12h14" />
-          </svg>
+          <SystemIcon name="window-minimize" :size="8" class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50" aria-hidden="true" />
         <button
@@ -252,9 +249,7 @@ onBeforeUnmount(() => {
           data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"
         >
-          <svg class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-          </svg>
+          <SystemIcon name="window-fullscreen" :size="8" class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100" />
         </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
       </div>
@@ -279,9 +274,7 @@ onBeforeUnmount(() => {
           data-window-edit
           @click.stop="emit('edit')"
         >
-          <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-          </svg>
+          <UiIcon name="edit" :size="16" class="h-3.5 w-3.5" />
           <span class="hidden sm:inline">{{ editLabel ?? defaultT('common.edit') }}</span>
         </button>
         <slot name="title-actions" />
@@ -304,9 +297,7 @@ onBeforeUnmount(() => {
           data-window-mobile-close
           @click.stop="emit('close')"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <UiIcon name="close" :size="16" />
         </button>
       </div>
     </div>

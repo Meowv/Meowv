@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n';
 import { computed, shallowRef, onMounted, onUnmounted } from 'vue';
 import { isAllowedLinkUrl } from '@/shared/urlPolicy';
@@ -155,18 +156,7 @@ const {
         @pointerdown.stop
         @click.stop="refreshFromControl"
       >
-        <svg
-          width="12"
-          height="12"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          class="shrink-0"
-          :class="state.status === 'loading' ? 'animate-spin' : ''"
-        >
-          <path d="M21 12a9 9 0 1 1-6.22-8.56" stroke-linecap="round" />
-        </svg>
+        <UiIcon name="refresh" :size="14" class="shrink-0" :class="state.status === 'loading' ? 'animate-spin' : ''" />
       </button>
     </div>
 
@@ -180,19 +170,7 @@ const {
         v-if="state.status === 'loading' && !items.length"
         class="flex h-full items-center justify-center"
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="white"
-          stroke-width="2"
-          class="animate-spin opacity-30"
-        >
-          <path
-            d="M12 2v4m0 12v4m-7.07-3.93l2.83-2.83m8.48-8.48l2.83-2.83M2 12h4m12 0h4M4.93 4.93l2.83-2.83m8.48 8.48l2.83 2.83"
-          />
-        </svg>
+        <UiIcon name="loader" :size="20" class="animate-spin opacity-30" />
       </div>
 
       <div

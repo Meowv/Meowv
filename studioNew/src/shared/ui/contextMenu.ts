@@ -1,3 +1,5 @@
+import type { UiIconName } from '@/shared/icons/types';
+
 /**
  * 右键菜单行定义。
  *
@@ -17,7 +19,6 @@ export interface MenuEntry {
   hint?: string;
   /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
   checked?: boolean;
-  /** 一个或多个 SVG path `d` 值，渲染为 14px 描边图标。 */
-  icon?: readonly string[];
+  icon?: UiIconName;
   children?: readonly MenuEntry[];
 }

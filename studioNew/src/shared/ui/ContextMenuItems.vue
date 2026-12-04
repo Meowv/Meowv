@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MenuEntry } from './contextMenu';
-import { StudioIcon } from '@/shared/icons';
+import { UiIcon } from '@/shared/icons';
 
 defineProps<{
   entries: readonly MenuEntry[];
@@ -21,7 +21,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       @pointerenter="$emit('hover', entry)"
     >
       <p class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-white/95">
-        <StudioIcon name="layout-grid" variant="line" :size="15" />
+        <UiIcon name="layout-grid" :size="15" />
         {{ entry.label }}
       </p>
       <div class="grid grid-cols-[repeat(3,3.25rem)] gap-1.5">
@@ -63,33 +63,21 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       @pointerenter="(event) => event.pointerType !== 'touch' && $emit('hover', entry)"
       @click="!entry.disabled && $emit('select', entry)"
     >
-      <svg
-        v-if="entry.icon"
-        class="size-3.5 shrink-0"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path v-for="path in entry.icon" :key="path" :d="path" />
-      </svg>
+      <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
+        <UiIcon v-if="entry.icon" :name="entry.icon" :size="16" />
+      </span>
       <span class="flex-1 truncate">{{ entry.label }}</span>
-      <StudioIcon
+      <UiIcon
         v-if="entry.checked"
-        name="check"
-        variant="line"
-        :size="13"
-        :stroke-width="2.4"
+        name="confirm"
+        :size="12"
+        :stroke="2"
         class="menu-check shrink-0 text-[var(--accent)]"
       />
-      <StudioIcon
+      <UiIcon
         v-if="entry.children?.length"
         name="chevron-right"
-        variant="line"
-        :size="13"
+        :size="12"
         class="shrink-0 text-white/55"
       />
       <span v-if="entry.hint" class="shrink-0 text-[11px] text-white/30">{{ entry.hint }}</span>

@@ -3,7 +3,7 @@ import type { WindowPlacement } from '@/shared/windows/geometry';
 import type { DesktopItem, WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
 import type { Translate } from '@/i18n';
-import type { IconName } from '@/shared/icons/types';
+import type { AppIconName } from '@/shared/icons/types';
 
 export interface WidgetCardProps {
   item: DesktopItem;
@@ -64,7 +64,7 @@ export interface WidgetDetailDefinition {
 export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   type: T;
   meta: {
-    icon: IconName;
+    icon: AppIconName;
     order: number;
     labelKey: string;
     keywords: readonly string[];

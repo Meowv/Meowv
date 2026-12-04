@@ -157,7 +157,7 @@ it('uses fill-based keyboard focus and drop feedback without a white ring', asyn
   expect(icon.get('[data-icon-tile]').classes().some((name) => name.startsWith('ring-'))).toBe(false)
 })
 
-it('keeps explicit icons and uses a link symbol when an image does not load', async () => {
+it('keeps explicit icons and uses initials when a preview image does not load', async () => {
   vi.mocked(resolveFaviconUrl).mockRejectedValue(new Error('offline'))
   const icon = open([link('emoji', '📺'), link('custom', 'https://example.test/icon.png'), link('missing'), link('extra', '🎵')])
   await flushPromises()
@@ -166,10 +166,9 @@ it('keeps explicit icons and uses a link symbol when an image does not load', as
 
   const grid = icon.get('.folder-icon-grid')
   expect(grid.text()).toContain('📺')
-  expect(grid.text()).not.toContain('M')
-  expect(grid.findAll('svg')).toHaveLength(1)
+  expect(grid.findAll('.site-icon__letter').map((letter) => letter.text())).toEqual(['M'])
   await grid.get('img').trigger('error')
-  expect(grid.findAll('svg')).toHaveLength(2)
+  expect(grid.findAll('.site-icon__letter').map((letter) => letter.text())).toEqual(['C', 'M'])
 })
 
 it('renders each visible preview as its own safe link outside the folder button', async () => {

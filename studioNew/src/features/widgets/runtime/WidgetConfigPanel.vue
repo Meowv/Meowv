@@ -6,7 +6,7 @@ import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { dateTimeInputIso, dateTimeInputValue } from './dateTime';
 import { getWidgetDefinition, normalizeWidgetConfig, widgetSizeLabel } from '../registry';
-import { StudioIcon } from '@/shared/icons';
+import { UiIcon } from '@/shared/icons';
 
 const props = defineProps<{ item: DesktopItem; language: string; t: Translate }>();
 const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig, size: WidgetSize] }>();
@@ -82,12 +82,11 @@ function save(): void {
             @click="selectedSize = size"
           >
             <span>{{ widgetSizeLabel(size) }}</span>
-            <StudioIcon
+            <UiIcon
               v-if="selectedSize === size"
-              name="check"
-              variant="line"
+              name="confirm"
               :size="14"
-              :stroke-width="2.4"
+              :stroke="2.4"
               class="text-[var(--accent)]"
             />
           </button>
@@ -169,12 +168,11 @@ function save(): void {
               @click="update(field.key, option.value)"
             >
               <span>{{ t(option.labelKey) }}</span>
-              <StudioIcon
+              <UiIcon
                 v-if="draft[field.key] === option.value"
-                name="check"
-                variant="line"
+                name="confirm"
                 :size="14"
-                :stroke-width="2.4"
+                :stroke="2.4"
                 class="text-[var(--accent)]"
               />
             </button>

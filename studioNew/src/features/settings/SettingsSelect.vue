@@ -1,7 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 import { computed, ref } from 'vue'
 import ContextMenu from '@/shared/ui/ContextMenu.vue'
-import { StudioIcon } from '@/shared/icons'
+import { UiIcon } from '@/shared/icons'
 
 const props = defineProps<{ value: T; options: readonly { value: T; label: string }[]; label: string }>()
 const emit = defineEmits<{ change: [value: T] }>()
@@ -28,7 +28,7 @@ function choose(id: string): void {
   <button type="button" class="settings-select studio-control-glow" :aria-label="label + '：' + (entries.find(item => item.checked)?.label ?? '')"
     aria-haspopup="menu" :aria-expanded="!!anchor" @click="open" @keydown.down.prevent="open">
     <span>{{ entries.find(item => item.checked)?.label }}</span>
-    <StudioIcon name="chevron-right" variant="line" :size="14" class="settings-select-arrow" />
+    <UiIcon name="chevron-right" :size="14" class="settings-select-arrow" />
   </button>
   <Teleport to="body">
     <ContextMenu v-if="anchor" class="settings-select-menu" :entries="entries" :x="anchor.x" :y="anchor.y"

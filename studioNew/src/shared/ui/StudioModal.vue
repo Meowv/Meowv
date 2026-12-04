@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { SystemIcon, UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
 import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
@@ -157,9 +158,7 @@ onBeforeUnmount(() => {
             data-studio-modal-close
             @click="close"
           >
-            <svg class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" />
           </button>
           <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
           <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
@@ -177,9 +176,7 @@ onBeforeUnmount(() => {
             data-studio-modal-mobile-close
             @click="close"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-              <path d="M18 6 6 18M6 6l12 12" />
-            </svg>
+            <UiIcon name="close" :size="16" />
           </button>
         </div>
       </header>

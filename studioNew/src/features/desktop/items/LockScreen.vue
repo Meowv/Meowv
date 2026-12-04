@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 /**
@@ -155,20 +156,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
-      <svg
-        class="studio-lock-chevron text-white/50"
-        width="24"
-        height="24"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="m18 15-6-6-6 6" />
-      </svg>
+      <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-white/50" />
     </div>
   </div>
 </template>

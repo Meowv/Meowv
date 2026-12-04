@@ -2,7 +2,7 @@
 import type { WidgetCardProps } from '../contract'
 import { previewDate } from '../runtime/previewDate'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { StudioIcon } from '@/shared/icons'
+import { UiIcon } from '@/shared/icons'
 
 /**
  * 倒计时。
@@ -93,7 +93,7 @@ const units = computed(() => [
     </div>
 
     <div class="mt-1 flex items-center gap-1 rounded-full bg-white/[0.08] px-3 py-1 text-xs text-white/50">
-      <StudioIcon :name="timeLeft.isPast ? 'flag' : 'hourglass'" variant="line" :size="12" />
+      <UiIcon :name="timeLeft.isPast ? 'flag' : 'hourglass'" :size="12" />
       <span>{{ timeLeft.isPast ? t('widget.countdown.passed') : t('widget.countdown.toGo') }}</span>
     </div>
   </div>

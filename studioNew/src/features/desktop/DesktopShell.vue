@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type WidgetSize } from '@/domain/desktop'
@@ -14,8 +15,8 @@ import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { usePreferencesStore } from '@/features/preferences'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
-import type { IconName } from '@/shared/icons/types'
-import { StudioIcon } from '@/shared/icons'
+import type { AppIconName, UiIconName } from '@/shared/icons/types'
+import { AppIcon } from '@/shared/icons'
 import {
   canDropInSlot, getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
   resolvePageSlots, samePosition, type GridSlot,
@@ -218,12 +219,12 @@ function showPreview(next: DesktopLayout | null): void {
 }
 
 /** Dock 项图标：Widget 用定义里的图标，文件夹与应用用内置图标名。 */
-function dockIconOf(item: DesktopItem): IconName {
+function dockIconOf(item: DesktopItem): AppIconName | UiIconName {
   const widget = getWidgetDefinition(item.widgetType)?.meta.icon
   if (widget) return widget
   if (item.type === 'folder') return 'folder'
-  if (item.type === 'app') return resolveIcon(item).icon ?? 'app-default'
-  return 'app-default'
+  if (item.type === 'app') return resolveIcon(item).icon ?? 'default'
+  return 'default'
 }
 
 const dockPins = computed<DockPin[]>(() => store.dockPins.flatMap((id) => {
@@ -651,7 +652,7 @@ onBeforeUnmount(() => {
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage - 1)"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 18-6-6 6-6" /></svg>
+        <UiIcon name="chevron-left" :size="16" />
       </button>
     </div>
     <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[48px] items-center md:flex">
@@ -662,7 +663,7 @@ onBeforeUnmount(() => {
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage + 1)"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
+        <UiIcon name="chevron-right" :size="16" />
       </button>
     </div>
 
@@ -837,7 +838,7 @@ onBeforeUnmount(() => {
             preview
           />
           <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
-            <StudioIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />
+            <AppIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />
             <span class="w-full truncate text-xs font-medium text-white">
               {{ desktopItemTitle(drag.draggingItem.value, t) }}
             </span>

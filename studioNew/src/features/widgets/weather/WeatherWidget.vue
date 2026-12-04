@@ -9,7 +9,7 @@ import { loadWeather } from './loadWeather'
 import { useRemoteData } from '@/shared/composables/useRemoteData'
 import type { WeatherPayload } from '@/core/api/types'
 import { isRecentWeather, readWeatherCache, saveWeatherCache } from './weatherCache'
-import { StudioIcon, weatherIcon } from '@/shared/icons'
+import { UiIcon, WeatherIcon, weatherIcon } from '@/shared/icons'
 
 /**
  * 天气组件。
@@ -103,7 +103,7 @@ const range = computed(() => {
     <!-- small（1×2）：图标 + 温度，下一行为城市 / 天气 / 温度范围 -->
     <div v-if="size === 'small'" class="flex h-full w-full items-center justify-center gap-3 px-4">
       <div class="flex shrink-0 items-center gap-1">
-        <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="26" />
+        <WeatherIcon :name="weatherIcon(data.icon, data.condition)" :size="26" />
         <span class="text-[26px] font-[200] leading-none text-white">{{ degrees }}</span>
       </div>
       <div class="flex min-w-0 flex-col justify-center gap-[1px]">
@@ -117,23 +117,23 @@ const range = computed(() => {
       <div class="min-w-0">
         <p class="truncate text-[12px] font-semibold text-white/90" :title="data.city">{{ data.city }}</p>
         <div class="my-1 flex items-center gap-2">
-          <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="34" />
+          <WeatherIcon :name="weatherIcon(data.icon, data.condition)" :size="34" />
           <span class="whitespace-nowrap text-[32px] leading-none font-light tabular-nums sm:text-[42px]">{{ degrees }}</span>
         </div>
         <p class="truncate text-[12px] text-white/85" :title="data.condition">{{ data.condition }}</p>
       </div>
       <dl class="flex min-w-0 flex-col gap-1.5 border-l border-transparent pl-3 text-[11px] tabular-nums sm:gap-2 sm:pl-4">
         <div v-if="data.feelsLike !== undefined" class="flex flex-wrap items-baseline justify-between gap-x-1">
-          <dt class="text-white/85">{{ t('widget.weather.feelsLike') }}</dt><dd>{{ Math.round(data.feelsLike) }}°</dd>
+          <dt class="flex items-center gap-1 text-white/85"><UiIcon name="temperature" :size="12" />{{ t('widget.weather.feelsLike') }}</dt><dd>{{ Math.round(data.feelsLike) }}°</dd>
         </div>
         <div v-if="data.windSpeed !== undefined" class="flex flex-wrap items-baseline justify-between gap-x-1">
-          <dt class="text-white/85">{{ t('widget.weather.wind') }}</dt><dd>{{ Math.round(data.windSpeed) }} m/s</dd>
+          <dt class="flex items-center gap-1 text-white/85"><UiIcon name="wind" :size="12" />{{ t('widget.weather.wind') }}</dt><dd>{{ Math.round(data.windSpeed) }} m/s</dd>
         </div>
         <div v-if="range" class="flex flex-wrap items-baseline justify-between gap-x-1">
-          <dt class="text-white/85">{{ t('widget.weather.dayRange') }}</dt><dd class="whitespace-nowrap">{{ range }}</dd>
+          <dt class="flex items-center gap-1 text-white/85"><UiIcon name="temperature-range" :size="12" />{{ t('widget.weather.dayRange') }}</dt><dd class="whitespace-nowrap">{{ range }}</dd>
         </div>
         <div v-if="data.humidity !== undefined && data.feelsLike === undefined && data.windSpeed === undefined && !range" class="flex flex-wrap items-baseline justify-between gap-x-1">
-          <dt class="text-white/85">{{ t('widget.weather.humidity') }}</dt><dd>{{ Math.round(data.humidity) }}%</dd>
+          <dt class="flex items-center gap-1 text-white/85"><UiIcon name="droplet" :size="12" />{{ t('widget.weather.humidity') }}</dt><dd>{{ Math.round(data.humidity) }}%</dd>
         </div>
       </dl>
     </div>
@@ -146,23 +146,23 @@ const range = computed(() => {
           <span class="mt-1 text-xs text-white/60">{{ data.condition }}</span>
           <span class="mt-0.5 truncate text-[11px] text-white/40">{{ data.city }}</span>
         </div>
-        <StudioIcon :name="weatherIcon(data.icon, data.condition)" :size="40" />
+        <WeatherIcon :name="weatherIcon(data.icon, data.condition)" :size="40" />
       </div>
 
       <!-- 底部：三项目关键数据排成一行（参考 WeatherWidget.tsx） -->
       <dl class="flex items-center justify-between gap-1 border-t border-transparent pt-2 tabular-nums">
         <div v-if="data.feelsLike !== undefined" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.feelsLike') }}</dt>
+          <dt class="flex items-center gap-0.5 whitespace-nowrap text-[9px] uppercase tracking-wider text-white/70"><UiIcon name="temperature" :size="10" />{{ t('widget.weather.feelsLike') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ Math.round(data.feelsLike) }}°</dd>
         </div>
         <div v-if="data.humidity !== undefined" class="w-px h-5 bg-white/[0.08]" />
         <div v-if="data.humidity !== undefined" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.humidity') }}</dt>
+          <dt class="flex items-center gap-0.5 whitespace-nowrap text-[9px] uppercase tracking-wider text-white/70"><UiIcon name="droplet" :size="10" />{{ t('widget.weather.humidity') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ Math.round(data.humidity) }}%</dd>
         </div>
         <div v-if="range" class="w-px h-5 bg-white/[0.08]" />
         <div v-if="range" class="flex flex-1 flex-col items-center">
-          <dt class="text-[9px] uppercase tracking-wider text-white/70">{{ t('widget.weather.range') }}</dt>
+          <dt class="flex items-center gap-0.5 whitespace-nowrap text-[9px] uppercase tracking-wider text-white/70"><UiIcon name="temperature-range" :size="10" />{{ t('widget.weather.range') }}</dt>
           <dd class="text-sm font-light text-white/80">{{ range }}</dd>
         </div>
       </dl>
@@ -174,7 +174,7 @@ const range = computed(() => {
   </div>
 
   <div v-else-if="state.status === 'error'" class="flex h-full w-full flex-col items-center justify-center gap-1 text-center text-white/50">
-    <StudioIcon name="cloud-off" variant="line" :size="24" class="text-white/40" />
+    <UiIcon name="cloud-off" :size="24" class="text-white/40" />
     <span class="line-clamp-2 px-2 text-[11px] text-white/80">{{ state.message }}</span>
     <button type="button" class="text-[11px] text-[var(--accent)]/70 transition-colors hover:text-[var(--accent)]" @click.stop="retry">{{ t('common.retry') }}</button>
   </div>

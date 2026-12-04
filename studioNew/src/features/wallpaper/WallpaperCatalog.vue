@@ -4,7 +4,7 @@ import catalogUrl from './wallpaper-catalog.json?url&no-inline'
 import { builtinWallpaperUrl } from './builtin'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
-import { StudioIcon } from '@/shared/icons'
+import { UiIcon } from '@/shared/icons'
 
 const props = defineProps<{
   disabled: boolean
@@ -72,7 +72,7 @@ onBeforeUnmount(() => {
       <span>{{ t('common.loading') }}</span>
     </div>
     <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-transparent bg-black/20 text-center">
-      <StudioIcon name="image" :size="28" class="mb-2 opacity-60" />
+      <UiIcon name="image" :size="28" class="mb-2 opacity-60" />
       <p class="text-[12px] text-white/40">{{ t('settings.wallpaper.catalog.empty') }}</p>
     </div>
     <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">

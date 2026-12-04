@@ -61,8 +61,6 @@ export function useDesktopMenu({
 }: DesktopMenuOptions) {
   const context = ref<ContextState | null>(null);
 
-  const pencilIcon = ['M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'];
-
   const ITEM_MENU = computed<MenuEntry[]>(() => {
     const state = context.value;
     if (!state?.item) return [];
@@ -74,14 +72,14 @@ export function useDesktopMenu({
       entries.push({
         id: 'rename',
         label: t('desktop.rename'),
-        icon: pencilIcon,
+        icon: 'rename',
       });
     }
     if ((item.type === 'link' || item.type === 'widget') && canEditItem(item)) {
       entries.push({
         id: 'edit',
         label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editLink'),
-        icon: item.type === 'widget' ? pencilIcon : ['M4 7h16M4 12h16M4 17h16'],
+        icon: 'edit',
       });
     }
 
@@ -100,7 +98,7 @@ export function useDesktopMenu({
         id: 'pages',
         label: t('desktop.moveToPage'),
         divider: true,
-        icon: ['M3 4h18v16H3z', 'M8 4v16'],
+        icon: 'pages',
         children: destinations,
       });
     }
@@ -116,7 +114,7 @@ export function useDesktopMenu({
               : t('desktop.deleteItem'),
         danger: true,
         divider: true,
-        icon: ['M3 6h18', 'M19 6v14H5V6', 'M8 6V3h8v3'],
+        icon: 'delete',
       });
     }
 
@@ -131,7 +129,7 @@ export function useDesktopMenu({
     const addLink: MenuEntry = {
       id: 'add-link',
       label: t('desktop.addLink'),
-      icon: ['M12 5v14', 'M5 12h14'],
+      icon: 'link-add',
     };
     if (openedFolderId.value) return [addLink];
     const entries: MenuEntry[] = [
@@ -139,34 +137,34 @@ export function useDesktopMenu({
       {
         id: 'new-folder',
         label: t('desktop.newFolder'),
-        icon: ['M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z'],
+        icon: 'folder-add',
       },
       {
         id: 'add-widget',
         label: t('desktop.addWidget'),
-        icon: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
+        icon: 'widget-add',
       },
       {
         id: 'tidy',
         label: t('desktop.tidyLayout'),
         divider: true,
-        icon: ['M4 7h16', 'M4 12h16', 'M4 17h16'],
+        icon: 'layout-grid',
       },
       {
         id: 'explore',
         label: t('explore.title'),
         divider: true,
-        icon: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20', 'M2 12h20', 'M12 2c3 3 3 17 0 20'],
+        icon: 'globe',
       },
       {
         id: 'settings',
         label: t('desktop.wallpaperSettings'),
-        icon: ['M2 2h20v20H2z', 'M2 10h20', 'M10 2v8'],
+        icon: 'image',
       },
       {
         id: 'lock',
         label: t('desktop.lock'),
-        icon: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+        icon: 'lock',
       },
     ];
 
@@ -175,7 +173,7 @@ export function useDesktopMenu({
         id: 'undo',
         label: t('desktop.undo'),
         divider: true,
-        icon: ['M9 7 4 12l5 5', 'M4 12h9a7 7 0 1 1-2 5'],
+        icon: 'undo',
       });
     }
 

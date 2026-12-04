@@ -2,10 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
-import DockEntryIcon from './DockEntryIcon.vue';
+import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
 import AppIcon from './AppIcon.vue';
 import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue';
-import { StudioIcon } from '@/shared/icons';
+import { AppIcon as StudioAppIcon } from '@/shared/icons';
 import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -281,6 +281,7 @@ const menuEntries = computed<MenuEntry[]>(() => {
   const entries: MenuEntry[] = [
     {
       id: 'activate',
+      icon: entry.minimized ? 'restore' : 'apps',
       label: props.t(
         entry.windowId
           ? entry.minimized
@@ -291,11 +292,11 @@ const menuEntries = computed<MenuEntry[]>(() => {
     },
   ];
   if (entry.windowId) {
-    if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize') });
-    entries.push({ id: 'close', label: props.t('window.closeWindow'), divider: true });
+    if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize'), icon: 'remove' });
+    entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close', divider: true });
   }
   if (entry.pinned)
-    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), divider: true });
+    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider: true });
   return entries;
 });
 
@@ -458,9 +459,9 @@ watch(
                   <FolderPreviewIcon v-for="item in entry.folderCover.items" :key="item.id"
                     :item="item" :favicon-base-url="faviconBaseUrl ?? ''" />
                 </span>
-                <StudioIcon v-else name="folder" variant="line" size="56%" />
+                <StudioAppIcon v-else name="folder" size="72%" />
               </template>
-              <DockEntryIcon v-else-if="entry.site" :item="entry.site" :favicon-base-url="faviconBaseUrl ?? ''" />
+              <SiteIcon v-else-if="entry.site" appearance="dock" :item="entry.site" :favicon-base-url="faviconBaseUrl ?? ''" />
               <AppIcon v-else :icon="entry.icon" />
             </span>
           </span>

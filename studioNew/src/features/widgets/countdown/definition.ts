@@ -4,7 +4,7 @@ import { dateTimeInputValue } from '../runtime/dateTime';
 export const countdownDefinition: WidgetDefinition<'countdown'> = {
   type: 'countdown',
   meta: {
-    icon: 'timer',
+    icon: 'countdown',
     order: 50,
     keywords: ['countdown', '计时'],
     labelKey: 'widget.countdown',

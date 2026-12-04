@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import StudioModal from '@/shared/ui/StudioModal.vue'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
@@ -236,9 +237,7 @@ onBeforeUnmount(() => {
             @click="toggleIcon"
           >
             <span class="grid size-6 place-items-center rounded-full bg-black/75 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-              </svg>
+              <UiIcon name="edit" :size="12" />
             </span>
           </button>
 

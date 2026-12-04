@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSPro
 import type { DesktopItem, WidgetSize } from '@/domain/desktop'
 import { type WidgetType } from '@/domain/widget'
 import StudioModal from '@/shared/ui/StudioModal.vue'
-import { StudioIcon } from '@/shared/icons'
+import { AppIcon, UiIcon } from '@/shared/icons'
 import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry'
 import type { WidgetSelection } from '../contract'
 
@@ -131,9 +131,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
       <div class="gallery-columns grid min-h-0 flex-1">
         <aside class="flex min-h-0 min-w-0 flex-col border-r border-transparent">
           <div class="relative shrink-0 p-2 sm:p-4">
-            <svg class="gallery-search-icon pointer-events-none absolute text-white/45" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" stroke-linecap="round" />
-            </svg>
+            <UiIcon name="search" :size="16" class="gallery-search-icon pointer-events-none absolute text-white/45" />
             <input
               v-model="query"
               type="search"
@@ -157,7 +155,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
                 :class="{ 'bg-white/[0.12] text-white': definition.type === selected?.type }"
                 @click="selectedType = definition.type"
               >
-                <StudioIcon :name="definition.meta.icon" :size="20" />
+                <AppIcon :name="definition.meta.icon" :size="24" />
                 <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
               </button>
             </div>
@@ -189,11 +187,10 @@ function addLabel(key: string, selection: WidgetSelection): string {
                       :class="{ 'gallery-add-glyph--added': added?.type === selected.type && added.size === entry.size }"
                       aria-hidden="true"
                     >
-                      <StudioIcon
-                        :name="added?.type === selected.type && added.size === entry.size ? 'check' : 'plus'"
-                        variant="line"
+                      <UiIcon
+                        :name="added?.type === selected.type && added.size === entry.size ? 'confirm' : 'add'"
                         :size="14"
-                        :stroke-width="2.4"
+                        :stroke="2.4"
                       />
                     </span>
                   </button>

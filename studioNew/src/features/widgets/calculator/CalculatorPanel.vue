@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import { evaluate, formatNumber } from './calc'
-import { StudioIcon } from '@/shared/icons'
+import { UiIcon } from '@/shared/icons'
 
 defineOptions({ inheritAttrs: false })
 
@@ -163,7 +163,7 @@ function onKeydown(event: KeyboardEvent): void {
         :aria-label="t('widget.calculator.backspace')"
         @click="update(expression.slice(0, -1))"
       >
-        <StudioIcon name="backspace" variant="line" :size="14" :stroke-width="2" />
+        <UiIcon name="backspace" :size="14" :stroke="2" />
       </button>
     </div>
 

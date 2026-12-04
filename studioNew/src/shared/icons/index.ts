@@ -1,6 +1,7 @@
-export type { IconName, IconTint } from './types';
-export { tintOf } from './palette';
-export { GLYPHS, FILLED } from './glyphs';
-export { categoryIcon, weatherIcon, widgetIcon } from './maps';
-export { default as IconTile } from './IconTile.vue';
+export type { AppIconName, SystemIconName, UiIconName, WeatherIconName } from './types';
+export { categoryIcon, weatherIcon } from './maps';
+export { default as AppIcon } from './AppIcon.vue';
 export { default as StudioIcon } from './StudioIcon.vue';
+export { default as SystemIcon } from './SystemIcon.vue';
+export { default as UiIcon } from './UiIcon.vue';
+export { default as WeatherIcon } from './WeatherIcon.vue';
