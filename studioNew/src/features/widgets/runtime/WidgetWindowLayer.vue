@@ -9,6 +9,7 @@ import type { WidgetHost } from '../contract';
 import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
 import { isWidgetConfigurable } from './widgetConfigurable';
 import WidgetConfigPanel from './WidgetConfigPanel.vue';
+import WidgetConfigTitleAction from './WidgetConfigTitleAction.vue';
 
 const props = defineProps<{
   windows: WindowGateway;
@@ -29,6 +30,16 @@ const detailComponents = new Map(
 );
 // State shared by the title action and body belongs to this window instance.
 const detailStates = new WeakMap<WindowViewSource, object>();
+const configSaveStates = new WeakMap<DesktopItem, { save?: () => void }>();
+
+function configSaveState(item: DesktopItem): { save?: () => void } {
+  let state = configSaveStates.get(item);
+  if (!state) {
+    state = {};
+    configSaveStates.set(item, state);
+  }
+  return state;
+}
 
 function configTitle(item: DesktopItem): string {
   return `${props.itemTitle(item)} · ${props.t('widget.config.title')}`;
@@ -68,11 +79,13 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const dock = { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
   const context = { item, language: props.language, t: props.t };
   if (id.startsWith(CONFIG)) {
+    const saveState = configSaveState(item);
     return {
       title: configTitle(item),
       dock,
       component: WidgetConfigPanel,
-      props: context,
+      props: { ...context, saveState },
+      titleAction: { component: WidgetConfigTitleAction, props: { t: props.t, saveState } },
       listeners: {
         save: (itemId: string, config: WidgetConfig) => {
           props.saveConfig(itemId, config);

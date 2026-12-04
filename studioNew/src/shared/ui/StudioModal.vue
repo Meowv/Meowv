@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
           <button
             v-if="confirmLabel"
             type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-lg bg-transparent text-[var(--studio-accent)] transition-colors hover:bg-[var(--studio-selected)] focus-visible:bg-[var(--studio-focus)] disabled:cursor-not-allowed disabled:opacity-40"
+            class="studio-title-confirm"
             :aria-label="confirmLabel"
             :title="confirmLabel"
             :disabled="confirmDisabled"

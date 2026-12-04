@@ -8,7 +8,12 @@ import { dateTimeInputIso, dateTimeInputValue } from './dateTime';
 import { getWidgetDefinition, normalizeWidgetConfig } from '../registry';
 import { UiIcon } from '@/shared/icons';
 
-const props = defineProps<{ item: DesktopItem; language: string; t: Translate }>();
+const props = defineProps<{
+  item: DesktopItem;
+  language: string;
+  t: Translate;
+  saveState: { save?: () => void };
+}>();
 const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig] }>();
 
 const definition = computed(() => getWidgetDefinition(props.item.widgetType ?? 'clock'));
@@ -25,8 +30,14 @@ const invalidField = ref<string>();
 const toastKey = `widget-config-date:${props.item.id}`;
 const firstInput = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
-onMounted(() => void nextTick(() => firstInput.value?.focus()));
-onBeforeUnmount(() => dismissToastKey(toastKey));
+onMounted(() => {
+  props.saveState.save = save;
+  void nextTick(() => firstInput.value?.focus());
+});
+onBeforeUnmount(() => {
+  if (props.saveState.save === save) props.saveState.save = undefined;
+  dismissToastKey(toastKey);
+});
 
 function updateDate(key: string, event: Event): void {
   const iso = dateTimeInputIso((event.target as HTMLInputElement).value);
@@ -170,10 +181,6 @@ function save(): void {
       >
         <p class="text-[13px] leading-relaxed text-[var(--text-muted)]">{{ t('widget.config.none') }}</p>
       </div>
-
-      <button type="button" class="studio-primary-button w-full !py-3.5 !text-[14px]" @click="save">
-        {{ t('desktop.save') }}
-      </button>
     </div>
   </div>
 </template>

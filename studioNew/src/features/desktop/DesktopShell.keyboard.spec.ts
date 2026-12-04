@@ -294,6 +294,8 @@ it('edits a sticky note through its window and returns focus through the config 
   expect(wrapper.get('[data-dock-item="note"]').element).toBe(dock)
   expect(wrapper.find('[data-window-id="widget-detail:note"]').exists()).toBe(false)
   expect(wrapper.get<HTMLTextAreaElement>('[data-widget-config] textarea').element.value).toBe('From the window')
+  expect(wrapper.find('[data-window-id="widget-config:note"] .studio-primary-button').exists()).toBe(false)
+  expect(wrapper.get('[data-window-id="widget-config:note"] [data-widget-config-save]').exists()).toBe(true)
 
   await press('Escape')
   expect(wrapper.find('[data-window-id="widget-config:note"]').exists()).toBe(false)

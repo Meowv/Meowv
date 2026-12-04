@@ -5,17 +5,20 @@ import { clearToasts } from '@/shared/composables/useToast';
 import WidgetConfigPanel from './WidgetConfigPanel.vue';
 
 let view: VueWrapper | undefined;
+let saveState: { save?: () => void };
 function open(type: WidgetType, config?: WidgetConfig) {
+  saveState = {};
   return (view = mount(WidgetConfigPanel, {
     props: {
       item: { id: 'test', title: '', type: 'widget', widgetType: type, widgetConfig: config },
       language: 'zh',
       t: (key) => key,
+      saveState,
     },
   }));
 }
-function save(wrapper: VueWrapper) {
-  return wrapper.get('.studio-primary-button').trigger('click');
+function save() {
+  saveState.save?.();
 }
 
 afterEach(() => {
@@ -27,13 +30,13 @@ it('validates the countdown date using its definition and saves the schema value
   const wrapper = open('countdown');
   const date = wrapper.get('#field-targetDate');
   await date.setValue('');
-  await save(wrapper);
+  await save();
   expect(wrapper.emitted('save')).toBeUndefined();
   expect(date.attributes('aria-invalid')).toBe('true');
 
   await wrapper.get('#field-eventName').setValue('Release');
   await date.setValue('2030-03-01T13:30');
-  await save(wrapper);
+  await save();
   expect(wrapper.emitted('save')).toEqual([
     [
       'test',
@@ -50,7 +53,7 @@ it('normalizes sticky note length by Unicode code point and saves the chosen col
   const wrapper = open('stickyNote');
   await wrapper.get('textarea').setValue('😀'.repeat(1001));
   await wrapper.get('[aria-label="widget.stickyNote.color.blue"]').trigger('click');
-  await save(wrapper);
+  await save();
   expect(wrapper.emitted('save')).toEqual([
     [
       'test',
@@ -72,7 +75,7 @@ it('loads the clock editor and saves the selected time zone', async () => {
     wrapper.findAll('[role="option"]').find((option) => option.text().includes('Shanghai'));
   expect(zone).toBeDefined();
   await zone!.trigger('click');
-  await save(wrapper);
+  await save();
   expect(wrapper.emitted('save')).toEqual([
     [
       'test',
