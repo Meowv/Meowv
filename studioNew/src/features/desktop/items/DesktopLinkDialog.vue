@@ -218,7 +218,10 @@ onBeforeUnmount(() => {
     :max-width="420"
     :close-on-backdrop="false"
     :pointer-return-focus="pointerReturnFocus"
+    :confirm-label="t(item ? 'desktop.save' : 'desktop.add')"
+    :confirm-disabled="!validUrl || Boolean(duplicate)"
     @close="emit('cancel')"
+    @confirm="submit"
     @dragover="blockFileDrop"
     @drop="blockFileDrop"
     @paste="blockFilePaste"
@@ -305,12 +308,6 @@ onBeforeUnmount(() => {
         <div>
           <label class="studio-section-label ml-1" for="item-title">{{ t('desktop.itemTitle') }}</label>
           <input id="item-title" v-model="title" type="text" class="studio-input min-h-[42px]" autocomplete="off" />
-        </div>
-
-        <div class="flex justify-end pt-1">
-          <button type="button" class="studio-primary-button min-h-9! min-w-20 py-1.5! shadow-none!" :disabled="!validUrl || Boolean(duplicate)" @click="submit">
-            {{ t(item ? 'desktop.save' : 'desktop.add') }}
-          </button>
         </div>
       </div>
     </div>

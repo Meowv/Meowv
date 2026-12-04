@@ -34,3 +34,21 @@ it('reports a duplicate link in a single global toast and clears it when the URL
     clearToasts()
   }
 })
+
+it('提交入口只在标题栏打勾按钮，不再显示底部添加按钮', async () => {
+  const dialog = mount(DesktopLinkDialog, {
+    props: { t: defaultT, duplicate: null, faviconBaseUrl: '' },
+    global: { plugins: [createPinia()] },
+  })
+  try {
+    await dialog.get('#item-url').setValue('https://example.test')
+    expect(dialog.find('.studio-primary-button').exists()).toBe(false)
+    const confirm = dialog.get('[data-studio-modal-confirm]')
+    expect(confirm.attributes('disabled')).toBeUndefined()
+    await confirm.trigger('click')
+    expect(dialog.emitted('submit')?.[0]?.[0]).toMatchObject({ url: 'https://example.test' })
+  } finally {
+    dialog.unmount()
+    clearToasts()
+  }
+})

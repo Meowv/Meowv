@@ -27,6 +27,9 @@ const props = withDefaults(
     draggable?: boolean
     /** 标题栏绿灯是否切换最大化。 */
     maximizable?: boolean
+    /** 提供后在标题右侧显示主题色打勾确认按钮。 */
+    confirmLabel?: string
+    confirmDisabled?: boolean
   }>(),
   {
     maxWidth: 560,
@@ -37,10 +40,14 @@ const props = withDefaults(
     closeOnBackdrop: true,
     draggable: true,
     maximizable: true,
+    confirmDisabled: false,
   },
 )
 
-const emit = defineEmits<{ (event: 'close'): void }>()
+const emit = defineEmits<{
+  (event: 'close'): void
+  (event: 'confirm'): void
+}>()
 
 const panel = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
@@ -220,11 +227,25 @@ onBeforeUnmount(() => {
           {{ title }}
         </span>
 
-        <div class="col-start-3 flex justify-end">
+        <div class="col-start-3 flex items-center justify-end gap-2" data-no-drag>
+          <button
+            v-if="confirmLabel"
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-lg bg-transparent text-[var(--accent)] transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 disabled:cursor-not-allowed disabled:opacity-40"
+            :aria-label="confirmLabel"
+            :title="confirmLabel"
+            :disabled="confirmDisabled"
+            data-no-drag
+            data-studio-modal-confirm
+            @click.stop="emit('confirm')"
+          >
+            <UiIcon name="confirm" :size="16" :stroke="2" />
+          </button>
           <button
             type="button"
             class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white md:hidden"
             :aria-label="closeLabel"
+            data-no-drag
             data-studio-modal-mobile-close
             @click="close"
           >
