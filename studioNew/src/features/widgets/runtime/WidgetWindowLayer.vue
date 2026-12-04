@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { defineAsyncComponent } from 'vue';
-import type { DesktopItem, WidgetSize } from '@/domain/desktop';
+import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
-import { centredRect } from '@/shared/windows/geometry';
+import { widgetConfigWindowRect } from '@/shared/windows/geometry';
 import type { WidgetHost } from '../contract';
 import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
 import { isWidgetConfigurable } from './widgetConfigurable';
@@ -17,7 +17,7 @@ const props = defineProps<{
   t: Translate;
   findItem: (id: string) => DesktopItem | undefined;
   itemTitle: (item: DesktopItem) => string;
-  saveConfig: (id: string, config: WidgetConfig, size: WidgetSize) => void;
+  saveConfig: (id: string, config: WidgetConfig) => void;
 }>();
 
 const DETAIL = 'widget-detail:';
@@ -39,7 +39,7 @@ function openWidgetConfig(item: DesktopItem): void {
   props.windows.openWindow(
     CONFIG + item.id,
     configTitle(item),
-    { initialRect: (viewport) => centredRect(640, 560, viewport) },
+    { initialRect: widgetConfigWindowRect, compact: true, contentSized: true },
     item.id,
     { modal: false, replaceId: DETAIL + item.id },
   );
@@ -74,8 +74,8 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
       component: WidgetConfigPanel,
       props: context,
       listeners: {
-        save: (itemId: string, config: WidgetConfig, size: WidgetSize) => {
-          props.saveConfig(itemId, config, size);
+        save: (itemId: string, config: WidgetConfig) => {
+          props.saveConfig(itemId, config);
           props.windows.closeWindow(id);
         },
       },

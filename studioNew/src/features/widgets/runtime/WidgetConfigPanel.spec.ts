@@ -42,7 +42,6 @@ it('validates the countdown date using its definition and saves the schema value
         eventName: 'Release',
         targetDate: new Date(2030, 2, 1, 13, 30).toISOString(),
       },
-      'medium',
     ],
   ]);
 });
@@ -60,7 +59,6 @@ it('normalizes sticky note length by Unicode code point and saves the chosen col
         content: '😀'.repeat(1000),
         color: 'blue',
       },
-      'medium',
     ],
   ]);
 });
@@ -82,7 +80,6 @@ it('loads the clock editor and saves the selected time zone', async () => {
         widgetType: 'clock',
         timezone: 'Asia/Shanghai',
       },
-      'medium',
     ],
   ]);
 });

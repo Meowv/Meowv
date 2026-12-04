@@ -2,7 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type WidgetSize } from '@/domain/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/domain/desktop'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
@@ -72,9 +72,9 @@ const widgetHost: WidgetHost = {
     store.updateWidgetConfig(id, config)
   },
 }
-function saveWidgetConfig(id: string, config: WidgetConfig, size: WidgetSize) {
+function saveWidgetConfig(id: string, config: WidgetConfig) {
   store.saveSnapshot()
-  store.updateItem(id, { widgetConfig: config, widgetSize: size })
+  store.updateItem(id, { widgetConfig: config })
 }
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
