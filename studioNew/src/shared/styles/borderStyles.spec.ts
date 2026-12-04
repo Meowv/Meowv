@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>(
@@ -35,5 +36,49 @@ it('keeps white borders, outlines and shadow rings out of styles and inline decl
       if (white.test(utility)) offenders.push(`${path} ${utility}`);
     }
   }
+  expect(offenders).toEqual([]);
+});
+
+// 焦点反馈统一用背景/缩放，避免按空格后出现描边或外环。
+it('keeps focus indicators fill-based without outlines, rings or borders', () => {
+  const offenders: string[] = [];
+  const focusRule = /:focus(?:-visible)?[^{}]*\{([^{}]*)\}/g;
+  const focusBorderUtility = /\b(?:focus|focus-visible):(?:outline(?!-none\b)|ring|border-\[)/g;
+
+  for (const [path, source] of Object.entries(sources)) {
+    const cssBlocks = path.endsWith('.css')
+      ? [source]
+      : [...source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((match) => match[1]!);
+    for (const css of cssBlocks) {
+      for (const [, block] of css.matchAll(focusRule)) {
+        for (const declaration of block!.split(';')) {
+          const [property, ...parts] = declaration.split(':');
+          const value = parts.join(':').trim();
+          const name = property!.trim();
+          if (name === 'outline' && !/^(?:none|inherit|initial|unset)\b/i.test(value)) {
+            offenders.push(`${path} focus outline: ${value}`);
+          }
+          if (
+            name === 'box-shadow' &&
+            !/^(?:none|inset|inherit|initial|unset)\b/i.test(value)
+          ) {
+            offenders.push(`${path} focus ring: ${value}`);
+          }
+          if (
+            /^border(?:-[\w-]+)?-color$/.test(name) &&
+            !/^(?:transparent|inherit|initial|unset)\b/i.test(value)
+          ) {
+            offenders.push(`${path} focus border: ${value}`);
+          }
+        }
+      }
+    }
+    for (const [utility] of source.matchAll(focusBorderUtility)) {
+      offenders.push(`${path} ${utility}`);
+    }
+  }
+
+  const baseStyle = readFileSync('src/shared/styles/base.css', 'utf8');
+  expect(baseStyle).toMatch(/:focus-visible\s*\{[^}]*outline:\s*none\s*!important/);
   expect(offenders).toEqual([]);
 });

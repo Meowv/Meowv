@@ -122,14 +122,12 @@ function onKeydown(index: number, event: KeyboardEvent): void {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   caret-color: var(--accent);
-  transition:
-    border-color 150ms,
-    box-shadow 150ms;
+  transition: background-color 150ms;
 }
 
 .auth-code-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 14%, rgb(0 0 0 / 20%));
 }
 
 .auth-code-input:disabled {

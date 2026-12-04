@@ -73,7 +73,7 @@ function tempRange(day: WeatherDaily) {
   align-items: center;
   gap: 0.35em;
   min-height: 1.65em;
-  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
 }
 .weather-day:last-child {
   border-bottom: 0;

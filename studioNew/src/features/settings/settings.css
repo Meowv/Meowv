@@ -150,4 +150,4 @@
 .settings-theme-color[aria-pressed='true'] {
   box-shadow: 0 0 0 2px white, 0 0 0 4px var(--swatch);
 }
-.settings-theme-color:focus-visible { outline: 2px solid white; outline-offset: 4px; }
+.settings-theme-color:focus-visible { scale: 1.12; }

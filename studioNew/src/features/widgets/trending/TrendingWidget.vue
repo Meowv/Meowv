@@ -148,7 +148,7 @@ const {
 
       <button
         type="button"
-        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:text-white active:opacity-80 focus-visible:outline focus-visible:outline-1 focus-visible:outline-white/40 disabled:cursor-default disabled:opacity-100"
+        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:text-white active:opacity-80 focus-visible:bg-white/10 focus-visible:text-white disabled:cursor-default disabled:opacity-100"
         :aria-label="t('widget.trending.refresh')"
         :title="t('widget.trending.refresh')"
         :aria-busy="state.status === 'loading' ? 'true' : undefined"

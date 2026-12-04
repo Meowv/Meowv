@@ -560,8 +560,7 @@ watch(
   box-shadow: none;
 }
 .window-dock-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  background: rgb(255 255 255 / 18%);
 }
 .window-dock-icon {
   --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
