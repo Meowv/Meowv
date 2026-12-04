@@ -50,7 +50,7 @@ export function useWidgetGallery({
       return;
     }
     store.saveSnapshot(previous);
-    galleryFeedback.value = selection;
+    galleryFeedback.value = { ...selection };
     if (pageIndex !== store.currentPage) goToPage(pageIndex);
   }
 

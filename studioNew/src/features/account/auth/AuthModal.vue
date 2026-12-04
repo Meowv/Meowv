@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
 
 <template>
   <form class="auth-form" :aria-busy="auth.busy || verifying" @submit.prevent="submit">
-    <label v-if="!challengeId" class="flex flex-col gap-2 text-sm font-medium text-white/80">
+    <label v-if="!challengeId" class="flex flex-col gap-2 text-sm font-medium text-[var(--text-secondary)]">
       {{ props.t('auth.email') }}
       <input
         v-model="email"
@@ -83,12 +83,12 @@ onBeforeUnmount(() => {
     </label>
     <template v-else>
       <div class="min-w-0">
-        <p class="text-xs text-white/50">{{ props.t('auth.codeSentTo') }}</p>
-        <p class="mt-2 break-all text-sm font-medium text-white/90">{{ email }}</p>
+        <p class="text-xs text-[var(--text-muted)]">{{ props.t('auth.codeSentTo') }}</p>
+        <p class="mt-2 break-all text-sm font-medium text-[var(--text)]">{{ email }}</p>
       </div>
       <div class="auth-verification">
         <div role="group" :aria-label="props.t('auth.code')" aria-describedby="auth-code-status">
-          <p class="mb-3 text-sm font-medium text-white/80">{{ props.t('auth.code') }}</p>
+          <p class="mb-3 text-sm font-medium text-[var(--text-secondary)]">{{ props.t('auth.code') }}</p>
           <VerificationCodeInput
             :key="codeInputVersion"
             v-model="code"
@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
 .auth-code-status {
   min-height: 2.75rem;
   padding-top: 0.75rem;
-  color: rgb(255 255 255 / 60%);
+  color: var(--text-secondary);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   min-height: 2.75rem;
   border-radius: 0.5rem;
   padding: 0 0.5rem;
-  color: var(--accent);
+  color: var(--studio-accent);
   font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -177,13 +177,13 @@ onBeforeUnmount(() => {
 }
 
 .auth-resend:hover:enabled {
-  color: color-mix(in srgb, var(--accent) 74%, white);
+  color: var(--studio-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .auth-resend:disabled {
-  color: rgb(255 255 255 / 45%);
+  color: var(--text-muted);
   cursor: default;
 }
 

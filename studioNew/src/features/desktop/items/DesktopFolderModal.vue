@@ -98,7 +98,7 @@ const children = computed(() => props.folder.children ?? [])
 watch([() => children.value.length, () => props.draggingId], () => {
   if (!props.draggingId && !positioned && !fullscreen.value) rect.value = defaultRect()
 })
-const titleClasses = 'max-w-full truncate px-1 text-center text-[13px] leading-5 font-semibold text-white/70'
+const titleClasses = 'max-w-full truncate px-1 text-center text-[13px] leading-5 font-semibold text-[var(--text-secondary)]'
 let panelMotion: Animation | undefined
 let backdropMotion: Animation | undefined
 let restoreTrigger = false
@@ -295,13 +295,13 @@ function retainLeavingPosition(element: Element): void {
           <button
             ref="titleButton"
             type="button"
-            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:bg-white/10"
+            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:bg-[var(--studio-focus)]"
             :title="t('desktop.folderRenameHint')"
             @click="renaming = true"
             @keydown.f2.prevent="renaming = true"
           >
             <span :class="titleClasses">{{ folder.title }}</span>
-            <UiIcon name="rename" :size="14" class="shrink-0 text-white/60 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <UiIcon name="rename" :size="14" class="shrink-0 text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
           </button>
         </span>
       </template>
@@ -353,10 +353,10 @@ function retainLeavingPosition(element: Element): void {
                 @keydown="clearPointerFocus"
                 @pointerdown="markPointerFocus"
               >
-                <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/80 md:size-[60px]">
+                <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-[var(--text-secondary)] md:size-[60px]">
                   <UiIcon name="link-add" :size="22" />
                 </span>
-                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/85">{{ t('desktop.addLink') }}</span>
+                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-[var(--text)]">{{ t('desktop.addLink') }}</span>
               </button>
             </TransitionGroup>
           </div>
@@ -382,11 +382,13 @@ function retainLeavingPosition(element: Element): void {
 
 <style scoped>
 .folder-backdrop {
-  background: rgb(0 0 0 / 24%);
+  background: var(--studio-scrim);
   backdrop-filter: blur(6px);
 }
 
 .folder-panel {
+  --shortcut-label: var(--text);
+  --shortcut-label-shadow: none;
   position: relative;
   height: 100%;
   overflow: hidden;
@@ -431,8 +433,7 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar::before {
-  /* 轨道用低比例主题色，仅留可感知的痕迹，不喧宾夺主。 */
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--studio-scrollbar-track);
 }
 
 .folder-scrollbar-thumb {
@@ -443,13 +444,12 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar-thumb::before {
-  /* 滑块混白保证在深色玻璃与各主题色下都有足够亮度。 */
-  background: color-mix(in srgb, var(--accent) 55%, white);
+  background: var(--studio-scrollbar-thumb);
 }
 
 .folder-scrollbar-thumb:hover::before,
 .folder-scrollbar-thumb:active::before {
-  background: color-mix(in srgb, var(--accent) 78%, white);
+  background: var(--studio-accent);
 }
 
 .folder-scrollbar-thumb:active {
@@ -473,18 +473,17 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-add-button:focus-visible {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--studio-focus);
 }
 
 .folder-add-tile {
-  background: rgb(255 255 255 / 8%);
+  background: var(--studio-tile);
   transition: background-color var(--duration-fast), color var(--duration-fast);
 }
 
 .group:hover .folder-add-tile {
-  /* 悬停底色混入主题色，图标保持白色确保在深浅壁纸上都清晰。 */
-  background: color-mix(in srgb, var(--accent) 16%, rgb(255 255 255 / 14%));
-  color: white;
+  background: var(--studio-selected);
+  color: var(--studio-accent);
 }
 
 .folder-item-move,

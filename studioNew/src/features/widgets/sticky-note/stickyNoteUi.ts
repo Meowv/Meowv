@@ -18,9 +18,9 @@ const headerColors = {
   orange: '#FFB74D',
 } satisfies Record<StickyNoteColor, string>;
 
-export const noteColorOptions = Object.entries(headerColors).map(([value, color]) => ({
+export const noteColorOptions = (Object.keys(headerColors) as StickyNoteColor[]).map(value => ({
   value,
-  color,
+  color: headerColors[value],
   labelKey: `widget.stickyNote.color.${value}`,
 }));
 
@@ -30,10 +30,14 @@ export function noteHeaderColor(item: DesktopItem): string {
   return headerColors[color ?? 'yellow'] ?? headerColors.yellow;
 }
 
+export function noteTint(color: string, light: number, dark: number): string {
+  return `light-dark(color-mix(in srgb, ${color} ${light}%, #fbfcff), color-mix(in srgb, ${color} ${dark}%, #1b222e))`;
+}
+
 export function noteWindowStyle(item: DesktopItem) {
   return {
-    headerStyle: { background: noteHeaderColor(item), borderBottom: '1px solid rgba(0,0,0,0.08)' },
-    titleStyle: { color: 'rgba(0,0,0,0.5)' },
+    headerStyle: { background: noteTint(noteHeaderColor(item), 52, 28) },
+    titleStyle: { color: 'var(--text)' },
     tintedHeader: true,
   };
 }

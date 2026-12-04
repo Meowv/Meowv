@@ -2,6 +2,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import type { DesktopItem, WidgetSize } from '@/domain/desktop'
 import { type WidgetType } from '@/domain/widget'
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
+import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import StudioModal from '@/shared/ui/StudioModal.vue'
 import { AppIcon, UiIcon } from '@/shared/icons'
 import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry'
@@ -11,6 +14,7 @@ const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
   pixelSize: (size: WidgetSize) => { width: number; height: number }
   dragging: boolean
+  bottomInset: number
   lastAdded: WidgetSelection | null
 }>()
 
@@ -60,16 +64,9 @@ const previews = computed(() => {
   return selected.value.gallery?.sizes ? entries : entries.sort((a, b) => a.width * a.height - b.width * b.height)
 })
 
-const previewColumns = computed(() => {
-  if (!selected.value?.gallery?.sizes) return 1
-  if (previewWidth.value >= 900) return 3
-  return previewWidth.value >= 540 ? 2 : 1
-})
 const previewScale = computed(() => {
   const widest = Math.max(1, ...previews.value.map(({ width }) => width))
-  const columns = previewColumns.value
-  const available = (previewWidth.value - (columns - 1) * 24) / columns
-  return Math.min(1, available / widest)
+  return Math.min(1, previewWidth.value / widest)
 })
 
 onMounted(() => {
@@ -135,58 +132,52 @@ function addLabel(key: string, selection: WidgetSelection): string {
     :inert="dragging"
     :title="t('desktop.addWidget')"
     :close-label="t('common.close')"
-    max-width="min(88vw, 1440px)"
-    max-height="86dvh"
+    max-width="1200px"
+    max-height="min(720px, calc(100dvh - var(--studio-modal-bottom-inset) - 32px))"
+    :bottom-inset="bottomInset"
+    desktop-app
     fullscreen-on-mobile
     @close="emit('cancel')"
   >
-    <div class="gallery-body flex flex-col" data-widget-gallery>
-      <div class="gallery-columns grid min-h-0 flex-1">
-        <aside class="flex min-h-0 min-w-0 flex-col border-r border-transparent">
-          <div class="relative shrink-0 p-2 sm:p-4">
-            <UiIcon name="search" :size="16" class="gallery-search-icon pointer-events-none absolute text-white/45" />
-            <input
-              v-model="query"
-              type="search"
-              class="studio-input gallery-search text-[13px]"
-              :aria-label="t('widget.gallery.search')"
-              :placeholder="t('widget.gallery.search')"
-              @keydown="chooseWithKeyboard"
-            />
-          </div>
-          <div ref="list" class="desktop-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-2 sm:px-3" @keydown="chooseWithKeyboard">
-            <div role="listbox" :aria-label="t('desktop.addWidget')">
-              <button
-                v-for="definition in visible"
-                :key="definition.type"
-                type="button"
-                role="option"
-                :aria-selected="definition.type === selected?.type"
-                :tabindex="definition.type === selected?.type ? 0 : -1"
-                :data-widget-option="definition.type"
-                class="gallery-option flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-xs text-white/70 hover:bg-white/[0.08] hover:text-white focus-visible:bg-white/10 sm:gap-3 sm:px-3 sm:text-[13px]"
-                :class="{ 'bg-white/[0.12] text-white': definition.type === selected?.type }"
-                @click="selectedType = definition.type"
-              >
-                <AppIcon :name="definition.meta.icon" :size="24" />
-                <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
-              </button>
-            </div>
+    <div class="desktop-split gallery-body" data-widget-gallery>
+      <div class="desktop-split-columns gallery-columns">
+        <aside class="desktop-sidebar">
+          <DesktopSearch
+            v-model="query"
+            :label="t('widget.gallery.search')"
+            :clear-label="t('common.clearSearch')"
+            @keydown="chooseWithKeyboard"
+          />
+          <div
+            ref="list"
+            v-reveal-scrollbar class="desktop-nav desktop-app-scroll"
+            role="listbox"
+            :aria-label="t('desktop.addWidget')"
+            @keydown="chooseWithKeyboard"
+          >
+            <DesktopSidebarItem
+              v-for="definition in visible"
+              :key="definition.type"
+              option
+              :selected="definition.type === selected?.type"
+              :tabindex="definition.type === selected?.type ? 0 : -1"
+              :data-widget-option="definition.type"
+              @click="selectedType = definition.type"
+            >
+              <AppIcon :name="definition.meta.icon" :size="24" />
+              <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
+            </DesktopSidebarItem>
           </div>
         </aside>
 
-        <section ref="previewPane" class="desktop-scrollbar min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-7 sm:py-6" data-gallery-previews>
-          <div v-if="selected" :key="selected.type" class="gallery-section">
-            <h2 class="mb-4 text-lg font-semibold text-white sm:mb-6 sm:text-xl">{{ t(selected.meta.labelKey) }}</h2>
-            <div
-              class="gap-y-7 pb-3"
-              :class="selected.gallery?.sizes ? 'grid items-end justify-items-center gap-x-6' : 'flex flex-wrap items-end justify-center gap-x-6 sm:gap-x-8'"
-              :style="selected.gallery?.sizes ? { gridTemplateColumns: `repeat(${previewColumns}, minmax(0, 1fr))` } : undefined"
-            >
+        <section v-reveal-scrollbar ref="previewPane" class="desktop-app-scroll min-w-0 overflow-x-hidden" data-gallery-previews>
+          <div v-if="selected" :key="selected.type" class="desktop-content-enter">
+            <h2 class="desktop-content-title mb-6">{{ t(selected.meta.labelKey) }}</h2>
+            <div class="flex flex-wrap items-end justify-center gap-x-6 gap-y-8 pb-3">
               <div
                 v-for="entry in previews"
                 :key="entry.item.id"
-                class="gallery-preview flex min-w-0 flex-col items-center gap-2"
+                class="gallery-preview flex min-w-0 flex-col items-center gap-3"
                 :style="sizeStyle(entry)"
                 :data-preview-size="entry.size"
                 :data-preview-type="entry.selection.type"
@@ -195,13 +186,13 @@ function addLabel(key: string, selection: WidgetSelection): string {
                   <slot name="preview" :item="entry.item" />
                   <button
                     type="button"
-                    class="gallery-add absolute inset-0 z-10 flex touch-pan-y items-start justify-end rounded-[var(--radius-widget)] p-2 focus-visible:bg-white/10"
+                    class="gallery-add absolute inset-0 z-10 flex touch-pan-y items-start justify-end rounded-[var(--radius-widget)] p-2"
                     :aria-label="addLabel('widget.gallery.add', entry.selection)"
                     @pointerdown="grab(entry.selection, $event)"
                     @click="emit('add', entry.selection, $event)"
                   >
                     <span
-                      class="gallery-add-glyph grid h-7 w-7 place-items-center rounded-full border border-transparent bg-black/60 text-base text-white"
+                      class="gallery-add-glyph grid size-8 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)]"
                       :class="{ 'gallery-add-glyph--added': added?.type === entry.selection.type && added.size === entry.size }"
                       aria-hidden="true"
                     >
@@ -213,11 +204,11 @@ function addLabel(key: string, selection: WidgetSelection): string {
                     </span>
                   </button>
                 </div>
-                <p class="text-center text-[13px] font-medium tabular-nums text-white/85">{{ selected.gallery?.sizes ? `${t(entry.labelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}</p>
+                <p class="desktop-caption text-center font-medium tabular-nums">{{ selected.gallery?.sizes ? `${t(entry.labelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}</p>
               </div>
             </div>
           </div>
-          <p v-else class="mt-6 text-center text-sm text-white/60">{{ t('widget.gallery.noResults') }}</p>
+          <p v-else class="desktop-caption mt-6 text-center">{{ t('widget.gallery.noResults') }}</p>
         </section>
       </div>
 
@@ -230,12 +221,18 @@ function addLabel(key: string, selection: WidgetSelection): string {
 .widget-gallery { transition: opacity var(--duration-normal) var(--ease-out); }
 .widget-gallery--dragging, .widget-gallery-leave-to { opacity: 0; }
 .widget-gallery--dragging, .widget-gallery-leave-active { pointer-events: none; }
-.gallery-body { height: calc(100dvh - 3rem); }
-.gallery-columns { grid-template-columns: clamp(7.25rem, 34%, 15rem) minmax(0, 1fr); }
-.gallery-search-icon { top: 50%; left: 1rem; transform: translateY(-50%); }
-.gallery-search { padding-inline: 1.8rem 0.45rem; }
-.gallery-option { transition: background-color var(--duration-fast), color var(--duration-fast); }
-.gallery-section { animation: studio-fade-in var(--duration-normal) var(--ease-out); }
+.gallery-body { height: 100%; }
+.studio-modal-panel:not([data-studio-modal-maximized]) .gallery-body {
+  height: calc(var(--studio-modal-height) - var(--desktop-window-titlebar));
+}
+@media (max-width: 639px) {
+  .studio-modal-panel:not([data-studio-modal-maximized]) .gallery-body { height: 100%; }
+}
+@container (max-width: 480px) {
+  .gallery-columns { grid-template-columns: minmax(112px, 36%) minmax(0, 1fr); }
+  .gallery-columns .desktop-nav-item { font-size: 12px; padding-inline: 4px; gap: 4px; }
+  .gallery-columns .desktop-content-title { font-size: 17px; }
+}
 .gallery-preview { max-width: 100%; }
 .gallery-preview-tile { aspect-ratio: var(--tile-ratio); }
 .gallery-preview-tile :deep(.gallery-tile-content) {
@@ -244,27 +241,10 @@ function addLabel(key: string, selection: WidgetSelection): string {
   position: absolute;
   transform: scale(var(--tile-scale));
 }
-.gallery-add { cursor: grab; transition: scale var(--duration-fast); }
-.gallery-add:active { cursor: grabbing; scale: 0.985; }
-.gallery-add-glyph { opacity: 0.6; transition: opacity var(--duration-fast); }
-.gallery-add:hover .gallery-add-glyph,
-.gallery-add:focus-visible .gallery-add-glyph,
-.gallery-add-glyph--added { opacity: 1; }
-.gallery-add-glyph--added { color: var(--accent); }
-
-@media (min-width: 640px) {
-  .gallery-body { height: calc(86dvh - 3rem - 2px); }
-  .gallery-search-icon { left: 1.65rem; }
-  .gallery-search { padding-inline-start: 2.1rem; }
-}
-@media (min-width: 768px) {
-  .gallery-body { height: calc(86dvh - 3.5rem - 2px); }
-}
-@media (hover: none) {
-  .gallery-add-glyph { opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .widget-gallery, .gallery-option, .gallery-add, .gallery-add-glyph { transition: none; }
-  .gallery-section { animation: none; }
-}
+.gallery-add { cursor: grab; }
+.gallery-add:active { cursor: grabbing; }
+.gallery-add-glyph { transition: background var(--duration-fast), scale 100ms, color 180ms; }
+.gallery-add:hover .gallery-add-glyph, .gallery-add:focus-visible .gallery-add-glyph { background: color-mix(in srgb, var(--studio-accent) 24%, var(--studio-raised)); }
+.gallery-add:active .gallery-add-glyph { scale: 0.94; }
+.gallery-add-glyph--added { color: var(--studio-accent); }
 </style>

@@ -7,6 +7,7 @@ import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, ty
 import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
+import '@/shared/ui/desktop-window/desktop-window.css'
 
 /**
  * 浮动窗口外框。
@@ -30,6 +31,7 @@ const props = defineProps<{
   minimum?: Viewport
   bottomInset?: number
   customTitle?: boolean
+  desktopApp?: boolean
   rect: WindowRect
   fullscreen: boolean
   z: number
@@ -74,7 +76,7 @@ const style = computed(() => ({
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
-  ...(props.strongGlass ? { '--studio-glass-surface': 'var(--desktop-glass-strong-bg, rgb(0 0 0 / 35%))' } : {}),
+  ...(props.strongGlass ? { '--studio-glass-surface': 'var(--studio-raised)' } : {}),
   ...props.stageStyle,
 }))
 
@@ -189,6 +191,7 @@ onBeforeUnmount(() => {
   <div
     class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0"
     :class="[
+      desktopApp && 'desktop-app-window',
       customEnterAnimation ? '' : 'animate-scaleIn',
       !borderless && 'sm:border',
       stageStyle && 'stage-window-arranged',
@@ -197,6 +200,7 @@ onBeforeUnmount(() => {
     ]"
     :style="style"
     data-window-frame
+    :data-app-window-flush="fullscreen && !stageStyle ? '' : undefined"
     :data-window-id="windowId"
     tabindex="-1"
     role="dialog"
@@ -208,10 +212,10 @@ onBeforeUnmount(() => {
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div
       ref="headerRef"
-      class="relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
+      class="desktop-app-titlebar relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-white/[0.02]']"
+      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--studio-tile)]']"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
@@ -220,20 +224,20 @@ onBeforeUnmount(() => {
       @pointerleave="clearGlow"
     >
       <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-      <div class="hidden items-center justify-self-start gap-2.5 md:flex" data-no-drag>
+      <div class="desktop-app-traffic hidden items-center justify-self-start gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
-          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
           :aria-label="closeLabel"
           data-window-close
           @click.stop="emit('close')"
         >
-          <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" />
+          <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </button>
         <button
           v-if="minimizeLabel"
           type="button"
-          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
+          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
           :aria-label="minimizeLabel"
           data-window-minimize
           @click.stop="emit('minimize')"
@@ -244,32 +248,32 @@ onBeforeUnmount(() => {
         <button
           v-if="resizable !== false"
           type="button"
-          class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
           :aria-label="fullscreenLabel"
           data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"
         >
-          <SystemIcon name="window-fullscreen" :size="8" class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100" />
+          <SystemIcon name="window-fullscreen" :size="8" class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </button>
         <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
       </div>
 
       <span
         v-if="!customTitle"
-        class="col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
-        :class="tintedHeader ? '' : 'text-white/70'"
+        class="desktop-app-title col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
+        :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
         :style="titleStyle"
       >
         <slot name="title">{{ title }}</slot>
       </span>
 
-      <div v-else ref="customTitleRef" data-custom-window-title class="col-start-2 min-w-0 text-center text-[13px] font-semibold text-white/90" />
+      <div v-else ref="customTitleRef" data-custom-window-title class="desktop-app-title col-start-2 min-w-0 text-center text-[13px] font-semibold text-[var(--text)]" />
 
       <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
         <button
           v-if="showEdit"
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/[0.08] px-2.5 text-[12px] font-semibold text-white/55 transition-colors hover:bg-white/15 hover:text-white/85"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--studio-hover)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-selected)] hover:text-[var(--text)]"
           :title="editLabel ?? defaultT('common.edit')"
           data-window-edit
           @click.stop="emit('edit')"
@@ -281,8 +285,7 @@ onBeforeUnmount(() => {
         <button
           v-if="minimizeLabel"
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-lg md:hidden"
-          :class="tintedHeader ? 'bg-black/10 text-black/50' : 'bg-white/10 text-white/70'"
+          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--studio-control)] text-[var(--text-secondary)]"
           :aria-label="minimizeLabel"
           data-window-mobile-minimize
           @click.stop="emit('minimize')"
@@ -291,8 +294,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-lg md:hidden"
-          :class="tintedHeader ? 'bg-black/10 text-black/50' : 'bg-white/10 text-white/70 transition-colors hover:bg-white/20 hover:text-white'"
+          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--studio-control)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-selected)] hover:text-[var(--text)]"
           :aria-label="closeLabel"
           data-window-mobile-close
           @click.stop="emit('close')"
@@ -333,11 +335,11 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
+.studio-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
 @media (max-width: 767px) {
-  .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
-  .has-custom-title > [data-custom-window-title] { grid-column: 1; }
-  .has-custom-title > .col-start-3 { grid-column: 2; }
-  .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
+  .studio-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
+  .studio-window-frame:not(.desktop-app-window) .has-custom-title > [data-custom-window-title] { grid-column: 1; }
+  .studio-window-frame:not(.desktop-app-window) .has-custom-title > .col-start-3 { grid-column: 2; }
+  .studio-window-frame:not(.desktop-app-window) .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
 }
 </style>

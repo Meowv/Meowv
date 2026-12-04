@@ -67,24 +67,24 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="mt-2 space-y-2" data-wallpaper-catalog>
-    <div v-if="state === 'loading'" class="flex h-28 items-center justify-center gap-2 text-[12px] text-white/45" role="status">
-      <span class="h-5 w-5 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)]" />
+    <div v-if="state === 'loading'" class="flex h-28 items-center justify-center gap-2 text-[12px] text-[var(--text-muted)]" role="status">
+      <span class="h-5 w-5 animate-spin rounded-full border-2 border-transparent border-t-[var(--studio-accent)]" />
       <span>{{ t('common.loading') }}</span>
     </div>
-    <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-transparent bg-black/20 text-center">
+    <div v-else-if="items.length === 0" class="flex h-28 flex-col items-center justify-center rounded-xl border border-transparent bg-[var(--studio-input-bg)] text-center">
       <UiIcon name="image" :size="28" class="mb-2 opacity-60" />
-      <p class="text-[12px] text-white/40">{{ t('settings.wallpaper.catalog.empty') }}</p>
+      <p class="text-[12px] text-[var(--text-muted)]">{{ t('settings.wallpaper.catalog.empty') }}</p>
     </div>
     <div v-else class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <button v-for="item in items" :key="item.id" type="button" :disabled="disabled"
-        class="group min-w-0 overflow-hidden rounded-xl border bg-black/25 text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
-        :class="selected?.id === item.id ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25' : 'border-transparent'"
+        class="group min-w-0 overflow-hidden rounded-xl border bg-[var(--studio-input-bg)] text-left shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+        :class="selected?.id === item.id ? 'border-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/25' : 'border-transparent'"
         @click="selected = item">
         <img :src="item.image" alt="" loading="lazy" class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
-        <span class="block truncate px-2.5 py-2 text-[11px] text-white/65 group-hover:text-white">{{ title(item) }}</span>
+        <span class="block truncate px-2.5 py-2 text-[11px] text-[var(--text-secondary)] group-hover:text-[var(--text)]">{{ title(item) }}</span>
       </button>
     </div>
-    <section v-if="selected" data-wallpaper-catalog-preview class="animate-fadeIn space-y-3 rounded-xl border border-transparent bg-black/30 p-3">
+    <section v-if="selected" data-wallpaper-catalog-preview class="animate-fadeIn space-y-3 rounded-xl border border-transparent bg-[var(--studio-input-bg)] p-3">
       <img :src="selected.image" :alt="title(selected)" class="max-h-52 w-full rounded-lg object-contain shadow-lg" />
       <div class="flex gap-2">
         <button type="button" :disabled="disabled" class="studio-primary-button flex-1" @click="emit('apply', selected.image)">

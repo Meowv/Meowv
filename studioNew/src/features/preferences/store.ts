@@ -46,6 +46,13 @@ function isRemoteSafeWallpaper(value: string): boolean {
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
 export type LinkOpenMode = 'new-tab' | 'same-tab'
 
+export const APPEARANCE_MODES = ['system', 'light', 'dark'] as const
+export type AppearanceMode = (typeof APPEARANCE_MODES)[number]
+
+function isAppearanceMode(value: unknown): value is AppearanceMode {
+  return APPEARANCE_MODES.some(mode => mode === value)
+}
+
 export const THEME_COLORS = {
   blue: '#007aff', purple: '#903b96', pink: '#f54498', red: '#e43236',
   orange: '#fb8517', yellow: '#ffc624', green: '#62b644', gray: '#999999',
@@ -58,6 +65,7 @@ function isThemeColor(value: unknown): value is ThemeColor {
 
 interface PreferenceValues extends Partial<DockPreferences> {
   themeColor?: ThemeColor
+  appearance?: AppearanceMode
   language?: Locale
   backgroundImage?: string
   lockIdleTimeout?: number
@@ -103,6 +111,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   const stageAutoHide = ref(false)
   const savedDock = ref({ ...DOCK_DEFAULTS })
   const themeColor = ref<ThemeColor>('green')
+  const appearance = ref<AppearanceMode>('system')
   const draftDock = ref<Partial<DockPreferences>>({})
   const dock = computed(() => ({ ...savedDock.value, ...draftDock.value }))
   const pendingKeys = ref<PreferenceKey[]>([])
@@ -153,9 +162,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     return remoteGetter !== null && canUseRemote()
   }
 
-  function values(): Required<PreferenceValues> {
+  function syncableValues(): Required<Pick<PreferenceValues, PreferenceKey>> {
     return {
-      themeColor: themeColor.value,
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
       linkOpenMode: linkOpenMode.value,
@@ -169,10 +177,8 @@ export const usePreferencesStore = defineStore('settings', () => {
   /** 不安全的壁纸写为 null，以清除旧值。 */
   function remotePayload(): Preferences {
     const wallpaper = builtinWallpaperReference(backgroundImage.value)
-    const payload: Partial<Required<PreferenceValues>> = { ...values() }
-    delete payload.themeColor
     return {
-      ...payload,
+      ...syncableValues(),
       backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : remoteBackground,
     }
   }
@@ -185,6 +191,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedSettings | null): void {
     storage = target
     themeColor.value = isThemeColor(persisted?.themeColor) ? persisted.themeColor : 'green'
+    appearance.value = isAppearanceMode(persisted?.appearance) ? persisted.appearance : 'system'
     language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
       ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
@@ -216,7 +223,9 @@ export const usePreferencesStore = defineStore('settings', () => {
     const task = localQueue.then(async () => {
       if (signal.aborted) return false
       const payload: PersistedSettings = {
-        ...values(),
+        ...syncableValues(),
+        themeColor: themeColor.value,
+        appearance: appearance.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
@@ -439,6 +448,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     language,
     themeColor,
     setThemeColor: (color: ThemeColor) => persist({ themeColor: color }),
+    appearance,
+    setAppearance: (mode: AppearanceMode) => persist({ appearance: mode }),
     backgroundImage,
     displayBackgroundImage,
     wallpaperPreview,

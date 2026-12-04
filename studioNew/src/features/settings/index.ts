@@ -10,12 +10,14 @@ export const settingsFeature: FeatureApp = {
     titleKey: 'desktop.settings',
     stage: { key: SETTINGS_APP_ID, icon: 'settings' },
     floating: true,
+    desktopApp: true,
     customTitle: true,
     props: (_t, payload) => ({ destination: payload }),
     load: () => import('./SettingsWindow.vue'),
     placement: {
       initialRect: settingsWindowRect,
       minimum: SETTINGS_WINDOW_SPEC.minimum,
+      aboveDock: true,
     },
   }],
 }

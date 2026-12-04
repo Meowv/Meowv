@@ -27,6 +27,7 @@ export interface WindowPlacement {
   initialRect: (viewport: Viewport) => WindowRect
   /** 紧凑对话框使用自己的尺寸规则，不适用浮动窗口最小值。 */
   compact?: boolean
+  aboveDock?: boolean
   minimum?: Viewport
   /** 内容较少的紧凑窗口按内容高度展示，初始矩形高度作为上限。 */
   contentSized?: boolean
@@ -87,15 +88,15 @@ export function resizeWindowRect(
 
 /** 原实现各对话框的尺寸偏好。 */
 export const SETTINGS_WINDOW_SPEC = {
-  width: 960,
-  height: 680,
+  width: 860,
+  height: 580,
   minimum: { width: 720, height: 480 },
 } as const
 
 export const EXPLORE_WINDOW_SPEC = {
-  maxWidth: 900,
-  widthInset: 96,
-  heightRatio: 0.8,
+  width: 1000,
+  height: 680,
+  minimum: { width: 720, height: 480 },
 } as const
 
 export const AUTH_WINDOW_SPEC = {
@@ -135,12 +136,8 @@ export function settingsWindowRect(viewport: Viewport): WindowRect {
 
 /** 收藏夹窗口的默认几何。 */
 export function exploreWindowRect(viewport: Viewport): WindowRect {
-  const width = Math.min(
-    EXPLORE_WINDOW_SPEC.maxWidth,
-    Math.max(0, viewport.width - EXPLORE_WINDOW_SPEC.widthInset),
-  )
-  const height = Math.round(viewport.height * EXPLORE_WINDOW_SPEC.heightRatio)
-  return clampWindowRect(centredRect(width, height, viewport), viewport)
+  const { width, height, minimum } = EXPLORE_WINDOW_SPEC
+  return clampWindowRect(centredRect(width, height, viewport), viewport, minimum)
 }
 
 /** 登录对话框的默认几何。 */

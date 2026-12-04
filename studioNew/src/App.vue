@@ -27,7 +27,10 @@ const healthFailed = ref(false)
 
 watch(() => settings.themeColor, (theme) => {
   document.documentElement.style.setProperty('--accent', THEME_COLORS[theme])
-  document.documentElement.style.setProperty('--accent-ink', theme === 'purple' ? '#fff' : '#11141b')
+}, { immediate: true, flush: 'sync' })
+
+watch(() => settings.appearance, (appearance) => {
+  document.documentElement.dataset.studioAppearance = appearance
 }, { immediate: true, flush: 'sync' })
 
 function reportHealthFailure(): void {
@@ -151,7 +154,7 @@ onMounted(() => void checkHealth())
     />
   </StudioShell>
   <div v-if="settings.preferenceConflict && !sync.conflict" role="alert"
-    class="studio-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-white">
+    class="studio-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-[var(--text)]">
     <p>{{ settings.t('sync.preferenceConflict') }}</p>
     <div class="mt-3 flex gap-2">
       <button type="button" class="studio-secondary-button" :disabled="settings.resolvingPreferences"
@@ -190,7 +193,7 @@ onMounted(() => void checkHealth())
   height: 1.5rem;
   margin: 0 auto;
   border: 2px solid var(--border, #2a2f3a);
-  border-top-color: var(--accent);
+  border-top-color: var(--studio-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

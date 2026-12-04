@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 
 const sources = import.meta.glob<string>(
@@ -17,23 +18,24 @@ const icon = sources['/src/features/desktop/items/DesktopIcon.vue']!.replace(
 );
 
 it('文件夹滚动条用主题色混色替代纯白', () => {
+  expect(readFileSync('src/shared/styles/tokens.css', 'utf8')).toMatch(/--studio-scrollbar-thumb:\s*color-mix\(in srgb, var\(--studio-accent\)/);
   expect(modal).toMatch(
-    /\.folder-scrollbar::before\s*\{\s*background:\s*color-mix\(in srgb, var\(--accent\) 18%/,
+    /\.folder-scrollbar::before\s*\{\s*background:\s*var\(--studio-scrollbar-track\)/,
   );
   expect(modal).toMatch(
-    /\.folder-scrollbar-thumb::before\s*\{\s*background:\s*color-mix\(in srgb, var\(--accent\) 55%/,
+    /\.folder-scrollbar-thumb::before\s*\{\s*background:\s*var\(--studio-scrollbar-thumb\)/,
   );
   expect(modal).toMatch(
-    /\.folder-scrollbar-thumb:hover::before,\s*\.folder-scrollbar-thumb:active::before\s*\{\s*background:\s*color-mix\(in srgb, var\(--accent\) 78%/,
+    /\.folder-scrollbar-thumb:hover::before,\s*\.folder-scrollbar-thumb:active::before\s*\{\s*background:\s*var\(--studio-accent\)/,
   );
 });
 
 it('添加按钮的焦点与悬停底色跟随主题色', () => {
   expect(modal).toMatch(
-    /\.folder-add-button:focus-visible\s*\{\s*background:\s*color-mix\(in srgb, var\(--accent\) 18%/,
+    /\.folder-add-button:focus-visible\s*\{\s*background:\s*var\(--studio-focus\)/,
   );
   expect(modal).toMatch(
-    /\.group:hover \.folder-add-tile\s*\{\s*background:\s*color-mix\(in srgb, var\(--accent\) 16%/,
+    /\.group:hover \.folder-add-tile\s*\{\s*background:\s*var\(--studio-selected\)/,
   );
   // 键盘焦点仍用背景反馈，不引入描边或光环。
   expect(modal).toMatch(

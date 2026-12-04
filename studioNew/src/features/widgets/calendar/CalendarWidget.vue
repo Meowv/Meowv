@@ -71,12 +71,12 @@ function goToToday(): void {
   <!-- small（1×2）：日期数字 + 月/日列 -->
   <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center overflow-hidden">
     <div class="flex shrink-0 flex-col items-center" :style="{ marginRight: '10px' }">
-      <span class="text-[38px] font-[200] leading-none text-white">{{ today.getDate() }}</span>
-      <span class="text-[11px] font-semibold leading-none text-red-400" :style="{ marginTop: '4px' }">{{ dayOfWeek }}</span>
+      <span class="text-[38px] font-[200] leading-none text-[var(--text)]">{{ today.getDate() }}</span>
+      <span class="text-[11px] font-semibold leading-none text-[var(--studio-danger)]" :style="{ marginTop: '4px' }">{{ dayOfWeek }}</span>
     </div>
     <div class="flex min-w-0 flex-col justify-between" :style="{ height: '42px' }">
-      <span class="truncate text-[18px] font-semibold leading-none text-white/90">{{ monthText }}</span>
-      <span class="truncate text-[13px] leading-none text-white/40">{{ detailText }}</span>
+      <span class="truncate text-[18px] font-semibold leading-none text-[var(--text)]">{{ monthText }}</span>
+      <span class="truncate text-[13px] leading-none text-[var(--text-muted)]">{{ detailText }}</span>
     </div>
   </div>
 
@@ -85,7 +85,7 @@ function goToToday(): void {
     <div class="mb-1.5 flex shrink-0 items-center justify-between">
       <button
         type="button"
-        class="flex h-6 w-6 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/15 hover:text-white"
+        class="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
         :title="t('widget.calendar.previous')"
         :aria-label="t('widget.calendar.previous')"
         @click.stop="moveMonth(-1)"
@@ -94,7 +94,7 @@ function goToToday(): void {
       </button>
       <button
         type="button"
-        class="truncate px-1 text-[13px] font-semibold text-white/90 transition-colors hover:text-white"
+        class="truncate px-1 text-[13px] font-semibold text-[var(--text)] transition-colors hover:text-[var(--text)]"
         :title="t('widget.calendar.today')"
         @click.stop="goToToday"
       >
@@ -102,7 +102,7 @@ function goToToday(): void {
       </button>
       <button
         type="button"
-        class="flex h-6 w-6 items-center justify-center rounded-full text-white/50 transition-colors hover:bg-white/15 hover:text-white"
+        class="flex h-6 w-6 items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
         :title="t('widget.calendar.next')"
         :aria-label="t('widget.calendar.next')"
         @click.stop="moveMonth(1)"
@@ -112,7 +112,7 @@ function goToToday(): void {
     </div>
 
     <div class="mb-0.5 grid shrink-0 grid-cols-7 gap-0">
-      <div v-for="(label, index) in weekdayLabels" :key="index" class="text-center text-[10px] font-medium text-white/40">{{ label }}</div>
+      <div v-for="(label, index) in weekdayLabels" :key="index" class="text-center text-[10px] font-medium text-[var(--text-muted)]">{{ label }}</div>
     </div>
 
     <div class="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 gap-[1px]">
@@ -122,8 +122,8 @@ function goToToday(): void {
         :title="cell.event"
         class="mx-auto flex h-full w-full min-w-0 max-w-[30px] flex-col items-center justify-center rounded-lg transition-colors"
         :class="cell.isToday
-          ? 'bg-red-500 font-bold text-white'
-          : cell.inMonth ? 'text-white/80 hover:bg-white/10' : 'text-white/20'"
+          ? 'bg-[var(--studio-accent)] font-bold text-[var(--studio-accent-ink)]'
+          : cell.inMonth ? 'text-[var(--text-secondary)] hover:bg-[var(--studio-hover)]' : 'text-[var(--text-subtle)]'"
         :aria-current="cell.isToday ? 'date' : undefined"
       >
         <span class="text-[13px] leading-none">{{ cell.date.getDate() }}</span>

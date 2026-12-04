@@ -38,7 +38,7 @@ defineProps<{ hours: readonly WeatherHourly[]; location?: WeatherLocation; t: Tr
 }
 .weather-hour span,
 .weather-empty {
-  color: rgb(255 255 255 / 78%);
+  color: var(--text-secondary);
 }
 .weather-hour span {
   white-space: nowrap;

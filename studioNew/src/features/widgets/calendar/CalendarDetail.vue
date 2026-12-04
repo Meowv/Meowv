@@ -60,10 +60,10 @@ const days = computed(() => calendarMonth(selected.value).map((date) => ({
 })))
 
 const CATEGORY_DOT: Record<CalendarEvent['kind'], string> = {
-  chinese: 'bg-rose-400', international: 'bg-sky-400', solarTerm: 'bg-emerald-400',
+  chinese: 'bg-[var(--studio-danger)]', international: 'bg-[var(--studio-info)]', solarTerm: 'bg-[var(--studio-success)]',
 }
 const CATEGORY_TEXT: Record<CalendarEvent['kind'], string> = {
-  chinese: 'text-rose-300', international: 'text-sky-300', solarTerm: 'text-emerald-300',
+  chinese: 'text-[var(--studio-danger)]', international: 'text-[var(--studio-info)]', solarTerm: 'text-[var(--studio-success)]',
 }
 
 function entries(date: Date, events: CalendarEvent[]) {
@@ -109,10 +109,10 @@ function selectYearMonth(year: number, month: number): void {
 }
 
 function cellClass(day: { key: string; date: Date; visibleMonth: boolean }): string {
-  if (day.key === selectedKey.value) return 'border-red-300/55 bg-red-500/22 shadow-[0_0_0_1px_rgba(252,165,165,0.15),0_14px_40px_rgba(239,68,68,0.12)]'
-  if (day.key === todayKey) return 'border-transparent bg-white/[0.08]'
-  if (day.visibleMonth) return 'border-transparent bg-white/[0.035] hover:bg-white/[0.07]'
-  return 'border-transparent bg-white/[0.018] text-white/25 hover:bg-white/[0.04]'
+  if (day.key === selectedKey.value) return 'border-[var(--studio-accent)] bg-[var(--studio-selected)]'
+  if (day.key === todayKey) return 'border-transparent bg-[var(--studio-hover)]'
+  if (day.visibleMonth) return 'border-transparent bg-[var(--studio-tile)] hover:bg-[var(--studio-hover)]'
+  return 'border-transparent bg-[var(--studio-tile)] text-[var(--text-subtle)] hover:bg-[var(--studio-tile)]'
 }
 
 function relativeDays(date: Date): string {
@@ -135,42 +135,42 @@ function addCountdown(): void {
 </script>
 
 <template>
-  <div class="calendar-detail no-scrollbar h-full overflow-y-auto text-white" data-calendar-detail>
+  <div class="calendar-detail studio-scrollbar h-full overflow-y-auto text-[var(--text)]" data-calendar-detail>
     <div class="grid min-h-full grid-cols-1 xl:h-full xl:grid-cols-[minmax(0,1fr)_340px]">
       <main class="min-w-0 p-3 sm:p-4 md:p-5">
         <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div class="min-w-0">
-            <div class="text-[13px] font-medium text-white/45">{{ fullDateText }}</div>
+            <div class="text-[13px] font-medium text-[var(--text-muted)]">{{ fullDateText }}</div>
             <div class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 class="text-3xl font-bold tracking-normal text-white sm:text-4xl">{{ selected.getDate() }}</h2>
+              <h2 class="text-3xl font-bold tracking-normal text-[var(--text)] sm:text-4xl">{{ selected.getDate() }}</h2>
               <div class="relative">
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-lg text-[18px] font-semibold text-white/80 transition-colors hover:text-white"
+                  class="inline-flex items-center gap-1 rounded-lg bg-[var(--studio-selected)] px-1.5 text-[18px] font-semibold text-[var(--text)] transition-colors hover:bg-[var(--studio-focus)]"
                   :title="t('widget.calendar.chooseMonth')"
+                  :aria-expanded="pickerOpen"
                   @click="pickerOpen = !pickerOpen"
                 >
                   {{ monthTitle }}
-                  <UiIcon name="chevron-down" :size="14" :class="pickerOpen ? 'rotate-180' : ''" />
+                  <UiIcon name="chevron-down" :size="14" class="text-[var(--studio-accent)]" :class="pickerOpen ? 'rotate-180' : ''" />
                 </button>
                 <div
                   v-if="pickerOpen"
-                  class="absolute left-0 top-full z-30 mt-2 w-[268px] rounded-2xl border border-transparent p-3 shadow-[0_8px_40px_rgba(0,0,0,0.5)]"
-                  style="background: rgba(30, 32, 36, 0.95); backdrop-filter: saturate(180%) blur(40px)"
+                  class="absolute left-0 top-full z-30 mt-2 w-[min(268px,calc(100dvw_-_64px))] rounded-2xl p-3 context-menu-glass"
                 >
                   <div class="mb-2 flex items-center justify-between">
                     <button
                       type="button"
-                      class="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+                      class="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
                       :disabled="pickerYear <= MIN_YEAR"
                       @click="pickerYear = Math.max(MIN_YEAR, pickerYear - 1)"
                     >
                       <UiIcon name="chevron-left" :size="14" />
                     </button>
-                    <span class="rounded-lg px-3 py-1 text-[13px] font-semibold text-white/90">{{ pickerYear }}</span>
+                    <span class="rounded-lg px-3 py-1 text-[13px] font-semibold text-[var(--text)]">{{ pickerYear }}</span>
                     <button
                       type="button"
-                      class="flex h-7 w-7 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+                      class="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
                       :disabled="pickerYear >= MAX_YEAR"
                       @click="pickerYear = Math.min(MAX_YEAR, pickerYear + 1)"
                     >
@@ -184,21 +184,21 @@ function addCountdown(): void {
                       type="button"
                       class="h-9 rounded-lg text-[12px] font-semibold transition-colors"
                       :class="index === selected.getMonth() && pickerYear === selected.getFullYear()
-                        ? 'border border-red-300/55 bg-red-500/22 text-white'
-                        : 'text-white/65 hover:bg-white/10 hover:text-white'"
+                        ? 'border border-transparent bg-[var(--studio-selected)] text-[var(--text)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] hover:text-[var(--text)]'"
                       @click="selectYearMonth(pickerYear, index)"
                     >{{ label }}</button>
                   </div>
                 </div>
               </div>
             </div>
-            <span class="text-[13px] text-white/42">{{ selectedLunar }}</span>
+            <span class="text-[13px] text-[var(--text-muted)]">{{ selectedLunar }}</span>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              class="h-9 w-9 rounded-xl bg-white/[0.07] text-white/65 transition-colors hover:bg-white/15 hover:text-white"
+              class="h-9 w-9 rounded-xl bg-[var(--studio-hover)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
               :title="t('widget.calendar.previous')"
               @click="moveMonth(-1)"
             >
@@ -206,12 +206,12 @@ function addCountdown(): void {
             </button>
             <button
               type="button"
-              class="inline-flex h-9 items-center gap-2 rounded-xl bg-white/[0.07] px-3 text-[12px] font-semibold text-white/70 transition-colors hover:bg-white/15 hover:text-white"
+              class="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--studio-hover)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
               @click="selectDate(new Date())"
             >{{ t('widget.calendar.today') }}</button>
             <button
               type="button"
-              class="h-9 w-9 rounded-xl bg-white/[0.07] text-white/65 transition-colors hover:bg-white/15 hover:text-white"
+              class="h-9 w-9 rounded-xl bg-[var(--studio-hover)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
               :title="t('widget.calendar.next')"
               @click="moveMonth(1)"
             >
@@ -220,9 +220,9 @@ function addCountdown(): void {
           </div>
         </div>
 
-        <div class="rounded-2xl border border-transparent bg-black/18 p-2.5 sm:p-3">
+        <div class="rounded-2xl border border-transparent bg-[var(--studio-input-bg)] p-2.5 sm:p-3">
           <div class="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
-            <div v-for="(label, index) in weekdayLabels" :key="index" class="h-7 text-center text-[11px] font-semibold text-white/38 sm:text-[12px]">{{ label }}</div>
+            <div v-for="(label, index) in weekdayLabels" :key="index" class="h-7 text-center text-[11px] font-semibold text-[var(--text-muted)] sm:text-[12px]">{{ label }}</div>
           </div>
           <div class="grid grid-cols-7 gap-1 sm:gap-2">
             <button
@@ -237,14 +237,14 @@ function addCountdown(): void {
               @click="selectDate(day.date)"
             >
               <div class="flex items-start justify-between gap-1">
-                <span class="text-[14px] font-semibold leading-none sm:text-[16px]" :class="day.visibleMonth ? 'text-white/90' : 'text-white/28'">
+                <span class="text-[14px] font-semibold leading-none sm:text-[16px]" :class="day.visibleMonth ? 'text-[var(--text)]' : 'text-[var(--text-subtle)]'">
                   {{ day.date.getDate() }}
                 </span>
                 <span v-if="day.events[0]" class="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="CATEGORY_DOT[day.events[0].kind]" />
               </div>
               <div
                 class="mt-1.5 truncate text-[10px] font-medium sm:text-[11px]"
-                :class="day.key === selectedKey ? 'text-white/95' : day.events[0] ? CATEGORY_TEXT[day.events[0].kind] : day.visibleMonth ? 'text-white/38' : 'text-white/18'"
+                :class="day.key === selectedKey ? 'text-[var(--text)]' : day.events[0] ? CATEGORY_TEXT[day.events[0].kind] : day.visibleMonth ? 'text-[var(--text-muted)]' : 'text-[var(--text-subtle)]'"
               >
                 {{ day.events[0] ? name(day.events[0]) : '' }}
               </div>
@@ -253,26 +253,26 @@ function addCountdown(): void {
         </div>
       </main>
 
-      <aside class="min-w-0 border-t border-transparent bg-black/18 p-3 sm:p-5 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-t-0 no-scrollbar">
+      <aside class="min-w-0 border-t border-transparent bg-[var(--studio-input-bg)] p-3 sm:p-5 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-t-0 studio-scrollbar">
         <div class="space-y-5">
           <section>
             <div class="mb-2 flex items-center justify-between gap-3">
-              <h3 class="text-[13px] font-bold text-white/85">{{ t('widget.calendar.selectedDay') }}</h3>
-              <span class="text-[11px] text-white/35">{{ selectedKey }}</span>
+              <h3 class="text-[13px] font-bold text-[var(--text)]">{{ t('widget.calendar.selectedDay') }}</h3>
+              <span class="text-[11px] text-[var(--text-muted)]">{{ selectedKey }}</span>
             </div>
-            <div class="rounded-2xl border border-transparent bg-white/[0.04] p-4">
-              <div class="text-[24px] font-bold leading-none text-white">{{ compactDate }}</div>
-              <div class="mt-2 text-[12px] leading-relaxed text-white/48">{{ selectedLunar }}</div>
+            <div class="rounded-2xl border border-transparent bg-[var(--studio-tile)] p-4">
+              <div class="text-[24px] font-bold leading-none text-[var(--text)]">{{ compactDate }}</div>
+              <div class="mt-2 text-[12px] leading-relaxed text-[var(--text-muted)]">{{ selectedLunar }}</div>
               <div class="mt-3 flex flex-wrap gap-2">
-                <span v-for="event in selectedEvents" :key="event.name[0] + event.name[1]" class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="CATEGORY_TEXT[event.kind] + ' bg-white/[0.06]'">
+                <span v-for="event in selectedEvents" :key="event.name[0] + event.name[1]" class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="CATEGORY_TEXT[event.kind] + ' bg-[var(--studio-tile)]'">
                   {{ name(event) }}
                 </span>
-                <span v-if="!selectedEvents.length" class="text-[12px] text-white/35">{{ t('widget.calendar.noEvents') }}</span>
+                <span v-if="!selectedEvents.length" class="text-[12px] text-[var(--text-muted)]">{{ t('widget.calendar.noEvents') }}</span>
               </div>
               <button
                 type="button"
                 class="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                :class="added ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'bg-white/[0.07] text-white/70 hover:bg-white/15 hover:text-white'"
+                :class="added ? 'bg-[var(--studio-accent)]/20 text-[var(--studio-accent)]' : 'bg-[var(--studio-hover)] text-[var(--text-secondary)] hover:bg-[var(--studio-control)] hover:text-[var(--text)]'"
                 :disabled="added || !canAdd"
                 @click="addCountdown"
               >
@@ -283,21 +283,21 @@ function addCountdown(): void {
 
           <section v-for="group in eventGroups" :key="group.title">
             <div class="mb-2 flex items-center justify-between gap-3">
-              <h3 class="text-[13px] font-bold text-white/85">{{ group.title }}</h3>
-              <span class="text-[11px] text-white/35">{{ group.events.length }}</span>
+              <h3 class="text-[13px] font-bold text-[var(--text)]">{{ group.title }}</h3>
+              <span class="text-[11px] text-[var(--text-muted)]">{{ group.events.length }}</span>
             </div>
-            <div class="space-y-1 rounded-xl border border-transparent bg-white/[0.02] p-2">
+            <div class="space-y-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-2">
               <button
                 v-for="event in group.events"
                 :key="calendarDateKey(event.date) + name(event)"
                 type="button"
-                class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-white/[0.07]"
+                class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--studio-hover)]"
                 @click="selectDate(event.date)"
               >
-                <span class="min-w-0 truncate text-[12px] text-white/80">{{ name(event) }}</span>
-                <span class="shrink-0 text-[11px] text-white/35">{{ relativeDays(event.date) }}</span>
+                <span class="min-w-0 truncate text-[12px] text-[var(--text-secondary)]">{{ name(event) }}</span>
+                <span class="shrink-0 text-[11px] text-[var(--text-muted)]">{{ relativeDays(event.date) }}</span>
               </button>
-              <p v-if="!group.events.length" class="px-2 py-2 text-[12px] text-white/35">{{ t('widget.calendar.noEvents') }}</p>
+              <p v-if="!group.events.length" class="px-2 py-2 text-[12px] text-[var(--text-muted)]">{{ t('widget.calendar.noEvents') }}</p>
             </div>
           </section>
         </div>

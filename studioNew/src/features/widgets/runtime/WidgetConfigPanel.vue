@@ -55,8 +55,7 @@ function save(): void {
 
 <template>
   <div
-    class="no-scrollbar h-full w-full overflow-y-auto p-6 text-white sm:p-8"
-    style="color-scheme: dark"
+    class="studio-scrollbar h-full w-full overflow-y-auto p-6 text-[var(--text)] sm:p-8"
     data-widget-config
   >
     <div class="space-y-5">
@@ -118,7 +117,7 @@ function save(): void {
           <!-- select：参考实现使用全宽分段行，而非原生 select -->
           <div
             v-else-if="field.kind === 'select'"
-            class="overflow-hidden rounded-xl border border-transparent bg-black/40"
+            class="overflow-hidden rounded-xl border border-transparent bg-[var(--studio-input-bg)]"
           >
             <button
               v-for="(option, index) in field.options"
@@ -128,8 +127,8 @@ function save(): void {
               :class="[
                 index < field.options.length - 1 ? 'border-b border-transparent' : '',
                 draft[field.key] === option.value
-                  ? 'bg-white/5 text-white/90'
-                  : 'text-white/50 hover:bg-white/5 hover:text-white/90',
+                  ? 'bg-[var(--studio-selected)] text-[var(--text)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--studio-tile)] hover:text-[var(--text)]',
               ]"
               :aria-pressed="draft[field.key] === option.value"
               @click="update(field.key, option.value)"
@@ -140,7 +139,7 @@ function save(): void {
                 name="confirm"
                 :size="14"
                 :stroke="2.4"
-                class="text-[var(--accent)]"
+                class="text-[var(--studio-accent)]"
               />
             </button>
           </div>
@@ -167,9 +166,9 @@ function save(): void {
 
       <div
         v-if="!customEditor && fields.length === 0"
-        class="rounded-xl border border-transparent bg-black/20 p-4"
+        class="rounded-xl border border-transparent bg-[var(--studio-input-bg)] p-4"
       >
-        <p class="text-[13px] leading-relaxed text-white/50">{{ t('widget.config.none') }}</p>
+        <p class="text-[13px] leading-relaxed text-[var(--text-muted)]">{{ t('widget.config.none') }}</p>
       </div>
 
       <button type="button" class="studio-primary-button w-full !py-3.5 !text-[14px]" @click="save">

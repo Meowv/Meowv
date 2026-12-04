@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="space-y-2" data-wallpaper-folder>
     <div class="flex flex-wrap items-center gap-2">
-      <h3 class="text-[12px] uppercase tracking-[0.08em] text-white/40">
+      <h3 class="text-[12px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
         {{ t('settings.wallpaper.folder.title') }}
       </h3>
       <button
@@ -260,14 +260,14 @@ onBeforeUnmount(() => {
         @change="chooseFallback"
       />
     </div>
-    <p v-if="folderName" class="break-all text-[11px] text-white/60">{{ folderName }}</p>
-    <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-white/50">
-      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--accent)]" />
+    <p v-if="folderName" class="break-all text-[11px] text-[var(--text-secondary)]">{{ folderName }}</p>
+    <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--studio-accent)]" />
       {{ t('common.loading') }}
     </div>
     <p
       v-else-if="folderName && !needsPermission && !entries.length"
-      class="text-[11px] text-white/50"
+      class="text-[11px] text-[var(--text-muted)]"
     >
       {{ t('settings.wallpaper.folder.empty') }}
     </p>
@@ -289,14 +289,14 @@ onBeforeUnmount(() => {
           decoding="async"
           class="h-20 w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
         />
-        <span class="block truncate px-2 py-1 text-[11px] text-white/60">{{
+        <span class="block truncate px-2 py-1 text-[11px] text-[var(--text-secondary)]">{{
           image.entry.name
         }}</span>
       </button>
     </div>
     <div
       v-if="entries.length"
-      class="flex items-center justify-center gap-3 text-[11px] text-white/65"
+      class="flex items-center justify-center gap-3 text-[11px] text-[var(--text-secondary)]"
     >
       <button type="button" :disabled="page === 0 || loading" data-folder-previous @click="page--">
         {{ t('settings.wallpaper.folder.previous') }}
@@ -313,13 +313,13 @@ onBeforeUnmount(() => {
     </div>
     <dialog
       ref="dialog"
-      class="studio-modal-panel m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border text-white backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+      class="studio-modal-panel m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border text-[var(--text)] backdrop:bg-[var(--studio-scrim)] backdrop:backdrop-blur-sm"
       data-folder-preview
       @cancel.prevent="closePreview"
       @keydown.esc.stop.prevent="closePreview"
     >
       <div v-if="preview" class="space-y-3 p-4">
-        <header ref="previewHeader" class="relative isolate overflow-hidden rounded-lg bg-white/5 px-3 py-2"
+        <header ref="previewHeader" class="relative isolate overflow-hidden rounded-lg bg-[var(--studio-tile)] px-3 py-2"
           @pointermove="moveGlow" @pointerleave="clearGlow">
           <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
           <p class="break-all text-[12px]">{{ preview.file.name }}</p>

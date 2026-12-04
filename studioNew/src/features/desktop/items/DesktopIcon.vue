@@ -161,7 +161,7 @@ function onPreviewClick(event: MouseEvent): void {
       :data-folder-drop-target="isFolderDropTarget || undefined"
       :data-icon-still="preview || renaming || isDragging || undefined"
       :data-dragging="isDragging ? 'true' : undefined"
-      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming, 'focus-visible:bg-white/10': !isFolder }"
+      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming, 'focus-visible:bg-[var(--studio-focus)]': !isFolder }"
       :tabindex="renaming ? -1 : undefined"
       :aria-grabbed="isDragging"
       :aria-label="label"
@@ -182,7 +182,7 @@ function onPreviewClick(event: MouseEvent): void {
         <span
           v-if="isMergeArmed"
           data-drag-merge-ready
-          class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold leading-none text-white shadow-md"
+          class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-[var(--studio-success)] text-sm font-semibold leading-none text-[var(--bg)] shadow-md"
         >
           <UiIcon name="add" :size="14" :stroke="2" />
         </span>
@@ -190,7 +190,7 @@ function onPreviewClick(event: MouseEvent): void {
 
       <span
         v-if="!hideLabel"
-        class="desktop-icon-label pointer-events-none mt-1 h-4 w-full truncate px-0.5 text-center text-[11px] leading-4 font-semibold text-white transition-colors duration-150"
+        class="desktop-icon-label pointer-events-none mt-1 h-4 w-full truncate px-0.5 text-center text-[11px] leading-4 font-semibold transition-colors duration-150"
       >
         {{ renaming ? '' : label }}
       </span>
@@ -251,12 +251,12 @@ function onPreviewClick(event: MouseEvent): void {
 }
 
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
-  background-color: color-mix(in srgb, var(--accent) 28%, rgb(255 255 255 / 22%));
+  background-color: color-mix(in srgb, var(--accent) 28%, var(--studio-control));
   scale: 1.09;
 }
 
 .folder-icon-drop-target-soft {
-  background-color: color-mix(in srgb, var(--accent) 22%, rgb(255 255 255 / 10%));
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-hover));
 }
 
 .folder-icon-grid {

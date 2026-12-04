@@ -38,6 +38,32 @@ it('defaults to green and restores the selected theme from local storage', async
   expect(settings.themeColor).toBe('purple')
 })
 
+it('restores appearance independently of the theme color and excludes both from remote updates', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.appearance).toBe('system')
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 2, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+
+  await Promise.all([settings.setAppearance('dark'), settings.setThemeColor('yellow')])
+  expect(remote).not.toHaveBeenCalled()
+
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.appearance).toBe('dark')
+  expect(settings.themeColor).toBe('yellow')
+
+  await settings.setAppearance('light')
+  await settings.setLockIdleTimeout(300)
+  expect(await settings.pullRemote()).toBe(true)
+  settings.stopRemote()
+  expect(remote).toHaveBeenCalledOnce()
+  expect(remote.mock.calls[0]?.[0]).not.toHaveProperty('appearance')
+  expect(remote.mock.calls[0]?.[0]).not.toHaveProperty('themeColor')
+  expect(settings.appearance).toBe('light')
+
+  settings.restoreStorage(target, { appearance: 'unknown' as never })
+  expect(settings.appearance).toBe('system')
+})
+
 it('starts without automatic locking and preserves an existing chosen interval', () => {
   const settings = usePreferencesStore()
   settings.restoreStorage(null, null)

@@ -22,6 +22,11 @@ body {
   line-height: 1.5;
 }
 
+::selection {
+  background: var(--studio-accent);
+  color: var(--studio-accent-ink);
+}
+
 a {
   color: inherit;
 }

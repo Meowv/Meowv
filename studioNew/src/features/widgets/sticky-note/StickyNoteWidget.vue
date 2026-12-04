@@ -2,6 +2,7 @@
 import type { WidgetCardProps } from '../contract'
 import { computed, type CSSProperties } from 'vue'
 import { UiIcon } from '@/shared/icons'
+import { noteColorOptions, noteTint } from './stickyNoteUi'
 
 /**
  * 便签卡片。
@@ -17,69 +18,20 @@ const config = computed(() => props.preview
 
 const emit = defineEmits<{ 'open-detail': [] }>()
 
-interface Preset {
-  bg: string
-  headerBg: string
-  textColor: string
-  titleColor: string
-  headerTextColor: string
-  dotColor: string
-}
-
-const PRESETS: Record<string, Preset> = {
-  yellow: {
-    bg: 'linear-gradient(180deg, rgba(255,249,196,0.22) 0%, rgba(255,245,157,0.09) 100%)',
-    headerBg: 'rgba(249,229,71,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-  pink: {
-    bg: 'linear-gradient(180deg, rgba(252,228,236,0.22) 0%, rgba(248,187,208,0.09) 100%)',
-    headerBg: 'rgba(244,143,177,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-  green: {
-    bg: 'linear-gradient(180deg, rgba(232,245,233,0.22) 0%, rgba(200,230,201,0.09) 100%)',
-    headerBg: 'rgba(129,199,132,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-  blue: {
-    bg: 'linear-gradient(180deg, rgba(227,242,253,0.22) 0%, rgba(187,222,251,0.09) 100%)',
-    headerBg: 'rgba(100,181,246,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-  purple: {
-    bg: 'linear-gradient(180deg, rgba(243,229,245,0.22) 0%, rgba(225,190,231,0.09) 100%)',
-    headerBg: 'rgba(186,104,200,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-  orange: {
-    bg: 'linear-gradient(180deg, rgba(255,243,224,0.22) 0%, rgba(255,224,178,0.09) 100%)',
-    headerBg: 'rgba(255,183,77,0.24)',
-    textColor: 'rgba(255,255,255,0.84)',
-    titleColor: 'rgba(255,255,255,0.68)',
-    headerTextColor: 'rgba(255,255,255,0.82)',
-    dotColor: 'rgba(255,255,255,0.22)',
-  },
-}
-
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif'
 
-const preset = computed<Preset>(() => PRESETS[config.value?.color ?? 'yellow'] ?? PRESETS.yellow!)
+const preset = computed(() => {
+  const color = noteColorOptions.find(option => option.value === (config.value?.color ?? 'yellow'))?.color
+    ?? noteColorOptions[0]!.color
+  return {
+    bg: noteTint(color, 24, 15),
+    headerBg: noteTint(color, 42, 28),
+    textColor: 'var(--text)',
+    titleColor: 'var(--text-secondary)',
+    headerTextColor: 'var(--text)',
+    dotColor: 'var(--studio-accent)',
+  }
+})
 const content = computed(() => config.value?.content ?? '')
 const maxLines = computed(() => props.size === 'small' ? 3 : 8)
 const displayLines = computed(() => content.value.split('\n').slice(0, maxLines.value))
@@ -104,7 +56,7 @@ const glassStyle = computed<CSSProperties>(() => ({
     <div class="flex shrink-0 items-center px-3" :style="{ height: '26px', background: preset.headerBg }">
       <span
         class="flex items-center gap-1 text-[11px] font-bold leading-none tracking-wide"
-        :style="{ color: preset.headerTextColor, textShadow: '0 1px 2px rgba(0,0,0,0.2)' }"
+        :style="{ color: preset.headerTextColor }"
       ><UiIcon name="notebook" :size="12" />{{ t('widget.stickyNote.label') }}</span>
     </div>
 
@@ -133,7 +85,7 @@ const glassStyle = computed<CSSProperties>(() => ({
     <div class="flex shrink-0 items-center justify-between px-4" :style="{ height: '32px', background: preset.headerBg }">
       <span
         class="flex items-center gap-1 text-[12px] font-bold leading-none tracking-wide"
-        :style="{ color: preset.headerTextColor, textShadow: '0 1px 2px rgba(0,0,0,0.2)' }"
+        :style="{ color: preset.headerTextColor }"
       ><UiIcon name="notebook" :size="13" />{{ t('widget.stickyNote.label') }}</span>
       <div class="flex items-center gap-1">
         <div class="rounded-full" :style="{ width: '8px', height: '8px', background: preset.dotColor }" />

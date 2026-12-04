@@ -12,7 +12,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 
 <template>
   <template v-for="(entry, index) in entries" :key="entry.id">
-    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-white/[0.08]" />
+    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-[var(--studio-divider)]" />
     <div
       v-if="entry.grid"
       class="px-3.5 pb-2 pt-1.5"
@@ -20,7 +20,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       :aria-label="entry.label"
       @pointerenter="$emit('hover', entry)"
     >
-      <p class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-white/95">
+      <p class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-[var(--text)]">
         <UiIcon name="layout-grid" :size="15" />
         {{ entry.label }}
       </p>
@@ -34,8 +34,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
           :aria-checked="option.checked"
           :disabled="option.disabled"
           :data-menu-id="option.id"
-          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 disabled:opacity-35"
-          :class="option.checked ? 'bg-white/35' : 'bg-white/10'"
+          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-[var(--text)] studio-menu-item transition-colors disabled:opacity-35"
           @click="$emit('select', option)"
         >
           {{ option.label }}
@@ -46,15 +45,8 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       v-else
       :ref="(element) => remember(entry.id, element as Element | null)"
       type="button"
-      class="studio-control-glow flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
-      :class="[
-        entry.danger
-          ? 'text-red-400 hover:bg-red-500/[0.12] focus-visible:bg-red-500/[0.12]'
-          : entry.disabled
-            ? 'cursor-not-allowed text-white/30'
-            : 'text-white/90 hover:bg-white/[0.12] focus-visible:bg-white/[0.12]',
-        expanded === entry.id ? 'bg-white/[0.12]' : '',
-      ]"
+      class="studio-menu-item flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
+      :class="{ 'studio-menu-item--danger': entry.danger }"
       :role="entry.checked === undefined ? 'menuitem' : 'menuitemradio'"
       :aria-checked="entry.checked"
       :aria-haspopup="entry.children?.length ? 'menu' : undefined"
@@ -72,15 +64,24 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
         name="confirm"
         :size="12"
         :stroke="2"
-        class="menu-check shrink-0 text-[var(--accent)]"
+        class="menu-check shrink-0 text-[var(--studio-accent)]"
       />
       <UiIcon
         v-if="entry.children?.length"
         name="chevron-right"
         :size="12"
-        class="shrink-0 text-white/55"
+        class="shrink-0 text-[var(--text-muted)]"
       />
-      <span v-if="entry.hint" class="shrink-0 text-[11px] text-white/30">{{ entry.hint }}</span>
+      <span v-if="entry.hint" class="shrink-0 text-[11px] text-[var(--text-muted)]">{{ entry.hint }}</span>
     </button>
   </template>
 </template>
+
+<style scoped>
+.studio-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.studio-menu-item:hover:not(:disabled) { background: var(--studio-accent-hover); }
+.studio-menu-item:is([aria-checked='true'], [aria-expanded='true']) { background: var(--studio-selected); }
+.studio-menu-item:focus-visible { background: var(--studio-focus); }
+.studio-menu-item--danger { color: var(--studio-danger); }
+.studio-menu-item--danger:is(:hover, :focus-visible):not(:disabled) { background: var(--studio-danger-bg); }
+</style>

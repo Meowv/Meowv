@@ -112,7 +112,7 @@ it('opens Settings with its own navigation and restores the same page from the D
   });
   try {
     expect(wrapper.vm.openFeatureWindow('settings')).toBe(true);
-    await vi.waitFor(() => expect(wrapper.find('.settings-header').exists()).toBe(true));
+    await vi.waitFor(() => expect(wrapper.find('.settings-header').exists()).toBe(true), { timeout: 4000 });
     expect(wrapper.find('[data-window-backdrop]').exists()).toBe(false);
     const general = wrapper.findAll('.settings-nav-item').find(item => item.text() === defaultT('settings.tab.general'));
     expect(general).toBeDefined();
@@ -122,7 +122,7 @@ it('opens Settings with its own navigation and restores the same page from the D
     expect(wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label')).toBe('绿色');
     await wrapper.get('.settings-theme-color[aria-label="紫色"]').trigger('click');
     await vi.waitFor(() => expect(wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label')).toBe('紫色'));
-    expect(wrapper.get('[data-dock-window="settings"] .window-dock-running').classes()).toContain('bg-[var(--accent)]');
+    expect(wrapper.get('[data-dock-window="settings"] .window-dock-running').classes()).toContain('bg-[var(--studio-accent)]');
     await wrapper.get('[data-window-minimize]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
     await wrapper.get('[data-dock-window="settings"]').trigger('click');

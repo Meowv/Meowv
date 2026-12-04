@@ -176,7 +176,7 @@ const updatedLabel = computed(() =>
 
   <div
     v-else-if="state.status === 'error'"
-    class="grid h-full place-content-center justify-items-center gap-1 px-2 text-center text-white/80"
+    class="grid h-full place-content-center justify-items-center gap-1 px-2 text-center text-[var(--text-secondary)]"
   >
     <UiIcon name="cloud-off" :size="24" />
     <span class="text-xs">{{ t(state.message) }}</span>
@@ -202,7 +202,8 @@ const updatedLabel = computed(() =>
   border-top-color: currentColor;
 }
 .weather-card {
-  --weather-background: linear-gradient(155deg, #4e79ad, #1e4777);
+  --weather-top: #4e79ad;
+  --weather-bottom: #1e4777;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -210,7 +211,7 @@ const updatedLabel = computed(() =>
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  color: white;
+  color: var(--text);
   padding: min(8%, 15px);
   overflow: hidden;
   container-type: size;
@@ -221,36 +222,47 @@ const updatedLabel = computed(() =>
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: var(--glass-reflection), var(--weather-background);
+  background: var(--glass-reflection), linear-gradient(155deg,
+    light-dark(color-mix(in srgb, var(--weather-top) 24%, #eef5ff), var(--weather-top)),
+    light-dark(color-mix(in srgb, var(--weather-bottom) 32%, #e8f2ff), var(--weather-bottom))
+  );
   opacity: var(--widget-fill-opacity, 1);
 }
 .weather-card[data-weather-theme='clear-night'] {
-  --weather-background: linear-gradient(155deg, #263e64, #131e38);
+  --weather-top: #263e64;
+  --weather-bottom: #131e38;
 }
 .weather-card[data-weather-theme='partly-cloudy'] {
-  --weather-background: linear-gradient(155deg, #4e7199, #31567e);
+  --weather-top: #4e7199;
+  --weather-bottom: #31567e;
 }
 .weather-card[data-weather-theme='partly-cloudy-night'] {
-  --weather-background: linear-gradient(155deg, #40536f, #24314e);
+  --weather-top: #40536f;
+  --weather-bottom: #24314e;
 }
 .weather-card[data-weather-theme='cloudy'] {
-  --weather-background: linear-gradient(155deg, #5b6e82, #394b62);
+  --weather-top: #5b6e82;
+  --weather-bottom: #394b62;
 }
 .weather-card[data-weather-theme='fog'] {
-  --weather-background: linear-gradient(155deg, #6c7682, #455361);
+  --weather-top: #6c7682;
+  --weather-bottom: #455361;
 }
 .weather-card:is([data-weather-theme='drizzle'], [data-weather-theme='rain']) {
-  --weather-background: linear-gradient(155deg, #536f86, #35495e);
+  --weather-top: #536f86;
+  --weather-bottom: #35495e;
 }
 .weather-card:is(
   [data-weather-theme='snow'],
   [data-weather-theme='sleet'],
   [data-weather-theme='freezing-rain']
 ) {
-  --weather-background: linear-gradient(155deg, #5e7d98, #3d556f);
+  --weather-top: #5e7d98;
+  --weather-bottom: #3d556f;
 }
 .weather-card[data-weather-theme='thunderstorm'] {
-  --weather-background: linear-gradient(155deg, #505771, #283550);
+  --weather-top: #505771;
+  --weather-bottom: #283550;
 }
 .weather-content {
   flex: 1;
@@ -302,11 +314,11 @@ const updatedLabel = computed(() =>
   line-height: 1.08;
 }
 .weather-compact-range span {
-  color: rgb(255 255 255 / 75%);
+  color: var(--text-secondary);
 }
 .weather-range {
   white-space: nowrap;
-  color: rgb(255 255 255 / 85%);
+  color: var(--text-secondary);
   font-size: 0.88em;
 }
 .weather-overview .weather-hero {
@@ -389,7 +401,7 @@ const updatedLabel = computed(() =>
   text-align: right;
 }
 .weather-metrics small {
-  color: rgb(255 255 255 / 76%);
+  color: var(--text-secondary);
 }
 .weather-footer {
   display: flex;
@@ -398,7 +410,7 @@ const updatedLabel = computed(() =>
   gap: 3px;
   margin-top: 0.25em;
   font-size: clamp(8px, 4.8cqmin, 10px);
-  color: rgb(255 255 255 / 78%);
+  color: var(--text-secondary);
 }
 .weather-retry {
   text-decoration: underline;

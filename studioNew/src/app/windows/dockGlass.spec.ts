@@ -21,8 +21,8 @@ const reducedMotion =
 it('程序坞托盘保留毛玻璃模糊并复用全局主题变量', () => {
   expect(tray).toMatch(/backdrop-filter:\s*blur\(var\(--glass-blur[^)]*\)\)/);
   expect(tray).toMatch(/saturate\(var\(--glass-saturation[^)]*\)\)/);
-  // 深浅壁纸下靠深色基底与柔光拉开对比，不使用纯白底色。
-  expect(tray).toMatch(/rgb\(23 30 43 \/ 48%\)/);
+  // 深浅模式共用托盘色变量，顶部柔光独立于底色。
+  expect(tray).toMatch(/var\(--studio-dock-surface\)/);
   expect(tray).toMatch(/inset 0 1px 0 rgb\(240 246 255/);
 });
 
