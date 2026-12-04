@@ -1,4 +1,5 @@
 import type { FeatureApp } from '@/contracts/feature';
+import { WALLPAPER_APP } from '@/domain/systemApps';
 import { centredRect, clampWindowRect } from '@/shared/windows/geometry';
 
 const minimum = { width: 700, height: 460 };
@@ -11,7 +12,7 @@ export const wallpaperFeature: FeatureApp = {
       titleKey: 'wallpaper.title',
       floating: true,
       desktopApp: true,
-      stage: { key: 'app-wallpaper', icon: 'wallpapers' },
+      stage: { key: WALLPAPER_APP.id, icon: 'wallpapers' },
       load: () => import('./WallpaperWindow.vue'),
       placement: {
         aboveDock: true,

@@ -1,4 +1,5 @@
 import { DOCK_DEFAULTS } from '@/domain/dock';
+import { SETTINGS_APP_ID } from '@/domain/systemApps';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { defineComponent, h, nextTick } from 'vue';
@@ -108,7 +109,11 @@ it('opens Settings with its own navigation and restores the same page from the D
   const wrapper = mount(WindowHost, {
     attachTo: document.body,
     global: { plugins: [createPinia()] },
-    props: { t: defaultT, dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false } },
+    props: {
+      t: defaultT,
+      dockPins: [{ key: SETTINGS_APP_ID, title: '设置', icon: 'settings' }],
+      dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false },
+    },
   });
   try {
     expect(wrapper.vm.openFeatureWindow('settings')).toBe(true);

@@ -1,7 +1,7 @@
-import type { TrendingPayload } from '@/core/api/types'
+import type { WeiboHotPayload } from '@/core/api/types'
 import { previewDate } from '../runtime/previewDate'
 
-export function previewTrending(t: (key: string) => string): TrendingPayload {
+export function previewWeiboHot(t: (key: string) => string): WeiboHotPayload {
   return {
     updatedAt: previewDate(),
     items: [

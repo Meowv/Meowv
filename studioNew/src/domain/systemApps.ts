@@ -1,47 +1,54 @@
-import type { DesktopItem, DesktopLayout } from './desktop'
-
-export const WALLPAPER_APP: DesktopItem = { id: 'app-wallpaper', type: 'app', title: 'Wallpaper', icon: 'wallpapers' }
+import { isDesktopPosition, type DesktopItem, type DesktopLayout } from './desktop'
 
 export const SETTINGS_APP_ID = 'app-settings'
+export const WIDGETS_APP_ID = 'app-widgets'
 
-export const SETTINGS_APP: DesktopItem = {
-  id: SETTINGS_APP_ID,
-  type: 'app',
-  title: 'Settings',
-  icon: 'gear',
+export const SETTINGS_APP: DesktopItem = { id: SETTINGS_APP_ID, type: 'app', title: 'Settings', icon: 'settings' }
+export const EXPLORE_APP: DesktopItem = { id: 'app-explore', type: 'app', title: 'Explore', icon: 'explore' }
+export const WALLPAPER_APP: DesktopItem = { id: 'app-wallpaper', type: 'app', title: 'Wallpaper', icon: 'wallpapers' }
+export const WIDGETS_APP: DesktopItem = { id: WIDGETS_APP_ID, type: 'app', title: 'Widgets', icon: 'widgets' }
+
+export const SYSTEM_APPS = [SETTINGS_APP, EXPLORE_APP, WALLPAPER_APP, WIDGETS_APP] as const
+const appsById = new Map(SYSTEM_APPS.map(app => [app.id, app]))
+
+export function isSystemAppId(id: unknown): boolean {
+  return typeof id === 'string' && appsById.has(id)
 }
 
-export function isSettingsApp(item: { id?: unknown; type?: unknown }): boolean {
-  return item.id === SETTINGS_APP_ID && item.type === 'app'
+export function isSystemApp(item: { id?: unknown; type?: unknown }): boolean {
+  return item.type === 'app' && isSystemAppId(item.id)
 }
 
-/** Put Settings back when an older layout or a removed folder did not contain it. */
-export function withSettingsApp(layout: DesktopLayout): DesktopLayout {
-  let found = false
-  function visit(items: DesktopItem[]): DesktopItem[] {
+/** 补齐旧布局的入口，保留桌面上原有的页码和网格坐标。 */
+export function withSystemApps(layout: DesktopLayout): DesktopLayout {
+  const found = new Set<string>()
+  function visit(items: DesktopItem[], topLevel: boolean): DesktopItem[] {
     let changed = false
     const next = items.flatMap(item => {
-      if (item.id === SETTINGS_APP_ID) {
-        if (found) {
+      const app = appsById.get(item.id)
+      if (app) {
+        if (!topLevel || found.has(item.id)) {
           changed = true
           return []
         }
-        found = true
-        if (isSettingsApp(item) && item.title === SETTINGS_APP.title && item.icon === SETTINGS_APP.icon && !item.url && !item.children) return [item]
+        found.add(item.id)
+        const position = isDesktopPosition(item.position) ? item.position : undefined
+        if (item.type === 'app' && item.title === app.title && item.icon === app.icon &&
+          Object.keys(item).every(key => key === 'position' || Object.hasOwn(app, key)) &&
+          item.position === position) return [item]
+
         changed = true
-        return [{ ...SETTINGS_APP }]
+        return [position ? { ...app, position } : { ...app }]
       }
-      const children = item.children && visit(item.children)
+      const children = item.children && visit(item.children, false)
       if (children === item.children) return [item]
       changed = true
       return [{ ...item, children }]
     })
     return changed ? next : items
   }
-  const pages = layout.pages.map(visit)
-  if (!found) {
-    const [first = [], ...rest] = pages
-    return { pages: [[...first, { ...SETTINGS_APP }], ...rest] }
-  }
+  const pages = layout.pages.map(page => visit(page, true))
+  const missing = SYSTEM_APPS.filter(app => !found.has(app.id))
+  if (missing.length) pages[0] = [...(pages[0] ?? []), ...missing.map(app => ({ ...app }))]
   return pages.every((page, index) => page === layout.pages[index]) ? layout : { pages }
 }

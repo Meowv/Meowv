@@ -15,7 +15,7 @@ import { showToast } from '@/shared/composables/useToast';
 import { wallpaperRepository, resetWallpaperRepository } from '../catalog/repository';
 import type { WallpaperItem } from '../catalog/types';
 import { prepareWallpaper, wallpaperFile } from './media';
-import { migrateWallpaper, restoreWallpaper } from './persistence';
+import { restoreWallpaper } from './persistence';
 import { removeLocalWallpaper, saveLocalWallpaper } from '../wallpaperStorage';
 import { prepareLocalWallpaper } from '../wallpaper';
 
@@ -30,11 +30,10 @@ interface State {
   favorites: WallpaperItem[];
   history: ApplicationSource[];
   historyIndex: number;
-  awaitingLegacy: boolean;
 }
 
 function initialState(config = defaultWallpaperConfig()): State {
-  return { config, favorites: [], history: [], historyIndex: -1, awaitingLegacy: true };
+  return { config, favorites: [], history: [], historyIndex: -1 };
 }
 
 function copyConfig(config: WallpaperConfig): WallpaperConfig {
@@ -101,7 +100,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
           effects: { ...lockScreen.independent.effects, ...previews.value.lockScreen },
         };
   });
-  let migrationReserved = false;
   let queue = Promise.resolve();
   let currentRequest: AbortController | null = null;
   let scopeRequest = new AbortController();
@@ -122,13 +120,12 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     scopeVersion.value++;
     storage.value = null;
     state.value = initialState();
-    migrationReserved = false;
     resetWallpaperRepository();
   }
 
-  function restore(scope: ScopedStorage | null, data: State | null, legacy?: string | null): void {
+  function restore(scope: ScopedStorage | null, data: State | null): void {
     storage.value = scope;
-    const config = restoreWallpaper(data?.config ?? null, legacy);
+    const config = restoreWallpaper(data?.config ?? null);
     const history = Array.isArray(data?.history)
       ? data.history
           .filter(
@@ -147,18 +144,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       favorites: Array.isArray(data?.favorites)
         ? data.favorites.filter((item) => item && catalogSource(item))
         : [],
-      awaitingLegacy:
-        data?.config?.schemaVersion === 1
-          ? data.awaitingLegacy === true
-          : !!scope?.scope.userId && config.desktop.manual.source.kind === 'color',
     };
-    // Remember the default color before any unrelated settings can write an old backgroundImage.
-    if (!data && scope) {
-      void persist(
-        (previous) => ({ awaitingLegacy: previous.awaitingLegacy }),
-        scopeRequest.signal,
-      ).catch(() => {});
-    }
   }
 
   function persist(update: (previous: State) => Changes, signal: AbortSignal): Promise<boolean> {
@@ -166,7 +152,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     const version = scopeVersion.value;
     const task = queue.then(async () => {
       if (signal.aborted || version !== scopeVersion.value) return false;
-      const result = { ...state.value, awaitingLegacy: false, ...update(state.value) };
+      const result = { ...state.value, ...update(state.value) };
       if (scope) {
         try {
           await scope.setJson(KEY, result);
@@ -183,22 +169,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       () => {},
     );
     return task;
-  }
-
-  async function importRemoteLegacy(reference?: string | null): Promise<boolean> {
-    if (migrationReserved || !state.value.awaitingLegacy || !reference) return false;
-    const migrated = migrateWallpaper(reference);
-    if (migrated.desktop.manual.source.kind === 'color') return false;
-    migrationReserved = true;
-    const version = scopeVersion.value;
-    try {
-      return await persist(
-        (previous) => (previous.awaitingLegacy ? { config: migrated } : {}),
-        scopeRequest.signal,
-      );
-    } finally {
-      if (version === scopeVersion.value) migrationReserved = false;
-    }
   }
 
   function localReferences(config: WallpaperConfig): Set<string> {
@@ -472,7 +442,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     read,
     restore,
     resetScope,
-    importRemoteLegacy,
     setWallpaper,
     importFile,
     applyCatalog,

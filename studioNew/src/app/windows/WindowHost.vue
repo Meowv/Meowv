@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
+import { isSystemAppId } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
 import type { DockEntry, DockPin, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
@@ -150,15 +151,16 @@ function closeWindow(id: string, fromDock = false): void {
 
 function minimizeWindow(id: string, moveFocus = true): boolean {
   const instance = windows.get(id)
+  const app = renderedWindows.value.find(window => window.instance.id === id)?.view?.dock
   const entry = dockEntries.value.find((item) => item.windowId === id)
-  if (!instance || instance.minimized || !entry || dockBlocked.value) return false
+  if (!instance || instance.minimized || (!entry && !isSystemAppId(app?.key)) || dockBlocked.value) return false
   const presentation = presentations.value.get(id)
-  if (!presentation?.preview) {
+  if (entry && !presentation?.preview) {
     motion.minimize(id, entry.key, frameFor(id))
     if (presentation && motion.departing.value.has(id)) departingStage.set(id, presentation)
   }
   windows.minimize(id)
-  if (moveFocus) restoreAfterHide(undefined, id)
+  if (moveFocus) restoreAfterHide(entry ? undefined : returnFocus.get(id), id)
   return true
 }
 
@@ -229,7 +231,7 @@ const dockEntries = computed<DockEntry[]>(() => {
     running.delete(pin.key)
     return { ...pin, ...active, pinned: true }
   })
-  return [...pinned, ...running.values()]
+  return [...pinned, ...[...running.values()].filter(entry => !isSystemAppId(entry.key))]
 })
 
 const dockBlocked = computed(() => !!windows.activeModal || !!props.suspended || !!props.dockDisabled)

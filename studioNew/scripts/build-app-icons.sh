@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [[ ${1:-} == --help ]]; then
   printf '%s\n' 'Usage: bash scripts/build-app-icons.sh' \
-    'Writes the 256px and 512px WebP app icons that come from local macOS apps' \
+    'Writes the 256px and 512px WebP icons from local macOS apps and icon-sources/' \
     'into src/shared/icons/assets/apps, overwriting the tracked icons in place.' \
     'Icons without a local source are committed assets and are not touched.' \
     'Requires macOS and cwebp.'
@@ -52,3 +52,8 @@ extract wallpapers /Applications/LiveWall.app/Contents/Resources/AppIcon.icns \
   "$core/PicturesFolderIcon.icns"
 extract folder "$core/GenericFolderIcon.icns"
 extract default "$core/GenericApplicationIcon.icns"
+
+sips -s format png "$root/scripts/icon-sources/widgets.svg" --out "$scratch/widgets.png" >/dev/null
+for size in 256 512; do
+  cwebp -quiet -lossless -resize "$size" "$size" "$scratch/widgets.png" -o "$destination/widgets-$size.webp"
+done

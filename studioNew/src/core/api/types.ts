@@ -84,7 +84,7 @@ export interface SearchResponse {
 // 远程组件响应载荷
 // ---------------------------------------------------------------------------
 
-export interface TrendingItem {
+export interface WeiboHotItem {
   title: string
   url?: string
   rank?: number
@@ -92,8 +92,8 @@ export interface TrendingItem {
   tag?: string
 }
 
-export interface TrendingPayload {
-  items: TrendingItem[]
+export interface WeiboHotPayload {
+  items: WeiboHotItem[]
   updatedAt: number
   stale?: boolean
 }

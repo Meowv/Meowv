@@ -65,12 +65,11 @@ describe('built-in icons', () => {
 
 describe('resolveIcon', () => {
   it.each([
-    ['globe', 'explore'],
-    ['🌍', 'explore'],
-    ['⚙️', 'settings'],
-    ['🐙', 'github'],
+    ['explore', 'explore'],
+    ['settings', 'settings'],
+    ['github', 'github'],
     ['unknown-icon', 'default'],
-  ])('reads %s from an existing app layout', (icon, expected) => {
+  ])('reads %s from an app item', (icon, expected) => {
     expect(resolveIcon({ type: 'app', title: 'App', icon })).toMatchObject({
       kind: 'icon',
       icon: expected,

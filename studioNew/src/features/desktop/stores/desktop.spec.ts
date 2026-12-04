@@ -1,4 +1,4 @@
-import { SETTINGS_APP, withSettingsApp } from '@/domain/systemApps'
+import { EXPLORE_APP, SYSTEM_APPS, WIDGETS_APP, withSystemApps } from '@/domain/systemApps'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
@@ -16,6 +16,28 @@ const link = (id: string): DesktopItem => ({
 })
 
 beforeEach(() => setActivePinia(createPinia()))
+
+it('restores legacy Dock choices, releases occupied cells, and persists exclusive placement', async () => {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
+  const desktop = useDesktopStore()
+  const a = { ...link('a'), position: { col: 0, row: 0 } }
+  const explore = { ...EXPLORE_APP, position: { col: 1, row: 0 } }
+  desktop.restoreStorage(storage, { layout: { pages: [[explore, a]] }, dockPins: [explore.id] })
+  expect(desktop.visiblePages[0]?.some(item => item.id === explore.id)).toBe(false)
+  expect(desktop.flatItems.find(item => item.id === explore.id)).toEqual(explore)
+  desktop.placeOnPage(a.id, 0, explore.position, 6)
+  expect(desktop.layout.pages[0]?.find(item => item.id === a.id)?.position).toEqual(explore.position)
+  desktop.pinToDock(WIDGETS_APP.id)
+  desktop.unpinFromDock(explore.id)
+  await desktop.flush()
+
+  const restored = useDesktopStore(createPinia())
+  restored.restoreStorage(storage, await restored.readStorage(storage))
+  expect(restored.dockPins).toEqual([WIDGETS_APP.id])
+  expect(restored.visiblePages[0]?.some(item => item.id === explore.id)).toBe(true)
+  expect(restored.visiblePages[0]?.some(item => item.id === WIDGETS_APP.id)).toBe(false)
+  expect(resolvePageSlots(restored.visiblePages[0]!, 6).get('a')).toMatchObject(explore.position)
+})
 
 it('rolls back a layout change and notifies listeners when persistence fails', async () => {
   vi.useFakeTimers()
@@ -162,7 +184,7 @@ it('merges links on the last page with an empty page before it', () => {
   expect(desktop.mergeToNewFolder(source.id, target.id)).toBe(true)
   const folder = desktop.layout.pages[2]?.[0]
   expect(folder).toMatchObject({ type: 'folder', title: target.title, children: [target, source] })
-  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first'), SETTINGS_APP], [], [folder]])
+  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first'), ...SYSTEM_APPS], [], [folder]])
   expect(desktop.currentPage).toBe(2)
   expect(desktop.pendingSync).toBe(true)
   expect(onMutation).toHaveBeenCalledExactlyOnceWith({ reason: 'merge', itemIds: [source.id, target.id, folder!.id] })
@@ -177,7 +199,7 @@ it('replaces the target slot after a source earlier on the page is removed', () 
   })
 
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
-  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after, SETTINGS_APP]])
+  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after, ...SYSTEM_APPS]])
 })
 
 it('allows a merge that brings the total to the item limit', () => {
@@ -236,7 +258,7 @@ it('counts the source folder folding when a merge starts at the item limit', () 
   expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
   expect(desktop.layout.pages).toEqual([
-    [remaining, fillers, SETTINGS_APP],
+    [remaining, fillers, ...SYSTEM_APPS],
     [],
     [expect.objectContaining({ type: 'folder', children: [link('target'), link('source')] })],
   ])
@@ -328,7 +350,7 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   desktop.pinToDock('first', 0)
   desktop.pinToDock('missing')
   expect(desktop.dockPins).toEqual(['first', 'second'])
-  expect(desktop.layout).toEqual(withSettingsApp(layout))
+  expect(desktop.layout).toEqual(withSystemApps(layout))
 
   await desktop.flush()
   expect((await storage.getJson('layout'))).not.toHaveProperty('dockPins')
@@ -338,5 +360,5 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   desktop.unpinFromDock('first')
   await desktop.flush()
   expect(await storage.getJson('dock-pins')).toEqual(['second'])
-  expect(desktop.layout).toEqual(withSettingsApp(layout))
+  expect(desktop.layout).toEqual(withSystemApps(layout))
 })

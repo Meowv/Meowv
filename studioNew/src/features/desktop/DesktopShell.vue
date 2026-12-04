@@ -3,6 +3,7 @@ import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition } from '@/domain/desktop'
+import { isSystemAppId, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
@@ -268,7 +269,7 @@ const dockDropIndex = computed(() => {
 
 function reflowAt(id: string, pageIndex: number, position: DesktopPosition): PageReflow | undefined {
   const slots = committedPageSlots.value[pageIndex]
-  if (!dragLayout || dragLayout !== store.layout || !slots?.has(id)) return undefined
+  if (!dragLayout || dragLayout !== store.desktopLayout || !slots?.has(id)) return undefined
   const key = `${columns.value}:${pageIndex}:${id}:${position.col}:${position.row}`
   const cached = gridPlans.get(key)
   if (cached) return cached
@@ -293,10 +294,10 @@ const drag = useDesktopDrag({
   lookupType: (id) => itemsById.value.get(id)?.type ?? null,
   lookupItem: (id) => itemsById.value.get(id) ?? null,
   onStart: () => {
-    dragLayout = store.layout
+    dragLayout = store.desktopLayout
     gridPlans.clear()
   },
-  isCurrent: () => dragLayout === store.layout,
+  isCurrent: () => dragLayout === store.desktopLayout,
   findGridDrop: (id, pageIndex, origin, point, draggedRect, sourceRect, previous) => {
     const current = committedPageSlots.value[pageIndex]?.get(id)
     if (!current || point.x < 0 || point.x >= origin.width) return null
@@ -355,9 +356,9 @@ const drag = useDesktopDrag({
       showPreview(keyboardPlan?.result.valid ? applyPageSlots(keyboardPlan) : null)
       return
     }
-    const layout = { pages: store.layout.pages.map((page, index) => index === source.pageIndex
+    const layout = { pages: store.desktopLayout.pages.map((page, index) => index === source.pageIndex
       ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
-    showPreview(layout === store.layout ? null : layout)
+    showPreview(layout)
   },
   onFinish: () => {
     galleryWidget.value = null
@@ -445,7 +446,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
       !!confirmRequest.value || !!context.value || !!blankMenu.value,
   })
 
-watch(() => store.layout, (layout) => {
+watch(() => store.desktopLayout, (layout) => {
   if (!drag.isDragging.value || dragLayout === layout) return
   if (drag.isKeyboardDragging.value) cancelKeyboardDragAndRestoreFocus()
   else drag.cancelPointerDrag()
@@ -483,12 +484,19 @@ function unpinDockItem(id: string): void {
   const wasPinned = store.dockPins.includes(id)
   const button = rootRef.value?.querySelector<HTMLElement>(`[data-dock-pinned][data-dock-item="${CSS.escape(id)}"]`)
   // 取消固定后，正在运行的窗口图标仍会留在程序坞。
-  const target = button && !button.hasAttribute('data-dock-window')
+  const builtin = isSystemAppId(id)
+  const target = button && (builtin || !button.hasAttribute('data-dock-window'))
     ? button.querySelector<HTMLElement>('[data-dock-visual]') ?? button
     : undefined
   const snapshot = wasPinned ? dissolve.capture(target, undefined, 'icon') : undefined
   store.unpinFromDock(id)
-  if (wasPinned && !store.dockPins.includes(id)) dissolve.playCaptured(`dock:${id}`, snapshot)
+  if (wasPinned && !store.dockPins.includes(id)) {
+    dissolve.playCaptured(`dock:${id}`, snapshot)
+    if (builtin) {
+      const sourcePage = locateItem(store.layout, id)?.pageIndex
+      if (sourcePage !== undefined && sourcePage !== store.currentPage) goToPage(sourcePage)
+    }
+  }
 }
 
 watch(() => store.dockPins, pins => {
@@ -540,6 +548,10 @@ function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): vo
   }
 
   if (item.type === 'app') {
+    if (item.id === WIDGETS_APP_ID) {
+      openCreationDialog('add-widget', store.currentPage)
+      return
+    }
     if (item.id.startsWith('app-') && windowHost.value?.openFeatureWindow(item.id.slice(4))) return
     showToast(`${item.title}: ${t('desktop.appPending')}`)
     return
@@ -593,6 +605,12 @@ function tidyLayout(): void {
   }
 }
 
+function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number): void {
+  duplicateItem.value = null
+  galleryFeedback.value = null
+  dialog.value = { mode, pageIndex }
+}
+
 const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
@@ -606,11 +624,7 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
       duplicateItem.value = null
       dialog.value = { mode: 'edit-link', item }
     },
-    openCreationDialog: (mode, pageIndex) => {
-      duplicateItem.value = null
-      galleryFeedback.value = null
-      dialog.value = { mode, pageIndex }
-    },
+    openCreationDialog,
   })
 
 function canCloseFolder(): boolean {

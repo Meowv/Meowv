@@ -69,13 +69,12 @@ it('retains the original configuration if persistence fails after validation', a
   expect(wallpaper.loading).toBe(false);
 });
 
-it('keeps desktop and lock configuration apart and ignores old remote wallpaper after a new choice', async () => {
+it('keeps desktop and lock configuration apart across a restore', async () => {
   const { wallpaper, storage } = await setup();
   await wallpaper.setWallpaper('manual', { kind: 'color', color: '#111111' });
   await wallpaper.setWallpaper('lockScreen', { kind: 'color', color: '#222222' });
   expect(wallpaper.active.source).toEqual({ kind: 'color', color: '#111111' });
   expect(wallpaper.lockScreen.source).toEqual({ kind: 'color', color: '#222222' });
-  expect(await wallpaper.importRemoteLegacy('builtin-wallpaper:1')).toBe(false);
 
   wallpaper.resetScope();
   wallpaper.restore(storage, await wallpaper.read(storage));
@@ -99,7 +98,7 @@ it('discards a resource being validated when switching accounts', async () => {
   finish();
   expect(await pending).toBe(false);
   expect(wallpaper.active.source).toEqual(defaultWallpaperConfig().desktop.manual.source);
-  expect((await wallpaper.read(other))?.config).toEqual(defaultWallpaperConfig());
+  expect(await wallpaper.read(other)).toBeNull();
 });
 
 it('restores manual wallpaper after releasing app management and traverses wallpaper history', async () => {
@@ -143,27 +142,6 @@ it('keeps scheduling alive beyond the app window and catches up only once after 
   await vi.advanceTimersByTimeAsync(60000);
   expect(next).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
-});
-
-it('persists a new visitor default before old general settings can change its migration source', async () => {
-  const adapter = new MemoryStorageAdapter();
-  const visitor = new ScopedStorage(adapter, { serverOrigin: 'https://studio.test', userId: null });
-  const wallpaper = useWallpaperStore();
-  wallpaper.restore(visitor, null);
-  const saved = await wallpaper.read(visitor);
-  wallpaper.resetScope();
-  wallpaper.restore(visitor, saved, 'builtin-wallpaper:0');
-  expect(wallpaper.active.source.kind).toBe('color');
-});
-
-it('allows the first server wallpaper to migrate into a newly restored account only once', async () => {
-  const { wallpaper, storage } = await setup();
-  const saved = await wallpaper.read(storage);
-  wallpaper.resetScope();
-  wallpaper.restore(storage, saved);
-  expect(await wallpaper.importRemoteLegacy('builtin-wallpaper:1')).toBe(true);
-  expect(wallpaper.active.source).toEqual({ kind: 'legacy', reference: 'builtin-wallpaper:1' });
-  expect(await wallpaper.importRemoteLegacy('builtin-wallpaper:0')).toBe(false);
 });
 
 it('retains a local file referenced by the independent lock screen until both uses change', async () => {

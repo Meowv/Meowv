@@ -1,5 +1,5 @@
 import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopLayout } from '@/domain/desktop'
-import { isSettingsApp } from '@/domain/systemApps'
+import { isSystemApp } from '@/domain/systemApps'
 import { getWidgetDefinition } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
@@ -28,7 +28,7 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     const extra = Object.keys(value).find(key => !keys.has(key))
     if (extra) return path + '.' + extra
     if (typeof value.id !== 'string' || !value.id || value.id.length > 128 || ids.has(value.id)) return path + '.id'
-    if (!isSettingsApp(value) && ++count > DESKTOP_LIMITS.maxItems) return path + '.id'
+    if (!isSystemApp(value) && ++count > DESKTOP_LIMITS.maxItems) return path + '.id'
     if (typeof value.title !== 'string' || value.title.length > 256) return path + '.title'
     if (!['link', 'app', 'folder', 'widget'].includes(String(value.type))) return path + '.type'
     if ((value.type === 'link' || value.url !== undefined) && (!isAllowedLinkUrl(value.url) || String(value.url).length > 4096)) return path + '.url'

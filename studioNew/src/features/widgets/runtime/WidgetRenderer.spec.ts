@@ -12,7 +12,7 @@ it.each(WIDGET_REGISTRY)(
   'loads the $type preview through the registry',
   async ({ type, layout }) => {
     const weather = vi.spyOn(studioApi.weather, 'get');
-    const weibo = vi.spyOn(studioApi.trending, 'weibo');
+    const weibo = vi.spyOn(studioApi.weibo, 'hot');
     const view = mount(WidgetRenderer, {
       props: {
         item: {

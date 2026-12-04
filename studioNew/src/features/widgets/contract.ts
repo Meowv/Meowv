@@ -68,7 +68,6 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     order: number;
     labelKey: string;
     keywords: readonly string[];
-    legacyTitles?: readonly string[];
     source: 'local' | 'remote' | 'platform';
   };
   gallery?: { group?: WidgetType; sizes?: readonly WidgetSize[] };

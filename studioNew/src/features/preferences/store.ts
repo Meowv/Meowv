@@ -79,7 +79,6 @@ const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkO
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
   revision?: number | null
-  remoteBackground?: string | null
   pendingPreferenceKeys?: PreferenceKey[]
 }
 
@@ -122,7 +121,6 @@ export const usePreferencesStore = defineStore('settings', () => {
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
   let revision: number | null = null
-  let remoteBackground: string | null = null
   const preferenceConflict = ref<PreferencesEnvelope | null>(null)
   const preferenceError = ref(false)
   const resolvingPreferences = ref(false)
@@ -179,7 +177,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     const wallpaper = builtinWallpaperReference(backgroundImage.value)
     return {
       ...syncableValues(),
-      backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : remoteBackground,
+      backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : null,
     }
   }
 
@@ -209,7 +207,6 @@ export const usePreferencesStore = defineStore('settings', () => {
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
       : []
     revision = persisted?.revision ?? null
-    remoteBackground = persisted?.remoteBackground ?? null
     hydrated.value = true
   }
 
@@ -229,9 +226,6 @@ export const usePreferencesStore = defineStore('settings', () => {
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
-        remoteBackground: remote
-          ? typeof remote.preferences.backgroundImage === 'string' ? remote.preferences.backgroundImage : null
-          : remoteBackground,
       }
       payload.backgroundImage = builtinWallpaperReference(payload.backgroundImage ?? DEFAULT_WALLPAPER)
       await target?.setJson(LOGICAL_KEY, payload)
@@ -333,11 +327,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       await localQueue
       if (signal.aborted) return false
       if (pendingKeys.value.length === 0) {
-        const migrateStage = (remote.preferences.stageManager === undefined && stageManager.value) ||
-          (remote.preferences.stageAutoHide === undefined && stageAutoHide.value)
         await syncFromRemote(remote)
         if (signal.aborted) return false
-        if (migrateStage) return writePreferences(remote.revision, signal)
         preferenceError.value = false
         return true
       }

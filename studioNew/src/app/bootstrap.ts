@@ -85,7 +85,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       ([layout, preferences, storedWallpaper]) => {
         desktop.restoreStorage(target, layout)
         settings.restoreStorage(target, preferences)
-        wallpaper.restore(target, storedWallpaper, preferences?.backgroundImage)
+        wallpaper.restore(target, storedWallpaper)
       },
     )
     if (result.status === 'superseded') return
@@ -116,20 +116,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     { flush: 'sync' },
   )
   await restoreScope(auth.userId)
-
-  watch(
-    [() => settings.backgroundImage, () => settings.preferenceSyncing, scopeReady, scopeStorage],
-    async ([, syncing, ready, target]) => {
-      if (!ready || syncing || !target || !wallpaper.state.awaitingLegacy) return
-      try {
-        const saved = await settings.readStorage(target)
-        if (scopeStorage.value === target && scopeReady.value) await wallpaper.importRemoteLegacy(saved?.remoteBackground)
-      } catch {
-        storageError.value = true
-      }
-    },
-    { immediate: true },
-  )
 
   async function bringGuestLayout(): Promise<boolean> {
     const target = scopeStorage.value

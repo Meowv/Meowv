@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { isAppIconName } from './aliases';
-import { appIconSources, type AppIconName } from './registry/apps';
+import { appIconSources, isAppIconName, type AppIconName } from './registry/apps';
 import type { UiIconName } from './registry/ui';
 import UiIcon from './UiIcon.vue';
 
