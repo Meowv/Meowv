@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
  * 锁屏。
  *
  * 视觉参数取自 `LockScreen.tsx`（`tokens.md` §5）：96/120/140px 超细时钟配 `tabular-nums`、
- * 20/24/28px 细体日期、壁纸上 0.4 黑色遮罩，以及提示上方 2s 周期上下浮动 8px 的箭头。
+ * 20/24/28px 细体日期、壁纸上 0.4 黑色遮罩，以及底部 2s 周期上下浮动 8px 的箭头。
  * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
  * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
  */
@@ -13,9 +13,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 const props = defineProps<{
   wallpaperUrl: string | null
   language: string
-  hint: string
-  /** Web 构建须明确说明这是应用内浮层，不是系统级锁屏。 */
-  webNotice: string
+  /** 无障碍标签，不在页面上显示。 */
+  unlockLabel: string
 }>()
 
 const emit = defineEmits<{
@@ -123,7 +122,7 @@ onBeforeUnmount(() => {
     :style="{ transform: dragOffset ? `translateY(${dragOffset}px)` : undefined }"
     role="button"
     tabindex="0"
-    :aria-label="hint"
+    :aria-label="unlockLabel"
     @click="unlock"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -155,7 +154,7 @@ onBeforeUnmount(() => {
       </p>
     </div>
 
-    <div class="absolute inset-x-0 bottom-16 flex flex-col items-center gap-2 md:bottom-20">
+    <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
       <svg
         class="studio-lock-chevron text-white/50"
         width="24"
@@ -170,8 +169,6 @@ onBeforeUnmount(() => {
       >
         <path d="m18 15-6-6-6 6" />
       </svg>
-      <span class="text-[13px] font-light tracking-wider text-white/40">{{ hint }}</span>
-      <span class="max-w-[420px] px-4 text-center text-[10px] leading-snug text-white/25">{{ webNotice }}</span>
     </div>
   </div>
 </template>
