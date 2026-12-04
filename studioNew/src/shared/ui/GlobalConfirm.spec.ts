@@ -19,7 +19,7 @@ it('点击确认后返回 true 并关闭弹窗', async () => {
   await flushPromises()
 
   expect(document.body.textContent).toContain('确定删除“链接”吗？')
-  ;(document.querySelector('[data-confirm-accept]') as HTMLButtonElement).click()
+  ;(document.querySelector('[data-studio-modal-confirm]') as HTMLButtonElement).click()
   await expect(result).resolves.toBe(true)
   await flushPromises()
   expect(document.querySelector('[data-confirm-dialog]')).toBeNull()
@@ -37,7 +37,7 @@ it('点击取消后返回 false 并关闭弹窗', async () => {
   })
   await flushPromises()
 
-  ;(document.querySelector('[data-confirm-cancel]') as HTMLButtonElement).click()
+  ;(document.querySelector('[data-studio-modal-close]') as HTMLButtonElement).click()
   await expect(result).resolves.toBe(false)
   await flushPromises()
   expect(document.querySelector('[data-confirm-dialog]')).toBeNull()

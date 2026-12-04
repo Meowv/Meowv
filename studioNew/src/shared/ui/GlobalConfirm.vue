@@ -16,29 +16,13 @@ import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
       :close-label="confirmRequest.cancelLabel"
       :max-width="420"
       :z-index="650"
+      :confirm-label="confirmRequest.confirmLabel"
       data-confirm-dialog
       @close="resolveConfirm(false)"
+      @confirm="resolveConfirm(true)"
     >
       <div class="confirm-body">
         <p class="confirm-message" role="alert">{{ confirmRequest.message }}</p>
-        <div class="confirm-actions">
-          <button
-            type="button"
-            class="studio-secondary-button"
-            data-confirm-cancel
-            @click="resolveConfirm(false)"
-          >
-            {{ confirmRequest.cancelLabel }}
-          </button>
-          <button
-            type="button"
-            :class="confirmRequest.tone === 'danger' ? 'studio-danger-button' : 'studio-primary-button'"
-            data-confirm-accept
-            @click="resolveConfirm(true)"
-          >
-            {{ confirmRequest.confirmLabel }}
-          </button>
-        </div>
       </div>
     </StudioModal>
   </Teleport>
@@ -48,9 +32,7 @@ import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
 .confirm-body {
   display: flex;
   min-height: 140px;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.5rem;
+  align-items: center;
   padding: 1.25rem;
 }
 
@@ -59,16 +41,5 @@ import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
   font-size: 13px;
   line-height: 1.65;
   overflow-wrap: anywhere;
-}
-
-.confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.625rem;
-}
-
-.confirm-actions button {
-  min-height: 2.25rem;
-  padding: 0.4rem 0.9rem;
 }
 </style>

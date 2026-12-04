@@ -91,3 +91,26 @@ it('标题栏绿灯切换最大化后还能还原', async () => {
 
   wrapper.unmount()
 })
+
+it('标题栏打勾按钮触发确认且禁用时不提交', async () => {
+  const wrapper = mount(StudioModal, {
+    attachTo: document.body,
+    props: { title: '添加链接', closeLabel: '关闭', confirmLabel: '添加' },
+    slots: { default: '<p>内容</p>' },
+  })
+  await flushPromises()
+
+  const confirm = document.querySelector('[data-studio-modal-confirm]') as HTMLButtonElement
+  expect(confirm).not.toBeNull()
+  confirm.click()
+  await flushPromises()
+  expect(wrapper.emitted('confirm')).toHaveLength(1)
+
+  await wrapper.setProps({ confirmDisabled: true })
+  expect(confirm.disabled).toBe(true)
+  confirm.click()
+  await flushPromises()
+  expect(wrapper.emitted('confirm')).toHaveLength(1)
+
+  wrapper.unmount()
+})
