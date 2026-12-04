@@ -25,10 +25,12 @@ it('renders queued toasts outside the mount root and runs their action', async (
   const wrapper = mount(GlobalToast, { attachTo: document.body })
   await flushPromises()
 
-  const toast = document.querySelector('[role=status]') as HTMLElement
+  const toast = document.querySelector('[role=alert]') as HTMLElement
   expect(toast).not.toBeNull()
   expect(toast.textContent).toContain('同步失败')
-  expect(toast.className).toContain('toast--error')
+  expect(toast.className).toContain('studio-notification-glass')
+  expect(toast.querySelectorAll('svg')).toHaveLength(1)
+  expect(toast.querySelector('.toast__close svg')).not.toBeNull()
 
   const retry = Array.from(document.querySelectorAll('button')).find(
     (button) => button.textContent?.trim() === '重试',
@@ -36,7 +38,7 @@ it('renders queued toasts outside the mount root and runs their action', async (
   retry?.click()
   expect(run).toHaveBeenCalledTimes(1)
   await flushPromises()
-  expect(document.querySelector('[role=status]')).toBeNull()
+  expect(document.querySelector('[role=alert]')).toBeNull()
 
   wrapper.unmount()
 })
@@ -59,4 +61,50 @@ it('提示队列可以拖动到新的位置', async () => {
 
   window.dispatchEvent(pointer('pointerup', 70, 60))
   wrapper.unmount()
+})
+
+it('keeps the timer paused while focus moves between the action and close buttons', async () => {
+  vi.useFakeTimers()
+  showToast('同步失败', { duration: 100, action: { label: '重试', run: vi.fn() } })
+  const wrapper = mount(GlobalToast, { attachTo: document.body })
+  try {
+    const toast = document.querySelector('.toast') as HTMLElement
+    const action = toast.querySelector<HTMLButtonElement>('.toast__action')!
+    const close = toast.querySelector<HTMLButtonElement>('.toast__close')!
+
+    vi.advanceTimersByTime(40)
+    toast.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    action.focus()
+    close.focus()
+    toast.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(toast.isConnected).toBe(true)
+
+    close.blur()
+    await vi.advanceTimersByTimeAsync(59)
+    expect(toast.isConnected).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(toast.isConnected).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('ignores touch entry for timing and closes a toast with the close button', async () => {
+  vi.useFakeTimers()
+  showToast('第一条', { duration: 100 })
+  showToast('第二条')
+  const wrapper = mount(GlobalToast, { attachTo: document.body })
+  try {
+    const [first, second] = document.querySelectorAll<HTMLElement>('.toast')
+    first?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(first?.isConnected).toBe(false)
+    expect(second?.isConnected).toBe(true)
+    second?.querySelector<HTMLButtonElement>('.toast__close')?.click()
+    await flushPromises()
+    expect(second?.isConnected).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
 })

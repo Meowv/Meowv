@@ -56,6 +56,33 @@
   --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
   --panel-shadow: 0 24px 72px light-dark(rgb(22 39 64 / 28%), rgb(0 0 0 / 50%));
 
+  /* 通知独立于窗口玻璃，并随 Studio 的深浅外观切换。 */
+  --notification-width: 340px;
+  --notification-min-height: 64px;
+  --notification-radius: 24px;
+  --notification-gap: 12px;
+  --notification-inset: 16px;
+  --notification-bg: light-dark(rgb(245 247 250 / 52%), rgb(27 29 34 / 69%));
+  --notification-opaque: light-dark(#edf0f4, #272a30);
+  --notification-blur: 36px;
+  --notification-saturation: 165%;
+  --notification-brightness: 1.05;
+  --notification-reflection: linear-gradient(
+    155deg,
+    light-dark(rgb(255 255 255 / 27%), rgb(255 255 255 / 9%)),
+    light-dark(rgb(255 255 255 / 8%), transparent) 60%,
+    light-dark(rgb(255 255 255 / 14%), rgb(255 255 255 / 4%))
+  );
+  --notification-edge: light-dark(rgb(123 136 157 / 32%), rgb(160 174 194 / 28%));
+  --notification-shadow:
+    inset 0 1px 0 light-dark(rgb(242 247 252 / 62%), rgb(227 234 245 / 18%)),
+    inset 0 -1px 0 rgb(223 230 241 / 12%),
+    0 2px 8px rgb(18 26 42 / 12%),
+    0 12px 32px light-dark(rgb(22 35 55 / 18%), rgb(0 0 0 / 28%));
+  --notification-text: light-dark(#15191f, #f5f7fa);
+  --notification-control: light-dark(rgb(248 250 252 / 48%), rgb(22 25 32 / 78%));
+  --notification-control-hover: light-dark(rgb(248 250 252 / 78%), rgb(48 53 64 / 90%));
+
   /* 动效：名称与既有时间参数一致，使重构在视觉上保持中立。 */
   --duration-fast: 120ms;
   --duration-normal: 150ms;
