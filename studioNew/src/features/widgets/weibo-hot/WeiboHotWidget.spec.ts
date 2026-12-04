@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, studioApi } from '@/core/api';
-import TrendingWidget from './TrendingWidget.vue';
+import WeiboHotWidget from './WeiboHotWidget.vue';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 
 const weibo = () => ({
@@ -13,7 +13,7 @@ const weibo = () => ({
 
 let wrapper: VueWrapper | undefined;
 function open(size: 'medium' | 'large' | 'tall' | 'xlarge' = 'medium') {
-  wrapper = mount(TrendingWidget, {
+  wrapper = mount(WeiboHotWidget, {
     props: {
       size,
       label: 'Feed',
@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 it('renders rank, tag and heat and rejects an unsafe destination', async () => {
-  vi.spyOn(studioApi.trending, 'weibo').mockResolvedValue({
+  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({
     items: [
       weibo().items[0]!,
       { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 },
@@ -56,13 +56,13 @@ it('renders every returned row at every supported size', async () => {
     rank: index + 1,
     heat: 12000,
   }));
-  vi.spyOn(studioApi.trending, 'weibo').mockResolvedValue({ items, updatedAt: Date.now() });
+  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({ items, updatedAt: Date.now() });
 
   for (const size of ['medium', 'large', 'tall', 'xlarge'] as const) {
     const view = open(size);
     await flushPromises();
-    expect(view.findAll('[data-trending-row]')).toHaveLength(24);
-    expect(view.get('[data-trending-card]').attributes('data-size')).toBe(size);
+    expect(view.findAll('[data-weibo-row]')).toHaveLength(24);
+    expect(view.get('[data-weibo-card]').attributes('data-size')).toBe(size);
     view.unmount();
     wrapper = undefined;
   }
@@ -70,7 +70,7 @@ it('renders every returned row at every supported size', async () => {
 
 it('shows spinner-only feedback without text or button background while refreshing', async () => {
   let resolve!: (value: ReturnType<typeof weibo>) => void;
-  vi.spyOn(studioApi.trending, 'weibo')
+  vi.spyOn(studioApi.weibo, 'hot')
     .mockResolvedValueOnce(weibo())
     .mockImplementationOnce(
       () =>
@@ -81,7 +81,7 @@ it('shows spinner-only feedback without text or button background while refreshi
   const view = open();
   await flushPromises();
 
-  const button = view.get('[aria-label="widget.trending.refresh"]');
+  const button = view.get('[aria-label="widget.weiboHot.refresh"]');
   expect(button.find('span').exists()).toBe(false);
   expect(button.classes()).not.toContain('bg-white/[0.08]');
   expect(button.classes()).not.toContain('border-white/15');
@@ -105,13 +105,13 @@ it('shows spinner-only feedback without text or button background while refreshi
 
 it('keeps the last feed during an outage and heals on reconnect', async () => {
   const lookup = vi
-    .spyOn(studioApi.trending, 'weibo')
+    .spyOn(studioApi.weibo, 'hot')
     .mockResolvedValueOnce(weibo())
     .mockRejectedValueOnce(new ApiError('offline', 0))
     .mockResolvedValueOnce(weibo());
   const view = open();
   await flushPromises();
-  await view.get('[aria-label="widget.trending.refresh"]').trigger('click');
+  await view.get('[aria-label="widget.weiboHot.refresh"]').trigger('click');
   await flushPromises();
   expect(view.text()).toContain('Hot topic');
   window.dispatchEvent(new Event('online'));
@@ -121,32 +121,32 @@ it('keeps the last feed during an outage and heals on reconnect', async () => {
 });
 
 it('reports a manual refresh that fails without a cached feed', async () => {
-  vi.spyOn(studioApi.trending, 'weibo').mockRejectedValue(new ApiError('offline', 0));
+  vi.spyOn(studioApi.weibo, 'hot').mockRejectedValue(new ApiError('offline', 0));
   const view = open();
   await flushPromises();
-  await view.get('[aria-label="widget.trending.refresh"]').trigger('click');
+  await view.get('[aria-label="widget.weiboHot.refresh"]').trigger('click');
   await flushPromises();
   expect(toastItems.value.map(({ message }) => message)).toEqual([
-    'Feed · widget.trending.loadFailed',
+    'Feed · widget.weiboHot.loadFailed',
   ]);
 });
 
 it('renders a valid empty feed and retries to a populated feed', async () => {
-  vi.spyOn(studioApi.trending, 'weibo')
+  vi.spyOn(studioApi.weibo, 'hot')
     .mockResolvedValueOnce({ ...weibo(), items: [] })
     .mockResolvedValueOnce(weibo());
   const view = open();
   await flushPromises();
-  expect(view.text()).toContain('widget.trending.noRows');
+  expect(view.text()).toContain('widget.weiboHot.noRows');
   expect(view.text()).not.toContain('Hot topic');
-  await view.get('[aria-label="widget.trending.refresh"]').trigger('click');
+  await view.get('[aria-label="widget.weiboHot.refresh"]').trigger('click');
   await flushPromises();
   expect(view.text()).toContain('Hot topic');
 });
 
 it('renders preview data without calling the API', async () => {
-  const lookup = vi.spyOn(studioApi.trending, 'weibo');
-  wrapper = mount(TrendingWidget, {
+  const lookup = vi.spyOn(studioApi.weibo, 'hot');
+  wrapper = mount(WeiboHotWidget, {
     props: {
       size: 'medium',
       label: 'Feed',

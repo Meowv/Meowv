@@ -119,7 +119,7 @@ export function useWidgetGallery({
       return;
     }
     const { pageIndex, beforeId } = destination;
-    const pages = ensurePageCount(store.layout.pages, pageIndex);
+    const pages = ensurePageCount(store.desktopLayout.pages, pageIndex);
     const page = pages[pageIndex]!;
     const index =
       beforeId === undefined ? page.length : page.findIndex(({ id }) => id === beforeId);

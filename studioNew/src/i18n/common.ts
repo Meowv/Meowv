@@ -22,6 +22,7 @@ export const common = {
   'window.launchDockPin': '打开',
   'window.openDockPin': '打开 {title}',
   'window.removeDockPin': '从程序坞移除',
+  'window.moveFromDock': '移出程序坞',
   'window.activateFromDock': '切换到 {title}',
   'window.restoreFromDock': '恢复 {title}',
   'window.fullscreen': '全屏',

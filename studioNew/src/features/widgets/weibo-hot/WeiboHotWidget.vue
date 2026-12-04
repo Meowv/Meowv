@@ -5,9 +5,9 @@ import { computed, shallowRef, onMounted, onUnmounted } from 'vue';
 import { isAllowedLinkUrl } from '@/shared/urlPolicy';
 import type { WidgetSize } from '@/domain/desktop';
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons';
-import { loadTrending } from './loadTrending';
+import { loadWeiboHot } from './loadWeiboHot';
 import { useRemoteData } from '@/shared/composables/useRemoteData';
-import type { TrendingPayload } from '@/core/api/types';
+import type { WeiboHotPayload } from '@/core/api/types';
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon';
 import { useWidgetRefreshToast } from '../runtime/useWidgetRefreshToast';
 
@@ -19,18 +19,18 @@ const props = defineProps<{
   size: WidgetSize;
   label: string;
   language: string;
-  previewData?: TrendingPayload;
+  previewData?: WeiboHotPayload;
   t: (key: string, params?: Record<string, string | number>) => string;
 }>();
 
 const MAX_STALE_MS = 3 * 60 * 60 * 1000;
-let lastFeed: TrendingPayload | undefined;
+let lastFeed: WeiboHotPayload | undefined;
 
 const { state, refresh } = props.previewData
   ? { state: shallowRef({ status: 'ready' as const, data: props.previewData }), refresh: () => {} }
   : useRemoteData(async (signal) => {
       try {
-        const result = await loadTrending(signal);
+        const result = await loadWeiboHot(signal);
         if (!signal.aborted) lastFeed = result;
         return result;
       } catch (error) {
@@ -42,7 +42,7 @@ const { state, refresh } = props.previewData
         ) {
           return { ...lastFeed, stale: true };
         }
-        throw new Error(props.t('widget.trending.unavailable'));
+        throw new Error(props.t('widget.weiboHot.unavailable'));
       }
     });
 
@@ -92,7 +92,7 @@ function formatCount(n: number): string {
 const refreshFromControl = useWidgetRefreshToast(
   () => state.value,
   refresh,
-  () => `${props.label} · ${props.t('widget.trending.loadFailed')}`,
+  () => `${props.label} · ${props.t('widget.weiboHot.loadFailed')}`,
 );
 
 const TAG_COLORS: Record<string, string> = {
@@ -123,7 +123,7 @@ const {
 <template>
   <div
     class="flex h-full w-full select-none flex-col overflow-hidden"
-    data-trending-card
+    data-weibo-card
     :data-size="size"
   >
     <div class="flex shrink-0 items-center justify-between gap-2 px-2.5 pb-1 pt-2">
@@ -149,8 +149,8 @@ const {
       <button
         type="button"
         class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 focus-visible:bg-[var(--studio-focus)] focus-visible:text-[var(--text)] disabled:cursor-default disabled:opacity-100"
-        :aria-label="t('widget.trending.refresh')"
-        :title="t('widget.trending.refresh')"
+        :aria-label="t('widget.weiboHot.refresh')"
+        :title="t('widget.weiboHot.refresh')"
         :aria-busy="state.status === 'loading' ? 'true' : undefined"
         :disabled="state.status === 'loading'"
         @pointerdown.stop
@@ -162,7 +162,7 @@ const {
 
     <div
       class="no-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-0.5 pb-1.5"
-      data-trending-list
+      data-weibo-list
       @pointerdown.stop
       @click.stop
     >
@@ -178,7 +178,7 @@ const {
         class="flex h-full flex-col items-center justify-center gap-1 px-2 text-center"
       >
         <span class="line-clamp-2 text-[11px] text-[var(--text-secondary)]">{{
-          t('widget.trending.loadFailed')
+          t('widget.weiboHot.loadFailed')
         }}</span>
         <button
           type="button"
@@ -195,10 +195,10 @@ const {
         class="grid h-full place-items-center text-center text-xs text-[var(--text-secondary)]"
         role="status"
       >
-        {{ t('widget.trending.noRows') }}
+        {{ t('widget.weiboHot.noRows') }}
       </div>
 
-      <div v-else class="trending-grid" data-trending-grid>
+      <div v-else class="weibo-grid" data-weibo-grid>
         <a
           v-for="(item, index) in items"
           :key="`${item.title}-${index}`"
@@ -209,7 +209,7 @@ const {
           :title="item.title"
           class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors"
           :class="rowHref(item.url) ? 'cursor-pointer hover:bg-[var(--studio-tile)]' : 'cursor-default'"
-          data-trending-row
+          data-weibo-row
           @click.stop
         >
           <span
@@ -234,7 +234,7 @@ const {
             </span>
             <span
               v-if="item.heat !== undefined && item.heat > 0"
-              class="trending-heat shrink-0 text-[9px] leading-[14px] tabular-nums text-[var(--text-muted)]"
+              class="weibo-heat shrink-0 text-[9px] leading-[14px] tabular-nums text-[var(--text-muted)]"
             >
               {{ formatCount(item.heat) }}
             </span>
@@ -246,29 +246,29 @@ const {
 </template>
 
 <style scoped>
-[data-trending-card] {
+[data-weibo-card] {
   container-type: inline-size;
 }
 
-.trending-grid {
+.weibo-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 0.25rem;
   row-gap: 0.125rem;
 }
 
-.trending-heat {
+.weibo-heat {
   display: none;
 }
 
 @container (max-width: 299px) {
-  .trending-grid {
+  .weibo-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @container (min-width: 420px) {
-  .trending-heat {
+  .weibo-heat {
     display: inline;
   }
 }

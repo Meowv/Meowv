@@ -22,9 +22,9 @@ import {
   withoutPosition,
 } from '../engine/layoutEngine'
 import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
-import { withVirtualTrailingPage } from '../engine/gridMetrics'
+import { getSlotCollisions, resolvePageSlots, withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
-import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
+import { isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
@@ -42,7 +42,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
 const LOGICAL_KEY = 'layout'
 const DOCK_KEY = 'dock-pins'
 const CURRENT_PAGE_KEY = 'current-page'
-const DEFAULT_DOCK_IDS = ['app-explore', 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
+const DEFAULT_DOCK_IDS = ['widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
 const PERSIST_DEBOUNCE_MS = 250
 
 interface PersistedLayout {
@@ -102,8 +102,16 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 派生状态
   // -------------------------------------------------------------------------
 
-  /** 实际渲染的页面：存储页面，加上末页已满时虚拟出的空白尾页。 */
-  const visiblePages = computed(() => withVirtualTrailingPage(layout.value.pages))
+  /** 保留内置应用的桌面位置供移回时使用，固定期间不占用网格。 */
+  const desktopLayout = computed(() => {
+    const hidden = new Set(dockPins.value.filter(isSystemAppId))
+    if (!hidden.size) return layout.value
+    const pages = layout.value.pages.map(page => page.some(item => hidden.has(item.id))
+      ? page.filter(item => !hidden.has(item.id)) : page)
+    return { pages }
+  })
+
+  const visiblePages = computed(() => withVirtualTrailingPage(desktopLayout.value.pages))
 
   const totalPages = computed(() => visiblePages.value.length)
 
@@ -111,7 +119,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   const flatItems = computed(() => allItems(layout.value))
 
-  const itemCount = computed(() => flatItems.value.filter(item => !isSettingsApp(item)).length)
+  const itemCount = computed(() => flatItems.value.filter(item => !isSystemApp(item)).length)
   const canCreateFolderByMerge = computed(() => itemCount.value < DESKTOP_LIMITS.maxItems)
 
   // -------------------------------------------------------------------------
@@ -142,7 +150,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     ])
     return pins === null && page === null
       ? persisted
-      : { ...(persisted ?? { layout: createDefaultLayout() }), dockPins: pins, currentPage: page ?? undefined }
+      : {
+          ...(persisted ?? { layout: createDefaultLayout() }),
+          dockPins: pins ?? persisted?.dockPins,
+          currentPage: page ?? persisted?.currentPage,
+        }
   }
 
   function updateDockPins(next: string[]): void {
@@ -184,7 +196,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
-    layout.value = withSettingsApp(restored)
+    layout.value = withSystemApps(restored)
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
@@ -262,7 +274,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     if (previousLayout === null) previousLayout = layout.value
     commitVersion += 1
-    layout.value = withSettingsApp(next)
+    layout.value = withSystemApps(next)
     setCurrentPage(currentPage.value)
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
@@ -383,14 +395,14 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function removeItem(id: string): void {
-    if (findItem(layout.value, id)?.type === 'app') return
+    if (isSystemAppId(id) || findItem(layout.value, id)?.type === 'app') return
     const extracted = extractItem(layout.value, id)
     if (!extracted.removed) return
     commit(extracted.layout, 'remove', [id])
   }
 
   function updateItem(id: string, updates: Partial<DesktopItem>): void {
-    if (id === SETTINGS_APP_ID) return
+    if (isSystemAppId(id)) return
     // 在入口处清洗，而非出口处：原实现把 `sanitizeDesktopItem` 放在列表更新函数里，
     // 所以过长的便签在那里被截断，而不是在这里。
     const apply = (list: DesktopItem[]): DesktopItem[] =>
@@ -414,7 +426,7 @@ export const useDesktopStore = defineStore('desktop', () => {
       const source = locateItem(layout.value, sourceId)
       const target = locateItem(layout.value, targetId)
       if (source && target && !source.parentFolderId && !target.parentFolderId && source.pageIndex === target.pageIndex) {
-        const plan = planPageReorder(layout.value, source.pageIndex, sourceId, targetId, columns)
+        const plan = planPageReorder(desktopLayout.value, source.pageIndex, sourceId, targetId, columns)
         if (plan) applyReflow(plan, 'reorder')
         return
       }
@@ -424,29 +436,46 @@ export const useDesktopStore = defineStore('desktop', () => {
   }
 
   function placeOnPage(id: string, pageIndex: number, position: DesktopPosition, columns: number): void {
-    applyReflow(planPageReflow(layout.value, pageIndex, id, position, columns))
+    applyReflow(planPageReflow(desktopLayout.value, pageIndex, id, position, columns))
   }
 
   function applyReflow(plan: PageReflow, reason: 'place' | 'reorder' = 'place'): boolean {
-    if (plan.layout !== layout.value || !plan.result.valid) return false
+    if (plan.layout !== desktopLayout.value || !plan.result.valid) return false
     const next = applyPageSlots(plan)
-    if (next === layout.value) return false
-    saveSnapshot()
-    commit(next, reason, plan.result.movedIds)
+    if (next === plan.layout) return false
+    commitVisiblePage(plan.pageIndex, next.pages[plan.pageIndex]!, plan.columns, reason, plan.result.movedIds)
     return true
   }
 
   /** 整理当前页，只有位置发生变化时才写入历史。 */
   function tidyLayout(pageIndex: number, columns: number): boolean {
-    const page = layout.value.pages[pageIndex]
+    const page = desktopLayout.value.pages[pageIndex]
     if (!page) return false
     const tidied = tidyPage(page, columns)
     const changed = tidied.filter((item, index) => item !== page[index])
     if (!changed.length) return false
-    const pages = layout.value.pages.map((entry, index) => index === pageIndex ? tidied : entry)
-    saveSnapshot()
-    commit({ pages }, 'tidy', changed.map((item) => item.id))
+    commitVisiblePage(pageIndex, tidied, columns, 'tidy', changed.map((item) => item.id))
     return true
+  }
+
+  function commitVisiblePage(
+    pageIndex: number, page: DesktopItem[], columns: number, reason: MutationReason, ids: string[],
+  ): void {
+    const pages = [...layout.value.pages]
+    const updated = new Map(page.map(item => [item.id, item]))
+    const previous = pages[pageIndex]!
+    const hasHiddenPosition = previous.some(item => !updated.has(item.id) && item.position)
+    const slots = hasHiddenPosition ? resolvePageSlots(page, columns) : null
+    pages[pageIndex] = previous.map(item => {
+      const visible = updated.get(item.id)
+      if (visible) return visible
+      // 原格子已被占用时，应用移回桌面后自动找空位。
+      if (slots && item.position && getSlotCollisions({ ...item.position, cols: 1, rows: 1 }, slots).length)
+        return withoutPosition(item)
+      return item
+    })
+    saveSnapshot()
+    commit({ pages }, reason, ids)
   }
 
   /** 把项移入已有文件夹。与原实现一致，拒绝组件和文件夹。 */
@@ -454,7 +483,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     if (sourceId === folderId) return false
 
     const source = findItem(layout.value, sourceId)
-    if (!source || source.type === 'widget' || source.type === 'folder') return false
+    if (!source || isSystemApp(source) || source.type === 'widget' || source.type === 'folder') return false
 
     const folder = findItem(layout.value, folderId)
     if (!folder || folder.type !== 'folder') return false
@@ -526,7 +555,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const sourceItem = flatItems.value.find((item) => item.id === sourceId)
     const targetItem = flatItems.value.find((item) => item.id === targetId)
-    if (!sourceItem || !targetItem) return false
+    if (!sourceItem || !targetItem || isSystemApp(sourceItem) || isSystemApp(targetItem)) return false
     if (sourceItem.type === 'widget' || targetItem.type === 'widget') return false
     if (sourceItem.type === 'folder' || targetItem.type === 'folder') return false
 
@@ -553,7 +582,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const next = { pages }
     // 源文件夹折叠时，须按合并后的实际数量判断是否超限。
-    if (!canCreateFolderByMerge.value && allItems(next).filter(item => !isSettingsApp(item)).length > DESKTOP_LIMITS.maxItems) return false
+    if (!canCreateFolderByMerge.value && allItems(next).filter(item => !isSystemApp(item)).length > DESKTOP_LIMITS.maxItems) return false
 
     commit(next, 'merge', [sourceId, targetId, folder.id])
     return true
@@ -589,6 +618,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   return {
     // 状态
     layout,
+    desktopLayout,
     hydrated,
     persistError,
     syncedRevision,

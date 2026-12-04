@@ -1,10 +1,6 @@
 import { expect, it } from 'vitest';
-import {
-  defaultWallpaperConfig,
-  DEFAULT_WALLPAPER_COLOR,
-  wallpaperUrlIsAllowed,
-} from '@/domain/wallpaper';
-import { migrateWallpaper, restoreWallpaper } from './persistence';
+import { defaultWallpaperConfig, wallpaperUrlIsAllowed } from '@/domain/wallpaper';
+import { restoreWallpaper } from './persistence';
 import { wallpaperFile } from './media';
 import {
   prepareCatalog,
@@ -13,25 +9,13 @@ import {
 } from '../catalog/workers/catalog-query';
 
 it('preserves default desktop and lock wallpaper choices independently', () => {
-  const legacy = migrateWallpaper('builtin-wallpaper:1');
-  expect(legacy.desktop.manual.source).toEqual({
-    kind: 'legacy',
-    reference: 'builtin-wallpaper:1',
-  });
-  expect(migrateWallpaper(undefined).desktop.manual.source).toEqual({
-    kind: 'color',
-    color: DEFAULT_WALLPAPER_COLOR,
-  });
   const stored = defaultWallpaperConfig({ kind: 'color', color: '#334455' });
   stored.lockScreen.followDesktop = false;
   stored.lockScreen.independent.source = { kind: 'color', color: '#998877' };
-  expect(restoreWallpaper(stored, 'builtin-wallpaper:1')).toEqual(stored);
+  expect(restoreWallpaper(stored)).toEqual(stored);
 });
 
-it('allows historical HTTP references without allowing new insecure or credentialed URLs', () => {
-  expect(migrateWallpaper('http://example.test/old.webp').desktop.manual.source.kind).toBe(
-    'remote',
-  );
+it('rejects insecure and credentialed wallpaper URLs', () => {
   expect(wallpaperUrlIsAllowed('http://example.test/new.webp')).toBe(false);
   expect(wallpaperUrlIsAllowed('https://person:password@example.test/wallpaper.webp')).toBe(false);
   expect(wallpaperUrlIsAllowed('blob:https://example.test/foo')).toBe(false);

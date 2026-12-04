@@ -7,7 +7,7 @@ import { countdownDefinition } from './countdown/definition';
 import { weatherDefinition, weatherDailyDefinition, weatherDetailsDefinition } from './weather/definition';
 import { stickyNoteDefinition } from './sticky-note/definition';
 import { calculatorDefinition } from './calculator/definition';
-import { weiboHotDefinition } from './trending/definition';
+import { weiboHotDefinition } from './weibo-hot/definition';
 
 /** 网格布局按列 × 行显示。 */
 export function widgetSizeLabel(size: WidgetSize): string {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
+import { isSystemAppId } from '@/domain/systemApps';
 import type { DockEntry } from '@/contracts/windows';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
 import AppIcon from './AppIcon.vue';
@@ -299,8 +300,10 @@ const menuEntries = computed<MenuEntry[]>(() => {
     if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize'), icon: 'remove' });
     entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close', divider: true });
   }
-  if (entry.pinned)
-    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider: true });
+  if (entry.pinned) {
+    const label = isSystemAppId(entry.key) ? 'window.moveFromDock' : 'window.removeDockPin';
+    entries.push({ id: 'unpin', label: props.t(label), icon: 'unpin', divider: true });
+  }
   return entries;
 });
 

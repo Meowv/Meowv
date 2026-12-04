@@ -1,4 +1,4 @@
-import { SETTINGS_APP } from '@/domain/systemApps';
+import { SYSTEM_APPS } from '@/domain/systemApps';
 import { createPinia, setActivePinia } from 'pinia';
 import { expect, it } from 'vitest';
 import type { DesktopLayout } from '@/domain/desktop';
@@ -41,7 +41,7 @@ it('restores saved positions and dimensions with the new default available', () 
     ],
   };
   desktop.restoreStorage(null, { layout: structuredClone(saved) });
-  expect(desktop.layout.pages[0]).toEqual([...saved.pages[0]!, SETTINGS_APP]);
-  desktop.removeItem(SETTINGS_APP.id);
-  expect(desktop.layout.pages[0]).toEqual([...saved.pages[0]!, SETTINGS_APP]);
+  expect(desktop.layout.pages[0]).toEqual([...saved.pages[0]!, ...SYSTEM_APPS]);
+  for (const app of SYSTEM_APPS) desktop.removeItem(app.id);
+  expect(desktop.layout.pages[0]).toEqual([...saved.pages[0]!, ...SYSTEM_APPS]);
 });

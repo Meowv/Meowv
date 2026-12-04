@@ -6,19 +6,8 @@ import {
   type WallpaperEffects,
   type WallpaperSource,
 } from '@/domain/wallpaper';
-import { builtinWallpaperReference, builtinWallpaperUrl } from '../builtin';
+import { builtinWallpaperUrl } from '../builtin';
 import { isCloudWallpaper, isLocalWallpaper } from '../wallpaperStorage';
-
-export function migrateWallpaper(value?: string | null): WallpaperConfig {
-  const reference = builtinWallpaperReference(typeof value === 'string' ? value.trim() : '');
-  if (builtinWallpaperUrl(reference) || isCloudWallpaper(reference))
-    return defaultWallpaperConfig({ kind: 'legacy', reference });
-  if (isLocalWallpaper(reference))
-    return defaultWallpaperConfig({ kind: 'local', mediaType: 'image', reference });
-  if (wallpaperUrlIsAllowed(reference, false))
-    return defaultWallpaperConfig({ kind: 'remote', mediaType: 'image', url: reference });
-  return defaultWallpaperConfig();
-}
 
 function choose<T>(value: unknown, values: readonly T[], fallback: T): T {
   return values.includes(value as T) ? (value as T) : fallback;
@@ -71,11 +60,8 @@ function source(value?: WallpaperSource | null): WallpaperSource | null {
   }
 }
 
-export function restoreWallpaper(
-  config: WallpaperConfig | null,
-  legacy?: string | null,
-): WallpaperConfig {
-  const defaults = migrateWallpaper(legacy);
+export function restoreWallpaper(config: WallpaperConfig | null): WallpaperConfig {
+  const defaults = defaultWallpaperConfig();
   if (config?.schemaVersion !== 1) return defaults;
   const desktop = config.desktop;
   const app = desktop?.app;

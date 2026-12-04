@@ -14,7 +14,7 @@ import type {
   PreferencesEnvelope,
   SearchResponse,
   SitesResponse,
-  TrendingPayload,
+  WeiboHotPayload,
   UserProfile,
   WeatherPayload,
 } from './types'
@@ -118,9 +118,9 @@ export const studioApi = {
     },
   },
 
-  trending: {
-    async weibo(signal?: AbortSignal): Promise<TrendingPayload> {
-      return (await getApiClient().get<TrendingPayload>('/trending/weibo', { anonymous: true, signal })).data
+  weibo: {
+    async hot(signal?: AbortSignal): Promise<WeiboHotPayload> {
+      return (await getApiClient().get<WeiboHotPayload>('/trending/weibo', { anonymous: true, signal })).data
     },
   },
 

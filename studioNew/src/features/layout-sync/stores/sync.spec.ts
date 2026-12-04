@@ -1,4 +1,4 @@
-import { withSettingsApp } from '@/domain/systemApps'
+import { withSystemApps } from '@/domain/systemApps'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { ApiClient, setApiClient } from '@/core/api'
@@ -47,7 +47,7 @@ it('restores a newer cloud layout without sending an untouched local layout', as
   useApi(fetchImpl)
 
   await useSyncStore().start()
-  expect(desktop.layout).toEqual(withSettingsApp(cloud))
+  expect(desktop.layout).toEqual(withSystemApps(cloud))
   expect(desktop.syncedRevision).toBe(2)
   expect(fetchImpl).toHaveBeenCalledTimes(1)
 })
@@ -72,7 +72,7 @@ it('serializes local writes and preserves edits made while a write is in flight'
   finishFirstWrite!(Response.json(envelope(layoutWith('first'), 2)))
   await vi.waitFor(() => expect(desktop.syncedRevision).toBe(3))
   expect(versions).toEqual(['"layout-1"', '"layout-2"'])
-  expect(desktop.layout).toEqual(withSettingsApp(layoutWith('second')))
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('second')))
   expect(desktop.pendingSync).toBe(false)
 })
 
@@ -91,15 +91,15 @@ it('keeps local edits on a stale write and handles a second revision conflict', 
   const local = layoutWith('offline-edit')
   desktop.replaceLayout(local)
   await vi.waitFor(() => expect(sync.status).toBe('conflict'))
-  expect(desktop.layout).toEqual(withSettingsApp(local))
+  expect(desktop.layout).toEqual(withSystemApps(local))
 
   cloud = envelope(layoutWith('remote-again'), 3)
   expect(await sync.resolve('localOverwriteCloud')).toBe(false)
   expect(sync.conflict?.remote.revision).toBe(3)
-  expect(desktop.layout).toEqual(withSettingsApp(local))
+  expect(desktop.layout).toEqual(withSystemApps(local))
 
   expect(await sync.resolve('cloudOverwriteLocal')).toBe(true)
-  expect(desktop.layout).toEqual(withSettingsApp(cloud.layout!))
+  expect(desktop.layout).toEqual(withSystemApps(cloud.layout!))
   expect(sync.status).toBe('saved')
 })
 
@@ -121,7 +121,7 @@ it('ignores an old account response after its sync session stops', async () => {
   respond!(Response.json(envelope(layoutWith('old-account'), 2)))
   expect(await oldRequest).toBe(false)
   expect(oldSignal?.aborted).toBe(true)
-  expect(desktop.layout).toEqual(withSettingsApp(layoutWith('other-account')))
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('other-account')))
   expect(sync.status).toBe('idle')
 })
 
@@ -138,7 +138,7 @@ it('keeps the local layout only after saving against the conflicting cloud revis
     if (writes.length === 1) {
       return Response.json({ error: 'Conflict', code: 'revision_conflict', current: remote }, { status: 409 })
     }
-    expect(JSON.parse(String(request?.body)).layout).toEqual(withSettingsApp(local))
+    expect(JSON.parse(String(request?.body)).layout).toEqual(withSystemApps(local))
     return Response.json(envelope(local, 3))
   })
 
@@ -148,6 +148,6 @@ it('keeps the local layout only after saving against the conflicting cloud revis
   await vi.waitFor(() => expect(sync.status).toBe('conflict'))
   expect(await sync.resolve('localOverwriteCloud')).toBe(true)
   expect(writes).toEqual(['"layout-1"', '"layout-2"'])
-  expect(desktop.layout).toEqual(withSettingsApp(local))
+  expect(desktop.layout).toEqual(withSystemApps(local))
   expect(desktop.pendingSync).toBe(false)
 })

@@ -1,5 +1,5 @@
 import { studioApi } from '@/core/api';
-import { resolveAppIcon } from '@/shared/icons/aliases';
+import { resolveAppIcon } from '@/shared/icons/resolve';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
 export const ICON_FALLBACK_COLORS = [

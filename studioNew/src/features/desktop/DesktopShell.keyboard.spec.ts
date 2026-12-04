@@ -7,7 +7,7 @@ import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
-import { SETTINGS_APP } from '@/domain/systemApps'
+import { SETTINGS_APP_ID, SYSTEM_APPS, WIDGETS_APP_ID } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -138,7 +138,7 @@ function mountReflowDesktop(items?: DesktopItem[]) {
   const icons = ['A', 'B', 'C', 'D'].map((id, index) => ({
     ...link(id), position: { col: 3 + index % 2, row: Math.floor(index / 2) },
   }))
-  const { store, wrapper } = mountDesktop([items ?? [widget, ...icons], [SETTINGS_APP]])
+  const { store, wrapper } = mountDesktop([items ?? [widget, ...icons], [...SYSTEM_APPS]])
   const page = wrapper.get('[data-page-drop="0"]').element
   const previousHit = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
   Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => page })
@@ -281,7 +281,7 @@ it('lets Escape cancel a folder child drag, then reorders and moves the child on
   expect(wrapper.get('[role="status"]').text()).toContain('目标：移出文件夹')
   await press('Enter')
   expect(wrapper.find('[data-folder-panel]').exists()).toBe(false)
-  expect(store.layout.pages[0]?.map(({ id }) => id)).toEqual(['folder', 'app-settings', 'Alpha'])
+  expect(store.layout.pages[0]?.map(({ id }) => id)).toEqual(['folder', ...SYSTEM_APPS.map(app => app.id), 'Alpha'])
   expect(document.activeElement).toBe(tile(wrapper, 'Alpha'))
 })
 
@@ -468,6 +468,57 @@ it('adds the gallery selection and renders its lazy preview', async () => {
   await vi.waitFor(() => expect(preview.text()).toContain(defaultT('widget.gallery.sampleNote')))
   await preview.get('.gallery-add').trigger('click')
   expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
+})
+
+it('moves each built-in between desktop and Dock menus and opens its own view from either place', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const windows = useWindowsStore(pinia)
+  const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === name)
+
+  for (const app of SYSTEM_APPS) {
+    const desktopSelector = `[data-item-id="${app.id}"]`
+    const dockSelector = `[data-dock-item="${app.id}"]`
+    const windowId = app.id.slice(4)
+    const opensGallery = app.id === WIDGETS_APP_ID
+    const viewSelector = opensGallery ? '[data-widget-gallery]' : `[data-window-id="${windowId}"]`
+
+    expect(wrapper.get(desktopSelector).find('img.studio-app-art').exists()).toBe(true)
+    expect(wrapper.find(dockSelector).exists()).toBe(false)
+    await wrapper.get(desktopSelector).trigger('click')
+    expect(wrapper.find(viewSelector).exists()).toBe(true)
+    expect(wrapper.find(dockSelector).exists()).toBe(false)
+
+    if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
+    else windows.close(windowId)
+    await nextTick()
+
+    await wrapper.get(desktopSelector).trigger('contextmenu')
+    expect(menuItem(defaultT('desktop.deleteLink'))).toBeUndefined()
+    menuItem(defaultT('desktop.moveToDock'))!.click()
+    await nextTick()
+    expect(wrapper.find(desktopSelector).exists()).toBe(false)
+    await wrapper.get(dockSelector).trigger('click')
+    expect(wrapper.find(viewSelector).exists()).toBe(true)
+    if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
+
+    await wrapper.get(dockSelector).trigger('contextmenu')
+    menuItem(defaultT('window.moveFromDock'))!.click()
+    await nextTick()
+    expect(wrapper.find(dockSelector).exists()).toBe(false)
+    expect(wrapper.find(desktopSelector).exists()).toBe(true)
+    if (!opensGallery) {
+      expect(wrapper.find(viewSelector).exists()).toBe(true)
+      if (app.id === SETTINGS_APP_ID) {
+        await wrapper.get(`${viewSelector} [data-window-minimize]`).trigger('click')
+        expect(windows.get(windowId)?.minimized).toBe(true)
+        await wrapper.get(desktopSelector).trigger('click')
+        expect(windows.get(windowId)?.minimized).toBe(false)
+      }
+      windows.close(windowId)
+      await nextTick()
+    }
+  }
 })
 
 it('locks the desktop from the blank-area context menu', async () => {

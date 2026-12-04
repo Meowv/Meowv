@@ -16,13 +16,18 @@ export const APP_ICON_NAMES = [
   'calculator',
   'notes',
   'countdown',
-  'trending',
+  'weibo',
   'wallpapers',
+  'widgets',
   'folder',
   'default',
 ] as const;
 
 export type AppIconName = (typeof APP_ICON_NAMES)[number];
+
+export function isAppIconName(name: string): name is AppIconName {
+  return (APP_ICON_NAMES as readonly string[]).includes(name);
+}
 
 /**
  * 每个图标只有一份资源：`assets/apps/<name>-256.webp` 与 `-512.webp`，

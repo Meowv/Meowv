@@ -24,7 +24,7 @@ StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、
 
 `src/shared/icons/assets/apps/` 下的 `<name>-256.webp` 与 `<name>-512.webp` 是唯一的应用图标资源，随仓库发布，运行时按 1x/2x 使用，不并存 SVG 版本。
 
-在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/build-app-icons.sh` 可重新生成有本机来源的图标：从系统应用、CoreTypes 和本机 `/Applications/LiveWall.app` 提取，壁纸应用优先取 LiveWall 的 `AppIcon.icns`，未安装时回退到系统图片文件夹图标。脚本直接覆盖被跟踪的文件，审阅后提交即可。`countdown` 与 `trending` 没有本机来源，是直接提交的固定资源，脚本不会改动。
+在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/build-app-icons.sh` 可重新生成有本机来源的图标：从系统应用、CoreTypes 和本机 `/Applications/LiveWall.app` 提取，壁纸应用优先取 LiveWall 的 `AppIcon.icns`，未安装时回退到系统图片文件夹图标。脚本直接覆盖被跟踪的文件，审阅后提交即可。`countdown` 与 `weibo` 没有本机来源，是直接提交的固定资源，脚本不会改动。
 
 ## 源码职责
 

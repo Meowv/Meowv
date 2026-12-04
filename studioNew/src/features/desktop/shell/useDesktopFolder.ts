@@ -86,15 +86,17 @@ export function useDesktopFolder({
     );
     const rect = grid?.getBoundingClientRect();
     const { columnWidth, rowHeight, gap } = metrics.value;
-    const index =
+    const visible = store.desktopLayout.pages[pageIndex] ?? [];
+    const before =
       rect &&
-      nearestFolderInsertion(store.layout.pages[pageIndex] ?? [], columns.value, {
+      visible[nearestFolderInsertion(visible, columns.value, {
         col: Math.max(
           0,
           Math.min(columns.value - 1, Math.round((x - rect.left - columnWidth / 2) / (columnWidth + gap))),
         ),
         row: Math.max(0, Math.round((y - rect.top - rowHeight / 2) / (rowHeight + gap))),
-      });
+      })];
+    const index = before ? store.layout.pages[pageIndex]?.indexOf(before) : undefined;
     const previous = store.layout;
     const folder = store.createFolder(title, pageIndex, index);
     if (!folder) {

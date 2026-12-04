@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { resolveAppIcon } from './aliases';
+import { resolveAppIcon } from './resolve';
 import AppIcon from './AppIcon.vue';
 import UiIcon from './UiIcon.vue';
 import { isUiIconName } from './registry/ui';
@@ -16,16 +16,7 @@ const props = withDefaults(
   { size: 20, variant: 'line', strokeWidth: 1.75 },
 );
 
-const lineName = computed(() => {
-  const aliases = {
-    gear: 'settings',
-    check: 'confirm',
-    plus: 'add',
-    'app-default': 'apps',
-  } as const;
-  const name = aliases[props.name as keyof typeof aliases] ?? props.name;
-  return isUiIconName(name) ? name : 'apps';
-});
+const lineName = computed(() => (isUiIconName(props.name) ? props.name : 'apps'));
 </script>
 
 <template>

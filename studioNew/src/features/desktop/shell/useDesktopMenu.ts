@@ -1,6 +1,7 @@
 import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
+import { isSystemApp } from '@/domain/systemApps';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
@@ -84,6 +85,10 @@ export function useDesktopMenu({
     }
 
     entries.push(...buildWidgetSizeMenu(item, t));
+
+    if (isSystemApp(item)) {
+      entries.push({ id: 'pin-to-dock', label: t('desktop.moveToDock'), icon: 'pin' });
+    }
 
     const itemPageIndex = store.layout.pages.findIndex((page) =>
       page.some((entry) => entry.id === item.id),
@@ -286,6 +291,10 @@ export function useDesktopMenu({
 
     const item = state.item;
 
+    if (id === 'pin-to-dock') {
+      if (isSystemApp(item)) store.pinToDock(item.id);
+      return;
+    }
     if (id === 'rename') {
       startRename(item);
       return;

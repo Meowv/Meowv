@@ -1,11 +1,12 @@
-import { SETTINGS_APP, SETTINGS_APP_ID, WALLPAPER_APP } from '@/domain/systemApps'
+import { EXPLORE_APP, SETTINGS_APP, WALLPAPER_APP, WIDGETS_APP } from '@/domain/systemApps'
 import type { DesktopItem } from '@/domain/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 
 const apps: Record<string, { title: string; key: string }> = {
-  [SETTINGS_APP_ID]: { title: SETTINGS_APP.title, key: 'desktop.settings' },
+  [SETTINGS_APP.id]: { title: SETTINGS_APP.title, key: 'desktop.settings' },
   [WALLPAPER_APP.id]: { title: WALLPAPER_APP.title, key: 'wallpaper.title' },
-  'app-explore': { title: 'Explore', key: 'nav.explore' },
+  [EXPLORE_APP.id]: { title: EXPLORE_APP.title, key: 'nav.explore' },
+  [WIDGETS_APP.id]: { title: WIDGETS_APP.title, key: 'desktop.widgets' },
 }
 
 /** 翻译生成的标题，用户自定义标题保持原文。 */
@@ -18,7 +19,5 @@ export function desktopItemTitle(item: DesktopItem, t: (key: string) => string):
   if (item.type !== 'widget' || !type) return item.title
   const definition = getWidgetDefinition(type)
   const generated = type.charAt(0).toUpperCase() + type.slice(1)
-  return definition && (item.title === generated || definition.meta.legacyTitles?.includes(item.title))
-    ? t(definition.meta.labelKey)
-    : item.title
+  return definition && item.title === generated ? t(definition.meta.labelKey) : item.title
 }

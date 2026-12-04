@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import type { DesktopItem, DesktopItemType, DesktopPosition } from '@/domain/desktop'
+import { isSystemAppId } from '@/domain/systemApps'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
@@ -93,6 +94,10 @@ function containsPoint(rect: Rect | undefined, { x, y }: Point, inset = 0): bool
 
 function isMergeTarget(type: DesktopItemType | null): boolean {
   return type === 'link' || type === 'folder'
+}
+
+function canMergeFromPage(subject: DragSubject): boolean {
+  return subject.container === 'page' && (subject.type === 'link' || subject.type === 'app') && !isSystemAppId(subject.id)
 }
 
 function itemElements(areas: Iterable<HTMLElement>): Map<string, HTMLElement> {
@@ -543,8 +548,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       ...rect, left: rect.left + origin.left, top: rect.top + origin.top,
     })
     if (options.findGridDrop && page && sourceSlot && subject.container === 'page' && !externalItem.value) {
-      const canMerge = subject.type === 'link' || subject.type === 'app'
-      const merge = canMerge ? targets.find(({ id, rect }) =>
+      const merge = canMergeFromPage(subject) ? targets.find(({ id, rect }) =>
         containsPoint(rect, localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
       ) : undefined
       if (merge) {
@@ -578,7 +582,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
     const candidates = nearestCandidates(draggedRect, targets)
       .filter(({ distance }) => distance <= Math.max(draggedRect.width, draggedRect.height) * COLLISION_DISTANCE_COEFFICIENT)
-    const canDragIntoFolder = subject.container === 'page' && (subject.type === 'link' || subject.type === 'app')
+    const canDragIntoFolder = canMergeFromPage(subject)
     // 从图标边缘拾取时，仍能用指针指向目标中心并触发合并。
     const centeredTarget = canDragIntoFolder ? candidates.find(({ id }) =>
       containsPoint(slots.get(id), localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
@@ -1032,7 +1036,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     // 在文件夹上按 Enter 放入其中；Shift+Enter 保留文件夹的排序槽位。
     commitMergeOverride =
       intoFolder && target && target !== subject.id
-      && subject.container === 'page' && subject.type !== 'folder' && subject.type !== 'widget'
+      && canMergeFromPage(subject)
       && options.lookupType(target) === 'folder' ? target : null
     try {
       snapshotForFlip(subject.id)
