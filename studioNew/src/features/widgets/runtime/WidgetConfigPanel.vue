@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
-import type { DesktopItem, WidgetSize } from '@/domain/desktop';
+import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { dateTimeInputIso, dateTimeInputValue } from './dateTime';
-import { getWidgetDefinition, normalizeWidgetConfig, widgetSizeLabel } from '../registry';
+import { getWidgetDefinition, normalizeWidgetConfig } from '../registry';
 import { UiIcon } from '@/shared/icons';
 
 const props = defineProps<{ item: DesktopItem; language: string; t: Translate }>();
-const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig, size: WidgetSize] }>();
+const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig] }>();
 
 const definition = computed(() => getWidgetDefinition(props.item.widgetType ?? 'clock'));
 const fields = computed(() => definition.value?.config.fields ?? []);
@@ -17,9 +17,6 @@ const customEditor = computed(() => {
   const load = definition.value?.configEditor;
   return load ? defineAsyncComponent(load) : undefined;
 });
-const selectedSize = ref<WidgetSize>(
-  props.item.widgetSize ?? definition.value?.layout.defaultSize ?? 'medium',
-);
 const draft = ref<Record<string, unknown>>({
   ...definition.value?.config.default(),
   ...props.item.widgetConfig,
@@ -52,7 +49,7 @@ function save(): void {
     return;
   }
   const config = normalizeWidgetConfig({ ...draft.value, widgetType: entry.type } as WidgetConfig);
-  emit('save', props.item.id, config, selectedSize.value);
+  emit('save', props.item.id, config);
 }
 </script>
 
@@ -63,36 +60,6 @@ function save(): void {
     data-widget-config
   >
     <div class="space-y-5">
-      <fieldset v-if="definition && definition.layout.sizes.length > 1">
-        <legend class="studio-section-label ml-1">{{ t('widget.gallery.size') }}</legend>
-        <div class="overflow-hidden rounded-xl border border-transparent bg-black/40">
-          <button
-            v-for="(size, index) in definition.layout.sizes"
-            :key="size"
-            type="button"
-            :aria-pressed="selectedSize === size"
-            :data-widget-size="size"
-            class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
-            :class="[
-              index < definition.layout.sizes.length - 1 ? 'border-b border-transparent' : '',
-              selectedSize === size
-                ? 'bg-white/5 text-white/90'
-                : 'text-white/50 hover:bg-white/5 hover:text-white/90',
-            ]"
-            @click="selectedSize = size"
-          >
-            <span>{{ widgetSizeLabel(size) }}</span>
-            <UiIcon
-              v-if="selectedSize === size"
-              name="confirm"
-              :size="14"
-              :stroke="2.4"
-              class="text-[var(--accent)]"
-            />
-          </button>
-        </div>
-      </fieldset>
-
       <component
         :is="customEditor"
         v-if="customEditor"
@@ -199,7 +166,7 @@ function save(): void {
       </template>
 
       <div
-        v-if="!customEditor && fields.length === 0 && definition?.layout.sizes.length === 1"
+        v-if="!customEditor && fields.length === 0"
         class="rounded-xl border border-transparent bg-black/20 p-4"
       >
         <p class="text-[13px] leading-relaxed text-white/50">{{ t('widget.config.none') }}</p>

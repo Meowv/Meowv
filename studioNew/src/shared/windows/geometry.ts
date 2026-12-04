@@ -111,6 +111,12 @@ export const PROFILE_WINDOW_SPEC = {
   heightInset: 96,
 } as const
 
+export const WIDGET_CONFIG_WINDOW_SPEC = {
+  width: 640,
+  maxHeight: 560,
+  heightInset: 96,
+} as const
+
 /** 把给定尺寸的窗口在视口中居中。 */
 export function centredRect(width: number, height: number, viewport: Viewport): WindowRect {
   return {
@@ -144,6 +150,24 @@ export function authWindowRect(viewport: Viewport): WindowRect {
 
   // 登录对话框是模态框，不是浮动窗口：不适用 420×360 的浮动最小值
   // （原实现的 AuthModal 宽 384）。只需保证位置在屏幕内。
+  const rect = centredRect(width, height, viewport)
+  return {
+    x: Math.max(0, Math.min(rect.x, viewport.width - width)),
+    y: Math.max(0, Math.min(rect.y, viewport.height - height)),
+    width,
+    height,
+  }
+}
+
+/**
+ * 组件配置对话框的默认几何。高度只作为上限，实际高度由内容决定。
+ */
+export function widgetConfigWindowRect(viewport: Viewport): WindowRect {
+  const width = Math.min(WIDGET_CONFIG_WINDOW_SPEC.width, viewport.width - VIEWPORT_MARGIN)
+  const height = Math.min(
+    WIDGET_CONFIG_WINDOW_SPEC.maxHeight,
+    viewport.height - WIDGET_CONFIG_WINDOW_SPEC.heightInset,
+  )
   const rect = centredRect(width, height, viewport)
   return {
     x: Math.max(0, Math.min(rect.x, viewport.width - width)),
