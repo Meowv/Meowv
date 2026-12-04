@@ -93,13 +93,14 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           :key="option.value"
           type="button"
           class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-[13px] transition-colors"
-          :class="modelValue === option.value ? 'bg-[var(--studio-selected)] text-[var(--text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--studio-tile)] hover:text-[var(--text)]'"
+          :class="modelValue === option.value ? 'text-[var(--text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--studio-tile)] hover:text-[var(--text)]'"
           role="option"
           :aria-selected="modelValue === option.value"
           @click="choose(option.value)"
         >
           <span class="min-w-0 truncate">{{ option.label }}</span>
           <span v-if="option.value" class="shrink-0 text-[11px] text-[var(--text-subtle)]">{{ option.value }}</span>
+          <UiIcon v-if="modelValue === option.value" name="confirm" :size="12" :stroke="2" class="shrink-0 text-[var(--studio-accent)]" />
         </button>
         <p v-if="!options.length" role="status" class="px-4 py-3 text-[13px] text-[var(--text-muted)]">{{ t('widget.clock.noZone') }}</p>
       </div>

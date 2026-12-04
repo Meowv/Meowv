@@ -34,10 +34,11 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
           :aria-checked="option.checked"
           :disabled="option.disabled"
           :data-menu-id="option.id"
-          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-[var(--text)] studio-menu-item transition-colors disabled:opacity-35"
+          class="studio-menu-item flex h-8 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold tabular-nums text-[var(--text)] transition-colors disabled:opacity-35"
           @click="$emit('select', option)"
         >
           {{ option.label }}
+          <UiIcon v-if="option.checked" name="confirm" :size="10" :stroke="2.5" class="shrink-0 text-[var(--studio-accent)]" />
         </button>
       </div>
     </div>
@@ -81,7 +82,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 <style scoped>
 .studio-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
 .studio-menu-item:hover:not(:disabled) { background: var(--studio-accent-hover); }
-.studio-menu-item:is([aria-checked='true'], [aria-expanded='true']) { background: var(--studio-selected); }
+.studio-menu-item[aria-expanded='true'] { background: var(--studio-selected); }
 .studio-menu-item--danger { color: var(--studio-danger); }
 .studio-menu-item--danger:hover:not(:disabled) { background: var(--studio-danger-bg); }
 </style>
