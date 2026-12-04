@@ -90,6 +90,32 @@ body.popup-dragging * {
   --studio-glass-surface: var(--studio-raised);
 }
 
+.studio-notification-glass {
+  color: var(--notification-text);
+  background: var(--notification-reflection), var(--notification-bg);
+  border: 1px solid var(--notification-edge);
+  border-radius: var(--notification-radius);
+  box-shadow: var(--notification-shadow);
+  -webkit-backdrop-filter: blur(var(--notification-blur)) saturate(var(--notification-saturation))
+    brightness(var(--notification-brightness));
+  backdrop-filter: blur(var(--notification-blur)) saturate(var(--notification-saturation))
+    brightness(var(--notification-brightness));
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .studio-notification-glass { background: var(--notification-opaque); }
+}
+
+@media (forced-colors: active) {
+  .studio-notification-glass {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+}
+
 .studio-particle-layer {
   position: fixed;
   inset: 0;

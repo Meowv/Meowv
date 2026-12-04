@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import { UiIcon } from '@/shared/icons';
+import { UiIcon } from '@/shared/icons'
 import { defaultT } from '@/i18n'
-import { ref } from 'vue'
-import { dismissToast, toastItems, type ToastItem } from '@/shared/composables/useToast'
+import { onBeforeUnmount, onBeforeUpdate, ref } from 'vue'
+import {
+  dismissToast,
+  pauseToast,
+  resumeToast,
+  toastItems,
+  type ToastItem,
+} from '@/shared/composables/useToast'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 
 withDefaults(
@@ -16,10 +22,6 @@ withDefaults(
   },
 )
 
-/**
- * 右上角全局提示。Teleport 到 body，避免被窗口的 transform 与 overflow 裁剪；
- * 队列本身只做展示，显示/消失逻辑集中在 useToast。
- */
 const stackRef = ref<HTMLElement | null>(null)
 const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' })
 const hasMoved = ref(false)
@@ -36,7 +38,6 @@ const { onPointerDown } = usePopupDrag({
     hasMoved.value = true
   },
   viewport: geometry.viewport,
-  // 操作按钮与关闭按钮保持点击语义。
   ignoreSelector: 'button, [data-no-drag]',
 })
 
@@ -45,6 +46,38 @@ function runAction(item: ToastItem): void {
   dismissToast(item.id)
   action?.run()
 }
+
+function onPointerEnter(event: PointerEvent, id: number): void {
+  if (event.pointerType !== 'touch') pauseToast(id, 'hover')
+}
+
+function onFocusOut(event: FocusEvent, id: number): void {
+  const toast = event.currentTarget as HTMLElement
+  if (!(event.relatedTarget instanceof Node) || !toast.contains(event.relatedTarget)) {
+    resumeToast(id, 'focus')
+  }
+}
+
+const previousTops = new WeakMap<HTMLElement, number>()
+onBeforeUpdate(() => {
+  // Record the queue positions before multiple leaving cards can change the layout.
+  for (const child of stackRef.value?.children ?? []) {
+    if (child instanceof HTMLElement) previousTops.set(child, child.offsetTop)
+  }
+})
+
+function pinLeavingToast(element: Element): void {
+  if (!(element instanceof HTMLElement)) return
+  element.style.top = `${previousTops.get(element) ?? element.offsetTop}px`
+  element.inert = true
+}
+
+onBeforeUnmount(() => {
+  for (const { id } of toastItems.value) {
+    resumeToast(id, 'hover')
+    resumeToast(id, 'focus')
+  }
+})
 </script>
 
 <template>
@@ -55,25 +88,27 @@ function runAction(item: ToastItem): void {
       :style="hasMoved ? { ...geometry.style.value, right: 'auto' } : undefined"
       role="region"
       :aria-label="regionLabel"
+      :inert="toastItems.length === 0"
       data-popup-drag-handle
       @pointerdown="onPointerDown"
     >
-      <TransitionGroup name="toast">
+      <TransitionGroup name="toast" @before-leave="pinLeavingToast">
         <div
           v-for="item in toastItems"
           :key="item.id"
-          class="toast studio-glass-surface"
-          :class="`toast--${item.kind}`"
-          role="status"
-          :aria-live="item.kind === 'error' ? 'assertive' : 'polite'"
+          class="toast studio-notification-glass"
+          :role="item.kind === 'error' ? 'alert' : 'status'"
+          @pointerenter="onPointerEnter($event, item.id)"
+          @pointerleave="resumeToast(item.id, 'hover')"
+          @focusin="pauseToast(item.id, 'focus')"
+          @focusout="onFocusOut($event, item.id)"
         >
-          <UiIcon :name="item.kind" :size="18" class="toast__icon" />
           <span class="toast__text">{{ item.message }}</span>
-          <button v-if="item.action" type="button" class="toast__action studio-control-glow" @click="runAction(item)">
+          <button v-if="item.action" type="button" class="toast__action" @click="runAction(item)">
             {{ item.action.label }}
           </button>
-          <button type="button" class="toast__close studio-control-glow" :aria-label="closeLabel" @click="dismissToast(item.id)">
-            <UiIcon name="close" :size="16" />
+          <button type="button" class="toast__close" :aria-label="closeLabel" @click="dismissToast(item.id)">
+            <UiIcon name="close" :size="12" />
           </button>
         </div>
       </TransitionGroup>
@@ -84,155 +119,182 @@ function runAction(item: ToastItem): void {
 <style scoped>
 .toast-stack {
   position: fixed;
-  top: 1rem;
-  right: 1rem;
+  top: calc(var(--notification-inset) + var(--notification-top-offset, 0px) + env(safe-area-inset-top, 0px));
+  right: calc(var(--notification-inset) + env(safe-area-inset-right, 0px));
   z-index: 700;
   display: flex;
-  width: min(380px, calc(100vw - 2rem));
   flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
+  width: min(
+    var(--notification-width),
+    calc(100dvw - 2 * var(--notification-inset) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+  );
+  gap: var(--notification-gap);
   pointer-events: none;
 }
 
+:global(body:has(.shell__header)) .toast-stack {
+  --notification-top-offset: 3.5rem;
+}
+
 .toast {
-  --glass-border: var(--studio-divider);
   position: relative;
   display: flex;
-  width: fit-content;
-  max-width: 100%;
+  width: 100%;
+  min-height: var(--notification-min-height);
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.875rem 0.75rem 1rem;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--radius-menu, 14px);
-  box-shadow: var(--glass-shadow, 0 8px 32px rgb(0 0 0 / 30%));
-  color: var(--text);
-  font-size: 12px;
+  gap: 12px;
+  padding: 16px 20px;
+  font-size: 14px;
+  font-weight: 500;
   line-height: 1.5;
   pointer-events: auto;
-}
-
-.toast::before {
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 0;
-  width: 2px;
-  border-radius: 999px;
-  background: var(--toast-tone, var(--glass-border));
-  content: '';
-}
-
-.toast__icon {
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--toast-tone, var(--text-muted, #aab1c0));
 }
 
 .toast__text {
   min-width: 0;
   flex: 1;
+  max-block-size: max(1lh, 10dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
   overflow-wrap: anywhere;
+}
+
+.toast__action,
+.toast__close {
+  border: 1px solid var(--notification-edge);
+  background: var(--notification-control);
+  color: inherit;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) ease, scale 100ms ease;
+}
+
+.toast__action:hover,
+.toast__close:hover {
+  background: var(--notification-control-hover);
+}
+
+.toast__action:focus-visible,
+.toast__close:focus-visible,
+.toast__text:focus-visible {
+  background: var(--studio-focus);
+  color: inherit;
+}
+
+.toast__action:active,
+.toast__close:active {
+  scale: 0.94;
 }
 
 .toast__action {
   flex: none;
-  border: 1px solid var(--studio-divider);
-  border-radius: 8px;
-  background-color: var(--studio-tile);
-  color: var(--text);
-  cursor: pointer;
-  padding: 0.3rem 0.625rem;
-  font-size: 11px;
+  max-inline-size: 45%;
+  min-height: 28px;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 12px;
   line-height: 1.4;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.toast__action:hover {
-  background-color: var(--studio-selected);
-}
-
-.toast__action:focus-visible {
-  background-color: var(--studio-focus);
-  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .toast__close {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  z-index: 1;
   display: grid;
   width: 22px;
   height: 22px;
-  flex: none;
   place-items: center;
-  border: 0;
-  border-radius: 7px;
-  background-color: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
+  border-radius: 50%;
   padding: 0;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
-}
-
-.toast__close:hover {
-  background-color: var(--studio-hover);
-  color: var(--text);
-}
-
-.toast__close:focus-visible {
-  background-color: var(--studio-focus);
-  color: var(--text);
-}
-
-.toast__close svg {
-  width: 12px;
-  height: 12px;
-}
-
-.toast--info {
-  --toast-tone: var(--studio-accent);
-}
-
-.toast--success {
-  --toast-tone: var(--studio-success);
-}
-
-.toast--warning {
-  --toast-tone: var(--studio-warning);
-}
-
-.toast--error {
-  --toast-tone: var(--studio-danger);
-}
-
-.toast-enter-active,
-.toast-leave-active {
-  transition:
-    opacity 0.25s ease,
-    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.toast-enter-from,
-.toast-leave-to {
+  background: var(--notification-opaque);
+  box-shadow: 0 2px 6px rgb(18 26 42 / 14%);
   opacity: 0;
-  transform: translateX(16px) scale(0.96);
+  scale: 0.9;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    scale 140ms ease,
+    background-color var(--duration-fast) ease;
+}
+
+.toast:is(:hover, :focus-within) .toast__close {
+  opacity: 1;
+  scale: 1;
+  pointer-events: auto;
+}
+
+.toast .toast__close:active {
+  scale: 0.94;
+}
+
+@media (any-hover: none) {
+  .toast__close {
+    opacity: 1;
+    scale: 1;
+    pointer-events: auto;
+  }
+}
+
+.toast-enter-active {
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease-out;
 }
 
 .toast-leave-active {
   position: absolute;
-  right: 0;
+  inset-inline-end: 0;
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.4, 0, 1, 1), opacity 180ms ease-in;
+}
+
+.toast-enter-from {
+  opacity: 0;
+  transform: translateX(32px) scale(0.98);
+}
+
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(24px) scale(0.98);
+}
+
+.toast-move {
+  transition: transform 300ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .toast-enter-active,
   .toast-leave-active,
+  .toast-move,
   .toast__action,
   .toast__close {
     transition: none;
+  }
+
+  .toast-enter-from,
+  .toast-leave-to {
+    transform: none;
+  }
+
+  .toast__close,
+  .toast__close:active,
+  .toast__action:active {
+    scale: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .toast__action,
+  .toast__close {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+
+  .toast__action:focus-visible,
+  .toast__close:focus-visible,
+  .toast__text:focus-visible {
+    background: Highlight;
+    color: HighlightText;
   }
 }
 </style>
