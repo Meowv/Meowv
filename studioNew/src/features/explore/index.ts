@@ -1,7 +1,7 @@
 import type { FeatureApp } from '@/contracts/feature'
 import { exploreWindowRect } from '@/shared/windows/geometry'
 
-/** 探索世界只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
+/** 收藏夹只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
 export const exploreFeature: FeatureApp = {
   id: 'explore',
   windows: [{

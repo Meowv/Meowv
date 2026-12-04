@@ -35,7 +35,7 @@ import type {
 } from './types'
 
 /**
- * 探索世界窗口**主体**。外框（标题栏、拖动、缩放、关闭）由 WindowHost 负责；
+ * 收藏夹窗口**主体**。外框（标题栏、拖动、缩放、关闭）由 WindowHost 负责；
  * 本组件只渲染双栏预设站点浏览器，并把链接写入桌面 store。
  *
  * 公开目录读取走 Studio API。完整分类列表在本地缓存，
@@ -412,19 +412,18 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="relative flex h-full w-full min-h-0 overflow-hidden bg-[#161819] text-white">
+  <div class="explore-shell relative flex h-full w-full min-h-0 overflow-hidden text-white">
     <!-- 移动端分类抽屉 -->
     <div v-if="showSidebar" class="absolute inset-0 z-30 md:hidden" @click="showSidebar = false">
       <div class="absolute inset-0 bg-black/50" />
       <aside
-        class="studio-glass-surface absolute inset-y-0 left-0 flex w-[280px] animate-slideIn flex-col border-r"
+        class="studio-glass-surface absolute inset-y-0 left-0 flex w-[min(280px,86vw)] animate-slideIn flex-col border-r border-white/10"
         @click.stop
       >
-        <div class="flex items-center justify-between px-4 pb-1 pt-4">
-          <span class="text-[12px] font-bold uppercase tracking-widest text-white/30">{{ t('explore.title') }}</span>
+        <div class="flex justify-end px-4 pb-1 pt-4">
           <button
             type="button"
-            class="rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white/60 hover:text-white"
+            class="rounded-lg bg-white/10 px-2 py-1 text-[11px] text-white/60 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
             @click="showSidebar = false"
           >
             {{ t('explore.closeSidebar') }}
@@ -437,7 +436,7 @@ onBeforeUnmount(() => {
               v-model="searchQuery"
               type="search"
               :placeholder="t('explore.searchPlaceholder')"
-              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:bg-[#2a2e30]"
+              class="explore-search py-2.5 pl-10 pr-3"
             />
           </div>
         </div>
@@ -462,20 +461,19 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 桌面端侧栏 -->
-    <aside class="hidden w-[260px] shrink-0 flex-col border-r border-transparent md:flex">
-      <div class="p-5 pb-2">
+    <aside class="hidden w-[236px] shrink-0 flex-col border-r border-white/[0.06] bg-white/[0.02] md:flex lg:w-[260px]">
+      <div class="p-4 pb-2 lg:p-5 lg:pb-2">
         <div class="relative">
           <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40" />
           <input
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:bg-[#2f3436]"
+            class="explore-search py-2.5 pl-10 pr-4"
           />
         </div>
       </div>
-      <nav class="desktop-scrollbar flex-1 space-y-1 overflow-y-auto pb-8 pl-5 pr-3 pt-3">
-        <div class="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-white/30">{{ t('explore.title') }}</div>
+      <nav class="desktop-scrollbar flex-1 space-y-1 overflow-y-auto pb-6 pl-4 pr-2 pt-2">
         <button
           v-for="category in categories"
           :key="category.id"
@@ -501,7 +499,7 @@ onBeforeUnmount(() => {
     <!-- 主面板 -->
     <section class="flex min-w-0 flex-1 flex-col">
       <!-- 移动端工具栏：抽屉按钮 + 行内搜索 -->
-      <div class="flex items-center gap-2 border-b border-transparent px-3 py-2 md:hidden">
+      <div class="flex items-center gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-2 md:hidden">
         <button
           type="button"
           class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/70 hover:bg-white/20"
@@ -516,13 +514,13 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:bg-[#2a2e30]"
+            class="explore-search py-2 pl-9 pr-3"
           />
         </div>
       </div>
 
       <!-- 移动端横向分类标签 -->
-      <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-transparent px-3 py-2 md:hidden">
+      <div class="no-scrollbar flex gap-1.5 overflow-x-auto border-b border-white/[0.06] bg-white/[0.015] px-3 py-2 md:hidden">
         <button
           v-for="category in categories"
           :key="category.id"
@@ -537,7 +535,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <header class="flex items-center justify-between gap-3 border-b border-transparent px-4 py-3 md:px-6">
+      <header class="flex items-center justify-between gap-3 border-b border-white/[0.06] bg-white/[0.015] px-4 py-3 lg:px-6">
         <h1 class="flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-white md:text-xl">
           <UiIcon
             v-if="!searchMode && activeCategory"
@@ -563,8 +561,8 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div ref="contentEl" class="window-content min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
-        <div class="p-4 md:p-6">
+      <div ref="contentEl" class="window-content desktop-scrollbar min-h-0 flex-1 overflow-y-auto" @scroll.passive="onScroll">
+        <div class="p-4 lg:p-6">
           <!-- 加载中 -->
           <div v-if="loading" class="flex h-64 items-center justify-center">
             <div class="h-8 w-8 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--accent)]" />
@@ -612,7 +610,7 @@ onBeforeUnmount(() => {
               <div class="ml-2 flex shrink-0 items-center gap-1.5 opacity-100 transition-opacity duration-150 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 hover:bg-white/20 hover:text-white"
+                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
                   :title="t('explore.copyUrl')"
                   @click.stop="copyUrl(site)"
                 >
@@ -620,7 +618,7 @@ onBeforeUnmount(() => {
                 </button>
                 <button
                   type="button"
-                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 hover:bg-white/20 hover:text-white"
+                  class="flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-white/50 transition-colors hover:bg-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
                   :title="t('explore.open')"
                   @click.stop="openSite(site)"
                 >
@@ -629,7 +627,7 @@ onBeforeUnmount(() => {
                 <button
                   type="button"
                   :disabled="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url))"
-                  class="flex h-7 w-7 items-center justify-center rounded-full border transition-all"
+                  class="flex h-7 w-7 items-center justify-center rounded-full border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
                   :class="addedSiteIds.has(site.id) || existingUrls.has(normalizeUrlForCompare(site.url)) ? 'cursor-default border-green-500/30 bg-green-500/20 text-green-400' : 'border-[var(--accent)]/25 bg-[var(--accent)]/15 text-[var(--accent)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/90 hover:text-[var(--accent-ink)]'"
                   :title="addedSiteIds.has(site.id) ? t('explore.added') : existingUrls.has(normalizeUrlForCompare(site.url)) ? t('explore.alreadyOnDesktop') : t('explore.addToDesktop')"
                   @click.stop="openPicker($event, { kind: 'site', site })"
@@ -678,3 +676,49 @@ onBeforeUnmount(() => {
     </Teleport>
   </div>
 </template>
+
+<style scoped>
+.explore-shell {
+  background:
+    radial-gradient(
+      ellipse 70% 42% at 10% 0%,
+      color-mix(in srgb, var(--accent) 10%, transparent),
+      transparent 82%
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 3%), transparent 46%);
+}
+
+.explore-search {
+  width: 100%;
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 6%);
+  color: rgb(255 255 255 / 92%);
+  font-size: 13px;
+  outline: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.explore-search::placeholder {
+  color: rgb(255 255 255 / 32%);
+}
+
+.explore-search:hover {
+  background: rgb(255 255 255 / 9%);
+}
+
+.explore-search:focus {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: rgb(255 255 255 / 10%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-search {
+    transition: none;
+  }
+}
+</style>

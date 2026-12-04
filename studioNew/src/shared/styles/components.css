@@ -101,26 +101,32 @@ body.popup-dragging * {
   background-image: radial-gradient(ellipse at 50% 0%, rgb(226 240 255 / 16%), transparent 72%);
 }
 
-.window-content {
+.window-content,
+.desktop-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgb(255 255 255 / 12%) transparent;
+  scrollbar-color: rgb(255 255 255 / 14%) transparent;
 }
 
-.window-content::-webkit-scrollbar {
+.window-content::-webkit-scrollbar,
+.desktop-scrollbar::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
-.window-content::-webkit-scrollbar-track {
+.window-content::-webkit-scrollbar-track,
+.desktop-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 
-.window-content::-webkit-scrollbar-thumb {
+.window-content::-webkit-scrollbar-thumb,
+.desktop-scrollbar::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background-color: rgb(255 255 255 / 10%);
+  background-color: rgb(255 255 255 / 12%);
 }
 
-.window-content::-webkit-scrollbar-thumb:hover {
-  background: rgb(255 255 255 / 20%);
+.window-content::-webkit-scrollbar-thumb:hover,
+.desktop-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgb(255 255 255 / 24%);
 }
 
 .studio-section-label {

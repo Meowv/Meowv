@@ -133,7 +133,7 @@ export function settingsWindowRect(viewport: Viewport): WindowRect {
   return clampWindowRect(centredRect(width, height, viewport), viewport, minimum)
 }
 
-/** 探索浏览器窗口的默认几何。 */
+/** 收藏夹窗口的默认几何。 */
 export function exploreWindowRect(viewport: Viewport): WindowRect {
   const width = Math.min(
     EXPLORE_WINDOW_SPEC.maxWidth,
