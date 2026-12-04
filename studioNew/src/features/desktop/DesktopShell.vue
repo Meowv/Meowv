@@ -23,7 +23,7 @@ import {
 } from './engine/gridMetrics'
 import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
 import { FlipManager, toFlipRect } from './engine/flipAnimation'
-import { DOCK_DROP_PREFIX, useDesktopDrag } from './composables/useDesktopDrag'
+import { DOCK_DROP_PREFIX, dockPreviewPins, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
 import { useIdleTimer } from './composables/useIdleTimer'
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve'
@@ -205,17 +205,28 @@ watch([() => store.currentPage, () => store.layout, locked], ([page, layout, isL
 })
 let previewTarget: string | null = null
 let previewGeneration = 0
+const previewDockOrder = shallowRef<string[] | null>(null)
 
-function showPreview(next: DesktopLayout | null): void {
-  if (previewLayout.value === next) return
+function playPreviewFlip(previousLayout: DesktopLayout | null, previousDockOrder: string[] | null): void {
   const generation = ++previewGeneration
   drag.snapshotForFlip(drag.draggingId.value ?? '')
-  previewLayout.value = next
+  previewLayout.value = previousLayout
+  previewDockOrder.value = previousDockOrder
   // Vue 的 nextTick 是微任务：执行时 DOM 已更新，FLIP 可在同一帧开始。
   // 此处再加一次 rAF 会让槽位明显比指针晚一帧。
   void nextTick(() => {
     if (generation === previewGeneration) drag.playFlip()
   })
+}
+
+function showPreview(next: DesktopLayout | null): void {
+  if (previewLayout.value === next && !previewDockOrder.value) return
+  playPreviewFlip(next, null)
+}
+
+function showDockPreview(next: string[] | null): void {
+  if (previewDockOrder.value === next && !previewLayout.value) return
+  playPreviewFlip(null, next)
 }
 
 /** Dock 项图标：Widget 用定义里的图标，文件夹与应用用内置图标名。 */
@@ -227,7 +238,7 @@ function dockIconOf(item: DesktopItem): AppIconName | UiIconName {
   return 'default'
 }
 
-const dockPins = computed<DockPin[]>(() => store.dockPins.flatMap((id) => {
+const dockPins = computed<DockPin[]>(() => (previewDockOrder.value ?? store.dockPins).flatMap((id) => {
   const item = itemsById.value.get(id)
   if (!item) return []
   const links = folderCoverLinks(item)
@@ -270,6 +281,7 @@ const drag = useDesktopDrag({
   },
   dockEnabled: (subject) => !locked.value && !dialog.value && !confirmRequest.value && !openedFolder.value &&
     !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
+  dockSlotIds: () => store.dockPins,
   onPreview: (subject, targetId) => {
     if (previewTarget === targetId) return
     previewTarget = targetId
@@ -277,6 +289,14 @@ const drag = useDesktopDrag({
       previewGalleryDrop(targetId)
       return
     }
+    const dockOrder = dockPreviewPins(
+      store.dockPins, subject.id, subject.container === 'dock', targetId,
+    )
+    if (dockOrder) {
+      showDockPreview(dockOrder)
+      return
+    }
+    showDockPreview(null)
     const source = locateItem(store.layout, subject.id)
     const target = targetId ? locateItem(store.layout, targetId) : null
     if (!target || !source || !targetId || source.pageIndex !== target.pageIndex ||
@@ -294,7 +314,9 @@ const drag = useDesktopDrag({
   onFinish: () => {
     galleryWidget.value = null
     previewTarget = null
-    showPreview(null)
+    previewLayout.value = null
+    previewDockOrder.value = null
+    void nextTick(() => drag.playFlip())
   },
   pageIndex: () => store.currentPage,
   totalPages: () => store.totalPages,
@@ -785,6 +807,7 @@ onBeforeUnmount(() => {
         :resolve-window="resolveWindow"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"
+        :dock-dragging-key="drag.draggingId.value"
         :dock-favicon-base-url="faviconBaseUrl"
         :suppress-dock-click="drag.consumeClickSuppression"
         @activate-pin="activateDockPin"

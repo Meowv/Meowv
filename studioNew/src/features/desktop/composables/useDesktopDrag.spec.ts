@@ -22,6 +22,9 @@ interface Harness {
   itemA: HTMLElement
   itemB: HTMLElement
   pageDrop: HTMLElement
+  dockTray: HTMLElement
+  dockSlotA: HTMLElement
+  dockSlotB: HTMLElement
   handle: ReturnType<typeof useDesktopDrag>
   commits: Array<{ kind: string; targetId?: string; pageIndex?: number }>
   readonly finishes: number
@@ -36,6 +39,9 @@ const RECTS: Record<string, { left: number; top: number; width: number; height: 
   'c': { left: 160, top: 0, width: 60, height: 60 },
   'grid': { left: 0, top: 0, width: 600, height: 400 },
   'page': { left: 0, top: 0, width: 600, height: 400 },
+  'dock-tray': { left: 0, top: 600, width: 300, height: 60 },
+  'dock-a': { left: 10, top: 600, width: 40, height: 40 },
+  'dock-b': { left: 60, top: 600, width: 40, height: 40 },
 }
 let rects: typeof RECTS
 
@@ -74,6 +80,8 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
   types?: Record<string, DesktopItemType>
   withThird?: boolean
   folder?: boolean
+  dock?: boolean
+  dockSlotIds?: readonly string[]
   onPreview?: (id: string | null) => void
 } = {}): Harness {
   const hit = { value: null as Element | null }
@@ -99,6 +107,8 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
           },
           onFinish: () => { finishes += 1 },
           onCommit: (_subject, target) => commits.push(target as Harness['commits'][number]),
+          dockEnabled: () => !!overrides.dock,
+          dockSlotIds: overrides.dockSlotIds ? () => overrides.dockSlotIds! : undefined,
         })
         const tiles = () => h('div', { 'data-drag-grid': '' }, [
           h('div', { 'data-item-id': 'a' }),
@@ -115,6 +125,10 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
               h('div', { 'data-folder-panel': '' }, [tiles()]),
             ]) : null,
             overrides.folder ? h('div', { 'data-folder-dropout': 'other' }) : null,
+            overrides.dock ? h('div', { 'data-dock-tray': '' }, [
+              h('button', { 'data-dock-item': 'a', 'data-dock-pinned': '' }),
+              h('button', { 'data-dock-item': 'b', 'data-dock-pinned': '' }),
+            ]) : null,
             h('div', { 'data-page-target': '1' }),
             // 真实外壳只在拖拽时渲染它；测试中保持挂载，以便断言落位生命周期
             // （残影保持 DROP_SETTLE_MS 后释放）。
@@ -142,6 +156,9 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
     itemA,
     itemB,
     pageDrop: root.querySelector<HTMLElement>('[data-page-drop]')!,
+    dockTray: root.querySelector<HTMLElement>('[data-dock-tray]')!,
+    dockSlotA: root.querySelector<HTMLElement>('[data-dock-item="a"]')!,
+    dockSlotB: root.querySelector<HTMLElement>('[data-dock-item="b"]')!,
     handle,
     commits,
     get finishes() { return finishes },
@@ -156,7 +173,8 @@ beforeEach(() => {
   harness = undefined
   rects = structuredClone(RECTS)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const key = this.dataset.itemId ?? (this.hasAttribute('data-drag-grid') ? 'grid' : 'page')
+    const key = this.dataset.itemId ?? (this.dataset.dockItem ? `dock-${this.dataset.dockItem}` :
+      (this.hasAttribute('data-dock-tray') ? 'dock-tray' : this.hasAttribute('data-drag-grid') ? 'grid' : 'page'))
     const r = rects[key] ?? rects.a
     return { ...r, right: r.left + r.width, bottom: r.top + r.height, x: r.left, y: r.top, toJSON: () => r } as DOMRect
   })
@@ -191,6 +209,53 @@ describe('pointer drag boundaries', () => {
     dispatch('pointerup', 15, 10)
     expect(h.handle.isDragging.value).toBe(false)
     expect(h.commits).toHaveLength(0)
+  })
+
+  it('经过、移出并重新进入程序坞时持续上报插入位置', () => {
+    vi.useFakeTimers()
+    const h = open({ dock: true })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.dockSlotB
+
+    h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
+    dispatch('pointermove', 30, 610)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews.at(-1)).toBe('dock-insert:1')
+    expect(h.handle.targetId.value).toBe('dock-insert:1')
+
+    h.hit.value = h.root
+    dispatch('pointermove', 400, 610)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews.at(-1)).toBeNull()
+    expect(h.handle.targetId.value).toBeNull()
+
+    h.hit.value = h.dockSlotA
+    dispatch('pointermove', 20, 610)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews.at(-1)).toBe('dock-insert:0')
+    expect(h.handle.targetId.value).toBe('dock-insert:0')
+
+    dispatch('pointerup', 20, 610)
+    expect(h.commits).toEqual([{ kind: 'pin-to-dock', index: 0 }])
+  })
+
+  it('程序坞内重排时按原始顺序修正插入索引', () => {
+    vi.useFakeTimers()
+    const h = open({ dock: true, dockSlotIds: ['a', 'b', 'c'] })
+    harness = h
+    useElementFromPoint(h)
+    // 预览中的源项不再是有效槽位。
+    h.dockSlotA.removeAttribute('data-dock-pinned')
+    h.hit.value = h.dockSlotB
+
+    h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'dock')
+    dispatch('pointermove', 90, 610)
+    vi.advanceTimersToNextFrame()
+    expect(h.previews.at(-1)).toBe('dock-insert:2')
+
+    dispatch('pointerup', 90, 610)
+    expect(h.commits).toEqual([{ kind: 'pin-to-dock', index: 2 }])
   })
 
   it('resolves the FINAL pointer sample even when a burst of moves beats the animation frame', () => {
