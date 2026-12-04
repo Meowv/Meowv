@@ -93,8 +93,8 @@ const metrics = computed(() => getDesktopGridMetrics(viewport.value.width, viewp
 const columns = computed(() => getGridColumns(viewport.value.width))
 
 const gridStyle = computed(() => ({
-  gridTemplateColumns: `repeat(${columns.value}, ${metrics.value.cellSize}px)`,
-  gridAutoRows: `${metrics.value.cellSize}px`,
+  gridTemplateColumns: `repeat(${columns.value}, ${metrics.value.columnWidth}px)`,
+  gridAutoRows: `${metrics.value.rowHeight}px`,
   gap: `${metrics.value.gap}px`,
   // `max-content` 防止固定像素轨道被挤压；父元素负责让网格居中。
   width: 'max-content',
@@ -263,19 +263,20 @@ const drag = useDesktopDrag({
     const slots = committedPageSlots.value[pageIndex]
     const current = slots?.get(id)
     if (!slots || !current || point.x < 0 || point.x >= origin.width) return null
-    const { cellSize, gap } = metrics.value
-    const pitch = cellSize + gap
+    const { columnWidth, rowHeight, gap } = metrics.value
+    const columnPitch = columnWidth + gap
+    const rowPitch = rowHeight + gap
     const position = {
-      col: Math.max(0, Math.min(columns.value - current.cols, Math.round(draggedRect.left / pitch))),
-      row: Math.max(0, Math.round(draggedRect.top / pitch)),
+      col: Math.max(0, Math.min(columns.value - current.cols, Math.round(draggedRect.left / columnPitch))),
+      row: Math.max(0, Math.round(draggedRect.top / rowPitch)),
     }
     if (samePosition(current, position) || !canDropInSlot({ ...current, ...position }, columns.value, slots, id)) return null
     return {
       pageIndex,
       position,
       rect: {
-        left: position.col * pitch, top: position.row * pitch,
-        width: current.cols * pitch - gap, height: current.rows * pitch - gap,
+        left: position.col * columnPitch, top: position.row * rowPitch,
+        width: current.cols * columnPitch - gap, height: current.rows * rowPitch - gap,
       },
     }
   },
@@ -587,7 +588,7 @@ onBeforeUnmount(() => {
 
     <!-- 页面 -->
     <div
-      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-20 md:pb-16 md:pt-24"
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-20 md:pb-9 md:pt-[var(--desktop-top-inset)]"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
@@ -600,8 +601,8 @@ onBeforeUnmount(() => {
         <section
           v-for="(page, pageIndex) in displayedPages"
           :key="pageIndex"
-          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden px-4 no-scrollbar"
-          :style="pageStyle"
+          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden no-scrollbar"
+          :style="{ ...pageStyle, paddingInline: `${metrics.sideInset}px` }"
           :data-page-drop="pageIndex"
           :inert="pageIndex !== store.currentPage ? true : undefined"
         >

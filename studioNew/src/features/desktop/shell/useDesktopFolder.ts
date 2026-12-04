@@ -85,16 +85,15 @@ export function useDesktopFolder({
       `[data-page-drop="${pageIndex}"] [data-drag-grid]`,
     );
     const rect = grid?.getBoundingClientRect();
-    const { cellSize, gap } = metrics.value;
-    const pitch = cellSize + gap;
+    const { columnWidth, rowHeight, gap } = metrics.value;
     const index =
       rect &&
       nearestFolderInsertion(store.layout.pages[pageIndex] ?? [], columns.value, {
         col: Math.max(
           0,
-          Math.min(columns.value - 1, Math.round((x - rect.left - cellSize / 2) / pitch)),
+          Math.min(columns.value - 1, Math.round((x - rect.left - columnWidth / 2) / (columnWidth + gap))),
         ),
-        row: Math.max(0, Math.round((y - rect.top - cellSize / 2) / pitch)),
+        row: Math.max(0, Math.round((y - rect.top - rowHeight / 2) / (rowHeight + gap))),
       });
     const previous = store.layout;
     const folder = store.createFolder(title, pageIndex, index);

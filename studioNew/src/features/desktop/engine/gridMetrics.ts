@@ -1,37 +1,31 @@
 import { isDesktopPosition, WIDGET_SIZE_MAP, type DesktopItem, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
 
-/**
- * 网格度量 —— 转录自原实现的 `getDesktopGridMetrics()`（`Desktop.tsx`，见
- * `docs/baseline/tokens.md` §2）。
- *
- * 都是视口尺寸的纯函数，便于单测，并让 CSS 自定义属性与布局计算使用同一组数值。
- * 原实现把数值同时写在 `index.css` 媒体查询和 JS 辅助函数中，这正是漂移的起点。
- */
-
 export interface GridMetrics {
-  /** 方形网格单元的边长（CSS 像素）。 */
-  cellSize: number
-  /** 单元间距（CSS 像素）。 */
+  columnWidth: number
+  rowHeight: number
   gap: number
+  sideInset: number
 }
 
-/**
- * 给定视口的单元尺寸与间距。逐分支照搬原实现，包括
- * `isCompactDesktop` 的矮视口规则（高度 ≤ 820 时宽屏也缩小单元）。
- */
+/** 桌面列宽随视口展开，行高保留原有节奏。窄屏继续使用方格。 */
 export function getDesktopGridMetrics(width: number, height: number): GridMetrics {
-  const isCompactDesktop = width >= 768 && (width < 1280 || height <= 820)
+  if (width < 768) {
+    const cellSize = width >= 540 ? 64 : Math.max(56, (width - 68) / 4)
+    return { columnWidth: cellSize, rowHeight: cellSize, gap: width >= 540 ? 28 : 12, sideInset: 16 }
+  }
 
-  if (width >= 540 && width < 768) return { cellSize: 64, gap: 28 }
-  if (width < 640) return { cellSize: Math.max(56, (width - 68) / 4), gap: 12 }
-  if (width < 768) return { cellSize: 72, gap: 32 }
-  if (isCompactDesktop) return { cellSize: width < 1024 ? 72 : 76, gap: width < 1024 ? 28 : 32 }
-  return { cellSize: 80, gap: width >= 1280 ? 44 : width >= 1024 ? 40 : 36 }
+  const compact = width < 1280 || height <= 820
+  const rowHeight = compact ? (width < 1024 ? 72 : 76) : 80
+  const gap = compact ? (width < 1024 ? 28 : 32) : 44
+  const sideInset = 48 // 给两侧翻页按钮留出点击区域。
+  const columns = getGridColumns(width)
+  const columnWidth = (width - sideInset * 2 - (columns - 1) * gap) / columns
+  return { columnWidth, rowHeight, gap, sideInset }
 }
 
-export function getWidgetPixelSize(size: WidgetSize, { cellSize, gap }: GridMetrics) {
+export function getWidgetPixelSize(size: WidgetSize, { columnWidth, rowHeight, gap }: GridMetrics) {
   const { cols, rows } = WIDGET_SIZE_MAP[size]
-  return { width: cols * cellSize + (cols - 1) * gap, height: rows * cellSize + (rows - 1) * gap }
+  return { width: cols * columnWidth + (cols - 1) * gap, height: rows * rowHeight + (rows - 1) * gap }
 }
 
 /** 来自 `index.css` 的断点表（`docs/baseline/tokens.md` §2）。 */
