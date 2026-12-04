@@ -591,6 +591,23 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(wrapper.find('.desktop-page-controls').exists()).toBe(true)
 })
 
+it('shows a pinned folder’s compact cover and opens the folder from the Dock', async () => {
+  const folder: DesktopItem = {
+    id: 'pinned-folder', type: 'folder', title: 'Pinned folder',
+    children: ['first', 'second', 'third', 'fourth', 'fifth'].map(id => ({ ...link(id), icon: '🎵' })),
+  }
+  const { store, wrapper } = mountDesktop([[folder]])
+  store.pinToDock(folder.id)
+  await nextTick()
+  const pin = wrapper.get('[data-dock-item="pinned-folder"]')
+  const cover = pin.get('[data-dock-folder-cover]')
+  expect(cover.attributes('style')).toContain('--cover-side: 2')
+  expect(cover.findAll('.folder-preview-cell')).toHaveLength(4)
+  expect(cover.find('a').exists()).toBe(false)
+  await pin.trigger('click')
+  await vi.waitFor(() => expect(wrapper.find('[data-folder-panel]').exists()).toBe(true))
+})
+
 it('minimizes both open widgets from the desktop and restores a pinned widget from its single entry', async () => {
   const { store, wrapper } = mountDesktop([[
     { id: 'clock-a', type: 'widget', title: 'Clock A', widgetType: 'clock' },

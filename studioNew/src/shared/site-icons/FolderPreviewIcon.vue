@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
-import type { DesktopItem } from '@/domain/desktop'
+import type { IconSource } from './icons'
 import { StudioIcon } from '@/shared/icons'
 
-const props = defineProps<{ item: DesktopItem; faviconBaseUrl: string; compact?: boolean }>()
+const props = defineProps<{ item: IconSource; faviconBaseUrl: string; compact?: boolean }>()
 const { icon, imageSrc, onImageError } = useSiteIcon(
   () => props.item,
   () => props.faviconBaseUrl,
