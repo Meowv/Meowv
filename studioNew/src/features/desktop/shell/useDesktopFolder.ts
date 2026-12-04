@@ -29,37 +29,33 @@ export function useDesktopFolder({
 }: DesktopFolderOptions) {
   const openedFolderId = ref<string | null>(null);
   const folderTrigger = shallowRef<HTMLElement | null>(null);
-  const folderPointerOpened = ref(false);
   const folderOrigin = shallowRef<DOMRect | null>(null);
   const openedFolder = computed(() =>
     store.flatItems.find((item) => item.id === openedFolderId.value && item.type === 'folder'),
   );
 
   type DialogState =
-    | { mode: 'add-link'; pageIndex: number; parentFolderId?: string; pointerTrigger?: HTMLElement }
-    | { mode: 'add-widget'; pageIndex: number }
+    | { mode: 'add-link'; pageIndex: number; parentFolderId?: string }
     | { mode: 'edit-link'; item: DesktopItem }
     | null;
 
   const dialog = ref<DialogState>(null);
   const duplicateItem = ref<DesktopItem | null>(null);
 
-  function openFolder(item: DesktopItem, trigger?: HTMLElement, pointer = false): void {
+  function openFolder(item: DesktopItem, trigger?: HTMLElement): void {
     folderTrigger.value = trigger ?? null;
-    folderPointerOpened.value = pointer;
     folderOrigin.value =
       (trigger?.querySelector('[data-icon-tile]') ?? trigger)?.getBoundingClientRect() ?? null;
     openedFolderId.value = item.id;
   }
 
-  function openFolderLinkDialog(pointerTrigger?: HTMLElement): void {
+  function openFolderLinkDialog(): void {
     if (!openedFolderId.value) return;
     duplicateItem.value = null;
     dialog.value = {
       mode: 'add-link',
       pageIndex: store.currentPage,
       parentFolderId: openedFolderId.value,
-      pointerTrigger,
     };
   }
 
@@ -130,7 +126,7 @@ export function useDesktopFolder({
 
   function submitLink(value: { title: string; url: string; icon: string }): void {
     const state = dialog.value;
-    if (!state || state.mode === 'add-widget') return;
+    if (!state) return;
 
     if (state.mode === 'edit-link') {
       const current = itemsById.value.get(state.item.id);
@@ -189,7 +185,6 @@ export function useDesktopFolder({
     openedFolderId,
     openedFolder,
     folderTrigger,
-    folderPointerOpened,
     folderOrigin,
     openFolder,
     dialog,

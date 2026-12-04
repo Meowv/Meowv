@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { FOLDER_PREVIEW_GRID, WIDGET_SPAN_CLASS } from '@/domain/desktop'
-import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
 import { compactFolderSide, folderCoverLinks } from './icon'
 import { getFolderCoverLayout } from '../engine/folderCoverLayout'
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue'
@@ -45,7 +44,7 @@ const props = withDefaults(
 )
 
 const emit = defineEmits<{
-  (event: 'activate', item: DesktopItem, trigger: HTMLElement, pointer: boolean): void
+  (event: 'activate', item: DesktopItem, trigger: HTMLElement): void
   (event: 'rename', title: string | null, restoreFocus: boolean): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
 }>()
@@ -134,7 +133,7 @@ const tileClasses = computed(() => [
 ].filter(Boolean))
 
 function activate(event: MouseEvent): void {
-  if (event.currentTarget instanceof HTMLElement) emit('activate', props.item, event.currentTarget, event.detail > 0)
+  if (event.currentTarget instanceof HTMLElement) emit('activate', props.item, event.currentTarget)
 }
 
 function onContextMenu(event: MouseEvent): void {
@@ -167,9 +166,6 @@ function onPreviewClick(event: MouseEvent): void {
       :aria-label="label"
       :title="label"
       @click="activate"
-      @blur="clearPointerFocus"
-      @keydown="clearPointerFocus"
-      @pointerdown="markPointerFocus"
       @contextmenu="onContextMenu"
       @dragstart.prevent
     >

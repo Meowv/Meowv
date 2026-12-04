@@ -12,6 +12,7 @@ import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
 import { featureWindow } from '@/app/registry'
+import { usePreferencesStore } from '@/features/preferences'
 
 let desktop: VueWrapper | undefined
 
@@ -325,11 +326,11 @@ it('leaves Space on a nested widget button alone and accepts it on the widget ti
 })
 
 it.each([
-  { detail: 1, navigate: false, quiet: true },
-  { detail: 0, navigate: false, quiet: false },
-  { detail: 1, navigate: true, quiet: false },
+  { detail: 1, navigate: false },
+  { detail: 0, navigate: false },
+  { detail: 1, navigate: true },
 ])('restores folder focus after Escape (click detail $detail, keyboard navigation $navigate)', async ({
-  detail, navigate, quiet,
+  detail, navigate,
 }) => {
   const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
   const trigger = tile(wrapper, 'folder')
@@ -341,18 +342,14 @@ it.each([
   expect(await press('Escape')).toBe(true)
   expect(wrapper.find('[data-folder-dropout]').exists()).toBe(false)
   expect(document.activeElement).toBe(trigger)
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(quiet)
-
-  await press('Tab')
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
 })
 
 it.each([
-  { detail: 1, navigate: false, quiet: true },
-  { detail: 0, navigate: false, quiet: false },
-  { detail: 1, navigate: true, quiet: false },
+  { detail: 1, navigate: false },
+  { detail: 0, navigate: false },
+  { detail: 1, navigate: true },
 ])('returns focus to Add when closing the link dialog (click detail $detail, keyboard navigation $navigate)', async ({
-  detail, navigate, quiet,
+  detail, navigate,
 }) => {
   const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
   tile(wrapper, 'folder').click()
@@ -370,44 +367,6 @@ it.each([
   expect(wrapper.find('#item-url').exists()).toBe(false)
   expect(wrapper.find('[data-folder-dropout]').exists()).toBe(true)
   expect(document.activeElement).toBe(add)
-  expect(add.hasAttribute('data-pointer-focus')).toBe(quiet)
-
-  await press('Tab')
-  expect(add.hasAttribute('data-pointer-focus')).toBe(false)
-})
-
-it('keeps a widget tile quiet after pointer focus and Escape', async () => {
-  const { wrapper } = mountDesktop([[
-    { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
-  ]])
-  const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>('[data-item-id="note"]').element)
-  trigger.focus()
-  trigger.dispatchEvent(new PointerEvent('pointerdown', {
-    bubbles: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse',
-  }))
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
-
-  await press('Escape')
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
-
-  await press('Tab')
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
-})
-
-it('keeps an already focused folder in pointer mode while the mouse is held down', async () => {
-  const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
-  const trigger = tile(wrapper, 'folder')
-  trigger.focus()
-
-  trigger.dispatchEvent(new PointerEvent('pointerdown', {
-    bubbles: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse',
-  }))
-  await nextTick()
-  expect(document.activeElement).toBe(trigger)
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
-
-  await press('Tab')
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
 })
 
 it('edits a sticky note through its window and returns focus through the config window', async () => {
@@ -468,6 +427,82 @@ it('adds the gallery selection and renders its lazy preview', async () => {
   await vi.waitFor(() => expect(preview.text()).toContain(defaultT('widget.gallery.sampleNote')))
   await preview.get('.gallery-add').trigger('click')
   expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
+})
+
+it('keeps the widget gallery selection when switching away and back in Stage Manager', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  await usePreferencesStore(pinia).setStageManager(true)
+  await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click')
+  const gallery = wrapper.get('[data-window-id="widgets"]')
+  await gallery.get('[data-widget-option="stickyNote"]').trigger('click')
+  expect(gallery.attributes('data-stage-view')).toBe('workspace')
+
+  await wrapper.get(`[data-item-id="${SETTINGS_APP_ID}"]`).trigger('click')
+  expect(gallery.attributes('data-stage-view')).toBe('thumbnail')
+  const thumbnail = wrapper.get(`[data-stage-group="window:${WIDGETS_APP_ID}"]`)
+  expect(thumbnail.attributes('aria-label')).toContain(defaultT('desktop.addWidget'))
+  await thumbnail.trigger('click')
+  expect(gallery.attributes('data-stage-view')).toBe('workspace')
+  expect(gallery.get('[data-widget-option="stickyNote"]').attributes('aria-selected')).toBe('true')
+})
+
+it('lets widgets drop onto the desktop through the temporarily hidden gallery window', async () => {
+  const { store, wrapper, dispatch } = mountReflowDesktop([link('Home'), { ...WIDGETS_APP }])
+  await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click')
+  const gallery = wrapper.get<HTMLElement>('[data-window-id="widgets"]')
+  await gallery.get('[data-widget-option="stickyNote"]').trigger('click')
+  const grab = gallery.get<HTMLElement>('[data-preview-size="small"] .gallery-add').element
+  const previous = store.layout
+
+  dispatch('pointerdown', 0, grab)
+  dispatch('pointermove', 3)
+  await vi.waitFor(() => expect(wrapper.find('[data-gallery-drop-slot]').exists()).toBe(true))
+  expect(gallery.element.style.visibility).toBe('hidden')
+  expect(gallery.attributes()).toHaveProperty('inert')
+  expect(store.layout).toBe(previous)
+
+  dispatch('pointerup', 3)
+  await nextTick()
+  expect(gallery.element.style.visibility).toBe('')
+  expect(gallery.attributes('inert')).toBeUndefined()
+  expect(store.flatItems.some(item => item.widgetType === 'stickyNote')).toBe(true)
+  expect(store.rollback()).toBe(true)
+  expect(store.layout).toEqual(previous)
+})
+
+it.each([false, true])('uses the same maximize and title-bar preferences for built-ins with Stage Manager %s', async (stageEnabled) => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const preferences = usePreferencesStore(pinia)
+  const windows = useWindowsStore(pinia)
+  await preferences.setStageManager(stageEnabled)
+
+  for (const app of SYSTEM_APPS) {
+    const launcher = wrapper.get(`[data-item-id="${app.id}"]`)
+    const id = app.id.slice(4)
+    await launcher.trigger('click')
+    const frame = wrapper.get(`[data-window-id="${id}"]`)
+    const titlebar = frame.get('[data-window-header]')
+    const maximize = frame.get<HTMLButtonElement>('[data-window-fullscreen]')
+    expect(maximize.element.disabled).toBe(true)
+    const before = frame.attributes('style')
+
+    await preferences.setDock('titleDoubleClick', 'fill')
+    maximize.element.click()
+    await titlebar.trigger('dblclick')
+    expect(windows.get(id)?.fullscreen).toBe(false)
+    expect(frame.attributes('style')).toBe(before)
+
+    await preferences.setDock('titleDoubleClick', 'minimize')
+    await titlebar.trigger('dblclick')
+    expect(windows.get(id)?.minimized).toBe(true)
+    await launcher.trigger('click')
+    expect(windows.get(id)?.minimized).toBe(false)
+
+    await preferences.setDock('titleDoubleClick', 'none')
+    await titlebar.trigger('dblclick')
+    expect(windows.get(id)?.minimized).toBe(false)
+    await frame.get('[data-window-close]').trigger('click')
+  }
 })
 
 it('moves each built-in between desktop and Dock menus and opens its own view from either place', async () => {

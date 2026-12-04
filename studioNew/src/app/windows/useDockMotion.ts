@@ -90,12 +90,12 @@ export function useDockMotion(host: Ref<HTMLElement | null>, effect: () => Minim
     void flight.animation.finished.then(() => finish(id, flight), () => finish(id, flight));
   }
 
-  function minimize(id: string, key: string, element?: HTMLElement | null): void {
+  function minimize(id: string, key: string, element?: HTMLElement | null, fallbackDestination?: DOMRect): void {
     if (reverse(id, key, false)) return;
     const rect = element?.getBoundingClientRect();
     cancel(id);
     if (effect() === 'off') return;
-    const destination = dockRect(key);
+    const destination = dockRect(key) ?? fallbackDestination;
     if (!element || !rect?.width || !rect.height || !destination || !canAnimate(element)) return;
     const flight: Flight = { key, restoring: false };
     flights.set(id, flight);

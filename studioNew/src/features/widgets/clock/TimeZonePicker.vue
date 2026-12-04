@@ -65,7 +65,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     <button
       :id="fieldId"
       type="button"
-      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--studio-selected)] px-4 py-3.5 text-left text-[14px] text-[var(--text)] transition-all focus:bg-[var(--studio-focus)] focus:outline-none"
+      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--studio-selected)] px-4 py-3.5 text-left text-[14px] text-[var(--text)] transition-all focus:outline-none"
       :aria-expanded="open"
       aria-haspopup="listbox"
       @click="open = !open"

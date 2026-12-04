@@ -14,43 +14,6 @@ afterEach(() => {
   document.body.classList.remove('popup-dragging', 'window-dragging')
 })
 
-it('指针打开的弹窗归还焦点时不留下键盘焦点底色', async () => {
-  const trigger = document.createElement('button')
-  trigger.setAttribute('data-pointer-focus', '')
-  document.body.append(trigger)
-  trigger.focus()
-
-  const wrapper = mount(StudioModal, {
-    attachTo: document.body,
-    props: { title: '对话框', closeLabel: '关闭' },
-    slots: { default: '<p>内容</p>' },
-  })
-  await flushPromises()
-  wrapper.unmount()
-
-  expect(document.activeElement).toBe(trigger)
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
-  trigger.remove()
-})
-
-it('键盘打开的弹窗归还焦点时保留键盘焦点', async () => {
-  const trigger = document.createElement('button')
-  document.body.append(trigger)
-  trigger.focus()
-
-  const wrapper = mount(StudioModal, {
-    attachTo: document.body,
-    props: { title: '对话框', closeLabel: '关闭' },
-    slots: { default: '<p>内容</p>' },
-  })
-  await flushPromises()
-  wrapper.unmount()
-
-  expect(document.activeElement).toBe(trigger)
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
-  trigger.remove()
-})
-
 it('标题栏拖动会更新面板的 fixed 位置', async () => {
   const wrapper = mount(StudioModal, {
     attachTo: document.body,

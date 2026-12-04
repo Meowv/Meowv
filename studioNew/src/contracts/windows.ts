@@ -48,6 +48,8 @@ export interface WindowView {
   title: string;
   dock?: { key: string; icon: AppIconName | UiIconName; title: string };
   component: Component;
+  /** 暂时让出桌面的指针区域，保留窗口实例与内容状态。 */
+  hidden?: boolean;
   key?: string;
   props?: Record<string, unknown>;
   listeners?: Record<string, (...args: never[]) => void>;

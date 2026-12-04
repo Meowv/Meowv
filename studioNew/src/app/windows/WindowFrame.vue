@@ -40,6 +40,7 @@ const props = defineProps<{
   windowId?: string
   /** 不可缩放对话框的隐藏指示灯。 */
   resizable?: boolean
+  maximizable?: boolean
   /** 高度随内容变化，保持矩形中心和可用高度上限。 */
   contentSized?: boolean
   headerStyle?: CSSProperties
@@ -248,8 +249,9 @@ onBeforeUnmount(() => {
         <button
           v-if="resizable !== false"
           type="button"
-          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
           :aria-label="fullscreenLabel"
+          :disabled="maximizable === false"
           data-window-fullscreen
           @click.stop="emit('toggle-fullscreen')"
         >

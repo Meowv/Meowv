@@ -5,7 +5,6 @@ import { type WidgetType } from '@/domain/widget'
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
-import StudioModal from '@/shared/ui/StudioModal.vue'
 import { AppIcon, UiIcon } from '@/shared/icons'
 import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry'
 import type { WidgetSelection } from '../contract'
@@ -14,14 +13,12 @@ const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
   pixelSize: (size: WidgetSize) => { width: number; height: number }
   dragging: boolean
-  bottomInset: number
   lastAdded: WidgetSelection | null
 }>()
 
 const emit = defineEmits<{
   (event: 'add', selection: WidgetSelection, click: MouseEvent): void
   (event: 'grab', selection: WidgetSelection, pointer: PointerEvent): void
-  (event: 'cancel'): void
 }>()
 
 const definitions = WIDGET_REGISTRY
@@ -126,20 +123,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 </script>
 
 <template>
-  <StudioModal
-    class="widget-gallery"
-    :class="{ 'widget-gallery--dragging': dragging }"
-    :inert="dragging"
-    :title="t('desktop.addWidget')"
-    :close-label="t('common.close')"
-    max-width="1200px"
-    max-height="min(720px, calc(100dvh - var(--studio-modal-bottom-inset) - 32px))"
-    :bottom-inset="bottomInset"
-    desktop-app
-    fullscreen-on-mobile
-    @close="emit('cancel')"
-  >
-    <div class="desktop-split gallery-body" data-widget-gallery>
+  <div class="desktop-split" data-widget-gallery>
       <div class="desktop-split-columns gallery-columns">
         <aside class="desktop-sidebar">
           <DesktopSearch
@@ -213,21 +197,10 @@ function addLabel(key: string, selection: WidgetSelection): string {
       </div>
 
       <p class="sr-only" role="status">{{ added ? addLabel('widget.gallery.added', added) : '' }}</p>
-    </div>
-  </StudioModal>
+  </div>
 </template>
 
 <style scoped>
-.widget-gallery { transition: opacity var(--duration-normal) var(--ease-out); }
-.widget-gallery--dragging, .widget-gallery-leave-to { opacity: 0; }
-.widget-gallery--dragging, .widget-gallery-leave-active { pointer-events: none; }
-.gallery-body { height: 100%; }
-.studio-modal-panel:not([data-studio-modal-maximized]) .gallery-body {
-  height: calc(var(--studio-modal-height) - var(--desktop-window-titlebar));
-}
-@media (max-width: 639px) {
-  .studio-modal-panel:not([data-studio-modal-maximized]) .gallery-body { height: 100%; }
-}
 @container (max-width: 480px) {
   .gallery-columns { grid-template-columns: minmax(112px, 36%) minmax(0, 1fr); }
   .gallery-columns .desktop-nav-item { font-size: 12px; padding-inline: 4px; gap: 4px; }
