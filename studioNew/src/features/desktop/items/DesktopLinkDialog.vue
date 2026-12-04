@@ -46,9 +46,11 @@ const iconButton = ref<HTMLButtonElement | null>(null)
 const iconInput = ref<HTMLInputElement | null>(null)
 const iconPanel = ref<HTMLElement | null>(null)
 const iconOpen = ref(false)
+const accentColor = ref('')
+const previewIconColor = computed(() => props.item?.iconColor || accentColor.value || undefined)
 const preview = computed<DesktopItem>(() => ({
   id: 'link-preview', type: 'link', title: resolvedTitle.value,
-  url: validUrl.value ?? undefined, icon: icon.value, iconColor: props.item?.iconColor,
+  url: validUrl.value ?? undefined, icon: icon.value, iconColor: previewIconColor.value,
 }))
 const urlInvalid = computed(() => Boolean(
   props.duplicate || (urlTouched.value && url.value.trim() && !validUrl.value),
@@ -203,6 +205,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
+  accentColor.value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#62b644'
   void nextTick(() => urlInput.value?.focus())
 })
 onBeforeUnmount(() => {
