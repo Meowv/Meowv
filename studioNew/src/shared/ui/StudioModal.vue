@@ -79,9 +79,8 @@ function keepTabInPanel(event: KeyboardEvent): void {
 }
 
 function onContextMenu(event: MouseEvent): void {
-  if (!(event.target instanceof Element) || !event.target.closest('input, textarea, [contenteditable="true"]')) {
-    event.preventDefault()
-  }
+  // 全局处理器已覆盖整个文档；这里只补上模态框内的阻止冒泡边界。
+  event.preventDefault()
 }
 
 function onKeydown(event: KeyboardEvent): void {
