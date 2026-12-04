@@ -7,6 +7,7 @@ import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
+import { SETTINGS_APP } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -32,6 +33,10 @@ function mountDesktop(pages: DesktopItem[][]) {
 
 function tile(wrapper: VueWrapper, id: string): HTMLElement {
   return wrapper.get<HTMLElement>(`[data-item-id="${id}"]`).element
+}
+
+function tileSlot(element: HTMLElement): CSSStyleDeclaration {
+  return (element instanceof HTMLButtonElement ? element.parentElement! : element).style
 }
 
 async function press(key: string, options: KeyboardEventInit = {}): Promise<boolean> {
@@ -75,13 +80,13 @@ it('navigates the original slots after keyed tiles move and returns to the sourc
 
   await press('ArrowRight')
   expect(target()).toContain('目标：YouTube')
-  expect(google.getBoundingClientRect().left).toBe(100)
+  expect(tileSlot(google).gridColumn).toBe('2 / span 1')
   await press('ArrowRight')
   expect(target()).toContain('目标：GitHub')
-  expect(google.getBoundingClientRect().left).toBe(200)
+  expect(tileSlot(google).gridColumn).toBe('3 / span 1')
   await press('ArrowRight')
   expect(target()).toContain('目标：Bilibili')
-  expect(google.getBoundingClientRect().left).toBe(300)
+  expect(tileSlot(google).gridColumn).toBe('4 / span 1')
 
   await press('ArrowLeft')
   await press('ArrowLeft')
@@ -101,7 +106,7 @@ it('cancels the preview and restores focus when the viewport size changes', asyn
   google.focus()
   await press(' ')
   await press('ArrowRight')
-  expect(google.getBoundingClientRect().left).toBe(100)
+  expect(tileSlot(google).gridColumn).toBe('2 / span 1')
 
   vi.stubGlobal('innerWidth', 400)
   window.dispatchEvent(new Event('resize'))
@@ -112,6 +117,137 @@ it('cancels the preview and restores focus when the viewport size changes', asyn
   expect(document.activeElement).toBe(google)
   expect(store.layout).toBe(original)
   expect(store.canRollback).toBe(false)
+})
+
+function mountReflowDesktop(items?: DesktopItem[]) {
+  vi.stubGlobal('innerWidth', 800)
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute('data-drag-grid')) return new DOMRect(48, 60, 704, 300)
+    const style = tileSlot(this)
+    const col = parseInt(style.gridColumn)
+    const row = parseInt(style.gridRow)
+    if (!col || !row) return new DOMRect(0, 0, 80, 80)
+    const cols = Number(style.gridColumn.split('span ')[1])
+    const rows = Number(style.gridRow.split('span ')[1])
+    return new DOMRect(48 + (col - 1) * 122, 60 + (row - 1) * 100, cols * 122 - 28, rows * 100 - 28)
+  })
+  const widget: DesktopItem = {
+    id: 'Clock', type: 'widget', title: 'Clock', widgetType: 'clock', widgetSize: 'medium',
+    position: { col: 0, row: 0 },
+  }
+  const icons = ['A', 'B', 'C', 'D'].map((id, index) => ({
+    ...link(id), position: { col: 3 + index % 2, row: Math.floor(index / 2) },
+  }))
+  const { store, wrapper } = mountDesktop([items ?? [widget, ...icons], [SETTINGS_APP]])
+  const page = wrapper.get('[data-page-drop="0"]').element
+  const previousHit = Object.getOwnPropertyDescriptor(document, 'elementFromPoint')
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => page })
+  afterReflowTest = () => {
+    if (previousHit) Object.defineProperty(document, 'elementFromPoint', previousHit)
+    else Reflect.deleteProperty(document, 'elementFromPoint')
+  }
+  const dispatch = (type: string, col: number, target: EventTarget = window, offset = 10, y = 70) => {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: 0,
+      clientX: 48 + col * 122 + offset, clientY: y,
+    }))
+  }
+  return { store, wrapper, dispatch }
+}
+
+let afterReflowTest: (() => void) | undefined
+afterEach(() => {
+  afterReflowTest?.()
+  afterReflowTest = undefined
+})
+
+it('previews the full widget footprint and commits only the last pointer position', async () => {
+  const { store, wrapper, dispatch } = mountReflowDesktop()
+  const previous = store.layout
+  dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
+  dispatch('pointermove', 3)
+  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1'))
+  expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('2 / span 1')
+  expect(wrapper.get('[data-grid-drop]').attributes('style')).toContain('left: 366px')
+  expect(store.layout).toBe(previous)
+
+  dispatch('pointermove', 3, window, 10 + 122 * 0.52)
+  await new Promise(requestAnimationFrame)
+  expect(wrapper.get('[data-grid-drop]').attributes('style')).toContain('left: 366px')
+
+  dispatch('pointerup', 4)
+  await nextTick()
+  const positions = Object.fromEntries(store.layout.pages[0]!.map(item => [item.id, item.position]))
+  expect(positions.Clock).toEqual({ col: 4, row: 0 })
+  expect(positions.A).toEqual({ col: 3, row: 0 })
+  expect(positions.D?.col).toBeLessThan(2)
+  expect(store.rollback()).toBe(true)
+  expect(store.layout).toEqual(previous)
+  expect(store.canRollback).toBe(false)
+})
+
+it('restores the preview on Escape and rejects a drop after an external update', async () => {
+  const { store, wrapper, dispatch } = mountReflowDesktop()
+  const previous = store.layout
+  dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
+  dispatch('pointermove', 3)
+  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('2 / span 1'))
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+  await nextTick()
+  expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('5 / span 1')
+  expect(store.layout).toBe(previous)
+  expect(store.canRollback).toBe(false)
+
+  dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
+  dispatch('pointermove', 3)
+  await vi.waitFor(() => expect(wrapper.find('[data-grid-drop]').exists()).toBe(true))
+  store.replaceLayout({ pages: [[link('Synced')]] }, 'sync')
+  const replacement = store.layout
+  dispatch('pointerup', 3)
+  await nextTick()
+  expect(store.layout).toBe(replacement)
+  expect(wrapper.find('[data-grid-drop]').exists()).toBe(false)
+  expect(store.rollback()).toBe(true)
+  expect(store.layout).toEqual(previous)
+  expect(store.canRollback).toBe(false)
+})
+
+it('reflows the same multi-cell footprint when moving with the keyboard', async () => {
+  const { store, wrapper } = mountReflowDesktop()
+  const previous = store.layout
+  const widget = tile(wrapper, 'Clock')
+  widget.focus()
+  await press(' ')
+  await press('ArrowRight')
+  expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1')
+  expect(store.layout).toBe(previous)
+  await press('Enter')
+  expect(store.layout.pages[0]?.find(item => item.id === 'Clock')?.position).toEqual({ col: 3, row: 0 })
+  expect(document.activeElement).toBe(widget)
+  expect(store.rollback()).toBe(true)
+  expect(store.layout).toEqual(previous)
+})
+
+it('makes room at a folder edge and only merges after a sustained hold in the center', async () => {
+  const folder: DesktopItem = {
+    id: 'Folder', type: 'folder', title: 'Folder', children: [link('Inside')], position: { col: 3, row: 0 },
+  }
+  const { store, wrapper, dispatch } = mountReflowDesktop([{ ...link('A'), position: { col: 0, row: 0 } }, folder])
+  dispatch('pointerdown', 0, tile(wrapper, 'A'))
+  dispatch('pointermove', 3)
+  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'Folder')).gridColumn).toBe('1 / span 1'))
+  dispatch('pointerup', 3)
+  await nextTick()
+  expect(store.layout.pages[0]?.find(item => item.id === 'A')?.position).toEqual({ col: 3, row: 0 })
+  expect(store.rollback()).toBe(true)
+  await nextTick()
+
+  dispatch('pointerdown', 0, tile(wrapper, 'A'), 47, 96)
+  dispatch('pointermove', 3, window, 47, 96)
+  await vi.waitFor(() => expect(tile(wrapper, 'Folder').hasAttribute('data-folder-drop-target')).toBe(true))
+  expect(tileSlot(tile(wrapper, 'Folder')).gridColumn).toBe('4 / span 1')
+  dispatch('pointerup', 3, window, 47, 96)
+  expect(store.layout.pages[0]?.find(item => item.id === 'Folder')?.children?.map(item => item.id)).toEqual(['Inside', 'A'])
 })
 
 it('lets Escape cancel a folder child drag, then reorders and moves the child onto the desktop', async () => {

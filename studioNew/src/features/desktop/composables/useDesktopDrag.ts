@@ -12,6 +12,7 @@ import {
 } from '../engine/collisionEngine'
 import { DragEngine, type DragCancelReason, type DragPhase, type DragSubject } from '../engine/dragEngine'
 import { FlipManager, toFlipRect } from '../engine/flipAnimation'
+import type { PageReflow } from '../engine/freePlacement'
 
 function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -24,7 +25,7 @@ export type KeyboardDirection = 'up' | 'down' | 'left' | 'right'
  * 整个手势共用一条动画时间线。参数由 WAAPI 关键帧与 CSS 占位符落位（desktop.css）共享，
  * 保证两层同时结束。
  */
-const DROP_SETTLE_MS = 250
+const DROP_SETTLE_MS = 220
 const DROP_SETTLE_EASING = 'cubic-bezier(0.18, 0.67, 0.6, 1.22)'
 const PREVIEW_ENTER_MS = 160
 const PREVIEW_ENTER_EASING = 'cubic-bezier(0.2, 0.9, 0.3, 1)'
@@ -119,12 +120,13 @@ export type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'pin-to-dock'; index: number }
-  | { kind: 'place'; pageIndex: number; position: DesktopPosition }
+  | { kind: 'place'; plan: PageReflow }
   | { kind: 'unpin-from-dock' | 'folder-out' | 'none' }
 
 interface GridDrop {
   pageIndex: number
   position: DesktopPosition
+  plan: PageReflow
   /** 相对网格原点的落点矩形。 */
   rect: Rect
 }
@@ -133,13 +135,17 @@ interface UseDesktopDragOptions {
   root: Ref<HTMLElement | null>
   lookupType: (id: string) => DesktopItemType | null
   lookupItem: (id: string) => DesktopItem | null
-  onCommit: (subject: DragSubject, target: CommitTarget) => void
-  onPreview: (subject: DragSubject, targetId: string | null) => void
+  onStart?: (subject: DragSubject) => void
+  isCurrent?: () => boolean
+  onCommit: (subject: DragSubject, target: CommitTarget) => boolean | void
+  onPreview: (subject: DragSubject, targetId: string | null, plan?: PageReflow) => void
   onFinish: () => void
   dockEnabled?: (subject: DragSubject) => boolean
   /** 已提交的程序坞顺序；预览项不能参与命中索引计算。 */
   dockSlotIds?: () => readonly string[]
-  findGridDrop?: (id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect) => GridDrop | null
+  findGridDrop?: (
+    id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect, sourceRect: Rect, previous: GridDrop | null,
+  ) => GridDrop | null
   /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
   totalPages?: () => number
@@ -155,7 +161,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const settling = ref(false)
   const externalItem = shallowRef<DesktopItem | null>(null)
   const collision = new CollisionEngine()
-  const flip = new FlipManager()
+  const flip = new FlipManager({ durationMs: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
 
   let pointerId: number | null = null
   let suppressClick = false
@@ -186,7 +192,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   let reflowTask: object | null = null
   let commitTargetOverride: string | null | undefined
   let commitMergeOverride: string | null = null
+  let commitRejected = false
   let previewTargetId: string | null = null
+  let previewPlan: PageReflow | undefined
   const keyboardDrag = ref(false)
   let keyboardSlots: {
     rects: Map<string, Rect>
@@ -215,6 +223,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
         captureSlots(sourceArea)
       }
       draggingId.value = subject.id
+      options.onStart?.(subject)
       // 同一 tick 内开始新手势时 Vue 仍保留旧浮层，ref 回调不会再次执行。
       // 这里也重放拿起逻辑；id 守卫可避免元素全新挂载时动画执行两次。
       playPreviewEnter()
@@ -226,15 +235,18 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       const subject = engine.activeSubject
       if (!subject) return
       if (!keyboardDrag.value) suppressClick = true
-      options.onCommit(
+      if (options.isCurrent?.() === false) {
+        commitRejected = true
+        return
+      }
+      commitRejected = options.onCommit(
         subject,
         resolveTarget(
           commitTargetOverride === undefined ? id : commitTargetOverride,
           commitMergeOverride ?? engine.mergeTarget,
         ),
-      )
+      ) === false
     },
-    onCancel: () => flip.clear(),
   })
 
   const draggingItem = computed(() => draggingId.value ? externalItem.value ?? options.lookupItem(draggingId.value) : null)
@@ -287,9 +299,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (id === DOCK_REMOVE_ID) return { kind: 'unpin-from-dock' }
     if (id?.startsWith(DOCK_DROP_PREFIX)) return { kind: 'pin-to-dock', index: Number(id.slice(DOCK_DROP_PREFIX.length)) }
     if (!id) return { kind: 'none' }
-    if (id === GRID_DROP_ID && gridDrop.value) {
-      const { pageIndex, position } = gridDrop.value
-      return { kind: 'place', pageIndex, position }
+    if (id === GRID_DROP_ID) {
+      const plan = gridDrop.value?.plan
+      return plan?.result.valid ? { kind: 'place', plan } : { kind: 'none' }
     }
     if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
     if (id.startsWith(PAGE_DROP_PREFIX)) {
@@ -385,14 +397,16 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     playPreviewEnter()
   }
 
-  function emitPreview(subject: DragSubject, targetId: string | null): void {
-    if (targetId === previewTargetId) return
+  function emitPreview(subject: DragSubject, targetId: string | null, plan?: PageReflow): void {
+    if (targetId === previewTargetId && plan === previewPlan) return
     previewTargetId = targetId
-    options.onPreview(subject, targetId)
+    previewPlan = plan
+    options.onPreview(subject, targetId, plan)
   }
 
   function setZone(subject: DragSubject, id: string | null, releasing: boolean): void {
     collision.reset()
+    gridDrop.value = null
     engine.setCandidate(id, null, false)
     if (releasing) return
     // 程序坞目标编码了插入位置，必须交给预览层计算让位；其他区域继续清空预览。
@@ -410,8 +424,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   }
 
   function refreshAfterReflow(subject: DragSubject, releasing: boolean): boolean {
-    const shouldWaitForLayout = previewTargetId !== null || (geometryDirty && releasing)
+    const shouldWaitForLayout = previewTargetId !== null || previewPlan !== undefined || (geometryDirty && releasing)
     slotSnapshots.clear()
+    gridDrop.value = null
     geometryDirty = false
     if (!shouldWaitForLayout) return true
     // 先恢复未重排的布局。Vue 更新后才能按原始顺序测量新尺寸的槽位。
@@ -433,7 +448,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const root = options.root.value
     if (!subject || !root) return null
     if (reflowTask) return undefined
-    gridDrop.value = null
+    if (options.isCurrent?.() === false) {
+      setZone(subject, null, releasing)
+      return null
+    }
 
     const hit = document.elementFromPoint(point.x, point.y)
     const tray = hit?.closest('[data-dock-tray]')
@@ -524,15 +542,30 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const toViewport = (rect: Rect): Rect => ({
       ...rect, left: rect.left + origin.left, top: rect.top + origin.top,
     })
-    // 指针落在空白处时先试放到网格。已有磁贴继续走原来的合并与重排。
-    const hoveredTile = targets.find(({ rect }) => containsPoint(rect, localPoint))
-    if (options.findGridDrop && page && subject.container === 'page' && !externalItem.value && !hoveredTile) {
-      const drop = options.findGridDrop(subject.id, Number(page.dataset.pageDrop), origin, localPoint, draggedRect)
-      gridDrop.value = drop
-      setZone(subject, drop ? GRID_DROP_ID : null, releasing)
-      return drop ? toViewport({
-        left: drop.rect.left + (drop.rect.width - grabSize.value.width) / 2,
-        top: drop.rect.top,
+    if (options.findGridDrop && page && sourceSlot && subject.container === 'page' && !externalItem.value) {
+      const canMerge = subject.type === 'link' || subject.type === 'app'
+      const merge = canMerge ? targets.find(({ id, rect }) =>
+        containsPoint(rect, localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
+      ) : undefined
+      if (merge) {
+        engine.setCandidate(merge.id, options.lookupType(merge.id), true)
+        if (!releasing || engine.mergeTarget === merge.id) {
+          gridDrop.value = null
+          if (!releasing) emitPreview(subject, null)
+          return toViewport(merge.rect)
+        }
+      }
+
+      const drop = options.findGridDrop(
+        subject.id, Number(page.dataset.pageDrop), origin, localPoint, draggedRect, sourceSlot, gridDrop.value,
+      )
+      if (gridDrop.value?.plan !== drop?.plan) gridDrop.value = drop
+      const validDrop = drop?.plan.result.valid ? drop : null
+      engine.setCandidate(validDrop ? GRID_DROP_ID : null, null, false)
+      if (!releasing) emitPreview(subject, null, validDrop?.plan)
+      return validDrop ? toViewport({
+        left: validDrop.rect.left + (validDrop.rect.width - grabSize.value.width) / 2,
+        top: validDrop.rect.top,
         width: grabSize.value.width,
         height: grabSize.value.height,
       }) : null
@@ -550,8 +583,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const centeredTarget = canDragIntoFolder ? candidates.find(({ id }) =>
       containsPoint(slots.get(id), localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
     ) : undefined
-    const directTarget = options.findGridDrop && subject.container === 'page' ? hoveredTile?.id : undefined
-    const closest = centeredTarget?.id ?? directTarget ?? candidates[0]?.id ?? null
+    const closest = centeredTarget?.id ?? candidates[0]?.id ?? null
     const closestRect = closest ? slots.get(closest) ?? null : null
     const closestType = closest ? options.lookupType(closest) : null
     const canHoldForMerge = canDragIntoFolder && isMergeTarget(closestType)
@@ -637,7 +669,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     }
     commitTargetOverride = undefined
     commitMergeOverride = null
+    commitRejected = false
     previewTargetId = null
+    previewPlan = undefined
     collision.reset()
     targetArea = null
     pointerPoint = { x: event.clientX, y: event.clientY }
@@ -739,14 +773,16 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const shouldReturn = !externalItem.value || engine.target === null
     const settleRect = dragging ? dropRect ?? (shouldReturn ? sourceRect() : null) : null
     if (dragging) {
-      if (engine.target !== null) snapshotForFlip(subject.id)
+      if (engine.target !== null || previewTargetId !== null || previewPlan) snapshotForFlip(subject.id)
       settlementId = subject.id
     }
+    const fallbackRect = dropRect ? sourceRect() : settleRect
     try {
       engine.end()
-      beginSettlement(settleRect)
+      beginSettlement(commitRejected ? fallbackRect : settleRect)
     } finally {
       previewTargetId = null
+      previewPlan = undefined
       options.onFinish()
       endPointer()
     }
@@ -759,10 +795,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     settlementId = subject?.id ?? null
     // 回飞到来源槽位；取消的拖拽不能让残影在屏幕中间突然消失。
     const rect = subject ? sourceRect() : null
+    if (subject && wasDragging) snapshotForFlip(subject.id)
     engine.cancel(reason)
     if (wasDragging) beginSettlement(rect)
     else finishSettlement()
     previewTargetId = null
+    previewPlan = undefined
     options.onFinish()
   }
 
@@ -774,6 +812,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function handleBlur(): void {
     cancel('blur')
+    endPointer()
+  }
+
+  function cancelPointerDrag(): void {
+    if (pointerId === null) return
+    cancel('layout-change')
     endPointer()
   }
 
@@ -923,7 +967,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     keyboardDrag.value = true
     commitTargetOverride = undefined
     commitMergeOverride = null
+    commitRejected = false
     previewTargetId = null
+    previewPlan = undefined
     engine.beginKeyboard({ id: item.id, type: item.type, container })
   }
 
@@ -989,18 +1035,21 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       && subject.container === 'page' && subject.type !== 'folder' && subject.type !== 'widget'
       && options.lookupType(target) === 'folder' ? target : null
     try {
+      snapshotForFlip(subject.id)
       engine.end()
     } finally {
       commitTargetOverride = undefined
       commitMergeOverride = null
+      previewTargetId = null
+      previewPlan = undefined
       options.onFinish()
     }
   }
 
   function cancelKeyboardDrag(): void {
     if (!keyboardDrag.value) return
-    engine.cancel('escape')
-    options.onFinish()
+    cancel('escape')
+    finishSettlement()
   }
 
   function consumeClickSuppression(): boolean {
@@ -1030,6 +1079,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     settling,
     bindPreviewElement,
     onPointerDown,
+    cancelPointerDrag,
     snapshotForFlip,
     playFlip,
     startKeyboardDrag,

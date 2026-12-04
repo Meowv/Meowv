@@ -2,7 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout } from '@/domain/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition } from '@/domain/desktop'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
@@ -18,10 +18,11 @@ import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
 import { AppIcon } from '@/shared/icons'
 import {
-  canDropInSlot, getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
+  getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
   resolvePageSlots, samePosition, type GridSlot,
 } from './engine/gridMetrics'
-import { findItem, locateItem, reorderInsideFolderList, reorderLayout } from './engine/layoutEngine'
+import { applyPageSlots, planPageReflow, type PageReflow } from './engine/freePlacement'
+import { findItem, locateItem, reorderInsideFolderList } from './engine/layoutEngine'
 import { FlipManager, toFlipRect } from './engine/flipAnimation'
 import { DOCK_DROP_PREFIX, dockPreviewPins, useDesktopDrag } from './composables/useDesktopDrag'
 import type { DragSubject } from './engine/dragEngine'
@@ -212,7 +213,8 @@ watch(itemsById, items => dissolve.removeRestored(items, 'desktop:'))
 watch([() => store.currentPage, () => store.layout, locked], ([page, layout, isLocked], [oldPage, oldLayout]) => {
   if (isLocked || (page !== oldPage && layout === oldLayout)) dissolve.clear('desktop:')
 })
-let previewTarget: string | null = null
+let dragLayout: DesktopLayout | null = null
+const gridPlans = new Map<string, PageReflow>()
 let previewGeneration = 0
 const previewDockOrder = shallowRef<string[] | null>(null)
 
@@ -264,25 +266,57 @@ const dockDropIndex = computed(() => {
   return id?.startsWith(DOCK_DROP_PREFIX) ? Number(id.slice(DOCK_DROP_PREFIX.length)) : undefined
 })
 
+function reflowAt(id: string, pageIndex: number, position: DesktopPosition): PageReflow | undefined {
+  const slots = committedPageSlots.value[pageIndex]
+  if (!dragLayout || dragLayout !== store.layout || !slots?.has(id)) return undefined
+  const key = `${columns.value}:${pageIndex}:${id}:${position.col}:${position.row}`
+  const cached = gridPlans.get(key)
+  if (cached) return cached
+  const plan = planPageReflow(dragLayout, pageIndex, id, position, columns.value, slots)
+  if (gridPlans.size >= 16) gridPlans.delete(gridPlans.keys().next().value!)
+  gridPlans.set(key, plan)
+  return plan
+}
+
+function reflowAtItem(id: string, pageIndex: number, targetId: string): PageReflow | undefined {
+  const position = committedPageSlots.value[pageIndex]?.get(targetId)
+  return position ? reflowAt(id, pageIndex, position) : undefined
+}
+
+/** 越过半格后再多走一小段才切换，避免指针在格线附近来回触发。 */
+function snapGridCoordinate(value: number, previous: number): number {
+  return Math.abs(value - previous) <= 0.6 ? previous : Math.round(value)
+}
+
 const drag = useDesktopDrag({
   root: rootRef,
   lookupType: (id) => itemsById.value.get(id)?.type ?? null,
   lookupItem: (id) => itemsById.value.get(id) ?? null,
-  findGridDrop: (id, pageIndex, origin, point, draggedRect) => {
-    const slots = committedPageSlots.value[pageIndex]
-    const current = slots?.get(id)
-    if (!slots || !current || point.x < 0 || point.x >= origin.width) return null
+  onStart: () => {
+    dragLayout = store.layout
+    gridPlans.clear()
+  },
+  isCurrent: () => dragLayout === store.layout,
+  findGridDrop: (id, pageIndex, origin, point, draggedRect, sourceRect, previous) => {
+    const current = committedPageSlots.value[pageIndex]?.get(id)
+    if (!current || point.x < 0 || point.x >= origin.width) return null
     const { columnWidth, rowHeight, gap } = metrics.value
     const columnPitch = columnWidth + gap
     const rowPitch = rowHeight + gap
+    const last = previous?.plan.columns === columns.value ? previous.position : current
+    const col = current.col + (draggedRect.left - sourceRect.left) / columnPitch
+    const row = current.row + (draggedRect.top - sourceRect.top) / rowPitch
     const position = {
-      col: Math.max(0, Math.min(columns.value - current.cols, Math.round(draggedRect.left / columnPitch))),
-      row: Math.max(0, Math.round(draggedRect.top / rowPitch)),
+      col: Math.max(0, Math.min(columns.value - current.cols, snapGridCoordinate(col, last.col))),
+      row: Math.max(0, snapGridCoordinate(row, last.row)),
     }
-    if (samePosition(current, position) || !canDropInSlot({ ...current, ...position }, columns.value, slots, id)) return null
+    if (samePosition(current, position)) return null
+    const plan = reflowAt(id, pageIndex, position)
+    if (!plan) return null
     return {
       pageIndex,
       position,
+      plan,
       rect: {
         left: position.col * columnPitch, top: position.row * rowPitch,
         width: current.cols * columnPitch - gap, height: current.rows * rowPitch - gap,
@@ -292,9 +326,11 @@ const drag = useDesktopDrag({
   dockEnabled: (subject) => !locked.value && !dialog.value && !confirmRequest.value && !openedFolder.value &&
     !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
   dockSlotIds: () => store.dockPins,
-  onPreview: (subject, targetId) => {
-    if (previewTarget === targetId) return
-    previewTarget = targetId
+  onPreview: (subject, targetId, plan) => {
+    if (plan) {
+      showPreview(applyPageSlots(plan))
+      return
+    }
     if (subject.id === GALLERY_WIDGET_ID) {
       previewGalleryDrop(targetId)
       return
@@ -306,7 +342,6 @@ const drag = useDesktopDrag({
       showDockPreview(dockOrder)
       return
     }
-    showDockPreview(null)
     const source = locateItem(store.layout, subject.id)
     const target = targetId ? locateItem(store.layout, targetId) : null
     if (!target || !source || !targetId || source.pageIndex !== target.pageIndex ||
@@ -315,15 +350,20 @@ const drag = useDesktopDrag({
       return
     }
     const folderId = source.parentFolderId
-    const layout = folderId
-      ? { pages: store.layout.pages.map((page, index) => index === source.pageIndex
-        ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
-      : reorderLayout(store.layout, subject.id, targetId, columns.value)
+    if (!folderId) {
+      const keyboardPlan = reflowAtItem(subject.id, source.pageIndex, targetId)
+      showPreview(keyboardPlan?.result.valid ? applyPageSlots(keyboardPlan) : null)
+      return
+    }
+    const layout = { pages: store.layout.pages.map((page, index) => index === source.pageIndex
+      ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
     showPreview(layout === store.layout ? null : layout)
   },
   onFinish: () => {
     galleryWidget.value = null
-    previewTarget = null
+    dragLayout = null
+    gridPlans.clear()
+    previewGeneration++
     previewLayout.value = null
     previewDockOrder.value = null
     void nextTick(() => drag.playFlip())
@@ -343,12 +383,17 @@ const drag = useDesktopDrag({
         if (subject.container === 'folder' && folder) {
           store.reorderInsideFolder(folder.id, subject.id, target.targetId)
         } else {
+          const source = locateItem(store.layout, subject.id)
+          const destination = locateItem(store.layout, target.targetId)
+          if (source && destination && source.pageIndex === destination.pageIndex) {
+            const plan = reflowAtItem(subject.id, source.pageIndex, target.targetId)
+            return !!plan && store.applyReflow(plan, 'reorder')
+          }
           store.reorder(subject.id, target.targetId, columns.value)
         }
         break
       case 'place':
-        store.placeOnPage(subject.id, target.pageIndex, target.position, columns.value)
-        break
+        return target.plan.columns === columns.value && store.applyReflow(target.plan)
       case 'into-folder':
         store.moveToFolder(subject.id, target.targetId)
         break
@@ -377,7 +422,7 @@ const drag = useDesktopDrag({
         break
     }
 
-    if (store.layout === previous) return
+    if (store.layout === previous) return target.kind === 'none' ? undefined : false
     store.saveSnapshot(previous)
     void nextTick(() => drag.playFlip())
   },
@@ -399,6 +444,12 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
     blocked: () => locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
       !!confirmRequest.value || !!context.value || !!blankMenu.value,
   })
+
+watch(() => store.layout, (layout) => {
+  if (!drag.isDragging.value || dragLayout === layout) return
+  if (drag.isKeyboardDragging.value) cancelKeyboardDragAndRestoreFocus()
+  else drag.cancelPointerDrag()
+}, { flush: 'post' })
 
 function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
   if (renamingId.value || drag.isKeyboardDragging.value) return
@@ -633,6 +684,7 @@ onBeforeUnmount(() => {
               <div
                 v-if="drag.gridDrop.value?.pageIndex === pageIndex"
                 class="desktop-grid-drop pointer-events-none absolute rounded-[var(--radius-icon)]"
+                :class="{ 'desktop-grid-drop-invalid': !drag.gridDrop.value.plan.result.valid }"
                 :style="gridDropStyle"
                 data-grid-drop
                 aria-hidden="true"

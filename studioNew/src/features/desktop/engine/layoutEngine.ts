@@ -1,5 +1,5 @@
 import type { DesktopItem, DesktopLayout } from '@/domain/desktop'
-import { swapPageSlots } from './freePlacement'
+import { applyPageSlots, planPageReorder } from './freePlacement'
 
 /**
  * 纯布局操作。
@@ -234,13 +234,9 @@ export function reorderLayout(layout: DesktopLayout, sourceId: string, targetId:
   const target = locateItem(layout, targetId)
   if (!source || !target || source.parentFolderId || target.parentFolderId) return layout
 
-  const page = layout.pages[source.pageIndex]!
-  if (source.pageIndex === target.pageIndex && columns && page.some(item => item.position)) {
-    const next = swapPageSlots(page, sourceId, targetId, columns)
-    if (next === page) return layout
-    const pages = [...layout.pages]
-    pages[source.pageIndex] = next
-    return { pages }
+  if (source.pageIndex === target.pageIndex && columns) {
+    const plan = planPageReorder(layout, source.pageIndex, sourceId, targetId, columns)
+    return plan ? applyPageSlots(plan) : layout
   }
 
   const extracted = extractItem(layout, sourceId)
