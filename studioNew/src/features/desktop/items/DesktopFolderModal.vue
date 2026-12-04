@@ -344,7 +344,7 @@ function retainLeavingPosition(element: Element): void {
               <button
                 key="folder-add"
                 type="button"
-                class="group flex w-20 flex-col items-center rounded-xl text-center focus-visible:bg-white/10"
+                class="folder-add-button group flex w-20 flex-col items-center rounded-xl text-center"
                 :aria-label="t('desktop.addLink')"
                 :title="t('desktop.addLink')"
                 data-folder-add
@@ -431,7 +431,8 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar::before {
-  background: rgb(255 255 255 / 8%);
+  /* 轨道用低比例主题色，仅留可感知的痕迹，不喧宾夺主。 */
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .folder-scrollbar-thumb {
@@ -442,12 +443,13 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar-thumb::before {
-  background: rgb(255 255 255 / 44%);
+  /* 滑块混白保证在深色玻璃与各主题色下都有足够亮度。 */
+  background: color-mix(in srgb, var(--accent) 55%, white);
 }
 
 .folder-scrollbar-thumb:hover::before,
 .folder-scrollbar-thumb:active::before {
-  background: rgb(255 255 255 / 65%);
+  background: color-mix(in srgb, var(--accent) 78%, white);
 }
 
 .folder-scrollbar-thumb:active {
@@ -470,13 +472,18 @@ function retainLeavingPosition(element: Element): void {
   background-color: transparent;
 }
 
+.folder-add-button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
 .folder-add-tile {
   background: rgb(255 255 255 / 8%);
   transition: background-color var(--duration-fast), color var(--duration-fast);
 }
 
 .group:hover .folder-add-tile {
-  background: rgb(255 255 255 / 14%);
+  /* 悬停底色混入主题色，图标保持白色确保在深浅壁纸上都清晰。 */
+  background: color-mix(in srgb, var(--accent) 16%, rgb(255 255 255 / 14%));
   color: white;
 }
 
