@@ -8,6 +8,8 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { readWeatherCache, saveWeatherCache } from './weatherCache'
+import { defaultT } from '@/i18n'
+import { previewWeather } from './preview'
 import { clearToasts, toastItems } from '@/shared/composables/useToast'
 
 const reading = (): WeatherPayload => ({
@@ -41,14 +43,13 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('renders a zero temperature, three stats, and the low/high range', async () => {
+it('renders zero and the high/low range in a legacy response', async () => {
   vi.spyOn(studioApi.weather, 'get').mockResolvedValue(reading())
   const view = open()
   await flushPromises()
   expect(view.text()).toContain('0°C')
-  expect(view.text()).toContain('64%')
-  expect(view.text()).toContain('-2°')
-  expect(view.text()).toContain('-3~5°')
+  expect(view.get('.weather-range').text()).toBe('widget.weather.highLow')
+  expect(view.find('dl').exists()).toBe(false)
 })
 
 it('retains only the same city/locale/unit reading through an outage and refreshes on reconnect', async () => {
@@ -138,17 +139,55 @@ it('bounds concurrent cache writes and ignores expired, malformed, and out-of-or
   expect(await readWeatherCache(storage, 'city-19', 'C')).toMatchObject({ temperature: 0, stale: true })
   expect(await readWeatherCache(storage, 'city-19', 'F')).toBeUndefined()
   expect(await readWeatherCache(storage, 'city-0', 'C')).toBeUndefined()
-  expect(Object.keys((await storage.getJson('weather-readings')) ?? {})).toHaveLength(16)
+  expect(Object.keys((await storage.getJson('weather-readings-v2')) ?? {})).toHaveLength(16)
 })
 
-it('renders the wide weather card with current metrics and daily range', async () => {
-  wrapper = mount(WeatherWidget, {
-    props: { size: 'large', language: 'zh', t: (key) => key, previewData: reading() },
-  })
-  const wide = wrapper.get('[data-weather-wide]')
-  expect(wide.text()).toContain('0°C')
-  expect(wide.text()).toContain('widget.weather.feelsLike')
-  expect(wide.text()).toContain('widget.weather.wind')
-  expect(wide.text()).toContain('m/s')
-  expect(wide.text()).toContain('widget.weather.dayRange')
-})
+it('renders each of the six forecast layouts from local samples without issuing requests', async () => {
+  const api = vi.spyOn(studioApi.weather, 'get');
+  const data = previewWeather(defaultT);
+  for (const [variant, size, hours, days] of [
+    ['weather', 'medium', 0, 0],
+    ['weather', 'large', 6, 0],
+    ['weather', 'xlarge', 6, 4],
+    ['weather', 'tall', 6, 9],
+    ['weatherDetails', 'medium', 0, 0],
+    ['weatherDaily', 'medium', 0, 4],
+  ] as const) {
+    const view = mount(WeatherWidget, {
+      props: { size, variant, language: 'zh', t: defaultT, previewData: data },
+    });
+    expect(view.findAll('[data-weather-hours] li')).toHaveLength(hours);
+    expect(view.findAll('[data-weather-days] li')).toHaveLength(days);
+    expect(view.findAll('.weather-track')).toHaveLength(variant === 'weather' ? days : 0);
+    if (variant === 'weatherDetails') {
+      expect(view.get('dl').text()).toContain('AQI · US');
+      expect(view.get('dl').text()).toContain('42');
+    }
+    view.unmount();
+  }
+  expect(api).not.toHaveBeenCalled();
+});
+
+it('shares one request and reconnect refresh while any matching card is subscribed', async () => {
+  const api = vi.spyOn(studioApi.weather, 'get')
+    .mockResolvedValueOnce(reading())
+    .mockResolvedValueOnce({ ...reading(), temperature: 4 });
+  const first = open();
+  const second = mount(WeatherWidget, { props: {
+    size: 'medium', variant: 'weatherDaily', language: 'en', t: defaultT,
+  } });
+  try {
+    await flushPromises();
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(second.text()).toContain('0°C');
+    first.unmount();
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(second.text()).toContain('4°C');
+  } finally {
+    second.unmount();
+  }
+  window.dispatchEvent(new Event('online'));
+  expect(api).toHaveBeenCalledTimes(2);
+});

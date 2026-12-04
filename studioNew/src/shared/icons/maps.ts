@@ -142,3 +142,51 @@ export function weatherIcon(icon: string | undefined, condition?: string): Weath
   if (/晴/.test(text) || /clear|sunny/i.test(text)) return 'clear-day';
   return 'cloudy';
 }
+
+/** WMO weather interpretation codes returned by Open-Meteo. */
+export function weatherIconFromCode(
+  code: number | null | undefined,
+  isDay = true,
+): WeatherIconName {
+  switch (code) {
+    case 0:
+      return isDay ? 'clear-day' : 'clear-night';
+    case 1:
+    case 2:
+      return isDay ? 'partly-cloudy' : 'partly-cloudy-night';
+    case 3:
+      return 'cloudy';
+    case 45:
+    case 48:
+      return 'fog';
+    case 51:
+    case 53:
+    case 55:
+      return 'drizzle';
+    case 56:
+    case 57:
+    case 66:
+    case 67:
+      return 'freezing-rain';
+    case 61:
+    case 63:
+    case 65:
+    case 80:
+    case 81:
+    case 82:
+      return 'rain';
+    case 71:
+    case 73:
+    case 75:
+    case 77:
+    case 85:
+    case 86:
+      return 'snow';
+    case 95:
+    case 96:
+    case 99:
+      return 'thunderstorm';
+    default:
+      return 'unknown';
+  }
+}

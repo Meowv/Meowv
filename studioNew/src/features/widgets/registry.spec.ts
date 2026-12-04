@@ -6,6 +6,7 @@ import {
   getWidgetDefinition,
   normalizeWidgetConfig,
   supportsSize,
+  widgetDefinitions,
 } from './registry';
 import { WIDGET_SIZES } from '@/domain/desktop';
 import { type WidgetType } from '@/domain/widget';
@@ -14,7 +15,7 @@ import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 /**
  * 注册表测试。
  *
- * 验收标准是“注册表恰好包含 7 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
+ * 验收标准是“注册表恰好包含 9 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
  * 各类型尺寸列表一起硬断言，因为悄悄多出的类型或原实现从未提供的尺寸都会改变布局语言。
  */
 
@@ -23,15 +24,17 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calendar: ['small', 'medium'],
   clock: ['small', 'medium'],
   countdown: ['small', 'medium'],
-  weather: ['small', 'medium', 'large'],
+  weather: ['small', 'medium', 'large', 'xlarge', 'tall'],
+  weatherDetails: ['medium'],
+  weatherDaily: ['medium'],
   stickyNote: ['small', 'medium'],
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
 };
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 7 retained types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(7);
+  it('contains exactly the 9 supported types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(9);
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(
       Object.keys(EXPECTED_SIZES).sort(),
     );
@@ -72,12 +75,13 @@ describe('WIDGET_REGISTRY', () => {
     }
   });
 
-  it('gives every type a unique gallery order, icon and translation key', () => {
+  it('gives every type a unique order and a valid icon and translation key', () => {
     expect(new Set(WIDGET_REGISTRY.map(({ meta }) => meta.order)).size).toBe(
       WIDGET_REGISTRY.length,
     );
     expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
-    expect(new Set(WIDGET_REGISTRY.map(({ meta }) => meta.icon)).size).toBe(WIDGET_REGISTRY.length);
+    expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
+    expect(widgetDefinitions.weatherDaily.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     for (const definition of WIDGET_REGISTRY) {
       expect(APP_ICON_NAMES, definition.type).toContain(definition.meta.icon);
       expect(definition.meta.labelKey, definition.type).toMatch(/^widget\./);

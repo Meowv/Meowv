@@ -71,6 +71,7 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     legacyTitles?: readonly string[];
     source: 'local' | 'remote' | 'platform';
   };
+  gallery?: { group?: WidgetType; sizes?: readonly WidgetSize[] };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
   layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed' };

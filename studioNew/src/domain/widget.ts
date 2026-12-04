@@ -27,6 +27,8 @@ interface StickyNoteConfig {
 export interface WidgetConfigMap {
   calendar: Record<never, never>;
   weather: WeatherConfig;
+  weatherDetails: WeatherConfig;
+  weatherDaily: WeatherConfig;
   countdown: CountdownConfig;
   clock: ClockConfig;
   stickyNote: StickyNoteConfig;
@@ -39,3 +41,9 @@ export type WidgetType = keyof WidgetConfigMap;
 export type WidgetConfig<T extends WidgetType = WidgetType> = {
   [K in T]: { widgetType: K } & WidgetConfigMap[K];
 }[T];
+
+export type WeatherWidgetType = 'weather' | 'weatherDetails' | 'weatherDaily';
+
+export function isWeatherWidgetType(type: WidgetType | undefined): type is WeatherWidgetType {
+  return type === 'weather' || type === 'weatherDetails' || type === 'weatherDaily';
+}

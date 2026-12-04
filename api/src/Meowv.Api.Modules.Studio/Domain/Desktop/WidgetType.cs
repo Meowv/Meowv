@@ -11,5 +11,7 @@ public enum WidgetType
     Clock,
     StickyNote,
     Calculator,
-    WeiboHot
+    WeiboHot,
+    WeatherDetails,
+    WeatherDaily
 }

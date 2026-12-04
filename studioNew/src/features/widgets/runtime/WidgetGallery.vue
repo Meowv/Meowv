@@ -33,30 +33,43 @@ let addedTimer: ReturnType<typeof setTimeout> | undefined
 
 const visible = computed(() => {
   const search = query.value.trim().toLocaleLowerCase()
-  return definitions.filter(({ meta: { labelKey, keywords } }) =>
-    [props.t(labelKey), ...(keywords ?? [])].some((text) => text.toLocaleLowerCase().includes(search)),
+  return definitions.filter((definition) =>
+    !definition.gallery?.group && definitions.some(({ type, gallery, meta }) =>
+      (gallery?.group ?? type) === definition.type &&
+      [props.t(meta.labelKey), ...meta.keywords].some((text) => text.toLocaleLowerCase().includes(search)),
+    ),
   )
 })
 const selected = computed(() => visible.value.find(({ type }) => type === selectedType.value) ?? visible.value[0])
 const previews = computed(() => {
-  const definition = selected.value
-  if (!definition) return []
-  return definition.layout.sizes.map((size) => {
-    const { width, height } = props.pixelSize(size)
-    const item: DesktopItem = {
-      id: `gallery-${definition.type}-${size}`,
-      type: 'widget',
-      title: '',
-      widgetType: definition.type,
-      widgetSize: size,
-    }
-    return { item, size, width, height }
-  }).sort((a, b) => a.width * a.height - b.width * b.height)
+  if (!selected.value) return []
+  const group = selected.value.type
+  const entries = definitions
+    .filter(({ type, gallery }) => (gallery?.group ?? type) === group)
+    .flatMap(({ type, meta, layout, gallery }) => (gallery?.sizes ?? layout.sizes).map((size) => {
+      const { width, height } = props.pixelSize(size)
+      const item: DesktopItem = {
+        id: `gallery-${type}-${size}`,
+        type: 'widget',
+        title: '',
+        widgetType: type,
+        widgetSize: size,
+      }
+      return { item, selection: { type, size }, size, width, height, labelKey: meta.labelKey }
+    }))
+  return selected.value.gallery?.sizes ? entries : entries.sort((a, b) => a.width * a.height - b.width * b.height)
 })
 
+const previewColumns = computed(() => {
+  if (!selected.value?.gallery?.sizes) return 1
+  if (previewWidth.value >= 900) return 3
+  return previewWidth.value >= 540 ? 2 : 1
+})
 const previewScale = computed(() => {
   const widest = Math.max(1, ...previews.value.map(({ width }) => width))
-  return Math.min(1, previewWidth.value / widest)
+  const columns = previewColumns.value
+  const available = (previewWidth.value - (columns - 1) * 24) / columns
+  return Math.min(1, available / widest)
 })
 
 onMounted(() => {
@@ -165,37 +178,42 @@ function addLabel(key: string, selection: WidgetSelection): string {
         <section ref="previewPane" class="desktop-scrollbar min-h-0 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-7 sm:py-6" data-gallery-previews>
           <div v-if="selected" :key="selected.type" class="gallery-section">
             <h2 class="mb-4 text-lg font-semibold text-white sm:mb-6 sm:text-xl">{{ t(selected.meta.labelKey) }}</h2>
-            <div class="flex flex-wrap items-end justify-center gap-x-6 gap-y-7 pb-3 sm:gap-x-8">
+            <div
+              class="gap-y-7 pb-3"
+              :class="selected.gallery?.sizes ? 'grid items-end justify-items-center gap-x-6' : 'flex flex-wrap items-end justify-center gap-x-6 sm:gap-x-8'"
+              :style="selected.gallery?.sizes ? { gridTemplateColumns: `repeat(${previewColumns}, minmax(0, 1fr))` } : undefined"
+            >
               <div
                 v-for="entry in previews"
-                :key="entry.size"
+                :key="entry.item.id"
                 class="gallery-preview flex min-w-0 flex-col items-center gap-2"
                 :style="sizeStyle(entry)"
                 :data-preview-size="entry.size"
+                :data-preview-type="entry.selection.type"
               >
                 <div class="gallery-preview-tile relative w-full">
                   <slot name="preview" :item="entry.item" />
                   <button
                     type="button"
                     class="gallery-add absolute inset-0 z-10 flex touch-pan-y items-start justify-end rounded-[var(--radius-widget)] p-2 focus-visible:bg-white/10"
-                    :aria-label="addLabel('widget.gallery.add', { type: selected.type, size: entry.size })"
-                    @pointerdown="grab({ type: selected.type, size: entry.size }, $event)"
-                    @click="emit('add', { type: selected.type, size: entry.size }, $event)"
+                    :aria-label="addLabel('widget.gallery.add', entry.selection)"
+                    @pointerdown="grab(entry.selection, $event)"
+                    @click="emit('add', entry.selection, $event)"
                   >
                     <span
                       class="gallery-add-glyph grid h-7 w-7 place-items-center rounded-full border border-transparent bg-black/60 text-base text-white"
-                      :class="{ 'gallery-add-glyph--added': added?.type === selected.type && added.size === entry.size }"
+                      :class="{ 'gallery-add-glyph--added': added?.type === entry.selection.type && added.size === entry.size }"
                       aria-hidden="true"
                     >
                       <UiIcon
-                        :name="added?.type === selected.type && added.size === entry.size ? 'confirm' : 'add'"
+                        :name="added?.type === entry.selection.type && added.size === entry.size ? 'confirm' : 'add'"
                         :size="14"
                         :stroke="2.4"
                       />
                     </span>
                   </button>
                 </div>
-                <p class="text-center text-[13px] font-medium tabular-nums text-white/85">{{ widgetSizeLabel(entry.size) }}</p>
+                <p class="text-center text-[13px] font-medium tabular-nums text-white/85">{{ selected.gallery?.sizes ? `${t(entry.labelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}</p>
               </div>
             </div>
           </div>
@@ -223,6 +241,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 .gallery-preview-tile :deep(.gallery-tile-content) {
   width: var(--tile-width);
   height: var(--tile-height);
+  position: absolute;
   transform: scale(var(--tile-scale));
 }
 .gallery-add { cursor: grab; transition: scale var(--duration-fast); }

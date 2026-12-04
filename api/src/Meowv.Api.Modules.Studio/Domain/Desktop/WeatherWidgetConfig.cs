@@ -1,6 +1,6 @@
 namespace Meowv.Api.Modules.Studio.Domain.Desktop;
 
-public sealed class WeatherWidgetConfig : WidgetConfig
+public class WeatherWidgetConfig : WidgetConfig
 {
     public override WidgetType Type => WidgetType.Weather;
 
