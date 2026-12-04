@@ -667,7 +667,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 分页圆点随 Dock 的出现让出底部空间。 -->
-    <div class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-4 z-20 flex items-center justify-center md:bottom-5">
+    <div class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center md:bottom-2.5">
       <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
         <button
           v-for="(_page, index) in store.visiblePages"
