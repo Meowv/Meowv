@@ -80,8 +80,8 @@ body.popup-dragging * {
 }
 
 .context-menu-glass {
-  --studio-glass-surface: rgb(24 28 37 / 68%);
-  border: 1px solid var(--glass-border);
+  --studio-glass-surface: rgb(24 28 37 / 66%);
+  border: 1px solid rgb(255 255 255 / 10%);
   border-radius: var(--radius-menu);
 }
 
