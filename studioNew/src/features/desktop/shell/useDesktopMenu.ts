@@ -1,7 +1,6 @@
 import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
-import { fallbackColor } from '@/shared/site-icons/icons';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
@@ -313,7 +312,7 @@ export function useDesktopMenu({
         current.type === 'widget'
           ? element
           : element?.querySelector<HTMLElement>('[data-icon-tile]');
-      const color = current.iconColor || fallbackColor(current.url || current.widgetType || current.title);
+      const color = current.iconColor;
       const snapshot = tile && !tile.closest('[inert], [data-drag-preview]')
         ? dissolve.capture(tile, color, current.type === 'link' ? 'icon' : 'tile')
         : undefined;

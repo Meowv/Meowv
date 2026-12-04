@@ -13,14 +13,14 @@ function setup(reduced = false) {
     removeEventListener() {},
   }))
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
-  const draws: { alpha: number; size: number }[] = []
+  const draws: { alpha: number; size: number; fillStyle: string }[] = []
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
     this: HTMLCanvasElement,
   ) {
     return {
-      canvas: this, globalAlpha: 1, scale() {}, clearRect() {},
-      fillRect(this: { globalAlpha: number }, _x: number, _y: number, size: number) {
-        draws.push({ alpha: this.globalAlpha, size })
+      canvas: this, globalAlpha: 1, fillStyle: '', scale() {}, clearRect() {},
+      fillRect(this: { globalAlpha: number; fillStyle: string }, _x: number, _y: number, size: number) {
+        draws.push({ alpha: this.globalAlpha, size, fillStyle: this.fillStyle })
       },
     } as unknown as CanvasRenderingContext2D
   })
@@ -119,4 +119,14 @@ it('allows an asynchronous removal to use its original bounds and discards stale
   dissolve.playCaptured('stale', snapshot)
   expect(canvases()).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('falls back to the theme accent when no particle color is provided', () => {
+  document.documentElement.style.setProperty('--accent', '#123456')
+  const { dissolve, tile, draws } = setup()
+  dissolve.play('accent', tile, '')
+  vi.advanceTimersByTime(16)
+  expect(draws[0]?.fillStyle).toBe('#123456')
+  expect(draws.at(-1)?.fillStyle).toBe('#123456')
+  document.documentElement.style.removeProperty('--accent')
 })
