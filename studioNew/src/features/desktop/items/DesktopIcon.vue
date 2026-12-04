@@ -247,6 +247,7 @@ function onPreviewClick(event: MouseEvent): void {
 <style scoped>
 [data-pointer-focus]:focus-visible {
   box-shadow: none;
+  background-color: transparent;
 }
 
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {

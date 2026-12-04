@@ -5,6 +5,7 @@ import { featureWindow } from '@/app/registry'
 import type { DockEntry, DockPin, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
+import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
@@ -56,6 +57,8 @@ watch(() => [...motion.departing.value], (ids) => {
 
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
+// 打开窗口时若焦点来自鼠标，关闭后用安静焦点归还，避免桌面图标出现键盘焦点背景。
+const returnPointer = new Map<string, boolean>()
 
 function frameFor(id: string): HTMLElement | null | undefined {
   return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
@@ -89,11 +92,13 @@ function openWindow(
     if (trigger instanceof HTMLElement && trigger !== document.body &&
         (!sourceId || !frameFor(sourceId)?.contains(trigger))) {
       returnFocus.set(id, trigger)
+      returnPointer.set(id, trigger.hasAttribute('data-pointer-focus'))
     }
   }
   if (sourceId) {
     motion.forget(sourceId)
     returnFocus.delete(sourceId)
+    returnPointer.delete(sourceId)
     contentFocus.delete(sourceId)
   }
   const wasMinimized = windows.get(id)?.minimized
@@ -112,7 +117,7 @@ function openWindow(
   focusFrame(id, true)
 }
 
-function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
+function restoreAfterHide(trigger?: HTMLElement, dockId?: string, fromPointer = false): void {
   const nextTop = windows.visible.at(-1)
   void nextTick(() => {
     if (props.suspended || windows.visible.at(-1)?.id !== nextTop?.id) return
@@ -122,7 +127,8 @@ function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
     const fallback = nextTop ? frameFor(nextTop.id) : host.value?.closest<HTMLElement>('[data-desktop-root]')
     const target = [nextTop && windows.isModal(nextTop) ? fallback : undefined, trigger, dockButton, fallback]
       .find((candidate) => candidate?.isConnected && !candidate.closest('[inert], [data-window-minimized]'))
-    target?.focus({ preventScroll: true })
+    // 目标可能是图标、Dock 按钮或桌面根，统一走安静焦点逻辑，避免误触发键盘焦点高亮。
+    restorePopupFocus(target, fromPointer)
   })
 }
 
@@ -133,10 +139,12 @@ function closeWindow(id: string, fromDock = false): void {
   const active = frameFor(id)?.contains(document.activeElement) ||
     (windows.activeModal?.id === id && !props.suspended)
   const trigger = returnFocus.get(id)
+  const fromPointer = returnPointer.get(id) ?? false
   returnFocus.delete(id)
+  returnPointer.delete(id)
   contentFocus.delete(id)
   windows.close(id)
-  if (active || fromDock) restoreAfterHide(trigger)
+  if (active || fromDock) restoreAfterHide(trigger, undefined, fromPointer)
 }
 
 function minimizeWindow(id: string, moveFocus = true): boolean {

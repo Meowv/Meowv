@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { usePopupDrag } from '@/shared/composables/usePopupDrag';
+import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import ContextMenuItems from './ContextMenuItems.vue';
 import type { MenuEntry } from './contextMenu';
 
@@ -23,6 +24,8 @@ const position = ref({ left: props.x, top: props.y });
 const submenuPosition = ref<{ left: number; top: number }>();
 const itemRefs = new Map<string, HTMLElement>();
 let returnFocus: HTMLElement | null = null;
+let returnPointer = false;
+let keyboardNavigationUsed = false;
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 const PAD = 8;
 const HOVER_TOLERANCE_MS = 180;
@@ -126,6 +129,9 @@ function onDocumentPointerDown(event: PointerEvent): void {
 function onKeydown(event: KeyboardEvent): void {
   const current = document.activeElement as HTMLElement;
   if (!isInside(current) || event.isComposing) return;
+  // Esc 本身不算键盘导航；只有用户真实移动焦点后才恢复键盘焦点高亮。
+  if (event.key !== 'Escape' && ['Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key))
+    keyboardNavigationUsed = true;
   const inSubmenu = submenuRef.value?.contains(current);
   if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inSubmenu)) {
     event.preventDefault();
@@ -196,6 +202,7 @@ onMounted(() => {
   returnFocus =
     props.returnTarget ??
     (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  returnPointer = !!returnFocus?.hasAttribute('data-pointer-focus');
   positionMain();
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onKeydown);
@@ -210,7 +217,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', resize);
   if (returnFocus?.isConnected && !returnFocus.closest('[inert]'))
-    returnFocus.focus({ preventScroll: true });
+    restorePopupFocus(returnFocus, returnPointer && !keyboardNavigationUsed);
 });
 </script>
 
