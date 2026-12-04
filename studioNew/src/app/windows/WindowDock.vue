@@ -481,7 +481,7 @@ watch(
     </ul>
     <div
       v-if="visible && hint && !menu"
-      class="window-dock-hint studio-glass-surface fixed whitespace-normal break-words rounded-lg border px-3 py-1.5 text-center text-xs text-[var(--text)]"
+      class="window-dock-hint fixed whitespace-normal break-words text-center"
       :style="{ '--dock-hint-y': `${hint.y}px` }"
       aria-hidden="true"
       data-dock-tooltip
@@ -512,22 +512,23 @@ watch(
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
   border-radius: var(--dock-tray-radius);
-  /* 托盘和窗口使用同一深浅色来源，保留程序坞的顶部反光。 */
+  /* 毛玻璃本体：低不透明度底色 + 顶部柔光，让壁纸颜色透上来而不是糊成一片灰。 */
   background:
-    linear-gradient(180deg, rgb(238 245 255 / 17%), rgb(238 245 255 / 4%) 42%, transparent 68%),
-    linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 8%)),
+    linear-gradient(180deg, light-dark(rgb(255 255 255 / 36%), rgb(255 255 255 / 10%)), light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 3%)) 46%, transparent 78%),
+    linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 5%)),
     var(--studio-dock-surface);
-  /* 内高光与内外分层阴影沿圆角自然衰减，不占布局尺寸，也不使用纯白描边。 */
+  /* 亮上沿 + 暗下沿构成玻璃厚度，外层只保留离地感，避免糊成实心块。 */
   box-shadow:
-    inset 0 1px 0 rgb(240 246 255 / 28%),
-    inset 1px 0 0 rgb(240 246 255 / 11%),
-    inset -1px 0 0 rgb(8 14 26 / 18%),
-    inset 0 -1px 0 rgb(8 14 26 / 26%),
-    0 1px 2px rgb(8 14 26 / 20%),
-    0 10px 26px rgb(8 14 26 / 24%),
-    0 24px 56px rgb(8 14 26 / 16%);
-  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%));
-  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%));
+    inset 0 1px 0 rgb(240 246 255 / 58%),
+    inset 1px 0 0 rgb(240 246 255 / 20%),
+    inset -1px 0 0 rgb(255 255 255 / 10%),
+    inset 0 -1px 0 rgb(8 14 26 / 14%),
+    0 0 0 0.5px rgb(255 255 255 / 20%),
+    0 2px 4px rgb(8 14 26 / 10%),
+    0 14px 32px rgb(8 14 26 / 20%),
+    0 30px 64px rgb(8 14 26 / 10%);
+  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%)) brightness(1.04);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%)) brightness(1.04);
   scrollbar-width: none;
   pointer-events: auto;
   translate: var(--dock-track-shift, 0px) 0;
@@ -551,13 +552,13 @@ watch(
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
   background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-dock-surface));
   box-shadow:
-    inset 0 1px 0 rgb(240 246 255 / 34%),
+    inset 0 1px 0 rgb(240 246 255 / 58%),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
-    inset 0 -1px 0 rgb(8 14 26 / 26%),
-    0 1px 2px rgb(8 14 26 / 20%),
-    0 10px 26px rgb(8 14 26 / 24%),
+    inset 0 -1px 0 rgb(8 14 26 / 14%),
+    0 0 0 0.5px rgb(255 255 255 / 20%),
     0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
-    0 24px 56px rgb(8 14 26 / 16%);
+    0 14px 32px rgb(8 14 26 / 20%),
+    0 30px 64px rgb(8 14 26 / 10%);
 }
 .window-dock-entry {
   position: relative;
@@ -588,7 +589,6 @@ watch(
   background: var(--studio-hover);
   opacity: 0.35;
 }
-.window-dock-button[aria-current='true'] { background: var(--studio-selected); }
 .window-dock-button:focus-visible { background: var(--studio-focus); }
 .window-dock-icon {
   --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
@@ -614,11 +614,46 @@ watch(
   transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 .window-dock-hint {
+  /* macOS 悬浮标签：半透明毛玻璃药丸 + 底部尖角，文字保持高对比。 */
+  --hint-fill: light-dark(rgb(246 250 255 / 62%), rgb(30 36 49 / 72%));
+  --hint-sheen: linear-gradient(
+    180deg,
+    light-dark(rgb(255 255 255 / 46%), rgb(255 255 255 / 13%)),
+    rgb(255 255 255 / 0%) 62%
+  );
+  --hint-edge: light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 15%));
+  --hint-ink: light-dark(rgb(20 24 31), rgb(240 244 252));
   left: clamp(7rem, var(--dock-hint-x), calc(100vw - 7rem));
-  top: calc(var(--dock-hint-y) - 9px - var(--dock-hint-rise, 0px));
-  box-shadow: none;
+  top: calc(var(--dock-hint-y) - 8px - var(--dock-hint-rise, 0px));
   max-width: min(13rem, calc(100vw - 2rem));
   transform: translate(-50%, -100%);
+  padding: 5px 12px 6px;
+  border: 1px solid var(--hint-edge);
+  border-radius: 10px;
+  background: var(--hint-sheen), var(--hint-fill);
+  color: var(--hint-ink);
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 0 light-dark(rgb(255 255 255 / 45%), rgb(0 0 0 / 28%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    0 1px 2px rgb(8 14 26 / 14%),
+    0 8px 20px rgb(8 14 26 / 16%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+.window-dock-hint::before {
+  /* 尖角与药丸同色，向上多探 2px 盖住底边框，避免接缝出现横线。 */
+  content: '';
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 11px;
+  height: 7px;
+  translate: -50% 0;
+  background: var(--hint-fill);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 @media (prefers-reduced-motion: reduce) {
   .window-dock-tray,

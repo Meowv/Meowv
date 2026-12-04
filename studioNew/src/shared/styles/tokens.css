@@ -46,7 +46,8 @@
   /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
   --glass-bg: light-dark(rgb(235 240 248 / 88%), rgb(14 19 29 / 78%));
   --studio-raised: light-dark(rgb(243 247 252 / 96%), rgb(25 32 46 / 96%));
-  --studio-dock-surface: light-dark(rgb(227 234 245 / 78%), rgb(23 30 43 / 58%));
+  /* 程序坞托盘贴近 macOS：低不透明度底色，让壁纸经模糊后仍能透出来。 */
+  --studio-dock-surface: light-dark(rgb(244 248 255 / 30%), rgb(18 24 36 / 42%));
   --studio-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
   --studio-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
   --glass-reflection: linear-gradient(155deg, rgb(220 235 255 / 8%), transparent 45%);
