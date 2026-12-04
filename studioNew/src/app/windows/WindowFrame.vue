@@ -80,8 +80,11 @@ const style = computed(() => ({
 const customTitleRef = ref<HTMLElement | null>(null)
 provide(WINDOW_HEADER_TITLE, customTitleRef)
 
+let lastHeaderDrag = -Infinity
+
 function onTitleDoubleClick(event: MouseEvent): void {
-  if (event.target instanceof Element && !event.target.closest('[data-no-drag], button, input, select, a')) {
+  if (!isDragging.value && !resize && performance.now() - lastHeaderDrag > 300 && event.target instanceof Element &&
+    !event.target.closest('[data-no-drag], button, input, select, textarea, a, [contenteditable]')) {
     emit('title-double-click')
   }
 }
@@ -95,6 +98,7 @@ const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopu
   handle: headerRef,
   getRect: () => ({ ...props.rect }),
   setRect: (rect) => emit('move', rect),
+  onDragEnd: () => { lastHeaderDrag = performance.now() },
   viewport: computed(() => props.viewport),
   clamp: (rect, viewport) => contentSized.value
     ? clampPopupRect(rect, viewport)

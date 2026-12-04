@@ -47,6 +47,7 @@ function navigate(page: Tab): void { tab.value = page }
 watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
 watch(() => props.destination, value => { if (value?.startsWith('profile:')) navigate('profile') })
 onBeforeUnmount(() => {
+  cancelAnimationFrame(dockPreviewFrame)
   settings.previewDock(null)
 })
 
@@ -61,11 +62,16 @@ function setDock<K extends keyof DockPreferences>(key: K, value: DockPreferences
 }
 
 function rangeValue(event: Event): number { return Number((event.target as HTMLInputElement).value) }
+let dockPreviewFrame = 0
 function previewRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
-  settings.previewDock({ [key]: rangeValue(event) })
+  const value = rangeValue(event)
+  cancelAnimationFrame(dockPreviewFrame)
+  dockPreviewFrame = requestAnimationFrame(() => settings.previewDock({ [key]: value }))
 }
 function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
   const value = rangeValue(event)
+  cancelAnimationFrame(dockPreviewFrame)
+  settings.previewDock({ [key]: value })
   save(async () => {
     try { await settings.setDock(key, value) } finally { settings.clearDockPreview(key, value) }
   })

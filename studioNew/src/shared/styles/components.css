@@ -299,3 +299,5 @@ body.popup-dragging * {
 .studio-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.3);
 }
+
+[data-genie-source] { opacity: 0 !important; }

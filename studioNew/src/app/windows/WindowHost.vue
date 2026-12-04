@@ -450,21 +450,26 @@ function toggleStageFlag(flags: Set<string>, id: string): void {
 
 function toggleFill(instance: WindowInstance): void {
   if (instance.placement.compact) return
-  if (presentations.value.has(instance.id)) toggleStageFlag(stageFilled.value, instance.id)
-  else windows.setFullscreen(instance.id, !instance.fullscreen)
+  motion.transitionRect(instance.id, frameFor(instance.id), () => {
+    if (presentations.value.has(instance.id)) toggleStageFlag(stageFilled.value, instance.id)
+    else windows.setFullscreen(instance.id, !instance.fullscreen)
+  })
 }
 
 function onTitleDoubleClick(instance: WindowInstance): void {
+  if (stageDrag.consumeClick()) return
   switch (dock.value.titleDoubleClick) {
     case 'fill':
       toggleFill(instance)
       break
     case 'zoom':
       if (instance.placement.compact) break
-      if (presentations.value.has(instance.id)) {
-        stageFilled.value.delete(instance.id)
-        toggleStageFlag(stageZoomed.value, instance.id)
-      } else windows.toggleZoom(instance.id)
+      motion.transitionRect(instance.id, frameFor(instance.id), () => {
+        if (presentations.value.has(instance.id)) {
+          stageFilled.value.delete(instance.id)
+          toggleStageFlag(stageZoomed.value, instance.id)
+        } else windows.toggleZoom(instance.id)
+      })
       break
     case 'minimize':
       minimizeWindow(instance.id)
@@ -543,8 +548,8 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       :inert="presentation?.preview || presentation?.covered || instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
       :z="z"
       :viewport="windows.viewport"
-      @move="windows.setRect(instance.id, $event)"
-      @resize="windows.setRect(instance.id, $event)"
+      @move="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
+      @resize="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @focus="activateWindow(instance.id)"
       @focusin="rememberContentFocus(instance.id, $event)"
       @close="closeWindow(instance.id)"
