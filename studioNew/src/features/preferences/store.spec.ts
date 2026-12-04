@@ -7,6 +7,17 @@ import { BUILTIN_WALLPAPERS } from '@/features/wallpaper'
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it('stores both ends of the Dock size range', async () => {
+  const { settings, target } = setupStorage()
+  for (const size of [24, 32]) {
+    await settings.setDock('dockSize', size)
+    settings.restoreStorage(target, await settings.readStorage(target))
+    expect(settings.dock.dockSize).toBe(size)
+  }
+  settings.restoreStorage(target, { dockSize: 96 })
+  expect(settings.dock.dockSize).toBe(32)
+})
+
 it('retains the stronger Dock magnification after reloading settings', async () => {
   const { settings, target } = setupStorage()
   expect(settings.dock.dockMagnification).toBe(1.8)
@@ -269,12 +280,12 @@ it('syncs new Dock and Stage preferences and keeps existing local Stage preferen
   await settings.pullRemote()
   expect(settings.stageManager).toBe(true)
   expect(settings.stageAutoHide).toBe(true)
-  await settings.setDock('dockSize', 56)
+  await settings.setDock('dockSize', 28)
   expect(await settings.pullRemote()).toBe(true)
-  expect(savedRemote).toContainEqual(expect.objectContaining({ stageManager: true, stageAutoHide: true, dockSize: 56 }))
+  expect(savedRemote).toContainEqual(expect.objectContaining({ stageManager: true, stageAutoHide: true, dockSize: 28 }))
   settings.stopRemote()
   settings.restoreStorage(null, null)
   expect(settings.stageManager).toBe(false)
   expect(settings.stageAutoHide).toBe(false)
-  expect(settings.dock.dockSize).toBe(44)
+  expect(settings.dock.dockSize).toBe(32)
 })

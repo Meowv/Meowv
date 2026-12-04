@@ -2,7 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type LinkOpenMode } from '@/features/preferences'
-import { DOCK_MAGNIFICATION, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
+import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { StudioIcon } from '@/shared/icons'
 import type { IconName } from '@/shared/icons/types'
 import { showToast } from '@/shared/composables/useToast'
@@ -143,7 +143,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
           <div class="settings-group">
             <label id="setting-dock-size" class="settings-row">
               <span>{{ t('settings.dock.size') }}</span>
-              <input type="range" min="32" max="80" step="2" :value="settings.dock.dockSize" :aria-valuetext="`${settings.dock.dockSize} px`"
+              <input type="range" :min="DOCK_SIZE.min" :max="DOCK_SIZE.max" :step="DOCK_SIZE.step" :value="settings.dock.dockSize" :aria-valuetext="`${settings.dock.dockSize} px`"
                 @input="previewRange('dockSize', $event)" @change="saveRange('dockSize', $event)" />
             </label>
             <label id="setting-dock-magnification" class="settings-row">

@@ -44,9 +44,10 @@ const railScroll = ref(0)
 const railEmphasis = ref<string>()
 const stageFilled = ref(new Set<string>())
 const stageZoomed = ref(new Set<string>())
+const dockRef = ref<InstanceType<typeof WindowDock> | null>(null)
 const bottomInset = computed(() => {
   if (dock.value.dockAutoHide || (!props.dockPins && !dockEntries.value.length)) return 0
-  return dockMetrics(dock.value.dockSize).inset
+  return dockRef.value?.inset ?? dockMetrics(dock.value.dockSize).inset
 })
 const departingStage = new Map<string, StagePresentation>()
 watch(() => [...motion.departing.value], (ids) => {
@@ -501,7 +502,7 @@ onBeforeUnmount(() => {
   windows.stageMode = false
 })
 
-defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
+defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
 </script>
 
 <template>
@@ -591,7 +592,7 @@ defineExpose({ openFeatureWindow, openWindow, closeWindow, activateWindow, minim
       @grab="grabStageGroup"
       @group="groupFromKeyboard"
     />
-    <WindowDock
+    <WindowDock ref="dockRef"
       v-if="dockPins || dockEntries.length"
       :entries="dockEntries"
       :preferences="dock"
