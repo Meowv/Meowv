@@ -34,8 +34,8 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
           :aria-checked="option.checked"
           :disabled="option.disabled"
           :data-menu-id="option.id"
-          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 disabled:opacity-35"
-          :class="option.checked ? 'bg-white/25 ring-1 ring-inset ring-white/35' : 'bg-white/10'"
+          class="h-8 rounded-lg text-center text-[13px] font-semibold tabular-nums text-white/95 transition-colors hover:bg-white/25 focus-visible:bg-white/25 disabled:opacity-35"
+          :class="option.checked ? 'bg-white/35' : 'bg-white/10'"
           @click="$emit('select', option)"
         >
           {{ option.label }}

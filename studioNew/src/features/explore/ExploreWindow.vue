@@ -437,7 +437,7 @@ onBeforeUnmount(() => {
               v-model="searchQuery"
               type="search"
               :placeholder="t('explore.searchPlaceholder')"
-              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[var(--accent)]/50"
+              class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:bg-[#2a2e30]"
             />
           </div>
         </div>
@@ -470,7 +470,7 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:border-[var(--accent)]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2.5 pl-10 pr-4 text-[13px] text-white/90 shadow-inner outline-none transition-colors placeholder:text-white/30 hover:bg-[#2a2e30] focus:bg-[#2f3436]"
           />
         </div>
       </div>
@@ -516,7 +516,7 @@ onBeforeUnmount(() => {
             v-model="searchQuery"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:border-[var(--accent)]/50"
+            class="w-full rounded-xl border border-transparent bg-[#202324] py-2 pl-9 pr-3 text-[13px] text-white/90 outline-none placeholder:text-white/30 focus:bg-[#2a2e30]"
           />
         </div>
       </div>

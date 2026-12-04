@@ -65,7 +65,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     <button
       :id="fieldId"
       type="button"
-      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-black/40 px-4 py-3.5 text-left text-[14px] text-white transition-all focus:border-[var(--accent)]/50 focus:outline-none"
+      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-black/40 px-4 py-3.5 text-left text-[14px] text-white transition-all focus:bg-white/[0.08] focus:outline-none"
       :aria-expanded="open"
       aria-haspopup="listbox"
       @click="open = !open"
@@ -82,7 +82,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <input
         v-model="query"
         type="text"
-        class="mb-2 w-full rounded-lg border border-transparent bg-white/5 px-3 py-2 text-[13px] text-white outline-none placeholder:text-white/30 focus:border-[var(--accent)]/50"
+        class="mb-2 w-full rounded-lg border border-transparent bg-white/5 px-3 py-2 text-[13px] text-white outline-none placeholder:text-white/30 focus:bg-white/10"
         :aria-label="t('widget.clock.searchZone')"
         :placeholder="t('widget.clock.searchZone')"
         @keydown.escape="onEscape"

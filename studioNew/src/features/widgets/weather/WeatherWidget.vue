@@ -191,12 +191,16 @@ const updatedLabel = computed(() =>
     :aria-label="t('common.loading')"
   >
     <span
-      class="size-5 motion-safe:animate-spin rounded-full border-2 border-white/25 border-t-white"
+      class="weather-spinner size-5 motion-safe:animate-spin rounded-full"
     />
   </div>
 </template>
 
 <style scoped>
+.weather-spinner {
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+}
 .weather-card {
   --weather-background: linear-gradient(155deg, #4e79ad, #1e4777);
   position: relative;
@@ -363,7 +367,7 @@ const updatedLabel = computed(() =>
   gap: 0.4em;
   font-size: 0.87em;
   padding-block: 0.15em;
-  border-block: 1px solid rgb(255 255 255 / 18%);
+  border-block: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 .weather-metrics {
   display: grid;
@@ -374,7 +378,7 @@ const updatedLabel = computed(() =>
   display: flex;
   justify-content: space-between;
   gap: 0.35em;
-  border-bottom: 1px solid rgb(255 255 255 / 14%);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
   padding-block: 0.1em;
 }
 .weather-metrics div:last-child {

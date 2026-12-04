@@ -33,8 +33,10 @@ a {
     border-color: transparent;
   }
 
+  /* 焦点反馈统一用背景/填充变化，不出现任何描边或外环。 */
+  :focus,
   :focus-visible {
-    outline: none;
+    outline: none !important;
   }
 }
 

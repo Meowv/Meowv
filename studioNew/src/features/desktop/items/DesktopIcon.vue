@@ -249,10 +249,6 @@ function onPreviewClick(event: MouseEvent): void {
   box-shadow: none;
 }
 
-.group:focus-visible .folder-icon-tile {
-  outline: 2px solid var(--accent);
-}
-
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
   background-color: rgb(255 255 255 / 22%);
   scale: 1.09;
@@ -327,8 +323,7 @@ function onPreviewClick(event: MouseEvent): void {
 }
 
 .folder-cover-link[href]:focus-visible {
-  outline: 2px solid rgb(255 255 255 / 75%);
-  outline-offset: 1px;
+  scale: 1.1;
 }
 
 .desktop-folder-sized .desktop-icon-label {

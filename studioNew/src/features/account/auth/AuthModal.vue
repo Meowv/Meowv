@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
 }
 
 .auth-resend:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 </style>
