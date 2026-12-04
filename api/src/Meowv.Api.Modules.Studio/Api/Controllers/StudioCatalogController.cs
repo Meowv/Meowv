@@ -11,7 +11,7 @@ namespace Meowv.Api.Modules.Studio.Api.Controllers;
 public sealed class StudioCatalogController(StudioCatalogService catalog) : StudioControllerBase
 {
     [HttpGet("/api/studio/preset-categories")]
-    [EndpointSummary("读取探索目录分类和站点数量。")]
+    [EndpointSummary("读取收藏夹目录分类和站点数量。")]
     public IResult Categories()
     {
         Response.Headers.CacheControl = "public, max-age=0, must-revalidate";
@@ -34,7 +34,7 @@ public sealed class StudioCatalogController(StudioCatalogService catalog) : Stud
     }
 
     [HttpGet("/api/studio/preset-sites/search")]
-    [EndpointSummary("按标题、网址或描述搜索探索目录，最多返回 100 个站点。")]
+    [EndpointSummary("按标题、网址或描述搜索收藏夹目录，最多返回 100 个站点。")]
     public IResult Search([FromQuery] string? q, [FromQuery] int limit = 50)
     {
         if (q?.Length > 200)

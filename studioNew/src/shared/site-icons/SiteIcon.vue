@@ -98,10 +98,10 @@ const { icon, imageSrc, onImageError } = useSiteIcon(
   border-radius: 4px;
 }
 .site-icon--explore {
-  --site-icon-image-size: 70%;
+  --site-icon-image-size: 100%;
   --site-icon-letter-radius: 50%;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex: none;
 }
 .site-icon--explore .site-icon__glyph,

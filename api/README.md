@@ -222,9 +222,9 @@ Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次�
 
 定向检查使用 `bash api/scripts/check-studio.sh --no-build`。新增源码可在隔离测试宿主复验，Release 产物未更新前无需对运行数据库做任何清理。
 
-### Studio 探索目录
+### Studio 收藏夹目录
 
-探索目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。
+收藏夹目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。
 
 | 请求 | 返回内容 |
 | --- | --- |
@@ -235,14 +235,14 @@ Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次�
 
 **站点日常更新**
 
-运行目录为内容根目录下的 `data/studio/preset-catalog.json`。内容根目录遵循本 README 的[根目录与配置](#根目录与配置)约定。首次访问探索接口时，服务从内置种子创建文件，已有文件会被保留。这个运行文件应和数据库一起备份，升级时保留。
+运行目录为内容根目录下的 `data/studio/preset-catalog.json`。内容根目录遵循本 README 的[根目录与配置](#根目录与配置)约定。首次访问收藏夹接口时，服务从内置种子创建文件，已有文件会被保留。这个运行文件应和数据库一起备份，升级时保留。
 
 维护站点时按以下步骤操作。
 
 1. 备份当前运行目录文件，在同一目录的临时文件中编辑。文件根节点直接使用分类数组 `[...]`，每类含 `id`、`name`、`icon`、`sort_order`、`sites`，站点字段见上表。后端兼容旧版 `{ "categories": [...] }` 运行文件。分类 `icon` 填前端内置图标名（如 `film`、`github`、`shopping-cart`，见 `studioNew/src/shared/icons/types.ts`），不使用 Emoji；站点 `icon` 留空表示按网址取 favicon。
 2. 保持分类 ID 为唯一 UUID，站点 ID 为全目录唯一字符串，站点网址使用 HTTP 或 HTTPS。修改标题、排序或描述时保留已有 ID。
 3. 校验 JSON 后，在同一文件系统中用重命名替换运行文件。服务收到目录请求时会按源码设定的间隔检查内容哈希，校验完整文件后切换快照。日常站点更新可单独完成，API 进程持续运行。
-4. 重新打开探索窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
+4. 重新打开收藏夹窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
 5. 遇到无效 JSON、重复 ID、无效网址或文件暂时不可读，运行中的服务保留上一份可用快照并记录告警。修正文件后，后续请求可再次加载。首次启动遇到无效文件时使用内置目录。需要恢复时将备份原子替换回运行文件。
 
 运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.Studio/Infrastructure/Catalog/preset-catalog.json)，根节点直接使用分类数组。默认目录直接维护该 JSON 文件。

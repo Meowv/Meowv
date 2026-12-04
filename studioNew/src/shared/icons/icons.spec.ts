@@ -33,12 +33,12 @@ describe('built-in icons', () => {
     });
   });
 
-  it('updates known category mappings without overriding explicit current icons', () => {
+  it('uses backend category icons and falls back by category name', () => {
     expect(categoryIcon('Video')).toBe('film');
-    expect(categoryIcon('cloud storage', 'hard-drive')).toBe('cloud');
-    expect(categoryIcon('Open Source', 'github')).toBe('git-branch');
-    expect(categoryIcon('Frontend', 'brush')).toBe('browser');
-    expect(categoryIcon('Lifestyle', 'bell')).toBe('coffee');
+    expect(categoryIcon('cloud storage', 'hard-drive')).toBe('hard-drive');
+    expect(categoryIcon('Open Source', 'github')).toBe('github');
+    expect(categoryIcon('Frontend', 'brush')).toBe('brush');
+    expect(categoryIcon('Lifestyle', 'bell')).toBe('bell');
     expect(categoryIcon('Unknown Category')).toBe('globe');
     expect(categoryIcon('Video', 'tv')).toBe('tv');
     expect(categoryIcon('Video', '🎬')).toBe('film');

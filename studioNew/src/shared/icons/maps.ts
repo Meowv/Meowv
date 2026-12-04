@@ -2,8 +2,8 @@ import { WEATHER_ICON_NAMES, type WeatherIconName } from './types';
 import { isUiIconName, type UiIconName } from './registry/ui';
 
 /**
- * 探索分类 → 图标。键与 i18n 的 `explore.cat_*` 同构（分类名小写）。
- * 后端 `preset-catalog.json` 里的 icon 字段仍是 Emoji，只作为数据保留，不再参与渲染。
+ * 收藏夹分类 → 图标。键与 i18n 的 `explore.cat_*` 同构（分类名小写）。
+ * 后端 `preset-catalog.json` 的 icon 字段已是前端内置图标名；无效值再按分类名映射。
  */
 const CATEGORY_ICONS: Record<string, UiIconName> = {
   video: 'film',
@@ -84,24 +84,10 @@ const CATEGORY_ICONS: Record<string, UiIconName> = {
   gaming: 'gamepad',
 };
 
-// 线上目录仍可能发送旧的图标名，按分类只更新已知的旧映射。
-const CATEGORY_ALIASES: Record<string, string> = {
-  office: 'file-text',
-  'cloud storage': 'hard-drive',
-  'ui design': 'layout-grid',
-  writing: 'pen-line',
-  security: 'lock',
-  frontend: 'brush',
-  'open source': 'github',
-  api: 'plug',
-  freelance: 'house',
-  lifestyle: 'bell',
-};
-
 export function categoryIcon(name: string, icon?: string): UiIconName {
   const category = name.trim().toLowerCase();
   const raw = (icon ?? '').trim();
-  if (isUiIconName(raw) && raw !== CATEGORY_ALIASES[category]) return raw;
+  if (isUiIconName(raw)) return raw;
   return Object.hasOwn(CATEGORY_ICONS, category) ? CATEGORY_ICONS[category]! : 'globe';
 }
 
