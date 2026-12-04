@@ -48,7 +48,7 @@ public sealed class StudioUserService(IStudioStore store, IStudioClock clock)
             "stageManager" or "stageAutoHide" or "dockAutoHide" or "dockBounce" or "dockIndicators" =>
                 pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "dockSize" => pair.Value.ValueKind == JsonValueKind.Number &&
-                          pair.Value.TryGetInt32(out var size) && size is >= 32 and <= 80,
+                          pair.Value.TryGetInt32(out var size) && size is >= 24 and <= 32,
             "dockMagnification" => pair.Value.ValueKind == JsonValueKind.Number &&
                                    pair.Value.TryGetDouble(out var magnification) && magnification is >= 1 and <= 2.5,
             "dockMinimizeEffect" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "off" or "genie" or "scale",

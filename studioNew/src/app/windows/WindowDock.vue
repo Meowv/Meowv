@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock';
+import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
 import DockEntryIcon from './DockEntryIcon.vue';
 import AppIcon from './AppIcon.vue';
@@ -36,8 +36,6 @@ const emit = defineEmits<{
 const hint = ref<{ title: string; trigger: HTMLElement; x: number; y: number }>();
 const menu = ref<{ key: string; x: number; y: number; trigger: HTMLElement }>();
 const dock = computed(() => props.preferences ?? DOCK_DEFAULTS);
-const smallViewport = computed(() => (props.viewportWidth ?? 1280) < 640);
-const separator = computed(() => smallViewport.value ? 18 : 24);
 function hasSeparator(index: number): boolean {
   return index > 0 && !props.entries[index]?.pinned && !!props.entries[index - 1]?.pinned;
 }
@@ -48,11 +46,11 @@ const effectiveSize = computed(() => {
   const count = props.entries.length;
   const configured = dock.value.dockSize;
   if (!count) return configured;
-  const minimum = Math.min(configured, 28);
+  const minimum = DOCK_SIZE.min;
   let widestFit = 0;
   for (let size = configured; size >= minimum; size--) {
-    const { button, gap, padding } = dockMetrics(size);
-    const width = count * button + (count - 1) * gap + 2 * padding + separatorCount.value * separator.value;
+    const { button, gap, padding, separator } = dockMetrics(size);
+    const width = count * button + (count - 1) * gap + 2 * padding + separatorCount.value * separator;
     if (width > available.value) continue;
     widestFit ||= size;
     const reserve = canMagnify.value
@@ -63,6 +61,7 @@ const effectiveSize = computed(() => {
   return widestFit || minimum;
 });
 const metrics = computed(() => dockMetrics(effectiveSize.value));
+defineExpose({ inset: computed(() => metrics.value.inset) });
 const trackOrder = computed(() => JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])));
 const tray = ref<HTMLElement>();
 const revealed = ref(false);
@@ -75,10 +74,10 @@ const previewActive = computed(() => props.previewMagnification && canMagnify.va
   !props.disabled && props.dropIndex === undefined && dock.value.dockMagnification > 1);
 const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || previewActive.value || bouncing.value > 0);
 const baseGeometry = computed(() => {
-  const { button, gap, padding } = metrics.value;
+  const { button, gap, padding, separator } = metrics.value;
   let position = padding;
   const centers = props.entries.map((_, index) => {
-    if (hasSeparator(index)) position += separator.value;
+    if (hasSeparator(index)) position += separator;
     const center = position + button / 2;
     position += button + gap;
     return center;
@@ -384,6 +383,8 @@ watch(
     :style="{
       '--dock-icon-size': `${effectiveSize}px`, '--dock-button-size': `${metrics.button}px`,
       '--dock-item-gap': `${metrics.gap}px`, '--dock-tray-padding': `${metrics.padding}px`,
+      '--dock-tray-radius': `${metrics.radius}px`, '--dock-separator': `${metrics.separator}px`,
+      '--dock-indicator': `${metrics.indicator}px`,
     }"
     @contextmenu.prevent.stop
   >
@@ -466,7 +467,7 @@ watch(
           <span
             v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
-            class="window-dock-running absolute size-1 rounded-full"
+            class="window-dock-running absolute rounded-full"
             :class="entry.minimized ? 'border border-[var(--accent)]/65' : 'bg-[var(--accent)]'"
           />
         </button>
@@ -504,7 +505,7 @@ watch(
 .window-dock-tray {
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
-  border-radius: calc(var(--dock-icon-size) * 0.46 + 4px);
+  border-radius: var(--dock-tray-radius);
   background:
     linear-gradient(145deg, rgb(244 248 255 / 22%), rgb(176 190 212 / 11%)), rgb(165 180 203 / 22%);
   box-shadow:
@@ -538,8 +539,8 @@ watch(
   position: relative;
 }
 .window-dock-entry.has-separator {
-  padding-left: 18px;
-  margin-left: 6px;
+  padding-left: calc(var(--dock-separator) * 0.75);
+  margin-left: calc(var(--dock-separator) * 0.25);
 }
 .window-dock-entry.has-separator::before {
   content: '';
@@ -578,6 +579,8 @@ watch(
   gap: 6%;
 }
 .window-dock-running {
+  width: var(--dock-indicator);
+  height: var(--dock-indicator);
   bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
 }
 .window-dock-hint {
@@ -586,15 +589,6 @@ watch(
   box-shadow: none;
   max-width: min(13rem, calc(100vw - 2rem));
   transform: translate(-50%, -100%);
-}
-@media (max-width: 639px) {
-  .window-dock-entry.has-separator {
-    padding-left: 12px;
-    margin-left: 3px;
-  }
-  .window-dock-running {
-    bottom: -4px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .window-dock-tray,
