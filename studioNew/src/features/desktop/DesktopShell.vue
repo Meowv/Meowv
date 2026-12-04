@@ -11,6 +11,7 @@ import { GALLERY_WIDGET_ID, useWidgetGallery } from './shell/useWidgetGallery'
 import { useDesktopStore } from './stores/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
+import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { usePreferencesStore } from '@/features/preferences'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import type { IconName } from '@/shared/icons/types'
@@ -228,10 +229,13 @@ function dockIconOf(item: DesktopItem): IconName {
 const dockPins = computed<DockPin[]>(() => store.dockPins.flatMap((id) => {
   const item = itemsById.value.get(id)
   if (!item) return []
+  const links = folderCoverLinks(item)
+  const side = compactFolderSide(links.length)
   return [{
     key: id, title: desktopItemTitle(item, t),
     icon: dockIconOf(item),
     site: item.type === 'link' ? item : undefined,
+    folderCover: item.type === 'folder' ? { side, items: links.slice(0, side * side) } : undefined,
   }]
 }))
 const dockDropIndex = computed(() => {

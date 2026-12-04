@@ -3,13 +3,12 @@ import { computed, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
 import { FOLDER_PREVIEW_GRID, WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
-import { isAllowedLinkUrl } from '@/shared/urlPolicy'
-import { walk } from '../engine/layoutEngine'
+import { compactFolderSide, folderCoverLinks } from './icon'
 import { getFolderCoverLayout } from '../engine/folderCoverLayout'
 import { useSiteIcon } from '@/shared/site-icons/useSiteIcon'
 import { desktopItemTitle } from './itemTitle'
 import { usePreferencesStore } from '@/features/preferences'
-import DesktopFolderPreviewIcon from './DesktopFolderPreviewIcon.vue'
+import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue'
 import DesktopRenameInput from './DesktopRenameInput.vue'
 import { StudioIcon } from '@/shared/icons'
 
@@ -65,14 +64,12 @@ const folderSpanClass = computed(() =>
   sizedFolder.value ? WIDGET_SPAN_CLASS[props.item.widgetSize!] : '',
 )
 const showImage = computed(() => Boolean(imageSrc.value))
-const previewLinks = computed(() => isFolder.value && props.item.children
-  ? Array.from(walk(props.item.children)).filter(item => item.type === 'link' && isAllowedLinkUrl(item.url))
-  : [])
+const previewLinks = computed(() => folderCoverLinks(props.item))
 const fallbackPreviewGrid = computed(() => {
   const count = previewLinks.value.length
   const size = props.item.widgetSize
   if (size && count !== 4) return FOLDER_PREVIEW_GRID[size] ?? { cols: 3, rows: 3 }
-  const side = count < 4 ? 1 : count < 9 ? 2 : 3
+  const side = compactFolderSide(count)
   return { cols: side, rows: side }
 })
 const coverSize = ref({ width: 0, height: 0 })
@@ -269,7 +266,7 @@ function onPreviewClick(event: MouseEvent): void {
         @contextmenu="onContextMenu"
         @dragstart.prevent
       >
-        <DesktopFolderPreviewIcon :item="node" :favicon-base-url="faviconBaseUrl" :compact="sizedFolder" />
+        <FolderPreviewIcon :item="node" :favicon-base-url="faviconBaseUrl" :compact="sizedFolder" />
       </component>
       <span
         v-for="slot in emptyPreviewSlots"

@@ -35,6 +35,7 @@ export interface DockPin {
   title: string;
   icon: IconName;
   site?: IconSource;
+  folderCover?: { side: 1 | 2 | 3; items: readonly (IconSource & { id: string })[] };
 }
 
 export interface DockEntry extends DockPin {

@@ -4,6 +4,8 @@ import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
 import type { DockEntry } from '@/contracts/windows';
 import DockEntryIcon from './DockEntryIcon.vue';
 import AppIcon from './AppIcon.vue';
+import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue';
+import { StudioIcon } from '@/shared/icons';
 import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -431,12 +433,16 @@ watch(
             :class="entry.minimized ? 'opacity-65' : ''"
           >
             <span class="grid size-full place-items-center" data-dock-visual>
-            <DockEntryIcon
-              v-if="entry.site"
-              :item="entry.site"
-              :favicon-base-url="faviconBaseUrl ?? ''"
-            />
-            <AppIcon v-else :icon="entry.icon" />
+              <template v-if="entry.folderCover">
+                <span v-if="entry.folderCover.items.length" class="window-dock-folder-cover"
+                  :style="{ '--cover-side': entry.folderCover.side }" data-dock-folder-cover data-icon-tile>
+                  <FolderPreviewIcon v-for="item in entry.folderCover.items" :key="item.id"
+                    :item="item" :favicon-base-url="faviconBaseUrl ?? ''" />
+                </span>
+                <StudioIcon v-else name="folder" variant="line" size="56%" />
+              </template>
+              <DockEntryIcon v-else-if="entry.site" :item="entry.site" :favicon-base-url="faviconBaseUrl ?? ''" />
+              <AppIcon v-else :icon="entry.icon" />
             </span>
           </span>
           <span
@@ -545,6 +551,13 @@ watch(
   place-items: center;
   width: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
   height: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
+}
+.window-dock-folder-cover {
+  display: grid;
+  width: 84%;
+  height: 84%;
+  grid-template: repeat(var(--cover-side), minmax(0, 1fr)) / repeat(var(--cover-side), minmax(0, 1fr));
+  gap: 6%;
 }
 .window-dock-running {
   bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
