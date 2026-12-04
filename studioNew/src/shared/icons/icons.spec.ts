@@ -7,16 +7,24 @@ import { categoryIcon, weatherIcon } from './maps';
 import { APP_ICON_NAMES, appIconSources } from './registry/apps';
 
 describe('built-in icons', () => {
-  it('gives every shipped app icon a distinct fallback asset', () => {
-    const sources = APP_ICON_NAMES.map((name) => appIconSources(name).fallback);
+  it('gives every shipped app icon its own primary asset', () => {
+    const sources = APP_ICON_NAMES.map((name) => appIconSources(name).src);
     expect(sources.every(Boolean)).toBe(true);
     expect(new Set(sources).size).toBe(APP_ICON_NAMES.length);
+  });
+
+  it('pairs every icon with its 2x asset', () => {
+    for (const name of APP_ICON_NAMES) {
+      const sources = appIconSources(name);
+      expect(sources.srcset, name).toContain('1x');
+      expect(sources.srcset, name).toContain('2x');
+    }
   });
 
   it('renders an app image and drops the native candidate on load failure', async () => {
     const sources = appIconSources('settings');
     const wrapper = mount(AppIcon, { props: { name: 'settings', size: 60 } });
-    expect(wrapper.get('img').attributes('src')).toBe(sources.local ?? sources.fallback);
+    expect(wrapper.get('img').attributes('src')).toBe(sources.src);
     await wrapper.get('img').trigger('error');
     expect(wrapper.get('img').attributes('src')).toBe(sources.fallback);
     expect(wrapper.get('img').attributes('srcset')).toBeUndefined();

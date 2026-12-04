@@ -2,8 +2,11 @@
 set -euo pipefail
 
 if [[ ${1:-} == --help ]]; then
-  printf '%s\n' 'Usage: bash scripts/import-macos-icons.sh' \
-    'Extracts local macOS app icons as WebP. Requires macOS and cwebp.'
+  printf '%s\n' 'Usage: bash scripts/build-app-icons.sh' \
+    'Writes the 256px and 512px WebP app icons that come from local macOS apps' \
+    'into src/shared/icons/assets/apps, overwriting the tracked icons in place.' \
+    'Icons without a local source are committed assets and are not touched.' \
+    'Requires macOS and cwebp.'
   exit 0
 fi
 
@@ -13,21 +16,19 @@ if [[ $# -ne 0 || $(uname -s) != Darwin ]] || ! command -v cwebp >/dev/null; the
 fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-destination="$root/src/shared/icons/assets/macos.local"
+destination="$root/src/shared/icons/assets/apps"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$destination"
 
 extract() {
-  local name=$1 source filename size
+  local name=$1 source size
   shift
   for source in "$@"; do
     [[ -r $source ]] || continue
     for size in 256 512; do
-      filename="$name-$size.webp"
       sips -s format png -z "$size" "$size" "$source" --out "$scratch/icon.png" >/dev/null
-      cwebp -quiet -q 88 "$scratch/icon.png" -o "$scratch/$filename"
-      mv -f "$scratch/$filename" "$destination/$filename"
+      cwebp -quiet -q 88 "$scratch/icon.png" -o "$destination/$name-$size.webp"
     done
     printf '%s\n' "Imported $name"
     return
@@ -47,8 +48,7 @@ extract calendar "$apps/Calendar.app/Contents/Resources/AppIcon.icns"
 extract clock "$apps/Clock.app/Contents/Resources/AppIcon.icns"
 extract calculator "$apps/Calculator.app/Contents/Resources/AppIcon.icns"
 extract notes "$apps/Stickies.app/Contents/Resources/AppIcon.icns" "$apps/Notes.app/Contents/Resources/AppIcon.icns"
-extract countdown "$apps/Clock.app/Contents/Resources/Timer.icns"
-extract wallpapers "$core/PicturesFolderIcon.icns"
+extract wallpapers /Applications/LiveWall.app/Contents/Resources/AppIcon.icns \
+  "$core/PicturesFolderIcon.icns"
 extract folder "$core/GenericFolderIcon.icns"
-extract web "$core/GenericURLIcon.icns"
 extract default "$core/GenericApplicationIcon.icns"

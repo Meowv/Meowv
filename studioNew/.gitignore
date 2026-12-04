@@ -8,5 +8,4 @@ playwright-report/
 *.local
 .DS_Store
 docs/
-/src/shared/icons/assets/macos.local/
 /public/data/wallpapers.catalog.*

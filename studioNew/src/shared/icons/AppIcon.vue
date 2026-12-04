@@ -33,7 +33,7 @@ watch(
     v-if="sources"
     :key="name"
     :style="{ width: sizeCss, height: sizeCss }"
-    :src="useFallback ? sources.fallback : (sources.local ?? sources.fallback)"
+    :src="useFallback ? sources.fallback : sources.src"
     :srcset="useFallback ? undefined : sources.srcset"
     :alt="title ?? ''"
     class="studio-app-art"
