@@ -24,7 +24,6 @@ const boot = inject(BOOT_RESULT_KEY)
 const { importInput, importPreview, exportLayout, onImportFile, applyImport } = useLayoutBackup(desktop, t)
 const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(auth.requestDeletionCode)
 const avatarInput = ref<HTMLInputElement>()
-const avatarMenu = ref<HTMLDetailsElement>()
 const avatarBusy = ref(false)
 const bringing = ref(false)
 const deleting = ref(false)
@@ -90,7 +89,6 @@ async function bringGuest(): Promise<void> {
 async function changeAvatar(file?: File): Promise<void> {
   const removal = !file && auth.profile?.hasCustomAvatar
     ? dissolve?.capture(profileAvatar.value, undefined, 'icon') : undefined
-  if (avatarMenu.value) avatarMenu.value.open = false
   avatarBusy.value = true
   try {
     if (await auth.changeAvatar(file)) dissolve?.playCaptured('profile:avatar', removal)
@@ -100,7 +98,6 @@ async function changeAvatar(file?: File): Promise<void> {
 }
 
 function pickAvatar(): void {
-  if (avatarMenu.value) avatarMenu.value.open = false
   avatarInput.value?.click()
 }
 
@@ -150,22 +147,24 @@ watch(seconds, (remaining, previous) => {
 <template>
   <section class="space-y-6">
     <div v-if="auth.profile" class="flex min-w-0 items-center gap-4 py-3">
-      <details id="setting-profile-avatar" ref="avatarMenu" class="relative shrink-0">
-        <summary ref="profileAvatar" class="studio-control-glow group relative grid size-[72px] cursor-pointer list-none place-items-center rounded-full bg-[var(--studio-tile)] text-2xl font-semibold" :aria-label="t('profile.uploadAvatar')">
-          <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
-          <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
-          <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-[var(--studio-image-badge)]">
-            <span class="size-5 rounded-full border-2 border-transparent border-t-[var(--studio-on-image)] motion-safe:animate-spin" />
-          </span>
-          <span v-else aria-hidden="true" class="settings-avatar-edit absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 group-open:opacity-100">
-            <UiIcon name="avatar-edit" :size="16" />
-          </span>
-        </summary>
-        <div class="context-menu-glass absolute top-full left-0 z-10 mt-2 grid w-max gap-1 rounded-xl p-2 text-sm shadow-xl">
-          <button type="button" class="settings-action" :disabled="auth.busy" @click="pickAvatar">{{ t('profile.uploadAvatar') }}</button>
-          <button v-if="auth.profile.hasCustomAvatar" type="button" class="settings-action" :disabled="auth.busy" @click="changeAvatar()">{{ t('profile.removeAvatar') }}</button>
-        </div>
-      </details>
+      <button
+        id="setting-profile-avatar"
+        ref="profileAvatar"
+        type="button"
+        class="studio-control-glow group relative grid size-[72px] shrink-0 place-items-center rounded-full bg-[var(--studio-tile)] text-2xl font-semibold"
+        :aria-label="t('profile.uploadAvatar')"
+        :disabled="auth.busy || avatarBusy"
+        @click="pickAvatar"
+      >
+        <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
+        <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
+        <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-[var(--studio-image-badge)]">
+          <span class="size-5 rounded-full border-2 border-transparent border-t-[var(--studio-on-image)] motion-safe:animate-spin" />
+        </span>
+        <span v-else aria-hidden="true" class="settings-avatar-edit absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <UiIcon name="avatar-edit" :size="16" />
+        </span>
+      </button>
       <div class="min-w-0">
         <h2 class="break-all text-lg font-semibold">{{ auth.profile.email }}</h2>
         <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{{ t('settings.profile.account') }}</p>
@@ -184,8 +183,17 @@ watch(seconds, (remaining, previous) => {
     <div v-if="auth.profile" class="space-y-2">
       <h3 class="settings-group-title">{{ t('profile.title') }}</h3>
       <div class="settings-group">
-        <button type="button" class="settings-row settings-link-row" :disabled="auth.busy" @click="pickAvatar">
+        <button type="button" class="settings-row settings-link-row" :disabled="auth.busy || avatarBusy" @click="pickAvatar">
           {{ t('profile.uploadAvatar') }} <UiIcon name="avatar-edit" :size="16" />
+        </button>
+        <button
+          v-if="auth.profile.hasCustomAvatar"
+          type="button"
+          class="settings-row settings-link-row settings-destructive"
+          :disabled="auth.busy || avatarBusy"
+          @click="changeAvatar()"
+        >
+          {{ t('profile.removeAvatar') }}
         </button>
         <div class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-[var(--text-secondary)]">{{ auth.profile.email }}</span></div>
       </div>
