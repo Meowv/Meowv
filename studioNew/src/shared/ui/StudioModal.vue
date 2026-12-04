@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { SystemIcon, UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, type CSSProperties } from 'vue'
+import { defaultT } from '@/i18n'
 import { restorePopupFocus } from '@/shared/windows/popupFocus'
+import type { WindowRect } from '@/shared/windows/geometry'
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 
@@ -23,6 +25,8 @@ const props = withDefaults(
     pointerReturnFocus?: HTMLElement
     /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
     draggable?: boolean
+    /** 标题栏绿灯是否切换最大化。 */
+    maximizable?: boolean
   }>(),
   {
     maxWidth: 560,
@@ -32,6 +36,7 @@ const props = withDefaults(
     dirty: false,
     closeOnBackdrop: true,
     draggable: true,
+    maximizable: true,
   },
 )
 
@@ -42,6 +47,8 @@ const header = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
 let returnFocus: HTMLElement | null = null
 let keyboardNavigationUsed = false
+const maximized = ref(false)
+let restoreRect: WindowRect | undefined
 
 const rootStyle = computed<CSSProperties>(() => ({
   zIndex: props.zIndex,
@@ -51,18 +58,43 @@ const rootStyle = computed<CSSProperties>(() => ({
 
 // 共享几何与拖拽：面板默认居中，拖动后只改 fixed 定位，不动入场动画使用的 transform。
 const geometry = usePopupGeometry(panel)
-const panelStyle = computed<CSSProperties>(() => ({ ...geometry.style.value, zIndex: 1 }))
+const panelStyle = computed<CSSProperties>(() => ({
+  ...geometry.style.value,
+  zIndex: 1,
+  ...(maximized.value
+    ? { width: '100vw', height: '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
+    : {}),
+}))
 const { onPointerDown } = usePopupDrag({
   handle: header,
   getRect: () => ({ ...geometry.rect.value }),
   setRect: (rect) => { geometry.rect.value = rect },
   viewport: geometry.viewport,
-  disabled: computed(() => !props.draggable),
+  disabled: computed(() => !props.draggable || maximized.value),
 })
 
 function close(): void {
   if (props.dirty) return
   emit('close')
+}
+
+function toggleMaximize(): void {
+  if (!props.maximizable) return
+  if (maximized.value) {
+    maximized.value = false
+    if (restoreRect) geometry.rect.value = restoreRect
+    restoreRect = undefined
+  } else {
+    restoreRect = { ...geometry.rect.value }
+    maximized.value = true
+    geometry.rect.value = {
+      x: 0,
+      y: 0,
+      width: geometry.viewport.value.width,
+      height: geometry.viewport.value.height,
+    }
+  }
+  void nextTick(() => geometry.measure(false))
 }
 
 function keepTabInPanel(event: KeyboardEvent): void {
@@ -134,6 +166,7 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       :aria-label="title"
+      :data-studio-modal-maximized="maximized ? '' : undefined"
       tabindex="-1"
       @keydown="keepTabInPanel"
       @contextmenu.stop="onContextMenu"
@@ -160,7 +193,27 @@ onBeforeUnmount(() => {
             <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100" />
           </button>
           <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
-          <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
+          <button
+            v-if="maximizable"
+            type="button"
+            class="studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+            :aria-label="maximized ? defaultT('window.restore') : defaultT('window.fullscreen')"
+            :aria-pressed="maximized"
+            data-no-drag
+            data-studio-modal-maximize
+            @click.stop="toggleMaximize"
+          >
+            <SystemIcon
+              name="window-fullscreen"
+              :size="8"
+              class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          </button>
+          <span
+            v-else
+            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50"
+            aria-hidden="true"
+          />
         </div>
 
         <span class="col-start-2 truncate px-3 text-center text-[13px] font-semibold text-white/70">
@@ -180,7 +233,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
 
-      <div class="min-h-0 flex-1 overflow-hidden">
+      <div class="studio-modal-content min-h-0 flex-1 overflow-hidden">
         <slot />
       </div>
     </section>
@@ -192,5 +245,9 @@ onBeforeUnmount(() => {
   background: rgb(0 0 0 / 20%);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
+}
+
+.studio-modal-content {
+  background: linear-gradient(180deg, rgb(255 255 255 / 2%), transparent 44%);
 }
 </style>

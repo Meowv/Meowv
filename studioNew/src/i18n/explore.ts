@@ -1,6 +1,6 @@
 export const explore = {
-  'nav.explore': '探索世界',
-  'explore.title': '探索世界',
+  'nav.explore': '收藏夹',
+  'explore.title': '收藏夹',
   'explore.noData': '暂无预设网站',
   'explore.connectServer': '请先连接后端服务器以加载预设网站',
   'explore.sites': '个网站',

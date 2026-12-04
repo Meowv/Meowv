@@ -66,3 +66,28 @@ it('标题栏左侧空白可以拖动，关闭按钮不会触发拖动', async (
 
   wrapper.unmount()
 })
+
+it('标题栏绿灯切换最大化后还能还原', async () => {
+  const wrapper = mount(StudioModal, {
+    attachTo: document.body,
+    props: { title: '对话框', closeLabel: '关闭' },
+    slots: { default: '<p>内容</p>' },
+  })
+  await flushPromises()
+
+  const panel = document.querySelector('.studio-modal-panel') as HTMLElement
+  const maximize = document.querySelector('[data-studio-modal-maximize]') as HTMLElement
+  expect(maximize).not.toBeNull()
+
+  maximize.click()
+  await flushPromises()
+  expect(panel.dataset.studioModalMaximized).toBe('')
+  expect(panel.style.width).toBe('100vw')
+
+  maximize.click()
+  await flushPromises()
+  expect(panel.dataset.studioModalMaximized).toBeUndefined()
+  expect(panel.style.width).not.toBe('100vw')
+
+  wrapper.unmount()
+})
