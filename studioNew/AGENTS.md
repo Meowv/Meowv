@@ -20,7 +20,7 @@
 
 ## 图标
 
-- 桌面、Dock、台前调度和小组件入口使用 `AppIcon`，共用应用资源与名称。新增图标在 `src/shared/icons/registry/apps.ts` 登记，并提供同名的独立透明 SVG。旧布局名称和 Emoji 在 `aliases.ts` 解析，布局字段沿用原值。
+- 桌面、Dock、台前调度和小组件入口使用 `AppIcon`，共用应用资源与名称。新增图标在 `src/shared/icons/registry/apps.ts` 登记，并在 `src/shared/icons/assets/apps/` 提供 `<name>-256.webp` 与 `<name>-512.webp`：有本机应用来源的由 `scripts/build-app-icons.sh` 提取，没有来源的直接提交两档 WebP，仓库内不保留 SVG 运行时图标。旧布局名称和 Emoji 在 `aliases.ts` 解析，布局字段沿用原值。
 - 操作图标使用 `UiIcon`，通过 `registry/ui.ts` 按语义登记 Tabler 组件。默认继承 `currentColor`，描边 1.75，无投影。菜单使用 16px，工具栏使用 18px，按钮的点击区域由外层样式负责。
 - 窗口交通灯及设置侧栏的系统图形使用 `SystemIcon`。天气卡片用 `WeatherIcon`，探索分类与天气状态的历史映射在 `maps.ts`。
 - 网站图标统一走 `shared/site-icons/SiteIcon.vue`。保留用户选择的 Emoji 和图片 URL，加载失败显示字母占位；文件夹预览沿用现有网格。

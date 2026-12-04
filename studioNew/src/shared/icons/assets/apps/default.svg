@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <defs><linearGradient id="case" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f2f5f8"/><stop offset="1" stop-color="#9aaab8"/></linearGradient><linearGradient id="lid" x2=".32" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fdfefe"/><stop offset="1" stop-color="#bdccd8"/></linearGradient></defs>
-  <ellipse cx="64" cy="120" rx="43" ry="4" fill="#101827" opacity=".23"/>
-  <rect x="9" y="9" width="110" height="110" rx="25" fill="url(#case)" stroke="#92a2b0"/>
-  <path d="m64 29 35 20-35 20-35-20Z" fill="url(#lid)" stroke="#8e9daa"/>
-  <path d="m29 49 35 20v36L29 85Z" fill="#9eacb9" stroke="#7e8d99"/>
-  <path d="m99 49-35 20v36l35-20Z" fill="#687b8d" stroke="#627182"/>
-  <path d="m47 39 35 20v13l-6 4V63L41 43Z" fill="#f5f8f9" opacity=".85"/>
-</svg>

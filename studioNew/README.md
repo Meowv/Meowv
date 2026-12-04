@@ -20,9 +20,11 @@ StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、
 
 目录密钥沿用本地 `.wallpaper-key` 或环境变量 `VITE_WALLPAPER_KEY`。LiveWall 原生目录由它自己的发布流程维护。
 
-## 本机 macOS 图标
+## 应用图标
 
-在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/import-macos-icons.sh`。脚本从系统应用和 CoreTypes 提取 256px、512px 两种 WebP 到 `src/shared/icons/assets/macos.local/`。开发时重新加载页面即可查看。构建时 Vite 使用工作区中存在的图标，个人使用可在本机保留该目录。公开构建应使用干净检出，其中包含项目自带的 SVG。
+`src/shared/icons/assets/apps/` 下的 `<name>-256.webp` 与 `<name>-512.webp` 是唯一的应用图标资源，随仓库发布，运行时按 1x/2x 使用，不并存 SVG 版本。
+
+在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/build-app-icons.sh` 可重新生成有本机来源的图标：从系统应用、CoreTypes 和本机 `/Applications/LiveWall.app` 提取，壁纸应用优先取 LiveWall 的 `AppIcon.icns`，未安装时回退到系统图片文件夹图标。脚本直接覆盖被跟踪的文件，审阅后提交即可。`countdown` 与 `trending` 没有本机来源，是直接提交的固定资源，脚本不会改动。
 
 ## 源码职责
 
