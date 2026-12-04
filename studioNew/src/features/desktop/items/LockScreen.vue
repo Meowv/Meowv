@@ -4,8 +4,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 /**
  * 锁屏。
  *
- * 视觉参数取自 `LockScreen.tsx`（`tokens.md` §5）：96/120/140px 超细时钟配 `tabular-nums`、
- * 20/24/28px 细体日期、壁纸上 0.4 黑色遮罩，以及底部 2s 周期上下浮动 8px 的箭头。
+ * 顶部日期在上、加粗时钟在下（96/120/140px，`tabular-nums`），文字用柔和光晕
+ * 营造毛玻璃质感、不绘制背景框；壁纸上保留 0.4 黑色遮罩，底部是 2s 周期上下浮动 8px 的箭头。
  * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
  * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
  */
@@ -33,10 +33,10 @@ let trigger: HTMLElement | null = null
 
 const SWIPE_THRESHOLD = 40
 
-const clock = computed(() => {
+const timeParts = computed(() => {
   const hours = String(now.value.getHours()).padStart(2, '0')
   const minutes = String(now.value.getMinutes()).padStart(2, '0')
-  return `${hours}:${minutes}`
+  return { hours, minutes }
 })
 
 const dateText = computed(() => {
@@ -139,18 +139,18 @@ onBeforeUnmount(() => {
     />
     <div class="absolute inset-0 bg-black/40" />
 
-    <div class="relative flex h-full w-full flex-col items-center justify-center">
+    <div
+      class="pointer-events-none absolute inset-x-0 top-10 flex w-full flex-col items-center px-6 text-center md:top-14"
+    >
       <p
-        class="text-[96px] font-extralight leading-none tracking-tight tabular-nums text-white sm:text-[120px] md:text-[140px]"
-        style="text-shadow: 0 4px 30px rgba(0, 0, 0, 0.3)"
-      >
-        {{ clock }}
-      </p>
-      <p
-        class="mt-2 text-[20px] font-light tracking-wide text-white/80 sm:text-[24px] md:text-[28px]"
-        style="text-shadow: 0 2px 15px rgba(0, 0, 0, 0.3)"
+        class="studio-lock-date w-full text-[20px] font-semibold tracking-wide sm:text-[24px] md:text-[28px]"
       >
         {{ dateText }}
+      </p>
+      <p
+        class="studio-lock-time mt-1 w-full text-[96px] font-bold leading-none tracking-tight tabular-nums sm:text-[120px] md:text-[140px]"
+      >
+        {{ timeParts.hours }}<span class="studio-lock-colon">:</span>{{ timeParts.minutes }}
       </p>
     </div>
 
@@ -180,6 +180,26 @@ onBeforeUnmount(() => {
 
 .studio-lock-leaving {
   animation: studio-lock-out 0.5s cubic-bezier(0.25, 1, 0.5, 1) forwards;
+}
+
+.studio-lock-date {
+  color: rgb(255 255 255 / 85%);
+  text-shadow:
+    0 2px 14px rgb(0 0 0 / 28%),
+    0 0 24px rgb(255 255 255 / 15%);
+}
+
+.studio-lock-time {
+  color: #fff;
+  text-shadow:
+    0 4px 26px rgb(0 0 0 / 30%),
+    0 0 36px rgb(255 255 255 / 18%);
+}
+
+/* 冒号字形按小写 x-height 排布，放大的等宽数字视觉中心更高，单独上移对齐。 */
+.studio-lock-colon {
+  position: relative;
+  top: -0.16em;
 }
 
 .studio-lock-chevron {
