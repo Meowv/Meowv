@@ -36,7 +36,7 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
-    if (this.matches('[data-dock-item]')) return new DOMRect(300, 680, 44, 44);
+    if (this.matches('[data-dock-item], .window-dock-icon')) return new DOMRect(300, 680, 44, 44);
     if (this.matches('[data-dock-tray]')) return new DOMRect(280, 670, 80, 64);
     return new DOMRect(160, 90, 380, 280);
   });
@@ -64,18 +64,14 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
     await wrapper.get('[data-window-minimize]').trigger('click');
     expect(wrapper.get('[data-window-id="widget"]').isVisible()).toBe(true);
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
-    expect(effect.mock.calls[0]?.[0]).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ clipPath: expect.stringContaining('polygon(') }),
-      ]),
-    );
+    const motion = wrapper.get('.studio-genie-motion').element;
+    expect(motion.children).toHaveLength(12);
     await wrapper.get('[data-dock-item]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
-    expect(wrapper.get('textarea').element).toBe(detached);
-    expect(effect).toHaveBeenCalledTimes(2);
-    expect(effect.mock.results[0]?.value.cancel).toHaveBeenCalledOnce();
+    expect(wrapper.get('[data-window-id="widget"] textarea').element).toBe(detached);
+    expect(wrapper.get('.studio-genie-motion').element).toBe(motion);
     wrapper.vm.closeWindow('widget');
-    expect(effect.mock.results[1]?.value.cancel).toHaveBeenCalledOnce();
+    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
   } finally {
     wrapper.unmount();
     Reflect.deleteProperty(HTMLElement.prototype, 'animate');

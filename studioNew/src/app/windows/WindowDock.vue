@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
 import DockEntryIcon from './DockEntryIcon.vue';
@@ -7,6 +7,8 @@ import AppIcon from './AppIcon.vue';
 import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
+
+import { dockBounceFrames, dockExpansionAt, dockWeight, followMotion, motionPresets } from './motionPresets';
 
 const props = defineProps<{
   entries: readonly DockEntry[];
@@ -31,19 +33,63 @@ const emit = defineEmits<{
 const hint = ref<{ title: string; trigger: HTMLElement; x: number; y: number }>();
 const menu = ref<{ key: string; x: number; y: number; trigger: HTMLElement }>();
 const dock = computed(() => props.preferences ?? DOCK_DEFAULTS);
-const metrics = computed(() => dockMetrics(dock.value.dockSize));
+const smallViewport = computed(() => (props.viewportWidth ?? 1280) < 640);
+const separator = computed(() => smallViewport.value ? 18 : 24);
+function hasSeparator(index: number): boolean {
+  return index > 0 && !props.entries[index]?.pinned && !!props.entries[index - 1]?.pinned;
+}
+const available = computed(() => Math.max(0, (props.viewportWidth ?? 1280) - 24));
+const canMagnify = ref(false);
+const separatorCount = computed(() => props.entries.filter((_, index) => hasSeparator(index)).length);
+const effectiveSize = computed(() => {
+  const count = props.entries.length;
+  const configured = dock.value.dockSize;
+  if (!count) return configured;
+  const minimum = Math.min(configured, 28);
+  let widestFit = 0;
+  for (let size = configured; size >= minimum; size--) {
+    const { button, gap, padding } = dockMetrics(size);
+    const width = count * button + (count - 1) * gap + 2 * padding + separatorCount.value * separator.value;
+    if (width > available.value) continue;
+    widestFit ||= size;
+    const reserve = canMagnify.value
+      ? Math.min(count, motionPresets.dock.radius) * size * Math.max(0, dock.value.dockMagnification - 1)
+      : 0;
+    if (width + reserve <= available.value) return size;
+  }
+  return widestFit || minimum;
+});
+const metrics = computed(() => dockMetrics(effectiveSize.value));
+const trackOrder = computed(() => JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])));
 const tray = ref<HTMLElement>();
 const revealed = ref(false);
 const focused = ref(false);
-const hovered = ref<number>();
+let hoverPreference: MediaQueryList | undefined;
+let reducePreference: MediaQueryList | undefined;
+const animations = new Map<string, Animation>();
 const bouncing = ref(0);
 const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || bouncing.value > 0);
-const overflow = computed(() => {
+const baseGeometry = computed(() => {
   const { button, gap, padding } = metrics.value;
-  return props.entries.length * (button + gap) + padding * 2 + 32 > (props.viewportWidth ?? 1280) - 24;
+  let position = padding;
+  const centers = props.entries.map((_, index) => {
+    if (hasSeparator(index)) position += separator.value;
+    const center = position + button / 2;
+    position += button + gap;
+    return center;
+  });
+  const width = centers.length ? position - gap + padding : 0;
+  return { width, centers: centers.map(center => center - width / 2) };
 });
+const overflow = computed(() => baseGeometry.value.width > available.value);
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pointerFrame = 0;
+let pointerX: number | undefined;
+let trayCenter = 0;
+let shift = 0;
+let extras: number[] = [];
+let animatedEntries: HTMLElement[] = [];
+let lastFrame = 0;
 
 function reveal(delay = 0): void {
   clearTimeout(timer);
@@ -65,44 +111,148 @@ function focusDock(): void {
   void nextTick(() => tray.value?.querySelector('button')?.focus({ preventScroll: true }));
 }
 
-function magnify(event: PointerEvent, index: number): void {
-  if (event.pointerType === 'touch') return;
-  cancelAnimationFrame(pointerFrame);
-  pointerFrame = requestAnimationFrame(() => { hovered.value = index; });
+function updateHintPosition(): void {
+  const current = hint.value;
+  const nav = tray.value?.parentElement;
+  if (!current || !nav) return;
+  const index = current.trigger.parentElement ? animatedEntries.indexOf(current.trigger.parentElement) : -1;
+  const { width, centers } = baseGeometry.value;
+  const center = centers[index];
+  const x = center === undefined ? current.x : trayCenter + center + dockExpansionAt(centers, extras, width, center) + shift;
+  nav.style.setProperty('--dock-hint-x', `${x}px`);
+  nav.style.setProperty('--dock-hint-rise', `${extras[index] ?? 0}px`);
 }
 
-function clearMagnification(): void {
-  cancelAnimationFrame(pointerFrame);
-  hovered.value = undefined;
+function animateMagnification(now: number): void {
+  pointerFrame = 0;
+  const elapsed = lastFrame ? Math.min(now - lastFrame, 48) : 16;
+  lastFrame = now;
+  const { width, centers } = baseGeometry.value;
+  const size = effectiveSize.value;
+  const logicalX = pointerX === undefined ? undefined : pointerX - trayCenter;
+  const radius = (metrics.value.button + metrics.value.gap) * motionPresets.dock.radius;
+  const target = centers.map(center => logicalX === undefined ? 0 : size *
+    (dock.value.dockMagnification - 1) * dockWeight(logicalX - center, radius));
+  const total = target.reduce((sum, extra) => sum + extra, 0);
+  const room = Math.max(0, available.value - width);
+  const limit = total > room ? room / total : 1;
+  const timeConstant = logicalX === undefined ? motionPresets.dock.release : motionPresets.dock.follow;
+  let pending = false;
+  extras = target.map((extra, index) => {
+    const end = extra * limit;
+    const previous = extras[index] ?? 0;
+    const next = followMotion(previous, end, elapsed, timeConstant);
+    const settled = Math.abs(next - end) < 0.1;
+    if (!settled) pending = true;
+    const value = settled ? end : next;
+    if (value !== previous) animatedEntries[index]?.style.setProperty('--dock-extra', `${value}px`);
+    return value;
+  });
+
+  const grownWidth = width + extras.reduce((sum, extra) => sum + extra, 0);
+  const edgeRoom = Math.max(0, (available.value - grownWidth) / 2);
+  const anchorShift = logicalX === undefined ? 0 : -dockExpansionAt(centers, extras, width, logicalX);
+  const targetShift = Math.max(-edgeRoom, Math.min(edgeRoom, anchorShift));
+  const nextShift = followMotion(shift, targetShift, elapsed, timeConstant);
+  const boundedShift = Math.max(-edgeRoom, Math.min(edgeRoom, nextShift));
+  const shiftSettled = Math.abs(boundedShift - targetShift) < 0.1;
+  const value = shiftSettled ? targetShift : boundedShift;
+  if (value !== shift) {
+    shift = value;
+    tray.value?.style.setProperty('--dock-track-shift', `${shift}px`);
+  }
+  updateHintPosition();
+
+  if (pending || !shiftSettled) pointerFrame = requestAnimationFrame(animateMagnification);
+  else {
+    lastFrame = 0;
+    if (logicalX === undefined) animatedEntries = [];
+  }
 }
 
-function magnification(index: number): number {
-  if (hovered.value === undefined) return 1;
-  const distance = Math.abs(index - hovered.value);
-  const weight = [1, 0.42, 0.12][distance] ?? 0;
-  return 1 + (dock.value.dockMagnification - 1) * weight;
+function magnify(event: PointerEvent): void {
+  if (event.pointerType !== 'mouse' || !canMagnify.value || overflow.value ||
+    props.disabled || props.dropIndex !== undefined || dock.value.dockMagnification === 1 || event.buttons !== 0 ||
+    !tray.value || !props.entries.length || pointerX === event.clientX) return;
+  if (pointerX === undefined) {
+    const bounds = tray.value.getBoundingClientRect();
+    // Re-entry during the settling animation uses the original center, independent of the tray translation.
+    trayCenter = bounds.left + bounds.width / 2 - shift;
+    animatedEntries = Array.from(tray.value.querySelectorAll<HTMLElement>(':scope > .window-dock-entry'));
+  }
+  pointerX = event.clientX;
+  if (!pointerFrame) pointerFrame = requestAnimationFrame(animateMagnification);
 }
+
+function clearMagnification(immediately = false): void {
+  pointerX = undefined;
+  if (immediately) {
+    cancelAnimationFrame(pointerFrame);
+    pointerFrame = lastFrame = 0;
+    for (const entry of animatedEntries) entry.style.removeProperty('--dock-extra');
+    tray.value?.style.removeProperty('--dock-track-shift');
+    animatedEntries = [];
+    extras = [];
+    shift = 0;
+    updateHintPosition();
+  } else if (!pointerFrame && (extras.some(size => size > 0) || shift !== 0)) {
+    pointerFrame = requestAnimationFrame(animateMagnification);
+  }
+}
+
+function clearMotion(): void {
+  clearMagnification(true);
+  for (const animation of animations.values()) animation.cancel();
+  animations.clear();
+  bouncing.value = 0;
+}
+
+watch([trackOrder, effectiveSize, () => props.viewportWidth, () => dock.value.dockMagnification, overflow,
+  () => props.disabled, () => props.dropIndex],
+  () => clearMagnification(true));
 
 watch(() => props.entries.filter(entry => entry.windowId).map(entry => entry.key), (running, previous) => {
-  if (!dock.value.dockBounce || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  for (const [key, animation] of animations) if (!running.includes(key)) animation.cancel();
+  if (!dock.value.dockBounce || reducePreference?.matches) return;
   for (const key of running) {
-    if (previous.includes(key)) continue;
+    if (previous.includes(key) || animations.has(key)) continue;
     const element = tray.value?.querySelector(`[data-dock-item="${CSS.escape(key)}"] [data-dock-visual]`);
     if (!element?.animate) continue;
-    const animation = element.animate([
-      { transform: 'none' }, { transform: 'translateY(-13px)', offset: 0.26 },
-      { transform: 'none', offset: 0.49 }, { transform: 'translateY(-5px)', offset: 0.69 },
-      { transform: 'none' },
-    ], { duration: 510, easing: 'ease-in-out' });
-    bouncing.value++;
-    const done = () => { bouncing.value--; };
+    const animation = element.animate(dockBounceFrames(effectiveSize.value * motionPresets.dock.bounceHeight),
+      { duration: motionPresets.dock.bounce, easing: 'linear' });
+    animations.set(key, animation);
+    bouncing.value = animations.size;
+    const done = () => {
+      if (animations.get(key) !== animation) return;
+      animations.delete(key);
+      bouncing.value = animations.size;
+    };
     void animation.finished.then(done, done);
   }
 }, { flush: 'post' });
 
+watch(() => dock.value.dockBounce, (enabled) => {
+  if (!enabled) for (const animation of animations.values()) animation.cancel();
+});
+
+function syncHoverPreference(): void {
+  canMagnify.value = hoverPreference?.matches === true;
+  clearMagnification(true);
+}
+
+onMounted(() => {
+  hoverPreference = window.matchMedia?.('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  reducePreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  hoverPreference?.addEventListener?.('change', syncHoverPreference);
+  syncHoverPreference();
+  reducePreference?.addEventListener?.('change', clearMotion);
+});
+
 onBeforeUnmount(() => {
+  hoverPreference?.removeEventListener?.('change', syncHoverPreference);
+  reducePreference?.removeEventListener?.('change', clearMotion);
   clearTimeout(timer);
-  cancelAnimationFrame(pointerFrame);
+  clearMotion();
 });
 
 const menuItem = computed(() => props.entries.find((entry) => entry.key === menu.value?.key));
@@ -140,6 +290,7 @@ function showHint(event: Event, title: string): void {
   const trigger = event.currentTarget;
   const rect = trigger.getBoundingClientRect();
   hint.value = { title, trigger, x: rect.left + rect.width / 2, y: rect.top };
+  updateHintPosition();
 }
 
 function hideHint(event: Event): void {
@@ -211,7 +362,7 @@ watch(
     :aria-label="t('window.dock')"
     data-window-dock
     :style="{
-      '--dock-icon-size': `${dock.dockSize}px`, '--dock-button-size': `${metrics.button}px`,
+      '--dock-icon-size': `${effectiveSize}px`, '--dock-button-size': `${metrics.button}px`,
       '--dock-item-gap': `${metrics.gap}px`, '--dock-tray-padding': `${metrics.padding}px`,
     }"
     @contextmenu.prevent.stop
@@ -225,6 +376,7 @@ watch(
       :class="{ 'is-drop-target': dropIndex !== undefined, 'is-hidden': !visible, 'overflow-x-auto': overflow }"
       :inert="!visible || undefined"
       @pointerenter="reveal()"
+      @pointermove.passive="magnify"
       @pointerleave="leave(); clearMagnification()"
       @focusin="focused = true"
       @focusout="onFocusOut"
@@ -238,16 +390,12 @@ watch(
         v-for="(entry, index) in entries"
         :key="entry.key"
         class="window-dock-entry shrink-0"
-        :class="{ 'has-separator': index > 0 && !entry.pinned && entries[index - 1]?.pinned }"
-        :style="{ zIndex: hovered === index ? 1 : undefined }"
+        :class="{ 'has-separator': hasSeparator(index) }"
       >
         <button
           type="button"
-          class="window-dock-button studio-control-glow group relative flex items-center justify-center focus-visible:bg-white/10"
-          :class="[
-            entry.windowId && activeId === entry.windowId && 'is-active',
-            entry.pinned && 'touch-pan-x',
-          ]"
+          class="window-dock-button relative flex items-center justify-center"
+          :class="{ 'touch-pan-x': entry.pinned }"
           :data-dock-window="entry.windowId"
           :data-dock-item="entry.key"
           :data-dock-pinned="entry.pinned ? '' : undefined"
@@ -268,7 +416,7 @@ watch(
           :aria-current="entry.windowId && activeId === entry.windowId ? 'true' : undefined"
           aria-haspopup="menu"
           :aria-expanded="menu?.key === entry.key"
-          @pointerenter="(event) => { if (event.pointerType !== 'touch') { showHint(event, entry.title); magnify(event, index) } }"
+          @pointerenter="(event) => { if (event.pointerType !== 'touch') { showHint(event, entry.title); magnify(event) } }"
           @pointerleave="hideHint"
           @focus="showHint($event, entry.title)"
           @blur="hideHint"
@@ -281,9 +429,8 @@ watch(
             aria-hidden="true"
             class="window-dock-icon"
             :class="entry.minimized ? 'opacity-65' : ''"
-            :style="{ '--dock-scale': magnification(index) }"
           >
-            <span class="block" data-dock-visual>
+            <span class="grid size-full place-items-center" data-dock-visual>
             <DockEntryIcon
               v-if="entry.site"
               :item="entry.site"
@@ -304,7 +451,7 @@ watch(
     <div
       v-if="visible && hint && !menu"
       class="window-dock-hint studio-glass-surface fixed whitespace-normal break-words rounded-lg border px-3 py-1.5 text-center text-xs text-white"
-      :style="{ '--dock-hint-x': `${hint.x}px`, top: `${hint.y - 9 - (hovered !== undefined ? Math.max(0, (dock.dockMagnification - 1) * dock.dockSize - metrics.gap) : 0)}px` }"
+      :style="{ '--dock-hint-y': `${hint.y}px` }"
       aria-hidden="true"
       data-dock-tooltip
     >
@@ -333,7 +480,7 @@ watch(
 .window-dock-tray {
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
-  border-radius: calc(var(--radius-icon, 18px) + var(--dock-tray-padding));
+  border-radius: calc(var(--dock-icon-size) * 0.46 + 4px);
   background:
     linear-gradient(145deg, rgb(244 248 255 / 22%), rgb(176 190 212 / 11%)), rgb(165 180 203 / 22%);
   box-shadow:
@@ -343,6 +490,7 @@ watch(
   -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
   scrollbar-width: none;
   pointer-events: auto;
+  translate: var(--dock-track-shift, 0px) 0;
   transition: transform 220ms ease, opacity 180ms ease, background-color 150ms ease;
 }
 .window-dock-tray.is-hidden {
@@ -372,35 +520,39 @@ watch(
 .window-dock-entry.has-separator::before {
   content: '';
   position: absolute;
-  top: 11px;
-  bottom: 11px;
+  inset-block: calc(var(--dock-button-size) * 0.2);
   left: 0;
   width: 1px;
   background: rgb(238 244 255 / 36%);
   box-shadow: 1px 0 0 rgb(35 48 71 / 11%);
 }
 .window-dock-button {
-  width: var(--dock-button-size);
+  width: calc(var(--dock-button-size) + var(--dock-extra, 0px));
   height: var(--dock-button-size);
   border-radius: calc(var(--dock-icon-size) * 0.32);
-  transition: background-color 150ms ease;
+  background: transparent;
+  box-shadow: none;
 }
-.window-dock-button:hover,
-.window-dock-button:focus-visible,
-.window-dock-button.is-active {
-  background: rgb(255 255 255 / 11%);
+.window-dock-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .window-dock-icon {
+  --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
+  position: absolute;
+  bottom: calc((var(--dock-button-size) - var(--dock-icon-size)) / 2);
   display: grid;
   place-items: center;
-  width: var(--dock-icon-size);
-  height: var(--dock-icon-size);
+  width: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
+  height: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
 }
 .window-dock-running {
   bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
 }
 .window-dock-hint {
   left: clamp(7rem, var(--dock-hint-x), calc(100vw - 7rem));
+  top: calc(var(--dock-hint-y) - 9px - var(--dock-hint-rise, 0px));
+  box-shadow: none;
   max-width: min(13rem, calc(100vw - 2rem));
   transform: translate(-50%, -100%);
 }
@@ -409,21 +561,8 @@ watch(
     padding-left: 12px;
     margin-left: 3px;
   }
-  .window-dock-entry.has-separator::before {
-    top: 8px;
-    bottom: 8px;
-  }
   .window-dock-running {
     bottom: -4px;
-  }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .window-dock-icon {
-    transition: transform 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  .window-dock-icon {
-    transform: scale(var(--dock-scale, 1));
-    transform-origin: bottom center;
   }
 }
 @media (prefers-reduced-motion: reduce) {
