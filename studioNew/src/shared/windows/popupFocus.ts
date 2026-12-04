@@ -8,6 +8,8 @@ export function restorePopupFocus(trigger: HTMLElement | null | undefined, fromP
 }
 
 export function clearPointerFocus(event: Event): void {
+  // Esc 只负责关闭浮层；再按一次不应把安静归还的焦点变成键盘焦点高亮。
+  if (event instanceof KeyboardEvent && event.key === 'Escape') return
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.removeAttribute(POINTER_FOCUS)
 }
 

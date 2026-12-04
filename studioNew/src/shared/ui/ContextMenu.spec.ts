@@ -54,6 +54,60 @@ it('clamps to the viewport and supports keyboard navigation', async () => {
   wrapper.unmount();
 });
 
+it('鼠标打开后按 Esc 归还安静焦点', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  const target = document.createElement('button');
+  document.body.append(target);
+  target.setAttribute('data-pointer-focus', '');
+  target.focus();
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: { x: 100, y: 100, entries: [{ id: 'edit', label: 'Edit' }], returnTarget: target },
+  });
+  await wrapper.vm.$nextTick();
+  target.blur();
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  wrapper.unmount();
+  expect(document.activeElement).toBe(target);
+  expect(target.hasAttribute('data-pointer-focus')).toBe(true);
+  target.remove();
+});
+
+it('键盘导航后关闭菜单恢复可见焦点', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  const target = document.createElement('button');
+  document.body.append(target);
+  target.setAttribute('data-pointer-focus', '');
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [{ id: 'edit', label: 'Edit' }, { id: 'delete', label: 'Delete' }],
+      returnTarget: target,
+    },
+  });
+  await wrapper.vm.$nextTick();
+  const first = wrapper.findAll('button')[0]!.element as HTMLElement;
+  first.focus();
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  expect(document.activeElement?.textContent).toContain('Delete');
+
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  wrapper.unmount();
+  expect(target.hasAttribute('data-pointer-focus')).toBe(false);
+  target.remove();
+});
+
 it('选中项渲染勾号并暴露单选语义', async () => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     callback(0);

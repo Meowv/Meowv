@@ -240,6 +240,24 @@ it.each([
   expect(add.hasAttribute('data-pointer-focus')).toBe(false)
 })
 
+it('keeps a widget tile quiet after pointer focus and Escape', async () => {
+  const { wrapper } = mountDesktop([[
+    { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
+  ]])
+  const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>('[data-item-id="note"]').element)
+  trigger.focus()
+  trigger.dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles: true, button: 0, isPrimary: true, pointerId: 1, pointerType: 'mouse',
+  }))
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
+
+  await press('Escape')
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true)
+
+  await press('Tab')
+  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false)
+})
+
 it('keeps an already focused folder in pointer mode while the mouse is held down', async () => {
   const { wrapper } = mountDesktop([[{ id: 'folder', title: 'Folder', type: 'folder', children: [] }]])
   const trigger = tile(wrapper, 'folder')

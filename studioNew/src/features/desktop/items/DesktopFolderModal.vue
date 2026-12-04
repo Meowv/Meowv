@@ -470,6 +470,7 @@ function retainLeavingPosition(element: Element): void {
 
 [data-folder-add][data-pointer-focus]:focus-visible {
   outline-style: none;
+  background-color: transparent;
 }
 
 .folder-add-tile {

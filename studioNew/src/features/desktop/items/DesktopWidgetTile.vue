@@ -5,6 +5,7 @@ import { WIDGET_SPAN_CLASS } from '@/domain/desktop'
 import { desktopItemTitle } from './itemTitle'
 import { getWidgetDefinition, widgetSizeLabel } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
+import { clearPointerFocus, markPointerFocus } from '@/shared/windows/popupFocus'
 
 /**
  * 组件外框。
@@ -73,8 +74,16 @@ function onContextMenu(event: MouseEvent): void {
     :aria-label="label"
     :title="preview ? undefined : `${label} · ${widgetSizeLabel(size)}`"
     @contextmenu="onContextMenu"
+    @keydown="clearPointerFocus"
+    @pointerdown="markPointerFocus"
     @dragstart.prevent
   >
     <slot />
   </div>
 </template>
+
+<style scoped>
+[data-pointer-focus]:focus-visible {
+  background-color: transparent;
+}
+</style>
