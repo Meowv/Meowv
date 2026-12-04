@@ -87,25 +87,15 @@ export interface SearchResponse {
 export interface TrendingItem {
   title: string
   url?: string
-  description?: string
-  language?: string
-  stars?: number
-  gainedStars?: number
   rank?: number
   heat?: number
   tag?: string
-  creator?: string
-  views?: number
-  danmaku?: number
-  durationSeconds?: number
-  coverUrl?: string
 }
 
 export interface TrendingPayload {
   items: TrendingItem[]
   updatedAt: number
   stale?: boolean
-  period?: 'daily' | 'weekly' | 'monthly'
 }
 
 export interface WeatherPayload {

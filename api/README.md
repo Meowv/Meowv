@@ -263,21 +263,15 @@ Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次�
 
 API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
 
-`bash api/scripts/check-studio.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及保留的四个榜单。正向用例需要能访问原有外部数据源。
+`bash api/scripts/check-studio.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及微博榜单。正向用例需要能访问原有外部数据源。
 
-`bash api/scripts/check-studio-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、日榜回退周榜、旧读数、无缓存故障与恢复。
+`bash api/scripts/check-studio-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、旧读数、无缓存故障与恢复。
 
 ### Studio 趋势榜
 
-`GET /api/studio/trending/github?language=python&since=weekly` 和 `GET /api/studio/trending/weibo` 均可匿名读取。GitHub 的 `since` 支持 `daily`、`weekly`、`monthly`。留空时先查日榜，条目少于 15 时再查周榜，响应的 `period` 表示实际返回的周期。GitHub 条目包含仓库链接、描述、编程语言、总星标和周期新增星标。微博条目包含排名、搜索链接、热度和标签。
+`GET /api/studio/trending/weibo` 可匿名读取，条目包含排名、搜索链接、热度和标签。
 
-另一个匿名接口沿用同一响应结构。
-
-| 路径 | 内容与来源 |
-| --- | --- |
-| `GET /api/studio/trending/bilibili` | B 站热门视频，包含封面、作者、播放数、弹幕数、时长及视频链接。 |
-
-结果按榜单和筛选参数缓存一小时。`updatedAt` 为获取榜单的 Unix 毫秒时间。上游故障时可以返回最近三小时内保存的榜单，并标记 `stale: true`。没有可用快照的上游故障返回 `502`。
+结果缓存一小时。`updatedAt` 为获取榜单的 Unix 毫秒时间。上游故障时可以返回最近三小时内保存的榜单，并标记 `stale: true`。没有可用快照的上游故障返回 `502`。
 
 ## Chat 公共聊天室
 

@@ -64,20 +64,13 @@ def check(base):
     assert get(weather, status=404, query={"city": "zzznosuchfixtureplacezz"})["code"] == "weather_city_not_found"
     print("PASS weather default, fixture IPv4 location, explicit city, converted temperature and validation", flush=True)
 
-    for feed, query in [
-        ("github", {"language": "python", "since": "weekly"}),
-        ("weibo", None),
-        ("bilibili", None),
-    ]:
-        path = "/trending/" + feed
-        result = get(path, query=query)
-        assert result["items"] and result["updatedAt"] > 0 and result["stale"] is False, feed
-        assert all(row["title"] and urlsplit(row["url"]).scheme in ("https", "http") for row in result["items"]), feed
-        assert get(path, query=query)["updatedAt"] == result["updatedAt"], feed
-        if feed == "github":
-            assert result["period"] == "weekly"
-        print("PASS " + feed + " result and repeated request", flush=True)
-    assert get("/trending/github", status=400, query={"since": "unknown"})["code"] == "validation_failed"
+    feed = "weibo"
+    path = "/trending/" + feed
+    result = get(path)
+    assert result["items"] and result["updatedAt"] > 0 and result["stale"] is False, feed
+    assert all(row["title"] and urlsplit(row["url"]).scheme in ("https", "http") for row in result["items"]), feed
+    assert get(path)["updatedAt"] == result["updatedAt"], feed
+    print("PASS " + feed + " result and repeated request", flush=True)
 
 
 if __name__ == "__main__":

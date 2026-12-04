@@ -12,9 +12,7 @@ it.each(WIDGET_REGISTRY)(
   'loads the $type preview through the registry',
   async ({ type, layout }) => {
     const weather = vi.spyOn(studioApi.weather, 'get');
-    const github = vi.spyOn(studioApi.trending, 'github');
     const weibo = vi.spyOn(studioApi.trending, 'weibo');
-    const trending = vi.spyOn(studioApi.trending, 'list');
     const view = mount(WidgetRenderer, {
       props: {
         item: {
@@ -34,7 +32,7 @@ it.each(WIDGET_REGISTRY)(
       expect(body.attributes()).toHaveProperty('inert');
       await vi.waitFor(() => expect(body.element.children).toHaveLength(1));
       expect(body.text()).not.toContain(defaultT('widget.unknownType'));
-      for (const request of [weather, github, weibo, trending])
+      for (const request of [weather, weibo])
         expect(request).not.toHaveBeenCalled();
     } finally {
       view.unmount();

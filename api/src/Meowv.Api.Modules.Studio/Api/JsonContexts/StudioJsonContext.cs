@@ -36,7 +36,5 @@ namespace Meowv.Api.Modules.Studio.Api.JsonContexts;
 [JsonSerializable(typeof(ClockWidgetConfig))]
 [JsonSerializable(typeof(StickyNoteWidgetConfig))]
 [JsonSerializable(typeof(CalculatorWidgetConfig))]
-[JsonSerializable(typeof(GithubTrendingWidgetConfig))]
-[JsonSerializable(typeof(BilibiliHotWidgetConfig))]
 [JsonSerializable(typeof(WeiboHotWidgetConfig))]
 internal partial class StudioJsonContext : JsonSerializerContext;

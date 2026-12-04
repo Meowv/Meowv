@@ -11,7 +11,5 @@ public enum WidgetType
     Clock,
     StickyNote,
     Calculator,
-    GithubTrending,
-    BilibiliHot,
     WeiboHot
 }

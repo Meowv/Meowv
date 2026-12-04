@@ -9,8 +9,6 @@ namespace Meowv.Api.Modules.Studio.Domain.Desktop;
 [JsonDerivedType(typeof(ClockWidgetConfig), "clock")]
 [JsonDerivedType(typeof(StickyNoteWidgetConfig), "stickyNote")]
 [JsonDerivedType(typeof(CalculatorWidgetConfig), "calculator")]
-[JsonDerivedType(typeof(GithubTrendingWidgetConfig), "githubTrending")]
-[JsonDerivedType(typeof(BilibiliHotWidgetConfig), "bilibiliHot")]
 [JsonDerivedType(typeof(WeiboHotWidgetConfig), "weiboHot")]
 public abstract class WidgetConfig
 {

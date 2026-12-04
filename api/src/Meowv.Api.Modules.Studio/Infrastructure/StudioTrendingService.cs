@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using System.Text.RegularExpressions;
-using System.Xml;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace Meowv.Api.Modules.Studio.Infrastructure;
@@ -19,22 +17,10 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         cache.Dispose();
     }
 
-    public Task<StudioTrendingResponse> GetGitHubAsync(string language, string? period, CancellationToken cancellationToken)
-    {
-        return GetAsync($"github:{language}:{period}", client => FetchGitHubAsync(client, language, period), cancellationToken);
-    }
-
     public Task<StudioTrendingResponse> GetWeiboAsync(CancellationToken cancellationToken)
     {
         return GetAsync("weibo", client => FetchJsonAsync(client, "https://weibo.com/ajax/side/hotSearch",
             StudioTrendingSources.ReadWeibo, "https://weibo.com/"), cancellationToken);
-    }
-
-    public Task<StudioTrendingResponse> GetBilibiliAsync(CancellationToken cancellationToken)
-    {
-        return GetAsync("bilibili", client => FetchJsonAsync(client,
-            "https://api.bilibili.com/x/web-interface/popular?ps=20&pn=1",
-            StudioTrendingSources.ReadBilibili, "https://www.bilibili.com/"), cancellationToken);
     }
 
     private async Task<StudioTrendingResponse> GetAsync(string key, Func<HttpClient, Task<StudioTrendingResponse>> fetch,
@@ -73,47 +59,6 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
         }
     }
 
-    private async Task<StudioTrendingResponse> FetchGitHubAsync(HttpClient client, string language, string? period)
-    {
-        if (period is not null) return await FetchGitHubPeriodAsync(client, language, period);
-
-        var daily = await TryDailyAsync(client, language);
-        if (daily is not null && daily.Items.Length >= 15) return daily;
-        try
-        {
-            var weekly = await FetchGitHubPeriodAsync(client, language, "weekly");
-            return weekly.Items.Length == 0 && daily is not null ? daily : weekly;
-        }
-        catch (Exception error) when (daily is not null && IsUpstreamError(error))
-        {
-            return daily;
-        }
-    }
-
-    private async Task<StudioTrendingResponse?> TryDailyAsync(HttpClient client, string language)
-    {
-        try
-        {
-            return await FetchGitHubPeriodAsync(client, language, "daily");
-        }
-        catch (Exception error) when (IsUpstreamError(error))
-        {
-            return null;
-        }
-    }
-
-    private async Task<StudioTrendingResponse> FetchGitHubPeriodAsync(HttpClient client, string language, string period)
-    {
-        var path = language.Length == 0 ? "" : "/" + Uri.EscapeDataString(language);
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://github.com/trending{path}?since={period}");
-        request.Headers.Accept.ParseAdd("text/html");
-        request.Headers.AcceptLanguage.ParseAdd("en");
-        using var response = await client.SendAsync(request);
-        response.EnsureSuccessStatusCode();
-        var items = StudioTrendingSources.ReadGitHub(await response.Content.ReadAsStringAsync());
-        return new StudioTrendingResponse(items, clock.UtcNow.ToUnixTimeMilliseconds(), false, period);
-    }
-
     private async Task<StudioTrendingResponse> FetchJsonAsync(HttpClient client, string url,
         Func<JsonElement, StudioTrendingItem[]> parse, string? referer = null)
     {
@@ -129,7 +74,7 @@ public sealed class StudioTrendingService(IHttpClientFactory clients, IStudioClo
 
     internal static bool IsUpstreamError(Exception error)
     {
-        return error is HttpRequestException or IOException or JsonException or XmlException or RegexMatchTimeoutException or OperationCanceledException;
+        return error is HttpRequestException or IOException or JsonException or OperationCanceledException;
     }
 
     private sealed record CacheEntry(StudioTrendingResponse Response, DateTimeOffset FreshUntil);

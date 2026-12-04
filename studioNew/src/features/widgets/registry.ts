@@ -7,11 +7,7 @@ import { countdownDefinition } from './countdown/definition';
 import { weatherDefinition } from './weather/definition';
 import { stickyNoteDefinition } from './sticky-note/definition';
 import { calculatorDefinition } from './calculator/definition';
-import {
-  githubTrendingDefinition,
-  bilibiliHotDefinition,
-  weiboHotDefinition,
-} from './trending/definition';
+import { weiboHotDefinition } from './trending/definition';
 
 /** 网格布局按列 × 行显示。 */
 export function widgetSizeLabel(size: WidgetSize): string {
@@ -26,8 +22,6 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   weather: weatherDefinition,
   stickyNote: stickyNoteDefinition,
   calculator: calculatorDefinition,
-  githubTrending: githubTrendingDefinition,
-  bilibiliHot: bilibiliHotDefinition,
   weiboHot: weiboHotDefinition,
 };
 

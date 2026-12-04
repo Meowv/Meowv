@@ -35,7 +35,6 @@ const DEFAULT_PAGES: DesktopItem[][] = [
     SETTINGS_APP,
   ],
   [
-    widget('widget-github-trending-default', 'GitHub Trending', 'githubTrending', 'tall'),
     widget('widget-weibo-hot-default', 'Weibo Hot', 'weiboHot', 'medium'),
     folder('default-folder-media', '影音', [
       link('default-youtube', 'YouTube', 'https://www.youtube.com'),

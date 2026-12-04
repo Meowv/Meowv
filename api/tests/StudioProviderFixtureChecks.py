@@ -69,7 +69,6 @@ def check(work):
             latest = request("GET", weather, 200)
             trends = request("GET", weibo, 200)
             assert latest["stale"] is False and trends["stale"] is False
-            assert request("GET", api + "/trending/github?language=python", 200)["period"] == "weekly"
             request("POST", "/fixture-provider-outage", 200)
             assert request("GET", weather, 200)["stale"] is True
             assert request("GET", weibo, 200)["stale"] is True
@@ -77,7 +76,7 @@ def check(work):
             request("POST", "/fixture-provider-recover", 200)
             assert request("GET", weather, 200)["stale"] is False
             assert request("GET", weibo, 200)["stale"] is False
-            print("PASS GitHub daily fallback, server-side stale samples, cold outage and recovery", flush=True)
+            print("PASS server-side stale samples, cold outage and recovery", flush=True)
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGTERM)

@@ -19,9 +19,6 @@ internal sealed class StudioProviderFixture(StudioProviderFixtureState state) : 
             "geocoding-api.open-meteo.com" => state.Offline ? Missing(HttpStatusCode.ServiceUnavailable) : Json("""{"results":[]}"""),
             "weibo.com" => state.Offline ? Missing(HttpStatusCode.ServiceUnavailable) : Json(
                 """{"ok":1,"data":{"realtime":[{"word":"fixture","raw_hot":100}]}}"""),
-            "github.com" when url.Query.Contains("daily", StringComparison.Ordinal) =>
-                Body("We don't have any trending repositories", "text/html"),
-            "github.com" => Body("""<article class="Box-row"><h2><a href="/fixture/one">fixture/one</a></h2></article>""", "text/html"),
             "s2.googleusercontent.com" => Icon(16),
             "direct.fixture.test" when url.AbsolutePath == "/favicon.ico" => Icon(48),
             "manifest.fixture.test" when url.AbsolutePath == "/" => Body(
