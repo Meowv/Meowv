@@ -512,17 +512,26 @@ watch(
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
   border-radius: var(--dock-tray-radius);
+  /* 中性深色基底 + 顶部柔光：浅色壁纸靠基底拉开对比，深色壁纸靠高光和模糊建立层次。 */
   background:
-    linear-gradient(145deg, rgb(244 248 255 / 22%), rgb(176 190 212 / 11%)), rgb(165 180 203 / 22%);
+    linear-gradient(180deg, rgb(238 245 255 / 17%), rgb(238 245 255 / 4%) 42%, transparent 68%),
+    linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 8%)),
+    rgb(23 30 43 / 48%);
+  /* 内高光与内外分层阴影沿圆角自然衰减，不占布局尺寸，也不使用纯白描边。 */
   box-shadow:
-    inset 0 -1px 0 rgb(32 45 68 / 9%),
-    0 10px 30px rgb(12 22 40 / 15%);
-  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(145%);
+    inset 0 1px 0 rgb(240 246 255 / 28%),
+    inset 1px 0 0 rgb(240 246 255 / 11%),
+    inset -1px 0 0 rgb(8 14 26 / 18%),
+    inset 0 -1px 0 rgb(8 14 26 / 26%),
+    0 1px 2px rgb(8 14 26 / 20%),
+    0 10px 26px rgb(8 14 26 / 24%),
+    0 24px 56px rgb(8 14 26 / 16%);
+  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%));
   scrollbar-width: none;
   pointer-events: auto;
   translate: var(--dock-track-shift, 0px) 0;
-  transition: transform 220ms ease, opacity 180ms ease, background-color 150ms ease;
+  transition: transform 220ms ease, opacity 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 .window-dock-tray.is-hidden {
   pointer-events: none;
@@ -537,9 +546,18 @@ watch(
   pointer-events: auto;
 }
 .dock-reveal[aria-hidden='true'] { pointer-events: none; }
-.dock-reveal:focus-visible { background: rgb(255 255 255 / 25%); }
+.dock-reveal:focus-visible { background: rgb(240 246 255 / 28%); }
 .window-dock-tray.is-drop-target {
-  background-color: rgb(213 230 255 / 35%);
+  /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
+  background-color: color-mix(in srgb, var(--accent) 22%, rgb(23 30 43 / 48%));
+  box-shadow:
+    inset 0 1px 0 rgb(240 246 255 / 34%),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
+    inset 0 -1px 0 rgb(8 14 26 / 26%),
+    0 1px 2px rgb(8 14 26 / 20%),
+    0 10px 26px rgb(8 14 26 / 24%),
+    0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
+    0 24px 56px rgb(8 14 26 / 16%);
 }
 .window-dock-entry {
   position: relative;
@@ -563,13 +581,15 @@ watch(
   border-radius: calc(var(--dock-icon-size) * 0.32);
   background: transparent;
   box-shadow: none;
+  /* 图标放大由脚本逐帧驱动；此处只让焦点/拖拽底色与图标透明度平滑过渡。 */
+  transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 .window-dock-button[data-dock-dragging] {
-  background: rgb(255 255 255 / 12%);
+  background: rgb(240 246 255 / 14%);
   opacity: 0.35;
 }
 .window-dock-button:focus-visible {
-  background: rgb(255 255 255 / 18%);
+  background: rgb(240 246 255 / 20%);
 }
 .window-dock-icon {
   --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
@@ -579,6 +599,7 @@ watch(
   place-items: center;
   width: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
   height: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
+  transition: opacity 160ms var(--ease-out);
 }
 .window-dock-folder-cover {
   display: grid;
@@ -591,6 +612,7 @@ watch(
   width: var(--dock-indicator);
   height: var(--dock-indicator);
   bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 .window-dock-hint {
   left: clamp(7rem, var(--dock-hint-x), calc(100vw - 7rem));
@@ -601,7 +623,9 @@ watch(
 }
 @media (prefers-reduced-motion: reduce) {
   .window-dock-tray,
-  .window-dock-button {
+  .window-dock-button,
+  .window-dock-icon,
+  .window-dock-running {
     transition: none;
   }
 }
