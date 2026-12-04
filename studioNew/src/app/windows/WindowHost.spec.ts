@@ -27,10 +27,9 @@ it('keeps a non-modal window without Dock metadata outside the tray', async () =
   wrapper.unmount();
 });
 
-it('关闭窗口后按打开时的指针状态归还焦点', async () => {
+it('关闭窗口后把焦点还给打开它的元素', async () => {
   const trigger = document.createElement('button');
   document.body.append(trigger);
-  trigger.setAttribute('data-pointer-focus', '');
   trigger.focus();
 
   const wrapper = mount(WindowHost, {
@@ -45,7 +44,6 @@ it('关闭窗口后按打开时的指针状态归还焦点', async () => {
     wrapper.vm.closeWindow('inspector');
     await nextTick();
     expect(document.activeElement).toBe(trigger);
-    expect(trigger.hasAttribute('data-pointer-focus')).toBe(true);
   } finally {
     wrapper.unmount();
     trigger.remove();

@@ -128,8 +128,6 @@ function onDocumentPointerDown(event: PointerEvent): void {
 function onKeydown(event: KeyboardEvent): void {
   const current = document.activeElement as HTMLElement;
   if (!isInside(current) || event.isComposing) return;
-  // Esc 本身不算键盘导航；只有用户真实移动焦点后才恢复键盘焦点高亮。
-  if (event.key !== 'Escape' && ['Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key))
   const inSubmenu = submenuRef.value?.contains(current);
   if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inSubmenu)) {
     event.preventDefault();

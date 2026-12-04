@@ -30,16 +30,9 @@ it('文件夹滚动条用主题色混色替代纯白', () => {
   );
 });
 
-it('添加按钮的焦点与悬停底色跟随主题色', () => {
-  expect(modal).toMatch(
-    /\.folder-add-button:focus-visible\s*\{\s*background:\s*var\(--studio-focus\)/,
-  );
+it('添加按钮的悬停底色跟随主题色', () => {
   expect(modal).toMatch(
     /\.group:hover \.folder-add-tile\s*\{\s*background:\s*var\(--studio-selected\)/,
-  );
-  // 键盘焦点仍用背景反馈，不引入描边或光环。
-  expect(modal).toMatch(
-    /\[data-folder-add\]\[data-pointer-focus\]:focus-visible\s*\{\s*outline-style:\s*none/,
   );
 });
 

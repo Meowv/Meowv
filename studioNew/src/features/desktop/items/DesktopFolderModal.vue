@@ -25,12 +25,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (event: 'close'): void
-  (event: 'activate', item: DesktopItem, trigger: HTMLElement, pointer: boolean): void
+  (event: 'activate', item: DesktopItem, trigger: HTMLElement): void
   (event: 'context', payload: { item: DesktopItem; x: number; y: number }): void
   (event: 'pointerdown', payload: { event: PointerEvent; item: DesktopItem }): void
   (event: 'rename', id: string, title: string | null): void
   (event: 'rename-child', id: string, title: string | null, restoreFocus: boolean): void
-  (event: 'add', pointerTrigger?: HTMLElement): void
+  (event: 'add'): void
 }>()
 
 const surface = ref<HTMLElement | null>(null)
@@ -220,13 +220,6 @@ onBeforeUnmount(() => {
   }
 })
 
-function trackKeyboardNavigation(event: KeyboardEvent): void {
-  if (event.isComposing) return
-  if (event.key === 'Tab' || event.key.startsWith('Arrow') || event.key === 'F2' || event.key === ' ' || event.key === 'Enter') {
-    keyboardNavigationUsed = true
-  }
-}
-
 function onKeydown(event: KeyboardEvent): void {
   if (props.keyboardDragging || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   if (requestClose()) event.preventDefault()
@@ -234,7 +227,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 function addLink(event: MouseEvent): void {
   const trigger = event.currentTarget
-  emit('add', event.detail > 0 && trigger instanceof HTMLElement ? trigger : undefined)
+  emit('add')
 }
 
 function finishRename(title: string | null, restoreFocus: boolean): void {
@@ -256,7 +249,6 @@ function retainLeavingPosition(element: Element): void {
     class="fixed inset-0 z-50 flex items-center justify-center p-4"
     tabindex="-1"
     data-folder-dropout
-    @keydown.capture="trackKeyboardNavigation"
     @click.self="requestClose"
   >
     <div ref="backdrop" class="folder-backdrop pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -334,7 +326,7 @@ function retainLeavingPosition(element: Element): void {
                 :favicon-base-url="faviconBaseUrl"
                 :suppress-preview-click="suppressPreviewClick"
                 @pointerdown="!renaming && emit('pointerdown', { event: $event, item: child })"
-                @activate="(item, trigger, pointer) => emit('activate', item, trigger, pointer)"
+                @activate="(item, trigger) => emit('activate', item, trigger)"
                 @rename="(title, restore) => emit('rename-child', child.id, title, restore)"
                 @context="emit('context', $event)"
               />

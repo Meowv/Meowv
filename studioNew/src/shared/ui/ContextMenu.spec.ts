@@ -61,7 +61,6 @@ it('鼠标打开后按 Esc 归还安静焦点', async () => {
   });
   const target = document.createElement('button');
   document.body.append(target);
-  target.setAttribute('data-pointer-focus', '');
   target.focus();
 
   const wrapper = mount(ContextMenu, {
@@ -74,7 +73,6 @@ it('鼠标打开后按 Esc 归还安静焦点', async () => {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   wrapper.unmount();
   expect(document.activeElement).toBe(target);
-  expect(target.hasAttribute('data-pointer-focus')).toBe(true);
   target.remove();
 });
 
@@ -85,7 +83,6 @@ it('键盘导航后关闭菜单恢复可见焦点', async () => {
   });
   const target = document.createElement('button');
   document.body.append(target);
-  target.setAttribute('data-pointer-focus', '');
 
   const wrapper = mount(ContextMenu, {
     attachTo: document.body,
@@ -104,7 +101,7 @@ it('键盘导航后关闭菜单恢复可见焦点', async () => {
 
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   wrapper.unmount();
-  expect(target.hasAttribute('data-pointer-focus')).toBe(false);
+  expect(document.activeElement).toBe(target);
   target.remove();
 });
 

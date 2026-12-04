@@ -15,7 +15,6 @@ const LINK_ICON_TOAST = 'desktop-link-icon'
 
 const props = defineProps<{
   item?: DesktopItem
-  pointerReturnFocus?: HTMLElement
   duplicate: DesktopItem | null
   faviconBaseUrl: string
   t: (key: string, params?: Record<string, string | number>) => string
@@ -220,7 +219,6 @@ onBeforeUnmount(() => {
     :close-label="t('common.close')"
     :max-width="420"
     :close-on-backdrop="false"
-    :pointer-return-focus="pointerReturnFocus"
     :confirm-label="t(item ? 'desktop.save' : 'desktop.add')"
     :confirm-disabled="!validUrl || Boolean(duplicate)"
     @close="emit('cancel')"

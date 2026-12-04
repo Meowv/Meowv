@@ -2,7 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition } from '@/domain/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
 import { isSystemAppId, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopMenu } from './shell/useDesktopMenu'
@@ -35,8 +35,10 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
-import { WidgetRenderer, WidgetGallery, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
-import type { DockPin, WindowGateway } from '@/contracts/windows'
+import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
+import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
+import type { DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
+import { centredRect, type WindowPlacement } from '@/shared/windows/geometry'
 import type { WidgetConfig } from '@/domain/widget'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -57,6 +59,13 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 const store = useDesktopStore()
 const settings = usePreferencesStore()
 const windows = useWindowsStore()
+const WIDGET_GALLERY_WINDOW_ID = 'widgets'
+const galleryPlacement: WindowPlacement = {
+  initialRect: viewport => centredRect(1200, 720, viewport),
+  minimum: { width: 640, height: 420 },
+  aboveDock: true,
+}
+const galleryPageIndex = ref(0)
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 const desktopDockInset = computed(() =>
   settings.dock.dockAutoHide ? 0 : (windowHost.value?.dockInset ?? dockMetrics(settings.dock.dockSize).inset),
@@ -144,7 +153,7 @@ function focusDesktopItem(id: string): void {
 
 const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
 const {
-  openedFolderId, openedFolder, folderTrigger, folderPointerOpened, folderOrigin, openFolder,
+  openedFolderId, openedFolder, folderTrigger, folderOrigin, openFolder,
   dialog, duplicateItem, openFolderLinkDialog, createDesktopFolder, closeLinkDialog, submitLink,
 } = useDesktopFolder({
   store, rootRef, t, itemsById, metrics, columns, startRename: (item) => startRename(item), focusDesktopItem,
@@ -161,9 +170,33 @@ const {
   commit: commitGallery, galleryDragging,
 } = useWidgetGallery({
   store, metrics, getDrag: () => drag,
-  pageIndexForGallery: () => dialog.value?.mode === 'add-widget' ? dialog.value.pageIndex : undefined,
+  pageIndexForGallery: () => windows.isOpen(WIDGET_GALLERY_WINDOW_ID) ? galleryPageIndex.value : undefined,
   goToPage, showPreview, t,
 })
+
+function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined {
+  if (window.id !== WIDGET_GALLERY_WINDOW_ID) return undefined
+  const title = t('desktop.addWidget')
+  return {
+    title,
+    component: WidgetGalleryWindow,
+    desktopApp: true,
+    dock: { key: WIDGETS_APP_ID, icon: 'widgets', title },
+    hidden: galleryDragging.value,
+    props: {
+      t,
+      language: settings.language,
+      pixelSize: widgetPreviewPixelSize,
+      dragging: galleryDragging.value,
+      lastAdded: galleryFeedback.value,
+    },
+    listeners: { add: onWidgetAdded, grab: onWidgetGrab },
+  }
+}
+
+function widgetPreviewPixelSize(size: WidgetSize) {
+  return getWidgetPixelSize(size, metrics.value)
+}
 
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
 const stopPersistFailure = store.onPersistFailure(() => {
@@ -513,7 +546,7 @@ function startDockDrag(id: string, event: PointerEvent): void {
 
 function activateDockPin(id: string, trigger: HTMLElement): void {
   const item = itemsById.value.get(id)
-  if (item) activate(item, trigger, true)
+  if (item) activate(item, trigger)
 }
 
 function blankDesktopClick(event: MouseEvent): void {
@@ -534,11 +567,11 @@ function blankDesktopClick(event: MouseEvent): void {
   windowHost.value?.minimizeDesktopWindows()
 }
 
-function activate(item: DesktopItem, trigger?: HTMLElement, pointer = false): void {
+function activate(item: DesktopItem, trigger?: HTMLElement): void {
   if (drag.consumeClickSuppression()) return
 
   if (item.type === 'folder') {
-    openFolder(item, trigger, pointer)
+    openFolder(item, trigger)
     return
   }
 
@@ -606,8 +639,16 @@ function tidyLayout(): void {
 }
 
 function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number): void {
+  if (mode === 'add-widget') {
+    galleryPageIndex.value = pageIndex
+    if (!windows.isOpen(WIDGET_GALLERY_WINDOW_ID)) galleryFeedback.value = null
+    windowGateway.openWindow(WIDGET_GALLERY_WINDOW_ID, t('desktop.addWidget'), galleryPlacement, undefined, {
+      modal: false,
+      stageKey: WIDGETS_APP_ID,
+    })
+    return
+  }
   duplicateItem.value = null
-  galleryFeedback.value = null
   dialog.value = { mode, pageIndex }
 }
 
@@ -826,7 +867,6 @@ onBeforeUnmount(() => {
       :suppress-preview-click="drag.consumeClickSuppression"
       :folder="displayedFolder"
       :trigger="folderTrigger"
-      :pointer-opened="folderPointerOpened"
       :origin="folderOrigin"
       :can-close="canCloseFolder"
       :renaming-id="renamingId"
@@ -843,30 +883,10 @@ onBeforeUnmount(() => {
       @add="openFolderLinkDialog"
     />
 
-    <Transition name="widget-gallery">
-      <WidgetGallery
-        v-if="dialog?.mode === 'add-widget'"
-        :t="t"
-        :pixel-size="(size) => getWidgetPixelSize(size, metrics)"
-        :dragging="galleryDragging"
-        :bottom-inset="desktopDockInset"
-        :last-added="galleryFeedback"
-        @add="onWidgetAdded"
-        @grab="onWidgetGrab"
-        @cancel="dialog = null"
-      >
-        <template #preview="{ item }">
-          <DesktopWidgetTile :item="item" preview class="gallery-tile-content absolute top-0 left-0 origin-top-left" aria-hidden="true" inert>
-            <WidgetRenderer :item="item" :language="settings.language" :t="t" preview />
-          </DesktopWidgetTile>
-        </template>
-      </WidgetGallery>
-    </Transition>
     <DesktopLinkDialog
-      v-if="dialog && dialog.mode !== 'add-widget'"
+      v-if="dialog"
       :key="dialog.mode"
       :item="dialog.mode === 'edit-link' ? dialog.item : undefined"
-      :pointer-return-focus="dialog.mode === 'add-link' ? dialog.pointerTrigger : undefined"
       :favicon-base-url="faviconBaseUrl"
       :t="t"
       :duplicate="duplicateItem"
@@ -892,7 +912,7 @@ onBeforeUnmount(() => {
       <WindowHost
         ref="windowHost"
         :t="t"
-        :resolve-window="resolveWindow"
+        :resolve-window="window => resolveGalleryWindow(window) ?? resolveWindow(window)"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"
         :dock-dragging-key="drag.draggingId.value"
