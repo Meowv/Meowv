@@ -24,8 +24,6 @@ const position = ref({ left: props.x, top: props.y });
 const submenuPosition = ref<{ left: number; top: number }>();
 const itemRefs = new Map<string, HTMLElement>();
 let returnFocus: HTMLElement | null = null;
-let returnPointer = false;
-let keyboardNavigationUsed = false;
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 let sizeObserver: ResizeObserver | undefined;
 const PAD = 8;
@@ -132,7 +130,6 @@ function onKeydown(event: KeyboardEvent): void {
   if (!isInside(current) || event.isComposing) return;
   // Esc 本身不算键盘导航；只有用户真实移动焦点后才恢复键盘焦点高亮。
   if (event.key !== 'Escape' && ['Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(event.key))
-    keyboardNavigationUsed = true;
   const inSubmenu = submenuRef.value?.contains(current);
   if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inSubmenu)) {
     event.preventDefault();
@@ -203,7 +200,6 @@ onMounted(() => {
   returnFocus =
     props.returnTarget ??
     (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-  returnPointer = !!returnFocus?.hasAttribute('data-pointer-focus');
   positionMain();
   if (typeof ResizeObserver !== 'undefined' && menuRef.value) {
     sizeObserver = new ResizeObserver(positionMain);
@@ -222,8 +218,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', resize);
-  if (returnFocus?.isConnected && !returnFocus.closest('[inert]'))
-    restorePopupFocus(returnFocus, returnPointer && !keyboardNavigationUsed);
+  if (returnFocus?.isConnected && !returnFocus.closest('[inert]')) restorePopupFocus(returnFocus);
 });
 </script>
 

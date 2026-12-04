@@ -1,22 +1,26 @@
 import { afterEach, expect, it } from 'vitest';
-import { clearPointerFocus, restorePopupFocus } from './popupFocus';
+import { restorePopupFocus } from './popupFocus';
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('关闭弹窗后再次按 Esc 不恢复键盘焦点高亮', () => {
+it('把焦点还给仍在文档里的触发元素', () => {
   const trigger = document.createElement('button');
   document.body.append(trigger);
-  trigger.addEventListener('keydown', clearPointerFocus);
 
-  restorePopupFocus(trigger, true);
+  restorePopupFocus(trigger);
   expect(document.activeElement).toBe(trigger);
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true);
+});
 
-  trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(true);
+it('触发元素已卸载时不动焦点', () => {
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  const other = document.createElement('button');
+  document.body.append(other);
+  other.focus();
+  trigger.remove();
 
-  trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
-  expect(trigger.hasAttribute('data-pointer-focus')).toBe(false);
+  restorePopupFocus(trigger);
+  expect(document.activeElement).toBe(other);
 });

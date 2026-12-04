@@ -173,12 +173,6 @@ onBeforeUnmount(() => {
   background: var(--notification-control-hover);
 }
 
-.toast__action:focus-visible,
-.toast__close:focus-visible,
-.toast__text:focus-visible {
-  background: var(--studio-focus);
-  color: inherit;
-}
 
 .toast__action:active,
 .toast__close:active {
@@ -290,11 +284,5 @@ onBeforeUnmount(() => {
     color: ButtonText;
   }
 
-  .toast__action:focus-visible,
-  .toast__close:focus-visible,
-  .toast__text:focus-visible {
-    background: Highlight;
-    color: HighlightText;
-  }
 }
 </style>

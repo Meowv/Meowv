@@ -7,7 +7,7 @@ import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
-import { SETTINGS_APP_ID, SYSTEM_APPS, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { SETTINGS_APP_ID, SYSTEM_APPS, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -471,7 +471,7 @@ it('adds the gallery selection and renders its lazy preview', async () => {
 })
 
 it('moves each built-in between desktop and Dock menus and opens its own view from either place', async () => {
-  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const { wrapper, pinia } = mountDesktop([[link('Home'), { ...WIDGETS_APP, icon: 'widget-add' }]])
   const windows = useWindowsStore(pinia)
   const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     .find(item => item.textContent?.trim() === name)
@@ -482,8 +482,9 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
     const windowId = app.id.slice(4)
     const opensGallery = app.id === WIDGETS_APP_ID
     const viewSelector = opensGallery ? '[data-widget-gallery]' : `[data-window-id="${windowId}"]`
+    const iconSelector = `img.studio-app-art[src*="${app.icon}-256.webp"]`
 
-    expect(wrapper.get(desktopSelector).find('img.studio-app-art').exists()).toBe(true)
+    expect(wrapper.get(desktopSelector).find(iconSelector).exists()).toBe(true)
     expect(wrapper.find(dockSelector).exists()).toBe(false)
     await wrapper.get(desktopSelector).trigger('click')
     expect(wrapper.find(viewSelector).exists()).toBe(true)
@@ -498,6 +499,7 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
     menuItem(defaultT('desktop.moveToDock'))!.click()
     await nextTick()
     expect(wrapper.find(desktopSelector).exists()).toBe(false)
+    expect(wrapper.get(dockSelector).find(iconSelector).exists()).toBe(true)
     await wrapper.get(dockSelector).trigger('click')
     expect(wrapper.find(viewSelector).exists()).toBe(true)
     if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
@@ -535,6 +537,28 @@ it('locks the desktop from the blank-area context menu', async () => {
 
   await wrapper.get('[data-lock-screen]').trigger('keydown', { key: 'Escape' })
   await vi.waitFor(() => expect(wrapper.find('[data-lock-screen]').exists()).toBe(false))
+})
+
+it('opens built-in apps with their app icons in the desktop context menu', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const windows = useWindowsStore(pinia)
+  const entries = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+
+  for (const { label, icon, windowId } of [
+    { label: '收藏夹', icon: 'explore', windowId: 'explore' },
+    { label: '壁纸', icon: 'wallpapers', windowId: 'wallpaper' },
+    { label: '设置', icon: 'settings', windowId: 'settings' },
+  ]) {
+    await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+    expect(entries().map(item => item.textContent?.trim())).not.toContain('下一张')
+    const entry = entries().find(item => item.textContent?.trim() === label)
+    expect(entry?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain(`${icon}-256.webp`)
+    entry!.click()
+    await nextTick()
+    expect(wrapper.find(`[data-window-id="${windowId}"]`).exists()).toBe(true)
+    windows.close(windowId)
+    await nextTick()
+  }
 })
 
 it('tidies the current layout from the context menu and undoes it from the menu without a toast', async () => {

@@ -619,7 +619,6 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     tidyLayout, undoLayout,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
     openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
-    nextWallpaper, canChangeWallpaper: () => wallpaper.state.config.desktop.manager === 'app' && !wallpaper.loading,
     openLinkEdit: (item) => {
       duplicateItem.value = null
       dialog.value = { mode: 'edit-link', item }
@@ -718,7 +717,6 @@ onBeforeUnmount(() => {
                   :is-dragging="drag.draggingId.value === item.id"
                   :is-drop-target="keyboardDropTargetId === item.id"
                   tabindex="0"
-                  class="focus-visible:bg-[var(--studio-focus)]"
                   @pointerdown="onItemPointerDown($event, item, 'page')"
                   @context="onItemContext($event)"
                   @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
@@ -785,7 +783,7 @@ onBeforeUnmount(() => {
           v-for="(_page, index) in store.visiblePages"
           :key="index"
           type="button"
-          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full focus-visible:bg-[var(--studio-focus)]"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full"
           :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
           :aria-current="index === store.currentPage"
           :data-page-target="index"

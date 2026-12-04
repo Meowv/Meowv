@@ -571,7 +571,6 @@ onBeforeUnmount(() => {
   padding-inline: 8px;
   border-radius: 10px;
 }
-.explore-site-link:focus-visible { background: var(--studio-focus); }
 .explore-site-category { max-width: 25%; padding-inline: 4px; }
 .explore-site-actions {
   display: flex;

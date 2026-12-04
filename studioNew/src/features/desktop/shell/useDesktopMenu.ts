@@ -31,8 +31,6 @@ interface DesktopMenuOptions {
   openCreationDialog: (mode: 'add-link' | 'add-widget', pageIndex: number) => void;
   openFolderLinkDialog: () => void;
   openFeatureWindow: (id: string) => void;
-  nextWallpaper: () => void;
-  canChangeWallpaper: () => boolean;
   createDesktopFolder: (state: { x: number; y: number; pageIndex: number }) => void;
   tidyLayout: () => void;
   undoLayout: () => void;
@@ -54,8 +52,6 @@ export function useDesktopMenu({
   openCreationDialog,
   openFolderLinkDialog,
   openFeatureWindow,
-  nextWallpaper,
-  canChangeWallpaper,
   createDesktopFolder,
   tidyLayout,
   undoLayout,
@@ -159,23 +155,17 @@ export function useDesktopMenu({
         id: 'explore',
         label: t('explore.title'),
         divider: true,
-        icon: 'globe',
+        appIcon: 'explore',
       },
       {
         id: 'wallpaper',
-        label: t('wallpaper.openApp'),
-        icon: 'image',
-      },
-      {
-        id: 'next-wallpaper',
-        label: t('wallpaper.next'),
-        icon: 'chevron-right',
-        disabled: !canChangeWallpaper(),
+        label: t('wallpaper.title'),
+        appIcon: 'wallpapers',
       },
       {
         id: 'settings',
-        label: t('desktop.wallpaperSettings'),
-        icon: 'image',
+        label: t('desktop.settings'),
+        appIcon: 'settings',
       },
       {
         id: 'lock',
@@ -376,7 +366,6 @@ export function useDesktopMenu({
       locked.value = true;
       return;
     }
-    if (id === 'next-wallpaper' && canChangeWallpaper()) nextWallpaper();
     if (id === 'explore' || id === 'settings' || id === 'wallpaper') {
       openFeatureWindow(id);
     }

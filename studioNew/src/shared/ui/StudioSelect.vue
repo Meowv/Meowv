@@ -83,10 +83,7 @@ function choose(id: string): void {
   color: var(--text);
 }
 .studio-select:is(:hover, [aria-expanded='true']) {
-  background: var(--studio-focus);
-}
-.studio-select:focus-visible {
-  background: var(--studio-focus);
+  background: var(--studio-hover);
 }
 .studio-select > span {
   min-width: 0;

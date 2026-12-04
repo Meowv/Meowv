@@ -148,7 +148,7 @@ const {
 
       <button
         type="button"
-        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 focus-visible:bg-[var(--studio-focus)] focus-visible:text-[var(--text)] disabled:cursor-default disabled:opacity-100"
+        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 disabled:cursor-default disabled:opacity-100"
         :aria-label="t('widget.weiboHot.refresh')"
         :title="t('widget.weiboHot.refresh')"
         :aria-busy="state.status === 'loading' ? 'true' : undefined"

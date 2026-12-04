@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
           <button
             ref="iconButton"
             type="button"
-            class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 focus-visible:bg-[var(--studio-focus)] md:size-[60px]"
+            class="group absolute top-0 left-1/2 flex size-14 -translate-x-1/2 cursor-pointer items-end justify-end rounded-[var(--radius-icon)] p-1 md:size-[60px]"
             :aria-label="t('desktop.editIcon')"
             :aria-expanded="iconOpen"
             aria-controls="desktop-link-icon-editor"
@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
                   v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
                   :key="option.mode"
                   type="button"
-                  class="rounded-md px-1 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] focus-visible:bg-[var(--studio-focus)]"
+                  class="rounded-md px-1 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--studio-hover)]"
                   :class="{ 'bg-[var(--studio-selected)] text-[var(--text)]!': iconMode === option.mode }"
                   :aria-pressed="iconMode === option.mode"
                   @click="chooseIcon(option.mode)"

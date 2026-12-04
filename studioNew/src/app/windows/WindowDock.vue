@@ -550,7 +550,6 @@ watch(
   pointer-events: auto;
 }
 .dock-reveal[aria-hidden='true'] { pointer-events: none; }
-.dock-reveal:focus-visible { background: var(--studio-focus); }
 .window-dock-tray.is-drop-target {
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
   background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-dock-surface));
@@ -592,7 +591,6 @@ watch(
   background: var(--studio-hover);
   opacity: 0.35;
 }
-.window-dock-button:focus-visible { background: var(--studio-focus); }
 .window-dock-icon {
   --app-icon-size: calc(var(--dock-icon-size) + var(--dock-extra, 0px));
   position: absolute;

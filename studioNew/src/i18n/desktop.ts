@@ -17,7 +17,6 @@ export const desktop = {
   'desktop.moveToPageNumber': '第 {page} 页',
   'desktop.folderRenameHint': '点击重命名',
   'desktop.settings': '设置',
-  'desktop.wallpaperSettings': '壁纸与设置',
   'desktop.lock': '锁定',
   'desktop.tidyLayout': '整理布局',
   'desktop.signIn': '登录',

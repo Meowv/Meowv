@@ -2,7 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DesktopItem } from '@/domain/desktop'
-import { clearPointerFocus, markPointerFocus, restorePopupFocus } from '@/shared/windows/popupFocus'
+import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { clampPopupRect } from '@/shared/composables/usePopupDrag'
 import { centredRect, type WindowRect } from '@/shared/windows/geometry'
 import WindowFrame from '@/app/windows/WindowFrame.vue'
@@ -19,7 +19,6 @@ const props = defineProps<{
   suppressPreviewClick?: () => boolean
   origin?: DOMRect | null
   trigger?: HTMLElement | null
-  pointerOpened?: boolean
   canClose: () => boolean
   t: (key: string, params?: Record<string, string | number>) => string
 }>()
@@ -102,7 +101,6 @@ const titleClasses = 'max-w-full truncate px-1 text-center text-[13px] leading-5
 let panelMotion: Animation | undefined
 let backdropMotion: Animation | undefined
 let restoreTrigger = false
-let keyboardNavigationUsed = false
 
 const scroller = ref<HTMLElement | null>(null)
 const scrollContent = ref<HTMLElement | null>(null)
@@ -218,7 +216,7 @@ onBeforeUnmount(() => {
   panelMotion?.cancel()
   backdropMotion?.cancel()
   if (restoreTrigger || surface.value?.contains(document.activeElement)) {
-    restorePopupFocus(props.trigger, props.pointerOpened && !keyboardNavigationUsed)
+    restorePopupFocus(props.trigger)
   }
 })
 
@@ -295,7 +293,7 @@ function retainLeavingPosition(element: Element): void {
           <button
             ref="titleButton"
             type="button"
-            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm focus-visible:bg-[var(--studio-focus)]"
+            class="group mx-auto flex max-w-full items-center gap-1 rounded-sm"
             :title="t('desktop.folderRenameHint')"
             @click="renaming = true"
             @keydown.f2.prevent="renaming = true"
@@ -349,9 +347,6 @@ function retainLeavingPosition(element: Element): void {
                 :title="t('desktop.addLink')"
                 data-folder-add
                 @click="addLink"
-                @blur="clearPointerFocus"
-                @keydown="clearPointerFocus"
-                @pointerdown="markPointerFocus"
               >
                 <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-[var(--text-secondary)] md:size-[60px]">
                   <UiIcon name="link-add" :size="22" />
@@ -467,14 +462,6 @@ function retainLeavingPosition(element: Element): void {
   .folder-scrollbar-thumb:active::before { background: CanvasText; }
 }
 
-[data-folder-add][data-pointer-focus]:focus-visible {
-  outline-style: none;
-  background-color: transparent;
-}
-
-.folder-add-button:focus-visible {
-  background: var(--studio-focus);
-}
 
 .folder-add-tile {
   background: var(--studio-tile);
