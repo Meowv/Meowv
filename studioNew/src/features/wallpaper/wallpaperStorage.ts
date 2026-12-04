@@ -35,7 +35,7 @@ export async function readLocalWallpaper(
   const value = await withIndexedDbStore<unknown>(DB_NAME, STORE, 'readonly', (store) =>
     store.get(imageKey(scope, reference)),
   );
-  return value instanceof Blob && value.size > 0 && value.type.startsWith('image/') ? value : null;
+  return value instanceof Blob && value.size > 0 && /^(image|video)\//.test(value.type) ? value : null;
 }
 
 export async function removeLocalWallpaper(scope: ScopedStorage, reference: string): Promise<void> {

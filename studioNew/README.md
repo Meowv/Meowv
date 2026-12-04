@@ -10,6 +10,16 @@ StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、
 - `pnpm lint` 先检查架构依赖，再检查 Prettier 格式。只检查架构时使用 `pnpm lint:architecture`。
 - `pnpm build` 生成前端产物，命令和输出目录以 [package.json](package.json) 和 [Vite 配置](vite.config.ts) 为准。
 
+## 壁纸
+
+设置页支持纯色、HTTPS 图片或视频，以及本地图片和视频。锁屏可以跟随桌面，也可以单独配置。本地文件存在当前浏览器的账号作用域内。
+
+从桌面图标、右键菜单或设置页打开「壁纸」应用，可浏览目录、收藏壁纸，并选择由该应用接管桌面。
+
+新版和旧版读取同一格式的加密 Web 壁纸目录。开发服务可直接读取仓库中已有的旧版分片。构建新版时，用 `./build.sh studioNew` 将清单及其引用的分片同步到新版，再输出至 `build/studio-new/`。如需先重新生成目录，用 `./build.sh studioNew --with-wallpapers`。直接使用 `pnpm build` 前，可从根目录运行 `node tools/sync-wallpaper-catalog.mjs` 准备分片。
+
+目录密钥沿用本地 `.wallpaper-key` 或环境变量 `VITE_WALLPAPER_KEY`。LiveWall 原生目录由它自己的发布流程维护。
+
 ## 本机 macOS 图标
 
 在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/import-macos-icons.sh`。脚本从系统应用和 CoreTypes 提取 256px、512px 两种 WebP 到 `src/shared/icons/assets/macos.local/`。开发时重新加载页面即可查看。构建时 Vite 使用工作区中存在的图标，个人使用可在本机保留该目录。公开构建应使用干净检出，其中包含项目自带的 SVG。

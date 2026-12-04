@@ -9,13 +9,13 @@ import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vu
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
-import SettingsSelect from './SettingsSelect.vue'
+import SettingsSelect from '@/shared/ui/StudioSelect.vue'
 import ProfileSettings from './ProfileSettings.vue'
 import WallpaperSettings from './WallpaperSettings.vue'
 import './settings.css'
 
 const props = defineProps<{ destination?: string }>()
-const emit = defineEmits<{ openAuth: [] }>()
+const emit = defineEmits<{ openAuth: []; openWallpaper: [] }>()
 const settings = usePreferencesStore()
 const t = settings.t
 const auth = useAuthStore()
@@ -134,7 +134,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
       <div v-reveal-scrollbar ref="content" class="settings-content desktop-app-scroll" :data-settings-page="tab">
         <div :key="tab" class="settings-page desktop-content-enter">
           <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
-          <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" />
+          <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" @open-wallpaper="emit('openWallpaper')" />
           <section v-else-if="tab === 'general'" class="space-y-6">
             <div class="space-y-2">
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>

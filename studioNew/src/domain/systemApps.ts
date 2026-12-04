@@ -1,5 +1,7 @@
 import type { DesktopItem, DesktopLayout } from './desktop'
 
+export const WALLPAPER_APP: DesktopItem = { id: 'app-wallpaper', type: 'app', title: 'Wallpaper', icon: 'wallpapers' }
+
 export const SETTINGS_APP_ID = 'app-settings'
 
 export const SETTINGS_APP: DesktopItem = {

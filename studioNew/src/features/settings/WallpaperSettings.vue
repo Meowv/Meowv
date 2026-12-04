@@ -1,121 +1,195 @@
 <script setup lang="ts">
-import { inject, ref } from 'vue'
-import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
-import { usePreferencesStore } from '@/features/preferences'
-import { useAuthStore } from '@/features/account'
-import { BUILTIN_WALLPAPERS, LocalWallpaperFolder, WallpaperCatalog, useWallpaperSettings } from '@/features/wallpaper'
-import type { Translate } from '@/i18n'
+import { computed, onBeforeUnmount, ref } from 'vue';
+import type { WallpaperMediaType, WallpaperSource } from '@/domain/wallpaper';
+import {
+  useWallpaperStore,
+  wallpaperError,
+  WallpaperEffects,
+  WallpaperSurface,
+  WALLPAPER_FILE_ACCEPT,
+} from '@/features/wallpaper';
+import type { Translate } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
+import StudioSelect from '@/shared/ui/StudioSelect.vue';
+import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 
-const { t } = defineProps<{ t: Translate }>()
-const dissolve = inject(ITEM_DISSOLVE, null)
-const wallpaperTile = ref<HTMLElement | null>(null)
-const settings = usePreferencesStore()
-const auth = useAuthStore()
-const {
-  folderStorageKey, wallpaperUrl, customUrl, catalogOpen, checkingWallpaper, savingWallpaper,
-  pendingWallpaper, confirmCloudRemoval, canUploadWallpaper, cloudWallpaper,
-  uploadWallpaper, removeCloudWallpaper, applyWallpaperPreview, cancelWallpaperPreview,
-  chooseBuiltin, onLocalFile, applyLocalFile, applyCustomUrl, validateAndPreviewWallpaper,
-  startWallpaperChoice,
-} = useWallpaperSettings(settings, () => auth.isAuthenticated, t)
+const { t } = defineProps<{ t: Translate }>();
+const emit = defineEmits<{ openWallpaper: [] }>();
+const wallpaper = useWallpaperStore();
+const target = ref<'manual' | 'lockScreen'>('manual');
+const config = computed(() => wallpaper.state.config);
+const editable = computed(() =>
+  target.value === 'manual' ? config.value.desktop.manual : config.value.lockScreen.independent,
+);
+const controls = computed(() => ({
+  ...editable.value.effects,
+  ...wallpaper.previews[target.value],
+}));
+const presentation = computed(() =>
+  target.value === 'lockScreen' && config.value.lockScreen.followDesktop
+    ? wallpaper.active
+    : { source: editable.value.source, effects: controls.value },
+);
+const colors = [
+  '#182B49',
+  '#101827',
+  '#384A42',
+  '#564267',
+  '#8D505E',
+  '#BB966C',
+  '#BABEC7',
+  '#F3F0E8',
+];
+const color = ref(colors[0]!);
+const url = ref('');
+const mediaType = ref<WallpaperMediaType>('image');
+const file = ref<HTMLInputElement>();
+onBeforeUnmount(() => {
+  wallpaper.previewEffects('manual');
+  wallpaper.previewEffects('lockScreen');
+});
 
-async function confirmWallpaperRemoval(): Promise<void> {
-  const snapshot = dissolve?.capture(wallpaperTile.value)
-  if (await removeCloudWallpaper()) dissolve?.playCaptured('wallpaper:cloud', snapshot)
+async function run(operation: Promise<boolean>, notify = true) {
+  try {
+    if ((await operation) && notify)
+      showToast(t('wallpaper.applied'), { kind: 'success', key: 'wallpaper' });
+  } catch (error) {
+    showToast(wallpaperError(error), { kind: 'error', key: 'wallpaper' });
+  }
+}
+
+function apply(source: WallpaperSource) {
+  void run(wallpaper.setWallpaper(target.value, source));
+}
+
+function onFile(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const selected = input.files?.[0];
+  input.value = '';
+  if (selected) void run(wallpaper.importFile(target.value, selected));
 }
 </script>
 
 <template>
-<section class="space-y-4">
-        <div>
-          <h3 class="mb-2 desktop-content-title">{{ t('settings.wallpaper.current') }}</h3>
-          <div ref="wallpaperTile" class="aspect-video w-full max-w-xl overflow-hidden rounded-xl border border-transparent bg-cover bg-center shadow-lg transition-colors" :style="{ backgroundImage: `url(${wallpaperUrl})` }" />
-          <div class="mt-2 space-y-2 text-[11px] text-[var(--text-muted)]" data-wallpaper-cloud>
-            <p v-if="canUploadWallpaper">{{ t(auth.isAuthenticated ? 'settings.wallpaper.cloud.localHint' : 'settings.wallpaper.cloud.loginHint') }}</p>
-            <button v-if="canUploadWallpaper && auth.isAuthenticated" type="button" :disabled="savingWallpaper || checkingWallpaper" class="rounded-lg bg-[var(--studio-tile)] px-3 py-1.5 text-[12px] text-[var(--text-secondary)]" data-cloud-upload @click="uploadWallpaper">
-              {{ t('settings.wallpaper.cloud.upload') }}
-            </button>
-            <template v-if="cloudWallpaper && auth.isAuthenticated">
-              <p>{{ t('settings.wallpaper.cloud.active') }}</p>
-              <button v-if="!confirmCloudRemoval" type="button" :disabled="savingWallpaper" class="settings-destructive underline" data-cloud-delete @click="confirmCloudRemoval = settings.backgroundImage">{{ t('settings.wallpaper.cloud.delete') }}</button>
-              <div v-else class="flex flex-wrap items-center gap-2" data-cloud-confirm>
-                <p>{{ t('settings.wallpaper.cloud.deleteConfirm') }}</p>
-                <button type="button" :disabled="savingWallpaper" class="studio-danger-button !min-h-8 !py-1" data-cloud-delete-confirm @click="confirmWallpaperRemoval">{{ t('common.confirm') }}</button>
-                <button type="button" :disabled="savingWallpaper" @click="confirmCloudRemoval = null">{{ t('common.cancel') }}</button>
-              </div>
-            </template>
-          </div>
-        </div>
-
-        <div
-          v-if="pendingWallpaper"
-          class="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--studio-accent)]/30 bg-[var(--studio-accent)]/[0.08] px-3 py-2 text-[12px] text-[var(--text-secondary)]"
-          data-wallpaper-preview-bar
-          role="status"
+  <section class="space-y-4" data-wallpaper-settings>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="wallpaper-tabs">
+        <button type="button" :aria-pressed="target === 'manual'" @click="target = 'manual'">
+          {{ t('wallpaper.desktopTarget') }}
+        </button>
+        <button
+          type="button"
+          :aria-pressed="target === 'lockScreen'"
+          @click="target = 'lockScreen'"
         >
-          <span>{{ t('settings.wallpaper.previewHint') }}</span>
-          <button type="button" class="studio-primary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-apply @click="applyWallpaperPreview">
-            {{ t('settings.wallpaper.apply') }}
-          </button>
-          <button type="button" class="studio-secondary-button !min-h-8 !py-1" :disabled="savingWallpaper" data-wallpaper-cancel @click="cancelWallpaperPreview">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
+          {{ t('wallpaper.lockTarget') }}
+        </button>
+      </div>
+      <button type="button" class="desktop-app-button" @click="emit('openWallpaper')">
+        {{ t('wallpaper.openApp') }}
+      </button>
+    </div>
 
-        <div id="setting-wallpaper-builtin">
-          <h3 class="mb-2 desktop-content-title">{{ t('settings.wallpaper.builtin') }}</h3>
-          <div class="flex flex-wrap gap-2">
+    <div class="relative aspect-video overflow-hidden rounded-xl">
+      <WallpaperSurface
+        still
+        :profile="presentation"
+        :scope="wallpaper.storage"
+        :scope-version="wallpaper.scopeVersion"
+      />
+    </div>
+    <p v-if="target === 'manual'" class="desktop-caption" role="status">
+      {{ t(config.desktop.manager === 'app' ? 'wallpaper.managed' : 'wallpaper.manual') }}
+    </p>
+    <SettingSwitch
+      v-else
+      :label="t('wallpaper.followDesktop')"
+      :checked="config.lockScreen.followDesktop"
+      @change="(enabled) => run(wallpaper.setLockScreenFollowDesktop(enabled), false)"
+    />
+
+    <template v-if="target === 'manual' || !config.lockScreen.followDesktop">
+      <fieldset class="wallpaper-settings-group">
+        <legend>{{ t('wallpaper.color') }}</legend>
+        <div class="wallpaper-setting-row">
+          <div class="settings-theme-colors">
             <button
-              v-for="url in BUILTIN_WALLPAPERS"
-              :key="url"
+              v-for="swatch in colors"
+              :key="swatch"
+              class="settings-theme-color"
               type="button"
-              class="h-16 w-24 overflow-hidden rounded-xl border bg-cover bg-center shadow-md transition-all hover:scale-105 hover:shadow-lg"
-              :class="settings.displayBackgroundImage === url ? 'border-[var(--studio-accent)] ring-1 ring-[var(--studio-accent)]/30' : 'border-transparent'"
-              :style="{ backgroundImage: `url(${url})` }"
-              :aria-label="url"
-              :disabled="savingWallpaper"
-              @click="chooseBuiltin(url)"
+              :style="{ '--swatch': swatch }"
+              :aria-label="swatch"
+              :title="swatch"
+              :aria-pressed="
+                editable.source.kind === 'color' &&
+                editable.source.color.toLowerCase() === swatch.toLowerCase()
+              "
+              @click="apply({ kind: 'color', color: swatch })"
             />
           </div>
         </div>
-
-        <div id="setting-wallpaper-local">
-          <h3 class="mb-2 desktop-content-title">{{ t('settings.wallpaper.local') }}</h3>
-          <input
-            type="file"
-            accept="image/*"
-            :disabled="savingWallpaper"
-            class="block w-full text-[11px] text-[var(--text-muted)] file:mr-3 file:rounded-lg file:border-0 file:bg-[var(--studio-tile)] file:px-3 file:py-1.5 file:text-[11px] file:text-[var(--text-secondary)]"
-            @change="onLocalFile"
-          />
-        </div>
-
-        <div>
-          <LocalWallpaperFolder :t="t" :storage-key="folderStorageKey" :disabled="savingWallpaper" @select="applyLocalFile" />
-        </div>
-
-        <div>
-          <h3 class="mb-2 desktop-content-title">{{ t('settings.wallpaper.url') }}</h3>
-          <div class="flex gap-2">
-            <input
-              v-model="customUrl"
-              type="text"
-              class="studio-input min-w-0 flex-1"
-              placeholder="https://example.com/wallpaper.jpg"
-            />
-            <button type="button" :disabled="savingWallpaper" class="studio-secondary-button" @click="applyCustomUrl">
-              {{ t('common.confirm') }}
-            </button>
-          </div>
-          <p v-if="checkingWallpaper" role="status" class="mt-1 text-[11px] text-[var(--text-muted)]">{{ t('common.loading') }}</p>
-        </div>
-
-        <section id="setting-wallpaper-catalog" class="rounded-xl border border-transparent bg-[var(--studio-tile)] p-3 text-[12px] text-[var(--text-secondary)]">
-          <button type="button" :aria-expanded="catalogOpen" class="underline" @click="catalogOpen = !catalogOpen">
-            {{ t('settings.wallpaper.catalog.title') }}
+        <div class="wallpaper-setting-row">
+          <label class="flex items-center gap-2">
+            {{ t('wallpaper.customColor') }}
+            <input v-model="color" type="color" class="size-8" />
+          </label>
+          <button type="button" class="desktop-app-button" @click="apply({ kind: 'color', color })">
+            {{ t('common.apply') }}
           </button>
-          <WallpaperCatalog v-if="catalogOpen" :disabled="savingWallpaper || checkingWallpaper"
-            :t="t" @apply="(url) => validateAndPreviewWallpaper(url, startWallpaperChoice())" />
-        </section>
-      </section>
+        </div>
+      </fieldset>
+
+      <form
+        class="wallpaper-settings-group p-3"
+        @submit.prevent="apply({ kind: 'remote', mediaType, url: url.trim() })"
+      >
+        <label class="settings-group-title" for="wallpaper-url">{{ t('wallpaper.url') }}</label>
+        <div class="mt-2 flex flex-wrap items-center gap-2">
+          <input
+            id="wallpaper-url"
+            v-model="url"
+            class="studio-input min-w-36 flex-1"
+            type="url"
+            maxlength="4096"
+            required
+            :placeholder="t('wallpaper.urlHint')"
+          />
+          <StudioSelect
+            :value="mediaType"
+            :label="t('wallpaper.content')"
+            :options="
+              (['image', 'video'] as const).map((value) => ({
+                value,
+                label: t('wallpaper.' + value),
+              }))
+            "
+            @change="(value) => (mediaType = value)"
+          />
+          <button type="submit" class="desktop-app-button">{{ t('common.apply') }}</button>
+        </div>
+      </form>
+
+      <div class="wallpaper-settings-group p-3">
+        <input ref="file" hidden type="file" :accept="WALLPAPER_FILE_ACCEPT" @change="onFile" />
+        <button type="button" class="desktop-app-button" @click="file?.click()">
+          {{ t('wallpaper.local') }}
+        </button>
+        <p class="desktop-caption mt-1">{{ t('wallpaper.fileLimit') }}</p>
+      </div>
+
+      <WallpaperEffects
+        :effects="controls"
+        :t="t"
+        @preview="(patch) => wallpaper.previewEffects(target, patch)"
+        @update="(patch) => run(wallpaper.setEffects(target, patch), false)"
+      />
+    </template>
+    <p v-if="wallpaper.unavailable" class="desktop-caption" role="status">
+      {{ t('wallpaper.unavailable') }}
+    </p>
+    <p v-if="wallpaper.loading" class="desktop-caption" role="status">
+      {{ t('wallpaper.loading') }}
+    </p>
+  </section>
 </template>

@@ -28,7 +28,11 @@ function encode(
 }
 
 /** 沿用参考实现的图片尺寸与压缩目标。 */
-export async function prepareLocalWallpaper(file: File, signal: AbortSignal): Promise<Blob | null> {
+export async function prepareLocalWallpaper(
+  file: File,
+  signal: AbortSignal,
+  quality: 'legacy' | 'desktop' = 'legacy',
+): Promise<Blob | null> {
   const source = URL.createObjectURL(file);
   try {
     const image = await loadWallpaperImage(source, signal);
@@ -40,7 +44,12 @@ export async function prepareLocalWallpaper(file: File, signal: AbortSignal): Pr
         extension
       ] ?? `image/${extension}`;
     const original = file.type.startsWith('image/') ? file : new Blob([file], { type });
-    const scale = Math.min(1, 2560 / image.naturalWidth, 1440 / image.naturalHeight);
+    // A healthy 4K source is kept byte-for-byte. Only unusually large pictures are re-encoded.
+    if (quality === 'desktop' && Math.max(image.naturalWidth, image.naturalHeight) <= 4096 && original.size <= 12 * 1024 * 1024)
+      return original;
+    const scale = quality === 'desktop'
+      ? Math.min(1, 4096 / Math.max(image.naturalWidth, image.naturalHeight))
+      : Math.min(1, 2560 / image.naturalWidth, 1440 / image.naturalHeight);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -51,11 +60,13 @@ export async function prepareLocalWallpaper(file: File, signal: AbortSignal): Pr
     } catch {
       return original;
     }
-    const targetBytes = 2 * 1024 * 1024;
+    const targetBytes = (quality === 'desktop' ? 8 : 2) * 1024 * 1024;
     let compressed: Blob | null = null;
-    for (const quality of [0.85, 0.75, 0.65, 0.55, 0.45, 0.35]) {
+    const levels = [0.85, 0.75, 0.65, 0.55, 0.45, 0.35];
+    if (quality === 'desktop') levels.unshift(0.9);
+    for (const level of levels) {
       signal.throwIfAborted();
-      compressed = await encode(canvas, quality, signal);
+      compressed = await encode(canvas, level, signal);
       if (!compressed || compressed.size <= targetBytes) break;
     }
     signal.throwIfAborted();

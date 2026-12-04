@@ -1,9 +1,10 @@
-import { SETTINGS_APP, SETTINGS_APP_ID } from '@/domain/systemApps'
+import { SETTINGS_APP, SETTINGS_APP_ID, WALLPAPER_APP } from '@/domain/systemApps'
 import type { DesktopItem } from '@/domain/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 
 const apps: Record<string, { title: string; key: string }> = {
   [SETTINGS_APP_ID]: { title: SETTINGS_APP.title, key: 'desktop.settings' },
+  [WALLPAPER_APP.id]: { title: WALLPAPER_APP.title, key: 'wallpaper.title' },
   'app-explore': { title: 'Explore', key: 'nav.explore' },
 }
 

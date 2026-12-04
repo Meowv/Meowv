@@ -4,6 +4,7 @@ import { widgets } from './widgets';
 import { account } from './account';
 import { explore } from './explore';
 import { preferences } from './preferences';
+import { wallpaper } from './wallpaper';
 import { layoutSync } from './layoutSync';
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -18,6 +19,7 @@ const zh: MessageMap = {
   ...explore,
   ...preferences,
   ...layoutSync,
+  ...wallpaper,
 };
 
 /** 语言目录：新增语言时在此添加词典与 `LOCALE_META` 项。 */

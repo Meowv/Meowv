@@ -12,7 +12,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
  */
 
 const props = defineProps<{
-  wallpaperUrl: string | null
+  wallpaperUrl?: string | null
+  sharedWallpaper?: boolean
   language: string
   /** 无障碍标签，不在页面上显示。 */
   unlockLabel: string
@@ -134,6 +135,7 @@ onBeforeUnmount(() => {
     @animationend.self="onAnimationEnd"
   >
     <div
+      v-if="!sharedWallpaper"
       class="absolute inset-0 bg-cover bg-center"
       :class="wallpaperUrl ? '' : 'bg-[var(--bg)]'"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : undefined"

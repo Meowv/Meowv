@@ -40,35 +40,6 @@
 .settings-link-row:disabled, .settings-action:disabled { opacity: 0.45; }
 .settings-action { border-radius: 7px; padding: 7px 10px; text-align: left; font-size: 13px; }
 .settings-destructive { color: var(--studio-danger); }
-.settings-select {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 56%;
-  min-height: 30px;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: var(--studio-selected);
-  color: var(--text);
-}
-.settings-select:is(:hover, [aria-expanded='true']) { background: var(--studio-focus); }
-.desktop-app-window .settings-select:focus-visible { background: var(--studio-focus); }
-.settings-select > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.settings-select-arrow {
-  flex: none;
-  transform: rotate(90deg);
-  color: var(--studio-accent);
-}
-.settings-select-menu.context-menu-glass {
-  z-index: 1000;
-  animation: settings-menu-in 160ms var(--ease-out);
-}
-@keyframes settings-menu-in {
-  from { opacity: 0; translate: 0 -3px; }
-  to { opacity: 1; translate: 0 0; }
-}
-.settings-select-menu [role='menuitemradio'] > span:first-child { display: none; }
-
 .settings-row input[type='range'] {
   --settings-range-thumb: 10px;
   --settings-range-height: 4px;

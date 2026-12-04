@@ -267,6 +267,8 @@ Wallpapers 支持 `crawl`、`publish`、`stats`、`check` 及各命令的 CLI �
 ./build.sh blog studio             # 构建指定项目
 ./build.sh wallpapers             # 生成壁纸目录与签名清单
 ./build.sh studio --with-wallpapers
+./build.sh studioNew                # 新版 Studio 独立构建
+./build.sh studioNew --with-wallpapers
 ./build.sh livewall --with-dmg
 ./build.sh api                     # 默认 win-x64
 ./build.sh api --rid linux-x64
@@ -280,10 +282,11 @@ Wallpapers 支持 `crawl`、`publish`、`stats`、`check` 及各命令的 CLI �
 | `build/studio.meowv.com/`           | Studio，包含 `zitie/`；按构建选项包含壁纸清单和 LiveWall 更新文件       |
 | `build/studio.meowv.com/api/<RID>/` | API 对应运行平台的发布产物，包含主程序、公共配置、FFmpeg 与来源校验记录 |
 | `build/livewall/LiveWall.app/`      | macOS 应用，不由根部署脚本上传                                          |
+| `build/studio-new/`                | 显式选择 StudioNew 后生成的新版桌面及 Web 壁纸目录                       |
 
 `build.sh` 按参数顺序构建。全量构建会在所有项目成功后才替换整个 `build/`；指定项目只替换对应目录，LiveWall 发布还会同步替换配套内容目录。单独重建 Studio 时，会保留已有的 LiveWall 更新文件与 API 产物。`build/` 是生成目录，不提交 Git。
 
-`--with-wallpapers` **只用于 Studio**：构建前生成 Studio 壁纸目录，以及 LiveWall 加密切片和签名索引。`./build.sh wallpapers` 只生成这些数据，不构建项目；若已有 `build/studio.meowv.com/`，还会同步到该目录。正式发布需要本地壁纸数据库、加密与签名材料。
+`--with-wallpapers` 可用于 `studio` 和 `studioNew`。两者使用同一份加密 Web 壁纸目录，选择旧 Studio 时还会生成 LiveWall 加密切片和签名索引。`./build.sh wallpapers` 更新共享目录和 LiveWall 数据，并同步已有的两版 Studio 产物。目录同步先安装全部分片，再更新清单。正式发布需要本地壁纸数据库、加密与签名材料。
 
 内容索引 `catalog.json` 与 `catalog.json.sig` 必须同批生成，签名需要本机私钥。单独更新目录时沿用现有 LiveWall 加密密钥并核对当前 App；正式 App 构建则轮换密钥，并同步暂存、核对与晋升 App、切片、索引及密钥。具体流程见 [LiveWall 内容清单与签名](./livewall/README.md#内容清单与签名)。
 

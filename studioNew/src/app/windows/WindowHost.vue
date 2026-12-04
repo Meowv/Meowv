@@ -585,6 +585,7 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
         v-on="view.listeners ?? {}"
         @close="closeWindow(instance.id)"
         @open-auth="openFeatureWindow('auth')"
+        @open-wallpaper="openFeatureWindow('wallpaper')"
       />
     </WindowFrame>
     <StageRail
