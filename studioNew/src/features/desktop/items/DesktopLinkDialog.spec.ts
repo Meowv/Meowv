@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { expect, it } from 'vitest'
 import { defaultT } from '@/i18n'
@@ -50,5 +50,21 @@ it('提交入口只在标题栏打勾按钮，不再显示底部添加按钮', a
   } finally {
     dialog.unmount()
     clearToasts()
+  }
+})
+
+it('默认图标预览使用当前主题色', async () => {
+  document.documentElement.style.setProperty('--accent', 'rgb(18, 52, 86)')
+  const dialog = mount(DesktopLinkDialog, {
+    props: { t: defaultT, duplicate: null, faviconBaseUrl: '' },
+    global: { plugins: [createPinia()] },
+  })
+  try {
+    await flushPromises()
+    const letter = dialog.get('.site-icon__letter').element as HTMLElement
+    expect(letter.style.backgroundColor).toBe('rgb(18, 52, 86)')
+  } finally {
+    dialog.unmount()
+    document.documentElement.style.removeProperty('--accent')
   }
 })
