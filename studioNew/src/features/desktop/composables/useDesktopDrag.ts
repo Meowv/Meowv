@@ -42,6 +42,31 @@ const WIDGET_REORDER_INTERVAL_MS = 150
 export const DOCK_DROP_PREFIX = 'dock-insert:'
 export const DOCK_REMOVE_ID = 'dock-remove'
 const DROP_AREA_SELECTOR = '[data-page-drop], [data-folder-panel]'
+
+/**
+ * 计算程序坞拖拽时的预览顺序。
+ *
+ * 目标 id 中的索引来自当前槽位数组（仍包含从程序坞拿起的项目），与 `pinToDock` 的入参一致；
+ * 因此这里必须先移除源项，再按同一规则修正索引，才能和释放后的真实顺序完全相同。
+ */
+export function dockPreviewPins(
+  pins: readonly string[],
+  draggedId: string,
+  fromDock: boolean,
+  targetId: string | null,
+): string[] | null {
+  if (targetId === DOCK_REMOVE_ID) return fromDock ? pins.filter((id) => id !== draggedId) : null
+  if (!targetId?.startsWith(DOCK_DROP_PREFIX)) return null
+
+  const requested = Number(targetId.slice(DOCK_DROP_PREFIX.length))
+  if (!Number.isFinite(requested)) return null
+
+  const next = pins.filter((id) => id !== draggedId)
+  const oldIndex = fromDock ? pins.indexOf(draggedId) : -1
+  const insertAt = oldIndex >= 0 && oldIndex < requested ? requested - 1 : requested
+  next.splice(Math.max(0, Math.min(insertAt, next.length)), 0, draggedId)
+  return next
+}
 const MERGE_CENTER_INSET = 0.2
 const GRID_DROP_ID = '__desktop-grid-drop'
 
@@ -72,8 +97,8 @@ function isMergeTarget(type: DesktopItemType | null): boolean {
 function itemElements(areas: Iterable<HTMLElement>): Map<string, HTMLElement> {
   const elements = new Map<string, HTMLElement>()
   for (const area of areas) {
-    area.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
-      const id = element.dataset.itemId
+    area.querySelectorAll<HTMLElement>('[data-item-id], [data-dock-item]').forEach((element) => {
+      const id = element.dataset.itemId ?? element.dataset.dockItem
       if (id) elements.set(id, element)
     })
   }
@@ -112,6 +137,8 @@ interface UseDesktopDragOptions {
   onPreview: (subject: DragSubject, targetId: string | null) => void
   onFinish: () => void
   dockEnabled?: (subject: DragSubject) => boolean
+  /** 已提交的程序坞顺序；预览项不能参与命中索引计算。 */
+  dockSlotIds?: () => readonly string[]
   findGridDrop?: (id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect) => GridDrop | null
   /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
@@ -244,7 +271,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function snapshotForFlip(excludeId: string): void {
     const root = options.root.value
-    flipAreas = [...new Set([sourceArea, targetArea])]
+    const dockTarget = engine.activeSubject?.container === 'dock' ||
+      engine.target === DOCK_REMOVE_ID || !!engine.target?.startsWith(DOCK_DROP_PREFIX)
+    const dockTray = dockTarget ? root?.querySelector<HTMLElement>('[data-dock-tray]') : null
+    flipAreas = [...new Set([sourceArea, targetArea, dockTray])]
       .filter((area): area is HTMLElement => !!area && !!root?.contains(area))
     flip.snapshot(
       [...itemElements(flipAreas)]
@@ -364,7 +394,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   function setZone(subject: DragSubject, id: string | null, releasing: boolean): void {
     collision.reset()
     engine.setCandidate(id, null, false)
-    if (!releasing) emitPreview(subject, null)
+    if (releasing) return
+    // 程序坞目标编码了插入位置，必须交给预览层计算让位；其他区域继续清空预览。
+    const dockPreview = id === DOCK_REMOVE_ID || id?.startsWith(DOCK_DROP_PREFIX) ? id : null
+    emitPreview(subject, dockPreview)
   }
 
   /** 滚动或新指针采样都可请求更新，但一帧内只做一次命中检测。 */
@@ -410,11 +443,16 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       applyPreviewPosition(latestPreviewPoint.x, latestPreviewPoint.y)
       if (dockTarget) {
         const slots = Array.from(tray.querySelectorAll<HTMLElement>('[data-dock-pinned]'))
+        const committed = options.dockSlotIds?.() ?? slots.map((slot) => slot.dataset.dockItem ?? '')
         const next = slots.findIndex((slot) => {
           const rect = slot.getBoundingClientRect()
           return point.x < rect.left + rect.width / 2
         })
-        const index = next === -1 ? slots.length : next
+        // `next` 是“移除源项后”的插入位；pinToDock 接收的是原始顺序索引，
+        // 源项在它左侧时必须右移一位，否则程序坞内前移/后移会差一格。
+        const oldIndex = subject.container === 'dock' ? committed.indexOf(subject.id) : -1
+        const remaining = next === -1 ? slots.length : next
+        const index = oldIndex >= 0 && remaining > oldIndex ? remaining + 1 : remaining
         setZone(subject, DOCK_DROP_PREFIX + index, releasing)
       } else {
         const desktop = hit?.closest('[data-page-drop], .desktop-pages-area')

@@ -25,6 +25,7 @@ const props = defineProps<{
   dockInteraction?: boolean
   dockPins?: readonly DockPin[]
   dockDropIndex?: number
+  dockDraggingKey?: string | null
   dockFaviconBaseUrl?: string
   suppressDockClick?: () => boolean
   stageEnabled?: boolean
@@ -608,6 +609,7 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
       :viewport-width="windows.viewport.width"
       :hold-open="!!dockInteraction || motion.flying.value > 0"
       :drop-index="dockDropIndex"
+      :dragging-key="dockDraggingKey"
       :favicon-base-url="dockFaviconBaseUrl"
       :active-id="windows.stageMode && !windows.activeModal ? stage.activeGroup.value?.leader.id : windows.visible.at(-1)?.id"
       :disabled="dockBlocked"

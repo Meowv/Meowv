@@ -19,6 +19,7 @@ const props = defineProps<{
   holdOpen?: boolean;
   previewMagnification?: boolean;
   dropIndex?: number;
+  draggingKey?: string | null;
   faviconBaseUrl?: string;
   activeId?: string;
   disabled?: boolean;
@@ -71,7 +72,8 @@ let reducePreference: MediaQueryList | undefined;
 const animations = new Map<string, Animation>();
 const bouncing = ref(0);
 const previewActive = computed(() => props.previewMagnification && canMagnify.value && !overflow.value &&
-  !props.disabled && props.dropIndex === undefined && dock.value.dockMagnification > 1);
+  !props.disabled && props.dropIndex === undefined && !props.draggingKey &&
+  dock.value.dockMagnification > 1);
 const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || previewActive.value || bouncing.value > 0);
 const baseGeometry = computed(() => {
   const { button, gap, padding, separator } = metrics.value;
@@ -190,7 +192,8 @@ function scheduleMagnification(): void {
 
 function magnify(event: PointerEvent): void {
   if (event.pointerType !== 'mouse' || !canMagnify.value || overflow.value ||
-    props.disabled || props.dropIndex !== undefined || dock.value.dockMagnification === 1 || event.buttons !== 0 ||
+    props.disabled || props.dropIndex !== undefined || !!props.draggingKey ||
+    dock.value.dockMagnification === 1 || event.buttons !== 0 ||
     !tray.value || !props.entries.length || pointerX === event.clientX) return;
   // Re-entry while settling uses the original center, independent of tray translation.
   if (pointerX === undefined && !captureTrack()) return;
@@ -221,7 +224,8 @@ function clearMotion(): void {
   bouncing.value = 0;
 }
 
-watch([trackOrder, effectiveSize, () => props.viewportWidth, overflow, () => props.disabled, () => props.dropIndex], () => {
+watch([trackOrder, effectiveSize, () => props.viewportWidth, overflow, () => props.disabled,
+  () => props.dropIndex, () => props.draggingKey], () => {
   clearMagnification(true);
   if (previewActive.value) scheduleMagnification();
 }, { flush: 'post' });
@@ -420,8 +424,9 @@ watch(
           :class="{ 'touch-pan-x': entry.pinned }"
           :data-dock-window="entry.windowId"
           :data-dock-item="entry.key"
-          :data-dock-pinned="entry.pinned ? '' : undefined"
+          :data-dock-pinned="entry.pinned && entry.key !== props.draggingKey ? '' : undefined"
           :data-dock-minimized="entry.minimized ? '' : undefined"
+          :data-dock-dragging="entry.key === props.draggingKey ? '' : undefined"
           :aria-label="
             t(
               entry.windowId
@@ -558,6 +563,10 @@ watch(
   border-radius: calc(var(--dock-icon-size) * 0.32);
   background: transparent;
   box-shadow: none;
+}
+.window-dock-button[data-dock-dragging] {
+  background: rgb(255 255 255 / 12%);
+  opacity: 0.35;
 }
 .window-dock-button:focus-visible {
   background: rgb(255 255 255 / 18%);
