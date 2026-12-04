@@ -1,7 +1,17 @@
 import { onBeforeUnmount, onMounted, type InjectionKey, type Ref } from 'vue'
 
-const ICON_DURATION_MS = 320
-const TILE_DURATION_MS = 380
+const DISSOLVE_MOTION = {
+  durationMs: { icon: 560, tile: 680 },
+  durationRangeMs: { min: 120, max: 1500 },
+  maxStagger: 0.1,
+  fadeStart: 0.18,
+  finalScale: 0.35,
+  fallPx: 11,
+} as const
+
+interface DissolveOptions {
+  durationMs?: number
+}
 const ICON_PARTICLES = 52
 const TILE_PARTICLES = 72
 const MAX_BURSTS = 3
@@ -28,8 +38,12 @@ interface Burst {
   width: number
   height: number
   particles: Particle[]
-  start: number
+  start?: number
   duration: number
+}
+
+function smoothstep(progress: number): number {
+  return progress * progress * (3 - 2 * progress)
 }
 
 function sampleIcon(tile: HTMLElement, count: number): Seed[] {
@@ -91,7 +105,7 @@ function makeParticles(tile: HTMLElement, color: string, source: 'icon' | 'tile'
     vx: (seed.x - 0.5) * 38 + (Math.random() - 0.5) * 15,
     vy: (seed.y - 0.5) * 30 + (Math.random() - 0.55) * 13,
     size: 1.25 + Math.random() * 2,
-    delay: Math.random() * 0.12,
+    delay: Math.random() * DISSOLVE_MOTION.maxStagger,
   }))
 }
 
@@ -126,6 +140,8 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
   function paint(now: number): void {
     frame = null
     for (const [id, burst] of bursts) {
+      // 从第一次实际绘制计时，主线程忙时也不会跳过淡出的开头。
+      burst.start ??= now
       const progress = (now - burst.start) / burst.duration
       if (progress >= 1) {
         remove(id)
@@ -135,14 +151,14 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
       context.clearRect(0, 0, width + PADDING * 2, height + PADDING * 2)
       for (const p of particles) {
         const elapsed = Math.max(0, (progress - p.delay) / (1 - p.delay))
-        const distance = 1 - (1 - elapsed) ** 3
-        const fade = Math.max(0, (elapsed - 0.14) / 0.86)
-        const size = p.size * (1 - elapsed * 0.55)
-        context.globalAlpha = (1 - fade) ** 1.7
+        const distance = elapsed * (2 - elapsed)
+        const fade = Math.max(0, (elapsed - DISSOLVE_MOTION.fadeStart) / (1 - DISSOLVE_MOTION.fadeStart))
+        const size = p.size * (1 - (1 - DISSOLVE_MOTION.finalScale) * smoothstep(elapsed))
+        context.globalAlpha = 1 - smoothstep(fade)
         context.fillStyle = p.color
         context.fillRect(
           PADDING + p.x * width + p.vx * distance,
-          PADDING + p.y * height + p.vy * distance + 11 * elapsed ** 2,
+          PADDING + p.y * height + p.vy * distance + DISSOLVE_MOTION.fallPx * elapsed ** 2,
           size,
           size,
         )
@@ -151,7 +167,7 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
     if (bursts.size > 0) frame = requestAnimationFrame(paint)
   }
 
-  function capture(tile: HTMLElement | null | undefined, color?: string, source: 'icon' | 'tile' = 'tile') {
+  function capture(tile: HTMLElement | null | undefined, color?: string, source: 'icon' | 'tile' = 'tile', options?: DissolveOptions) {
     const surface = layer.value
     if (!tile || !surface || document.hidden || motion?.matches) return
     const bounds = surface.getBoundingClientRect()
@@ -159,9 +175,13 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
     if (rect.width <= 0 || rect.height <= 0 || rect.right <= bounds.left || rect.left >= bounds.right
       || rect.bottom <= bounds.top || rect.top >= bounds.bottom) return
     const tone = color || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#62b644'
+    const requestedDuration = options?.durationMs ?? DISSOLVE_MOTION.durationMs[source]
+    const { min, max } = DISSOLVE_MOTION.durationRangeMs
     return {
       bounds, rect, particles: makeParticles(tile, tone, source), generation,
-      duration: source === 'icon' ? ICON_DURATION_MS : TILE_DURATION_MS,
+      duration: Number.isFinite(requestedDuration)
+        ? Math.max(min, Math.min(max, requestedDuration))
+        : DISSOLVE_MOTION.durationMs[source],
     }
   }
 
@@ -191,12 +211,12 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
     if (bursts.size >= MAX_BURSTS && oldest !== undefined) remove(oldest)
 
     surface.append(canvas)
-    bursts.set(id, { context, width: rect.width, height: rect.height, particles, duration, start: performance.now() })
+    bursts.set(id, { context, width: rect.width, height: rect.height, particles, duration })
     if (frame === null) frame = requestAnimationFrame(paint)
   }
 
-  function play(id: string, tile: HTMLElement, color: string, source: 'icon' | 'tile' = 'icon'): void {
-    playCaptured(id, capture(tile, color, source))
+  function play(id: string, tile: HTMLElement, color: string, source: 'icon' | 'tile' = 'icon', options?: DissolveOptions): void {
+    playCaptured(id, capture(tile, color, source, options))
   }
 
   function invalidate(): void {
