@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MenuEntry } from './contextMenu';
-import { UiIcon } from '@/shared/icons';
+import { AppIcon, UiIcon } from '@/shared/icons';
 
 defineProps<{
   entries: readonly MenuEntry[];
@@ -56,7 +56,8 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       @click="!entry.disabled && $emit('select', entry)"
     >
       <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
-        <UiIcon v-if="entry.icon" :name="entry.icon" :size="16" />
+        <AppIcon v-if="entry.appIcon" :name="entry.appIcon" :size="16" />
+        <UiIcon v-else-if="entry.icon" :name="entry.icon" :size="16" />
       </span>
       <span class="flex-1 truncate">{{ entry.label }}</span>
       <UiIcon
@@ -81,7 +82,6 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 .studio-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
 .studio-menu-item:hover:not(:disabled) { background: var(--studio-accent-hover); }
 .studio-menu-item:is([aria-checked='true'], [aria-expanded='true']) { background: var(--studio-selected); }
-.studio-menu-item:focus-visible { background: var(--studio-focus); }
 .studio-menu-item--danger { color: var(--studio-danger); }
-.studio-menu-item--danger:is(:hover, :focus-visible):not(:disabled) { background: var(--studio-danger-bg); }
+.studio-menu-item--danger:hover:not(:disabled) { background: var(--studio-danger-bg); }
 </style>

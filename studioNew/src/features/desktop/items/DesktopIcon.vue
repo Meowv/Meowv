@@ -161,7 +161,7 @@ function onPreviewClick(event: MouseEvent): void {
       :data-folder-drop-target="isFolderDropTarget || undefined"
       :data-icon-still="preview || renaming || isDragging || undefined"
       :data-dragging="isDragging ? 'true' : undefined"
-      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming, 'focus-visible:bg-[var(--studio-focus)]': !isFolder }"
+      :class="{ 'opacity-30': isDragging, 'pointer-events-none': renaming }"
       :tabindex="renaming ? -1 : undefined"
       :aria-grabbed="isDragging"
       :aria-label="label"
@@ -245,11 +245,6 @@ function onPreviewClick(event: MouseEvent): void {
 </template>
 
 <style scoped>
-[data-pointer-focus]:focus-visible {
-  box-shadow: none;
-  background-color: transparent;
-}
-
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
   background-color: color-mix(in srgb, var(--accent) 28%, var(--studio-control));
   scale: 1.09;
@@ -325,10 +320,6 @@ function onPreviewClick(event: MouseEvent): void {
   .folder-cover-link[href]:hover {
     scale: 1.1;
   }
-}
-
-.folder-cover-link[href]:focus-visible {
-  scale: 1.1;
 }
 
 .desktop-folder-sized .desktop-icon-label {

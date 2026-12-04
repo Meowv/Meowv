@@ -41,9 +41,6 @@
   background: var(--studio-tile);
   color: var(--text);
 }
-.desktop-app-window :is(button:not(.studio-window-light), summary, input):focus-visible {
-  background-color: var(--studio-focus);
-}
 
 .desktop-split {
   container-type: inline-size;
@@ -97,9 +94,6 @@
 .desktop-nav-item[aria-selected='true'] {
   background: var(--studio-selected);
   color: var(--text);
-}
-.desktop-app-window .desktop-nav-item:focus-visible {
-  background: var(--studio-focus);
 }
 .desktop-content-title {
   color: var(--text);

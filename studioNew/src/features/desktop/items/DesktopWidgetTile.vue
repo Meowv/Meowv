@@ -81,9 +81,3 @@ function onContextMenu(event: MouseEvent): void {
     <slot />
   </div>
 </template>
-
-<style scoped>
-[data-pointer-focus]:focus-visible {
-  background-color: transparent;
-}
-</style>

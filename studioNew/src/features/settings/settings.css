@@ -168,7 +168,6 @@
   color: var(--text);
   font-weight: 600;
 }
-.settings-appearance-option input:focus-visible + span { background: var(--studio-focus); }
 .settings-theme-colors { display: flex; flex-wrap: wrap; justify-content: flex-end; margin-inline-start: auto; }
 .settings-theme-color {
   display: grid;

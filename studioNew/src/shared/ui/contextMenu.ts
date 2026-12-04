@@ -1,4 +1,4 @@
-import type { UiIconName } from '@/shared/icons/types';
+import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
 /**
  * 右键菜单行定义。
@@ -20,5 +20,6 @@ export interface MenuEntry {
   /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
   checked?: boolean;
   icon?: UiIconName;
+  appIcon?: AppIconName;
   children?: readonly MenuEntry[];
 }

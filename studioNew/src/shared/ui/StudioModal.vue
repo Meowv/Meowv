@@ -25,7 +25,6 @@ const props = withDefaults(
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
     dirty?: boolean
     closeOnBackdrop?: boolean
-    pointerReturnFocus?: HTMLElement
     /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
     draggable?: boolean
     /** 标题栏绿灯是否切换最大化。 */
@@ -56,7 +55,6 @@ const panel = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
 let returnFocus: HTMLElement | null = null
-let keyboardNavigationUsed = false
 const maximized = ref(false)
 let restoreRect: WindowRect | undefined
 
@@ -115,7 +113,6 @@ function toggleMaximize(): void {
 
 function keepTabInPanel(event: KeyboardEvent): void {
   if (event.key !== 'Tab' || event.defaultPrevented || !panel.value) return
-  keyboardNavigationUsed = true
   const controls = [...panel.value.querySelectorAll<HTMLElement>(
     'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]',
   )].filter((element) => element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0)
@@ -147,9 +144,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown)
-  const pointerTrigger = props.pointerReturnFocus
-  if (pointerTrigger?.isConnected) restorePopupFocus(pointerTrigger, !keyboardNavigationUsed)
-  else restorePopupFocus(returnFocus)
+  restorePopupFocus(returnFocus)
 })
 </script>
 

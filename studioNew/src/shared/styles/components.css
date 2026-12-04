@@ -124,7 +124,7 @@ body.popup-dragging * {
   overflow: hidden;
 }
 
-:where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):not(:disabled):is(:hover, :focus-visible) {
+:where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):not(:disabled):hover {
   background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--studio-accent) 22%, transparent), transparent 72%);
 }
 
@@ -147,10 +147,6 @@ body.popup-dragging * {
   background: var(--studio-selected);
 }
 
-.studio-title-confirm:focus-visible {
-  outline: none;
-  background: var(--studio-focus);
-}
 
 .studio-title-confirm:disabled {
   cursor: not-allowed;
@@ -185,10 +181,6 @@ body.popup-dragging * {
   :root { scrollbar-color: auto; }
 }
 
-:where(.studio-modal-panel, .studio-window-frame, .studio-glass-surface)
-  :where(button:not(.studio-window-light), a, summary):focus-visible:not(:disabled) {
-  background-color: var(--studio-focus);
-}
 
 .studio-section-label {
   display: block;
@@ -256,7 +248,7 @@ body.popup-dragging * {
   box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.studio-primary-button:is(:hover, :focus-visible):not(:disabled) {
+.studio-primary-button:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--studio-accent) 92%, var(--text));
   color: var(--studio-accent-ink);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);

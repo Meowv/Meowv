@@ -131,7 +131,7 @@ watch(
       :aria-hidden="visible ? true : undefined"
       data-stage-reveal
       :aria-label="t('stage.reveal')"
-      class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent focus-visible:w-4 focus-visible:bg-[var(--studio-focus)]"
+      class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent"
       :style="{ top: `${geometry.rail.y}px`, height: `${geometry.rail.height}px` }"
       @pointerenter="revealFromEdge"
       @click="revealByKeyboard"
@@ -182,7 +182,7 @@ watch(
             })
           "
           aria-keyshortcuts="Shift+Enter"
-          class="stage-target absolute touch-pan-y rounded-xl focus-visible:bg-[var(--studio-focus)]"
+          class="stage-target absolute touch-pan-y rounded-xl"
           :class="{ 'stage-drop-target': dropping === item.id }"
           :style="{
             left: '22px',
@@ -233,7 +233,7 @@ watch(
             >
             <button
               type="button"
-              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)] shadow-md focus-visible:bg-[var(--studio-focus)]"
+              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)] shadow-md"
               :aria-label="
                 t(item.count > 1 ? 'stage.closeGroup' : 'stage.closeWindow', { title: item.title })
               "
