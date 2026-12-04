@@ -128,6 +128,41 @@ body.popup-dragging * {
   background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--studio-accent) 22%, transparent), transparent 72%);
 }
 
+.studio-title-confirm {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--studio-accent);
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 150ms ease;
+}
+
+.studio-title-confirm:hover {
+  background: var(--studio-selected);
+}
+
+.studio-title-confirm:focus-visible {
+  outline: none;
+  background: var(--studio-focus);
+}
+
+.studio-title-confirm:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-title-confirm {
+    transition: none;
+  }
+}
+
 :root,
 .studio-scrollbar,
 .desktop-scrollbar,
