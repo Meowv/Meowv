@@ -492,6 +492,17 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
     expect(windows.get(id)?.fullscreen).toBe(false)
     expect(frame.attributes('style')).toBe(before)
 
+    const rect = windows.get(id)!.rect
+    windows.setRect(id, { ...rect, width: 480, height: 330 })
+    await nextTick()
+    const smaller = frame.attributes('style')
+    await preferences.setDock('titleDoubleClick', 'zoom')
+    await titlebar.trigger('dblclick')
+    expect(windows.get(id)?.fullscreen).toBe(false)
+    expect(frame.attributes('style')).not.toBe(smaller)
+    await titlebar.trigger('dblclick')
+    expect(frame.attributes('style')).toBe(smaller)
+
     await preferences.setDock('titleDoubleClick', 'minimize')
     await titlebar.trigger('dblclick')
     expect(windows.get(id)?.minimized).toBe(true)
