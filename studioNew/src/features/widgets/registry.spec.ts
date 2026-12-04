@@ -78,7 +78,10 @@ describe('WIDGET_REGISTRY', () => {
     );
     expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
     for (const definition of WIDGET_REGISTRY) {
-      expect(Object.prototype.hasOwnProperty.call(GLYPHS, definition.meta.icon), definition.type).toBe(true);
+      expect(
+        Object.prototype.hasOwnProperty.call(GLYPHS, definition.meta.icon),
+        definition.type,
+      ).toBe(true);
       expect(definition.meta.labelKey, definition.type).toMatch(/^widget\./);
     }
   });
@@ -94,6 +97,10 @@ describe('WIDGET_REGISTRY', () => {
   it('looks up by type and returns undefined for unknown input', () => {
     expect(getWidgetDefinition('weiboHot')?.meta.labelKey).toBe('widget.weiboHot');
     expect(getWidgetDefinition('nope' as WidgetType)).toBeUndefined();
+  });
+
+  it('renders weiboHot only inside the desktop list', () => {
+    expect(getWidgetDefinition('weiboHot')?.detail).toBeUndefined();
   });
 
   it('answers size support consistently with the size list', () => {
