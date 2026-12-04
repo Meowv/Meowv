@@ -233,7 +233,7 @@ export function useDesktopMenu({
    * 只监听页面区域会让顶部条、网格外边距、角落控件和分页圆点成为盲区。
    * 图标会阻止冒泡并打开自己的菜单，因此到达根节点的右键必然发生在空白处。
    * 自带遮罩的浮层（文件夹、锁屏、浮动窗口）被排除；
-   * 文本框保留原生菜单，保证粘贴可用。
+   * 文本框的原生菜单由全局处理器屏蔽，这里只避免弹出桌面菜单。
    */
   function onRootContextMenu(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
