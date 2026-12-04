@@ -49,11 +49,14 @@ function readViewport() {
 }
 
 function defaultRect(): WindowRect {
-  const count = (props.folder.children?.length ?? 0) + 1
+  const childrenCount = props.folder.children?.length ?? 0
+  const count = childrenCount + 1
   const room = Math.max(0, viewport.value.width - 32)
-  const width = Math.min(room, Math.max(280, Math.min(6, count) * 96 + 40))
+  // 默认固定 8 列容量（808px）：空文件夹也用同一宽度，不随内容数量塌缩。
+  const width = Math.min(room, Math.max(280, 8 * 96 + 40))
   const columns = Math.max(1, Math.floor((width - 24 + 16) / 96))
-  const rows = Math.ceil(count / columns)
+  // 空文件夹没有子项撑开内容，至少预留 3 行高度避免弹窗过于扁平；有内容时按实际行数。
+  const rows = childrenCount ? Math.ceil(count / columns) : 3
   const height = Math.min(viewport.value.height - 32, 94 + 92 * rows, 570)
   return centredRect(width, height, viewport.value)
 }
@@ -313,8 +316,7 @@ function retainLeavingPosition(element: Element): void {
           data-folder-scroller
           @scroll.passive="updateScrollbar"
         >
-          <div ref="scrollContent" class="folder-content"
-            :class="{ 'folder-content--empty': !children.length }">
+          <div ref="scrollContent" class="folder-content">
             <TransitionGroup
               tag="div"
               name="folder-item"
@@ -352,9 +354,9 @@ function retainLeavingPosition(element: Element): void {
                 @pointerdown="markPointerFocus"
               >
                 <span class="folder-add-tile flex size-14 items-center justify-center rounded-[var(--radius-icon)] text-white/80 md:size-[60px]">
-                  <UiIcon name="add" :size="22" />
+                  <UiIcon name="link-add" :size="22" />
                 </span>
-                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/85">{{ t('desktop.add') }}</span>
+                <span class="mt-1 text-[11px] leading-4 font-medium tracking-wide text-white/85">{{ t('desktop.addLink') }}</span>
               </button>
             </TransitionGroup>
           </div>
@@ -410,11 +412,6 @@ function retainLeavingPosition(element: Element): void {
   grid-template-columns: repeat(auto-fill, 80px);
   grid-auto-rows: 80px;
   gap: 16px;
-}
-
-.folder-content--empty .folder-grid {
-  display: flex;
-  justify-content: center;
 }
 
 .folder-scrollbar {
