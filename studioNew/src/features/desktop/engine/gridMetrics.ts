@@ -150,11 +150,20 @@ export function slotsOverlap(first: GridSlot, second: GridSlot): boolean {
 }
 
 export function canDropInSlot(slot: GridSlot, columns: number, slots: ReadonlyMap<string, GridSlot>, ignoredId?: string): boolean {
-  if (!isDesktopPosition(slot) || slot.col + slot.cols > columns) return false
+  return isSlotWithinBounds(slot, columns) && getSlotCollisions(slot, slots, ignoredId).length === 0
+}
+
+export function isSlotWithinBounds(slot: GridSlot, columns: number): boolean {
+  return isDesktopPosition(slot) && Number.isInteger(slot.cols) && slot.cols > 0 &&
+    Number.isInteger(slot.rows) && slot.rows > 0 && slot.col + slot.cols <= columns
+}
+
+export function getSlotCollisions(slot: GridSlot, slots: ReadonlyMap<string, GridSlot>, ignoredId?: string): string[] {
+  const collided: string[] = []
   for (const [id, other] of slots) {
-    if (id !== ignoredId && slotsOverlap(slot, other)) return false
+    if (id !== ignoredId && slotsOverlap(slot, other)) collided.push(id)
   }
-  return true
+  return collided
 }
 
 export function samePosition(first: DesktopPosition | undefined, second: DesktopPosition): boolean {

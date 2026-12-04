@@ -6,6 +6,7 @@ import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useDesktopStore } from './desktop'
 import { resolvePageSlots } from '../engine/gridMetrics'
+import { planPageReflow } from '../engine/freePlacement'
 
 const link = (id: string): DesktopItem => ({
   id,
@@ -89,12 +90,10 @@ it('keeps an arbitrary empty slot through persistence and leaves the other items
   const original = desktop.layout
   const originalSlots = resolvePageSlots(original.pages[0]!, 6)
   desktop.placeOnPage('a', 0, { col: 5, row: 4 }, 6)
-  desktop.saveSnapshot(original)
   expect(desktop.layout.pages[0]?.find(item => item.id === 'a')?.position).toEqual({ col: 5, row: 4 })
   expect(resolvePageSlots(desktop.layout.pages[0]!, 6).get('clock')).toEqual(originalSlots.get('clock'))
   expect(desktop.layout.pages[1]).toBe(original.pages[1])
   const placed = desktop.layout
-  desktop.placeOnPage('clock', 0, { col: 4, row: 3 }, 6)
   desktop.placeOnPage('clock', 0, { col: 5, row: 6 }, 6)
   expect(desktop.layout).toBe(placed)
 
@@ -104,6 +103,47 @@ it('keeps an arbitrary empty slot through persistence and leaves the other items
   expect(resolvePageSlots(reloaded.layout.pages[0]!, 6).get('a')).toMatchObject({ col: 5, row: 4 })
   expect(resolvePageSlots(reloaded.layout.pages[0]!, 4).get('a')?.col).toBeLessThan(4)
   desktop.rollback()
+  expect(desktop.layout).toEqual(original)
+  expect(desktop.canRollback).toBe(false)
+})
+
+it('commits a multi-item reflow once, persists it and rolls back the whole page together', async () => {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
+  const desktop = useDesktopStore()
+  const widget: DesktopItem = {
+    id: 'widget', type: 'widget', title: 'Widget', widgetSize: 'medium', position: { col: 0, row: 0 },
+  }
+  const icons = ['a', 'b', 'c', 'd'].map((id, index) => ({
+    ...link(id), position: { col: 3 + index % 2, row: Math.floor(index / 2) },
+  }))
+  desktop.restoreStorage(storage, { layout: { pages: [[widget, ...icons], [link('other-page')]] } })
+  const original = desktop.layout
+  const mutation = vi.fn()
+  desktop.onMutation(mutation)
+  const plan = planPageReflow(original, 0, widget.id, { col: 3, row: 0 }, 6)
+
+  expect(desktop.applyReflow(plan)).toBe(true)
+  expect(desktop.layout.pages[1]).toBe(original.pages[1])
+  expect(mutation).toHaveBeenCalledTimes(1)
+  expect(mutation.mock.calls[0]?.[0]).toMatchObject({ reason: 'place', itemIds: ['widget', 'a', 'b', 'c', 'd'] })
+  expect(desktop.applyReflow(plan)).toBe(false)
+  await desktop.flush()
+  const reloaded = useDesktopStore(createPinia())
+  reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
+  expect(reloaded.layout).toEqual(desktop.layout)
+  expect(desktop.rollback()).toBe(true)
+  expect(desktop.layout).toEqual(original)
+  expect(desktop.canRollback).toBe(false)
+})
+
+it('reorders an automatic top-level layout through the same grid transaction', () => {
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(null, { layout: { pages: [[link('a'), link('b'), link('c')]] } })
+  const original = desktop.layout
+  desktop.reorder('a', 'c', 6)
+  const slots = resolvePageSlots(desktop.layout.pages[0]!, 6)
+  expect([slots.get('a')?.col, slots.get('b')?.col, slots.get('c')?.col]).toEqual([2, 1, 0])
+  expect(desktop.rollback()).toBe(true)
   expect(desktop.layout).toEqual(original)
 })
 

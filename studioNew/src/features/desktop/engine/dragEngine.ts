@@ -73,6 +73,7 @@ export type DragCancelReason =
   | 'unmount'
   | 'blur'
   | 'context-menu'
+  | 'layout-change'
 
 const defaultTimers: DragTimers = {
   setTimeout: (handler, ms) => globalThis.setTimeout(handler, ms) as unknown as number,

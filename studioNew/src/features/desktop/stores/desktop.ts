@@ -21,7 +21,7 @@ import {
   updateItemInList,
   withoutPosition,
 } from '../engine/layoutEngine'
-import { movePageItemToSlot } from '../engine/freePlacement'
+import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
 import { withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
 import { SETTINGS_APP_ID, isSettingsApp, withSettingsApp } from '@/domain/systemApps'
@@ -409,19 +409,31 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateItem(id, { widgetConfig: merged })
   }
 
-  /**
-   * 在同一容器或跨容器重排。
-   *
-   * 忠实移植原算法；`reorderLayout` 的 Dock 分支现在不可达，
-   */
   function reorder(sourceId: string, targetId: string, columns?: number): void {
-    const next = reorderLayout(layout.value, sourceId, targetId, columns)
+    if (columns) {
+      const source = locateItem(layout.value, sourceId)
+      const target = locateItem(layout.value, targetId)
+      if (source && target && !source.parentFolderId && !target.parentFolderId && source.pageIndex === target.pageIndex) {
+        const plan = planPageReorder(layout.value, source.pageIndex, sourceId, targetId, columns)
+        if (plan) applyReflow(plan, 'reorder')
+        return
+      }
+    }
+    const next = reorderLayout(layout.value, sourceId, targetId)
     if (next !== layout.value) commit(next, 'reorder', [sourceId, targetId])
   }
 
   function placeOnPage(id: string, pageIndex: number, position: DesktopPosition, columns: number): void {
-    const next = movePageItemToSlot(layout.value, pageIndex, id, position, columns)
-    if (next !== layout.value) commit(next, 'place', [id])
+    applyReflow(planPageReflow(layout.value, pageIndex, id, position, columns))
+  }
+
+  function applyReflow(plan: PageReflow, reason: 'place' | 'reorder' = 'place'): boolean {
+    if (plan.layout !== layout.value || !plan.result.valid) return false
+    const next = applyPageSlots(plan)
+    if (next === layout.value) return false
+    saveSnapshot()
+    commit(next, reason, plan.result.movedIds)
+    return true
   }
 
   /** 整理当前页，只有位置发生变化时才写入历史。 */
@@ -614,6 +626,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     updateWidgetConfig,
     reorder,
     placeOnPage,
+    applyReflow,
     tidyLayout,
     moveToFolder,
     canMoveToPage,

@@ -106,7 +106,7 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
             overrides.onPreview?.(targetId)
           },
           onFinish: () => { finishes += 1 },
-          onCommit: (_subject, target) => commits.push(target as Harness['commits'][number]),
+          onCommit: (_subject, target) => { commits.push(target as Harness['commits'][number]) },
           dockEnabled: () => !!overrides.dock,
           dockSlotIds: overrides.dockSlotIds ? () => overrides.dockSlotIds! : undefined,
         })

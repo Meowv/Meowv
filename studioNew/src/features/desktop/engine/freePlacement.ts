@@ -1,43 +1,49 @@
-import type { DesktopItem, DesktopLayout, DesktopPosition } from '@/domain/desktop'
-import { canDropInSlot, resolvePageSlots, samePosition, slotsOverlap, withPosition } from './gridMetrics'
+import type { DesktopLayout, DesktopPosition } from '@/domain/desktop'
+import { itemSpan, resolvePageSlots, withPosition } from './gridMetrics'
+import { resolveReflow, validatePageSlots, type ReflowResult } from './reflowEngine'
 
-export function movePageItemToSlot(
+export interface PageReflow {
+  layout: DesktopLayout
+  pageIndex: number
+  columns: number
+  result: ReflowResult
+}
+
+export function planPageReflow(
   layout: DesktopLayout,
   pageIndex: number,
   id: string,
   position: DesktopPosition,
   columns: number,
-): DesktopLayout {
-  const page = layout.pages[pageIndex]
-  if (!page) return layout
-  const slots = resolvePageSlots(page, columns)
-  const previous = slots.get(id)
-  if (!previous || samePosition(previous, position)) return layout
-  if (!canDropInSlot({ ...previous, ...position }, columns, slots, id)) return layout
-
-  const pages = [...layout.pages]
-  // 第一次自由落位也记录其他项目当前的格子，避免填补刚空出来的位置。
-  pages[pageIndex] = page.map(item => withPosition(item, item.id === id ? position : slots.get(item.id)!))
-  return { pages }
+  slots = resolvePageSlots(layout.pages[pageIndex] ?? [], columns),
+): PageReflow {
+  return { layout, pageIndex, columns, result: resolveReflow({ slots, sourceId: id, position, columns }) }
 }
 
-export function swapPageSlots(
-  page: DesktopItem[],
-  firstId: string,
-  secondId: string,
-  columns: number,
-): DesktopItem[] {
+export function planPageReorder(
+  layout: DesktopLayout, pageIndex: number, sourceId: string, targetId: string, columns: number,
+): PageReflow | undefined {
+  const page = layout.pages[pageIndex]
+  if (!page) return undefined
   const slots = resolvePageSlots(page, columns)
-  const first = slots.get(firstId)
-  const second = slots.get(secondId)
-  if (!first || !second || firstId === secondId) return page
-  const movedFirst = { ...first, col: second.col, row: second.row }
-  const movedSecond = { ...second, col: first.col, row: first.row }
-  slots.delete(firstId)
-  slots.delete(secondId)
-  if (slotsOverlap(movedFirst, movedSecond) ||
-    !canDropInSlot(movedFirst, columns, slots) || !canDropInSlot(movedSecond, columns, slots)) return page
-  slots.set(firstId, movedFirst)
-  slots.set(secondId, movedSecond)
-  return page.map(item => withPosition(item, slots.get(item.id)!))
+  const position = slots.get(targetId)
+  return position ? planPageReflow(layout, pageIndex, sourceId, position, columns, slots) : undefined
+}
+
+export function applyPageSlots({ layout, pageIndex, columns, result }: PageReflow): DesktopLayout {
+  const page = layout.pages[pageIndex]
+  if (!page || !result.valid || !result.movedIds.length || result.slots.size !== page.length ||
+    !validatePageSlots(result.slots, columns)) return layout
+
+  const nextPage = []
+  for (const item of page) {
+    const slot = result.slots.get(item.id)
+    const span = itemSpan(item)
+    if (!slot || span.cols !== slot.cols || span.rows !== slot.rows) return layout
+    // 固定仍由自动布局分配的格子，避免放下时有项目自动补入刚空出的格子。
+    nextPage.push(withPosition(item, slot))
+  }
+  const pages = [...layout.pages]
+  pages[pageIndex] = nextPage
+  return { pages }
 }
