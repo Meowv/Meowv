@@ -1,6 +1,6 @@
 import { ApiError, studioApi } from '@/core/api'
 import type { WeatherPayload } from '@/core/api/types'
-import { isWeatherReading } from './weatherCache'
+import { isWeatherReading } from './weatherReading'
 
 export async function loadWeather(
   city: string,

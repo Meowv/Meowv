@@ -14,6 +14,18 @@ public sealed record StudioWeatherResponse(
     long UpdatedAt,
     bool Stale)
 {
+    public int SchemaVersion => 2;
+    public int? WeatherCode { get; init; }
+    public bool? IsDay { get; init; }
+    public string WindSpeedUnit => "m/s";
+    public double? WindDirection { get; init; }
+    public double? Precipitation { get; init; }
+    public long FetchedAt { get; init; }
+    public StudioWeatherLocationResponse? Location { get; init; }
+    public IReadOnlyList<StudioWeatherHourlyResponse> Hourly { get; init; } = [];
+    public IReadOnlyList<StudioWeatherDailyResponse> Daily { get; init; } = [];
+    public StudioWeatherAirQualityResponse? AirQuality { get; init; }
+
     public StudioWeatherResponse InFahrenheit()
     {
         return this with
@@ -22,7 +34,9 @@ public sealed record StudioWeatherResponse(
             Temperature = Temperature * 9 / 5 + 32,
             FeelsLike = Convert(FeelsLike),
             Low = Convert(Low),
-            High = Convert(High)
+            High = Convert(High),
+            Hourly = Hourly.Select(hour => hour with { Temperature = Convert(hour.Temperature) }).ToArray(),
+            Daily = Daily.Select(day => day with { Low = Convert(day.Low), High = Convert(day.High) }).ToArray()
         };
 
         static double? Convert(double? celsius)

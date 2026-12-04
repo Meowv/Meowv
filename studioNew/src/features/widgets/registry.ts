@@ -4,7 +4,7 @@ import type { WidgetDefinition } from './contract';
 import { clockDefinition } from './clock/definition';
 import { calendarDefinition } from './calendar/definition';
 import { countdownDefinition } from './countdown/definition';
-import { weatherDefinition } from './weather/definition';
+import { weatherDefinition, weatherDailyDefinition, weatherDetailsDefinition } from './weather/definition';
 import { stickyNoteDefinition } from './sticky-note/definition';
 import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './trending/definition';
@@ -20,6 +20,8 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   calendar: calendarDefinition,
   countdown: countdownDefinition,
   weather: weatherDefinition,
+  weatherDetails: weatherDetailsDefinition,
+  weatherDaily: weatherDailyDefinition,
   stickyNote: stickyNoteDefinition,
   calculator: calculatorDefinition,
   weiboHot: weiboHotDefinition,

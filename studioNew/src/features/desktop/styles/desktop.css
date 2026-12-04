@@ -136,6 +136,10 @@
     linear-gradient(140deg, #385c86, #18354f);
 }
 
+.desktop-widget-material[data-widget-material='weather']:has(.weather-card)::before {
+  background: none;
+}
+
 .desktop-widget-material[data-widget-material='feed'] {
   --widget-background: linear-gradient(155deg, rgb(40 47 60 / 95%), rgb(15 20 29 / 97%));
   backdrop-filter: blur(5px);

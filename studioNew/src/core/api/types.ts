@@ -98,17 +98,69 @@ export interface TrendingPayload {
   stale?: boolean
 }
 
+export interface WeatherLocation {
+  name: string
+  latitude: number
+  longitude: number
+  countryCode?: string
+  timezone: string
+  utcOffsetSeconds: number
+  source: 'manual' | 'ip' | 'fallback'
+}
+
+export interface WeatherHourly {
+  time: number
+  temperature?: number | null
+  weatherCode?: number | null
+  isDay?: boolean
+  precipitationProbability?: number | null
+  precipitation?: number | null
+  uvIndex?: number | null
+}
+
+export interface WeatherDaily {
+  date: string
+  weatherCode?: number | null
+  low?: number | null
+  high?: number | null
+  precipitationProbability?: number | null
+  precipitation?: number | null
+  sunrise?: number
+  sunset?: number
+  uvIndexMax?: number | null
+}
+
+export interface WeatherAirQuality {
+  aqi: number
+  standard: 'US' | 'EU'
+  pm25?: number
+  pm10?: number
+  updatedAt: number
+  stale: boolean
+}
+
 export interface WeatherPayload {
+  schemaVersion?: 2
   city: string
   temperature: number
   unit: 'C' | 'F'
   condition: string
   icon: string
+  weatherCode?: number
+  isDay?: boolean
   humidity?: number
   windSpeed?: number
+  windSpeedUnit?: 'm/s'
+  windDirection?: number
+  precipitation?: number
   feelsLike?: number
   low?: number
   high?: number
+  location?: WeatherLocation
+  hourly?: WeatherHourly[]
+  daily?: WeatherDaily[]
+  airQuality?: WeatherAirQuality
+  fetchedAt?: number
   updatedAt: number
   stale: boolean
 }

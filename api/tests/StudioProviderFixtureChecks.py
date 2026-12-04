@@ -69,8 +69,19 @@ def check(work):
             latest = request("GET", weather, 200)
             trends = request("GET", weibo, 200)
             assert latest["stale"] is False and trends["stale"] is False
+            assert latest["schemaVersion"] == 2 and latest["isDay"] is True
+            assert latest["location"]["source"] == "fallback" and latest["location"]["timezone"] == "Asia/Shanghai"
+            assert latest["hourly"][0]["temperature"] == 19 and latest["hourly"][1].get("temperature") is None
+            assert [day["date"] for day in latest["daily"]] == ["2026-11-29", "2026-11-30"]
+            assert latest["airQuality"]["aqi"] == 42 and latest["airQuality"]["standard"] == "US"
+            fahrenheit = request("GET", weather + "?unit=F", 200)
+            assert abs(fahrenheit["hourly"][0]["temperature"] - 66.2) < 0.001
+            assert abs(fahrenheit["daily"][1]["low"] - 53.6) < 0.001
+            assert fahrenheit["airQuality"]["aqi"] == 42
+            assert request("GET", weather, 200)["hourly"][0]["temperature"] == 19
             request("POST", "/fixture-provider-outage", 200)
-            assert request("GET", weather, 200)["stale"] is True
+            stale_weather = request("GET", weather, 200)
+            assert stale_weather["stale"] is True and stale_weather["airQuality"]["stale"] is True
             assert request("GET", weibo, 200)["stale"] is True
             assert request("GET", weather + "?city=ColdFixture", 502)["code"] == "weather_unavailable"
             request("POST", "/fixture-provider-recover", 200)

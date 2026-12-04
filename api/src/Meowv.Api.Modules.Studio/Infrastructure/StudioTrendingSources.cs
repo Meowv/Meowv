@@ -25,9 +25,9 @@ internal static class StudioTrendingSources
             items.Add(new StudioTrendingItem(
                 word,
                 "https://s.weibo.com/weibo?q=" + Uri.EscapeDataString(word),
-                Rank: rank,
-                Heat: count,
-                Tag: StringProperty(topic, "label_name")));
+                rank,
+                count,
+                StringProperty(topic, "label_name")));
             if (items.Count == 50) break;
         }
 
