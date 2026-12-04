@@ -2,52 +2,35 @@ import { describe, expect, it } from 'vitest'
 import {
   getDesktopGridMetrics,
   getGridColumns,
+  getWidgetPixelSize,
   nearestFolderInsertion,
   withVirtualTrailingPage,
 } from '../engine/gridMetrics'
 import type { DesktopItem } from '@/domain/desktop'
 
-/**
- * 网格度量测试。
- *
- * 每个期望值都来自原 CSS/JS 组合；“整理”这些数字的重构会在此失败，而不是悄悄改变布局。
- */
-
 describe('getDesktopGridMetrics', () => {
-  it('uses 64/28 for the 540–767 band', () => {
-    expect(getDesktopGridMetrics(600, 900)).toEqual({ cellSize: 64, gap: 28 })
+  it.each([
+    [300, 58, 12], [400, 83, 12], [520, 113, 12], [600, 64, 28], [767, 64, 28],
+  ])('keeps square cells at %ipx', (width, cell, gap) => {
+    expect(getDesktopGridMetrics(width, 800)).toEqual({
+      columnWidth: cell, rowHeight: cell, gap, sideInset: 16,
+    })
   })
 
-  it('derives a fluid cell size below 540', () => {
-    // max(56, (width - 68) / 4)
-    expect(getDesktopGridMetrics(400, 800)).toEqual({ cellSize: 83, gap: 12 })
-    expect(getDesktopGridMetrics(300, 800)).toEqual({ cellSize: 58, gap: 12 })
+  it.each([
+    [768, 700, 72, 28], [1024, 800, 76, 32], [1200, 700, 76, 32],
+    [1300, 1000, 80, 44], [1920, 1080, 80, 44],
+  ])('uses the desktop width at %i×%i while preserving the row cadence', (width, height, rowHeight, gap) => {
+    const metrics = getDesktopGridMetrics(width, height)
+    const columns = getGridColumns(width)
+    expect(metrics).toMatchObject({ rowHeight, gap, sideInset: 48 })
+    expect(metrics.columnWidth * columns + gap * (columns - 1) + metrics.sideInset * 2).toBeCloseTo(width)
   })
 
-  it('uses the fluid branch below 540 rather than the 6-column one', () => {
-    // 原实现的 `width < 640` 分支先于 `width < 768`，因此 520 落入此分支：
-    // (520 - 68) / 4 = 113。
-    expect(getDesktopGridMetrics(520, 900)).toEqual({ cellSize: 113, gap: 12 })
-  })
-
-  it('shrinks when the viewport is short, even on a wide screen', () => {
-    // `isCompactDesktop` 为 width ≥ 768 && (width < 1280 || height ≤ 820)。
-    // 1024 已被宽度条件判为紧凑，width ≥ 1024 选择 76/32。
-    expect(getDesktopGridMetrics(1024, 800)).toEqual({ cellSize: 76, gap: 32 })
-    expect(getDesktopGridMetrics(1200, 700)).toEqual({ cellSize: 76, gap: 32 })
-    // 768..1023 的紧凑布局选择 72/28。
-    expect(getDesktopGridMetrics(900, 700)).toEqual({ cellSize: 72, gap: 28 })
-  })
-
-  it('uses 80px cells with 44px gaps at 1920×1080', () => {
-    expect(getDesktopGridMetrics(1920, 1080)).toEqual({ cellSize: 80, gap: 44 })
-  })
-
-  it('reaches the full 80px cell only outside the compact band', () => {
-    // 1100 仍属紧凑（width < 1280），因此格宽仍为 76。
-    expect(getDesktopGridMetrics(1100, 1000)).toEqual({ cellSize: 76, gap: 32 })
-    // 1300 且视口较高是首个非紧凑宽度：80/44。
-    expect(getDesktopGridMetrics(1300, 1000)).toEqual({ cellSize: 80, gap: 44 })
+  it('uses the same rectangular tracks for widget previews and drag sizes', () => {
+    expect(getWidgetPixelSize('large', getDesktopGridMetrics(1280, 800))).toEqual({
+      width: 454.4, height: 184,
+    })
   })
 })
 
