@@ -6,7 +6,6 @@ import {
   type WallpaperEffects,
   type WallpaperSource,
 } from '@/domain/wallpaper';
-import { builtinWallpaperUrl } from '../builtin';
 import { isCloudWallpaper, isLocalWallpaper } from '../wallpaperStorage';
 
 function choose<T>(value: unknown, values: readonly T[], fallback: T): T {
@@ -34,9 +33,7 @@ function source(value?: WallpaperSource | null): WallpaperSource | null {
     case 'color':
       return /^#[a-f\d]{6}$/i.test(value.color) ? value : null;
     case 'legacy':
-      return builtinWallpaperUrl(value.reference) || isCloudWallpaper(value.reference)
-        ? value
-        : null;
+      return isCloudWallpaper(value.reference) ? value : null;
     case 'local':
       return ['image', 'video'].includes(value.mediaType) && isLocalWallpaper(value.reference)
         ? value

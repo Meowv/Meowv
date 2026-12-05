@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { usePreferencesStore } from './store'
-import { BUILTIN_WALLPAPERS } from '@/features/wallpaper'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -232,7 +231,7 @@ it('requires a choice when both sides edited preferences', async () => {
 it('keeps a local-only wallpaper off the cloud and preserves it when pulling preferences', async () => {
   const { settings } = setupStorage('account')
   const save = vi.fn(async () => ({ revision: 2, preferences: {} }))
-  settings.bindRemote(async () => ({ revision: 1, preferences: { backgroundImage: 'builtin-wallpaper:1' } }), save, () => true)
+  settings.bindRemote(async () => ({ revision: 1, preferences: { backgroundImage: 'https://example.test/old.png' } }), save, () => true)
   const local = 'local-wallpaper:12345678-1234-1234-1234-123456789abc'
   await settings.setBackgroundImage(local)
   expect(await settings.pullRemote()).toBe(true)
@@ -241,14 +240,13 @@ it('keeps a local-only wallpaper off the cloud and preserves it when pulling pre
   settings.stopRemote()
 })
 
-it('uses a stable built-in wallpaper identifier for versioned writes', async () => {
-  const { settings, target } = setupStorage('account')
-  const save = vi.fn(async () => ({ revision: 1, preferences: { backgroundImage: 'builtin-wallpaper:1' } }))
+it('never uploads a legacy built-in identifier', async () => {
+  const { settings } = setupStorage('account')
+  const save = vi.fn(async () => ({ revision: 1, preferences: {} }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), save, () => true)
-  await settings.setBackgroundImage(BUILTIN_WALLPAPERS[1]!)
+  await settings.setBackgroundImage('builtin-wallpaper:1')
   expect(await settings.pullRemote()).toBe(true)
-  expect(save).toHaveBeenCalledWith(expect.objectContaining({ backgroundImage: 'builtin-wallpaper:1' }), 0, expect.any(AbortSignal))
-  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'builtin-wallpaper:1', revision: 1 })
+  expect(save).not.toHaveBeenCalled()
   settings.stopRemote()
 })
 

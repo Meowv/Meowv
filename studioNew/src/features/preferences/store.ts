@@ -5,7 +5,6 @@ import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
-import { DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from '@/features/wallpaper'
 import { isCloudWallpaper } from '@/features/wallpaper'
 
 /**
@@ -20,8 +19,8 @@ import { isCloudWallpaper } from '@/features/wallpaper'
  *
  * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言或壁纸不会泄漏到其他账号命名空间。
  *
- * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸状态解析内置标识，
- * 并保证 URL、按作用域隔离的本地资源引用可读。
+ * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸字段只保存云端引用或
+ * 较短的 HTTP(S) URL，本地资源引用不会离开当前作用域。
  */
 
 const LOGICAL_KEY = 'settings'
@@ -31,7 +30,7 @@ type PreferencesGetter = (signal: AbortSignal) => Promise<PreferencesEnvelope>
 type PreferencesSetter = (preferences: Preferences, revision: number, signal: AbortSignal) => Promise<PreferencesEnvelope>
 
 /**
- * 偏好文档中只保存内置标识、云端引用和较短的 HTTP(S) URL。
+ * 偏好文档中只保存云端引用和较短的 HTTP(S) URL。
  * 本地照片及其作用域内引用留在浏览器存储中。
  */
 const MAX_REMOTE_WALLPAPER_LENGTH = 4096
@@ -39,7 +38,7 @@ const MAX_REMOTE_WALLPAPER_LENGTH = 4096
 function isRemoteSafeWallpaper(value: string): boolean {
   if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
   if (/^data:/i.test(value)) return false
-  return builtinWallpaperUrl(value) !== undefined || isCloudWallpaper(value) || /^https?:\/\//i.test(value)
+  return isCloudWallpaper(value) || /^https?:\/\//i.test(value)
 }
 
 /** 设置窗口提供的选项；原实现同样提供这五个值加“永不”。 */
@@ -100,7 +99,7 @@ function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): Dock
 
 export const usePreferencesStore = defineStore('settings', () => {
   const language = ref<Locale>(DEFAULT_LOCALE)
-  const backgroundImage = ref<string>(DEFAULT_WALLPAPER)
+  const backgroundImage = ref<string>('')
   /** 壁纸选择器产生的运行时草稿；从不持久化。 */
   const wallpaperPreview = ref<string | null>(null)
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
@@ -174,10 +173,9 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   /** 不安全的壁纸写为 null，以清除旧值。 */
   function remotePayload(): Preferences {
-    const wallpaper = builtinWallpaperReference(backgroundImage.value)
     return {
       ...syncableValues(),
-      backgroundImage: isRemoteSafeWallpaper(wallpaper) ? wallpaper : null,
+      backgroundImage: isRemoteSafeWallpaper(backgroundImage.value) ? backgroundImage.value : null,
     }
   }
 
@@ -192,8 +190,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     appearance.value = isAppearanceMode(persisted?.appearance) ? persisted.appearance : 'system'
     language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE
     backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
-      ? builtinWallpaperUrl(persisted.backgroundImage) ?? persisted.backgroundImage
-      : DEFAULT_WALLPAPER
+      ? persisted.backgroundImage
+      : ''
     wallpaperPreview.value = null
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
@@ -227,7 +225,6 @@ export const usePreferencesStore = defineStore('settings', () => {
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
       }
-      payload.backgroundImage = builtinWallpaperReference(payload.backgroundImage ?? DEFAULT_WALLPAPER)
       await target?.setJson(LOGICAL_KEY, payload)
       if (!signal.aborted) restoreStorage(target, payload)
       return true
@@ -279,7 +276,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   async function saveChange(change: PreferenceValues): Promise<boolean> {
     const signal = controller.signal
     const changes = canUseRemote() ? preferenceKeys.filter(key => key in change &&
-      (key !== 'backgroundImage' || isRemoteSafeWallpaper(builtinWallpaperReference(change.backgroundImage!)))) : []
+      (key !== 'backgroundImage' || isRemoteSafeWallpaper(change.backgroundImage!))) : []
     const saved = await persist(change, keys => {
       const edited = 'backgroundImage' in change && !changes.includes('backgroundImage')
         ? keys.filter(key => key !== 'backgroundImage') : keys
@@ -310,10 +307,10 @@ export const usePreferencesStore = defineStore('settings', () => {
       ...readDock({ ...savedDock.value, ...preferences }),
     }
     const remoteWallpaper = preferences.backgroundImage
-    const localOnlyWallpaper = !isRemoteSafeWallpaper(builtinWallpaperReference(backgroundImage.value))
+    const localOnlyWallpaper = !isRemoteSafeWallpaper(backgroundImage.value)
     if (!localOnlyWallpaper) {
       change.backgroundImage = typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)
-        ? builtinWallpaperUrl(remoteWallpaper) ?? remoteWallpaper : DEFAULT_WALLPAPER
+        ? remoteWallpaper : ''
     }
 
     await persist(change, () => [], remote)
