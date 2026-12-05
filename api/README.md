@@ -267,6 +267,10 @@ API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从�
 
 `bash api/scripts/check-studio-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、旧读数、无缓存故障与恢复。
 
+### Studio 每日壁纸
+
+`GET /api/studio/bing-daily-wallpaper` 可匿名读取，返回 Bing 当日首页图片的绝对 HTTPS 地址、`date`（`yyyy-MM-dd`）和 `FetchedAt`（Unix 毫秒）。服务端读取 `HPImageArchive` 并缓存一小时；上游不可用且无缓存时返回 `502`。前端只在用户没有自选壁纸且日期变化时更新，图片版权归原作者，应用只把它作为背景显示。
+
 ### Studio 趋势榜
 
 `GET /api/studio/trending/weibo` 可匿名读取，条目包含排名、搜索链接、热度和标签。

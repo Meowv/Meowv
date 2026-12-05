@@ -33,6 +33,19 @@ public static class StudioRegistration
         services.AddSingleton<StudioWeatherService>();
         services.AddSingleton<StudioWeatherLocation>();
         services.AddSingleton<StudioTrendingService>();
+        services.AddSingleton<StudioBingDailyService>();
+        services.AddHttpClient(StudioBingDailyService.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(5);
+            client.MaxResponseContentBufferSize = 256 * 1024;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvStudio/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            MaxConnectionsPerServer = 4
+        });
         services.AddHttpClient(StudioTrendingService.ClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(5);
