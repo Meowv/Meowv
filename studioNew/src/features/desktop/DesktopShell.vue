@@ -208,6 +208,7 @@ const stopPersistFailure = store.onPersistFailure(() => {
 })
 
 const locked = ref(false)
+let lockTrigger: HTMLElement | null = null
 
 useIdleTimer(
   () => {
@@ -481,6 +482,23 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
       !!confirmRequest.value || !!context.value || !!blankMenu.value,
   })
 
+watch(locked, (isLocked) => {
+  if (isLocked) {
+    const focused = document.activeElement
+    lockTrigger = focused instanceof HTMLElement && rootRef.value?.contains(focused) ? focused : null
+    drag.cancelPointerDrag()
+    drag.cancelKeyboardDrag()
+    return
+  }
+  const trigger = lockTrigger
+  lockTrigger = null
+  void nextTick(() => {
+    if (locked.value) return
+    const target = trigger?.isConnected && !trigger.closest('[inert]') ? trigger : rootRef.value
+    target?.focus({ preventScroll: true })
+  })
+}, { flush: 'sync' })
+
 watch(() => store.desktopLayout, (layout) => {
   if (!drag.isDragging.value || dragLayout === layout) return
   if (drag.isKeyboardDragging.value) cancelKeyboardDragAndRestoreFocus()
@@ -706,9 +724,8 @@ onBeforeUnmount(() => {
     @keydown="onContextKeydown"
     @click="blankDesktopClick"
   >
-    <div class="contents" :inert="locked || windows.activeModal ? true : undefined">
     <WallpaperSurface
-      class="-z-10"
+      :class="locked ? 'z-[650]' : '-z-10'"
       :profile="locked ? wallpaper.lockScreen : wallpaper.active"
       :scope="wallpaper.storage"
       :scope-version="wallpaper.scopeVersion"
@@ -716,6 +733,7 @@ onBeforeUnmount(() => {
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
     />
+    <div v-show="!locked" class="contents" :inert="locked || windows.activeModal ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
