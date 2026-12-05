@@ -1,6 +1,8 @@
 import type { FeatureApp } from '@/contracts/feature';
 import { WALLPAPER_APP } from '@/domain/systemApps';
+import { defaultT as t } from '@/i18n';
 import { centredRect, clampWindowRect } from '@/shared/windows/geometry';
+import { selectedWallpaper } from './detailSelection';
 
 const minimum = { width: 700, height: 460 };
 
@@ -23,7 +25,12 @@ export const wallpaperFeature: FeatureApp = {
     },
     {
       id: 'wallpaper-detail',
-      titleKey: 'wallpaper.detail',
+      titleKey: (payloadId) => {
+        const item = selectedWallpaper.value;
+        return item && String(item.id) === payloadId
+          ? item.title || t('wallpaper.unnamed', { id: item.id })
+          : t('wallpaper.detail');
+      },
       floating: false,
       load: () => import('./WallpaperDetailWindow.vue'),
       props: (_translate, payloadId) => ({ itemId: payloadId }),

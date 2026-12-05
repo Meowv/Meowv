@@ -82,6 +82,23 @@ it('groups a locked companion window with its parent and refuses to detach it', 
   expect(stage.groups.value[0]?.windows).toHaveLength(2);
 });
 
+it('keeps the wallpaper detail window overlapping its parent in Stage Manager', async () => {
+  const { view, frame } = openHost(true);
+  try {
+    view.vm.openWindow('wallpaper', '壁纸', placement, 'app-wallpaper', {
+      modal: false, stageManaged: true, stageKey: 'app-wallpaper',
+    });
+    view.vm.openWindow('wallpaper-detail', '详情', placement, '42', {
+      modal: false, stageManaged: true, stageKey: 'app-wallpaper', stageLocked: true, parentId: 'wallpaper',
+    });
+    await nextTick();
+    expect(frame('wallpaper').attributes('style')).toContain('left: 216px');
+    expect(frame('wallpaper-detail').attributes('style')).toContain('left: 216px');
+  } finally {
+    view.unmount();
+  }
+});
+
 it('switches live windows by recency and restores ordinary geometry without remounting', async () => {
   const { view, windows, frame, open } = openHost(false);
   try {
