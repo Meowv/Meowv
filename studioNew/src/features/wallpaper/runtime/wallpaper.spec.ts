@@ -8,11 +8,13 @@ import {
   type CatalogItem,
 } from '../catalog/workers/catalog-query';
 
-it('preserves default desktop and lock wallpaper choices independently', () => {
+it('always makes the lock screen follow the desktop wallpaper', () => {
   const stored = defaultWallpaperConfig({ kind: 'color', color: '#334455' });
   stored.lockScreen.followDesktop = false;
   stored.lockScreen.independent.source = { kind: 'color', color: '#998877' };
-  expect(restoreWallpaper(stored)).toEqual(stored);
+  const restored = restoreWallpaper(stored);
+  expect(restored.lockScreen.followDesktop).toBe(true);
+  expect(restored.lockScreen.independent.source).toEqual(stored.lockScreen.independent.source);
 });
 
 it('rejects insecure and credentialed wallpaper URLs', () => {

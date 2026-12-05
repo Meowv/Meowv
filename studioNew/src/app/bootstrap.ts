@@ -99,6 +99,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     }
     scopeKey.value++
     scopeReady.value = true
+    void wallpaper.refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal))
     if (userId && result.status === 'applied') {
       const guest = await desktop.readStorage(visitor).catch(() => null)
       if (scopeStorage.value === target && guest?.pendingSync) guestLayout.value = guest.layout

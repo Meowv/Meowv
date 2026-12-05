@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
+import { studioApi } from '@/core/api';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { defaultWallpaperConfig } from '@/domain/wallpaper';
@@ -41,6 +42,62 @@ async function setup() {
   return { wallpaper, storage, adapter };
 }
 
+function localDate(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+it('applies the Bing daily image when no wallpaper was chosen and keeps it for the same day', async () => {
+  const { wallpaper, storage } = await setup();
+  const get = vi.fn(async () => ({ date: localDate(), url: 'https://www.bing.com/th?id=today' }));
+
+  expect(await wallpaper.refreshDailyDefault(get)).toBe(true);
+  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=today' });
+  expect(await wallpaper.read(storage)).toMatchObject({ daily: { date: localDate(), url: 'https://www.bing.com/th?id=today' } });
+  expect(await wallpaper.refreshDailyDefault(get)).toBe(false);
+  expect(get).toHaveBeenCalledOnce();
+});
+
+it('stops applying the daily image once the user chose a wallpaper', async () => {
+  const { wallpaper } = await setup();
+  const get = vi.fn(async () => ({ date: localDate(), url: 'https://www.bing.com/th?id=today' }));
+  await wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' });
+
+  expect(await wallpaper.refreshDailyDefault(get)).toBe(false);
+  expect(get).not.toHaveBeenCalled();
+  expect(wallpaper.active.source).toEqual({ kind: 'color', color: '#334455' });
+});
+
+it('restores the Bing daily wallpaper after the user chose another source', async () => {
+  const { wallpaper } = await setup();
+  await wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' });
+  await wallpaper.applyCatalog(catalogItem(7));
+  const fetchDaily = vi.spyOn(studioApi.wallpaper, 'bingDaily').mockResolvedValue({
+    date: localDate(), url: 'https://www.bing.com/th?id=reset', fetchedAt: 1,
+  });
+
+  expect(await wallpaper.resetToDaily()).toBe(true);
+  expect(fetchDaily).toHaveBeenCalledOnce();
+  expect(wallpaper.state.config.desktop.manager).toBe('manual');
+  expect(wallpaper.state.config.desktop.app.current).toBeNull();
+  expect(wallpaper.state.config.lockScreen.followDesktop).toBe(true);
+  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=reset' });
+});
+
+it('refreshes the daily image after the local date changes', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-05T10:00:00'));
+  const { wallpaper } = await setup();
+  await wallpaper.refreshDailyDefault(async () => ({ date: '2026-12-05', url: 'https://www.bing.com/th?id=a' }));
+
+  vi.setSystemTime(new Date('2026-12-06T10:00:00'));
+  const next = vi.fn(async () => ({ date: '2026-12-06', url: 'https://www.bing.com/th?id=b' }));
+  expect(await wallpaper.refreshDailyDefault(next)).toBe(true);
+  expect(next).toHaveBeenCalledOnce();
+  expect(wallpaper.active.source).toEqual({ kind: 'remote', mediaType: 'image', url: 'https://www.bing.com/th?id=b' });
+});
+
 function catalogItem(id: number): WallpaperItem {
   return {
     id,
@@ -69,7 +126,7 @@ it('retains the original configuration if persistence fails after validation', a
   expect(wallpaper.loading).toBe(false);
 });
 
-it('keeps desktop and lock configuration apart across a restore', async () => {
+it('restores the desktop wallpaper and keeps the lock screen following it', async () => {
   const { wallpaper, storage } = await setup();
   await wallpaper.setWallpaper('manual', { kind: 'color', color: '#111111' });
   await wallpaper.setWallpaper('lockScreen', { kind: 'color', color: '#222222' });
@@ -79,7 +136,7 @@ it('keeps desktop and lock configuration apart across a restore', async () => {
   wallpaper.resetScope();
   wallpaper.restore(storage, await wallpaper.read(storage));
   expect(wallpaper.active.source).toEqual({ kind: 'color', color: '#111111' });
-  expect(wallpaper.lockScreen.source).toEqual({ kind: 'color', color: '#222222' });
+  expect(wallpaper.lockScreen.source).toEqual({ kind: 'color', color: '#111111' });
 });
 
 it('discards a resource being validated when switching accounts', async () => {

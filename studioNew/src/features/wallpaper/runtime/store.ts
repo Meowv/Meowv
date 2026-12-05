@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
+import { studioApi } from '@/core/api';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
+  DEFAULT_WALLPAPER_COLOR,
   defaultWallpaperConfig,
   wallpaperSourceKey,
   wallpaperUrlIsAllowed,
@@ -25,15 +27,33 @@ type ApplicationSource = Extract<WallpaperSource, { kind: 'catalog' }>;
 type Target = 'manual' | 'lockScreen' | 'app';
 type Changes = Partial<State>;
 
+interface DailyDefault {
+  date: string;
+  url: string;
+}
+type DailyDefaultGetter = (signal: AbortSignal) => Promise<{ date: string; url: string }>;
+
 interface State {
   config: WallpaperConfig;
   favorites: WallpaperItem[];
   history: ApplicationSource[];
   historyIndex: number;
+  /** 仅在用户没有自选壁纸时生效；date 为空表示需要拉取当日图片。 */
+  daily: DailyDefault | null;
 }
 
-function initialState(config = defaultWallpaperConfig()): State {
-  return { config, favorites: [], history: [], historyIndex: -1 };
+function initialState(config = defaultWallpaperConfig(), daily: DailyDefault | null = null): State {
+  return { config, favorites: [], history: [], historyIndex: -1, daily };
+}
+
+function defaultColor(source: WallpaperSource): boolean {
+  return source.kind === 'color' && source.color.toLowerCase() === DEFAULT_WALLPAPER_COLOR.toLowerCase();
+}
+
+function localDate(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function copyConfig(config: WallpaperConfig): WallpaperConfig {
@@ -82,6 +102,13 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   const loading = ref(false);
   const unavailable = ref(false);
   const previews = ref<Partial<Record<Target, Partial<WallpaperEffects>>>>({});
+  const dailySource = computed<WallpaperSource | null>(() => {
+    const { daily, config } = state.value;
+    if (!daily?.url || !wallpaperUrlIsAllowed(daily.url)) return null;
+    if (config.desktop.manager !== 'manual' || config.desktop.app.current) return null;
+    if (!defaultColor(config.desktop.manual.source)) return null;
+    return { kind: 'remote', mediaType: 'image', url: daily.url };
+  });
   const active = computed(() => {
     const { desktop } = state.value.config;
     return desktop.manager === 'app' && desktop.app.current
@@ -89,7 +116,11 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
           source: desktop.app.current,
           effects: { ...desktop.app.preferences.effects, ...previews.value.app },
         }
-      : { ...desktop.manual, effects: { ...desktop.manual.effects, ...previews.value.manual } };
+      : {
+          ...desktop.manual,
+          source: dailySource.value ?? desktop.manual.source,
+          effects: { ...desktop.manual.effects, ...previews.value.manual },
+        };
   });
   const lockScreen = computed(() => {
     const { lockScreen } = state.value.config;
@@ -97,6 +128,9 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       ? active.value
       : {
           ...lockScreen.independent,
+          source: defaultColor(lockScreen.independent.source)
+            ? dailySource.value ?? lockScreen.independent.source
+            : lockScreen.independent.source,
           effects: { ...lockScreen.independent.effects, ...previews.value.lockScreen },
         };
   });
@@ -137,6 +171,16 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
           .slice(-HISTORY_LIMIT)
       : [];
     const index = Number.isInteger(data?.historyIndex) ? data!.historyIndex : history.length - 1;
+    const storedDaily = data?.daily;
+    const daily =
+      storedDaily && typeof storedDaily.date === 'string' && typeof storedDaily.url === 'string'
+        ? { date: storedDaily.date, url: storedDaily.url }
+        : config.desktop.manager === 'manual' &&
+            defaultColor(config.desktop.manual.source) &&
+            !config.desktop.app.current &&
+            defaultColor(config.lockScreen.independent.source)
+          ? { date: '', url: '' }
+          : null;
     state.value = {
       config,
       history,
@@ -144,6 +188,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       favorites: Array.isArray(data?.favorites)
         ? data.favorites.filter((item) => item && catalogSource(item))
         : [],
+      daily,
     };
   }
 
@@ -214,10 +259,10 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
                 .filter((entry) => entry.wallpaperId !== source.wallpaperId),
               source,
             ].slice(-HISTORY_LIMIT);
-            return { config, history, historyIndex: history.length - 1 };
+            return { config, daily: null, history, historyIndex: history.length - 1 };
           }
         }
-        return { config };
+        return { config, daily: null };
       }, signal);
       if (saved && scope && scope === storage.value && before) {
         const retained = localReferences(state.value.config);
@@ -250,6 +295,44 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
         currentRequest = null;
         loading.value = false;
       }
+    }
+  }
+
+  async function refreshDailyDefault(get: DailyDefaultGetter): Promise<boolean> {
+    const daily = state.value.daily;
+    if (!daily || (daily.url && daily.date === localDate())) return false;
+    const version = scopeVersion.value;
+    try {
+      const payload = await get(scopeRequest.signal);
+      if (version !== scopeVersion.value || scopeRequest.signal.aborted) return false;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !wallpaperUrlIsAllowed(payload.url))
+        return false;
+      if (!state.value.daily) return false;
+      return await persist(
+        () => ({ daily: { date: payload.date, url: payload.url } }),
+        scopeRequest.signal,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async function resetToDaily(): Promise<boolean> {
+    currentRequest?.abort();
+    try {
+      const saved = await persist(
+        () => ({
+          config: defaultWallpaperConfig(),
+          daily: { date: '', url: '' },
+          history: [],
+          historyIndex: -1,
+        }),
+        scopeRequest.signal,
+      );
+      if (saved) await refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal));
+      return saved;
+    } catch {
+      return false;
     }
   }
 
@@ -341,12 +424,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     change: (options: WallpaperAppPreferences) => void,
   ): Promise<boolean> {
     return updateConfig((config) => change(config.desktop.app.preferences));
-  }
-
-  function setLockScreenFollowDesktop(follow: boolean): Promise<boolean> {
-    return updateConfig((config) => {
-      config.lockScreen.followDesktop = follow;
-    });
   }
 
   function toggleFavorite(item: WallpaperItem): Promise<boolean> {
@@ -442,6 +519,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     read,
     restore,
     resetScope,
+    refreshDailyDefault,
+    resetToDaily,
     setWallpaper,
     importFile,
     applyCatalog,
@@ -450,7 +529,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     previews,
     updateAppPreferences,
     setManager,
-    setLockScreenFollowDesktop,
     toggleFavorite,
     nextWallpaper,
     previousWallpaper,

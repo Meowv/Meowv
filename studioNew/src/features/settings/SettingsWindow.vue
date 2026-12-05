@@ -3,7 +3,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
-import { AppIcon, SystemIcon, UiIcon, type SystemIconName } from '@/shared/icons'
+import { AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
 import { showToast } from '@/shared/composables/useToast'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
@@ -24,11 +24,14 @@ const header = inject(WINDOW_HEADER_TITLE, ref(null))
 const content = ref<HTMLElement>()
 const tab = ref<Tab>('profile')
 
-const NAV: { id: Exclude<Tab, 'profile'>; icon: SystemIconName; label: string }[] = [
-  { id: 'general', icon: 'preferences', label: 'settings.tab.general' },
-  { id: 'wallpaper', icon: 'wallpaper', label: 'settings.tab.wallpaper' },
-  { id: 'dock', icon: 'dock', label: 'settings.tab.dock' },
-  { id: 'stage', icon: 'stage', label: 'stage.manager' },
+type NavIcon =
+  | { kind: 'system'; name: SystemIconName }
+  | { kind: 'app'; name: AppIconName }
+const NAV: { id: Exclude<Tab, 'profile'>; icon: NavIcon; label: string }[] = [
+  { id: 'general', icon: { kind: 'system', name: 'preferences' }, label: 'settings.tab.general' },
+  { id: 'wallpaper', icon: { kind: 'app', name: 'wallpapers' }, label: 'settings.tab.wallpaper' },
+  { id: 'dock', icon: { kind: 'system', name: 'dock' }, label: 'settings.tab.dock' },
+  { id: 'stage', icon: { kind: 'system', name: 'stage' }, label: 'stage.manager' },
 ]
 type Tab = 'profile' | 'general' | 'wallpaper' | 'dock' | 'stage'
 const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
@@ -125,7 +128,8 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             :selected="tab === page.id"
             @click="navigate(page.id)"
           >
-            <SystemIcon :name="page.icon" :size="24" />
+            <AppIcon v-if="page.icon.kind === 'app'" :name="page.icon.name" :size="24" />
+            <SystemIcon v-else :name="page.icon.name" :size="24" />
             <span class="min-w-0 truncate">{{ t(page.label) }}</span>
           </DesktopSidebarItem>
         </nav>
