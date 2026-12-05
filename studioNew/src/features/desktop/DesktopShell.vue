@@ -693,17 +693,70 @@ function canCloseFolder(): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// 长按空格锁屏
+// ---------------------------------------------------------------------------
+
+const SPACE_LOCK_HOLD_MS = 1000
+let spaceLockTimer: ReturnType<typeof setTimeout> | undefined
+let spaceLockTriggered = false
+
+function cancelSpaceLock(): void {
+  if (spaceLockTimer) clearTimeout(spaceLockTimer)
+  spaceLockTimer = undefined
+  spaceLockTriggered = false
+}
+
+function onSpaceLockKeydown(event: KeyboardEvent): void {
+  if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing ||
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  if (!settings.holdSpaceToLock || settings.lockIdleTimeout <= 0 || locked.value ||
+      dialog.value || confirmRequest.value || context.value || blankMenu.value || windows.activeModal) return
+  const target = event.target
+  if (target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return
+  cancelSpaceLock()
+  if (!(target instanceof Element) ||
+      !target.closest('button, a, [role="button"], [role="menuitem"]')) event.preventDefault()
+  spaceLockTimer = setTimeout(() => {
+    spaceLockTimer = undefined
+    spaceLockTriggered = true
+    if (!locked.value) locked.value = true
+  }, SPACE_LOCK_HOLD_MS)
+}
+
+function onSpaceLockKeyup(event: KeyboardEvent): void {
+  if (event.code !== 'Space') return
+  const triggered = spaceLockTriggered
+  cancelSpaceLock()
+  if (triggered) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
+function onSpaceLockBlur(): void {
+  cancelSpaceLock()
+}
+
+// ---------------------------------------------------------------------------
 // 生命周期
 // ---------------------------------------------------------------------------
 
 onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
+  window.addEventListener('keydown', onSpaceLockKeydown)
+  window.addEventListener('keyup', onSpaceLockKeyup)
+  window.addEventListener('blur', onSpaceLockBlur)
   if (reportDesktopReady) void nextTick(reportDesktopReady)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measureViewport)
+  window.removeEventListener('keydown', onSpaceLockKeydown)
+  window.removeEventListener('keyup', onSpaceLockKeyup)
+  window.removeEventListener('blur', onSpaceLockBlur)
+  cancelSpaceLock()
   layoutFlip.clear()
   stopPersistFailure()
   windows.closeAll(boot && !boot.scopeReady.value ? 'settings' : undefined)

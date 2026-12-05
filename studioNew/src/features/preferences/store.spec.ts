@@ -67,9 +67,11 @@ it('starts without automatic locking and preserves an existing chosen interval',
   const settings = usePreferencesStore()
   settings.restoreStorage(null, null)
   expect(settings.lockIdleTimeout).toBe(0)
+  expect(settings.holdSpaceToLock).toBe(false)
 
-  settings.restoreStorage(null, { lockIdleTimeout: 900, language: 'zh' })
+  settings.restoreStorage(null, { lockIdleTimeout: 900, holdSpaceToLock: true, language: 'zh' })
   expect(settings.lockIdleTimeout).toBe(900)
+  expect(settings.holdSpaceToLock).toBe(true)
   expect(settings.language).toBe('zh')
 
   // 旧数据仍可能含有不支持的语言；必须回退到中文。

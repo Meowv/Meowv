@@ -184,6 +184,9 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                   <SettingsSelect :label="t('settings.general.lockIdle')" :value="settings.lockIdleTimeout"
                     :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
                 </div>
+                <SettingSwitch v-if="settings.lockIdleTimeout > 0" id="setting-general-space-lock"
+                  :label="t('settings.general.spaceLock')" :checked="settings.holdSpaceToLock"
+                  @change="value => save(() => settings.setHoldSpaceToLock(value))" />
                 <div id="setting-general-links" class="settings-row">
                   <span>{{ t('settings.general.linkOpenMode') }}</span>
                   <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
