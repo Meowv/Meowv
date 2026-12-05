@@ -66,6 +66,7 @@ export function useStageManager(windows: Windows) {
   }
 
   function separate(window: WindowInstance): WindowInstance | undefined {
+    if (window.stageLocked) return undefined;
     const group = groups.value.find((entry) => entry.id === groupId(window));
     const remaining = group?.windows.filter((member) => member.id !== window.id);
     if (!remaining?.length) return undefined;

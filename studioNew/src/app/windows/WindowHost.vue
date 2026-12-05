@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
-import { isSystemAppId } from '@/domain/systemApps'
+import { isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
-import type { DockEntry, DockPin, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
+import type { DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { restorePopupFocus } from '@/shared/windows/popupFocus'
@@ -138,6 +138,8 @@ function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
 }
 
 function closeWindow(id: string, fromDock = false): void {
+  for (const child of windows.instances.filter((instance) => instance.parentId === id).map((instance) => instance.id))
+    closeWindow(child)
   motion.forget(id)
   stageFilled.value.delete(id)
   stageZoomed.value.delete(id)
@@ -287,7 +289,9 @@ interface StagePresentation {
 const presentations = computed(() => {
   const entries = new Map<string, StagePresentation>()
   const { rail } = geometry.value
+  const wallpaperFullscreen = windows.get('wallpaper')?.fullscreen === true
   for (const group of stage.groups.value) {
+    if (wallpaperFullscreen && group.windows.some((window) => window.stageKey === WALLPAPER_APP.id)) continue
     const { rectangles, bounds } = groupLayouts.value.get(group.id)!
     const preview = group.id !== stage.activeGroup.value?.id
     const index = stage.recentGroups.value.findIndex((item) => item.id === group.id)
@@ -397,7 +401,7 @@ function grabStageGroup(id: string, event: PointerEvent): void {
 }
 
 function grabStageWindow(instance: WindowInstance, event: PointerEvent): void {
-  if (!dockBlocked.value && !presentations.value.get(instance.id)?.preview) {
+  if (!dockBlocked.value && !instance.stageLocked && !presentations.value.get(instance.id)?.preview) {
     const title = renderedWindows.value.find(({ instance: window }) => window.id === instance.id)?.view?.title
     stageDrag.begin({ kind: 'window', id: instance.id, title: title ?? instance.title }, event)
     railRevealed.value = true
@@ -426,6 +430,12 @@ function groupFromKeyboard(id: string): void {
   commitStageDrop({ kind: 'group', id, title: '' }, { group: stage.activeGroup.value.id })
 }
 
+const windowGateway: WindowGateway = {
+  openWindow,
+  closeWindow,
+  activateWindow,
+};
+
 function featureView(id: string, payloadId?: string): WindowView | undefined {
   const entry = featureWindow(id)
   if (!entry) return undefined
@@ -436,7 +446,10 @@ function featureView(id: string, payloadId?: string): WindowView | undefined {
     component: entry.component,
     customTitle: entry.customTitle,
     desktopApp: entry.desktopApp,
-    props: entry.props?.(props.t, payloadId),
+    props: {
+      ...entry.props?.(props.t, payloadId),
+      ...(id === 'wallpaper' ? { windows: windowGateway } : {}),
+    },
     dock: entry.stage && (entry.floating || windows.stageMode) ? { ...entry.stage, title } : undefined,
   }
 }
@@ -463,10 +476,19 @@ function toggleStageFlag(flags: Set<string>, id: string): void {
   if (!flags.delete(id)) flags.add(id)
 }
 
+function canFill(instance: WindowInstance): boolean {
+  return !isSystemAppId(instance.stageKey) || instance.stageKey === WALLPAPER_APP.id
+}
+
 function toggleFill(instance: WindowInstance): void {
-  if (isSystemAppId(instance.stageKey)) return
+  if (!canFill(instance)) return
   if (instance.placement.compact) return
   motion.transitionRect(instance.id, frameFor(instance.id), () => {
+    if (instance.stageKey === WALLPAPER_APP.id) {
+      windows.setFullscreen(instance.id, !instance.fullscreen)
+      stageFilled.value.delete(instance.id)
+      return
+    }
     if (presentations.value.has(instance.id)) toggleStageFlag(stageFilled.value, instance.id)
     else windows.setFullscreen(instance.id, !instance.fullscreen)
   })
@@ -550,7 +572,8 @@ defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindo
       :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
       :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen || !!presentation?.filled"
-      :maximizable="!isSystemAppId(instance.stageKey)"
+      :flush-fullscreen="instance.stageKey === WALLPAPER_APP.id"
+      :maximizable="canFill(instance)"
       :resizable="!instance.placement.compact"
       :content-sized="instance.placement.contentSized"
       :header-style="view?.headerStyle"

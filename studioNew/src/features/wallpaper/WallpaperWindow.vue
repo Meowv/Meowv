@@ -1,27 +1,38 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { useWindowsStore } from '@/app/windows/windows';
+import type { WindowGateway } from '@/contracts/windows';
+import { WALLPAPER_APP } from '@/domain/systemApps';
 import { defaultT as t } from '@/i18n';
 import type { WallpaperContent, WallpaperDevice } from '@/domain/wallpaper';
-import { WALLPAPER_INTERVALS, wallpaperUrlIsAllowed } from '@/domain/wallpaper';
+import { WALLPAPER_INTERVALS } from '@/domain/wallpaper';
 import { UiIcon, type UiIconName } from '@/shared/icons';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import StudioSelect from '@/shared/ui/StudioSelect.vue';
+import StudioMultiSelect from '@/shared/ui/StudioMultiSelect.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 import { showToast } from '@/shared/composables/useToast';
+import { clampWindowRect, type Viewport } from '@/shared/windows/geometry';
 import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperCategory, WallpaperCursor, WallpaperItem } from './catalog/types';
 import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
 import WallpaperEffects from './components/WallpaperEffects.vue';
-import { catalogSource, useWallpaperStore, wallpaperError } from './runtime/store';
+import { useWallpaperStore, wallpaperError } from './runtime/store';
+import { selectedWallpaper } from './detailSelection';
 
 type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
+const props = defineProps<{ windows?: WindowGateway }>();
 const wallpaper = useWallpaperStore();
-const nav: readonly View[] = ['desktop', 'mobile', 'favorites', 'history', 'preferences'];
+const systemWindows = useWindowsStore();
+const navGroups: readonly (readonly View[])[] = [
+  ['desktop', 'mobile'],
+  ['favorites', 'history', 'preferences'],
+];
 const navIcons: Record<View, UiIconName> = {
   desktop: 'system',
-  mobile: 'browser',
+  mobile: 'smartphone',
   favorites: 'star',
   history: 'restore',
   preferences: 'settings',
@@ -37,10 +48,6 @@ const cursor = ref<WallpaperCursor | null>(null);
 const queryBusy = ref(false);
 const queryError = ref(false);
 const retry = ref(0);
-const detail = shallowRef<WallpaperItem>();
-const browseContent = ref<HTMLElement>();
-const showVideo = ref(false);
-const online = ref(navigator.onLine);
 let queryController = new AbortController();
 
 const browsing = computed(() => view.value === 'desktop' || view.value === 'mobile');
@@ -66,21 +73,20 @@ const items = computed<WallpaperItem[]>(() => {
   return results.value;
 });
 const favoriteIds = computed(() => new Set(wallpaper.state.favorites.map((item) => item.id)));
-const status = computed(() =>
-  wallpaper.loading
-    ? 'wallpaper.loading'
-    : wallpaper.unavailable
-      ? 'wallpaper.unavailable'
-      : !online.value
-        ? 'wallpaper.status.offline'
-        : !managing.value
-          ? 'wallpaper.status.manual'
-          : 'wallpaper.status.' + app.value.preferences.mode,
+const randomCategoryOptions = computed(() =>
+  randomCategories.value.map((category) => ({
+    value: category.id,
+    label:
+      t('wallpaper.' + category.deviceType) +
+      ' · ' +
+      t('wallpaper.' + category.contentType) +
+      ' · ' +
+      category.name,
+  })),
 );
 
 function setView(next: View) {
   if (view.value === next) return;
-  detail.value = undefined;
   categoryId.value = null;
   view.value = next;
 }
@@ -91,10 +97,6 @@ function setType(next: WallpaperContent) {
 function title(item: WallpaperItem) {
   return item.title || t('wallpaper.unnamed', { id: item.id });
 }
-function media(url: string | null | undefined): string | undefined {
-  return url && wallpaperUrlIsAllowed(url) ? url : undefined;
-}
-
 async function loadPage(append: boolean, signal = queryController.signal) {
   if (view.value !== 'desktop' && view.value !== 'mobile') return;
   const device = view.value;
@@ -198,23 +200,60 @@ function selectMode(mode: 'fixed' | 'random') {
     }),
   );
 }
+function detailRect(viewport: Viewport, maximized: boolean) {
+  const minimum = { width: 480, height: 360 };
+  return clampWindowRect(
+    maximized
+      ? { x: viewport.width * 0.18, y: viewport.height * 0.08, width: viewport.width * 0.64, height: viewport.height * 0.84 }
+      : { x: viewport.width * 0.3, y: viewport.height * 0.18, width: Math.min(760, viewport.width * 0.7), height: Math.min(620, viewport.height * 0.72) },
+    viewport,
+    minimum,
+  );
+}
+
 function showDetail(item: WallpaperItem) {
-  showVideo.value = false;
-  detail.value = item;
-  void nextTick(() => {
-    if (browseContent.value) browseContent.value.scrollTop = 0;
-  });
+  if (!props.windows) return;
+  selectedWallpaper.value = item;
+  const maximized = !!systemWindows.get('wallpaper')?.fullscreen;
+  const minimum = { width: 480, height: 360 };
+  props.windows.openWindow(
+    'wallpaper-detail',
+    title(item),
+    {
+      aboveDock: true,
+      minimum,
+      initialRect: (viewport) => detailRect(viewport, maximized),
+    },
+    String(item.id),
+    {
+      modal: false,
+      stageKey: WALLPAPER_APP.id,
+      stageManaged: true,
+      stageLocked: true,
+      parentId: 'wallpaper',
+    },
+  );
 }
-function connectionChanged() {
-  online.value = navigator.onLine;
+watch(
+  () => systemWindows.get('wallpaper')?.fullscreen,
+  (maximized) => {
+    const detailWindow = systemWindows.get('wallpaper-detail');
+    if (!detailWindow) return;
+    systemWindows.setRect(
+      'wallpaper-detail',
+      detailRect(systemWindows.placementViewport(detailWindow.placement), !!maximized),
+    );
+  },
+);
+
+function onBrowseScroll(event: Event) {
+  const element = event.currentTarget as HTMLElement;
+  if (!browsing.value || !cursor.value || queryBusy.value || queryError.value) return;
+  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 120) void loadPage(true);
 }
-window.addEventListener('online', connectionChanged);
-window.addEventListener('offline', connectionChanged);
 onBeforeUnmount(() => {
   wallpaper.previewEffects('app');
   queryController.abort();
-  window.removeEventListener('online', connectionChanged);
-  window.removeEventListener('offline', connectionChanged);
 });
 </script>
 
@@ -223,15 +262,18 @@ onBeforeUnmount(() => {
     <div class="desktop-split-columns wallpaper-app-layout">
       <aside v-reveal-scrollbar class="desktop-sidebar desktop-app-scroll">
         <nav class="desktop-nav" :aria-label="t('wallpaper.title')">
-          <DesktopSidebarItem
-            v-for="option in nav"
-            :key="option"
-            :selected="option === view"
-            @click="setView(option)"
-          >
-            <UiIcon :name="navIcons[option]" :size="18" />
-            <span>{{ t('wallpaper.' + option) }}</span>
-          </DesktopSidebarItem>
+          <template v-for="(group, groupIndex) in navGroups" :key="groupIndex">
+            <div v-if="groupIndex" class="wallpaper-nav-divider" aria-hidden="true" />
+            <DesktopSidebarItem
+              v-for="option in group"
+              :key="option"
+              :selected="option === view"
+              @click="setView(option)"
+            >
+              <UiIcon :name="navIcons[option]" :size="18" />
+              <span>{{ t('wallpaper.' + option) }}</span>
+            </DesktopSidebarItem>
+          </template>
         </nav>
       </aside>
 
@@ -274,8 +316,9 @@ onBeforeUnmount(() => {
           v-reveal-scrollbar
           class="desktop-app-scroll flex-1 space-y-5 pr-1 wallpaper-preferences"
         >
-          <fieldset class="wallpaper-settings-group">
-            <legend>{{ t('wallpaper.management') }}</legend>
+          <section class="wallpaper-preference-group">
+            <h3 class="wallpaper-group-title">{{ t('wallpaper.management') }}</h3>
+            <div class="wallpaper-settings-group wallpaper-group-panel">
             <SettingSwitch
               :label="t('wallpaper.takeOver')"
               :checked="managing"
@@ -296,10 +339,12 @@ onBeforeUnmount(() => {
                 @change="selectMode"
               />
             </div>
-          </fieldset>
+            </div>
+          </section>
 
-          <fieldset v-if="app.preferences.mode === 'random'" class="wallpaper-settings-group">
-            <legend>{{ t('wallpaper.random') }}</legend>
+          <section v-if="app.preferences.mode === 'random'" class="wallpaper-preference-group">
+            <h3 class="wallpaper-group-title">{{ t('wallpaper.random') }}</h3>
+            <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.scope') }}
               <StudioSelect
@@ -356,45 +401,27 @@ onBeforeUnmount(() => {
             />
             <div
               v-if="app.preferences.random.scope === 'categories'"
-              class="wallpaper-category-choices max-h-40 overflow-y-auto desktop-app-scroll px-3 py-2"
+              class="wallpaper-setting-row"
             >
-              <label
-                v-for="category in randomCategories"
-                :key="category.id"
-                class="flex min-w-0 items-center gap-2 text-sm"
-                :title="
-                  t('wallpaper.' + category.deviceType) +
-                  ' · ' +
-                  t('wallpaper.' + category.contentType) +
-                  ' · ' +
-                  category.name
+              {{ t('wallpaper.categories') }}
+              <StudioMultiSelect
+                :label="t('wallpaper.categories')"
+                :values="app.preferences.random.categoryIds"
+                :options="randomCategoryOptions"
+                :summary="
+                  app.preferences.random.categoryIds.length
+                    ? t('wallpaper.selectedCount', { count: app.preferences.random.categoryIds.length })
+                    : undefined
                 "
-              >
-                <input
-                  type="checkbox"
-                  :aria-label="
-                    t('wallpaper.' + category.deviceType) +
-                    ' · ' +
-                    t('wallpaper.' + category.contentType) +
-                    ' · ' +
-                    category.name
-                  "
-                  :checked="app.preferences.random.categoryIds.includes(category.id)"
-                  @change="
+                @change="
+                  (value) =>
                     perform(
                       wallpaper.updateAppPreferences((options) => {
-                        options.random.categoryIds = ($event.target as HTMLInputElement).checked
-                          ? [...options.random.categoryIds, category.id]
-                          : options.random.categoryIds.filter((id) => id !== category.id);
+                        options.random.categoryIds = value;
                       }),
                     )
-                  "
-                />
-                <span class="truncate">{{ category.name }}</span>
-              </label>
-              <p v-if="!randomCategories.length" class="desktop-caption">
-                {{ t('wallpaper.empty') }}
-              </p>
+                "
+              />
             </div>
             <SettingSwitch
               :label="t('wallpaper.avoidRepeat')"
@@ -444,7 +471,8 @@ onBeforeUnmount(() => {
                 "
               />
             </div>
-          </fieldset>
+            </div>
+          </section>
 
           <WallpaperEffects
             :effects="{ ...app.preferences.effects, ...wallpaper.previews.app }"
@@ -452,8 +480,9 @@ onBeforeUnmount(() => {
             @preview="(patch) => wallpaper.previewEffects('app', patch)"
             @update="(patch) => perform(wallpaper.setEffects('app', patch))"
           />
-          <fieldset class="wallpaper-settings-group">
-            <legend>{{ t('wallpaper.desktopShortcut') }}</legend>
+          <section class="wallpaper-preference-group">
+            <h3 class="wallpaper-group-title">{{ t('wallpaper.desktopShortcut') }}</h3>
+            <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.shortcut') }}
               <StudioSelect
@@ -475,14 +504,15 @@ onBeforeUnmount(() => {
                 "
               />
             </div>
-          </fieldset>
+            </div>
+          </section>
         </div>
 
         <div
           v-else
-          ref="browseContent"
           v-reveal-scrollbar
           class="desktop-app-scroll min-h-0 flex-1"
+          @scroll="onBrowseScroll"
         >
           <div v-if="view === 'history' && items.length" class="mb-2 flex justify-end">
             <button
@@ -493,83 +523,6 @@ onBeforeUnmount(() => {
               {{ t('wallpaper.clearHistory') }}
             </button>
           </div>
-
-          <section v-if="detail" class="wallpaper-detail mb-3">
-            <div class="flex items-center justify-between gap-3">
-              <h2 class="desktop-content-title min-w-0 truncate">{{ title(detail) }}</h2>
-              <button
-                type="button"
-                class="desktop-app-button desktop-app-button--icon"
-                :aria-label="t('common.close')"
-                @click="detail = undefined"
-              >
-                <UiIcon name="close" :size="18" />
-              </button>
-            </div>
-            <video
-              v-if="showVideo && media(detail.previewVideoUrl)"
-              :src="media(detail.previewVideoUrl)"
-              :poster="media(detail.coverUrl)"
-              class="wallpaper-preview"
-              autoplay
-              muted
-              controls
-              loop
-              playsinline
-              @error="showVideo = false"
-            />
-            <WallpaperThumbnail
-              v-else
-              :url="detail.coverUrl"
-              :title="title(detail)"
-              class="wallpaper-preview"
-            />
-            <p v-if="detail.author || detail.width || detail.height" class="desktop-caption">
-              {{
-                [
-                  detail.author,
-                  detail.width && detail.height ? detail.width + ' × ' + detail.height : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              }}
-            </p>
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class="studio-primary-button"
-                :disabled="wallpaper.loading || !catalogSource(detail)"
-                @click="perform(wallpaper.applyCatalog(detail), true)"
-              >
-                {{ t('wallpaper.apply') }}
-              </button>
-              <button
-                type="button"
-                class="desktop-app-button"
-                :aria-pressed="favoriteIds.has(detail.id)"
-                @click="perform(wallpaper.toggleFavorite(detail))"
-              >
-                {{ t(favoriteIds.has(detail.id) ? 'wallpaper.unfavorite' : 'wallpaper.favorite') }}
-              </button>
-              <button
-                v-if="media(detail.previewVideoUrl) && !showVideo"
-                type="button"
-                class="desktop-app-button"
-                @click="showVideo = true"
-              >
-                {{ t('wallpaper.previewVideo') }}
-              </button>
-              <a
-                v-if="catalogSource(detail)"
-                class="desktop-app-button"
-                :href="catalogSource(detail)?.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                download
-                >{{ t('wallpaper.openMedia') }}</a
-              >
-            </div>
-          </section>
 
           <div v-if="items.length" class="wallpaper-grid">
             <article
@@ -589,7 +542,12 @@ onBeforeUnmount(() => {
                 :aria-label="title(item)"
                 @click="showDetail(item)"
               >
-                <WallpaperThumbnail :url="item.coverUrl" :device="item.deviceType" />
+                <WallpaperThumbnail
+                  :url="item.coverUrl"
+                  :device="item.deviceType"
+                  :video-url="item.contentType === 'dynamic' ? item.previewVideoUrl : null"
+                  :title="title(item)"
+                />
                 <span class="wallpaper-card-title truncate">{{ title(item) }}</span>
               </button>
               <button
@@ -599,7 +557,7 @@ onBeforeUnmount(() => {
                 :aria-label="
                   t(favoriteIds.has(item.id) ? 'wallpaper.unfavorite' : 'wallpaper.favorite')
                 "
-                @click="perform(wallpaper.toggleFavorite(item))"
+                @click.stop="perform(wallpaper.toggleFavorite(item))"
               >
                 <UiIcon
                   :name="favoriteIds.has(item.id) ? 'star-filled' : 'star'"
@@ -624,57 +582,17 @@ onBeforeUnmount(() => {
           <p v-else-if="!items.length" class="desktop-caption my-3 text-center">
             {{ t('wallpaper.empty') }}
           </p>
-          <button
-            v-if="cursor && browsing && !queryBusy && !queryError"
-            type="button"
-            class="desktop-app-button mx-auto my-2 flex"
-            @click="loadPage(true)"
-          >
-            {{ t('wallpaper.expand') }}
-          </button>
         </div>
 
-        <footer
-          class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--studio-divider)] pt-2"
-        >
-          <span class="desktop-caption" role="status">{{ t(status) }}</span>
-          <div class="flex gap-1">
-            <button
-              v-if="!managing"
-              type="button"
-              class="desktop-app-button"
-              :disabled="wallpaper.loading"
-              @click="perform(wallpaper.setManager(true))"
-            >
-              {{ t('wallpaper.takeOver') }}
-            </button>
-            <template v-else>
-              <button
-                type="button"
-                class="desktop-app-button"
-                :disabled="wallpaper.loading || wallpaper.state.historyIndex <= 0"
-                @click="perform(wallpaper.previousWallpaper())"
-              >
-                {{ t('wallpaper.previous') }}
-              </button>
-              <button
-                type="button"
-                class="desktop-app-button"
-                :disabled="wallpaper.loading"
-                @click="perform(wallpaper.nextWallpaper())"
-              >
-                {{ t('wallpaper.next') }}
-              </button>
-              <button
-                v-if="view === 'preferences'"
-                type="button"
-                class="desktop-app-button"
-                @click="perform(wallpaper.setManager(false))"
-              >
-                {{ t('wallpaper.release') }}
-              </button>
-            </template>
-          </div>
+        <footer v-if="!managing" class="flex justify-end">
+          <button
+            type="button"
+            class="desktop-app-button"
+            :disabled="wallpaper.loading"
+            @click="perform(wallpaper.setManager(true))"
+          >
+            {{ t('wallpaper.takeOver') }}
+          </button>
         </footer>
       </div>
     </div>
@@ -685,10 +603,26 @@ onBeforeUnmount(() => {
 .wallpaper-main {
   container-type: size;
 }
-.wallpaper-category-choices {
+.wallpaper-preference-group {
   display: grid;
-  gap: 8px 16px;
-  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+.wallpaper-group-title {
+  padding-inline: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.wallpaper-group-panel {
+  padding-block: 4px;
+}
+.wallpaper-group-panel > :first-child {
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+.wallpaper-group-panel > :last-child {
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
 }
 .wallpaper-grid {
   display: grid;
@@ -741,19 +675,10 @@ onBeforeUnmount(() => {
   width: 100%;
   margin-inline: auto;
 }
-.wallpaper-detail {
-  display: grid;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--studio-tile);
-}
-.wallpaper-preview {
-  width: 100%;
-  max-height: min(46cqh, 320px);
-  border-radius: 10px;
-  object-fit: contain;
-  background: #182b49;
+.wallpaper-nav-divider {
+  height: 1px;
+  margin: 10px 12px;
+  background: var(--studio-divider);
 }
 @container (max-width: 560px) {
   .wallpaper-app-layout {

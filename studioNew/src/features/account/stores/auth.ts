@@ -41,10 +41,10 @@ export const useAuthStore = defineStore('auth', () => {
     if (profile.value) setProfile(null)
   }
 
-  async function hydrate(): Promise<void> {
+  async function hydrate(signal?: AbortSignal): Promise<void> {
     const cached = await storage.getJson<UserProfile>(IDENTITY_KEY).catch(() => null)
     try {
-      setProfile(await studioApi.user.profile())
+      setProfile(await studioApi.user.profile(signal))
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) saveIdentity(null)
       else if (cached?.id && cached.email) setProfile(cached)

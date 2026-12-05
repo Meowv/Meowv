@@ -42,7 +42,7 @@ import { centredRect, type WindowPlacement } from '@/shared/windows/geometry'
 import type { WidgetConfig } from '@/domain/widget'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
-import { BOOT_RESULT_KEY } from '@/contracts/boot'
+import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
 import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
 import { showToast } from '@/shared/composables/useToast'
@@ -129,6 +129,8 @@ function measureViewport(): void {
 // ---------------------------------------------------------------------------
 
 const boot = inject(BOOT_RESULT_KEY)
+const reportDesktopReady = inject(DESKTOP_READY_KEY, undefined)
+const bootBackdrop = document.documentElement.hasAttribute('data-studio-boot')
 const wallpaper = useWallpaperStore()
 useWallpaperScheduler(wallpaper)
 const wallpaperShortcut = useWallpaperShortcut()
@@ -679,6 +681,7 @@ function canCloseFolder(): boolean {
 onMounted(() => {
   measureViewport()
   window.addEventListener('resize', measureViewport)
+  if (reportDesktopReady) void nextTick(reportDesktopReady)
 })
 
 onBeforeUnmount(() => {
@@ -709,6 +712,8 @@ onBeforeUnmount(() => {
       :profile="locked ? wallpaper.lockScreen : wallpaper.active"
       :scope="wallpaper.storage"
       :scope-version="wallpaper.scopeVersion"
+      :boot-backdrop="bootBackdrop"
+      :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
     />
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />

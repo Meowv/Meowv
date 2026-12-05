@@ -48,7 +48,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       type="button"
       class="studio-menu-item flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
       :class="{ 'studio-menu-item--danger': entry.danger }"
-      :role="entry.checked === undefined ? 'menuitem' : 'menuitemradio'"
+      :role="entry.checked === undefined ? 'menuitem' : entry.checkbox ? 'menuitemcheckbox' : 'menuitemradio'"
       :aria-checked="entry.checked"
       :aria-haspopup="entry.children?.length ? 'menu' : undefined"
       :aria-expanded="entry.children?.length ? expanded === entry.id : undefined"

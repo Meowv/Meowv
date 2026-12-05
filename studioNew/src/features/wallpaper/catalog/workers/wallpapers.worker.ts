@@ -8,6 +8,7 @@ import type {
   WallpaperWorkerResponse,
 } from '../types';
 import {
+  filterCategories,
   prepareCatalog as prepareCatalogIndex,
   publicItem,
   queryPreparedCatalogs,
@@ -389,9 +390,11 @@ self.onmessage = async (event: MessageEvent<WallpaperWorkerRequest>) => {
   try {
     switch (request.action) {
       case 'categories':
-        response.data = (
-          await loadCatalog(bucketKey(request.payload.device, request.payload.content))
-        ).catalog.categories;
+        response.data = filterCategories(
+          (await loadCatalog(bucketKey(request.payload.device, request.payload.content))).catalog.categories,
+          request.payload.device,
+          request.payload.content,
+        );
         break;
       case 'query':
         response.data = queryPreparedCatalogs(

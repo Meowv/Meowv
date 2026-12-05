@@ -17,8 +17,10 @@ export interface MenuEntry {
   grid?: readonly MenuEntry[];
   /** 可选的右对齐提示，如 `15/15`。 */
   hint?: string;
-  /** 单选菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
+  /** 菜单项的选中态：渲染勾号并暴露 `aria-checked`。 */
   checked?: boolean;
+  /** 多选菜单项使用 checkbox 语义，而不是 radio。 */
+  checkbox?: boolean;
   icon?: UiIconName;
   appIcon?: AppIconName;
   children?: readonly MenuEntry[];

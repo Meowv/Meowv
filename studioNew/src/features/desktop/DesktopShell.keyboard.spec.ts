@@ -7,7 +7,7 @@ import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
-import { SETTINGS_APP_ID, SYSTEM_APPS, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { SETTINGS_APP_ID, SYSTEM_APPS, WALLPAPER_APP, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -483,6 +483,19 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
     const frame = wrapper.get(`[data-window-id="${id}"]`)
     const titlebar = frame.get('[data-window-header]')
     const maximize = frame.get<HTMLButtonElement>('[data-window-fullscreen]')
+    if (app.id === WALLPAPER_APP.id) {
+      expect(maximize.element.disabled).toBe(false)
+      maximize.element.click()
+      expect(windows.get(id)?.fullscreen).toBe(true)
+      await nextTick()
+      expect(frame.attributes('style')).toContain('top: 0px')
+      expect(frame.attributes('style')).toContain('height: 100vh')
+      maximize.element.click()
+      expect(windows.get(id)?.fullscreen).toBe(false)
+      await nextTick()
+      await frame.get('[data-window-close]').trigger('click')
+      continue
+    }
     expect(maximize.element.disabled).toBe(true)
     const before = frame.attributes('style')
 

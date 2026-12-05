@@ -34,6 +34,7 @@ const props = defineProps<{
   desktopApp?: boolean
   rect: WindowRect
   fullscreen: boolean
+  flushFullscreen?: boolean
   z: number
   viewport: Viewport
   /** 稳定的选择器，供测试与窗口聚焦记账使用。 */
@@ -67,11 +68,18 @@ const emit = defineEmits<{
 
 const contentSized = computed(() => props.contentSized && !props.fullscreen)
 const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle)
+const fillsEntireScreen = computed(() => props.flushFullscreen && props.fullscreen && !props.stageStyle)
 const style = computed(() => ({
   left: `${props.rect.x}px`,
-  top: fillsDesktop.value ? 'var(--desktop-top-inset, 0px)' : `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
+  top: fillsEntireScreen.value
+    ? '0px'
+    : fillsDesktop.value
+      ? 'var(--desktop-top-inset, 0px)'
+      : `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
-  height: fillsDesktop.value
+  height: fillsEntireScreen.value
+    ? '100vh'
+    : fillsDesktop.value
     ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-top-inset, 0px) - var(--desktop-safe-bottom, 0px)))`
     : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,

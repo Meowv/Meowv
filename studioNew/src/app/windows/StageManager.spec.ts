@@ -4,6 +4,7 @@ import { defineComponent, h, nextTick, onMounted, onUnmounted } from 'vue';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
 import WindowHost from './WindowHost.vue';
+import { useStageManager } from './useStageManager';
 import { useWindowsStore } from './windows';
 
 let mounted = 0;
@@ -62,6 +63,23 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'elementFromPoint');
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it('groups a locked companion window with its parent and refuses to detach it', () => {
+  const pinia = createPinia();
+  const windows = useWindowsStore(pinia);
+  windows.stageMode = true;
+  windows.open('wallpaper', '壁纸', placement, 'app-wallpaper', {
+    modal: false, stageManaged: true, stageKey: 'app-wallpaper',
+  });
+  windows.open('wallpaper-detail', '详情', placement, '42', {
+    modal: false, stageManaged: true, stageKey: 'app-wallpaper', stageLocked: true, parentId: 'wallpaper',
+  });
+  const stage = useStageManager(windows);
+  expect(stage.groups.value).toHaveLength(1);
+  expect(stage.groups.value[0]?.windows.map((window) => window.id)).toEqual(['wallpaper', 'wallpaper-detail']);
+  expect(stage.separate(windows.get('wallpaper-detail')!)).toBeUndefined();
+  expect(stage.groups.value[0]?.windows).toHaveLength(2);
 });
 
 it('switches live windows by recency and restores ordinary geometry without remounting', async () => {
