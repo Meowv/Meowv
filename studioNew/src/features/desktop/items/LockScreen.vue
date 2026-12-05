@@ -97,7 +97,7 @@ function onPointerUp(event: PointerEvent): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.defaultPrevented || event.isComposing) return
+  if (event.defaultPrevented || event.isComposing || event.repeat) return
   if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') {
     event.preventDefault()
     unlock()

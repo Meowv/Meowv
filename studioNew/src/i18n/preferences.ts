@@ -103,6 +103,7 @@ export const preferences = {
   'settings.wallpaper.catalog.empty': '目录暂无壁纸。',
   'settings.wallpaper.catalog.apply': '设为壁纸',
   'settings.general.lockIdle': '自动锁屏',
+  'settings.general.spaceLock': '长按空格自动锁屏',
   'settings.general.never': '从不',
   'settings.general.minutes': '{count} 分钟',
   'settings.general.linkOpenMode': '链接打开方式',

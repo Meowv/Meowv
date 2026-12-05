@@ -68,12 +68,13 @@ interface PreferenceValues extends Partial<DockPreferences> {
   language?: Locale
   backgroundImage?: string
   lockIdleTimeout?: number
+  holdSpaceToLock?: boolean
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
   stageAutoHide?: boolean
 }
 
-const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'linkOpenMode', 'stageManager', 'stageAutoHide',
+const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
   'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
@@ -104,6 +105,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   const wallpaperPreview = ref<string | null>(null)
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
+  const holdSpaceToLock = ref(false)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
@@ -163,6 +165,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     return {
       language: language.value,
       lockIdleTimeout: lockIdleTimeout.value,
+      holdSpaceToLock: holdSpaceToLock.value,
       linkOpenMode: linkOpenMode.value,
       backgroundImage: backgroundImage.value,
       stageManager: stageManager.value,
@@ -196,6 +199,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
       : 0
+    holdSpaceToLock.value = persisted?.holdSpaceToLock === true
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
@@ -301,6 +305,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       lockIdleTimeout: typeof preferences.lockIdleTimeout === 'number' &&
         Number.isInteger(preferences.lockIdleTimeout) && preferences.lockIdleTimeout >= 0
         ? preferences.lockIdleTimeout : 0,
+      holdSpaceToLock: typeof preferences.holdSpaceToLock === 'boolean'
+        ? preferences.holdSpaceToLock : holdSpaceToLock.value,
       linkOpenMode: preferences.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab',
       stageManager: typeof preferences.stageManager === 'boolean' ? preferences.stageManager : stageManager.value,
       stageAutoHide: typeof preferences.stageAutoHide === 'boolean' ? preferences.stageAutoHide : stageAutoHide.value,
@@ -404,6 +410,10 @@ export const usePreferencesStore = defineStore('settings', () => {
     await saveChange({ lockIdleTimeout: Math.max(0, seconds) })
   }
 
+  async function setHoldSpaceToLock(enabled: boolean): Promise<void> {
+    await saveChange({ holdSpaceToLock: enabled })
+  }
+
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
     await saveChange({ linkOpenMode: mode })
   }
@@ -442,6 +452,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     displayBackgroundImage,
     wallpaperPreview,
     lockIdleTimeout,
+    holdSpaceToLock,
     linkOpenMode,
     stageManager,
     stageAutoHide,
@@ -469,6 +480,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     adoptCloudWallpaper,
     queueCloudWallpaperMutation,
     setLockIdleTimeout,
+    setHoldSpaceToLock,
     setLinkOpenMode,
     setStageManager,
     setStageAutoHide,

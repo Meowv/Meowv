@@ -582,6 +582,34 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
   }
 })
 
+it('locks the desktop after holding Space when the preference is enabled', async () => {
+  vi.useFakeTimers()
+  try {
+    const { wrapper, pinia } = mountDesktop([[link('Google')]])
+    const settings = usePreferencesStore(pinia)
+    settings.restoreStorage(null, { lockIdleTimeout: 300, holdSpaceToLock: true })
+    await nextTick()
+    const root = wrapper.get<HTMLElement>('[data-desktop-root]')
+    root.element.focus()
+    root.element.dispatchEvent(new KeyboardEvent('keydown', {
+      code: 'Space', key: ' ', bubbles: true, cancelable: true,
+    }))
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+
+    const lockScreen = wrapper.get<HTMLElement>('[data-lock-screen]')
+    lockScreen.element.dispatchEvent(new KeyboardEvent('keydown', {
+      code: 'Space', key: ' ', repeat: true, bubbles: true, cancelable: true,
+    }))
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('keeps the desktop covered while locked, swiping, and animating out', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const { wrapper } = mountDesktop([[link('Google')]])
