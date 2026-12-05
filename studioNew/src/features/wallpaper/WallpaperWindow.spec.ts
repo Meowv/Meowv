@@ -9,7 +9,7 @@ import { selectedWallpaper } from './detailSelection';
 import WallpaperWindow from './WallpaperWindow.vue';
 import WallpaperDetailWindow from './WallpaperDetailWindow.vue';
 import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
-import { useWallpaperStore } from './runtime/store';
+import { catalogSource, useWallpaperStore } from './runtime/store';
 
 vi.mock('./catalog/repository', () => ({
   wallpaperRepository: { categories: vi.fn(), query: vi.fn() },
@@ -87,7 +87,8 @@ it('plays the detail preview, falls back to its cover, and offers the original t
   const selected = item(1, 'First');
   selectedWallpaper.value = selected;
   const pinia = createPinia();
-  const apply = vi.spyOn(useWallpaperStore(pinia), 'applyCatalog').mockResolvedValue(false);
+  const wallpaper = useWallpaperStore(pinia);
+  const apply = vi.spyOn(wallpaper, 'applyCatalog').mockResolvedValue(false);
   const wrapper = mount(WallpaperDetailWindow, {
     props: { itemId: '1' },
     global: { plugins: [pinia] },
@@ -101,11 +102,24 @@ it('plays the detail preview, falls back to its cover, and offers the original t
     expect(actions.map(button => button.text())).toEqual([defaultT('wallpaper.apply'), defaultT('wallpaper.favorite')]);
     await actions[0]!.trigger('click');
     expect(apply).toHaveBeenCalledWith(selected, true);
+    expect(actions[0]!.attributes('aria-current')).toBeUndefined();
     await actions[1]!.trigger('click');
     await flushPromises();
     expect(actions[1]!.text()).toBe(defaultT('wallpaper.unfavorite'));
     expect(actions[1]!.attributes('aria-pressed')).toBe('true');
-    expect(actions.every(button => button.classes().includes('desktop-app-button'))).toBe(true);
+    expect(actions.every(button => button.classes().includes('wallpaper-detail-action'))).toBe(true);
+
+    const config = structuredClone(wallpaper.state.config);
+    config.desktop.manager = 'app';
+    config.desktop.app.current = catalogSource(selected);
+    wallpaper.restore(null, { ...wallpaper.state, config });
+    await flushPromises();
+    expect(actions[0]!.attributes('aria-current')).toBe('true');
+
+    await wallpaper.setManager(false);
+    await flushPromises();
+    expect(actions[0]!.attributes('aria-current')).toBeUndefined();
+    expect(actions[1]!.attributes('aria-pressed')).toBe('true');
   } finally {
     wrapper.unmount();
   }
