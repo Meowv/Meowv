@@ -3,18 +3,52 @@ import { computed, ref, watch } from 'vue';
 import { wallpaperUrlIsAllowed, type WallpaperDevice } from '@/domain/wallpaper';
 import { UiIcon } from '@/shared/icons';
 
-const props = defineProps<{ url?: string | null; title?: string; device?: WallpaperDevice }>();
+const props = defineProps<{
+  url?: string | null;
+  title?: string;
+  device?: WallpaperDevice;
+  videoUrl?: string | null;
+}>();
 const failed = ref(false);
+const failedVideo = ref(false);
+const hovered = ref(false);
 const url = computed(() => (props.url && wallpaperUrlIsAllowed(props.url) ? props.url : undefined));
+const video = computed(() =>
+  props.videoUrl && wallpaperUrlIsAllowed(props.videoUrl) && !failedVideo.value
+    ? props.videoUrl
+    : undefined,
+);
 watch(url, () => {
   failed.value = false;
+});
+watch(video, () => {
+  failedVideo.value = false;
 });
 </script>
 
 <template>
-  <span class="wallpaper-thumbnail" :data-device="device">
+  <span
+    class="wallpaper-thumbnail"
+    :class="{ 'is-hovered': hovered }"
+    :data-device="device"
+    @mouseenter="hovered = true"
+    @mouseleave="hovered = false"
+  >
+    <video
+      v-if="video && hovered"
+      :src="video"
+      :poster="url"
+      class="wallpaper-thumbnail-video"
+      muted
+      loop
+      playsinline
+      autoplay
+      controlsList="nodownload nopictureinpicture"
+      :disablePictureInPicture="true"
+      @error="failedVideo = true"
+    />
     <img
-      v-if="url && !failed"
+      v-else-if="url && !failed"
       :src="url"
       :alt="title ?? ''"
       loading="lazy"
@@ -35,13 +69,24 @@ watch(url, () => {
   overflow: hidden;
   background: var(--studio-control);
   color: var(--text-muted);
+  transition:
+    filter 160ms ease,
+    box-shadow 160ms ease;
+}
+.wallpaper-thumbnail.is-hovered {
+  filter: brightness(1.06);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--studio-accent) 60%, transparent);
 }
 .wallpaper-thumbnail[data-device='mobile'] {
   aspect-ratio: 3 / 4;
 }
-.wallpaper-thumbnail img {
+.wallpaper-thumbnail img,
+.wallpaper-thumbnail-video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.wallpaper-thumbnail-video {
+  pointer-events: none;
 }
 </style>

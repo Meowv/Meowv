@@ -10,6 +10,10 @@ export interface WindowOpenOptions {
   stageKey?: string;
   /** A feature window can join the workspace while retaining its ordinary modal behavior. */
   stageManaged?: boolean;
+  /** Windows locked to their group cannot be detached in Stage Manager. */
+  stageLocked?: boolean;
+  /** Closing the parent also closes this window. */
+  parentId?: string;
 }
 
 export interface WindowViewSource {

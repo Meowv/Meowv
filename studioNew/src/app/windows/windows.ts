@@ -21,6 +21,8 @@ export interface WindowInstance extends WindowViewSource {
   modal: boolean
   stageKey?: string
   stageManaged?: boolean
+  stageLocked?: boolean
+  parentId?: string
   placement: WindowPlacement
   title: string
   rect: WindowRect
@@ -105,6 +107,8 @@ export const useWindowsStore = defineStore('windows', () => {
       modal: options.modal ?? true,
       stageKey: options.stageKey ?? payloadId,
       stageManaged: options.stageManaged,
+      stageLocked: options.stageLocked,
+      parentId: options.parentId,
       minimized: false,
       rect: fitRect(placement, placement.initialRect(placementViewport(placement))),
       fullscreen: false, restored: null, z: nextZ++,

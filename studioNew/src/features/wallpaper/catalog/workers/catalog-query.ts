@@ -11,6 +11,19 @@ export interface CatalogItem extends WallpaperItem {
   categoryIds: number[];
 }
 
+/** 每个 bucket 内嵌全量分类，读取时需按设备与内容类型过滤。 */
+export function filterCategories(
+  categories: readonly WallpaperCategory[],
+  device: WallpaperDevice,
+  content: WallpaperContent,
+): WallpaperCategory[] {
+  return categories.filter(
+    (category) =>
+      category.deviceType === device &&
+      (content === 'dynamic' || category.contentType === 'static'),
+  );
+}
+
 export interface WallpaperCatalog {
   schemaVersion: 2;
   generatedAt: string;

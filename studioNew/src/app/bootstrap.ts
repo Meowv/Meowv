@@ -14,9 +14,12 @@ import type { DesktopLayout } from '@/domain/desktop'
 
 import type { BootstrapResult } from '@/contracts/boot'
 
+const STARTUP_PROFILE_TIMEOUT_MS = 5_000
+
 interface BootstrapOptions {
   apiBaseUrl?: string
   storageOverride?: AsyncStorage
+  reportProgress?: (milestone: 'account' | 'layout') => void
 }
 
 export async function bootstrap(options: BootstrapOptions = {}): Promise<BootstrapResult> {
@@ -55,7 +58,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       target.clear(), clearWallpaperAssets(target), clearWallpaperFolder(target.keyOf('wallpaper-folder')),
     ])
   })
-  await auth.hydrate()
+  const profile = new AbortController()
+  const profileTimeout = window.setTimeout(() => profile.abort(), STARTUP_PROFILE_TIMEOUT_MS)
+  try {
+    await auth.hydrate(profile.signal)
+  } finally {
+    window.clearTimeout(profileTimeout)
+  }
+  options.reportProgress?.('account')
 
   settings.bindRemote(
     studioApi.user.preferences,
@@ -101,9 +111,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     scopeReady.value = true
     void wallpaper.refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal))
     if (userId && result.status === 'applied') {
-      const guest = await desktop.readStorage(visitor).catch(() => null)
-      if (scopeStorage.value === target && guest?.pendingSync) guestLayout.value = guest.layout
-      if (scopeStorage.value === target) void settings.pullRemote()
+      void desktop.readStorage(visitor).then((guest) => {
+        if (scopeStorage.value === target && guest?.pendingSync) guestLayout.value = guest.layout
+      }).catch(() => {})
+      void settings.pullRemote()
     }
   }
 
@@ -117,6 +128,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     { flush: 'sync' },
   )
   await restoreScope(auth.userId)
+  options.reportProgress?.('layout')
 
   async function bringGuestLayout(): Promise<boolean> {
     const target = scopeStorage.value

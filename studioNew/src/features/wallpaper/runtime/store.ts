@@ -100,6 +100,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   const storage = shallowRef<ScopedStorage | null>(null);
   const scopeVersion = ref(0);
   const loading = ref(false);
+  const dailyRequests = ref(0);
   const unavailable = ref(false);
   const previews = ref<Partial<Record<Target, Partial<WallpaperEffects>>>>({});
   const dailySource = computed<WallpaperSource | null>(() => {
@@ -121,6 +122,11 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
           source: dailySource.value ?? desktop.manual.source,
           effects: { ...desktop.manual.effects, ...previews.value.manual },
         };
+  });
+  const waitingForDailyDefault = computed(() => {
+    const { desktop } = state.value.config;
+    return dailyRequests.value > 0 && !dailySource.value && desktop.manager === 'manual' &&
+      !desktop.app.current && defaultColor(desktop.manual.source);
   });
   const lockScreen = computed(() => {
     const { lockScreen } = state.value.config;
@@ -149,6 +155,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     scopeRequest = new AbortController();
     currentRequest = null;
     loading.value = false;
+    dailyRequests.value = 0;
     unavailable.value = false;
     previews.value = {};
     scopeVersion.value++;
@@ -302,6 +309,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     const daily = state.value.daily;
     if (!daily || (daily.url && daily.date === localDate())) return false;
     const version = scopeVersion.value;
+    dailyRequests.value++;
     try {
       const payload = await get(scopeRequest.signal);
       if (version !== scopeVersion.value || scopeRequest.signal.aborted) return false;
@@ -314,6 +322,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       );
     } catch {
       return false;
+    } finally {
+      if (version === scopeVersion.value) dailyRequests.value--;
     }
   }
 
@@ -512,6 +522,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     state,
     storage,
     scopeVersion,
+    waitingForDailyDefault,
     active,
     lockScreen,
     loading,

@@ -14,6 +14,8 @@ const props = defineProps<{
   scopeVersion: number;
   covered?: boolean;
   still?: boolean;
+  bootBackdrop?: boolean;
+  deferInitialColor?: boolean;
 }>();
 
 const emit = defineEmits<{ availability: [available: boolean] }>();
@@ -23,6 +25,7 @@ interface Layer {
   resource: PreparedWallpaper;
 }
 const active = shallowRef<Layer>();
+const firstFrameReady = ref(false);
 const outgoing = shallowRef<Layer>();
 const fadeIn = ref(false);
 const effects = computed(() => props.profile.effects);
@@ -83,15 +86,16 @@ function clearLayers() {
   active.value = undefined;
 }
 watch(
-  [() => props.profile.source, () => props.scopeVersion, () => props.scope],
-  async ([, version, scope]) => {
+  [() => props.profile.source, () => props.scopeVersion, () => props.scope, () => props.deferInitialColor],
+  async ([source, version, scope, deferColor]) => {
     controller.abort();
     controller = new AbortController();
     const signal = controller.signal;
     if (lastScope !== version) clearLayers();
     lastScope = version;
+    if (props.bootBackdrop && !firstFrameReady.value && deferColor && source.kind === 'color') return;
     try {
-      const resource = await prepareWallpaper(props.profile.source, scope, signal);
+      const resource = await prepareWallpaper(source, scope, signal);
       if (signal.aborted) {
         resource.release();
         return;
@@ -101,10 +105,14 @@ watch(
       if (fadeIn.value) outgoing.value = active.value;
       else active.value?.resource.release();
       active.value = { id: ++id, resource };
+      if (resource.kind === 'color') firstFrameReady.value = true;
       emit('availability', true);
       if (outgoing.value) cleanupTimer = setTimeout(clearOutgoing, duration.value + 64);
     } catch {
-      if (!signal.aborted) emit('availability', false);
+      if (!signal.aborted) {
+        firstFrameReady.value = true;
+        emit('availability', false);
+      }
     }
   },
   { immediate: true },
@@ -125,6 +133,16 @@ const layers = computed(() =>
 );
 const failed = ref<number>();
 
+function showFrame(layer: Layer): void {
+  if (layer === active.value) firstFrameReady.value = true;
+}
+
+function failImage(layer: Layer): void {
+  if (layer !== active.value) return;
+  showFrame(layer);
+  emit('availability', false);
+}
+
 function failVideo(layer: Layer): void {
   emit('availability', false);
   if (layer === active.value && outgoing.value) {
@@ -136,6 +154,8 @@ function failVideo(layer: Layer): void {
     layer.resource.release();
   } else if ('poster' in layer.resource && layer.resource.poster) {
     failed.value = layer.id;
+  } else {
+    showFrame(layer);
   }
 }
 
@@ -155,7 +175,7 @@ function layerStyle(profile: WallpaperEffects) {
     ref="surface"
     class="wallpaper-surface"
     aria-hidden="true"
-    :style="{ backgroundColor: DEFAULT_WALLPAPER_COLOR }"
+    :style="{ backgroundColor: bootBackdrop && !firstFrameReady ? '#000' : DEFAULT_WALLPAPER_COLOR }"
     data-wallpaper-surface
   >
     <div
@@ -180,6 +200,8 @@ function layerStyle(profile: WallpaperEffects) {
         :src="layer.resource.url"
         alt=""
         referrerpolicy="no-referrer"
+        @load="showFrame(layer)"
+        @error="failImage(layer)"
       />
       <video
         v-else-if="failed !== layer.id"
@@ -192,6 +214,7 @@ function layerStyle(profile: WallpaperEffects) {
         loop
         playsinline
         preload="auto"
+        @loadeddata="showFrame(layer)"
         @error="failVideo(layer)"
       />
       <img
@@ -201,6 +224,8 @@ function layerStyle(profile: WallpaperEffects) {
         :src="layer.resource.poster"
         alt=""
         referrerpolicy="no-referrer"
+        @load="showFrame(layer)"
+        @error="failImage(layer)"
       />
     </div>
   </div>

@@ -21,5 +21,17 @@ export const wallpaperFeature: FeatureApp = {
           clampWindowRect(centredRect(1080, 700, viewport), viewport, minimum),
       },
     },
+    {
+      id: 'wallpaper-detail',
+      titleKey: 'wallpaper.detail',
+      floating: false,
+      load: () => import('./WallpaperDetailWindow.vue'),
+      props: (_translate, payloadId) => ({ itemId: payloadId }),
+      placement: {
+        aboveDock: true,
+        minimum: { width: 480, height: 360 },
+        initialRect: (viewport) => centredRect(760, 600, viewport),
+      },
+    },
   ],
 };
