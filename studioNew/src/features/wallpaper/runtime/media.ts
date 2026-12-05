@@ -5,7 +5,6 @@ import {
   type WallpaperMediaType,
   type WallpaperSource,
 } from '@/domain/wallpaper';
-import { builtinWallpaperUrl } from '../builtin';
 import { canDisplayWallpaper } from '../wallpaperImage';
 import {
   isCloudWallpaper,
@@ -122,7 +121,8 @@ export async function prepareWallpaper(
     if (!/^#[a-f\d]{6}$/i.test(source.color)) throw new Error('format');
     return { kind: 'color', color: source.color, release() {} };
   }
-  if (source.kind === 'legacy' && isCloudWallpaper(source.reference)) {
+  if (source.kind === 'legacy') {
+    if (!isCloudWallpaper(source.reference)) throw new Error('url');
     if (!scope) throw new Error('storage');
     return prepareCloudWallpaper(source.reference, scope, signal);
   }
@@ -132,7 +132,7 @@ export async function prepareWallpaper(
     ownedUrl = undefined;
   };
   try {
-    const kind = source.kind === 'legacy' ? 'image' : source.mediaType;
+    const kind = source.mediaType;
     let url: string | undefined;
     if (source.kind === 'local') {
       if (!scope) throw new Error('storage');
@@ -140,8 +140,6 @@ export async function prepareWallpaper(
       signal.throwIfAborted();
       if (!blob || !blob.type.startsWith(kind + '/')) throw new Error('missing');
       url = ownedUrl = URL.createObjectURL(blob);
-    } else if (source.kind === 'legacy') {
-      url = builtinWallpaperUrl(source.reference);
     } else if (wallpaperUrlIsAllowed(source.url, source.kind === 'catalog')) {
       url = source.url;
     }

@@ -1,4 +1,3 @@
-export { BUILTIN_WALLPAPERS, DEFAULT_WALLPAPER, builtinWallpaperUrl, builtinWallpaperReference } from './builtin'
 export { clearWallpaperFolder } from './localWallpaperFolder'
 export { clearWallpaperAssets, isCloudWallpaper } from './wallpaperStorage'
 export { default as LocalWallpaperFolder } from './LocalWallpaperFolder.vue'
