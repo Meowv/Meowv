@@ -6,6 +6,7 @@
  */
 import { getApiClient, originOfBase } from './client'
 import type {
+  BingDailyWallpaperPayload,
   BackgroundUploadResult,
   EmailChallenge,
   CategoriesResponse,
@@ -121,6 +122,12 @@ export const studioApi = {
   weibo: {
     async hot(signal?: AbortSignal): Promise<WeiboHotPayload> {
       return (await getApiClient().get<WeiboHotPayload>('/trending/weibo', { anonymous: true, signal })).data
+    },
+  },
+
+  wallpaper: {
+    async bingDaily(signal?: AbortSignal): Promise<BingDailyWallpaperPayload> {
+      return (await getApiClient().get<BingDailyWallpaperPayload>('/bing-daily-wallpaper', { anonymous: true, signal })).data
     },
   },
 

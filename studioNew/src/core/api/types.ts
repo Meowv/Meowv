@@ -98,6 +98,14 @@ export interface WeiboHotPayload {
   stale?: boolean
 }
 
+/** `GET /api/studio/bing-daily-wallpaper` 的响应。 */
+export interface BingDailyWallpaperPayload {
+  url: string
+  /** `yyyy-MM-dd`，与 Bing 展示日期一致。 */
+  date: string
+  fetchedAt: number
+}
+
 export interface WeatherLocation {
   name: string
   latitude: number

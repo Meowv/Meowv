@@ -99,7 +99,7 @@ export function restoreWallpaper(config: WallpaperConfig | null): WallpaperConfi
       },
     },
     lockScreen: {
-      followDesktop: lock?.followDesktop !== false,
+      followDesktop: true,
       independent: {
         source: source(lock?.independent?.source) ?? defaults.lockScreen.independent.source,
         effects: effects(lock?.independent?.effects),

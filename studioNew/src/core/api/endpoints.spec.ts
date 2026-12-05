@@ -182,6 +182,17 @@ it('requests the Weibo feed anonymously through the Studio API', async () => {
   ])
 })
 
+it('requests the Bing daily wallpaper anonymously through the Studio API', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ url: 'https://www.bing.com/th?id=today', date: '2026-12-05', fetchedAt: 1 }))
+  setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
+  await expect(studioApi.wallpaper.bingDaily()).resolves.toEqual({ url: 'https://www.bing.com/th?id=today', date: '2026-12-05', fetchedAt: 1 })
+  expect(fetchImpl.mock.calls.map(([url, options]) => [
+    url, new Headers(options?.headers).has('Authorization'),
+  ])).toEqual([
+    ['/api/studio/bing-daily-wallpaper', false],
+  ])
+})
+
 it('binds writes to the displayed user so another tab changing the cookie cannot mix identities', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ revision: 1, preferences: {} }))
   setApiClient(new ApiClient({
