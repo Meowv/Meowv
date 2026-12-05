@@ -94,6 +94,7 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
 
 <style scoped>
 .wallpaper-detail-window {
+  --desktop-control-radius: 8px;
   height: 100%;
   min-height: 0;
   padding: 16px;
