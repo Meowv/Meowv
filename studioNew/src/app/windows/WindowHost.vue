@@ -259,8 +259,11 @@ const geometry = computed(() => stageGeometry(windows.viewport, bottomInset.valu
 const railVisible = computed(() => !props.stageAutoHide || railRevealed.value || stage.desktopShown.value || !!stageDrag.preview.value)
 const groupLayouts = computed(() => new Map(stage.groups.value.map((group) => {
   const workspace = geometry.value.workspace
-  const rectangles = stageWindowRects(group.windows.map((instance) => stageZoomed.value.has(instance.id)
-    ? instance.placement.initialRect(windows.viewport) : instance.rect), workspace)
+  const wallpaperGroup = group.windows.some((instance) => instance.stageKey === WALLPAPER_APP.id)
+  const rectangles = wallpaperGroup
+    ? group.windows.map((instance) => instance.rect)
+    : stageWindowRects(group.windows.map((instance) => stageZoomed.value.has(instance.id)
+      ? instance.placement.initialRect(windows.viewport) : instance.rect), workspace)
   const filling = group.windows.findIndex(({ id }) => group.leader.id === id && stageFilled.value.has(id))
   if (filling >= 0) rectangles[filling] = workspace
   return [group.id, { rectangles, bounds: stageGroupRect(rectangles) }] as const

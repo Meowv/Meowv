@@ -8,6 +8,7 @@ const props = defineProps<{
   title?: string;
   device?: WallpaperDevice;
   videoUrl?: string | null;
+  fit?: 'cover' | 'contain';
 }>();
 const failed = ref(false);
 const failedVideo = ref(false);
@@ -30,6 +31,7 @@ watch(video, () => {
   <span
     class="wallpaper-thumbnail"
     :data-device="device"
+    :data-fit="fit ?? 'cover'"
     @mouseenter="hovered = true"
     @mouseleave="hovered = false"
   >
@@ -77,6 +79,10 @@ watch(video, () => {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.wallpaper-thumbnail[data-fit='contain'] img,
+.wallpaper-thumbnail[data-fit='contain'] .wallpaper-thumbnail-video {
+  object-fit: contain;
 }
 .wallpaper-thumbnail-video {
   pointer-events: none;

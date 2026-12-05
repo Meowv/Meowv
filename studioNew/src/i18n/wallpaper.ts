@@ -17,7 +17,6 @@ export const wallpaper = {
   'wallpaper.favorite': '收藏',
   'wallpaper.unfavorite': '取消收藏',
   'wallpaper.detail': '壁纸详情',
-  'wallpaper.openMedia': '打开 / 下载资源',
   'wallpaper.apply': '设为桌面壁纸',
   'wallpaper.openApp': '打开壁纸应用',
   'wallpaper.resetToDaily': '恢复默认壁纸',
