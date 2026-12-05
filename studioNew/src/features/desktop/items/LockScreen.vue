@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
  * 锁屏。
  *
  * 顶部日期在上、加粗时钟在下（96/120/140px，`tabular-nums`），文字用柔和光晕
- * 营造毛玻璃质感、不绘制背景框；壁纸上保留 0.4 黑色遮罩，底部是 2s 周期上下浮动 8px 的箭头。
+ * 营造毛玻璃质感、不绘制背景框；壁纸和遮罩固定，仅日期、时钟和箭头随手势移动。
  * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
  * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
  */
@@ -31,7 +31,6 @@ const leaving = ref(false)
 let tick: ReturnType<typeof setInterval> | null = null
 let exitFallback: ReturnType<typeof setTimeout> | undefined
 let gesture: { pointerId: number; startY: number } | null = null
-let trigger: HTMLElement | null = null
 
 const SWIPE_THRESHOLD = 40
 
@@ -88,8 +87,13 @@ function onPointerCancel(event: PointerEvent): void {
 function onPointerUp(event: PointerEvent): void {
   if (gesture?.pointerId !== event.pointerId) return
   const travelled = gesture.startY - event.clientY
-  onPointerCancel(event)
-  if (travelled >= SWIPE_THRESHOLD) unlock()
+  gesture = null
+  if (travelled >= SWIPE_THRESHOLD) {
+    dragOffset.value = -travelled
+    unlock()
+  } else {
+    dragOffset.value = 0
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -101,7 +105,6 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
   surface.value?.focus({ preventScroll: true })
   tick = setInterval(() => {
     now.value = new Date()
@@ -111,7 +114,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (tick !== null) clearInterval(tick)
   clearTimeout(exitFallback)
-  if (leaving.value && trigger?.isConnected) trigger.focus({ preventScroll: true })
 })
 </script>
 
@@ -119,9 +121,7 @@ onBeforeUnmount(() => {
   <div
     ref="surface"
     data-lock-screen
-    class="fixed inset-0 z-[500] touch-none select-none overflow-hidden focus:outline-none"
-    :class="leaving ? 'studio-lock-leaving' : 'studio-lock-entering'"
-    :style="{ transform: dragOffset ? `translateY(${dragOffset}px)` : undefined }"
+    class="fixed inset-0 z-[660] touch-none select-none overflow-hidden focus:outline-none"
     role="button"
     tabindex="0"
     :aria-label="unlockLabel"
@@ -132,38 +132,40 @@ onBeforeUnmount(() => {
     @pointercancel="onPointerCancel"
     @lostpointercapture.self="onPointerCancel"
     @keydown="onKeydown"
-    @animationend.self="onAnimationEnd"
   >
     <div
       v-if="!sharedWallpaper"
-      class="absolute inset-0 bg-cover bg-center"
-      :class="wallpaperUrl ? '' : 'bg-[var(--bg)]'"
+      class="absolute inset-0 bg-[var(--bg)] bg-cover bg-center"
       :style="wallpaperUrl ? { backgroundImage: `url(${wallpaperUrl})` } : undefined"
     />
     <div class="studio-lock-scrim absolute inset-0" />
 
     <div
-      class="pointer-events-none absolute inset-x-0 top-10 flex w-full flex-col items-center px-6 text-center md:top-14"
+      class="studio-lock-content pointer-events-none absolute inset-0"
+      :class="leaving ? 'studio-lock-leaving' : 'studio-lock-entering'"
+      :style="{ '--studio-lock-offset': `${dragOffset}px` }"
+      @animationend.self="onAnimationEnd"
     >
-      <p
-        class="studio-lock-date w-full text-[20px] font-semibold tracking-wide sm:text-[24px] md:text-[28px]"
-      >
-        {{ dateText }}
-      </p>
-      <p
-        class="studio-lock-time mt-1 w-full text-[96px] font-bold leading-none tracking-tight tabular-nums sm:text-[120px] md:text-[140px]"
-      >
-        {{ timeParts.hours }}<span class="studio-lock-colon">:</span>{{ timeParts.minutes }}
-      </p>
-    </div>
-
-    <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
-      <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-[var(--text-secondary)]" />
+      <div class="absolute inset-x-0 top-10 flex w-full flex-col items-center px-6 text-center md:top-14">
+        <p class="studio-lock-date w-full text-[20px] font-semibold tracking-wide sm:text-[24px] md:text-[28px]">
+          {{ dateText }}
+        </p>
+        <p class="studio-lock-time mt-1 w-full text-[96px] font-bold leading-none tracking-tight tabular-nums sm:text-[120px] md:text-[140px]">
+          {{ timeParts.hours }}<span class="studio-lock-colon">:</span>{{ timeParts.minutes }}
+        </p>
+      </div>
+      <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
+        <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-[var(--text-secondary)]" />
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.studio-lock-content {
+  transform: translateY(var(--studio-lock-offset, 0px));
+}
+
 .studio-lock-entering {
   animation: studio-lock-in 0.5s cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -208,7 +210,7 @@ onBeforeUnmount(() => {
 @keyframes studio-lock-out {
   from {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(var(--studio-lock-offset, 0px));
   }
   to {
     opacity: 0;

@@ -582,8 +582,11 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
   }
 })
 
-it('locks the desktop from the blank-area context menu', async () => {
+it('keeps the desktop covered while locked, swiping, and animating out', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const { wrapper } = mountDesktop([[link('Google')]])
+  const desktopContent = wrapper.get('[data-desktop-content]')
+  const wallpaper = wrapper.get('[data-wallpaper-surface]')
   expect(wrapper.find('button[title="锁定"]').exists()).toBe(false)
 
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
@@ -592,10 +595,27 @@ it('locks the desktop from the blank-area context menu', async () => {
   expect(lock).toBeDefined()
   lock!.click()
   await nextTick()
-  expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+  const lockScreen = wrapper.get<HTMLElement>('[data-lock-screen]')
+  const content = lockScreen.get('.studio-lock-content')
+  expect(document.activeElement).toBe(lockScreen.element)
+  expect(desktopContent.isVisible()).toBe(false)
+  expect(wallpaper.classes()).toContain('z-[650]')
 
-  await wrapper.get('[data-lock-screen]').trigger('keydown', { key: 'Escape' })
-  await vi.waitFor(() => expect(wrapper.find('[data-lock-screen]').exists()).toBe(false))
+  lockScreen.element.setPointerCapture = vi.fn()
+  await lockScreen.trigger('pointerdown', { isPrimary: true, pointerId: 1, button: 0, clientY: 120 })
+  await lockScreen.trigger('pointermove', { pointerId: 1, clientY: 95 })
+  expect(content.attributes('style')).toContain('--studio-lock-offset: -25px')
+  expect(lockScreen.attributes('style')).toBeUndefined()
+  expect(desktopContent.isVisible()).toBe(false)
+  await lockScreen.trigger('pointercancel', { pointerId: 1 })
+
+  await lockScreen.trigger('keydown', { key: 'Escape' })
+  expect(content.classes()).toContain('studio-lock-leaving')
+  expect(desktopContent.isVisible()).toBe(false)
+  await content.trigger('animationend', { animationName: 'studio-lock-out' })
+  expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+  expect(desktopContent.isVisible()).toBe(true)
+  expect(wallpaper.classes()).toContain('-z-10')
 })
 
 it('opens built-in apps with their app icons in the desktop context menu', async () => {
