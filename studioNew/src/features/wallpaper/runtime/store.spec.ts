@@ -172,6 +172,41 @@ it('restores manual wallpaper after releasing app management and traverses wallp
   expect(wallpaper.active.source).toEqual({ kind: 'color', color: '#445566' });
 });
 
+it('keeps an active random schedule when applying a wallpaper unless fixed was chosen', async () => {
+  const { wallpaper } = await setup();
+  await wallpaper.updateAppPreferences(options => {
+    options.mode = 'random';
+    options.schedule.enabled = true;
+  });
+  const image = { ...catalogItem(1), applicationUrl: 'https://example.com/original.webp' };
+  expect(await wallpaper.applyCatalog(image)).toBe(true);
+  expect(wallpaper.state.config.desktop.app).toMatchObject({
+    current: { url: image.applicationUrl },
+    preferences: { mode: 'random', schedule: { enabled: true } },
+  });
+  expect(await wallpaper.applyCatalog(catalogItem(2), true)).toBe(true);
+  expect(wallpaper.state.config.desktop.app.preferences.mode).toBe('fixed');
+});
+
+it('identifies empty and filtered-out random wallpaper sources', async () => {
+  const { wallpaper } = await setup();
+  await wallpaper.updateAppPreferences(options => { options.random.scope = 'categories'; });
+  expect(wallpaper.randomSelectionIssue).toBe('categories');
+  await wallpaper.updateAppPreferences(options => { options.random.categoryIds = [5]; });
+  expect(wallpaper.randomSelectionIssue).toBeNull();
+  await wallpaper.toggleFavorite(catalogItem(1));
+  await wallpaper.updateAppPreferences(options => {
+    options.random.scope = 'favorites';
+    options.random.devices = ['mobile'];
+  });
+  expect(wallpaper.randomSelectionIssue).toBe('favorites');
+  await wallpaper.updateAppPreferences(options => {
+    options.random.devices = ['desktop'];
+    options.random.content = 'all';
+  });
+  expect(wallpaper.randomSelectionIssue).toBeNull();
+});
+
 it('keeps scheduling alive beyond the app window and catches up only once after a hidden interval', async () => {
   vi.useFakeTimers();
   const { wallpaper } = await setup();

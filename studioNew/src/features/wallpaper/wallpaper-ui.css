@@ -58,6 +58,9 @@
   border-radius: 999px;
   cursor: pointer;
 }
+@media (pointer: coarse) {
+  .wallpaper-slider { height: 44px; }
+}
 .wallpaper-slider::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 999px;

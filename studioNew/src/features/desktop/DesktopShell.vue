@@ -782,6 +782,7 @@ onBeforeUnmount(() => {
       :profile="locked ? wallpaper.lockScreen : wallpaper.active"
       :scope="wallpaper.storage"
       :scope-version="wallpaper.scopeVersion"
+      :covered="!locked && windowHost?.desktopCovered"
       :boot-backdrop="bootBackdrop"
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"

@@ -541,7 +541,11 @@ onBeforeUnmount(() => {
   windows.stageMode = false
 })
 
-defineExpose({ dockInset: bottomInset, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
+const desktopCovered = computed(() => !!windows.activeModal || stageEntries.value.some(({ instance, presentation }) =>
+  !instance.minimized && !presentation?.preview && (instance.fullscreen || presentation?.filled),
+))
+
+defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
 </script>
 
 <template>
