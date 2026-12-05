@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-studio-boot>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="description" content="Meowv Studio — 纯 Web 桌面工作台" />
+    <meta name="description" content="Meowv Studio" />
     <meta
       http-equiv="Content-Security-Policy"
       content="
@@ -21,9 +21,203 @@
         form-action 'self';"
     />
     <title>Meowv Studio</title>
+    <script>
+      // 独立于应用模块，入口资源加载失败时也能提供恢复入口。
+      (() => {
+        const timeout = setTimeout(() => {
+          console.error('[studio] startup timed out before the desktop was ready');
+          fail();
+        }, 15_000);
+
+        function stop() {
+          clearTimeout(timeout);
+          window.removeEventListener('error', onResourceError, true);
+          document.removeEventListener('studio:boot-ready', stop);
+          document.removeEventListener('studio:boot-failed', fail);
+        }
+
+        function fail() {
+          stop();
+          const showRecovery = () => {
+            const screen = document.getElementById('studio-boot');
+            if (!screen || screen.dataset.state !== 'loading') return;
+            screen.dataset.state = 'failed';
+            document.getElementById('studio-boot-recovery').hidden = false;
+            document
+              .getElementById('studio-boot-reload')
+              .addEventListener('click', () => location.reload(), { once: true });
+          };
+          if (document.getElementById('studio-boot')) showRecovery();
+          else document.addEventListener('DOMContentLoaded', showRecovery, { once: true });
+        }
+
+        function onResourceError(event) {
+          const resource = event.target;
+          if (
+            (resource instanceof HTMLScriptElement && resource.type === 'module') ||
+            (resource instanceof HTMLLinkElement &&
+              resource.rel === 'stylesheet' &&
+              document.head.contains(resource))
+          ) {
+            console.error(
+              '[studio] startup resource failed to load',
+              resource.src || resource.href,
+            );
+            fail();
+          }
+        }
+
+        window.addEventListener('error', onResourceError, true);
+        document.addEventListener('studio:boot-ready', stop);
+        document.addEventListener('studio:boot-failed', fail);
+      })();
+    </script>
+    <style>
+      html[data-studio-boot],
+      html[data-studio-boot] body {
+        background: #000;
+      }
+      #studio-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        background: #000;
+        color: #fff;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        transition: opacity 180ms ease-out;
+      }
+      .studio-boot-brand {
+        position: absolute;
+        top: 45%;
+        left: 50%;
+        transform: translate(-50%, -40px);
+        width: min(280px, calc(100% - 32px));
+        display: grid;
+        justify-items: center;
+        gap: 32px;
+        text-align: center;
+        animation: studio-boot-brand-in 200ms ease-out both;
+      }
+      .studio-boot-mark {
+        display: block;
+        width: 80px;
+        height: 80px;
+      }
+      #studio-boot-progress {
+        width: 160px;
+        height: 4px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgb(255 255 255 / 16%);
+      }
+      #studio-boot-progress span {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        background: #fff;
+        transform: scaleX(var(--studio-boot-progress, 0));
+        transform-origin: left;
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #studio-boot[data-state='exiting'] {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #studio-boot[data-state='exiting'] #studio-boot-progress span {
+        transition-duration: 140ms;
+      }
+      #studio-boot-recovery p {
+        margin: 0 0 12px;
+      }
+      #studio-boot-recovery button {
+        border: 1px solid rgb(255 255 255 / 45%);
+        border-radius: 8px;
+        background: transparent;
+        color: #fff;
+        font: inherit;
+        padding: 6px 16px;
+        cursor: pointer;
+      }
+      #studio-boot-recovery button:focus-visible {
+        outline: 2px solid #fff;
+        outline-offset: 3px;
+      }
+      #app.studio-boot-enter {
+        animation: studio-boot-desktop-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      @keyframes studio-boot-brand-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes studio-boot-desktop-in {
+        from {
+          opacity: 0;
+          transform: scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #studio-boot,
+        #studio-boot-progress span {
+          transition: none;
+        }
+        .studio-boot-brand,
+        #app.studio-boot-enter {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <section id="studio-boot" data-state="loading" aria-label="Studio 启动">
+      <div class="studio-boot-brand">
+        <svg
+          class="studio-boot-mark"
+          viewBox="0 0 133 194"
+          fill="#fff"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            fill-rule="evenodd"
+            d="M32 1Q28 2 23 6Q18 10 15.5 15Q13 20 13 28Q13 36 14 37Q15 38 15 40.5Q15 43 20.5 49Q26 55 20.5 59Q15 63 9 79.5Q3 96 4.5 99.5Q6 103 6 107Q6 111 3 117.5Q0 124 3 128.5Q6 133 10.5 136.5Q15 140 8 156.5Q1 173 3 176.5Q5 180 9 183Q13 186 13.5 177.5Q14 169 19.5 163Q25 157 28 156Q31 155 29 174Q27 193 64.5 193Q102 193 104.5 169.5Q107 146 111.5 137Q116 128 122 121.5Q128 115 130 110.5Q132 106 132 100.5Q132 95 131 93Q130 91 126.5 88Q123 85 116 83Q109 81 105.5 77Q102 73 103 66Q104 59 106.5 57.5Q109 56 110.5 52.5Q112 49 112 46Q112 43 111 42Q110 41 111 37Q112 33 111.5 27.5Q111 22 107.5 17.5Q104 13 98.5 11Q93 9 88 9Q83 9 78.5 11Q74 13 70.5 17.5Q67 22 66.5 31.5Q66 41 64 42Q62 43 63.5 42.5Q65 42 66 43.5Q67 45 66.5 51Q66 57 68 62Q70 67 65.5 68Q61 69 56.5 63Q52 57 54 54.5Q56 52 58 46Q60 40 60.5 33.5Q61 27 60 22Q59 17 56.5 13Q54 9 49.5 5.5Q45 2 43.5 2.5Q42 3 39 1.5Q36 0 32 1Z M69 74Q73 74 69.5 77Q66 80 65 79Q64 78 64.5 76Q65 74 69 74Z"
+          />
+        </svg>
+        <div
+          id="studio-boot-progress"
+          role="progressbar"
+          aria-label="启动进度"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span></span>
+        </div>
+        <div id="studio-boot-recovery" role="alert" hidden>
+          <p>Meowv Studio 未能启动，请重新加载。</p>
+          <button id="studio-boot-reload" type="button">重新加载</button>
+        </div>
+        <noscript>
+          <style>
+            #studio-boot-progress {
+              display: none;
+            }
+          </style>
+          <span>请启用 JavaScript 后重新加载。</span>
+        </noscript>
+      </div>
+    </section>
+    <div id="app" inert></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
