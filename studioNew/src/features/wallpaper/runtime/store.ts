@@ -16,6 +16,7 @@ import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
 import { wallpaperRepository, resetWallpaperRepository } from '../catalog/repository';
 import type { WallpaperItem } from '../catalog/types';
+import { catalogMedia } from '../catalog/mediaSources';
 import { prepareWallpaper, wallpaperFile } from './media';
 import { restoreWallpaper } from './persistence';
 import { removeLocalWallpaper, saveLocalWallpaper } from '../wallpaperStorage';
@@ -74,8 +75,9 @@ export function catalogSource(item: WallpaperItem): ApplicationSource | null {
   )
     return null;
   const mediaType = item.contentType === 'dynamic' ? 'video' : 'image';
-  const url = mediaType === 'video' ? item.previewVideoUrl : item.coverUrl;
-  if (!url || !wallpaperUrlIsAllowed(url)) return null;
+  const media = catalogMedia(item);
+  const url = media.apply;
+  if (!url) return null;
   return {
     kind: 'catalog',
     mediaType,
@@ -83,7 +85,7 @@ export function catalogSource(item: WallpaperItem): ApplicationSource | null {
     device: item.deviceType,
     wallpaperId: item.id,
     title: item.title ?? undefined,
-    posterUrl: item.coverUrl ?? undefined,
+    posterUrl: media.cover,
   };
 }
 
@@ -127,6 +129,15 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     const { desktop } = state.value.config;
     return dailyRequests.value > 0 && !dailySource.value && desktop.manager === 'manual' &&
       !desktop.app.current && defaultColor(desktop.manual.source);
+  });
+  const randomSelectionIssue = computed(() => {
+    const random = state.value.config.desktop.app.preferences.random;
+    if (random.scope === 'categories' && !random.categoryIds.length) return 'categories';
+    if (random.scope === 'favorites' && !state.value.favorites.some(item =>
+      random.devices.includes(item.deviceType) &&
+      (random.content === 'all' || random.content === item.contentType) && catalogMedia(item).apply,
+    )) return 'favorites';
+    return null;
   });
   const lockScreen = computed(() => {
     const { lockScreen } = state.value.config;
@@ -384,10 +395,10 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     });
   }
 
-  function applyCatalog(item: WallpaperItem): Promise<boolean> {
+  function applyCatalog(item: WallpaperItem, fixed = false): Promise<boolean> {
     const source = catalogSource(item);
     if (!source) return Promise.reject(new Error('media'));
-    return run((signal) => saveSource('app', source, signal, true));
+    return run((signal) => saveSource('app', source, signal, fixed));
   }
 
   function updateConfig(change: (config: WallpaperConfig) => void): Promise<boolean> {
@@ -523,6 +534,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     storage,
     scopeVersion,
     waitingForDailyDefault,
+    randomSelectionIssue,
     active,
     lockScreen,
     loading,
@@ -551,7 +563,8 @@ export function useWallpaperScheduler(wallpaper: ReturnType<typeof useWallpaperS
   const schedule = computed(() => {
     const { desktop } = wallpaper.state.config;
     const options = desktop.app.preferences;
-    return desktop.manager === 'app' && options.mode === 'random' && options.schedule.enabled
+    return desktop.manager === 'app' && options.mode === 'random' && options.schedule.enabled &&
+      !wallpaper.randomSelectionIssue
       ? options.schedule.intervalMinutes * 60_000
       : 0;
   });

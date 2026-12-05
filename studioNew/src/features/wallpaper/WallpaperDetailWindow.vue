@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { defaultT as t } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { wallpaperUrlIsAllowed } from '@/domain/wallpaper';
 import { selectedWallpaper } from './detailSelection';
 import type { WallpaperItem } from './catalog/types';
@@ -31,10 +32,6 @@ const coverUrl = computed(() => {
   return url && wallpaperUrlIsAllowed(url) && !failedImage.value ? url : undefined;
 });
 const title = computed(() => item.value?.title || t('wallpaper.unnamed', { id: item.value?.id ?? 0 }));
-const applied = computed(() => {
-  const current = wallpaper.state.config.desktop.app.current;
-  return current?.kind === 'catalog' && current.wallpaperId === item.value?.id;
-});
 
 async function perform(operation: Promise<boolean>, notify = false): Promise<void> {
   try {
@@ -49,7 +46,7 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
 <template>
   <div v-reveal-scrollbar class="wallpaper-detail-window desktop-app-scroll" data-wallpaper-detail>
     <div v-if="item" class="wallpaper-detail-content">
-      <div class="wallpaper-detail-preview" :data-device="item.deviceType">
+      <div class="wallpaper-detail-preview relative overflow-hidden rounded-xl" :data-device="item.deviceType">
         <video
           v-if="videoUrl"
           :src="videoUrl"
@@ -72,13 +69,12 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
           @error="failedImage = true"
         />
       </div>
-      <div class="wallpaper-detail-actions flex flex-wrap items-center justify-end gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
           class="desktop-app-button"
-          :class="{ 'is-current': applied }"
           :disabled="wallpaper.loading || !catalogSource(item)"
-          @click="perform(wallpaper.applyCatalog(item), true)"
+          @click="perform(wallpaper.applyCatalog(item, true), true)"
         >
           {{ t('wallpaper.apply') }}
         </button>
@@ -110,7 +106,6 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
   gap: 16px;
 }
 .wallpaper-detail-preview {
-  position: relative;
   flex: 1;
   min-height: 0;
 }
@@ -124,10 +119,5 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
 }
 .wallpaper-detail-preview[data-device='desktop'] .wallpaper-detail-media {
   object-fit: cover;
-}
-.wallpaper-detail-actions .desktop-app-button[aria-pressed='true'],
-.wallpaper-detail-actions .desktop-app-button.is-current {
-  background: var(--studio-selected);
-  color: var(--text);
 }
 </style>

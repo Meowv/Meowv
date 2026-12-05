@@ -9,6 +9,7 @@ const props = defineProps<{
   device?: WallpaperDevice;
   videoUrl?: string | null;
   fit?: 'cover' | 'contain';
+  paused?: boolean;
 }>();
 const failed = ref(false);
 const failedVideo = ref(false);
@@ -22,7 +23,7 @@ const video = computed(() =>
 watch(url, () => {
   failed.value = false;
 });
-watch(video, () => {
+watch(() => props.videoUrl, () => {
   failedVideo.value = false;
 });
 </script>
@@ -36,7 +37,7 @@ watch(video, () => {
     @mouseleave="hovered = false"
   >
     <video
-      v-if="video && hovered"
+      v-if="video && hovered && !paused"
       :src="video"
       :poster="url"
       class="wallpaper-thumbnail-video"

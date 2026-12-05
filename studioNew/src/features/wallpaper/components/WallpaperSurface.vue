@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   DEFAULT_WALLPAPER_COLOR,
   type WallpaperProfile,
-  type WallpaperEffects,
 } from '@/domain/wallpaper';
 import { prepareWallpaper, type PreparedWallpaper } from '../runtime/media';
+import { wallpaperMediaStyle } from '../runtime/mediaStyle';
+import { useWallpaperPlayback } from '../runtime/useWallpaperPlayback';
 
 const props = defineProps<{
   profile: WallpaperProfile;
@@ -29,33 +30,13 @@ const firstFrameReady = ref(false);
 const outgoing = shallowRef<Layer>();
 const fadeIn = ref(false);
 const effects = computed(() => props.profile.effects);
-const documentHidden = ref(false);
-const reducedMotion = ref(false);
-let mediaQuery: MediaQueryList | undefined;
+const { canPlay, reducedMotion } = useWallpaperPlayback(() => effects.value.playback, () => Boolean(props.covered));
 let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
 let controller = new AbortController();
 let lastScope = -1;
 let id = 0;
 
-function refreshEnvironment() {
-  documentHidden.value = document.hidden;
-  reducedMotion.value = mediaQuery?.matches ?? false;
-}
-onMounted(() => {
-  mediaQuery =
-    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
-  refreshEnvironment();
-  document.addEventListener('visibilitychange', refreshEnvironment);
-  mediaQuery?.addEventListener('change', refreshEnvironment);
-});
-
-const play = computed(
-  () =>
-    !props.still &&
-    !reducedMotion.value &&
-    (effects.value.playback === 'always' ||
-      (!documentHidden.value && (effects.value.playback !== 'performance' || !props.covered))),
-);
+const play = computed(() => !props.still && canPlay.value);
 const duration = computed(() =>
   reducedMotion.value ||
   effects.value.transition === 'none' ||
@@ -124,8 +105,6 @@ watch(reducedMotion, (value) => {
 onBeforeUnmount(() => {
   controller.abort();
   clearLayers();
-  document.removeEventListener('visibilitychange', refreshEnvironment);
-  mediaQuery?.removeEventListener('change', refreshEnvironment);
 });
 
 const layers = computed(() =>
@@ -159,15 +138,6 @@ function failVideo(layer: Layer): void {
   }
 }
 
-function layerStyle(profile: WallpaperEffects) {
-  return {
-    filter: `brightness(${profile.brightness / 100}) blur(${profile.blur}px)`,
-    objectFit: profile.fit === 'center' ? ('none' as const) : profile.fit,
-    inset: `-${profile.blur * 2}px`,
-    width: `calc(100% + ${profile.blur * 4}px)`,
-    height: `calc(100% + ${profile.blur * 4}px)`,
-  };
-}
 </script>
 
 <template>
@@ -191,12 +161,12 @@ function layerStyle(profile: WallpaperEffects) {
       <span
         v-if="layer.resource.kind === 'color'"
         class="wallpaper-media"
-        :style="{ ...layerStyle(effects), backgroundColor: layer.resource.color }"
+        :style="{ ...wallpaperMediaStyle(effects), backgroundColor: layer.resource.color }"
       />
       <img
         v-else-if="layer.resource.kind === 'image'"
         class="wallpaper-media"
-        :style="layerStyle(effects)"
+        :style="wallpaperMediaStyle(effects)"
         :src="layer.resource.url"
         alt=""
         referrerpolicy="no-referrer"
@@ -206,7 +176,7 @@ function layerStyle(profile: WallpaperEffects) {
       <video
         v-else-if="failed !== layer.id"
         class="wallpaper-media"
-        :style="layerStyle(effects)"
+        :style="wallpaperMediaStyle(effects)"
         :src="layer.resource.url"
         :poster="layer.resource.poster"
         :data-active-wallpaper="layer === active ? '' : undefined"
@@ -220,7 +190,7 @@ function layerStyle(profile: WallpaperEffects) {
       <img
         v-else-if="layer.resource.poster"
         class="wallpaper-media"
-        :style="layerStyle(effects)"
+        :style="wallpaperMediaStyle(effects)"
         :src="layer.resource.poster"
         alt=""
         referrerpolicy="no-referrer"

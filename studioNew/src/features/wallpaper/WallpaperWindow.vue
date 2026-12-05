@@ -14,13 +14,16 @@ import StudioMultiSelect from '@/shared/ui/StudioMultiSelect.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 import { showToast } from '@/shared/composables/useToast';
+import { requestConfirm } from '@/shared/composables/useConfirm';
 import { clampWindowRect, type Viewport } from '@/shared/windows/geometry';
 import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperCategory, WallpaperCursor, WallpaperItem } from './catalog/types';
+import { catalogMedia } from './catalog/mediaSources';
 import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
 import WallpaperEffects from './components/WallpaperEffects.vue';
 import { useWallpaperStore, wallpaperError } from './runtime/store';
 import { selectedWallpaper } from './detailSelection';
+import { useWallpaperPlayback } from './runtime/useWallpaperPlayback';
 
 type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
 const props = defineProps<{ windows?: WindowGateway }>();
@@ -47,12 +50,18 @@ const randomCategories = ref<WallpaperCategory[]>([]);
 const cursor = ref<WallpaperCursor | null>(null);
 const queryBusy = ref(false);
 const queryError = ref(false);
+const failedAppend = ref(false);
 const retry = ref(0);
+const scrollList = ref<HTMLElement>();
+const pageEnd = ref<HTMLElement>();
 let queryController = new AbortController();
 
 const browsing = computed(() => view.value === 'desktop' || view.value === 'mobile');
 const app = computed(() => wallpaper.state.config.desktop.app);
 const managing = computed(() => wallpaper.state.config.desktop.manager === 'app');
+const videoPreview = useWallpaperPlayback(() => 'visible').canPlay;
+const previewsPaused = computed(() => !videoPreview.value ||
+  (systemWindows.visible.length > 0 && systemWindows.visible.at(-1)?.id !== 'wallpaper'));
 const items = computed<WallpaperItem[]>(() => {
   if (view.value === 'favorites') return wallpaper.state.favorites;
   if (view.value === 'history')
@@ -61,7 +70,7 @@ const items = computed<WallpaperItem[]>(() => {
       title: source.title ?? null,
       deviceType: source.device,
       contentType: source.mediaType === 'video' ? 'dynamic' : 'static',
-      coverUrl: source.posterUrl ?? (source.mediaType === 'image' ? source.url : null),
+      coverUrl: source.mediaType === 'image' ? source.url : (source.posterUrl ?? null),
       previewVideoUrl: source.mediaType === 'video' ? source.url : null,
       tags: [],
       author: null,
@@ -73,6 +82,12 @@ const items = computed<WallpaperItem[]>(() => {
   return results.value;
 });
 const favoriteIds = computed(() => new Set(wallpaper.state.favorites.map((item) => item.id)));
+const mediaById = computed(() => new Map(items.value.map(item => [item.id, catalogMedia(item)])));
+const randomIssue = computed(() => {
+  if (wallpaper.randomSelectionIssue === 'categories') return t('wallpaper.selectRandomCategories');
+  if (wallpaper.randomSelectionIssue === 'favorites') return t('wallpaper.noMatchingFavorites');
+  return '';
+});
 const randomCategoryOptions = computed(() =>
   randomCategories.value.map((category) => ({
     value: category.id,
@@ -103,6 +118,7 @@ async function loadPage(append: boolean, signal = queryController.signal) {
   const content = type.value;
   queryBusy.value = true;
   queryError.value = false;
+  failedAppend.value = false;
   try {
     if (!append) categories.value = await wallpaperRepository.categories(device, content, signal);
     signal.throwIfAborted();
@@ -128,23 +144,31 @@ async function loadPage(append: boolean, signal = queryController.signal) {
       : page.items;
     cursor.value = page.nextCursor;
   } catch {
-    if (!signal.aborted) queryError.value = true;
+    if (!signal.aborted) {
+      failedAppend.value = append;
+      queryError.value = true;
+    }
   } finally {
     if (!signal.aborted) queryBusy.value = false;
   }
 }
 watch(
   [view, type, categoryId, search, retry],
-  ([nextView, nextType, , term], previous, onCleanup) => {
+  ([nextView, nextType, nextCategory, term], previous, onCleanup) => {
     queryController.abort();
     queryController = new AbortController();
     const signal = queryController.signal;
-    queryBusy.value = false;
+    queryBusy.value = browsing.value;
+    queryError.value = false;
     if (!browsing.value) return;
     if (nextView !== previous?.[0] || nextType !== previous?.[1]) categories.value = [];
-    results.value = [];
+    const sameFilters = nextView === previous?.[0] && nextType === previous?.[1] && nextCategory === previous?.[2];
+    if (!sameFilters) {
+      results.value = [];
+      if (scrollList.value) scrollList.value.scrollTop = 0;
+    }
     cursor.value = null;
-    if (previous && term !== previous[3]) {
+    if (sameFilters && term !== previous[3]) {
       const debounce = setTimeout(() => void loadPage(false, signal), 180);
       onCleanup(() => clearTimeout(debounce));
     } else void loadPage(false, signal);
@@ -246,10 +270,36 @@ watch(
   },
 );
 
-function onBrowseScroll(event: Event) {
-  const element = event.currentTarget as HTMLElement;
-  if (!browsing.value || !cursor.value || queryBusy.value || queryError.value) return;
-  if (element.scrollTop + element.clientHeight >= element.scrollHeight - 120) void loadPage(true);
+function loadMore() {
+  if (browsing.value && cursor.value && !queryBusy.value) void loadPage(true);
+}
+watch([scrollList, pageEnd, cursor, queryBusy, queryError], ([root, marker, next, busy, error], _, onCleanup) => {
+  if (!root || !marker || !next || busy || error || typeof IntersectionObserver === 'undefined') return;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting && cursor.value === next) loadMore();
+  }, { root, rootMargin: '0px 0px 120px' });
+  observer.observe(marker);
+  onCleanup(() => observer.disconnect());
+}, { flush: 'post' });
+
+function retryQuery() {
+  if (failedAppend.value) loadMore();
+  else retry.value++;
+}
+
+async function clearHistory() {
+  const scope = wallpaper.scopeVersion;
+  if (await requestConfirm({
+    title: t('wallpaper.clearHistory'),
+    message: t('wallpaper.clearHistoryConfirm'),
+    confirmLabel: t('wallpaper.clearHistory'),
+    cancelLabel: t('common.cancel'),
+    tone: 'danger',
+  }) && wallpaper.scopeVersion === scope) void perform(wallpaper.clearHistory());
+}
+
+function isCurrent(item: WallpaperItem): boolean {
+  return managing.value && app.value.current?.kind === 'catalog' && app.value.current.wallpaperId === item.id;
 }
 onBeforeUnmount(() => {
   wallpaper.previewEffects('app');
@@ -278,7 +328,7 @@ onBeforeUnmount(() => {
       </aside>
 
       <div class="wallpaper-main flex min-h-0 min-w-0 flex-col gap-3">
-        <div v-if="browsing" class="flex flex-wrap items-center gap-2">
+        <div v-if="browsing" class="wallpaper-toolbar flex flex-wrap items-center gap-2">
           <div class="wallpaper-tabs">
             <button
               v-for="content in ['dynamic', 'static'] as const"
@@ -302,7 +352,7 @@ onBeforeUnmount(() => {
             ]"
             @change="(value) => (categoryId = value)"
           />
-          <div class="min-w-36 flex-1">
+          <div class="wallpaper-search min-w-36 flex-1">
             <DesktopSearch
               v-model="search"
               :label="t('wallpaper.search')"
@@ -344,6 +394,7 @@ onBeforeUnmount(() => {
 
           <section v-if="app.preferences.mode === 'random'" class="wallpaper-preference-group">
             <h3 class="wallpaper-group-title">{{ t('wallpaper.random') }}</h3>
+            <p v-if="randomIssue" class="wallpaper-random-notice" role="status">{{ randomIssue }}</p>
             <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.scope') }}
@@ -510,21 +561,21 @@ onBeforeUnmount(() => {
 
         <div
           v-else
+          ref="scrollList"
           v-reveal-scrollbar
           class="desktop-app-scroll min-h-0 flex-1"
-          @scroll="onBrowseScroll"
         >
           <div v-if="view === 'history' && items.length" class="mb-2 flex justify-end">
             <button
               type="button"
               class="desktop-app-button"
-              @click="perform(wallpaper.clearHistory())"
+              @click="clearHistory"
             >
               {{ t('wallpaper.clearHistory') }}
             </button>
           </div>
 
-          <div v-if="items.length" class="wallpaper-grid">
+          <div v-if="items.length" class="wallpaper-grid" :aria-busy="queryBusy && browsing">
             <article
               v-for="item in items"
               :key="item.id"
@@ -534,28 +585,28 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 class="wallpaper-card-main"
-                :aria-current="
-                  app.current?.kind === 'catalog' && app.current.wallpaperId === item.id
-                    ? 'true'
-                    : undefined
-                "
+                :aria-current="isCurrent(item) ? 'true' : undefined"
                 :aria-label="title(item)"
                 @click="showDetail(item)"
               >
                 <WallpaperThumbnail
-                  :url="item.coverUrl"
+                  :url="mediaById.get(item.id)?.thumbnail"
                   :device="item.deviceType"
-                  :video-url="item.contentType === 'dynamic' ? item.previewVideoUrl : null"
+                  :video-url="item.contentType === 'dynamic' ? mediaById.get(item.id)?.preview : null"
+                  :paused="previewsPaused"
                   :title="title(item)"
                 />
                 <span class="wallpaper-card-title truncate">{{ title(item) }}</span>
+                <span v-if="view === 'history' && isCurrent(item)" class="wallpaper-current">
+                  {{ t('wallpaper.current') }}
+                </span>
               </button>
               <button
                 type="button"
                 class="wallpaper-favorite"
                 :aria-pressed="favoriteIds.has(item.id)"
                 :aria-label="
-                  t(favoriteIds.has(item.id) ? 'wallpaper.unfavorite' : 'wallpaper.favorite')
+                  t(favoriteIds.has(item.id) ? 'wallpaper.unfavoriteNamed' : 'wallpaper.favoriteNamed', { title: title(item) })
                 "
                 @click.stop="perform(wallpaper.toggleFavorite(item))"
               >
@@ -575,13 +626,18 @@ onBeforeUnmount(() => {
             class="my-3 flex items-center justify-center gap-2"
           >
             <p role="alert">{{ t('wallpaper.catalogError') }}</p>
-            <button type="button" class="desktop-app-button" @click="retry++">
+            <button type="button" class="desktop-app-button" @click="retryQuery">
               {{ t('common.retry') }}
             </button>
           </div>
           <p v-else-if="!items.length" class="desktop-caption my-3 text-center">
             {{ t('wallpaper.empty') }}
           </p>
+          <div v-if="browsing && cursor && !queryError" ref="pageEnd" class="my-3 flex justify-center">
+            <button type="button" class="desktop-app-button" :disabled="queryBusy" @click="loadMore">
+              {{ t('wallpaper.loadMore') }}
+            </button>
+          </div>
         </div>
 
         <footer v-if="!managing" class="flex justify-end">
@@ -616,6 +672,11 @@ onBeforeUnmount(() => {
 .wallpaper-group-panel {
   padding-block: 4px;
 }
+.wallpaper-random-notice {
+  padding-inline: 3px;
+  font-size: 13px;
+  color: var(--studio-warning);
+}
 .wallpaper-group-panel > :first-child {
   border-start-start-radius: 12px;
   border-start-end-radius: 12px;
@@ -627,7 +688,7 @@ onBeforeUnmount(() => {
 .wallpaper-grid {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr));
 }
 .wallpaper-card {
   position: relative;
@@ -648,13 +709,27 @@ onBeforeUnmount(() => {
   padding: 8px;
   font-size: 13px;
 }
+.wallpaper-current {
+  padding: 0 8px 8px;
+  color: var(--studio-accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.wallpaper-card-main:focus-visible,
+.wallpaper-favorite:focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: -2px;
+}
+.wallpaper-card-main:focus-visible {
+  border-radius: inherit;
+}
 .wallpaper-card :deep(.wallpaper-thumbnail img),
 .wallpaper-card :deep(.wallpaper-thumbnail-video) {
   transition:
     transform 0.25s ease,
     filter 0.2s ease;
 }
-@media (hover: hover) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .wallpaper-card:hover :deep(.wallpaper-thumbnail img),
   .wallpaper-card:hover :deep(.wallpaper-thumbnail-video) {
     filter: brightness(0.93) saturate(1.04);
@@ -670,15 +745,26 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--studio-image-badge);
   color: var(--studio-on-image);
+  isolation: isolate;
+}
+.wallpaper-favorite::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--studio-image-badge);
 }
 .wallpaper-favorite[aria-pressed='true'] {
   color: color-mix(in srgb, var(--accent) 70%, #f4f6fb);
 }
-.wallpaper-favorite:hover {
-  background: var(--studio-image-badge);
-  scale: 1.06;
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .wallpaper-favorite:hover { scale: 1.06; }
+}
+@media (pointer: coarse) {
+  .wallpaper-favorite { width: 44px; height: 44px; top: 0; right: 0; }
 }
 .wallpaper-preferences {
   max-width: 680px;
@@ -690,10 +776,16 @@ onBeforeUnmount(() => {
   margin: 10px 12px;
   background: var(--studio-divider);
 }
-@container (max-width: 560px) {
+@container (min-width: 1120px) {
+  .wallpaper-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@container (max-width: 720px) {
   .wallpaper-app-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
   }
   .desktop-nav {
     display: flex;
@@ -704,5 +796,26 @@ onBeforeUnmount(() => {
     width: auto;
     white-space: nowrap;
   }
+  .wallpaper-nav-divider {
+    width: 1px;
+    height: 24px;
+    flex: none;
+    align-self: center;
+    margin: 0 4px;
+  }
+  .wallpaper-search {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+}
+@container (max-width: 420px) {
+  .wallpaper-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (forced-colors: active) {
+  .wallpaper-card-main:focus-visible,
+  .wallpaper-favorite:focus-visible { outline-color: Highlight; }
 }
 </style>

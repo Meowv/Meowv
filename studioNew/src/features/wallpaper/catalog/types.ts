@@ -24,6 +24,8 @@ export interface WallpaperItem {
   remoteCreatedAt: string | null;
   coverUrl: string | null;
   previewVideoUrl: string | null;
+  thumbnailUrl?: string | null;
+  applicationUrl?: string | null;
 }
 
 export interface WallpaperCursor {

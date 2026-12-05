@@ -7,6 +7,7 @@ import type {
   WallpaperWorkerRequest,
   WallpaperWorkerResponse,
 } from '../types';
+import { catalogMedia } from '../mediaSources';
 import {
   filterCategories,
   prepareCatalog as prepareCatalogIndex,
@@ -350,7 +351,7 @@ async function randomWallpapers(query: WallpaperRandomQuery): Promise<WallpaperI
       .map(({ item }) => item)
       .filter(
         (item) =>
-          (item.contentType === 'dynamic' ? item.previewVideoUrl : item.coverUrl) &&
+          catalogMedia(item).apply &&
           (!favorites || favorites.has(item.id)) &&
           (!categoryIds || item.categoryIds.some((id) => categoryIds.has(id))),
       );
