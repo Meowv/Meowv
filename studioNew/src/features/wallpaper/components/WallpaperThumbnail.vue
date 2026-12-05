@@ -29,7 +29,6 @@ watch(video, () => {
 <template>
   <span
     class="wallpaper-thumbnail"
-    :class="{ 'is-hovered': hovered }"
     :data-device="device"
     @mouseenter="hovered = true"
     @mouseleave="hovered = false"
@@ -69,13 +68,6 @@ watch(video, () => {
   overflow: hidden;
   background: var(--studio-control);
   color: var(--text-muted);
-  transition:
-    filter 160ms ease,
-    box-shadow 160ms ease;
-}
-.wallpaper-thumbnail.is-hovered {
-  filter: brightness(1.06);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--studio-accent) 60%, transparent);
 }
 .wallpaper-thumbnail[data-device='mobile'] {
   aspect-ratio: 3 / 4;

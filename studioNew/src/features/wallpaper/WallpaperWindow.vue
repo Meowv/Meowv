@@ -641,15 +641,25 @@ onBeforeUnmount(() => {
   min-width: 0;
   text-align: left;
 }
-.wallpaper-card-main:hover {
-  background: var(--studio-selected);
-}
 .wallpaper-card-main[aria-current='true'] {
   background: var(--studio-selected);
 }
 .wallpaper-card-title {
   padding: 8px;
   font-size: 13px;
+}
+.wallpaper-card :deep(.wallpaper-thumbnail img),
+.wallpaper-card :deep(.wallpaper-thumbnail-video) {
+  transition:
+    transform 0.25s ease,
+    filter 0.2s ease;
+}
+@media (hover: hover) {
+  .wallpaper-card:hover :deep(.wallpaper-thumbnail img),
+  .wallpaper-card:hover :deep(.wallpaper-thumbnail-video) {
+    filter: brightness(0.93) saturate(1.04);
+    transform: scale(1.025);
+  }
 }
 .wallpaper-favorite {
   position: absolute;
