@@ -63,7 +63,7 @@ const route = useRoute()
   align-items: center;
   gap: 0.4rem;
   border-radius: 0.5rem;
-  color: var(--text-muted, #aab1c0);
+  color: var(--text-muted, #bcc1cd);
   padding: 0.35rem 0.7rem;
   text-decoration: none;
 }

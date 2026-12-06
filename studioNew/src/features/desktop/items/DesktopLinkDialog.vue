@@ -6,6 +6,7 @@ import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 import { studioApi } from '@/core/api'
 import type { DesktopItem } from '@/domain/desktop'
 import { prepareLinkUrl } from '@/shared/urlPolicy'
+import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
 import DesktopIcon from './DesktopIcon.vue'
 
 type IconMode = 'auto' | 'emoji' | 'url'
@@ -204,7 +205,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 onMounted(() => {
-  accentColor.value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#62b644'
+  accentColor.value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || DEFAULT_ACCENT_COLOR
   void nextTick(() => urlInput.value?.focus())
 })
 onBeforeUnmount(() => {

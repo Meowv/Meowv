@@ -5,6 +5,7 @@ import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
+import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
 import { isCloudWallpaper } from '@/features/wallpaper'
 
 /**
@@ -54,7 +55,7 @@ function isAppearanceMode(value: unknown): value is AppearanceMode {
 
 export const THEME_COLORS = {
   blue: '#007aff', purple: '#903b96', pink: '#f54498', red: '#e43236',
-  orange: '#fb8517', yellow: '#ffc624', green: '#62b644', gray: '#999999',
+  orange: '#fb8517', yellow: '#ffc624', green: DEFAULT_ACCENT_COLOR, gray: '#999999',
 } as const
 export type ThemeColor = keyof typeof THEME_COLORS
 

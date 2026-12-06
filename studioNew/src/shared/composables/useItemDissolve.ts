@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, type InjectionKey, type Ref } from 'vue'
+import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
 
 const DISSOLVE_MOTION = {
   durationMs: { icon: 560, tile: 680 },
@@ -174,7 +175,7 @@ export function useItemDissolve(layer: Ref<HTMLElement | null>) {
     const rect = tile.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0 || rect.right <= bounds.left || rect.left >= bounds.right
       || rect.bottom <= bounds.top || rect.top >= bounds.bottom) return
-    const tone = color || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#62b644'
+    const tone = color || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || DEFAULT_ACCENT_COLOR
     const requestedDuration = options?.durationMs ?? DISSOLVE_MOTION.durationMs[source]
     const { min, max } = DISSOLVE_MOTION.durationRangeMs
     return {

@@ -1,10 +1,23 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
-import { usePreferencesStore } from './store'
+import { THEME_COLORS, usePreferencesStore } from './store'
+
+const tokenSource = readFileSync(
+  resolve(process.cwd(), 'src/shared/styles/tokens.css'),
+  'utf8',
+)
 
 beforeEach(() => setActivePinia(createPinia()))
+
+it('keeps the CSS accent token in sync with the default theme color', () => {
+  const cssAccent = tokenSource.match(/^\s*--accent:\s*(#[0-9a-fA-F]{3,8})\s*;/m)?.[1]
+  expect(cssAccent).toBeTruthy()
+  expect(cssAccent!.toLowerCase()).toBe(THEME_COLORS.green.toLowerCase())
+})
 
 it('stores both ends of the Dock size range', async () => {
   const { settings, target } = setupStorage()
