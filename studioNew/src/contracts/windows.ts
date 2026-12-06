@@ -32,6 +32,7 @@ export interface WindowGateway {
   ) => void;
   closeWindow: (id: string) => void;
   activateWindow: (id: string) => boolean;
+  resizeTo?: (id: string, width: number, height: number) => void;
 }
 
 export interface DockPin {

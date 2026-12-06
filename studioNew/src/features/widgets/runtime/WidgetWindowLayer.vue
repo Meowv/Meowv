@@ -110,7 +110,12 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     title: props.t(detail.titleKey),
     dock,
     component,
-    props: { ...context, ...stateProps, minimized, host: props.host },
+    props: {
+      ...context, ...stateProps, minimized, host: props.host,
+      ...(frame?.resizesWithContent
+        ? { resizeTo: (width: number, height: number) => props.windows.resizeTo?.(id, width, height) }
+        : {}),
+    },
     listeners: {
       edit,
       'update-config': (config: WidgetConfig, snapshot: boolean) =>

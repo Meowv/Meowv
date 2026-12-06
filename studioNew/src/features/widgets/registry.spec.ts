@@ -28,7 +28,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   weatherDetails: ['medium'],
   weatherDaily: ['medium'],
   stickyNote: ['small', 'medium'],
-  calculator: ['small'],
+  calculator: ['mini', 'small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
 };
 

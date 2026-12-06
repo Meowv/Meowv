@@ -480,7 +480,17 @@ function toggleStageFlag(flags: Set<string>, id: string): void {
 }
 
 function canFill(instance: WindowInstance): boolean {
-  return !isSystemAppId(instance.stageKey) || instance.stageKey === WALLPAPER_APP.id
+  return instance.placement.maximizable !== false &&
+    (!isSystemAppId(instance.stageKey) || instance.stageKey === WALLPAPER_APP.id)
+}
+
+function resizeTo(id: string, width: number, height: number): void {
+  const instance = windows.get(id)
+  if (!instance || instance.minimized || instance.fullscreen) return
+  const { rect } = instance
+  motion.transitionRect(id, frameFor(id), () => {
+    windows.setRect(id, { x: rect.x + rect.width - width, y: rect.y, width, height })
+  })
 }
 
 function toggleFill(instance: WindowInstance): void {
@@ -545,7 +555,7 @@ const desktopCovered = computed(() => !!windows.activeModal || stageEntries.valu
   !instance.minimized && !presentation?.preview && (instance.fullscreen || presentation?.filled),
 ))
 
-defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows })
+defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
 </script>
 
 <template>

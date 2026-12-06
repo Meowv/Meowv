@@ -25,6 +25,7 @@ export interface WidgetDetailProps {
   t: Translate;
   host: WidgetHost;
   minimized?: boolean;
+  resizeTo?: (width: number, height: number) => void;
 }
 
 export type WidgetDetailEvents = {
@@ -58,6 +59,7 @@ export interface WidgetDetailDefinition {
     titleStyle: CSSProperties;
     tintedHeader: boolean;
     titleAction?: Component;
+    resizesWithContent?: boolean;
   };
 }
 
@@ -68,12 +70,13 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     order: number;
     labelKey: string;
     keywords: readonly string[];
+    legacyTitles?: readonly string[];
     source: 'local' | 'remote' | 'platform';
   };
   gallery?: { group?: WidgetType; sizes?: readonly WidgetSize[] };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
-  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed' };
+  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed'; iconSize?: WidgetSize };
   config: {
     fields?: readonly ConfigField[];
     default: () => WidgetConfig<T>;

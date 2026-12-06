@@ -3,10 +3,11 @@ import type { WidgetConfig, WidgetType } from './widget';
 export type DesktopItemType = 'app' | 'link' | 'folder' | 'widget';
 
 /** 组件尺寸预设。网格跨度定义在 `WIDGET_SIZE_MAP` 中。 */
-export type WidgetSize = 'small' | 'medium' | 'large' | 'tall' | 'xlarge' | 'slim' | 'portrait';
+export type WidgetSize = 'mini' | 'small' | 'medium' | 'large' | 'tall' | 'xlarge' | 'slim' | 'portrait';
 
 /** 各尺寸预设的网格跨度。 */
 export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }> = {
+  mini: { cols: 1, rows: 1 },
   small: { cols: 2, rows: 1 },
   medium: { cols: 2, rows: 2 },
   large: { cols: 4, rows: 2 },
@@ -18,7 +19,7 @@ export const WIDGET_SIZE_MAP: Record<WidgetSize, { cols: number; rows: number }>
 
 /** 所有组件尺寸，按选择器展示顺序排列。 */
 export const WIDGET_SIZES: readonly WidgetSize[] = [
-  'small', 'medium', 'large', 'tall', 'xlarge', 'slim', 'portrait',
+  'mini', 'small', 'medium', 'large', 'tall', 'xlarge', 'slim', 'portrait',
 ];
 
 /**
@@ -26,6 +27,7 @@ export const WIDGET_SIZES: readonly WidgetSize[] = [
  * widget 外框与自定义尺寸的文件夹共用这份映射。
  */
 export const WIDGET_SPAN_CLASS: Record<WidgetSize, string> = {
+  mini: 'col-span-1 row-span-1',
   small: 'col-span-2 row-span-1',
   medium: 'col-span-2 row-span-2',
   large: 'col-span-4 row-span-2',
@@ -42,7 +44,7 @@ export const FOLDER_SIZES: readonly WidgetSize[] = ['slim', 'small', 'medium', '
  * 文件夹内部预览网格。窄高与宽扁布局分别沿纵向和横向排开。
  * 未设置尺寸的 1×1 文件夹使用 3×3 小格预览。
  */
-export const FOLDER_PREVIEW_GRID: Record<WidgetSize, { cols: number; rows: number }> = {
+export const FOLDER_PREVIEW_GRID: Record<Exclude<WidgetSize, 'mini'>, { cols: number; rows: number }> = {
   small: { cols: 3, rows: 1 },
   slim: { cols: 1, rows: 3 },
   medium: { cols: 2, rows: 2 },

@@ -75,6 +75,7 @@ const windowGateway: WindowGateway = {
   openWindow: (...args) => windowHost.value?.openWindow(...args),
   closeWindow: (...args) => windowHost.value?.closeWindow(...args),
   activateWindow: (id) => windowHost.value?.activateWindow(id) ?? false,
+  resizeTo: (...args) => windowHost.value?.resizeTo(...args),
 }
 const widgetHost: WidgetHost = {
   canAddWidget: () => store.itemCount < DESKTOP_LIMITS.maxItems,
@@ -713,7 +714,7 @@ function onSpaceLockKeydown(event: KeyboardEvent): void {
       dialog.value || confirmRequest.value || context.value || blankMenu.value || windows.activeModal) return
   const target = event.target
   if (target instanceof Element &&
-      target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return
+      target.closest('input, textarea, select, [contenteditable], [role="textbox"], [data-ignore-space-lock]')) return
   cancelSpaceLock()
   if (!(target instanceof Element) ||
       !target.closest('button, a, [role="button"], [role="menuitem"]')) event.preventDefault()
