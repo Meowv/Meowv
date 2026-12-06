@@ -417,8 +417,8 @@ it('adds a countdown from the calendar detail through the desktop host', async (
 it('adds the gallery selection and renders its lazy preview', async () => {
   const { store, wrapper } = mountDesktop([[link('Home')]])
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
-  const entry = document.querySelector<HTMLElement>('[role="menu"] button[data-menu-id="add-widget"]')
-    ?? [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes(defaultT('desktop.addWidget')))
+  const entry = document.querySelector<HTMLElement>('[data-menu-id="add-widget"]')
+    ?? [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes(defaultT('desktop.widgets')))
   expect(entry).toBeDefined()
   entry!.click()
   const gallery = await vi.waitFor(() => wrapper.get('[data-widget-gallery]'))
@@ -440,7 +440,7 @@ it('keeps the widget gallery selection when switching away and back in Stage Man
   await wrapper.get(`[data-item-id="${SETTINGS_APP_ID}"]`).trigger('click')
   expect(gallery.attributes('data-stage-view')).toBe('thumbnail')
   const thumbnail = wrapper.get(`[data-stage-group="window:${WIDGETS_APP_ID}"]`)
-  expect(thumbnail.attributes('aria-label')).toContain(defaultT('desktop.addWidget'))
+  expect(thumbnail.attributes('aria-label')).toContain(defaultT('desktop.widgets'))
   await thumbnail.trigger('click')
   expect(gallery.attributes('data-stage-view')).toBe('workspace')
   expect(gallery.get('[data-widget-option="stickyNote"]').attributes('aria-selected')).toBe('true')
@@ -695,6 +695,17 @@ it('opens built-in apps with their app icons in the desktop context menu', async
     windows.close(windowId)
     await nextTick()
   }
+})
+
+it('orders the blank desktop menu into five groups and uses the widgets app icon', async () => {
+  const { wrapper } = mountDesktop([[link('Home')]])
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+  expect(items.map(item => item.textContent?.trim())).toEqual([
+    '添加链接', '新建文件夹', '整理布局', '设置', '壁纸', '小组件', '收藏夹', '锁定',
+  ])
+  expect(items.find(item => item.textContent?.trim() === '小组件')?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain('widgets-256.webp')
+  expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件')
 })
 
 it('tidies the current layout from the context menu and undoes it from the menu without a toast', async () => {

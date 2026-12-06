@@ -7,7 +7,6 @@ export const desktop = {
   'desktop.rename': '重命名',
   'desktop.editLink': '编辑链接',
   'desktop.full': '桌面空间已满，请先移除一些项目',
-  'desktop.addWidget': '添加小组件',
   'desktop.widgets': '小组件',
   'desktop.editItem': '编辑',
   'desktop.deleteLink': '删除链接',

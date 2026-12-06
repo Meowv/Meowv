@@ -136,7 +136,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
             ref="list"
             v-reveal-scrollbar class="desktop-nav desktop-app-scroll"
             role="listbox"
-            :aria-label="t('desktop.addWidget')"
+            :aria-label="t('desktop.widgets')"
             @keydown="chooseWithKeyboard"
           >
             <DesktopSidebarItem
