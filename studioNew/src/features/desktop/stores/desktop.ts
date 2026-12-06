@@ -102,9 +102,12 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 派生状态
   // -------------------------------------------------------------------------
 
-  /** 保留内置应用的桌面位置供移回时使用，固定期间不占用网格。 */
+  /** 内置应用和链接固定到程序坞后保留桌面位置，但不再占用网格，移回时原位恢复。 */
   const desktopLayout = computed(() => {
-    const hidden = new Set(dockPins.value.filter(isSystemAppId))
+    const items = new Map(allItems(layout.value).map((item) => [item.id, item]))
+    const hidden = new Set(
+      dockPins.value.filter((id) => isSystemAppId(id) || items.get(id)?.type === 'link'),
+    )
     if (!hidden.size) return layout.value
     const pages = layout.value.pages.map(page => page.some(item => hidden.has(item.id))
       ? page.filter(item => !hidden.has(item.id)) : page)

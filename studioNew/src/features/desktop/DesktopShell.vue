@@ -546,7 +546,8 @@ function unpinDockItem(id: string): void {
   store.unpinFromDock(id)
   if (wasPinned && !store.dockPins.includes(id)) {
     dissolve.playCaptured(`dock:${id}`, snapshot)
-    if (builtin) {
+    const isLink = itemsById.value.get(id)?.type === 'link'
+    if (builtin || isLink) {
       const sourcePage = locateItem(store.layout, id)?.pageIndex
       if (sourcePage !== undefined && sourcePage !== store.currentPage) goToPage(sourcePage)
     }
