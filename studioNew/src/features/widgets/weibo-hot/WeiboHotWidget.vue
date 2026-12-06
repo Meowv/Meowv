@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n';
-import { computed, shallowRef, onMounted, onUnmounted } from 'vue';
+import { computed, ref, shallowRef, onMounted, onUnmounted } from 'vue';
 import { isAllowedLinkUrl } from '@/shared/urlPolicy';
 import type { WidgetSize } from '@/domain/desktop';
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons';
@@ -24,6 +24,8 @@ const props = defineProps<{
 }>();
 
 const MAX_STALE_MS = 3 * 60 * 60 * 1000;
+/** 手动刷新至少转一圈的时间，避免请求过快时点击没有任何可见反馈。 */
+const MIN_SPIN_MS = 600;
 let lastFeed: WeiboHotPayload | undefined;
 
 const { state, refresh } = props.previewData
@@ -53,6 +55,7 @@ onMounted(() => {
   timer = setInterval(refresh, 30 * 60 * 1000);
 });
 onUnmounted(() => {
+  clearTimeout(spinTimer);
   if (props.previewData) return;
   window.removeEventListener('online', refresh);
   clearInterval(timer);
@@ -94,6 +97,21 @@ const refreshFromControl = useWidgetRefreshToast(
   refresh,
   () => `${props.label} · ${props.t('widget.weiboHot.loadFailed')}`,
 );
+
+const manualSpin = ref(false);
+let spinTimer: ReturnType<typeof setTimeout>;
+const spinning = computed(() => manualSpin.value || state.value.status === 'loading');
+
+function onRefreshClick(): void {
+  if (!props.previewData) {
+    manualSpin.value = true;
+    clearTimeout(spinTimer);
+    spinTimer = setTimeout(() => {
+      manualSpin.value = false;
+    }, MIN_SPIN_MS);
+  }
+  refreshFromControl();
+}
 
 const TAG_COLORS: Record<string, string> = {
   热: 'var(--studio-warning)',
@@ -154,9 +172,14 @@ const {
         :aria-busy="state.status === 'loading' ? 'true' : undefined"
         :disabled="state.status === 'loading'"
         @pointerdown.stop
-        @click.stop="refreshFromControl"
+        @click.stop="onRefreshClick"
       >
-        <UiIcon name="refresh" :size="14" class="shrink-0" :class="state.status === 'loading' ? 'animate-spin' : ''" />
+        <UiIcon
+          name="refresh"
+          :size="14"
+          class="shrink-0"
+          :class="spinning ? 'animate-spin' : ''"
+        />
       </button>
     </div>
 
@@ -184,7 +207,7 @@ const {
           type="button"
           class="text-[11px] text-[var(--studio-danger)] transition-colors hover:text-[var(--studio-danger)] hover:underline"
           @pointerdown.stop
-          @click.stop="refreshFromControl"
+          @click.stop="onRefreshClick"
         >
           {{ t('common.retry') }}
         </button>

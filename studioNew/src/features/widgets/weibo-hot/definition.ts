@@ -7,6 +7,7 @@ export const weiboHotDefinition: WidgetDefinition<'weiboHot'> = {
     order: 90,
     keywords: ['weibo', '热榜', '热搜'],
     labelKey: 'widget.weiboHot',
+    legacyTitles: ['Weibo Hot', 'WeiboHot'],
     source: 'remote',
   },
   card: () => import('./WeiboHotCard.vue'),
