@@ -338,6 +338,21 @@ it('keeps the layout unchanged when a drop target disappears or the page is beyo
   expect(onMutation).not.toHaveBeenCalled()
 })
 
+it('hides a pinned link from the desktop and restores it in place when unpinned', () => {
+  const desktop = useDesktopStore(createPinia())
+  const layout = { pages: [[link('first'), link('second')]] }
+  desktop.restoreStorage(null, { layout })
+  const links = () => desktop.desktopLayout.pages[0]?.filter(item => item.type === 'link').map(item => item.id)
+  expect(links()).toEqual(['first', 'second'])
+
+  desktop.pinToDock('first')
+  expect(desktop.layout.pages[0]?.filter(item => item.type === 'link').map(item => item.id)).toEqual(['first', 'second'])
+  expect(links()).toEqual(['second'])
+
+  desktop.unpinFromDock('first')
+  expect(links()).toEqual(['first', 'second'])
+})
+
 it('persists ordered Dock pins separately from the desktop and per account', async () => {
   const adapter = new MemoryStorageAdapter()
   const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })

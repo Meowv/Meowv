@@ -969,6 +969,19 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(wrapper.find('.desktop-page-controls').exists()).toBe(true)
 })
 
+it('keeps a pinned link only in the Dock and brings it back on unpin', async () => {
+  const { store, wrapper } = mountDesktop([[link('Pinned link')]])
+  store.pinToDock('Pinned link')
+  await nextTick()
+  expect(wrapper.find('[data-item-id="Pinned link"]').exists()).toBe(false)
+  expect(wrapper.find('[data-dock-item="Pinned link"]').exists()).toBe(true)
+
+  store.unpinFromDock('Pinned link')
+  await nextTick()
+  expect(tile(wrapper, 'Pinned link')).toBeDefined()
+  expect(wrapper.find('[data-dock-item="Pinned link"]').exists()).toBe(false)
+})
+
 it('shows a pinned folder’s compact cover and opens the folder from the Dock', async () => {
   const folder: DesktopItem = {
     id: 'pinned-folder', type: 'folder', title: 'Pinned folder',
