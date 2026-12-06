@@ -1,5 +1,7 @@
 import type { WidgetDefinition } from '../contract';
 import { centredRect } from '@/shared/windows/geometry';
+import { createCalculatorWindowState } from './calculatorState';
+import CalculatorTitleAction from './CalculatorTitleAction.vue';
 
 export const calculatorDefinition: WidgetDefinition<'calculator'> = {
   type: 'calculator',
@@ -9,16 +11,28 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
     keywords: ['calculator', '计算'],
     labelKey: 'widget.calculator',
     source: 'local',
+    legacyTitles: ['科学计算器'],
   },
   card: () => import('./CalculatorWidget.vue'),
   detail: {
     load: () => import('./CalculatorPanel.vue'),
     titleKey: 'widget.calculator',
+    createState: createCalculatorWindowState,
     placement: {
-      initialRect: (viewport) => centredRect(380, Math.min(620, viewport.height - 96), viewport),
+      minimum: { width: 280, height: 350 },
+      initialRect: (viewport) => centredRect(320, 540, viewport),
+      maximizable: false,
+      aboveDock: true,
     },
+    frame: () => ({
+      headerStyle: { background: 'var(--calculator-header, light-dark(#f4f2ed, #272727))' },
+      titleStyle: { visibility: 'hidden' },
+      tintedHeader: true,
+      titleAction: CalculatorTitleAction,
+      resizesWithContent: true,
+    }),
   },
-  layout: { defaultSize: 'small', sizes: ['small'] },
+  layout: { defaultSize: 'mini', sizes: ['mini', 'small'], iconSize: 'mini' },
   config: {
     default: () => ({ widgetType: 'calculator' }),
   },

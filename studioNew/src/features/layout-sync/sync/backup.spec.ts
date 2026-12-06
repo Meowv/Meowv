@@ -2,6 +2,16 @@ import { expect, it } from 'vitest'
 import { createDefaultLayout } from '@/features/desktop'
 import { readLayoutBackup } from './backup'
 
+it('restores mini and existing small calculator widgets without changing their size', () => {
+  const tiles = ['mini', 'small'].map(widgetSize => ({
+    id: widgetSize, type: 'widget', title: 'Calculator', widgetType: 'calculator', widgetSize,
+  }))
+  const layout = { pages: [tiles] }
+  expect(readLayoutBackup({ layout })).toMatchObject({ layout })
+  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'clock' }]] } }))
+    .toMatchObject({ errorPath: 'layout.pages[0][0].widgetSize' })
+})
+
 it('round-trips a current desktop backup with widget configuration', () => {
   const layout = createDefaultLayout()
   const payload = JSON.parse(JSON.stringify({ layout, exported_at: new Date().toISOString() }))

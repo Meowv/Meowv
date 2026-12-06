@@ -610,6 +610,35 @@ it('locks the desktop after holding Space when the preference is enabled', async
   }
 })
 
+it('opens both calculator sizes from the desktop and keeps Space inside the window', async () => {
+  const item: DesktopItem = { id: 'calc-mini', title: '科学计算器', type: 'widget', widgetType: 'calculator', widgetSize: 'mini' }
+  const { wrapper, pinia } = mountDesktop([[item, { ...item, id: 'calc-wide', widgetSize: 'small' }]])
+  const settings = usePreferencesStore(pinia)
+  settings.restoreStorage(null, { lockIdleTimeout: 300, holdSpaceToLock: true })
+  const mini = wrapper.get('[data-item-id="calc-mini"]')
+  const wide = wrapper.get('[data-item-id="calc-wide"]')
+  expect(mini.attributes('data-widget-material')).toBe('icon')
+  expect(wide.attributes('data-widget-material')).toBe('neutral')
+  const launcher = '[data-widget-body="calculator"] button'
+  await vi.waitFor(() => expect(mini.get(launcher).text()).toBe('计算器'))
+  await mini.get(launcher).trigger('click')
+  const frame = wrapper.get('[data-window-id="widget-detail:calc-mini"]')
+  await vi.waitFor(() => expect(frame.find('[data-calculator-panel]').exists()).toBe(true))
+  expect(frame.get('[data-window-fullscreen]').attributes()).toHaveProperty('disabled')
+
+  vi.useFakeTimers()
+  try {
+    await frame.get('[data-calculator-panel]').trigger('keydown', { code: 'Space', key: ' ' })
+    vi.advanceTimersByTime(1000)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+  } finally {
+    vi.useRealTimers()
+  }
+  await wide.get(launcher).trigger('click')
+  expect(wrapper.find('[data-window-id="widget-detail:calc-wide"]').exists()).toBe(true)
+})
+
 it('keeps the desktop covered while locked, swiping, and animating out', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const { wrapper } = mountDesktop([[link('Google')]])

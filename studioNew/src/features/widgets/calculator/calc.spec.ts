@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluate, formatNumber } from './calc'
+import { evaluate, formatNumber, repeatCalculation } from './calc'
 
 /**
  * 计算器解析器测试。
@@ -27,8 +27,20 @@ describe('evaluate · arithmetic', () => {
     expect(value('8/2/2')).toBe(2)
   })
 
-  it('supports modulo', () => {
-    expect(value('10%3')).toBe(1)
+  it('uses postfix and relative percentages', () => {
+    expect(value('50%')).toBe(0.5)
+    expect(value('200+10%')).toBe(220)
+    expect(value('200−10%')).toBe(180)
+    expect(value('200×10%')).toBe(20)
+    expect(value('200÷10%')).toBe(2000)
+    expect(evaluate('10%3').ok).toBe(false)
+  })
+
+  it('repeats the final operation and scrubs rounding only at display time', () => {
+    const first = evaluate('5+3')
+    expect(first.ok && first.repeat && repeatCalculation(first.value, first.repeat)).toMatchObject({ value: 11 })
+    const third = evaluate('1/3')
+    expect(third.ok && value(String(third.value) + '*3')).toBe(1)
   })
 
   it('handles decimals', () => {
@@ -54,6 +66,9 @@ describe('evaluate · arithmetic', () => {
 describe('evaluate · scientific functions', () => {
   it('handles right-associative powers and scientific notation', () => {
     expect(value('2^3^2')).toBe(512)
+    expect(value('-2^2')).toBe(-4)
+    expect(value('(-2)^2')).toBe(4)
+    expect(value('2^-2')).toBe(0.25)
     expect(value('2*3^2')).toBe(18)
     expect(value('1e-7*1e7')).toBe(1)
   })
@@ -62,6 +77,12 @@ describe('evaluate · scientific functions', () => {
     expect(value('sqrt(81) + log10(100) + factorial(4)')).toBe(35)
     expect(value('sin(pi/2) + ln(e)')).toBeCloseTo(2)
     expect(value('abs(-3)')).toBe(3)
+    expect(value('27 root 3')).toBeCloseTo(3)
+    expect(value('64 logbase 2')).toBe(6)
+    expect(value('2 revpow 3')).toBe(9)
+    expect(value('4!')).toBe(24)
+    expect(evaluate('sin(30)', 'deg')).toMatchObject({ ok: true, value: expect.closeTo(0.5) })
+    expect(evaluate('asin(1)', 'deg')).toMatchObject({ ok: true, value: 90 })
   })
 
   it('rejects domain errors, calls to inherited properties and oversized input', () => {
@@ -79,7 +100,7 @@ describe('evaluate · rejection', () => {
 
   it('rejects division by zero instead of returning Infinity', () => {
     expect(evaluate('1/0')).toMatchObject({ ok: false, error: 'division_by_zero' })
-    expect(evaluate('1%0')).toMatchObject({ ok: false, error: 'division_by_zero' })
+    expect(evaluate('1/0%')).toMatchObject({ ok: false, error: 'division_by_zero' })
   })
 
   it('rejects unbalanced parentheses', () => {

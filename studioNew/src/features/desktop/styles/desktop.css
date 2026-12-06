@@ -143,6 +143,16 @@
   backdrop-filter: blur(5px);
 }
 
+.desktop-widget-material[data-widget-material='icon'] {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.desktop-widget-material[data-widget-material='icon']::before {
+  content: none;
+}
+
 .desktop-icon-label {
   color: var(--shortcut-label, var(--studio-on-image));
   text-shadow: var(--shortcut-label-shadow, 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%));

@@ -61,7 +61,7 @@ const previewLinks = computed(() => folderCoverLinks(props.item))
 const fallbackPreviewGrid = computed(() => {
   const count = previewLinks.value.length
   const size = props.item.widgetSize
-  if (size && count !== 4) return FOLDER_PREVIEW_GRID[size] ?? { cols: 3, rows: 3 }
+  if (size && size !== 'mini' && count !== 4) return FOLDER_PREVIEW_GRID[size] ?? { cols: 3, rows: 3 }
   const side = compactFolderSide(count)
   return { cols: side, rows: side }
 })

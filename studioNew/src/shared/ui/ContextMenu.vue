@@ -12,6 +12,7 @@ const props = defineProps<{
   y: number;
   entries: readonly MenuEntry[];
   returnTarget?: HTMLElement;
+  anchor?: HTMLElement;
   upward?: boolean;
   minWidth?: number;
 }>();
@@ -122,7 +123,8 @@ function isInside(node: Node | null): boolean {
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
-  if (!isInside(event.target as Node)) emit('close');
+  const target = event.target as Node;
+  if (!isInside(target) && !props.anchor?.contains(target)) emit('close');
 }
 
 function onKeydown(event: KeyboardEvent): void {

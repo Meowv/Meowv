@@ -28,6 +28,7 @@ export interface WindowPlacement {
   /** 紧凑对话框使用自己的尺寸规则，不适用浮动窗口最小值。 */
   compact?: boolean
   aboveDock?: boolean
+  maximizable?: boolean
   minimum?: Viewport
   /** 内容较少的紧凑窗口按内容高度展示，初始矩形高度作为上限。 */
   contentSized?: boolean

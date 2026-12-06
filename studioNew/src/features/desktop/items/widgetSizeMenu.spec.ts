@@ -31,8 +31,16 @@ describe('buildWidgetSizeMenu', () => {
   })
 
   it('单尺寸组件与 non-widget 不显示尺寸分组', () => {
-    expect(buildWidgetSizeMenu(widget('calculator'), t)).toEqual([])
+    expect(buildWidgetSizeMenu(widget('weatherDetails'), t)).toEqual([])
     expect(buildWidgetSizeMenu({ id: 'link-1', type: 'link', title: 'Link', url: 'https://example.com' }, t)).toEqual([])
+  })
+
+  it('为已有计算器保留 2×1 选中态，并允许切换到 1×1', () => {
+    const [group] = buildWidgetSizeMenu(widget('calculator', 'small'), t)
+    expect(group?.grid?.map(({ id, checked }) => [id, checked])).toEqual([
+      ['size:mini', false], ['size:small', true],
+    ])
+    expect(widgetSizeFromMenuId('size:mini', widget('calculator', 'small'))).toBe('mini')
   })
 })
 
