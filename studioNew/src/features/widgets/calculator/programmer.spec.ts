@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { binary64, characterOf, evaluateProgrammer, formatInteger, validDigits, type Radix } from './programmer'
+import { binary64, characterOf, convertProgramExpression, evaluateProgrammer, formatInteger, validDigits, type Radix } from './programmer'
 
 function integer(expression: string, radix: Radix = 16): bigint {
   const answer = evaluateProgrammer(expression, radix)
@@ -28,7 +28,8 @@ it('handles radix restrictions, integer operations and meaningful failures', () 
 
 it('evaluates 64-bit shifts, rotation, masks, and byte and word reversal', () => {
   expect(integer('1 << 63', 10)).toBe(0x8000000000000000n)
-  expect(integer('8000000000000000 >> 1')).toBe(0x4000000000000000n)
+  expect(integer('8000000000000000 >> 1')).toBe(0xc000000000000000n)
+  expect(integer('8000000000000000 >>> 1')).toBe(0x4000000000000000n)
   expect(integer('1 << 64', 10)).toBe(0n)
   expect(integer('ROL(8000000000000000)')).toBe(1n)
   expect(integer('ROR(1)')).toBe(0x8000000000000000n)
@@ -36,6 +37,18 @@ it('evaluates 64-bit shifts, rotation, masks, and byte and word reversal', () =>
   expect(integer('FLIP16(1122334455667788)')).toBe(0x7788556633441122n)
   expect(integer('NOT(0) AND FF XOR C')).toBe(0xF3n)
   expect(integer('0 NOR 0')).toBe(0xffffffffffffffffn)
+})
+
+it('keeps signed arithmetic when the radix changes and wraps at the selected word size', () => {
+  const signed = { width: 8, signedness: 'signed' } as const
+  const unsigned = { width: 8, signedness: 'unsigned' } as const
+  expect(evaluateProgrammer('-7 / 2', 10, signed)).toMatchObject({ value: 253n })
+  const pending = convertProgramExpression('-15 / 2 +', 10, 16, 8)
+  expect(evaluateProgrammer(pending + ' 1', 16, signed)).toMatchObject({ value: 250n })
+  expect(evaluateProgrammer('-1 >> 1', 16, signed)).toMatchObject({ value: 255n })
+  expect(evaluateProgrammer('-1 >> 1', 16, unsigned)).toMatchObject({ value: 127n })
+  expect(evaluateProgrammer('FF + 1', 16, signed)).toMatchObject({ value: 0n })
+  expect(evaluateProgrammer('1010', 2, signed)).toMatchObject({ value: 10n })
 })
 
 it('labels characters and suppresses invalid Unicode values', () => {

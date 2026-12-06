@@ -86,9 +86,27 @@ describe('evaluate · scientific functions', () => {
   })
 
   it('rejects domain errors, calls to inherited properties and oversized input', () => {
-    expect(evaluate('sqrt(-1)')).toMatchObject({ ok: false, error: 'not_finite' })
+    expect(evaluate('sqrt(-1)')).toMatchObject({ ok: false, error: 'domain_error' })
     expect(evaluate('constructor(1)')).toMatchObject({ ok: false, error: 'invalid' })
     expect(evaluate('1+'.repeat(256) + '1')).toMatchObject({ ok: false, error: 'invalid' })
+  })
+
+  it('rejects invalid intermediate values before another operation can mask them', () => {
+    expect(evaluate('sqrt(-1)^0')).toMatchObject({ error: 'domain_error' })
+    expect(evaluate('1 logbase 0')).toMatchObject({ error: 'domain_error' })
+    expect(evaluate('1 / 1e309')).toMatchObject({ error: 'overflow' })
+    expect(evaluate('9007199254740992+1')).toMatchObject({ error: 'precision' })
+    expect(evaluate('9007199254740991+1')).toMatchObject({ error: 'precision' })
+    expect(evaluate('1e20+1')).toMatchObject({ error: 'precision' })
+  })
+
+  it('evaluates quadrantal angles and keeps valid small values', () => {
+    expect(evaluate('cos(90)', 'deg')).toMatchObject({ value: 0 })
+    expect(evaluate('cos(-270)', 'deg')).toMatchObject({ value: 0 })
+    expect(evaluate('tan(90)', 'deg')).toMatchObject({ error: 'domain_error' })
+    expect(evaluate('tan(3*pi/2)', 'rad')).toMatchObject({ error: 'domain_error' })
+    expect(evaluate('sin(pi/2)', 'rad')).toMatchObject({ value: 1 })
+    expect(value('sin(1e-16)')).toBe(1e-16)
   })
 })
 

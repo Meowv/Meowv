@@ -1,7 +1,7 @@
 import type { IconSource } from '@/shared/site-icons/icons';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
 import type { Component, CSSProperties } from 'vue';
-import type { WindowPlacement } from '@/shared/windows/geometry';
+import type { Viewport, WindowPlacement } from '@/shared/windows/geometry';
 
 export interface WindowOpenOptions {
   modal?: boolean;
@@ -32,7 +32,7 @@ export interface WindowGateway {
   ) => void;
   closeWindow: (id: string) => void;
   activateWindow: (id: string) => boolean;
-  resizeTo?: (id: string, width: number, height: number) => void;
+  resizeTo?: (id: string, width: number, height: number, minimum?: Viewport) => void;
 }
 
 export interface DockPin {

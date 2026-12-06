@@ -1,52 +1,22 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { Translate } from '@/i18n'
 import { showToast } from '@/shared/composables/useToast'
-import { evaluate, formatNumber, normalizeExpression, repeatCalculation, type Angle, type CalcError } from './calc'
-import { addHistory, useCalculatorStorage, type HistoryEntry } from './history'
+import { evaluate, formatNumber, repeatCalculation, type Angle, type CalcError } from './calc'
+import { addHistory, historyFormat, useCalculatorStorage, type HistoryEntry } from './history'
 import type { CalculatorMode, CalculatorWindowState } from './calculatorState'
 import {
-  binary64, convertProgramExpression, evaluateProgrammer, formatInteger, normalize64, signed64, validDigits, type Radix,
+  binaryWord, convertProgramExpression, DEFAULT_INTEGER_FORMAT, evaluateProgrammer, formatInteger, integerValue,
+  normalizeWord, validDigits, type IntegerFormat, type Radix,
 } from './programmer'
 
-const PROGRAM_OPERATORS = new Set(['AND', 'OR', 'NOR', 'XOR', 'MOD', '<<', '>>'])
-const MATH_OPERATORS = new Set(['+', '-', '*', '/', '^', 'root', 'logbase', 'revpow'])
-const MAX_INPUT = 512
+import { lexExpression, MAX_EXPRESSION_LENGTH, MATH_OPERATORS, normalizeExpression, PROGRAM_OPERATORS } from './expressionTokens'
+import { appendExponent, appendExpression, backspaceExpression, closeGroups, lastOperand, toggleExpressionSign } from './expressionEditor'
 
 export function prettyExpression(expression: string): string {
   return expression.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−')
     .replace(/\bpi\b/g, 'π').replace(/\broot\b/g, '√').replace(/\blogbase\b/g, 'logᵧ')
     .replace(/\b(ROL|ROR|MOD|FLIP8|FLIP16|SHL1|SHR1)\b/g, word =>
       ({ ROL: 'RoL', ROR: 'RoR', MOD: 'mod', FLIP8: 'flip₈', FLIP16: 'flip₁₆', SHL1: '«', SHR1: '»' })[word]!)
-}
-
-/** 返回末尾完整操作数的起点，便于只对当前数字或括号应用函数。 */
-function lastOperand(expression: string, programmer: boolean): number | undefined {
-  const base = expression.trimEnd().replace(/[%!]+$/, '')
-  if (base.endsWith(')')) {
-    let depth = 0
-    for (let index = base.length - 1; index >= 0; index--) {
-      if (base[index] === ')') depth++
-      if (base[index] === '(' && --depth === 0) {
-        const word = /[a-z][a-z0-9]*\s*$/i.exec(base.slice(0, index))
-        const name = word?.[0].trim()
-        return word && name && !PROGRAM_OPERATORS.has(name) && !MATH_OPERATORS.has(name) ? word.index : index
-      }
-    }
-    return undefined
-  }
-  const tokens = programmer ? /[A-Z0-9]+|[^\s]/gi : /(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z][a-z0-9]*|[^\s]/gi
-  const token = [...base.matchAll(tokens)].at(-1)
-  if (!token || token.index + token[0].length !== base.length) return undefined
-  return (programmer ? /^[0-9A-F]+$/i : /^(?:\d|\.\d|e$|pi$)/i).test(token[0]) ? token.index : undefined
-}
-
-function closeGroups(expression: string): string {
-  let depth = 0
-  for (const character of expression) {
-    if (character === '(') depth++
-    else if (character === ')') depth--
-  }
-  return depth > 0 ? expression + ')'.repeat(depth) : expression
 }
 
 export function useCalculator(view: CalculatorWindowState, t: Translate) {
@@ -58,6 +28,7 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   const error = ref<CalcError>()
   const angle = ref<Angle>('deg')
   const radix = ref<Radix>(10)
+  const format = shallowRef<IntegerFormat>(DEFAULT_INTEGER_FORMAT)
   const memory = ref(0)
   const second = ref(false)
   const selectedHistory = ref<string>()
@@ -69,7 +40,7 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   }
 
   function changeInput(value: string): void {
-    if (value.length > MAX_INPUT) return
+    if (value.length > MAX_EXPRESSION_LENGTH) return
     input.value = value
     inputReadout.value = undefined
     result.value = null
@@ -79,7 +50,7 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   }
 
   function rawText(value: number | bigint): string {
-    return typeof value === 'bigint' ? formatInteger(value, radix.value) : String(value)
+    return typeof value === 'bigint' ? formatInteger(value, radix.value, format.value) : String(value)
   }
 
   function activeInput(): string {
@@ -89,15 +60,23 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   function currentValue(): number | bigint | null {
     if (result.value !== null) return result.value
     const evaluated = programmer.value
-      ? evaluateProgrammer(closeGroups(input.value), radix.value)
+      ? evaluateProgrammer(closeGroups(input.value), radix.value, format.value)
       : evaluate(closeGroups(input.value), angle.value)
     return evaluated.ok ? evaluated.value : null
   }
 
   const currentBits = computed(() => {
-    const value = currentValue()
-    return typeof value === 'bigint' ? value : 0n
+    if (!input.value.trim() && result.value === null) return 0n
+    const evaluated = typeof result.value === 'bigint' ? null : evaluateProgrammer(input.value, radix.value, format.value)
+    return typeof result.value === 'bigint' ? result.value : evaluated?.ok ? evaluated.value : null
   })
+  const preview = computed(() => {
+    if (result.value !== null || error.value || view.mode !== 'scientific') return ''
+    const evaluated = evaluate(input.value, angle.value)
+    return evaluated.ok ? formatNumber(evaluated.value) : ''
+  })
+  const canClearEntry = computed(() => !programmer.value && result.value === null && !error.value &&
+    lastOperand(input.value, false) !== undefined)
   const display = computed(() => {
     if (error.value) return t('widget.calculator.error')
     if (result.value === null) return inputReadout.value ?? (prettyExpression(input.value) || '0')
@@ -111,6 +90,7 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
     const entry: HistoryEntry = {
       id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + '-' + Math.random(),
       mode: view.mode, expression, result: String(value), createdAt: Date.now(), angle: angle.value, radix: radix.value,
+      ...(programmer.value ? { format: format.value } : {}),
     }
     selectedHistory.value = entry.id
     save(data => addHistory(data, entry))
@@ -127,7 +107,7 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
       return
     }
     const expression = closeGroups(input.value.trim())
-    const value = programmer.value ? evaluateProgrammer(expression, radix.value) : evaluate(expression, angle.value)
+    const value = programmer.value ? evaluateProgrammer(expression, radix.value, format.value) : evaluate(expression, angle.value)
     if (value.ok) {
       repeat.value = 'repeat' in value ? value.repeat : undefined
       publish(expression, value.value)
@@ -139,33 +119,19 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
     const postfix = value === '%' || value === '!'
     const source = (error.value || result.value !== null) && !(operator || postfix)
       ? '' : result.value === null ? input.value : activeInput()
-    const separated = value.length > 1 && operator ? ' ' + value + ' ' : value
-    if (value === '.' && /(?:^|[^\w.])\d*\.\d*$/.test(source)) return
-    changeInput(source + separated)
+    const next = appendExpression(source, value, programmer.value)
+    if (next !== source) changeInput(next)
   }
 
   function transform(wrap: (value: string) => string, prefix?: string): void {
     const source = activeInput()
     const start = lastOperand(source, programmer.value)
     if (start === undefined) {
-      if (prefix !== undefined) changeInput(source + prefix)
+      const last = lexExpression(source, programmer.value).at(-1)
+      if (prefix !== undefined && last?.kind !== 'number') changeInput(source + prefix)
       return
     }
     changeInput(source.slice(0, start) + wrap(source.slice(start)))
-  }
-
-  function toggleSign(): void {
-    const source = result.value === null ? input.value : activeInput()
-    const start = lastOperand(source, false) ?? source.length
-    const prefix = source.slice(0, start)
-    const sign = prefix.trimEnd().length - 1
-    const left = prefix.slice(0, sign).trimEnd()
-    if (prefix[sign] === '-' && (!left || /(?:[+\-*/^(]|\b(?:root|logbase|revpow))$/.test(left))) {
-      const separator = /\b(?:root|logbase|revpow)-[\da-z]/i.test(source.slice(0, sign + 2)) ? ' ' : ''
-      changeInput(source.slice(0, sign) + separator + source.slice(sign + 1))
-    } else {
-      changeInput(prefix + '-' + source.slice(start))
-    }
   }
 
   function enterValue(value: number): void {
@@ -177,18 +143,35 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
 
   function changeRadix(next: Radix, persist = true): void {
     if (next === radix.value) return
-    if (programmer.value && result.value === null) {
+    if (programmer.value && result.value === null && input.value) {
       try {
-        const value = /^[+-]?\s*[0-9a-f]+$/i.test(input.value.trim())
-          ? evaluateProgrammer(input.value, radix.value) : null
-        changeInput(value?.ok ? formatInteger(value.value, next) : convertProgramExpression(input.value, radix.value, next))
-      } catch { changeInput('') }
+        const tokens = lexExpression(input.value, true)
+        const isLiteral = tokens.length === 1 || (tokens.length === 2 && ['+', '-'].includes(tokens[0]!.text))
+        const value = isLiteral ? evaluateProgrammer(input.value, radix.value, format.value) : null
+        const converted = value?.ok
+          ? formatInteger(value.value, next, format.value)
+          : convertProgramExpression(input.value, radix.value, next, format.value.width)
+        if (converted.length > MAX_EXPRESSION_LENGTH) throw new RangeError()
+        changeInput(converted)
+      } catch {
+        showToast(t('widget.calculator.radixInvalid'), { kind: 'warning' })
+        return
+      }
     } else if (programmer.value && typeof result.value === 'bigint') {
-      // 结果只换显示进制，历史条目保留计算时使用的进制。
-      input.value = formatInteger(result.value, next)
+      input.value = formatInteger(result.value, next, format.value)
     }
     radix.value = next
     if (persist) save(data => ({ ...data, radix: next }))
+  }
+
+  function changeFormat(next: IntegerFormat, persist = true): void {
+    if (next.width === format.value.width && next.signedness === format.value.signedness) return
+    if (programmer.value && typeof result.value === 'bigint') {
+      result.value = normalizeWord(result.value, next.width)
+      input.value = formatInteger(result.value, radix.value, next)
+    }
+    format.value = next
+    if (persist) save(data => ({ ...data, format: next }))
   }
 
   function captureDraft() {
@@ -227,35 +210,46 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
     const draft = captureDraft()
     if (next === 'programmer') {
       mathDraft = draft
-      const entered = draft.error ? null : evaluate(closeGroups(draft.input), angle.value)
-      const value = draft.result ?? (entered?.ok ? entered.value : null)
-      if (typeof value === 'number' && Number.isSafeInteger(value)) {
-        const integer = normalize64(BigInt(value))
-        changeInput(formatInteger(integer, radix.value))
-        result.value = integer
-      } else {
+      if (programmerDraft.input || programmerDraft.result !== null) {
         restoreDraft(programmerDraft)
         if (programmerDraftRadix !== radix.value) {
           const preferred = radix.value
           radix.value = programmerDraftRadix
           changeRadix(preferred, false)
         }
+        return
+      }
+      const entered = draft.error ? null : evaluate(draft.input, angle.value)
+      const value = draft.result ?? (entered?.ok ? entered.value : null)
+      if (typeof value === 'number' && Number.isSafeInteger(value) &&
+        integerValue(BigInt(value), format.value) === BigInt(value)) {
+        const integer = normalizeWord(BigInt(value), format.value.width)
+        changeInput(formatInteger(integer, radix.value, format.value))
+        result.value = integer
+      } else {
+        restoreDraft(programmerDraft)
+        if (draft.input && !restoringMode) showToast(t('widget.calculator.draftRestored'), { kind: 'info' })
       }
     } else {
       programmerDraft = draft
       programmerDraftRadix = radix.value
       restoreDraft(mathDraft)
-      const entered = draft.error ? null : evaluateProgrammer(closeGroups(draft.input), radix.value)
+      if (mathDraft.input || mathDraft.result !== null) return
+      const entered = draft.error ? null : evaluateProgrammer(draft.input, radix.value, format.value)
       const value = draft.result ?? (entered?.ok ? entered.value : null)
       if (typeof value !== 'bigint') return
-      const number = Number(signed64(value))
-      if (!Number.isSafeInteger(number)) return
+      const number = Number(integerValue(value, format.value))
+      if (!Number.isSafeInteger(number)) {
+        if (!restoringMode) showToast(t('widget.calculator.draftRestored'), { kind: 'info' })
+        return
+      }
       changeInput(String(number))
       result.value = number
     }
   }, { flush: 'sync' })
 
   watch(() => storage.value.data.value.angle, value => { angle.value = value }, { immediate: true })
+  watch(() => storage.value.data.value.format, value => changeFormat(value, false), { immediate: true })
   watch(() => storage.value.data.value.radix, value => changeRadix(value, false), { immediate: true })
   watch(storage, (scope, previous, onCleanup) => {
     let active = true
@@ -281,7 +275,8 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   }
 
   function recall(entry: HistoryEntry): void {
-    selectMode(entry.mode)
+    restoreMode(entry.mode)
+    if (entry.mode === 'programmer') format.value = historyFormat(entry)
     angle.value = entry.angle
     radix.value = entry.radix
     input.value = entry.expression
@@ -293,8 +288,9 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
   }
 
   function flipBit(bit: number): void {
+    if (currentBits.value === null || bit < 0 || bit >= format.value.width) return
     const value = currentBits.value ^ (1n << BigInt(bit))
-    changeInput(formatInteger(value, radix.value))
+    changeInput(formatInteger(value, radix.value, format.value))
   }
 
   function handleKey(action: string): void {
@@ -309,14 +305,14 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
     }
     switch (action) {
       case '=': equals(); return
-      case 'clear': changeInput(''); return
-      case 'backspace': {
-        const source = activeInput()
-        const token = /(?:\s+(?:AND|OR|XOR|NOR|MOD|root|logbase|revpow)|[<>]{2}|[a-z][a-z0-9]*\()$/i.exec(source)
-        changeInput(source.slice(0, token?.index ?? -1))
+      case 'clear': {
+        const operand = canClearEntry.value ? lastOperand(input.value, false) : undefined
+        changeInput(operand === undefined ? '' : input.value.slice(0, operand))
         return
       }
-      case 'negate': toggleSign(); return
+      case 'allClear': changeInput(''); return
+      case 'backspace': changeInput(backspaceExpression(activeInput(), programmer.value)); return
+      case 'negate': changeInput(toggleExpressionSign(activeInput())); return
       case 'square': transform(value => '(' + value + ')^2'); return
       case 'cube': transform(value => '(' + value + ')^3'); return
       case 'reversePower': append('revpow'); return
@@ -345,17 +341,22 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
         if (result.value !== null || error.value) changeInput(action)
         else append((lastOperand(input.value, false) === undefined ? '' : '*') + action)
         return
-      case 'exponent': if (/\d$/.test(activeInput())) changeInput(activeInput() + 'e'); return
-      case '%':
-      case '!': if (lastOperand(activeInput(), false) !== undefined) append(action); return
+      case 'exponent': {
+        const source = activeInput()
+        const next = appendExponent(source)
+        if (next !== source) changeInput(next)
+        return
+      }
+      case '%': if (lastOperand(activeInput(), false) !== undefined) append(action); return
+      case '!': transform(value => '(' + value + ')!'); return
       default: append(action)
     }
   }
 
   function paste(text: string): boolean {
     const value = normalizeExpression(text)
-    const evaluated = programmer.value ? evaluateProgrammer(value, radix.value) : evaluate(value, angle.value)
-    if (!evaluated.ok && evaluated.error !== 'division_by_zero' && evaluated.error !== 'not_finite') return false
+    const evaluated = programmer.value ? evaluateProgrammer(value, radix.value, format.value) : evaluate(value, angle.value)
+    if (!evaluated.ok && (evaluated.error === 'empty' || evaluated.error === 'invalid')) return false
     changeInput(value)
     return true
   }
@@ -366,7 +367,8 @@ export function useCalculator(view: CalculatorWindowState, t: Translate) {
 
   return {
     input, result, angle, radix, memory, second, history, selectedHistory, programmer, display, error,
-    currentBits, changeRadix, selectMode, recall, flipBit, handleKey, paste, canEnter, currentValue, rawText, save,
-    binary: computed(() => binary64(currentBits.value)),
+    currentBits, format, preview, canClearEntry, changeInput, changeRadix, changeFormat, selectMode, recall,
+    flipBit, handleKey, paste, canEnter, currentValue, rawText, save,
+    binary: computed(() => currentBits.value === null ? null : binaryWord(currentBits.value, format.value.width)),
   }
 }

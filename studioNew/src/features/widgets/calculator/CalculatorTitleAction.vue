@@ -34,8 +34,8 @@ function select(mode: string): void {
 
 <template>
   <div class="flex items-center gap-1.5" data-calculator-title-actions data-ignore-space-lock
-    :data-calculator-history-open="detailState.historyOpen && detailState.mode !== 'programmer' ? '' : undefined">
-    <div v-if="detailState.mode !== 'programmer'" class="calculator-history-actions flex gap-1.5">
+    :data-calculator-history-open="detailState.historyOpen ? '' : undefined">
+    <div class="calculator-history-actions flex gap-1.5">
       <button
         v-if="detailState.historyOpen"
         type="button" class="calculator-title-button" :disabled="!detailState.canDeleteHistory"
@@ -62,7 +62,7 @@ function select(mode: string): void {
       data-calculator-mode-toggle
       @click="openModes"
     >
-      <UiIcon name="calculator" :size="17" />
+      <UiIcon :name="icons[detailState.mode]" :size="17" />
     </button>
     <Teleport v-if="menu" :to="menu.portal">
       <ContextMenu
