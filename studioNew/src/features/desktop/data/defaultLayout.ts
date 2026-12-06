@@ -34,7 +34,7 @@ const DEFAULT_PAGES: DesktopItem[][] = [
     ...SYSTEM_APPS,
   ],
   [
-    widget('widget-weibo-hot-default', 'Weibo Hot', 'weiboHot', 'medium'),
+    widget('widget-weibo-hot-default', '微博热搜', 'weiboHot', 'medium'),
     folder('default-folder-media', '影音', [
       link('default-youtube', 'YouTube', 'https://www.youtube.com'),
       link('default-bilibili', 'Bilibili', 'https://www.bilibili.com'),

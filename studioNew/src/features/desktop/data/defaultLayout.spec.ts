@@ -20,6 +20,7 @@ it('uses a wide weather card, two squares, and stocked folders on a new desktop'
   expect(pages[1]?.filter((item) => item.type === 'widget').map((item) => item.widgetType)).toEqual(
     ['weiboHot'],
   );
+  expect(pages[1]?.find((item) => item.widgetType === 'weiboHot')?.title).toBe('微博热搜');
   expect(pages.flat().some((item) => item.widgetType === 'stickyNote')).toBe(false);
 });
 
