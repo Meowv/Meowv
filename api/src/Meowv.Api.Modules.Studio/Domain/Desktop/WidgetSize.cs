@@ -11,5 +11,6 @@ public enum WidgetSize
     Tall,
     XLarge,
     Slim,
-    Portrait
+    Portrait,
+    Mini
 }
