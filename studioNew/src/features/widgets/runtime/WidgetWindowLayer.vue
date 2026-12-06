@@ -4,7 +4,7 @@ import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
-import { widgetConfigWindowRect } from '@/shared/windows/geometry';
+import { widgetConfigWindowRect, type Viewport } from '@/shared/windows/geometry';
 import type { WidgetHost } from '../contract';
 import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
 import { isWidgetConfigurable } from './widgetConfigurable';
@@ -113,7 +113,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     props: {
       ...context, ...stateProps, minimized, host: props.host,
       ...(frame?.resizesWithContent
-        ? { resizeTo: (width: number, height: number) => props.windows.resizeTo?.(id, width, height) }
+        ? { resizeTo: (width: number, height: number, minimum?: Viewport) => props.windows.resizeTo?.(id, width, height, minimum) }
         : {}),
     },
     listeners: {

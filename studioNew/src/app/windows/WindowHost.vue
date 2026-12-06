@@ -484,10 +484,11 @@ function canFill(instance: WindowInstance): boolean {
     (!isSystemAppId(instance.stageKey) || instance.stageKey === WALLPAPER_APP.id)
 }
 
-function resizeTo(id: string, width: number, height: number): void {
+function resizeTo(id: string, width: number, height: number, minimum?: WindowPlacement['minimum']): void {
   const instance = windows.get(id)
   if (!instance || instance.minimized || instance.fullscreen) return
   const { rect } = instance
+  if (minimum) instance.placement = { ...instance.placement, minimum }
   motion.transitionRect(id, frameFor(id), () => {
     windows.setRect(id, { x: rect.x + rect.width - width, y: rect.y, width, height })
   })

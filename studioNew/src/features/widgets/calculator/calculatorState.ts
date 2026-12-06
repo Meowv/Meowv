@@ -16,8 +16,10 @@ export function createCalculatorWindowState(): CalculatorWindowState {
 }
 
 export function calculatorWindowSize({ mode, historyOpen, bitsVisible }: CalculatorWindowState) {
-  const historyWidth = historyOpen && mode !== 'programmer' ? 240 : 0
-  if (mode === 'scientific') return { width: 820 + historyWidth, height: 540 }
-  if (mode === 'programmer') return { width: 600, height: bitsVisible ? 740 : 630 }
-  return { width: 320 + historyWidth, height: 540 }
+  const historyWidth = historyOpen ? 240 : 0
+  if (mode === 'scientific') return { width: 820 + historyWidth, height: 560, minimum: { width: 600, height: 440 } }
+  if (mode === 'programmer') return {
+    width: 600 + historyWidth, height: bitsVisible ? 740 : 630, minimum: { width: 480, height: bitsVisible ? 580 : 490 },
+  }
+  return { width: 320 + historyWidth, height: 540, minimum: { width: 280, height: 400 } }
 }

@@ -19,7 +19,7 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
     titleKey: 'widget.calculator',
     createState: createCalculatorWindowState,
     placement: {
-      minimum: { width: 280, height: 350 },
+      minimum: { width: 280, height: 400 },
       initialRect: (viewport) => centredRect(320, 540, viewport),
       maximizable: false,
       aboveDock: true,

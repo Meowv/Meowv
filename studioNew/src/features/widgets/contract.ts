@@ -1,5 +1,5 @@
 import type { AsyncComponentLoader, Component, CSSProperties } from 'vue';
-import type { WindowPlacement } from '@/shared/windows/geometry';
+import type { Viewport, WindowPlacement } from '@/shared/windows/geometry';
 import type { DesktopItem, WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
 import type { Translate } from '@/i18n';
@@ -25,7 +25,7 @@ export interface WidgetDetailProps {
   t: Translate;
   host: WidgetHost;
   minimized?: boolean;
-  resizeTo?: (width: number, height: number) => void;
+  resizeTo?: (width: number, height: number, minimum?: Viewport) => void;
 }
 
 export type WidgetDetailEvents = {
