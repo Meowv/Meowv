@@ -103,6 +103,27 @@ it('shows spinner-only feedback without text or button background while refreshi
   expect(button.attributes('aria-busy')).toBeUndefined();
 });
 
+it('keeps the spin visible for a minimum duration when the request resolves immediately', async () => {
+  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue(weibo());
+  const view = open();
+  await flushPromises();
+
+  vi.useFakeTimers();
+  try {
+    const button = view.get('[aria-label="widget.weiboHot.refresh"]');
+    await button.trigger('click');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(button.get('svg').classes()).toContain('animate-spin');
+    expect(button.attributes('disabled')).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(600);
+    expect(button.get('svg').classes()).not.toContain('animate-spin');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps the last feed during an outage and heals on reconnect', async () => {
   const lookup = vi
     .spyOn(studioApi.weibo, 'hot')
