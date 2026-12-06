@@ -116,6 +116,13 @@ function showFrame(layer: Layer): void {
   if (layer === active.value) firstFrameReady.value = true;
 }
 
+function fillImage(layer: Layer): string | undefined {
+  const { resource } = layer
+  const url = resource.kind === 'image' ? resource.url
+    : resource.kind === 'video' ? resource.poster : undefined
+  return url ? `url("${encodeURI(url).replace(/["']/g, '')}")` : undefined
+}
+
 function failImage(layer: Layer): void {
   if (layer !== active.value) return;
   showFrame(layer);
@@ -155,8 +162,12 @@ function failVideo(layer: Layer): void {
       :class="{
         'wallpaper-enter': layer === active && fadeIn && duration,
         'wallpaper-zoom': effects.transition === 'zoom',
+        'wallpaper-has-blur': effects.blur > 0,
       }"
-      :style="{ '--wallpaper-duration': duration + 'ms' }"
+      :style="{
+        '--wallpaper-duration': duration + 'ms',
+        ...(fillImage(layer) ? { backgroundImage: fillImage(layer) } : {}),
+      }"
     >
       <span
         v-if="layer.resource.kind === 'color'"
@@ -211,6 +222,18 @@ function failVideo(layer: Layer): void {
 .wallpaper-surface {
   overflow: hidden;
   pointer-events: none;
+}
+.wallpaper-layer {
+  background-position: center;
+  background-size: cover;
+}
+.wallpaper-has-blur::before {
+  content: '';
+  position: absolute;
+  inset: -80px;
+  background: inherit;
+  filter: blur(48px) brightness(0.85);
+  transform: scale(1.05);
 }
 .wallpaper-media {
   width: 100%;
