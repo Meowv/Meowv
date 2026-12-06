@@ -185,7 +185,7 @@ onMounted(() => void checkHealth())
   place-content: center;
   gap: 0.75rem;
   min-height: 40vh;
-  color: var(--text-muted, #aab1c0);
+  color: var(--text-muted, #bcc1cd);
 }
 
 .route-loading span {
