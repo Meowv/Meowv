@@ -141,21 +141,16 @@ export function useDesktopMenu({
         icon: 'folder-add',
       },
       {
-        id: 'add-widget',
-        label: t('desktop.addWidget'),
-        icon: 'widget-add',
-      },
-      {
         id: 'tidy',
         label: t('desktop.tidyLayout'),
         divider: true,
         icon: 'layout-grid',
       },
       {
-        id: 'explore',
-        label: t('explore.title'),
+        id: 'settings',
+        label: t('desktop.settings'),
         divider: true,
-        appIcon: 'explore',
+        appIcon: 'settings',
       },
       {
         id: 'wallpaper',
@@ -163,13 +158,19 @@ export function useDesktopMenu({
         appIcon: 'wallpapers',
       },
       {
-        id: 'settings',
-        label: t('desktop.settings'),
-        appIcon: 'settings',
+        id: 'add-widget',
+        label: t('desktop.widgets'),
+        appIcon: 'widgets',
+      },
+      {
+        id: 'explore',
+        label: t('explore.title'),
+        appIcon: 'explore',
       },
       {
         id: 'lock',
         label: t('desktop.lock'),
+        divider: true,
         icon: 'lock',
       },
     ];

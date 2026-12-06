@@ -179,7 +179,7 @@ const {
 
 function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined {
   if (window.id !== WIDGET_GALLERY_WINDOW_ID) return undefined
-  const title = t('desktop.addWidget')
+  const title = t('desktop.widgets')
   return {
     title,
     component: WidgetGalleryWindow,
@@ -663,7 +663,7 @@ function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number):
   if (mode === 'add-widget') {
     galleryPageIndex.value = pageIndex
     if (!windows.isOpen(WIDGET_GALLERY_WINDOW_ID)) galleryFeedback.value = null
-    windowGateway.openWindow(WIDGET_GALLERY_WINDOW_ID, t('desktop.addWidget'), galleryPlacement, undefined, {
+    windowGateway.openWindow(WIDGET_GALLERY_WINDOW_ID, t('desktop.widgets'), galleryPlacement, undefined, {
       modal: false,
       stageKey: WIDGETS_APP_ID,
     })
