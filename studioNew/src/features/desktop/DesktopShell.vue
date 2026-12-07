@@ -143,9 +143,9 @@ const wallpaper = useWallpaperStore()
 useWallpaperScheduler(wallpaper)
 const wallpaperShortcut = useWallpaperShortcut()
 
-function nextWallpaper(): void {
+function nextWallpaper(takeOver = false): void {
   if (wallpaper.loading) return
-  void wallpaper.nextWallpaper().catch(error => showToast(wallpaperError(error), {
+  void wallpaper.nextWallpaper(false, takeOver).catch(error => showToast(wallpaperError(error), {
     kind: 'warning', key: 'wallpaper-switch',
   }))
 }
@@ -602,8 +602,8 @@ function blankDesktopClick(event: MouseEvent): void {
     wallpaperShortcut(event, 0)
     return
   }
-  const desktop = wallpaper.state.config.desktop
-  if (desktop.manager === 'app' && wallpaperShortcut(event, desktop.app.preferences.shortcut.clickCount)) nextWallpaper()
+  const shortcut = wallpaper.state.config.desktop.app.preferences.shortcut.clickCount
+  if (wallpaperShortcut(event, shortcut)) nextWallpaper(true)
   windowHost.value?.minimizeDesktopWindows()
 }
 

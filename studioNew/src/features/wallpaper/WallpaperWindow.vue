@@ -83,11 +83,6 @@ const items = computed<WallpaperItem[]>(() => {
 });
 const favoriteIds = computed(() => new Set(wallpaper.state.favorites.map((item) => item.id)));
 const mediaById = computed(() => new Map(items.value.map(item => [item.id, catalogMedia(item)])));
-const randomIssue = computed(() => {
-  if (wallpaper.randomSelectionIssue === 'categories') return t('wallpaper.selectRandomCategories');
-  if (wallpaper.randomSelectionIssue === 'favorites') return t('wallpaper.noMatchingFavorites');
-  return '';
-});
 const randomCategoryOptions = computed(() =>
   randomCategories.value.map((category) => ({
     value: category.id,
@@ -394,7 +389,6 @@ onBeforeUnmount(() => {
 
           <section v-if="app.preferences.mode === 'random'" class="wallpaper-preference-group">
             <h3 class="wallpaper-group-title">{{ t('wallpaper.random') }}</h3>
-            <p v-if="randomIssue" class="wallpaper-random-notice" role="status">{{ randomIssue }}</p>
             <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.scope') }}
@@ -639,17 +633,6 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
-
-        <footer v-if="!managing" class="flex justify-end">
-          <button
-            type="button"
-            class="desktop-app-button"
-            :disabled="wallpaper.loading"
-            @click="perform(wallpaper.setManager(true))"
-          >
-            {{ t('wallpaper.takeOver') }}
-          </button>
-        </footer>
       </div>
     </div>
   </div>
@@ -671,11 +654,6 @@ onBeforeUnmount(() => {
 }
 .wallpaper-group-panel {
   padding-block: 4px;
-}
-.wallpaper-random-notice {
-  padding-inline: 3px;
-  font-size: 13px;
-  color: var(--studio-warning);
 }
 .wallpaper-group-panel > :first-child {
   border-start-start-radius: 12px;
