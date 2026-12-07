@@ -86,8 +86,8 @@ public static class StudioLayoutValidator
             result.Error("children_on_non_folder", path, "Only folders may contain children.");
 
         if (item.WidgetSize == WidgetSize.Mini &&
-            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock })
-            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator and clock widgets.");
+            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock or WidgetType.Calendar })
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator, clock and calendar widgets.");
 
         switch (item.Type)
         {
@@ -162,6 +162,9 @@ public static class StudioLayoutValidator
             CountCodePoints(content) > StudioDesktopLimits.MaxStickyNoteCodePoints)
             result.Error("sticky_note_too_long", $"{path}.widgetConfig.content",
                 $"Sticky note exceeds {StudioDesktopLimits.MaxStickyNoteCodePoints} characters.");
+
+        if (item.WidgetConfig is CalendarWidgetConfig { Variant: not ("date" or "month") })
+            result.Error("calendar_variant_invalid", $"{path}.widgetConfig.variant", "Invalid calendar variant.");
 
         if (item.WidgetConfig is WeatherWidgetConfig weather)
         {
