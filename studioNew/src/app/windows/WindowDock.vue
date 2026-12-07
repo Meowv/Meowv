@@ -33,8 +33,8 @@ const emit = defineEmits<{
   unpin: [key: string];
   pin: [key: string];
   addShortcut: [key: string];
-  minimize: [id: string];
-  close: [id: string];
+  hide: [key: string];
+  quit: [key: string];
 }>();
 
 const hint = ref<{ title: string; trigger: HTMLElement; x: number; y: number }>();
@@ -307,8 +307,8 @@ const menuEntries = computed(() => menu.value ? menus.value.get(menu.value.key) 
 function actionsFor(entry: DockEntry): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (entry.windowId) {
-    if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize'), icon: 'remove' });
-    entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close' });
+    if (!entry.minimized) entries.push({ id: 'hide', label: props.t('window.hide'), icon: 'remove' });
+    entries.push({ id: 'quit', label: props.t('window.quit'), icon: 'close' });
   }
   if (entry.desktopShortcut === false) {
     entries.push({
@@ -369,8 +369,8 @@ function pick(action: string): void {
   menu.value = undefined;
   if (props.disabled || !entry) return;
   switch (action) {
-    case 'minimize':
-      if (entry.windowId) emit('minimize', entry.windowId);
+    case 'hide':
+      emit('hide', entry.key);
       break;
     case 'add-shortcut':
       emit('addShortcut', entry.key);
@@ -381,8 +381,8 @@ function pick(action: string): void {
     case 'unpin':
       emit('unpin', entry.key);
       break;
-    case 'close':
-      if (entry.windowId) emit('close', entry.windowId);
+    case 'quit':
+      emit('quit', entry.key);
       break;
   }
 }
