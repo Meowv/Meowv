@@ -130,6 +130,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
       'add-widget': props.host.addWidget,
     },
     strongGlass: true,
+    flushFullscreen: detail.flushFullscreen,
     headerStyle: frame?.headerStyle,
     titleStyle: frame?.titleStyle,
     tintedHeader: frame?.tintedHeader,

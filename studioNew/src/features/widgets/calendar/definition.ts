@@ -10,21 +10,49 @@ export const calendarDefinition: WidgetDefinition<'calendar'> = {
     labelKey: 'widget.calendar',
     source: 'local',
   },
+  gallery: {
+    presets: [
+      { id: 'calendar-mini', size: 'mini' },
+      { id: 'calendar-small', size: 'small' },
+      {
+        id: 'calendar-date',
+        size: 'medium',
+        labelKey: 'widget.calendar.variant.date',
+        config: { widgetType: 'calendar', variant: 'date' },
+      },
+      {
+        id: 'calendar-month',
+        size: 'medium',
+        labelKey: 'widget.calendar.variant.month',
+        config: { widgetType: 'calendar', variant: 'month' },
+      },
+    ],
+  },
   card: () => import('./CalendarWidget.vue'),
   detail: {
     load: () => import('./CalendarDetail.vue'),
     titleKey: 'widget.calendar',
+    flushFullscreen: true,
     placement: {
-      initialRect: (viewport) =>
-        centredRect(
-          Math.min(900, Math.max(680, viewport.width - 180)),
-          Math.min(600, Math.max(560, viewport.height - 120)),
-          viewport,
-        ),
+      initialRect: (viewport) => centredRect(1040, 720, viewport),
+      minimum: { width: 640, height: 480 },
+      aboveDock: true,
     },
   },
-  layout: { defaultSize: 'medium', sizes: ['small', 'medium'] },
+  interaction: { contextMenuEdit: false },
+  layout: {
+    defaultSize: 'medium',
+    sizes: ['mini', 'small', 'medium'],
+    unframedSizes: ['mini'],
+  },
   config: {
-    default: () => ({ widgetType: 'calendar' }),
+    default: () => ({ widgetType: 'calendar', variant: 'month' }),
+    normalize: (config) =>
+      config.widgetType === 'calendar' && config.variant !== 'date' && config.variant !== 'month'
+        ? { widgetType: 'calendar', variant: 'month' }
+        : config,
+    backupKeys: ['variant'],
+    backupErrorField: ({ variant }) =>
+      variant !== undefined && variant !== 'date' && variant !== 'month' ? 'variant' : undefined,
   },
 };

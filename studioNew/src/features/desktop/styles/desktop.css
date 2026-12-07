@@ -114,22 +114,6 @@
   border-color: rgb(239 68 68 / 36%);
 }
 
-.desktop-widget-material {
-  --widget-background: linear-gradient(155deg, var(--studio-widget-top), var(--studio-widget-bottom));
-  box-shadow: 0 6px 18px rgb(8 13 25 / 20%);
-  backdrop-filter: blur(10px);
-}
-
-.desktop-widget-material::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  pointer-events: none;
-  background: var(--glass-reflection), var(--widget-background);
-  opacity: var(--widget-fill-opacity, 1);
-}
-
 .desktop-widget-material[data-widget-material='weather'] {
   --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
     linear-gradient(140deg, light-dark(#c4d9ef, #385c86), light-dark(#a8c6e8, #18354f));

@@ -64,6 +64,8 @@ export interface WidgetDetailDefinition {
   load: AsyncComponentLoader;
   titleKey: string;
   placement: WindowPlacement;
+  /** 全屏时是否像桌面应用一样铺满整个视口。 */
+  flushFullscreen?: boolean;
   createState?: () => object;
   frame?: (item: DesktopItem) => {
     headerStyle: CSSProperties;
@@ -76,6 +78,13 @@ export interface WidgetDetailDefinition {
 
 type ConfigError = { field: string; messageKey: string } | undefined;
 
+export interface WidgetPreset<T extends WidgetType = WidgetType> {
+  id: string;
+  size: WidgetSize;
+  labelKey?: string;
+  config?: WidgetConfig<T>;
+}
+
 export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   type: T;
   meta: {
@@ -86,7 +95,11 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     legacyTitles?: readonly string[];
     source: 'local' | 'remote' | 'platform';
   };
-  gallery?: { group?: WidgetType; sizes?: readonly WidgetSize[] };
+  gallery?: {
+    group?: WidgetType;
+    sizes?: readonly WidgetSize[];
+    presets?: readonly WidgetPreset<T>[];
+  };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
   interaction?: { contextMenuEdit?: boolean };
@@ -101,9 +114,7 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     fields?: readonly ConfigField[];
     default: () => WidgetConfig<T>;
     normalize?: (config: WidgetConfig) => WidgetConfig;
-    validate?: (
-      draft: Record<string, unknown>,
-    ) => ConfigError | Promise<ConfigError>;
+    validate?: (draft: Record<string, unknown>) => ConfigError | Promise<ConfigError>;
     backupKeys?: readonly string[];
     backupStructuredKeys?: readonly string[];
     backupErrorField?: (draft: Record<string, unknown>) => string | undefined;
@@ -111,4 +122,9 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   configEditor?: AsyncComponentLoader;
 }
 
-export type WidgetSelection = { type: WidgetType; size: WidgetSize };
+export type WidgetSelection = {
+  type: WidgetType;
+  size: WidgetSize;
+  presetId?: string;
+  config?: WidgetConfig;
+};

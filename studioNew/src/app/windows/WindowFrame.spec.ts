@@ -56,3 +56,16 @@ it('uses the full rectangle when entering fullscreen', async () => {
   expect(frame.attributes('style')).not.toContain('max-height');
   expect(frame.attributes('style')).not.toContain('translate');
 });
+
+it('fills the whole viewport when fullscreen is flushed', async () => {
+  const frame = open();
+  await frame.setProps({
+    fullscreen: true,
+    flushFullscreen: true,
+    minimizeLabel: 'Minimize',
+    rect: { x: 0, y: 0, width: 1280, height: 850 },
+  });
+  expect(frame.attributes('style')).toContain('height: 100vh');
+  expect(frame.attributes('style')).toContain('top: 0px');
+  expect(frame.attributes('style')).not.toContain('calc(');
+});

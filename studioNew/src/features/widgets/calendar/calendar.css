@@ -1,0 +1,13 @@
+.calendar-colors {
+  --calendar-text: light-dark(#202124, #f5f5f7);
+  --calendar-secondary: light-dark(#66666d, #aaaab3);
+  --calendar-weekend: light-dark(#71717a, #a1a1aa);
+  --calendar-accent: light-dark(#c9211d, #ff6b64);
+  --calendar-today: light-dark(#c9211d, #cc2e26);
+  --calendar-divider: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%));
+  --calendar-term: light-dark(#236e49, #86d5a5);
+  --calendar-workday: light-dark(#88500e, #e6ae75);
+  --calendar-selection: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 11%));
+
+  color: var(--calendar-text);
+}

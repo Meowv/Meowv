@@ -31,6 +31,7 @@ export function useWidgetGallery({
   t,
 }: WidgetGalleryOptions) {
   const galleryWidget = shallowRef<DesktopItem | null>(null);
+  let grabbedSelection: WidgetSelection | undefined;
   const galleryFeedback = shallowRef<WidgetSelection | null>(null);
 
   function addGalleryWidget(
@@ -45,7 +46,15 @@ export function useWidgetGallery({
       showToast(t('widget.gallery.full'), { kind: 'warning' });
       return;
     }
-    if (!store.addWidget(type, size, createDefaultConfig(type), pageIndex, beforeId)) {
+    if (
+      !store.addWidget(
+        type,
+        size,
+        selection.config ?? createDefaultConfig(type),
+        pageIndex,
+        beforeId,
+      )
+    ) {
       showToast(t('desktop.saveFailed'), { kind: 'error' });
       return;
     }
@@ -69,6 +78,7 @@ export function useWidgetGallery({
       title: '',
       widgetType: selection.type,
       widgetSize: selection.size,
+      widgetConfig: selection.config,
     };
     if (
       getDrag().onPointerDown(
@@ -78,6 +88,7 @@ export function useWidgetGallery({
         getWidgetPixelSize(selection.size, metrics.value),
       )
     ) {
+      grabbedSelection = selection;
       galleryWidget.value = item;
     }
   }
@@ -90,12 +101,8 @@ export function useWidgetGallery({
         : target.kind === 'reorder'
           ? galleryDestination(target.targetId)
           : null;
-    if (item?.widgetType && item.widgetSize && destination) {
-      addGalleryWidget(
-        { type: item.widgetType, size: item.widgetSize },
-        destination.pageIndex,
-        destination.beforeId,
-      );
+    if (item && grabbedSelection && destination) {
+      addGalleryWidget(grabbedSelection, destination.pageIndex, destination.beforeId);
     } else if (target.kind === 'reorder') {
       showToast(t('desktop.saveFailed'), { kind: 'error' });
     }
