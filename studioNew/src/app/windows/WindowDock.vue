@@ -32,7 +32,6 @@ const emit = defineEmits<{
   dragPin: [key: string, event: PointerEvent];
   unpin: [key: string];
   pin: [key: string];
-  addShortcut: [key: string];
   hide: [key: string];
   quit: [key: string];
 }>();
@@ -310,15 +309,7 @@ function actionsFor(entry: DockEntry): MenuEntry[] {
     if (!entry.minimized) entries.push({ id: 'hide', label: props.t('window.hide'), icon: 'remove' });
     entries.push({ id: 'quit', label: props.t('window.quit'), icon: 'close' });
   }
-  if (entry.desktopShortcut === false) {
-    entries.push({
-      id: 'add-shortcut',
-      label: props.t('desktop.addAppShortcut'),
-      icon: 'layout-grid',
-      divider: !!entry.windowId,
-    });
-  }
-  const divider = !!entry.windowId && entry.desktopShortcut !== false;
+  const divider = !!entry.windowId;
   if (entry.pinned && entry.key !== APPS_APP_ID) {
     entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider });
   } else if (!entry.pinned && entry.desktopShortcut !== undefined && entry.key !== APPS_APP_ID) {
@@ -371,9 +362,6 @@ function pick(action: string): void {
   switch (action) {
     case 'hide':
       emit('hide', entry.key);
-      break;
-    case 'add-shortcut':
-      emit('addShortcut', entry.key);
       break;
     case 'pin':
       emit('pin', entry.key);
