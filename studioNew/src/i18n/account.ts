@@ -15,12 +15,8 @@ export const account = {
   'auth.email': '邮箱',
   'auth.emailInvalid': '请输入有效的邮箱地址。',
   'profile.title': '个人资料',
-  'profile.avatarTooLarge': '头像不能超过 2 MB。',
   'profile.uploadAvatar': '上传头像',
   'profile.removeAvatar': '移除头像',
-  'profile.removeAvatarConfirm': '确认移除当前头像？',
-  'profile.avatarRemoved': '头像已移除。',
   'profile.signOut': '退出登录',
-  'profile.dangerZone': '危险操作',
   'profile.deleteAccount': '注销账号',
 };

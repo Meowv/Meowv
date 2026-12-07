@@ -1,6 +1,5 @@
 export const desktop = {
   'nav.desktop': '桌面',
-  'desktop.folder': '文件夹',
   'desktop.addLink': '添加链接',
   'desktop.newFolder': '新建文件夹',
   'desktop.untitledFolder': '未命名文件夹',
@@ -18,7 +17,6 @@ export const desktop = {
   'desktop.settings': '设置',
   'desktop.lock': '锁定',
   'desktop.tidyLayout': '整理布局',
-  'desktop.signIn': '登录',
   'desktop.itemTitle': '名称',
   'desktop.itemUrl': '网址',
   'desktop.editIcon': '编辑图标',

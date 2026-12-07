@@ -24,8 +24,6 @@ export const wallpaper = {
   'wallpaper.openApp': '打开壁纸应用',
   'wallpaper.resetToDaily': '恢复默认壁纸',
   'wallpaper.resetFailed': '恢复默认壁纸失败，请重试。',
-  'wallpaper.image': '图片',
-  'wallpaper.video': '视频',
   'wallpaper.applied': '已设置壁纸',
   'wallpaper.unavailable': '当前壁纸暂不可用',
   'wallpaper.loading': '正在加载壁纸…',
