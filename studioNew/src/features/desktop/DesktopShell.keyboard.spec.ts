@@ -1312,7 +1312,7 @@ it('keeps the launcher pinned and shows no redundant Dock actions', async () => 
   const frame = wrapper.get('[data-window-id="apps"]')
   await dock.trigger('contextmenu')
   expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map(item => item.text())).toEqual([
-    defaultT('window.minimize'), defaultT('window.closeWindow'),
+    defaultT('window.hide'), defaultT('window.quit'),
   ])
   await frame.get('[data-window-close]').trigger('click')
   expect(wrapper.find('[data-window-id="apps"]').exists()).toBe(false)
@@ -1331,7 +1331,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   await press('F10', { shiftKey: true })
   const menu = wrapper.get('[data-dock-menu]')
   expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-    defaultT('window.minimize'), defaultT('window.closeWindow'),
+    defaultT('window.hide'), defaultT('window.quit'),
   ])
   await vi.waitFor(() => expect(menu.element.contains(document.activeElement)).toBe(true))
   await press('Escape')
@@ -1343,7 +1343,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(dockItem.attributes()).toHaveProperty('data-dock-minimized')
   await dockItem.trigger('contextmenu')
   expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-    defaultT('window.closeWindow'),
+    defaultT('window.quit'),
   ])
   await dockItem.trigger('click')
   expect(dockItem.attributes('data-dock-minimized')).toBeUndefined()

@@ -56,6 +56,53 @@ it('关闭窗口后把焦点还给打开它的元素', async () => {
   }
 });
 
+it('Dock 的隐藏和退出会作用于同一应用的所有窗口', async () => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false },
+      resolveWindow: (window) => ({
+        title: window.title,
+        component: content,
+        dock: { key: 'shared-app', icon: 'notes', title: window.title },
+      }),
+    },
+  });
+  const windows = useWindowsStore();
+  try {
+    wrapper.vm.openWindow('app-one', 'One', placement, undefined, { modal: false });
+    wrapper.vm.openWindow('app-two', 'Two', placement, undefined, { modal: false });
+    await nextTick();
+    const dock = wrapper.get('[data-dock-item="shared-app"]');
+    const menuItem = (label: string) => wrapper.get('[data-dock-menu]')
+      .findAll('[role="menuitem"]').find(item => item.text() === label)!;
+    await dock.trigger('contextmenu');
+    expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map(item => item.text())).toEqual([
+      defaultT('window.hide'), defaultT('window.quit'),
+    ]);
+
+    await menuItem(defaultT('window.hide')).trigger('click');
+    await nextTick();
+    expect(windows.get('app-one')?.minimized).toBe(true);
+    expect(windows.get('app-two')?.minimized).toBe(true);
+
+    await dock.trigger('click');
+    await nextTick();
+    expect(windows.get('app-one')?.minimized).toBe(false);
+    expect(windows.get('app-two')?.minimized).toBe(false);
+
+    await dock.trigger('contextmenu');
+    await menuItem(defaultT('window.quit')).trigger('click');
+    await flushPromises();
+    expect(windows.isOpen('app-one')).toBe(false);
+    expect(windows.isOpen('app-two')).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('reverses the same Genie layer and commits the minimized state after it finishes', async () => {
   let finish!: () => void;
   let showSource!: (visible: boolean) => void;

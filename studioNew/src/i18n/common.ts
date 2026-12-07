@@ -21,6 +21,8 @@ export const common = {
   'stage.activateWindow': '切换到 {title}',
   'window.closeWindow': '关闭窗口',
   'window.minimize': '最小化',
+  'window.hide': '隐藏',
+  'window.quit': '退出',
   'window.dock': '程序坞',
   'window.dockEmpty': '拖入项目以固定',
   'window.launchDockPin': '打开',

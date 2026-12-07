@@ -161,12 +161,12 @@ function closeWindow(id: string, fromDock = false): void {
   if (active || fromDock) restoreAfterHide(trigger)
 }
 
-function minimizeWindow(id: string, moveFocus = true): boolean {
+function minimizeWindow(id: string, moveFocus = true, dockKey?: string): boolean {
   const instance = windows.get(id)
   const entry = dockEntries.value.find((item) => item.windowId === id)
-  const key = entry?.key ?? instance?.stageKey
+  const key = dockKey ?? entry?.key ?? instance?.stageKey
   if (!instance || instance.minimized || motion.departing.value.has(id) || !key ||
-      (!entry && !isSystemAppId(key)) || dockBlocked.value) return false
+      (!entry && !dockKey && !isSystemAppId(key)) || dockBlocked.value) return false
   const complete = () => {
     const active = windows.visible.at(-1)?.id === id
     windows.minimize(id)
@@ -217,8 +217,17 @@ function activateWindow(id: string, fromFrame = false): boolean {
 
 function activateFromDock(entry: DockEntry, trigger: HTMLElement): void {
   if (dockBlocked.value || props.suppressDockClick?.()) return
-  if (entry.windowId) activateWindow(entry.windowId)
-  else emit('activatePin', entry.key, trigger)
+  if (!entry.windowId) {
+    emit('activatePin', entry.key, trigger)
+    return
+  }
+  if (entry.minimized) {
+    for (const id of dockKeyWindowIds(entry.key)) {
+      if (windows.get(id)?.minimized) activateWindow(id)
+    }
+    return
+  }
+  activateWindow(entry.windowId)
 }
 
 function dismissNoStageRail(event: PointerEvent): void {
@@ -263,6 +272,23 @@ const dockEntries = computed<DockEntry[]>(() => {
     ? { ...entry, desktopShortcut: props.appLauncher.hasShortcut(entry.key) }
     : entry)
 })
+
+function dockKeyWindowIds(key: string): string[] {
+  return renderedWindows.value
+    .filter(({ instance, view }) => view?.dock?.key === key || instance.stageKey === key)
+    .map(({ instance }) => instance.id)
+}
+
+function hideApp(key: string): void {
+  for (const id of dockKeyWindowIds(key)) {
+    const instance = windows.get(id)
+    if (instance && !windows.isModal(instance)) minimizeWindow(id, false, key)
+  }
+}
+
+function quitApp(key: string): void {
+  for (const id of dockKeyWindowIds(key)) requestClose(id, true)
+}
 
 const dockBlocked = computed(() => !!windows.activeModal || !!props.suspended || !!props.dockDisabled)
 watch(dockBlocked, (blocked) => {
@@ -727,12 +753,12 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :style="{ zIndex: dockZ }"
       :t="t"
       @activate="activateFromDock"
-      @minimize="(id) => minimizeWindow(id)"
+      @hide="(key) => !dockBlocked && hideApp(key)"
       @drag-pin="(key, event) => !dockBlocked && emit('dragPin', key, event)"
       @unpin="(key) => !dockBlocked && emit('unpin', key)"
       @pin="(key) => !dockBlocked && appLauncher?.togglePin(key)"
       @add-shortcut="(key) => !dockBlocked && appLauncher && !appLauncher.hasShortcut(key) && appLauncher.toggleShortcut(key)"
-      @close="(id) => !dockBlocked && requestClose(id, true)"
+      @quit="(key) => !dockBlocked && quitApp(key)"
     />
   </div>
 </template>
