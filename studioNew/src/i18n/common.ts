@@ -20,8 +20,6 @@ export const common = {
   'stage.activateGroup': '切换到 {title}',
   'stage.activateWindow': '切换到 {title}',
   'window.closeWindow': '关闭窗口',
-  'window.bringToFront': '置于前台',
-  'window.restoreWindow': '恢复',
   'window.minimize': '最小化',
   'window.dock': '程序坞',
   'window.dockEmpty': '拖入项目以固定',

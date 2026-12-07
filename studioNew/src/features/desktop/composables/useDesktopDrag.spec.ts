@@ -2,6 +2,7 @@ import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopItem, DesktopItemType } from '@/domain/desktop'
+import { APPS_APP_ID } from '@/domain/systemApps'
 import { useDesktopDrag, type KeyboardDirection } from './useDesktopDrag'
 import { PAGE_DROP_PREFIX } from '../engine/collisionEngine'
 
@@ -256,6 +257,21 @@ describe('pointer drag boundaries', () => {
 
     dispatch('pointerup', 90, 610)
     expect(h.commits).toEqual([{ kind: 'pin-to-dock', index: 2 }])
+  })
+
+  it('routes a launcher drag to the desktop shortcut action', () => {
+    vi.useFakeTimers()
+    const h = open({ dock: true })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+
+    h.handle.onPointerDown(downOn(h.dockSlotA, 20, 615), makeItem(APPS_APP_ID, 'app'), 'dock')
+    dispatch('pointermove', 140, 80)
+    vi.advanceTimersToNextFrame()
+    expect(h.handle.isDragging.value).toBe(true)
+    dispatch('pointerup', 140, 80)
+    expect(h.commits).toEqual([{ kind: 'dock-app-to-desktop', point: { x: 140, y: 80 } }])
   })
 
   it('resolves the FINAL pointer sample even when a burst of moves beats the animation frame', () => {

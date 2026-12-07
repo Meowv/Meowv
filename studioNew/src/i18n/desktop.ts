@@ -22,7 +22,7 @@ export const desktop = {
   'desktop.folderRenameHint': '点击重命名',
   'desktop.settings': '设置',
   'desktop.lock': '锁定',
-  'desktop.tidyLayout': '整理布局',
+  'desktop.tidyLayout': '整理',
   'desktop.itemTitle': '名称',
   'desktop.itemUrl': '网址',
   'desktop.editIcon': '编辑图标',
