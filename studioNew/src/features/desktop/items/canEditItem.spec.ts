@@ -10,18 +10,18 @@ const widget = (widgetType: WidgetType): DesktopItem => ({
   widgetType,
 });
 
-const noConfigWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot'];
-const configurableWidgets: WidgetType[] = ['clock', 'countdown', 'weather', 'stickyNote'];
+const nonEditableWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot', 'clock'];
+const editableWidgets: WidgetType[] = ['countdown', 'weather', 'stickyNote'];
 
 describe('canEditItem', () => {
-  it('无配置字段的组件不显示编辑项', () => {
-    for (const type of noConfigWidgets) {
+  it('无可编辑配置的组件不显示编辑项', () => {
+    for (const type of nonEditableWidgets) {
       expect(canEditItem(widget(type))).toBe(false);
     }
   });
 
-  it('有配置字段的组件仍显示编辑项', () => {
-    for (const type of configurableWidgets) {
+  it('有可编辑配置的组件仍显示编辑项', () => {
+    for (const type of editableWidgets) {
       expect(canEditItem(widget(type))).toBe(true);
     }
   });

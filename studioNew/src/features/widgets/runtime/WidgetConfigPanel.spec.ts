@@ -70,27 +70,6 @@ it('normalizes sticky note length by Unicode code point and saves the chosen col
   ]);
 });
 
-it('loads the clock editor and saves the selected time zone', async () => {
-  const wrapper = open('clock');
-  const picker = await vi.waitFor(() => wrapper.get('#field-timezone'));
-  await picker.trigger('click');
-  const zone =
-    wrapper.findAll('[role="option"]').find((option) => option.text().includes('上海')) ??
-    wrapper.findAll('[role="option"]').find((option) => option.text().includes('Shanghai'));
-  expect(zone).toBeDefined();
-  await zone!.trigger('click');
-  await save();
-  expect(wrapper.emitted('save')).toEqual([
-    [
-      'test',
-      {
-        widgetType: 'clock',
-        timezone: 'Asia/Shanghai',
-      },
-    ],
-  ]);
-});
-
 it('saves only the chosen, verified city and keeps its coordinates when the unit changes', async () => {
   const france = { id: 1, name: 'Paris', admin1: 'Île-de-France', country: 'France', latitude: 48.85, longitude: 2.35 };
   const texas = { id: 2, name: 'Paris', admin1: 'Texas', country: 'United States', latitude: 33.66, longitude: -95.56 };

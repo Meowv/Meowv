@@ -20,5 +20,4 @@ export const clockDefinition: WidgetDefinition<'clock'> = {
     default: () => ({ widgetType: 'clock', timezone: '' }),
     backupKeys: ['timezone'],
   },
-  configEditor: () => import('./ClockConfigEditor.vue'),
 };

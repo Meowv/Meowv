@@ -105,6 +105,10 @@ describe('WIDGET_REGISTRY', () => {
     expect(getWidgetDefinition('weiboHot')?.detail).toBeUndefined();
   });
 
+  it('does not offer a config editor for the clock', () => {
+    expect(getWidgetDefinition('clock')?.configEditor).toBeUndefined();
+  });
+
   it('answers size support consistently with the size list', () => {
     expect(supportsSize('calculator', 'small')).toBe(true);
     // 原实现从未提供更大的计算器磁贴。

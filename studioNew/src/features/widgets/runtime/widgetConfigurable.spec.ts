@@ -10,17 +10,17 @@ const widget = (widgetType: WidgetType): DesktopItem => ({
   widgetType,
 })
 
-const noConfigWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot']
-const configurableWidgets: WidgetType[] = ['clock', 'countdown', 'weather', 'stickyNote']
+const nonConfigurableWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot', 'clock']
+const configurableWidgets: WidgetType[] = ['countdown', 'weather', 'stickyNote']
 
 describe('isWidgetConfigurable', () => {
-  it('无配置字段的组件不可配置', () => {
-    for (const type of noConfigWidgets) {
+  it('无可编辑配置的组件不可配置', () => {
+    for (const type of nonConfigurableWidgets) {
       expect(isWidgetConfigurable(widget(type))).toBe(false)
     }
   })
 
-  it('有配置字段的组件可配置', () => {
+  it('有可编辑配置的组件可配置', () => {
     for (const type of configurableWidgets) {
       expect(isWidgetConfigurable(widget(type))).toBe(true)
     }

@@ -720,7 +720,7 @@ it('requests the lock-screen avatar only for signed-in users with the switch on'
   expect(readAvatar).toHaveBeenCalledOnce()
 })
 
-it('opens clock settings by clicking an unframed clock and keeps the wide clock framed', async () => {
+it('does not open an edit window when clicking a clock and keeps its wide tile framed', async () => {
   const clock: DesktopItem = { id: 'clock-mini', title: '时钟', type: 'widget', widgetType: 'clock', widgetSize: 'mini' }
   const { wrapper } = mountDesktop([[
     clock,
@@ -734,8 +734,8 @@ it('opens clock settings by clicking an unframed clock and keeps the wide clock 
   expect(small.attributes('data-widget-material')).toBe('neutral')
   expect(medium.attributes('data-widget-material')).toBe('icon')
   await mini.trigger('click')
-  const frame = wrapper.get('[data-window-id="widget-config:clock-mini"]')
-  await vi.waitFor(() => expect(frame.find('#field-timezone').exists()).toBe(true))
+  await nextTick()
+  expect(wrapper.find('[data-window-id="widget-config:clock-mini"]').exists()).toBe(false)
 })
 
 it('opens both calculator sizes from the desktop and keeps Space inside the window', async () => {
@@ -1067,12 +1067,12 @@ it('opens an item menu with Shift+F10, traverses pages, and returns focus on Esc
 
 it('shows the Dock menu for the current window state and keeps the tray after the last running entry closes', async () => {
   const { wrapper } = mountDesktop([[
-    { id: 'menu-clock', type: 'widget', title: 'Clock', widgetType: 'clock' },
+    { id: 'menu-countdown', type: 'widget', title: 'Countdown', widgetType: 'countdown' },
   ]])
-  tile(wrapper, 'menu-clock').focus()
-  tile(wrapper, 'menu-clock').click()
+  tile(wrapper, 'menu-countdown').focus()
+  tile(wrapper, 'menu-countdown').click()
   await nextTick()
-  const dockItem = wrapper.get<HTMLElement>('[data-dock-item="menu-clock"]')
+  const dockItem = wrapper.get<HTMLElement>('[data-dock-item="menu-countdown"]')
   dockItem.element.focus()
   await press('F10', { shiftKey: true })
   const menu = wrapper.get('[data-dock-menu]')
@@ -1129,20 +1129,20 @@ it('shows a pinned folder’s compact cover and opens the folder from the Dock',
 
 it('minimizes both open widgets from the desktop and restores a pinned widget from its single entry', async () => {
   const { store, wrapper } = mountDesktop([[
-    { id: 'clock-a', type: 'widget', title: 'Clock A', widgetType: 'clock' },
-    { id: 'clock-b', type: 'widget', title: 'Clock B', widgetType: 'clock' },
+    { id: 'note-a', type: 'widget', title: 'Note A', widgetType: 'stickyNote' },
+    { id: 'note-b', type: 'widget', title: 'Note B', widgetType: 'stickyNote' },
   ]])
-  store.pinToDock('clock-a')
+  store.pinToDock('note-a')
   await nextTick()
-  const pin = wrapper.get('[data-dock-item="clock-a"]')
+  const pin = wrapper.get('[data-dock-item="note-a"]')
   await pin.trigger('click')
-  tile(wrapper, 'clock-b').click()
+  tile(wrapper, 'note-b').click()
   await nextTick()
-  const a = wrapper.get('[data-window-id="widget-config:clock-a"]')
-  const b = wrapper.get('[data-window-id="widget-config:clock-b"]')
+  const a = wrapper.get('[data-window-id="widget-detail:note-a"]')
+  const b = wrapper.get('[data-window-id="widget-detail:note-b"]')
   expect(a.isVisible()).toBe(true)
   expect(b.isVisible()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item="clock-a"]')).toHaveLength(1)
+  expect(wrapper.findAll('[data-dock-item="note-a"]')).toHaveLength(1)
   await wrapper.get('.desktop-pages-area').trigger('click')
   expect(a.isVisible()).toBe(false)
   expect(b.isVisible()).toBe(false)
@@ -1150,6 +1150,6 @@ it('minimizes both open widgets from the desktop and restores a pinned widget fr
   expect(a.isVisible()).toBe(true)
   expect(b.isVisible()).toBe(false)
   await a.get('[data-window-close]').trigger('click')
-  expect(wrapper.find('[data-dock-item="clock-a"][data-dock-pinned]').exists()).toBe(true)
-  expect(wrapper.find('[data-dock-item="clock-a"][data-dock-window]').exists()).toBe(false)
+  expect(wrapper.find('[data-dock-item="note-a"][data-dock-pinned]').exists()).toBe(true)
+  expect(wrapper.find('[data-dock-item="note-a"][data-dock-window]').exists()).toBe(false)
 })
