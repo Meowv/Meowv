@@ -161,7 +161,7 @@ onBeforeUnmount(() => {
           v-if="avatarUrl"
           :src="avatarUrl"
           alt=""
-          class="studio-lock-avatar size-10 rounded-full object-cover"
+          class="studio-lock-avatar size-[72px] rounded-full object-cover"
         />
       </div>
     </div>
@@ -201,11 +201,9 @@ onBeforeUnmount(() => {
   top: -0.16em;
 }
 
-/* 头像用一圈细描边代替背景框，避免在浅色壁纸上糊成一团。 */
+/* 与个人资料页头像同尺寸（72px），只留一层柔和投影把图像从壁纸里托起来，不描边。 */
 .studio-lock-avatar {
-  box-shadow:
-    0 0 0 1px light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 16%)),
-    0 8px 22px light-dark(rgb(13 20 32 / 18%), rgb(0 0 0 / 35%));
+  box-shadow: 0 8px 22px light-dark(rgb(13 20 32 / 18%), rgb(0 0 0 / 35%));
 }
 
 @keyframes studio-lock-in {
