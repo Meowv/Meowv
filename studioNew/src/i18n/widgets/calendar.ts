@@ -1,0 +1,15 @@
+export const calendar = {
+  'widget.calendar': '日历',
+  'widget.calendar.selectedDay': '当天详情',
+  'widget.calendar.today': '今天',
+  'widget.calendar.previous': '上个月',
+  'widget.calendar.next': '下个月',
+  'widget.calendar.chooseMonth': '选择年月',
+  'widget.calendar.thisMonth': '本月节日与节气',
+  'widget.calendar.upcoming': '即将到来',
+  'widget.calendar.international': '国际节日',
+  'widget.calendar.noEvents': '暂无节日或节气',
+  'widget.calendar.addCountdown': '添加倒计时',
+  'widget.calendar.countdownAdded': '已添加倒计时',
+  'widget.calendar.desktopFull': '桌面已满',
+};

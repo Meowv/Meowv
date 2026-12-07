@@ -16,7 +16,7 @@
 1. 在 `src/domain/widget.ts` 中登记配置字段和持久化类型。
 2. 在 `src/features/widgets/` 新建组件目录，写入卡片和 `definition.ts`。卡片使用 `WidgetCardProps`，交互通过 `open-detail` 或 `open-url` 事件交给宿主。需要详情时使用 `WidgetDetailProps`、`WidgetDetailEvents` 和窗口 placement。
 3. 在 `src/features/widgets/registry.ts` 登记定义，填写排序、支持尺寸、默认配置和异步加载器。通过 schema 声明通用配置字段，组件专有规则写在定义中。复杂编辑界面可提供 `configEditor`。
-4. 在 `src/i18n/widgets.ts` 添加文案，补充注册表、卡片预览、配置或详情的定向测试。预览使用本地样例数据。
+4. 在 `src/i18n/widgets/<组件>.ts` 添加文案并在 `src/i18n/widgets/index.ts` 聚合，补充注册表、卡片预览、配置或详情的定向测试。预览使用本地样例数据。
 
 ## 图标
 
