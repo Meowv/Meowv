@@ -38,8 +38,8 @@ export function getWidgetDefinition(type: unknown): WidgetDefinition | undefined
   return widgetDefinitions[type as WidgetType];
 }
 
-export function createDefaultConfig(type: WidgetType): WidgetConfig {
-  return widgetDefinitions[type].config.default();
+export function createDefaultConfig(type: WidgetType): WidgetConfig | undefined {
+  return widgetDefinitions[type].config.default?.();
 }
 
 export function normalizeWidgetConfig(config: WidgetConfig): WidgetConfig {

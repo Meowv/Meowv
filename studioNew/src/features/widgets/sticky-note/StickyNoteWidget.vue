@@ -1,133 +1,171 @@
 <script setup lang="ts">
+import { computed, watch } from 'vue'
+import { noteSummary, type Note } from '@/domain/note'
+import { readStickyNoteConfig } from '@/domain/widget'
+import { NotePreview, paperStyle, useNotesStore } from '@/features/notes'
 import type { WidgetCardProps } from '../contract'
-import { computed, type CSSProperties } from 'vue'
-import { UiIcon } from '@/shared/icons'
-import { noteColorOptions, noteTint } from './stickyNoteUi'
-
-/**
- * 便签卡片。
- *
- * 各颜色的半透明色调与页眉转录自参考实现 `StickyNoteWidget.tsx`
- * （`COLOR_PRESETS`），使便签颜色与原实现一致。
- */
 
 const props = defineProps<WidgetCardProps>()
-const config = computed(() => props.preview
-  ? { color: 'yellow' as const, content: props.t('widget.gallery.sampleNote') }
-  : props.item.widgetConfig?.widgetType === 'stickyNote' ? props.item.widgetConfig : undefined)
+const emit = defineEmits<{
+  'open-detail': []
+  'note-action': [action: 'change']
+}>()
+const notes = props.preview ? undefined : useNotesStore()
+const sample: Note = {
+  id: 'preview',
+  color: 'yellow',
+  createdAt: 0,
+  updatedAt: 0,
+  lastEditedAt: 0,
+  revision: 1,
+  content: '周末计划\n\n- [x] 预约展览\n- [ ] 买一束花\n- [ ] 带上相机',
+}
 
-const emit = defineEmits<{ 'open-detail': [] }>()
+const config = computed(() => readStickyNoteConfig(props.item.widgetConfig, props.size))
+const note = computed(() =>
+  props.preview ? sample : config.value?.mode === 'single' ? notes?.find(config.value.noteId) : undefined,
+)
+const summary = computed(() => noteSummary(note.value?.content ?? ''))
+const attachments = computed(() =>
+  note.value && !props.preview ? notes?.attachmentsFor(note.value.id) : undefined,
+)
+function opacityOf(id?: string) {
+  return id ? (notes?.canvas.get(id)?.opacity ?? 1) : 1
+}
+const paper = computed(() => paperStyle(note.value?.color ?? 'yellow', opacityOf(note.value?.id)))
+const compact = computed(() => props.size === 'small')
+const updated = computed(() =>
+  note.value && !props.preview
+    ? new Intl.DateTimeFormat(props.language, {
+        month: 'short',
+        day: 'numeric',
+        timeZone: props.timeZone,
+      }).format(note.value.lastEditedAt)
+    : '',
+)
+const missing = computed(() =>
+  note.value?.deletedAt
+    ? props.t('notes.deleted')
+    : props.t(
+        notes?.failed ? 'notes.loadFailed' : notes?.ready ? 'notes.missing' : 'widget.cardLoading',
+      ),
+)
 
-const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", sans-serif'
-
-const preset = computed(() => {
-  const color = noteColorOptions.find(option => option.value === (config.value?.color ?? 'yellow'))?.color
-    ?? noteColorOptions[0]!.color
-  return {
-    bg: noteTint(color, 24, 15),
-    headerBg: noteTint(color, 42, 28),
-    textColor: 'var(--text)',
-    titleColor: 'var(--text-secondary)',
-    headerTextColor: 'var(--text)',
-    dotColor: 'var(--studio-accent)',
-  }
-})
-const content = computed(() => config.value?.content ?? '')
-const maxLines = computed(() => props.size === 'small' ? 3 : 8)
-const displayLines = computed(() => content.value.split('\n').slice(0, maxLines.value))
-const hasMore = computed(() => content.value.split('\n').length > maxLines.value)
-
-const glassStyle = computed<CSSProperties>(() => ({
-  background: preset.value.bg,
-  borderRadius: 'inherit',
-  backgroundClip: 'padding-box',
-  isolation: 'isolate',
-}))
+// The gallery renders a sample even while the account is hydrating; it never opens the database.
+watch(
+  () => [props.preview, props.item.id] as const,
+  ([preview]) => {
+    if (!preview) void notes?.init()
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
-  <button type="button" class="h-full w-full text-left" :aria-label="t('widget.stickyNote')" @click.stop="emit('open-detail')">
-  <!-- small（1×2）：细页眉 + 三行纯文本 -->
-  <div
-    v-if="size === 'small'"
-    class="flex h-full w-full cursor-pointer select-none flex-col overflow-hidden"
-    :style="glassStyle"
-  >
-    <div class="flex shrink-0 items-center px-3" :style="{ height: '26px', background: preset.headerBg }">
-      <span
-        class="flex items-center gap-1 text-[11px] font-bold leading-none tracking-wide"
-        :style="{ color: preset.headerTextColor }"
-      ><UiIcon name="notebook" :size="12" />{{ t('widget.stickyNote.label') }}</span>
-    </div>
-
-    <div class="relative flex-1 overflow-hidden px-3 py-1.5">
-      <div v-if="content" class="flex flex-col" :style="{ gap: '1px' }">
-        <div
-          v-for="(line, index) in displayLines"
-          :key="index"
-          class="truncate"
-          :style="{ fontSize: '12px', lineHeight: '18px', color: preset.textColor, fontFamily: FONT }"
-        >{{ line || '\u00a0' }}</div>
-        <span v-if="hasMore" :style="{ fontSize: '10px', color: preset.titleColor }">···</span>
-      </div>
-      <span v-else :style="{ fontSize: '12px', color: preset.titleColor, opacity: 0.6, fontFamily: FONT }">
-        {{ t('widget.stickyNote.empty') }}
-      </span>
-    </div>
+  <div :style="paper" class="note-single-widget" :data-note-size="size">
+    <button
+      v-if="!note || note.deletedAt"
+      type="button"
+      class="note-widget-message studio-control-glow"
+      @click.stop="emit('note-action', 'change')"
+    >
+      {{ missing }}
+    </button>
+    <button
+      v-else
+      type="button"
+      class="note-widget-content studio-control-glow"
+      :aria-label="summary.title || t('notes.open')"
+      @click.stop="emit('open-detail')"
+    >
+      <span v-if="summary.title" class="note-widget-title">{{ summary.title }}</span>
+      <span v-else-if="!note.content.trim()" class="note-widget-message">{{
+        t('notes.placeholder')
+      }}</span>
+      <NotePreview
+        v-if="summary.body"
+        :content="summary.body"
+        :attachments="attachments"
+        compact
+      />
+      <time
+        v-if="!compact && updated && note.content.trim()"
+        class="note-widget-time"
+        :datetime="new Date(note.lastEditedAt).toISOString()"
+        :aria-label="t('notes.updated', { time: updated })"
+        >{{ updated }}</time
+      >
+    </button>
   </div>
-
-  <!-- medium（2×2）：Notes 风格横线纸卡片 -->
-  <div
-    v-else
-    class="flex h-full w-full cursor-pointer select-none flex-col overflow-hidden"
-    :style="glassStyle"
-  >
-    <div class="flex shrink-0 items-center justify-between px-4" :style="{ height: '32px', background: preset.headerBg }">
-      <span
-        class="flex items-center gap-1 text-[12px] font-bold leading-none tracking-wide"
-        :style="{ color: preset.headerTextColor }"
-      ><UiIcon name="notebook" :size="13" />{{ t('widget.stickyNote.label') }}</span>
-      <div class="flex items-center gap-1">
-        <div class="rounded-full" :style="{ width: '8px', height: '8px', background: preset.dotColor }" />
-      </div>
-    </div>
-
-    <div class="relative flex-1 overflow-hidden px-4 pb-2 pt-2">
-      <div class="flex flex-col" :style="{ gap: 0 }">
-        <template v-if="content">
-          <div
-            v-for="(line, index) in displayLines"
-            :key="index"
-            class="relative"
-            :style="{
-              fontSize: '13px',
-              lineHeight: '22px',
-              color: preset.textColor,
-              fontFamily: FONT,
-            }"
-          >
-            <span class="block truncate">{{ line || '\u00a0' }}</span>
-          </div>
-        </template>
-        <template v-else>
-          <div
-            v-for="index in 6"
-            :key="index"
-            :style="{ height: '22px' }"
-          >
-            <span
-              v-if="index === 1"
-              :style="{ fontSize: '13px', color: preset.titleColor, opacity: 0.5, fontFamily: FONT }"
-            >{{ t('widget.stickyNote.empty') }}</span>
-          </div>
-        </template>
-        <span
-          v-if="hasMore"
-          class="mt-0.5"
-          :style="{ fontSize: '11px', color: preset.titleColor, opacity: 0.7 }"
-        >···</span>
-      </div>
-    </div>
-  </div>
-  </button>
 </template>
+
+<style scoped>
+.note-single-widget {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--note-foreground);
+  container-type: size;
+  background:
+    var(--glass-reflection),
+    color-mix(in srgb, var(--note-background) var(--note-glass-alpha, 80%), transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(var(--glass-saturation));
+  backdrop-filter: blur(14px) saturate(var(--glass-saturation));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--note-foreground) 12%, transparent);
+}
+.note-widget-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32em;
+  text-align: start;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: clamp(9px, 8cqh, 18px);
+  border: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.46;
+}
+.note-widget-title {
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+  max-width: 100%;
+  flex: none;
+}
+.note-widget-content :deep(.note-markdown) {
+  overflow: hidden;
+  width: 100%;
+}
+.note-widget-time {
+  margin-top: auto;
+  align-self: end;
+  flex: none;
+  color: var(--note-muted);
+  font-size: 11px;
+}
+.note-widget-message {
+  color: var(--note-muted);
+  text-align: start;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  padding: 8px;
+}
+.note-widget-content .note-widget-message {
+  padding: 0;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .note-single-widget {
+    background: color-mix(in srgb, var(--note-background) 92%, var(--studio-raised));
+  }
+}
+</style>

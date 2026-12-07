@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch, type CSSProperties } from 'vue';
+import { nextTick, ref, useTemplateRef, watch, type CSSProperties } from 'vue';
 
 const props = defineProps<{
   open: boolean;
@@ -7,12 +7,13 @@ const props = defineProps<{
   id: string;
   label: string;
   focusPanel: boolean;
+  width?: string;
 }>();
 const emit = defineEmits<{ close: [restoreFocus: boolean] }>();
 const panel = useTemplateRef('panel');
 const host = props.anchor.closest<HTMLElement>('[data-window-host]') ?? document.body;
 const frame = props.anchor.closest<HTMLElement>('[data-window-frame]');
-const position = ref<CSSProperties>({ visibility: 'hidden' });
+const position = ref<CSSProperties>({ opacity: 0 });
 const gap = 6;
 const edge = 8;
 
@@ -88,8 +89,11 @@ watch(
     window.addEventListener('resize', place);
     window.addEventListener('scroll', onScroll, true);
     if (props.focusPanel) {
-      (element.querySelector<HTMLElement>('[data-picker-focus]') ?? element).focus({
-        preventScroll: true,
+      void nextTick(() => {
+        if (panel.value !== element || !props.open) return;
+        (element.querySelector<HTMLElement>('[data-picker-focus]') ?? element).focus({
+          preventScroll: true,
+        });
       });
     }
 
@@ -115,7 +119,7 @@ watch(
         :id="id"
         ref="panel"
         class="context-menu-glass picker-popover studio-scrollbar"
-        :style="position"
+        :style="{ ...position, width: props.width }"
         role="dialog"
         :aria-label="label"
         tabindex="-1"

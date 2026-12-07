@@ -11,7 +11,7 @@ const widget = (widgetType: WidgetType): DesktopItem => ({
 });
 
 const nonEditableWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot', 'clock'];
-const editableWidgets: WidgetType[] = ['countdown', 'weather', 'stickyNote'];
+const editableWidgets: WidgetType[] = ['countdown', 'weather'];
 
 describe('canEditItem', () => {
   it('无可编辑配置的组件不显示编辑项', () => {

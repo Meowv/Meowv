@@ -80,6 +80,7 @@ describe('widgetSizeFromMenuId', () => {
   it('非法尺寸或组件不支持的尺寸返回 null', () => {
     expect(widgetSizeFromMenuId('edit', widget('clock'))).toBeNull()
     expect(widgetSizeFromMenuId('size:large', widget('clock'))).toBeNull()
+    expect(widgetSizeFromMenuId('size:mini', widget('stickyNote', 'small'))).toBeNull()
     expect(widgetSizeFromMenuId('size:small', { id: 'l', type: 'link', title: 'L', url: 'https://example.com' })).toBeNull()
   })
 })

@@ -1,5 +1,6 @@
 import { computed, shallowRef, type Ref } from 'vue';
 import type { DesktopItem, DesktopLayout } from '@/domain/desktop';
+import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { createDefaultConfig, supportsSize, type WidgetSelection } from '@/features/widgets';
 import { showToast } from '@/shared/composables/useToast';
@@ -19,6 +20,7 @@ interface WidgetGalleryOptions {
   goToPage: (index: number) => void;
   showPreview: (layout: DesktopLayout | null) => void;
   t: Translate;
+  notes?: ReturnType<typeof import('./useDesktopNotes').useDesktopNotes>;
 }
 
 export function useWidgetGallery({
@@ -28,7 +30,7 @@ export function useWidgetGallery({
   pageIndexForGallery,
   goToPage,
   showPreview,
-  t,
+  t, notes,
 }: WidgetGalleryOptions) {
   const galleryWidget = shallowRef<DesktopItem | null>(null);
   let grabbedSelection: WidgetSelection | undefined;
@@ -41,26 +43,42 @@ export function useWidgetGallery({
   ): void {
     const { type, size } = selection;
     if (pageIndexForGallery() === undefined || !supportsSize(type, size)) return;
-    const previous = store.layout;
-    if (!store.canAddToPage(pageIndex)) {
-      showToast(t('widget.gallery.full'), { kind: 'warning' });
+    const place = (config: WidgetConfig): boolean => {
+      if (pageIndexForGallery() === undefined) return false;
+      if (!store.canAddToPage(pageIndex)) {
+        showToast(t('widget.gallery.full'), { kind: 'warning' });
+        return false;
+      }
+      const previous = store.layout;
+      if (!store.addWidget(type, size, config, pageIndex, beforeId)) {
+        showToast(t('desktop.saveFailed'), { kind: 'error' });
+        return false;
+      }
+      store.saveSnapshot(previous);
+      galleryFeedback.value = { ...selection };
+      if (pageIndex !== store.currentPage) goToPage(pageIndex);
+      return true;
+    };
+    if (type === 'stickyNote' && !selection.config) {
+      void notes?.createInWidget(place);
       return;
     }
-    if (
-      !store.addWidget(
-        type,
-        size,
-        selection.config ?? createDefaultConfig(type),
-        pageIndex,
-        beforeId,
-      )
-    ) {
-      showToast(t('desktop.saveFailed'), { kind: 'error' });
-      return;
-    }
-    store.saveSnapshot(previous);
-    galleryFeedback.value = { ...selection };
-    if (pageIndex !== store.currentPage) goToPage(pageIndex);
+    const config = selection.config ?? createDefaultConfig(type);
+    if (config) place(config);
+  }
+
+  function chooseGalleryNote(selection: WidgetSelection): void {
+    const pageIndex = pageIndexForGallery();
+    if (pageIndex === undefined || !store.canAddToPage(pageIndex)) return;
+    notes?.select('notes.choose', selection.size, config => {
+      if (!store.canAddToPage(pageIndex)) return false;
+      const previous = store.layout;
+      if (!store.addWidget(selection.type, selection.size, config, pageIndex)) return false;
+      store.saveSnapshot(previous);
+      galleryFeedback.value = { ...selection };
+      if (pageIndex !== store.currentPage) goToPage(pageIndex);
+      return true;
+    });
   }
 
   function onWidgetAdded(selection: WidgetSelection, event: MouseEvent): void {
@@ -145,6 +163,7 @@ export function useWidgetGallery({
     galleryWidget,
     galleryFeedback,
     onWidgetAdded,
+    chooseGalleryNote,
     onWidgetGrab,
     previewGalleryDrop,
     commit,

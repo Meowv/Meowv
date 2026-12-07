@@ -5,6 +5,8 @@ import { createPinia } from 'pinia';
 import { defineComponent, h, nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
+import { featureWindow } from '@/app/registry';
+import { useWindowsStore } from './windows';
 import WindowHost from './WindowHost.vue';
 import { createGenieRenderer, type GenieMotion } from './genieMotion';
 
@@ -142,6 +144,51 @@ it('reverses the same Genie layer and commits the minimized state after it finis
     finish();
     await flushPromises();
     expect(wrapper.find('[data-window-id="widget"]').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('opens note details at their initial size and toggles the green light to true fullscreen', async () => {
+  const definition = featureWindow('note-detail')
+  expect(definition).toBeDefined()
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: { t: defaultT, stageEnabled: true },
+  });
+  try {
+    expect(wrapper.vm.openFeatureWindow('note-detail', 'note-1')).toBe(true);
+    await nextTick();
+    const windows = useWindowsStore();
+    const instance = windows.get('note-detail:note-1')!;
+    const initial = definition!.placement.initialRect(windows.viewport);
+    expect(initial.width).toBe(640);
+    expect(initial.height).toBe(480);
+    expect(instance.fullscreen).toBe(false);
+    expect(instance.flush).toBe(false);
+    expect(instance.rect).toEqual(initial);
+    expect(instance.restored).toBeNull();
+    expect(definition!.placement.stageManaged).toBeUndefined();
+    expect(definition!.placement.pinned).toBe(true);
+    expect(definition!.placement.maximizeToFullscreen).toBe(true);
+    expect(instance.stageManaged).toBe(true);
+    expect(instance.pinned).toBe(true);
+
+    const frame = wrapper.get('[data-window-id="note-detail:note-1"]');
+    expect(frame.attributes('data-stage-view')).toBe('workspace');
+    const green = frame.get('[data-window-fullscreen]');
+    expect(green.attributes('aria-label')).toBe(defaultT('window.fullscreen'));
+    await green.trigger('click');
+    expect(instance.fullscreen).toBe(true);
+    expect(instance.flush).toBe(true);
+    expect(frame.attributes('style')).toContain('height: 100vh');
+    expect(green.attributes('aria-label')).toBe(defaultT('window.restore'));
+    await green.trigger('click');
+    expect(instance.fullscreen).toBe(false);
+    expect(instance.flush).toBe(false);
+    expect(frame.attributes('data-stage-view')).toBe('workspace');
+    expect(instance.rect).toEqual(initial);
   } finally {
     wrapper.unmount();
   }

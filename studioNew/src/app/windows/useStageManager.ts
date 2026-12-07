@@ -19,6 +19,9 @@ export function useStageManager(windows: Windows) {
   let groupSequence = 0;
 
   function canManage(window: WindowInstance): boolean {
+    if (window.placement.stageManaged === false) return false;
+    // A true-fullscreen window leaves the stage while it covers the desktop.
+    if (window.placement.maximizeToFullscreen && window.fullscreen) return false;
     return !window.modal || window.stageManaged === true;
   }
 

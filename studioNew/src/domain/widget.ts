@@ -1,3 +1,5 @@
+import { isNoteId } from "./note";
+
 export interface WeatherLocationOption {
   id: number;
   name: string;
@@ -31,13 +33,7 @@ interface ClockConfig {
   timezone?: string;
 }
 
-export type StickyNoteColor = 'yellow' | 'pink' | 'green' | 'blue' | 'purple' | 'orange';
-
-interface StickyNoteConfig {
-  /** 纯文本，上限为 1000 个 Unicode 码点。 */
-  content?: string;
-  color?: StickyNoteColor;
-}
+export type StickyNoteConfig = { mode: 'single'; noteId: string };
 
 export type CalendarVariant = 'date' | 'month';
 
@@ -63,4 +59,11 @@ export type WeatherWidgetType = 'weather' | 'weatherDetails' | 'weatherDaily';
 
 export function isWeatherWidgetType(type: WidgetType | undefined): type is WeatherWidgetType {
   return type === 'weather' || type === 'weatherDetails' || type === 'weatherDaily';
+}
+
+export function readStickyNoteConfig(value: unknown, size?: string): WidgetConfig<'stickyNote'> | undefined {
+  if (!value || typeof value !== 'object' || !('widgetType' in value) || value.widgetType !== 'stickyNote' || !('mode' in value)) return
+  if (value.mode === 'single' && ['small', 'medium', 'large'].includes(size ?? 'medium') &&
+      'noteId' in value && isNoteId(value.noteId))
+    return { widgetType: 'stickyNote', mode: 'single', noteId: value.noteId }
 }

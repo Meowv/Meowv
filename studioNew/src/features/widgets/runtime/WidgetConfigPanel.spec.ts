@@ -79,23 +79,6 @@ it('reformats the saved time when the timezone changes without changing its inst
   expect(wrapper.emitted('save')?.[0]?.[1]).toMatchObject({ targetDate });
 });
 
-it('normalizes sticky note length by Unicode code point and saves the chosen color', async () => {
-  const wrapper = open('stickyNote');
-  await wrapper.get('textarea').setValue('😀'.repeat(1001));
-  await wrapper.get('[aria-label="widget.stickyNote.color.blue"]').trigger('click');
-  await save();
-  expect(wrapper.emitted('save')).toEqual([
-    [
-      'test',
-      {
-        widgetType: 'stickyNote',
-        content: '😀'.repeat(1000),
-        color: 'blue',
-      },
-    ],
-  ]);
-});
-
 it('saves only the chosen, verified city and keeps its coordinates when the unit changes', async () => {
   const france = {
     id: 1,

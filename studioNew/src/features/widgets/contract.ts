@@ -112,7 +112,7 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   config: {
     compact?: boolean;
     fields?: readonly ConfigField[];
-    default: () => WidgetConfig<T>;
+    default?: () => WidgetConfig<T>;
     normalize?: (config: WidgetConfig) => WidgetConfig;
     validate?: (draft: Record<string, unknown>) => ConfigError | Promise<ConfigError>;
     backupKeys?: readonly string[];

@@ -7,15 +7,55 @@ import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
-import { SETTINGS_APP_ID, SYSTEM_APPS, WALLPAPER_APP, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
+import type { Note, NoteAttachment, NoteCanvasState, NotesPreferences } from '@/domain/note'
+import { NOTES_APP, SETTINGS_APP_ID, SYSTEM_APPS, WALLPAPER_APP, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
 import { featureWindow } from '@/app/registry'
 import { usePreferencesStore } from '@/features/preferences'
+import { useNotesStore } from '@/features/notes'
 import { useAuthStore } from '@/features/account'
 import { studioApi } from '@/core/api'
 import { SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS } from './shell/spaceLock'
+
+vi.mock('../notes/services/repository', async importOriginal => {
+  const original = await importOriginal<{ NoteConflict: new () => Error }>()
+  return {
+    ...original,
+    createNotesRepository: () => {
+      const data: ReturnType<ReturnType<typeof useNotesStore>['snapshot']> = {
+        notes: [], attachments: [], canvas: [], preferences: undefined,
+      }
+      return {
+        load: async () => structuredClone(data),
+        create: async (note: Note, state: NoteCanvasState) => { data.notes.push(note); data.canvas.push(state) },
+        discardEmpty: async (id: string) => {
+          data.notes = data.notes.filter(note => note.id !== id)
+          data.canvas = data.canvas.filter(state => state.noteId !== id)
+        },
+        save: async (note: Note, expected: number, attachments: readonly NoteAttachment[]) => {
+          const index = data.notes.findIndex(item => item.id === note.id)
+          if (data.notes[index]?.revision !== expected) throw new original.NoteConflict()
+          data.notes[index] = note
+          data.attachments.push(...attachments)
+        },
+        layout: async (states: readonly NoteCanvasState[]) => {
+          data.canvas = [...data.canvas.filter(state => !states.some(item => item.noteId === state.noteId)), ...states]
+        },
+        preferences: async (value: NotesPreferences) => { data.preferences = value },
+        purge: async () => undefined,
+        merge: async () => undefined,
+      }
+    },
+  }
+})
+
+const noteReference = 'd1111111-0000-4000-8000-000000000001'
+function noteTile(id: string, noteId = noteReference): DesktopItem {
+  return { id, type: 'widget', title: 'StickyNote', widgetType: 'stickyNote',
+    widgetConfig: { widgetType: 'stickyNote', mode: 'single', noteId } }
+}
 
 let desktop: VueWrapper | undefined
 
@@ -26,6 +66,7 @@ function link(id: string): DesktopItem {
 function mountDesktop(pages: DesktopItem[][]) {
   const pinia = createPinia()
   const store = useDesktopStore(pinia)
+  useNotesStore(pinia).bindScope('notes-' + crypto.randomUUID())
   store.restoreStorage(null, { layout: { pages }, pendingSync: false })
   const wrapper = mount(DesktopShell, {
     attachTo: document.body,
@@ -307,7 +348,7 @@ it('keeps keyboard drag within the current page', async () => {
 
 it('leaves Space on a nested widget button alone and accepts it on the widget tile', async () => {
   const { wrapper } = mountDesktop([[
-    { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
+    noteTile('note'),
   ]])
   const note = tile(wrapper, 'note')
   await vi.waitFor(() => expect(note.querySelector('button')).toBeTruthy())
@@ -372,32 +413,170 @@ it.each([
   expect(document.activeElement).toBe(add)
 })
 
-it('edits a sticky note through its window and returns focus through the config window', async () => {
-  const { store, wrapper } = mountDesktop([[
-    { id: 'note', type: 'widget', title: 'Note', widgetType: 'stickyNote' },
-  ]])
-  const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>('[data-item-id="note"] button').element)
-  trigger.focus()
-  trigger.click()
+it('opens one shared note window from two widgets and persists only the widget reference in the desktop layout', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  const note = (await notes.create())!
+  notes.updateContent(note.id, 'Draft')
+  store.addWidget('stickyNote', 'medium', { widgetType: 'stickyNote', mode: 'single', noteId: note.id }, 0)
+  store.addWidget('stickyNote', 'small', { widgetType: 'stickyNote', mode: 'single', noteId: note.id }, 0)
+  const tiles = store.flatItems.filter(item => item.widgetType === 'stickyNote')
 
-  const editor = await vi.waitFor(() => wrapper.get('[data-sticky-note-editor] textarea'))
+  await nextTick()
+  tile(wrapper, tiles[0]!.id).click()
+  const frame = await vi.waitFor(() => wrapper.get(`[data-window-id="note-detail:${note.id}"]`))
+  const editor = await vi.waitFor(() => frame.get('textarea'))
   await editor.setValue('From the window')
-  expect(store.flatItems[0]?.widgetConfig).toMatchObject({ content: 'From the window' })
-  expect(store.canRollback).toBe(true)
+  expect(notes.find(note.id)?.content).toBe('From the window')
+  expect(store.flatItems.filter(item => item.widgetType === 'stickyNote').map(item => item.widgetConfig))
+    .toEqual(tiles.map(item => item.widgetConfig))
 
-  await wrapper.get('[data-note-color-toggle]').trigger('click')
-  expect(wrapper.find('[data-sticky-note-editor] [role="group"]').exists()).toBe(true)
-  const dock = wrapper.get('[data-dock-item="note"]').element
-  await wrapper.get('[data-window-edit]').trigger('click')
-  expect(wrapper.get('[data-dock-item="note"]').element).toBe(dock)
-  expect(wrapper.find('[data-window-id="widget-detail:note"]').exists()).toBe(false)
-  expect(wrapper.get<HTMLTextAreaElement>('[data-widget-config] textarea').element.value).toBe('From the window')
-  expect(wrapper.find('[data-window-id="widget-config:note"] .studio-primary-button').exists()).toBe(false)
-  expect(wrapper.find('[data-window-id="widget-config:note"] [data-widget-config-save]').exists()).toBe(true)
+  tile(wrapper, tiles[1]!.id).click()
+  await flushPromises()
+  expect(wrapper.findAll(`[data-window-id="note-detail:${note.id}"]`)).toHaveLength(1)
+  await frame.get('[data-window-close]').trigger('click')
+  await vi.waitFor(() => expect(frame.element.isConnected).toBe(false))
+  expect(notes.statuses[note.id]).toBeUndefined()
+})
 
-  await press('Escape')
-  expect(wrapper.find('[data-window-id="widget-config:note"]').exists()).toBe(false)
-  expect(document.activeElement).toBe(trigger)
+it('keeps the notes app simple and mirrors note opacity on desktop widgets', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  const note = (await notes.create())!
+  notes.updateContent(note.id, '出行计划\n- 啊实打实的')
+  await notes.setCanvas([{ ...notes.canvas.get(note.id)!, opacity: 0.45 }])
+  store.addItem(noteTile('note-widget', note.id), 0)
+  await nextTick()
+
+  const widget = await vi.waitFor(() =>
+    wrapper.get('[data-item-id="note-widget"] .note-single-widget'),
+  )
+  expect(widget.attributes('style')).toContain('--note-fill: 45%')
+  expect(widget.attributes('style')).toContain('--note-glass-alpha: 36%')
+
+  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
+  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  expect(app.find('input').exists()).toBe(false)
+  expect(app.find('.notes-title-actions').exists()).toBe(false)
+  const frame = wrapper.get(`[data-window-id="${NOTES_APP.id.slice(4)}"]`)
+  const actions = await vi.waitFor(() => frame.findAll('.notes-title-action'))
+  expect(actions).toHaveLength(2)
+  expect(frame.get('[data-notes-toggle-all]').text()).toContain(defaultT('notes.collapseAll'))
+  expect(frame.get('[data-notes-create]').text()).toContain(defaultT('notes.new'))
+  const card = app.get(`[data-note-card="${note.id}"]`)
+  await card.get(`[aria-label="${defaultT('notes.opacity')}"]`).trigger('click')
+  expect(await vi.waitFor(() => document.querySelector('[data-note-opacity-slider]'))).not.toBeNull()
+  const collapse = card.get('.note-card-collapse')
+  expect(collapse.element.nextElementSibling?.classList.contains('note-card-title')).toBe(true)
+  await collapse.trigger('click')
+  await vi.waitFor(() => expect(notes.canvas.get(note.id)?.collapsed).toBe(true))
+})
+
+it('keeps note content clicks inside the notes window with Stage Manager enabled', async () => {
+  const { wrapper, pinia } = mountDesktop([[]])
+  await usePreferencesStore(pinia).setStageManager(true)
+  const notes = useNotesStore(pinia)
+  const note = (await notes.create())!
+  notes.updateContent(note.id, '出行计划\n- 啊实打实的\n- 是的阿萨德')
+
+  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
+  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  const frame = wrapper.get(`[data-window-id="${NOTES_APP.id.slice(4)}"]`)
+  expect(frame.attributes('data-stage-view')).toBe('workspace')
+
+  const content = app.get(`[data-note-card="${note.id}"] .note-paper-content`)
+  await content.trigger('pointerdown', { button: 0, isPrimary: true, pointerId: 1 })
+  await content.trigger('click')
+  await nextTick()
+  expect(wrapper.findAll('[data-window-id^="note-detail:"]')).toHaveLength(0)
+  expect(frame.attributes('data-stage-view')).toBe('workspace')
+})
+
+it.each(['empty', 'toolbar', 'shortcut'])('opens a new note in its own editor from the %s entry', async (entry) => {
+  const { wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  const windows = useWindowsStore(pinia)
+  await usePreferencesStore(pinia).setStageManager(true)
+  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
+  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  const main = wrapper.get<HTMLElement>('[data-window-id="notes"]')
+
+  if (entry === 'shortcut') {
+    main.element.focus()
+    expect(await press('n', { metaKey: true })).toBe(true)
+  } else {
+    const button = await vi.waitFor(() => {
+      const target = main.get<HTMLButtonElement>(
+        entry === 'empty' ? '.notes-empty button' : '[data-notes-create]',
+      )
+      expect(target.element.disabled).toBe(false)
+      return target
+    })
+    await button.trigger('click')
+  }
+
+  const detail = await vi.waitFor(() =>
+    wrapper.get<HTMLElement>('[data-window-id^="note-detail:"]'),
+  )
+  expect(notes.recent).toHaveLength(1)
+  expect(detail.attributes('data-window-id')).toBe(`note-detail:${notes.recent[0]!.id}`)
+  expect(main.attributes('data-stage-view')).toBe('thumbnail')
+  expect(app.find('textarea').exists()).toBe(false)
+  const editor = await vi.waitFor(() => detail.get('textarea'))
+  expect(document.activeElement).toBe(editor.element)
+  await editor.setValue('新便笺\n正文')
+  expect(await press('Escape')).toBe(true)
+
+  const preview = detail.get('.note-paper-content')
+  // A native browser click can replace the preview before it bubbles to the desktop.
+  const text = document.createElement('span')
+  preview.element.append(text)
+  text.addEventListener('click', () => text.remove(), { once: true })
+  const z = windows.visible.at(-1)?.z
+  await preview.trigger('pointerdown', { button: 0, isPrimary: true, pointerId: 1 })
+  text.click()
+  await nextTick()
+  expect(document.activeElement).toBe(detail.get('textarea').element)
+  expect(detail.attributes('data-stage-view')).toBe('workspace')
+  expect(windows.visible.at(-1)?.z).toBe(z)
+  expect(notes.find(notes.recent[0]!.id)?.content).toBe('新便笺\n正文')
+})
+
+it('shares paper actions between the card and detail window without a pin command', async () => {
+  const { wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
+  const create = await vi.waitFor(() => {
+    const button = wrapper.get<HTMLButtonElement>('[data-notes-create]')
+    expect(button.element.disabled).toBe(false)
+    return button
+  })
+  await create.trigger('click')
+  const id = await vi.waitFor(() => {
+    expect(notes.recent).toHaveLength(1)
+    return notes.recent[0]!.id
+  })
+  const card = wrapper.get(`[data-note-card="${id}"]`)
+  const detail = await vi.waitFor(() => wrapper.get(`[data-window-id="note-detail:${id}"]`))
+  const actions = await vi.waitFor(() => detail.get('.note-paper-actions'))
+  const labels = (buttons: ReturnType<typeof actions.findAll>) =>
+    buttons.map((button) => button.attributes('aria-label'))
+  expect(labels(actions.findAll('button'))).toEqual(
+    labels(card.get('.note-paper-actions').findAll('button')),
+  )
+  await actions.get(`[aria-label="${defaultT('notes.opacity')}"]`).trigger('click')
+  const slider = document.querySelector('[data-note-opacity-slider]')
+  await vi.waitFor(() => expect(document.activeElement).toBe(slider))
+  expect(await press('ArrowLeft', { shiftKey: true })).toBe(true)
+  await vi.waitFor(() => expect(slider?.getAttribute('aria-valuenow')).toBe('90'))
+  expect(card.attributes('style')).toContain('--note-fill: 90%')
+  expect(detail.get('[data-window-header]').attributes('style')).toContain('--note-fill: 90%')
+  expect(await press('Escape')).toBe(true)
+  await actions.get(`[aria-label="${defaultT('notes.more')}"]`).trigger('click')
+  const menu = await vi.waitFor(() => wrapper.get('[role="menu"]'))
+  expect(menu.text()).not.toContain('在便笺中查看')
+  expect(menu.text()).not.toContain('编辑正文')
+  expect(menu.text()).not.toContain('窗口置顶')
 })
 
 it('adds a countdown from the calendar detail through the desktop host', async () => {
@@ -435,9 +614,9 @@ it('adds the gallery selection and renders its lazy preview', async () => {
   const gallery = await vi.waitFor(() => wrapper.get('[data-widget-gallery]'))
   await gallery.get('[data-widget-option="stickyNote"]').trigger('click')
   const preview = gallery.get('[data-preview-size="small"]')
-  await vi.waitFor(() => expect(preview.text()).toContain(defaultT('widget.gallery.sampleNote')))
+  await vi.waitFor(() => expect(preview.text()).toContain('周末计划'))
   await preview.get('.gallery-add').trigger('click')
-  expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
+  await vi.waitFor(() => expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' }))
 })
 
 it('adds the two calendar presets with the same size and distinct styles', async () => {
@@ -496,7 +675,7 @@ it('lets widgets drop onto the desktop through the temporarily hidden gallery wi
   await nextTick()
   expect(gallery.element.style.visibility).toBe('')
   expect(gallery.attributes('inert')).toBeUndefined()
-  expect(store.flatItems.some(item => item.widgetType === 'stickyNote')).toBe(true)
+  await vi.waitFor(() => expect(store.flatItems.some(item => item.widgetType === 'stickyNote')).toBe(true))
   expect(store.rollback()).toBe(true)
   expect(store.layout).toEqual(previous)
 })
@@ -514,6 +693,24 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
     const frame = wrapper.get(`[data-window-id="${id}"]`)
     const titlebar = frame.get('[data-window-header]')
     const maximize = frame.get<HTMLButtonElement>('[data-window-fullscreen]')
+    if (app.id === NOTES_APP.id) {
+      expect(windows.get(id)?.fullscreen).toBe(false)
+      if (stageEnabled) expect(frame.attributes('data-stage-view')).toBe('workspace')
+      expect(maximize.element.disabled).toBe(false)
+      maximize.element.click()
+      await nextTick()
+      expect(windows.get(id)?.fullscreen).toBe(true)
+      expect(windows.get(id)?.flush).toBe(true)
+      if (stageEnabled) expect(frame.attributes('data-stage-view')).toBeUndefined()
+      expect(maximize.attributes('aria-label')).toBe(defaultT('window.restore'))
+      maximize.element.click()
+      await nextTick()
+      expect(windows.get(id)?.fullscreen).toBe(false)
+      if (stageEnabled) expect(frame.attributes('data-stage-view')).toBe('workspace')
+      expect(maximize.attributes('aria-label')).toBe(defaultT('window.fullscreen'))
+      await frame.get('[data-window-close]').trigger('click')
+      continue
+    }
     if (app.id === WALLPAPER_APP.id) {
       expect(maximize.element.disabled).toBe(false)
       maximize.element.click()
@@ -578,7 +775,7 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
     expect(wrapper.find(dockSelector).exists()).toBe(false)
     await wrapper.get(desktopSelector).trigger('click')
     expect(wrapper.find(viewSelector).exists()).toBe(true)
-    expect(wrapper.find(dockSelector).exists()).toBe(false)
+    expect(wrapper.find(dockSelector).exists()).toBe(app.id === NOTES_APP.id)
 
     if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
     else windows.close(windowId)
@@ -597,7 +794,7 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
     await wrapper.get(dockSelector).trigger('contextmenu')
     menuItem(defaultT('window.moveFromDock'))!.click()
     await nextTick()
-    expect(wrapper.find(dockSelector).exists()).toBe(false)
+    expect(wrapper.find(dockSelector).exists()).toBe(app.id === NOTES_APP.id)
     expect(wrapper.find(desktopSelector).exists()).toBe(true)
     if (!opensGallery) {
       expect(wrapper.find(viewSelector).exists()).toBe(true)
@@ -967,56 +1164,34 @@ it('uses left and right to change desktop pages and keeps arrow keys inside an o
   expect(store.currentPage).toBe(0)
 })
 
-it('keeps two notes independent and restores the same minimized window from the Dock', async () => {
-  const { store, wrapper } = mountDesktop([[
-    { id: 'note-a', type: 'widget', title: 'Note A', widgetType: 'stickyNote' },
-    { id: 'note-b', type: 'widget', title: 'Note B', widgetType: 'stickyNote' },
-  ]])
-  const initialLayout = store.layout
+it('keeps two note windows independent and restores one minimized window from the Dock', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  const first = (await notes.create())!
+  const second = (await notes.create())!
+  const windowId = (id: string) => `note-detail:${id}`
   const open = async (id: string) => {
-    const trigger = await vi.waitFor(() => wrapper.get<HTMLElement>(`[data-item-id="${id}"] button`).element)
-    trigger.focus()
-    trigger.click()
-    return vi.waitFor(() => {
-      const frame = wrapper.get<HTMLElement>(`[data-window-id="widget-detail:${id}"]`)
-      frame.get('textarea')
-      return frame
-    })
+    store.addItem(noteTile(id, id), 0)
+    const button = await vi.waitFor(() => wrapper.get(`[data-item-id="${id}"] .note-widget-content`))
+    await button.trigger('click')
+    return vi.waitFor(() => wrapper.get(`[data-window-id="${windowId(id)}"]`), { timeout: 3000 })
   }
-  const a = await open('note-a')
-  await a.get('[data-note-color-toggle]').trigger('click')
-  const editor = a.get<HTMLElement>('textarea').element
-  editor.focus()
-  const b = await open('note-b')
-
+  const a = await open(first.id)
+  const editor = await vi.waitFor(() => a.get('textarea'))
+  await editor.setValue('独立草稿')
+  const b = await open(second.id)
+  expect(notes.find(second.id)?.content).toBe('')
   expect(wrapper.find('[data-window-backdrop]').exists()).toBe(false)
-  expect(wrapper.findAll('[data-dock-item]').map((button) => button.attributes('data-dock-item')))
-    .toEqual(['note-a', 'note-b'])
-  expect(a.find('[role="group"]').exists()).toBe(true)
-  expect(b.find('[role="group"]').exists()).toBe(false)
 
-  const originalPosition = a.element.style.left
-  const dockA = wrapper.get('[data-dock-item="note-a"]')
+  const dockA = wrapper.get(`[data-dock-item="${windowId(first.id)}"]`)
   await dockA.trigger('click')
-  expect(document.activeElement).toBe(editor)
   await a.get('[data-window-minimize]').trigger('click')
   expect(a.isVisible()).toBe(false)
-  expect(dockA.attributes()).toHaveProperty('data-dock-minimized')
   expect(b.isVisible()).toBe(true)
-  expect(document.activeElement).toBe(dockA.element)
-
   await dockA.trigger('click')
   expect(a.isVisible()).toBe(true)
-  expect(a.element.style.left).toBe(originalPosition)
-  expect(a.get('textarea').element).toBe(editor)
-  expect(a.find('[role="group"]').exists()).toBe(true)
-  expect(document.activeElement).toBe(editor)
-
-  await a.get('[data-window-close]').trigger('click')
-  expect(editor.isConnected).toBe(false)
-  expect(wrapper.find('[data-dock-item="note-a"]').exists()).toBe(false)
-  expect(wrapper.find('[data-dock-item="note-b"]').exists()).toBe(true)
-  expect(store.layout).toBe(initialLayout)
+  expect(a.get('textarea').element).toBe(editor.element)
+  expect(a.get<HTMLTextAreaElement>('textarea').element.value).toBe('独立草稿')
 })
 
 it('restores an unsaved settings draft and removes its Dock entry if the desktop widget is deleted', async () => {
@@ -1175,29 +1350,25 @@ it('shows a pinned folder’s compact cover and opens the folder from the Dock',
   await vi.waitFor(() => expect(wrapper.find('[data-folder-panel]').exists()).toBe(true))
 })
 
-it('minimizes both open widgets from the desktop and restores a pinned widget from its single entry', async () => {
-  const { store, wrapper } = mountDesktop([[
-    { id: 'note-a', type: 'widget', title: 'Note A', widgetType: 'stickyNote' },
-    { id: 'note-b', type: 'widget', title: 'Note B', widgetType: 'stickyNote' },
-  ]])
-  store.pinToDock('note-a')
-  await nextTick()
-  const pin = wrapper.get('[data-dock-item="note-a"]')
-  await pin.trigger('click')
-  tile(wrapper, 'note-b').click()
-  await nextTick()
-  const a = wrapper.get('[data-window-id="widget-detail:note-a"]')
-  const b = wrapper.get('[data-window-id="widget-detail:note-b"]')
-  expect(a.isVisible()).toBe(true)
-  expect(b.isVisible()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item="note-a"]')).toHaveLength(1)
+it('minimizes open note windows from the desktop and restores the requested one from its Dock entry', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[]])
+  const notes = useNotesStore(pinia)
+  const windows = useWindowsStore(pinia)
+  const first = (await notes.create())!
+  const second = (await notes.create())!
+  const windowId = (id: string) => `note-detail:${id}`
+  for (const note of [first, second]) {
+    store.addItem(noteTile(note.id, note.id), 0)
+    const button = await vi.waitFor(() =>
+      wrapper.get(`[data-item-id="${note.id}"] .note-widget-content`),
+    )
+    await button.trigger('click')
+    await vi.waitFor(() => expect(windows.isOpen(windowId(note.id))).toBe(true), { timeout: 3000 })
+  }
   await wrapper.get('.desktop-pages-area').trigger('click')
-  expect(a.isVisible()).toBe(false)
-  expect(b.isVisible()).toBe(false)
-  await pin.trigger('click')
-  expect(a.isVisible()).toBe(true)
-  expect(b.isVisible()).toBe(false)
-  await a.get('[data-window-close]').trigger('click')
-  expect(wrapper.find('[data-dock-item="note-a"][data-dock-pinned]').exists()).toBe(true)
-  expect(wrapper.find('[data-dock-item="note-a"][data-dock-window]').exists()).toBe(false)
+  expect(windows.get(windowId(first.id))?.minimized).toBe(true)
+  expect(windows.get(windowId(second.id))?.minimized).toBe(true)
+  await wrapper.get(`[data-dock-item="${windowId(first.id)}"]`).trigger('click')
+  expect(windows.get(windowId(first.id))?.minimized).toBe(false)
+  expect(windows.get(windowId(second.id))?.minimized).toBe(true)
 })

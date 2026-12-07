@@ -6,6 +6,7 @@ import { featureWindow } from '@/app/registry'
 import type { DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
+import { showToast } from '@/shared/composables/useToast'
 import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
@@ -18,6 +19,7 @@ import { useStageDrag, type StageDragSource, type StageDrop } from './useStageDr
 
 const props = defineProps<{
   t: Translate
+  addNoteWidget?: (id: string) => boolean
   resolveWindow?: (window: WindowViewSource) => WindowView | undefined
   suspended?: boolean
   dockDisabled?: boolean
@@ -54,6 +56,18 @@ const bottomInset = computed(() => {
 })
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
+const closing = new Set<string>()
+const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow, activateWindow, openFeature: openFeatureWindow }
+function requestClose(id: string, fromDock = false): void {
+  if (closing.has(id)) return
+  const beforeClose = renderedWindows.value.find(entry => entry.instance.id === id)?.view?.beforeClose
+  if (!beforeClose) { closeWindow(id, fromDock); return }
+  closing.add(id)
+  void Promise.resolve().then(beforeClose).then(() => closeWindow(id, fromDock), () => {
+    showToast(props.t('notes.saveFailed'), { kind: 'error' })
+  }).finally(() => closing.delete(id))
+}
+
 // 打开窗口时若焦点来自鼠标，关闭后用安静焦点归还，避免桌面图标出现键盘焦点背景。
 
 function frameFor(id: string): HTMLElement | null | undefined {
@@ -175,6 +189,9 @@ function minimizeDesktopWindows(): void {
 function activateWindow(id: string, fromFrame = false): boolean {
   const instance = windows.get(id)
   if (!instance) return false
+  // Frame-originated clicks are ordinary content interactions. They must not
+  // switch the Stage Manager workspace or raise the window into another group.
+  if (windows.stageMode && fromFrame) return true
   if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id)) {
     const useStage = windows.stageMode && stage.canManage(instance)
     const departing = motion.departing.value.has(id)
@@ -186,7 +203,7 @@ function activateWindow(id: string, fromFrame = false): boolean {
     const restoreKey = show && !dockBlocked.value
       ? entry?.key ?? (isSystemAppId(instance.stageKey) ? instance.stageKey : undefined)
       : undefined
-    if (useStage) stage.activate()
+    if (useStage && !fromFrame) stage.activate()
     if (restoreKey) {
       motion.restore(id, restoreKey, () => frameFor(id), entry ? undefined : desktopLauncherRect(restoreKey), () => focusFrame(id, true))
     }
@@ -202,6 +219,11 @@ function activateFromDock(entry: DockEntry, trigger: HTMLElement): void {
   else emit('activatePin', entry.key, trigger)
 }
 
+function dismissNoStageRail(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest('[data-no-stage]'))
+    railRevealed.value = false
+}
+
 function rememberContentFocus(id: string, event: FocusEvent): void {
   if (event.target instanceof HTMLElement && !event.target.closest('[data-window-header]') &&
       event.target !== event.currentTarget) {
@@ -210,10 +232,13 @@ function rememberContentFocus(id: string, event: FocusEvent): void {
   if (windows.visible.at(-1)?.id !== id) activateWindow(id, true)
 }
 
-const renderedWindows = computed(() => windows.ordered.map((instance, index) => ({
+const renderedWindows = computed(() => [...windows.ordered].sort((a, b) =>
+  Number(windows.isModal(a)) - Number(windows.isModal(b)) ||
+  Number(!!a.pinned) - Number(!!b.pinned),
+).map((instance, index) => ({
   instance,
   z: (index + 1) * 3,
-  view: props.resolveWindow?.(instance) ?? featureView(instance.id, instance.payloadId),
+  view: props.resolveWindow?.(instance) ?? featureView(instance),
 })))
 const modalZ = computed(() => renderedWindows.value.find(
   ({ instance }) => instance.id === windows.activeModal?.id,
@@ -231,7 +256,7 @@ const dockEntries = computed<DockEntry[]>(() => {
     running.delete(pin.key)
     return { ...pin, ...active, pinned: true }
   })
-  return [...pinned, ...[...running.values()].filter(entry => !isSystemAppId(entry.key))]
+  return [...pinned, ...[...running.values()].filter(entry => entry.showUnpinned || !isSystemAppId(entry.key))]
 })
 
 const dockBlocked = computed(() => !!windows.activeModal || !!props.suspended || !!props.dockDisabled)
@@ -251,6 +276,10 @@ watch(renderedWindows, (entries) => {
 
 const geometry = computed(() => stageGeometry(windows.viewport, bottomInset.value))
 const railVisible = computed(() => !props.stageAutoHide || railRevealed.value || stage.desktopShown.value || !!stageDrag.preview.value)
+const edgeRevealBlocked = computed(() => {
+  const top = windows.visible.at(-1)
+  return top?.featureId === 'notes' || top?.featureId === 'note-detail'
+})
 const groupLayouts = computed(() => new Map(stage.groups.value.map((group) => {
   const workspace = geometry.value.workspace
   const wallpaperGroup = group.windows.some((instance) => instance.stageKey === WALLPAPER_APP.id)
@@ -415,7 +444,7 @@ function closeStageGroup(id: string): void {
   const group = stage.groups.value.find((entry) => entry.id === id)
   if (!group) return
   stageDrag.cancel()
-  for (const instance of stage.members(group)) closeWindow(instance.id)
+  for (const instance of stage.members(group)) requestClose(instance.id)
   const active = stage.activeGroup.value?.leader
   if (active) focusFrame(active.id, true)
   else host.value?.closest<HTMLElement>('[data-desktop-root]')?.focus({ preventScroll: true })
@@ -426,17 +455,19 @@ function groupFromKeyboard(id: string): void {
   commitStageDrop({ kind: 'group', id, title: '' }, { group: stage.activeGroup.value.id })
 }
 
-const windowGateway: WindowGateway = {
-  openWindow,
-  closeWindow,
-  activateWindow,
-};
-
-function featureView(id: string, payloadId?: string): WindowView | undefined {
-  const entry = featureWindow(id)
+function featureView(instance: WindowInstance): WindowView | undefined {
+  const { id, payloadId } = instance
+  const entry = featureWindow(instance.featureId ?? id)
   if (!entry) return undefined
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
   const title = props.t(key)
+  const active = entry.context?.({
+    id, payloadId, t: props.t, windows: windowGateway,
+    visible: !props.suspended && !instance.minimized && !stage.desktopShown.value &&
+      (!windows.stageMode || !stage.canManage(instance) ||
+        !!stage.activeGroup.value?.windows.some(window => window.id === id)),
+    addNoteWidget: props.addNoteWidget,
+  })
   return {
     title,
     component: entry.component,
@@ -445,17 +476,24 @@ function featureView(id: string, payloadId?: string): WindowView | undefined {
     props: {
       ...entry.props?.(props.t, payloadId),
       ...(id === 'wallpaper' ? { windows: windowGateway } : {}),
+      ...active?.props,
     },
-    dock: entry.stage && (entry.floating || windows.stageMode) ? { ...entry.stage, title } : undefined,
+    dock: entry.stage && (entry.floating || windows.stageMode)
+      ? { ...entry.stage, key: entry.instanceId ? id : entry.stage.key, title: active?.title ?? title, showUnpinned: entry.showInDock }
+      : undefined,
+    ...active,
   }
 }
 
 function openFeatureWindow(id: string, payloadId?: string): boolean {
   const entry = featureWindow(id)
-  if (!entry) return false
+  const instanceId = entry?.instanceId ? entry.instanceId(payloadId) : id
+  if (!entry || !instanceId) return false
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
-  openWindow(id, props.t(key), entry.placement, payloadId, {
-    modal: !entry.floating, stageKey: entry.stage?.key, stageManaged: !!entry.stage,
+  openWindow(instanceId, props.t(key), entry.placement, payloadId, {
+    featureId: id, modal: !entry.floating,
+    stageKey: entry.instanceId ? instanceId : entry.stage?.key,
+    stageManaged: entry.placement.stageManaged ?? !!entry.stage,
   })
   return true
 }
@@ -473,7 +511,7 @@ function toggleStageFlag(flags: Set<string>, id: string): void {
 }
 
 function canFill(instance: WindowInstance): boolean {
-  return instance.placement.maximizable !== false &&
+  return instance.placement.maximizable ??
     (!isSystemAppId(instance.stageKey) || instance.stageKey === WALLPAPER_APP.id)
 }
 
@@ -487,6 +525,13 @@ function resizeTo(id: string, width: number, height: number, minimum?: WindowPla
   })
 }
 
+function fullscreenLabel(instance: WindowInstance, filled?: boolean): string {
+  if (filled) return props.t('window.restore')
+  if (instance.placement.maximizeToFullscreen && instance.fullscreen && !instance.flush)
+    return props.t('window.fullscreen')
+  return props.t(instance.fullscreen ? 'window.restore' : 'window.fullscreen')
+}
+
 function toggleFill(instance: WindowInstance): void {
   if (!canFill(instance)) return
   if (instance.placement.compact) return
@@ -496,8 +541,20 @@ function toggleFill(instance: WindowInstance): void {
       stageFilled.value.delete(instance.id)
       return
     }
-    if (presentations.value.has(instance.id)) toggleStageFlag(stageFilled.value, instance.id)
-    else windows.setFullscreen(instance.id, !instance.fullscreen)
+    if (instance.placement.maximizeToFullscreen) {
+      stageFilled.value.delete(instance.id)
+      if (instance.fullscreen) windows.setFullscreen(instance.id, false)
+      else {
+        windows.setFullscreen(instance.id, true)
+        windows.setFlushFullscreen(instance.id, true)
+      }
+      return
+    }
+    if (presentations.value.has(instance.id)) {
+      toggleStageFlag(stageFilled.value, instance.id)
+      return
+    }
+    windows.setFullscreen(instance.id, !instance.fullscreen)
   })
 }
 
@@ -528,7 +585,7 @@ function onKeydown(event: KeyboardEvent): void {
   const topmost = windows.visible.at(-1)
   if (topmost && (windows.isModal(topmost) || frameFor(topmost.id)?.contains(document.activeElement))) {
     event.preventDefault()
-    closeWindow(topmost.id)
+    requestClose(topmost.id)
   }
 }
 
@@ -537,11 +594,13 @@ onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
   window.addEventListener('keydown', onKeydown)
+  document.addEventListener('pointerdown', dismissNoStageRail, true)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('pointerdown', dismissNoStageRail, true)
   windows.stageMode = false
 })
 
@@ -571,7 +630,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :id="instance.id"
       :title="view?.title ?? instance.title"
       :close-label="t('window.close')"
-      :fullscreen-label="t(instance.fullscreen || presentation?.filled ? 'window.restore' : 'window.fullscreen')"
+      :fullscreen-label="fullscreenLabel(instance, presentation?.filled)"
       :minimize-label="view?.dock ? t('window.minimize') : undefined"
       :window-id="instance.id"
       :custom-title="view?.customTitle"
@@ -583,7 +642,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
       :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen || !!presentation?.filled"
-      :flush-fullscreen="view?.flushFullscreen || instance.stageKey === WALLPAPER_APP.id"
+      :flush-fullscreen="view?.flushFullscreen || instance.flush || instance.stageKey === WALLPAPER_APP.id"
       :maximizable="canFill(instance)"
       :resizable="!instance.placement.compact"
       :content-sized="instance.placement.contentSized"
@@ -606,7 +665,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       @resize="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @focus="activateWindow(instance.id, true)"
       @focusin="rememberContentFocus(instance.id, $event)"
-      @close="closeWindow(instance.id)"
+      @close="requestClose(instance.id)"
       @minimize="minimizeWindow(instance.id)"
       @title-double-click="onTitleDoubleClick(instance)"
       @toggle-fullscreen="toggleFill(instance)"
@@ -622,7 +681,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
         :key="view.key"
         v-bind="view.props"
         v-on="view.listeners ?? {}"
-        @close="closeWindow(instance.id)"
+        @close="requestClose(instance.id)"
         @open-auth="openFeatureWindow('auth')"
         @open-wallpaper="openFeatureWindow('wallpaper')"
       />
@@ -633,6 +692,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :geometry="geometry"
       :visible="railVisible"
       :disabled="dockBlocked"
+      :edge-reveal-blocked="edgeRevealBlocked"
       :dropping="stageDropGroup"
       :drag="stageDrag.preview.value"
       :style="{ zIndex: stageDrag.preview.value ? dockZ + 3 : dockZ - 1 }"
@@ -664,7 +724,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       @minimize="(id) => minimizeWindow(id)"
       @drag-pin="(key, event) => !dockBlocked && emit('dragPin', key, event)"
       @unpin="(key) => !dockBlocked && emit('unpin', key)"
-      @close="(id) => !dockBlocked && closeWindow(id, true)"
+      @close="(id) => !dockBlocked && requestClose(id, true)"
     />
   </div>
 </template>

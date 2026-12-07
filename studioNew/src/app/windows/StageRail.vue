@@ -18,6 +18,7 @@ const props = defineProps<{
   geometry: StageGeometry;
   visible: boolean;
   disabled: boolean;
+  edgeRevealBlocked?: boolean;
   dropping?: string;
   drag?: StageDragPreview;
   t: Translate;
@@ -57,7 +58,13 @@ function reveal(): void {
 }
 
 function revealFromEdge(event: PointerEvent): void {
-  if (event.pointerType !== 'touch') {
+  if (props.edgeRevealBlocked) return;
+  const covered =
+    typeof document.elementsFromPoint === 'function' &&
+    document.elementsFromPoint(event.clientX, event.clientY).some((node) =>
+      node.closest('[data-no-stage]'),
+    );
+  if (event.pointerType !== 'touch' && !covered) {
     clearTimeout(hideTimer);
     revealTimer = setTimeout(reveal, 100);
   }

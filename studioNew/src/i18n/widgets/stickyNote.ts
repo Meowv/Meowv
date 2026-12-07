@@ -1,15 +1,3 @@
 export const stickyNote = {
-  'widget.stickyNote': '便签',
-  'widget.stickyNote.label': '便签',
-  'widget.stickyNote.empty': '点击写点什么…',
-  'widget.stickyNote.content': '内容',
-  'widget.stickyNote.color': '颜色',
-  'widget.stickyNote.color.yellow': '黄色',
-  'widget.stickyNote.color.pink': '粉色',
-  'widget.stickyNote.color.green': '绿色',
-  'widget.stickyNote.color.blue': '蓝色',
-  'widget.stickyNote.color.purple': '紫色',
-  'widget.stickyNote.color.orange': '橙色',
-  'widget.stickyNote.count': '{length}/{limit} 字 · {lines} 行',
-  'widget.stickyNote.autoSave': '自动保存',
-};
+  'widget.stickyNote': '便笺',
+} as const;

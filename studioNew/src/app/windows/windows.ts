@@ -18,6 +18,7 @@ import {
  */
 
 export interface WindowInstance extends WindowViewSource {
+  pinned?: boolean
   modal: boolean
   stageKey?: string
   stageManaged?: boolean
@@ -27,6 +28,8 @@ export interface WindowInstance extends WindowViewSource {
   title: string
   rect: WindowRect
   fullscreen: boolean
+  /** 真全屏：覆盖桌面顶部与 Dock 安全区。 */
+  flush?: boolean
   /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null
   zoomRestored?: WindowRect
@@ -99,19 +102,25 @@ export const useWindowsStore = defineStore('windows', () => {
     if (existing) {
       existing.title = title
       existing.payloadId = payloadId
+      if (placement.pinned !== undefined) existing.pinned = placement.pinned
       activate(id)
       return
     }
+    const initial = fitRect(placement, placement.initialRect(placementViewport(placement)))
     const instance: WindowInstance = {
-      id, title, placement, payloadId,
+      id, title, placement, payloadId, featureId: options.featureId,
       modal: options.modal ?? true,
       stageKey: options.stageKey ?? payloadId,
       stageManaged: options.stageManaged,
       stageLocked: options.stageLocked,
       parentId: options.parentId,
+      pinned: placement.pinned,
       minimized: false,
-      rect: fitRect(placement, placement.initialRect(placementViewport(placement))),
-      fullscreen: false, restored: null, z: nextZ++,
+      rect: initial,
+      fullscreen: false,
+      flush: false,
+      restored: null,
+      z: nextZ++,
     }
     const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId)
     if (replaceIndex === -1) instances.value.push(instance)
@@ -156,11 +165,19 @@ export const useWindowsStore = defineStore('windows', () => {
       instance.restored = restored
       instance.rect = rect
       instance.fullscreen = true
+      instance.flush = false
     } else if (instance.restored) {
       instance.rect = fitRect(instance.placement, instance.restored)
       instance.restored = null
       instance.fullscreen = false
+      instance.flush = false
     }
+  }
+
+  function setFlushFullscreen(id: string, flush: boolean): void {
+    const instance = get(id)
+    if (!instance || instance.minimized || !instance.fullscreen) return
+    instance.flush = flush
   }
 
   function toggleZoom(id: string): void {
@@ -197,6 +214,7 @@ export const useWindowsStore = defineStore('windows', () => {
     minimize,
     setRect,
     setFullscreen,
+    setFlushFullscreen,
     toggleZoom,
     setTitle,
   }

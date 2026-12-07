@@ -1,0 +1,165 @@
+.notes-app,
+.note-detail {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+.notes-app {
+  container-type: inline-size;
+  color: var(--text);
+}
+.note-paper {
+  --note-header: color-mix(in srgb, var(--note-background) 90%, var(--note-foreground));
+  --note-divider: color-mix(in srgb, var(--note-foreground) 18%, transparent);
+  --note-selection: color-mix(in srgb, var(--note-accent) 32%, var(--note-background));
+  --note-placeholder: var(--note-muted);
+  color: var(--note-foreground);
+  background:
+    var(--glass-reflection),
+    color-mix(in srgb, var(--note-background) var(--note-glass-alpha, 80%), transparent);
+  -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturation));
+  backdrop-filter: blur(16px) saturate(var(--glass-saturation));
+}
+.note-paper ::selection {
+  background: var(--note-selection);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .note-paper {
+    background: color-mix(in srgb, var(--note-background) 92%, var(--studio-raised));
+  }
+}
+.note-icon-button {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 7px;
+  flex: none;
+}
+.note-icon-button:hover,
+.note-icon-button:focus-visible {
+  background-color: var(--studio-hover);
+}
+.note-paper .note-icon-button:hover {
+  background-color: var(--note-divider);
+}
+.note-action-button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background-color: var(--studio-raised);
+}
+.note-action-button:hover {
+  background-color: var(--studio-hover);
+}
+.notes-empty {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 9px;
+  text-align: center;
+  padding: 22px;
+}
+.notes-empty h2 {
+  font-size: 17px;
+  font-weight: 680;
+}
+.notes-empty p {
+  color: var(--text-secondary);
+}
+.note-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.note-format {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px 8px;
+  border-bottom: 1px solid var(--note-divider);
+}
+.note-format button {
+  font-weight: 650;
+  border-radius: 5px;
+  min-inline-size: 22px;
+  padding: 2px 4px;
+}
+.note-format button:hover {
+  background-color: var(--note-divider);
+}
+.note-editor textarea {
+  flex: 1;
+  min-height: 68px;
+  padding: 12px 14px;
+  resize: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.note-editor textarea::placeholder {
+  color: var(--note-placeholder);
+}
+.note-editor textarea:focus-visible {
+  outline-offset: -4px;
+}
+.note-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 12px;
+  padding: 4px 10px;
+}
+.note-feedback button {
+  text-decoration: underline;
+  color: var(--note-accent);
+}
+.note-paper-content {
+  min-height: 0;
+  flex: 1;
+  padding: 12px 14px;
+  overflow: auto;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.note-paper-content [data-note-edit]:focus-visible {
+  outline-offset: -2px;
+}
+.note-paper-content--button {
+  display: block;
+  width: 100%;
+  text-align: start;
+  min-height: 36px;
+}
+.note-preview-empty {
+  color: var(--note-placeholder);
+}
+.note-paper-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--note-foreground);
+}
+.note-paper-actions .note-icon-button {
+  width: 24px;
+  height: 26px;
+}
+.note-paper-actions .note-icon-button:hover,
+.note-paper-actions .note-icon-button:focus-visible {
+  background-color: color-mix(in srgb, var(--note-foreground) 18%, transparent);
+}
+.note-color-swatch {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  background: var(--note-background);
+  border: 1px solid color-mix(in srgb, var(--note-foreground) 33%, transparent);
+  border-radius: 50%;
+}

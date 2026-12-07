@@ -29,6 +29,12 @@ export interface WindowPlacement {
   compact?: boolean
   aboveDock?: boolean
   maximizable?: boolean
+  /** 显式排除台前调度分组；默认由窗口是否可托管决定。 */
+  stageManaged?: boolean
+  /** 打开时置于其他普通窗口上方。 */
+  pinned?: boolean
+  /** 绿键直接在真全屏与打开尺寸之间切换。 */
+  maximizeToFullscreen?: boolean
   minimum?: Viewport
   /** 内容较少的紧凑窗口按内容高度展示，初始矩形高度作为上限。 */
   contentSized?: boolean

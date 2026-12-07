@@ -5,6 +5,8 @@ import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
 import { isSystemAppId, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
+import { useDesktopNotes } from './shell/useDesktopNotes'
+import { useNotesStore } from '@/features/notes'
 import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
 import { useDesktopKeyboard } from './shell/useDesktopKeyboard'
@@ -79,6 +81,8 @@ const desktopDockInset = computed(() =>
 )
 const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
 const windowGateway: WindowGateway = {
+  isOpen: windows.isOpen,
+  openFeature: (...args) => windowHost.value?.openFeatureWindow(...args) ?? false,
   openWindow: (...args) => windowHost.value?.openWindow(...args),
   closeWindow: (...args) => windowHost.value?.closeWindow(...args),
   activateWindow: (id) => windowHost.value?.activateWindow(id) ?? false,
@@ -101,6 +105,8 @@ function saveWidgetConfig(id: string, config: WidgetConfig) {
 }
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
+const desktopNotes = useDesktopNotes(store, windowGateway, t)
+const notesStore = useNotesStore()
 
 // ---------------------------------------------------------------------------
 // 视口
@@ -176,12 +182,12 @@ const {
 } =
   usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
 const {
-  galleryWidget, galleryFeedback, onWidgetAdded, onWidgetGrab, previewGalleryDrop,
+  galleryWidget, galleryFeedback, onWidgetAdded, chooseGalleryNote, onWidgetGrab, previewGalleryDrop,
   commit: commitGallery, galleryDragging,
 } = useWidgetGallery({
   store, metrics, getDrag: () => drag,
   pageIndexForGallery: () => windows.isOpen(WIDGET_GALLERY_WINDOW_ID) ? galleryPageIndex.value : undefined,
-  goToPage, showPreview, t,
+  goToPage, showPreview, t, notes: desktopNotes,
 })
 
 function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined {
@@ -201,7 +207,7 @@ function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined 
       dragging: galleryDragging.value,
       lastAdded: galleryFeedback.value,
     },
-    listeners: { add: onWidgetAdded, grab: onWidgetGrab },
+    listeners: { add: onWidgetAdded, grab: onWidgetGrab, chooseNote: chooseGalleryNote },
   }
 }
 
@@ -544,6 +550,7 @@ function openExternal(url: string): void {
 
 /** 点击组件会打开设置；在此之前先抑制拖拽尾随点击。 */
 function openWidget(item: DesktopItem): void {
+  if (item.widgetType === 'stickyNote') { void desktopNotes.open(item); return }
   widgetWindows.value?.openWidgetDetail(item)
 }
 
@@ -591,10 +598,14 @@ function activateDockPin(id: string, trigger: HTMLElement): void {
 
 function blankDesktopClick(event: MouseEvent): void {
   const target = event.target
+  // A window can replace the clicked content before the event reaches the desktop.
+  const insideControl = event.composedPath().some(node => node instanceof Element && node.matches(
+    '[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]',
+  ))
   if (!(target instanceof Element) || locked.value || dialog.value || confirmRequest.value ||
       openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
       drag.isDragging.value || drag.isKeyboardDragging.value || renamingId.value ||
-      target.closest('[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]')) {
+      insideControl) {
     wallpaperShortcut(event, 0)
     return
   }
@@ -789,6 +800,7 @@ function onSpaceLockBlur(): void {
 
 // 空闲计时器或菜单先一步锁定桌面时，提示没有理由继续留着。
 watch(locked, (value) => {
+  if (value) void notesStore.flush()
   if (value) resetSpaceLock()
 })
 
@@ -900,6 +912,7 @@ onBeforeUnmount(() => {
                     :time-zone="appTimeZone"
                     :t="t"
                     @open-detail="activateWidget"
+                    @note-action="(item) => !drag.consumeClickSuppression() && desktopNotes.action(item)"
                     @open-url="openExternal"
                   />
                 </DesktopWidgetTile>
@@ -1045,7 +1058,8 @@ onBeforeUnmount(() => {
       <WindowHost
         ref="windowHost"
         :t="t"
-        :resolve-window="window => resolveGalleryWindow(window) ?? resolveWindow(window)"
+        :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
+        :add-note-widget="desktopNotes.add"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"
         :dock-dragging-key="drag.draggingId.value"

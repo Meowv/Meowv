@@ -8,7 +8,9 @@ export const EXPLORE_APP: DesktopItem = { id: 'app-explore', type: 'app', title:
 export const WALLPAPER_APP: DesktopItem = { id: 'app-wallpaper', type: 'app', title: 'Wallpaper', icon: 'wallpapers' }
 export const WIDGETS_APP: DesktopItem = { id: WIDGETS_APP_ID, type: 'app', title: '小组件', icon: 'widgets' }
 
-export const SYSTEM_APPS = [SETTINGS_APP, EXPLORE_APP, WALLPAPER_APP, WIDGETS_APP] as const
+export const NOTES_APP: DesktopItem = { id: 'app-notes', type: 'app', title: 'Stickies', icon: 'notes' }
+
+export const SYSTEM_APPS = [SETTINGS_APP, EXPLORE_APP, WALLPAPER_APP, WIDGETS_APP, NOTES_APP] as const
 const appsById = new Map(SYSTEM_APPS.map(app => [app.id, app]))
 
 export function isSystemAppId(id: unknown): boolean {

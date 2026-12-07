@@ -1,3 +1,4 @@
+import { readStickyNoteConfig } from '@/domain/widget'
 import { defaultT } from '@/i18n'
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
@@ -129,7 +130,31 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 持久化
   // -------------------------------------------------------------------------
 
-  function onMutation(listener: (event: MutationEvent) => void): () => void {
+  function validNotesLayout(layout: DesktopLayout): DesktopLayout {
+  function clean(items: DesktopItem[]): DesktopItem[] {
+    let changed = false
+    const result = items.flatMap(item => {
+      if (item.type === 'widget' && item.widgetType === 'stickyNote') {
+        const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
+        if (!config) { changed = true; return [] }
+        const original = item.widgetConfig
+        if (original && Object.keys(original).length === Object.keys(config).length) return [item]
+        changed = true
+        return [{ ...item, widgetConfig: config }]
+      }
+      if (!item.children) return [item]
+      const children = clean(item.children)
+      if (children === item.children) return [item]
+      changed = true
+      return [{ ...item, children }]
+    })
+    return changed ? result : items
+  }
+  const pages = layout.pages.map(clean)
+  return pages.some((page, index) => page !== layout.pages[index]) ? { pages } : layout
+}
+
+function onMutation(listener: (event: MutationEvent) => void): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
   }
@@ -199,7 +224,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
-    layout.value = withSystemApps(restored)
+    layout.value = withSystemApps(validNotesLayout(restored))
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
@@ -277,7 +302,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     if (previousLayout === null) previousLayout = layout.value
     commitVersion += 1
-    layout.value = withSystemApps(next)
+    layout.value = withSystemApps(validNotesLayout(next))
     setCurrentPage(currentPage.value)
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
@@ -377,7 +402,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     pageIndex = layout.value.pages.length - 1,
     beforeId?: string,
   ): boolean {
-    if (!canAddToPage(pageIndex)) return false
+    if (!canAddToPage(pageIndex) || (widgetType === 'stickyNote' && !readStickyNoteConfig(config, widgetSize))) return false
 
     const page = layout.value.pages[pageIndex] ?? []
     const index = beforeId === undefined ? page.length : page.findIndex((item) => item.id === beforeId)
@@ -406,8 +431,11 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function updateItem(id: string, updates: Partial<DesktopItem>): void {
     if (isSystemAppId(id)) return
-    // 在入口处清洗，而非出口处：原实现把 `sanitizeDesktopItem` 放在列表更新函数里，
-    // 所以过长的便签在那里被截断，而不是在这里。
+    const current = findItem(layout.value, id)
+    if (current?.widgetType === 'stickyNote') {
+      const updated = { ...current, ...updates }
+      if (!readStickyNoteConfig(updated.widgetConfig, updated.widgetSize)) return
+    }
     const apply = (list: DesktopItem[]): DesktopItem[] =>
       updateItemInList(list, id, updates).map((item) => (item.id === id ? sanitizeItem(item) : item))
 

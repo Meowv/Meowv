@@ -126,6 +126,11 @@ function startHeaderGesture(event: PointerEvent): void {
   }
 }
 
+function focusFrame(event: PointerEvent): void {
+  if (event.target instanceof Element && event.target.closest('[data-no-stage]')) return
+  emit('focus')
+}
+
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
   if (props.minimized || props.stageStyle || props.fullscreen || props.resizable === false || isDragging.value || resize) return
   if (event.button !== 0 || !event.isPrimary) return
@@ -216,7 +221,7 @@ onBeforeUnmount(() => {
     :aria-modal="modal !== false ? true : undefined"
     :data-window-minimized="minimized ? '' : undefined"
     :aria-label="title"
-    @pointerdown.capture="emit('focus')"
+    @pointerdown.capture="focusFrame"
   >
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
     <div

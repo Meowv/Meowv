@@ -1,4 +1,5 @@
 import {
+  IconAdjustmentsHorizontal,
   IconAlertTriangle,
   IconApi,
   IconApps,
@@ -159,6 +160,7 @@ import {
 
 export const UI_ICONS = {
   add: IconPlus,
+  adjustments: IconAdjustmentsHorizontal,
   remove: IconMinus,
   close: IconX,
   confirm: IconCheck,

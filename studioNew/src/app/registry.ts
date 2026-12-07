@@ -4,6 +4,7 @@ import { isCapabilityEnabled } from './capability'
 import { desktopFeature } from '@/features/desktop'
 import { accountFeature } from '@/features/account'
 import { exploreFeature } from '@/features/explore'
+import { notesFeature } from '@/features/notes'
 import { wallpaperFeature } from '@/features/wallpaper'
 import { settingsFeature } from '@/features/settings'
 
@@ -23,6 +24,7 @@ const featureApps: FeatureApp[] = [
   exploreFeature,
   settingsFeature,
   wallpaperFeature,
+  notesFeature,
 ]
 
 export function enabledFeatures(): FeatureApp[] {
