@@ -10,7 +10,7 @@ export const countdownDefinition: WidgetDefinition<'countdown'> = {
   type: 'countdown',
   meta: {
     icon: 'countdown',
-    order: 50,
+    order: 40,
     keywords: ['countdown', '计时', '倒计时', '正计时', '纪念日'],
     labelKey: 'widget.countdown',
     source: 'local',

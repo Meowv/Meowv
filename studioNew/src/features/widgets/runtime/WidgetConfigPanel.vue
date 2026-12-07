@@ -24,7 +24,7 @@ const customEditor = computed(() => {
   return load ? defineAsyncComponent(load) : undefined;
 });
 const draft = ref<Record<string, unknown>>({
-  ...(props.item.widgetType !== 'countdown' ? definition.value?.config.default() : undefined),
+  ...(props.item.widgetType !== 'countdown' ? definition.value?.config.default?.() : undefined),
   ...props.item.widgetConfig,
 });
 const editorStatus = ref({ canSave: !customEditor.value, validating: false });
@@ -93,7 +93,7 @@ async function save(): Promise<void> {
             t(field.labelKey)
           }}</label>
 
-          <!-- text：长内容使用 textarea，如便签 -->
+          <!-- 长文本使用 textarea。 -->
           <textarea
             v-if="field.kind === 'textarea'"
             :id="`field-${field.key}`"

@@ -1,3 +1,4 @@
+import type { Translate } from '@/i18n';
 import type { IconSource } from '@/shared/site-icons/icons';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
 import type { Component, CSSProperties } from 'vue';
@@ -5,6 +6,7 @@ import type { Viewport, WindowPlacement } from '@/shared/windows/geometry';
 
 export interface WindowOpenOptions {
   modal?: boolean;
+  featureId?: string;
   replaceId?: string;
   /** Application identity, stable when one window view is replaced by another. */
   stageKey?: string;
@@ -20,9 +22,12 @@ export interface WindowViewSource {
   id: string;
   payloadId?: string;
   minimized: boolean;
+  featureId?: string;
 }
 
 export interface WindowGateway {
+  isOpen?: (id: string) => boolean;
+  openFeature?: (id: string, payloadId?: string) => boolean;
   openWindow: (
     id: string,
     title: string,
@@ -33,6 +38,15 @@ export interface WindowGateway {
   closeWindow: (id: string) => void;
   activateWindow: (id: string) => boolean;
   resizeTo?: (id: string, width: number, height: number, minimum?: Viewport) => void;
+}
+
+export interface FeatureWindowContext {
+  id: string;
+  payloadId?: string;
+  t: Translate;
+  windows: WindowGateway;
+  visible: boolean;
+  addNoteWidget?: (id: string) => boolean;
 }
 
 export interface DockPin {
@@ -51,7 +65,8 @@ export interface DockEntry extends DockPin {
 
 export interface WindowView {
   title: string;
-  dock?: { key: string; icon: AppIconName | UiIconName; title: string };
+  beforeClose?: () => void | Promise<void>;
+  dock?: { key: string; icon: AppIconName | UiIconName; title: string; showUnpinned?: boolean };
   component: Component;
   /** 暂时让出桌面的指针区域，保留窗口实例与内容状态。 */
   hidden?: boolean;

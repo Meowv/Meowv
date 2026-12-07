@@ -1,3 +1,4 @@
+import { readStickyNoteConfig } from '@/domain/widget'
 import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopLayout } from '@/domain/desktop'
 import { isSystemApp } from '@/domain/systemApps'
 import { getWidgetDefinition } from '@/features/widgets'
@@ -45,6 +46,8 @@ export function readLayoutBackup(raw: unknown): BackupResult {
       if (!definition) return path + '.widgetType'
       if (value.widgetSize !== undefined && !definition.layout.sizes.includes(value.widgetSize as WidgetSize))
         return path + '.widgetSize'
+      if (definition.type === 'stickyNote' && !readStickyNoteConfig(value.widgetConfig, value.widgetSize as WidgetSize))
+        return path + '.widgetConfig'
       if (value.widgetConfig !== undefined) {
         const config = value.widgetConfig
         if (!record(config) || config.widgetType !== definition.type) return path + '.widgetConfig'

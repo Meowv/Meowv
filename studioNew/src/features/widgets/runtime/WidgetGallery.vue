@@ -17,6 +17,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (event: 'choose-note', selection: WidgetSelection): void
   (event: 'add', selection: WidgetSelection, click: MouseEvent): void
   (event: 'grab', selection: WidgetSelection, pointer: PointerEvent): void
 }>()
@@ -64,7 +65,7 @@ const previews = computed(() => {
         return { item, selection, size, width, height, labelKey, widgetLabelKey: meta.labelKey }
       })
     })
-  return selected.value.gallery?.sizes ? entries : entries.sort((a, b) => a.width * a.height - b.width * b.height)
+  return selected.value.type === 'stickyNote' || selected.value.gallery?.sizes ? entries : entries.sort((a, b) => a.width * a.height - b.width * b.height)
 })
 
 const previewScale = computed(() => {
@@ -206,6 +207,10 @@ function isAdded(selection: WidgetSelection): boolean {
                   </button>
                 </div>
                 <p class="desktop-caption text-center font-medium tabular-nums">{{ selected.gallery?.sizes ? `${t(entry.widgetLabelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}{{ entry.labelKey ? ` · ${t(entry.labelKey)}` : '' }}</p>
+                <button v-if="entry.selection.type === 'stickyNote' && entry.selection.config === undefined" type="button"
+                  class="desktop-caption hover:underline" @click="emit('choose-note', entry.selection)">
+                  {{ t('notes.choose') }}
+                </button>
               </div>
             </div>
           </div>

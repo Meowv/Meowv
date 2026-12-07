@@ -14,6 +14,7 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{
+  chooseNote: [selection: WidgetSelection]
   add: [selection: WidgetSelection, event: MouseEvent]
   grab: [selection: WidgetSelection, event: PointerEvent]
 }>()
@@ -25,6 +26,7 @@ const emit = defineEmits<{
     :pixel-size="pixelSize"
     :dragging="dragging"
     :last-added="lastAdded"
+    @choose-note="emit('chooseNote', $event)"
     @add="(selection, event) => emit('add', selection, event)"
     @grab="(selection, event) => emit('grab', selection, event)"
   >

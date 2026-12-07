@@ -147,7 +147,7 @@ export function useDesktopMenu({
         id: 'delete',
         label:
           item.type === 'widget'
-            ? t('widget.deleteWidget')
+            ? t(item.widgetType === 'stickyNote' ? 'notes.widgetDelete' : 'widget.deleteWidget')
             : item.type === 'folder'
               ? t('desktop.deleteFolder')
               : t('desktop.deleteLink'),

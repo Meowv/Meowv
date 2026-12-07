@@ -18,7 +18,7 @@ it('keeps clock and countdown menus layout-only while other items keep their edi
     widgetType: 'clock',
     widgetSize: 'medium',
   };
-  const note: DesktopItem = { id: 'note', type: 'widget', title: '便签', widgetType: 'stickyNote' };
+  const note: DesktopItem = { id: 'note', type: 'widget', title: '便笺', widgetType: 'stickyNote', widgetConfig: { widgetType: 'stickyNote', mode: 'single', noteId: '00000000-0000-4000-8000-000000000001' } };
   const countdown: DesktopItem = {
     id: 'countdown',
     type: 'widget',
@@ -81,9 +81,13 @@ it('keeps clock and countdown menus layout-only while other items keep their edi
   expect(openWidgetConfig).not.toHaveBeenCalled();
 
   openMenu(note);
-  expect(ids()).toContain('edit');
+  expect(ids()).toEqual(expect.arrayContaining(['layout', 'delete']));
+  expect(ids()).not.toContain('note:open');
+  expect(ids()).not.toContain('note:change');
+  expect(ids()).not.toContain('note:locate');
+  expect(ids()).not.toContain('edit');
   menu.handleItemMenu('edit');
-  expect(openWidgetConfig).toHaveBeenCalledWith(note);
+  expect(openWidgetConfig).not.toHaveBeenCalled();
   openMenu(link);
   expect(ids()).toContain('edit');
   menu.handleItemMenu('edit');

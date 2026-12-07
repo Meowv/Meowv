@@ -22,7 +22,6 @@ const host = {
   'widget.gallery.add': '添加{name}（{size}）',
   'widget.gallery.added': '已添加{name}（{size}）',
   'widget.gallery.full': '桌面空间已满，请先移除一些项目',
-  'widget.gallery.sampleNote': '记录灵感和待办事项',
   'widget.gallery.sampleEvent': '下次旅行',
   'widget.gallery.sampleWeather': '大雾',
   'widget.gallery.sampleCity': '武昌区',

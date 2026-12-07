@@ -1,3 +1,4 @@
+import type { FeatureWindowContext, WindowView } from './windows';
 import type { AsyncComponentLoader } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
 import type { WindowPlacement } from '@/shared/windows/geometry';
@@ -18,6 +19,9 @@ export interface FeatureWindow {
   floating?: boolean;
   customTitle?: boolean;
   desktopApp?: boolean;
+  showInDock?: boolean;
+  instanceId?: (payloadId?: string) => string | undefined;
+  context?: (context: FeatureWindowContext) => Partial<WindowView>;
   stage?: { key: string; icon: AppIconName };
   titleKey: string | ((payload?: string) => string);
   props?: (translate: Translate, payload?: string) => Record<string, unknown>;

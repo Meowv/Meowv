@@ -9,7 +9,7 @@ import {
   widgetDefinitions,
 } from './registry';
 import { WIDGET_SIZES } from '@/domain/desktop';
-import { type WidgetType } from '@/domain/widget';
+import { readStickyNoteConfig, type WidgetType } from '@/domain/widget';
 import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 
 /**
@@ -27,7 +27,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   weather: ['small', 'medium', 'large', 'xlarge', 'tall'],
   weatherDetails: ['medium'],
   weatherDaily: ['medium'],
-  stickyNote: ['small', 'medium'],
+  stickyNote: ['small', 'medium', 'large'],
   calculator: ['mini', 'small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
 };
@@ -80,6 +80,17 @@ describe('WIDGET_REGISTRY', () => {
       WIDGET_REGISTRY.length,
     );
     expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
+    expect(WIDGET_REGISTRY.map(({ type }) => type)).toEqual([
+      'clock',
+      'calendar',
+      'weather',
+      'weatherDetails',
+      'weatherDaily',
+      'countdown',
+      'stickyNote',
+      'calculator',
+      'weiboHot',
+    ]);
     expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     expect(widgetDefinitions.weatherDaily.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     for (const definition of WIDGET_REGISTRY) {
@@ -119,18 +130,16 @@ describe('WIDGET_REGISTRY', () => {
 });
 
 describe('createDefaultConfig', () => {
-  it('always sets the discriminator', () => {
+  it('sets the discriminator when a widget can be created without a reference', () => {
     for (const type of WIDGET_TYPES) {
-      expect(createDefaultConfig(type).widgetType, type).toBe(type);
+      if (type === 'stickyNote') expect(createDefaultConfig(type)).toBeUndefined();
+      else expect(createDefaultConfig(type)?.widgetType, type).toBe(type);
     }
   });
 
-  it('gives a sticky note an empty body and a colour', () => {
-    expect(createDefaultConfig('stickyNote')).toMatchObject({
-      widgetType: 'stickyNote',
-      content: '',
-      color: 'yellow',
-    });
+  it('offers only single-note Stickies presets', () => {
+    expect(widgetDefinitions.stickyNote.gallery?.presets?.map((preset) => preset.id))
+      .toEqual(['note-medium', 'note-small', 'note-large']);
   });
 
   it('gives a countdown a target roughly 30 days out', () => {
@@ -145,13 +154,11 @@ describe('createDefaultConfig', () => {
   });
 });
 
-it('keeps legacy note configs without content and truncates oversized persisted content', () => {
-  const legacy = { widgetType: 'stickyNote' } as const;
-  expect(normalizeWidgetConfig(legacy)).toBe(legacy);
-  expect(normalizeWidgetConfig({ widgetType: 'stickyNote', content: '😀'.repeat(1001) })).toEqual({
-    widgetType: 'stickyNote',
-    content: '😀'.repeat(1000),
-  });
+it('validates Stickies references and never includes note content in a widget config', () => {
+  const single = { widgetType: 'stickyNote', mode: 'single', noteId: '00000000-0000-4000-8000-000000000001' };
+  expect(readStickyNoteConfig({ ...single, content: 'private' }, 'small')).toEqual(single);
+  expect(readStickyNoteConfig({ ...single, noteId: 'missing' }, 'medium')).toBeUndefined();
+  expect(readStickyNoteConfig({ widgetType: 'stickyNote', mode: 'recent' }, 'large')).toBeUndefined();
 });
 
 it('preserves explicit calendar styles and defaults old or invalid styles to month', () => {

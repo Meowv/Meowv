@@ -5,6 +5,7 @@ import { account } from './account';
 import { explore } from './explore';
 import { preferences } from './preferences';
 import { wallpaper } from './wallpaper';
+import { notes } from './notes';
 import { layoutSync } from './layoutSync';
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
@@ -19,6 +20,7 @@ const zh: MessageMap = {
   ...explore,
   ...preferences,
   ...layoutSync,
+  ...notes,
   ...wallpaper,
 };
 

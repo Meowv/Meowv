@@ -61,7 +61,10 @@ const props = defineProps<{
   t: Translate;
 }>();
 provide(cardTranslator, (key, params) => props.t(key, params));
-const emit = defineEmits<{ 'open-detail': [item: DesktopItem]; 'open-url': [url: string] }>();
+const emit = defineEmits<{ 'open-detail': [item: DesktopItem]; 'open-url': [url: string]; 'note-action': [item: DesktopItem, action: 'change'] }>();
+function noteAction(action: 'change') {
+  emit('note-action', props.item, action);
+}
 const card = computed(() => props.item.widgetType && cards.get(props.item.widgetType));
 </script>
 
@@ -81,6 +84,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
       :preview="preview"
       :t="t"
       @open-detail="emit('open-detail', item)"
+      @note-action="noteAction"
       @open-url="emit('open-url', $event)"
     />
     <div v-else class="flex h-full w-full items-center justify-center px-3 text-center">

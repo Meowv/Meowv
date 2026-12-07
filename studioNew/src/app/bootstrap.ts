@@ -1,3 +1,4 @@
+import { useNotesStore } from '@/features/notes'
 import { ref, shallowRef, watch } from 'vue'
 import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
 import { HydrationCoordinator } from '@/core/storage/hydration'
@@ -28,6 +29,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const storage = options.storageOverride ?? createStorage()
   const auth = useAuthStore()
   const desktop = useDesktopStore()
+  const notes = useNotesStore()
   const settings = usePreferencesStore()
   const wallpaper = useWallpaperStore()
   const sync = useSyncStore()
@@ -74,6 +76,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     if (scopeReady.value) {
       previousWrite = desktop.flush().catch(() => { storageError.value = true })
     }
+    notes.bindScope(null)
     scopeReady.value = false
     scopeStorage.value = null
     sync.stop()
@@ -109,6 +112,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       if (scopeStorage.value !== target) return
       sync.prepareGuest(guest && guest.pendingSync !== false ? guest.layout : null)
     }
+    notes.bindScope(target.keyOf('meowv-studio-desktop-notes'))
     scopeKey.value++
     scopeReady.value = true
     void wallpaper.refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal))

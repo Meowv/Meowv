@@ -85,8 +85,6 @@ export interface DesktopLayout {
 // ---------------------------------------------------------------------------
 
 export const DESKTOP_LIMITS = {
-  /** 便签最大长度（Unicode 码点）。 */
-  maxStickyNoteCodePoints: 1000,
   /** 内存中最多保留的撤销快照数（从不持久化）。 */
   maxSnapshots: 10,
   /** 服务端接受的最大页数。 */
