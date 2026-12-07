@@ -40,7 +40,6 @@ const emit = defineEmits<{
 const windows = useWindowsStore()
 const host = ref<HTMLElement | null>(null)
 const dock = computed(() => props.dockPreferences ?? DOCK_DEFAULTS)
-const motion = useDockMotion(host, () => dock.value.dockMinimizeEffect)
 const stage = useStageManager(windows)
 const railRevealed = ref(false)
 const railScroll = ref(0)
@@ -48,15 +47,11 @@ const railEmphasis = ref<string>()
 const stageFilled = ref(new Set<string>())
 const stageZoomed = ref(new Set<string>())
 const dockRef = ref<InstanceType<typeof WindowDock> | null>(null)
+const motion = useDockMotion(host, () => dock.value.dockMinimizeEffect, (key, restoring) => dockRef.value?.motionTarget(key, restoring))
 const bottomInset = computed(() => {
   if (dock.value.dockAutoHide || (!props.dockPins && !dockEntries.value.length)) return 0
   return dockRef.value?.inset ?? dockMetrics(dock.value.dockSize).inset
 })
-const departingStage = new Map<string, StagePresentation>()
-watch(() => [...motion.departing.value], (ids) => {
-  for (const id of departingStage.keys()) if (!ids.includes(id)) departingStage.delete(id)
-})
-
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
 // 打开窗口时若焦点来自鼠标，关闭后用安静焦点归还，避免桌面图标出现键盘焦点背景。
@@ -106,8 +101,7 @@ function openWindow(
     returnFocus.delete(sourceId)
     contentFocus.delete(sourceId)
   }
-  const wasMinimized = windows.get(id)?.minimized
-  if (wasMinimized) {
+  if (windows.get(id)?.minimized || motion.departing.value.has(id)) {
     const existing = windows.get(id)
     if (existing) existing.payloadId = payloadId
     activateWindow(id)
@@ -117,9 +111,8 @@ function openWindow(
   const instance = windows.get(id)
   if (instance && windows.stageMode && stage.canManage(instance)) stage.activate()
   if (!windows.stageMode && opening && launchKey && options?.modal === false && !dockBlocked.value) {
-    motion.restore(id, launchKey, () => frameFor(id), desktopLauncherRect(launchKey))
-  }
-  focusFrame(id, true)
+    motion.restore(id, launchKey, () => frameFor(id), desktopLauncherRect(launchKey), () => focusFrame(id, true))
+  } else focusFrame(id, true)
 }
 
 function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
@@ -156,14 +149,15 @@ function minimizeWindow(id: string, moveFocus = true): boolean {
   const instance = windows.get(id)
   const entry = dockEntries.value.find((item) => item.windowId === id)
   const key = entry?.key ?? instance?.stageKey
-  if (!instance || instance.minimized || !key || (!entry && !isSystemAppId(key)) || dockBlocked.value) return false
-  const presentation = presentations.value.get(id)
-  if (!presentation?.preview) {
-    motion.minimize(id, key, frameFor(id), entry ? undefined : desktopLauncherRect(key))
-    if (presentation && motion.departing.value.has(id)) departingStage.set(id, presentation)
+  if (!instance || instance.minimized || motion.departing.value.has(id) || !key ||
+      (!entry && !isSystemAppId(key)) || dockBlocked.value) return false
+  const complete = () => {
+    const active = windows.visible.at(-1)?.id === id
+    windows.minimize(id)
+    if (moveFocus || active) restoreAfterHide(entry ? undefined : returnFocus.get(id), id)
   }
-  windows.minimize(id)
-  if (moveFocus) restoreAfterHide(entry ? undefined : returnFocus.get(id), id)
+  if (presentations.value.get(id)?.preview) complete()
+  else motion.minimize(id, key, () => frameFor(id), entry ? undefined : desktopLauncherRect(key), complete)
   return true
 }
 
@@ -173,31 +167,31 @@ function minimizeDesktopWindows(): void {
     stage.desktopShown.value = true
     return
   }
-  let last: string | undefined
   for (const instance of windows.visible) {
-    if (!windows.isModal(instance) && minimizeWindow(instance.id, false)) last = instance.id
+    if (!windows.isModal(instance)) minimizeWindow(instance.id, false)
   }
-  if (last) restoreAfterHide(undefined, last)
 }
 
-function activateWindow(id: string): boolean {
+function activateWindow(id: string, fromFrame = false): boolean {
   const instance = windows.get(id)
   if (!instance) return false
   if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id)) {
     const useStage = windows.stageMode && stage.canManage(instance)
-    const entry = instance.minimized && !dockBlocked.value
+    const departing = motion.departing.value.has(id)
+    if (departing && fromFrame) return true
+    const show = instance.minimized || departing
+    const entry = show && !dockBlocked.value
       ? dockEntries.value.find((item) => item.windowId === id)
       : undefined
-    const restoreKey = instance.minimized && !dockBlocked.value
+    const restoreKey = show && !dockBlocked.value
       ? entry?.key ?? (isSystemAppId(instance.stageKey) ? instance.stageKey : undefined)
       : undefined
     if (useStage) stage.activate()
-    if (windows.visible.at(-1)?.id !== id) windows.activate(id)
     if (restoreKey) {
-      departingStage.delete(id)
-      motion.restore(id, restoreKey, () => frameFor(id), entry ? undefined : desktopLauncherRect(restoreKey))
+      motion.restore(id, restoreKey, () => frameFor(id), entry ? undefined : desktopLauncherRect(restoreKey), () => focusFrame(id, true))
     }
-    focusFrame(id, true)
+    if (windows.visible.at(-1)?.id !== id) windows.activate(id)
+    if (!restoreKey && !motion.locked.value.has(id)) focusFrame(id, true)
   }
   return true
 }
@@ -213,7 +207,7 @@ function rememberContentFocus(id: string, event: FocusEvent): void {
       event.target !== event.currentTarget) {
     contentFocus.set(id, event.target)
   }
-  if (windows.visible.at(-1)?.id !== id) activateWindow(id)
+  if (windows.visible.at(-1)?.id !== id) activateWindow(id, true)
 }
 
 const renderedWindows = computed(() => windows.ordered.map((instance, index) => ({
@@ -315,8 +309,7 @@ const presentations = computed(() => {
 })
 
 const stageEntries = computed(() => renderedWindows.value.map((entry) => {
-  const presentation = presentations.value.get(entry.instance.id) ??
-    (motion.departing.value.has(entry.instance.id) ? departingStage.get(entry.instance.id) : undefined)
+  const presentation = presentations.value.get(entry.instance.id)
   const drag = stageDrag.preview.value
   const dragged = !!drag && (drag.source.kind === 'window'
     ? drag.source.id === entry.instance.id
@@ -573,7 +566,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
     />
     <WindowFrame
       v-for="{ instance, view, z, presentation } in stageEntries"
-      v-show="!presentation?.covered && (!instance.minimized || motion.departing.value.has(instance.id))"
+      v-show="!presentation?.covered && !instance.minimized"
       :key="instance.id"
       :id="instance.id"
       :title="view?.title ?? instance.title"
@@ -604,13 +597,14 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :custom-enter-animation="!!view?.dock || !!presentation"
       :borderless="!!view?.dock"
       :modal="windows.isModal(instance)"
+      :data-window-motion-hidden="motion.concealed.value.has(instance.id) ? '' : undefined"
       :style="view?.hidden ? { visibility: 'hidden' } : undefined"
-      :inert="view?.hidden || presentation?.preview || presentation?.covered || instance.minimized || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
+      :inert="view?.hidden || presentation?.preview || presentation?.covered || instance.minimized || motion.locked.value.has(instance.id) || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
       :z="z"
       :viewport="windows.placementViewport(instance.placement)"
       @move="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @resize="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
-      @focus="activateWindow(instance.id)"
+      @focus="activateWindow(instance.id, true)"
       @focusin="rememberContentFocus(instance.id, $event)"
       @close="closeWindow(instance.id)"
       @minimize="minimizeWindow(instance.id)"

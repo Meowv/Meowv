@@ -9,7 +9,8 @@ export const motionPresets = {
     release: 42,
   },
   window: {
-    genie: 500,
+    genie: 420,
+    genieHandoff: 48,
     minimize: 260,
     restore: 280,
     resize: 280,

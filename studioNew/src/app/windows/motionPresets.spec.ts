@@ -25,13 +25,31 @@ it('bounces vertically from the baseline and returns without a fade', () => {
   expect(frames[0]?.transform).toBe('translate3d(0, 0px, 0)');
   expect(frames[15]?.transform).toBe('translate3d(0, -20px, 0)');
   expect(frames.at(-1)?.transform).toBe(frames[0]?.transform);
-  expect(frames.every(frame => frame.opacity === undefined)).toBe(true);
+  expect(frames.every((frame) => frame.opacity === undefined)).toBe(true);
 });
 
 it('pulls in the near edge first and converges each section on the same Dock icon', () => {
   const source = { x: 400, y: 80, width: 600, height: 480 };
   const dock = { x: 180, y: 768, width: 48, height: 48 };
   expect(genieSection(source, dock, 0, 0.5)).toEqual({ x: 400, y: 320, width: 600 });
-  expect(genieSection(source, dock, 0.25, 1).width).toBeLessThan(genieSection(source, dock, 0.25, 0).width);
+  expect(genieSection(source, dock, 0.25, 1).width).toBeLessThan(
+    genieSection(source, dock, 0.25, 0).width,
+  );
   expect(genieSection(source, dock, 1, 0.5)).toEqual({ x: 180, y: 792, width: 48 });
+});
+
+it('keeps the mesh ordered when the original window overlaps or extends below the Dock', () => {
+  const source = { x: 100, y: 80, width: 1000, height: 800 };
+  for (const targetY of [100, 820, 910]) {
+    const target = { x: 1100, y: targetY, width: 48, height: 48 };
+    for (let step = 0; step <= 20; step++) {
+      let previous = -Infinity;
+      for (let index = 0; index <= 64; index++) {
+        const { y, width } = genieSection(source, target, step / 20, index / 64);
+        expect(y).toBeGreaterThan(previous);
+        expect(width).toBeGreaterThanOrEqual(target.width);
+        previous = y;
+      }
+    }
+  }
 });

@@ -1,9 +1,17 @@
 import type { MinimizeEffect } from '@/domain/dock';
-import { nextTick, onBeforeUnmount, ref, type Ref } from 'vue';
-import { animateGenie } from './genieMotion';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+import { createGenieRenderer, type GenieMotion } from './genieMotion';
 import { motionPresets } from './motionPresets';
 
-type Flight = { key: string; restoring: boolean; animation?: Animation; mesh?: ReturnType<typeof animateGenie> };
+type Flight = {
+  key: string;
+  restoring: boolean;
+  complete: () => void;
+  controller: AbortController;
+  animation?: Animation;
+  mesh?: GenieMotion;
+  settling?: boolean;
+};
 
 function scaleFrames(frame: DOMRect, dock: DOMRect): Keyframe[] {
   const x = dock.x + dock.width / 2 - frame.x - frame.width / 2;
@@ -11,17 +19,33 @@ function scaleFrames(frame: DOMRect, dock: DOMRect): Keyframe[] {
   const scale = Math.min(1, dock.width / frame.width, dock.height / frame.height);
   return [
     { offset: 0, transform: 'none', opacity: 1 },
-    { offset: 0.78, transform: `translate3d(${x * 0.78}px,${y * 0.78}px,0) scale(${1 + (scale - 1) * 0.78})`, opacity: 1 },
+    {
+      offset: 0.78,
+      transform: `translate3d(${x * 0.78}px,${y * 0.78}px,0) scale(${1 + (scale - 1) * 0.78})`,
+      opacity: 1,
+    },
     { offset: 1, transform: `translate3d(${x}px,${y}px,0) scale(${scale})`, opacity: 0.08 },
   ];
 }
 
-export function useDockMotion(host: Ref<HTMLElement | null>, effect: () => MinimizeEffect) {
+export function useDockMotion(
+  host: Ref<HTMLElement | null>,
+  effect: () => MinimizeEffect,
+  dockTarget: (key: string, restoring: boolean) => DOMRect | undefined,
+) {
   const flights = new Map<string, Flight>();
   const layouts = new Map<string, { animation?: Animation }>();
   const flying = ref(0);
   const departing = ref(new Set<string>());
-  const preference = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const locked = ref(new Set<string>());
+  const concealed = ref(new Set<string>());
+  const preference =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+  const appearance =
+    typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : undefined;
+  let renderer: ReturnType<typeof createGenieRenderer>;
+  let triedRenderer = false;
+  let themeObserver: MutationObserver | undefined;
 
   function cancelLayout(id: string): void {
     const previous = layouts.get(id);
@@ -32,14 +56,30 @@ export function useDockMotion(host: Ref<HTMLElement | null>, effect: () => Minim
   function cancel(id: string): void {
     const flight = flights.get(id);
     if (flights.delete(id)) flying.value--;
+    flight?.controller.abort();
     flight?.animation?.cancel();
     flight?.mesh?.cancel();
+    concealed.value.delete(id);
+    locked.value.delete(id);
     departing.value.delete(id);
     cancelLayout(id);
   }
 
+  function finish(id: string, flight: Flight): void {
+    if (flights.get(id) !== flight || flight.settling) return;
+    flight.settling = true;
+    flight.controller.abort();
+    if (!flight.restoring) flight.complete();
+    // Keep the last animation frame until Vue has committed the window's visibility.
+    void nextTick(() => {
+      if (flights.get(id) !== flight) return;
+      cancel(id);
+      if (flight.restoring) flight.complete();
+    });
+  }
+
   function cancelAll(): void {
-    for (const id of flights.keys()) cancel(id);
+    for (const [id, flight] of flights) finish(id, flight);
     for (const id of layouts.keys()) cancelLayout(id);
   }
 
@@ -47,113 +87,262 @@ export function useDockMotion(host: Ref<HTMLElement | null>, effect: () => Minim
     return !preference?.matches && typeof element.animate === 'function';
   }
 
-  function dockRect(key: string): DOMRect | undefined {
-    const item = host.value?.querySelector<HTMLElement>(`[data-dock-item="${CSS.escape(key)}"]`);
-    const tray = item?.closest('[data-dock-tray]')?.getBoundingClientRect();
-    const rect = (item?.querySelector('.window-dock-icon') ?? item)?.getBoundingClientRect();
-    if (!tray || !rect?.width || !rect.height) return undefined;
-    if (rect.left < tray.left - 1 || rect.right > tray.right + 1) return undefined;
-    const nav = item?.closest('[data-window-dock]')?.getBoundingClientRect();
-    return nav?.height ? new DOMRect(rect.x, rect.y + nav.top - tray.top, rect.width, rect.height) : rect;
-  }
-
-  function finish(id: string, flight: Flight): void {
-    if (flights.get(id) === flight) cancel(id);
-  }
-
-  function reverse(id: string, key: string, restoring: boolean): boolean {
+  function reverse(id: string, key: string, restoring: boolean, complete: () => void): boolean {
     const flight = flights.get(id);
-    if (!flight || flight.key !== key || flight.restoring === restoring || preference?.matches) return false;
-    if (flight.mesh) flight.mesh.reverse();
-    else if (flight.animation?.reverse) flight.animation.reverse();
-    else return false;
+    if (!flight || flight.settling || flight.key !== key) return false;
+    if (flight.restoring === restoring) return true;
     flight.restoring = restoring;
+    flight.complete = complete;
     if (restoring) departing.value.delete(id);
     else departing.value.add(id);
+    if (flight.mesh) flight.mesh.reverse();
+    else if (flight.animation?.reverse) flight.animation.reverse();
+    else finish(id, flight);
     return true;
   }
 
-  function play(id: string, flight: Flight, element: HTMLElement, frame: DOMRect, dock: DOMRect): void {
-    if (effect() === 'genie' && host.value && ![...flights.values()].some(other => other.mesh)) {
-      flight.mesh = animateGenie(host.value, element, frame, dock, flight.restoring, () => finish(id, flight));
-      if (flight.mesh) return;
+  function playScale(
+    id: string,
+    flight: Flight,
+    element: HTMLElement,
+    frame: DOMRect,
+    dock: DOMRect,
+  ): void {
+    if (!element.isConnected || !frame.width || !frame.height || !canAnimate(element)) {
+      finish(id, flight);
+      return;
     }
-    // Snapshots of embedded or especially large surfaces fall back to the live rectangular transition.
     const frames = scaleFrames(frame, dock);
-    flight.animation = element.animate(flight.restoring ? frames.reverse().map(frame => ({
-      ...frame, offset: 1 - (frame.offset ?? 0),
-    })) : frames, {
-      duration: flight.restoring ? motionPresets.window.restore : motionPresets.window.minimize,
-      easing: motionPresets.easing,
-      fill: 'both',
-    });
-    void flight.animation.finished.then(() => finish(id, flight), () => finish(id, flight));
+    try {
+      flight.animation = element.animate(
+        flight.restoring
+          ? frames.reverse().map((frame) => ({
+              ...frame,
+              offset: 1 - (frame.offset ?? 0),
+            }))
+          : frames,
+        {
+          duration: flight.restoring ? motionPresets.window.restore : motionPresets.window.minimize,
+          easing: motionPresets.easing,
+          fill: 'both',
+        },
+      );
+      concealed.value.delete(id);
+      locked.value.add(id);
+      void flight.animation.finished.then(
+        () => finish(id, flight),
+        () => finish(id, flight),
+      );
+    } catch {
+      finish(id, flight);
+    }
   }
 
-  function minimize(id: string, key: string, element?: HTMLElement | null, fallbackDestination?: DOMRect): void {
-    if (reverse(id, key, false)) return;
-    const rect = element?.getBoundingClientRect();
-    cancel(id);
-    if (effect() === 'off') return;
-    const destination = dockRect(key) ?? fallbackDestination;
-    if (!element || !rect?.width || !rect.height || !destination || !canAnimate(element)) return;
-    const flight: Flight = { key, restoring: false };
-    flights.set(id, flight);
-    flying.value++;
-    departing.value.add(id);
-    play(id, flight, element, rect, destination);
-  }
+  async function play(
+    id: string,
+    flight: Flight,
+    frameFor: () => HTMLElement | null | undefined,
+    fallback?: DOMRect,
+  ): Promise<void> {
+    if (flights.get(id) !== flight || flight.settling) return;
+    const element = frameFor();
+    const frame = element?.getBoundingClientRect();
+    const dock = dockTarget(flight.key, flight.restoring) ?? fallback;
+    if (
+      !element ||
+      !frame?.width ||
+      !frame.height ||
+      !dock?.width ||
+      !dock.height ||
+      getComputedStyle(element).visibility === 'hidden' ||
+      preference?.matches
+    ) {
+      finish(id, flight);
+      return;
+    }
 
-  function restore(id: string, key: string, frameFor: () => HTMLElement | null | undefined, fallbackOrigin?: DOMRect): void {
-    if (reverse(id, key, true)) return;
-    cancel(id);
-    if (preference?.matches || effect() === 'off') return;
-    const flight: Flight = { key, restoring: true };
-    flights.set(id, flight);
-    flying.value++;
-    void nextTick(() => {
-      if (flights.get(id) !== flight) return;
-      const element = frameFor();
-      const rect = element?.getBoundingClientRect();
-      const origin = dockRect(key) ?? fallbackOrigin;
-      if (!element || !rect?.width || !rect.height || !origin || !canAnimate(element)) {
-        finish(id, flight);
-        return;
+    if (effect() === 'genie' && host.value) {
+      if (!triedRenderer || renderer?.unavailable) {
+        renderer?.dispose();
+        renderer = createGenieRenderer();
+        triedRenderer = true;
       }
-      play(id, flight, element, rect, origin);
-    });
+      if (renderer) {
+        const handoff = () => {
+          if (flights.get(id) !== flight || flight.settling) return false;
+          const current = element.getBoundingClientRect();
+          if (
+            Math.abs(current.x - frame.x) > 0.5 ||
+            Math.abs(current.y - frame.y) > 0.5 ||
+            Math.abs(current.width - frame.width) > 0.5 ||
+            Math.abs(current.height - frame.height) > 0.5
+          )
+            return false;
+          concealed.value.add(id);
+          locked.value.add(id);
+          return true;
+        };
+        try {
+          flight.mesh = await renderer.animate(
+            host.value,
+            element,
+            frame,
+            dock,
+            flight.restoring,
+            flight.controller.signal,
+            handoff,
+            (visible) => {
+              if (flights.get(id) !== flight || flight.settling) return;
+              if (visible) concealed.value.delete(id);
+              else concealed.value.add(id);
+            },
+            () => finish(id, flight),
+          );
+        } catch {
+          // Unsupported capture/render paths use the live window.
+        }
+        if (flights.get(id) !== flight || flight.settling) {
+          flight.mesh?.cancel();
+          return;
+        }
+        if (flight.mesh) return;
+      }
+    }
+    playScale(id, flight, element, element.getBoundingClientRect(), dock);
   }
 
-  function transitionRect(id: string, element: HTMLElement | null | undefined, update: () => void): void {
+  function start(
+    id: string,
+    key: string,
+    restoring: boolean,
+    frameFor: () => HTMLElement | null | undefined,
+    fallback: DOMRect | undefined,
+    complete: () => void,
+  ): void {
+    if (reverse(id, key, restoring, complete)) return;
+    cancel(id);
+    if (document.hidden || preference?.matches || effect() === 'off') {
+      complete();
+      return;
+    }
+    const flight: Flight = { key, restoring, complete, controller: new AbortController() };
+    flights.set(id, flight);
+    flying.value++;
+    if (restoring) {
+      locked.value.add(id);
+      concealed.value.add(id);
+      void nextTick(() => play(id, flight, frameFor, fallback));
+    } else {
+      departing.value.add(id);
+      void play(id, flight, frameFor, fallback);
+    }
+  }
+
+  function minimize(
+    id: string,
+    key: string,
+    frameFor: () => HTMLElement | null | undefined,
+    fallback: DOMRect | undefined,
+    complete: () => void,
+  ): void {
+    start(id, key, false, frameFor, fallback, complete);
+  }
+
+  function restore(
+    id: string,
+    key: string,
+    frameFor: () => HTMLElement | null | undefined,
+    fallback: DOMRect | undefined,
+    complete: () => void,
+  ): void {
+    start(id, key, true, frameFor, fallback, complete);
+  }
+
+  function transitionRect(
+    id: string,
+    element: HTMLElement | null | undefined,
+    update: () => void,
+  ): void {
     const before = element?.getBoundingClientRect();
     const beforeRadius = element ? getComputedStyle(element).borderRadius : undefined;
     cancelLayout(id);
     update();
-    if (!element || !before?.width || !before.height || !canAnimate(element) || flights.has(id)) return;
+    if (!element || !before?.width || !before.height || !canAnimate(element) || flights.has(id))
+      return;
     const layout: { animation?: Animation } = {};
     layouts.set(id, layout);
     void nextTick(() => {
       if (layouts.get(id) !== layout) return;
       const after = element.getBoundingClientRect();
-      if (!element.isConnected || !after.width || !after.height ||
-        (before.x === after.x && before.y === after.y && before.width === after.width && before.height === after.height)) {
+      if (
+        !element.isConnected ||
+        !after.width ||
+        !after.height ||
+        (before.x === after.x &&
+          before.y === after.y &&
+          before.width === after.width &&
+          before.height === after.height)
+      ) {
         cancelLayout(id);
         return;
       }
       const frames = [
-        { transform: `translate3d(${before.x - after.x}px,${before.y - after.y}px,0) scale(${before.width / after.width},${before.height / after.height})`, borderRadius: beforeRadius, transformOrigin: '0 0' },
-        { transform: 'none', borderRadius: getComputedStyle(element).borderRadius, transformOrigin: '0 0' },
+        {
+          transform: `translate3d(${before.x - after.x}px,${before.y - after.y}px,0) scale(${before.width / after.width},${before.height / after.height})`,
+          borderRadius: beforeRadius,
+          transformOrigin: '0 0',
+        },
+        {
+          transform: 'none',
+          borderRadius: getComputedStyle(element).borderRadius,
+          transformOrigin: '0 0',
+        },
       ];
-      layout.animation = element.animate(frames, { duration: motionPresets.window.resize, easing: motionPresets.easing });
-      const done = () => { if (layouts.get(id) === layout) layouts.delete(id); };
+      layout.animation = element.animate(frames, {
+        duration: motionPresets.window.resize,
+        easing: motionPresets.easing,
+      });
+      const done = () => {
+        if (layouts.get(id) === layout) layouts.delete(id);
+      };
       void layout.animation.finished.then(done, done);
     });
   }
 
-  preference?.addEventListener?.('change', cancelAll);
+  function onVisibilityChange(): void {
+    if (document.hidden) cancelAll();
+  }
+
+  watch(effect, cancelAll);
+  onMounted(() => {
+    preference?.addEventListener?.('change', cancelAll);
+    appearance?.addEventListener?.('change', cancelAll);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    themeObserver = new MutationObserver(cancelAll);
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-studio-appearance', 'style'],
+    });
+  });
   onBeforeUnmount(() => {
     preference?.removeEventListener?.('change', cancelAll);
-    cancelAll();
+    appearance?.removeEventListener?.('change', cancelAll);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    themeObserver?.disconnect();
+    for (const id of flights.keys()) cancel(id);
+    for (const id of layouts.keys()) cancelLayout(id);
+    renderer?.dispose();
   });
-  return { flying, departing, minimize, restore, transitionRect, cancelLayout, forget: cancel, cancelAll };
+  return {
+    flying,
+    departing,
+    locked,
+    concealed,
+    minimize,
+    restore,
+    transitionRect,
+    cancelLayout,
+    forget: cancel,
+    cancelAll,
+  };
 }
