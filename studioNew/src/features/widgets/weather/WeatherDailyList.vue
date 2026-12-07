@@ -91,10 +91,9 @@ function dayLabel(date: string): string {
 }
 .weather-day {
   display: grid;
-  grid-template-columns: minmax(2.4em, auto) var(--weather-forecast-icon) 2.7em minmax(
-      4px,
-      1fr
-    ) 2.7em;
+  grid-template-columns:
+    minmax(2.4em, auto) var(--weather-forecast-icon) 2.7em minmax(4px, 1fr)
+    2.7em;
   align-items: center;
   column-gap: 0.35em;
   min-height: 1.45em;
@@ -135,8 +134,8 @@ function dayLabel(date: string): string {
   height: 0.42em;
   inset-block-start: 50%;
   border-radius: 50%;
-  background: white;
+  background: var(--weather-text);
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+  box-shadow: 0 0 0 1px var(--weather-divider);
 }
 </style>
