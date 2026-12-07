@@ -1,5 +1,4 @@
 export const explore = {
-  'nav.explore': '收藏夹',
   'explore.title': '收藏夹',
   'explore.noData': '暂无预设网站',
   'explore.sites': '个网站',

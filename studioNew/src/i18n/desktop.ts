@@ -17,7 +17,6 @@ export const desktop = {
   'desktop.deleteLink': '删除链接',
   'desktop.deleteFolder': '删除文件夹',
   'desktop.moveToPage': '移到页面',
-  'desktop.moveToDock': '移入程序坞',
   'desktop.moveToPageNumber': '第 {page} 页',
   'desktop.folderRenameHint': '点击重命名',
   'desktop.settings': '设置',

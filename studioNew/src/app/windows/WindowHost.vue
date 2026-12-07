@@ -757,7 +757,6 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       @drag-pin="(key, event) => !dockBlocked && emit('dragPin', key, event)"
       @unpin="(key) => !dockBlocked && emit('unpin', key)"
       @pin="(key) => !dockBlocked && appLauncher?.togglePin(key)"
-      @add-shortcut="(key) => !dockBlocked && appLauncher && !appLauncher.hasShortcut(key) && appLauncher.toggleShortcut(key)"
       @quit="(key) => !dockBlocked && quitApp(key)"
     />
   </div>
