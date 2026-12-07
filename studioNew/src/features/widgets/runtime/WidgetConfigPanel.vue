@@ -4,7 +4,6 @@ import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
-import { dateTimeInputIso, dateTimeInputValue } from './dateTime';
 import { getWidgetDefinition, normalizeWidgetConfig } from '../registry';
 import type { WidgetConfigSaveState } from '../contract';
 import { UiIcon } from '@/shared/icons';
@@ -12,6 +11,7 @@ import { UiIcon } from '@/shared/icons';
 const props = defineProps<{
   item: DesktopItem;
   language: string;
+  timeZone?: string;
   t: Translate;
   saveState: WidgetConfigSaveState;
 }>();
@@ -24,15 +24,14 @@ const customEditor = computed(() => {
   return load ? defineAsyncComponent(load) : undefined;
 });
 const draft = ref<Record<string, unknown>>({
-  ...definition.value?.config.default(),
+  ...(props.item.widgetType !== 'countdown' ? definition.value?.config.default() : undefined),
   ...props.item.widgetConfig,
 });
-const editorStatus = ref({ canSave: true, validating: false });
+const editorStatus = ref({ canSave: !customEditor.value, validating: false });
 watchEffect(() => {
   props.saveState.canSave = editorStatus.value.canSave;
   props.saveState.validating = editorStatus.value.validating;
 });
-const invalidField = ref<string>();
 const toastKey = `widget-config-date:${props.item.id}`;
 const firstInput = ref<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
@@ -44,13 +43,6 @@ onBeforeUnmount(() => {
   if (props.saveState.save === save) props.saveState.save = undefined;
   dismissToastKey(toastKey);
 });
-
-function updateDate(key: string, event: Event): void {
-  const iso = dateTimeInputIso((event.target as HTMLInputElement).value);
-  invalidField.value = iso === null ? key : undefined;
-  dismissToastKey(toastKey);
-  update(key, iso ?? '');
-}
 
 function update(key: string, value: unknown): void {
   draft.value = { ...draft.value, [key]: value };
@@ -67,7 +59,6 @@ async function save(): Promise<void> {
     const error = validation instanceof Promise ? await validation : validation;
     if (saveState.save !== save || snapshot !== draft.value || !editorStatus.value.canSave) return;
     if (error) {
-      invalidField.value = error.field;
       showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
       return;
     }
@@ -91,6 +82,7 @@ async function save(): Promise<void> {
         v-if="customEditor"
         :draft="draft"
         :language="language"
+        :time-zone="timeZone"
         :t="t"
         @update-field="update"
         @save-status="editorStatus = $event"
@@ -130,17 +122,6 @@ async function save(): Promise<void> {
             :value="String(draft[field.key] ?? '')"
             :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
             @input="update(field.key, ($event.target as HTMLInputElement).value)"
-          />
-
-          <!-- 日期时间 -->
-          <input
-            v-else-if="field.kind === 'datetime'"
-            :id="`field-${field.key}`"
-            type="datetime-local"
-            :aria-invalid="invalidField === field.key"
-            class="studio-input !py-3.5"
-            :value="dateTimeInputValue(String(draft[field.key] ?? ''))"
-            @input="updateDate(field.key, $event)"
           />
 
           <!-- select：参考实现使用全宽分段行，而非原生 select -->

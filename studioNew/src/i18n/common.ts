@@ -1,4 +1,11 @@
 export const common = {
+  'picker.previous': '上一页',
+  'picker.next': '下一页',
+  'picker.chooseYear': '选择年份',
+  'picker.chooseMonth': '选择月份',
+  'picker.today': '今天',
+  'picker.hour': '时',
+  'picker.minute': '分',
   'nav.main': '主导航',
   'boot.unavailable': '暂时无法连接服务器，本地功能仍可使用。',
   'boot.storageWarning': '浏览器存储暂不可用，部分更改可能无法在刷新后恢复。',

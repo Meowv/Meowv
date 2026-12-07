@@ -19,9 +19,10 @@ export interface WeatherConfig {
   unit?: 'C' | 'F';
 }
 
-interface CountdownConfig {
-  /** ISO 8601 目标日期时间。 */
+export interface CountdownConfig {
+  /** ISO 8601 目标时刻。兼容日历曾写入的纯日期。 */
   targetDate: string;
+  /** 事件名称，上限为 40 个 Unicode 码点。 */
   eventName: string;
 }
 

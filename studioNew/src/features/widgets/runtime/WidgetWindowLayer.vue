@@ -84,7 +84,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   if (item?.type !== 'widget' || !definition) return undefined;
 
   const dock = { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
-  const context = { item, language: props.language, t: props.t };
+  const context = { item, language: props.language, timeZone: props.timeZone, t: props.t };
   if (id.startsWith(CONFIG)) {
     const saveState = configSaveState(window);
     return {
@@ -118,7 +118,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     dock,
     component,
     props: {
-      ...context, ...stateProps, minimized, host: props.host, timeZone: props.timeZone,
+      ...context, ...stateProps, minimized, host: props.host,
       ...(frame?.resizesWithContent
         ? { resizeTo: (width: number, height: number, minimum?: Viewport) => props.windows.resizeTo?.(id, width, height, minimum) }
         : {}),

@@ -49,6 +49,7 @@ export interface WidgetConfigSaveState {
 export interface WidgetConfigEditorProps {
   draft: Readonly<Record<string, unknown>>;
   language: string;
+  timeZone?: string;
   t: Translate;
 }
 
@@ -57,7 +58,6 @@ type Option = { value: string; labelKey: string };
 export type ConfigField =
   | (Field & { kind: 'text' | 'textarea'; placeholderKey?: string; maxLength?: number })
   | (Field & { kind: 'select'; options: readonly Option[] })
-  | (Field & { kind: 'datetime' })
   | (Field & { kind: 'color'; options: readonly (Option & { color: string })[] });
 
 export interface WidgetDetailDefinition {

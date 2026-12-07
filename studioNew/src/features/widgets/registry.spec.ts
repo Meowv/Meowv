@@ -23,7 +23,7 @@ import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calendar: ['mini', 'small', 'medium'],
   clock: ['mini', 'small', 'medium'],
-  countdown: ['small', 'medium'],
+  countdown: ['mini', 'small', 'medium'],
   weather: ['small', 'medium', 'large', 'xlarge', 'tall'],
   weatherDetails: ['medium'],
   weatherDaily: ['medium'],
