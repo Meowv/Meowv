@@ -1,100 +1,229 @@
 <script setup lang="ts">
-import type { WidgetCardProps } from '../contract'
-import { previewDate } from '../runtime/previewDate'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { UiIcon } from '@/shared/icons'
+import { computed } from 'vue';
+import type { WidgetCardProps } from '../contract';
+import { parseTargetDate } from '../runtime/dateTime';
+import { useWidgetNow } from '../runtime/useWidgetNow';
+import { calculateCountdown } from './countdownMath';
 
-/**
- * 倒计时。
- *
- * `small` 沿用参考实现的横条（42px 天数、事件名、hh:mm:ss）；`medium` 为 52px 天数
- * 叠在 h/m/s 列之上并带状态标签。目标时间已过时显示“已结束”，而不是负倒计时。
- */
-
-const props = defineProps<WidgetCardProps>()
-const config = computed(() => props.item.widgetConfig?.widgetType === 'countdown' ? props.item.widgetConfig : undefined)
-
-const now = ref(props.preview ? previewDate() : Date.now())
-const fallbackTarget = new Date(now.value + 30 * 24 * 60 * 60 * 1000).toISOString()
-const target = computed(() => (!props.preview && config.value?.targetDate) || fallbackTarget)
-const eventName = computed(() => props.preview ? props.t('widget.gallery.sampleEvent') : config.value?.eventName || props.t('widget.countdown.unnamed'))
-
-let timer: ReturnType<typeof setInterval> | null = null
-
-onMounted(() => {
-  if (props.preview) return
-  timer = setInterval(() => {
-    now.value = Date.now()
-  }, 1000)
-})
-
-onBeforeUnmount(() => {
-  if (timer !== null) clearInterval(timer)
-})
-
-const timeLeft = computed(() => {
-  const targetMs = new Date(target.value).getTime()
-  const diff = targetMs - now.value
-  const isPast = diff < 0
-  const abs = Math.abs(Number.isNaN(diff) ? 0 : diff)
-
-  return {
-    isPast,
-    days: Math.floor(abs / 86_400_000),
-    hours: Math.floor((abs % 86_400_000) / 3_600_000),
-    minutes: Math.floor((abs % 3_600_000) / 60_000),
-    seconds: Math.floor((abs % 60_000) / 1000),
-  }
-})
-
-const clockText = computed(() => {
-  const { hours, minutes, seconds } = timeLeft.value
-  return [hours, minutes, seconds].map((part) => String(part).padStart(2, '0')).join(':')
-})
-
+const props = defineProps<WidgetCardProps>();
+const now = useWidgetNow(() => props.preview);
+const config = computed(() =>
+  props.item.widgetConfig?.widgetType === 'countdown' ? props.item.widgetConfig : undefined,
+);
+const sampleDuration = (19 * 86_400 + 18 * 3600 + 12 * 60 + 47) * 1000;
+const target = computed(() =>
+  props.preview ? now.value.getTime() + sampleDuration : parseTargetDate(config.value?.targetDate),
+);
+const countdown = computed(() => calculateCountdown(target.value, now.value.getTime()));
+const statusKeys = {
+  future: 'widget.countdown.toGo',
+  reached: 'widget.countdown.reached',
+  past: 'widget.countdown.passed',
+  invalid: 'widget.countdown.invalid',
+};
+const eventName = computed(() => {
+  if (props.preview) return props.t('widget.gallery.sampleEvent');
+  const fallback =
+    countdown.value.status === 'invalid' ? 'widget.countdown' : 'widget.countdown.unnamed';
+  return config.value?.eventName?.trim() || props.t(fallback);
+});
 const units = computed(() => [
-  { value: timeLeft.value.hours, label: props.t('widget.countdown.hours') },
-  { value: timeLeft.value.minutes, label: props.t('widget.countdown.minutes') },
-  { value: timeLeft.value.seconds, label: props.t('widget.countdown.seconds') },
-])
+  { value: String(countdown.value.hours).padStart(2, '0'), key: 'widget.countdown.hours' },
+  { value: String(countdown.value.minutes).padStart(2, '0'), key: 'widget.countdown.minutes' },
+  { value: String(countdown.value.seconds).padStart(2, '0'), key: 'widget.countdown.seconds' },
+]);
+const clockText = computed(() => units.value.map(({ value }) => value).join(':'));
+const invalid = computed(() => countdown.value.status === 'invalid');
+const showCompactTime = computed(
+  () => props.size === 'mini' && countdown.value.days === 0 && !invalid.value,
+);
+const dayStyles = computed(() => {
+  const digits = String(countdown.value.days).length;
+  return {
+    '--day-scale': [1, 1, 0.95, 0.85, 0.72][digits - 1] ?? 3.5 / digits,
+    '--day-number-width': digits * 0.66,
+  };
+});
 </script>
 
 <template>
-  <div v-if="size === 'small'" class="flex h-full w-full select-none items-center justify-center gap-3 px-5">
-    <div class="flex shrink-0 items-baseline gap-1">
-      <span class="text-[42px] font-[200] leading-none tabular-nums text-[var(--text)]">{{ timeLeft.days }}</span>
-      <span class="text-[13px] text-[var(--text-muted)]">{{ t('widget.countdown.days') }}</span>
-    </div>
-    <div class="flex min-w-0 flex-col justify-center gap-[1px]">
-      <span class="truncate text-[13px] font-semibold leading-snug text-[var(--text)]">{{ eventName }}</span>
-      <span
-        class="truncate text-[12px] font-semibold leading-snug"
-        :class="timeLeft.isPast ? 'text-[var(--text-muted)]' : 'text-[var(--studio-warning)]'"
-      >
-        {{ timeLeft.isPast ? t('widget.countdown.passed') : t('widget.countdown.toGo') }}
-      </span>
-      <span class="text-[11px] leading-snug tabular-nums text-[var(--text-muted)]">{{ clockText }}</span>
-    </div>
-  </div>
-
-  <div v-else class="flex h-full w-full select-none flex-col items-center justify-center gap-1.5 px-3 py-3">
-    <span class="max-w-full truncate text-sm font-semibold text-[var(--text)]">{{ eventName }}</span>
-
-    <div class="flex items-baseline gap-1">
-      <span class="text-[52px] font-[200] leading-none tracking-tight tabular-nums text-[var(--text)]">{{ timeLeft.days }}</span>
-      <span class="text-base text-[var(--text-muted)]">{{ t('widget.countdown.daysLong') }}</span>
-    </div>
-
-    <div class="mt-1 flex gap-4">
-      <div v-for="unit in units" :key="unit.label" class="flex flex-col items-center">
-        <span class="text-xl font-light text-[var(--text-secondary)]">{{ String(unit.value).padStart(2, '0') }}</span>
-        <span class="text-[10px] text-[var(--text-muted)]">{{ unit.label }}</span>
+  <div class="countdown-widget" :class="size" :data-countdown-status="countdown.status">
+    <div class="countdown-layout">
+      <div class="countdown-title" :title="eventName">{{ eventName }}</div>
+      <div class="countdown-primary">
+        <span v-if="showCompactTime" class="countdown-compact-time">{{ clockText }}</span>
+        <div v-else class="countdown-days" :style="dayStyles">
+          <span class="countdown-number">{{ invalid ? '–' : countdown.days }}</span>
+          <span v-if="!invalid" class="countdown-unit">{{ t('widget.countdown.days') }}</span>
+        </div>
       </div>
-    </div>
-
-    <div class="mt-1 flex items-center gap-1 rounded-full bg-[var(--studio-hover)] px-3 py-1 text-xs text-[var(--text-muted)]">
-      <UiIcon :name="timeLeft.isPast ? 'flag' : 'hourglass'" :size="12" />
-      <span>{{ timeLeft.isPast ? t('widget.countdown.passed') : t('widget.countdown.toGo') }}</span>
+      <div v-if="!invalid && size === 'small'" class="countdown-time">{{ clockText }}</div>
+      <div v-if="!invalid && size === 'medium'" class="countdown-time countdown-units">
+        <div v-for="unit in units" :key="unit.key">
+          <span>{{ unit.value }}</span>
+          <small>{{ t(unit.key) }}</small>
+        </div>
+      </div>
+      <div class="countdown-status">{{ t(statusKeys[countdown.status]) }}</div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.countdown-widget {
+  inline-size: 100%;
+  block-size: 100%;
+  container-type: size;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  user-select: none;
+}
+
+.countdown-layout {
+  --day-size: clamp(26px, min(28cqw, 53cqh), 72px);
+  --unit-size: clamp(10px, 7cqw, 17px);
+  display: grid;
+  block-size: 100%;
+  align-items: center;
+  text-align: center;
+  padding: clamp(4px, 5cqh, 12px) clamp(4px, 6cqw, 16px);
+}
+
+.mini .countdown-layout {
+  --day-size: clamp(20px, min(43cqw, 45cqh), 44px);
+  --unit-size: clamp(9px, 13cqw, 12px);
+  grid-template: 'title' auto 'primary' minmax(0, 1fr) 'status' auto / minmax(0, 1fr);
+}
+
+.small .countdown-layout {
+  --day-size: clamp(22px, min(52cqw, 72cqh), 56px);
+  --unit-size: clamp(10px, 6cqw, 14px);
+  grid-template:
+    '. .' minmax(0, 1fr)
+    'primary title' auto
+    'primary status' auto
+    'primary time' auto
+    '. .' minmax(0, 1fr)
+    / minmax(0, 45fr) minmax(0, 55fr);
+  column-gap: min(5cqw, 14px);
+  row-gap: min(2cqh, 3px);
+  text-align: start;
+}
+
+.medium .countdown-layout {
+  grid-template:
+    'title' minmax(0, 1fr)
+    'primary' minmax(0, 2.1fr)
+    'time' minmax(0, 1.45fr)
+    'status' minmax(0, 1fr)
+    / minmax(0, 1fr);
+}
+
+.medium[data-countdown-status='invalid'] .countdown-layout {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 2.1fr) 0 minmax(0, 1fr);
+}
+
+.countdown-title {
+  grid-area: title;
+  overflow: hidden;
+  font-size: clamp(11px, 7cqw, 17px);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.small .countdown-title {
+  font-size: clamp(12px, 6.8cqw, 16px);
+}
+
+.mini .countdown-title {
+  font-size: clamp(10px, 15cqw, 13px);
+}
+
+.countdown-primary {
+  grid-area: primary;
+  container-type: inline-size;
+  text-align: center;
+}
+
+.countdown-days {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.countdown-number {
+  font-size: min(
+    calc(var(--day-size) * var(--day-scale)),
+    calc((100cqw - var(--unit-size) - 3px) / var(--day-number-width))
+  );
+  font-weight: 250;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.countdown-unit {
+  color: var(--text-secondary);
+  font-size: var(--unit-size);
+}
+
+.countdown-compact-time {
+  font-size: clamp(9px, 19cqw, 22px);
+  font-weight: 350;
+  white-space: nowrap;
+}
+
+.countdown-time {
+  grid-area: time;
+  color: var(--text-secondary);
+  font-size: clamp(11px, 6cqw, 15px);
+  white-space: nowrap;
+}
+
+.countdown-units {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-self: center;
+  width: min(100%, 150px);
+  font-size: clamp(18px, min(11cqw, 17cqh), 28px);
+  font-weight: 300;
+  line-height: 1;
+}
+
+.countdown-units small {
+  display: block;
+  margin-block-start: 3px;
+  font-size: clamp(10px, 5cqw, 12px);
+  font-weight: 400;
+}
+
+.countdown-status {
+  grid-area: status;
+  color: var(--text-secondary);
+  font-size: clamp(10px, 5.7cqw, 13px);
+}
+
+[data-countdown-status='future'] .countdown-status {
+  color: var(--studio-warning);
+}
+
+.mini .countdown-status {
+  font-size: clamp(9px, 13cqw, 11px);
+}
+
+.medium .countdown-status {
+  justify-self: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--studio-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .countdown-status {
+    transition: color 150ms ease;
+  }
+}
+</style>

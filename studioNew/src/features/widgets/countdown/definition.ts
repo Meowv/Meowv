@@ -1,30 +1,30 @@
 import type { WidgetDefinition } from '../contract';
-import { dateTimeInputValue } from '../runtime/dateTime';
+import {
+  createCountdownConfig,
+  normalizeCountdownConfig,
+  validateCountdownBackup,
+  validateCountdownConfig,
+} from './countdownConfig';
 
 export const countdownDefinition: WidgetDefinition<'countdown'> = {
   type: 'countdown',
   meta: {
     icon: 'countdown',
     order: 50,
-    keywords: ['countdown', '计时'],
+    keywords: ['countdown', '计时', '倒计时', '正计时', '纪念日'],
     labelKey: 'widget.countdown',
     source: 'local',
   },
   card: () => import('./CountdownWidget.vue'),
-  layout: { defaultSize: 'medium', sizes: ['small', 'medium'] },
+  layout: { defaultSize: 'medium', sizes: ['mini', 'small', 'medium'] },
+  interaction: { contextMenuEdit: false },
   config: {
-    fields: [
-      { key: 'eventName', kind: 'text', labelKey: 'widget.countdown.eventName', maxLength: 40 },
-      { key: 'targetDate', kind: 'datetime', labelKey: 'widget.countdown.targetDate' },
-    ],
-    default: () => ({
-      widgetType: 'countdown',
-      eventName: '',
-      targetDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-    }),
-    validate: (draft) =>
-      dateTimeInputValue(String(draft.targetDate ?? ''))
-        ? undefined
-        : { field: 'targetDate', messageKey: 'widget.config.invalidDate' },
+    compact: true,
+    default: createCountdownConfig,
+    normalize: normalizeCountdownConfig,
+    validate: validateCountdownConfig,
+    backupKeys: ['eventName', 'targetDate'],
+    backupErrorField: validateCountdownBackup,
   },
+  configEditor: () => import('./CountdownConfigEditor.vue'),
 };

@@ -1027,7 +1027,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   tile(wrapper, 'countdown').click()
   await nextTick()
   const window = wrapper.get('[data-window-id="widget-config:countdown"]')
-  const input = window.get<HTMLInputElement>('#field-eventName')
+  const input = await vi.waitFor(() => window.get<HTMLInputElement>('input[name="eventName"]'))
   await input.setValue('A draft')
   await window.get('[data-window-mobile-minimize]').trigger('click')
   expect(window.isVisible()).toBe(false)
@@ -1036,7 +1036,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   tile(wrapper, 'countdown').click()
   await nextTick()
   expect(window.isVisible()).toBe(true)
-  expect(window.get('#field-eventName').element).toBe(input.element)
+  expect(window.get('input[name="eventName"]').element).toBe(input.element)
   expect(input.element.value).toBe('A draft')
 
   await window.get('[data-window-minimize]').trigger('click')
@@ -1045,6 +1045,26 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   expect(wrapper.find('[data-window-id="widget-config:countdown"]').exists()).toBe(false)
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
   expect(wrapper.findAll('[data-dock-item]')).toHaveLength(0)
+})
+
+it('opens countdown settings by keyboard and dismisses its date picker before discarding the draft', async () => {
+  const { wrapper, store } = mountDesktop([[
+    { id: 'countdown-keys', title: 'Countdown', type: 'widget', widgetType: 'countdown', widgetSize: 'mini' },
+  ]])
+  tile(wrapper, 'countdown-keys').focus()
+  await press('Enter')
+  const window = wrapper.get('[data-window-id="widget-config:countdown-keys"]')
+  const date = await vi.waitFor(() => window.get<HTMLInputElement>('input[name="targetDate"]'))
+  date.element.focus()
+  await press('ArrowDown')
+  expect(wrapper.find('.picker-popover').exists()).toBe(true)
+  expect(await press('Escape')).toBe(true)
+  expect(date.element).toBe(document.activeElement)
+  expect(window.element.isConnected).toBe(true)
+  await window.get('input[name="eventName"]').setValue('临时名称')
+  await press('Escape')
+  expect(wrapper.find('[data-window-id="widget-config:countdown-keys"]').exists()).toBe(false)
+  expect(store.flatItems[0]?.widgetConfig).toBeUndefined()
 })
 
 it('blocks the desktop and Dock while a login modal is open', async () => {

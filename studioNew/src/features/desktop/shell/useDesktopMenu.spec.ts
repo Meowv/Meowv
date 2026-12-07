@@ -10,7 +10,7 @@ import { canEditItem } from '../items/canEditItem';
 import { useDesktopStore } from '../stores/desktop';
 import { useDesktopMenu } from './useDesktopMenu';
 
-it('keeps the clock layout-only while widgets and links keep their edit entries', async () => {
+it('keeps clock and countdown menus layout-only while other items keep their edit entries', async () => {
   const clock: DesktopItem = {
     id: 'clock',
     type: 'widget',
@@ -19,6 +19,15 @@ it('keeps the clock layout-only while widgets and links keep their edit entries'
     widgetSize: 'medium',
   };
   const note: DesktopItem = { id: 'note', type: 'widget', title: '便签', widgetType: 'stickyNote' };
+  const countdown: DesktopItem = {
+    id: 'countdown',
+    type: 'widget',
+    title: '倒计时',
+    widgetType: 'countdown',
+    widgetSize: 'small',
+    widgetOpacity: 45,
+    widgetConfig: { widgetType: 'countdown', eventName: '交付', targetDate: '2026-12-25T09:15:00Z' },
+  };
   const link: DesktopItem = {
     id: 'link',
     type: 'link',
@@ -30,7 +39,7 @@ it('keeps the clock layout-only while widgets and links keep their edit entries'
     userId: null,
   });
   const store = useDesktopStore(createPinia());
-  store.restoreStorage(storage, { layout: { pages: [[clock, note], [link]] } });
+  store.restoreStorage(storage, { layout: { pages: [[clock, note, countdown], [link]] } });
   const openWidgetConfig = vi.fn();
   const openLinkEdit = vi.fn();
   const menu = useDesktopMenu({
@@ -40,6 +49,7 @@ it('keeps the clock layout-only while widgets and links keep their edit entries'
       new Map([
         [clock.id, clock],
         [note.id, note],
+        [countdown.id, countdown],
         [link.id, link],
       ]),
     ),
@@ -88,5 +98,18 @@ it('keeps the clock layout-only while widgets and links keep their edit entries'
   expect(restored.flatItems.find(({ id }) => id === clock.id)?.widgetSize).toBe('mini');
   expect(store.rollback()).toBe(true);
   expect(store.flatItems.find(({ id }) => id === clock.id)?.widgetSize).toBe('medium');
+
+  openMenu(countdown);
+  expect(ids()).not.toContain('edit');
+  expect(ids()).toContain('delete');
+  expect(menu.ITEM_MENU.value.find(({ id }) => id === 'layout')?.grid?.map(({ id }) => id))
+    .toEqual(['size:mini', 'size:small', 'size:medium']);
+  menu.handleItemMenu('size:mini');
+  expect(store.flatItems.find(({ id }) => id === countdown.id)).toMatchObject({
+    ...countdown,
+    widgetSize: 'mini',
+  });
+  expect(store.rollback()).toBe(true);
+  expect(store.flatItems.find(({ id }) => id === countdown.id)).toMatchObject(countdown);
   await store.flush();
 });

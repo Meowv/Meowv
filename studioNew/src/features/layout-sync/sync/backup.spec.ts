@@ -8,8 +8,23 @@ it('restores mini and existing small calculator widgets without changing their s
   }))
   const layout = { pages: [tiles] }
   expect(readLayoutBackup({ layout })).toMatchObject({ layout })
-  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'countdown' }]] } }))
+  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'stickyNote' }]] } }))
     .toMatchObject({ errorPath: 'layout.pages[0][0].widgetSize' })
+})
+
+it('round-trips all countdown sizes, calendar dates and configurations with no target yet', () => {
+  const widget = { id: 'countdown', type: 'widget', title: '倒计时', widgetType: 'countdown', widgetOpacity: 45 }
+  const config = { widgetType: 'countdown', targetDate: '2026-12-26T16:00:00.000Z', eventName: '😀'.repeat(40) }
+  const layout = { pages: [[
+    { ...widget, widgetSize: 'mini', widgetConfig: config },
+    { ...widget, id: 'legacy', widgetSize: 'small', widgetConfig: { ...config, targetDate: '2026-12-27' } },
+    { ...widget, id: 'unset', widgetSize: 'medium' },
+  ]] }
+  expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
+  for (const [field, value] of [['targetDate', '2026-02-29'], ['eventName', '😀'.repeat(41)]]) {
+    expect(readLayoutBackup({ layout: { pages: [[{ ...widget, widgetConfig: { ...config, [field!]: value } }]] } }))
+      .toEqual({ errorPath: `layout.pages[0][0].widgetConfig.${field}` })
+  }
 })
 
 it('round-trips a mini clock with its independent time zone', () => {
