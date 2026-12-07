@@ -160,8 +160,8 @@ export function authWindowRect(viewport: Viewport): WindowRect {
 /**
  * 组件配置对话框的默认几何。高度只作为上限，实际高度由内容决定。
  */
-export function widgetConfigWindowRect(viewport: Viewport): WindowRect {
-  const width = Math.min(WIDGET_CONFIG_WINDOW_SPEC.width, viewport.width - VIEWPORT_MARGIN)
+export function widgetConfigWindowRect(viewport: Viewport, preferredWidth: number = WIDGET_CONFIG_WINDOW_SPEC.width): WindowRect {
+  const width = Math.min(preferredWidth, viewport.width - VIEWPORT_MARGIN)
   const height = Math.min(
     WIDGET_CONFIG_WINDOW_SPEC.maxHeight,
     viewport.height - WIDGET_CONFIG_WINDOW_SPEC.heightInset,

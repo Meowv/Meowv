@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { WeatherDaily } from '@/core/api/types';
+import type { WeatherDaily, WeatherPayload } from '@/core/api/types';
 import { intlLocale, type Translate } from '@/i18n';
 import { WeatherIcon, weatherIconFromCode } from '@/shared/icons';
-import { degrees } from './forecastDisplay';
+import { degrees, nextDate, temperatureColor } from './forecastDisplay';
 
 const props = defineProps<{
   days: readonly WeatherDaily[];
+  today: string;
+  current?: number;
+  unit: WeatherPayload['unit'];
   language: string;
-  bars?: boolean;
   t: Translate;
 }>();
 
 const calendar = computed(
-  () =>
-    new Intl.DateTimeFormat(intlLocale(props.language), {
-      weekday: 'short',
-      timeZone: 'UTC',
-    }),
+  () => new Intl.DateTimeFormat(intlLocale(props.language), { weekday: 'short', timeZone: 'UTC' }),
 );
+const tomorrow = computed(() => nextDate(props.today));
 const bounds = computed(() => {
   const temperatures = props.days
     .flatMap(({ low, high }) => [low, high])
@@ -33,7 +32,28 @@ function tempRange(day: WeatherDaily) {
   return {
     left: `${((day.low - min) / span) * 100}%`,
     width: `${((day.high - day.low) / span) * 100}%`,
+    background: `linear-gradient(90deg, ${temperatureColor(day.low)}, ${temperatureColor(day.high)})`,
   };
+}
+
+function currentPosition(day: WeatherDaily) {
+  if (
+    day.date !== props.today ||
+    props.current == null ||
+    day.low == null ||
+    day.high == null ||
+    day.high < day.low
+  )
+    return undefined;
+  const { min, span } = bounds.value;
+  const withinRange = Math.min(day.high, Math.max(day.low, props.current));
+  return `${((withinRange - min) / span) * 100}%`;
+}
+
+function dayLabel(date: string): string {
+  if (date === props.today) return props.t('widget.weather.today');
+  if (date === tomorrow.value) return props.t('widget.weather.tomorrow');
+  return calendar.value.format(new Date(date));
 }
 </script>
 
@@ -44,19 +64,18 @@ function tempRange(day: WeatherDaily) {
     :aria-label="t('widget.weather.daily')"
     data-weather-days
   >
-    <li
-      v-for="day in days"
-      :key="day.date"
-      class="weather-day"
-      :class="{ 'weather-day--bars': bars }"
-    >
-      <time :datetime="day.date" :title="day.date">{{ calendar.format(new Date(day.date)) }}</time>
-      <WeatherIcon :name="weatherIconFromCode(day.weatherCode)" size="1.3em" />
-      <span class="weather-low">{{ degrees(day.low) }}</span>
-      <span v-if="bars" class="weather-track" aria-hidden="true">
+    <li v-for="day in days" :key="day.date" class="weather-day">
+      <time :datetime="day.date" :title="day.date">{{ dayLabel(day.date) }}</time>
+      <WeatherIcon
+        :name="weatherIconFromCode(day.weatherCode)"
+        size="var(--weather-forecast-icon)"
+      />
+      <span class="weather-low">{{ degrees(day.low, unit) }}</span>
+      <span class="weather-track" aria-hidden="true">
         <i v-if="tempRange(day)" :style="tempRange(day)" />
+        <b v-if="currentPosition(day)" :style="{ left: currentPosition(day) }" />
       </span>
-      <strong>{{ degrees(day.high) }}</strong>
+      <strong>{{ degrees(day.high, unit) }}</strong>
     </li>
   </ol>
   <p v-else class="weather-empty">{{ t('widget.weather.noDaily') }}</p>
@@ -65,29 +84,34 @@ function tempRange(day: WeatherDaily) {
 <style scoped>
 .weather-days {
   display: grid;
-  align-content: center;
+  grid-auto-rows: minmax(min-content, 1fr);
+  align-content: stretch;
+  flex: 1;
+  min-height: 0;
 }
 .weather-day {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 1.5em 2.6em 2.6em;
+  grid-template-columns: minmax(2.4em, auto) var(--weather-forecast-icon) 2.7em minmax(
+      4px,
+      1fr
+    ) 2.7em;
   align-items: center;
-  gap: 0.35em;
-  min-height: 1.65em;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  column-gap: 0.35em;
+  min-height: 1.45em;
+  line-height: 1.12;
+  border-bottom: 1px solid var(--weather-divider);
 }
 .weather-day:last-child {
   border-bottom: 0;
 }
-.weather-day--bars {
-  grid-template-columns: 2.4em 1.45em 2.6em minmax(0, 1fr) 2.6em;
-}
 .weather-day strong,
 .weather-low {
   text-align: right;
+  white-space: nowrap;
 }
 .weather-low,
 .weather-empty {
-  color: var(--text-secondary);
+  color: var(--weather-secondary);
 }
 .weather-empty {
   font-size: 0.9em;
@@ -95,15 +119,24 @@ function tempRange(day: WeatherDaily) {
 }
 .weather-track {
   position: relative;
-  height: 0.32em;
+  height: 0.34em;
   border-radius: 1em;
-  background: var(--studio-control);
+  background: var(--weather-track);
 }
 .weather-track i {
   position: absolute;
   inset-block: 0;
   min-width: 0.25em;
   border-radius: inherit;
-  background: linear-gradient(90deg, var(--studio-info), var(--studio-warning));
+}
+.weather-track b {
+  position: absolute;
+  width: 0.42em;
+  height: 0.42em;
+  inset-block-start: 50%;
+  border-radius: 50%;
+  background: white;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
 }
 </style>

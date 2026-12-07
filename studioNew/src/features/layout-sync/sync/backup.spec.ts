@@ -40,3 +40,15 @@ it('preserves top-level grid positions and rejects invalid or nested positions',
   expect(readLayoutBackup({ layout: { pages: [[folder]] } }))
     .toEqual({ errorPath: 'layout.pages[0][0].children[0].position' })
 })
+
+it('restores both legacy city names and selected weather locations from a backup', () => {
+  const widget = { id: 'weather', type: 'widget', title: '天气', widgetType: 'weather', widgetSize: 'large' }
+  const legacy = { ...widget, widgetConfig: { widgetType: 'weather', city: 'Paris', unit: 'C' } }
+  const location = { id: 2, name: 'Paris', admin1: 'Texas', latitude: 33.66, longitude: -95.56 }
+  const manual = { ...legacy, id: 'manual', widgetConfig: { ...legacy.widgetConfig, locationMode: 'manual', location } }
+  const layout = { pages: [[legacy, manual]] }
+  expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
+  expect(readLayoutBackup({ layout: { pages: [[{
+    ...manual, widgetConfig: { ...manual.widgetConfig, location: { ...location, longitude: 200 } },
+  }]] } })).toEqual({ errorPath: 'layout.pages[0][0].widgetConfig.location' })
+})

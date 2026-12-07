@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { ref, shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 import { ApiError, studioApi } from '@/core/api'
 import type { WeatherPayload } from '@/core/api/types'
 import WeatherWidget from './WeatherWidget.vue'
@@ -48,11 +48,23 @@ it('renders zero and the high/low range in a legacy response', async () => {
   const view = open()
   await flushPromises()
   expect(view.text()).toContain('0°C')
-  expect(view.get('.weather-range').text()).toBe('widget.weather.highLow')
-  expect(view.find('dl').exists()).toBe(false)
+  expect(view.get('.weather-range').attributes('title')).toBe('widget.weather.highLow')
+  expect(view.findAll('dl dd')).toHaveLength(2)
 })
 
-it('retains only the same city/locale/unit reading through an outage and refreshes on reconnect', async () => {
+it('shows only the city name on cards using the fallback location', async () => {
+  const { location } = previewWeather(defaultT)
+  vi.spyOn(studioApi.weather, 'get').mockResolvedValue({
+    ...reading(), city: '武汉', location: { ...location!, name: '武汉', source: 'fallback' },
+  })
+  const view = open()
+  await view.setProps({ t: defaultT })
+  await flushPromises()
+  expect(view.get('.weather-location').text()).toBe('武汉')
+  expect(view.get('.weather-location').attributes('title')).toBe('武汉')
+})
+
+it('retains only the same city and locale reading through an outage and refreshes on reconnect', async () => {
   const api = vi.spyOn(studioApi.weather, 'get').mockResolvedValueOnce(reading())
     .mockRejectedValueOnce(new ApiError('offline', 0))
     .mockResolvedValueOnce({ ...reading(), temperature: 2 })
@@ -68,7 +80,7 @@ it('retains only the same city/locale/unit reading through an outage and refresh
   expect(view.text()).not.toContain('widget.weather.stale')
   await view.setProps({ language: 'zh', config: { widgetType: 'weather', city: '北京', unit: 'F' } })
   await flushPromises()
-  expect(api).toHaveBeenLastCalledWith('北京', 'zh', 'F', expect.any(AbortSignal))
+  expect(api).toHaveBeenLastCalledWith('北京', 'zh', 'C', expect.any(AbortSignal))
   expect(view.text()).toContain('common.retry')
   expect(toastItems.value).toHaveLength(0)
   expect(view.text()).not.toContain('2°C')
@@ -142,25 +154,26 @@ it('bounds concurrent cache writes and ignores expired, malformed, and out-of-or
   expect(Object.keys((await storage.getJson('weather-readings-v2')) ?? {})).toHaveLength(16)
 })
 
-it('renders each of the six forecast layouts from local samples without issuing requests', async () => {
+it('renders each of the seven weather layouts from local samples without issuing requests', async () => {
   const api = vi.spyOn(studioApi.weather, 'get');
   const data = previewWeather(defaultT);
   for (const [variant, size, hours, days] of [
+    ['weather', 'small', 0, 0],
     ['weather', 'medium', 0, 0],
-    ['weather', 'large', 6, 0],
-    ['weather', 'xlarge', 6, 4],
-    ['weather', 'tall', 6, 9],
+    ['weather', 'large', 7, 0],
+    ['weather', 'xlarge', 7, 6],
+    ['weather', 'tall', 5, 10],
     ['weatherDetails', 'medium', 0, 0],
-    ['weatherDaily', 'medium', 0, 4],
+    ['weatherDaily', 'medium', 0, 5],
   ] as const) {
     const view = mount(WeatherWidget, {
       props: { size, variant, language: 'zh', t: defaultT, previewData: data },
     });
     expect(view.findAll('[data-weather-hours] li')).toHaveLength(hours);
     expect(view.findAll('[data-weather-days] li')).toHaveLength(days);
-    expect(view.findAll('.weather-track')).toHaveLength(variant === 'weather' ? days : 0);
+    expect(view.findAll('.weather-track')).toHaveLength(days);
     if (variant === 'weatherDetails') {
-      expect(view.get('dl').text()).toContain('AQI · US');
+      expect(view.get('dl').text()).toContain('US AQI');
       expect(view.get('dl').text()).toContain('42');
     }
     view.unmount();
@@ -174,20 +187,74 @@ it('shares one request and reconnect refresh while any matching card is subscrib
     .mockResolvedValueOnce({ ...reading(), temperature: 4 });
   const first = open();
   const second = mount(WeatherWidget, { props: {
-    size: 'medium', variant: 'weatherDaily', language: 'en', t: defaultT,
+    size: 'medium', variant: 'weatherDetails', language: 'en', t: defaultT,
+    config: { widgetType: 'weatherDetails', unit: 'F' },
   } });
   try {
     await flushPromises();
     expect(api).toHaveBeenCalledTimes(1);
-    expect(second.text()).toContain('0°C');
+    expect(second.text()).toContain('32°F');
     first.unmount();
     window.dispatchEvent(new Event('online'));
     await flushPromises();
     expect(api).toHaveBeenCalledTimes(2);
-    expect(second.text()).toContain('4°C');
+    expect(second.text()).toContain('39°F');
   } finally {
     second.unmount();
   }
   window.dispatchEvent(new Event('online'));
   expect(api).toHaveBeenCalledTimes(2);
+});
+
+it('keeps the observation timestamp visible and skips expired hours in a cached forecast', async () => {
+  const now = Date.now();
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://studio.example', userId: null });
+  await saveWeatherCache(storage, JSON.stringify(['', 'en', 'F']), {
+    ...reading(), unit: 'F', temperature: 32, schemaVersion: 2, fetchedAt: now, updatedAt: now - 90 * 60_000,
+    hourly: [{ time: now - 5000, temperature: 100 }, { time: now + 60_000, temperature: 50 }],
+  });
+  const api = vi.spyOn(studioApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
+  const view = open(storage);
+  await view.setProps({
+    size: 'large', t: defaultT, config: { widgetType: 'weather', unit: 'F' },
+  });
+  await flushPromises();
+  expect(api).toHaveBeenCalledOnce();
+  expect(view.text()).toContain('32°F');
+  expect(view.text()).toContain('数据时间');
+  expect(view.get('[data-weather-hours]').text()).toContain('50°');
+  expect(view.get('[data-weather-hours]').text()).not.toContain('100°');
+  expect(view.get('[data-weather-hours]').text()).not.toContain('现在');
+});
+
+it('selects the tall forecast length from the available space and labels the resulting count', async () => {
+  type Resize = (entries: Pick<ResizeObserverEntry, 'target' | 'contentRect'>[]) => void;
+  let resize!: Resize;
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(callback: Resize) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  const view = mount(WeatherWidget, {
+    props: { size: 'tall', language: 'zh', t: defaultT, previewData: previewWeather(defaultT) },
+  });
+  try {
+    await nextTick();
+    const updateSize = async (width: number, height: number) => {
+      resize([
+        { target: view.element, contentRect: new DOMRect(0, 0, width, 0) },
+        { target: view.get('.weather-outlook-list').element, contentRect: new DOMRect(0, 0, 0, height) },
+      ]);
+      await nextTick();
+    };
+    await updateSize(208, 162);
+    expect(view.findAll('[data-weather-days] li')).toHaveLength(8);
+    expect(view.text()).toContain('8 日天气预报');
+    await updateSize(208, 200);
+    expect(view.findAll('[data-weather-days] li')).toHaveLength(10);
+    expect(view.text()).toContain('10 日天气预报');
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
 });

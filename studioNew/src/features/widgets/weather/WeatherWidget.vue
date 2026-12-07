@@ -1,22 +1,18 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { WidgetConfig, WeatherWidgetType } from '@/domain/widget';
 import type { WidgetSize } from '@/domain/desktop';
 import type { WeatherPayload } from '@/core/api/types';
-import type { Translate } from '@/i18n';
-import { UiIcon, WeatherIcon, weatherIcon, weatherIconFromCode } from '@/shared/icons';
+import { intlLocale, type Translate } from '@/i18n';
+import { UiIcon, weatherIcon, weatherIconFromCode } from '@/shared/icons';
 import { useWidgetRefreshToast } from '../runtime/useWidgetRefreshToast';
+import WeatherCurrent from './WeatherCurrent.vue';
 import WeatherHourlyStrip from './WeatherHourlyStrip.vue';
 import WeatherDailyList from './WeatherDailyList.vue';
-import {
-  degrees,
-  forecastDays,
-  precipitationHint,
-  upcomingHours,
-  weatherHint,
-  windLevel,
-} from './forecastDisplay';
+import WeatherMetrics from './WeatherMetrics.vue';
+import { forecastDays, localDate, localTime, upcomingHours, weatherTrend } from './forecastDisplay';
 import { useWeather } from './useWeather';
+import { weatherQuery } from './weatherConfig';
 
 const props = withDefaults(
   defineProps<{
@@ -29,13 +25,8 @@ const props = withDefaults(
   }>(),
   { variant: 'weather' },
 );
-
 const { state, reading, refresh } = useWeather(
-  () => [
-    props.config?.city?.trim() ?? '',
-    props.language === 'zh' ? 'zh' : 'en',
-    props.config?.unit === 'F' ? 'F' : 'C',
-  ],
+  () => [weatherQuery(props.config), props.language === 'zh' ? 'zh' : 'en'],
   () => !props.previewData,
 );
 const retry = useWidgetRefreshToast(
@@ -44,37 +35,113 @@ const retry = useWidgetRefreshToast(
   (message) => `${props.t('widget.weather')} · ${props.t(message)}`,
 );
 
+const card = ref<HTMLElement>();
+const listViewport = ref<HTMLElement>();
+const cardWidth = ref<number>();
+const listHeight = ref<number>();
+watch(
+  [card, listViewport],
+  ([cardElement, listElement], _, onCleanup) => {
+    if (!cardElement || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (target === cardElement && contentRect.width > 0) cardWidth.value = contentRect.width;
+        if (target === listElement && contentRect.height > 0) listHeight.value = contentRect.height;
+      }
+    });
+    observer.observe(cardElement);
+    if (listElement) observer.observe(listElement);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: 'post' },
+);
+
+const clock = ref(Date.now());
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  if (!props.previewData)
+    timer = setInterval(() => {
+      clock.value = Date.now();
+    }, 60_000);
+});
+onUnmounted(() => clearInterval(timer));
+
 const data = computed(() => props.previewData ?? reading.value);
+const mode = computed(() => {
+  if (props.variant === 'weatherDaily') return 'daily';
+  if (props.variant === 'weatherDetails') return 'details';
+  if (props.size === 'mini' || props.size === 'slim' || props.size === 'portrait') return 'small';
+  return props.size;
+});
+const unit = computed(() => (props.config?.unit === 'F' ? 'F' : 'C'));
+const now = computed(() => props.previewData?.updatedAt ?? clock.value);
+const observedToday = computed(() =>
+  data.value ? localDate(data.value.updatedAt, data.value.location) : '',
+);
+const today = computed(() => localDate(now.value, data.value?.location));
+const stale = computed(
+  () =>
+    !!data.value &&
+    !props.previewData &&
+    (data.value.stale || now.value - data.value.updatedAt >= 60 * 60_000),
+);
 const icon = computed(() => {
+  const reading = data.value;
+  return reading?.weatherCode !== undefined
+    ? weatherIconFromCode(reading.weatherCode, reading.isDay)
+    : weatherIcon(reading?.icon, reading?.condition);
+});
+
+const current = computed(() =>
+  data.value && !stale.value
+    ? { temperature: data.value.temperature, icon: icon.value }
+    : undefined,
+);
+const showHours = computed(() => ['large', 'tall', 'xlarge'].includes(mode.value));
+const allDays = computed(() => (data.value ? forecastDays(data.value, today.value) : []));
+const todayForecast = computed(() => allDays.value.find(({ date }) => date === today.value));
+const currentDisplay = computed(() => {
   const current = data.value;
-  return current?.weatherCode !== undefined
-    ? weatherIconFromCode(current.weatherCode, current.isDay)
-    : weatherIcon(current?.icon, current?.condition);
+  if (!current || observedToday.value === today.value) return current;
+  return {
+    ...current,
+    low: todayForecast.value?.low ?? undefined,
+    high: todayForecast.value?.high ?? undefined,
+  };
 });
-const showHours = computed(
-  () => props.variant === 'weather' && ['large', 'xlarge', 'tall'].includes(props.size),
-);
-const withBars = computed(
-  () => props.variant === 'weather' && ['xlarge', 'tall'].includes(props.size),
-);
-const showDays = computed(() => props.variant === 'weatherDaily' || withBars.value);
-const overview = computed(() => props.variant === 'weather' && props.size === 'medium');
-const hours = computed(() => (data.value ? upcomingHours(data.value).slice(0, 6) : []));
-const days = computed(() =>
-  data.value ? forecastDays(data.value).slice(0, props.size === 'tall' ? 9 : 4) : [],
-);
-const hint = computed(() => (data.value && withBars.value ? weatherHint(data.value) : undefined));
-const rain = computed(() => (data.value ? precipitationHint(data.value) : undefined));
-const range = computed(() => {
-  const { low, high } = data.value ?? {};
-  return low == null && high == null
-    ? ''
-    : props.t('widget.weather.highLow', { high: degrees(high), low: degrees(low) });
+const hours = computed(() => {
+  if (!data.value || !showHours.value) return [];
+  const width = cardWidth.value ?? 290;
+  const count =
+    mode.value === 'tall'
+      ? Math.min(5, Math.max(4, Math.floor(width / 34)))
+      : Math.min(8, Math.max(6, Math.floor(width / 38)));
+  return upcomingHours(data.value, now.value).slice(0, count - Number(!!current.value));
 });
+const days = computed(() => {
+  const width = cardWidth.value ?? 145;
+  const fontSize = Math.min(13, Math.max(9, width * 0.076));
+  const iconSize = Math.min(17, Math.max(12, width * 0.08));
+  const rowHeight = Math.max(fontSize * 1.45, iconSize + 1);
+  const fitting = Math.floor((listHeight.value ?? 166) / rowHeight);
+  const count =
+    mode.value === 'tall' ? Math.min(10, Math.max(7, fitting)) : mode.value === 'xlarge' ? 6 : 5;
+  return allDays.value.slice(0, count);
+});
+const trend = computed(() =>
+  data.value && (mode.value === 'large' || mode.value === 'xlarge')
+    ? weatherTrend(data.value, now.value, today.value, !stale.value)
+    : undefined,
+);
 const updatedLabel = computed(() =>
   data.value
     ? props.t('widget.weather.updatedAt', {
-        time: new Date(data.value.updatedAt).toLocaleString(props.language),
+        time: localTime(
+          data.value.updatedAt,
+          data.value.location,
+          intlLocale(props.language),
+          true,
+        ),
       })
     : '',
 );
@@ -82,94 +149,81 @@ const updatedLabel = computed(() =>
 
 <template>
   <section
-    v-if="data"
+    v-if="data && currentDisplay"
+    ref="card"
     class="weather-card"
-    :class="[
-      `weather-size-${size}`,
-      { 'weather-overview': overview, 'weather-preview': previewData },
-    ]"
+    :class="[`weather-layout-${mode}`, { 'weather-preview': previewData }]"
     :data-weather-theme="icon"
     :data-weather-variant="variant"
-    :data-weather-wide="size === 'large' || undefined"
   >
     <div class="weather-content">
-      <div class="weather-hero">
-        <div class="weather-current">
-          <div class="weather-location">
-            <span :title="data.city">{{ data.city }}</span>
-            <UiIcon
-              v-if="data.location?.source === 'ip'"
-              name="current-location"
-              :size="13"
-              :title="t('widget.weather.located')"
+      <WeatherCurrent :data="currentDisplay" :icon="icon" :mode="mode" :unit="unit" :t="t" />
+
+      <p v-if="trend" class="weather-hint" :title="t(trend.key, trend.params)">
+        {{ t(trend.key, trend.params) }}
+      </p>
+
+      <WeatherHourlyStrip
+        v-if="showHours"
+        :hours="hours"
+        :current="current"
+        :location="data.location"
+        :unit="unit"
+        :t="t"
+      />
+
+      <WeatherMetrics
+        v-if="mode === 'medium' || mode === 'details'"
+        class="weather-metrics-section"
+        :data="data"
+        :today="todayForecast"
+        :unit="unit"
+        :language="language"
+        :layout="mode === 'medium' ? 'summary' : 'grid'"
+        :t="t"
+      />
+
+      <div v-if="mode === 'daily' || mode === 'tall' || mode === 'xlarge'" class="weather-outlook">
+        <div class="weather-outlook-days">
+          <h3 v-if="mode !== 'daily' && days.length" class="weather-section-title">
+            {{ t('widget.weather.daysCount', { count: days.length }) }}
+          </h3>
+          <div ref="listViewport" class="weather-outlook-list">
+            <WeatherDailyList
+              :days="days"
+              :today="today"
+              :current="observedToday === today ? current?.temperature : undefined"
+              :unit="unit"
+              :language="language"
+              :t="t"
             />
           </div>
-          <p class="weather-temperature">
-            {{ degrees(data.temperature) }}<small>{{ data.unit }}</small>
-          </p>
         </div>
-        <div class="weather-summary">
-          <WeatherIcon :name="icon" size="2em" />
-          <p v-if="variant === 'weather'" class="weather-condition" :title="data.condition">
-            {{ data.condition }}
-          </p>
-          <div
-            v-if="variant !== 'weather' && range"
-            class="weather-compact-range"
-            :aria-label="range"
-          >
-            <strong>{{ degrees(data.high) }}</strong>
-            <span>{{ degrees(data.low) }}</span>
-          </div>
-          <p v-else-if="range && size !== 'large'" class="weather-range">{{ range }}</p>
+
+        <div v-if="mode === 'xlarge'" class="weather-outlook-metrics">
+          <h3 class="weather-section-title">{{ t('widget.weather.details') }}</h3>
+          <WeatherMetrics
+            :data="data"
+            :today="todayForecast"
+            :unit="unit"
+            :language="language"
+            layout="list"
+            :t="t"
+          />
         </div>
       </div>
-
-      <p v-if="hint" class="weather-hint"><UiIcon name="info" :size="13" />{{ t(hint) }}</p>
-      <WeatherHourlyStrip v-if="showHours" :hours="hours" :location="data.location" :t="t" />
-      <WeatherDailyList v-if="showDays" :days="days" :bars="withBars" :language="language" :t="t" />
-
-      <dl v-if="variant === 'weatherDetails'" class="weather-metrics">
-        <div>
-          <dt>{{ t('widget.weather.precipitation') }}</dt>
-          <dd>{{ rain ? t(rain.key, rain.params) : '—' }}</dd>
-        </div>
-        <div>
-          <dt>{{ t('widget.weather.wind') }}</dt>
-          <dd :title="data.windSpeed != null ? `${data.windSpeed} m/s` : undefined">
-            {{
-              data.windSpeed == null
-                ? '—'
-                : t('widget.weather.windLevel', { level: windLevel(data.windSpeed) })
-            }}
-          </dd>
-        </div>
-        <div>
-          <dt>
-            {{ t('widget.weather.aqi')
-            }}<small v-if="data.airQuality"> · {{ data.airQuality.standard }}</small>
-          </dt>
-          <dd>
-            {{ data.airQuality == null ? '—' : Math.round(data.airQuality.aqi) }}
-            <small v-if="data.airQuality?.stale"> · {{ t('widget.weather.oldAir') }}</small>
-          </dd>
-        </div>
-        <div>
-          <dt>{{ t('widget.weather.feelsLike') }}</dt>
-          <dd>{{ degrees(data.feelsLike) }}</dd>
-        </div>
-      </dl>
     </div>
 
-    <footer v-if="!previewData && data.stale" class="weather-footer">
+    <footer v-if="stale" class="weather-footer">
+      <span>{{ updatedLabel }}</span>
       <button
         type="button"
-        class="weather-retry"
         :title="updatedLabel"
+        :aria-label="t('widget.weather.stale')"
         :disabled="state.status === 'loading'"
         @click.stop="retry"
       >
-        {{ t('widget.weather.stale') }}
+        {{ t('common.retry') }}
       </button>
     </footer>
   </section>
@@ -190,20 +244,17 @@ const updatedLabel = computed(() =>
     role="status"
     :aria-label="t('common.loading')"
   >
-    <span
-      class="weather-spinner size-5 motion-safe:animate-spin rounded-full"
-    />
+    <span class="weather-spinner size-5 motion-safe:animate-spin rounded-full" />
   </div>
 </template>
 
+<style scoped src="./weatherTheme.css"></style>
 <style scoped>
 .weather-spinner {
   border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
   border-top-color: currentColor;
 }
 .weather-card {
-  --weather-top: #4e79ad;
-  --weather-bottom: #1e4777;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -211,230 +262,122 @@ const updatedLabel = computed(() =>
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  color: var(--text);
-  padding: min(8%, 15px);
+  padding: clamp(8px, 7%, 15px);
   overflow: hidden;
   container-type: size;
   font-variant-numeric: tabular-nums;
 }
-.weather-card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--glass-reflection), linear-gradient(155deg,
-    light-dark(color-mix(in srgb, var(--weather-top) 24%, #eef5ff), var(--weather-top)),
-    light-dark(color-mix(in srgb, var(--weather-bottom) 32%, #e8f2ff), var(--weather-bottom))
-  );
-  opacity: var(--widget-fill-opacity, 1);
-}
-.weather-card[data-weather-theme='clear-night'] {
-  --weather-top: #263e64;
-  --weather-bottom: #131e38;
-}
-.weather-card[data-weather-theme='partly-cloudy'] {
-  --weather-top: #4e7199;
-  --weather-bottom: #31567e;
-}
-.weather-card[data-weather-theme='partly-cloudy-night'] {
-  --weather-top: #40536f;
-  --weather-bottom: #24314e;
-}
-.weather-card[data-weather-theme='cloudy'] {
-  --weather-top: #5b6e82;
-  --weather-bottom: #394b62;
-}
-.weather-card[data-weather-theme='fog'] {
-  --weather-top: #6c7682;
-  --weather-bottom: #455361;
-}
-.weather-card:is([data-weather-theme='drizzle'], [data-weather-theme='rain']) {
-  --weather-top: #536f86;
-  --weather-bottom: #35495e;
-}
-.weather-card:is(
-  [data-weather-theme='snow'],
-  [data-weather-theme='sleet'],
-  [data-weather-theme='freezing-rain']
-) {
-  --weather-top: #5e7d98;
-  --weather-bottom: #3d556f;
-}
-.weather-card[data-weather-theme='thunderstorm'] {
-  --weather-top: #505771;
-  --weather-bottom: #283550;
-}
 .weather-content {
+  --weather-section-gap: clamp(3px, 3cqmin, 9px);
+  --weather-city-size: clamp(11px, 9cqmin, 15px);
+  --weather-temp-size: clamp(29px, 31cqmin, 54px);
+  --weather-main-icon: clamp(26px, 30cqmin, 47px);
+  --weather-forecast-icon: clamp(12px, 10cqmin, 19px);
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(3px, 2.2cqmin, 10px);
-  font-size: clamp(10px, 6.8cqmin, 14px);
+  gap: var(--weather-section-gap);
+  font-size: clamp(9px, 7.6cqmin, 13px);
+  line-height: 1.25;
 }
-.weather-hero {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.35em;
+.weather-layout-small {
+  padding: clamp(6px, 5%, 10px);
 }
-.weather-current,
-.weather-summary {
-  min-width: 0;
-}
-.weather-location {
-  display: flex;
-  align-items: center;
-  gap: 0.3em;
-  font-weight: 600;
-}
-.weather-location span,
-.weather-condition {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.weather-temperature {
-  font-size: clamp(24px, 26cqmin, 46px);
-  line-height: 0.95;
-  font-weight: 300;
-  white-space: nowrap;
-}
-.weather-temperature small {
-  font-size: 0.36em;
-}
-.weather-summary {
-  display: grid;
-  align-content: start;
-  justify-items: end;
-}
-.weather-compact-range {
-  display: grid;
-  justify-items: end;
-  font-size: 0.92em;
-  line-height: 1.08;
-}
-.weather-compact-range span {
-  color: var(--text-secondary);
-}
-.weather-range {
-  white-space: nowrap;
-  color: var(--text-secondary);
-  font-size: 0.88em;
-}
-.weather-overview .weather-hero {
-  flex: 1;
-  flex-direction: column;
-  justify-content: space-between;
-}
-.weather-overview .weather-summary {
-  justify-items: start;
-}
-.weather-size-small {
-  padding: min(5%, 10px);
-}
-.weather-size-small .weather-content {
+.weather-layout-small .weather-content {
+  --weather-temp-size: clamp(20px, 61cqmin, 34px);
+  --weather-main-icon: clamp(19px, 55cqmin, 30px);
+  --weather-city-size: clamp(10px, 24cqmin, 14px);
   justify-content: center;
-  font-size: clamp(10px, 12cqmin, 14px);
+  font-size: clamp(9px, 23cqmin, 12px);
 }
-.weather-size-small .weather-temperature {
-  font-size: clamp(20px, 29cqmin, 32px);
+.weather-layout-medium .weather-content {
+  --weather-section-gap: clamp(4px, 4cqh, 9px);
 }
-.weather-size-small .weather-summary {
-  grid-template-columns: auto auto;
-  column-gap: 0.25em;
-  align-items: center;
+.weather-layout-large .weather-content {
+  --weather-temp-size: clamp(24px, 26cqmin, 49px);
+  --weather-main-icon: clamp(21px, 25cqmin, 43px);
+  justify-content: center;
 }
-.weather-size-small .weather-range {
-  grid-column: 1 / -1;
+.weather-layout-tall .weather-content {
+  --weather-temp-size: clamp(24px, 24cqmin, 39px);
+  --weather-main-icon: clamp(21px, 22cqmin, 38px);
+  --weather-forecast-icon: clamp(12px, 8cqmin, 17px);
+  --weather-section-gap: clamp(3px, 2.6cqmin, 7px);
 }
-.weather-size-large .weather-content {
-  justify-content: space-between;
+.weather-preview :deep(.weather-location) {
+  max-width: max(48%, calc(100cqw - 38px / var(--tile-scale, 1)));
 }
-.weather-preview:not(.weather-overview) .weather-summary {
-  padding-inline-end: calc(30px / var(--tile-scale, 1));
-}
-.weather-card:is(.weather-size-tall, .weather-size-xlarge) :deep(.weather-days) {
-  flex: 1;
-  align-content: stretch;
-  grid-auto-rows: minmax(0, 1fr);
-}
-.weather-size-tall .weather-content {
-  gap: clamp(2px, 1.8cqmin, 6px);
-}
-.weather-size-tall .weather-hero:has(.weather-range) {
-  position: relative;
-  padding-bottom: 1.1em;
-}
-.weather-size-tall .weather-range {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-}
-.weather-size-tall .weather-temperature {
-  font-size: clamp(22px, 24cqmin, 36px);
+.weather-preview :deep(.weather-current-details-temp),
+.weather-preview :deep(.weather-current-caption) {
+  margin-inline-end: calc(32px / var(--tile-scale, 1));
 }
 .weather-hint {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-  font-size: 0.87em;
-  padding-block: 0.15em;
-  border-block: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  color: var(--weather-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.weather-metrics {
+.weather-metrics-section,
+.weather-outlook {
+  border-top: 1px solid var(--weather-divider);
+  padding-block-start: var(--weather-section-gap);
+}
+.weather-outlook {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  align-content: center;
-  font-size: 0.93em;
 }
-.weather-metrics div {
+.weather-layout-xlarge .weather-outlook {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: clamp(6px, 4cqw, 18px);
+}
+.weather-outlook-days,
+.weather-outlook-metrics {
   display: flex;
-  justify-content: space-between;
-  gap: 0.35em;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
-  padding-block: 0.1em;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0.25em;
 }
-.weather-metrics div:last-child {
-  border-bottom: 0;
+.weather-outlook-list {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
-.weather-metrics dd {
-  font-weight: 600;
-  text-align: right;
+.weather-outlook-metrics {
+  border-inline-start: 1px solid var(--weather-divider);
+  padding-inline-start: clamp(5px, 2.7cqw, 13px);
 }
-.weather-metrics small {
-  color: var(--text-secondary);
+.weather-section-title {
+  font-weight: 650;
+  color: var(--weather-secondary);
 }
 .weather-footer {
   display: flex;
   justify-content: flex-end;
-  align-items: baseline;
-  gap: 3px;
-  margin-top: 0.25em;
-  font-size: clamp(8px, 4.8cqmin, 10px);
-  color: var(--text-secondary);
+  gap: 0.5em;
+  padding-top: 0.25em;
+  font-size: clamp(8px, 5cqmin, 10px);
+  color: var(--weather-secondary);
 }
-.weather-retry {
+.weather-footer button {
+  color: var(--weather-text);
   text-decoration: underline;
 }
-.weather-metrics,
-.weather-card[data-weather-variant='weatherDaily'] :deep(.weather-days) {
-  flex: 1;
-  align-content: stretch;
-  grid-auto-rows: minmax(min-content, 1fr);
-}
-.weather-metrics div {
-  align-items: center;
-}
-@container (max-height: 145px) {
-  .weather-size-medium .weather-content {
-    gap: 2px;
+
+@container (max-width: 137px) {
+  .weather-content {
+    --weather-temp-size: clamp(22px, 29cqmin, 36px);
   }
-  .weather-size-medium .weather-temperature {
-    font-size: clamp(22px, 20cqmin, 34px);
+  .weather-layout-small .weather-content {
+    --weather-temp-size: clamp(19px, 52cqmin, 30px);
   }
 }
-@container (max-height: 270px) {
-  .weather-size-tall :deep(.weather-day:nth-child(n + 8)) {
-    display: none;
+@container (max-height: 108px) {
+  .weather-layout-large .weather-content {
+    --weather-section-gap: 3px;
+    --weather-temp-size: 24px;
+    --weather-main-icon: 23px;
   }
 }
 </style>

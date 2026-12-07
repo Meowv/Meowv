@@ -19,6 +19,7 @@ import type {
   UserProfile,
   WeatherPayload,
 } from './types'
+import type { WeatherLocationOption } from '@/domain/widget'
 import type { DesktopLayout } from '@/domain/desktop'
 import type { RemoteLayout } from './types'
 
@@ -132,10 +133,21 @@ export const studioApi = {
   },
 
   weather: {
-    async get(city: string, language: 'zh' | 'en', unit: 'C' | 'F', signal?: AbortSignal): Promise<WeatherPayload> {
+    async get(location: string | WeatherLocationOption, language: 'zh' | 'en', unit: 'C' | 'F', signal?: AbortSignal): Promise<WeatherPayload> {
       const query = new URLSearchParams({ lang: language, unit })
-      if (city.trim()) query.set('city', city.trim())
+      if (typeof location === 'string') {
+        if (location.trim()) query.set('city', location.trim())
+      } else {
+        query.set('latitude', String(location.latitude))
+        query.set('longitude', String(location.longitude))
+        query.set('name', location.name)
+        if (location.countryCode) query.set('countryCode', location.countryCode)
+      }
       return (await getApiClient().get<WeatherPayload>(`/weather?${query}`, { anonymous: true, signal })).data
+    },
+    async searchLocations(name: string, language: 'zh' | 'en', signal?: AbortSignal): Promise<{ items: WeatherLocationOption[] }> {
+      const query = new URLSearchParams({ q: name.trim(), lang: language })
+      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/weather/locations?${query}`, { anonymous: true, signal })).data
     },
   },
 

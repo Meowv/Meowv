@@ -1,24 +1,6 @@
 import type { WidgetConfig, WeatherWidgetType } from '@/domain/widget';
-import type { ConfigField, WidgetDefinition } from '../contract';
-
-const fields: readonly ConfigField[] = [
-  {
-    key: 'city',
-    kind: 'text',
-    labelKey: 'widget.weather.city',
-    placeholderKey: 'widget.weather.cityAuto',
-    maxLength: 40,
-  },
-  {
-    key: 'unit',
-    kind: 'select',
-    labelKey: 'widget.weather.unit',
-    options: [
-      { value: 'C', labelKey: 'widget.weather.celsius' },
-      { value: 'F', labelKey: 'widget.weather.fahrenheit' },
-    ],
-  },
-];
+import type { WidgetDefinition } from '../contract';
+import { isWeatherLocationOption, weatherBackupError, weatherLocationMode } from './weatherConfig';
 
 function defineWeather<T extends WeatherWidgetType>(
   type: T,
@@ -39,8 +21,23 @@ function defineWeather<T extends WeatherWidgetType>(
     gallery,
     card: () => import('./WeatherCard.vue'),
     layout: { defaultSize: 'medium', sizes, material: 'weather' },
+    configEditor: () => import('./WeatherConfigEditor.vue'),
     config: {
-      fields,
+      compact: true,
+      backupKeys: ['city', 'unit', 'locationMode', 'location'],
+      backupStructuredKeys: ['location'],
+      backupErrorField: weatherBackupError,
+      validate: (draft) => weatherLocationMode(draft) === 'manual' &&
+        !isWeatherLocationOption(draft.location)
+        ? { field: 'location', messageKey: 'widget.weather.chooseLocation' }
+        : undefined,
+      normalize: (config) => {
+        if (config.widgetType !== 'weather' && config.widgetType !== 'weatherDetails' && config.widgetType !== 'weatherDaily') return config;
+        if (config.locationMode === 'auto') {
+          return { widgetType: config.widgetType, city: '', unit: config.unit, locationMode: 'auto' };
+        }
+        return config;
+      },
       default: () => ({ widgetType: type, city: '', unit: 'C' }) as WidgetConfig<T>,
     },
   };

@@ -1,0 +1,66 @@
+.weather-card {
+  --weather-top: #438ac7;
+  --weather-bottom: #19538e;
+  --weather-text: rgb(255 255 255 / 98%);
+  --weather-secondary: rgb(242 249 255 / 91%);
+  --weather-divider: rgb(255 255 255 / 22%);
+  --weather-track: rgb(0 0 0 / 24%);
+  --weather-probability: #c4edff;
+  color: var(--weather-text);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+}
+
+.weather-card::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background:
+    radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / 17%), transparent 64%),
+    linear-gradient(155deg, var(--weather-top), var(--weather-bottom));
+  opacity: var(--widget-fill-opacity, 1);
+}
+
+.weather-card[data-weather-theme='clear-night'] {
+  --weather-top: #31466d;
+  --weather-bottom: #121d38;
+}
+.weather-card[data-weather-theme='partly-cloudy'] {
+  --weather-top: #587d9f;
+  --weather-bottom: #34567c;
+}
+.weather-card[data-weather-theme='partly-cloudy-night'] {
+  --weather-top: #40536f;
+  --weather-bottom: #24314e;
+}
+.weather-card[data-weather-theme='cloudy'] {
+  --weather-top: #586f86;
+  --weather-bottom: #35495f;
+}
+.weather-card:is([data-weather-theme='drizzle'], [data-weather-theme='rain']) {
+  --weather-top: #4e6c82;
+  --weather-bottom: #304559;
+}
+.weather-card[data-weather-theme='thunderstorm'] {
+  --weather-top: #555e7d;
+  --weather-bottom: #242d48;
+}
+.weather-card:is(
+  [data-weather-theme='snow'],
+  [data-weather-theme='sleet'],
+  [data-weather-theme='freezing-rain'],
+  [data-weather-theme='fog']
+) {
+  --weather-top: #a9c2d8;
+  --weather-bottom: #7e9dbb;
+  --weather-text: #11283d;
+  --weather-secondary: #213b52;
+  --weather-divider: rgb(17 40 61 / 22%);
+  --weather-track: rgb(17 40 61 / 32%);
+  --weather-probability: #123b64;
+  text-shadow: none;
+}
+.weather-card[data-weather-theme='fog'] {
+  --weather-top: #a7b3bf;
+  --weather-bottom: #8797a9;
+}

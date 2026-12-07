@@ -21,6 +21,7 @@ export function previewWeather(t: (key: string) => string): WeatherPayload {
     unit: 'C',
     humidity: 54,
     windSpeed: 3.4,
+    windDirection: 45,
     windSpeedUnit: 'm/s',
     feelsLike: 25,
     updatedAt,
@@ -33,12 +34,12 @@ export function previewWeather(t: (key: string) => string): WeatherPayload {
       utcOffsetSeconds: offset / 1000,
       source: 'ip',
     },
-    hourly: [24, 25, 26, 26, 25, 24].map((temperature, index) => ({
+    hourly: [24, 25, 26, 26, 25, 24, 23, 22].map((temperature, index) => ({
       time: Math.ceil(updatedAt / hourMs) * hourMs + index * hourMs,
       temperature,
-      weatherCode: [0, 1, 2, 3, 61, 61][index],
+      weatherCode: [0, 1, 2, 3, 61, 61, 2, 1][index],
       isDay: true,
-      precipitationProbability: [5, 10, 15, 30, 70, 85][index],
+      precipitationProbability: [5, 10, 15, 30, 70, 85, 20, 10][index],
     })),
     daily: [20, 21, 18, 17, 16, 19, 20, 22, 23, 21].map((low, index) => ({
       date: new Date(localDay + index * 24 * hourMs).toISOString().slice(0, 10),
@@ -46,6 +47,8 @@ export function previewWeather(t: (key: string) => string): WeatherPayload {
       low,
       high: low + (index % 3) + 6,
       precipitationProbability: index === 1 ? 85 : 10,
+      sunrise: localDay - offset + (index * 24 + 5.75) * hourMs,
+      sunset: localDay - offset + (index * 24 + 19) * hourMs,
     })),
     airQuality: { standard: 'US', aqi: 42, pm25: 10, pm10: 24, updatedAt, stale: false },
   };
