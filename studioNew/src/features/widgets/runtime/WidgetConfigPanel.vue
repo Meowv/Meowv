@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { dateTimeInputIso, dateTimeInputValue } from './dateTime';
 import { getWidgetDefinition, normalizeWidgetConfig } from '../registry';
+import type { WidgetConfigSaveState } from '../contract';
 import { UiIcon } from '@/shared/icons';
 
 const props = defineProps<{
   item: DesktopItem;
   language: string;
   t: Translate;
-  saveState: { save?: () => void };
+  saveState: WidgetConfigSaveState;
 }>();
 const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig] }>();
 
@@ -25,6 +26,11 @@ const customEditor = computed(() => {
 const draft = ref<Record<string, unknown>>({
   ...definition.value?.config.default(),
   ...props.item.widgetConfig,
+});
+const editorStatus = ref({ canSave: true, validating: false });
+watchEffect(() => {
+  props.saveState.canSave = editorStatus.value.canSave;
+  props.saveState.validating = editorStatus.value.validating;
 });
 const invalidField = ref<string>();
 const toastKey = `widget-config-date:${props.item.id}`;
@@ -50,23 +56,33 @@ function update(key: string, value: unknown): void {
   draft.value = { ...draft.value, [key]: value };
 }
 
-function save(): void {
+async function save(): Promise<void> {
+  const { saveState } = props;
   const entry = definition.value;
-  if (!entry) return;
-  const error = entry.config.validate?.(draft.value);
-  if (error) {
-    invalidField.value = error.field;
-    showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
-    return;
+  if (!entry || !editorStatus.value.canSave || editorStatus.value.validating || saveState.saving) return;
+  const snapshot = draft.value;
+  saveState.saving = true;
+  try {
+    const validation = entry.config.validate?.(snapshot);
+    const error = validation instanceof Promise ? await validation : validation;
+    if (saveState.save !== save || snapshot !== draft.value || !editorStatus.value.canSave) return;
+    if (error) {
+      invalidField.value = error.field;
+      showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
+      return;
+    }
+    const config = normalizeWidgetConfig({ ...snapshot, widgetType: entry.type } as WidgetConfig);
+    emit('save', props.item.id, config);
+  } finally {
+    saveState.saving = false;
   }
-  const config = normalizeWidgetConfig({ ...draft.value, widgetType: entry.type } as WidgetConfig);
-  emit('save', props.item.id, config);
 }
 </script>
 
 <template>
   <div
-    class="studio-scrollbar h-full w-full overflow-y-auto p-6 text-[var(--text)] sm:p-8"
+    class="studio-scrollbar h-full w-full overflow-y-auto text-[var(--text)]"
+    :class="definition?.config.compact ? 'p-5' : 'p-6 sm:p-8'"
     data-widget-config
   >
     <div class="space-y-5">
@@ -77,6 +93,7 @@ function save(): void {
         :language="language"
         :t="t"
         @update-field="update"
+        @save-status="editorStatus = $event"
       />
       <template v-for="field in fields" v-else :key="field.key">
         <div>
@@ -108,6 +125,7 @@ function save(): void {
               }
             "
             type="text"
+            :maxlength="field.maxLength"
             class="studio-input !py-3.5"
             :value="String(draft[field.key] ?? '')"
             :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"

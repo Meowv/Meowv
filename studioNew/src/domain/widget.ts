@@ -1,4 +1,18 @@
-interface WeatherConfig {
+export interface WeatherLocationOption {
+  id: number;
+  name: string;
+  latitude: number;
+  longitude: number;
+  admin1?: string;
+  admin2?: string;
+  country?: string;
+  countryCode?: string;
+  timezone?: string;
+}
+
+export interface WeatherConfig {
+  locationMode?: 'auto' | 'manual';
+  location?: WeatherLocationOption;
   /** 城市名；为空或缺失表示通过 IP 定位自动检测。 */
   city?: string;
   /** 温度单位。缺失表示使用 provider 默认值（C）。 */

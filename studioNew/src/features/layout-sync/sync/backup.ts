@@ -49,7 +49,7 @@ export function readLayoutBackup(raw: unknown): BackupResult {
         const config = value.widgetConfig
         if (!record(config) || config.widgetType !== definition.type) return path + '.widgetConfig'
         const fields = new Set(['widgetType', ...(definition.config.backupKeys ?? definition.config.fields?.map(field => field.key) ?? [])])
-        if (Object.entries(config).some(([key, v]) => !fields.has(key) || typeof v !== 'string'))
+        if (Object.entries(config).some(([key, v]) => !fields.has(key) || (typeof v !== 'string' && !definition.config.backupStructuredKeys?.includes(key))))
           return path + '.widgetConfig'
         const errorField = definition.config.backupErrorField?.(config)
         if (errorField) return path + '.widgetConfig.' + errorField

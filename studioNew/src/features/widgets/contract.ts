@@ -35,6 +35,13 @@ export type WidgetDetailEvents = {
   close: [];
 };
 
+export interface WidgetConfigSaveState {
+  save?: () => void | Promise<void>;
+  canSave: boolean;
+  validating: boolean;
+  saving: boolean;
+}
+
 export interface WidgetConfigEditorProps {
   draft: Readonly<Record<string, unknown>>;
   language: string;
@@ -63,6 +70,8 @@ export interface WidgetDetailDefinition {
   };
 }
 
+type ConfigError = { field: string; messageKey: string } | undefined;
+
 export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   type: T;
   meta: {
@@ -78,13 +87,15 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   detail?: WidgetDetailDefinition;
   layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed'; iconSize?: WidgetSize };
   config: {
+    compact?: boolean;
     fields?: readonly ConfigField[];
     default: () => WidgetConfig<T>;
     normalize?: (config: WidgetConfig) => WidgetConfig;
     validate?: (
       draft: Record<string, unknown>,
-    ) => { field: string; messageKey: string } | undefined;
+    ) => ConfigError | Promise<ConfigError>;
     backupKeys?: readonly string[];
+    backupStructuredKeys?: readonly string[];
     backupErrorField?: (draft: Record<string, unknown>) => string | undefined;
   };
   configEditor?: AsyncComponentLoader;

@@ -4,11 +4,26 @@ import { ApiError } from '@/core/api';
 import type { WeatherPayload } from '@/core/api/types';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import type { RemoteState } from '@/shared/composables/useRemoteData';
+import type { WeatherLocationOption } from '@/domain/widget';
 import { loadWeather } from './loadWeather';
-import { isRecentWeather, readWeatherCache, saveWeatherCache } from './weatherCache';
+import { isRecentWeather, readCelsiusWeatherCache, saveWeatherCache } from './weatherCache';
 
 const REFRESH_MS = 30 * 60 * 1000;
-type Query = readonly [city: string, language: 'zh' | 'en', unit: 'C' | 'F'];
+const MAX_OBSERVATION_AGE_MS = 60 * 60 * 1000;
+
+type Query = readonly [location: string | WeatherLocationOption, language: 'zh' | 'en'];
+
+function queryKey([location, language]: Query): string {
+  return typeof location === 'string'
+    ? JSON.stringify([location, language, 'C']) // Retain existing Celsius caches.
+    : JSON.stringify([location.id, location.latitude, location.longitude, language]);
+}
+
+function markAge(reading: WeatherPayload): WeatherPayload {
+  return Date.now() - reading.updatedAt >= MAX_OBSERVATION_AGE_MS
+    ? { ...reading, stale: true }
+    : reading;
+}
 
 interface WeatherResource {
   state: Ref<RemoteState<WeatherPayload>>;
@@ -27,19 +42,20 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
     resources = new Map();
     byScope.set(storage!, resources);
   }
-  const key = JSON.stringify(query);
+  const key = queryKey(query);
   const existing = resources.get(key);
   if (existing) {
     existing.subscribers++;
     return existing;
   }
 
-  const [city, language, unit] = query;
+  const [location, language] = query;
   const state = shallowRef<RemoteState<WeatherPayload>>({ status: 'idle' });
   const reading = shallowRef<WeatherPayload>();
   const controller = new AbortController();
   const { signal } = controller;
-  const cached = storage ? readWeatherCache(storage, key, unit) : undefined;
+  const legacyFahrenheitKey = typeof location === 'string' ? JSON.stringify([location, language, 'F']) : undefined;
+  const cached = storage ? readCelsiusWeatherCache(storage, key, legacyFahrenheitKey) : undefined;
   let timer: number | undefined;
   function schedule(delay = REFRESH_MS): void {
     window.clearTimeout(timer);
@@ -55,10 +71,11 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
     if (reading.value && !isRecentWeather(reading.value)) reading.value = undefined;
     state.value = { status: 'loading' };
     try {
-      const next = await loadWeather(city, language, unit, signal);
+      const next = await loadWeather(location, language, signal);
       if (signal.aborted) return;
-      reading.value = next;
-      state.value = { status: 'ready', data: next };
+      const viewed = markAge(next);
+      reading.value = viewed;
+      state.value = { status: 'ready', data: viewed };
       if (storage) void saveWeatherCache(storage, key, next);
     } catch (error) {
       if (signal.aborted) return;
@@ -91,7 +108,8 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
       previous?.schemaVersion === 2 &&
       navigator.onLine &&
       cacheAge >= 0 &&
-      cacheAge < REFRESH_MS
+      cacheAge < REFRESH_MS &&
+      Date.now() - previous.updatedAt < MAX_OBSERVATION_AGE_MS
     ) {
       const fresh = { ...previous, stale: false };
       reading.value = fresh;
@@ -130,12 +148,10 @@ export function useWeather(query: () => Query, enabled: () => boolean) {
       enabled,
       () => boot?.scopeReady.value ?? true,
       () => boot?.scopeStorage.value ?? null,
-      () => query()[0],
-      () => query()[1],
-      () => query()[2],
+      () => queryKey(query()),
     ],
-    ([active, ready, storage, city, language, unit], _, onCleanup) => {
-      resource.value = active && ready ? subscribe(storage, [city, language, unit]) : undefined;
+    ([active, ready, storage], _, onCleanup) => {
+      resource.value = active && ready ? subscribe(storage, query()) : undefined;
       const current = resource.value;
       if (current) onCleanup(() => current.release());
     },

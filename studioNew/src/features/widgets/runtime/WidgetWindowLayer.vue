@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, reactive } from 'vue';
 import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
 import { widgetConfigWindowRect, type Viewport } from '@/shared/windows/geometry';
-import type { WidgetHost } from '../contract';
+import type { WidgetConfigSaveState, WidgetHost } from '../contract';
 import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
 import { isWidgetConfigurable } from './widgetConfigurable';
 import WidgetConfigPanel from './WidgetConfigPanel.vue';
@@ -30,13 +30,13 @@ const detailComponents = new Map(
 );
 // State shared by the title action and body belongs to this window instance.
 const detailStates = new WeakMap<WindowViewSource, object>();
-const configSaveStates = new WeakMap<DesktopItem, { save?: () => void }>();
+const configSaveStates = new WeakMap<WindowViewSource, WidgetConfigSaveState>();
 
-function configSaveState(item: DesktopItem): { save?: () => void } {
-  let state = configSaveStates.get(item);
+function configSaveState(window: WindowViewSource): WidgetConfigSaveState {
+  let state = configSaveStates.get(window);
   if (!state) {
-    state = {};
-    configSaveStates.set(item, state);
+    state = reactive({ canSave: true, saving: false, validating: false });
+    configSaveStates.set(window, state);
   }
   return state;
 }
@@ -50,7 +50,13 @@ function openWidgetConfig(item: DesktopItem): void {
   props.windows.openWindow(
     CONFIG + item.id,
     configTitle(item),
-    { initialRect: widgetConfigWindowRect, compact: true, contentSized: true },
+    {
+      initialRect: (viewport) => widgetConfigWindowRect(
+        viewport, getWidgetDefinition(item.widgetType)?.config.compact ? 380 : undefined,
+      ),
+      compact: true,
+      contentSized: true,
+    },
     item.id,
     { modal: false, replaceId: DETAIL + item.id },
   );
@@ -79,7 +85,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const dock = { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
   const context = { item, language: props.language, t: props.t };
   if (id.startsWith(CONFIG)) {
-    const saveState = configSaveState(item);
+    const saveState = configSaveState(window);
     return {
       title: configTitle(item),
       dock,

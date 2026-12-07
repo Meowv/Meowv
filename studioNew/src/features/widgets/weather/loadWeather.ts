@@ -1,15 +1,15 @@
 import { ApiError, studioApi } from '@/core/api'
 import type { WeatherPayload } from '@/core/api/types'
+import type { WeatherLocationOption } from '@/domain/widget'
 import { isWeatherReading } from './weatherReading'
 
 export async function loadWeather(
-  city: string,
+  location: string | WeatherLocationOption,
   language: 'zh' | 'en',
-  unit: 'C' | 'F',
   signal: AbortSignal,
 ): Promise<WeatherPayload> {
-  const data = await studioApi.weather.get(city, language, unit, signal)
-  if (!isWeatherReading(data, unit)) {
+  const data = await studioApi.weather.get(location, language, 'C', signal)
+  if (!isWeatherReading(data, 'C')) {
     throw new ApiError('Invalid weather response.', 502, 'weather_unavailable')
   }
   return data

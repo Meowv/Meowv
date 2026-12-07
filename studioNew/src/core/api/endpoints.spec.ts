@@ -159,6 +159,8 @@ it('requests weather through the public Studio API with the city, language and u
   setApiClient(new ApiClient({ baseUrl: '/api/studio', getSessionGeneration: () => 1, fetchImpl }))
   await expect(studioApi.weather.get('  北京 & 周边  ', 'zh', 'F')).resolves.toEqual({ temperature: 32 })
   await studioApi.weather.get('  ', 'en', 'C')
+  await studioApi.weather.get({ id: 2, name: 'Paris', latitude: 33.66, longitude: -95.56, countryCode: 'US' }, 'zh', 'C')
+  await studioApi.weather.searchLocations(' 武汉 ', 'zh')
 
   const requests = fetchImpl.mock.calls.map(([url, options]) => ({
     query: Object.fromEntries(new URL(String(url), 'http://test.local').searchParams),
@@ -168,6 +170,8 @@ it('requests weather through the public Studio API with the city, language and u
   expect(requests).toEqual([
     { path: '/api/studio/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
     { path: '/api/studio/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
+    { path: '/api/studio/weather', query: { lang: 'zh', unit: 'C', latitude: '33.66', longitude: '-95.56', name: 'Paris', countryCode: 'US' }, authorization: null },
+    { path: '/api/studio/weather/locations', query: { q: '武汉', lang: 'zh' }, authorization: null },
   ])
 })
 

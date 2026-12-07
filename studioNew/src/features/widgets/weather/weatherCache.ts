@@ -49,3 +49,28 @@ export function saveWeatherCache(storage: ScopedStorage, key: string, reading: W
   writes.set(storage, next)
   return next
 }
+
+
+/** Read older unit-specific records when no canonical Celsius sample has been kept yet. */
+export async function readCelsiusWeatherCache(
+  storage: ScopedStorage,
+  key: string,
+  legacyFahrenheitKey?: string,
+): Promise<WeatherPayload | undefined> {
+  const celsius = await readWeatherCache(storage, key, 'C')
+  if (celsius || !legacyFahrenheitKey) return celsius
+  const fahrenheit = await readWeatherCache(storage, legacyFahrenheitKey, 'F')
+  if (!fahrenheit) return undefined
+  const convert = <T extends number | null | undefined>(temperature: T) =>
+    temperature == null ? temperature : (temperature - 32) * 5 / 9
+  return {
+    ...fahrenheit,
+    unit: 'C',
+    temperature: convert(fahrenheit.temperature),
+    feelsLike: convert(fahrenheit.feelsLike),
+    low: convert(fahrenheit.low),
+    high: convert(fahrenheit.high),
+    hourly: fahrenheit.hourly?.map((row) => ({ ...row, temperature: convert(row.temperature) })),
+    daily: fahrenheit.daily?.map((row) => ({ ...row, low: convert(row.low), high: convert(row.high) })),
+  }
+}
