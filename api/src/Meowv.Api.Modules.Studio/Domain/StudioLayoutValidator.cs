@@ -55,8 +55,9 @@ public static class StudioLayoutValidator
             return;
         }
 
-        // Built-in apps are supplied by the desktop and do not count toward the user item limit.
-        if (item is not { Type: DesktopItemType.App, Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" })
+        // Built-in app shortcuts do not count toward the user item limit.
+        if (item is not { Type: DesktopItemType.App, Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
+            "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" })
             itemCount++;
 
         if (string.IsNullOrWhiteSpace(item.Id))
