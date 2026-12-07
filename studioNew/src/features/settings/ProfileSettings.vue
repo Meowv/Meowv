@@ -176,7 +176,6 @@ watch(seconds, (remaining, previous) => {
         <UiIcon name="user" :size="39" />
       </span>
       <h2 class="text-xl font-semibold">{{ t('settings.profile.signInPrompt') }}</h2>
-      <p class="text-sm text-[var(--text-secondary)]">{{ t('settings.profile.signInHint') }}</p>
       <button type="button" class="studio-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
     </div>
 

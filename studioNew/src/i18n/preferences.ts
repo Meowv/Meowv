@@ -7,7 +7,6 @@ export const preferences = {
   'settings.profile.guest': '未登录',
   'settings.profile.account': 'Meowv Studio 账户',
   'settings.profile.signInPrompt': '登录以同步您的数据',
-  'settings.profile.signInHint': '在不同设备上使用同一份桌面布局和设置。',
   'settings.profile.signIn': '登录 / 注册',
   'settings.profile.sync': '数据同步',
   'settings.profile.syncStatus': '同步状态',
