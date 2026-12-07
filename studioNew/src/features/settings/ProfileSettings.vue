@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { useAuthStore, useEmailCode } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
 import { useLayoutBackup, useSyncStore } from '@/features/layout-sync'
@@ -20,12 +19,10 @@ const auth = useAuthStore()
 const desktop = useDesktopStore()
 const sync = useSyncStore()
 const settings = usePreferencesStore()
-const boot = inject(BOOT_RESULT_KEY)
 const { importInput, importPreview, exportLayout, onImportFile, applyImport } = useLayoutBackup(desktop, t)
 const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(auth.requestDeletionCode)
 const avatarInput = ref<HTMLInputElement>()
 const avatarBusy = ref(false)
-const bringing = ref(false)
 const deleting = ref(false)
 const signingOut = ref(false)
 const syncing = ref(false)
@@ -78,12 +75,6 @@ async function syncNow(): Promise<boolean> {
   } finally {
     syncing.value = false
   }
-}
-
-async function bringGuest(): Promise<void> {
-  if (!boot || bringing.value) return
-  bringing.value = true
-  try { await boot.bringGuestLayout() } finally { bringing.value = false }
 }
 
 async function changeAvatar(file?: File): Promise<void> {
@@ -222,9 +213,6 @@ watch(seconds, (remaining, previous) => {
         </button>
         <button type="button" class="settings-row settings-link-row" @click="importInput?.click()">
           {{ t('settings.backup.import') }} <UiIcon name="import" :size="16" />
-        </button>
-        <button v-if="auth.profile && boot?.guestLayout.value" type="button" class="settings-row settings-link-row" :disabled="bringing" @click="bringGuest">
-          {{ t('sync.bringGuest') }} <UiIcon name="upload" :size="16" />
         </button>
         <input ref="importInput" type="file" accept="application/json,.json" hidden @change="onImportFile" />
       </div>

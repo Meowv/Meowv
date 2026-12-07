@@ -18,6 +18,8 @@ const envelope = (layout: DesktopLayout, revision: number) => ({
   updated_at: null,
 })
 
+const emptyEnvelope = { revision: 0, layout: null, exists: false, updated_at: null }
+
 beforeEach(() => {
   setActivePinia(createPinia())
   useAuthStore().$patch({
@@ -38,6 +40,65 @@ afterEach(() => {
 function useApi(fetchImpl: typeof fetch): void {
   setApiClient(new ApiClient({ baseUrl: '/api/studio', fetchImpl }))
 }
+
+it('imports the guest layout when the cloud has no layout yet', async () => {
+  const desktop = useDesktopStore()
+  const guest = layoutWith('guest')
+  desktop.restoreStorage(null, null)
+  const writes: { body: unknown; match: string }[] = []
+  useApi(async (_url, request) => {
+    if (request?.method === 'GET') return Response.json(emptyEnvelope)
+    writes.push({
+      body: JSON.parse(String(request?.body)).layout,
+      match: (request?.headers as Record<string, string>)['If-Match']!,
+    })
+    return Response.json(envelope(guest, 1))
+  })
+
+  const sync = useSyncStore()
+  sync.prepareGuest(guest)
+  await sync.start()
+
+  expect(writes).toEqual([{ body: guest, match: '"layout-0"' }])
+  expect(desktop.layout).toEqual(withSystemApps(guest))
+  expect(desktop.syncedRevision).toBe(1)
+  expect(desktop.pendingSync).toBe(false)
+})
+
+it('adopts the cloud layout and drops the guest layout when the cloud already has one', async () => {
+  const desktop = useDesktopStore()
+  const cloud = layoutWith('cloud')
+  desktop.restoreStorage(null, null)
+  const fetchImpl = vi.fn(async () => Response.json(envelope(cloud, 2)))
+  useApi(fetchImpl)
+
+  const sync = useSyncStore()
+  sync.prepareGuest(layoutWith('guest'))
+  await sync.start()
+
+  expect(desktop.layout).toEqual(withSystemApps(cloud))
+  expect(desktop.syncedRevision).toBe(2)
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+})
+
+it('keeps the account layout ahead of the guest layout when the cloud is empty', async () => {
+  const desktop = useDesktopStore()
+  const account = layoutWith('account')
+  desktop.restoreStorage(null, { layout: account, syncedRevision: null, pendingSync: true })
+  const writes: unknown[] = []
+  useApi(async (_url, request) => {
+    if (request?.method === 'GET') return Response.json(emptyEnvelope)
+    writes.push(JSON.parse(String(request?.body)).layout)
+    return Response.json(envelope(account, 1))
+  })
+
+  const sync = useSyncStore()
+  sync.prepareGuest(layoutWith('guest'))
+  await sync.start()
+
+  expect(writes).toEqual([withSystemApps(account)])
+  expect(desktop.layout).toEqual(withSystemApps(account))
+})
 
 it('restores a newer cloud layout without sending an untouched local layout', async () => {
   const desktop = useDesktopStore()

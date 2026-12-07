@@ -8,9 +8,7 @@ import { useAuthStore } from '@/features/account'
 import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
-import { requestConfirm } from '@/shared/composables/useConfirm'
 import { clearWallpaperAssets, clearWallpaperFolder, useWallpaperStore } from '@/features/wallpaper'
-import type { DesktopLayout } from '@/domain/desktop'
 
 import type { BootstrapResult } from '@/contracts/boot'
 
@@ -35,7 +33,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const sync = useSyncStore()
   const hydration = new HydrationCoordinator()
   const scopeReady = ref(false)
-  const guestLayout = shallowRef<DesktopLayout | null>(null)
   const visitor = new ScopedStorage(storage, { serverOrigin, userId: null })
   const scopeKey = ref(0)
   const storageError = ref(storage.kind === 'memory')
@@ -78,7 +75,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       previousWrite = desktop.flush().catch(() => { storageError.value = true })
     }
     scopeReady.value = false
-    guestLayout.value = null
     scopeStorage.value = null
     sync.stop()
     settings.stopRemote()
@@ -107,13 +103,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       settings.restoreStorage(null, null)
       wallpaper.restore(null, null)
     }
+    if (userId && result.status === 'applied') {
+      // 先读游客分区，让紧随其后的 sync.start() 首次读取就知道该不该上传游客桌面。
+      const guest = await desktop.readStorage(visitor).catch(() => null)
+      if (scopeStorage.value !== target) return
+      sync.prepareGuest(guest && guest.pendingSync !== false ? guest.layout : null)
+    }
     scopeKey.value++
     scopeReady.value = true
     void wallpaper.refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal))
     if (userId && result.status === 'applied') {
-      void desktop.readStorage(visitor).then((guest) => {
-        if (scopeStorage.value === target && guest?.pendingSync) guestLayout.value = guest.layout
-      }).catch(() => {})
       void settings.pullRemote()
     }
   }
@@ -129,22 +128,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   )
   await restoreScope(auth.userId)
   options.reportProgress?.('layout')
-
-  async function bringGuestLayout(): Promise<boolean> {
-    const target = scopeStorage.value
-    const guest = guestLayout.value
-    if (!target || !guest || !auth.isAuthenticated) return false
-    if (!await sync.pull() || scopeStorage.value !== target || desktop.syncedRevision === null) return false
-    const revision = desktop.syncedRevision
-    const confirmed = await requestConfirm({
-      title: settings.t('sync.bringGuest'),
-      message: settings.t(revision === 0 ? 'sync.bringGuestEmpty' : 'sync.bringGuestReplace'),
-      confirmLabel: settings.t('sync.bringGuest'),
-      cancelLabel: settings.t('common.cancel'),
-      tone: revision === 0 ? 'default' : 'danger',
-    })
-    return confirmed && scopeStorage.value === target ? sync.importGuest(guest, revision) : false
-  }
 
   function flushLayout(): void {
     if (scopeReady.value) void desktop.flush().catch(() => { storageError.value = true })
@@ -163,5 +146,5 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     else refreshAccountData()
   })
 
-  return { scopeReady, scopeKey, storageError, scopeStorage, guestLayout, bringGuestLayout }
+  return { scopeReady, scopeKey, storageError, scopeStorage }
 }
