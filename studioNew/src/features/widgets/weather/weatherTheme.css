@@ -1,13 +1,24 @@
+/*
+ * 天气卡片跟随 Studio 的全局外观：底色与文字按 color-scheme 切换，
+ * 天气状况只决定 --weather-accent 的点缀色，不再固定整套深/浅配色。
+ */
 .weather-card {
-  --weather-top: #438ac7;
-  --weather-bottom: #19538e;
-  --weather-text: rgb(255 255 255 / 98%);
-  --weather-secondary: rgb(242 249 255 / 91%);
-  --weather-divider: rgb(255 255 255 / 22%);
-  --weather-track: rgb(0 0 0 / 24%);
-  --weather-probability: #c4edff;
+  --weather-accent: #438ac7;
+  --weather-top: light-dark(
+    color-mix(in srgb, var(--weather-accent) 22%, #f6f9fc),
+    color-mix(in srgb, var(--weather-accent) 30%, #111827)
+  );
+  --weather-bottom: light-dark(
+    color-mix(in srgb, var(--weather-accent) 38%, #dbe8f2),
+    color-mix(in srgb, var(--weather-accent) 18%, #0b1120)
+  );
+  --weather-text: light-dark(#10263d, #f4f8ff);
+  --weather-secondary: light-dark(#35526c, #c2d2e3);
+  --weather-divider: light-dark(rgb(16 38 61 / 18%), rgb(200 220 240 / 20%));
+  --weather-track: light-dark(rgb(16 38 61 / 12%), rgb(200 220 240 / 16%));
+  --weather-probability: light-dark(#0d4e80, #8fd3ff);
   color: var(--weather-text);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 24%);
+  text-shadow: 0 1px 2px light-dark(transparent, rgb(0 0 0 / 30%));
 }
 
 .weather-card::before {
@@ -16,51 +27,40 @@
   z-index: -1;
   content: '';
   background:
-    radial-gradient(ellipse at 12% 0%, rgb(255 255 255 / 17%), transparent 64%),
+    radial-gradient(
+      ellipse at 12% 0%,
+      light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 8%)),
+      transparent 64%
+    ),
     linear-gradient(155deg, var(--weather-top), var(--weather-bottom));
   opacity: var(--widget-fill-opacity, 1);
 }
 
 .weather-card[data-weather-theme='clear-night'] {
-  --weather-top: #31466d;
-  --weather-bottom: #121d38;
+  --weather-accent: #3f5c93;
 }
 .weather-card[data-weather-theme='partly-cloudy'] {
-  --weather-top: #587d9f;
-  --weather-bottom: #34567c;
+  --weather-accent: #6d94b3;
 }
 .weather-card[data-weather-theme='partly-cloudy-night'] {
-  --weather-top: #40536f;
-  --weather-bottom: #24314e;
+  --weather-accent: #556f92;
 }
 .weather-card[data-weather-theme='cloudy'] {
-  --weather-top: #586f86;
-  --weather-bottom: #35495f;
+  --weather-accent: #7890a6;
 }
 .weather-card:is([data-weather-theme='drizzle'], [data-weather-theme='rain']) {
-  --weather-top: #4e6c82;
-  --weather-bottom: #304559;
+  --weather-accent: #5c7f99;
 }
 .weather-card[data-weather-theme='thunderstorm'] {
-  --weather-top: #555e7d;
-  --weather-bottom: #242d48;
+  --weather-accent: #6b7195;
 }
 .weather-card:is(
   [data-weather-theme='snow'],
   [data-weather-theme='sleet'],
-  [data-weather-theme='freezing-rain'],
-  [data-weather-theme='fog']
+  [data-weather-theme='freezing-rain']
 ) {
-  --weather-top: #a9c2d8;
-  --weather-bottom: #7e9dbb;
-  --weather-text: #11283d;
-  --weather-secondary: #213b52;
-  --weather-divider: rgb(17 40 61 / 22%);
-  --weather-track: rgb(17 40 61 / 32%);
-  --weather-probability: #123b64;
-  text-shadow: none;
+  --weather-accent: #7aa4c9;
 }
 .weather-card[data-weather-theme='fog'] {
-  --weather-top: #a7b3bf;
-  --weather-bottom: #8797a9;
+  --weather-accent: #93a4b4;
 }
