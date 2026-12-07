@@ -85,8 +85,9 @@ public static class StudioLayoutValidator
         if (item.Type != DesktopItemType.Folder && item.Children is not null)
             result.Error("children_on_non_folder", path, "Only folders may contain children.");
 
-        if (item.WidgetSize == WidgetSize.Mini && item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator })
-            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for the calculator.");
+        if (item.WidgetSize == WidgetSize.Mini &&
+            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock })
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator and clock widgets.");
 
         switch (item.Type)
         {
