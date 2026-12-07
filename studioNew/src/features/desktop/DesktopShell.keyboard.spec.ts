@@ -13,6 +13,7 @@ import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
 import { featureWindow } from '@/app/registry'
 import { usePreferencesStore } from '@/features/preferences'
+import { SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS } from './shell/spaceLock'
 
 let desktop: VueWrapper | undefined
 
@@ -582,7 +583,7 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
   }
 })
 
-it('locks the desktop after holding Space when the preference is enabled', async () => {
+it('locks the desktop after holding Space and shows the hold progress', async () => {
   vi.useFakeTimers()
   try {
     const { wrapper, pinia } = mountDesktop([[link('Google')]])
@@ -590,12 +591,32 @@ it('locks the desktop after holding Space when the preference is enabled', async
     settings.restoreStorage(null, { lockIdleTimeout: 300, holdSpaceToLock: true })
     await nextTick()
     const root = wrapper.get<HTMLElement>('[data-desktop-root]')
+    const press = (type: 'keydown' | 'keyup', repeat = false) => {
+      const event = new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true, repeat })
+      root.element.dispatchEvent(event)
+      return event
+    }
+    const hint = () => wrapper.find('[data-space-lock-hint]')
+
     root.element.focus()
-    root.element.dispatchEvent(new KeyboardEvent('keydown', {
-      code: 'Space', key: ' ', bubbles: true, cancelable: true,
-    }))
-    vi.advanceTimersByTime(1000)
+    expect(press('keydown').defaultPrevented).toBe(true)
     await nextTick()
+    expect(hint().attributes('data-phase')).toBe('holding')
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+
+    vi.advanceTimersByTime(SPACE_LOCK_HOLD_MS - 1)
+    await nextTick()
+    expect(hint().attributes('data-phase')).toBe('holding')
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+
+    vi.advanceTimersByTime(1)
+    await nextTick()
+    expect(hint().attributes('data-phase')).toBe('complete')
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+
+    vi.advanceTimersByTime(SPACE_LOCK_CONFIRM_MS)
+    await nextTick()
+    expect(hint().exists()).toBe(false)
     expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
 
     const lockScreen = wrapper.get<HTMLElement>('[data-lock-screen]')
@@ -605,6 +626,69 @@ it('locks the desktop after holding Space when the preference is enabled', async
     vi.advanceTimersByTime(1000)
     await nextTick()
     expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('retracts the hold progress without locking when Space is released early', async () => {
+  vi.useFakeTimers()
+  try {
+    const { wrapper, pinia } = mountDesktop([[link('Google')]])
+    usePreferencesStore(pinia).restoreStorage(null, { lockIdleTimeout: 300, holdSpaceToLock: true })
+    await nextTick()
+    const root = wrapper.get<HTMLElement>('[data-desktop-root]')
+    const press = (type: 'keydown' | 'keyup') => root.element.dispatchEvent(
+      new KeyboardEvent(type, { code: 'Space', key: ' ', bubbles: true, cancelable: true }),
+    )
+    const hint = () => wrapper.find('[data-space-lock-hint]')
+
+    root.element.focus()
+    press('keydown')
+    vi.advanceTimersByTime(SPACE_LOCK_HOLD_MS - 300)
+    await nextTick()
+    expect(hint().attributes('data-phase')).toBe('holding')
+
+    press('keyup')
+    await nextTick()
+    expect(hint().attributes('data-phase')).toBe('settling')
+    vi.advanceTimersByTime(SPACE_LOCK_SETTLE_MS)
+    await nextTick()
+    expect(hint().exists()).toBe(false)
+
+    // 回退之后继续等满整个阈值时长也不会锁。
+    vi.advanceTimersByTime(SPACE_LOCK_HOLD_MS)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
+
+    // 重新按住从头计时，仍能正常触发。
+    press('keydown')
+    vi.advanceTimersByTime(SPACE_LOCK_HOLD_MS)
+    await nextTick()
+    expect(hint().attributes('data-phase')).toBe('complete')
+    vi.advanceTimersByTime(SPACE_LOCK_CONFIRM_MS)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('shows no hold progress while the preference is off', async () => {
+  vi.useFakeTimers()
+  try {
+    const { wrapper } = mountDesktop([[link('Google')]])
+    await nextTick()
+    const root = wrapper.get<HTMLElement>('[data-desktop-root]')
+    root.element.focus()
+    root.element.dispatchEvent(new KeyboardEvent('keydown', {
+      code: 'Space', key: ' ', bubbles: true, cancelable: true,
+    }))
+    await nextTick()
+    expect(wrapper.find('[data-space-lock-hint]').exists()).toBe(false)
+    vi.advanceTimersByTime(SPACE_LOCK_HOLD_MS + SPACE_LOCK_CONFIRM_MS)
+    await nextTick()
+    expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
   } finally {
     vi.useRealTimers()
   }
