@@ -56,6 +56,7 @@ import type { DesktopItem } from '@/domain/desktop';
 const props = defineProps<{
   item: DesktopItem;
   language: string;
+  timeZone?: string;
   preview?: boolean;
   t: Translate;
 }>();
@@ -76,6 +77,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
       :item="item"
       :size="item.widgetSize ?? 'medium'"
       :language="language"
+      :time-zone="timeZone"
       :preview="preview"
       :t="t"
       @open-detail="emit('open-detail', item)"

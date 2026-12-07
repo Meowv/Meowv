@@ -32,6 +32,7 @@ export const preferences = {
   'settings.themeColor.green': '绿色',
   'settings.themeColor.gray': '灰色',
   'settings.general.language': '系统语言',
+  'settings.general.timeZone': '时区',
   'settings.general.desktop': '桌面',
   'settings.dock.size': '大小',
   'settings.dock.magnification': '放大',

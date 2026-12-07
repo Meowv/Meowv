@@ -17,6 +17,7 @@ import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
+import { effectiveTimeZone } from '@/shared/time/timeZones'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
 import { AppIcon } from '@/shared/icons'
 import {
@@ -195,6 +196,7 @@ function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined 
     props: {
       t,
       language: settings.language,
+      timeZone: appTimeZone.value,
       pixelSize: widgetPreviewPixelSize,
       dragging: galleryDragging.value,
       lastAdded: galleryFeedback.value,
@@ -234,6 +236,9 @@ useIdleTimer(
 
 /** 已登录且开关打开时才取图：游客与关闭状态不产生头像请求。 */
 const { blobUrl: lockAvatarUrl } = useAvatarBlobUrl(() => settings.lockScreenAvatar && auth.isAuthenticated)
+
+/** 全站生效时区：锁屏时钟与时间类小组件都用它；偏好为空时回落到系统时区。 */
+const appTimeZone = computed(() => effectiveTimeZone(settings.timeZone))
 
 // ---------------------------------------------------------------------------
 // 拖拽
@@ -892,6 +897,7 @@ onBeforeUnmount(() => {
                   <WidgetRenderer
                     :item="item"
                     :language="settings.language"
+                    :time-zone="appTimeZone"
                     :t="t"
                     @open-detail="activateWidget"
                     @open-url="openExternal"
@@ -1030,6 +1036,7 @@ onBeforeUnmount(() => {
       :windows="windowGateway"
       :host="widgetHost"
       :language="settings.language"
+      :time-zone="appTimeZone"
       :t="t"
       :find-item="(id) => itemsById.get(id)"
       :item-title="(item) => desktopItemTitle(item, t)"
@@ -1064,6 +1071,7 @@ onBeforeUnmount(() => {
       :language="settings.language"
       :unlock-label="t('lockScreen.unlock')"
       :avatar-url="lockAvatarUrl"
+      :time-zone="appTimeZone"
       @unlock="locked = false"
     />
 
@@ -1092,6 +1100,7 @@ onBeforeUnmount(() => {
             v-if="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
             :item="drag.draggingItem.value"
             :language="settings.language"
+            :time-zone="appTimeZone"
             :t="t"
             preview
           />

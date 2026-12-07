@@ -3,7 +3,7 @@ import type { WidgetCardProps } from '../contract'
 import { previewDate } from '../runtime/previewDate'
 import { intlLocale } from '@/i18n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { supportedTimeZone } from './timezones'
+import { supportedTimeZone, systemTimeZone } from '@/shared/time/timeZones'
 
 /**
  * iOS/macOS 风格时钟。
@@ -30,7 +30,9 @@ onBeforeUnmount(() => {
 })
 
 const locale = computed(() => intlLocale(props.language))
-const timeZone = computed(() => supportedTimeZone(config.value?.timezone))
+/** 组件自己配置的时区优先，其次用设置页的全局时区，都没有就跟随浏览器。 */
+const explicitZone = computed(() => supportedTimeZone(config.value?.timezone))
+const timeZone = computed(() => explicitZone.value ?? props.timeZone ?? '')
 
 const formatter = computed(() => new Intl.DateTimeFormat(locale.value, {
   numberingSystem: 'latn',
@@ -59,12 +61,14 @@ const parts = computed(() => {
 const dayOfWeekShort = computed(() => parts.value.weekday)
 const digital = computed(() => `${String(parts.value.hours).padStart(2, '0')}:${String(parts.value.minutes).padStart(2, '0')}`)
 const periodFormatter = computed(() => new Intl.DateTimeFormat(locale.value, {
-  hour: 'numeric', hour12: true, timeZone: timeZone.value,
+  hour: 'numeric', hour12: true, timeZone: timeZone.value || undefined,
 }))
 const period = computed(() => periodFormatter.value.formatToParts(now.value).find(part => part.type === 'dayPeriod')?.value ?? '')
 const timezoneLabel = computed(() => {
   const zone = timeZone.value
   if (!zone) return ''
+  // 跟随系统时不必在表盘上重复系统时区。
+  if (!explicitZone.value && zone === systemTimeZone()) return ''
   if (zone === 'UTC') return 'UTC'
   return (zone.includes('/') ? zone.split('/').pop()! : zone).replaceAll('_', ' ')
 })

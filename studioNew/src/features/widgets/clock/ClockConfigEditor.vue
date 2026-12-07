@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WidgetConfigEditorProps } from '../contract';
-import TimeZonePicker from './TimeZonePicker.vue';
+import TimeZonePicker from '@/shared/ui/TimeZonePicker.vue';
 
 defineProps<WidgetConfigEditorProps>();
 const emit = defineEmits<{ 'update-field': [key: string, value: string] }>();
@@ -14,7 +14,6 @@ const emit = defineEmits<{ 'update-field': [key: string, value: string] }>();
     <TimeZonePicker
       field-id="field-timezone"
       :model-value="String(draft.timezone ?? '')"
-      :language="language"
       :t="t"
       @update:model-value="emit('update-field', 'timezone', $event)"
     />

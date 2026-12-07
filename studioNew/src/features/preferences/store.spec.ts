@@ -118,6 +118,30 @@ it('keeps the lock-screen avatar switch off by default and out of remote prefere
   expect(settings.lockScreenAvatar).toBe(false)
 })
 
+it('defaults to following the system time zone and keeps the choice out of remote preferences', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.timeZone).toBe('')
+
+  const remote = vi.fn(async () => ({ revision: 2, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+
+  await settings.setTimeZone('Asia/Tokyo')
+  expect(settings.timeZone).toBe('Asia/Tokyo')
+  expect(remote).not.toHaveBeenCalled()
+
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.timeZone).toBe('Asia/Tokyo')
+
+  // 空值表示「跟随系统」；浏览器不认识的时区同样回落，而不是存进去。
+  await settings.setTimeZone('')
+  expect(settings.timeZone).toBe('')
+  await settings.setTimeZone('Mars/Olympus')
+  expect(settings.timeZone).toBe('')
+  settings.restoreStorage(target, { timeZone: 'Nowhere/Nothing' })
+  expect(settings.timeZone).toBe('')
+  settings.stopRemote()
+})
+
 it('defaults to Chinese and ignores unsupported stored or remote locales', async () => {
   const settings = usePreferencesStore()
   settings.restoreStorage(null, null)

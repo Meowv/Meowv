@@ -7,6 +7,7 @@ import DesktopWidgetTile from '../items/DesktopWidgetTile.vue'
 defineProps<{
   t: Translate
   language: string
+  timeZone?: string
   pixelSize: (size: WidgetSize) => { width: number; height: number }
   dragging: boolean
   lastAdded: WidgetSelection | null
@@ -29,7 +30,7 @@ const emit = defineEmits<{
   >
     <template #preview="{ item }">
       <DesktopWidgetTile :item="item" preview class="gallery-tile-content absolute top-0 left-0 origin-top-left" aria-hidden="true" inert>
-        <WidgetRenderer :item="item" :language="language" :t="t" preview />
+        <WidgetRenderer :item="item" :language="language" :time-zone="timeZone" :t="t" preview />
       </DesktopWidgetTile>
     </template>
   </WidgetGallery>
