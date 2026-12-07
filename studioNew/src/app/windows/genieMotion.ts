@@ -243,10 +243,18 @@ export function createGenieRenderer() {
         layer.style.zIndex = element.style.zIndex;
         // Fade only once the texture is exactly aligned. The live window below
         // restores its backdrop blur and draws the sole shadow during this handoff.
-        layer.style.opacity = revealSource ? String(1 - ease(progress / endOfHandoff)) : '1';
+        const layerOpacity = revealSource ? 1 - ease(progress / endOfHandoff) : 1;
+        layer.style.opacity = String(layerOpacity);
+        if (revealSource) {
+          // Source-over would make two glass surfaces briefly more opaque.
+          const liveOpacity = (1 - layerOpacity) / (1 - snapshot!.coverage * layerOpacity);
+          element.style.setProperty('--studio-genie-live-opacity', String(liveOpacity));
+        }
         if (revealSource !== sourceVisible) {
           sourceVisible = revealSource;
           layer.toggleAttribute('data-genie-handoff', revealSource);
+          element.toggleAttribute('data-window-motion-handoff', revealSource);
+          if (!revealSource) element.style.removeProperty('--studio-genie-live-opacity');
           setSourceVisible(revealSource);
         }
 
@@ -281,6 +289,8 @@ export function createGenieRenderer() {
         cancelAnimationFrame(frame);
         effects.delete(onFinish);
         gl!.deleteTexture(texture);
+        element.removeAttribute('data-window-motion-handoff');
+        element.style.removeProperty('--studio-genie-live-opacity');
         layer.remove();
         layer.width = layer.height = 1;
       }

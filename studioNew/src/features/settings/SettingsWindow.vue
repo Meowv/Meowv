@@ -29,11 +29,12 @@ type NavIcon =
   | { kind: 'app'; name: AppIconName }
 const NAV: { id: Exclude<Tab, 'profile'>; icon: NavIcon; label: string }[] = [
   { id: 'general', icon: { kind: 'system', name: 'preferences' }, label: 'settings.tab.general' },
+  { id: 'lock', icon: { kind: 'system', name: 'lock' }, label: 'settings.tab.lock' },
   { id: 'wallpaper', icon: { kind: 'app', name: 'wallpapers' }, label: 'settings.tab.wallpaper' },
   { id: 'dock', icon: { kind: 'system', name: 'dock' }, label: 'settings.tab.dock' },
   { id: 'stage', icon: { kind: 'system', name: 'stage' }, label: 'stage.manager' },
 ]
-type Tab = 'profile' | 'general' | 'wallpaper' | 'dock' | 'stage'
+type Tab = 'profile' | 'general' | 'lock' | 'wallpaper' | 'dock' | 'stage'
 const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
   value,
   label: value ? t('settings.general.minutes', { count: value / 60 }) : t('settings.general.never'),
@@ -179,24 +180,28 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <div class="space-y-2">
               <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
               <div class="settings-group">
-                <div id="setting-general-lock" class="settings-row">
-                  <span>{{ t('settings.general.lockIdle') }}</span>
-                  <SettingsSelect :label="t('settings.general.lockIdle')" :value="settings.lockIdleTimeout"
-                    :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
-                </div>
-                <SettingSwitch v-if="settings.lockIdleTimeout > 0" id="setting-general-space-lock"
-                  :label="t('settings.general.spaceLock')" :checked="settings.holdSpaceToLock"
-                  @change="value => save(() => settings.setHoldSpaceToLock(value))" />
-                <!-- 头像来自当前账号，游客没有可显示的图像，因此不提供这个开关。 -->
-                <SettingSwitch v-if="auth.isAuthenticated" id="setting-general-lock-avatar"
-                  :label="t('settings.general.lockAvatar')" :checked="settings.lockScreenAvatar"
-                  @change="value => save(() => settings.setLockScreenAvatar(value))" />
                 <div id="setting-general-links" class="settings-row">
                   <span>{{ t('settings.general.linkOpenMode') }}</span>
                   <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
                     :options="linkOptions" @change="value => save(() => settings.setLinkOpenMode(value))" />
                 </div>
               </div>
+            </div>
+          </section>
+          <section v-else-if="tab === 'lock'" class="space-y-5">
+            <div class="settings-group">
+              <div id="setting-lock-idle" class="settings-row">
+                <span>{{ t('settings.lock.idle') }}</span>
+                <SettingsSelect :label="t('settings.lock.idle')" :value="settings.lockIdleTimeout"
+                  :options="lockOptions" @change="value => save(() => settings.setLockIdleTimeout(value))" />
+              </div>
+              <SettingSwitch v-if="settings.lockIdleTimeout > 0" id="setting-lock-space"
+                :label="t('settings.lock.space')" :checked="settings.holdSpaceToLock"
+                @change="value => save(() => settings.setHoldSpaceToLock(value))" />
+              <!-- 头像来自当前账号，游客没有可显示的图像，因此不提供这个开关。 -->
+              <SettingSwitch v-if="auth.isAuthenticated" id="setting-lock-avatar"
+                :label="t('settings.lock.avatar')" :checked="settings.lockScreenAvatar"
+                @change="value => save(() => settings.setLockScreenAvatar(value))" />
             </div>
           </section>
           <section v-else-if="tab === 'dock'" class="space-y-5">

@@ -334,6 +334,10 @@ body.popup-dragging * {
   }
 }
 
+[data-window-motion-handoff] {
+  opacity: var(--studio-genie-live-opacity, 1) !important;
+}
+
 [data-window-motion-hidden] {
   opacity: 0 !important;
   pointer-events: none;

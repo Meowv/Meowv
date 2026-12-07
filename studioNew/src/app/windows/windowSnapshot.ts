@@ -28,7 +28,11 @@ const unsupported =
 const serializer = new XMLSerializer();
 
 type ExternalShadow = { offsetX: number; offsetY: number; blur: number; color: string };
-export type WindowSnapshot = { texture: HTMLCanvasElement; shadow?: ExternalShadow };
+export type WindowSnapshot = {
+  texture: HTMLCanvasElement;
+  coverage: number;
+  shadow?: ExternalShadow;
+};
 
 function shadows(value: string) {
   return value.split(/,(?![^()]*\))/).map((part) => part.trim());
@@ -227,9 +231,15 @@ export async function captureWindow(
     const check = scratch.getContext('2d');
     if (!check) return undefined;
     check.drawImage(canvas, 0, 0, 8, 8);
-    if (!check.getImageData(0, 0, 8, 8).data.some((alpha, index) => index % 4 === 3 && alpha > 8))
-      return undefined;
-    return { texture: canvas, shadow: externalShadow(frameShadows) };
+    const pixels = check.getImageData(0, 0, 8, 8).data;
+    const alpha: number[] = [];
+    for (let channel = 3; channel < pixels.length; channel += 4) {
+      if (pixels[channel]! > 8) alpha.push(pixels[channel]!);
+    }
+    if (!alpha.length) return undefined;
+    alpha.sort((first, second) => first - second);
+    const coverage = Math.min(0.98, alpha[Math.floor(alpha.length / 2)]! / 255);
+    return { texture: canvas, coverage, shadow: externalShadow(frameShadows) };
   } catch {
     return undefined;
   }
