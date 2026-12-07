@@ -99,7 +99,7 @@ export const widgets = {
   'widget.weather.hintIce': '预报有冻雨',
   'widget.weather.hintThunder': '预报有雷暴',
   'widget.weather.city': '城市',
-  'widget.weather.cityAuto': '留空时自动定位，无法定位时显示武汉天气',
+  'widget.weather.cityAuto': '留空时自动定位',
   'widget.weather.unit': '温度单位',
   'widget.weather.celsius': '摄氏度',
   'widget.weather.fahrenheit': '华氏度',
