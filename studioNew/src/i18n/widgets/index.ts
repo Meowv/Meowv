@@ -28,6 +28,16 @@ const host = {
   'widget.gallery.sampleCity': '武昌区',
   'widget.gallery.sampleVideo': '城市漫步',
   'widget.gallery.sampleTopic': '周末去哪里走走',
+  'widget.gallery.sampleConcert': '秋日音乐会现场',
+  'widget.gallery.sampleNightRun': '夜跑路线推荐',
+  'widget.gallery.sampleTravelGuide': '周末旅行攻略',
+  'widget.gallery.sampleFoodMap': '街头美食地图',
+  'widget.gallery.samplePanda': '大熊猫日常',
+  'widget.gallery.sampleMoon': '今晚的月亮',
+  'widget.gallery.sampleDrama': '新剧开播讨论',
+  'widget.gallery.sampleTech': '新能源汽车',
+  'widget.gallery.sampleBook': '本周书单推荐',
+  'widget.gallery.sampleForecast': '明日天气提醒',
 };
 
 export const widgets = {
