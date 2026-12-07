@@ -77,18 +77,23 @@ const yearMonths = computed(() =>
 
 <style scoped>
 .calendar-year {
+  --year-heading-height: 24px;
+  --year-day-height: 22px;
+  --year-row-gap: 14px;
+  --year-padding-block: 14px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px 20px;
-  padding: 14px;
+  gap: var(--year-row-gap) 20px;
+  padding: var(--year-padding-block) 14px;
 }
 .year-month {
   min-width: 0;
-  min-height: 162px;
 }
 .year-month-title {
+  display: block;
+  height: var(--year-heading-height);
   border-radius: 6px;
-  padding: 2px 5px;
+  padding-inline: 5px;
   font-size: 15px;
   font-weight: 700;
 }
@@ -103,12 +108,12 @@ const yearMonths = computed(() =>
   color: var(--calendar-secondary);
   text-align: center;
   font-size: 11px;
-  line-height: 22px;
+  line-height: var(--year-day-height);
 }
 .year-cell {
   display: grid;
   place-items: center;
-  min-height: 22px;
+  min-height: var(--year-day-height);
 }
 .year-day {
   position: relative;
@@ -116,7 +121,7 @@ const yearMonths = computed(() =>
   place-items: center;
   width: 100%;
   max-width: 27px;
-  height: 22px;
+  height: var(--year-day-height);
   border-radius: 6px;
   font-size: 12px;
   line-height: 1;
@@ -130,7 +135,7 @@ const yearMonths = computed(() =>
 }
 .year-day.current-day {
   border-radius: 50%;
-  width: 22px;
+  width: var(--year-day-height);
   color: white;
   background: var(--calendar-today);
 }
@@ -153,33 +158,30 @@ const yearMonths = computed(() =>
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+@container calendar-detail (max-height: 600px) {
+  .calendar-year {
+    --year-day-height: 18px;
+    --year-row-gap: 8px;
+    --year-padding-block: 10px;
+    column-gap: 16px;
+    padding-inline: 12px;
+  }
+}
 @container calendar-detail (min-width: 880px) {
   .calendar-year {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@container calendar-detail (max-height: 600px) {
-  .calendar-year {
-    gap: 8px 16px;
-    padding: 10px 12px;
-  }
-  .year-month {
-    min-height: 120px;
-  }
-  .year-weekday {
-    font-size: 10px;
-    line-height: 15px;
-  }
-  .year-cell {
-    min-height: 15px;
-  }
-  .year-day {
-    max-width: 24px;
-    height: 15px;
-    font-size: 11px;
-  }
-  .year-day.current-day {
-    width: 15px;
+    /* 三排月份，每排最多一行星期和六周。按工具栏下方的实际可用高度分配。 */
+    --year-day-height: clamp(
+      18px,
+      calc(
+        (
+            100cqh - 2 * var(--year-padding-block) - 2 * var(--year-row-gap) - 3 *
+              var(--year-heading-height)
+          ) /
+          21
+      ),
+      22px
+    );
   }
 }
 </style>

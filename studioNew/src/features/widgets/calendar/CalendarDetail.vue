@@ -350,7 +350,11 @@ function handleDayMenu(id: string): void {
       </div>
     </header>
 
-    <div :key="view" class="calendar-scroll studio-scrollbar">
+    <div
+      :key="view"
+      class="calendar-scroll studio-scrollbar"
+      :class="{ 'calendar-scroll--year': view === 'year' }"
+    >
       <CalendarYearView
         v-if="view === 'year'"
         :year="displayedYear"
@@ -597,9 +601,11 @@ function handleDayMenu(id: string): void {
   min-height: 0;
   overflow: auto;
 }
-/* 默认详情尺寸下内容可直接放下，不显示滚动条；缩小窗口后再恢复滚动。 */
+.calendar-scroll--year {
+  container-type: size;
+}
 @container calendar-detail (min-width: 880px) and (min-height: 520px) {
-  .calendar-scroll {
+  .calendar-scroll:not(.calendar-scroll--year) {
     overflow: hidden;
   }
 }
