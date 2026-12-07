@@ -5,7 +5,7 @@ import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/domain/desktop'
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
-import { normalizeWidgetConfig } from '@/features/widgets'
+import { normalizeWidgetConfig, normalizeWidgetSize } from '@/features/widgets'
 import {
   addToFolder,
   allItems,
@@ -25,7 +25,7 @@ import {
 import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
 import { getSlotCollisions, resolvePageSlots, withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
-import { isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
+import { APPS_APP_ID, appShortcut, getSystemApp, isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
@@ -42,8 +42,9 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
 
 const LOGICAL_KEY = 'layout'
 const DOCK_KEY = 'dock-pins'
+const APP_ORDER_KEY = 'app-order'
 const CURRENT_PAGE_KEY = 'current-page'
-const DEFAULT_DOCK_IDS = ['widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
+const DEFAULT_DOCK_IDS = [APPS_APP_ID, 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
 const PERSIST_DEBOUNCE_MS = 250
 
 interface PersistedLayout {
@@ -51,6 +52,7 @@ interface PersistedLayout {
   syncedRevision?: number | null
   pendingSync?: boolean
   dockPins?: unknown
+  appOrder?: unknown
   currentPage?: number
 }
 
@@ -82,7 +84,11 @@ export const useDesktopStore = defineStore('desktop', () => {
   const pendingSync = ref(false)
   const currentPage = ref(0)
   const dockPins = shallowRef([...DEFAULT_DOCK_IDS])
+  const appOrder = shallowRef<string[]>([])
+  let savedDockPins = dockPins.value
+  let savedAppOrder = appOrder.value
   let dockWrite: Promise<void> = Promise.resolve()
+  let appOrderWrite: Promise<void> = Promise.resolve()
 
   /**
    * 撤销历史，仅存在于运行时。原实现会持久化它，导致载荷无上限增长；
@@ -103,11 +109,11 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 派生状态
   // -------------------------------------------------------------------------
 
-  /** 内置应用和链接固定到程序坞后保留桌面位置，但不再占用网格，移回时原位恢复。 */
+  /** 链接移到程序坞时保留桌面位置。应用的桌面入口与程序坞固定分别保存。 */
   const desktopLayout = computed(() => {
     const items = new Map(allItems(layout.value).map((item) => [item.id, item]))
     const hidden = new Set(
-      dockPins.value.filter((id) => isSystemAppId(id) || items.get(id)?.type === 'link'),
+      dockPins.value.filter((id) => items.get(id)?.type === 'link'),
     )
     if (!hidden.size) return layout.value
     const pages = layout.value.pages.map(page => page.some(item => hidden.has(item.id))
@@ -130,15 +136,23 @@ export const useDesktopStore = defineStore('desktop', () => {
   // 持久化
   // -------------------------------------------------------------------------
 
-  function validNotesLayout(layout: DesktopLayout): DesktopLayout {
+  function normalizeLayout(layout: DesktopLayout): DesktopLayout {
   function clean(items: DesktopItem[]): DesktopItem[] {
     let changed = false
-    const result = items.flatMap(item => {
+    const result = items.flatMap(original => {
+      let item = original
+      if (item.type === 'widget' && item.widgetSize) {
+        const size = normalizeWidgetSize(item.widgetType, item.widgetSize)
+        if (size !== item.widgetSize) {
+          changed = true
+          item = { ...item, widgetSize: size }
+        }
+      }
       if (item.type === 'widget' && item.widgetType === 'stickyNote') {
         const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
         if (!config) { changed = true; return [] }
-        const original = item.widgetConfig
-        if (original && Object.keys(original).length === Object.keys(config).length) return [item]
+        const existing = item.widgetConfig
+        if (existing && Object.keys(existing).length === Object.keys(config).length) return [item]
         changed = true
         return [{ ...item, widgetConfig: config }]
       }
@@ -171,17 +185,19 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
     if (!target) return null
-    const [persisted, pins, page] = await Promise.all([
+    const [persisted, pins, page, order] = await Promise.all([
       target.getJson<PersistedLayout>(LOGICAL_KEY),
       target.getJson<unknown>(DOCK_KEY).catch(() => null),
       target.getJson<number>(CURRENT_PAGE_KEY).catch(() => null),
+      target.getJson<unknown>(APP_ORDER_KEY).catch(() => null),
     ])
-    return pins === null && page === null
+    return pins === null && page === null && order === null
       ? persisted
       : {
           ...(persisted ?? { layout: createDefaultLayout() }),
           dockPins: pins ?? persisted?.dockPins,
           currentPage: page ?? persisted?.currentPage,
+          appOrder: order,
         }
   }
 
@@ -191,17 +207,21 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     dockPins.value = next
     const target = storage
     if (!target) return
-    dockWrite = dockWrite.then(() => target.setJson(DOCK_KEY, next)).catch(() => {
+    dockWrite = dockWrite.then(async () => {
+      await target.setJson(DOCK_KEY, { pins: next })
+      if (storage === target) savedDockPins = next
+    }).catch(() => {
       if (storage !== target || dockPins.value !== next) return
-      dockPins.value = previous
+      dockPins.value = savedDockPins
       for (const listener of persistFailureListeners) listener()
     })
   }
 
   function pinToDock(id: string, index = dockPins.value.length): void {
     const known = new Set(flatItems.value.map((item) => item.id))
-    if (!known.has(id)) return
-    const pins = dockPins.value.filter((pin) => known.has(pin))
+    const canPin = (key: string) => isSystemAppId(key) || known.has(key)
+    if (!canPin(id)) return
+    const pins = dockPins.value.filter(canPin)
     const oldIndex = pins.indexOf(id)
     const next = pins.filter((pin) => pin !== id)
     const position = oldIndex >= 0 && oldIndex < index ? index - 1 : index
@@ -213,18 +233,43 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     updateDockPins(dockPins.value.filter((pin) => pin !== id))
   }
 
+  function saveAppOrder(ids: readonly string[]): void {
+    const next = [...new Set(ids.filter(isSystemAppId))]
+    const previous = appOrder.value
+    if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
+    appOrder.value = next
+    const target = storage
+    if (!target) return
+    appOrderWrite = appOrderWrite.then(async () => {
+      await target.setJson(APP_ORDER_KEY, next)
+      if (storage === target) savedAppOrder = next
+    }).catch(() => {
+      if (storage !== target || appOrder.value !== next) return
+      appOrder.value = savedAppOrder
+      for (const listener of persistFailureListeners) listener()
+    })
+  }
+
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     storage = target
-    const pins = persisted?.dockPins
+    const savedDock = persisted?.dockPins
+    const legacy = Array.isArray(savedDock)
+    const pins = legacy ? [APPS_APP_ID, ...savedDock] :
+      savedDock && typeof savedDock === 'object' && 'pins' in savedDock ? savedDock.pins : null
     dockPins.value = Array.isArray(pins)
       ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
       : [...DEFAULT_DOCK_IDS]
+    appOrder.value = Array.isArray(persisted?.appOrder)
+      ? [...new Set(persisted.appOrder.filter((id): id is string => typeof id === 'string' && isSystemAppId(id)))]
+      : []
+    savedDockPins = dockPins.value
+    savedAppOrder = appOrder.value
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
     const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
-    layout.value = withSystemApps(validNotesLayout(restored))
+    layout.value = withSystemApps(normalizeLayout(restored))
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
@@ -283,7 +328,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
       syncedRevision: syncedRevision.value,
       pendingSync: pendingSync.value,
     }
-    await Promise.all([storage.setJson(LOGICAL_KEY, payload), dockWrite])
+    await Promise.all([storage.setJson(LOGICAL_KEY, payload), dockWrite, appOrderWrite])
     previousLayout = null
     persistError.value = null
   }
@@ -302,7 +347,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   function commit(next: DesktopLayout, reason: MutationReason, itemIds: string[] = []): void {
     if (previousLayout === null) previousLayout = layout.value
     commitVersion += 1
-    layout.value = withSystemApps(validNotesLayout(next))
+    layout.value = withSystemApps(normalizeLayout(next))
     setCurrentPage(currentPage.value)
     if (reason !== 'sync') pendingSync.value = true
     schedulePersist()
@@ -422,8 +467,16 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     return true
   }
 
+  function addAppShortcut(id: string, pageIndex = currentPage.value, position?: DesktopPosition): boolean {
+    const app = getSystemApp(id)
+    if (!app || !Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= DESKTOP_LIMITS.maxPages || findItem(layout.value, id)) return false
+    saveSnapshot()
+    addItem({ ...appShortcut(app), ...(position && { position }) }, pageIndex)
+    return true
+  }
+
   function removeItem(id: string): void {
-    if (isSystemAppId(id) || findItem(layout.value, id)?.type === 'app') return
+    if (!isSystemAppId(id) && findItem(layout.value, id)?.type === 'app') return
     const extracted = extractItem(layout.value, id)
     if (!extracted.removed) return
     commit(extracted.layout, 'remove', [id])
@@ -666,6 +719,8 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     readStorage,
     restoreStorage,
     dockPins,
+    appOrder,
+    saveAppOrder,
     pinToDock,
     unpinFromDock,
     acknowledgeSync,
@@ -679,6 +734,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     // 增删改查
     checkDuplicate,
     addItem,
+    addAppShortcut,
     canAddToPage,
     createFolder,
     addWidget,

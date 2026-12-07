@@ -473,7 +473,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
         })
         // `next` 是“移除源项后”的插入位；pinToDock 接收的是原始顺序索引，
         // 源项在它左侧时必须右移一位，否则程序坞内前移/后移会差一格。
-        const oldIndex = subject.container === 'dock' ? committed.indexOf(subject.id) : -1
+        const sourceVisible = slots.some(slot => slot.dataset.dockItem === subject.id)
+        const oldIndex = sourceVisible ? -1 : committed.indexOf(subject.id)
         const remaining = next === -1 ? slots.length : next
         const index = oldIndex >= 0 && remaining > oldIndex ? remaining + 1 : remaining
         setZone(subject, DOCK_DROP_PREFIX + index, releasing)

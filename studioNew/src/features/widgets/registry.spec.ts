@@ -5,6 +5,7 @@ import {
   createDefaultConfig,
   getWidgetDefinition,
   normalizeWidgetConfig,
+  normalizeWidgetSize,
   supportsSize,
   widgetDefinitions,
 } from './registry';
@@ -28,7 +29,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   weatherDetails: ['medium'],
   weatherDaily: ['medium'],
   stickyNote: ['small', 'medium', 'large'],
-  calculator: ['mini', 'small'],
+  calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
 };
 
@@ -97,6 +98,12 @@ describe('WIDGET_REGISTRY', () => {
       expect(APP_ICON_NAMES, definition.type).toContain(definition.meta.icon);
       expect(definition.meta.labelKey, definition.type).toMatch(/^widget\./);
     }
+  });
+
+  it('migrates retired calculator mini tiles to the supported size', () => {
+    expect(widgetDefinitions.calculator.layout.legacySizes).toEqual(['mini']);
+    expect(normalizeWidgetSize('calculator', 'mini')).toBe('small');
+    expect(normalizeWidgetSize('clock', 'mini')).toBe('mini');
   });
 
   it('gives each remote widget a data source and each local one none', () => {

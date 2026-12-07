@@ -38,6 +38,8 @@ extract() {
 
 apps=/System/Applications
 core=/System/Library/CoreServices/CoreTypes.bundle/Contents/Resources
+extract apps "$apps/Apps.app/Contents/Resources/AppIcon.icns" \
+  "$apps/Launchpad.app/Contents/Resources/Launchpad.icns"
 extract settings "$apps/System Settings.app/Contents/Resources/Settings.icns" \
   "$apps/System Settings.app/Contents/Resources/AppIcon.icns"
 extract explore /Applications/Safari.app/Contents/Resources/AppIconUpdated.icns \

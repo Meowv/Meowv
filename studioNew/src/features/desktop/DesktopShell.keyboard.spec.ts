@@ -8,7 +8,7 @@ import { toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
 import type { Note, NoteAttachment, NoteCanvasState, NotesPreferences } from '@/domain/note'
-import { NOTES_APP, SETTINGS_APP_ID, SYSTEM_APPS, WALLPAPER_APP, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { APPS_APP_ID, NOTES_APP, SETTINGS_APP, SETTINGS_APP_ID, SYSTEM_APPS, WALLPAPER_APP, WIDGETS_APP, WIDGETS_APP_ID } from '@/domain/systemApps'
 import DesktopShell from './DesktopShell.vue'
 import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -326,7 +326,7 @@ it('lets Escape cancel a folder child drag, then reorders and moves the child on
   expect(wrapper.get('[role="status"]').text()).toContain('目标：移出文件夹')
   await press('Enter')
   expect(wrapper.find('[data-folder-panel]').exists()).toBe(false)
-  expect(store.layout.pages[0]?.map(({ id }) => id)).toEqual(['folder', ...SYSTEM_APPS.map(app => app.id), 'Alpha'])
+  expect(store.layout.pages[0]?.map(({ id }) => id)).toEqual(['folder', 'Alpha'])
   expect(document.activeElement).toBe(tile(wrapper, 'Alpha'))
 })
 
@@ -440,7 +440,7 @@ it('opens one shared note window from two widgets and persists only the widget r
 })
 
 it('keeps the notes app simple and mirrors note opacity on desktop widgets', async () => {
-  const { store, wrapper, pinia } = mountDesktop([[]])
+  const { store, wrapper, pinia } = mountDesktop([[NOTES_APP]])
   const notes = useNotesStore(pinia)
   const note = (await notes.create())!
   notes.updateContent(note.id, '出行计划\n- 啊实打实的')
@@ -473,7 +473,7 @@ it('keeps the notes app simple and mirrors note opacity on desktop widgets', asy
 })
 
 it('keeps note content clicks inside the notes window with Stage Manager enabled', async () => {
-  const { wrapper, pinia } = mountDesktop([[]])
+  const { wrapper, pinia } = mountDesktop([[NOTES_APP]])
   await usePreferencesStore(pinia).setStageManager(true)
   const notes = useNotesStore(pinia)
   const note = (await notes.create())!
@@ -493,7 +493,7 @@ it('keeps note content clicks inside the notes window with Stage Manager enabled
 })
 
 it.each(['empty', 'toolbar', 'shortcut'])('opens a new note in its own editor from the %s entry', async (entry) => {
-  const { wrapper, pinia } = mountDesktop([[]])
+  const { wrapper, pinia } = mountDesktop([[NOTES_APP]])
   const notes = useNotesStore(pinia)
   const windows = useWindowsStore(pinia)
   await usePreferencesStore(pinia).setStageManager(true)
@@ -543,7 +543,7 @@ it.each(['empty', 'toolbar', 'shortcut'])('opens a new note in its own editor fr
 })
 
 it('shares paper actions between the card and detail window without a pin command', async () => {
-  const { wrapper, pinia } = mountDesktop([[]])
+  const { wrapper, pinia } = mountDesktop([[NOTES_APP]])
   const notes = useNotesStore(pinia)
   await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
   const create = await vi.waitFor(() => {
@@ -620,7 +620,7 @@ it('adds the gallery selection and renders its lazy preview', async () => {
 })
 
 it('adds the two calendar presets with the same size and distinct styles', async () => {
-  const { wrapper, store } = mountDesktop([[link('Home')]])
+  const { wrapper, store } = mountDesktop([[link('Home'), WIDGETS_APP]])
   await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click')
   const gallery = wrapper.get('[data-widget-gallery]')
   await gallery.get('[data-widget-option="calendar"]').trigger('click')
@@ -640,7 +640,7 @@ it('adds the two calendar presets with the same size and distinct styles', async
 })
 
 it('keeps the widget gallery selection when switching away and back in Stage Manager', async () => {
-  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const { wrapper, pinia } = mountDesktop([[link('Home'), WIDGETS_APP, SETTINGS_APP]])
   await usePreferencesStore(pinia).setStageManager(true)
   await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click')
   const gallery = wrapper.get('[data-window-id="widgets"]')
@@ -681,7 +681,7 @@ it('lets widgets drop onto the desktop through the temporarily hidden gallery wi
 })
 
 it.each([false, true])('uses the same maximize and title-bar preferences for built-ins with Stage Manager %s', async (stageEnabled) => {
-  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  const { wrapper, pinia } = mountDesktop([[link('Home'), ...SYSTEM_APPS]])
   const preferences = usePreferencesStore(pinia)
   const windows = useWindowsStore(pinia)
   await preferences.setStageManager(stageEnabled)
@@ -757,8 +757,8 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
   }
 })
 
-it('moves each built-in between desktop and Dock menus and opens its own view from either place', async () => {
-  const { wrapper, pinia } = mountDesktop([[link('Home'), { ...WIDGETS_APP, icon: 'widget-add' }]])
+it('keeps built-in desktop shortcuts independent of Dock pins and uses one running window', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home'), ...SYSTEM_APPS]])
   const windows = useWindowsStore(pinia)
   const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     .find(item => item.textContent?.trim() === name)
@@ -767,46 +767,36 @@ it('moves each built-in between desktop and Dock menus and opens its own view fr
     const desktopSelector = `[data-item-id="${app.id}"]`
     const dockSelector = `[data-dock-item="${app.id}"]`
     const windowId = app.id.slice(4)
-    const opensGallery = app.id === WIDGETS_APP_ID
-    const viewSelector = opensGallery ? '[data-widget-gallery]' : `[data-window-id="${windowId}"]`
+    const viewSelector = `[data-window-id="${windowId}"]`
     const iconSelector = `img.studio-app-art[src*="${app.icon}-256.webp"]`
 
     expect(wrapper.get(desktopSelector).find(iconSelector).exists()).toBe(true)
     expect(wrapper.find(dockSelector).exists()).toBe(false)
-    await wrapper.get(desktopSelector).trigger('click')
-    expect(wrapper.find(viewSelector).exists()).toBe(true)
-    expect(wrapper.find(dockSelector).exists()).toBe(app.id === NOTES_APP.id)
-
-    if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
-    else windows.close(windowId)
-    await nextTick()
 
     await wrapper.get(desktopSelector).trigger('contextmenu')
-    expect(menuItem(defaultT('desktop.deleteLink'))).toBeUndefined()
-    menuItem(defaultT('desktop.moveToDock'))!.click()
+    menuItem(defaultT('desktop.pinApp'))!.click()
     await nextTick()
-    expect(wrapper.find(desktopSelector).exists()).toBe(false)
+    expect(wrapper.find(desktopSelector).exists()).toBe(true)
     expect(wrapper.get(dockSelector).find(iconSelector).exists()).toBe(true)
+
     await wrapper.get(dockSelector).trigger('click')
     expect(wrapper.find(viewSelector).exists()).toBe(true)
-    if (opensGallery) await wrapper.get('[data-widget-gallery]').trigger('keydown', { key: 'Escape' })
-
+    await wrapper.get(desktopSelector).trigger('click')
+    expect(wrapper.findAll(viewSelector)).toHaveLength(1)
     await wrapper.get(dockSelector).trigger('contextmenu')
-    menuItem(defaultT('window.moveFromDock'))!.click()
+    menuItem(defaultT('window.removeDockPin'))!.click()
     await nextTick()
-    expect(wrapper.find(dockSelector).exists()).toBe(app.id === NOTES_APP.id)
+    expect(wrapper.get(dockSelector).attributes('data-dock-pinned')).toBeUndefined()
     expect(wrapper.find(desktopSelector).exists()).toBe(true)
-    if (!opensGallery) {
-      expect(wrapper.find(viewSelector).exists()).toBe(true)
-      if (app.id === SETTINGS_APP_ID) {
-        await wrapper.get(`${viewSelector} [data-window-minimize]`).trigger('click')
-        expect(windows.get(windowId)?.minimized).toBe(true)
-        await wrapper.get(desktopSelector).trigger('click')
-        expect(windows.get(windowId)?.minimized).toBe(false)
-      }
-      windows.close(windowId)
-      await nextTick()
-    }
+
+    await wrapper.get(desktopSelector).trigger('contextmenu')
+    menuItem(defaultT('desktop.removeAppShortcut'))!.click()
+    await nextTick()
+    expect(wrapper.find(desktopSelector).exists()).toBe(false)
+    expect(wrapper.find(viewSelector).exists()).toBe(true)
+    windows.close(windowId)
+    await nextTick()
+    expect(wrapper.find(dockSelector).exists()).toBe(false)
   }
 })
 
@@ -963,19 +953,17 @@ it('does not open an edit window when clicking a clock and keeps its wide tile f
   expect(wrapper.find('[data-window-id="widget-config:clock-mini"]').exists()).toBe(false)
 })
 
-it('opens both calculator sizes from the desktop and keeps Space inside the window', async () => {
-  const item: DesktopItem = { id: 'calc-mini', title: '科学计算器', type: 'widget', widgetType: 'calculator', widgetSize: 'mini' }
-  const { wrapper, pinia } = mountDesktop([[item, { ...item, id: 'calc-wide', widgetSize: 'small' }]])
+it('opens the calculator from the desktop and keeps Space inside the window', async () => {
+  const item: DesktopItem = { id: 'calculator', title: '计算器', type: 'widget', widgetType: 'calculator', widgetSize: 'small' }
+  const { wrapper, pinia } = mountDesktop([[item]])
   const settings = usePreferencesStore(pinia)
   settings.restoreStorage(null, { lockIdleTimeout: 300, holdSpaceToLock: true })
-  const mini = wrapper.get('[data-item-id="calc-mini"]')
-  const wide = wrapper.get('[data-item-id="calc-wide"]')
-  expect(mini.attributes('data-widget-material')).toBe('icon')
-  expect(wide.attributes('data-widget-material')).toBe('neutral')
+  const calculator = wrapper.get('[data-item-id="calculator"]')
+  expect(calculator.attributes('data-widget-material')).toBe('neutral')
   const launcher = '[data-widget-body="calculator"] button'
-  await vi.waitFor(() => expect(mini.get(launcher).text()).toBe('计算器'))
-  await mini.get(launcher).trigger('click')
-  const frame = wrapper.get('[data-window-id="widget-detail:calc-mini"]')
+  await vi.waitFor(() => expect(calculator.get(launcher).text()).toBe('计算器'))
+  await calculator.get(launcher).trigger('click')
+  const frame = wrapper.get('[data-window-id="calculator"]')
   await vi.waitFor(() => expect(frame.find('[data-calculator-panel]').exists()).toBe(true))
   expect(frame.get('[data-window-fullscreen]').attributes()).toHaveProperty('disabled')
 
@@ -988,8 +976,6 @@ it('opens both calculator sizes from the desktop and keeps Space inside the wind
   } finally {
     vi.useRealTimers()
   }
-  await wide.get(launcher).trigger('click')
-  expect(wrapper.find('[data-window-id="widget-detail:calc-wide"]').exists()).toBe(true)
 })
 
 it('keeps the desktop covered while locked, swiping, and animating out', async () => {
@@ -1034,7 +1020,7 @@ it('opens built-in apps with their app icons in the desktop context menu', async
   const entries = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
 
   for (const { label, icon, windowId } of [
-    { label: '收藏夹', icon: 'explore', windowId: 'explore' },
+    { label: '应用程序', icon: 'apps', windowId: 'apps' },
     { label: '壁纸', icon: 'wallpapers', windowId: 'wallpaper' },
     { label: '设置', icon: 'settings', windowId: 'settings' },
   ]) {
@@ -1050,12 +1036,36 @@ it('opens built-in apps with their app icons in the desktop context menu', async
   }
 })
 
+it('restores a single launcher, focuses search, and opens a matching app in Stage Manager', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  await usePreferencesStore(pinia).setStageManager(true)
+  const dock = wrapper.get(`[data-dock-item="${APPS_APP_ID}"]`)
+  await dock.trigger('click')
+  const search = await vi.waitFor(() => wrapper.get<HTMLInputElement>('[data-window-id="apps"] input[type="search"]'))
+  expect(document.activeElement).toBe(search.element)
+  expect(wrapper.find(`[data-app-id="${APPS_APP_ID}"]`).exists()).toBe(false)
+
+  await search.setValue('jsq')
+  expect(wrapper.findAll('[data-app-id]').map(item => item.attributes('data-app-id'))).toEqual(['app-calculator'])
+  expect(await press('ArrowDown')).toBe(true)
+  expect(await press('Enter')).toBe(true)
+  const windows = useWindowsStore(pinia)
+  expect(windows.get('apps')?.minimized).toBe(true)
+  expect(wrapper.get('[data-window-id="calculator"]').attributes('data-stage-view')).toBe('workspace')
+
+  await dock.trigger('click')
+  expect(windows.get('apps')?.minimized).toBe(false)
+  expect(wrapper.findAll('[data-window-id="apps"]')).toHaveLength(1)
+  expect(document.activeElement).toBe(search.element)
+  expect(search.element.value).toBe('')
+})
+
 it('orders the blank desktop menu into five groups and uses the widgets app icon', async () => {
-  const { wrapper } = mountDesktop([[link('Home')]])
+  const { wrapper } = mountDesktop([[link('Home'), WIDGETS_APP]])
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   expect(items.map(item => item.textContent?.trim())).toEqual([
-    '添加链接', '新建文件夹', '整理布局', '设置', '壁纸', '小组件', '收藏夹', '锁定',
+    '添加链接', '新建文件夹', '小组件', '应用程序', '整理布局', '壁纸', '设置', '锁定',
   ])
   expect(items.find(item => item.textContent?.trim() === '小组件')?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain('widgets-256.webp')
   expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件')
@@ -1219,7 +1229,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   await nextTick()
   expect(wrapper.find('[data-window-id="widget-config:countdown"]').exists()).toBe(false)
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item]')).toHaveLength(0)
+  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID])
 })
 
 it('opens countdown settings by keyboard and dismisses its date picker before discarding the draft', async () => {
@@ -1248,7 +1258,7 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   ]])
   tile(wrapper, 'calendar').click()
   await nextTick()
-  const calendar = wrapper.get('[data-window-id="widget-detail:calendar"]')
+  const calendar = wrapper.get('[data-window-id="calendar"]')
   const dock = wrapper.get('[data-window-dock]')
   expect(calendar.attributes('aria-modal')).toBeUndefined()
   expect(dock.attributes('inert')).toBeUndefined()
@@ -1316,7 +1326,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   ])
   await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item]')).toHaveLength(0)
+  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID])
   expect(wrapper.find('.desktop-page-controls').exists()).toBe(true)
 })
 

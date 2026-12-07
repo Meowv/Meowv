@@ -1,3 +1,4 @@
+import { centredRect } from '@/shared/windows/geometry';
 import type { WidgetConfig, WeatherWidgetType } from '@/domain/widget';
 import type { WidgetDefinition } from '../contract';
 import { isWeatherLocationOption, weatherBackupError, weatherLocationMode } from './weatherConfig';
@@ -11,6 +12,7 @@ function defineWeather<T extends WeatherWidgetType>(
 ): WidgetDefinition<T> {
   return {
     type,
+    appId: 'app-weather',
     meta: {
       icon: 'weather',
       order,
@@ -20,6 +22,15 @@ function defineWeather<T extends WeatherWidgetType>(
     },
     gallery,
     card: () => import('./WeatherCard.vue'),
+    detail: type === 'weather' ? {
+      load: () => import('./WeatherApp.vue'),
+      titleKey: 'widget.weather',
+      placement: {
+        initialRect: (viewport) => centredRect(580, 580, viewport),
+        minimum: { width: 350, height: 380 },
+        aboveDock: true,
+      },
+    } : undefined,
     layout: { defaultSize: 'medium', sizes, material: 'weather' },
     configEditor: () => import('./WeatherConfigEditor.vue'),
     config: {

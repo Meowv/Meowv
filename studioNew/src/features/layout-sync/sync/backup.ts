@@ -1,7 +1,7 @@
 import { readStickyNoteConfig } from '@/domain/widget'
 import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopLayout } from '@/domain/desktop'
 import { isSystemApp } from '@/domain/systemApps'
-import { getWidgetDefinition } from '@/features/widgets'
+import { getWidgetDefinition, normalizeWidgetSize } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 
@@ -11,6 +11,15 @@ type BackupResult =
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function migrateItem(value: Record<string, unknown>): Record<string, unknown> {
+  const item = { ...value }
+  if (item.type === 'widget' && item.widgetSize !== undefined)
+    item.widgetSize = normalizeWidgetSize(item.widgetType, item.widgetSize as WidgetSize)
+  if (Array.isArray(item.children))
+    item.children = item.children.map(child => record(child) ? migrateItem(child) : child)
+  return item
 }
 
 export function readLayoutBackup(raw: unknown): BackupResult {
@@ -44,7 +53,9 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (value.type === 'widget') {
       const definition = getWidgetDefinition(value.widgetType)
       if (!definition) return path + '.widgetType'
-      if (value.widgetSize !== undefined && !definition.layout.sizes.includes(value.widgetSize as WidgetSize))
+      if (value.widgetSize !== undefined &&
+        !definition.layout.sizes.includes(value.widgetSize as WidgetSize) &&
+        !definition.layout.legacySizes?.includes(value.widgetSize as WidgetSize))
         return path + '.widgetSize'
       if (definition.type === 'stickyNote' && !readStickyNoteConfig(value.widgetConfig, value.widgetSize as WidgetSize))
         return path + '.widgetConfig'
@@ -79,5 +90,8 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (error) return { errorPath: error }
   }
 
-  return { layout: { pages: raw.layout.pages }, itemCount: ids.size }
+  const pages = raw.layout.pages.map(page =>
+    page.map((item: unknown) => record(item) ? migrateItem(item) : item),
+  )
+  return { layout: { pages }, itemCount: ids.size }
 }

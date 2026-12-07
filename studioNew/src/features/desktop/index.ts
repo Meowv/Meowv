@@ -1,3 +1,4 @@
+import { centredRect } from '@/shared/windows/geometry'
 import type { RouteRecordRaw } from 'vue-router'
 import type { FeatureApp } from '@/contracts/feature'
 
@@ -19,6 +20,18 @@ export const desktopFeature: FeatureApp = {
   path: '/',
   nav: { labelKey: 'nav.desktop', icon: 'house', order: 0 },
   routes,
+  windows: [{
+    id: 'widgets',
+    titleKey: 'desktop.widgets',
+    floating: true,
+    desktopApp: true,
+    load: () => import('./shell/WidgetGalleryWindow.vue'),
+    placement: {
+      initialRect: viewport => centredRect(1200, 720, viewport),
+      minimum: { width: 640, height: 420 },
+      aboveDock: true,
+    },
+  }],
 }
 
 export { useDesktopStore } from './stores/desktop'

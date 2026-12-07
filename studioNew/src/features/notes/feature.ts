@@ -21,8 +21,6 @@ export const notesFeature: FeatureApp = {
       titleKey: 'notes.title',
       desktopApp: true,
       floating: true,
-      showInDock: true,
-      stage: { key: NOTES_APP.id, icon: 'notes' },
       placement: {
         aboveDock: true,
         maximizable: true,

@@ -8,6 +8,7 @@ const ART = import.meta.glob<string>('../assets/apps/*.webp', {
 const PLACEHOLDER = ART['../assets/apps/default-256.webp']!;
 
 export const APP_ICON_NAMES = [
+  'apps',
   'settings',
   'explore',
   'weather',

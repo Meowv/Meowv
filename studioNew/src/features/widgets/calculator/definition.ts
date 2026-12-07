@@ -5,6 +5,7 @@ import CalculatorTitleAction from './CalculatorTitleAction.vue';
 
 export const calculatorDefinition: WidgetDefinition<'calculator'> = {
   type: 'calculator',
+  appId: 'app-calculator',
   meta: {
     icon: 'calculator',
     order: 60,
@@ -32,7 +33,7 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
       resizesWithContent: true,
     }),
   },
-  layout: { defaultSize: 'mini', sizes: ['mini', 'small'], unframedSizes: ['mini'] },
+  layout: { defaultSize: 'small', sizes: ['small'], legacySizes: ['mini'] },
   config: {
     default: () => ({ widgetType: 'calculator' }),
   },

@@ -9,7 +9,6 @@ const emit = defineEmits<{ 'open-detail': [] }>()
   <button
     type="button"
     class="calculator-widget"
-    :class="{ 'calculator-widget--mini': size === 'mini' }"
     :aria-label="t('widget.calculator')"
     @click.stop="emit('open-detail')"
   >
@@ -35,17 +34,5 @@ const emit = defineEmits<{ 'open-detail': [] }>()
   font-size: clamp(14px, 11cqw, 18px);
   font-weight: 600;
   white-space: nowrap;
-}
-.calculator-widget--mini {
-  flex-direction: column;
-  gap: 1px;
-  padding: 0;
-  --calculator-icon-size: clamp(34px, 66cqh, 56px);
-}
-.calculator-widget--mini .calculator-widget-label {
-  font-size: 11px;
-  line-height: 14px;
-  color: var(--shortcut-label, var(--studio-on-image));
-  text-shadow: var(--shortcut-label-shadow, 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%));
 }
 </style>

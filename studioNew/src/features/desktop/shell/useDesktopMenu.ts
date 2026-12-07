@@ -121,7 +121,7 @@ export function useDesktopMenu({
     }
 
     if (isSystemApp(item)) {
-      entries.push({ id: 'pin-to-dock', label: t('desktop.moveToDock'), icon: 'pin' });
+      if (!store.dockPins.includes(item.id)) entries.push({ id: 'pin-to-dock', label: t('desktop.pinApp'), icon: 'pin' });
     }
 
     const itemPageIndex = store.layout.pages.findIndex((page) =>
@@ -142,11 +142,11 @@ export function useDesktopMenu({
       });
     }
 
-    if (item.type !== 'app') {
+    if (isSystemApp(item) || item.type !== 'app') {
       entries.push({
         id: 'delete',
         label:
-          item.type === 'widget'
+          item.type === 'app' ? t('desktop.removeAppShortcut') : item.type === 'widget'
             ? t(item.widgetType === 'stickyNote' ? 'notes.widgetDelete' : 'widget.deleteWidget')
             : item.type === 'folder'
               ? t('desktop.deleteFolder')
@@ -179,31 +179,31 @@ export function useDesktopMenu({
         icon: 'folder-add',
       },
       {
-        id: 'tidy',
-        label: t('desktop.tidyLayout'),
-        divider: true,
-        icon: 'layout-grid',
-      },
-      {
-        id: 'settings',
-        label: t('desktop.settings'),
-        divider: true,
-        appIcon: 'settings',
-      },
-      {
-        id: 'wallpaper',
-        label: t('wallpaper.title'),
-        appIcon: 'wallpapers',
-      },
-      {
         id: 'add-widget',
         label: t('desktop.widgets'),
         appIcon: 'widgets',
       },
       {
-        id: 'explore',
-        label: t('explore.title'),
-        appIcon: 'explore',
+        id: 'apps',
+        label: t('desktop.apps'),
+        appIcon: 'apps',
+        divider: true,
+      },
+      {
+        id: 'tidy',
+        label: t('desktop.tidyLayout'),
+        icon: 'layout-grid',
+      },
+      {
+        id: 'wallpaper',
+        label: t('wallpaper.title'),
+        appIcon: 'wallpapers',
+        divider: true,
+      },
+      {
+        id: 'settings',
+        label: t('desktop.settings'),
+        appIcon: 'settings',
       },
       {
         id: 'lock',
@@ -372,7 +372,7 @@ export function useDesktopMenu({
     }
     if (id === 'delete') {
       const current = itemsById.value.get(item.id);
-      if (!current || current.type === 'app') return;
+      if (!current || (current.type === 'app' && !isSystemApp(current))) return;
       const element = rootRef.value?.querySelector<HTMLElement>(
         `[data-item-id="${CSS.escape(item.id)}"]`,
       );
@@ -421,7 +421,7 @@ export function useDesktopMenu({
       locked.value = true;
       return;
     }
-    if (id === 'explore' || id === 'settings' || id === 'wallpaper') {
+    if (id === 'apps' || id === 'settings' || id === 'wallpaper') {
       openFeatureWindow(id);
     }
   }

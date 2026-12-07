@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { defineAsyncComponent, reactive } from 'vue';
+import { getSystemApp } from '@/domain/systemApps';
 import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
 import { widgetConfigWindowRect, type Viewport } from '@/shared/windows/geometry';
 import type { WidgetConfigSaveState, WidgetHost } from '../contract';
-import { getWidgetDefinition, WIDGET_REGISTRY } from '../registry';
+import { createDefaultConfig, getWidgetDefinition, widgetAppDefinition, WIDGET_REGISTRY } from '../registry';
 import { isWidgetConfigurable } from './widgetConfigurable';
 import WidgetConfigPanel from './WidgetConfigPanel.vue';
 import WidgetConfigTitleAction from './WidgetConfigTitleAction.vue';
@@ -65,7 +66,11 @@ function openWidgetConfig(item: DesktopItem): void {
 
 function openWidgetDetail(item: DesktopItem): void {
   if (props.windows.activateWindow(CONFIG + item.id)) return;
-  const detail = getWidgetDefinition(item.widgetType)?.detail;
+  const definition = getWidgetDefinition(item.widgetType);
+  const detail = definition?.detail;
+  const appId = definition?.appId;
+  const app = appId && getSystemApp(appId);
+  if (app && props.windows.openFeature?.(app.windowId, item.id)) return;
   if (!detail) {
     openWidgetConfig(item);
     return;
@@ -78,12 +83,26 @@ function openWidgetDetail(item: DesktopItem): void {
 
 function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const { id, payloadId, minimized } = window;
-  if (!payloadId || (!id.startsWith(DETAIL) && !id.startsWith(CONFIG))) return undefined;
-  const item = props.findItem(payloadId);
-  const definition = getWidgetDefinition(item?.widgetType);
+  const appDefinition = widgetAppDefinition(id);
+  if (!appDefinition && (!payloadId || (!id.startsWith(DETAIL) && !id.startsWith(CONFIG)))) return undefined;
+  const source = payloadId ? props.findItem(payloadId) : undefined;
+  const sourceDefinition = getWidgetDefinition(source?.widgetType);
+  const widget = !appDefinition || sourceDefinition?.appId === appDefinition.appId ? source : undefined;
+  const item: DesktopItem | undefined = widget ?? (appDefinition && {
+    id,
+    title: props.t(appDefinition.meta.labelKey),
+    type: 'widget',
+    widgetType: appDefinition.type,
+    widgetSize: appDefinition.layout.defaultSize,
+    widgetConfig: createDefaultConfig(appDefinition.type),
+  });
+  const definition = appDefinition ?? sourceDefinition;
   if (item?.type !== 'widget' || !definition) return undefined;
 
-  const dock = { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
+  const app = definition.appId && getSystemApp(definition.appId);
+  const dock = appDefinition && app
+    ? { key: app.id, title: props.t(app.titleKey), icon: app.icon, showUnpinned: true }
+    : { key: item.id, title: props.itemTitle(item), icon: definition.meta.icon };
   const context = { item, language: props.language, timeZone: props.timeZone, t: props.t };
   if (id.startsWith(CONFIG)) {
     const saveState = configSaveState(window);
@@ -106,7 +125,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const component = detailComponents.get(definition.type);
   if (!detail || !component) return undefined;
   const frame = detail.frame?.(item);
-  const edit = () => openWidgetConfig(item);
+  const edit = () => { if (widget) openWidgetConfig(widget); };
   let detailState = detailStates.get(window);
   if (!detailState && detail.createState) {
     detailState = detail.createState();
@@ -130,11 +149,12 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
       'add-widget': props.host.addWidget,
     },
     strongGlass: true,
+    desktopApp: !!appDefinition,
     flushFullscreen: detail.flushFullscreen,
     headerStyle: frame?.headerStyle,
     titleStyle: frame?.titleStyle,
     tintedHeader: frame?.tintedHeader,
-    edit: isWidgetConfigurable(item)
+    edit: widget && isWidgetConfigurable(widget)
       ? { label: props.t('desktop.editItem'), run: edit }
       : undefined,
     titleAction: frame?.titleAction
