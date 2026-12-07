@@ -10,7 +10,7 @@ import { canEditItem } from '../items/canEditItem';
 import { useDesktopStore } from '../stores/desktop';
 import { useDesktopMenu } from './useDesktopMenu';
 
-it('keeps the clock configurable by click, while its context menu only changes layout', async () => {
+it('keeps the clock layout-only while widgets and links keep their edit entries', async () => {
   const clock: DesktopItem = {
     id: 'clock',
     type: 'widget',
@@ -62,7 +62,7 @@ it('keeps the clock configurable by click, while its context menu only changes l
   const openMenu = (item: DesktopItem) => menu.onItemContext({ item, x: 0, y: 0 });
   const ids = () => menu.ITEM_MENU.value.map(({ id }) => id);
 
-  expect(canEditItem(clock)).toBe(true);
+  expect(canEditItem(clock)).toBe(false);
   openMenu(clock);
   expect(ids()).toContain('delete');
   expect(ids()).toContain('pages');
