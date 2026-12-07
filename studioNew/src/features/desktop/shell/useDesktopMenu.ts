@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
 import { isSystemApp } from '@/domain/systemApps';
+import { getWidgetDefinition } from '@/features/widgets';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
@@ -34,6 +35,15 @@ interface DesktopMenuOptions {
   createDesktopFolder: (state: { x: number; y: number; pageIndex: number }) => void;
   tidyLayout: () => void;
   undoLayout: () => void;
+}
+
+function canEditFromMenu(item: DesktopItem): boolean {
+  if (item.type === 'link') return canEditItem(item);
+  return (
+    item.type === 'widget' &&
+    getWidgetDefinition(item.widgetType)?.interaction?.contextMenuEdit !== false &&
+    canEditItem(item)
+  );
 }
 
 export function useDesktopMenu({
@@ -72,7 +82,7 @@ export function useDesktopMenu({
         icon: 'rename',
       });
     }
-    if ((item.type === 'link' || item.type === 'widget') && canEditItem(item)) {
+    if (canEditFromMenu(item)) {
       entries.push({
         id: 'edit',
         label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editLink'),
@@ -291,6 +301,7 @@ export function useDesktopMenu({
       return;
     }
     if (id === 'edit') {
+      if (!canEditFromMenu(item)) return;
       if (item.type === 'widget') {
         openWidgetConfig(item);
         return;

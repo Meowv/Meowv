@@ -17,12 +17,11 @@ describe('buildWidgetSizeMenu', () => {
     const [group] = buildWidgetSizeMenu(widget('clock', 'small'), t)
     const entries = group?.grid ?? []
 
-    expect(entries.map((entry) => entry.id)).toEqual(['size:small', 'size:medium'])
-    expect(entries.map((entry) => entry.label)).toEqual(['2x1', '2x2'])
+    expect(entries.map((entry) => entry.id)).toEqual(['size:mini', 'size:small', 'size:medium'])
+    expect(entries.map((entry) => entry.label)).toEqual(['1x1', '2x1', '2x2'])
     expect(group?.label).toBe('widget.gallery.size')
     expect(group?.divider).toBe(true)
-    expect(entries[0]?.checked).toBe(true)
-    expect(entries[1]?.checked).toBe(false)
+    expect(entries.find((entry) => entry.checked)?.id).toBe('size:small')
   })
 
   it('缺少 widgetSize 时勾选默认尺寸', () => {
@@ -74,6 +73,7 @@ describe('folder sizes', () => {
 
 describe('widgetSizeFromMenuId', () => {
   it('解析合法尺寸', () => {
+    expect(widgetSizeFromMenuId('size:mini', widget('clock'))).toBe('mini')
     expect(widgetSizeFromMenuId('size:large', widget('weiboHot'))).toBe('large')
   })
 

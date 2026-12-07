@@ -217,6 +217,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 .gallery-add { cursor: grab; }
 .gallery-add:active { cursor: grabbing; }
 .gallery-add-glyph { transition: background var(--duration-fast), scale 100ms, color 180ms; }
+.gallery-preview[data-preview-type='clock'] .gallery-add-glyph { translate: 8px -20px; }
 .gallery-add:hover .gallery-add-glyph { background: color-mix(in srgb, var(--studio-accent) 24%, var(--studio-raised)); }
 .gallery-add:active .gallery-add-glyph { scale: 0.94; }
 .gallery-add-glyph--added { color: var(--studio-accent); }

@@ -1097,12 +1097,12 @@ onBeforeUnmount(() => {
           :class="galleryDragging && !previewLayout ? 'outline-2 -outline-offset-2 outline-red-400/70' : ''"
         >
           <WidgetRenderer
-            v-if="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
+            v-if="drag.draggingItem.value.id === GALLERY_WIDGET_ID || drag.draggingItem.value.widgetType === 'clock'"
             :item="drag.draggingItem.value"
             :language="settings.language"
             :time-zone="appTimeZone"
             :t="t"
-            preview
+            :preview="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
           />
           <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
             <AppIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />

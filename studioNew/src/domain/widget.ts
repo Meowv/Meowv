@@ -26,7 +26,7 @@ interface CountdownConfig {
 }
 
 interface ClockConfig {
-  /** IANA 时区 id；为空或缺失表示使用浏览器本地时间。 */
+  /** IANA 时区 ID；为空或无效时跟随全局时区，再回退到系统时区。 */
   timezone?: string;
 }
 
