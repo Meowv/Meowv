@@ -56,7 +56,7 @@ public static class StudioLayoutValidator
         }
 
         // Built-in apps are supplied by the desktop and do not count toward the user item limit.
-        if (item is not { Type: DesktopItemType.App, Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" })
+        if (item is not { Type: DesktopItemType.App, Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" })
             itemCount++;
 
         if (string.IsNullOrWhiteSpace(item.Id))
@@ -86,8 +86,8 @@ public static class StudioLayoutValidator
             result.Error("children_on_non_folder", path, "Only folders may contain children.");
 
         if (item.WidgetSize == WidgetSize.Mini &&
-            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock or WidgetType.Calendar or WidgetType.Countdown })
-            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator, clock, calendar and countdown widgets.");
+            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock or WidgetType.Calendar or WidgetType.Countdown or WidgetType.StickyNote })
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator, clock, calendar, countdown and sticky note widgets.");
 
         switch (item.Type)
         {
@@ -156,12 +156,18 @@ public static class StudioLayoutValidator
         if (item.Url is not null)
             result.Warn("url_on_widget", path, "Widgets do not navigate; the url will be ignored.");
 
-        if (item.WidgetType == WidgetType.StickyNote &&
-            item.WidgetConfig is StickyNoteWidgetConfig sticky &&
-            sticky.Content is { } content &&
-            CountCodePoints(content) > StudioDesktopLimits.MaxStickyNoteCodePoints)
-            result.Error("sticky_note_too_long", $"{path}.widgetConfig.content",
-                $"Sticky note exceeds {StudioDesktopLimits.MaxStickyNoteCodePoints} characters.");
+        if (item.WidgetType == WidgetType.StickyNote)
+        {
+            if (item.WidgetSize is not (null or WidgetSize.Mini or WidgetSize.Small or WidgetSize.Medium or WidgetSize.Large))
+                result.Error("sticky_note_size_invalid", $"{path}.widgetSize", "Invalid sticky note size.");
+
+            if (item.WidgetConfig is not StickyNoteWidgetConfig sticky || sticky.Mode is not ("single" or "recent"))
+                result.Error("sticky_note_mode_invalid", $"{path}.widgetConfig.mode", "Invalid sticky note mode.");
+            else if (sticky.Mode == "single" && (!Guid.TryParseExact(sticky.NoteId, "D", out var id) || sticky.NoteId != id.ToString("D")))
+                result.Error("sticky_note_id_invalid", $"{path}.widgetConfig.noteId", "A single sticky note requires a valid note id.");
+            else if (sticky.Mode == "recent" && (item.WidgetSize != WidgetSize.Large || sticky.NoteId is not null))
+                result.Error("sticky_note_recent_invalid", $"{path}.widgetConfig", "Recent sticky notes require a large widget without a note id.");
+        }
 
         if (item.WidgetConfig is CalendarWidgetConfig { Variant: not ("date" or "month") })
             result.Error("calendar_variant_invalid", $"{path}.widgetConfig.variant", "Invalid calendar variant.");
@@ -188,14 +194,5 @@ public static class StudioLayoutValidator
         if (item.WidgetConfig is not null && item.WidgetConfig.Type != item.WidgetType)
             result.Error("widget_config_mismatch", $"{path}.widgetConfig",
                 $"widgetConfig type '{item.WidgetConfig.Type}' does not match widgetType '{item.WidgetType}'.");
-    }
-
-    private static int CountCodePoints(string value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-
-        var count = 0;
-        foreach (var _ in value.EnumerateRunes()) count++;
-        return count;
     }
 }

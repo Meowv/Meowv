@@ -4,7 +4,7 @@ public sealed class StickyNoteWidgetConfig : WidgetConfig
 {
     public override WidgetType Type => WidgetType.StickyNote;
 
-    public string? Content { get; set; }
+    public string? Mode { get; set; }
 
-    public string? Color { get; set; }
+    public string? NoteId { get; set; }
 }

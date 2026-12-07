@@ -8,7 +8,6 @@ public static class StudioDesktopLimits
     public const int MaxGridRow = 999;
     public const int MaxItems = 5000;
     public const int MaxFolderDepth = 8;
-    public const int MaxStickyNoteCodePoints = 1000;
     public const int MinWidgetOpacity = 0;
     public const int MaxWidgetOpacity = 100;
     public const int MaxIdLength = 128;
