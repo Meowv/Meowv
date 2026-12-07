@@ -32,7 +32,7 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
       resizesWithContent: true,
     }),
   },
-  layout: { defaultSize: 'mini', sizes: ['mini', 'small'], iconSize: 'mini' },
+  layout: { defaultSize: 'mini', sizes: ['mini', 'small'], unframedSizes: ['mini'] },
   config: {
     default: () => ({ widgetType: 'calculator' }),
   },

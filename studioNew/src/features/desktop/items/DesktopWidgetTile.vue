@@ -39,7 +39,7 @@ const label = computed(() => desktopItemTitle(props.item, settings.t))
 const definition = computed(() => getWidgetDefinition(props.item.widgetType))
 const size = computed(() => props.item.widgetSize ?? 'medium')
 const span = computed(() => WIDGET_SPAN_CLASS[size.value] ?? WIDGET_SPAN_CLASS.medium)
-const material = computed(() => size.value === definition.value?.layout.iconSize
+const material = computed(() => definition.value?.layout.unframedSizes?.includes(size.value)
   ? 'icon' : definition.value?.layout.material ?? 'neutral')
 
 /** 透明度只作用于玻璃背景，低值时文字仍然清晰。 */

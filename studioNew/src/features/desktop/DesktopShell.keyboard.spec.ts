@@ -720,6 +720,24 @@ it('requests the lock-screen avatar only for signed-in users with the switch on'
   expect(readAvatar).toHaveBeenCalledOnce()
 })
 
+it('opens clock settings by clicking an unframed clock and keeps the wide clock framed', async () => {
+  const clock: DesktopItem = { id: 'clock-mini', title: '时钟', type: 'widget', widgetType: 'clock', widgetSize: 'mini' }
+  const { wrapper } = mountDesktop([[
+    clock,
+    { ...clock, id: 'clock-small', widgetSize: 'small' },
+    { ...clock, id: 'clock-medium', widgetSize: 'medium' },
+  ]])
+  const small = wrapper.get('[data-item-id="clock-small"]')
+  const mini = wrapper.get('[data-item-id="clock-mini"]')
+  const medium = wrapper.get('[data-item-id="clock-medium"]')
+  expect(mini.attributes('data-widget-material')).toBe('icon')
+  expect(small.attributes('data-widget-material')).toBe('neutral')
+  expect(medium.attributes('data-widget-material')).toBe('icon')
+  await mini.trigger('click')
+  const frame = wrapper.get('[data-window-id="widget-config:clock-mini"]')
+  await vi.waitFor(() => expect(frame.find('#field-timezone').exists()).toBe(true))
+})
+
 it('opens both calculator sizes from the desktop and keeps Space inside the window', async () => {
   const item: DesktopItem = { id: 'calc-mini', title: '科学计算器', type: 'widget', widgetType: 'calculator', widgetSize: 'mini' }
   const { wrapper, pinia } = mountDesktop([[item, { ...item, id: 'calc-wide', widgetSize: 'small' }]])

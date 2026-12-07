@@ -8,8 +8,16 @@ it('restores mini and existing small calculator widgets without changing their s
   }))
   const layout = { pages: [tiles] }
   expect(readLayoutBackup({ layout })).toMatchObject({ layout })
-  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'clock' }]] } }))
+  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'calendar' }]] } }))
     .toMatchObject({ errorPath: 'layout.pages[0][0].widgetSize' })
+})
+
+it('round-trips a mini clock with its independent time zone', () => {
+  const layout = { pages: [[{
+    id: 'clock', type: 'widget', title: '时钟', widgetType: 'clock', widgetSize: 'mini',
+    widgetConfig: { widgetType: 'clock', timezone: 'Asia/Tokyo' },
+  }]] }
+  expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
 })
 
 it('round-trips a current desktop backup with widget configuration', () => {

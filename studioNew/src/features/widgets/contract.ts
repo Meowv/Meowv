@@ -89,7 +89,13 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   gallery?: { group?: WidgetType; sizes?: readonly WidgetSize[] };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
-  layout: { defaultSize: WidgetSize; sizes: readonly WidgetSize[]; material?: 'weather' | 'feed'; iconSize?: WidgetSize };
+  interaction?: { contextMenuEdit?: boolean };
+  layout: {
+    defaultSize: WidgetSize;
+    sizes: readonly WidgetSize[];
+    material?: 'weather' | 'feed';
+    unframedSizes?: readonly WidgetSize[];
+  };
   config: {
     compact?: boolean;
     fields?: readonly ConfigField[];

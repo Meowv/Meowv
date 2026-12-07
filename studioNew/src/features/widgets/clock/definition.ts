@@ -10,7 +10,12 @@ export const clockDefinition: WidgetDefinition<'clock'> = {
     source: 'local',
   },
   card: () => import('./ClockWidget.vue'),
-  layout: { defaultSize: 'medium', sizes: ['small', 'medium'] },
+  layout: {
+    defaultSize: 'medium',
+    sizes: ['mini', 'small', 'medium'],
+    unframedSizes: ['mini', 'medium'],
+  },
+  interaction: { contextMenuEdit: false },
   config: {
     default: () => ({ widgetType: 'clock', timezone: '' }),
     backupKeys: ['timezone'],
