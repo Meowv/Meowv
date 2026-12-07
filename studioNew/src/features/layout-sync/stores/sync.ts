@@ -33,6 +33,8 @@ export const useSyncStore = defineStore('sync', () => {
   let session: SyncSession | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
   let stopMutations: (() => void) | null = null
+  /** 游客作用域里的布局；仅在云端尚无布局且账号分区没有自己的改动时上传。 */
+  let guestLayout: DesktopLayout | null = null
 
   function clearTimer(): void {
     if (timer !== null) clearTimeout(timer)
@@ -118,11 +120,20 @@ export const useSyncStore = defineStore('sync', () => {
 
     if (!remote.exists) {
       if (desktop.pendingSync) return write(active, desktop.layout, remote.revision)
+      // 云端还没有布局：优先用游客期间的桌面建立第一份线上数据。
+      const guest = guestLayout
+      if (guest) {
+        const imported = await write(active, guest, remote.revision, true)
+        if (imported) guestLayout = null
+        return imported
+      }
       acceptSaved(remote, desktop.layout)
       return true
     }
     if (!remote.layout) throw new Error(defaultT('sync.incompleteLayout'))
 
+    // 云端已有数据：直接采用线上副本，游客数据不再带入。
+    guestLayout = null
     if (layoutsEqual(desktop.layout, withSystemApps(remote.layout))) {
       acceptSaved(remote, desktop.layout)
       return true
@@ -184,6 +195,8 @@ export const useSyncStore = defineStore('sync', () => {
     if (!session || resolving.value || !conflict.value) return Promise.resolve(false)
     resolving.value = true
     clearTimer()
+    // 冲突意味着云端已有布局，游客数据不再参与本次同步。
+    guestLayout = null
     const signal = session.controller.signal
     return enqueue(async (active) => {
       const current = conflict.value
@@ -201,13 +214,18 @@ export const useSyncStore = defineStore('sync', () => {
     })
   }
 
-  function importGuest(layout: DesktopLayout, revision: number): Promise<boolean> {
-    return enqueue((active) => write(active, cloneLayout(layout), revision, true))
+  /**
+   * 记录游客桌面，供本次登录后的首次读取判断是否上传。
+   * 只保存副本，游客作用域后续的变化不影响本次登录。
+   */
+  function prepareGuest(layout: DesktopLayout | null): void {
+    guestLayout = layout ? cloneLayout(layout) : null
   }
 
   function stop(): void {
     session?.controller.abort()
     session = null
+    guestLayout = null
     clearTimer()
     stopMutations?.()
     stopMutations = null
@@ -220,5 +238,5 @@ export const useSyncStore = defineStore('sync', () => {
     status.value = 'idle'
   }
 
-  return { status, error, conflict, resolving, start, stop, pull, resolve, importGuest }
+  return { status, error, conflict, resolving, start, stop, pull, resolve, prepareGuest }
 })
