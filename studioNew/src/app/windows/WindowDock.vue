@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
+import { APPS_APP_ID } from '@/domain/systemApps';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
 import AppIcon from './AppIcon.vue';
 import FolderPreviewIcon from '@/shared/site-icons/FolderPreviewIcon.vue';
@@ -31,7 +32,7 @@ const emit = defineEmits<{
   dragPin: [key: string, event: PointerEvent];
   unpin: [key: string];
   pin: [key: string];
-  toggleShortcut: [key: string];
+  addShortcut: [key: string];
   minimize: [id: string];
   close: [id: string];
 }>();
@@ -300,41 +301,31 @@ onBeforeUnmount(() => {
 });
 
 const menuItem = computed(() => props.entries.find((entry) => entry.key === menu.value?.key));
-const menuEntries = computed<MenuEntry[]>(() => {
-  const entry = menuItem.value;
-  if (!entry) return [];
-  const entries: MenuEntry[] = [
-    {
-      id: 'activate',
-      icon: entry.minimized ? 'restore' : 'apps',
-      label: props.t(
-        entry.windowId
-          ? entry.minimized
-            ? 'window.restoreWindow'
-            : 'window.bringToFront'
-          : 'window.launchDockPin',
-      ),
-    },
-  ];
+const menus = computed(() => new Map(props.entries.map((entry) => [entry.key, actionsFor(entry)])));
+const menuEntries = computed(() => menu.value ? menus.value.get(menu.value.key) ?? [] : []);
+
+function actionsFor(entry: DockEntry): MenuEntry[] {
+  const entries: MenuEntry[] = [];
   if (entry.windowId) {
     if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize'), icon: 'remove' });
-    entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close', divider: true });
+    entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close' });
   }
-  if (entry.desktopShortcut !== undefined) {
+  if (entry.desktopShortcut === false) {
     entries.push({
-      id: 'toggle-shortcut',
-      label: props.t(entry.desktopShortcut ? 'desktop.removeAppShortcut' : 'desktop.addAppShortcut'),
+      id: 'add-shortcut',
+      label: props.t('desktop.addAppShortcut'),
       icon: 'layout-grid',
-      divider: true,
+      divider: !!entry.windowId,
     });
   }
-  if (entry.pinned) {
-    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider: entry.desktopShortcut === undefined });
-  } else if (entry.desktopShortcut !== undefined) {
-    entries.push({ id: 'pin', label: props.t('desktop.pinApp'), icon: 'pin' });
+  const divider = !!entry.windowId && entry.desktopShortcut !== false;
+  if (entry.pinned && entry.key !== APPS_APP_ID) {
+    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider });
+  } else if (!entry.pinned && entry.desktopShortcut !== undefined && entry.key !== APPS_APP_ID) {
+    entries.push({ id: 'pin', label: props.t('desktop.pinApp'), icon: 'pin', divider });
   }
   return entries;
-});
+}
 
 function activate(entry: DockEntry, event: MouseEvent): void {
   const trigger = event.currentTarget;
@@ -366,6 +357,7 @@ function openMenu(key: string, event: MouseEvent | KeyboardEvent): void {
     return;
   event.preventDefault();
   event.stopPropagation();
+  if (!menus.value.get(key)?.length) return;
   const trigger = event.currentTarget;
   const rect = trigger.getBoundingClientRect();
   hint.value = undefined;
@@ -374,18 +366,14 @@ function openMenu(key: string, event: MouseEvent | KeyboardEvent): void {
 
 function pick(action: string): void {
   const entry = menuItem.value;
-  const trigger = menu.value?.trigger;
   menu.value = undefined;
-  if (props.disabled || !entry || !trigger) return;
+  if (props.disabled || !entry) return;
   switch (action) {
-    case 'activate':
-      emit('activate', entry, trigger);
-      break;
     case 'minimize':
       if (entry.windowId) emit('minimize', entry.windowId);
       break;
-    case 'toggle-shortcut':
-      emit('toggleShortcut', entry.key);
+    case 'add-shortcut':
+      emit('addShortcut', entry.key);
       break;
     case 'pin':
       emit('pin', entry.key);
@@ -399,8 +387,8 @@ function pick(action: string): void {
   }
 }
 
-watch([() => props.disabled, menuItem], ([disabled, item]) => {
-  if (disabled || !item) {
+watch([() => props.disabled, () => menuEntries.value.length], ([disabled, count]) => {
+  if (disabled || !count) {
     menu.value = undefined;
     if (disabled) hint.value = undefined;
   }
@@ -479,8 +467,8 @@ watch(
           "
           :aria-controls="entry.windowId"
           :aria-current="entry.windowId && activeId === entry.windowId ? 'true' : undefined"
-          aria-haspopup="menu"
-          :aria-expanded="menu?.key === entry.key"
+          :aria-haspopup="menus.get(entry.key)?.length ? 'menu' : undefined"
+          :aria-expanded="menus.get(entry.key)?.length ? menu?.key === entry.key : undefined"
           @pointerenter="(event) => { if (event.pointerType !== 'touch') { showHint(event, entry.title); magnify(event) } }"
           @pointerleave="hideHint"
           @focus="showHint($event, entry.title)"
@@ -527,7 +515,7 @@ watch(
       {{ hint.title }}
     </div>
     <ContextMenu
-      v-if="menu && menuItem"
+      v-if="menu && menuEntries.length"
       :key="menu.key"
       :x="menu.x"
       :y="menu.y"

@@ -184,26 +184,16 @@ export function useDesktopMenu({
         appIcon: 'widgets',
       },
       {
-        id: 'apps',
-        label: t('desktop.apps'),
-        appIcon: 'apps',
-        divider: true,
-      },
-      {
         id: 'tidy',
         label: t('desktop.tidyLayout'),
         icon: 'layout-grid',
-      },
-      {
-        id: 'wallpaper',
-        label: t('wallpaper.title'),
-        appIcon: 'wallpapers',
         divider: true,
       },
       {
         id: 'settings',
         label: t('desktop.settings'),
         appIcon: 'settings',
+        divider: true,
       },
       {
         id: 'lock',
@@ -421,7 +411,7 @@ export function useDesktopMenu({
       locked.value = true;
       return;
     }
-    if (id === 'apps' || id === 'settings' || id === 'wallpaper') {
+    if (id === 'settings') {
       openFeatureWindow(id);
     }
   }

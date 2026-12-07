@@ -230,6 +230,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   }
 
   function unpinFromDock(id: string): void {
+    if (id === APPS_APP_ID) return
     updateDockPins(dockPins.value.filter((pin) => pin !== id))
   }
 
@@ -253,12 +254,13 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     storage = target
     const savedDock = persisted?.dockPins
-    const legacy = Array.isArray(savedDock)
-    const pins = legacy ? [APPS_APP_ID, ...savedDock] :
+    const pins = Array.isArray(savedDock) ? savedDock :
       savedDock && typeof savedDock === 'object' && 'pins' in savedDock ? savedDock.pins : null
-    dockPins.value = Array.isArray(pins)
+    const restoredPins = Array.isArray(pins)
       ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
       : [...DEFAULT_DOCK_IDS]
+    if (!restoredPins.includes(APPS_APP_ID)) restoredPins.unshift(APPS_APP_ID)
+    dockPins.value = restoredPins
     appOrder.value = Array.isArray(persisted?.appOrder)
       ? [...new Set(persisted.appOrder.filter((id): id is string => typeof id === 'string' && isSystemAppId(id)))]
       : []

@@ -1,6 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import type { DesktopItem, DesktopItemType, DesktopPosition } from '@/domain/desktop'
-import { isSystemAppId } from '@/domain/systemApps'
+import { APPS_APP_ID, isSystemAppId } from '@/domain/systemApps'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
   CollisionEngine,
@@ -43,6 +43,7 @@ const PREVIEW_REST_OPACITY = 0.9
 const WIDGET_REORDER_INTERVAL_MS = 150
 export const DOCK_DROP_PREFIX = 'dock-insert:'
 export const DOCK_REMOVE_ID = 'dock-remove'
+const DOCK_APP_DESKTOP_ID = 'dock-app-desktop'
 const DROP_AREA_SELECTOR = '[data-page-drop], [data-folder-panel]'
 
 /**
@@ -125,6 +126,7 @@ export type CommitTarget =
   | { kind: 'reorder' | 'into-folder' | 'merge-folder'; targetId: string }
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'pin-to-dock'; index: number }
+  | { kind: 'dock-app-to-desktop'; point: Point }
   | { kind: 'place'; plan: PageReflow }
   | { kind: 'unpin-from-dock' | 'folder-out' | 'none' }
 
@@ -302,6 +304,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
 
   function resolveTarget(id: string | null, mergeId: string | null): CommitTarget {
     if (id === DOCK_REMOVE_ID) return { kind: 'unpin-from-dock' }
+    if (id === DOCK_APP_DESKTOP_ID && pendingRelease) return { kind: 'dock-app-to-desktop', point: pendingRelease }
     if (id?.startsWith(DOCK_DROP_PREFIX)) return { kind: 'pin-to-dock', index: Number(id.slice(DOCK_DROP_PREFIX.length)) }
     if (!id) return { kind: 'none' }
     if (id === GRID_DROP_ID) {
@@ -479,8 +482,11 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
         const index = oldIndex >= 0 && remaining > oldIndex ? remaining + 1 : remaining
         setZone(subject, DOCK_DROP_PREFIX + index, releasing)
       } else {
+        const page = hit?.closest('[data-page-drop]:not([inert])')
         const desktop = hit?.closest('[data-page-drop], .desktop-pages-area')
-        setZone(subject, desktop && root.contains(desktop) ? DOCK_REMOVE_ID : null, releasing)
+        const appShortcut = isSystemAppId(subject.id) && page && root.contains(page)
+        const canRemove = subject.id !== APPS_APP_ID && desktop && root.contains(desktop)
+        setZone(subject, appShortcut ? DOCK_APP_DESKTOP_ID : canRemove ? DOCK_REMOVE_ID : null, releasing)
       }
       return null
     }

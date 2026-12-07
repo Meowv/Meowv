@@ -784,9 +784,11 @@ it('keeps built-in desktop shortcuts independent of Dock pins and uses one runni
     await wrapper.get(desktopSelector).trigger('click')
     expect(wrapper.findAll(viewSelector)).toHaveLength(1)
     await wrapper.get(dockSelector).trigger('contextmenu')
-    menuItem(defaultT('window.removeDockPin'))!.click()
-    await nextTick()
-    expect(wrapper.get(dockSelector).attributes('data-dock-pinned')).toBeUndefined()
+    const dockMenu = wrapper.get('[data-dock-menu]')
+    const unpin = dockMenu.findAll('[role="menuitem"]').find(item => item.text() === defaultT('window.removeDockPin'))
+    expect(unpin, app.id).toBeDefined()
+    await unpin!.trigger('click')
+    expect(wrapper.get(dockSelector).attributes('data-dock-pinned'), app.id).toBeUndefined()
     expect(wrapper.find(desktopSelector).exists()).toBe(true)
 
     await wrapper.get(desktopSelector).trigger('contextmenu')
@@ -1014,26 +1016,13 @@ it('keeps the desktop covered while locked, swiping, and animating out', async (
   expect(wallpaper.classes()).toContain('-z-10')
 })
 
-it('opens built-in apps with their app icons in the desktop context menu', async () => {
-  const { wrapper, pinia } = mountDesktop([[link('Home')]])
-  const windows = useWindowsStore(pinia)
-  const entries = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-
-  for (const { label, icon, windowId } of [
-    { label: '应用程序', icon: 'apps', windowId: 'apps' },
-    { label: '壁纸', icon: 'wallpapers', windowId: 'wallpaper' },
-    { label: '设置', icon: 'settings', windowId: 'settings' },
-  ]) {
-    await wrapper.get('[data-desktop-root]').trigger('contextmenu')
-    expect(entries().map(item => item.textContent?.trim())).not.toContain('下一张')
-    const entry = entries().find(item => item.textContent?.trim() === label)
-    expect(entry?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain(`${icon}-256.webp`)
-    entry!.click()
-    await nextTick()
-    expect(wrapper.find(`[data-window-id="${windowId}"]`).exists()).toBe(true)
-    windows.close(windowId)
-    await nextTick()
-  }
+it('opens Settings from its app icon in the desktop context menu', async () => {
+  const { wrapper } = mountDesktop([[link('Home')]])
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  const entry = wrapper.findAll('[role="menuitem"]').find(item => item.text() === defaultT('desktop.settings'))
+  expect(entry?.get('img.studio-app-art').attributes('src')).toContain('settings-256.webp')
+  await entry!.trigger('click')
+  expect(wrapper.find('[data-window-id="settings"]').exists()).toBe(true)
 })
 
 it('restores a single launcher, focuses search, and opens a matching app in Stage Manager', async () => {
@@ -1060,12 +1049,12 @@ it('restores a single launcher, focuses search, and opens a matching app in Stag
   expect(search.element.value).toBe('')
 })
 
-it('orders the blank desktop menu into five groups and uses the widgets app icon', async () => {
+it('shows the shortened blank desktop menu and uses the widgets app icon', async () => {
   const { wrapper } = mountDesktop([[link('Home'), WIDGETS_APP]])
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
   expect(items.map(item => item.textContent?.trim())).toEqual([
-    '添加链接', '新建文件夹', '小组件', '应用程序', '整理布局', '壁纸', '设置', '锁定',
+    '添加链接', '新建文件夹', '小组件', '整理', '设置', '锁定',
   ])
   expect(items.find(item => item.textContent?.trim() === '小组件')?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain('widgets-256.webp')
   expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件')
@@ -1080,7 +1069,7 @@ it('tidies the current layout from the context menu and undoes it from the menu 
   await nextTick()
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const tidy = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    .find((item) => item.textContent?.trim() === '整理布局')
+    .find((item) => item.textContent?.trim() === '整理')
   expect(tidy).toBeDefined()
   tidy!.click()
   await nextTick()
@@ -1263,6 +1252,10 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   expect(calendar.attributes('aria-modal')).toBeUndefined()
   expect(dock.attributes('inert')).toBeUndefined()
 
+  const desktopRoot = wrapper.get('[data-desktop-root]')
+  await desktopRoot.trigger('contextmenu')
+  expect(wrapper.find('[role="menu"]').exists()).toBe(true)
+
   // 头像入口已移除，登录窗口由窗口宿主直接打开。
   const authDefinition = featureWindow('auth')
   expect(authDefinition).toBeDefined()
@@ -1272,11 +1265,15 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   expect(wrapper.find('[data-window-backdrop]').exists()).toBe(true)
   expect(calendar.attributes()).toHaveProperty('inert')
   expect(dock.attributes()).toHaveProperty('inert')
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+  await desktopRoot.trigger('contextmenu')
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
 
   await wrapper.get('[data-window-backdrop]').trigger('click')
   expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(false)
   expect(calendar.attributes('inert')).toBeUndefined()
   expect(dock.attributes('inert')).toBeUndefined()
+  expect(wrapper.find('[role="menu"]').exists()).toBe(false)
 })
 
 it('opens an item menu with Shift+F10, traverses pages, and returns focus on Escape', async () => {
@@ -1298,6 +1295,30 @@ it('opens an item menu with Shift+F10, traverses pages, and returns focus on Esc
   expect(document.activeElement).toBe(trigger)
 })
 
+it('keeps the launcher pinned and shows no redundant Dock actions', async () => {
+  const { wrapper } = mountDesktop([[link('Home')]])
+  const dock = wrapper.get(`[data-dock-item="${APPS_APP_ID}"]`)
+  await dock.trigger('contextmenu')
+  const menu = wrapper.get('[data-dock-menu]')
+  expect(menu.findAll('[role="menuitem"]').map(item => item.text())).toEqual([defaultT('desktop.addAppShortcut')])
+  await menu.get('[role="menuitem"]').trigger('click')
+  expect(wrapper.find(`[data-item-id="${APPS_APP_ID}"]`).exists()).toBe(true)
+
+  await dock.trigger('contextmenu')
+  expect(wrapper.find('[data-dock-menu]').exists()).toBe(false)
+  expect(dock.attributes('aria-haspopup')).toBeUndefined()
+  expect(dock.attributes()).toHaveProperty('data-dock-pinned')
+  await dock.trigger('click')
+  const frame = wrapper.get('[data-window-id="apps"]')
+  await dock.trigger('contextmenu')
+  expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map(item => item.text())).toEqual([
+    defaultT('window.minimize'), defaultT('window.closeWindow'),
+  ])
+  await frame.get('[data-window-close]').trigger('click')
+  expect(wrapper.find('[data-window-id="apps"]').exists()).toBe(false)
+  expect(dock.attributes()).toHaveProperty('data-dock-pinned')
+})
+
 it('shows the Dock menu for the current window state and keeps the tray after the last running entry closes', async () => {
   const { wrapper } = mountDesktop([[
     { id: 'menu-countdown', type: 'widget', title: 'Countdown', widgetType: 'countdown' },
@@ -1310,7 +1331,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   await press('F10', { shiftKey: true })
   const menu = wrapper.get('[data-dock-menu]')
   expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-    defaultT('window.bringToFront'), defaultT('window.minimize'), defaultT('window.closeWindow'),
+    defaultT('window.minimize'), defaultT('window.closeWindow'),
   ])
   await vi.waitFor(() => expect(menu.element.contains(document.activeElement)).toBe(true))
   await press('Escape')
@@ -1318,12 +1339,15 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(document.activeElement).toBe(dockItem.element)
 
   await dockItem.trigger('contextmenu')
-  await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
+  await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[0]!.trigger('click')
   expect(dockItem.attributes()).toHaveProperty('data-dock-minimized')
   await dockItem.trigger('contextmenu')
   expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
-    defaultT('window.restoreWindow'), defaultT('window.closeWindow'),
+    defaultT('window.closeWindow'),
   ])
+  await dockItem.trigger('click')
+  expect(dockItem.attributes('data-dock-minimized')).toBeUndefined()
+  await dockItem.trigger('contextmenu')
   await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
   expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID])

@@ -33,7 +33,7 @@ it('restores legacy Dock choices and keeps built-in app shortcuts independent', 
 
   const restored = useDesktopStore(createPinia())
   restored.restoreStorage(storage, await restored.readStorage(storage))
-  expect(restored.dockPins).toEqual([explore.id, WIDGETS_APP.id])
+  expect(restored.dockPins).toEqual([APPS_APP_ID, explore.id, WIDGETS_APP.id])
   expect(restored.visiblePages[0]?.map(item => item.id)).toEqual(['a'])
 })
 
@@ -362,17 +362,17 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   desktop.pinToDock('second', 0)
   desktop.pinToDock('first', 0)
   desktop.pinToDock('missing')
-  expect(desktop.dockPins).toEqual(['first', 'second'])
+  expect(desktop.dockPins).toEqual(['first', 'second', APPS_APP_ID])
   expect(desktop.layout).toEqual(withSystemApps(layout))
 
   await desktop.flush()
   expect((await storage.getJson('layout'))).not.toHaveProperty('dockPins')
   expect(await other.getJson('dock-pins')).toBeNull()
   desktop.restoreStorage(storage, await desktop.readStorage(storage))
-  expect(desktop.dockPins).toEqual(['first', 'second'])
+  expect(desktop.dockPins).toEqual(['first', 'second', APPS_APP_ID])
   desktop.unpinFromDock('first')
   await desktop.flush()
-  expect(await storage.getJson('dock-pins')).toEqual({ pins: ['second'] })
+  expect(await storage.getJson('dock-pins')).toEqual({ pins: ['second', APPS_APP_ID] })
   expect(desktop.layout).toEqual(withSystemApps(layout))
 })
 

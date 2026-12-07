@@ -3,7 +3,7 @@ import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
-import { appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { APPS_APP_ID, appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopNotes } from './shell/useDesktopNotes'
 import { useNotesStore } from '@/features/notes'
@@ -561,6 +561,10 @@ const drag = useDesktopDrag({
       case 'pin-to-dock':
         store.pinToDock(subject.id, target.index)
         return
+      case 'dock-app-to-desktop':
+        if (dropAppShortcut(subject.id, target.point.x, target.point.y, true) !== 'desktop') return false
+        if (subject.id !== APPS_APP_ID) unpinDockItem(subject.id)
+        return
       case 'unpin-from-dock':
         unpinDockItem(subject.id)
         return
@@ -799,6 +803,12 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     },
     openCreationDialog,
   })
+
+watch(() => windows.activeModal, (modal) => {
+  if (!modal) return
+  context.value = null
+  blankMenu.value = null
+})
 
 function canCloseFolder(): boolean {
   return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
@@ -1064,28 +1074,30 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 右键菜单 -->
-    <ContextMenu
-      v-if="context"
-      :key="`item-${context.x}-${context.y}`"
-      :x="context.x"
-      :y="context.y"
-      :entries="ITEM_MENU"
-      :return-target="context.trigger"
-      @select="handleItemMenu"
-      @close="context = null"
-    />
-    <ContextMenu
-      v-if="blankMenu"
-      :key="`blank-${blankMenu.x}-${blankMenu.y}`"
-      :x="blankMenu.x"
-      :y="blankMenu.y"
-      :min-width="200"
-      :entries="BLANK_MENU"
-      :return-target="blankMenu.trigger"
-      @select="handleBlankMenu"
-      @close="blankMenu = null"
-    />
+    <!-- 使用同一层叠上下文，让主菜单和子菜单都显示在普通窗口上方。 -->
+    <div v-if="context || blankMenu" class="pointer-events-none fixed inset-0 z-[260]">
+      <ContextMenu
+        v-if="context"
+        :key="`item-${context.x}-${context.y}`"
+        :x="context.x"
+        :y="context.y"
+        :entries="ITEM_MENU"
+        :return-target="context.trigger"
+        @select="handleItemMenu"
+        @close="context = null"
+      />
+      <ContextMenu
+        v-if="blankMenu"
+        :key="`blank-${blankMenu.x}-${blankMenu.y}`"
+        :x="blankMenu.x"
+        :y="blankMenu.y"
+        :min-width="200"
+        :entries="BLANK_MENU"
+        :return-target="blankMenu.trigger"
+        @select="handleBlankMenu"
+        @close="blankMenu = null"
+      />
+    </div>
 
     <!-- 文件夹浮层 -->
     <DesktopFolderModal
