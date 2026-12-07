@@ -163,6 +163,8 @@ public static class StudioLayoutValidator
 
             if (item.WidgetConfig is not StickyNoteWidgetConfig sticky || sticky.Mode is not ("single" or "recent"))
                 result.Error("sticky_note_mode_invalid", $"{path}.widgetConfig.mode", "Invalid sticky note mode.");
+            else if (sticky.UnknownFields is { Count: > 0 })
+                result.Error("sticky_note_fields_invalid", $"{path}.widgetConfig", "Only mode and note id may be saved in a sticky note widget.");
             else if (sticky.Mode == "single" && (!Guid.TryParseExact(sticky.NoteId, "D", out var id) || sticky.NoteId != id.ToString("D")))
                 result.Error("sticky_note_id_invalid", $"{path}.widgetConfig.noteId", "A single sticky note requires a valid note id.");
             else if (sticky.Mode == "recent" && (item.WidgetSize != WidgetSize.Large || sticky.NoteId is not null))
