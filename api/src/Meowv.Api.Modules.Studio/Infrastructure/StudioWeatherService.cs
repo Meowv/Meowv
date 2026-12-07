@@ -14,7 +14,7 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     private readonly MemoryCache airCache = new(new MemoryCacheOptions { SizeLimit = 256 });
     private readonly ConcurrentDictionary<(double Latitude, double Longitude), Lazy<Task<StudioWeatherAirQualityResponse?>>> airPending = new();
     private readonly MemoryCache cache = new(new MemoryCacheOptions { SizeLimit = 256 });
-    private readonly ConcurrentDictionary<(string City, string CountryCode, string Language), Lazy<Task<StudioWeatherResponse?>>> pending = new();
+    private readonly ConcurrentDictionary<(string City, string CountryCode, string Language, ForecastLocation? Coordinates), Lazy<Task<StudioWeatherResponse?>>> pending = new();
 
     public void Dispose()
     {
@@ -25,6 +25,37 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     public Task<StudioWeatherResponse?> GetAsync(string city, string language, CancellationToken cancellationToken)
     {
         return GetWithAirAsync(city, "", language, "manual", cancellationToken);
+    }
+
+    public Task<StudioWeatherResponse?> GetCoordinatesAsync(double latitude, double longitude,
+        string name, string? countryCode, string language, CancellationToken cancellationToken)
+    {
+        return GetWithAirAsync("", "", language, "manual", cancellationToken,
+            new ForecastLocation(latitude, longitude, name, countryCode));
+    }
+
+    public async Task<IReadOnlyList<WeatherLocationOption>> SearchAsync(string query, string language,
+        CancellationToken cancellationToken)
+    {
+        using var client = clients.CreateClient(ClientName);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(8));
+        using var document = await GetJsonAsync(client, GeocodingUrl(query, "", language, 10), deadline.Token);
+        var results = GeocodingResults(document);
+        if (results.ValueKind == JsonValueKind.Undefined) return [];
+
+        var items = new List<WeatherLocationOption>();
+        foreach (var row in results.EnumerateArray().Take(10))
+        {
+            var name = Text(row, "name");
+            var id = Integer(Property(row, "id"));
+            if (id is not > 0 || string.IsNullOrWhiteSpace(name) || name.Length > 120 || name.Any(char.IsControl))
+                throw new JsonException("Invalid weather location.");
+            var location = ReadCoordinates(row, name);
+            items.Add(new WeatherLocationOption(id.Value, name, location.Latitude, location.Longitude,
+                Text(row, "admin1"), Text(row, "admin2"), Text(row, "country"), location.CountryCode, Text(row, "timezone")));
+        }
+        return items;
     }
 
     public async Task<StudioWeatherResponse?> GetAutomaticAsync(IPAddress? address, string language, CancellationToken cancellationToken)
@@ -44,9 +75,9 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
         return await GetWithAirAsync("", "", language, "fallback", cancellationToken);
     }
 
-    private async Task<StudioWeatherResponse?> GetWithAirAsync(string city, string countryCode, string language, string source, CancellationToken cancellationToken)
+    private async Task<StudioWeatherResponse?> GetWithAirAsync(string city, string countryCode, string language, string source, CancellationToken cancellationToken, ForecastLocation? coordinates = null)
     {
-        var reading = await GetAsync(city, countryCode, language, cancellationToken);
+        var reading = await GetAsync(city, countryCode, language, cancellationToken, coordinates);
         if (reading is null || reading.Location is not { } location) return reading;
         var key = (location.Latitude, location.Longitude);
         var air = airCache.Get<AirCacheEntry>(key);
@@ -106,21 +137,21 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
         }
     }
 
-    private async Task<StudioWeatherResponse?> GetAsync(string city, string countryCode, string language, CancellationToken cancellationToken)
+    private async Task<StudioWeatherResponse?> GetAsync(string city, string countryCode, string language, CancellationToken cancellationToken, ForecastLocation? coordinates)
     {
-        var key = (City: city.ToUpperInvariant(), CountryCode: countryCode, Language: language);
+        var key = (City: city.ToUpperInvariant(), CountryCode: countryCode, Language: language, Coordinates: coordinates);
         if (GetCache(key) is { } entry && entry.FreshUntil > clock.UtcNow) return entry.Reading;
 
         var lookup = pending.GetOrAdd(key, _ => new Lazy<Task<StudioWeatherResponse?>>(() => RefreshAsync(key, city)));
         return await lookup.Value.WaitAsync(cancellationToken);
     }
 
-    private CacheEntry? GetCache((string City, string CountryCode, string Language) key)
+    private CacheEntry? GetCache((string City, string CountryCode, string Language, ForecastLocation? Coordinates) key)
     {
         return cache.Get<CacheEntry>(key);
     }
 
-    private async Task<StudioWeatherResponse?> RefreshAsync((string City, string CountryCode, string Language) key, string city)
+    private async Task<StudioWeatherResponse?> RefreshAsync((string City, string CountryCode, string Language, ForecastLocation? Coordinates) key, string city)
     {
         try
         {
@@ -132,11 +163,11 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
                 // Requests sharing a lookup can cancel independently of each other.
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
                 using var client = clients.CreateClient(ClientName);
-                var location = city.Length == 0
+                var location = key.Coordinates ?? (city.Length == 0
                     ? new ForecastLocation(30.58333, 114.26667, key.Language == "zh" ? "武汉" : "Wuhan", "CN")
-                    : await FindCityAsync(client, city, key.CountryCode, key.Language, deadline.Token);
-                var reading = location is { } coordinates
-                    ? await FetchForecastAsync(client, coordinates, key.Language, deadline.Token)
+                    : await FindCityAsync(client, city, key.CountryCode, key.Language, deadline.Token));
+                var reading = location is { } selected
+                    ? await FetchForecastAsync(client, selected, key.Language, deadline.Token)
                     : null;
 
                 cache.Set(key, new CacheEntry(reading, clock.UtcNow + FreshFor), new MemoryCacheEntryOptions
@@ -161,22 +192,34 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     private static async Task<ForecastLocation?> FindCityAsync(HttpClient client,
         string city, string countryCode, string language, CancellationToken cancellationToken)
     {
-        var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count=1&language={language}";
-        if (countryCode.Length > 0) url += $"&countryCode={countryCode}";
-        using var document = await GetJsonAsync(client, url, cancellationToken);
-        var results = Property(document.RootElement, "results");
-        // An empty search is returned without a results array.
-        if (results.ValueKind == JsonValueKind.Undefined || (results.ValueKind == JsonValueKind.Array && results.GetArrayLength() == 0))
-            return null;
-        if (results.ValueKind != JsonValueKind.Array) throw new JsonException("Invalid weather locations.");
+        using var document = await GetJsonAsync(client, GeocodingUrl(city, countryCode, language, 1), cancellationToken);
+        var results = GeocodingResults(document);
+        if (results.ValueKind == JsonValueKind.Undefined || results.GetArrayLength() == 0) return null;
         var first = results[0];
-        if (Number(first, "latitude") is not { } latitude || latitude is < -90 or > 90 ||
-            Number(first, "longitude") is not { } longitude || longitude is < -180 or > 180)
-            throw new JsonException("Invalid weather location.");
-
         var name = Text(first, "name");
-        return new ForecastLocation(latitude, longitude, string.IsNullOrWhiteSpace(name) ? city : name,
-            Text(first, "country_code"));
+        return ReadCoordinates(first, string.IsNullOrWhiteSpace(name) ? city : name);
+    }
+
+    private static string GeocodingUrl(string city, string countryCode, string language, int count)
+    {
+        var url = $"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(city)}&count={count}&language={language}";
+        return countryCode.Length == 0 ? url : url + $"&countryCode={Uri.EscapeDataString(countryCode)}";
+    }
+
+    private static JsonElement GeocodingResults(JsonDocument document)
+    {
+        var results = Property(document.RootElement, "results");
+        // The provider can omit the array when no location matches.
+        if (results.ValueKind is JsonValueKind.Undefined or JsonValueKind.Array) return results;
+        throw new JsonException("Invalid weather locations.");
+    }
+
+    private static ForecastLocation ReadCoordinates(JsonElement row, string name)
+    {
+        if (Number(row, "latitude") is not { } latitude || latitude is < -90 or > 90 ||
+            Number(row, "longitude") is not { } longitude || longitude is < -180 or > 180)
+            throw new JsonException("Invalid weather location.");
+        return new ForecastLocation(latitude, longitude, name, Text(row, "country_code"));
     }
 
     private async Task<StudioWeatherResponse> FetchForecastAsync(HttpClient client,
