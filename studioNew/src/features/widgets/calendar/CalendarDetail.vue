@@ -2,6 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n'
 import { computed, ref } from 'vue'
+import { dateInTimeZone } from '@/shared/time/timeZones'
 import {
   addCalendarDays,
   calendarDateKey,
@@ -28,7 +29,7 @@ const emit = defineEmits<WidgetDetailEvents>()
 
 const MIN_YEAR = 1900
 const MAX_YEAR = 2100
-const selected = ref(new Date())
+const selected = ref(props.timeZone ? dateInTimeZone(props.timeZone, new Date()) : new Date())
 const added = ref(false)
 const pickerOpen = ref(false)
 const pickerYear = ref(selected.value.getFullYear())
@@ -44,7 +45,9 @@ const monthLabels = computed(() => {
 })
 
 const selectedKey = computed(() => calendarDateKey(selected.value))
-const todayKey = calendarDateKey(new Date())
+/** 「今天」按设置页的时区算，跨时区时才不会高亮错一天。 */
+const todayInZone = computed(() => props.timeZone ? dateInTimeZone(props.timeZone, new Date()) : new Date())
+const todayKey = computed(() => calendarDateKey(todayInZone.value))
 const fullDate = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }))
 const fullDateText = computed(() => fullDate.value.format(selected.value))
 const monthTitle = computed(() => selected.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
@@ -110,13 +113,13 @@ function selectYearMonth(year: number, month: number): void {
 
 function cellClass(day: { key: string; date: Date; visibleMonth: boolean }): string {
   if (day.key === selectedKey.value) return 'border-[var(--studio-accent)] bg-[var(--studio-selected)]'
-  if (day.key === todayKey) return 'border-transparent bg-[var(--studio-hover)]'
+  if (day.key === todayKey.value) return 'border-transparent bg-[var(--studio-hover)]'
   if (day.visibleMonth) return 'border-transparent bg-[var(--studio-tile)] hover:bg-[var(--studio-hover)]'
   return 'border-transparent bg-[var(--studio-tile)] text-[var(--text-subtle)] hover:bg-[var(--studio-tile)]'
 }
 
 function relativeDays(date: Date): string {
-  const distance = calendarDayDistance(new Date(), date)
+  const distance = calendarDayDistance(todayInZone.value, date)
   if (distance === 0) return props.t('widget.calendar.today')
   const formatter = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' })
   return formatter.format(distance, 'day')
@@ -207,7 +210,7 @@ function addCountdown(): void {
             <button
               type="button"
               class="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--studio-hover)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
-              @click="selectDate(new Date())"
+              @click="selectDate(todayInZone)"
             >{{ t('widget.calendar.today') }}</button>
             <button
               type="button"

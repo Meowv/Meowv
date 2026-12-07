@@ -19,6 +19,8 @@ const props = defineProps<{
   unlockLabel: string
   /** 已登录且开启「锁屏显示头像」时传入；游客或关闭时为 null。 */
   avatarUrl?: string | null
+  /** 设置页选定的时区；空值表示跟随系统。 */
+  timeZone?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -37,9 +39,19 @@ let gesture: { pointerId: number; startY: number } | null = null
 const SWIPE_THRESHOLD = 40
 
 const timeParts = computed(() => {
-  const hours = String(now.value.getHours()).padStart(2, '0')
-  const minutes = String(now.value.getMinutes()).padStart(2, '0')
-  return { hours, minutes }
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    ...(props.timeZone ? { timeZone: props.timeZone } : {}),
+  }).formatToParts(now.value)
+  const read = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find(part => part.type === type)?.value ?? ''
+  return {
+    // `hour12: false` 在午夜可能给出 24；时钟只需 00。
+    hours: String(Number(read('hour')) % 24).padStart(2, '0'),
+    minutes: read('minute').padStart(2, '0'),
+  }
 })
 
 const dateText = computed(() => {
@@ -48,6 +60,7 @@ const dateText = computed(() => {
     month: 'long',
     day: 'numeric',
     weekday: 'long',
+    ...(props.timeZone ? { timeZone: props.timeZone } : {}),
   }).format(now.value)
 })
 

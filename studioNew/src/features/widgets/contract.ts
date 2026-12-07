@@ -9,6 +9,8 @@ export interface WidgetCardProps {
   item: DesktopItem;
   size: WidgetSize;
   language: string;
+  /** 设置页选定的生效时区（IANA）。缺省时按浏览器时区处理。 */
+  timeZone?: string;
   preview?: boolean;
   t: Translate;
 }
@@ -22,6 +24,8 @@ export interface WidgetHost {
 export interface WidgetDetailProps {
   item: DesktopItem;
   language: string;
+  /** 设置页选定的生效时区（IANA）。缺省时按浏览器时区处理。 */
+  timeZone?: string;
   t: Translate;
   host: WidgetHost;
   minimized?: boolean;

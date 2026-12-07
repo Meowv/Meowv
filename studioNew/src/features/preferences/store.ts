@@ -6,6 +6,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
+import { supportedTimeZone } from '@/shared/time/timeZones'
 import { isCloudWallpaper } from '@/features/wallpaper'
 
 /**
@@ -71,6 +72,7 @@ interface PreferenceValues extends Partial<DockPreferences> {
   lockIdleTimeout?: number
   holdSpaceToLock?: boolean
   lockScreenAvatar?: boolean
+  timeZone?: string
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
   stageAutoHide?: boolean
@@ -114,6 +116,12 @@ export const usePreferencesStore = defineStore('settings', () => {
    * 存储方式与 `themeColor`、`appearance` 相同——随账号命名空间留在本机。
    */
   const lockScreenAvatar = ref(false)
+  /**
+   * 生效时区（IANA 名）。空字符串表示跟随系统，默认即如此——
+   * 这样默认值永远是「当前时区」，用户换时区后也不会被旧值钉住。
+   * 与 `themeColor` 同类：只存本地，不参与远端偏好同步。
+   */
+  const timeZone = ref('')
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
@@ -209,6 +217,7 @@ export const usePreferencesStore = defineStore('settings', () => {
       : 0
     holdSpaceToLock.value = persisted?.holdSpaceToLock === true
     lockScreenAvatar.value = persisted?.lockScreenAvatar === true
+    timeZone.value = supportedTimeZone(persisted?.timeZone) ?? ''
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
@@ -235,6 +244,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         themeColor: themeColor.value,
         appearance: appearance.value,
         lockScreenAvatar: lockScreenAvatar.value,
+        timeZone: timeZone.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
@@ -429,6 +439,11 @@ export const usePreferencesStore = defineStore('settings', () => {
     return persist({ lockScreenAvatar: enabled })
   }
 
+  /** 只写本地：时区不参与远端偏好同步。空值或非法值回落到「跟随系统」。 */
+  function setTimeZone(zone: string): Promise<boolean> {
+    return persist({ timeZone: supportedTimeZone(zone) ?? '' })
+  }
+
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
     await saveChange({ linkOpenMode: mode })
   }
@@ -469,6 +484,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     lockIdleTimeout,
     holdSpaceToLock,
     lockScreenAvatar,
+    timeZone,
     linkOpenMode,
     stageManager,
     stageAutoHide,
@@ -498,6 +514,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     setLockIdleTimeout,
     setHoldSpaceToLock,
     setLockScreenAvatar,
+    setTimeZone,
     setLinkOpenMode,
     setStageManager,
     setStageAutoHide,

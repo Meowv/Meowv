@@ -15,6 +15,7 @@ const props = defineProps<{
   windows: WindowGateway;
   host: WidgetHost;
   language: string;
+  timeZone?: string;
   t: Translate;
   findItem: (id: string) => DesktopItem | undefined;
   itemTitle: (item: DesktopItem) => string;
@@ -117,7 +118,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     dock,
     component,
     props: {
-      ...context, ...stateProps, minimized, host: props.host,
+      ...context, ...stateProps, minimized, host: props.host, timeZone: props.timeZone,
       ...(frame?.resizesWithContent
         ? { resizeTo: (width: number, height: number, minimum?: Viewport) => props.windows.resizeTo?.(id, width, height, minimum) }
         : {}),

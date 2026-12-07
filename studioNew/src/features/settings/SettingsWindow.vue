@@ -8,6 +8,8 @@ import { showToast } from '@/shared/composables/useToast'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
+import TimeZonePicker from '@/shared/ui/TimeZonePicker.vue'
+import { systemTimeZone, timeZoneLabel } from '@/shared/time/timeZones'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
 import SettingsSelect from '@/shared/ui/StudioSelect.vue'
 import ProfileSettings from './ProfileSettings.vue'
@@ -42,6 +44,11 @@ const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
 
 const linkOptions = (['new-tab', 'same-tab'] as const satisfies readonly LinkOpenMode[])
   .map(value => ({ value, label: t('settings.general.linkOpenMode.' + value) }))
+
+/** 「跟随系统」那一项带上当前系统时区的名字，用户才知道不选是什么效果。 */
+const followSystemLabel = computed(() => t('common.timeZone.followSystem', {
+  zone: timeZoneLabel(systemTimeZone(), t),
+}))
 
 function pageLabel(page: Tab): string {
   return t(NAV.find(item => item.id === page)?.label ?? 'profile.title')
@@ -145,6 +152,19 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>
               <div class="settings-group">
                 <div id="setting-general-language" class="settings-row"><span>{{ t('settings.general.language') }}</span><span class="desktop-caption">{{ t('common.language.zh') }}</span></div>
+                <div id="setting-general-timezone" class="settings-row">
+                  <span>{{ t('settings.general.timeZone') }}</span>
+                  <div class="settings-timezone">
+                    <TimeZonePicker
+                      field-id="setting-general-timezone-picker"
+                      :model-value="settings.timeZone"
+                      :t="t"
+                      :local-label="followSystemLabel"
+                      compact
+                      @update:model-value="zone => save(() => settings.setTimeZone(zone))"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <div class="space-y-2">

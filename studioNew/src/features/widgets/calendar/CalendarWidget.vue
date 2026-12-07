@@ -5,6 +5,7 @@ import { previewDate } from '../runtime/previewDate'
 import { intlLocale } from '@/i18n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { calendarDateKey, calendarEvents, calendarMonth } from './calendar'
+import { dateInTimeZone } from '@/shared/time/timeZones'
 
 /**
  * 日历组件。
@@ -16,14 +17,19 @@ import { calendarDateKey, calendarEvents, calendarMonth } from './calendar'
 const props = defineProps<WidgetCardProps>()
 
 
-const today = ref(props.preview ? new Date(previewDate()) : new Date())
+/** 「今天」按设置页的时区算，跨时区时才不会高亮错一天。 */
+function todayInZone(): Date {
+  return props.timeZone ? dateInTimeZone(props.timeZone, new Date()) : new Date()
+}
+
+const today = ref(props.preview ? new Date(previewDate()) : todayInZone())
 const displayed = ref(today.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 onMounted(() => {
   if (props.preview) return
   timer = setInterval(() => {
-    const next = new Date()
+    const next = todayInZone()
     if (calendarDateKey(next) === calendarDateKey(today.value)) return
     const showingCurrentMonth = displayed.value.getMonth() === today.value.getMonth()
       && displayed.value.getFullYear() === today.value.getFullYear()

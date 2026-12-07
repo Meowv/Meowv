@@ -21,6 +21,8 @@
 .settings-page { max-width: 620px; margin-inline: auto; }
 .settings-group-title { padding-inline: 3px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .settings-group { border-radius: 10px; background: var(--studio-tile); }
+/* 时区下拉和 `settings-select` 一样贴右侧，但要放得下「跟随系统：中国（北京／上海）」。 */
+.settings-timezone { width: min(280px, 60%); }
 .settings-row, .settings-group > [role='switch'] {
   display: flex;
   width: 100%;
