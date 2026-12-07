@@ -49,8 +49,6 @@ export const wallpaper = {
   'wallpaper.clearHistory': '清除最近使用',
   'wallpaper.clearHistoryConfirm': '清除所有最近使用记录？当前桌面壁纸会保留。',
   'wallpaper.current': '当前使用',
-  'wallpaper.selectRandomCategories': '请至少选择一个分类，自动轮换才能开始。',
-  'wallpaper.noMatchingFavorites': '当前设备与资源类型下没有符合条件的收藏壁纸。',
   'wallpaper.effects': '显示效果',
   'wallpaper.blur': '模糊度',
   'wallpaper.brightness': '亮度',
