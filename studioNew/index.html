@@ -14,7 +14,7 @@
         img-src 'self' blob: data: http: https:;
         media-src 'self' blob: http: https:;
         font-src 'self' blob: data:;
-        connect-src 'self' /api /api/studio /api/health http://127.0.0.1:5000;
+        connect-src 'self' http: https: ws: wss: data: blob:;
         worker-src 'self' blob:;
         object-src 'none';
         base-uri 'self';
