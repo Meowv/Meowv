@@ -63,7 +63,7 @@ const effectiveSize = computed(() => {
   return widestFit || minimum;
 });
 const metrics = computed(() => dockMetrics(effectiveSize.value));
-defineExpose({ inset: computed(() => metrics.value.inset) });
+defineExpose({ inset: computed(() => metrics.value.inset), motionTarget });
 const trackOrder = computed(() => JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])));
 const tray = ref<HTMLElement>();
 const revealed = ref(false);
@@ -89,6 +89,25 @@ const baseGeometry = computed(() => {
   return { width, centers: centers.map(center => center - width / 2) };
 });
 const overflow = computed(() => baseGeometry.value.width > available.value);
+function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
+  const nav = tray.value?.parentElement?.getBoundingClientRect();
+  const track = tray.value?.getBoundingClientRect();
+  const index = props.entries.findIndex(entry => entry.key === key);
+  const button = tray.value?.querySelector<HTMLElement>(`[data-dock-item="${CSS.escape(key)}"]`);
+  const icon = button?.querySelector<HTMLElement>('.window-dock-icon')?.getBoundingClientRect();
+  if (!nav || !track || !icon?.width || !icon.height || index < 0) return undefined;
+  const size = effectiveSize.value;
+  if (overflow.value && (icon.left < track.left - 1 || icon.right > track.right + 1)) return undefined;
+  const revealOffset = nav.top - track.top;
+  // A clicked icon is already visible and can be magnified. Lock its actual
+  // rectangle for restore; departures use the stable, unmagnified layout.
+  if (restoring) return new DOMRect(icon.x, icon.y + revealOffset, icon.width, icon.height);
+  const center = overflow.value ? icon.x + icon.width / 2
+    : nav.x + nav.width / 2 + baseGeometry.value.centers[index]!;
+  const y = icon.bottom - size + revealOffset;
+  return new DOMRect(center - size / 2, y, size, size);
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pointerFrame = 0;
 let pointerX: number | undefined;

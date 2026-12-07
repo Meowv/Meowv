@@ -6,12 +6,16 @@ import { defineComponent, h, nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
 import WindowHost from './WindowHost.vue';
+import { createGenieRenderer, type GenieMotion } from './genieMotion';
+
+vi.mock('./genieMotion', () => ({ createGenieRenderer: vi.fn() }));
 
 const content = defineComponent({ setup: () => () => h('textarea') });
 const placement = { initialRect: () => ({ x: 160, y: 90, width: 380, height: 280 }) };
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(createGenieRenderer).mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -50,8 +54,31 @@ it('关闭窗口后把焦点还给打开它的元素', async () => {
   }
 });
 
-it('cancels a pending Dock animation on a rapid restore without remounting window content', async () => {
-  const effect = vi.fn();
+it('reverses the same Genie layer and commits the minimized state after it finishes', async () => {
+  let finish!: () => void;
+  let showSource!: (visible: boolean) => void;
+  const reverse = vi.fn();
+  const animate = vi.fn(
+    async (
+      host: HTMLElement,
+      element: HTMLElement,
+      _from: DOMRect,
+      _to: DOMRect,
+      _restoring: boolean,
+      _signal: AbortSignal,
+      handoff: () => boolean,
+      setSourceVisible: (visible: boolean) => void,
+      complete: () => void,
+    ): Promise<GenieMotion> => {
+      finish = complete;
+      showSource = setSourceVisible;
+      const layer = document.createElement('canvas');
+      layer.className = 'studio-genie-motion';
+      if (handoff()) host.append(layer);
+      return { reverse, cancel: () => layer.remove() };
+    },
+  );
+  vi.mocked(createGenieRenderer).mockReturnValue({ animate, dispose: vi.fn(), unavailable: false });
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -63,10 +90,6 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
     if (this.matches('[data-dock-item], .window-dock-icon')) return new DOMRect(300, 680, 44, 44);
     if (this.matches('[data-dock-tray]')) return new DOMRect(280, 670, 80, 64);
     return new DOMRect(160, 90, 380, 280);
-  });
-  Object.defineProperty(HTMLElement.prototype, 'animate', {
-    configurable: true,
-    value: effect.mockImplementation(() => ({ finished: new Promise(() => {}), cancel: vi.fn() })),
   });
   const wrapper = mount(WindowHost, {
     attachTo: document.body,
@@ -87,21 +110,42 @@ it('cancels a pending Dock animation on a rapid restore without remounting windo
     const detached = wrapper.get('textarea').element;
     await wrapper.get('[data-window-minimize]').trigger('click');
     expect(wrapper.get('[data-window-id="widget"]').isVisible()).toBe(true);
-    expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
+    expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
+    expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(true);
     const motion = wrapper.get('.studio-genie-motion').element;
-    expect(motion.children).toHaveLength(12);
     await wrapper.get('[data-dock-item]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
     expect(wrapper.get('[data-window-id="widget"] textarea').element).toBe(detached);
     expect(wrapper.get('.studio-genie-motion').element).toBe(motion);
+    expect(reverse).toHaveBeenCalledOnce();
+    finish();
+    await flushPromises();
+    expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(false);
+    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+
+    await wrapper.get('[data-window-minimize]').trigger('click');
+    finish();
+    await flushPromises();
+    expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
+    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+
+    await wrapper.get('[data-dock-item]').trigger('click');
+    expect(wrapper.find('.studio-genie-motion').exists()).toBe(true);
+    expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(true);
+    showSource(true);
+    await nextTick();
+    expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(false);
+    expect(wrapper.get('[data-window-id="widget"]').attributes()).toHaveProperty('inert', '');
+    expect(wrapper.find('.studio-genie-motion').exists()).toBe(true);
     wrapper.vm.closeWindow('widget');
     expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+    finish();
+    await flushPromises();
+    expect(wrapper.find('[data-window-id="widget"]').exists()).toBe(false);
   } finally {
     wrapper.unmount();
-    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
   }
 });
-
 
 it('opens Settings with its own navigation and restores the same page from the Dock', async () => {
   const wrapper = mount(WindowHost, {
@@ -115,17 +159,29 @@ it('opens Settings with its own navigation and restores the same page from the D
   });
   try {
     expect(wrapper.vm.openFeatureWindow('settings')).toBe(true);
-    await vi.waitFor(() => expect(wrapper.find('.settings-header').exists()).toBe(true), { timeout: 4000 });
+    await vi.waitFor(() => expect(wrapper.find('.settings-header').exists()).toBe(true), {
+      timeout: 4000,
+    });
     expect(wrapper.find('[data-window-backdrop]').exists()).toBe(false);
-    const general = wrapper.findAll('.settings-nav-item').find(item => item.text() === defaultT('settings.tab.general'));
+    const general = wrapper
+      .findAll('.settings-nav-item')
+      .find((item) => item.text() === defaultT('settings.tab.general'));
     expect(general).toBeDefined();
     await general!.trigger('click');
     expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('general');
     expect(wrapper.findAll('.settings-theme-color')).toHaveLength(8);
-    expect(wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label')).toBe('绿色');
+    expect(wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label')).toBe(
+      '绿色',
+    );
     await wrapper.get('.settings-theme-color[aria-label="紫色"]').trigger('click');
-    await vi.waitFor(() => expect(wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label')).toBe('紫色'));
-    expect(wrapper.get('[data-dock-window="settings"] .window-dock-running').classes()).toContain('bg-[var(--studio-accent)]');
+    await vi.waitFor(() =>
+      expect(
+        wrapper.get('.settings-theme-color[aria-pressed="true"]').attributes('aria-label'),
+      ).toBe('紫色'),
+    );
+    expect(wrapper.get('[data-dock-window="settings"] .window-dock-running').classes()).toContain(
+      'bg-[var(--studio-accent)]',
+    );
     await wrapper.get('[data-window-minimize]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
     await wrapper.get('[data-dock-window="settings"]').trigger('click');

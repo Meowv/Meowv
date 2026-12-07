@@ -1,140 +1,313 @@
 import { motionPresets } from './motionPresets';
-
-const BAND_COUNT = 12;
-const MAX_SNAPSHOT_NODES = 220;
-const MAX_SNAPSHOT_AREA = 960_000;
+import { captureWindow } from './windowSnapshot';
 
 type Box = Pick<DOMRect, 'x' | 'y' | 'width' | 'height'>;
-type Direction = 1 | -1;
+export type GenieMotion = { reverse: () => void; cancel: () => void };
 
-function ease(value: number): number {
-  const t = Math.max(0, Math.min(1, value));
+const ROWS = 64;
+const PIXEL_BUDGET = 2_000_000;
+const VERTEX = `
+  attribute vec2 position, uv;
+  uniform vec2 size;
+  varying vec2 texCoord;
+
+  void main() {
+    gl_Position = vec4(2.0 * position.x / size.x - 1.0, 1.0 - 2.0 * position.y / size.y, 0.0, 1.0);
+    texCoord = uv;
+  }
+`;
+const FRAGMENT = `
+  precision mediump float;
+  uniform sampler2D snapshot;
+  uniform float alpha;
+  varying vec2 texCoord;
+
+  void main() {
+    gl_FragColor = texture2D(snapshot, texCoord) * alpha;
+  }
+`;
+
+function shader(gl: WebGLRenderingContext, type: number, source: string) {
+  const shader = gl.createShader(type);
+  if (!shader) return undefined;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
+  gl.deleteShader(shader);
+  return undefined;
+}
+
+function makeProgram(gl: WebGLRenderingContext) {
+  const vertex = shader(gl, gl.VERTEX_SHADER, VERTEX);
+  const fragment = shader(gl, gl.FRAGMENT_SHADER, FRAGMENT);
+  const program = vertex && fragment ? gl.createProgram() : null;
+  if (program && vertex && fragment) {
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+  }
+  if (vertex) gl.deleteShader(vertex);
+  if (fragment) gl.deleteShader(fragment);
+  if (program && gl.getProgramParameter(program, gl.LINK_STATUS)) return program;
+  if (program) gl.deleteProgram(program);
+  return undefined;
+}
+
+function ease(progress: number): number {
+  const t = Math.max(0, Math.min(1, progress));
   return t * t * (3 - 2 * t);
 }
 
-export function genieSection(from: Box, to: Box, progress: number, position: number) {
-  // Tighten the bottom first, then pull each section of the window through the neck.
-  const bend = ease((progress - (1 - position) * 0.26) / (0.77 - (1 - position) * 0.26));
-  const travel = ease((progress - (1 - position) * 0.22) / (1 - (1 - position) * 0.22));
+type Section = { x: number; y: number; width: number };
+
+export function genieSection(
+  from: Box,
+  to: Box,
+  progress: number,
+  row: number,
+  result: Section = { x: 0, y: 0, width: 0 },
+): Section {
+  const pull = ease(row);
+  const start = 0.24 * (1 - pull);
+  const end = 1 - 0.22 * pull;
+  const bend = ease((progress - start) / (end - start));
+  // Limit the stagger to the space below both source edges. The correction
+  // increases down the mesh, so it can never reverse the order of the rows.
+  const gap = Math.max(0, Math.min(to.y - from.y, to.y + to.height - from.y - from.height));
+  const stagger = Math.min(gap * 0.68, 210) * progress * (1 - progress);
+  const y = from.y + row * from.height;
+  result.x = from.x + (to.x - from.x) * bend;
+  result.y = y + (to.y + row * to.height - y) * progress + (2 * pull - 1) * stagger;
+  result.width = from.width + (to.width - from.width) * bend;
+  return result;
+}
+
+/** One GPU context per desktop. Visual layers keep the original window's stacking order. */
+export function createGenieRenderer() {
+  const surface = document.createElement('canvas');
+  surface.width = surface.height = 1;
+  const gl = surface.getContext('webgl', {
+    alpha: true,
+    premultipliedAlpha: true,
+    depth: false,
+    antialias: true,
+  });
+  if (!gl) return undefined;
+  const program = makeProgram(gl);
+  const buffer = gl.createBuffer();
+  const positions = gl.createBuffer();
+  if (!program || !buffer || !positions) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return undefined;
+  }
+
+  // The horizontal mapping is affine along each row. A shared two-vertex strip
+  // per row gives the same interpolation as further horizontal subdivisions.
+  const vertices = new Float32Array((ROWS + 1) * 4);
+  for (let row = 0; row <= ROWS; row++) vertices.set([0, row / ROWS, 1, row / ROWS], row * 4);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+  const uv = gl.getAttribLocation(program, 'uv');
+  gl.enableVertexAttribArray(uv);
+  gl.vertexAttribPointer(uv, 2, gl.FLOAT, false, 0, 0);
+  const coordinates = new Float32Array(vertices.length);
+  const section = { x: 0, y: 0, width: 0 };
+  const position = gl.getAttribLocation(program, 'position');
+  gl.bindBuffer(gl.ARRAY_BUFFER, positions);
+  gl.bufferData(gl.ARRAY_BUFFER, coordinates.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(position);
+  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.enable(gl.SCISSOR_TEST);
+
+  const sizeUniform = gl.getUniformLocation(program, 'size');
+  const alphaUniform = gl.getUniformLocation(program, 'alpha');
+  const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+  const effects = new Set<() => void>();
+  let lost = false;
+  surface.addEventListener('webglcontextlost', () => {
+    lost = true;
+    for (const finish of effects) finish();
+  });
+
   return {
-    x: from.x + (to.x - from.x) * bend,
-    y: from.y + position * from.height +
-      (to.y + position * to.height - from.y - position * from.height) * travel,
-    width: from.width + (to.width - from.width) * bend,
-  };
-}
+    get unavailable() {
+      return lost || gl.isContextLost();
+    },
+    async animate(
+      host: HTMLElement,
+      element: HTMLElement,
+      from: Box,
+      to: Box,
+      restoring: boolean,
+      signal: AbortSignal,
+      handoff: () => boolean,
+      setSourceVisible: (visible: boolean) => void,
+      onFinish: () => void,
+    ): Promise<GenieMotion | undefined> {
+      const snapshot = await captureWindow(element, from, signal);
+      if (!snapshot || signal.aborted || !element.isConnected || lost || gl.isContextLost())
+        return undefined;
+      const left = Math.max(0, Math.floor(Math.min(from.x, to.x)));
+      const top = Math.max(0, Math.floor(Math.min(from.y, to.y)));
+      const width =
+        Math.min(window.innerWidth, Math.ceil(Math.max(from.x + from.width, to.x + to.width))) -
+        left;
+      const height =
+        Math.min(window.innerHeight, Math.ceil(Math.max(from.y + from.height, to.y + to.height))) -
+        top;
+      if (
+        width <= 0 ||
+        height <= 0 ||
+        snapshot.texture.width > maxTextureSize ||
+        snapshot.texture.height > maxTextureSize
+      )
+        return undefined;
 
-function snapshot(element: HTMLElement, rect: Box): HTMLElement | undefined {
-  if (rect.width * rect.height > MAX_SNAPSHOT_AREA || element.querySelector('iframe, canvas, video, object, embed')) return;
-  const nodes = Array.from(element.querySelectorAll<HTMLElement>('*'));
-  if (nodes.length > MAX_SNAPSHOT_NODES) return;
-  const copy = element.cloneNode(true) as HTMLElement;
-  copy.inert = true;
-  copy.removeAttribute('id');
-  copy.removeAttribute('data-window-id');
-  copy.removeAttribute('data-window-frame');
-  copy.classList.remove('animate-scaleIn', 'stage-window-arranged');
-  copy.setAttribute('aria-hidden', 'true');
-  Object.assign(copy.style, {
-    position: 'absolute', left: '0', top: '0', zIndex: 'auto',
-    width: `${rect.width}px`, height: `${rect.height}px`, maxHeight: 'none', opacity: '1',
-    transform: 'none', translate: 'none', scale: 'none', display: 'flex', animation: 'none',
-    backdropFilter: 'none', webkitBackdropFilter: 'none', boxShadow: 'none',
-  });
-  const copies = copy.querySelectorAll<HTMLElement>('*');
-  nodes.forEach((source, index) => {
-    const target = copies[index]!;
-    target.removeAttribute('id');
-    if (target.matches('input, select, textarea')) {
-      target.removeAttribute('name');
-      if (!target.matches('input[type=file]')) (target as HTMLInputElement).value = (source as HTMLInputElement).value;
-    }
-    if (target.matches('[class*="backdrop-blur"], .studio-glass-surface')) {
-      target.style.backdropFilter = 'none';
-      target.style.setProperty('-webkit-backdrop-filter', 'none');
-    }
-  });
-  return copy;
-}
-
-export function animateGenie(
-  host: HTMLElement, element: HTMLElement, from: Box, to: Box, restoring: boolean, onFinish: () => void,
-): { reverse: () => void; cancel: () => void } | undefined {
-  const template = snapshot(element, from);
-  if (!template) return;
-  const layer = document.createElement('div');
-  layer.className = 'studio-genie-motion';
-  layer.inert = true;
-  layer.setAttribute('aria-hidden', 'true');
-  Object.assign(layer.style, {
-    position: 'fixed', left: `${from.x}px`, top: `${from.y}px`,
-    width: `${from.width}px`, height: `${from.height}px`,
-    zIndex: '215', pointerEvents: 'none',
-  });
-
-  const bandHeight = from.height / BAND_COUNT;
-  const scrolls = Array.from(element.querySelectorAll<HTMLElement>('*'))
-    .flatMap((node, index) => node.scrollTop || node.scrollLeft ? [{ index, x: node.scrollLeft, y: node.scrollTop }] : []);
-  const bands = Array.from({ length: BAND_COUNT }, (_, index) => {
-    const band = document.createElement('div');
-    const copy = template.cloneNode(true) as HTMLElement;
-    copy.style.top = `-${index * bandHeight}px`;
-    Object.assign(band.style, {
-      position: 'absolute', left: '0', top: `${index * bandHeight}px`,
-      width: '100%', height: `${bandHeight + (index < BAND_COUNT - 1 ? 0.5 : 0)}px`, overflow: 'hidden',
-      transformOrigin: 'top left', willChange: 'transform',
-    });
-    band.append(copy);
-    layer.append(band);
-    return { band, copy };
-  });
-  host.append(layer);
-  if (scrolls.length) {
-    for (const { copy } of bands) {
-      const descendants = copy.querySelectorAll<HTMLElement>('*');
-      for (const { index, x, y } of scrolls) {
-        descendants[index]!.scrollLeft = x;
-        descendants[index]!.scrollTop = y;
+      const layer = document.createElement('canvas');
+      const context = layer.getContext('2d');
+      const texture = gl.createTexture();
+      if (!context || !texture) {
+        gl.deleteTexture(texture);
+        return undefined;
       }
-    }
-  }
 
-  element.setAttribute('data-genie-source', '');
-  let progress = restoring ? 1 : 0;
-  let direction: Direction = restoring ? -1 : 1;
-  let frame = 0;
-  let lastTime = performance.now();
+      const scale = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        maxTextureSize / width,
+        maxTextureSize / height,
+        Math.sqrt(PIXEL_BUDGET / (width * height)),
+      );
+      const w = (layer.width = Math.max(1, Math.round(width * scale)));
+      const h = (layer.height = Math.max(1, Math.round(height * scale)));
+      layer.className = 'studio-genie-motion';
+      layer.setAttribute('aria-hidden', 'true');
+      Object.assign(layer.style, {
+        position: 'fixed',
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${width}px`,
+        height: `${height}px`,
+        pointerEvents: 'none',
+      });
+      context.globalCompositeOperation = 'copy';
 
-  function paint(): void {
-    bands.forEach(({ band }, index) => {
-      const position = index / BAND_COUNT;
-      const top = genieSection(from, to, progress, position);
-      const bottom = genieSection(from, to, progress, (index + 1) / BAND_COUNT);
-      const x = (top.x + bottom.x) / 2 - from.x;
-      const y = top.y - from.y - index * bandHeight;
-      const sx = (top.width + bottom.width) / (2 * from.width);
-      const sy = Math.max(0.01, (bottom.y - top.y) / bandHeight);
-      band.style.transform = `translate3d(${x}px,${y}px,0) scale(${sx},${sy})`;
-    });
-    layer.style.opacity = String(1 - 0.92 * ease((progress - 0.88) / 0.12));
-  }
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      try {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, snapshot.texture);
+        if (gl.getError() !== gl.NO_ERROR) throw new Error('Texture upload failed');
+      } catch {
+        gl.deleteTexture(texture);
+        return undefined;
+      } finally {
+        snapshot.texture.width = snapshot.texture.height = 1;
+      }
+      if (surface.width < w) surface.width = w;
+      if (surface.height < h) surface.height = h;
 
-  function draw(time: number): void {
-    progress = Math.max(0, Math.min(1, progress + direction * (time - lastTime) / motionPresets.window.genie));
-    lastTime = time;
-    paint();
-    if (progress === (direction === 1 ? 1 : 0)) onFinish();
-    else frame = requestAnimationFrame(draw);
-  }
+      const endOfHandoff = -motionPresets.window.genieHandoff / motionPresets.window.genie;
+      let progress = restoring ? 1 : 0;
+      let sourceVisible = false;
+      let direction = restoring ? -1 : 1;
+      let frame = 0;
+      let lastTime = performance.now();
 
-  paint();
-  frame = requestAnimationFrame(draw);
-  return {
-    reverse() { direction = direction === 1 ? -1 : 1; },
-    cancel() {
-      cancelAnimationFrame(frame);
-      element.removeAttribute('data-genie-source');
-      layer.remove();
+      function paint() {
+        if (lost || gl!.isContextLost()) return false;
+        const amount = ease(progress);
+        const opacity = 1 - ease((progress - 0.9) / 0.1);
+        const revealSource = progress < 0;
+        gl!.viewport(0, 0, w, h);
+        gl!.scissor(0, 0, w, h);
+        gl!.clear(gl!.COLOR_BUFFER_BIT);
+        gl!.bindTexture(gl!.TEXTURE_2D, texture);
+        for (let row = 0; row <= ROWS; row++) {
+          genieSection(from, to, amount, row / ROWS, section);
+          const offset = row * 4;
+          coordinates[offset] = section.x - left;
+          coordinates[offset + 1] = section.y - top;
+          coordinates[offset + 2] = section.x + section.width - left;
+          coordinates[offset + 3] = section.y - top;
+        }
+        gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, coordinates);
+        gl!.uniform2f(sizeUniform, width, height);
+        gl!.uniform1f(alphaUniform, opacity);
+        gl!.drawArrays(gl!.TRIANGLE_STRIP, 0, (ROWS + 1) * 2);
+        context!.drawImage(surface, 0, surface.height - h, w, h, 0, 0, w, h);
+        layer.style.zIndex = element.style.zIndex;
+        // Fade only once the texture is exactly aligned. The live window below
+        // restores its backdrop blur and draws the sole shadow during this handoff.
+        layer.style.opacity = revealSource ? String(1 - ease(progress / endOfHandoff)) : '1';
+        if (revealSource !== sourceVisible) {
+          sourceVisible = revealSource;
+          layer.toggleAttribute('data-genie-handoff', revealSource);
+          setSourceVisible(revealSource);
+        }
+
+        const shadow = snapshot!.shadow;
+        const strength = 1 - ease((amount - 0.08) / 0.68);
+        layer.style.filter =
+          !revealSource && shadow && strength > 0
+            ? `drop-shadow(${shadow.offsetX * strength}px ${shadow.offsetY * strength}px ${shadow.blur * strength}px color-mix(in srgb, ${shadow.color} ${100 * strength}%, transparent))`
+            : 'none';
+        return true;
+      }
+
+      function draw(time: number) {
+        const elapsed = Math.max(0, time - lastTime);
+        lastTime = time;
+        progress = Math.max(
+          endOfHandoff,
+          Math.min(1, progress + (direction * elapsed) / motionPresets.window.genie),
+        );
+        try {
+          if (paint() && progress !== (direction === 1 ? 1 : endOfHandoff)) {
+            frame = requestAnimationFrame(draw);
+            return;
+          }
+        } catch {
+          // A lost drawing surface must still settle the window state.
+        }
+        onFinish();
+      }
+
+      function cancel() {
+        cancelAnimationFrame(frame);
+        effects.delete(onFinish);
+        gl!.deleteTexture(texture);
+        layer.remove();
+        layer.width = layer.height = 1;
+      }
+
+      try {
+        if (paint() && handoff()) {
+          host.append(layer);
+          effects.add(onFinish);
+          frame = requestAnimationFrame(draw);
+          return {
+            reverse() {
+              direction *= -1;
+            },
+            cancel,
+          };
+        }
+      } catch {
+        // If the first frame cannot be drawn, the controller runs the live animation.
+      }
+      cancel();
+      return undefined;
+    },
+    dispose() {
+      gl.deleteBuffer(buffer);
+      gl.deleteBuffer(positions);
+      gl.deleteProgram(program);
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
 }

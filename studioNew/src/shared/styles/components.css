@@ -334,4 +334,7 @@ body.popup-dragging * {
   }
 }
 
-[data-genie-source] { opacity: 0 !important; }
+[data-window-motion-hidden] {
+  opacity: 0 !important;
+  pointer-events: none;
+}
