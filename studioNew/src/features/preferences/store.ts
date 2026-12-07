@@ -70,6 +70,7 @@ interface PreferenceValues extends Partial<DockPreferences> {
   backgroundImage?: string
   lockIdleTimeout?: number
   holdSpaceToLock?: boolean
+  lockScreenAvatar?: boolean
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
   stageAutoHide?: boolean
@@ -107,6 +108,12 @@ export const usePreferencesStore = defineStore('settings', () => {
   const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
   const holdSpaceToLock = ref(false)
+  /**
+   * 锁屏是否显示当前账号的头像。只对已登录用户有意义，因此不进 `preferenceKeys`：
+   * 服务端偏好白名单不接受这个键，放进同步列表只会让待提交键永远对不上而误报冲突。
+   * 存储方式与 `themeColor`、`appearance` 相同——随账号命名空间留在本机。
+   */
+  const lockScreenAvatar = ref(false)
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
@@ -201,6 +208,7 @@ export const usePreferencesStore = defineStore('settings', () => {
       ? persisted.lockIdleTimeout
       : 0
     holdSpaceToLock.value = persisted?.holdSpaceToLock === true
+    lockScreenAvatar.value = persisted?.lockScreenAvatar === true
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
@@ -226,6 +234,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         ...syncableValues(),
         themeColor: themeColor.value,
         appearance: appearance.value,
+        lockScreenAvatar: lockScreenAvatar.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
@@ -415,6 +424,11 @@ export const usePreferencesStore = defineStore('settings', () => {
     await saveChange({ holdSpaceToLock: enabled })
   }
 
+  /** 只写本地：锁屏头像开关不参与远端偏好同步。 */
+  function setLockScreenAvatar(enabled: boolean): Promise<boolean> {
+    return persist({ lockScreenAvatar: enabled })
+  }
+
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
     await saveChange({ linkOpenMode: mode })
   }
@@ -454,6 +468,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     wallpaperPreview,
     lockIdleTimeout,
     holdSpaceToLock,
+    lockScreenAvatar,
     linkOpenMode,
     stageManager,
     stageAutoHide,
@@ -482,6 +497,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     queueCloudWallpaperMutation,
     setLockIdleTimeout,
     setHoldSpaceToLock,
+    setLockScreenAvatar,
     setLinkOpenMode,
     setStageManager,
     setStageAutoHide,

@@ -1,4 +1,4 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -13,6 +13,8 @@ import { useDesktopStore } from './stores/desktop'
 import { useWindowsStore } from '@/app/windows/windows'
 import { featureWindow } from '@/app/registry'
 import { usePreferencesStore } from '@/features/preferences'
+import { useAuthStore } from '@/features/account'
+import { studioApi } from '@/core/api'
 import { SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS } from './shell/spaceLock'
 
 let desktop: VueWrapper | undefined
@@ -618,6 +620,8 @@ it('locks the desktop after holding Space and shows the hold progress', async ()
     await nextTick()
     expect(hint().exists()).toBe(false)
     expect(wrapper.find('[data-lock-screen]').exists()).toBe(true)
+    // 游客没有头像可取，锁屏底部只有上滑箭头。
+    expect(wrapper.find('[data-lock-screen] img').exists()).toBe(false)
 
     const lockScreen = wrapper.get<HTMLElement>('[data-lock-screen]')
     lockScreen.element.dispatchEvent(new KeyboardEvent('keydown', {
@@ -692,6 +696,28 @@ it('shows no hold progress while the preference is off', async () => {
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('requests the lock-screen avatar only for signed-in users with the switch on', async () => {
+  const { pinia } = mountDesktop([[link('Google')]])
+  const settings = usePreferencesStore(pinia)
+  settings.restoreStorage(null, { lockScreenAvatar: true })
+  const readAvatar = vi.spyOn(studioApi.user, 'readAvatar').mockRejectedValue(new Error('no avatar'))
+  const auth = useAuthStore(pinia)
+  await nextTick()
+  // 游客：开关即使为真，也不产生头像请求。
+  expect(readAvatar).not.toHaveBeenCalled()
+
+  auth.profile = { id: 'u1', email: 'a@example.test', avatarRevision: 1, hasCustomAvatar: true }
+  await nextTick()
+  await flushPromises()
+  expect(readAvatar).toHaveBeenCalledOnce()
+
+  // 关掉开关后不再取图。
+  settings.lockScreenAvatar = false
+  await nextTick()
+  await flushPromises()
+  expect(readAvatar).toHaveBeenCalledOnce()
 })
 
 it('opens both calculator sizes from the desktop and keeps Space inside the window', async () => {

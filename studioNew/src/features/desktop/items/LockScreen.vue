@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { UiIcon } from '@/shared/icons';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 /**
  * 锁屏。
  *
  * 顶部日期在上、加粗时钟在下（96/120/140px，`tabular-nums`），文字用柔和光晕
- * 营造毛玻璃质感、不绘制背景框；壁纸和遮罩固定，仅日期、时钟和箭头随手势移动。
+ * 营造毛玻璃质感、不绘制背景框；壁纸和遮罩固定，仅日期、时钟和头像随手势移动。
  * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
  * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
+ * 底部不放提示图标；登录用户开启「锁屏显示头像」后，底部居中显示一枚圆形头像。
  */
 
 const props = defineProps<{
@@ -17,6 +17,8 @@ const props = defineProps<{
   language: string
   /** 无障碍标签，不在页面上显示。 */
   unlockLabel: string
+  /** 已登录且开启「锁屏显示头像」时传入；游客或关闭时为 null。 */
+  avatarUrl?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -155,7 +157,12 @@ onBeforeUnmount(() => {
         </p>
       </div>
       <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
-        <UiIcon name="chevron-up" :size="24" class="studio-lock-chevron text-[var(--text-secondary)]" />
+        <img
+          v-if="avatarUrl"
+          :src="avatarUrl"
+          alt=""
+          class="studio-lock-avatar size-10 rounded-full object-cover"
+        />
       </div>
     </div>
   </div>
@@ -194,8 +201,11 @@ onBeforeUnmount(() => {
   top: -0.16em;
 }
 
-.studio-lock-chevron {
-  animation: studio-chevron 2s ease-in-out infinite;
+/* 头像用一圈细描边代替背景框，避免在浅色壁纸上糊成一团。 */
+.studio-lock-avatar {
+  box-shadow:
+    0 0 0 1px light-dark(rgb(255 255 255 / 55%), rgb(255 255 255 / 16%)),
+    0 8px 22px light-dark(rgb(13 20 32 / 18%), rgb(0 0 0 / 35%));
 }
 
 @keyframes studio-lock-in {
@@ -218,19 +228,9 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes studio-chevron {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .studio-lock-entering,
-  .studio-lock-leaving,
-  .studio-lock-chevron {
+  .studio-lock-leaving {
     animation: none;
   }
 }

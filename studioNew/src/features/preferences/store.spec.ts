@@ -93,6 +93,31 @@ it('starts without automatic locking and preserves an existing chosen interval',
   expect(settings.language).toBe('zh')
 })
 
+it('keeps the lock-screen avatar switch off by default and out of remote preferences', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.lockScreenAvatar).toBe(false)
+
+  const remote = vi.fn(async () => ({ revision: 2, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+
+  await settings.setLockScreenAvatar(true)
+  expect(settings.lockScreenAvatar).toBe(true)
+  expect(remote).not.toHaveBeenCalled()
+
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.lockScreenAvatar).toBe(true)
+
+  // 远端没有这个键，拉取后保持本地值，也不会产生待提交的同步冲突。
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.lockScreenAvatar).toBe(true)
+  expect(settings.preferencePending).toBe(false)
+  expect(remote).not.toHaveBeenCalled()
+  settings.stopRemote()
+
+  settings.restoreStorage(target, { lockScreenAvatar: 'yes' as never })
+  expect(settings.lockScreenAvatar).toBe(false)
+})
+
 it('defaults to Chinese and ignores unsupported stored or remote locales', async () => {
   const settings = usePreferencesStore()
   settings.restoreStorage(null, null)

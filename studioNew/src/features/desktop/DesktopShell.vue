@@ -15,6 +15,7 @@ import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { usePreferencesStore } from '@/features/preferences'
+import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
 import { AppIcon } from '@/shared/icons'
@@ -62,6 +63,7 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 
 const store = useDesktopStore()
 const settings = usePreferencesStore()
+const auth = useAuthStore()
 const windows = useWindowsStore()
 const WIDGET_GALLERY_WINDOW_ID = 'widgets'
 const galleryPlacement: WindowPlacement = {
@@ -225,6 +227,13 @@ useIdleTimer(
     timeoutMs: computed(() => settings.lockIdleTimeout * 1000),
   },
 )
+
+// ---------------------------------------------------------------------------
+// 锁屏头像
+// ---------------------------------------------------------------------------
+
+/** 已登录且开关打开时才取图：游客与关闭状态不产生头像请求。 */
+const { blobUrl: lockAvatarUrl } = useAvatarBlobUrl(() => settings.lockScreenAvatar && auth.isAuthenticated)
 
 // ---------------------------------------------------------------------------
 // 拖拽
@@ -1054,6 +1063,7 @@ onBeforeUnmount(() => {
       shared-wallpaper
       :language="settings.language"
       :unlock-label="t('lockScreen.unlock')"
+      :avatar-url="lockAvatarUrl"
       @unlock="locked = false"
     />
 
