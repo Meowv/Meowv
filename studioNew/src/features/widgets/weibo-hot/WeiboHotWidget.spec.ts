@@ -1,7 +1,9 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ApiError, studioApi } from '@/core/api';
+import { defaultT } from '@/i18n';
 import WeiboHotWidget from './WeiboHotWidget.vue';
+import { previewWeiboHot } from './preview';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 
 const weibo = () => ({
@@ -178,5 +180,28 @@ it('renders preview data without calling the API', async () => {
   });
   await flushPromises();
   expect(wrapper.text()).toContain('Hot topic');
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+it('fills the gallery preview with ranked, tagged and heated sample rows', async () => {
+  const preview = previewWeiboHot(defaultT);
+  expect(preview.items).toHaveLength(12);
+  expect(preview.items[0]).toMatchObject({ rank: 1, heat: 1280000, tag: '沸' });
+  expect(preview.items.every(({ title }) => !title.startsWith('widget.gallery.'))).toBe(true);
+
+  const lookup = vi.spyOn(studioApi.weibo, 'hot');
+  wrapper = mount(WeiboHotWidget, {
+    props: {
+      size: 'xlarge',
+      label: 'Feed',
+      language: 'zh',
+      previewData: preview,
+      t: defaultT,
+    },
+  });
+  await flushPromises();
+  expect(wrapper.findAll('[data-weibo-row]')).toHaveLength(12);
+  expect(wrapper.text()).toContain(defaultT('widget.gallery.sampleConcert'));
+  expect(wrapper.text()).toContain('沸');
   expect(lookup).not.toHaveBeenCalled();
 });
