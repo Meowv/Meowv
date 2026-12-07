@@ -5,6 +5,7 @@ export type { AppIconName, UiIconName };
 export type SystemIconName =
   | 'preferences'
   | 'wallpaper'
+  | 'lock'
   | 'dock'
   | 'stage'
   | 'window-close'

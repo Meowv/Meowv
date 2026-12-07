@@ -28,6 +28,18 @@ withDefaults(defineProps<{ name: SystemIconName; size?: number }>(), { size: 23 
       <rect x="6" y="13.5" width="12" height="3.5" rx="1.5" fill="#263e73" />
       <path d="M8 15.25h1m2.5 0h1m2.5 0h1" stroke="#fff" stroke-linecap="round" />
     </template>
+    <template v-else-if="name === 'lock'">
+      <rect x="1" y="1" width="22" height="22" rx="5" fill="#4a5a72" />
+      <path
+        d="M9 11V9.2a3 3 0 0 1 6 0V11"
+        fill="none"
+        stroke="#e8eef7"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+      <rect x="6.5" y="11" width="11" height="7.5" rx="2" fill="#e8eef7" />
+      <circle cx="12" cy="14.6" r="1.1" fill="#4a5a72" />
+    </template>
     <template v-else-if="name === 'stage'">
       <rect x="1" y="1" width="22" height="22" rx="5" fill="#6551a5" />
       <rect x="10" y="5" width="10" height="14" rx="1.5" fill="#e4dbff" />
