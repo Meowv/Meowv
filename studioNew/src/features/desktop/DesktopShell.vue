@@ -35,6 +35,10 @@ import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
+import SpaceLockHint from './shell/SpaceLockHint.vue'
+import {
+  SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS, type SpaceLockPhase,
+} from './shell/spaceLock'
 import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
 import type { DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
@@ -698,47 +702,81 @@ function canCloseFolder(): boolean {
 // 长按空格锁屏
 // ---------------------------------------------------------------------------
 
-const SPACE_LOCK_HOLD_MS = 1000
-let spaceLockTimer: ReturnType<typeof setTimeout> | undefined
-let spaceLockTriggered = false
+const spaceLockPhase = ref<SpaceLockPhase>('idle')
+let spaceLockHoldTimer: ReturnType<typeof setTimeout> | undefined
+let spaceLockPhaseTimer: ReturnType<typeof setTimeout> | undefined
 
-function cancelSpaceLock(): void {
-  if (spaceLockTimer) clearTimeout(spaceLockTimer)
-  spaceLockTimer = undefined
-  spaceLockTriggered = false
+function clearSpaceLockTimers(): void {
+  if (spaceLockHoldTimer) clearTimeout(spaceLockHoldTimer)
+  if (spaceLockPhaseTimer) clearTimeout(spaceLockPhaseTimer)
+  spaceLockHoldTimer = undefined
+  spaceLockPhaseTimer = undefined
+}
+
+/** 收起提示并清空计时：失焦、卸载和锁定之后都走这里。 */
+function resetSpaceLock(): void {
+  clearSpaceLockTimers()
+  spaceLockPhase.value = 'idle'
+}
+
+/** 到达阈值：进度条停在满格，锁屏在完成态可见之后才盖上。 */
+function commitSpaceLock(): void {
+  spaceLockHoldTimer = undefined
+  spaceLockPhase.value = 'complete'
+  spaceLockPhaseTimer = setTimeout(() => {
+    spaceLockPhaseTimer = undefined
+    spaceLockPhase.value = 'idle'
+    if (!locked.value) locked.value = true
+  }, SPACE_LOCK_CONFIRM_MS)
+}
+
+/** 未达阈值松开：进度回退到 0 再消失，明确「这次没有锁」。 */
+function settleSpaceLock(): void {
+  if (spaceLockHoldTimer) clearTimeout(spaceLockHoldTimer)
+  spaceLockHoldTimer = undefined
+  if (spaceLockPhase.value !== 'holding') return
+  spaceLockPhase.value = 'settling'
+  spaceLockPhaseTimer = setTimeout(() => {
+    spaceLockPhaseTimer = undefined
+    spaceLockPhase.value = 'idle'
+  }, SPACE_LOCK_SETTLE_MS)
 }
 
 function onSpaceLockKeydown(event: KeyboardEvent): void {
   if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing ||
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (!settings.holdSpaceToLock || settings.lockIdleTimeout <= 0 || locked.value ||
+      spaceLockPhase.value === 'complete' ||
       dialog.value || confirmRequest.value || context.value || blankMenu.value || windows.activeModal) return
   const target = event.target
   if (target instanceof Element &&
       target.closest('input, textarea, select, [contenteditable], [role="textbox"], [data-ignore-space-lock]')) return
-  cancelSpaceLock()
+  clearSpaceLockTimers()
   if (!(target instanceof Element) ||
       !target.closest('button, a, [role="button"], [role="menuitem"]')) event.preventDefault()
-  spaceLockTimer = setTimeout(() => {
-    spaceLockTimer = undefined
-    spaceLockTriggered = true
-    if (!locked.value) locked.value = true
-  }, SPACE_LOCK_HOLD_MS)
+  spaceLockPhase.value = 'holding'
+  spaceLockHoldTimer = setTimeout(commitSpaceLock, SPACE_LOCK_HOLD_MS)
 }
 
 function onSpaceLockKeyup(event: KeyboardEvent): void {
   if (event.code !== 'Space') return
-  const triggered = spaceLockTriggered
-  cancelSpaceLock()
-  if (triggered) {
+  if (spaceLockPhase.value === 'complete') {
+    // 已到阈值：锁定照常发生，这次 keyup 不再交给页面其他部分。
     event.preventDefault()
     event.stopPropagation()
+    return
   }
+  settleSpaceLock()
 }
 
 function onSpaceLockBlur(): void {
-  cancelSpaceLock()
+  resetSpaceLock()
 }
+
+// 空闲计时器或菜单先一步锁定桌面时，提示没有理由继续留着。
+watch(locked, (value) => {
+  if (value) resetSpaceLock()
+})
 
 // ---------------------------------------------------------------------------
 // 生命周期
@@ -758,7 +796,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onSpaceLockKeydown)
   window.removeEventListener('keyup', onSpaceLockKeyup)
   window.removeEventListener('blur', onSpaceLockBlur)
-  cancelSpaceLock()
+  resetSpaceLock()
   layoutFlip.clear()
   stopPersistFailure()
   windows.closeAll(boot && !boot.scopeReady.value ? 'settings' : undefined)
@@ -1074,6 +1112,12 @@ onBeforeUnmount(() => {
       {{ t('desktop.keyboardDragHint') }}
       <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--studio-accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
+
+    <!-- 长按空格锁屏：屏幕中央的圆环跟随按住时长，满圈之后才盖上锁屏 -->
+    <SpaceLockHint
+      v-if="spaceLockPhase !== 'idle'"
+      :phase="spaceLockPhase"
+    />
 
   </div>
 </template>
