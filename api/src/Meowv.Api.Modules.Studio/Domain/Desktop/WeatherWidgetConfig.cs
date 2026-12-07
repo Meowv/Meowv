@@ -7,4 +7,8 @@ public class WeatherWidgetConfig : WidgetConfig
     public string? City { get; set; }
 
     public string? Unit { get; set; }
+
+    public string? LocationMode { get; set; }
+
+    public WeatherLocationOption? Location { get; set; }
 }

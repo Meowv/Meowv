@@ -162,6 +162,25 @@ public static class StudioLayoutValidator
             result.Error("sticky_note_too_long", $"{path}.widgetConfig.content",
                 $"Sticky note exceeds {StudioDesktopLimits.MaxStickyNoteCodePoints} characters.");
 
+        if (item.WidgetConfig is WeatherWidgetConfig weather)
+        {
+            if (weather.LocationMode is not (null or "auto" or "manual"))
+                result.Error("weather_location_mode_invalid", $"{path}.widgetConfig.locationMode", "Invalid weather location mode.");
+            if (weather.Location is { } location)
+            {
+                if (location.Id <= 0 || string.IsNullOrWhiteSpace(location.Name) || location.Name.Length > 120 ||
+                    location.Name.Any(char.IsControl) ||
+                    !double.IsFinite(location.Latitude) || location.Latitude is < -90 or > 90 ||
+                    !double.IsFinite(location.Longitude) || location.Longitude is < -180 or > 180 ||
+                    location.CountryCode is { } code && (code.Length != 2 || !code.All(char.IsAsciiLetter)))
+                    result.Error("weather_location_invalid", $"{path}.widgetConfig.location", "Invalid weather location.");
+            }
+            else if (weather.LocationMode == "manual")
+            {
+                result.Error("weather_location_missing", $"{path}.widgetConfig.location", "Manual weather needs a selected location.");
+            }
+        }
+
         if (item.WidgetConfig is not null && item.WidgetConfig.Type != item.WidgetType)
             result.Error("widget_config_mismatch", $"{path}.widgetConfig",
                 $"widgetConfig type '{item.WidgetConfig.Type}' does not match widgetType '{item.WidgetType}'.");

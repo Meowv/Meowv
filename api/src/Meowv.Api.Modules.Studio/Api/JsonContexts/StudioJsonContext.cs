@@ -13,6 +13,7 @@ namespace Meowv.Api.Modules.Studio.Api.JsonContexts;
 [JsonSerializable(typeof(StudioBingDailyResponse))]
 [JsonSerializable(typeof(StudioWeatherResponse))]
 [JsonSerializable(typeof(StudioWeatherLocationResponse))]
+[JsonSerializable(typeof(StudioWeatherLocationsResponse))]
 [JsonSerializable(typeof(StudioWeatherHourlyResponse))]
 [JsonSerializable(typeof(StudioWeatherDailyResponse))]
 [JsonSerializable(typeof(StudioWeatherAirQualityResponse))]
