@@ -7,7 +7,7 @@ import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vu
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import { AppIcon, UiIcon } from '@/shared/icons'
 import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry'
-import type { WidgetSelection } from '../contract'
+import type { WidgetPreset, WidgetSelection } from '../contract'
 
 const props = defineProps<{
   t: (key: string, params?: Record<string, string | number>) => string
@@ -47,17 +47,23 @@ const previews = computed(() => {
   const group = selected.value.type
   const entries = definitions
     .filter(({ type, gallery }) => (gallery?.group ?? type) === group)
-    .flatMap(({ type, meta, layout, gallery }) => (gallery?.sizes ?? layout.sizes).map((size) => {
-      const { width, height } = props.pixelSize(size)
-      const item: DesktopItem = {
-        id: `gallery-${type}-${size}`,
-        type: 'widget',
-        title: '',
-        widgetType: type,
-        widgetSize: size,
-      }
-      return { item, selection: { type, size }, size, width, height, labelKey: meta.labelKey }
-    }))
+    .flatMap(({ type, meta, layout, gallery }) => {
+      const sizes: ReadonlyArray<Pick<WidgetPreset, 'size'> & Partial<WidgetPreset>> =
+        gallery?.presets ?? (gallery?.sizes ?? layout.sizes).map((size) => ({ size }))
+      return sizes.map(({ id, size, labelKey, config }) => {
+        const { width, height } = props.pixelSize(size)
+        const item: DesktopItem = {
+          id: `gallery-${type}-${id ?? size}`,
+          type: 'widget',
+          title: '',
+          widgetType: type,
+          widgetSize: size,
+          widgetConfig: config,
+        }
+        const selection: WidgetSelection = id ? { type, size, presetId: id, config } : { type, size }
+        return { item, selection, size, width, height, labelKey, widgetLabelKey: meta.labelKey }
+      })
+    })
   return selected.value.gallery?.sizes ? entries : entries.sort((a, b) => a.width * a.height - b.width * b.height)
 })
 
@@ -118,7 +124,17 @@ function sizeStyle({ width, height }: { width: number; height: number }): CSSPro
 
 function addLabel(key: string, selection: WidgetSelection): string {
   const definition = definitions.find(({ type }) => type === selection.type)
-  return props.t(key, { name: props.t(definition!.meta.labelKey), size: widgetSizeLabel(selection.size) })
+  const labelKey = definition?.gallery?.presets?.find(({ id }) => id === selection.presetId)?.labelKey
+  const size = widgetSizeLabel(selection.size)
+  return props.t(key, {
+    name: props.t(definition!.meta.labelKey),
+    size: labelKey ? `${size} · ${props.t(labelKey)}` : size,
+  })
+}
+
+function isAdded(selection: WidgetSelection): boolean {
+  return added.value?.type === selection.type && added.value.size === selection.size &&
+    added.value.presetId === selection.presetId
 }
 </script>
 
@@ -165,6 +181,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
                 :style="sizeStyle(entry)"
                 :data-preview-size="entry.size"
                 :data-preview-type="entry.selection.type"
+                :data-preview-preset="entry.selection.presetId"
               >
                 <div class="gallery-preview-tile relative w-full">
                   <slot name="preview" :item="entry.item" />
@@ -177,18 +194,18 @@ function addLabel(key: string, selection: WidgetSelection): string {
                   >
                     <span
                       class="gallery-add-glyph grid size-8 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)]"
-                      :class="{ 'gallery-add-glyph--added': added?.type === entry.selection.type && added.size === entry.size }"
+                      :class="{ 'gallery-add-glyph--added': isAdded(entry.selection) }"
                       aria-hidden="true"
                     >
                       <UiIcon
-                        :name="added?.type === entry.selection.type && added.size === entry.size ? 'confirm' : 'add'"
+                        :name="isAdded(entry.selection) ? 'confirm' : 'add'"
                         :size="14"
                         :stroke="2.4"
                       />
                     </span>
                   </button>
                 </div>
-                <p class="desktop-caption text-center font-medium tabular-nums">{{ selected.gallery?.sizes ? `${t(entry.labelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}</p>
+                <p class="desktop-caption text-center font-medium tabular-nums">{{ selected.gallery?.sizes ? `${t(entry.widgetLabelKey)} · ` : '' }}{{ widgetSizeLabel(entry.size) }}{{ entry.labelKey ? ` · ${t(entry.labelKey)}` : '' }}</p>
               </div>
             </div>
           </div>
@@ -218,6 +235,7 @@ function addLabel(key: string, selection: WidgetSelection): string {
 .gallery-add:active { cursor: grabbing; }
 .gallery-add-glyph { transition: background var(--duration-fast), scale 100ms, color 180ms; }
 .gallery-preview[data-preview-type='clock'] .gallery-add-glyph { translate: 8px -20px; }
+.gallery-preview[data-preview-preset='calendar-mini'] .gallery-add-glyph { translate: 10px -8px; }
 .gallery-add:hover .gallery-add-glyph { background: color-mix(in srgb, var(--studio-accent) 24%, var(--studio-raised)); }
 .gallery-add:active .gallery-add-glyph { scale: 0.94; }
 .gallery-add-glyph--added { color: var(--studio-accent); }

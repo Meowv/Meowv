@@ -1,6 +1,7 @@
 import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
+import type { CalendarVariant } from '@/domain/widget';
 import { isSystemApp } from '@/domain/systemApps';
 import { getWidgetDefinition } from '@/features/widgets';
 import type { useDesktopStore } from '../stores/desktop';
@@ -35,6 +36,22 @@ interface DesktopMenuOptions {
   createDesktopFolder: (state: { x: number; y: number; pageIndex: number }) => void;
   tidyLayout: () => void;
   undoLayout: () => void;
+}
+
+const calendarVariants = ['date', 'month'] as const;
+
+function isMediumCalendar(item: DesktopItem): boolean {
+  return (
+    item.type === 'widget' &&
+    item.widgetType === 'calendar' &&
+    (item.widgetSize ?? 'medium') === 'medium'
+  );
+}
+
+function calendarVariant(item: DesktopItem): CalendarVariant {
+  return item.widgetConfig?.widgetType === 'calendar' && item.widgetConfig.variant === 'date'
+    ? 'date'
+    : 'month';
 }
 
 function canEditFromMenu(item: DesktopItem): boolean {
@@ -91,6 +108,17 @@ export function useDesktopMenu({
     }
 
     entries.push(...buildWidgetSizeMenu(item, t));
+    if (isMediumCalendar(item)) {
+      entries.push({
+        id: 'calendar-variant',
+        label: t('widget.calendar.variant'),
+        children: calendarVariants.map((variant) => ({
+          id: `calendar-variant:${variant}`,
+          label: t(`widget.calendar.variant.${variant}`),
+          checked: calendarVariant(item) === variant,
+        })),
+      });
+    }
 
     if (isSystemApp(item)) {
       entries.push({ id: 'pin-to-dock', label: t('desktop.moveToDock'), icon: 'pin' });
@@ -323,6 +351,20 @@ export function useDesktopMenu({
       store.updateItem(current.id, { widgetSize: size });
       return;
     }
+    if (id.startsWith('calendar-variant:')) {
+      const current = itemsById.value.get(item.id);
+      const variant = calendarVariants.find((value) => id === `calendar-variant:${value}`);
+      if (
+        !current ||
+        !variant ||
+        !isMediumCalendar(current) ||
+        calendarVariant(current) === variant
+      )
+        return;
+      store.saveSnapshot();
+      store.updateWidgetConfig(current.id, { widgetType: 'calendar', variant });
+      return;
+    }
     if (id.startsWith('page:')) {
       const pageIndex = Number.parseInt(id.slice(5), 10);
       if (Number.isFinite(pageIndex)) store.moveToPage(item.id, pageIndex);
@@ -339,9 +381,10 @@ export function useDesktopMenu({
           ? element
           : element?.querySelector<HTMLElement>('[data-icon-tile]');
       const color = current.iconColor;
-      const snapshot = tile && !tile.closest('[inert], [data-drag-preview]')
-        ? dissolve.capture(tile, color, current.type === 'link' ? 'icon' : 'tile')
-        : undefined;
+      const snapshot =
+        tile && !tile.closest('[inert], [data-drag-preview]')
+          ? dissolve.capture(tile, color, current.type === 'link' ? 'icon' : 'tile')
+          : undefined;
       store.saveSnapshot();
       store.removeItem(item.id);
       dissolve.playCaptured(`desktop:${item.id}`, snapshot);

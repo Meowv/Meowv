@@ -38,8 +38,10 @@ interface StickyNoteConfig {
   color?: StickyNoteColor;
 }
 
+export type CalendarVariant = 'date' | 'month';
+
 export interface WidgetConfigMap {
-  calendar: Record<never, never>;
+  calendar: { variant?: CalendarVariant };
   weather: WeatherConfig;
   weatherDetails: WeatherConfig;
   weatherDaily: WeatherConfig;

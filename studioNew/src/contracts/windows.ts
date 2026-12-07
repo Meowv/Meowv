@@ -59,6 +59,8 @@ export interface WindowView {
   props?: Record<string, unknown>;
   listeners?: Record<string, (...args: never[]) => void>;
   strongGlass?: boolean;
+  /** 全屏时铺满整个视口，不受桌面顶部与 Dock 安全区影响。 */
+  flushFullscreen?: boolean;
   headerStyle?: CSSProperties;
   titleStyle?: CSSProperties;
   customTitle?: boolean;

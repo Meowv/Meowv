@@ -1,310 +1,828 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue';
 import { UiIcon } from '@/shared/icons';
-import { intlLocale } from '@/i18n'
-import { computed, ref } from 'vue'
-import { dateInTimeZone } from '@/shared/time/timeZones'
+import { intlLocale } from '@/i18n';
+import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
+import type { WidgetDetailEvents, WidgetDetailProps } from '../contract';
+import { calendarEvents, lunarDate, type CalendarEvent } from './calendar';
 import {
   addCalendarDays,
   calendarDateKey,
   calendarDayDistance,
-  calendarEvents,
   calendarMonth,
-  lunarLabel,
+  calendarWeekdays,
+  MAX_CALENDAR_YEAR,
+  MIN_CALENDAR_YEAR,
   selectCalendarMonth,
-  type CalendarEvent,
-} from './calendar'
+} from './calendarDates';
+import { useCalendarToday } from './useCalendarToday';
+import { useCalendarHolidays } from './holidays/useCalendarHolidays';
+import CalendarYearView from './CalendarYearView.vue';
+import './calendar.css';
 
-/**
- * 日历详情窗口。
- *
- * 布局、字号与单元格状态遵循参考实现 `CalendarDetailModal.tsx`：左侧月历，
- * 宽窗口下右侧为 340px 节日栏，并提供年/月快速选择。
- */
+defineOptions({ inheritAttrs: false });
+const props = defineProps<WidgetDetailProps>();
+const emit = defineEmits<WidgetDetailEvents>();
 
-import type { WidgetDetailEvents, WidgetDetailProps } from '../contract'
+type CalendarView = 'year' | 'month';
+const today = useCalendarToday(() => props.timeZone);
+const view = ref<CalendarView>('month');
+const selected = ref(today.value);
+const displayed = ref(monthOf(today.value));
+const pickerOpen = ref(false);
+const pickerYear = ref(displayed.value.getFullYear());
+const pickerYearInput = ref<HTMLInputElement | null>(null);
+const pickerTrigger = ref<HTMLButtonElement | null>(null);
+const addedKey = ref<string | null>(null);
+const dayMenu = ref<{
+  date: Date;
+  x: number;
+  y: number;
+  trigger: HTMLElement;
+  portal: HTMLElement | 'body';
+}>();
 
-defineOptions({ inheritAttrs: false })
-const props = defineProps<WidgetDetailProps>()
-const emit = defineEmits<WidgetDetailEvents>()
+const locale = computed(() => intlLocale(props.language));
+const chinese = computed(() => locale.value.startsWith('zh'));
+const weekdays = computed(() => calendarWeekdays(locale.value));
+const months = computed(() => {
+  const format = new Intl.DateTimeFormat(locale.value, { month: 'long' });
+  return Array.from({ length: 12 }, (_, month) => format.format(new Date(2024, month, 1)));
+});
+const dateFormat = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }));
+const relativeFormat = computed(
+  () => new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }),
+);
+const todayKey = computed(() => calendarDateKey(today.value));
+const selectedKey = computed(() => calendarDateKey(selected.value));
+const displayedYear = computed(() => displayed.value.getFullYear());
+const selectedYear = computed(() => selected.value.getFullYear());
+const selectedDate = computed(() =>
+  selected.value.toLocaleDateString(locale.value, { month: 'long', day: 'numeric' }),
+);
+const selectedWeekday = computed(() =>
+  selected.value.toLocaleDateString(locale.value, { weekday: 'long' }),
+);
+const selectedLunar = computed(() => lunarDate(selected.value));
+const selectedEvents = computed(() => calendarEvents(selected.value));
+const canAdd = computed(() => props.host.canAddWidget());
+const dayMenuEntries = computed<MenuEntry[]>(() => {
+  const date = dayMenu.value?.date;
+  if (!date) return [];
+  const done = addedKey.value === calendarDateKey(date);
+  if (!canAdd.value) {
+    return [
+      {
+        id: 'add-countdown',
+        label: props.t('widget.calendar.desktopFull'),
+        appIcon: 'countdown',
+        disabled: true,
+      },
+    ];
+  }
+  return [
+    {
+      id: 'add-countdown',
+      label: props.t(done ? 'widget.calendar.countdownAdded' : 'widget.calendar.addCountdown'),
+      appIcon: 'countdown',
+      disabled: done,
+    },
+  ];
+});
+const { schedule, loading: holidayLoading } = useCalendarHolidays(
+  () => displayedYear.value,
+  () => !props.minimized,
+);
+const selectedHoliday = computed(() => schedule.value.days.get(selectedKey.value));
+const holidayCoverage = computed(
+  () => schedule.value.coverage[selectedYear.value] ?? 'unavailable',
+);
+const title = computed(() =>
+  displayed.value.toLocaleDateString(
+    locale.value,
+    view.value === 'year' ? { year: 'numeric' } : { year: 'numeric', month: 'long' },
+  ),
+);
 
-const MIN_YEAR = 1900
-const MAX_YEAR = 2100
-const selected = ref(props.timeZone ? dateInTimeZone(props.timeZone, new Date()) : new Date())
-const added = ref(false)
-const pickerOpen = ref(false)
-const pickerYear = ref(selected.value.getFullYear())
-const chinese = computed(() => props.language === 'zh')
-const locale = computed(() => intlLocale(props.language))
-const weekdayLabels = computed(() => {
-  const format = new Intl.DateTimeFormat(locale.value, { weekday: 'narrow' })
-  return Array.from({ length: 7 }, (_, day) => format.format(new Date(2024, 0, 7 + day)))
-})
-const monthLabels = computed(() => {
-  const format = new Intl.DateTimeFormat(locale.value, { month: 'long' })
-  return Array.from({ length: 12 }, (_, month) => format.format(new Date(2024, month, 1)))
-})
-
-const selectedKey = computed(() => calendarDateKey(selected.value))
-/** 「今天」按设置页的时区算，跨时区时才不会高亮错一天。 */
-const todayInZone = computed(() => props.timeZone ? dateInTimeZone(props.timeZone, new Date()) : new Date())
-const todayKey = computed(() => calendarDateKey(todayInZone.value))
-const fullDate = computed(() => new Intl.DateTimeFormat(locale.value, { dateStyle: 'full' }))
-const fullDateText = computed(() => fullDate.value.format(selected.value))
-const monthTitle = computed(() => selected.value.toLocaleDateString(locale.value, { month: 'long', year: 'numeric' }))
-const compactDate = computed(() => selected.value.toLocaleDateString(locale.value, { month: 'long', day: 'numeric' }))
-const selectedEvents = computed(() => calendarEvents(selected.value))
-const selectedLunar = computed(() => lunarLabel(selected.value, chinese.value))
-const canAdd = computed(() => props.host.canAddWidget())
-const days = computed(() => calendarMonth(selected.value).map((date) => ({
-  date,
-  key: calendarDateKey(date),
-  events: calendarEvents(date),
-  visibleMonth: date.getMonth() === selected.value.getMonth(),
-})))
-
-const CATEGORY_DOT: Record<CalendarEvent['kind'], string> = {
-  chinese: 'bg-[var(--studio-danger)]', international: 'bg-[var(--studio-info)]', solarTerm: 'bg-[var(--studio-success)]',
-}
-const CATEGORY_TEXT: Record<CalendarEvent['kind'], string> = {
-  chinese: 'text-[var(--studio-danger)]', international: 'text-[var(--studio-info)]', solarTerm: 'text-[var(--studio-success)]',
-}
-
-function entries(date: Date, events: CalendarEvent[]) {
-  return events.map((event) => ({ ...event, date }))
-}
+const days = computed(() =>
+  calendarMonth(displayed.value).map((day) => {
+    const event = calendarEvents(day.date)[0];
+    return {
+      ...day,
+      holiday: schedule.value.days.get(day.key),
+      inRange: inRange(day.date),
+      text: event ? eventName(event) : lunarDate(day.date).shortText,
+      tone: event?.kind,
+    };
+  }),
+);
 
 const upcoming = computed(() => {
-  const events = Array.from({ length: 221 }, (_, offset) => {
-    const date = addCalendarDays(selected.value, offset)
-    return entries(date, calendarEvents(date))
-  }).flat()
-  return {
-    all: events.filter((event) => calendarDayDistance(selected.value, event.date) <= 140).slice(0, 12),
-    international: events.filter((event) => event.kind === 'international').slice(0, 5),
+  const result: { key: string; text: string; date: Date; relative: string }[] = [];
+  for (let offset = 1; offset <= 62 && result.length < 5; offset++) {
+    const date = addCalendarDays(today.value, offset);
+    const events = calendarEvents(date);
+    if (events.length === 0) continue;
+    result.push({
+      key: calendarDateKey(date),
+      text: events.map(eventName).join(chinese.value ? '、' : ', '),
+      date,
+      relative: relativeFormat.value.format(calendarDayDistance(today.value, date), 'day'),
+    });
   }
-})
-const eventGroups = computed(() => [
-  { title: props.t('widget.calendar.thisMonth'), events: days.value.filter((day) => day.visibleMonth).flatMap((day) => entries(day.date, day.events)).slice(0, 10) },
-  { title: props.t('widget.calendar.upcoming'), events: upcoming.value.all },
-  { title: props.t('widget.calendar.international'), events: upcoming.value.international },
-])
+  return result;
+});
 
-function name(event: CalendarEvent): string {
-  return event.name[chinese.value ? 0 : 1]
+watch(today, (next, previous) => {
+  if (selectedKey.value !== calendarDateKey(previous)) return;
+  if (displayed.value.getTime() === monthOf(previous).getTime()) displayed.value = monthOf(next);
+  selected.value = next;
+  addedKey.value = null;
+});
+
+watch(view, () => {
+  dayMenu.value = undefined;
+});
+
+watch(
+  () => props.minimized,
+  (minimized) => {
+    if (minimized) dayMenu.value = undefined;
+  },
+);
+
+function monthOf(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
-function selectDate(date: Date): void {
-  if (date.getFullYear() < MIN_YEAR || date.getFullYear() > MAX_YEAR) return
-  selected.value = date
-  pickerYear.value = date.getFullYear()
-  added.value = false
-  pickerOpen.value = false
+function inRange(date: Date): boolean {
+  return date.getFullYear() >= MIN_CALENDAR_YEAR && date.getFullYear() <= MAX_CALENDAR_YEAR;
 }
 
-function moveMonth(amount: number): void {
-  selectDate(selectCalendarMonth(selected.value, selected.value.getFullYear(), selected.value.getMonth() + amount))
+function eventName(event: CalendarEvent): string {
+  return event.name[chinese.value ? 0 : 1];
 }
 
-function selectYearMonth(year: number, month: number): void {
-  const maxDay = new Date(year, month + 1, 0).getDate()
-  pickerYear.value = year
-  selectDate(new Date(year, month, Math.min(selected.value.getDate(), maxDay)))
+function dateLabel(date: Date): string {
+  return dateFormat.value.format(date);
 }
 
-function cellClass(day: { key: string; date: Date; visibleMonth: boolean }): string {
-  if (day.key === selectedKey.value) return 'border-[var(--studio-accent)] bg-[var(--studio-selected)]'
-  if (day.key === todayKey.value) return 'border-transparent bg-[var(--studio-hover)]'
-  if (day.visibleMonth) return 'border-transparent bg-[var(--studio-tile)] hover:bg-[var(--studio-hover)]'
-  return 'border-transparent bg-[var(--studio-tile)] text-[var(--text-subtle)] hover:bg-[var(--studio-tile)]'
+function adjacentPage(amount: number): Date {
+  return new Date(
+    displayedYear.value + (view.value === 'year' ? amount : 0),
+    displayed.value.getMonth() + (view.value === 'month' ? amount : 0),
+    1,
+  );
 }
 
-function relativeDays(date: Date): string {
-  const distance = calendarDayDistance(todayInZone.value, date)
-  if (distance === 0) return props.t('widget.calendar.today')
-  const formatter = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' })
-  return formatter.format(distance, 'day')
+function move(amount: number): void {
+  const next = adjacentPage(amount);
+  if (inRange(next)) displayed.value = next;
+  pickerOpen.value = false;
 }
 
-function addCountdown(): void {
-  if (!canAdd.value || added.value) return
-  const first = selectedEvents.value[0]
+function select(date: Date): void {
+  if (!inRange(date)) return;
+  if (selectedKey.value !== calendarDateKey(date)) addedKey.value = null;
+  selected.value = date;
+  displayed.value = monthOf(date);
+  pickerOpen.value = false;
+  dayMenu.value = undefined;
+}
+
+function openYearMonth(month: number): void {
+  openYearDay(selectCalendarMonth(selected.value, displayedYear.value, month));
+}
+
+function openYearDay(date: Date): void {
+  select(date);
+  view.value = 'month';
+  void nextTick(() => pickerTrigger.value?.focus());
+}
+
+function setView(next: CalendarView): void {
+  view.value = next;
+  pickerOpen.value = false;
+}
+
+function togglePicker(): void {
+  if (pickerOpen.value) {
+    closePicker();
+    return;
+  }
+  pickerYear.value = displayedYear.value;
+  pickerOpen.value = true;
+  void nextTick(() => pickerYearInput.value?.focus());
+}
+
+function closePicker(): void {
+  pickerOpen.value = false;
+  void nextTick(() => pickerTrigger.value?.focus());
+}
+
+function jump(month: number, nextView: CalendarView = view.value): void {
+  if (
+    !Number.isInteger(pickerYear.value) ||
+    pickerYear.value < MIN_CALENDAR_YEAR ||
+    pickerYear.value > MAX_CALENDAR_YEAR
+  ) {
+    pickerYearInput.value?.reportValidity();
+    return;
+  }
+  select(selectCalendarMonth(selected.value, pickerYear.value, month));
+  view.value = nextView;
+  closePicker();
+}
+
+function openDayMenu(date: Date, event: MouseEvent): void {
+  const trigger = event.currentTarget as HTMLElement;
+  dayMenu.value = {
+    date,
+    x: event.clientX,
+    y: event.clientY,
+    trigger,
+    portal: trigger.closest<HTMLElement>('[data-window-host]') ?? 'body',
+  };
+}
+
+function addCountdown(date: Date): void {
+  const key = calendarDateKey(date);
+  if (!canAdd.value || addedKey.value === key) return;
+  const event = calendarEvents(date)[0];
   emit('add-widget', 'countdown', 'medium', {
     widgetType: 'countdown',
-    eventName: first ? name(first) : compactDate.value,
-    targetDate: calendarDateKey(selected.value),
-  })
-  added.value = true
+    eventName: event
+      ? eventName(event)
+      : date.toLocaleDateString(locale.value, { month: 'long', day: 'numeric' }),
+    targetDate: key,
+  });
+  addedKey.value = key;
+}
+
+function handleDayMenu(id: string): void {
+  const date = dayMenu.value?.date;
+  dayMenu.value = undefined;
+  if (id === 'add-countdown' && date) addCountdown(date);
 }
 </script>
 
 <template>
-  <div class="calendar-detail studio-scrollbar h-full overflow-y-auto text-[var(--text)]" data-calendar-detail>
-    <div class="grid min-h-full grid-cols-1 xl:h-full xl:grid-cols-[minmax(0,1fr)_340px]">
-      <main class="min-w-0 p-3 sm:p-4 md:p-5">
-        <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div class="min-w-0">
-            <div class="text-[13px] font-medium text-[var(--text-muted)]">{{ fullDateText }}</div>
-            <div class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 class="text-3xl font-bold tracking-normal text-[var(--text)] sm:text-4xl">{{ selected.getDate() }}</h2>
-              <div class="relative">
+  <div class="calendar-detail calendar-colors" data-calendar-detail>
+    <header class="calendar-toolbar">
+      <div class="calendar-title">
+        <button
+          ref="pickerTrigger"
+          type="button"
+          class="calendar-title-button"
+          :aria-expanded="pickerOpen"
+          :title="t('widget.calendar.chooseMonth')"
+          @click="togglePicker"
+        >
+          {{ title }} <UiIcon name="chevron-down" :size="14" />
+        </button>
+        <div
+          v-if="pickerOpen"
+          class="calendar-picker context-menu-glass"
+          @keydown.esc.stop.prevent="closePicker"
+        >
+          <label class="calendar-picker-year">
+            {{ t('widget.calendar.year') }}
+            <input
+              ref="pickerYearInput"
+              v-model.number="pickerYear"
+              type="number"
+              :min="MIN_CALENDAR_YEAR"
+              :max="MAX_CALENDAR_YEAR"
+              required
+              @keydown.enter.prevent="jump(displayed.getMonth())"
+            />
+          </label>
+          <div class="calendar-picker-months">
+            <button
+              v-for="(month, index) in months"
+              :key="index"
+              type="button"
+              :aria-pressed="index === displayed.getMonth() && pickerYear === displayedYear"
+              @click="jump(index, 'month')"
+            >
+              {{ month }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="calendar-segments" role="group" :aria-label="t('widget.calendar.view')">
+        <button type="button" :aria-pressed="view === 'year'" @click="setView('year')">
+          {{ t('widget.calendar.yearView') }}
+        </button>
+        <button type="button" :aria-pressed="view === 'month'" @click="setView('month')">
+          {{ t('widget.calendar.monthView') }}
+        </button>
+      </div>
+
+      <div class="calendar-nav">
+        <button type="button" class="calendar-control" @click="select(today)">
+          {{ t('widget.calendar.today') }}
+        </button>
+        <button
+          type="button"
+          class="calendar-control calendar-arrow"
+          :aria-label="
+            t(view === 'year' ? 'widget.calendar.previousYear' : 'widget.calendar.previousMonth')
+          "
+          :disabled="!inRange(adjacentPage(-1))"
+          @click="move(-1)"
+        >
+          <UiIcon name="chevron-left" :size="17" />
+        </button>
+        <button
+          type="button"
+          class="calendar-control calendar-arrow"
+          :aria-label="
+            t(view === 'year' ? 'widget.calendar.nextYear' : 'widget.calendar.nextMonth')
+          "
+          :disabled="!inRange(adjacentPage(1))"
+          @click="move(1)"
+        >
+          <UiIcon name="chevron-right" :size="17" />
+        </button>
+      </div>
+    </header>
+
+    <div :key="view" class="calendar-scroll studio-scrollbar">
+      <CalendarYearView
+        v-if="view === 'year'"
+        :year="displayedYear"
+        :today="today"
+        :today-key="todayKey"
+        :weekdays="weekdays"
+        :months="months"
+        :date-label="dateLabel"
+        :holidays="schedule.days"
+        @month="openYearMonth"
+        @day="openYearDay"
+      />
+
+      <div v-else class="calendar-month-body" data-calendar-month>
+        <div class="calendar-month-grid">
+          <div
+            v-for="(weekday, index) in weekdays"
+            :key="index"
+            class="month-weekday"
+            :class="{ weekend: index >= 5 }"
+          >
+            {{ weekday }}
+          </div>
+          <div v-for="day in days" :key="day.key" class="month-cell">
+            <button
+              type="button"
+              class="month-day"
+              :class="{ weekend: day.weekend, 'outside-month': !day.inMonth }"
+              :disabled="!day.inRange"
+              :aria-current="day.key === todayKey ? 'date' : undefined"
+              :aria-pressed="day.key === selectedKey"
+              :aria-label="
+                [
+                  dateLabel(day.date),
+                  day.text,
+                  day.holiday && t('widget.calendar.holiday.' + day.holiday.type),
+                ]
+                  .filter(Boolean)
+                  .join('，')
+              "
+              @click="select(day.date)"
+              @contextmenu.prevent.stop="openDayMenu(day.date, $event)"
+            >
+              <span class="month-day-top">
+                <span class="month-number">{{ day.number }}</span>
+                <span
+                  v-if="day.holiday"
+                  class="month-status"
+                  :class="day.holiday.type"
+                  :title="day.holiday.title"
+                >
+                  {{ t('widget.calendar.' + day.holiday.type) }}
+                </span>
+              </span>
+              <span class="month-day-copy" :class="day.tone">{{ day.text }}</span>
+            </button>
+          </div>
+        </div>
+
+        <aside class="calendar-sidebar">
+          <div class="calendar-selected">
+            <div class="selected-year">{{ selectedYear }}</div>
+            <h2>{{ selectedDate }}</h2>
+            <p>{{ selectedWeekday }}</p>
+            <p>{{ t('widget.calendar.lunar', { date: selectedLunar.fullText }) }}</p>
+            <p>
+              {{
+                t('widget.calendar.lunarYear', {
+                  year: selectedLunar.year,
+                  zodiac: selectedLunar.zodiac,
+                })
+              }}
+            </p>
+          </div>
+
+          <section class="calendar-sidebar-section">
+            <h3>{{ t('widget.calendar.events') }}</h3>
+            <ul v-if="selectedEvents.length">
+              <li v-for="event in selectedEvents" :key="event.name[0]" :class="event.kind">
+                {{ eventName(event) }}
+              </li>
+            </ul>
+            <p v-else>{{ t('widget.calendar.noEvents') }}</p>
+            <p v-if="selectedHoliday" class="holiday-summary">
+              <strong :class="selectedHoliday.type">{{
+                t('widget.calendar.holiday.' + selectedHoliday.type)
+              }}</strong>
+              {{ selectedHoliday.period?.title ?? selectedHoliday.title }}
+            </p>
+            <p
+              v-else-if="!holidayLoading && holidayCoverage !== 'complete'"
+              class="holiday-summary"
+            >
+              {{ t('widget.calendar.holiday.' + holidayCoverage) }}
+            </p>
+          </section>
+
+          <section class="calendar-sidebar-section">
+            <h3>{{ t('widget.calendar.upcoming') }}</h3>
+            <ul>
+              <li v-for="event in upcoming" :key="event.key">
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-lg bg-[var(--studio-selected)] px-1.5 text-[18px] font-semibold text-[var(--text)] transition-colors hover:bg-[var(--studio-focus)]"
-                  :title="t('widget.calendar.chooseMonth')"
-                  :aria-expanded="pickerOpen"
-                  @click="pickerOpen = !pickerOpen"
+                  class="calendar-upcoming"
+                  :title="dateLabel(event.date)"
+                  @click="select(event.date)"
                 >
-                  {{ monthTitle }}
-                  <UiIcon name="chevron-down" :size="14" class="text-[var(--studio-accent)]" :class="pickerOpen ? 'rotate-180' : ''" />
+                  <span>{{ event.text }}</span><small>{{ event.relative }}</small>
                 </button>
-                <div
-                  v-if="pickerOpen"
-                  class="absolute left-0 top-full z-30 mt-2 w-[min(268px,calc(100dvw_-_64px))] rounded-2xl p-3 context-menu-glass"
-                >
-                  <div class="mb-2 flex items-center justify-between">
-                    <button
-                      type="button"
-                      class="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
-                      :disabled="pickerYear <= MIN_YEAR"
-                      @click="pickerYear = Math.max(MIN_YEAR, pickerYear - 1)"
-                    >
-                      <UiIcon name="chevron-left" :size="14" />
-                    </button>
-                    <span class="rounded-lg px-3 py-1 text-[13px] font-semibold text-[var(--text)]">{{ pickerYear }}</span>
-                    <button
-                      type="button"
-                      class="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
-                      :disabled="pickerYear >= MAX_YEAR"
-                      @click="pickerYear = Math.min(MAX_YEAR, pickerYear + 1)"
-                    >
-                      <UiIcon name="chevron-right" :size="14" />
-                    </button>
-                  </div>
-                  <div class="grid grid-cols-3 gap-1.5">
-                    <button
-                      v-for="(label, index) in monthLabels"
-                      :key="label"
-                      type="button"
-                      class="h-9 rounded-lg text-[12px] font-semibold transition-colors"
-                      :class="index === selected.getMonth() && pickerYear === selected.getFullYear()
-                        ? 'border border-transparent bg-[var(--studio-selected)] text-[var(--text)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] hover:text-[var(--text)]'"
-                      @click="selectYearMonth(pickerYear, index)"
-                    >{{ label }}</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <span class="text-[13px] text-[var(--text-muted)]">{{ selectedLunar }}</span>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              class="h-9 w-9 rounded-xl bg-[var(--studio-hover)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
-              :title="t('widget.calendar.previous')"
-              @click="moveMonth(-1)"
-            >
-              <UiIcon name="chevron-left" :size="16" class="mx-auto" />
-            </button>
-            <button
-              type="button"
-              class="inline-flex h-9 items-center gap-2 rounded-xl bg-[var(--studio-hover)] px-3 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
-              @click="selectDate(todayInZone)"
-            >{{ t('widget.calendar.today') }}</button>
-            <button
-              type="button"
-              class="h-9 w-9 rounded-xl bg-[var(--studio-hover)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-control)] hover:text-[var(--text)]"
-              :title="t('widget.calendar.next')"
-              @click="moveMonth(1)"
-            >
-              <UiIcon name="chevron-right" :size="16" class="mx-auto" />
-            </button>
-          </div>
-        </div>
-
-        <div class="rounded-2xl border border-transparent bg-[var(--studio-input-bg)] p-2.5 sm:p-3">
-          <div class="mb-2 grid grid-cols-7 gap-1 sm:gap-2">
-            <div v-for="(label, index) in weekdayLabels" :key="index" class="h-7 text-center text-[11px] font-semibold text-[var(--text-muted)] sm:text-[12px]">{{ label }}</div>
-          </div>
-          <div class="grid grid-cols-7 gap-1 sm:gap-2">
-            <button
-              v-for="day in days"
-              :key="day.key"
-              type="button"
-              class="relative min-h-[46px] min-w-0 rounded-xl border p-1.5 text-left transition-all sm:min-h-[52px] sm:p-2"
-              :class="cellClass(day)"
-              :aria-label="fullDate.format(day.date)"
-              :aria-current="day.key === todayKey ? 'date' : undefined"
-              :data-calendar-day="day.key"
-              @click="selectDate(day.date)"
-            >
-              <div class="flex items-start justify-between gap-1">
-                <span class="text-[14px] font-semibold leading-none sm:text-[16px]" :class="day.visibleMonth ? 'text-[var(--text)]' : 'text-[var(--text-subtle)]'">
-                  {{ day.date.getDate() }}
-                </span>
-                <span v-if="day.events[0]" class="mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full" :class="CATEGORY_DOT[day.events[0].kind]" />
-              </div>
-              <div
-                class="mt-1.5 truncate text-[10px] font-medium sm:text-[11px]"
-                :class="day.key === selectedKey ? 'text-[var(--text)]' : day.events[0] ? CATEGORY_TEXT[day.events[0].kind] : day.visibleMonth ? 'text-[var(--text-muted)]' : 'text-[var(--text-subtle)]'"
-              >
-                {{ day.events[0] ? name(day.events[0]) : '' }}
-              </div>
-            </button>
-          </div>
-        </div>
-      </main>
-
-      <aside class="min-w-0 border-t border-transparent bg-[var(--studio-input-bg)] p-3 sm:p-5 xl:min-h-0 xl:overflow-y-auto xl:border-l xl:border-t-0 studio-scrollbar">
-        <div class="space-y-5">
-          <section>
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <h3 class="text-[13px] font-bold text-[var(--text)]">{{ t('widget.calendar.selectedDay') }}</h3>
-              <span class="text-[11px] text-[var(--text-muted)]">{{ selectedKey }}</span>
-            </div>
-            <div class="rounded-2xl border border-transparent bg-[var(--studio-tile)] p-4">
-              <div class="text-[24px] font-bold leading-none text-[var(--text)]">{{ compactDate }}</div>
-              <div class="mt-2 text-[12px] leading-relaxed text-[var(--text-muted)]">{{ selectedLunar }}</div>
-              <div class="mt-3 flex flex-wrap gap-2">
-                <span v-for="event in selectedEvents" :key="event.name[0] + event.name[1]" class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="CATEGORY_TEXT[event.kind] + ' bg-[var(--studio-tile)]'">
-                  {{ name(event) }}
-                </span>
-                <span v-if="!selectedEvents.length" class="text-[12px] text-[var(--text-muted)]">{{ t('widget.calendar.noEvents') }}</span>
-              </div>
-              <button
-                type="button"
-                class="mt-4 inline-flex h-9 w-full items-center justify-center gap-2 rounded-xl text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                :class="added ? 'bg-[var(--studio-accent)]/20 text-[var(--studio-accent)]' : 'bg-[var(--studio-hover)] text-[var(--text-secondary)] hover:bg-[var(--studio-control)] hover:text-[var(--text)]'"
-                :disabled="added || !canAdd"
-                @click="addCountdown"
-              >
-                {{ added ? t('widget.calendar.countdownAdded') : canAdd ? t('widget.calendar.addCountdown') : t('widget.calendar.desktopFull') }}
-              </button>
-            </div>
+              </li>
+            </ul>
           </section>
-
-          <section v-for="group in eventGroups" :key="group.title">
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <h3 class="text-[13px] font-bold text-[var(--text)]">{{ group.title }}</h3>
-              <span class="text-[11px] text-[var(--text-muted)]">{{ group.events.length }}</span>
-            </div>
-            <div class="space-y-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-2">
-              <button
-                v-for="event in group.events"
-                :key="calendarDateKey(event.date) + name(event)"
-                type="button"
-                class="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[var(--studio-hover)]"
-                @click="selectDate(event.date)"
-              >
-                <span class="min-w-0 truncate text-[12px] text-[var(--text-secondary)]">{{ name(event) }}</span>
-                <span class="shrink-0 text-[11px] text-[var(--text-muted)]">{{ relativeDays(event.date) }}</span>
-              </button>
-              <p v-if="!group.events.length" class="px-2 py-2 text-[12px] text-[var(--text-muted)]">{{ t('widget.calendar.noEvents') }}</p>
-            </div>
-          </section>
-        </div>
-      </aside>
+        </aside>
+      </div>
     </div>
+
+    <Teleport v-if="dayMenu" :to="dayMenu.portal">
+      <ContextMenu
+        data-ignore-space-lock
+        :x="dayMenu.x"
+        :y="dayMenu.y"
+        :entries="dayMenuEntries"
+        :return-target="dayMenu.trigger"
+        @close="dayMenu = undefined"
+        @select="handleDayMenu"
+      />
+    </Teleport>
   </div>
 </template>
+
+<style scoped>
+.calendar-detail {
+  container: calendar-detail / size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.calendar-toolbar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--calendar-divider);
+}
+.calendar-title {
+  position: relative;
+}
+.calendar-title-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: left;
+}
+.calendar-title-button svg {
+  color: var(--calendar-secondary);
+  flex-shrink: 0;
+}
+.calendar-segments,
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.calendar-segments {
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--studio-control);
+}
+.calendar-segments button,
+.calendar-control {
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 590;
+  white-space: nowrap;
+}
+.calendar-segments button {
+  padding-inline: 14px;
+}
+.calendar-segments button[aria-pressed='true'] {
+  background: var(--studio-raised);
+}
+.calendar-control {
+  background: var(--studio-control);
+}
+.calendar-control:hover:not(:disabled),
+.calendar-picker-months button:hover,
+.calendar-picker-months button[aria-pressed='true'] {
+  background: var(--studio-hover);
+}
+.calendar-control:disabled {
+  opacity: 0.55;
+}
+.calendar-arrow {
+  display: grid;
+  width: 32px;
+  place-items: center;
+  padding-inline: 0;
+}
+.calendar-picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(252px, calc(100cqw - 32px));
+  padding: 12px;
+  border-radius: 14px;
+}
+.calendar-picker-year {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.calendar-picker-year input {
+  width: 85px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--studio-control);
+}
+.calendar-picker-months {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+  gap: 4px;
+}
+.calendar-picker-months button {
+  padding: 6px 3px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+.calendar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+/* 默认详情尺寸下内容可直接放下，不显示滚动条；缩小窗口后再恢复滚动。 */
+@container calendar-detail (min-width: 880px) and (min-height: 520px) {
+  .calendar-scroll {
+    overflow: hidden;
+  }
+}
+.calendar-month-body {
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.calendar-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: 26px;
+  grid-auto-rows: minmax(54px, 1fr);
+  padding: 12px 10px 14px;
+}
+.month-weekday {
+  padding-inline: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 26px;
+}
+.month-cell {
+  display: flex;
+  min-width: 0;
+  border-top: 1px solid var(--calendar-divider);
+}
+.month-day {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px 2px;
+  border-radius: 8px;
+  text-align: left;
+}
+.month-day:hover,
+.month-day[aria-pressed='true'] {
+  background: var(--calendar-selection);
+}
+.month-day:focus-visible {
+  z-index: 1;
+}
+.month-day.outside-month {
+  color: var(--calendar-secondary);
+  opacity: 0.63;
+}
+.weekend {
+  color: var(--calendar-weekend);
+}
+.month-day-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.month-number {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 17px;
+  font-weight: 630;
+  font-variant-numeric: tabular-nums;
+}
+.month-day[aria-current='date'] .month-number {
+  background: var(--calendar-today);
+  color: white;
+}
+.month-status {
+  padding-inline: 1px;
+  font-size: 10px;
+  font-weight: 700;
+}
+.month-day-copy {
+  padding-inline: 3px;
+  overflow: hidden;
+  color: var(--calendar-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chinese,
+.dayoff {
+  color: var(--calendar-accent);
+}
+.solarTerm {
+  color: var(--calendar-term);
+}
+.workday {
+  color: var(--calendar-workday);
+}
+.calendar-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 16px;
+  border-top: 1px solid var(--calendar-divider);
+}
+.calendar-sidebar h2 {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  margin-block: 2px 7px;
+}
+.calendar-sidebar h3 {
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.calendar-sidebar p,
+.selected-year {
+  color: var(--calendar-secondary);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.calendar-sidebar li {
+  font-size: 12px;
+}
+.calendar-sidebar-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--calendar-divider);
+}
+.holiday-summary {
+  margin-top: 6px;
+}
+.holiday-summary strong {
+  margin-inline-end: 3px;
+}
+.calendar-upcoming {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  padding: 3px 0;
+  text-align: left;
+}
+.calendar-upcoming:hover {
+  color: var(--calendar-accent);
+}
+.calendar-upcoming small {
+  color: var(--calendar-secondary);
+  flex: none;
+  font-size: 11px;
+}
+@container calendar-detail (min-width: 480px) {
+  .calendar-toolbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .calendar-nav {
+    justify-content: flex-end;
+  }
+  .calendar-month-grid {
+    padding-inline: 16px;
+  }
+  .month-day {
+    padding-inline: 5px;
+  }
+  .month-weekday {
+    padding-inline: 10px;
+  }
+}
+@container calendar-detail (min-width: 880px) {
+  .calendar-month-body {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .calendar-sidebar {
+    border-top: 0;
+    border-inline-start: 1px solid var(--calendar-divider);
+  }
+  .calendar-month-grid {
+    grid-auto-rows: minmax(65px, 1fr);
+  }
+  .month-number {
+    font-size: 19px;
+  }
+}
+/* 常见笔记本上详情窗口会被压到约 580px 高，收紧留白让整页一次放下。 */
+@container calendar-detail (max-height: 600px) {
+  .calendar-toolbar {
+    padding-block: 8px;
+  }
+  .calendar-title-button {
+    min-height: 30px;
+    font-size: 17px;
+  }
+  .calendar-month-grid {
+    grid-template-rows: 22px;
+    grid-auto-rows: minmax(44px, 1fr);
+    padding-block: 8px 10px;
+  }
+  .month-weekday {
+    line-height: 22px;
+  }
+  .month-number {
+    width: 24px;
+    height: 24px;
+    font-size: 15px;
+  }
+  .month-day-copy {
+    font-size: 10px;
+  }
+  .calendar-sidebar {
+    gap: 10px;
+    padding: 12px;
+  }
+  .calendar-sidebar h2 {
+    font-size: 24px;
+    margin-block: 1px 4px;
+  }
+  .calendar-sidebar p,
+  .selected-year {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .calendar-sidebar-section {
+    padding-top: 8px;
+  }
+  .calendar-upcoming {
+    padding-block: 1px;
+  }
+}
+</style>

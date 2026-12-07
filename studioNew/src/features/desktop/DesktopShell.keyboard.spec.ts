@@ -407,12 +407,20 @@ it('adds a countdown from the calendar detail through the desktop host', async (
   tile(wrapper, 'calendar').focus()
   tile(wrapper, 'calendar').click()
   const calendar = await vi.waitFor(() => wrapper.get('[data-calendar-detail]'))
-  const add = calendar.findAll('button').find((button) => button.text() === defaultT('widget.calendar.addCountdown'))
+  const options = calendar.get('[role="group"]')
+  await options.get('button:first-child').trigger('click')
+  const year = calendar.get('[data-calendar-year]')
+  expect(year.findAll('section')).toHaveLength(12)
+  await year.findAll('section')[1]!.get('.year-day').trigger('click')
+  expect(calendar.get('[data-calendar-month]').get('[aria-pressed="true"]').text()).toContain('1')
+  await calendar.get('[data-calendar-month] .month-day[aria-pressed="true"]').trigger('contextmenu')
+  const add = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find((item) => item.textContent?.includes(defaultT('widget.calendar.addCountdown')))
   expect(add).toBeDefined()
-  await add!.trigger('click')
+  add!.click()
   expect(store.flatItems.find((item) => item.widgetType === 'countdown')?.widgetConfig).toMatchObject({
     widgetType: 'countdown',
-    targetDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    targetDate: expect.stringMatching(/^\d{4}-02-01$/),
   })
   expect(store.canRollback).toBe(true)
 })
@@ -430,6 +438,26 @@ it('adds the gallery selection and renders its lazy preview', async () => {
   await vi.waitFor(() => expect(preview.text()).toContain(defaultT('widget.gallery.sampleNote')))
   await preview.get('.gallery-add').trigger('click')
   expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' })
+})
+
+it('adds the two calendar presets with the same size and distinct styles', async () => {
+  const { wrapper, store } = mountDesktop([[link('Home')]])
+  await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click')
+  const gallery = wrapper.get('[data-widget-gallery]')
+  await gallery.get('[data-widget-option="calendar"]').trigger('click')
+  expect(gallery.findAll('[data-preview-preset]')).toHaveLength(4)
+  for (const variant of ['date', 'month']) {
+    const entry = gallery.get(`[data-preview-preset="calendar-${variant}"]`)
+    await entry.get('.gallery-add').trigger('click')
+    expect(entry.find('.gallery-add-glyph--added').exists()).toBe(true)
+    expect(gallery.findAll('.gallery-add-glyph--added')).toHaveLength(1)
+  }
+  const calendars = store.flatItems.filter((item) => item.widgetType === 'calendar')
+  expect(calendars.map((item) => item.widgetSize)).toEqual(['medium', 'medium'])
+  expect(calendars.map((item) => item.widgetConfig)).toEqual([
+    { widgetType: 'calendar', variant: 'date' },
+    { widgetType: 'calendar', variant: 'month' },
+  ])
 })
 
 it('keeps the widget gallery selection when switching away and back in Stage Manager', async () => {

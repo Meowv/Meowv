@@ -59,7 +59,7 @@ function onContextMenu(event: MouseEvent): void {
 
 <template>
   <div
-    class="desktop-widget-material relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
+    class="desktop-widget-material studio-widget-glass relative isolate cursor-default overflow-hidden rounded-[var(--radius-widget)] transition-[transform,scale,box-shadow,opacity] duration-200 ease-out will-change-transform"
     :class="[
       preview ? '' : span,
       isDropTarget ? 'brightness-110' : '',

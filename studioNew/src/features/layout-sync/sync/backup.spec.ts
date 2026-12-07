@@ -8,7 +8,7 @@ it('restores mini and existing small calculator widgets without changing their s
   }))
   const layout = { pages: [tiles] }
   expect(readLayoutBackup({ layout })).toMatchObject({ layout })
-  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'calendar' }]] } }))
+  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'countdown' }]] } }))
     .toMatchObject({ errorPath: 'layout.pages[0][0].widgetSize' })
 })
 
@@ -59,4 +59,11 @@ it('restores both legacy city names and selected weather locations from a backup
   expect(readLayoutBackup({ layout: { pages: [[{
     ...manual, widgetConfig: { ...manual.widgetConfig, location: { ...location, longitude: 200 } },
   }]] } })).toEqual({ errorPath: 'layout.pages[0][0].widgetConfig.location' })
+})
+
+it('restores a mini calendar and a saved 2×2 date style', () => {
+  const mini = { id: 'mini', type: 'widget', title: '日历', widgetType: 'calendar', widgetSize: 'mini' }
+  const date = { ...mini, id: 'date', widgetSize: 'medium', widgetConfig: { widgetType: 'calendar', variant: 'date' } }
+  const layout = { pages: [[mini, date]] }
+  expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
 })

@@ -21,7 +21,7 @@ import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 
 /** 各类型真实支持的尺寸，来自 docs/baseline/behavior.md §2。 */
 const EXPECTED_SIZES: Record<WidgetType, string[]> = {
-  calendar: ['small', 'medium'],
+  calendar: ['mini', 'small', 'medium'],
   clock: ['mini', 'small', 'medium'],
   countdown: ['small', 'medium'],
   weather: ['small', 'medium', 'large', 'xlarge', 'tall'],
@@ -152,4 +152,12 @@ it('keeps legacy note configs without content and truncates oversized persisted 
     widgetType: 'stickyNote',
     content: '😀'.repeat(1000),
   });
+});
+
+it('preserves explicit calendar styles and defaults old or invalid styles to month', () => {
+  expect(normalizeWidgetConfig({ widgetType: 'calendar' })).toEqual(createDefaultConfig('calendar'));
+  expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'date' }))
+    .toMatchObject({ variant: 'date' });
+  expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'invalid' as never }))
+    .toMatchObject({ variant: 'month' });
 });

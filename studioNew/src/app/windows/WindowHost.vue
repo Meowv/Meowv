@@ -583,7 +583,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
       :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen || !!presentation?.filled"
-      :flush-fullscreen="instance.stageKey === WALLPAPER_APP.id"
+      :flush-fullscreen="view?.flushFullscreen || instance.stageKey === WALLPAPER_APP.id"
       :maximizable="canFill(instance)"
       :resizable="!instance.placement.compact"
       :content-sized="instance.placement.contentSized"
