@@ -2,7 +2,6 @@ export const explore = {
   'nav.explore': '收藏夹',
   'explore.title': '收藏夹',
   'explore.noData': '暂无预设网站',
-  'explore.connectServer': '请先连接后端服务器以加载预设网站',
   'explore.sites': '个网站',
   'explore.cat_video': '视频',
   'explore.cat_live': '直播',
@@ -101,5 +100,4 @@ export const explore = {
   'explore.open': '打开',
   'explore.copyUrl': '复制链接',
   'explore.loadMore': '加载更多',
-  'explore.closeSidebar': '关闭分类',
 };
