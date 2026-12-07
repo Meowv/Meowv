@@ -1,3 +1,6 @@
+import { appsFeature } from '@/features/app-launcher'
+import { APP_REGISTRY } from '@/domain/systemApps'
+import { widgetAppFeature } from '@/features/widgets'
 import { defineAsyncComponent } from 'vue'
 import type { FeatureApp, FeatureNav, FeatureWindow } from '@/contracts/feature'
 import { isCapabilityEnabled } from './capability'
@@ -25,6 +28,8 @@ const featureApps: FeatureApp[] = [
   settingsFeature,
   wallpaperFeature,
   notesFeature,
+  widgetAppFeature,
+  appsFeature,
 ]
 
 export function enabledFeatures(): FeatureApp[] {
@@ -37,7 +42,12 @@ export function enabledFeatures(): FeatureApp[] {
 const featureWindows = new Map<string, FeatureWindow & { component: ReturnType<typeof defineAsyncComponent> }>()
 for (const definition of enabledFeatures().flatMap((feature) => feature.windows ?? [])) {
   if (featureWindows.has(definition.id)) throw new Error(`Duplicate feature window: ${definition.id}`)
-  featureWindows.set(definition.id, { ...definition, component: defineAsyncComponent(definition.load) })
+  const app = APP_REGISTRY.find(({ windowId }) => definition.id === windowId)
+  featureWindows.set(definition.id, {
+    ...definition,
+    ...(app && { stage: { key: app.id, icon: app.icon }, showInDock: true }),
+    component: defineAsyncComponent(definition.load),
+  })
 }
 
 export function featureWindow(id: string) {
@@ -53,4 +63,8 @@ export function visibleNavigation(): Array<FeatureApp & { nav: FeatureNav }> {
       return gate === undefined || isCapabilityEnabled(gate)
     })
     .sort((a, b) => (a.nav.order ?? 100) - (b.nav.order ?? 100))
+}
+
+export function launcherApps() {
+  return APP_REGISTRY.filter((app) => app.showInLauncher && featureWindows.has(app.windowId))
 }

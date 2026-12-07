@@ -3,8 +3,10 @@ export {
   createDefaultConfig,
   getWidgetDefinition,
   normalizeWidgetConfig,
+  normalizeWidgetSize,
   supportsSize,
   widgetSizeLabel,
+  widgetAppFeature,
 } from './registry';
 export { isWidgetConfigurable } from './runtime/widgetConfigurable';
 export { default as WidgetRenderer } from './runtime/WidgetRenderer.vue';

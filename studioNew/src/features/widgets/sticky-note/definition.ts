@@ -3,6 +3,7 @@ import type { WidgetDefinition } from '../contract';
 
 export const stickyNoteDefinition: WidgetDefinition<'stickyNote'> = {
   type: 'stickyNote',
+  appId: 'app-notes',
   meta: {
     icon: 'notes',
     order: 50,

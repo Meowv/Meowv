@@ -1,3 +1,4 @@
+import type { SystemApp } from '@/domain/systemApps';
 import type { Translate } from '@/i18n';
 import type { IconSource } from '@/shared/site-icons/icons';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
@@ -36,6 +37,7 @@ export interface WindowGateway {
     options?: WindowOpenOptions,
   ) => void;
   closeWindow: (id: string) => void;
+  minimizeWindow?: (id: string) => boolean;
   activateWindow: (id: string) => boolean;
   resizeTo?: (id: string, width: number, height: number, minimum?: Viewport) => void;
 }
@@ -47,6 +49,20 @@ export interface FeatureWindowContext {
   windows: WindowGateway;
   visible: boolean;
   addNoteWidget?: (id: string) => boolean;
+  appLauncher?: AppLauncherHost;
+}
+
+export interface AppLauncherHost {
+  apps: () => readonly SystemApp[];
+  interactive: () => boolean;
+  order: () => readonly string[];
+  saveOrder: (ids: readonly string[]) => void;
+  hasShortcut: (id: string) => boolean;
+  toggleShortcut: (id: string) => void;
+  isPinned: (id: string) => boolean;
+  togglePin: (id: string) => void;
+  dragging: (active: boolean) => void;
+  drop: (id: string, x: number, y: number, commit: boolean) => 'desktop' | 'dock' | undefined;
 }
 
 export interface DockPin {
@@ -58,6 +74,7 @@ export interface DockPin {
 }
 
 export interface DockEntry extends DockPin {
+  desktopShortcut?: boolean;
   pinned?: boolean;
   windowId?: string;
   minimized?: boolean;

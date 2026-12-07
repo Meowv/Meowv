@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSPro
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
 import { isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
-import type { DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
+import type { AppLauncherHost, DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { showToast } from '@/shared/composables/useToast'
@@ -20,6 +20,7 @@ import { useStageDrag, type StageDragSource, type StageDrop } from './useStageDr
 const props = defineProps<{
   t: Translate
   addNoteWidget?: (id: string) => boolean
+  appLauncher?: AppLauncherHost
   resolveWindow?: (window: WindowViewSource) => WindowView | undefined
   suspended?: boolean
   dockDisabled?: boolean
@@ -57,7 +58,7 @@ const bottomInset = computed(() => {
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
 const closing = new Set<string>()
-const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow, activateWindow, openFeature: openFeatureWindow }
+const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow, activateWindow, openFeature: openFeatureWindow, minimizeWindow: (id) => minimizeWindow(id, false) }
 function requestClose(id: string, fromDock = false): void {
   if (closing.has(id)) return
   const beforeClose = renderedWindows.value.find(entry => entry.instance.id === id)?.view?.beforeClose
@@ -89,9 +90,10 @@ function focusFrame(id: string, restoreContent = false): void {
     const frame = frameFor(id)
     if (!frame || frame.contains(document.activeElement)) return
     const previous = restoreContent ? contentFocus.get(id) : undefined
-    const target = previous?.isConnected && frame.contains(previous) && !previous.closest('[inert]')
+    const initial = frame.querySelector<HTMLElement>('[data-window-initial-focus]')
+    const target = initial ?? (previous?.isConnected && frame.contains(previous) && !previous.closest('[inert]')
       ? previous
-      : frame
+      : frame)
     target.focus({ preventScroll: true })
   })
 }
@@ -204,10 +206,10 @@ function activateWindow(id: string, fromFrame = false): boolean {
       ? entry?.key ?? (isSystemAppId(instance.stageKey) ? instance.stageKey : undefined)
       : undefined
     if (useStage && !fromFrame) stage.activate()
+    if (windows.visible.at(-1)?.id !== id) windows.activate(id)
     if (restoreKey) {
       motion.restore(id, restoreKey, () => frameFor(id), entry ? undefined : desktopLauncherRect(restoreKey), () => focusFrame(id, true))
     }
-    if (windows.visible.at(-1)?.id !== id) windows.activate(id)
     if (!restoreKey && !motion.locked.value.has(id)) focusFrame(id, true)
   }
   return true
@@ -256,7 +258,10 @@ const dockEntries = computed<DockEntry[]>(() => {
     running.delete(pin.key)
     return { ...pin, ...active, pinned: true }
   })
-  return [...pinned, ...[...running.values()].filter(entry => entry.showUnpinned || !isSystemAppId(entry.key))]
+  const entries = [...pinned, ...[...running.values()].filter(entry => entry.showUnpinned || !isSystemAppId(entry.key))]
+  return entries.map(entry => props.appLauncher && isSystemAppId(entry.key)
+    ? { ...entry, desktopShortcut: props.appLauncher.hasShortcut(entry.key) }
+    : entry)
 })
 
 const dockBlocked = computed(() => !!windows.activeModal || !!props.suspended || !!props.dockDisabled)
@@ -467,6 +472,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
       (!windows.stageMode || !stage.canManage(instance) ||
         !!stage.activeGroup.value?.windows.some(window => window.id === id)),
     addNoteWidget: props.addNoteWidget,
+    appLauncher: props.appLauncher,
   })
   return {
     title,
@@ -724,6 +730,8 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       @minimize="(id) => minimizeWindow(id)"
       @drag-pin="(key, event) => !dockBlocked && emit('dragPin', key, event)"
       @unpin="(key) => !dockBlocked && emit('unpin', key)"
+      @pin="(key) => !dockBlocked && appLauncher?.togglePin(key)"
+      @toggle-shortcut="(key) => !dockBlocked && appLauncher?.toggleShortcut(key)"
       @close="(id) => !dockBlocked && requestClose(id, true)"
     />
   </div>

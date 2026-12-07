@@ -34,12 +34,9 @@ describe('buildWidgetSizeMenu', () => {
     expect(buildWidgetSizeMenu({ id: 'link-1', type: 'link', title: 'Link', url: 'https://example.com' }, t)).toEqual([])
   })
 
-  it('为已有计算器保留 2×1 选中态，并允许切换到 1×1', () => {
-    const [group] = buildWidgetSizeMenu(widget('calculator', 'small'), t)
-    expect(group?.grid?.map(({ id, checked }) => [id, checked])).toEqual([
-      ['size:mini', false], ['size:small', true],
-    ])
-    expect(widgetSizeFromMenuId('size:mini', widget('calculator', 'small'))).toBe('mini')
+  it('不再为计算器提供 1×1 尺寸菜单', () => {
+    expect(buildWidgetSizeMenu(widget('calculator', 'small'), t)).toEqual([])
+    expect(widgetSizeFromMenuId('size:mini', widget('calculator', 'small'))).toBeNull()
   })
 })
 

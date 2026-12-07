@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
-import { isSystemAppId } from '@/domain/systemApps';
 import type { DockEntry } from '@/contracts/windows';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
 import AppIcon from './AppIcon.vue';
@@ -31,6 +30,8 @@ const emit = defineEmits<{
   activate: [entry: DockEntry, trigger: HTMLElement];
   dragPin: [key: string, event: PointerEvent];
   unpin: [key: string];
+  pin: [key: string];
+  toggleShortcut: [key: string];
   minimize: [id: string];
   close: [id: string];
 }>();
@@ -319,9 +320,18 @@ const menuEntries = computed<MenuEntry[]>(() => {
     if (!entry.minimized) entries.push({ id: 'minimize', label: props.t('window.minimize'), icon: 'remove' });
     entries.push({ id: 'close', label: props.t('window.closeWindow'), icon: 'close', divider: true });
   }
+  if (entry.desktopShortcut !== undefined) {
+    entries.push({
+      id: 'toggle-shortcut',
+      label: props.t(entry.desktopShortcut ? 'desktop.removeAppShortcut' : 'desktop.addAppShortcut'),
+      icon: 'layout-grid',
+      divider: true,
+    });
+  }
   if (entry.pinned) {
-    const label = isSystemAppId(entry.key) ? 'window.moveFromDock' : 'window.removeDockPin';
-    entries.push({ id: 'unpin', label: props.t(label), icon: 'unpin', divider: true });
+    entries.push({ id: 'unpin', label: props.t('window.removeDockPin'), icon: 'unpin', divider: entry.desktopShortcut === undefined });
+  } else if (entry.desktopShortcut !== undefined) {
+    entries.push({ id: 'pin', label: props.t('desktop.pinApp'), icon: 'pin' });
   }
   return entries;
 });
@@ -373,6 +383,12 @@ function pick(action: string): void {
       break;
     case 'minimize':
       if (entry.windowId) emit('minimize', entry.windowId);
+      break;
+    case 'toggle-shortcut':
+      emit('toggleShortcut', entry.key);
+      break;
+    case 'pin':
+      emit('pin', entry.key);
       break;
     case 'unpin':
       emit('unpin', entry.key);

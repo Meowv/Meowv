@@ -1,56 +1,161 @@
-import { isDesktopPosition, type DesktopItem, type DesktopLayout } from './desktop'
+import type { AppIconName } from '@/shared/icons/types';
+import { isDesktopPosition, type DesktopItem, type DesktopLayout } from './desktop';
 
-export const SETTINGS_APP_ID = 'app-settings'
-export const WIDGETS_APP_ID = 'app-widgets'
+export const SETTINGS_APP_ID = 'app-settings';
+export const WIDGETS_APP_ID = 'app-widgets';
+export const APPS_APP_ID = 'app-apps';
 
-export const SETTINGS_APP: DesktopItem = { id: SETTINGS_APP_ID, type: 'app', title: 'Settings', icon: 'settings' }
-export const EXPLORE_APP: DesktopItem = { id: 'app-explore', type: 'app', title: 'Explore', icon: 'explore' }
-export const WALLPAPER_APP: DesktopItem = { id: 'app-wallpaper', type: 'app', title: 'Wallpaper', icon: 'wallpapers' }
-export const WIDGETS_APP: DesktopItem = { id: WIDGETS_APP_ID, type: 'app', title: '小组件', icon: 'widgets' }
+function app<Id extends string, Icon extends AppIconName>(
+  id: Id,
+  icon: Icon,
+  title: string,
+  titleKey: string,
+  windowId: string,
+  search: readonly string[],
+  showInLauncher = true,
+) {
+  return { id, icon, title, titleKey, windowId, search, showInLauncher, type: 'app' as const };
+}
 
-export const NOTES_APP: DesktopItem = { id: 'app-notes', type: 'app', title: 'Stickies', icon: 'notes' }
+const settings = app(SETTINGS_APP_ID, 'settings', 'Settings', 'desktop.settings', 'settings', [
+  'shezhi',
+  'sz',
+  'preferences',
+  '偏好',
+]);
+const explore = app('app-explore', 'explore', 'Explore', 'explore.title', 'explore', [
+  'shoucangjia',
+  'scj',
+  'bookmarks',
+  '网址',
+  '探索',
+]);
+const wallpaper = app('app-wallpaper', 'wallpapers', 'Wallpaper', 'wallpaper.title', 'wallpaper', [
+  'bizhi',
+  'bz',
+  'wallpapers',
+  '背景',
+]);
+const widgets = app(WIDGETS_APP_ID, 'widgets', '小组件', 'desktop.widgets', 'widgets', [
+  'xiaozujian',
+  'xzj',
+  'widgets',
+  '组件',
+]);
+const notes = app('app-notes', 'notes', 'Stickies', 'notes.title', 'notes', [
+  'bianjian',
+  'bj',
+  'notes',
+  '笔记',
+  '便签',
+]);
+const apps = app(
+  APPS_APP_ID,
+  'apps',
+  'Apps',
+  'desktop.apps',
+  'apps',
+  ['yingyongchengxu', 'yycx'],
+  false,
+);
 
-export const SYSTEM_APPS = [SETTINGS_APP, EXPLORE_APP, WALLPAPER_APP, WIDGETS_APP, NOTES_APP] as const
-const appsById = new Map(SYSTEM_APPS.map(app => [app.id, app]))
+export const APP_REGISTRY = [
+  apps,
+  settings,
+  explore,
+  wallpaper,
+  widgets,
+  notes,
+  app('app-clock', 'clock', 'Clock', 'widget.clock', 'clock', ['shizhong', 'sz', '时间', '时区']),
+  app('app-weather', 'weather', 'Weather', 'widget.weather', 'weather', [
+    'tianqi',
+    'tq',
+    '预报',
+    '气温',
+  ]),
+  app('app-calendar', 'calendar', 'Calendar', 'widget.calendar', 'calendar', [
+    'rili',
+    'rl',
+    '日期',
+    '月历',
+  ]),
+  app('app-calculator', 'calculator', 'Calculator', 'widget.calculator', 'calculator', [
+    'jisuanqi',
+    'jsq',
+    '计算',
+  ]),
+] as const;
+
+export type SystemApp = (typeof APP_REGISTRY)[number];
+const appsById = new Map<string, SystemApp>(
+  APP_REGISTRY.map((definition) => [definition.id, definition]),
+);
+
+export function getSystemApp(id: string): SystemApp | undefined {
+  return appsById.get(id);
+}
+
+export function appShortcut({ id, icon, title }: SystemApp): DesktopItem {
+  return { id, icon, title, type: 'app' };
+}
+
+export const SETTINGS_APP = appShortcut(settings);
+export const EXPLORE_APP = appShortcut(explore);
+export const WALLPAPER_APP = appShortcut(wallpaper);
+export const WIDGETS_APP = appShortcut(widgets);
+export const NOTES_APP = appShortcut(notes);
+
+/** 新建和重置桌面使用的入口。 */
+export const SYSTEM_APPS = [
+  SETTINGS_APP,
+  EXPLORE_APP,
+  WALLPAPER_APP,
+  WIDGETS_APP,
+  NOTES_APP,
+] as const;
 
 export function isSystemAppId(id: unknown): boolean {
-  return typeof id === 'string' && appsById.has(id)
+  return typeof id === 'string' && appsById.has(id);
 }
 
 export function isSystemApp(item: { id?: unknown; type?: unknown }): boolean {
-  return item.type === 'app' && isSystemAppId(item.id)
+  return item.type === 'app' && isSystemAppId(item.id);
 }
 
-/** 补齐旧布局的入口，保留桌面上原有的页码和网格坐标。 */
+/** 清理已有快捷入口，保留页码和网格坐标。缺少快捷入口是有效的用户配置。 */
 export function withSystemApps(layout: DesktopLayout): DesktopLayout {
-  const found = new Set<string>()
+  const found = new Set<string>();
   function visit(items: DesktopItem[], topLevel: boolean): DesktopItem[] {
-    let changed = false
-    const next = items.flatMap(item => {
-      const app = appsById.get(item.id)
-      if (app) {
+    let changed = false;
+    const next = items.flatMap((item) => {
+      const definition = getSystemApp(item.id);
+      if (definition) {
+        const app = appShortcut(definition);
         if (!topLevel || found.has(item.id)) {
-          changed = true
-          return []
+          changed = true;
+          return [];
         }
-        found.add(item.id)
-        const position = isDesktopPosition(item.position) ? item.position : undefined
-        if (item.type === 'app' && item.title === app.title && item.icon === app.icon &&
-          Object.keys(item).every(key => key === 'position' || Object.hasOwn(app, key)) &&
-          item.position === position) return [item]
+        found.add(item.id);
+        const position = isDesktopPosition(item.position) ? item.position : undefined;
+        if (
+          item.type === 'app' &&
+          item.title === app.title &&
+          item.icon === app.icon &&
+          Object.keys(item).every((key) => key === 'position' || Object.hasOwn(app, key)) &&
+          item.position === position
+        )
+          return [item];
 
-        changed = true
-        return [position ? { ...app, position } : { ...app }]
+        changed = true;
+        return [position ? { ...app, position } : { ...app }];
       }
-      const children = item.children && visit(item.children, false)
-      if (children === item.children) return [item]
-      changed = true
-      return [{ ...item, children }]
-    })
-    return changed ? next : items
+      const children = item.children && visit(item.children, false);
+      if (children === item.children) return [item];
+      changed = true;
+      return [{ ...item, children }];
+    });
+    return changed ? next : items;
   }
-  const pages = layout.pages.map(page => visit(page, true))
-  const missing = SYSTEM_APPS.filter(app => !found.has(app.id))
-  if (missing.length) pages[0] = [...(pages[0] ?? []), ...missing.map(app => ({ ...app }))]
-  return pages.every((page, index) => page === layout.pages[index]) ? layout : { pages }
+  const pages = layout.pages.map((page) => visit(page, true));
+  return pages.every((page, index) => page === layout.pages[index]) ? layout : { pages };
 }

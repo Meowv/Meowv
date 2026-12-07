@@ -1,4 +1,4 @@
-import { EXPLORE_APP, SYSTEM_APPS, WIDGETS_APP, withSystemApps } from '@/domain/systemApps'
+import { APPS_APP_ID, EXPLORE_APP, WIDGETS_APP, withSystemApps } from '@/domain/systemApps'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
@@ -17,26 +17,24 @@ const link = (id: string): DesktopItem => ({
 
 beforeEach(() => setActivePinia(createPinia()))
 
-it('restores legacy Dock choices, releases occupied cells, and persists exclusive placement', async () => {
+it('restores legacy Dock choices and keeps built-in app shortcuts independent', async () => {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
   const desktop = useDesktopStore()
-  const a = { ...link('a'), position: { col: 0, row: 0 } }
   const explore = { ...EXPLORE_APP, position: { col: 1, row: 0 } }
-  desktop.restoreStorage(storage, { layout: { pages: [[explore, a]] }, dockPins: [explore.id] })
-  expect(desktop.visiblePages[0]?.some(item => item.id === explore.id)).toBe(false)
-  expect(desktop.flatItems.find(item => item.id === explore.id)).toEqual(explore)
-  desktop.placeOnPage(a.id, 0, explore.position, 6)
-  expect(desktop.layout.pages[0]?.find(item => item.id === a.id)?.position).toEqual(explore.position)
+  desktop.restoreStorage(storage, { layout: { pages: [[explore, link('a')]] }, dockPins: [explore.id] })
+  expect(desktop.dockPins).toEqual([APPS_APP_ID, explore.id])
+  expect(desktop.visiblePages[0]).toContainEqual(explore)
+
   desktop.pinToDock(WIDGETS_APP.id)
-  desktop.unpinFromDock(explore.id)
+  desktop.removeItem(explore.id)
+  expect(desktop.dockPins).toContain(explore.id)
+  desktop.unpinFromDock(APPS_APP_ID)
   await desktop.flush()
 
   const restored = useDesktopStore(createPinia())
   restored.restoreStorage(storage, await restored.readStorage(storage))
-  expect(restored.dockPins).toEqual([WIDGETS_APP.id])
-  expect(restored.visiblePages[0]?.some(item => item.id === explore.id)).toBe(true)
-  expect(restored.visiblePages[0]?.some(item => item.id === WIDGETS_APP.id)).toBe(false)
-  expect(resolvePageSlots(restored.visiblePages[0]!, 6).get('a')).toMatchObject(explore.position)
+  expect(restored.dockPins).toEqual([explore.id, WIDGETS_APP.id])
+  expect(restored.visiblePages[0]?.map(item => item.id)).toEqual(['a'])
 })
 
 it('rolls back a layout change and notifies listeners when persistence fails', async () => {
@@ -184,7 +182,7 @@ it('merges links on the last page with an empty page before it', () => {
   expect(desktop.mergeToNewFolder(source.id, target.id)).toBe(true)
   const folder = desktop.layout.pages[2]?.[0]
   expect(folder).toMatchObject({ type: 'folder', title: target.title, children: [target, source] })
-  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first'), ...SYSTEM_APPS], [], [folder]])
+  expect(JSON.parse(JSON.stringify(desktop.layout.pages))).toEqual([[link('first')], [], [folder]])
   expect(desktop.currentPage).toBe(2)
   expect(desktop.pendingSync).toBe(true)
   expect(onMutation).toHaveBeenCalledExactlyOnceWith({ reason: 'merge', itemIds: [source.id, target.id, folder!.id] })
@@ -199,7 +197,7 @@ it('replaces the target slot after a source earlier on the page is removed', () 
   })
 
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
-  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after, ...SYSTEM_APPS]])
+  expect(desktop.layout.pages).toEqual([[before, expect.objectContaining({ type: 'folder' }), after]])
 })
 
 it('allows a merge that brings the total to the item limit', () => {
@@ -258,7 +256,7 @@ it('counts the source folder folding when a merge starts at the item limit', () 
   expect(desktop.itemCount).toBe(DESKTOP_LIMITS.maxItems)
   expect(desktop.mergeToNewFolder('source', 'target')).toBe(true)
   expect(desktop.layout.pages).toEqual([
-    [remaining, fillers, ...SYSTEM_APPS],
+    [remaining, fillers],
     [],
     [expect.objectContaining({ type: 'folder', children: [link('target'), link('source')] })],
   ])
@@ -359,7 +357,7 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
   const desktop = useDesktopStore()
   const layout = { pages: [[link('first'), link('second')]] }
-  desktop.restoreStorage(storage, { layout, dockPins: [] })
+  desktop.restoreStorage(storage, { layout, dockPins: { pins: [] } })
   desktop.pinToDock('first')
   desktop.pinToDock('second', 0)
   desktop.pinToDock('first', 0)
@@ -374,6 +372,24 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   expect(desktop.dockPins).toEqual(['first', 'second'])
   desktop.unpinFromDock('first')
   await desktop.flush()
-  expect(await storage.getJson('dock-pins')).toEqual(['second'])
+  expect(await storage.getJson('dock-pins')).toEqual({ pins: ['second'] })
   expect(desktop.layout).toEqual(withSystemApps(layout))
+})
+
+it('preserves launcher order per storage scope and ignores duplicate or unknown IDs', async () => {
+  const adapter = new MemoryStorageAdapter()
+  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
+  const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(storage, null)
+
+  desktop.saveAppOrder(['app-calculator', 'unknown', EXPLORE_APP.id, 'app-calculator'])
+  await desktop.flush()
+  expect(await storage.getJson('app-order')).toEqual(['app-calculator', EXPLORE_APP.id])
+  expect(await storage.getJson('layout')).not.toHaveProperty('appOrder')
+
+  desktop.restoreStorage(other, await desktop.readStorage(other))
+  expect(desktop.appOrder).toEqual([])
+  desktop.restoreStorage(storage, await desktop.readStorage(storage))
+  expect(desktop.appOrder).toEqual(['app-calculator', EXPLORE_APP.id])
 })

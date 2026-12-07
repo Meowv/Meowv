@@ -3,6 +3,7 @@ import { centredRect } from '@/shared/windows/geometry';
 
 export const calendarDefinition: WidgetDefinition<'calendar'> = {
   type: 'calendar',
+  appId: 'app-calendar',
   meta: {
     icon: 'calendar',
     order: 20,

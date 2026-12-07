@@ -3,7 +3,7 @@ import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
-import { isSystemAppId, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopNotes } from './shell/useDesktopNotes'
 import { useNotesStore } from '@/features/notes'
@@ -45,9 +45,9 @@ import {
 } from './shell/spaceLock'
 import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
-import type { DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
-import { centredRect, type WindowPlacement } from '@/shared/windows/geometry'
+import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { WidgetConfig } from '@/domain/widget'
+import { launcherApps } from '@/app/registry'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
@@ -69,12 +69,12 @@ const settings = usePreferencesStore()
 const auth = useAuthStore()
 const windows = useWindowsStore()
 const WIDGET_GALLERY_WINDOW_ID = 'widgets'
-const galleryPlacement: WindowPlacement = {
-  initialRect: viewport => centredRect(1200, 720, viewport),
-  minimum: { width: 640, height: 420 },
-  aboveDock: true,
-}
-const galleryPageIndex = ref(0)
+const galleryPageIndex = ref<number>()
+watch(() => windows.isOpen(WIDGET_GALLERY_WINDOW_ID), (open) => {
+  if (!open) galleryPageIndex.value = undefined
+})
+const launcherDragging = ref(false)
+let suppressLauncherClick = false
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 const desktopDockInset = computed(() =>
   settings.dock.dockAutoHide ? 0 : (windowHost.value?.dockInset ?? dockMetrics(settings.dock.dockSize).inset),
@@ -197,7 +197,7 @@ function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined 
     title,
     component: WidgetGalleryWindow,
     desktopApp: true,
-    dock: { key: WIDGETS_APP_ID, icon: 'widgets', title },
+    dock: { key: WIDGETS_APP_ID, icon: 'widgets', title, showUnpinned: true },
     hidden: galleryDragging.value,
     props: {
       t,
@@ -311,8 +311,93 @@ function dockIconOf(item: DesktopItem): AppIconName | UiIconName {
   return 'default'
 }
 
+function dockItem(id: string): DesktopItem | undefined {
+  const app = getSystemApp(id)
+  return app ? appShortcut(app) : itemsById.value.get(id)
+}
+
+const launcherHost: AppLauncherHost = {
+  apps: launcherApps,
+  interactive: canUseLauncher,
+  order: () => store.appOrder,
+  saveOrder: store.saveAppOrder,
+  hasShortcut: (id) => itemsById.value.has(id),
+  toggleShortcut(id) {
+    if (!itemsById.value.has(id)) {
+      withLayoutMotion(store.currentPage, () => store.addAppShortcut(id))
+      return
+    }
+    store.saveSnapshot()
+    store.removeItem(id)
+  },
+  isPinned: (id) => store.dockPins.includes(id),
+  togglePin(id) {
+    if (store.dockPins.includes(id)) unpinDockItem(id)
+    else store.pinToDock(id)
+  },
+  dragging(active) {
+    launcherDragging.value = active
+    if (!active) suppressLauncherClick = true
+  },
+  drop: dropAppShortcut,
+}
+
+function onRootPointerDown(): void {
+  suppressLauncherClick = false
+  drag.cancelKeyboardDrag()
+}
+
+function preventLauncherDragClick(event: MouseEvent): void {
+  if (!suppressLauncherClick || !event.detail) return
+  suppressLauncherClick = false
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function canUseLauncher(): boolean {
+  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value && !confirmRequest.value
+}
+
+function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'desktop' | 'dock' | undefined {
+  if (!canUseLauncher()) return
+  const hit = document.elementFromPoint(x, y)
+  if (!hit || !rootRef.value?.contains(hit) || hit.closest('[inert]')) return
+  const tray = hit.closest('[data-dock-tray]')
+  if (tray) {
+    if (commit && !store.dockPins.includes(id)) {
+      const keys = [...tray.querySelectorAll<HTMLElement>('[data-dock-pinned]')]
+      const next = keys.find((key) => {
+        const rect = key.getBoundingClientRect()
+        return x < rect.left + rect.width / 2
+      })
+      const nextIndex = next?.dataset.dockItem ? store.dockPins.indexOf(next.dataset.dockItem) : -1
+      store.pinToDock(id, nextIndex < 0 ? undefined : nextIndex)
+    }
+    return 'dock'
+  }
+  const page = hit.closest<HTMLElement>('[data-page-drop]')
+  const pageIndex = Number(page?.dataset.pageDrop)
+  if (!page || pageIndex !== store.currentPage) return
+  if (commit && !itemsById.value.has(id)) {
+    const grid = page.querySelector('[data-drag-grid]')?.getBoundingClientRect()
+    const { columnWidth, rowHeight, gap } = metrics.value
+    let position: DesktopPosition | undefined
+    if (grid && x >= grid.left && x < grid.right && y >= grid.top) {
+      const col = Math.floor((x - grid.left) / (columnWidth + gap))
+      const row = Math.floor((y - grid.top) / (rowHeight + gap))
+      const slots = committedPageSlots.value[pageIndex]
+      const occupied = slots && [...slots.values()].some(slot =>
+        col >= slot.col && col < slot.col + slot.cols && row >= slot.row && row < slot.row + slot.rows,
+      )
+      if (!occupied && col < columns.value && row <= DESKTOP_LIMITS.maxGridRow) position = { col, row }
+    }
+    withLayoutMotion(pageIndex, () => store.addAppShortcut(id, pageIndex, position))
+  }
+  return 'desktop'
+}
+
 const dockPins = computed<DockPin[]>(() => (previewDockOrder.value ?? store.dockPins).flatMap((id) => {
-  const item = itemsById.value.get(id)
+  const item = dockItem(id)
   if (!item) return []
   const links = folderCoverLinks(item)
   const side = compactFolderSide(links.length)
@@ -352,8 +437,8 @@ function snapGridCoordinate(value: number, previous: number): number {
 
 const drag = useDesktopDrag({
   root: rootRef,
-  lookupType: (id) => itemsById.value.get(id)?.type ?? null,
-  lookupItem: (id) => itemsById.value.get(id) ?? null,
+  lookupType: (id) => dockItem(id)?.type ?? null,
+  lookupItem: (id) => dockItem(id) ?? null,
   onStart: () => {
     dragLayout = store.desktopLayout
     gridPlans.clear()
@@ -398,7 +483,7 @@ const drag = useDesktopDrag({
       return
     }
     const dockOrder = dockPreviewPins(
-      store.dockPins, subject.id, subject.container === 'dock', targetId,
+      store.dockPins, subject.id, store.dockPins.includes(subject.id), targetId,
     )
     if (dockOrder) {
       showDockPreview(dockOrder)
@@ -563,8 +648,7 @@ function unpinDockItem(id: string): void {
   const wasPinned = store.dockPins.includes(id)
   const button = rootRef.value?.querySelector<HTMLElement>(`[data-dock-pinned][data-dock-item="${CSS.escape(id)}"]`)
   // 取消固定后，正在运行的窗口图标仍会留在程序坞。
-  const builtin = isSystemAppId(id)
-  const target = button && (builtin || !button.hasAttribute('data-dock-window'))
+  const target = button && !button.hasAttribute('data-dock-window')
     ? button.querySelector<HTMLElement>('[data-dock-visual]') ?? button
     : undefined
   const snapshot = wasPinned ? dissolve.capture(target, undefined, 'icon') : undefined
@@ -572,7 +656,7 @@ function unpinDockItem(id: string): void {
   if (wasPinned && !store.dockPins.includes(id)) {
     dissolve.playCaptured(`dock:${id}`, snapshot)
     const isLink = itemsById.value.get(id)?.type === 'link'
-    if (builtin || isLink) {
+    if (isLink) {
       const sourcePage = locateItem(store.layout, id)?.pageIndex
       if (sourcePage !== undefined && sourcePage !== store.currentPage) goToPage(sourcePage)
     }
@@ -584,7 +668,7 @@ watch(() => store.dockPins, pins => {
 })
 
 function startDockDrag(id: string, event: PointerEvent): void {
-  const item = itemsById.value.get(id)
+  const item = dockItem(id)
   if (!item || !store.dockPins.includes(id) || drag.isKeyboardDragging.value) return
   const icon = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-dock-visual]')
   const size = icon?.getBoundingClientRect().width || settings.dock.dockSize
@@ -592,7 +676,7 @@ function startDockDrag(id: string, event: PointerEvent): void {
 }
 
 function activateDockPin(id: string, trigger: HTMLElement): void {
-  const item = itemsById.value.get(id)
+  const item = dockItem(id)
   if (item) activate(item, trigger)
 }
 
@@ -636,7 +720,8 @@ function activate(item: DesktopItem, trigger?: HTMLElement): void {
       openCreationDialog('add-widget', store.currentPage)
       return
     }
-    if (item.id.startsWith('app-') && windowHost.value?.openFeatureWindow(item.id.slice(4))) return
+    const app = getSystemApp(item.id)
+    if (app && windowGateway.openFeature?.(app.windowId)) return
     showToast(`${item.title}: ${t('desktop.appPending')}`)
     return
   }
@@ -693,10 +778,7 @@ function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number):
   if (mode === 'add-widget') {
     galleryPageIndex.value = pageIndex
     if (!windows.isOpen(WIDGET_GALLERY_WINDOW_ID)) galleryFeedback.value = null
-    windowGateway.openWindow(WIDGET_GALLERY_WINDOW_ID, t('desktop.widgets'), galleryPlacement, undefined, {
-      modal: false,
-      stageKey: WIDGETS_APP_ID,
-    })
+    windowGateway.openFeature?.(WIDGET_GALLERY_WINDOW_ID)
     return
   }
   duplicateItem.value = null
@@ -838,9 +920,10 @@ onBeforeUnmount(() => {
     :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
-    @pointerdown.capture="drag.cancelKeyboardDrag"
+    @pointerdown.capture="onRootPointerDown"
     @contextmenu="onRootContextMenu"
     @keydown="onContextKeydown"
+    @click.capture="preventLauncherDragClick"
     @click="blankDesktopClick"
   >
     <WallpaperSurface
@@ -1060,6 +1143,7 @@ onBeforeUnmount(() => {
         :t="t"
         :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
         :add-note-widget="desktopNotes.add"
+        :app-launcher="launcherHost"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"
         :dock-dragging-key="drag.draggingId.value"
@@ -1072,7 +1156,7 @@ onBeforeUnmount(() => {
         :stage-enabled="settings.stageManager"
         :dock-preferences="settings.dock"
         :dock-magnification-preview="settings.previewingDockMagnification"
-        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value"
+        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
         :stage-auto-hide="settings.stageAutoHide"
         :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
       />
