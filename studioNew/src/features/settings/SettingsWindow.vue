@@ -187,6 +187,10 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                 <SettingSwitch v-if="settings.lockIdleTimeout > 0" id="setting-general-space-lock"
                   :label="t('settings.general.spaceLock')" :checked="settings.holdSpaceToLock"
                   @change="value => save(() => settings.setHoldSpaceToLock(value))" />
+                <!-- 头像来自当前账号，游客没有可显示的图像，因此不提供这个开关。 -->
+                <SettingSwitch v-if="auth.isAuthenticated" id="setting-general-lock-avatar"
+                  :label="t('settings.general.lockAvatar')" :checked="settings.lockScreenAvatar"
+                  @change="value => save(() => settings.setLockScreenAvatar(value))" />
                 <div id="setting-general-links" class="settings-row">
                   <span>{{ t('settings.general.linkOpenMode') }}</span>
                   <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"

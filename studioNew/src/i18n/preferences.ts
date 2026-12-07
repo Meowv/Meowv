@@ -67,6 +67,7 @@ export const preferences = {
   'settings.wallpaper.loadFailed': '无法显示这张图片，请检查文件或图片地址。',
   'settings.general.lockIdle': '自动锁屏',
   'settings.general.spaceLock': '长按空格自动锁屏',
+  'settings.general.lockAvatar': '锁屏显示头像',
   'settings.general.never': '从不',
   'settings.general.minutes': '{count} 分钟',
   'settings.general.linkOpenMode': '链接打开方式',
