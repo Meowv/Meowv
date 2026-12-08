@@ -19,6 +19,7 @@ import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { SystemMenuBar } from '@/features/menu-bar'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
+import { useSyncStore } from '@/features/layout-sync'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import { effectiveTimeZone } from '@/shared/time/timeZones'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
@@ -56,7 +57,7 @@ import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperEr
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
 import { showToast } from '@/shared/composables/useToast'
 import { dockMetrics } from '@/domain/dock'
-import { confirmRequest } from '@/shared/composables/useConfirm'
+import { confirmRequest, requestConfirm } from '@/shared/composables/useConfirm'
 
 /**
  * 桌面外壳。
@@ -68,6 +69,7 @@ import { confirmRequest } from '@/shared/composables/useConfirm'
 const store = useDesktopStore()
 const settings = usePreferencesStore()
 const auth = useAuthStore()
+const sync = useSyncStore()
 const windows = useWindowsStore()
 const WIDGET_GALLERY_WINDOW_ID = 'widgets'
 const galleryPageIndex = ref<number>()
@@ -228,18 +230,45 @@ const stopPersistFailure = store.onPersistFailure(() => {
 })
 
 const locked = ref(false)
-const reloading = ref(false)
+const signingOut = ref(false)
+const syncing = ref(false)
+const pending = computed(() => store.pendingSync || settings.preferencePending)
 
-async function reloadDesktop() {
-  if (reloading.value) return
-  reloading.value = true
+function openAuth(): void {
+  windowGateway.openFeature?.('auth')
+}
+
+async function syncNow(): Promise<boolean> {
+  if (syncing.value) return false
+  syncing.value = true
   try {
-    await Promise.all([store.flush(), notesStore.flush(), settings.flushLocalWrites()])
-    if (Object.values(notesStore.statuses).some(Boolean)) throw new Error('Unsaved notes')
-    window.location.reload()
-  } catch {
-    showToast(t('menuBar.reloadFailed'), { kind: 'error' })
-    reloading.value = false
+    const [layout, preferences, profile] = await Promise.all([
+      sync.pull(), settings.pullRemote(), auth.refreshProfile(),
+    ])
+    return layout && preferences && profile
+  } finally {
+    syncing.value = false
+  }
+}
+
+async function signOut(): Promise<void> {
+  if (signingOut.value || auth.busy || syncing.value) return
+  signingOut.value = true
+  const user = auth.userId
+  try {
+    const safe = !pending.value || (await syncNow() && !pending.value)
+    if (auth.userId !== user || !await requestConfirm({
+      title: t('profile.signOut'),
+      message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
+      confirmLabel: t('profile.signOut'),
+      cancelLabel: t('common.cancel'),
+      tone: 'danger',
+    })) return
+    if (auth.userId === user && !await auth.signOut() && auth.lastError) {
+      showToast(auth.lastError, { kind: 'error' })
+    }
+  } finally {
+    signingOut.value = false
   }
 }
 let lockTrigger: HTMLElement | null = null
@@ -974,14 +1003,15 @@ onBeforeUnmount(() => {
       :time-zone="appTimeZone"
       :locked="locked"
       :hidden="!!windowHost?.trueFullscreen"
-      :blocked="!canUseLauncher() || reloading || drag.isDragging.value || drag.isKeyboardDragging.value ||
+      :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
         launcherDragging || !!windowHost?.stageDragging"
       :dynamic-wallpaper="!!wallpaperSurface?.hasVideo"
       :wallpaper-paused="wallpaperPaused"
       @inset="menuBarInset = $event"
       @open="windowGateway.openFeature?.($event)"
       @lock="locked = true"
-      @reload="reloadDesktop"
+      @login="openAuth"
+      @logout="signOut"
       @toggle-wallpaper="wallpaperPaused = !wallpaperPaused"
     />
     <div v-show="!locked" class="contents" :inert="locked || windows.activeModal ? true : undefined" data-desktop-content>

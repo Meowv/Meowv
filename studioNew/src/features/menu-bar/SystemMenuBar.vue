@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useAuthStore } from '@/features/account';
 import { useDeviceStore } from '@/features/device';
 import { usePreferencesStore } from '@/features/preferences';
 import { BatteryIcon, ControlCenterIcon, MeowvLogo, UiIcon } from '@/shared/icons';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { showToast } from '@/shared/composables/useToast';
+import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
 import './menu-bar.css';
 
@@ -24,11 +26,13 @@ const emit = defineEmits<{
   inset: [height: number];
   open: [feature: string];
   lock: [];
-  reload: [];
+  login: [];
+  logout: [];
   toggleWallpaper: [];
 }>();
 
 const settings = usePreferencesStore();
+const auth = useAuthStore();
 const device = useDeviceStore();
 const t = settings.t;
 const { date, time } = useMenuBarClock(
@@ -53,13 +57,7 @@ const buttons = {
 const unavailable = computed(() => props.locked || props.hidden || props.blocked);
 let observer: ResizeObserver | undefined;
 
-const systemEntries = computed(() => [
-  { id: 'about-system', label: t('menuBar.about') },
-  { id: 'settings', label: t('menuBar.settings'), divider: true },
-  { id: 'apps', label: t('menuBar.apps') },
-  { id: 'lock', label: t('menuBar.lock'), divider: true },
-  { id: 'reload', label: t('menuBar.reload') },
-]);
+const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
 
 function measureAnchor() {
   const trigger = active.value && buttons[active.value].value;
@@ -101,10 +99,11 @@ async function openFeature(id: string) {
 }
 
 function selectSystem(id: string) {
-  if (id === 'lock' || id === 'reload') {
+  if (id === 'lock' || id === 'login' || id === 'logout') {
     close(id === 'lock');
     if (id === 'lock') emit('lock');
-    else emit('reload');
+    else if (id === 'login') emit('login');
+    else emit('logout');
   } else void openFeature(id);
 }
 
