@@ -1,9 +1,22 @@
 import { expect, it } from 'vitest';
-import { wallpaperUsesDarkInk } from './menuBarContrast';
+import {
+  sampledWallpaperForeground,
+  wallpaperColorPixel,
+  wallpaperForeground,
+} from './wallpaperAppearance';
 
-it('keeps the prior video ink near the black and white contrast crossover', () => {
-  expect(wallpaperUsesDarkInk(0.18, true)).toBe(true);
-  expect(wallpaperUsesDarkInk(0.18, false)).toBe(false);
-  expect(wallpaperUsesDarkInk(0.27, false)).toBe(true);
-  expect(wallpaperUsesDarkInk(0.09, true)).toBe(false);
+it('keeps the current foreground between the video switching thresholds', () => {
+  expect(wallpaperForeground(0.18, 'dark')).toBe('dark');
+  expect(wallpaperForeground(0.18, 'light')).toBe('light');
+  expect(wallpaperForeground(0.23, 'light')).toBe('dark');
+  expect(wallpaperForeground(0.14, 'dark')).toBe('light');
+});
+
+it('picks the stronger foreground for dark and bright samples and ignores isolated extremes', () => {
+  const dark = wallpaperColorPixel('#000000');
+  const light = wallpaperColorPixel('#ffffff');
+  expect(sampledWallpaperForeground([dark])).toBe('light');
+  expect(sampledWallpaperForeground([light])).toBe('dark');
+  expect(sampledWallpaperForeground([dark, dark, light])).toBe('light');
+  expect(sampledWallpaperForeground([dark, light, light])).toBe('dark');
 });

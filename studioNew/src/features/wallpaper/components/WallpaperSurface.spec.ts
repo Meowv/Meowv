@@ -157,14 +157,102 @@ it('chooses readable menu bar ink from the applied color and brightness', async 
   });
   try {
     await flushPromises();
-    expect(wrapper.vm.darkInk).toBe(true);
+    expect(wrapper.vm.menuBarForeground).toBe('dark');
     await wrapper.setProps({ profile: profile('#f8f8f8', 30) });
     await flushPromises();
-    expect(wrapper.vm.darkInk).toBe(false);
+    expect(wrapper.vm.menuBarForeground).toBe('light');
     await wrapper.setProps({ profile: profile('#14213d') });
     await flushPromises();
-    expect(wrapper.vm.darkInk).toBe(false);
+    expect(wrapper.vm.menuBarForeground).toBe('light');
   } finally {
     wrapper.unmount();
+  }
+});
+
+it('changes video foreground only after two timed frames and skips sampling in the background', async () => {
+  const url = new URL('/wallpaper.mp4', location.href).href;
+  const profile = defaultWallpaperConfig({ kind: 'remote', mediaType: 'video', url }).desktop.manual;
+  vi.mocked(prepareWallpaper).mockResolvedValue({ kind: 'video', url, release: vi.fn() });
+  let channel = 0;
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const time = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 960, 640));
+  const read = vi.fn(() => ({ data: new Uint8ClampedArray([channel, channel, channel, 255]) }));
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    return {
+      canvas: this, getImageData: read, resetTransform: vi.fn(), clearRect: vi.fn(),
+      setTransform: vi.fn(), drawImage: vi.fn(), save: vi.fn(), restore: vi.fn(),
+      beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+  });
+  const wrapper = mount(WallpaperSurface, {
+    props: { profile, scope: null, scopeVersion: 0, paused: true, contrastStripHeight: 28 },
+  });
+  try {
+    await flushPromises();
+    const video = wrapper.get('video');
+    Object.defineProperties(video.element, {
+      readyState: { value: 2 }, videoWidth: { value: 1920 }, videoHeight: { value: 1080 },
+    });
+    await video.trigger('loadeddata');
+    expect(wrapper.vm.menuBarForeground).toBe('light');
+
+    channel = 255;
+    time.mockReturnValue(1499);
+    await video.trigger('timeupdate');
+    expect(read).toHaveBeenCalledTimes(1);
+    time.mockReturnValue(1500);
+    await video.trigger('timeupdate');
+    expect(wrapper.vm.menuBarForeground).toBe('light');
+
+    hidden.mockReturnValue(true);
+    time.mockReturnValue(3000);
+    await video.trigger('timeupdate');
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(wrapper.vm.menuBarForeground).toBe('light');
+
+    hidden.mockReturnValue(false);
+    await video.trigger('timeupdate');
+    expect(wrapper.vm.menuBarForeground).toBe('dark');
+  } finally {
+    wrapper.unmount();
+    for (const spy of [pause, time, hidden, box, context]) spy.mockRestore();
+  }
+});
+
+it('requests adaptive foreground for an external video and its poster without opening a canvas', async () => {
+  const url = 'https://example.test/wallpaper.mp4';
+  const poster = 'https://example.test/poster.jpg';
+  const profile = defaultWallpaperConfig({
+    kind: 'remote', mediaType: 'video', url, posterUrl: poster,
+  }).desktop.manual;
+  vi.mocked(prepareWallpaper).mockResolvedValue({ kind: 'video', url, poster, release: vi.fn() });
+  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const wrapper = mount(WallpaperSurface, {
+    props: { profile, scope: null, scopeVersion: 0, paused: true, contrastStripHeight: 28 },
+  });
+  try {
+    await flushPromises();
+    const video = wrapper.get('video');
+    expect(video.attributes('crossorigin')).toBeUndefined();
+    Object.defineProperties(video.element, { readyState: { value: 2 }, videoWidth: { value: 1920 } });
+    await video.trigger('loadeddata');
+    expect(wrapper.vm.hasVideo).toBe(true);
+    expect(wrapper.vm.menuBarForeground).toBe('adaptive');
+
+    await video.trigger('error');
+    const image = wrapper.get('img');
+    expect(image.attributes('src')).toBe(poster);
+    expect(image.attributes('crossorigin')).toBeUndefined();
+    Object.defineProperty(image.element, 'naturalWidth', { value: 1920 });
+    await image.trigger('load');
+    expect(wrapper.vm.menuBarForeground).toBe('adaptive');
+    expect(context).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+    context.mockRestore();
+    pause.mockRestore();
   }
 });

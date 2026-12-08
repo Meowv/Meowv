@@ -1,118 +1,17 @@
-import { ref, watch, type Ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
 import { DEFAULT_WALLPAPER_COLOR, type WallpaperEffects } from '@/domain/wallpaper';
 import type { PreparedWallpaper } from './media';
+import {
+  sampledWallpaperForeground,
+  sampleWallpaperRegion,
+  wallpaperColorPixel,
+  type WallpaperForeground,
+  type WallpaperInk,
+} from './wallpaperAppearance';
 
-type WallpaperElement = HTMLImageElement | HTMLVideoElement;
-type Bounds = { x: number; y: number; width: number; height: number };
-const SAMPLE_COLUMNS = 24;
-const SAMPLE_ROWS = 6;
-const VIDEO_SAMPLE_INTERVAL = 1000;
-const CONTRAST_MIDPOINT = Math.sqrt(0.05 * 1.05) - 0.05;
-
-function linearChannel(value: number): number {
-  const channel = Math.min(255, value) / 255;
-  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-}
-
-function luminance(r: number, g: number, b: number, brightness = 1): number {
-  return (
-    0.2126 * linearChannel(r * brightness) +
-    0.7152 * linearChannel(g * brightness) +
-    0.0722 * linearChannel(b * brightness)
-  );
-}
-
-export function wallpaperUsesDarkInk(brightness: number, previousDarkInk?: boolean): boolean {
-  // A small buffer on either side of the crossover keeps video cuts near it from flickering.
-  const threshold =
-    previousDarkInk === undefined
-      ? CONTRAST_MIDPOINT
-      : CONTRAST_MIDPOINT + (previousDarkInk ? -0.035 : 0.035);
-  return brightness >= threshold;
-}
-
-function colorLuminance(hex: string, brightness: number): number {
-  const color = Number.parseInt(hex.slice(1), 16);
-  return luminance(color >> 16, (color >> 8) & 255, color & 255, brightness);
-}
-
-function drawMedia(
-  context: CanvasRenderingContext2D,
-  media: WallpaperElement,
-  { x, y, width, height }: Bounds,
-  fit: WallpaperEffects['fit'],
-) {
-  const sourceWidth = media instanceof HTMLVideoElement ? media.videoWidth : media.naturalWidth;
-  const sourceHeight = media instanceof HTMLVideoElement ? media.videoHeight : media.naturalHeight;
-  if (fit === 'fill') {
-    context.drawImage(media, x, y, width, height);
-    return;
-  }
-  const horizontal = width / sourceWidth;
-  const vertical = height / sourceHeight;
-  const scale =
-    fit === 'center'
-      ? 1
-      : fit === 'contain'
-        ? Math.min(horizontal, vertical)
-        : Math.max(horizontal, vertical);
-  const drawnWidth = sourceWidth * scale;
-  const drawnHeight = sourceHeight * scale;
-  context.drawImage(
-    media,
-    x + (width - drawnWidth) / 2,
-    y + (height - drawnHeight) / 2,
-    drawnWidth,
-    drawnHeight,
-  );
-}
-
-function sampleLuminance(
-  context: CanvasRenderingContext2D,
-  surface: DOMRect,
-  bounds: Bounds,
-  media: WallpaperElement,
-  backgroundImage: boolean,
-  height: number,
-  effects: WallpaperEffects,
-): number {
-  context.canvas.width = SAMPLE_COLUMNS * 2;
-  context.canvas.height = SAMPLE_ROWS;
-  const edgeWidth = Math.min(200, surface.width / 2);
-  const stripHeight = Math.min(surface.height, height + effects.blur);
-  const scaleX = SAMPLE_COLUMNS / edgeWidth;
-  const scaleY = SAMPLE_ROWS / stripHeight;
-  for (const [index, left] of [0, surface.width - edgeWidth].entries()) {
-    context.save();
-    context.beginPath();
-    context.rect(index * SAMPLE_COLUMNS, 0, SAMPLE_COLUMNS, SAMPLE_ROWS);
-    context.clip();
-    context.setTransform(scaleX, 0, 0, scaleY, index * SAMPLE_COLUMNS - left * scaleX, 0);
-    context.fillStyle = DEFAULT_WALLPAPER_COLOR;
-    context.fillRect(left, 0, edgeWidth, stripHeight);
-    if (backgroundImage && effects.fit !== 'cover') {
-      // WallpaperSurface uses the same image as a cover background behind letterboxed images.
-      drawMedia(
-        context,
-        media,
-        { x: 0, y: 0, width: surface.width, height: surface.height },
-        'cover',
-      );
-    }
-    context.filter = `brightness(${effects.brightness / 100})`;
-    drawMedia(context, media, bounds, effects.fit);
-    context.restore();
-  }
-
-  const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
-  const values = [];
-  for (let index = 0; index < data.length; index += 4) {
-    values.push(luminance(data[index]!, data[index + 1]!, data[index + 2]!));
-  }
-  values.sort((a, b) => a - b);
-  const center = values.length / 2;
-  return (values[center - 1]! + values[center]!) / 2;
-}
+const SAMPLE_COLUMNS = 128;
+const SAMPLE_ROWS = 8;
+const VIDEO_SAMPLE_INTERVAL = 1500;
 
 export function useWallpaperContrast(
   surface: Ref<HTMLElement | undefined>,
@@ -120,109 +19,148 @@ export function useWallpaperContrast(
   resource: () => PreparedWallpaper | undefined,
   effects: () => WallpaperEffects,
 ) {
-  const darkInk = ref(false);
-  let context: CanvasRenderingContext2D | undefined;
+  const foreground = ref<WallpaperForeground>();
+  let context: CanvasRenderingContext2D | null | undefined;
   let lastVideoSample = -Infinity;
-  let lastVideoTone: boolean | undefined;
-  let imageProbe: HTMLImageElement | undefined;
-  let unreadable: WallpaperElement | undefined;
+  let videoForeground: WallpaperInk | undefined;
+  let pendingForeground: WallpaperInk | undefined;
+  let unreadable: HTMLImageElement | HTMLVideoElement | undefined;
 
-  function sample(): void {
+  function useFallback() {
+    foreground.value = 'adaptive';
+    videoForeground = undefined;
+    pendingForeground = undefined;
+  }
+
+  function publish(candidate: WallpaperInk, confirmFrame: boolean): WallpaperInk {
+    if (
+      confirmFrame &&
+      videoForeground &&
+      videoForeground !== candidate &&
+      pendingForeground !== candidate
+    ) {
+      pendingForeground = candidate;
+      return videoForeground;
+    }
+    pendingForeground = undefined;
+    foreground.value = candidate;
+    return candidate;
+  }
+
+  function sample(confirmFrame = false): void {
     const height = stripHeight();
     const backdrop = surface.value;
     const wallpaper = resource();
-    if (!height || !backdrop) return;
+    if (!height || !backdrop || document.hidden) return;
     const adjustments = effects();
     if (!wallpaper || wallpaper.kind === 'color') {
-      darkInk.value = wallpaperUsesDarkInk(
-        colorLuminance(wallpaper?.color ?? DEFAULT_WALLPAPER_COLOR, adjustments.brightness / 100),
+      const color = wallpaper?.color ?? DEFAULT_WALLPAPER_COLOR;
+      publish(
+        sampledWallpaperForeground([wallpaperColorPixel(color, adjustments.brightness / 100)]),
+        false,
       );
       return;
     }
 
-    const element = backdrop.querySelector<WallpaperElement>(
+    const element = backdrop.querySelector<HTMLImageElement | HTMLVideoElement>(
       '[data-active-wallpaper-layer] :is(img, video)',
     );
-    const video = element instanceof HTMLVideoElement;
-    if (!element || (video ? element.readyState < 2 : !element.naturalWidth)) return;
-    const surfaceBounds = backdrop.getBoundingClientRect();
-    const area = element.getBoundingClientRect();
-    if (!surfaceBounds.width || !surfaceBounds.height || !area.width || !area.height) return;
-    const copy = imageProbe?.naturalWidth ? imageProbe : undefined;
-    const source = element === unreadable ? copy : element;
-    if (!source) return;
-    context ??=
-      document.createElement('canvas').getContext('2d', { willReadFrequently: true }) ?? undefined;
-    if (!context) return;
+    const isVideo = element instanceof HTMLVideoElement;
+    if (
+      !element ||
+      (isVideo ? element.readyState < 2 || !element.videoWidth : !element.naturalWidth)
+    )
+      return;
+    if (element === unreadable) return;
+    // Playback can use a cross-origin CDN directly. Pixel sampling never causes a second request.
+    if (new URL(element.currentSrc || element.src, location.href).origin !== location.origin) {
+      unreadable = element;
+      useFallback();
+      return;
+    }
+    const bounds = backdrop.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    if (!bounds.width || !bounds.height || !box.width || !box.height) return;
+
+    if (context === undefined) {
+      const canvas = document.createElement('canvas');
+      canvas.width = SAMPLE_COLUMNS;
+      canvas.height = SAMPLE_ROWS;
+      context = canvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!context) {
+      useFallback();
+      return;
+    }
 
     try {
-      const value = sampleLuminance(
+      const pixels = sampleWallpaperRegion(
         context,
-        surfaceBounds,
+        element,
+        bounds,
         {
-          x: area.x - surfaceBounds.x,
-          y: area.y - surfaceBounds.y,
-          width: area.width,
-          height: area.height,
+          x: 0,
+          y: 0,
+          width: bounds.width,
+          // The CSS blur also pulls surrounding pixels into the visible strip.
+          height: Math.min(bounds.height, height + adjustments.blur),
         },
-        source,
-        wallpaper.kind === 'image',
-        height,
         adjustments,
       );
-      darkInk.value = wallpaperUsesDarkInk(value, video ? lastVideoTone : undefined);
-      if (video) lastVideoTone = darkInk.value;
+      const candidate = sampledWallpaperForeground(pixels, isVideo ? videoForeground : undefined);
+      const applied = publish(candidate, isVideo && confirmFrame);
+      if (isVideo) {
+        videoForeground = applied;
+        lastVideoSample = performance.now();
+      }
     } catch (error) {
-      if (!(error instanceof DOMException) || error.name !== 'SecurityError') return;
-      unreadable = element;
-      darkInk.value = false;
-      // A separate CORS-enabled image keeps the displayed wallpaper working on hosts
-      // that disallow pixel access. Avoid fetching a second copy of a remote video.
-      const url = video ? wallpaper.poster : element.currentSrc;
-      if (!url || imageProbe) return;
-      const image = new Image();
-      imageProbe = image;
-      image.crossOrigin = 'anonymous';
-      image.referrerPolicy = 'no-referrer';
-      image.onload = () => {
-        if (imageProbe === image && resource() === wallpaper) sample();
-      };
-      image.src = url;
+      useFallback();
+      // A same-origin URL can redirect elsewhere. Discard a tainted canvas before reusing it.
+      context = undefined;
+      if (error instanceof DOMException && error.name === 'SecurityError') unreadable = element;
     }
   }
 
-  function sampleVideoFrame(): void {
-    if (!stripHeight() || document.hidden) return;
+  function sampleVideoFrame() {
     const now = performance.now();
-    if (now - lastVideoSample < VIDEO_SAMPLE_INTERVAL) return;
+    if (!stripHeight() || document.hidden || now - lastVideoSample < VIDEO_SAMPLE_INTERVAL) return;
     lastVideoSample = now;
-    sample();
+    sample(true);
   }
 
-  function reset(): void {
-    if (imageProbe) imageProbe.onload = null;
-    imageProbe = undefined;
+  function reset() {
     unreadable = undefined;
-    lastVideoTone = undefined;
+    videoForeground = undefined;
+    pendingForeground = undefined;
     lastVideoSample = -Infinity;
   }
 
-  watch(resource, reset);
+  const refresh = () => sample();
+  watch(resource, reset, { flush: 'sync' });
   watch(
     [stripHeight, resource, () => effects().brightness, () => effects().blur, () => effects().fit],
-    sample,
+    refresh,
     { flush: 'post' },
   );
   watch(
     [surface, stripHeight],
     ([element, height], _, onCleanup) => {
       if (!element || !height || typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(sample);
+      const observer = new ResizeObserver(refresh);
       observer.observe(element);
       onCleanup(() => observer.disconnect());
     },
     { flush: 'post' },
   );
+  onMounted(() => {
+    refresh();
+    window.addEventListener('resize', refresh);
+    document.addEventListener('visibilitychange', refresh);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener('resize', refresh);
+    document.removeEventListener('visibilitychange', refresh);
+  });
 
-  return { darkInk, sample, sampleVideoFrame, reset };
+  return { foreground, sample, sampleVideoFrame, useFallback };
 }

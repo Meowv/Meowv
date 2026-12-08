@@ -24,6 +24,10 @@
 }
 
 .system-menu-bar {
+  position: relative;
+  --menu-bar-foreground: light-dark(#000, #fff);
+  --menu-bar-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 12%));
+  --menu-bar-active: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 19%));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,16 +35,57 @@
   height: calc(var(--system-menu-bar-height) + var(--desktop-safe-top));
   padding: var(--desktop-safe-top) max(16px, var(--menu-edge-right)) 0
     max(16px, var(--menu-edge-left));
-  color: #fff;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+  color: var(--menu-bar-foreground);
+  transition: color 200ms ease;
   font-size: 13px;
   font-weight: 650;
   user-select: none;
 }
 
-.system-menu-bar-dark-ink {
-  color: #151515;
-  text-shadow: none;
+.system-menu-bar[data-foreground='light'] {
+  --menu-bar-foreground: #fff;
+  --menu-bar-hover: rgb(255 255 255 / 12%);
+  --menu-bar-active: rgb(255 255 255 / 19%);
+}
+
+.system-menu-bar[data-foreground='dark'] {
+  --menu-bar-foreground: #000;
+  --menu-bar-hover: rgb(0 0 0 / 8%);
+  --menu-bar-active: rgb(0 0 0 / 14%);
+}
+
+/* Sample one shade from the visible strip, repeat it, then clip it to the foreground glyphs. */
+.system-menu-ink,
+.system-menu-ink-filter {
+  position: absolute;
+  pointer-events: none;
+}
+
+.system-menu-ink {
+  inset: 0;
+  visibility: hidden;
+}
+
+@supports (backdrop-filter: url('#menu-ink')) and (mask-image: url('')) {
+  .system-menu-bar[data-adaptive-ink] .system-menu-ink {
+    backdrop-filter: var(--menu-ink-filter);
+    mask: var(--menu-ink-mask);
+    visibility: visible;
+  }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .system-menu-bar[data-adaptive-ink] .system-menu-ink {
+    display: none;
+  }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {
+    opacity: 1;
+  }
 }
 
 .system-menu-start,
@@ -59,8 +104,8 @@
 }
 .system-menu-app {
   min-width: 0;
-  overflow: hidden;
   padding-inline: 4px;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -79,10 +124,10 @@
 }
 
 .system-status-button:hover {
-  background: rgb(0 0 0 / 14%);
+  background: var(--menu-bar-hover);
 }
 .system-status-button[aria-expanded='true'] {
-  background: rgb(0 0 0 / 24%);
+  background: var(--menu-bar-active);
 }
 .system-menu-mark {
   width: 16px;
@@ -306,6 +351,7 @@
 @media (prefers-reduced-motion: reduce) {
   .system-popover-enter-active,
   .system-popover-leave-active,
+  .system-menu-bar,
   .system-status-button {
     transition: none;
   }
