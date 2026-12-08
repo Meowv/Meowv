@@ -9,4 +9,6 @@ export interface BootstrapResult {
 }
 
 export const BOOT_RESULT_KEY: InjectionKey<BootstrapResult> = Symbol('studioNew.boot');
-export const DESKTOP_READY_KEY: InjectionKey<() => void> = Symbol('studioNew.desktopReady');
+export type PrepareDesktopVisual = (timeoutMs: number, signal: AbortSignal) => Promise<void>;
+export const DESKTOP_READY_KEY: InjectionKey<(prepareVisual?: PrepareDesktopVisual) => void> =
+  Symbol('studioNew.desktopReady');

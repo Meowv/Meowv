@@ -7,6 +7,7 @@ declare module 'vue-router' {
     shell?: 'viewport' | 'scroll'
     titleKey?: string
     navigation?: boolean
+    waitsForDesktop?: boolean
   }
 }
 

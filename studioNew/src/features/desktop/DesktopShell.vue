@@ -954,7 +954,9 @@ onMounted(() => {
   window.addEventListener('keydown', onSpaceLockKeydown)
   window.addEventListener('keyup', onSpaceLockKeyup)
   window.addEventListener('blur', onSpaceLockBlur)
-  if (reportDesktopReady) void nextTick(reportDesktopReady)
+  if (reportDesktopReady) {
+    void nextTick(() => reportDesktopReady(wallpaperSurface.value?.waitForVisualReady))
+  }
 })
 
 onBeforeUnmount(() => {
@@ -975,6 +977,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
+    :data-boot-performance="wallpaper.active.effects.playback === 'performance' ? '' : undefined"
     :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
@@ -1057,6 +1060,7 @@ onBeforeUnmount(() => {
                 />
                 <DesktopWidgetTile
                   v-else-if="item.type === 'widget'"
+                  data-boot-layer="widget"
                   :item="item"
                   :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   :is-dragging="drag.draggingId.value === item.id"
@@ -1079,6 +1083,7 @@ onBeforeUnmount(() => {
                 </DesktopWidgetTile>
                 <DesktopIcon
                   v-else
+                  data-boot-layer="icon"
                   :item="item"
                   :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   :renaming="renamingId === item.id"
@@ -1124,7 +1129,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- 分页圆点随 Dock 的出现让出底部空间。 -->
-    <div class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center md:bottom-2.5">
+    <div data-boot-layer="pagination" class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center md:bottom-2.5">
       <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
         <button
           v-for="(_page, index) in store.visiblePages"
