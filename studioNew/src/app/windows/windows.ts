@@ -25,7 +25,6 @@ export interface WindowInstance extends WindowViewSource {
   stageLocked?: boolean
   parentId?: string
   placement: WindowPlacement
-  title: string
   rect: WindowRect
   fullscreen: boolean
   /** 真全屏：覆盖桌面顶部与 Dock 安全区。 */

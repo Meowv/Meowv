@@ -57,6 +57,27 @@ it('uses the full rectangle when entering fullscreen', async () => {
   expect(frame.attributes('style')).not.toContain('translate');
 });
 
+it('renders a leading title action beside the traffic lights', () => {
+  wrapper = mount(WindowFrame, {
+    props: {
+      title: 'Weather',
+      closeLabel: 'Close',
+      fullscreenLabel: 'Fullscreen',
+      minimizeLabel: 'Minimize',
+      rect: { x: 448, y: 225, width: 384, height: 400 },
+      fullscreen: false,
+      z: 101,
+      viewport: { width: 1280, height: 850 },
+    },
+    slots: {
+      default: '<main>Content</main>',
+      'title-actions-start': '<button data-title-action>Toggle</button>',
+    },
+  });
+  const action = wrapper.get('[data-title-action]');
+  expect(action.element.closest('.col-start-1')).not.toBeNull();
+});
+
 it('fills the whole viewport when fullscreen is flushed', async () => {
   const frame = open();
   await frame.setProps({

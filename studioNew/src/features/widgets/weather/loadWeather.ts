@@ -10,7 +10,7 @@ export async function loadWeather(
 ): Promise<WeatherPayload> {
   const data = await studioApi.weather.get(location, language, 'C', signal)
   if (!isWeatherReading(data, 'C')) {
-    throw new ApiError('Invalid weather response.', 502, 'weather_unavailable')
+    throw new ApiError('Invalid weather response.', 502, 'weather_invalid_response')
   }
   return data
 }

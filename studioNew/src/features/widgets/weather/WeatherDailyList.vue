@@ -7,6 +7,7 @@ import { degrees, nextDate, temperatureColor } from './forecastDisplay';
 
 const props = defineProps<{
   days: readonly WeatherDaily[];
+  dashboard?: boolean;
   today: string;
   current?: number;
   unit: WeatherPayload['unit'];
@@ -61,12 +62,23 @@ function dayLabel(date: string): string {
   <ol
     v-if="days.length"
     class="weather-days"
+    :class="{ 'weather-days--dashboard': dashboard }"
     :aria-label="t('widget.weather.daily')"
     data-weather-days
   >
     <li v-for="day in days" :key="day.date" class="weather-day">
       <time :datetime="day.date" :title="day.date">{{ dayLabel(day.date) }}</time>
+      <span v-if="dashboard" class="weather-day-forecast">
+        <WeatherIcon
+          :name="weatherIconFromCode(day.weatherCode)"
+          size="var(--weather-forecast-icon)"
+        />
+        <small v-if="day.precipitationProbability != null && day.precipitationProbability > 0">
+          {{ Math.round(day.precipitationProbability) }}%
+        </small>
+      </span>
       <WeatherIcon
+        v-else
         :name="weatherIconFromCode(day.weatherCode)"
         size="var(--weather-forecast-icon)"
       />
@@ -137,5 +149,17 @@ function dayLabel(date: string): string {
   background: var(--weather-text);
   transform: translate(-50%, -50%);
   box-shadow: 0 0 0 1px var(--weather-divider);
+}
+.weather-days--dashboard .weather-day {
+  min-height: 36px;
+}
+.weather-day-forecast {
+  display: grid;
+  place-items: center;
+  gap: 1px;
+}
+.weather-day-forecast small {
+  color: var(--weather-accent-soft);
+  font-size: 9px;
 }
 </style>

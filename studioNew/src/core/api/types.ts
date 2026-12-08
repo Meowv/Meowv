@@ -124,6 +124,11 @@ export interface WeatherHourly {
   precipitationProbability?: number | null
   precipitation?: number | null
   uvIndex?: number | null
+  windSpeed?: number | null
+  windDirection?: number | null
+  windGusts?: number | null
+  humidity?: number | null
+  feelsLike?: number | null
 }
 
 export interface WeatherDaily {
@@ -136,6 +141,11 @@ export interface WeatherDaily {
   sunrise?: number
   sunset?: number
   uvIndexMax?: number | null
+  windSpeedMax?: number | null
+  windGustsMax?: number | null
+  moonrise?: number | null
+  moonset?: number | null
+  moonPhase?: number | null
 }
 
 export interface WeatherAirQuality {
@@ -164,6 +174,12 @@ export interface WeatherPayload {
   feelsLike?: number
   low?: number
   high?: number
+  windGusts?: number | null
+  surfacePressure?: number | null
+  seaLevelPressure?: number | null
+  visibility?: number | null
+  dewPoint?: number | null
+  cloudCover?: number | null
   location?: WeatherLocation
   hourly?: WeatherHourly[]
   daily?: WeatherDaily[]

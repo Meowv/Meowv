@@ -238,7 +238,8 @@ onBeforeUnmount(() => {
       @pointerleave="clearGlow"
     >
       <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-      <div class="desktop-app-traffic hidden items-center justify-self-start gap-2.5 md:flex" data-no-drag>
+      <div class="col-start-1 flex items-center justify-self-start gap-3">
+        <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
           class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
@@ -270,7 +271,9 @@ onBeforeUnmount(() => {
         >
           <SystemIcon name="window-fullscreen" :size="8" class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
         </button>
-        <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
+          <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
+        </div>
+        <slot name="title-actions-start" />
       </div>
 
       <span

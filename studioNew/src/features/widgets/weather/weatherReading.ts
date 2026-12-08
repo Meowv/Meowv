@@ -64,7 +64,12 @@ export function isWeatherReading(value: unknown, unit: 'C' | 'F'): value is Weat
       'feelsLike',
       'low',
       'high',
-    ])
+    ]) ||
+    !optionalNumbers(
+      value,
+      ['windGusts', 'surfacePressure', 'seaLevelPressure', 'visibility', 'dewPoint', 'cloudCover'],
+      true,
+    )
   )
     return false;
 
@@ -116,7 +121,17 @@ export function isWeatherReading(value: unknown, unit: 'C' | 'F'): value is Weat
         (row.isDay === undefined || typeof row.isDay === 'boolean') &&
         optionalNumbers(
           row,
-          ['temperature', 'precipitationProbability', 'precipitation', 'uvIndex'],
+          [
+            'temperature',
+            'precipitationProbability',
+            'precipitation',
+            'uvIndex',
+            'windSpeed',
+            'windDirection',
+            'windGusts',
+            'humidity',
+            'feelsLike',
+          ],
           true,
         ),
     ) &&
@@ -128,9 +143,21 @@ export function isWeatherReading(value: unknown, unit: 'C' | 'F'): value is Weat
         optionalCode(row.weatherCode) &&
         (row.sunrise === undefined || timestamp(row.sunrise)) &&
         (row.sunset === undefined || timestamp(row.sunset)) &&
+        (row.moonrise == null || timestamp(row.moonrise)) &&
+        (row.moonset == null || timestamp(row.moonset)) &&
+        (row.moonPhase == null ||
+          (finite(row.moonPhase) && row.moonPhase >= 0 && row.moonPhase <= 1)) &&
         optionalNumbers(
           row,
-          ['low', 'high', 'precipitationProbability', 'precipitation', 'uvIndexMax'],
+          [
+            'low',
+            'high',
+            'precipitationProbability',
+            'precipitation',
+            'uvIndexMax',
+            'windSpeedMax',
+            'windGustsMax',
+          ],
           true,
         ),
     )

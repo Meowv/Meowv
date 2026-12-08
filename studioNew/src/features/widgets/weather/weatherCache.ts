@@ -5,7 +5,7 @@ import { isWeatherReading } from './weatherReading'
 
 const KEY = 'weather-readings-v2'
 const LEGACY_KEY = 'weather-readings'
-const MAX_ENTRIES = 16
+const MAX_ENTRIES = 32
 const MAX_STALE_MS = 6 * 60 * 60 * 1000
 const CLOCK_TOLERANCE_MS = 5 * 60 * 1000
 const writes = new WeakMap<ScopedStorage, Promise<void>>()
@@ -68,9 +68,10 @@ export async function readCelsiusWeatherCache(
     unit: 'C',
     temperature: convert(fahrenheit.temperature),
     feelsLike: convert(fahrenheit.feelsLike),
+    dewPoint: convert(fahrenheit.dewPoint),
     low: convert(fahrenheit.low),
     high: convert(fahrenheit.high),
-    hourly: fahrenheit.hourly?.map((row) => ({ ...row, temperature: convert(row.temperature) })),
+    hourly: fahrenheit.hourly?.map((row) => ({ ...row, temperature: convert(row.temperature), feelsLike: convert(row.feelsLike) })),
     daily: fahrenheit.daily?.map((row) => ({ ...row, low: convert(row.low), high: convert(row.high) })),
   }
 }
