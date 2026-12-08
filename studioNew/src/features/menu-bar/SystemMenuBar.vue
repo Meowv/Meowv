@@ -7,6 +7,7 @@ import { BatteryIcon, ControlCenterIcon, MeowvLogo, UiIcon } from '@/shared/icon
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { showToast } from '@/shared/composables/useToast';
+import MenuBarWifiIcon from './MenuBarWifiIcon.vue';
 import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
 import { useMenuBarMask } from './menuBarMask';
@@ -269,7 +270,11 @@ async function savePreference(operation: Promise<boolean>) {
           :aria-expanded="active === 'network'"
           @click="openPanel('network')"
         >
-          <UiIcon :name="networkIcon" :size="18" data-menu-glyph />
+          <MenuBarWifiIcon
+            class="system-menu-network-icon"
+            :offline="!device.network.online"
+            data-menu-glyph
+          />
         </button>
         <button
           v-if="device.battery"

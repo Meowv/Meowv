@@ -1,10 +1,19 @@
 <template>
-  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" focusable="false">
-    <g stroke="currentColor" stroke-width="1.2">
-      <rect x="2" y="3.5" width="16" height="5.7" rx="2.85" />
-      <rect x="2" y="10.8" width="16" height="5.7" rx="2.85" />
-    </g>
-    <circle cx="14.9" cy="6.35" r="1.75" fill="currentColor" />
-    <circle cx="5.1" cy="13.65" r="1.75" fill="currentColor" />
+  <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false">
+    <rect
+      x="2"
+      y="1.85"
+      width="12"
+      height="5.15"
+      rx="2.575"
+      stroke="currentColor"
+      stroke-width="1.2"
+    />
+    <rect x="3.05" y="2.95" width="5.15" height="2.95" rx="1.475" fill="currentColor" />
+    <path
+      d="M4.55 8.75h6.9a3.05 3.05 0 0 1 0 6.1h-6.9a3.05 3.05 0 0 1 0-6.1Zm5.05 1.45a1.6 1.6 0 0 0 0 3.2h1.85a1.6 1.6 0 0 0 0-3.2Z"
+      fill="currentColor"
+      fill-rule="evenodd"
+    />
   </svg>
 </template>

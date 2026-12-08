@@ -133,13 +133,19 @@
   width: 16px;
   height: 16px;
 }
-.system-menu-control-icon {
-  width: 19px;
-  height: 19px;
+.system-menu-network-icon {
+  width: 18px;
+  height: 15px;
 }
-.system-status-battery svg {
-  width: 29px;
+
+.system-menu-control-icon {
+  width: 16px;
   height: 16px;
+}
+
+.system-status-battery svg {
+  width: 26px;
+  height: 14px;
 }
 
 .system-menu-clock {
