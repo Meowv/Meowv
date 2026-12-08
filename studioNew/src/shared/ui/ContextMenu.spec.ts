@@ -240,6 +240,82 @@ it('菜单空白区可拖动，菜单项仍保持点击语义', async () => {
   wrapper.unmount();
 });
 
+it('left-start 定位只跟随触发元素，不按视口边界左右翻转', async () => {
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  let rect = { left: 18, right: 46, top: 4, bottom: 28, width: 28, height: 24 };
+  vi.spyOn(trigger, 'getBoundingClientRect').mockImplementation(
+    () =>
+      ({
+        ...rect,
+        x: rect.left,
+        y: rect.top,
+        toJSON: () => ({}),
+      }) as DOMRect,
+  );
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 900,
+      y: 700,
+      anchor: trigger,
+      placement: 'left-start',
+      offset: 8,
+      entries: [{ id: 'edit', label: 'Edit' }],
+    },
+  });
+  await wrapper.vm.$nextTick();
+
+  const menu = wrapper.get('[data-popup-drag-handle]').element as HTMLElement;
+  expect(menu.style.left).toBe('18px');
+  expect(menu.style.top).toBe('36px');
+
+  rect = { ...rect, bottom: 38 };
+  document.dispatchEvent(new Event('scroll', { bubbles: true }));
+  await wrapper.vm.$nextTick();
+  expect(vi.mocked(trigger.getBoundingClientRect).mock.calls.length).toBeGreaterThan(1);
+  expect(menu.style.left).toBe('18px');
+  expect(menu.style.top).toBe('46px');
+
+  wrapper.unmount();
+  trigger.remove();
+});
+
+it('left-start 定位禁用拖拽后保持锚点位置', async () => {
+  const trigger = document.createElement('button');
+  document.body.append(trigger);
+  vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
+    left: 18, right: 46, top: 4, bottom: 28, width: 28, height: 24, x: 18, y: 4, toJSON: () => ({}),
+  } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
+
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      anchor: trigger,
+      placement: 'left-start',
+      offset: 6,
+      draggable: false,
+      entries: [{ id: 'edit', label: 'Edit' }],
+    },
+  });
+  await wrapper.vm.$nextTick();
+
+  const menu = wrapper.get('[data-popup-drag-handle]').element as HTMLElement;
+  menu.dispatchEvent(pointer('pointerdown', 20, 20));
+  window.dispatchEvent(pointer('pointermove', 55, 65));
+  await wrapper.vm.$nextTick();
+  expect(menu.style.left).toBe('18px');
+  expect(menu.style.top).toBe('34px');
+
+  wrapper.unmount();
+  trigger.remove();
+});
+
 it('opens a side submenu on hover without replacing the parent or adding a back action', async () => {
   const wrapper = mount(ContextMenu, {
     attachTo: document.body,

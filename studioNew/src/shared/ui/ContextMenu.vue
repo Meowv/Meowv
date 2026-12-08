@@ -7,27 +7,38 @@ import type { MenuEntry } from './contextMenu';
 
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{
-  x: number;
-  y: number;
+const props = withDefaults(defineProps<{
+  /** 指针或视口坐标；`placement: 'left-start'` 时由 anchor 推导，可省略。 */
+  x?: number;
+  y?: number;
   entries: readonly MenuEntry[];
   returnTarget?: HTMLElement;
   anchor?: HTMLElement;
+  /** 默认按视口边界自动收敛；`left-start` 固定贴 anchor 左下方，不左右翻转。 */
+  placement?: 'auto' | 'left-start';
+  /** `left-start` 下相对 anchor 底边的额外间距。 */
+  offset?: number;
+  draggable?: boolean;
   upward?: boolean;
   minWidth?: number;
   density?: 'default' | 'compact';
-}>();
+}>(), {
+  placement: 'auto',
+  offset: 6,
+  draggable: true,
+});
 const emit = defineEmits<{ select: [id: string]; close: [] }>();
 
 const menuRef = ref<HTMLElement | null>(null);
 const submenuRef = ref<HTMLElement | null>(null);
 const parentEntry = ref<MenuEntry>();
-const position = ref({ left: props.x, top: props.y });
+const position = ref({ left: props.x ?? 0, top: props.y ?? 0 });
 const submenuPosition = ref<{ left: number; top: number }>();
 const itemRefs = new Map<string, HTMLElement>();
 let returnFocus: HTMLElement | null = null;
 let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 let sizeObserver: ResizeObserver | undefined;
+let anchorObserver: ResizeObserver | undefined;
 const PAD = 8;
 const HOVER_TOLERANCE_MS = 180;
 
@@ -42,6 +53,7 @@ const { onPointerDown } = usePopupDrag({
   setRect: (rect) => {
     position.value = { left: rect.x, top: rect.y };
   },
+  disabled: () => !props.draggable,
   ignoreSelector: 'button, input, [data-no-drag]',
 });
 
@@ -52,9 +64,24 @@ function clamp(value: number, length: number, available: number): number {
 function positionMain(): void {
   const element = menuRef.value;
   if (!element) return;
-  const y = props.upward ? props.y - element.offsetHeight - PAD : props.y;
+
+  if (props.placement === 'left-start') {
+    const rect = props.anchor?.getBoundingClientRect();
+    if (!rect) return;
+    // 只按触发元素对齐，不做左右翻转；仅在视口过窄时保证菜单仍完整可见。
+    const maxLeft = Math.max(0, innerWidth - element.offsetWidth);
+    const maxTop = Math.max(0, innerHeight - element.offsetHeight);
+    position.value = {
+      left: Math.max(0, Math.min(rect.left, maxLeft)),
+      top: Math.max(0, Math.min(rect.bottom + (props.offset ?? 6), maxTop)),
+    };
+    return;
+  }
+
+  const x = props.x ?? PAD;
+  const y = props.upward ? (props.y ?? PAD) - element.offsetHeight - PAD : (props.y ?? PAD);
   position.value = {
-    left: clamp(props.x, element.offsetWidth, innerWidth),
+    left: clamp(x, element.offsetWidth, innerWidth),
     top: clamp(y, element.offsetHeight, innerHeight),
   };
 }
@@ -197,7 +224,18 @@ function resize(): void {
   positionSubmenu();
 }
 
+function observeAnchor(): void {
+  anchorObserver?.disconnect();
+  if (props.placement !== 'left-start' || !props.anchor || typeof ResizeObserver === 'undefined') return;
+  anchorObserver = new ResizeObserver(positionMain);
+  anchorObserver.observe(props.anchor);
+}
+
 watch(() => [props.x, props.y], positionMain);
+watch(() => [props.anchor, props.placement, props.offset], () => {
+  observeAnchor();
+  positionMain();
+});
 watch(position, positionSubmenu);
 onMounted(() => {
   returnFocus =
@@ -208,17 +246,21 @@ onMounted(() => {
     sizeObserver = new ResizeObserver(positionMain);
     sizeObserver.observe(menuRef.value);
   }
+  observeAnchor();
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('resize', resize);
+  window.addEventListener('scroll', resize, true);
   focusEntry(props.entries, menuRef.value);
 });
 onBeforeUnmount(() => {
   sizeObserver?.disconnect();
+  anchorObserver?.disconnect();
   keepOpen();
   document.removeEventListener('pointerdown', onDocumentPointerDown, true);
   document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', resize);
+  window.removeEventListener('scroll', resize, true);
   if (returnFocus?.isConnected && !returnFocus.closest('[inert]')) restorePopupFocus(returnFocus);
 });
 </script>
