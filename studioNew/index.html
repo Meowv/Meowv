@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-studio-boot>
+<html lang="zh-CN" data-meowv-boot>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -26,17 +26,17 @@
     <title>Meowv OS</title>
     <script>
       (() => {
-        const RETRY_KEY = 'studio-boot-retried';
+        const RETRY_KEY = 'meowv-boot-retried';
         const timeout = setTimeout(() => {
-          console.error('[studio] startup timed out before the desktop was ready');
+          console.error('[meowv] startup timed out before the desktop was ready');
           fail();
         }, 15_000);
 
         function stop() {
           clearTimeout(timeout);
           window.removeEventListener('error', onResourceError, true);
-          document.removeEventListener('studio:boot-ready', ready);
-          document.removeEventListener('studio:boot-failed', fail);
+          document.removeEventListener('meowv:boot-ready', ready);
+          document.removeEventListener('meowv:boot-failed', fail);
         }
 
         function ready() {
@@ -49,7 +49,7 @@
         function fail() {
           stop();
           const retry = () => {
-            const screen = document.getElementById('studio-boot');
+            const screen = document.getElementById('meowv-boot');
             if (screen && screen.dataset.state === 'loading') screen.dataset.state = 'failed';
             let retried = false;
             try {
@@ -58,7 +58,7 @@
             } catch {}
             if (!retried) location.reload();
           };
-          if (document.getElementById('studio-boot')) retry();
+          if (document.getElementById('meowv-boot')) retry();
           else document.addEventListener('DOMContentLoaded', retry, { once: true });
         }
 
@@ -71,7 +71,7 @@
               document.head.contains(resource))
           ) {
             console.error(
-              '[studio] startup resource failed to load',
+              '[meowv] startup resource failed to load',
               resource.src || resource.href,
             );
             fail();
@@ -79,16 +79,16 @@
         }
 
         window.addEventListener('error', onResourceError, true);
-        document.addEventListener('studio:boot-ready', ready);
-        document.addEventListener('studio:boot-failed', fail);
+        document.addEventListener('meowv:boot-ready', ready);
+        document.addEventListener('meowv:boot-failed', fail);
       })();
     </script>
     <style>
-      html[data-studio-boot],
-      html[data-studio-boot] body {
+      html[data-meowv-boot],
+      html[data-meowv-boot] body {
         background: #000;
       }
-      #studio-boot {
+      #meowv-boot {
         position: fixed;
         inset: 0;
         z-index: 2147483647;
@@ -99,7 +99,7 @@
           sans-serif;
         transition: opacity 180ms ease-out;
       }
-      .studio-boot-brand {
+      .meowv-boot-brand {
         position: absolute;
         top: 45%;
         left: 50%;
@@ -109,41 +109,41 @@
         justify-items: center;
         gap: 32px;
         text-align: center;
-        animation: studio-boot-brand-in 200ms ease-out both;
+        animation: meowv-boot-brand-in 200ms ease-out both;
       }
-      .studio-boot-mark {
+      .meowv-boot-mark {
         display: block;
         width: 80px;
         height: 80px;
       }
-      #studio-boot-progress {
+      #meowv-boot-progress {
         width: 160px;
         height: 4px;
         border-radius: 999px;
         overflow: hidden;
         background: rgb(255 255 255 / 16%);
       }
-      #studio-boot-progress span {
+      #meowv-boot-progress span {
         display: block;
         width: 100%;
         height: 100%;
         border-radius: inherit;
         background: #fff;
-        transform: scaleX(var(--studio-boot-progress, 0));
+        transform: scaleX(var(--meowv-boot-progress, 0));
         transform-origin: left;
         transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      #studio-boot[data-state='exiting'] {
+      #meowv-boot[data-state='exiting'] {
         opacity: 0;
         pointer-events: none;
       }
-      #studio-boot[data-state='exiting'] #studio-boot-progress span {
+      #meowv-boot[data-state='exiting'] #meowv-boot-progress span {
         transition-duration: 140ms;
       }
-      #app.studio-boot-enter {
-        animation: studio-boot-desktop-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      #app.meowv-boot-enter {
+        animation: meowv-boot-desktop-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      @keyframes studio-boot-brand-in {
+      @keyframes meowv-boot-brand-in {
         from {
           opacity: 0;
         }
@@ -151,7 +151,7 @@
           opacity: 1;
         }
       }
-      @keyframes studio-boot-desktop-in {
+      @keyframes meowv-boot-desktop-in {
         from {
           opacity: 0;
           transform: scale(0.985);
@@ -162,22 +162,22 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
-        #studio-boot,
-        #studio-boot-progress span {
+        #meowv-boot,
+        #meowv-boot-progress span {
           transition: none;
         }
-        .studio-boot-brand,
-        #app.studio-boot-enter {
+        .meowv-boot-brand,
+        #app.meowv-boot-enter {
           animation: none;
         }
       }
     </style>
   </head>
   <body>
-    <section id="studio-boot" data-state="loading" aria-label="Meowv OS 正在启动">
-      <div class="studio-boot-brand">
+    <section id="meowv-boot" data-state="loading" aria-label="Meowv OS 正在启动">
+      <div class="meowv-boot-brand">
         <svg
-          class="studio-boot-mark"
+          class="meowv-boot-mark"
           viewBox="0 0 100 100"
           fill="#fff"
           aria-hidden="true"
@@ -188,7 +188,7 @@
           />
         </svg>
         <div
-          id="studio-boot-progress"
+          id="meowv-boot-progress"
           role="progressbar"
           aria-label="启动进度"
           aria-valuemin="0"

@@ -12,7 +12,7 @@ import '@/shared/styles/index.css'
 disableNativeContextMenu()
 
 const root = document.getElementById('app')!
-const startup = createStartupScreen(root, document.getElementById('studio-boot')!)
+const startup = createStartupScreen(root, document.getElementById('meowv-boot')!)
 
 /**
  * 启动顺序即契约：Pinia 先激活，bootstrap 完成水合后才首次绘制，
@@ -43,6 +43,6 @@ async function start(): Promise<void> {
 }
 
 start().catch((error: unknown) => {
-  console.error('[studio] bootstrap failed', error)
+  console.error('[meowv] bootstrap failed', error)
   startup.fail()
 })

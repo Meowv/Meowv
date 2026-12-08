@@ -6,11 +6,11 @@ const reload = vi.fn()
 
 function loadEntry() {
   const entry = new DOMParser().parseFromString(entryHtml, 'text/html')
-  document.documentElement.setAttribute('data-studio-boot', '')
+  document.documentElement.setAttribute('data-meowv-boot', '')
   document.body.innerHTML = entry.body.innerHTML
   const fallback = entry.querySelector('head script:not([src])')!
   new Function(fallback.textContent!)()
-  const screen = document.getElementById('studio-boot')!
+  const screen = document.getElementById('meowv-boot')!
   const root = document.getElementById('app')!
   const progress = screen.querySelector('[role="progressbar"]')!
   return { root, screen, progress, startup: createStartupScreen(root, screen) }
@@ -25,9 +25,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  document.dispatchEvent(new Event('studio:boot-ready'))
+  document.dispatchEvent(new Event('meowv:boot-ready'))
   document.body.replaceChildren()
-  document.documentElement.removeAttribute('data-studio-boot')
+  document.documentElement.removeAttribute('data-meowv-boot')
   sessionStorage.clear()
   reload.mockClear()
   vi.restoreAllMocks()
@@ -51,7 +51,7 @@ it('only reaches 100% at desktop readiness and cleans up immediately on a fast s
   expect(progress.getAttribute('aria-valuenow')).toBe('100')
   expect(root.hasAttribute('inert')).toBe(false)
   expect(screen.isConnected).toBe(false)
-  expect(document.documentElement.hasAttribute('data-studio-boot')).toBe(false)
+  expect(document.documentElement.hasAttribute('data-meowv-boot')).toBe(false)
   expect(vi.getTimerCount()).toBe(0)
 })
 
@@ -61,7 +61,7 @@ it('enables interaction immediately and removes the fading screen even without a
   const { root, screen, startup } = loadEntry()
   startup.finish()
   expect(root.hasAttribute('inert')).toBe(false)
-  expect(root.classList.contains('studio-boot-enter')).toBe(true)
+  expect(root.classList.contains('meowv-boot-enter')).toBe(true)
   expect(screen.dataset.state).toBe('exiting')
 
   vi.advanceTimersByTime(240)
@@ -74,7 +74,7 @@ it('skips the entrance and exit animations with reduced motion', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   const { root, screen, startup } = loadEntry()
   startup.finish()
-  expect(root.classList.contains('studio-boot-enter')).toBe(false)
+  expect(root.classList.contains('meowv-boot-enter')).toBe(false)
   expect(screen.isConnected).toBe(false)
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -88,8 +88,8 @@ it.each(['entry resource', 'timeout', 'initialization'])('reloads once after %s 
 
   expect(screen.dataset.state).toBe('failed')
   expect(reload).toHaveBeenCalledOnce()
-  expect(document.getElementById('studio-boot-recovery')).toBeNull()
-  expect(document.getElementById('studio-boot-reload')).toBeNull()
+  expect(document.getElementById('meowv-boot-recovery')).toBeNull()
+  expect(document.getElementById('meowv-boot-reload')).toBeNull()
   expect(document.querySelector('noscript')).toBeNull()
   expect(document.querySelector('button')).toBeNull()
   startup.report('route')
@@ -101,7 +101,7 @@ it.each(['entry resource', 'timeout', 'initialization'])('reloads once after %s 
 })
 
 it('does not reload again when a retry also fails', () => {
-  sessionStorage.setItem('studio-boot-retried', '1')
+  sessionStorage.setItem('meowv-boot-retried', '1')
   const { screen, startup } = loadEntry()
   startup.fail()
 
@@ -110,10 +110,10 @@ it('does not reload again when a retry also fails', () => {
 })
 
 it('clears the retry flag after a successful start', () => {
-  sessionStorage.setItem('studio-boot-retried', '1')
+  sessionStorage.setItem('meowv-boot-retried', '1')
   const { startup } = loadEntry()
   startup.finish()
 
-  expect(sessionStorage.getItem('studio-boot-retried')).toBeNull()
+  expect(sessionStorage.getItem('meowv-boot-retried')).toBeNull()
   expect(reload).not.toHaveBeenCalled()
 })

@@ -148,7 +148,7 @@ function measureViewport(): void {
 
 const boot = inject(BOOT_RESULT_KEY)
 const reportDesktopReady = inject(DESKTOP_READY_KEY, undefined)
-const bootBackdrop = document.documentElement.hasAttribute('data-studio-boot')
+const bootBackdrop = document.documentElement.hasAttribute('data-meowv-boot')
 const wallpaper = useWallpaperStore()
 watch(() => wallpaper.active.source, () => { wallpaperPaused.value = false })
 useWallpaperScheduler(wallpaper)

@@ -8,7 +8,7 @@ const ROUTE_ERROR_KEY = 'route-error'
 const reload = () => window.location.reload()
 
 onErrorCaptured((error) => {
-  console.error('[studio] route error', error)
+  console.error('[meowv] route error', error)
   showToast(readableError(error, defaultT), {
     kind: 'error',
     key: ROUTE_ERROR_KEY,
