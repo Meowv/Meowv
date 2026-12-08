@@ -45,7 +45,7 @@ const { onPointerDown } = usePopupDrag({
 
 function runAction(item: ToastItem): void {
   const action = item.action
-  dismissToast(item.id)
+  dismissToast(item.id, 'action')
   action?.run()
 }
 

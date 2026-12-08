@@ -9,6 +9,9 @@ export interface ToastAction {
   run: () => void
 }
 
+/** 提示结束的原因：自动消失、手动关闭、执行动作、被同键替换、队列被清空。 */
+export type ToastDismissReason = 'timeout' | 'close' | 'action' | 'replaced' | 'cleared'
+
 export interface ToastOptions {
   kind?: ToastKind
   action?: ToastAction
@@ -19,6 +22,10 @@ export interface ToastOptions {
   key?: string
   /** 覆盖自动消失时间，单位毫秒。等待显示的提示不计时。 */
   duration?: number
+  /** 插到队列最前面，保证需要用户决策的提示不会被已有提示挡住。 */
+  priority?: boolean
+  /** 提示结束时调用一次；等待确认的提示用它把“没点动作”折算成取消。 */
+  onDismiss?: (reason: ToastDismissReason) => void
 }
 
 export interface ToastItem {
@@ -28,6 +35,7 @@ export interface ToastItem {
   action?: ToastAction
   duration: number
   key?: string
+  onDismiss?: (reason: ToastDismissReason) => void
 }
 
 type PauseReason = 'hover' | 'focus'
@@ -47,6 +55,8 @@ const DEFAULT_DURATIONS: Record<ToastKind, number> = {
   error: 5000,
 }
 const ACTION_DURATION = 6500
+/** 等待用户决策的提示留出比普通动作更长的时间，超时视为取消。 */
+const CONFIRM_DURATION = 8000
 
 const items = ref<ToastItem[]>([])
 const clocks = new Map<number, ToastClock>()
@@ -66,18 +76,19 @@ function startVisibleClocks(): void {
     const clock = clocks.get(id)
     if (!clock || clock.timer !== undefined || clock.pauses.size > 0) continue
     clock.startedAt = Date.now()
-    clock.timer = setTimeout(() => dismissToast(id), clock.remaining)
+    clock.timer = setTimeout(() => dismissToast(id, 'timeout'), clock.remaining)
   }
 }
 
 /** 显示一条提示；返回提示 id，可用于提前关闭。 */
 export function showToast(message: string, options: ToastOptions = {}): number {
-  const { kind = 'info', action, key, duration } = options
+  const { kind = 'info', action, key, duration, priority, onDismiss } = options
   const lifetime = duration ?? (action ? ACTION_DURATION : DEFAULT_DURATIONS[kind])
   const existing = key === undefined ? undefined : items.value.find((item) => item.key === key)
 
   if (existing) {
-    Object.assign(existing, { message, kind, action, duration: lifetime })
+    existing.onDismiss?.('replaced')
+    Object.assign(existing, { message, kind, action, duration: lifetime, onDismiss })
     const clock = clocks.get(existing.id)!
     stopClock(clock)
     clock.remaining = lifetime
@@ -86,8 +97,10 @@ export function showToast(message: string, options: ToastOptions = {}): number {
   }
 
   const id = nextId++
+  const item: ToastItem = { id, kind, message, action, duration: lifetime, key, onDismiss }
   clocks.set(id, { remaining: lifetime, pauses: new Set() })
-  items.value.push({ id, kind, message, action, duration: lifetime, key })
+  if (priority) items.value.unshift(item)
+  else items.value.push(item)
   startVisibleClocks()
   return id
 }
@@ -108,13 +121,16 @@ export function resumeToast(id: number, reason: PauseReason): void {
 }
 
 /** 关闭指定提示，或撤销尚未显示的提示。 */
-export function dismissToast(id: number): void {
+export function dismissToast(id: number, reason: ToastDismissReason = 'close'): void {
   const clock = clocks.get(id)
   if (!clock) return
   stopClock(clock)
   clocks.delete(id)
   const index = items.value.findIndex((item) => item.id === id)
-  if (index !== -1) items.value.splice(index, 1)
+  if (index !== -1) {
+    const [removed] = items.value.splice(index, 1)
+    removed?.onDismiss?.(reason)
+  }
   startVisibleClocks()
 }
 
@@ -128,5 +144,47 @@ export function dismissToastKey(key: string): void {
 export function clearToasts(): void {
   for (const clock of clocks.values()) stopClock(clock)
   clocks.clear()
-  items.value.splice(0, items.value.length)
+  const removed = items.value.splice(0, items.value.length)
+  for (const item of removed) item.onDismiss?.('cleared')
+}
+
+export interface ConfirmToastOptions {
+  message: string
+  /** 动作按钮文案；点它才代表确认。 */
+  confirmLabel: string
+  kind?: ToastKind
+  /** 超时视为取消；默认 8000ms。 */
+  duration?: number
+}
+
+/**
+ * 用右上角提示代替模态确认。
+ *
+ * 动作按钮返回 true；自动消失、手动关闭、被新的确认提示替换都返回 false。
+ * 同一时刻只保留一条确认提示，后到的请求让先前的 Promise 以 false 结束。
+ */
+export function confirmToast({
+  message,
+  confirmLabel,
+  kind = 'warning',
+  duration = CONFIRM_DURATION,
+}: ConfirmToastOptions): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false
+    const settle = (confirmed: boolean): void => {
+      if (settled) return
+      settled = true
+      resolve(confirmed)
+    }
+    showToast(message, {
+      kind,
+      key: 'confirm',
+      duration,
+      priority: true,
+      action: { label: confirmLabel, run: () => settle(true) },
+      onDismiss: (reason) => {
+        if (reason !== 'action') settle(false)
+      },
+    })
+  })
 }
