@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="description" content="Meowv OS" />
+    <meta name="description" content="Meowv OS — Your Digital Space." />
     <meta
       http-equiv="Content-Security-Policy"
       content="
@@ -70,10 +70,7 @@
               resource.rel === 'stylesheet' &&
               document.head.contains(resource))
           ) {
-            console.error(
-              '[meowv] startup resource failed to load',
-              resource.src || resource.href,
-            );
+            console.error('[meowv] startup resource failed to load', resource.src || resource.href);
             fail();
           }
         }
