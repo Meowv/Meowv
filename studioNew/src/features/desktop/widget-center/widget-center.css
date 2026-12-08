@@ -30,14 +30,15 @@
 .widget-center::before {
   position: absolute;
   z-index: -1;
-  inset: -12px calc(-1 * var(--center-edge)) -18px -20px;
-  background: color-mix(in srgb, var(--bg) 22%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(85%);
-  backdrop-filter: blur(22px) saturate(85%);
+  inset: -20px calc(-1 * var(--center-edge)) -36px -36px;
+  /* Feather the blur into the desktop without tinting the wallpaper. */
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   mask-image:
-    linear-gradient(to right, transparent, #000 20px),
-    linear-gradient(to bottom, transparent, #000 12px, #000 calc(100% - 18px), transparent);
+    linear-gradient(to right, transparent, #000 64px),
+    linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 64px), transparent);
   mask-composite: intersect;
+  opacity: 0.55;
   pointer-events: none;
   content: '';
 }
