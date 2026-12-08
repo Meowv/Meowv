@@ -26,7 +26,6 @@ import { useSyncStore } from '@/features/layout-sync'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import { effectiveTimeZone } from '@/shared/time/timeZones'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
-import { AppIcon } from '@/shared/icons'
 import {
   getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
   resolvePageSlots, samePosition, type GridSlot,
@@ -654,9 +653,20 @@ const gridDropStyle = computed(() => {
   return rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : undefined
 })
 
-const widgetDragIcon = computed(() => {
-  const type = drag.draggingItem.value?.widgetType
-  return type ? getWidgetDefinition(type)?.meta.icon : undefined
+/**
+ * 拖动残影与组件中心一致：渲染真实卡片，不再退化成图标占位。
+ *
+ * 只有依赖网络数据的卡片改用预览数据——残影是每次按下新挂载、落位即卸载的临时实例，
+ * 真实挂载会重复发请求并注册定时器；其余卡片（便签、倒计时、日历、计算器、时钟）
+ * 读本地数据或配置，按真实内容渲染。画廊拖出的新组件没有配置，同样走预览数据。
+ */
+const DRAG_PREVIEW_SAMPLE_WIDGETS: ReadonlySet<string> = new Set([
+  'weather', 'weatherDetails', 'weatherDaily', 'weiboHot',
+])
+const dragPreviewUsesSample = computed(() => {
+  const item = drag.draggingItem.value
+  if (!item || item.type !== 'widget') return false
+  return item.id === GALLERY_WIDGET_ID || DRAG_PREVIEW_SAMPLE_WIDGETS.has(item.widgetType ?? '')
 })
 
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
@@ -1350,24 +1360,17 @@ onBeforeUnmount(() => {
         <DesktopWidgetTile
           v-if="drag.draggingItem.value.type === 'widget'"
           :item="drag.draggingItem.value"
-          :preview="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
+          preview
           class="!h-full !w-full"
           :class="galleryDragging && !previewLayout ? 'outline-2 -outline-offset-2 outline-red-400/70' : ''"
         >
           <WidgetRenderer
-            v-if="drag.draggingItem.value.id === GALLERY_WIDGET_ID || drag.draggingItem.value.widgetType === 'clock'"
             :item="drag.draggingItem.value"
             :language="settings.language"
             :time-zone="appTimeZone"
             :t="t"
-            :preview="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
+            :preview="dragPreviewUsesSample"
           />
-          <div v-else class="flex h-full w-full flex-col items-center justify-center gap-1 px-2 text-center">
-            <AppIcon v-if="widgetDragIcon" :name="widgetDragIcon" :size="28" />
-            <span class="w-full truncate desktop-icon-label text-xs font-medium">
-              {{ desktopItemTitle(drag.draggingItem.value, t) }}
-            </span>
-          </div>
         </DesktopWidgetTile>
         <DesktopIcon
           v-else

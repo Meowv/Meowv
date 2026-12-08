@@ -231,6 +231,19 @@ it('previews the full widget footprint and commits only the last pointer positio
   expect(store.canRollback).toBe(false)
 })
 
+it('renders the real widget card in the pointer drag preview', async () => {
+  const calculator: DesktopItem = {
+    id: 'Calculator', type: 'widget', title: 'Calculator', widgetType: 'calculator', widgetSize: 'medium',
+    position: { col: 0, row: 0 },
+  }
+  const { wrapper, dispatch } = mountReflowDesktop([calculator])
+  dispatch('pointerdown', 0, tile(wrapper, 'Calculator'))
+  dispatch('pointermove', 2)
+  await vi.waitFor(() =>
+    expect(wrapper.find('[data-drag-preview] [data-widget-body="calculator"] .calculator-widget').exists()).toBe(true))
+  expect(wrapper.find('[data-drag-preview] [data-item-id]').exists()).toBe(false)
+})
+
 it('restores the preview on Escape and rejects a drop after an external update', async () => {
   const { store, wrapper, dispatch } = mountReflowDesktop()
   const previous = store.layout
