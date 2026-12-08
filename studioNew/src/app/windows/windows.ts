@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { WALLPAPER_APP } from '@/domain/systemApps'
 import type { WindowOpenOptions, WindowViewSource } from '@/contracts/windows'
 import {
   clampWindowRect,
@@ -40,6 +41,8 @@ export const useWindowsStore = defineStore('windows', () => {
   const viewport = ref<Viewport>({ width: 1280, height: 800 })
   const stageMode = ref(false)
   const dockInset = ref(0)
+  const menuBarInset = ref(0)
+  const activeWindowId = ref<string | null>(null)
   let nextZ = WINDOW_Z_BASE + 1
 
   function isModal(window: WindowInstance): boolean {
@@ -63,20 +66,29 @@ export const useWindowsStore = defineStore('windows', () => {
     return instances.value.find((instance) => instance.id === id) ?? null
   }
 
+  function workArea(bottom = 0): Viewport {
+    const { width, height } = viewport.value
+    const top = Math.min(menuBarInset.value, height - 1)
+    return { width, top, height: Math.max(1, height - top - bottom) }
+  }
+
   function placementViewport(placement: WindowPlacement): Viewport {
-    const area = viewport.value
-    return placement.aboveDock
-      ? { width: area.width, height: Math.max(1, area.height - dockInset.value) }
-      : area
+    return workArea(placement.aboveDock ? dockInset.value : 0)
   }
 
   function setDockInset(inset: number): void {
     dockInset.value = inset
     for (const instance of instances.value) {
       if (instance.placement.aboveDock && !instance.fullscreen) {
-        instance.rect = fitRect(instance.placement, instance.rect)
+        instance.rect = instance.placement.compact ? initialRect(instance.placement) : fitRect(instance.placement, instance.rect)
       }
     }
+  }
+
+  function setMenuBarInset(inset: number): void {
+    if (menuBarInset.value === inset) return
+    menuBarInset.value = inset
+    fitWindows()
   }
 
   function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
@@ -84,13 +96,36 @@ export const useWindowsStore = defineStore('windows', () => {
     return clampWindowRect(rect, placementViewport(placement), placement.minimum)
   }
 
-  function setViewport(next: Viewport): void {
-    viewport.value = next
+  function initialRect(placement: WindowPlacement): WindowRect {
+    const { top = 0, width, height } = placementViewport(placement)
+    const rect = placement.initialRect({ width, height })
+    return fitRect(placement, { ...rect, y: rect.y + top })
+  }
+
+  function fullscreenViewport(instance: WindowInstance): Viewport {
+    return instance.flush || instance.stageKey === WALLPAPER_APP.id ? viewport.value : workArea()
+  }
+
+  function fitWindows(): void {
     for (const instance of instances.value) {
-      if (instance.fullscreen) instance.rect = computeFullscreen(instance.rect, next).rect
-      else if (instance.placement.compact) instance.rect = instance.placement.initialRect(next)
+      if (instance.fullscreen) instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect
+      else if (instance.placement.compact) instance.rect = initialRect(instance.placement)
       else instance.rect = fitRect(instance.placement, instance.rect)
     }
+  }
+
+  function setViewport(next: Viewport): void {
+    viewport.value = next
+    fitWindows()
+  }
+
+  function setActiveWindow(id: string): void {
+    const instance = get(id)
+    if (instance && !instance.minimized) activeWindowId.value = id
+  }
+
+  function activateDesktop(): void {
+    activeWindowId.value = null
   }
 
   function open(
@@ -105,7 +140,7 @@ export const useWindowsStore = defineStore('windows', () => {
       activate(id)
       return
     }
-    const initial = fitRect(placement, placement.initialRect(placementViewport(placement)))
+    const initial = initialRect(placement)
     const instance: WindowInstance = {
       id, title, placement, payloadId, featureId: options.featureId,
       modal: options.modal ?? true,
@@ -124,6 +159,7 @@ export const useWindowsStore = defineStore('windows', () => {
     const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId)
     if (replaceIndex === -1) instances.value.push(instance)
     else instances.value.splice(replaceIndex, 1, instance)
+    setActiveWindow(id)
   }
 
   function close(id: string): void {
@@ -133,6 +169,7 @@ export const useWindowsStore = defineStore('windows', () => {
   function closeAll(keepId?: string): void {
     const kept = keepId ? get(keepId) : null
     instances.value = kept ? [kept] : []
+    activeWindowId.value = kept && !kept.minimized ? kept.id : null
   }
 
   function activate(id: string): void {
@@ -140,6 +177,7 @@ export const useWindowsStore = defineStore('windows', () => {
     if (!instance) return
     instance.minimized = false
     instance.z = nextZ++
+    setActiveWindow(id)
   }
 
   function minimize(id: string): void {
@@ -160,7 +198,7 @@ export const useWindowsStore = defineStore('windows', () => {
     if (fullscreen === instance.fullscreen) return
 
     if (fullscreen) {
-      const { rect, restored } = computeFullscreen(instance.rect, viewport.value)
+      const { rect, restored } = computeFullscreen(instance.rect, fullscreenViewport(instance))
       instance.restored = restored
       instance.rect = rect
       instance.fullscreen = true
@@ -177,6 +215,7 @@ export const useWindowsStore = defineStore('windows', () => {
     const instance = get(id)
     if (!instance || instance.minimized || !instance.fullscreen) return
     instance.flush = flush
+    instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect
   }
 
   function toggleZoom(id: string): void {
@@ -185,7 +224,7 @@ export const useWindowsStore = defineStore('windows', () => {
     if (instance.fullscreen) setFullscreen(id, false)
     const previous = instance.zoomRestored
     instance.zoomRestored = previous ? undefined : instance.rect
-    setRect(id, previous ?? instance.placement.initialRect(placementViewport(instance.placement)))
+    setRect(id, previous ?? initialRect(instance.placement))
   }
 
   function setTitle(id: string, title: string): void {
@@ -200,12 +239,16 @@ export const useWindowsStore = defineStore('windows', () => {
     activeModal,
     viewport,
     stageMode,
+    activeWindowId,
+    setActiveWindow,
+    activateDesktop,
     isModal,
     isOpen,
     get,
     setViewport,
     placementViewport,
     setDockInset,
+    setMenuBarInset,
     open,
     close,
     closeAll,

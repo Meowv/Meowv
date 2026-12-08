@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import entryHtml from '../../index.html?raw'
 import { createStartupScreen } from './startupScreen'
 
+const reload = vi.fn()
+
 function loadEntry() {
   const entry = new DOMParser().parseFromString(entryHtml, 'text/html')
   document.documentElement.setAttribute('data-studio-boot', '')
@@ -11,20 +13,23 @@ function loadEntry() {
   const screen = document.getElementById('studio-boot')!
   const root = document.getElementById('app')!
   const progress = screen.querySelector('[role="progressbar"]')!
-  const recovery = document.getElementById('studio-boot-recovery')!
-  return { root, screen, progress, recovery, startup: createStartupScreen(root, screen) }
+  return { root, screen, progress, startup: createStartupScreen(root, screen) }
 }
 
 beforeEach(() => {
   vi.useFakeTimers()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   vi.stubGlobal('matchMedia', () => ({ matches: false }))
+  vi.stubGlobal('location', { reload })
+  sessionStorage.clear()
 })
 
 afterEach(() => {
   document.dispatchEvent(new Event('studio:boot-ready'))
   document.body.replaceChildren()
   document.documentElement.removeAttribute('data-studio-boot')
+  sessionStorage.clear()
+  reload.mockClear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -74,20 +79,41 @@ it('skips the entrance and exit animations with reduced motion', () => {
   expect(vi.getTimerCount()).toBe(0)
 })
 
-it.each(['entry resource', 'timeout', 'initialization'])('offers recovery after %s failure', (failure) => {
-  const { root, screen, progress, recovery, startup } = loadEntry()
+it.each(['entry resource', 'timeout', 'initialization'])('reloads once after %s failure', (failure) => {
+  const { root, screen, progress, startup } = loadEntry()
   startup.report('entry')
   if (failure === 'timeout') vi.advanceTimersByTime(15_000)
   else if (failure === 'initialization') startup.fail()
   else document.querySelector('script[type="module"]')!.dispatchEvent(new Event('error'))
 
   expect(screen.dataset.state).toBe('failed')
-  expect(recovery.hidden).toBe(false)
-  expect(recovery.querySelector('button')?.textContent).toBe('重新加载')
+  expect(reload).toHaveBeenCalledOnce()
+  expect(document.getElementById('studio-boot-recovery')).toBeNull()
+  expect(document.getElementById('studio-boot-reload')).toBeNull()
+  expect(document.querySelector('noscript')).toBeNull()
+  expect(document.querySelector('button')).toBeNull()
   startup.report('route')
   startup.finish()
   expect(progress.getAttribute('aria-valuenow')).toBe('20')
   expect(root.hasAttribute('inert')).toBe(true)
   expect(screen.isConnected).toBe(true)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('does not reload again when a retry also fails', () => {
+  sessionStorage.setItem('studio-boot-retried', '1')
+  const { screen, startup } = loadEntry()
+  startup.fail()
+
+  expect(screen.dataset.state).toBe('failed')
+  expect(reload).not.toHaveBeenCalled()
+})
+
+it('clears the retry flag after a successful start', () => {
+  sessionStorage.setItem('studio-boot-retried', '1')
+  const { startup } = loadEntry()
+  startup.finish()
+
+  expect(sessionStorage.getItem('studio-boot-retried')).toBeNull()
+  expect(reload).not.toHaveBeenCalled()
 })

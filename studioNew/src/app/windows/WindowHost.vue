@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
-import { isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
+import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
 import type { AppLauncherHost, DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
 import type { Translate } from '@/i18n'
@@ -34,6 +34,7 @@ const props = defineProps<{
   suppressDockClick?: () => boolean
   stageEnabled?: boolean
   stageAutoHide?: boolean
+  menuBarInset?: number
 }>()
 const emit = defineEmits<{
   activatePin: [id: string, trigger: HTMLElement]
@@ -179,6 +180,7 @@ function minimizeWindow(id: string, moveFocus = true, dockKey?: string): boolean
 
 function minimizeDesktopWindows(): void {
   if (stageDrag.consumeClick()) return
+  windows.activateDesktop()
   if (windows.stageMode) {
     stage.desktopShown.value = true
     return
@@ -193,7 +195,11 @@ function activateWindow(id: string, fromFrame = false): boolean {
   if (!instance) return false
   // Frame-originated clicks are ordinary content interactions. They must not
   // switch the Stage Manager workspace or raise the window into another group.
-  if (windows.stageMode && fromFrame) return true
+  if (windows.stageMode && fromFrame) {
+    if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id) &&
+        foregroundWindows.value.some(({ instance }) => instance.id === id)) windows.setActiveWindow(id)
+    return true
+  }
   if (!props.suspended && (!windows.activeModal || windows.activeModal.id === id)) {
     const useStage = windows.stageMode && stage.canManage(instance)
     const departing = motion.departing.value.has(id)
@@ -207,6 +213,7 @@ function activateWindow(id: string, fromFrame = false): boolean {
       : undefined
     if (useStage && !fromFrame) stage.activate()
     if (windows.visible.at(-1)?.id !== id) windows.activate(id)
+    else windows.setActiveWindow(id)
     if (restoreKey) {
       motion.restore(id, restoreKey, () => frameFor(id), entry ? undefined : desktopLauncherRect(restoreKey), () => focusFrame(id, true))
     }
@@ -240,7 +247,8 @@ function rememberContentFocus(id: string, event: FocusEvent): void {
       event.target !== event.currentTarget) {
     contentFocus.set(id, event.target)
   }
-  if (windows.visible.at(-1)?.id !== id) activateWindow(id, true)
+  if (windows.stageMode || windows.visible.at(-1)?.id !== id) activateWindow(id, true)
+  else windows.setActiveWindow(id)
 }
 
 const renderedWindows = computed(() => [...windows.ordered].sort((a, b) =>
@@ -305,7 +313,7 @@ watch(renderedWindows, (entries) => {
   }
 })
 
-const geometry = computed(() => stageGeometry(windows.viewport, bottomInset.value))
+const geometry = computed(() => stageGeometry(windows.viewport, bottomInset.value, props.menuBarInset))
 const railVisible = computed(() => !props.stageAutoHide || railRevealed.value || stage.desktopShown.value || !!stageDrag.preview.value)
 const edgeRevealBlocked = computed(() => {
   const top = windows.visible.at(-1)
@@ -394,6 +402,7 @@ const stageEntries = computed(() => renderedWindows.value.map((entry) => {
 function resolveStageDrop(source: StageDragSource, event: PointerEvent): StageDrop {
   if (dockBlocked.value || !windows.stageMode) return undefined
   const hit = document.elementFromPoint(event.clientX, event.clientY)
+  if (hit?.closest('[data-system-menu-bar], [data-system-popover]')) return undefined
   const previewId = hit?.closest<HTMLElement>('[data-stage-group]')?.dataset.stageGroup
   if (previewId) return source.id === previewId ? undefined : { group: previewId }
   if (source.kind === 'window' && hit?.closest('[data-stage-rail]')) return { separate: true }
@@ -531,6 +540,7 @@ function openFeatureWindow(id: string, payloadId?: string): boolean {
 }
 
 watch(bottomInset, windows.setDockInset, { immediate: true })
+watch(() => props.menuBarInset ?? 0, windows.setMenuBarInset, { immediate: true })
 
 function measure(): void {
   motion.cancelAll()
@@ -634,13 +644,54 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('pointerdown', dismissNoStageRail, true)
   windows.stageMode = false
+  windows.setMenuBarInset(0)
+  windows.activateDesktop()
 })
 
 const desktopCovered = computed(() => !!windows.activeModal || stageEntries.value.some(({ instance, presentation }) =>
   !instance.minimized && !presentation?.preview && (instance.fullscreen || presentation?.filled),
 ))
 
-defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
+const foregroundWindows = computed(() => stageEntries.value.filter(({ instance, presentation, view }) =>
+  !instance.minimized && !presentation?.preview && !presentation?.covered && !view?.hidden,
+))
+const activeWindow = computed(() => {
+  if (!windows.activeWindowId) return undefined
+  return foregroundWindows.value.find(({ instance }) => instance.id === windows.activeWindowId) ??
+    foregroundWindows.value.at(-1)
+})
+watch(() => activeWindow.value?.instance.id, (id) => {
+  if (id) windows.setActiveWindow(id)
+  else windows.activateDesktop()
+})
+
+function owningApp(instance: WindowInstance) {
+  const feature = instance.featureId && featureWindow(instance.featureId)
+  const appKey = (feature && feature.stage?.key) || instance.stageKey
+  return (appKey && getSystemApp(appKey)) ||
+    APP_REGISTRY.find((app) => app.windowId === (instance.featureId ?? instance.id))
+}
+
+const activeApp = computed(() => {
+  let instance = activeWindow.value?.instance
+  while (instance) {
+    const app = owningApp(instance)
+    if (app) return app
+    instance = instance.parentId ? windows.get(instance.parentId) ?? undefined : undefined
+  }
+  return undefined
+})
+
+function flushWindow(instance: WindowInstance, view: WindowView | undefined): boolean {
+  return !!(view?.flushFullscreen || instance.flush || instance.stageKey === WALLPAPER_APP.id)
+}
+
+const trueFullscreen = computed(() => {
+  const front = foregroundWindows.value.at(-1)
+  return !!front && !front.presentation && front.instance.fullscreen && flushWindow(front.instance, front.view)
+})
+
+defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen, stageDragging: stageDrag.preview, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
 </script>
 
 <template>
@@ -674,7 +725,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
       :aria-hidden="presentation?.preview ? true : undefined"
       :fullscreen="instance.fullscreen || !!presentation?.filled"
-      :flush-fullscreen="view?.flushFullscreen || instance.flush || instance.stageKey === WALLPAPER_APP.id"
+      :flush-fullscreen="flushWindow(instance, view)"
       :maximizable="canFill(instance)"
       :resizable="!instance.placement.compact"
       :content-sized="instance.placement.contentSized"

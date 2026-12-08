@@ -16,6 +16,7 @@ import { useDesktopStore } from './stores/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
+import { SystemMenuBar } from '@/features/menu-bar'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
@@ -76,6 +77,9 @@ watch(() => windows.isOpen(WIDGET_GALLERY_WINDOW_ID), (open) => {
 const launcherDragging = ref(false)
 let suppressLauncherClick = false
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
+const menuBarInset = ref(0)
+const wallpaperSurface = ref<InstanceType<typeof WallpaperSurface> | null>(null)
+const wallpaperPaused = ref(false)
 const desktopDockInset = computed(() =>
   settings.dock.dockAutoHide ? 0 : (windowHost.value?.dockInset ?? dockMetrics(settings.dock.dockSize).inset),
 )
@@ -146,6 +150,7 @@ const boot = inject(BOOT_RESULT_KEY)
 const reportDesktopReady = inject(DESKTOP_READY_KEY, undefined)
 const bootBackdrop = document.documentElement.hasAttribute('data-studio-boot')
 const wallpaper = useWallpaperStore()
+watch(() => wallpaper.active.source, () => { wallpaperPaused.value = false })
 useWallpaperScheduler(wallpaper)
 const wallpaperShortcut = useWallpaperShortcut()
 
@@ -223,6 +228,20 @@ const stopPersistFailure = store.onPersistFailure(() => {
 })
 
 const locked = ref(false)
+const reloading = ref(false)
+
+async function reloadDesktop() {
+  if (reloading.value) return
+  reloading.value = true
+  try {
+    await Promise.all([store.flush(), notesStore.flush(), settings.flushLocalWrites()])
+    if (Object.values(notesStore.statuses).some(Boolean)) throw new Error('Unsaved notes')
+    window.location.reload()
+  } catch {
+    showToast(t('menuBar.reloadFailed'), { kind: 'error' })
+    reloading.value = false
+  }
+}
 let lockTrigger: HTMLElement | null = null
 
 useIdleTimer(
@@ -688,7 +707,7 @@ function blankDesktopClick(event: MouseEvent): void {
   const target = event.target
   // A window can replace the clicked content before the event reaches the desktop.
   const insideControl = event.composedPath().some(node => node instanceof Element && node.matches(
-    '[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]',
+    '[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-system-menu-bar], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]',
   ))
   if (!(target instanceof Element) || locked.value || dialog.value || confirmRequest.value ||
       openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
@@ -937,6 +956,9 @@ onBeforeUnmount(() => {
     @click="blankDesktopClick"
   >
     <WallpaperSurface
+      ref="wallpaperSurface"
+      :paused="!locked && wallpaperPaused"
+      :contrast-strip-height="locked || windowHost?.trueFullscreen ? 0 : menuBarInset"
       :class="locked ? 'z-[650]' : '-z-10'"
       :profile="locked ? wallpaper.lockScreen : wallpaper.active"
       :scope="wallpaper.storage"
@@ -946,12 +968,28 @@ onBeforeUnmount(() => {
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
     />
+    <SystemMenuBar
+      :dark-ink="!!wallpaperSurface?.darkInk"
+      :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
+      :time-zone="appTimeZone"
+      :locked="locked"
+      :hidden="!!windowHost?.trueFullscreen"
+      :blocked="!canUseLauncher() || reloading || drag.isDragging.value || drag.isKeyboardDragging.value ||
+        launcherDragging || !!windowHost?.stageDragging"
+      :dynamic-wallpaper="!!wallpaperSurface?.hasVideo"
+      :wallpaper-paused="wallpaperPaused"
+      @inset="menuBarInset = $event"
+      @open="windowGateway.openFeature?.($event)"
+      @lock="locked = true"
+      @reload="reloadDesktop"
+      @toggle-wallpaper="wallpaperPaused = !wallpaperPaused"
+    />
     <div v-show="!locked" class="contents" :inert="locked || windows.activeModal ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
     <div
-      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 pt-20 md:pb-9 md:pt-[var(--desktop-top-inset)]"
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 md:pb-9"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
@@ -1166,6 +1204,7 @@ onBeforeUnmount(() => {
         @drag-pin="startDockDrag"
         :suspended="locked"
         :stage-enabled="settings.stageManager"
+        :menu-bar-inset="menuBarInset"
         :dock-preferences="settings.dock"
         :dock-magnification-preview="settings.previewingDockMagnification"
         :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"

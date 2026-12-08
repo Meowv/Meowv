@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="dark light" />
-    <meta name="description" content="Meowv Studio" />
+    <meta name="description" content="Meowv OS" />
     <meta
       http-equiv="Content-Security-Policy"
       content="
@@ -20,10 +20,13 @@
         base-uri 'self';
         form-action 'self';"
     />
-    <title>Meowv Studio</title>
+    <link rel="icon" sizes="any" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Meowv OS</title>
     <script>
-      // 独立于应用模块，入口资源加载失败时也能提供恢复入口。
       (() => {
+        const RETRY_KEY = 'studio-boot-retried';
         const timeout = setTimeout(() => {
           console.error('[studio] startup timed out before the desktop was ready');
           fail();
@@ -32,23 +35,31 @@
         function stop() {
           clearTimeout(timeout);
           window.removeEventListener('error', onResourceError, true);
-          document.removeEventListener('studio:boot-ready', stop);
+          document.removeEventListener('studio:boot-ready', ready);
           document.removeEventListener('studio:boot-failed', fail);
+        }
+
+        function ready() {
+          stop();
+          try {
+            sessionStorage.removeItem(RETRY_KEY);
+          } catch {}
         }
 
         function fail() {
           stop();
-          const showRecovery = () => {
+          const retry = () => {
             const screen = document.getElementById('studio-boot');
-            if (!screen || screen.dataset.state !== 'loading') return;
-            screen.dataset.state = 'failed';
-            document.getElementById('studio-boot-recovery').hidden = false;
-            document
-              .getElementById('studio-boot-reload')
-              .addEventListener('click', () => location.reload(), { once: true });
+            if (screen && screen.dataset.state === 'loading') screen.dataset.state = 'failed';
+            let retried = false;
+            try {
+              retried = sessionStorage.getItem(RETRY_KEY) === '1';
+              sessionStorage.setItem(RETRY_KEY, '1');
+            } catch {}
+            if (!retried) location.reload();
           };
-          if (document.getElementById('studio-boot')) showRecovery();
-          else document.addEventListener('DOMContentLoaded', showRecovery, { once: true });
+          if (document.getElementById('studio-boot')) retry();
+          else document.addEventListener('DOMContentLoaded', retry, { once: true });
         }
 
         function onResourceError(event) {
@@ -68,7 +79,7 @@
         }
 
         window.addEventListener('error', onResourceError, true);
-        document.addEventListener('studio:boot-ready', stop);
+        document.addEventListener('studio:boot-ready', ready);
         document.addEventListener('studio:boot-failed', fail);
       })();
     </script>
@@ -129,19 +140,6 @@
       #studio-boot[data-state='exiting'] #studio-boot-progress span {
         transition-duration: 140ms;
       }
-      #studio-boot-recovery button {
-        border: 1px solid rgb(255 255 255 / 45%);
-        border-radius: 8px;
-        background: transparent;
-        color: #fff;
-        font: inherit;
-        padding: 6px 16px;
-        cursor: pointer;
-      }
-      #studio-boot-recovery button:focus-visible {
-        outline: 2px solid #fff;
-        outline-offset: 3px;
-      }
       #app.studio-boot-enter {
         animation: studio-boot-desktop-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -176,18 +174,17 @@
     </style>
   </head>
   <body>
-    <section id="studio-boot" data-state="loading" aria-label="Studio 启动">
+    <section id="studio-boot" data-state="loading" aria-label="Meowv OS 正在启动">
       <div class="studio-boot-brand">
         <svg
           class="studio-boot-mark"
-          viewBox="0 0 133 194"
+          viewBox="0 0 100 100"
           fill="#fff"
           aria-hidden="true"
           focusable="false"
         >
           <path
-            fill-rule="evenodd"
-            d="M32 1Q28 2 23 6Q18 10 15.5 15Q13 20 13 28Q13 36 14 37Q15 38 15 40.5Q15 43 20.5 49Q26 55 20.5 59Q15 63 9 79.5Q3 96 4.5 99.5Q6 103 6 107Q6 111 3 117.5Q0 124 3 128.5Q6 133 10.5 136.5Q15 140 8 156.5Q1 173 3 176.5Q5 180 9 183Q13 186 13.5 177.5Q14 169 19.5 163Q25 157 28 156Q31 155 29 174Q27 193 64.5 193Q102 193 104.5 169.5Q107 146 111.5 137Q116 128 122 121.5Q128 115 130 110.5Q132 106 132 100.5Q132 95 131 93Q130 91 126.5 88Q123 85 116 83Q109 81 105.5 77Q102 73 103 66Q104 59 106.5 57.5Q109 56 110.5 52.5Q112 49 112 46Q112 43 111 42Q110 41 111 37Q112 33 111.5 27.5Q111 22 107.5 17.5Q104 13 98.5 11Q93 9 88 9Q83 9 78.5 11Q74 13 70.5 17.5Q67 22 66.5 31.5Q66 41 64 42Q62 43 63.5 42.5Q65 42 66 43.5Q67 45 66.5 51Q66 57 68 62Q70 67 65.5 68Q61 69 56.5 63Q52 57 54 54.5Q56 52 58 46Q60 40 60.5 33.5Q61 27 60 22Q59 17 56.5 13Q54 9 49.5 5.5Q45 2 43.5 2.5Q42 3 39 1.5Q36 0 32 1Z M69 74Q73 74 69.5 77Q66 80 65 79Q64 78 64.5 76Q65 74 69 74Z"
+            d="M50 92 C25 92 4 77.3 4 56.8 C4 48.7 7.4 43.2 9.2 36.1 C11.3 28 11.6 19.4 16 12.1 C18.1 8.6 21 7.1 24.2 8.6 C29.8 10.8 35.6 16.1 39.5 20.1 C40.4 21.1 41.5 21.6 43.2 21.5 C47.8 21.1 52.2 21.1 56.8 21.5 C58.5 21.6 59.6 21.1 60.5 20.1 C64.4 16.1 70.2 10.8 75.8 8.6 C79 7.1 81.9 8.6 84 12.1 C88.4 19.4 88.7 28 90.8 36.1 C92.6 43.2 96 48.7 96 56.8 C96 77.3 75 92 50 92 Z"
           />
         </svg>
         <div
@@ -200,17 +197,6 @@
         >
           <span></span>
         </div>
-        <div id="studio-boot-recovery" role="alert" hidden>
-          <button id="studio-boot-reload" type="button">重新加载</button>
-        </div>
-        <noscript>
-          <style>
-            #studio-boot-progress {
-              display: none;
-            }
-          </style>
-          <span>请启用 JavaScript 后重新加载。</span>
-        </noscript>
       </div>
     </section>
     <div id="app" inert></div>

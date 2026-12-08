@@ -3,11 +3,11 @@ import { centredRect, type Viewport, type WindowRect } from '@/shared/windows/ge
 
 export const STAGE_GAP = 12;
 
-export function stageGeometry(viewport: Viewport, bottomInset: number) {
+export function stageGeometry(viewport: Viewport, bottomInset: number, menuBarInset = 0) {
   const { width, height } = viewport;
   const railWidth = Math.max(66, Math.min(210, Math.round(width * (width < 640 ? 0.19 : 0.145))));
-  const top = width < 640 ? 58 : 72;
-  const usableHeight = Math.max(80, height - top - bottomInset - 14);
+  const top = Math.max(width < 640 ? 58 : 72, menuBarInset + 24);
+  const usableHeight = Math.max(1, height - top - bottomInset - 14);
   const rail = { x: width < 640 ? 5 : 12, y: top, width: railWidth, height: usableHeight };
   const left = rail.x + rail.width + (width < 640 ? 8 : 24);
   const right = width >= 1100 ? Math.min(105, railWidth - 12) : 10;

@@ -6,6 +6,7 @@ import {
   type WallpaperProfile,
 } from '@/domain/wallpaper';
 import { prepareWallpaper, type PreparedWallpaper } from '../runtime/media';
+import { useWallpaperContrast } from '../runtime/menuBarContrast';
 import { wallpaperMediaStyle } from '../runtime/mediaStyle';
 import { useWallpaperPlayback } from '../runtime/useWallpaperPlayback';
 
@@ -15,6 +16,8 @@ const props = defineProps<{
   scopeVersion: number;
   covered?: boolean;
   still?: boolean;
+  paused?: boolean;
+  contrastStripHeight?: number;
   bootBackdrop?: boolean;
   deferInitialColor?: boolean;
 }>();
@@ -36,7 +39,7 @@ let controller = new AbortController();
 let lastScope = -1;
 let id = 0;
 
-const play = computed(() => !props.still && canPlay.value);
+const play = computed(() => !props.still && !props.paused && canPlay.value);
 const duration = computed(() =>
   reducedMotion.value ||
   effects.value.transition === 'none' ||
@@ -47,6 +50,9 @@ const duration = computed(() =>
       : 750,
 );
 const surface = ref<HTMLElement>();
+const contrast = useWallpaperContrast(
+  surface, () => props.contrastStripHeight ?? 0, () => active.value?.resource, () => effects.value,
+);
 async function updateVideo() {
   await nextTick();
   for (const player of surface.value?.querySelectorAll('video') ?? []) {
@@ -103,6 +109,7 @@ watch(reducedMotion, (value) => {
   if (value) clearOutgoing();
 });
 onBeforeUnmount(() => {
+  contrast.reset();
   controller.abort();
   clearLayers();
 });
@@ -111,9 +118,17 @@ const layers = computed(() =>
   [outgoing.value, active.value].filter((layer): layer is Layer => !!layer),
 );
 const failed = ref<number>();
+const hasVideo = computed(() => active.value?.resource.kind === 'video' && failed.value !== active.value.id);
+defineExpose({ hasVideo, darkInk: contrast.darkInk });
 
 function showFrame(layer: Layer): void {
-  if (layer === active.value) firstFrameReady.value = true;
+  if (layer !== active.value) return;
+  firstFrameReady.value = true;
+  contrast.sample();
+}
+
+function sampleVideoFrame(layer: Layer): void {
+  if (layer === active.value) contrast.sampleVideoFrame();
 }
 
 function fillImage(layer: Layer): string | undefined {
@@ -126,6 +141,7 @@ function fillImage(layer: Layer): string | undefined {
 function failImage(layer: Layer): void {
   if (layer !== active.value) return;
   showFrame(layer);
+  contrast.darkInk.value = false;
   emit('availability', false);
 }
 
@@ -140,8 +156,9 @@ function failVideo(layer: Layer): void {
     layer.resource.release();
   } else if ('poster' in layer.resource && layer.resource.poster) {
     failed.value = layer.id;
-  } else {
+  } else if (layer === active.value) {
     showFrame(layer);
+    contrast.darkInk.value = false;
   }
 }
 
@@ -159,6 +176,7 @@ function failVideo(layer: Layer): void {
       v-for="layer in layers"
       :key="layer.id"
       class="wallpaper-layer"
+      :data-active-wallpaper-layer="layer === active ? '' : undefined"
       :class="{
         'wallpaper-enter': layer === active && fadeIn && duration,
         'wallpaper-zoom': effects.transition === 'zoom',
@@ -196,6 +214,8 @@ function failVideo(layer: Layer): void {
         playsinline
         preload="auto"
         @loadeddata="showFrame(layer)"
+        @timeupdate="sampleVideoFrame(layer)"
+        @seeked="showFrame(layer)"
         @error="failVideo(layer)"
       />
       <img

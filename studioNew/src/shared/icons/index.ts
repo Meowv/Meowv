@@ -6,3 +6,6 @@ export { default as StudioIcon } from './StudioIcon.vue';
 export { default as SystemIcon } from './SystemIcon.vue';
 export { default as UiIcon } from './UiIcon.vue';
 export { default as WeatherIcon } from './WeatherIcon.vue';
+export { default as MeowvLogo } from './MeowvLogo.vue';
+export { default as BatteryIcon } from './BatteryIcon.vue';
+export { default as ControlCenterIcon } from './ControlCenterIcon.vue';

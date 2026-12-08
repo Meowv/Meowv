@@ -197,6 +197,7 @@ function resize(): void {
   positionSubmenu();
 }
 
+watch(() => [props.x, props.y], positionMain);
 watch(position, positionSubmenu);
 onMounted(() => {
   returnFocus =

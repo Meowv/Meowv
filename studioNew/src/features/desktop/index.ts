@@ -7,7 +7,7 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'desktop',
     component: () => import('./DesktopShell.vue'),
-    meta: { titleKey: 'nav.desktop', shell: 'viewport', navigation: false },
+    meta: { shell: 'viewport', navigation: false },
   },
 ]
 

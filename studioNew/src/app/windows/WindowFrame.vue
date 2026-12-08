@@ -73,14 +73,12 @@ const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: fillsEntireScreen.value
     ? '0px'
-    : fillsDesktop.value
-      ? 'var(--desktop-top-inset, 0px)'
-      : `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
+    : `${props.rect.y + (contentSized.value ? props.rect.height / 2 : 0)}px`,
   width: `${props.rect.width}px`,
   height: fillsEntireScreen.value
     ? '100vh'
     : fillsDesktop.value
-    ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-top-inset, 0px) - var(--desktop-safe-bottom, 0px)))`
+    ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-safe-bottom, 0px)))`
     : contentSized.value ? 'auto' : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
