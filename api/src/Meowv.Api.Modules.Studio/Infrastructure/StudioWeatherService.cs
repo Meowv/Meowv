@@ -227,9 +227,9 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
     {
         var query = CoordinateQuery(location.Latitude, location.Longitude);
         var url = $"https://api.open-meteo.com/v1/forecast?{query}" +
-                  "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day,precipitation" +
-                  "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,uv_index" +
-                  "&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max" +
+                  "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,is_day,precipitation,wind_gusts_10m,surface_pressure,pressure_msl,visibility,dew_point_2m,cloud_cover" +
+                  "&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,uv_index,wind_speed_10m,wind_direction_10m,wind_gusts_10m,relative_humidity_2m,apparent_temperature" +
+                  "&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max,wind_speed_10m_max,wind_gusts_10m_max,moonrise,moonset,moon_phase" +
                   "&forecast_days=10&timezone=auto&timeformat=unixtime&temperature_unit=celsius&wind_speed_unit=ms&precipitation_unit=mm";
         using var document = await GetJsonAsync(client, url, cancellationToken);
         var root = document.RootElement;
@@ -255,6 +255,12 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
             IsDay = isDay,
             WindDirection = Number(current, "wind_direction_10m"),
             Precipitation = Number(current, "precipitation"),
+            WindGusts = Number(current, "wind_gusts_10m"),
+            SurfacePressure = Number(current, "surface_pressure"),
+            SeaLevelPressure = Number(current, "pressure_msl"),
+            Visibility = Number(current, "visibility"),
+            DewPoint = Number(current, "dew_point_2m"),
+            CloudCover = Number(current, "cloud_cover"),
             FetchedAt = clock.UtcNow.ToUnixTimeMilliseconds(),
             Location = new StudioWeatherLocationResponse(location.Name, location.Latitude, location.Longitude,
                 location.CountryCode, timezone, offset, "manual"),
@@ -275,7 +281,14 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
             readings.Add(new StudioWeatherHourlyResponse(time, Number(At(hourly, "temperature_2m", index)),
                 Integer(At(hourly, "weather_code", index)), Daylight(At(hourly, "is_day", index)),
                 Number(At(hourly, "precipitation_probability", index)), Number(At(hourly, "precipitation", index)),
-                Number(At(hourly, "uv_index", index))));
+                Number(At(hourly, "uv_index", index)))
+            {
+                WindSpeed = Number(At(hourly, "wind_speed_10m", index)),
+                WindDirection = Number(At(hourly, "wind_direction_10m", index)),
+                WindGusts = Number(At(hourly, "wind_gusts_10m", index)),
+                Humidity = Number(At(hourly, "relative_humidity_2m", index)),
+                FeelsLike = Number(At(hourly, "apparent_temperature", index))
+            });
         }
 
         return readings;
@@ -298,7 +311,14 @@ public sealed class StudioWeatherService(IHttpClientFactory clients, IStudioCloc
                 Number(At(daily, "temperature_2m_min", index)), Number(At(daily, "temperature_2m_max", index)),
                 Number(At(daily, "precipitation_probability_max", index)), Number(At(daily, "precipitation_sum", index)),
                 UnixMilliseconds(At(daily, "sunrise", index)), UnixMilliseconds(At(daily, "sunset", index)),
-                Number(At(daily, "uv_index_max", index))));
+                Number(At(daily, "uv_index_max", index)))
+            {
+                WindSpeedMax = Number(At(daily, "wind_speed_10m_max", index)),
+                WindGustsMax = Number(At(daily, "wind_gusts_10m_max", index)),
+                Moonrise = UnixMilliseconds(At(daily, "moonrise", index)),
+                Moonset = UnixMilliseconds(At(daily, "moonset", index)),
+                MoonPhase = Number(At(daily, "moon_phase", index)) is double phase && phase is >= 0 and <= 1 ? phase : null
+            });
         }
 
         return readings;

@@ -7,4 +7,11 @@ public sealed record StudioWeatherHourlyResponse(
     bool? IsDay,
     double? PrecipitationProbability,
     double? Precipitation,
-    double? UvIndex);
+    double? UvIndex)
+{
+    public double? WindSpeed { get; init; }
+    public double? WindDirection { get; init; }
+    public double? WindGusts { get; init; }
+    public double? Humidity { get; init; }
+    public double? FeelsLike { get; init; }
+}
