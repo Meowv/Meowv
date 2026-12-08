@@ -44,12 +44,44 @@ it('renders rank, tag and heat and rejects an unsafe destination', async () => {
   await flushPromises();
   expect(view.text()).toMatch(/3Hot topic热1.2万/);
   const rows = view.findAll('[title="Hot topic"], [title="Broken destination"]');
-  expect(rows[0]!.attributes('href')).toBe('https://s.weibo.com/weibo?q=hot');
-  expect(rows[0]!.attributes('target')).toBe('_blank');
-  expect(rows[0]!.attributes('rel')).toBe('noopener noreferrer');
-  // 不安全的目标不渲染 href：没有点击处理器，也不会中键跳转。
-  expect(rows[1]!.attributes('href')).toBeUndefined();
+  // 不渲染 href：浏览器就不会在左下角预告目标地址。
+  expect(rows[0]!.attributes('href')).toBeUndefined();
+  expect(rows[0]!.attributes('role')).toBe('link');
+  expect(rows[0]!.attributes('tabindex')).toBe('0');
+  // 不安全的目标不可聚焦，也没有点击处理器。
+  expect(rows[1]!.attributes('tabindex')).toBeUndefined();
   expect(rows[1]!.attributes('aria-disabled')).toBe('true');
+});
+
+it('opens a row through click, middle button and keyboard only when the URL is safe', async () => {
+  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({
+    items: [
+      weibo().items[0]!,
+      { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 },
+    ],
+    updatedAt: Date.now(),
+  });
+  const windowOpen = vi.spyOn(window, 'open').mockImplementation(() => null);
+  const view = open();
+  await flushPromises();
+  const [safe, unsafe] = view.findAll('[data-weibo-row]');
+  const expected = ['https://s.weibo.com/weibo?q=hot', '_blank', 'noopener,noreferrer'];
+
+  await safe!.trigger('click');
+  expect(windowOpen).toHaveBeenCalledWith(...expected);
+
+  windowOpen.mockClear();
+  await safe!.trigger('auxclick', { button: 1 });
+  await safe!.trigger('auxclick', { button: 2 });
+  await safe!.trigger('keydown', { key: 'Enter' });
+  await safe!.trigger('keydown', { key: ' ' });
+  await safe!.trigger('keydown', { key: 'a' });
+  expect(windowOpen).toHaveBeenCalledTimes(3);
+
+  windowOpen.mockClear();
+  await unsafe!.trigger('click');
+  await unsafe!.trigger('keydown', { key: 'Enter' });
+  expect(windowOpen).not.toHaveBeenCalled();
 });
 
 it('renders every returned row at every supported size', async () => {

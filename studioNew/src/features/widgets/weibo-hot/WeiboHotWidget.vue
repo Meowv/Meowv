@@ -75,9 +75,30 @@ const feed = computed(() => {
 });
 const items = computed(() => feed.value?.items ?? []);
 
-/** 使用原生 `<a href>` 以保留中键、右键菜单与修饰键点击行为。 */
-function rowHref(url?: string): string | undefined {
+/**
+ * 不用 `<a href>`：浏览器会在左下角预告目标 URL，网页无法关闭该 UI。
+ * 改为手动打开，保留中键与 Enter/Space，代价是没有原生右键菜单。
+ */
+function rowUrl(url?: string): string | undefined {
   return isAllowedLinkUrl(url) ? url : undefined;
+}
+
+function openRow(url?: string): void {
+  if (!isAllowedLinkUrl(url)) return;
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/** 中键走 `auxclick`，左键仍由 `click` 处理。 */
+function onRowAuxClick(url: string | undefined, event: MouseEvent): void {
+  if (event.button === 1) openRow(url);
+}
+
+function onRowKeydown(url: string | undefined, event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  // 只拦截已消费的按键，Esc 等其他快捷键仍交给桌面外壳。
+  event.stopPropagation();
+  openRow(url);
 }
 
 /** 参照参考实现的格式：1.2k / 1.2万，不用 Intl 的大写 K。 */
@@ -222,18 +243,19 @@ const {
       </div>
 
       <div v-else class="weibo-grid" data-weibo-grid>
-        <a
+        <div
           v-for="(item, index) in items"
           :key="`${item.title}-${index}`"
-          :href="rowHref(item.url)"
-          :target="rowHref(item.url) ? '_blank' : undefined"
-          :rel="rowHref(item.url) ? 'noopener noreferrer' : undefined"
-          :aria-disabled="rowHref(item.url) ? undefined : 'true'"
+          role="link"
+          :tabindex="rowUrl(item.url) ? 0 : undefined"
+          :aria-disabled="rowUrl(item.url) ? undefined : 'true'"
           :title="item.title"
-          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors"
-          :class="rowHref(item.url) ? 'cursor-pointer hover:bg-[var(--studio-tile)]' : 'cursor-default'"
+          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--studio-tile)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--studio-accent)]"
+          :class="rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--studio-tile)]' : 'cursor-default'"
           data-weibo-row
-          @click.stop
+          @click.stop="openRow(item.url)"
+          @auxclick.stop="onRowAuxClick(item.url, $event)"
+          @keydown="onRowKeydown(item.url, $event)"
         >
           <span
             class="text-right font-mono text-[10px] leading-[16px] tabular-nums"
@@ -262,7 +284,7 @@ const {
               {{ formatCount(item.heat) }}
             </span>
           </div>
-        </a>
+        </div>
       </div>
     </div>
   </div>
