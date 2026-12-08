@@ -5,6 +5,7 @@ import { AppIcon, UiIcon } from '@/shared/icons';
 defineProps<{
   entries: readonly MenuEntry[];
   expanded?: string;
+  compact?: boolean;
   remember: (id: string, element: Element | null) => void;
 }>();
 defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
@@ -46,8 +47,11 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       v-else
       :ref="(element) => remember(entry.id, element as Element | null)"
       type="button"
-      class="studio-menu-item flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-[13px] transition-colors focus-visible:outline-none"
-      :class="{ 'studio-menu-item--danger': entry.danger }"
+      class="studio-menu-item flex w-full items-center text-left text-[13px] transition-colors focus-visible:outline-none"
+      :class="[
+        compact ? 'min-h-7 gap-2 rounded-md px-2 py-1' : 'gap-3 rounded-lg px-4 py-2.5',
+        { 'studio-menu-item--danger': entry.danger },
+      ]"
       :role="entry.checked === undefined ? 'menuitem' : entry.checkbox ? 'menuitemcheckbox' : 'menuitemradio'"
       :aria-checked="entry.checked"
       :aria-haspopup="entry.children?.length ? 'menu' : undefined"
@@ -56,9 +60,9 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       @pointerenter="(event) => event.pointerType !== 'touch' && $emit('hover', entry)"
       @click="!entry.disabled && $emit('select', entry)"
     >
-      <span class="grid size-4 shrink-0 place-items-center" aria-hidden="true">
-        <AppIcon v-if="entry.appIcon" :name="entry.appIcon" :size="16" />
-        <UiIcon v-else-if="entry.icon" :name="entry.icon" :size="16" />
+      <span class="grid shrink-0 place-items-center" :class="compact ? 'size-[15px]' : 'size-4'" aria-hidden="true">
+        <AppIcon v-if="entry.appIcon" :name="entry.appIcon" :size="compact ? 15 : 16" />
+        <UiIcon v-else-if="entry.icon" :name="entry.icon" :size="compact ? 15 : 16" />
       </span>
       <span class="flex-1 truncate">{{ entry.label }}</span>
       <UiIcon
