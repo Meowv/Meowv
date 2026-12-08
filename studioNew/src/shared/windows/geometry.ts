@@ -12,6 +12,7 @@ export const WINDOW_MIN_HEIGHT = 360
 export const VIEWPORT_MARGIN = 48
 
 export interface Viewport {
+  top?: number
   width: number
   height: number
 }
@@ -52,8 +53,9 @@ function fitAxis(position: number, size: number, available: number, preferredMin
 /** 在小屏幕上仍保持桌面最小值与边距，同时让浮动窗口能放下。 */
 export function clampWindowRect(rect: WindowRect, viewport: Viewport, minimum?: Viewport): WindowRect {
   const horizontal = fitAxis(rect.x, rect.width, viewport.width, minimum?.width ?? WINDOW_MIN_WIDTH)
-  const vertical = fitAxis(rect.y, rect.height, viewport.height, minimum?.height ?? WINDOW_MIN_HEIGHT)
-  return { x: horizontal.offset, y: vertical.offset, width: horizontal.length, height: vertical.length }
+  const top = viewport.top ?? 0
+  const vertical = fitAxis(rect.y - top, rect.height, viewport.height, minimum?.height ?? WINDOW_MIN_HEIGHT)
+  return { x: horizontal.offset, y: vertical.offset + top, width: horizontal.length, height: vertical.length }
 }
 
 /**
@@ -187,7 +189,7 @@ export function widgetConfigWindowRect(viewport: Viewport, preferredWidth: numbe
  */
 export function toggleFullscreen(rect: WindowRect, viewport: Viewport): { rect: WindowRect; restored: WindowRect } {
   return {
-    rect: { x: 0, y: 0, width: viewport.width, height: viewport.height },
+    rect: { x: 0, y: viewport.top ?? 0, width: viewport.width, height: viewport.height },
     restored: rect,
   }
 }

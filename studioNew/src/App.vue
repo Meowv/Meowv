@@ -72,7 +72,7 @@ watch(
     document.documentElement.lang = LOCALE_META[settings.language].htmlLang
     const key = route.meta.titleKey
     const title = typeof key === 'string' ? settings.t(key) : route.meta.title
-    document.title = title ? `${title} · Meowv Studio` : 'Meowv Studio'
+    document.title = title ? `${title} · Meowv OS` : 'Meowv OS'
   },
   { immediate: true },
 )

@@ -760,8 +760,8 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
 it('keeps built-in desktop shortcuts independent of Dock pins and uses one running window', async () => {
   const { wrapper, pinia } = mountDesktop([[link('Home'), ...SYSTEM_APPS]])
   const windows = useWindowsStore(pinia)
-  const menuItem = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
-    .find(item => item.textContent?.trim() === name)
+  const menuItem = (name: string) => wrapper.findAll('[role="menuitem"]')
+    .find(item => item.text() === name)
 
   for (const app of SYSTEM_APPS) {
     const desktopSelector = `[data-item-id="${app.id}"]`
@@ -774,8 +774,7 @@ it('keeps built-in desktop shortcuts independent of Dock pins and uses one runni
     expect(wrapper.find(dockSelector).exists()).toBe(false)
 
     await wrapper.get(desktopSelector).trigger('contextmenu')
-    menuItem(defaultT('desktop.pinApp'))!.click()
-    await nextTick()
+    await menuItem(defaultT('desktop.pinApp'))!.trigger('click')
     expect(wrapper.find(desktopSelector).exists()).toBe(true)
     expect(wrapper.get(dockSelector).find(iconSelector).exists()).toBe(true)
 
@@ -792,8 +791,7 @@ it('keeps built-in desktop shortcuts independent of Dock pins and uses one runni
     expect(wrapper.find(desktopSelector).exists()).toBe(true)
 
     await wrapper.get(desktopSelector).trigger('contextmenu')
-    menuItem(defaultT('desktop.removeAppShortcut'))!.click()
-    await nextTick()
+    await menuItem(defaultT('desktop.removeAppShortcut'))!.trigger('click')
     expect(wrapper.find(desktopSelector).exists()).toBe(false)
     expect(wrapper.find(viewSelector).exists()).toBe(true)
     windows.close(windowId)
@@ -1319,8 +1317,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
     { id: 'menu-countdown', type: 'widget', title: 'Countdown', widgetType: 'countdown' },
   ]])
   tile(wrapper, 'menu-countdown').focus()
-  tile(wrapper, 'menu-countdown').click()
-  await nextTick()
+  await wrapper.get('[data-item-id="menu-countdown"]').trigger('click')
   const dockItem = wrapper.get<HTMLElement>('[data-dock-item="menu-countdown"]')
   dockItem.element.focus()
   await press('F10', { shiftKey: true })

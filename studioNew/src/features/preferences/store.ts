@@ -477,6 +477,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     themeColor,
     setThemeColor: (color: ThemeColor) => persist({ themeColor: color }),
     appearance,
+    flushLocalWrites: () => localQueue,
     setAppearance: (mode: AppearanceMode) => persist({ appearance: mode }),
     backgroundImage,
     displayBackgroundImage,

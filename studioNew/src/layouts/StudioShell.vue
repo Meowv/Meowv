@@ -13,7 +13,7 @@ const route = useRoute()
 <template>
   <div class="shell">
     <header v-if="route.meta.navigation !== false" class="shell__header">
-      <RouterLink class="shell__brand" to="/">Meowv Studio</RouterLink>
+      <RouterLink class="shell__brand" to="/">Meowv OS</RouterLink>
       <nav class="shell__nav" :aria-label="t('nav.main')">
         <RouterLink v-for="feature in navigation" :key="feature.id" class="shell__link" :to="feature.path ?? '/'">
           <span class="shell__icon" aria-hidden="true"><UiIcon :name="feature.nav.icon" :size="20" /></span>

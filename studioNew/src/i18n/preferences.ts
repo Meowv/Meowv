@@ -2,7 +2,7 @@ export const preferences = {
   'settings.tab.dock': '程序坞',
   'settings.profile.signInStudio': '登录 Studio',
   'settings.profile.syncDesktop': '同步你的桌面数据',
-  'settings.profile.account': 'Meowv Studio 账户',
+  'settings.profile.account': 'Meowv OS 账户',
   'settings.profile.signInPrompt': '登录以同步您的数据',
   'settings.profile.signIn': '登录 / 注册',
   'settings.profile.sync': '数据同步',

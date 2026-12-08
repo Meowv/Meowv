@@ -92,11 +92,19 @@
 
 /* The window Dock shares this inset with the desktop grid and page controls. */
 [data-desktop-root] {
-  --desktop-top-inset: 52px;
+  --system-menu-bar-height: 28px;
+  --desktop-safe-top: env(safe-area-inset-top, 0px);
+  --desktop-top-inset: calc(var(--system-menu-bar-height) + var(--desktop-safe-top) + 24px);
   --desktop-safe-bottom: env(safe-area-inset-bottom, 0px);
   --desktop-dock-inset: 6.5rem;
   --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));
 }
+
+@media (max-width: 767px) {
+  [data-desktop-root] { --system-menu-bar-height: 36px; }
+}
+
+.desktop-pages-area { padding-top: var(--desktop-top-inset); }
 
 .desktop-pages-area,
 .desktop-page-controls {

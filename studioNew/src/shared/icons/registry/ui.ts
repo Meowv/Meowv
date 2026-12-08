@@ -156,6 +156,8 @@ import {
   IconWorld,
   IconWriting,
   IconX,
+  IconWifi,
+  IconWifiOff,
 } from '@tabler/icons-vue';
 
 export const UI_ICONS = {
@@ -187,6 +189,11 @@ export const UI_ICONS = {
   'chevron-up': IconChevronUp,
   'open-external': IconExternalLink,
   maximize: IconMaximize,
+  fullscreen: IconMaximize,
+  'fullscreen-exit': IconMinimize,
+  wifi: IconWifi,
+  'wifi-off': IconWifiOff,
+  'screen-wake-lock': IconDeviceDesktop,
   minimize: IconMinimize,
   link: IconLink,
   'link-add': IconLinkPlus,

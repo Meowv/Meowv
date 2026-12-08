@@ -41,9 +41,10 @@ function readViewport(): Viewport {
 export function clampPopupRect(rect: WindowRect, viewport: Viewport, margin = 8): WindowRect {
   const width = Math.min(rect.width, viewport.width)
   const height = Math.min(rect.height, viewport.height)
+  const top = viewport.top ?? 0
   return {
     x: Math.max(margin, Math.min(rect.x, viewport.width - width - margin)),
-    y: Math.max(margin, Math.min(rect.y, viewport.height - height - margin)),
+    y: top + Math.max(margin, Math.min(rect.y - top, viewport.height - height - margin)),
     width,
     height,
   }

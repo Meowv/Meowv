@@ -291,3 +291,61 @@ it('opens Settings with its own navigation and restores the same page from the D
     wrapper.unmount();
   }
 });
+
+it('tracks the foreground app separately from pinned windows and Stage Manager thumbnails', async () => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      stageEnabled: true,
+      menuBarInset: 36,
+      resolveWindow: () => ({ title: 'Dynamic window title', component: content }),
+    },
+  });
+  const windows = useWindowsStore();
+  try {
+    expect(wrapper.vm.activeApp).toBeUndefined();
+    wrapper.vm.openWindow('calendar', '2026 年 12 月', placement, undefined, { modal: false });
+    wrapper.vm.openWindow('note-1', 'Work notes', { ...placement, pinned: true }, undefined, {
+      modal: false, featureId: 'note-detail',
+    });
+    await nextTick();
+    expect(wrapper.vm.activeApp?.id).toBe('app-notes');
+    expect(wrapper.get('[data-window-id="calendar"]').attributes('data-stage-view')).toBe('thumbnail');
+
+    await wrapper.get('[data-stage-group]').trigger('keydown', { key: 'Enter', shiftKey: true });
+    const calendar = wrapper.get('[data-window-id="calendar"]');
+    expect(calendar.attributes('data-stage-view')).toBe('workspace');
+    const calendarZ = windows.get('calendar')?.z;
+    calendar.get('textarea').element.focus();
+    await nextTick();
+    expect(wrapper.vm.activeApp?.id).toBe('app-calendar');
+    expect(windows.get('calendar')?.z).toBe(calendarZ);
+    wrapper.vm.closeWindow('calendar');
+    await nextTick();
+    expect(wrapper.vm.activeApp?.id).toBe('app-notes');
+
+    wrapper.vm.minimizeDesktopWindows();
+    await nextTick();
+    expect(wrapper.vm.activeApp).toBeUndefined();
+    expect(windows.get('note-1')?.minimized).toBe(false);
+    wrapper.vm.activateWindow('note-1');
+    await nextTick();
+    expect(wrapper.vm.activeApp?.id).toBe('app-notes');
+
+    await wrapper.setProps({ stageEnabled: false });
+    const note = windows.get('note-1')!;
+    const initial = { ...note.rect };
+    windows.setFullscreen(note.id, true);
+    expect(note.rect.y).toBe(36);
+    windows.setFlushFullscreen(note.id, true);
+    expect(note.rect.y).toBe(0);
+    await nextTick();
+    expect(wrapper.vm.trueFullscreen).toBe(true);
+    windows.setFullscreen(note.id, false);
+    expect(note.rect).toEqual(initial);
+  } finally {
+    wrapper.unmount();
+  }
+});
