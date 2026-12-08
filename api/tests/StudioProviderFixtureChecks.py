@@ -73,10 +73,17 @@ def check(work):
             assert latest["location"]["source"] == "fallback" and latest["location"]["timezone"] == "Asia/Shanghai"
             assert latest["hourly"][0]["temperature"] == 19 and latest["hourly"][1].get("temperature") is None
             assert [day["date"] for day in latest["daily"]] == ["2026-11-29", "2026-11-30"]
+            assert latest["windGusts"] == 8.5 and latest["visibility"] == 8500 and latest["dewPoint"] == 10
+            assert latest["hourly"][0]["windSpeed"] == 6.3 and latest["hourly"][0]["windDirection"] == 40
+            assert latest["hourly"][1].get("windSpeed") is None
+            assert latest["daily"][1]["windGustsMax"] == 12
             assert latest["airQuality"]["aqi"] == 42 and latest["airQuality"]["standard"] == "US"
             fahrenheit = request("GET", weather + "?unit=F", 200)
             assert abs(fahrenheit["hourly"][0]["temperature"] - 66.2) < 0.001
             assert abs(fahrenheit["daily"][1]["low"] - 53.6) < 0.001
+            assert abs(fahrenheit["dewPoint"] - 50) < 0.001
+            assert abs(fahrenheit["hourly"][0]["feelsLike"] - 62.6) < 0.001
+            assert fahrenheit["hourly"][0]["windSpeed"] == 6.3 and fahrenheit["visibility"] == 8500
             assert fahrenheit["airQuality"]["aqi"] == 42
             assert request("GET", weather, 200)["hourly"][0]["temperature"] == 19
             request("POST", "/fixture-provider-outage", 200)

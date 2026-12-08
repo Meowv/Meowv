@@ -60,7 +60,8 @@ public static class StudioRegistration
         });
         services.AddHttpClient(StudioWeatherService.ClientName, client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(4);
+            // Search, forecast, and air-quality requests already have operation deadlines.
+            client.Timeout = Timeout.InfiniteTimeSpan;
             client.MaxResponseContentBufferSize = 256 * 1024;
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {

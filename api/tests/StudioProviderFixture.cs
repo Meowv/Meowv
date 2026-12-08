@@ -18,9 +18,11 @@ internal sealed class StudioProviderFixture(StudioProviderFixtureState state) : 
                 """
                 {
                   "timezone":"Asia/Shanghai","utc_offset_seconds":28800,
-                  "current":{"temperature_2m":20,"weather_code":0,"time":1795900000,"is_day":1},
-                  "hourly":{"time":[1795903200,1795906800],"temperature_2m":[19,null],"weather_code":[1,null],"is_day":[1,0]},
-                  "daily":{"time":[1795881600,1795968000],"temperature_2m_min":[13,12],"temperature_2m_max":[22,21],"weather_code":[0,61]}
+                  "current":{"temperature_2m":20,"weather_code":0,"time":1795900000,"is_day":1,
+                             "wind_gusts_10m":8.5,"visibility":8500,"dew_point_2m":10,"pressure_msl":1014,"cloud_cover":42},
+                  "hourly":{"time":[1795903200,1795906800],"temperature_2m":[19,null],"weather_code":[1,null],"is_day":[1,0],
+                            "wind_speed_10m":[6.3,null],"wind_direction_10m":[40,null],"apparent_temperature":[17,null]},
+                  "daily":{"time":[1795881600,1795968000],"temperature_2m_min":[13,12],"temperature_2m_max":[22,21],"weather_code":[0,61],"wind_speed_10m_max":[8,10],"wind_gusts_10m_max":[11,12]}
                 }
                 """),
             "air-quality-api.open-meteo.com" => state.Offline ? Missing(HttpStatusCode.ServiceUnavailable) : Json(

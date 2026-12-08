@@ -9,4 +9,11 @@ public sealed record StudioWeatherDailyResponse(
     double? Precipitation,
     long? Sunrise,
     long? Sunset,
-    double? UvIndexMax);
+    double? UvIndexMax)
+{
+    public double? WindSpeedMax { get; init; }
+    public double? WindGustsMax { get; init; }
+    public long? Moonrise { get; init; }
+    public long? Moonset { get; init; }
+    public double? MoonPhase { get; init; }
+}
