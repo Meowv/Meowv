@@ -16,13 +16,13 @@ export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
     if (!pending() || value <= current) return
     current = value
     progress.setAttribute('aria-valuenow', String(value))
-    progress.style.setProperty('--studio-boot-progress', String(value / 100))
+    progress.style.setProperty('--meowv-boot-progress', String(value / 100))
   }
 
   function finish(): void {
     if (!pending()) return
     update(100)
-    document.dispatchEvent(new Event('studio:boot-ready'))
+    document.dispatchEvent(new Event('meowv:boot-ready'))
     screen.dataset.state = 'exiting'
     root.removeAttribute('inert')
 
@@ -32,7 +32,7 @@ export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
       return
     }
 
-    root.classList.add('studio-boot-enter')
+    root.classList.add('meowv-boot-enter')
     screen.addEventListener('transitionend', onTransitionEnd)
     // 后台标签页及没有 transitionend 的环境也必须清理遮罩。
     const cleanup = window.setTimeout(end, 240)
@@ -50,7 +50,7 @@ export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
 
   function remove(): void {
     screen.remove()
-    document.documentElement.removeAttribute('data-studio-boot')
+    document.documentElement.removeAttribute('data-meowv-boot')
   }
 
   return {
@@ -58,7 +58,7 @@ export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
     report: (milestone: StartupMilestone) => update(PROGRESS[milestone]),
     finish,
     fail: () => {
-      if (pending()) document.dispatchEvent(new Event('studio:boot-failed'))
+      if (pending()) document.dispatchEvent(new Event('meowv:boot-failed'))
     },
   }
 }
