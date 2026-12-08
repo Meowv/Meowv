@@ -18,7 +18,7 @@ const props = withDefaults(
     closeLabel: string
     maxWidth?: number | string
     maxHeight?: string
-    zIndex?: number
+    zIndex?: number | string
     fullscreenOnMobile?: boolean
     desktopApp?: boolean
     bottomInset?: number

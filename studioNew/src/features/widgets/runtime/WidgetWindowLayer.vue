@@ -15,6 +15,7 @@ import WidgetConfigTitleAction from './WidgetConfigTitleAction.vue';
 const props = defineProps<{
   windows: WindowGateway;
   host: WidgetHost;
+  hostForSource?: (id: string) => WidgetHost;
   language: string;
   timeZone?: string;
   t: Translate;
@@ -97,6 +98,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     widgetConfig: createDefaultConfig(appDefinition.type),
   });
   const definition = appDefinition ?? sourceDefinition;
+  const host = payloadId ? props.hostForSource?.(payloadId) ?? props.host : props.host;
   if (item?.type !== 'widget' || !definition) return undefined;
 
   const app = definition.appId && getSystemApp(definition.appId);
@@ -136,8 +138,9 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     title: props.t(detail.titleKey),
     dock,
     component,
+    key: host !== props.host ? payloadId : undefined,
     props: {
-      ...context, ...stateProps, minimized, host: props.host,
+      ...context, ...stateProps, minimized, host,
       ...(frame?.resizesWithContent
         ? { resizeTo: (width: number, height: number, minimum?: Viewport) => props.windows.resizeTo?.(id, width, height, minimum) }
         : {}),
@@ -145,8 +148,8 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     listeners: {
       edit,
       'update-config': (config: WidgetConfig, snapshot: boolean) =>
-        props.host.updateConfig(item.id, config, snapshot),
-      'add-widget': props.host.addWidget,
+        host.updateConfig(item.id, config, snapshot),
+      'add-widget': host.addWidget,
     },
     strongGlass: true,
     desktopApp: !!appDefinition,

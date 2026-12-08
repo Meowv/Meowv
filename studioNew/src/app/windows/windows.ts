@@ -136,13 +136,14 @@ export const useWindowsStore = defineStore('windows', () => {
     if (existing) {
       existing.title = title
       existing.payloadId = payloadId
+      existing.widgetSourceId = options.widgetSourceId
       if (placement.pinned !== undefined) existing.pinned = placement.pinned
       activate(id)
       return
     }
     const initial = initialRect(placement)
     const instance: WindowInstance = {
-      id, title, placement, payloadId, featureId: options.featureId,
+      id, title, placement, payloadId, featureId: options.featureId, widgetSourceId: options.widgetSourceId,
       modal: options.modal ?? true,
       stageKey: options.stageKey ?? payloadId,
       stageManaged: options.stageManaged,

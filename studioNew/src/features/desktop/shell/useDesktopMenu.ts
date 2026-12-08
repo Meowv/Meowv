@@ -1,13 +1,12 @@
 import { computed, ref, type Ref } from 'vue';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
-import type { CalendarVariant } from '@/domain/widget';
 import { isSystemApp } from '@/domain/systemApps';
-import { getWidgetDefinition } from '@/features/widgets';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
+import { calendarConfigFromMenuId, calendarMenu, canEditWidgetFromMenu } from '../items/widgetItemMenu';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 
 interface ContextState {
@@ -38,29 +37,8 @@ interface DesktopMenuOptions {
   undoLayout: () => void;
 }
 
-const calendarVariants = ['date', 'month'] as const;
-
-function isMediumCalendar(item: DesktopItem): boolean {
-  return (
-    item.type === 'widget' &&
-    item.widgetType === 'calendar' &&
-    (item.widgetSize ?? 'medium') === 'medium'
-  );
-}
-
-function calendarVariant(item: DesktopItem): CalendarVariant {
-  return item.widgetConfig?.widgetType === 'calendar' && item.widgetConfig.variant === 'date'
-    ? 'date'
-    : 'month';
-}
-
 function canEditFromMenu(item: DesktopItem): boolean {
-  if (item.type === 'link') return canEditItem(item);
-  return (
-    item.type === 'widget' &&
-    getWidgetDefinition(item.widgetType)?.interaction?.contextMenuEdit !== false &&
-    canEditItem(item)
-  );
+  return item.type === 'link' ? canEditItem(item) : canEditWidgetFromMenu(item);
 }
 
 export function useDesktopMenu({
@@ -108,17 +86,7 @@ export function useDesktopMenu({
     }
 
     entries.push(...buildWidgetSizeMenu(item, t));
-    if (isMediumCalendar(item)) {
-      entries.push({
-        id: 'calendar-variant',
-        label: t('widget.calendar.variant'),
-        children: calendarVariants.map((variant) => ({
-          id: `calendar-variant:${variant}`,
-          label: t(`widget.calendar.variant.${variant}`),
-          checked: calendarVariant(item) === variant,
-        })),
-      });
-    }
+    entries.push(...calendarMenu(item, t));
 
     if (isSystemApp(item)) {
       if (!store.dockPins.includes(item.id)) entries.push({ id: 'pin-to-dock', label: t('desktop.pinApp'), icon: 'pin' });
@@ -343,16 +311,10 @@ export function useDesktopMenu({
     }
     if (id.startsWith('calendar-variant:')) {
       const current = itemsById.value.get(item.id);
-      const variant = calendarVariants.find((value) => id === `calendar-variant:${value}`);
-      if (
-        !current ||
-        !variant ||
-        !isMediumCalendar(current) ||
-        calendarVariant(current) === variant
-      )
-        return;
+      const config = current && calendarConfigFromMenuId(id, current);
+      if (!config) return;
       store.saveSnapshot();
-      store.updateWidgetConfig(current.id, { widgetType: 'calendar', variant });
+      store.updateWidgetConfig(item.id, config);
       return;
     }
     if (id.startsWith('page:')) {

@@ -78,9 +78,10 @@ export const notesFeature: FeatureApp = {
   ],
 }
 
-export function openNoteWindow(windows: WindowGateway, id: string) {
+export function openNoteWindow(windows: WindowGateway, id: string, widgetSourceId?: string) {
   detailEditing.set(`note-detail:${id}`, true)
-  windows.openFeature?.('note-detail', id)
+  if (widgetSourceId) windows.openFeature?.('note-detail', id, widgetSourceId)
+  else windows.openFeature?.('note-detail', id)
 }
 
 export async function createNoteWindow({ id, t, windows }: FeatureWindowContext) {

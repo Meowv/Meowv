@@ -8,6 +8,16 @@
   --menu-edge-right: max(12px, env(safe-area-inset-right, 0px));
 }
 
+.system-menu-layer-raised {
+  z-index: var(--system-layer-menu);
+}
+
+.system-control-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+
 .system-menu-layer-hidden {
   visibility: hidden;
   pointer-events: none;
@@ -262,10 +272,11 @@
 .system-popover-enter-active,
 .system-popover-leave-active {
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity 180ms var(--system-overlay-ease),
+    transform 180ms var(--system-overlay-ease);
 }
 .system-popover-leave-active {
+  transition-duration: 150ms;
   pointer-events: none;
 }
 .system-popover-enter-from,
