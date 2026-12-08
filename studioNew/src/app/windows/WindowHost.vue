@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type CSSProperties } from 'vue'
 import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
 import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
@@ -60,10 +60,35 @@ const bottomInset = computed(() => {
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
 const closing = new Set<string>()
+/** 正在播放退场动画的窗口；动画结束后才真正关闭。 */
+const exiting = reactive(new Set<string>())
+const exitTimers = new Map<string, number>()
 const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow, activateWindow, openFeature: openFeatureWindow, minimizeWindow: (id) => minimizeWindow(id, false) }
+
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function cancelExit(id: string): void {
+  const timer = exitTimers.get(id)
+  if (timer !== undefined) window.clearTimeout(timer)
+  exitTimers.delete(id)
+  exiting.delete(id)
+}
+
 function requestClose(id: string, fromDock = false): void {
-  if (closing.has(id)) return
-  const beforeClose = renderedWindows.value.find(entry => entry.instance.id === id)?.view?.beforeClose
+  if (closing.has(id) || exiting.has(id)) return
+  const view = renderedWindows.value.find(entry => entry.instance.id === id)?.view
+  if (view?.exitAnimation && !prefersReducedMotion()) {
+    exiting.add(id)
+    exitTimers.set(id, window.setTimeout(() => {
+      exitTimers.delete(id)
+      exiting.delete(id)
+      closeWindow(id, fromDock)
+    }, view.exitAnimation))
+    return
+  }
+  const beforeClose = view?.beforeClose
   if (!beforeClose) { closeWindow(id, fromDock); return }
   closing.add(id)
   void Promise.resolve().then(beforeClose).then(() => closeWindow(id, fromDock), () => {
@@ -75,6 +100,16 @@ function requestClose(id: string, fromDock = false): void {
 
 function frameFor(id: string): HTMLElement | null | undefined {
   return host.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(id)}"]`)
+}
+
+/** 逐窗口的外框内联样式：隐藏时让出桌面，退场时把时长交给动画变量。 */
+function frameOverrides(instance: WindowInstance, view: WindowView | undefined): CSSProperties | undefined {
+  const style: CSSProperties = {}
+  if (view?.hidden) style.visibility = 'hidden'
+  if (exiting.has(instance.id) && view?.exitAnimation) {
+    Object.assign(style, { '--window-exit-duration': `${view.exitAnimation}ms` })
+  }
+  return Object.keys(style).length ? style : undefined
 }
 
 function desktopLauncherRect(key: string): DOMRect | undefined {
@@ -103,6 +138,8 @@ function focusFrame(id: string, restoreContent = false): void {
 function openWindow(
   id: string, title: string, placement: WindowPlacement, payloadId?: string, options?: WindowOpenOptions,
 ): void {
+  // 退场动画期间再次打开：撤销关闭，让已有实例回到前台。
+  if (exitTimers.has(id)) cancelExit(id)
   const sourceId = options?.replaceId
   const opening = !windows.isOpen(id)
   const launchKey = options?.stageKey ?? payloadId
@@ -152,6 +189,7 @@ function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
 }
 
 function closeWindow(id: string, fromDock = false): void {
+  cancelExit(id)
   for (const child of windows.instances.filter((instance) => instance.parentId === id).map((instance) => instance.id))
     closeWindow(child)
   motion.forget(id)
@@ -648,6 +686,9 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   window.removeEventListener('keydown', onKeydown)
   document.removeEventListener('pointerdown', dismissNoStageRail, true)
+  for (const timer of exitTimers.values()) window.clearTimeout(timer)
+  exitTimers.clear()
+  exiting.clear()
   windows.stageMode = false
   windows.setMenuBarInset(0)
   windows.activateDesktop()
@@ -709,7 +750,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       :aria-label="t('window.close')"
       data-window-backdrop
       tabindex="-1"
-      @click="closeWindow(windows.activeModal.id)"
+      @click="requestClose(windows.activeModal.id)"
     />
     <WindowFrame
       v-for="{ instance, view, z, presentation } in stageEntries"
@@ -736,6 +777,8 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       :content-sized="instance.placement.contentSized"
       :header-style="view?.headerStyle"
       :title-style="view?.titleStyle"
+      :frame-style="view?.frameStyle"
+      :exiting="exiting.has(instance.id)"
       :tinted-header="view?.tintedHeader"
       :show-edit="!!view?.edit"
       :edit-label="view?.edit?.label"
@@ -745,7 +788,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       :borderless="!!view?.dock"
       :modal="windows.isModal(instance)"
       :data-window-motion-hidden="motion.concealed.value.has(instance.id) ? '' : undefined"
-      :style="view?.hidden ? { visibility: 'hidden' } : undefined"
+      :style="frameOverrides(instance, view)"
       :inert="view?.hidden || presentation?.preview || presentation?.covered || instance.minimized || motion.locked.value.has(instance.id) || (windows.activeModal && windows.activeModal.id !== instance.id) ? '' : undefined"
       :z="z"
       :viewport="windows.placementViewport(instance.placement)"

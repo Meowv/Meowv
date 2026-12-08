@@ -1,74 +1,174 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { usePreferencesStore } from '@/features/preferences';
 import { MeowvLogo } from '@/shared/icons';
 import type { Translate } from '@/i18n';
+import {
+  detectEnvironment,
+  formatBytes,
+  formatScreenSize,
+  readStorageUsage,
+  type UserAgentDataLike,
+} from './systemEnvironment';
 
 declare const __STUDIO_VERSION__: string;
-defineProps<{ t: Translate }>();
+
+interface AboutRow {
+  label: string;
+  value: string;
+  /** 需要解释来源或含义时，作为轻量提示挂在值上。 */
+  hint?: string;
+}
+
+const props = defineProps<{ t: Translate }>();
+const settings = usePreferencesStore();
+
 const version = __STUDIO_VERSION__;
-const screenSize = `${screen.width} × ${screen.height}`;
-const ua = navigator.userAgent;
-const platform = [
-  [/iPhone|iPad|iPod/, 'iOS'],
-  [/Android/, 'Android'],
-  [/Windows/, 'Windows'],
-  [/Macintosh|Mac OS X/, 'macOS'],
-  [/CrOS/, 'ChromeOS'],
-  [/Linux/, 'Linux'],
-] as const;
-const browsers = [
-  [/Edg(?:e|A|iOS)?\//, 'Microsoft Edge'],
-  [/OPR\/|OPiOS\//, 'Opera'],
-  [/Firefox\/|FxiOS\//, 'Firefox'],
-  [/Chrome\/|CriOS\//, 'Chrome'],
-  [/Version\/.*Safari\//, 'Safari'],
-] as const;
-const platformName =
-  /Macintosh/.test(ua) && navigator.maxTouchPoints > 1
-    ? 'iPadOS'
-    : platform.find(([pattern]) => pattern.test(ua))?.[1];
-const browserName = browsers.find(([pattern]) => pattern.test(ua))?.[1];
+const year = new Date().getFullYear();
+const environment = detectEnvironment({
+  userAgent: navigator.userAgent,
+  userAgentData: (navigator as Navigator & { userAgentData?: UserAgentDataLike }).userAgentData,
+  maxTouchPoints: navigator.maxTouchPoints,
+});
+const screenSize = formatScreenSize(window.screen.width, window.screen.height);
+const storageUsage = ref<number | null>(null);
+
+const rows = computed<AboutRow[]>(() => {
+  const unknown = props.t('about.unknown');
+  const list: AboutRow[] = [
+    { label: props.t('about.os'), value: environment.platform ?? unknown },
+    { label: props.t('about.browser'), value: environment.browser ?? unknown },
+    { label: props.t('about.browserVersion'), value: environment.browserVersion ?? unknown },
+    { label: props.t('about.screen'), value: screenSize, hint: props.t('about.screenHint') },
+    { label: props.t('about.language'), value: props.t(`about.locale.${settings.language}`) },
+  ];
+  // 浏览器不支持或拒绝估算时隐藏该行，不影响其余信息。
+  if (storageUsage.value !== null) {
+    list.push({
+      label: props.t('about.storage'),
+      value: formatBytes(storageUsage.value),
+      hint: props.t('about.storageHint'),
+    });
+  }
+  return list;
+});
+
+onMounted(async () => {
+  storageUsage.value = await readStorageUsage();
+});
 </script>
 
 <template>
   <div class="about-system">
-    <MeowvLogo class="about-system-logo" />
-    <p class="about-system-brand">Meowv OS</p>
-    <p class="about-system-version">{{ t('menuBar.version', { version }) }}</p>
-    <dl class="system-popover-details">
-      <div v-if="platformName">
-        <dt>{{ t('menuBar.platform') }}</dt>
-        <dd>{{ platformName }}</dd>
-      </div>
-      <div v-if="browserName">
-        <dt>{{ t('menuBar.browser') }}</dt>
-        <dd>{{ browserName }}</dd>
-      </div>
-      <div>
-        <dt>{{ t('menuBar.screen') }}</dt>
-        <dd>{{ screenSize }}</dd>
+    <header class="about-brand">
+      <MeowvLogo class="about-logo" />
+      <h1 class="about-name">Meowv OS</h1>
+      <p class="about-version">{{ t('about.version', { version }) }}</p>
+    </header>
+
+    <dl class="about-specs">
+      <div v-for="row in rows" :key="row.label" class="about-spec">
+        <dt>{{ row.label }}</dt>
+        <dd :title="row.hint">{{ row.value }}</dd>
       </div>
     </dl>
+
+    <footer class="about-footer">
+      <p class="about-copyright">{{ t('about.copyright', { year }) }}</p>
+    </footer>
   </div>
 </template>
 
 <style scoped>
 .about-system {
-  padding: 18px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 8px 30px 28px;
   text-align: center;
 }
-.about-system-logo {
-  display: block;
-  width: 56px;
-  height: 56px;
-  margin: 0 auto 12px;
+
+.about-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.about-system-brand {
-  font-size: 23px;
+
+.about-logo {
+  width: 88px;
+  height: 88px;
+  margin-bottom: 14px;
+  color: var(--text);
+}
+
+.about-name {
+  margin: 0;
+  color: var(--text);
+  font-size: 30px;
   font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
-.about-system-version {
-  margin-bottom: 20px;
+
+.about-version {
+  margin: 6px 0 0;
   color: var(--text-muted);
   font-size: 13px;
+}
+
+.about-specs {
+  margin: 0;
+}
+
+.about-spec {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 30px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.about-spec dt {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.about-spec dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+
+.about-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.about-copyright {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 11.5px;
+}
+
+@media (max-width: 480px) {
+  .about-system {
+    gap: 18px;
+    padding: 6px 20px 22px;
+  }
+
+  .about-logo {
+    width: 72px;
+    height: 72px;
+  }
+
+  .about-name {
+    font-size: 26px;
+  }
 }
 </style>

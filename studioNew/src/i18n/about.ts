@@ -1,0 +1,15 @@
+export const about = {
+  'about.version': '版本 {version}',
+  'about.os': '操作系统',
+  'about.browser': '浏览器',
+  'about.browserVersion': '浏览器版本',
+  'about.screen': '屏幕分辨率',
+  'about.screenHint': '逻辑像素尺寸，不等于屏幕的物理分辨率。',
+  'about.language': '界面语言',
+  'about.storage': '本地存储',
+  'about.storageHint': '当前站点在本浏览器中的存储占用估算值。',
+  'about.unknown': '未知',
+  'about.github': 'GitHub',
+  'about.copyright': '© {year} Meowv. All rights reserved.',
+  'about.locale.zh': '简体中文',
+} as const;

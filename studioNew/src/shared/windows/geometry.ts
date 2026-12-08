@@ -127,6 +127,13 @@ export const WIDGET_CONFIG_WINDOW_SPEC = {
   heightInset: 96,
 } as const
 
+/** 「关于 Meowv OS」的品牌卡片宽度，高度由内容决定，`maxHeight` 只是上限。 */
+export const ABOUT_WINDOW_SPEC = {
+  width: 420,
+  maxHeight: 560,
+  heightInset: 96,
+} as const
+
 /** 把给定尺寸的窗口在视口中居中。 */
 export function centredRect(width: number, height: number, viewport: Viewport): WindowRect {
   return {
@@ -174,6 +181,22 @@ export function widgetConfigWindowRect(viewport: Viewport, preferredWidth: numbe
     WIDGET_CONFIG_WINDOW_SPEC.maxHeight,
     viewport.height - WIDGET_CONFIG_WINDOW_SPEC.heightInset,
   )
+  const rect = centredRect(width, height, viewport)
+  return {
+    x: Math.max(0, Math.min(rect.x, viewport.width - width)),
+    y: Math.max(0, Math.min(rect.y, viewport.height - height)),
+    width,
+    height,
+  }
+}
+
+/**
+ * 「关于 Meowv OS」的默认几何。与登录框一样居中，宽度固定，
+ * 高度只作为内容自适应的上限。
+ */
+export function aboutWindowRect(viewport: Viewport): WindowRect {
+  const width = Math.min(ABOUT_WINDOW_SPEC.width, viewport.width - VIEWPORT_MARGIN)
+  const height = Math.min(ABOUT_WINDOW_SPEC.maxHeight, viewport.height - ABOUT_WINDOW_SPEC.heightInset)
   const rect = centredRect(width, height, viewport)
   return {
     x: Math.max(0, Math.min(rect.x, viewport.width - width)),
