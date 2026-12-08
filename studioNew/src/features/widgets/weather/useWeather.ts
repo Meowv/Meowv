@@ -9,11 +9,13 @@ import { loadWeather } from './loadWeather';
 import { isRecentWeather, readCelsiusWeatherCache, saveWeatherCache } from './weatherCache';
 
 const REFRESH_MS = 30 * 60 * 1000;
+const FAILURE_REFRESH_MS = 60_000;
+const RETRY_DELAYS = [1000, 3000];
 const MAX_OBSERVATION_AGE_MS = 60 * 60 * 1000;
 
 type Query = readonly [location: string | WeatherLocationOption, language: 'zh' | 'en'];
 
-function queryKey([location, language]: Query): string {
+export function weatherQueryKey([location, language]: Query): string {
   return typeof location === 'string'
     ? JSON.stringify([location, language, 'C']) // Retain existing Celsius caches.
     : JSON.stringify([location.id, location.latitude, location.longitude, language]);
@@ -23,6 +25,12 @@ function markAge(reading: WeatherPayload): WeatherPayload {
   return Date.now() - reading.updatedAt >= MAX_OBSERVATION_AGE_MS
     ? { ...reading, stale: true }
     : reading;
+}
+
+function isTemporaryFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.code === 'weather_invalid_response') return false;
+  return error.code === 'network_error' || error.code === 'timeout' ||
+    error.status === 502 || error.status === 503 || error.status === 504;
 }
 
 interface WeatherResource {
@@ -42,7 +50,7 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
     resources = new Map();
     byScope.set(storage!, resources);
   }
-  const key = queryKey(query);
+  const key = weatherQueryKey(query);
   const existing = resources.get(key);
   if (existing) {
     existing.subscribers++;
@@ -57,9 +65,11 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
   const legacyFahrenheitKey = typeof location === 'string' ? JSON.stringify([location, language, 'F']) : undefined;
   const cached = storage ? readCelsiusWeatherCache(storage, key, legacyFahrenheitKey) : undefined;
   let timer: number | undefined;
+  let fetching = false;
+  let retryCount = 0;
   function schedule(delay = REFRESH_MS): void {
     window.clearTimeout(timer);
-    timer = window.setTimeout(refresh, delay);
+    timer = window.setTimeout(() => { void refresh(); }, delay);
   }
   void cached?.then((previous) => {
     if (!signal.aborted && state.value.status === 'loading' && !reading.value)
@@ -67,12 +77,16 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
   });
 
   async function refresh(): Promise<void> {
-    if (signal.aborted || state.value.status === 'loading') return;
+    if (signal.aborted || fetching) return;
+    window.clearTimeout(timer);
+    fetching = true;
+    let nextDelay = REFRESH_MS;
     if (reading.value && !isRecentWeather(reading.value)) reading.value = undefined;
     state.value = { status: 'loading' };
     try {
       const next = await loadWeather(location, language, signal);
       if (signal.aborted) return;
+      retryCount = 0;
       const viewed = markAge(next);
       reading.value = viewed;
       state.value = { status: 'ready', data: viewed };
@@ -86,17 +100,28 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
       }
       const previous = reading.value ?? (await cached);
       if (signal.aborted) return;
+      const temporary = isTemporaryFailure(error);
+      const retryDelay = temporary && navigator.onLine ? RETRY_DELAYS[retryCount] : undefined;
+      if (retryDelay !== undefined) retryCount++;
+      if (temporary && navigator.onLine) nextDelay = retryDelay ?? FAILURE_REFRESH_MS;
       if (previous && isRecentWeather(previous)) {
         const stale = { ...previous, stale: true };
         reading.value = stale;
         state.value = { status: 'ready', data: stale };
-      } else {
+      } else if (retryDelay === undefined) {
         reading.value = undefined;
         state.value = { status: 'error', message: 'widget.weather.unavailable' };
       }
     } finally {
-      if (!signal.aborted) schedule();
+      fetching = false;
+      if (!signal.aborted) schedule(nextDelay);
     }
+  }
+
+  function retryNow(): void {
+    if (fetching) return;
+    retryCount = 0;
+    void refresh();
   }
 
   async function start(): Promise<void> {
@@ -120,18 +145,18 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
     }
   }
 
-  window.addEventListener('online', refresh);
+  window.addEventListener('online', retryNow);
   const resource: WeatherResource = {
     state,
     reading,
-    refresh,
+    refresh: retryNow,
     subscribers: 1,
     release() {
       if (--resource.subscribers > 0) return;
       resources.delete(key);
       controller.abort();
       window.clearTimeout(timer);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', retryNow);
     },
   };
   resources.set(key, resource);
@@ -148,7 +173,7 @@ export function useWeather(query: () => Query, enabled: () => boolean) {
       enabled,
       () => boot?.scopeReady.value ?? true,
       () => boot?.scopeStorage.value ?? null,
-      () => queryKey(query()),
+      () => weatherQueryKey(query()),
     ],
     ([active, ready, storage], _, onCleanup) => {
       resource.value = active && ready ? subscribe(storage, query()) : undefined;

@@ -67,11 +67,13 @@ export interface WidgetDetailDefinition {
   /** 全屏时是否像桌面应用一样铺满整个视口。 */
   flushFullscreen?: boolean;
   createState?: () => object;
-  frame?: (item: DesktopItem) => {
+  editSource?: boolean;
+  frame?: (item: DesktopItem, detailState?: object) => {
     headerStyle: CSSProperties;
     titleStyle: CSSProperties;
     tintedHeader: boolean;
     titleAction?: Component;
+    titleActionStart?: boolean;
     resizesWithContent?: boolean;
   };
 }

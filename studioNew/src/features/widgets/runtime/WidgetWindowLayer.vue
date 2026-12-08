@@ -124,13 +124,13 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const detail = definition.detail;
   const component = detailComponents.get(definition.type);
   if (!detail || !component) return undefined;
-  const frame = detail.frame?.(item);
   const edit = () => { if (widget) openWidgetConfig(widget); };
   let detailState = detailStates.get(window);
   if (!detailState && detail.createState) {
     detailState = detail.createState();
     detailStates.set(window, detailState);
   }
+  const frame = detail.frame?.(item, detailState);
   const stateProps = detailState ? { detailState } : {};
   return {
     title: props.t(detail.titleKey),
@@ -154,12 +154,13 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     headerStyle: frame?.headerStyle,
     titleStyle: frame?.titleStyle,
     tintedHeader: frame?.tintedHeader,
-    edit: widget && isWidgetConfigurable(widget)
+    edit: detail.editSource !== false && widget && isWidgetConfigurable(widget)
       ? { label: props.t('desktop.editItem'), run: edit }
       : undefined,
     titleAction: frame?.titleAction
       ? { component: frame.titleAction, props: { item, t: props.t, ...stateProps } }
       : undefined,
+    titleActionStart: frame?.titleActionStart,
   };
 }
 

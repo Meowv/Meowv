@@ -21,6 +21,7 @@ export interface WindowOpenOptions {
 
 export interface WindowViewSource {
   id: string;
+  title: string;
   payloadId?: string;
   minimized: boolean;
   featureId?: string;
@@ -100,4 +101,6 @@ export interface WindowView {
   tintedHeader?: boolean;
   edit?: { label: string; run: () => void };
   titleAction?: { component: Component; props: Record<string, unknown> };
+  /** 将标题栏操作放在左侧指示灯旁，而不是右侧控制区。 */
+  titleActionStart?: boolean;
 }

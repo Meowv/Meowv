@@ -13,6 +13,7 @@ import WeatherMetrics from './WeatherMetrics.vue';
 import { forecastDays, localDate, localTime, upcomingHours, weatherTrend } from './forecastDisplay';
 import { useWeather } from './useWeather';
 import { weatherQuery } from './weatherConfig';
+import './weatherPalette.css';
 
 const props = withDefaults(
   defineProps<{

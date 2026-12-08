@@ -704,7 +704,10 @@ defineExpose({ dockInset: bottomInset, desktopCovered, openFeatureWindow, openWi
       @edit="view?.edit?.run()"
       @stage-grab="grabStageWindow(instance, $event)"
     >
-      <template v-if="view?.titleAction" #title-actions>
+      <template v-if="view?.titleAction && view.titleActionStart" #title-actions-start>
+        <component :is="view.titleAction.component" v-bind="view.titleAction.props" />
+      </template>
+      <template v-else-if="view?.titleAction" #title-actions>
         <component :is="view.titleAction.component" v-bind="view.titleAction.props" />
       </template>
       <component

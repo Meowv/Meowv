@@ -86,6 +86,45 @@ it('retains only the same city and locale reading through an outage and refreshe
   expect(view.text()).not.toContain('2°C')
 })
 
+it('automatically loads the forecast after a transient error on first open', async () => {
+  vi.useFakeTimers()
+  try {
+    const api = vi.spyOn(studioApi.weather, 'get')
+      .mockRejectedValueOnce(new ApiError('unavailable', 502, 'weather_unavailable'))
+      .mockResolvedValueOnce(reading())
+    const view = open()
+    await flushPromises()
+    expect(api).toHaveBeenCalledTimes(1)
+    expect(view.text()).not.toContain('common.retry')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(api).toHaveBeenCalledTimes(2)
+    expect(view.text()).toContain('0°C')
+  } finally {
+    wrapper?.unmount()
+    vi.useRealTimers()
+  }
+})
+
+it('shows retry after the short recovery attempts and cancels polling when closed', async () => {
+  vi.useFakeTimers()
+  try {
+    const api = vi.spyOn(studioApi.weather, 'get')
+      .mockRejectedValue(new ApiError('unavailable', 502, 'weather_unavailable'))
+    const view = open()
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(api).toHaveBeenCalledTimes(3)
+    expect(view.text()).toContain('common.retry')
+    view.unmount()
+    wrapper = undefined
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(api).toHaveBeenCalledTimes(3)
+  } finally {
+    wrapper?.unmount()
+    vi.useRealTimers()
+  }
+})
+
 it('aborts an obsolete request when the language changes', async () => {
   let complete!: (data: WeatherPayload) => void
   const api = vi.spyOn(studioApi.weather, 'get')
@@ -145,13 +184,13 @@ it('bounds concurrent cache writes and ignores expired, malformed, and out-of-or
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://studio.example', userId: null })
   const now = Date.now()
   await storage.setJson('weather-readings', { expired: { ...reading(), updatedAt: now - 7 * 60 * 60 * 1000 }, corrupt: null })
-  await Promise.all(Array.from({ length: 20 }, (_, index) =>
+  await Promise.all(Array.from({ length: 36 }, (_, index) =>
     saveWeatherCache(storage, 'city-' + index, { ...reading(), updatedAt: now - 100 + index })))
-  await saveWeatherCache(storage, 'city-19', { ...reading(), temperature: 99, updatedAt: now - 200 })
-  expect(await readWeatherCache(storage, 'city-19', 'C')).toMatchObject({ temperature: 0, stale: true })
-  expect(await readWeatherCache(storage, 'city-19', 'F')).toBeUndefined()
+  await saveWeatherCache(storage, 'city-35', { ...reading(), temperature: 99, updatedAt: now - 200 })
+  expect(await readWeatherCache(storage, 'city-35', 'C')).toMatchObject({ temperature: 0, stale: true })
+  expect(await readWeatherCache(storage, 'city-35', 'F')).toBeUndefined()
   expect(await readWeatherCache(storage, 'city-0', 'C')).toBeUndefined()
-  expect(Object.keys((await storage.getJson('weather-readings-v2')) ?? {})).toHaveLength(16)
+  expect(Object.keys((await storage.getJson('weather-readings-v2')) ?? {})).toHaveLength(32)
 })
 
 it('renders each of the seven weather layouts from local samples without issuing requests', async () => {
