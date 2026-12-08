@@ -56,7 +56,7 @@ export interface WallpaperConfig {
   lockScreen: { followDesktop: boolean; independent: WallpaperProfile };
 }
 
-export const DEFAULT_WALLPAPER_COLOR = '#182B49';
+export const DEFAULT_WALLPAPER_COLOR = '#11141b';
 export const DEFAULT_WALLPAPER_EFFECTS: WallpaperEffects = {
   blur: 0,
   brightness: 100,
