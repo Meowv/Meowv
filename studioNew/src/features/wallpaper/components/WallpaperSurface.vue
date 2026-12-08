@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   DEFAULT_WALLPAPER_COLOR,
+  wallpaperUrlIsAllowed,
   type WallpaperProfile,
 } from '@/domain/wallpaper';
 import { prepareWallpaper, type PreparedWallpaper } from '../runtime/media';
@@ -27,9 +28,21 @@ const emit = defineEmits<{ availability: [available: boolean] }>();
 interface Layer {
   id: number;
   resource: PreparedWallpaper;
+  waitForBootFrame: boolean;
 }
 const active = shallowRef<Layer>();
-const firstFrameReady = ref(false);
+const bootVisualReady = ref(false);
+const bootFallback = ref(false);
+const frameId = ref<number>();
+const startupSource = props.bootBackdrop ? props.profile.source : undefined;
+const bootPosterFinished = ref(false);
+const bootPoster = computed(() => {
+  const source = props.profile.source;
+  if (bootPosterFinished.value || source !== startupSource ||
+      !('posterUrl' in source) || source.mediaType !== 'video') return undefined;
+  return source.posterUrl && wallpaperUrlIsAllowed(source.posterUrl) ? source.posterUrl : undefined;
+});
+const posterReady = ref(false);
 const outgoing = shallowRef<Layer>();
 const fadeIn = ref(false);
 const effects = computed(() => props.profile.effects);
@@ -72,6 +85,30 @@ function clearLayers() {
   active.value?.resource.release();
   active.value = undefined;
 }
+
+function showBootFallback(): void {
+  if (bootVisualReady.value) return;
+  bootFallback.value = true;
+  bootVisualReady.value = true;
+}
+
+async function waitForVisualReady(timeoutMs: number, signal: AbortSignal): Promise<void> {
+  if (!bootVisualReady.value && !signal.aborted) {
+    await new Promise<void>(resolve => {
+      const stop = watch(bootVisualReady, finish);
+      const timer = window.setTimeout(showBootFallback, timeoutMs);
+      signal.addEventListener('abort', finish, { once: true });
+      function finish() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', finish);
+        stop();
+        resolve();
+      }
+    });
+  }
+  await nextTick();
+}
+
 watch(
   [() => props.profile.source, () => props.scopeVersion, () => props.scope, () => props.deferInitialColor],
   async ([source, version, scope, deferColor]) => {
@@ -80,7 +117,7 @@ watch(
     const signal = controller.signal;
     if (lastScope !== version) clearLayers();
     lastScope = version;
-    if (props.bootBackdrop && !firstFrameReady.value && deferColor && source.kind === 'color') return;
+    if (deferColor && source.kind === 'color') return;
     try {
       const resource = await prepareWallpaper(source, scope, signal);
       if (signal.aborted) {
@@ -91,13 +128,17 @@ watch(
       fadeIn.value = duration.value > 0 && !!active.value;
       if (fadeIn.value) outgoing.value = active.value;
       else active.value?.resource.release();
-      active.value = { id: ++id, resource };
-      if (resource.kind === 'color') firstFrameReady.value = true;
+      const waitForBootFrame = Boolean(props.bootBackdrop && frameId.value === undefined && resource.kind !== 'color');
+      active.value = { id: ++id, resource, waitForBootFrame };
+      if (resource.kind === 'color') {
+        frameId.value = active.value.id;
+        bootVisualReady.value = true;
+      }
       emit('availability', true);
       if (outgoing.value) cleanupTimer = setTimeout(clearOutgoing, duration.value + 64);
     } catch {
       if (!signal.aborted) {
-        firstFrameReady.value = true;
+        showBootFallback();
         emit('availability', false);
       }
     }
@@ -119,12 +160,46 @@ const layers = computed(() =>
 );
 const failed = ref<number>();
 const hasVideo = computed(() => active.value?.resource.kind === 'video' && failed.value !== active.value.id);
-defineExpose({ hasVideo, darkInk: contrast.darkInk });
+const isDynamic = computed(() => 'mediaType' in props.profile.source && props.profile.source.mediaType === 'video');
+defineExpose({ hasVideo, darkInk: contrast.darkInk, waitForVisualReady });
 
 function showFrame(layer: Layer): void {
   if (layer !== active.value) return;
-  firstFrameReady.value = true;
+  frameId.value = layer.id;
+  bootVisualReady.value = true;
+  if (!layer.waitForBootFrame || !bootFallback.value || !duration.value) {
+    bootPosterFinished.value = true;
+  }
   contrast.sample();
+}
+
+function finishEnter(layer: Layer): void {
+  if (layer === active.value && frameId.value === layer.id) bootPosterFinished.value = true;
+}
+
+async function showImageFrame(layer: Layer, event: Event): Promise<void> {
+  const image = event.currentTarget as HTMLImageElement;
+  if (layer.waitForBootFrame && image.decode) {
+    try {
+      await image.decode();
+    } catch {
+      failImage(layer);
+      return;
+    }
+  }
+  showFrame(layer);
+}
+
+async function showPoster(event: Event): Promise<void> {
+  const image = event.currentTarget as HTMLImageElement;
+  try {
+    await image.decode?.();
+  } catch {
+    return;
+  }
+  if (image.getAttribute('src') !== bootPoster.value) return;
+  posterReady.value = true;
+  showBootFallback();
 }
 
 function sampleVideoFrame(layer: Layer): void {
@@ -140,7 +215,7 @@ function fillImage(layer: Layer): string | undefined {
 
 function failImage(layer: Layer): void {
   if (layer !== active.value) return;
-  showFrame(layer);
+  showBootFallback();
   contrast.darkInk.value = false;
   emit('availability', false);
 }
@@ -157,7 +232,8 @@ function failVideo(layer: Layer): void {
   } else if ('poster' in layer.resource && layer.resource.poster) {
     failed.value = layer.id;
   } else if (layer === active.value) {
-    showFrame(layer);
+    failed.value = layer.id;
+    showBootFallback();
     contrast.darkInk.value = false;
   }
 }
@@ -169,16 +245,30 @@ function failVideo(layer: Layer): void {
     ref="surface"
     class="wallpaper-surface"
     aria-hidden="true"
-    :style="{ backgroundColor: bootBackdrop && !firstFrameReady ? '#000' : DEFAULT_WALLPAPER_COLOR }"
+    :style="{ backgroundColor: DEFAULT_WALLPAPER_COLOR }"
     data-wallpaper-surface
+    :data-boot-dynamic-wallpaper="isDynamic ? '' : undefined"
   >
+    <img
+      v-if="bootPoster"
+      class="wallpaper-media"
+      :class="{ 'wallpaper-waiting-frame': !posterReady }"
+      :style="wallpaperMediaStyle(effects)"
+      :src="bootPoster"
+      alt=""
+      referrerpolicy="no-referrer"
+      @load="showPoster"
+      @error="posterReady = false"
+    />
     <div
       v-for="layer in layers"
       :key="layer.id"
       class="wallpaper-layer"
       :data-active-wallpaper-layer="layer === active ? '' : undefined"
       :class="{
-        'wallpaper-enter': layer === active && fadeIn && duration,
+        'wallpaper-waiting-frame': layer.waitForBootFrame && frameId !== layer.id && layer === active,
+        'wallpaper-enter': layer === active && duration && (fadeIn ||
+          (layer.waitForBootFrame && frameId === layer.id && bootFallback)),
         'wallpaper-zoom': effects.transition === 'zoom',
         'wallpaper-has-blur': effects.blur > 0,
       }"
@@ -186,6 +276,7 @@ function failVideo(layer: Layer): void {
         '--wallpaper-duration': duration + 'ms',
         ...(fillImage(layer) ? { backgroundImage: fillImage(layer) } : {}),
       }"
+      @animationend.self="finishEnter(layer)"
     >
       <span
         v-if="layer.resource.kind === 'color'"
@@ -199,7 +290,7 @@ function failVideo(layer: Layer): void {
         :src="layer.resource.url"
         alt=""
         referrerpolicy="no-referrer"
-        @load="showFrame(layer)"
+        @load="showImageFrame(layer, $event)"
         @error="failImage(layer)"
       />
       <video
@@ -225,7 +316,7 @@ function failVideo(layer: Layer): void {
         :src="layer.resource.poster"
         alt=""
         referrerpolicy="no-referrer"
-        @load="showFrame(layer)"
+        @load="showImageFrame(layer, $event)"
         @error="failImage(layer)"
       />
     </div>
@@ -264,6 +355,9 @@ function failVideo(layer: Layer): void {
 }
 .wallpaper-enter.wallpaper-zoom {
   animation-name: wallpaper-zoom;
+}
+.wallpaper-waiting-frame {
+  opacity: 0;
 }
 @keyframes wallpaper-fade {
   from {

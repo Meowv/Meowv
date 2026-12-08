@@ -17,6 +17,7 @@ import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const dissolveLayer = ref<HTMLElement | null>(null)
 provide(ITEM_DISSOLVE, useItemDissolve(dissolveLayer))
+const globalOverlays = document.getElementById('studio-global-overlays') ?? 'body'
 
 const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
@@ -164,10 +165,11 @@ onMounted(() => void checkHealth())
     </div>
   </div>
   <GlobalToast
+    :target="globalOverlays"
     :region-label="settings.t('common.toastRegion')"
     :close-label="settings.t('common.toastClose')"
   />
-  <GlobalConfirm />
+  <GlobalConfirm :target="globalOverlays" />
 </template>
 
 <style scoped>

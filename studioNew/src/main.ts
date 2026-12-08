@@ -1,10 +1,10 @@
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { bootstrap } from '@/app/bootstrap'
 import { createStartupScreen } from '@/app/startupScreen'
 import { createAppRouter } from '@/router'
-import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
+import { BOOT_RESULT_KEY, DESKTOP_READY_KEY, type PrepareDesktopVisual } from '@/contracts/boot'
 import { disableNativeContextMenu } from '@/shared/composables/disableNativeContextMenu'
 import '@/shared/styles/index.css'
 
@@ -30,7 +30,7 @@ async function start(): Promise<void> {
   if (!startup.pending()) return
 
   app.provide(BOOT_RESULT_KEY, boot)
-  const desktopReady = new Promise<void>(resolve => app.provide(DESKTOP_READY_KEY, resolve))
+  const desktopReady = new Promise<PrepareDesktopVisual | undefined>(resolve => app.provide(DESKTOP_READY_KEY, resolve))
   const router = createAppRouter()
   app.use(router)
   await router.isReady()
@@ -38,8 +38,8 @@ async function start(): Promise<void> {
   startup.report('route')
 
   app.mount(root)
-  await desktopReady
-  startup.finish()
+  const prepareVisual = await (router.currentRoute.value.meta.waitsForDesktop ? desktopReady : nextTick(() => undefined))
+  await startup.finish(prepareVisual)
 }
 
 start().catch((error: unknown) => {

@@ -2,6 +2,8 @@
 import StudioModal from './StudioModal.vue'
 import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
 
+withDefaults(defineProps<{ target?: HTMLElement | string }>(), { target: 'body' })
+
 /**
  * 全局确认弹窗。复用共享 macOS 风格模态框并 Teleport 到 body，
  * 避免被窗口的 transform 与 overflow 裁剪；状态与 Promise 由 useConfirm 管理。
@@ -9,7 +11,7 @@ import { confirmRequest, resolveConfirm } from '@/shared/composables/useConfirm'
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="target">
     <StudioModal
       v-if="confirmRequest"
       :title="confirmRequest.title"

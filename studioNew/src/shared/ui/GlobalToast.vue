@@ -15,10 +15,12 @@ withDefaults(
   defineProps<{
     regionLabel?: string
     closeLabel?: string
+    target?: HTMLElement | string
   }>(),
   {
     regionLabel: defaultT('common.toastRegion'),
     closeLabel: defaultT('common.toastClose'),
+    target: 'body',
   },
 )
 
@@ -81,7 +83,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport :to="target">
     <div
       ref="stackRef"
       class="toast-stack"

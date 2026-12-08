@@ -29,7 +29,7 @@
         const RETRY_KEY = 'meowv-boot-retried';
         const timeout = setTimeout(() => {
           console.error('[meowv] startup timed out before the desktop was ready');
-          fail();
+          document.dispatchEvent(new Event('meowv:boot-failed'));
         }, 15_000);
 
         function stop() {
@@ -50,7 +50,7 @@
           stop();
           const retry = () => {
             const screen = document.getElementById('meowv-boot');
-            if (screen && screen.dataset.state === 'loading') screen.dataset.state = 'failed';
+            if (screen) screen.dataset.state = 'failed';
             let retried = false;
             try {
               retried = sessionStorage.getItem(RETRY_KEY) === '1';
@@ -71,7 +71,7 @@
               document.head.contains(resource))
           ) {
             console.error('[meowv] startup resource failed to load', resource.src || resource.href);
-            fail();
+            document.dispatchEvent(new Event('meowv:boot-failed'));
           }
         }
 
@@ -89,15 +89,47 @@
         position: fixed;
         inset: 0;
         z-index: 2147483647;
-        background: #000;
+        overflow: hidden;
+        isolation: isolate;
+        background: transparent;
         color: #fff;
         font:
           14px/1.5 system-ui,
           sans-serif;
-        transition: opacity 180ms ease-out;
+        touch-action: none;
+      }
+      .meowv-boot-curtain,
+      .meowv-boot-glow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .meowv-boot-curtain {
+        background: #000;
+      }
+      #meowv-boot[data-reveal='radial'] .meowv-boot-curtain {
+        -webkit-mask-image: var(--meowv-boot-mask);
+        mask-image: var(--meowv-boot-mask);
+        --meowv-boot-mask: radial-gradient(
+          circle at var(--boot-x) var(--boot-y),
+          transparent max(0px, var(--boot-radius)),
+          #000 max(0px, calc(var(--boot-radius) + var(--boot-feather)))
+        );
+      }
+      .meowv-boot-glow {
+        opacity: var(--boot-glow-opacity, 0);
+      }
+      #meowv-boot[data-reveal='radial'] .meowv-boot-glow {
+        background: radial-gradient(
+          circle at var(--boot-x) var(--boot-y),
+          transparent max(0px, var(--boot-radius)),
+          white max(0px, calc(var(--boot-radius) + 24px)),
+          transparent max(0px, calc(var(--boot-radius) + 48px))
+        );
       }
       .meowv-boot-brand {
         position: absolute;
+        z-index: 1;
         top: 45%;
         left: 50%;
         transform: translate(-50%, -40px);
@@ -130,15 +162,8 @@
         transform-origin: left;
         transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
       }
-      #meowv-boot[data-state='exiting'] {
-        opacity: 0;
-        pointer-events: none;
-      }
-      #meowv-boot[data-state='exiting'] #meowv-boot-progress span {
-        transition-duration: 140ms;
-      }
-      #app.meowv-boot-enter {
-        animation: meowv-boot-desktop-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      #meowv-boot[data-state='revealing'] #meowv-boot-progress span {
+        transition: none;
       }
       @keyframes meowv-boot-brand-in {
         from {
@@ -148,23 +173,11 @@
           opacity: 1;
         }
       }
-      @keyframes meowv-boot-desktop-in {
-        from {
-          opacity: 0;
-          transform: scale(0.985);
-        }
-        to {
-          opacity: 1;
-          transform: none;
-        }
-      }
       @media (prefers-reduced-motion: reduce) {
-        #meowv-boot,
         #meowv-boot-progress span {
           transition: none;
         }
-        .meowv-boot-brand,
-        #app.meowv-boot-enter {
+        .meowv-boot-brand {
           animation: none;
         }
       }
@@ -172,6 +185,8 @@
   </head>
   <body>
     <section id="meowv-boot" data-state="loading" aria-label="Meowv OS 正在启动">
+      <div class="meowv-boot-curtain" aria-hidden="true"></div>
+      <div class="meowv-boot-glow" aria-hidden="true"></div>
       <div class="meowv-boot-brand">
         <svg
           class="meowv-boot-mark"
@@ -197,6 +212,7 @@
       </div>
     </section>
     <div id="app" inert></div>
+    <div id="studio-global-overlays" inert></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
