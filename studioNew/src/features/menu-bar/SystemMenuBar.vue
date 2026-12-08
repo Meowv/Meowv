@@ -307,10 +307,11 @@ async function savePreference(operation: Promise<boolean>) {
 
     <ContextMenu
       v-if="active === 'system'"
-      :x="anchor.left"
-      :y="anchor.top"
       :entries="systemEntries"
       :anchor="systemButton"
+      placement="left-start"
+      :offset="6"
+      :draggable="false"
       :return-target="systemButton"
       density="compact"
       :min-width="200"
