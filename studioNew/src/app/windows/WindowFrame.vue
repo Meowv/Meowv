@@ -46,6 +46,10 @@ const props = defineProps<{
   contentSized?: boolean
   headerStyle?: CSSProperties
   titleStyle?: CSSProperties
+  /** 外框样式，用于传入窗口级 CSS 变量。 */
+  frameStyle?: CSSProperties
+  /** 关闭动画进行中：用退场动画替换入场动画。 */
+  exiting?: boolean
   tintedHeader?: boolean
   showEdit?: boolean
   editLabel?: string
@@ -85,6 +89,7 @@ const style = computed(() => ({
   zIndex: props.z,
   ...(props.strongGlass ? { '--studio-glass-surface': 'var(--studio-raised)' } : {}),
   ...props.stageStyle,
+  ...props.frameStyle,
 }))
 
 const customTitleRef = ref<HTMLElement | null>(null)
@@ -204,7 +209,8 @@ onBeforeUnmount(() => {
     class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0"
     :class="[
       desktopApp && 'desktop-app-window',
-      customEnterAnimation ? '' : 'animate-scaleIn',
+      customEnterAnimation || exiting ? '' : 'animate-scaleIn',
+      exiting && 'animate-scaleOut',
       !borderless && 'sm:border',
       stageStyle && 'stage-window-arranged',
       fullscreen && !stageStyle ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',

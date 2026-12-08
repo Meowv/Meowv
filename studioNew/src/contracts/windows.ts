@@ -99,6 +99,10 @@ export interface WindowView {
   flushFullscreen?: boolean;
   headerStyle?: CSSProperties;
   titleStyle?: CSSProperties;
+  /** 窗口外框的样式，可携带窗口级 CSS 变量（如入场动效参数）。 */
+  frameStyle?: CSSProperties;
+  /** 关闭前播放缩放淡出的时长（毫秒）；未设置则立即关闭。 */
+  exitAnimation?: number;
   customTitle?: boolean;
   desktopApp?: boolean;
   tintedHeader?: boolean;

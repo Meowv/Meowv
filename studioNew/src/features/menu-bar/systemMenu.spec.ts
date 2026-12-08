@@ -6,7 +6,7 @@ it('builds a system menu with semantic icons and grouped dividers', () => {
   const entries = systemMenuEntries(defaultT, false);
 
   expect(entries).toEqual([
-    { id: 'about-system', label: '关于本机', icon: 'info' },
+    { id: 'about-system', label: '关于 Meowv OS', icon: 'info' },
     { id: 'settings', label: '系统设置', icon: 'settings', divider: true },
     { id: 'apps', label: '应用程序', icon: 'apps' },
     { id: 'lock', label: '锁定', icon: 'lock', divider: true },
