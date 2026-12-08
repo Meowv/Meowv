@@ -18,7 +18,7 @@ const note = computed(() => notes.find(props.context.payloadId ?? ''))
 const canvas = computed(() => notes.canvas.get(props.context.payloadId ?? ''))
 const t = (key: string) => props.context.t(key)
 const actions = computed<MenuEntry[]>(() => [
-  { id: 'add', label: t('notes.addToDesktop'), icon: 'widget-add' },
+  { id: 'add', label: props.context.addNoteWidgetLabel ?? t('notes.addToDesktop'), icon: 'widget-add' },
   { id: 'delete', label: t('notes.delete'), danger: true, icon: 'delete', divider: true },
 ])
 function setColor(color: NoteColor) {

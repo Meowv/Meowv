@@ -37,3 +37,4 @@ export const desktopFeature: FeatureApp = {
 export { useDesktopStore } from './stores/desktop'
 export { createDefaultLayout } from './data/defaultLayout'
 export { allItems, cloneLayout } from './engine/layoutEngine'
+export { readWidgetCenterStorage, useWidgetCenterStore } from './widget-center/widgetCenterStore'

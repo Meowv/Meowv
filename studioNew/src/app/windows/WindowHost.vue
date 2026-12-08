@@ -20,6 +20,7 @@ import { useStageDrag, type StageDragSource, type StageDrop } from './useStageDr
 const props = defineProps<{
   t: Translate
   addNoteWidget?: (id: string) => boolean
+  addCenterNoteWidget?: (id: string) => boolean
   appLauncher?: AppLauncherHost
   resolveWindow?: (window: WindowViewSource) => WindowView | undefined
   suspended?: boolean
@@ -120,7 +121,10 @@ function openWindow(
   }
   if (windows.get(id)?.minimized || motion.departing.value.has(id)) {
     const existing = windows.get(id)
-    if (existing) existing.payloadId = payloadId
+    if (existing) {
+      existing.payloadId = payloadId
+      existing.widgetSourceId = options?.widgetSourceId
+    }
     activateWindow(id)
     return
   }
@@ -506,7 +510,8 @@ function featureView(instance: WindowInstance): WindowView | undefined {
     visible: !props.suspended && !instance.minimized && !stage.desktopShown.value &&
       (!windows.stageMode || !stage.canManage(instance) ||
         !!stage.activeGroup.value?.windows.some(window => window.id === id)),
-    addNoteWidget: props.addNoteWidget,
+    addNoteWidget: instance.widgetSourceId ? props.addCenterNoteWidget : props.addNoteWidget,
+    addNoteWidgetLabel: instance.widgetSourceId ? props.t('menuBar.addNoteWidget') : undefined,
     appLauncher: props.appLauncher,
   })
   return {
@@ -526,13 +531,13 @@ function featureView(instance: WindowInstance): WindowView | undefined {
   }
 }
 
-function openFeatureWindow(id: string, payloadId?: string): boolean {
+function openFeatureWindow(id: string, payloadId?: string, widgetSourceId?: string): boolean {
   const entry = featureWindow(id)
   const instanceId = entry?.instanceId ? entry.instanceId(payloadId) : id
   if (!entry || !instanceId) return false
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
   openWindow(instanceId, props.t(key), entry.placement, payloadId, {
-    featureId: id, modal: !entry.floating,
+    featureId: id, modal: !entry.floating, widgetSourceId,
     stageKey: entry.instanceId ? instanceId : entry.stage?.key,
     stageManaged: entry.placement.stageManaged ?? !!entry.stage,
   })

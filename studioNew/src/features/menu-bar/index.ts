@@ -20,3 +20,5 @@ export const menuBarFeature: FeatureApp = {
     },
   ],
 };
+
+export type { SystemPanel } from './systemPanel';

@@ -1,4 +1,12 @@
 :root {
+  --system-overlay-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --system-layer-backdrop: 590;
+  --system-layer-panel: 600;
+  --system-layer-menu: 610;
+  --system-layer-context-menu: 620;
+  --system-layer-drag: 621;
+  --system-layer-dialog: 630;
+
   color-scheme: light;
   --bg: light-dark(#eef2f7, #11141b);
   --surface: light-dark(#fff, #1b202b);

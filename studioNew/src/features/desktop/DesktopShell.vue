@@ -6,7 +6,7 @@ import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosit
 import { APPS_APP_ID, appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopNotes } from './shell/useDesktopNotes'
-import { useNotesStore } from '@/features/notes'
+import { openNoteWindow, useNotesStore } from '@/features/notes'
 import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
 import { useDesktopKeyboard } from './shell/useDesktopKeyboard'
@@ -16,7 +16,10 @@ import { useDesktopStore } from './stores/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
-import { SystemMenuBar } from '@/features/menu-bar'
+import { SystemMenuBar, type SystemPanel } from '@/features/menu-bar'
+import WidgetCenter from './widget-center/WidgetCenter.vue'
+import { useWidgetCenterStore } from './widget-center/widgetCenterStore'
+import { isCenterWidgetId } from './widget-center/widgetCenterLayout'
 import { usePreferencesStore } from '@/features/preferences'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { useSyncStore } from '@/features/layout-sync'
@@ -48,7 +51,7 @@ import {
 import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
 import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
-import type { WidgetConfig } from '@/domain/widget'
+import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget'
 import { launcherApps } from '@/app/registry'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
@@ -67,6 +70,11 @@ import { confirmRequest, requestConfirm } from '@/shared/composables/useConfirm'
  */
 
 const store = useDesktopStore()
+const centerStore = useWidgetCenterStore()
+const systemMenuBar = ref<InstanceType<typeof SystemMenuBar> | null>(null)
+const widgetCenter = ref<InstanceType<typeof WidgetCenter> | null>(null)
+const activePanel = ref<SystemPanel>()
+const mainPanelOpen = computed(() => activePanel.value === 'widget-center' || activePanel.value === 'control-center')
 const settings = usePreferencesStore()
 const auth = useAuthStore()
 const sync = useSyncStore()
@@ -105,12 +113,26 @@ const widgetHost: WidgetHost = {
     store.updateWidgetConfig(id, config)
   },
 }
+function deactivateWidgetCenter(element: Element) {
+  if (element instanceof HTMLElement) element.inert = true
+}
+
+function resolveWidgetHost(id: string) {
+  return isCenterWidgetId(id) ? centerStore.host : widgetHost
+}
+
 function saveWidgetConfig(id: string, config: WidgetConfig) {
-  store.saveSnapshot()
-  store.updateItem(id, { widgetConfig: config })
+  if (isCenterWidgetId(id)) centerStore.updateConfig(id, config)
+  else {
+    store.saveSnapshot()
+    store.updateItem(id, { widgetConfig: config })
+  }
 }
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
+watch(() => centerStore.persistError, (error) => {
+  if (error) showToast(t('menuBar.widgetSaveFailed'), { kind: 'error', key: 'widget-center-save' })
+})
 const desktopNotes = useDesktopNotes(store, windowGateway, t)
 const notesStore = useNotesStore()
 
@@ -640,7 +662,7 @@ const widgetDragIcon = computed(() => {
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
-    blocked: () => locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
+    blocked: () => mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
       !!confirmRequest.value || !!context.value || !!blankMenu.value,
   })
 
@@ -689,6 +711,22 @@ function openExternal(url: string): void {
 function openWidget(item: DesktopItem): void {
   if (item.widgetType === 'stickyNote') { void desktopNotes.open(item); return }
   widgetWindows.value?.openWidgetDetail(item)
+}
+
+async function openCenterWidget(item: DesktopItem) {
+  activePanel.value = undefined
+  await nextTick()
+  if (locked.value || !centerStore.findItem(item.id)) return
+  if (item.widgetType === 'stickyNote') {
+    const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
+    if (config?.mode === 'single') openNoteWindow(windowGateway, config.noteId, item.id)
+  } else widgetWindows.value?.openWidgetDetail(item)
+}
+
+function addCenterNoteWidget(id: string) {
+  const added = centerStore.addWidget('stickyNote', 'medium', { widgetType: 'stickyNote', mode: 'single', noteId: id })
+  showToast(t(added ? 'menuBar.noteWidgetAdded' : 'menuBar.widgetPlacementFailed'), { kind: added ? 'success' : 'warning' })
+  return Boolean(added)
 }
 
 function activateWidget(item: DesktopItem): void {
@@ -840,7 +878,7 @@ function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number):
 const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
-    blocked: () => drag.isDragging.value || !!dialog.value || !!windows.activeModal,
+    blocked: () => mainPanelOpen.value || drag.isDragging.value || !!dialog.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
     tidyLayout, undoLayout,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
@@ -851,6 +889,16 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     },
     openCreationDialog,
   })
+
+watch(mainPanelOpen, (open) => {
+  if (open) {
+    context.value = null
+    blankMenu.value = null
+    resetSpaceLock()
+  }
+})
+
+watch([locked, () => auth.userId], () => { activePanel.value = undefined }, { flush: 'sync' })
 
 watch(() => windows.activeModal, (modal) => {
   if (!modal) return
@@ -1000,7 +1048,12 @@ onBeforeUnmount(() => {
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
     />
+    <div id="studio-system-overlays" />
     <SystemMenuBar
+      ref="systemMenuBar"
+      v-model="activePanel"
+      :handle-widget-escape="() => widgetCenter?.escape() ?? false"
+      @focus-widgets="widgetCenter?.focus()"
       :dark-ink="!!wallpaperSurface?.darkInk"
       :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
       :time-zone="appTimeZone"
@@ -1017,7 +1070,25 @@ onBeforeUnmount(() => {
       @logout="signOut"
       @toggle-wallpaper="wallpaperPaused = !wallpaperPaused"
     />
-    <div v-show="!locked" class="contents" :inert="locked || windows.activeModal ? true : undefined" data-desktop-content>
+    <Teleport defer to="#studio-system-overlays">
+      <Transition name="widget-center-panel" :duration="{ enter: 260, leave: 180 }"
+        @before-leave="deactivateWidgetCenter">
+        <WidgetCenter
+          v-if="activePanel === 'widget-center' && !locked"
+          ref="widgetCenter"
+          :desktop-metrics="metrics"
+          :width="viewport.width"
+          :inset="menuBarInset"
+          :language="settings.language"
+          :time-zone="appTimeZone"
+          :t="t"
+          @close="systemMenuBar?.close(true)"
+          @open="openCenterWidget"
+          @open-url="openExternal"
+        />
+      </Transition>
+    </Teleport>
+    <div v-show="!locked" class="contents" :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
@@ -1219,7 +1290,8 @@ onBeforeUnmount(() => {
       :language="settings.language"
       :time-zone="appTimeZone"
       :t="t"
-      :find-item="(id) => itemsById.get(id)"
+      :find-item="(id) => isCenterWidgetId(id) ? centerStore.findItem(id) : itemsById.get(id)"
+      :host-for-source="resolveWidgetHost"
       :item-title="(item) => desktopItemTitle(item, t)"
       :save-config="saveWidgetConfig"
     >
@@ -1228,6 +1300,8 @@ onBeforeUnmount(() => {
         :t="t"
         :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
         :add-note-widget="desktopNotes.add"
+        :add-center-note-widget="addCenterNoteWidget"
+        :inert="mainPanelOpen || undefined"
         :app-launcher="launcherHost"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"

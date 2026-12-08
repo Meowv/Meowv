@@ -8,6 +8,7 @@ import type { Viewport, WindowPlacement } from '@/shared/windows/geometry';
 export interface WindowOpenOptions {
   modal?: boolean;
   featureId?: string;
+  widgetSourceId?: string;
   replaceId?: string;
   /** Application identity, stable when one window view is replaced by another. */
   stageKey?: string;
@@ -25,11 +26,12 @@ export interface WindowViewSource {
   payloadId?: string;
   minimized: boolean;
   featureId?: string;
+  widgetSourceId?: string;
 }
 
 export interface WindowGateway {
   isOpen?: (id: string) => boolean;
-  openFeature?: (id: string, payloadId?: string) => boolean;
+  openFeature?: (id: string, payloadId?: string, widgetSourceId?: string) => boolean;
   openWindow: (
     id: string,
     title: string,
@@ -50,6 +52,7 @@ export interface FeatureWindowContext {
   windows: WindowGateway;
   visible: boolean;
   addNoteWidget?: (id: string) => boolean;
+  addNoteWidgetLabel?: string;
   appLauncher?: AppLauncherHost;
 }
 

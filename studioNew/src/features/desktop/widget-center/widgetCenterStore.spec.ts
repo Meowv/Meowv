@@ -1,0 +1,89 @@
+import { createPinia } from 'pinia';
+import { describe, expect, it, vi } from 'vitest';
+import { ScopedStorage } from '@/core/storage/scopedStorage';
+import { MemoryStorageAdapter } from '@/core/storage/storage';
+import { validatePageSlots } from '../engine/reflowEngine';
+import { CENTER_COLUMNS, centerGridMetrics } from './widgetCenterLayout';
+import { readWidgetCenterStorage, useWidgetCenterStore } from './widgetCenterStore';
+
+function setup() {
+  const adapter = new MemoryStorageAdapter();
+  const storage = new ScopedStorage(adapter, {
+    serverOrigin: 'https://example.test',
+    userId: 'one',
+  });
+  const store = useWidgetCenterStore(createPinia());
+  store.restoreStorage(storage, null);
+  return { adapter, storage, store };
+}
+
+describe('widget center', () => {
+  it('keeps empty and populated layouts in their own storage scopes', async () => {
+    const { adapter, storage, store } = setup();
+    expect(store.items.map(({ widgetType }) => widgetType)).toEqual([
+      'calendar',
+      'clock',
+      'weather',
+    ]);
+    for (const { id } of store.items) store.removeWidget(id);
+    const pending = store.flush();
+    store.restoreStorage(null, null);
+    expect(store.items).toEqual([]);
+    const second = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' });
+    store.restoreStorage(second, await readWidgetCenterStorage(second));
+    expect(store.items).toHaveLength(3);
+    await pending;
+    store.restoreStorage(storage, await readWidgetCenterStorage(storage));
+    expect(store.items).toEqual([]);
+  });
+
+  it('moves multiple widgets, resizes at the right edge and undoes a removal', () => {
+    const { store } = setup();
+    const [calendar, clock, weather] = store.items;
+    expect(store.moveWidget(weather!.id, { col: 0, row: 0 })).toBe(true);
+    expect(store.findItem(weather!.id)?.position).toEqual({ col: 0, row: 0 });
+    expect(store.findItem(calendar!.id)?.position?.row).toBeGreaterThanOrEqual(2);
+    expect(store.findItem(clock!.id)?.position?.row).toBeGreaterThanOrEqual(2);
+    const added = store.addWidget('weather', 'medium', undefined, { col: 2, row: 0 });
+    expect(added).toBeTruthy();
+    expect(store.resizeWidget(added!, 'large')).toBe(true);
+    expect(store.findItem(added!)?.position?.col).toBe(0);
+    expect(validatePageSlots(store.slots, CENTER_COLUMNS)).toBe(true);
+    store.removeWidget(added!);
+    expect(store.rollback()).toBe(true);
+    expect(store.findItem(added!)?.widgetSize).toBe('large');
+  });
+
+  it('restores the entire layout when a new note cannot be persisted', async () => {
+    const { adapter, store } = setup();
+    const before = store.items;
+    vi.spyOn(adapter, 'set').mockRejectedValue(new Error('storage full'));
+    await expect(
+      store.persistNotePlacement(() =>
+        Boolean(
+          store.addWidget(
+            'stickyNote',
+            'large',
+            {
+              widgetType: 'stickyNote',
+              mode: 'single',
+              noteId: 'd1111111-0000-4000-8000-000000000001',
+            },
+            { col: 0, row: 0 },
+          ),
+        ),
+      ),
+    ).rejects.toThrow('storage full');
+    expect(store.items).toEqual(before);
+    expect(store.rollback()).toBe(false);
+  });
+
+  it('scales four columns down to fit a narrow viewport', () => {
+    const metrics = centerGridMetrics(
+      { columnWidth: 80, rowHeight: 64, gap: 44, sideInset: 48 },
+      268,
+    );
+    expect(metrics.columnWidth * 4 + metrics.gap * 3).toBe(268);
+    expect(metrics.rowHeight / metrics.columnWidth).toBeCloseTo(64 / 80);
+  });
+});

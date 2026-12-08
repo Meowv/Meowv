@@ -11,7 +11,7 @@ import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
 import './menu-bar.css';
 
-type Panel = 'system' | 'network' | 'battery' | 'control-center';
+import type { SystemPanel } from './systemPanel';
 const props = defineProps<{
   appName?: string;
   darkInk: boolean;
@@ -21,6 +21,7 @@ const props = defineProps<{
   blocked: boolean;
   dynamicWallpaper: boolean;
   wallpaperPaused: boolean;
+  handleWidgetEscape?: () => boolean;
 }>();
 const emit = defineEmits<{
   inset: [height: number];
@@ -29,6 +30,7 @@ const emit = defineEmits<{
   login: [];
   logout: [];
   toggleWallpaper: [];
+  focusWidgets: [];
 }>();
 
 const settings = usePreferencesStore();
@@ -46,13 +48,15 @@ const systemButton = ref<HTMLButtonElement>();
 const networkButton = ref<HTMLButtonElement>();
 const batteryButton = ref<HTMLButtonElement>();
 const controlButton = ref<HTMLButtonElement>();
-const active = ref<Panel>();
+const clockButton = ref<HTMLButtonElement>();
+const active = defineModel<SystemPanel | undefined>();
 const anchor = ref({ left: 0, top: 0, right: 0 });
 const buttons = {
   system: systemButton,
   network: networkButton,
   battery: batteryButton,
   'control-center': controlButton,
+  'widget-center': clockButton,
 };
 const unavailable = computed(() => props.locked || props.hidden || props.blocked);
 let observer: ResizeObserver | undefined;
@@ -78,7 +82,7 @@ function close(restoreFocus = false) {
   if (restoreFocus && trigger) restorePopupFocus(trigger);
 }
 
-function openPanel(next: Panel) {
+function openPanel(next: SystemPanel) {
   if (unavailable.value) return;
   if (active.value === next) {
     close(true);
@@ -88,7 +92,9 @@ function openPanel(next: Panel) {
   measureAnchor();
   if (next !== 'system')
     void nextTick(() => {
-      if (active.value === next) panel.value?.focus({ preventScroll: true });
+      if (active.value !== next) return;
+      if (next === 'widget-center') emit('focusWidgets');
+      else panel.value?.focus({ preventScroll: true });
     });
 }
 
@@ -108,6 +114,7 @@ function selectSystem(id: string) {
 }
 
 function onPointerDown(event: PointerEvent) {
+  if (active.value === 'widget-center' || active.value === 'control-center') return;
   if (event.target instanceof Node && !root.value?.contains(event.target)) close();
 }
 
@@ -115,12 +122,13 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || !active.value) return;
   event.preventDefault();
   event.stopImmediatePropagation();
+  if (active.value === 'widget-center' && props.handleWidgetEscape?.()) return;
   close(true);
 }
 
 watch(unavailable, (value) => {
   if (value) close();
-});
+}, { flush: 'sync' });
 watch(() => props.locked, device.setLocked);
 watch(
   () => device.battery,
@@ -148,6 +156,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown, true);
   device.stop();
 });
+
+defineExpose({ close });
 
 const networkStatus = computed(() =>
   t(device.network.online ? 'menuBar.online' : 'menuBar.offline'),
@@ -214,13 +224,14 @@ async function savePreference(operation: Promise<boolean>) {
   <div
     ref="root"
     class="system-menu-layer"
-    :class="{ 'system-menu-layer-hidden': locked || hidden }"
+    :class="{ 'system-menu-layer-hidden': locked || hidden, 'system-menu-layer-raised': active === 'widget-center' || active === 'control-center' }"
     :inert="unavailable ? true : undefined"
     data-system-menu-bar
     data-no-stage
     data-ignore-space-lock
     @contextmenu.prevent.stop
   >
+    <div v-if="active === 'control-center'" class="system-control-backdrop" aria-hidden="true" @click.stop="close(true)" />
     <div
       ref="bar"
       class="system-menu-bar"
@@ -281,10 +292,13 @@ async function savePreference(operation: Promise<boolean>) {
           <ControlCenterIcon class="system-menu-control-icon" />
         </button>
         <button
+          ref="clockButton"
           class="system-status-button system-menu-clock"
           type="button"
           :aria-label="t('menuBar.clock', { date, time })"
-          @click="openFeature('calendar')"
+          aria-haspopup="dialog"
+          :aria-expanded="active === 'widget-center'"
+          @click="openPanel('widget-center')"
         >
           <span class="system-menu-date">{{ date }}</span><span>{{ time }}</span>
         </button>
@@ -309,7 +323,7 @@ async function savePreference(operation: Promise<boolean>) {
 
     <Transition name="system-popover">
       <section
-        v-if="active && active !== 'system'"
+        v-if="active && active !== 'system' && active !== 'widget-center'"
         :key="active"
         ref="panel"
         tabindex="-1"
