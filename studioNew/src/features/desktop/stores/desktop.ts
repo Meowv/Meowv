@@ -384,14 +384,6 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     return true
   }
 
-  /** 重置为默认布局，并保留一个撤销点。 */
-  function resetToDefault(): void {
-    saveSnapshot()
-    const fresh = createDefaultLayout()
-    setCurrentPage(0)
-    commit(fresh, 'reset')
-  }
-
   // -------------------------------------------------------------------------
   // 增删改查
   // -------------------------------------------------------------------------
@@ -732,7 +724,6 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     // 快照
     saveSnapshot,
     rollback,
-    resetToDefault,
     // 增删改查
     checkDuplicate,
     addItem,

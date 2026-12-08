@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import GlobalToast from './GlobalToast.vue'
-import { clearToasts, showToast } from '@/shared/composables/useToast'
+import { clearToasts, confirmToast, showToast } from '@/shared/composables/useToast'
 
 beforeEach(() => clearToasts())
 
@@ -107,4 +107,37 @@ it('ignores touch entry for timing and closes a toast with the close button', as
   } finally {
     wrapper.unmount()
   }
+})
+
+it('确认提示只有点动作按钮才返回 true，并排在已有提示之前', async () => {
+  showToast('同步失败', { kind: 'error' })
+  const result = confirmToast({ message: '退出后将切换到访客桌面。', confirmLabel: '退出登录' })
+  const wrapper = mount(GlobalToast, { attachTo: document.body })
+  await flushPromises()
+
+  const [confirm] = document.querySelectorAll<HTMLElement>('.toast')
+  expect(confirm?.textContent).toContain('退出后将切换到访客桌面。')
+  const action = confirm?.querySelector<HTMLButtonElement>('.toast__action')
+  expect(action?.textContent?.trim()).toBe('退出登录')
+
+  action?.click()
+  await expect(result).resolves.toBe(true)
+  await flushPromises()
+  expect(confirm?.isConnected).toBe(false)
+  wrapper.unmount()
+})
+
+it('新的确认提示替换旧的，旧请求按取消处理', async () => {
+  const first = confirmToast({ message: '第一条', confirmLabel: '删除' })
+  const second = confirmToast({ message: '第二条', confirmLabel: '删除' })
+  const wrapper = mount(GlobalToast, { attachTo: document.body })
+  await flushPromises()
+
+  expect(document.querySelectorAll('.toast')).toHaveLength(1)
+  expect(document.body.textContent).toContain('第二条')
+  await expect(first).resolves.toBe(false)
+
+  clearToasts()
+  await expect(second).resolves.toBe(false)
+  wrapper.unmount()
 })

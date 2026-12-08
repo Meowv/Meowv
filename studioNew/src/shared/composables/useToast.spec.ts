@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
-  clearToasts, dismissToast, dismissToastKey, pauseToast, resumeToast, showToast, toastItems,
+  clearToasts, confirmToast, dismissToast, dismissToastKey, pauseToast, resumeToast, showToast, toastItems,
 } from './useToast'
 
 beforeEach(() => {
@@ -116,4 +116,41 @@ it('starts queued clocks only when a slot opens and can cancel queued keys', () 
   expect(toastItems.value).toHaveLength(4)
   vi.advanceTimersByTime(1)
   expect(toastItems.value.map(item => item.id)).toEqual(visible.slice(1))
+})
+
+it('reports why a toast ended and lets a replacement cancel the previous one', () => {
+  const reasons: string[] = []
+  showToast('第一条', { key: 'state', onDismiss: reason => reasons.push(reason) })
+  showToast('第二条', { key: 'state', onDismiss: reason => reasons.push(reason) })
+  dismissToastKey('state')
+  expect(reasons).toEqual(['replaced', 'close'])
+})
+
+it('confirm toast resolves true only through its action', async () => {
+  const result = confirmToast({ message: '确定删除？', confirmLabel: '删除' })
+  const item = toastItems.value[0]!
+  expect(item.message).toBe('确定删除？')
+  expect(item.key).toBe('confirm')
+  expect(item.action?.label).toBe('删除')
+
+  // 与 GlobalToast 的执行顺序一致：先按 action 结束提示，再执行动作。
+  dismissToast(item.id, 'action')
+  item.action?.run()
+  await expect(result).resolves.toBe(true)
+})
+
+it('confirm toast resolves false on timeout, close, and replacement', async () => {
+  const timedOut = confirmToast({ message: '确定删除？', confirmLabel: '删除', duration: 100 })
+  vi.advanceTimersByTime(100)
+  await expect(timedOut).resolves.toBe(false)
+
+  const closed = confirmToast({ message: '确定删除？', confirmLabel: '删除' })
+  dismissToast(toastItems.value[0]!.id)
+  await expect(closed).resolves.toBe(false)
+
+  const replaced = confirmToast({ message: '第一条', confirmLabel: '删除' })
+  const next = confirmToast({ message: '第二条', confirmLabel: '删除' })
+  await expect(replaced).resolves.toBe(false)
+  clearToasts()
+  await expect(next).resolves.toBe(false)
 })

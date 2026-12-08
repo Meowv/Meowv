@@ -7,9 +7,8 @@ import { usePreferencesStore } from '@/features/preferences'
 import type { Translate } from '@/i18n'
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
 import { UiIcon, type UiIconName } from '@/shared/icons'
-import { requestConfirm } from '@/shared/composables/useConfirm'
+import { confirmToast, showToast } from '@/shared/composables/useToast'
 import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
-import { showToast } from '@/shared/composables/useToast'
 
 const { t } = defineProps<{ t: Translate; avatar?: string | null }>()
 const emit = defineEmits<{ openAuth: [] }>()
@@ -105,13 +104,14 @@ async function signOut(): Promise<void> {
   const user = auth.userId
   try {
     const safe = !pending.value || (await syncNow() && !pending.value)
-    if (auth.userId !== user || !await requestConfirm({
-      title: t('profile.signOut'),
+    if (auth.userId !== user) return
+    // 等待用户点确认期间不占用 signingOut，否则菜单栏与按钮会整段时间不可用。
+    signingOut.value = false
+    if (!await confirmToast({
       message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
       confirmLabel: t('profile.signOut'),
-      cancelLabel: t('common.cancel'),
-      tone: 'danger',
     })) return
+    signingOut.value = true
     if (auth.userId === user && !await auth.signOut() && auth.lastError) {
       showToast(auth.lastError, { kind: 'error' })
     }

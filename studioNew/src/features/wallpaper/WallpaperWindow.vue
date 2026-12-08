@@ -13,8 +13,7 @@ import StudioSelect from '@/shared/ui/StudioSelect.vue';
 import StudioMultiSelect from '@/shared/ui/StudioMultiSelect.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
-import { showToast } from '@/shared/composables/useToast';
-import { requestConfirm } from '@/shared/composables/useConfirm';
+import { confirmToast, showToast } from '@/shared/composables/useToast';
 import { clampWindowRect, type Viewport } from '@/shared/windows/geometry';
 import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperCategory, WallpaperCursor, WallpaperItem } from './catalog/types';
@@ -284,13 +283,11 @@ function retryQuery() {
 
 async function clearHistory() {
   const scope = wallpaper.scopeVersion;
-  if (await requestConfirm({
-    title: t('wallpaper.clearHistory'),
+  if (!await confirmToast({
     message: t('wallpaper.clearHistoryConfirm'),
     confirmLabel: t('wallpaper.clearHistory'),
-    cancelLabel: t('common.cancel'),
-    tone: 'danger',
-  }) && wallpaper.scopeVersion === scope) void perform(wallpaper.clearHistory());
+  })) return;
+  if (wallpaper.scopeVersion === scope) void perform(wallpaper.clearHistory());
 }
 
 function isCurrent(item: WallpaperItem): boolean {

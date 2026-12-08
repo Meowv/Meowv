@@ -2,7 +2,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
-import { resolveConfirm } from '@/shared/composables/useConfirm';
 import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperItem, WallpaperPageResult } from './catalog/types';
 import { selectedWallpaper } from './detailSelection';
@@ -28,7 +27,6 @@ beforeEach(() => {
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
 });
 afterEach(() => {
-  resolveConfirm(false);
   selectedWallpaper.value = null;
   vi.useRealTimers();
   vi.restoreAllMocks();

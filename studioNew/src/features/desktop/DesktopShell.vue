@@ -58,9 +58,8 @@ import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
 import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
-import { showToast } from '@/shared/composables/useToast'
+import { showToast, confirmToast } from '@/shared/composables/useToast'
 import { dockMetrics } from '@/domain/dock'
-import { confirmRequest, requestConfirm } from '@/shared/composables/useConfirm'
 
 /**
  * 桌面外壳。
@@ -279,13 +278,14 @@ async function signOut(): Promise<void> {
   const user = auth.userId
   try {
     const safe = !pending.value || (await syncNow() && !pending.value)
-    if (auth.userId !== user || !await requestConfirm({
-      title: t('profile.signOut'),
+    if (auth.userId !== user) return
+    // 等待用户点确认期间不占用 signingOut，否则菜单栏与程序坞会整段时间不可用。
+    signingOut.value = false
+    if (!await confirmToast({
       message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
       confirmLabel: t('profile.signOut'),
-      cancelLabel: t('common.cancel'),
-      tone: 'danger',
     })) return
+    signingOut.value = true
     if (auth.userId === user && !await auth.signOut() && auth.lastError) {
       showToast(auth.lastError, { kind: 'error' })
     }
@@ -425,7 +425,7 @@ function preventLauncherDragClick(event: MouseEvent): void {
 }
 
 function canUseLauncher(): boolean {
-  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value && !confirmRequest.value
+  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value
 }
 
 function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'desktop' | 'dock' | undefined {
@@ -540,7 +540,7 @@ const drag = useDesktopDrag({
       },
     }
   },
-  dockEnabled: (subject) => !locked.value && !dialog.value && !confirmRequest.value && !openedFolder.value &&
+  dockEnabled: (subject) => !locked.value && !dialog.value && !openedFolder.value &&
     !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
   dockSlotIds: () => store.dockPins,
   onPreview: (subject, targetId, plan) => {
@@ -663,7 +663,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
     blocked: () => mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
-      !!confirmRequest.value || !!context.value || !!blankMenu.value,
+      !!context.value || !!blankMenu.value,
   })
 
 watch(locked, (isLocked) => {
@@ -776,7 +776,7 @@ function blankDesktopClick(event: MouseEvent): void {
   const insideControl = event.composedPath().some(node => node instanceof Element && node.matches(
     '[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-system-menu-bar], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]',
   ))
-  if (!(target instanceof Element) || locked.value || dialog.value || confirmRequest.value ||
+  if (!(target instanceof Element) || locked.value || dialog.value ||
       openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
       drag.isDragging.value || drag.isKeyboardDragging.value || renamingId.value ||
       insideControl) {
@@ -907,7 +907,7 @@ watch(() => windows.activeModal, (modal) => {
 })
 
 function canCloseFolder(): boolean {
-  return !dialog.value && !context.value && !blankMenu.value && !confirmRequest.value &&
+  return !dialog.value && !context.value && !blankMenu.value &&
     !windows.activeModal && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
 }
 
@@ -960,7 +960,7 @@ function onSpaceLockKeydown(event: KeyboardEvent): void {
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (!settings.holdSpaceToLock || settings.lockIdleTimeout <= 0 || locked.value ||
       spaceLockPhase.value === 'complete' ||
-      dialog.value || confirmRequest.value || context.value || blankMenu.value || windows.activeModal) return
+      dialog.value || context.value || blankMenu.value || windows.activeModal) return
   const target = event.target
   if (target instanceof Element &&
       target.closest('input, textarea, select, [contenteditable], [role="textbox"], [data-ignore-space-lock]')) return
@@ -1318,7 +1318,7 @@ onBeforeUnmount(() => {
         :dock-magnification-preview="settings.previewingDockMagnification"
         :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
         :stage-auto-hide="settings.stageAutoHide"
-        :dock-disabled="!!dialog || !!confirmRequest || !!openedFolder"
+        :dock-disabled="!!dialog || !!openedFolder"
       />
     </WidgetWindowLayer>
 

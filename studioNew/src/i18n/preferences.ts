@@ -51,7 +51,6 @@ export const preferences = {
   'settings.dock.bounce': '弹跳打开应用程序',
   'settings.dock.indicators': '为打开的应用程序显示指示灯',
   'settings.dock.reveal': '显示程序坞',
-  'settings.backup.resetConfirm': '将下载当前布局的备份，然后恢复默认桌面布局。',
   'settings.tab.wallpaper': '壁纸',
   'settings.tab.general': '通用',
   'settings.tab.lock': '锁屏',
@@ -80,6 +79,4 @@ export const preferences = {
   'settings.backup.import': '导入桌面布局',
   'settings.backup.preview': '导入预览',
   'settings.backup.applyImport': '下载当前布局备份并应用',
-  'settings.backup.reset': '恢复默认布局',
-  'settings.backup.resetDone': '已恢复默认布局，可撤销',
 };

@@ -4,7 +4,6 @@ import { studioApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue'
 import GlobalToast from '@/shared/ui/GlobalToast.vue'
-import GlobalConfirm from '@/shared/ui/GlobalConfirm.vue'
 import StudioShell from '@/layouts/StudioShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
@@ -169,7 +168,6 @@ onMounted(() => void checkHealth())
     :region-label="settings.t('common.toastRegion')"
     :close-label="settings.t('common.toastClose')"
   />
-  <GlobalConfirm :target="globalOverlays" />
 </template>
 
 <style scoped>

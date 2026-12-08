@@ -1,12 +1,11 @@
-import { onBeforeUnmount, ref } from 'vue';
+import { ref } from 'vue';
 import type { useDesktopStore } from '@/features/desktop';
 import type { Translate } from '@/i18n';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
-import { requestConfirm } from '@/shared/composables/useConfirm';
 import { readLayoutBackup } from './backup';
 
 export function useLayoutBackup(
-  desktop: Pick<ReturnType<typeof useDesktopStore>, 'layout' | 'replaceLayout' | 'resetToDefault'>,
+  desktop: Pick<ReturnType<typeof useDesktopStore>, 'layout' | 'replaceLayout'>,
   t: Translate,
 ) {
   const importInput = ref<HTMLInputElement | null>(null);
@@ -15,8 +14,7 @@ export function useLayoutBackup(
     { layout: unknown }
   > | null>(null);
   let importRead = 0;
-  let active = true;
-  function exportLayout(kind: 'layout' | 'before-import' | 'before-reset' = 'layout'): void {
+  function exportLayout(kind: 'layout' | 'before-import' = 'layout'): void {
     const payload = JSON.stringify(
       { layout: desktop.layout, exported_at: new Date().toISOString() },
       null,
@@ -76,26 +74,5 @@ export function useLayoutBackup(
     importPreview.value = null;
   }
 
-  async function resetDesktop(): Promise<void> {
-    const confirmed = await requestConfirm({
-      title: t('settings.backup.reset'),
-      message: t('settings.backup.resetConfirm'),
-      confirmLabel: t('settings.backup.reset'),
-      cancelLabel: t('common.cancel'),
-      tone: 'danger',
-    });
-    if (!confirmed || !active) return;
-    exportLayout('before-reset');
-    importRead++;
-    if (importInput.value) importInput.value.value = '';
-    importPreview.value = null;
-    desktop.resetToDefault();
-    showToast(t('settings.backup.resetDone'), { kind: 'success', key: 'backup-summary' });
-    dismissToastKey('import-error');
-  }
-  onBeforeUnmount(() => {
-    active = false;
-    importRead++;
-  });
-  return { importInput, importPreview, exportLayout, onImportFile, applyImport, resetDesktop };
+  return { importInput, importPreview, exportLayout, onImportFile, applyImport };
 }
