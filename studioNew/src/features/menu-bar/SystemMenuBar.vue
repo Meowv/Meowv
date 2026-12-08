@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { useDeviceStore } from '@/features/device';
 import { usePreferencesStore } from '@/features/preferences';
@@ -9,12 +9,13 @@ import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { showToast } from '@/shared/composables/useToast';
 import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
+import { useMenuBarMask } from './menuBarMask';
 import './menu-bar.css';
 
 import type { SystemPanel } from './systemPanel';
 const props = defineProps<{
   appName?: string;
-  darkInk: boolean;
+  foreground?: 'light' | 'dark' | 'adaptive';
   timeZone?: string;
   locked: boolean;
   hidden: boolean;
@@ -58,6 +59,9 @@ const buttons = {
   'control-center': controlButton,
   'widget-center': clockButton,
 };
+const contrastMask = useMenuBarMask(bar, () => props.foreground === 'adaptive');
+const contrastFilterId = useId();
+const logoMask = `${import.meta.env.BASE_URL}branding/logo.svg`;
 const unavailable = computed(() => props.locked || props.hidden || props.blocked);
 let observer: ResizeObserver | undefined;
 
@@ -236,7 +240,8 @@ async function savePreference(operation: Promise<boolean>) {
       ref="bar"
       class="system-menu-bar"
       role="group"
-      :class="{ 'system-menu-bar-dark-ink': darkInk }"
+      :data-foreground="foreground"
+      :data-adaptive-ink="contrastMask ? '' : undefined"
       :aria-label="t('menuBar.label')"
     >
       <div class="system-menu-start">
@@ -250,9 +255,9 @@ async function savePreference(operation: Promise<boolean>) {
           @click="openPanel('system')"
           @keydown.down.prevent="openPanel('system')"
         >
-          <MeowvLogo class="system-menu-mark" />
+          <MeowvLogo class="system-menu-mark" data-menu-glyph :data-menu-glyph-source="logoMask" />
         </button>
-        <span v-if="appName" class="system-menu-app" data-menu-active-app>{{ appName }}</span>
+        <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{ appName }}</span>
       </div>
       <div class="system-menu-end">
         <button
@@ -264,7 +269,7 @@ async function savePreference(operation: Promise<boolean>) {
           :aria-expanded="active === 'network'"
           @click="openPanel('network')"
         >
-          <UiIcon :name="networkIcon" :size="18" />
+          <UiIcon :name="networkIcon" :size="18" data-menu-glyph />
         </button>
         <button
           v-if="device.battery"
@@ -278,7 +283,7 @@ async function savePreference(operation: Promise<boolean>) {
           :aria-expanded="active === 'battery'"
           @click="openPanel('battery')"
         >
-          <BatteryIcon :level="device.battery.level" :charging="device.battery.charging" />
+          <BatteryIcon :level="device.battery.level" :charging="device.battery.charging" monochrome data-menu-glyph />
         </button>
         <button
           ref="controlButton"
@@ -289,7 +294,7 @@ async function savePreference(operation: Promise<boolean>) {
           :aria-expanded="active === 'control-center'"
           @click="openPanel('control-center')"
         >
-          <ControlCenterIcon class="system-menu-control-icon" />
+          <ControlCenterIcon class="system-menu-control-icon" data-menu-glyph />
         </button>
         <button
           ref="clockButton"
@@ -300,19 +305,42 @@ async function savePreference(operation: Promise<boolean>) {
           :aria-expanded="active === 'widget-center'"
           @click="openPanel('widget-center')"
         >
-          <span class="system-menu-date">{{ date }}</span><span>{{ time }}</span>
+          <span class="system-menu-date" data-menu-glyph>{{ date }}</span><span data-menu-glyph>{{ time }}</span>
         </button>
       </div>
+      <span v-if="contrastMask" class="system-menu-ink" aria-hidden="true"
+        :style="{ '--menu-ink-filter': `url(#${contrastFilterId})`, '--menu-ink-mask': contrastMask.mask }" />
     </div>
+
+    <svg v-if="contrastMask" class="system-menu-ink-filter" aria-hidden="true" width="0" height="0">
+      <filter
+        :id="contrastFilterId"
+        x="0" y="0" :width="contrastMask.width" :height="contrastMask.height"
+        filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"
+      >
+        <feGaussianBlur :stdDeviation="`${contrastMask.width / 5} ${contrastMask.height / 4}`" edgeMode="duplicate" result="soft" />
+        <feColorMatrix in="soft" type="saturate" values="0" result="gray" />
+        <!-- feTile needs a whole CSS pixel for the single-color sample. -->
+        <feComponentTransfer
+          in="gray" :x="contrastMask.sampleX" :y="contrastMask.sampleY"
+          width="1" height="1" result="ink"
+        >
+          <feFuncR type="discrete" tableValues="1 0" />
+          <feFuncG type="discrete" tableValues="1 0" />
+          <feFuncB type="discrete" tableValues="1 0" />
+        </feComponentTransfer>
+        <feTile in="ink" x="0" y="0" :width="contrastMask.width" :height="contrastMask.height" />
+      </filter>
+    </svg>
 
     <ContextMenu
       v-if="active === 'system'"
       :entries="systemEntries"
       :anchor="systemButton"
+      :return-target="systemButton"
       placement="left-start"
       :offset="6"
       :draggable="false"
-      :return-target="systemButton"
       density="compact"
       :min-width="200"
       data-system-popover

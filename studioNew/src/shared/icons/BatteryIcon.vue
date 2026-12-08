@@ -6,6 +6,7 @@ const props = withDefaults(
     level: number;
     charging: boolean;
     showPercentage?: boolean;
+    monochrome?: boolean;
   }>(),
   { showPercentage: true },
 );
@@ -14,17 +15,10 @@ const fraction = computed(() => Math.min(1, Math.max(0, props.level)));
 
 <template>
   <svg viewBox="0 0 29 16" aria-hidden="true" focusable="false">
+    <rect x="1" y="2.25" width="24" height="11.5" rx="2.75" fill="none" stroke="currentColor" />
+    <path d="M27 5.5v5c2-1 2-4 0-5" fill="currentColor" :opacity="monochrome ? 1 : 0.85" />
     <rect
-      x="1"
-      y="2.25"
-      width="24"
-      height="11.5"
-      rx="2.75"
-      fill="none"
-      stroke="currentColor"
-    />
-    <path d="M27 5.5v5c2-1 2-4 0-5" fill="currentColor" opacity=".85" />
-    <rect
+      v-if="!monochrome"
       x="2.6"
       y="3.85"
       :width="20.8 * fraction"

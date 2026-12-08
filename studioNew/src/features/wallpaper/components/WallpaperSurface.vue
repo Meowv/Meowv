@@ -150,7 +150,6 @@ watch(reducedMotion, (value) => {
   if (value) clearOutgoing();
 });
 onBeforeUnmount(() => {
-  contrast.reset();
   controller.abort();
   clearLayers();
 });
@@ -161,7 +160,7 @@ const layers = computed(() =>
 const failed = ref<number>();
 const hasVideo = computed(() => active.value?.resource.kind === 'video' && failed.value !== active.value.id);
 const isDynamic = computed(() => 'mediaType' in props.profile.source && props.profile.source.mediaType === 'video');
-defineExpose({ hasVideo, darkInk: contrast.darkInk, waitForVisualReady });
+defineExpose({ hasVideo, menuBarForeground: contrast.foreground, waitForVisualReady });
 
 function showFrame(layer: Layer): void {
   if (layer !== active.value) return;
@@ -174,7 +173,9 @@ function showFrame(layer: Layer): void {
 }
 
 function finishEnter(layer: Layer): void {
-  if (layer === active.value && frameId.value === layer.id) bootPosterFinished.value = true;
+  if (layer !== active.value || frameId.value !== layer.id) return;
+  bootPosterFinished.value = true;
+  contrast.sample();
 }
 
 async function showImageFrame(layer: Layer, event: Event): Promise<void> {
@@ -216,7 +217,7 @@ function fillImage(layer: Layer): string | undefined {
 function failImage(layer: Layer): void {
   if (layer !== active.value) return;
   showBootFallback();
-  contrast.darkInk.value = false;
+  contrast.useFallback();
   emit('availability', false);
 }
 
@@ -234,7 +235,7 @@ function failVideo(layer: Layer): void {
   } else if (layer === active.value) {
     failed.value = layer.id;
     showBootFallback();
-    contrast.darkInk.value = false;
+    contrast.useFallback();
   }
 }
 

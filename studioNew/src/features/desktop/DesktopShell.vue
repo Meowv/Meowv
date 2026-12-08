@@ -1054,7 +1054,7 @@ onBeforeUnmount(() => {
       v-model="activePanel"
       :handle-widget-escape="() => widgetCenter?.escape() ?? false"
       @focus-widgets="widgetCenter?.focus()"
-      :dark-ink="!!wallpaperSurface?.darkInk"
+      :foreground="wallpaperSurface?.menuBarForeground"
       :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
       :time-zone="appTimeZone"
       :locked="locked"
