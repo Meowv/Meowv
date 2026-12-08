@@ -15,6 +15,7 @@ const props = defineProps<{
   anchor?: HTMLElement;
   upward?: boolean;
   minWidth?: number;
+  density?: 'default' | 'compact';
 }>();
 const emit = defineEmits<{ select: [id: string]; close: [] }>();
 
@@ -95,9 +96,10 @@ function scheduleClose(): void {
   if (parentEntry.value) hoverTimer = setTimeout(leaveSubmenu, HOVER_TOLERANCE_MS);
 }
 
-function focusEntry(entries: readonly MenuEntry[]): void {
+function focusEntry(entries: readonly MenuEntry[], fallback?: HTMLElement | null): void {
   const first = entries.flatMap((entry) => entry.grid ?? [entry]).find((entry) => !entry.disabled);
-  if (first) itemRefs.get(first.id)?.focus({ preventScroll: true });
+  const target = (first && itemRefs.get(first.id)) || fallback;
+  target?.focus({ preventScroll: true });
 }
 
 function openSubmenu(entry: MenuEntry, keyboard: boolean): void {
@@ -208,9 +210,7 @@ onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown, true);
   document.addEventListener('keydown', onKeydown);
   window.addEventListener('resize', resize);
-  requestAnimationFrame(() => {
-    if (!parentEntry.value) focusEntry(props.entries);
-  });
+  focusEntry(props.entries, menuRef.value);
 });
 onBeforeUnmount(() => {
   sizeObserver?.disconnect();
@@ -226,7 +226,8 @@ onBeforeUnmount(() => {
   <div
     ref="menuRef"
     v-bind="$attrs"
-    class="pointer-events-auto context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    class="pointer-events-auto context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto no-scrollbar"
+    :class="density === 'compact' ? 'context-menu-compact p-1' : 'rounded-[14px] py-1.5'"
     :style="{
       left: `${position.left}px`,
       top: `${position.top}px`,
@@ -243,6 +244,7 @@ onBeforeUnmount(() => {
       :entries="entries"
       :remember="remember"
       :expanded="parentEntry?.id"
+      :compact="density === 'compact'"
       @select="choose"
       @hover="(entry) => (entry.children?.length ? openSubmenu(entry, false) : scheduleClose())"
     />
@@ -250,7 +252,8 @@ onBeforeUnmount(() => {
   <div
     v-if="parentEntry?.children"
     ref="submenuRef"
-    class="pointer-events-auto context-menu-glass desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] overflow-y-auto rounded-[14px] py-1.5 no-scrollbar"
+    class="pointer-events-auto context-menu-glass desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] overflow-y-auto no-scrollbar"
+    :class="density === 'compact' ? 'context-menu-compact p-1' : 'rounded-[14px] py-1.5'"
     :style="
       submenuPosition
         ? { left: `${submenuPosition.left}px`, top: `${submenuPosition.top}px` }
@@ -262,6 +265,18 @@ onBeforeUnmount(() => {
     @pointerenter="keepOpen"
     @pointerleave="scheduleClose"
   >
-    <ContextMenuItems :entries="parentEntry.children" :remember="remember" @select="choose" />
+    <ContextMenuItems
+      :entries="parentEntry.children"
+      :remember="remember"
+      :compact="density === 'compact'"
+      @select="choose"
+    />
   </div>
 </template>
+
+<style scoped>
+.context-menu-compact {
+  --studio-glass-surface: light-dark(rgb(250 250 251 / 96%), rgb(45 45 48 / 96%));
+  border-radius: 10px;
+}
+</style>

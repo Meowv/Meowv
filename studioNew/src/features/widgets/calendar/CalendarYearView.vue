@@ -67,7 +67,7 @@ const yearMonths = computed(() =>
             :aria-label="dateLabel(day.date)"
             @click="emit('day', day.date)"
           >
-            {{ day.number }}
+            <span class="calendar-day-number">{{ day.number }}</span>
           </button>
         </div>
       </div>
@@ -77,25 +77,46 @@ const yearMonths = computed(() =>
 
 <style scoped>
 .calendar-year {
-  --year-heading-height: 24px;
-  --year-day-height: 22px;
-  --year-row-gap: 14px;
-  --year-padding-block: 14px;
+  --year-columns: 3;
+  --year-rows: 4;
+  --year-padding: clamp(5px, 1.6cqh, 14px);
+  --year-row-gap: clamp(4px, 2cqh, 13px);
+  --year-heading-height: clamp(13px, 3.5cqh, 23px);
+  --year-weekday-height: clamp(10px, 2.65cqh, 17px);
+  --year-day-height: calc(
+    (
+        100cqh - 2 * var(--year-padding) - (var(--year-rows) - 1) * var(--year-row-gap) -
+          var(--year-rows) * (var(--year-heading-height) + var(--year-weekday-height))
+      ) /
+      (6 * var(--year-rows))
+  );
+  --calendar-day-marker: clamp(8px, calc(var(--year-day-height) - 1.5px), 22px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--year-row-gap) 20px;
-  padding: var(--year-padding-block) 14px;
+  height: 100%;
+  min-height: 0;
+  grid-template-columns: repeat(var(--year-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--year-rows), minmax(0, 1fr));
+  gap: var(--year-row-gap) clamp(5px, 2cqw, 24px);
+  padding: var(--year-padding) clamp(6px, 1.6cqw, 20px);
 }
 .year-month {
+  display: grid;
+  grid-template-rows: var(--year-heading-height) minmax(0, 1fr);
+  width: 100%;
+  max-width: 228px;
+  max-height: 206px;
   min-width: 0;
+  min-height: 0;
+  place-self: stretch center;
 }
 .year-month-title {
   display: block;
-  height: var(--year-heading-height);
-  border-radius: 6px;
-  padding-inline: 5px;
-  font-size: 15px;
-  font-weight: 700;
+  height: 100%;
+  border-radius: 5px;
+  padding-inline: 3px;
+  font-size: clamp(11px, calc(var(--year-day-height) * 0.74), 16px);
+  font-weight: 600;
+  line-height: 1;
 }
 .current-month {
   color: var(--calendar-accent);
@@ -103,85 +124,80 @@ const yearMonths = computed(() =>
 .year-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: var(--year-weekday-height) repeat(6, minmax(0, 1fr));
 }
 .year-weekday {
+  display: grid;
+  place-items: center;
   color: var(--calendar-secondary);
-  text-align: center;
-  font-size: 11px;
-  line-height: var(--year-day-height);
+  font-size: clamp(9px, calc(var(--year-day-height) * 0.65), 11px);
+  line-height: 1;
 }
 .year-cell {
   display: grid;
-  place-items: center;
-  min-height: var(--year-day-height);
+  min-height: 0;
 }
 .year-day {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  max-width: 27px;
-  height: var(--year-day-height);
-  border-radius: 6px;
-  font-size: 12px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 4px;
+  font-size: clamp(8px, calc(var(--year-day-height) * 0.72), 13px);
+  font-weight: 500;
   line-height: 1;
 }
 .year-day:hover,
 .year-month-title:hover {
-  background: var(--calendar-selection);
+  background: var(--calendar-app-hover);
+}
+.year-day:focus-visible {
+  outline-offset: -1px;
 }
 .weekend {
   color: var(--calendar-weekend);
 }
-.year-day.current-day {
-  border-radius: 50%;
-  width: var(--year-day-height);
-  color: white;
-  background: var(--calendar-today);
-}
 .marked:not(.current-day)::after {
   position: absolute;
-  bottom: 2px;
-  width: 3px;
-  height: 3px;
+  inset-block-end: 0;
+  inline-size: clamp(2px, calc(var(--year-day-height) * 0.13), 3px);
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--calendar-accent);
   content: '';
 }
-@container calendar-detail (min-width: 480px) {
+@container calendar-viewport (min-width: 540px) {
   .calendar-year {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --year-columns: 4;
+    --year-rows: 3;
   }
 }
-@container calendar-detail (min-width: 720px) {
+@container calendar-viewport (min-width: 540px) and (max-height: 355px) {
   .calendar-year {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --year-columns: 6;
+    --year-rows: 2;
   }
 }
-@container calendar-detail (max-height: 600px) {
+@container calendar-viewport (max-height: 390px) {
   .calendar-year {
-    --year-day-height: 18px;
-    --year-row-gap: 8px;
-    --year-padding-block: 10px;
-    column-gap: 16px;
-    padding-inline: 12px;
+    --year-padding: 4px;
+    --year-row-gap: 4px;
+    --year-heading-height: 14px;
+    --year-weekday-height: 11px;
   }
 }
-@container calendar-detail (min-width: 880px) {
+@container calendar-viewport (max-height: 200px),
+  calendar-viewport (max-width: 539px) and (max-height: 355px) {
   .calendar-year {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    /* 三排月份，每排最多一行星期和六周。按工具栏下方的实际可用高度分配。 */
-    --year-day-height: clamp(
-      18px,
-      calc(
-        (
-            100cqh - 2 * var(--year-padding-block) - 2 * var(--year-row-gap) - 3 *
-              var(--year-heading-height)
-          ) /
-          21
-      ),
-      22px
-    );
+    --year-padding: 2px;
+    --year-row-gap: 2px;
+    --year-heading-height: 11px;
+    --year-weekday-height: 9px;
+  }
+  .marked:not(.current-day)::after {
+    inset-inline-end: 0;
   }
 }
 </style>

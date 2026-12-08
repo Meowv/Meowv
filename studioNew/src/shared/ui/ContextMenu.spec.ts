@@ -54,6 +54,46 @@ it('clamps to the viewport and supports keyboard navigation', async () => {
   wrapper.unmount();
 });
 
+it('applies compact spacing only when requested and keeps menu selection semantics', async () => {
+  const wrapper = mount(ContextMenu, {
+    props: { x: 100, y: 100, entries: [{ id: 'add', label: '添加倒计时', icon: 'clock' }] },
+  });
+  try {
+    const menu = wrapper.get('[role="menu"]');
+    const item = wrapper.get('[role="menuitem"]');
+    expect(menu.classes()).not.toContain('context-menu-compact');
+    expect(item.classes()).toContain('px-4');
+
+    await wrapper.setProps({ density: 'compact', minWidth: 156 });
+    expect(menu.classes()).toContain('context-menu-compact');
+    expect(menu.element.getAttribute('style')).toContain('min-width: 156px');
+    expect(item.classes()).toContain('min-h-7');
+    await item.trigger('click');
+    expect(wrapper.emitted('select')).toEqual([['add']]);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('allows immediate Escape when all compact actions are disabled', () => {
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      density: 'compact',
+      entries: [{ id: 'add', label: '桌面已满', disabled: true }],
+    },
+  });
+  try {
+    expect(document.activeElement).toBe(wrapper.get('[role="menu"]').element);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('鼠标打开后按 Esc 归还安静焦点', async () => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     callback(0);

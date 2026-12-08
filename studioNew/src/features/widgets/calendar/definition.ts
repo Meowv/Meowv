@@ -38,6 +38,7 @@ export const calendarDefinition: WidgetDefinition<'calendar'> = {
       initialRect: (viewport) => centredRect(1040, 720, viewport),
       minimum: { width: 640, height: 480 },
       aboveDock: true,
+      maximizable: true,
     },
   },
   interaction: { contextMenuEdit: false },
