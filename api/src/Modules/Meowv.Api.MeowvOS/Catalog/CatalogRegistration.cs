@@ -1,0 +1,33 @@
+using System.Net;
+
+namespace Meowv.Api.MeowvOS.Catalog;
+
+internal static class CatalogRegistration
+{
+    public static IServiceCollection AddCatalog(this IServiceCollection services)
+    {
+        services.AddSingleton<ICatalogSource, CatalogSource>();
+        services.AddSingleton<CatalogService>();
+        services.AddHttpClient(FaviconService.ClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(4);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            MaxConnectionsPerServer = 10
+        });
+        services.AddHttpClient(FaviconService.DiscoveryClientName, client => { client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0"); }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false,
+            UseProxy = false,
+            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
+            ConnectCallback = FaviconNetwork.ConnectAsync,
+            MaxConnectionsPerServer = 10
+        });
+        services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, CatalogJsonContext.Default));
+        return services;
+    }
+}

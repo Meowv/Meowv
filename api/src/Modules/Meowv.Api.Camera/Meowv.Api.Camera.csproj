@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.Camera</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <PackageReference Include="Microsoft.Data.Sqlite"/>
+        <PackageReference Include="NSec.Cryptography"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Camera"/>
+        <Using Include="Meowv.Api.Camera.Devices"/>
+        <Using Include="Meowv.Api.Camera.Http"/>
+        <Using Include="Meowv.Api.Camera.PTZ"/>
+        <Using Include="Meowv.Api.Camera.Playback"/>
+        <Using Include="Meowv.Api.Camera.Providers.Xiaomi.Authentication"/>
+        <Using Include="Meowv.Api.Camera.Providers.Xiaomi.Cloud"/>
+        <Using Include="Meowv.Api.Camera.Providers.Xiaomi.Protocol.CS2"/>
+        <Using Include="Meowv.Api.Camera.Providers.Xiaomi.Protocol.MISS"/>
+        <Using Include="Meowv.Api.Camera.Providers.Xiaomi.Protocol.PPPP"/>
+        <Using Include="Meowv.Api.Camera.Serialization"/>
+        <Using Include="Meowv.Api.Camera.Streaming"/>
+        <Using Include="Meowv.Api.Camera.Streaming.FFmpeg"/>
+        <Using Include="Meowv.Api.Infrastructure"/>
+        <Using Include="Meowv.Api.Infrastructure.Authentication"/>
+        <Using Include="Meowv.Api.Infrastructure.Database"/>
+        <Using Include="Meowv.Api.Infrastructure.Http"/>
+        <Using Include="Meowv.Api.Infrastructure.Modules"/>
+        <Using Include="Meowv.Api.Infrastructure.Storage"/>
+        <Using Include="Meowv.Api.Camera.Persistence.Migrations"/>
+    </ItemGroup>
+</Project>

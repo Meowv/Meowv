@@ -209,8 +209,8 @@ export class ApiClient {
           apiErrorMessage(parsed.ok ? parsed.value : null, fallback),
           response.status,
           envelope?.code,
-          envelope?.request_id ?? envelope?.traceId ?? requestId ?? undefined,
-          envelope?.details ?? envelope?.errors,
+          envelope?.traceId ?? requestId ?? undefined,
+          envelope?.errors,
           parsed.ok ? parsed.value : undefined,
         )
       }
@@ -250,15 +250,11 @@ function parseJson(text: string): ParsedJson {
   }
 }
 
-/** 接受 MeowvOS、chat 与 v1 problem+json 三种错误体。 */
+/** 解析服务端 Problem Details。 */
 function asErrorEnvelope(parsed: ParsedJson): ApiErrorBody | null {
   if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return null
   const body = parsed.value as ApiErrorBody
-  const hasMessage = ['error', 'message', 'title', 'detail'].some(
-    (key) => typeof (body as Record<string, unknown>)[key] === 'string',
-  )
-  if (!hasMessage && typeof body.code !== 'string') return null
-  return body
+  return typeof body.title === 'string' && typeof body.code === 'string' ? body : null
 }
 
 /** 最小化 `AbortSignal.any` 兼容实现，并确保监听器被清理。 */

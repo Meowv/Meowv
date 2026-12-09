@@ -13,13 +13,13 @@ it('requires a version when replacing preferences', async () => {
   })])
 })
 
-it('parses authenticated image errors using the existing API error envelope', async () => {
+it('parses authenticated image errors using Problem Details', async () => {
   const unauthorized = vi.fn()
   const client = new ApiClient({
     baseUrl: '/api/v1/os',
     getSessionGeneration: () => 1, onUnauthorized: unauthorized,
     fetchImpl: async () =>
-      Response.json({ error: 'Session expired', code: 'unauthorized' }, { status: 401 }),
+      Response.json({ title: 'Session expired', status: 401, code: 'unauthorized', traceId: 'avatar-request' }, { status: 401 }),
   })
   await expect(client.getBlob('/identity/users/me/avatar')).rejects.toMatchObject({
     status: 401,
@@ -66,7 +66,9 @@ it('uses the MeowvOS prefix once and keeps the host health path separate', async
   expect(fetchImpl.mock.calls).toEqual([
     ['http://localhost:4002/api/v1/system/health/live', expect.objectContaining({ method: 'GET' })],
     ['http://localhost:4002/api/v1/os/identity/email-challenges', expect.objectContaining({ method: 'POST', credentials: 'omit' })],
-    ['http://localhost:4002/api/v1/os/identity/email-challenges/verify', expect.objectContaining({ method: 'POST', credentials: 'same-origin' })],
+    ['http://localhost:4002/api/v1/os/identity/sessions', expect.objectContaining({
+      method: 'POST', credentials: 'same-origin', body: JSON.stringify({ challengeId: 'challenge', code: '123456' }),
+    })],
     ['http://localhost:4002/api/v1/os/workspace/layouts/current', expect.objectContaining({ method: 'GET' })],
   ])
 })
@@ -85,6 +87,32 @@ it('resends verification anonymously by email', async () => {
   expect(new Headers(options?.headers).has('Authorization')).toBe(false)
 })
 
+it('ends the current session with DELETE', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', fetchImpl }))
+
+  await meowvOSApi.auth.logout()
+
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith('/api/v1/os/identity/sessions/current', expect.objectContaining({
+    method: 'DELETE', credentials: 'same-origin', body: undefined,
+  }))
+})
+
+it('replaces the current avatar with PUT and multipart data', async () => {
+  const fetchImpl = vi.fn<typeof fetch>(async () => new Response(null, { status: 204 }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', fetchImpl }))
+  const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
+
+  await meowvOSApi.user.uploadAvatar(file)
+
+  expect(fetchImpl).toHaveBeenCalledExactlyOnceWith('/api/v1/os/identity/users/me/avatar', expect.objectContaining({
+    method: 'PUT', credentials: 'same-origin', body: expect.any(FormData),
+  }))
+  const [, options] = fetchImpl.mock.calls[0]!
+  expect((options?.body as FormData).get('file')).toBe(file)
+  expect(new Headers(options?.headers).has('Content-Type')).toBe(false)
+})
+
 it('clears only the current session when the server rejects it', async () => {
   let generation = 1
   const onUnauthorized = vi.fn()
@@ -92,7 +120,7 @@ it('clears only the current session when the server rejects it', async () => {
     baseUrl: '/api/v1/os',
     getSessionGeneration: () => generation,
     onUnauthorized,
-    fetchImpl: async () => Response.json({ error: 'Unauthorized' }, { status: 401 }),
+    fetchImpl: async () => Response.json({ title: 'Unauthorized', status: 401, code: 'unauthorized' }, { status: 401 }),
   })
   setApiClient(client)
 
@@ -142,10 +170,10 @@ it('requests weather through the public MeowvOS API with the city, language and 
     authorization: new Headers(options?.headers).get('Authorization'),
   }))
   expect(requests).toEqual([
-    { path: '/api/v1/os/widgets/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
-    { path: '/api/v1/os/widgets/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
-    { path: '/api/v1/os/widgets/weather', query: { lang: 'zh', unit: 'C', latitude: '33.66', longitude: '-95.56', name: 'Paris', countryCode: 'US' }, authorization: null },
-    { path: '/api/v1/os/widgets/weather/locations', query: { q: '武汉', lang: 'zh' }, authorization: null },
+    { path: '/api/v1/os/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
+    { path: '/api/v1/os/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
+    { path: '/api/v1/os/weather', query: { lang: 'zh', unit: 'C', latitude: '33.66', longitude: '-95.56', name: 'Paris', countryCode: 'US' }, authorization: null },
+    { path: '/api/v1/os/weather/locations', query: { q: '武汉', lang: 'zh' }, authorization: null },
   ])
 })
 
@@ -156,7 +184,7 @@ it('requests the Weibo feed anonymously through the MeowvOS API', async () => {
   expect(fetchImpl.mock.calls.map(([url, options]) => [
     url, new Headers(options?.headers).has('Authorization'),
   ])).toEqual([
-    ['/api/v1/os/widgets/trending/weibo', false],
+    ['/api/v1/os/trending/weibo', false],
   ])
 })
 
@@ -167,7 +195,7 @@ it('requests the Bing daily wallpaper anonymously through the MeowvOS API', asyn
   expect(fetchImpl.mock.calls.map(([url, options]) => [
     url, new Headers(options?.headers).has('Authorization'),
   ])).toEqual([
-    ['/api/v1/os/widgets/daily-wallpapers/bing', false],
+    ['/api/v1/os/wallpapers/bing', false],
   ])
 })
 

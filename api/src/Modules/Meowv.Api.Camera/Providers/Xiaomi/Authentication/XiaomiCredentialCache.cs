@@ -1,0 +1,150 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace Meowv.Api.Camera.Providers.Xiaomi.Authentication;
+
+internal sealed class XiaomiCredentialCache
+{
+    private readonly SqliteConnectionFactory _database;
+    private readonly Lock _sessionGate = new();
+
+    private long _sessionVersion;
+
+    public XiaomiCredentialCache(SqliteConnectionFactory database)
+    {
+        _database = database;
+        Initialize();
+    }
+
+    public event Action<long>? SessionChanged;
+
+    public long GetSessionVersion()
+    {
+        return Volatile.Read(ref _sessionVersion);
+    }
+
+    public XiaomiCloudCredentials? TryLoad()
+    {
+        return TryLoad(out _);
+    }
+
+    public XiaomiCloudCredentials? TryLoad(out long version)
+    {
+        string json;
+        lock (_sessionGate)
+        {
+            version = _sessionVersion;
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                                  SELECT credentials_json
+                                  FROM xiaomi_camera_state
+                                  WHERE id = 1;
+                                  """;
+            using var reader = command.ExecuteReader();
+            if (!reader.Read() || reader.IsDBNull(0)) return null;
+
+            json = reader.GetString(0);
+        }
+
+        // 读取连接已释放，清理无效会话时不会与自身的 SQLite 读锁互相等待。
+        try
+        {
+            var credentials = JsonSerializer.Deserialize(json, XiaomiStorageJsonContext.Default.XiaomiCloudCredentials);
+            if (IsValid(credentials)) return credentials;
+        }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
+        {
+            // 损坏的会话按未登录处理，不向客户端暴露存储内容。
+        }
+
+        Clear(version);
+        return null;
+    }
+
+    public void Save(XiaomiCloudCredentials credentials)
+    {
+        ArgumentNullException.ThrowIfNull(credentials);
+        if (!IsValid(credentials)) throw new InvalidOperationException("小米云会话字段无效。");
+
+        var json = JsonSerializer.Serialize(credentials, XiaomiStorageJsonContext.Default.XiaomiCloudCredentials);
+        long changedVersion;
+        lock (_sessionGate)
+        {
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                                  INSERT INTO xiaomi_camera_state (
+                                      id, credentials_json, created_at, updated_at
+                                  ) VALUES (
+                                      1, $json, $now, $now
+                                  )
+                                  ON CONFLICT(id) DO UPDATE SET
+                                      credentials_json = excluded.credentials_json,
+                                      updated_at = excluded.updated_at;
+                                  """;
+            command.Parameters.AddWithValue("$json", json);
+            command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
+            _ = command.ExecuteNonQuery();
+            changedVersion = Interlocked.Increment(ref _sessionVersion);
+        }
+
+        SessionChanged?.Invoke(changedVersion);
+    }
+
+    public bool Clear(long? expectedVersion = null)
+    {
+        long changedVersion;
+        lock (_sessionGate)
+        {
+            // 旧请求的失败只能清除自己使用的会话，不能覆盖稍后保存的新登录。
+            if (expectedVersion is { } expected && expected != _sessionVersion) return false;
+            using var connection = OpenConnection();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                                  UPDATE xiaomi_camera_state
+                                  SET credentials_json = NULL,
+                                      updated_at = $now
+                                  WHERE id = 1;
+                                  """;
+            command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
+            _ = command.ExecuteNonQuery();
+            changedVersion = Interlocked.Increment(ref _sessionVersion);
+        }
+
+        SessionChanged?.Invoke(changedVersion);
+        return true;
+    }
+
+    private void Initialize()
+    {
+        XiaomiSessionMigration.Apply(_database);
+    }
+
+    private SqliteConnection OpenConnection()
+    {
+        return _database.OpenConnection();
+    }
+
+    private static bool IsValid(XiaomiCloudCredentials? credentials)
+    {
+        if (credentials is null ||
+            string.IsNullOrWhiteSpace(credentials.UserId) ||
+            string.IsNullOrWhiteSpace(credentials.CUserId) ||
+            string.IsNullOrWhiteSpace(credentials.ServiceToken) ||
+            string.IsNullOrWhiteSpace(credentials.Region))
+            return false;
+
+        try
+        {
+            var ssecurity = credentials.GetSsecurityBytes();
+            CryptographicOperations.ZeroMemory(ssecurity);
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+        {
+            return false;
+        }
+    }
+}

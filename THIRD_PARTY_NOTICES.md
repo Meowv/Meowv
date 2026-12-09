@@ -134,7 +134,7 @@
 
 ## API 与原生依赖
 
-直接 NuGet 依赖见 [`Meowv.Api.csproj`](./api/src/Meowv.Api/Meowv.Api.csproj)。
+NuGet 依赖版本见 [`Directory.Packages.props`](./api/Directory.Packages.props)。
 
 | 组件 | 来源 | 许可说明 |
 | --- | --- | --- |

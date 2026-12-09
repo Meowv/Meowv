@@ -1,27 +1,18 @@
-/**
- * API 错误体。
- *
- * MeowvOS 端点使用 `{ error, code, request_id, details }`，v1 问题详情使用
- * `{ title, status, code, detail, traceId, errors }`，chat 风格使用 `{ code, message }`。
- * 按优先级归一化，调用方只看 {@link ApiError.code}。
- * 其他字段（如 409 布局冲突的 `current`）保留在 {@link ApiError} 的 `body` 上。
- */
+/** API 的 Problem Details 响应，以及本地网络错误。 */
 interface ApiErrorDetail {
   field: string
   message: string
 }
 
 export interface ApiErrorBody {
-  error?: string
-  message?: string
+  type?: string
   title?: string
-  detail?: string
+  status?: number
   code?: string
-  request_id?: string
   traceId?: string
   errors?: ApiErrorDetail[]
-  details?: ApiErrorDetail[]
-  [key: string]: unknown
+  /** 布局或偏好发生版本冲突时的当前服务端数据。 */
+  current?: unknown
 }
 
 /** 所有非 2xx 响应与传输失败的异常类型。 */
@@ -49,21 +40,14 @@ export class ApiError extends Error {
     this.body = body
   }
 
-  /** 传输失败（状态码 0）为 true，调用方可重试。 */
   get isNetworkError(): boolean {
     return this.status === 0
   }
 }
 
-/** 从两种错误体中提取可读消息。 */
-function apiErrorMessage(body: unknown, fallback: string): string {
+/** 从问题详情提取可读消息。 */
+export function apiErrorMessage(body: unknown, fallback: string): string {
   if (typeof body !== 'object' || body === null) return fallback
-  const candidate = body as ApiErrorBody
-  if (typeof candidate.error === 'string' && candidate.error !== '') return candidate.error
-  if (typeof candidate.message === 'string' && candidate.message !== '') return candidate.message
-  if (typeof candidate.detail === 'string' && candidate.detail !== '') return candidate.detail
-  if (typeof candidate.title === 'string' && candidate.title !== '') return candidate.title
-  return fallback
+  const title = (body as ApiErrorBody).title
+  return typeof title === 'string' && title !== '' ? title : fallback
 }
-
-export { apiErrorMessage }

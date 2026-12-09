@@ -71,7 +71,7 @@ case "$rid" in
   win-*) executable='ffmpeg.exe' ;;
 esac
 
-dotnet publish "$project_dir/src/Meowv.Api/Meowv.Api.csproj" \
+dotnet publish "$project_dir/src/Meowv.Api.Host/Meowv.Api.Host.csproj" \
   --configuration Release \
   --runtime "$rid" \
   --self-contained false \
