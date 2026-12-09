@@ -27,7 +27,7 @@ internal static class MusicRegistration
         services.AddSingleton<MusicDailyFeeds>();
         services.AddSingleton<MusicCandidateStore>();
         services.AddSingleton<MusicCandidatePool>();
-        if (options.Enabled && !options.BindingFailed)
+        if (options is { Enabled: true, BindingFailed: false })
         {
             services.AddHostedService<MusicInitializer>();
             if (options.RollingRecommendationsEnabled)

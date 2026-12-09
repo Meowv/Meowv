@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meowv.Api.MeowvOS.Workspace.Layouts;
@@ -57,7 +58,7 @@ internal static class LayoutEndpoints
         var operation = result.Value!;
         if (operation.Status == LayoutPutStatus.Conflict)
             return ApiProblems.Create(http, StatusCodes.Status409Conflict, ErrorCodes.RevisionConflict,
-                "布局已在其他设备上更新。", current: System.Text.Json.JsonSerializer.SerializeToElement(
+                "布局已在其他设备上更新。", current: JsonSerializer.SerializeToElement(
                     operation.Envelope, WorkspaceJsonContext.Default.LayoutEnvelope));
 
         http.Response.Headers.ETag = Tag(operation.Envelope.Revision);

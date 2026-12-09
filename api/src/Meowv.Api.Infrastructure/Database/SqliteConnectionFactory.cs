@@ -38,7 +38,6 @@ public sealed class SqliteConnectionFactory
             lock (_initialize)
             {
                 if (!_journalConfigured)
-                {
                     lock (_initialize)
                     {
                         if (!_journalConfigured)
@@ -48,7 +47,6 @@ public sealed class SqliteConnectionFactory
                             _journalConfigured = true;
                         }
                     }
-                }
             }
 
             command.CommandText = "PRAGMA synchronous=NORMAL;";

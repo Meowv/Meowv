@@ -2,9 +2,15 @@ namespace Meowv.Api.Infrastructure.Authentication;
 
 public static class ApiCredentials
 {
-    public static ApiCredential ReadAccessCode(HttpRequest request) => Read(request, "Authorization", "Bearer ");
+    public static ApiCredential ReadAccessCode(HttpRequest request)
+    {
+        return Read(request, "Authorization", "Bearer ");
+    }
 
-    public static ApiCredential ReadManagementToken(HttpRequest request) => Read(request, "X-Api-Bootstrap-Token", null);
+    public static ApiCredential ReadManagementToken(HttpRequest request)
+    {
+        return Read(request, "X-Api-Bootstrap-Token", null);
+    }
 
     private static ApiCredential Read(HttpRequest request, string headerName, string? prefix)
     {

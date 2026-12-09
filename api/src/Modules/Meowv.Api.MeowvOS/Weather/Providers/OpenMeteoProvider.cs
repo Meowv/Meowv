@@ -105,7 +105,7 @@ internal sealed class OpenMeteoProvider(IHttpClientFactory clients, TimeProvider
         var isDay = Daylight(Property(current, "is_day"));
         var (icon, condition) = WeatherConditions.Describe(weatherCode, isDay ?? true, language);
         var timezone = Text(root, "timezone") ?? "UTC";
-        var offset = Integer(Property(root, "utc_offset_seconds")) is { } seconds && seconds is >= -86400 and <= 86400
+        var offset = Integer(Property(root, "utc_offset_seconds")) is { } seconds and >= -86400 and <= 86400
             ? seconds
             : 0;
         var daily = Property(root, "daily");
@@ -180,7 +180,7 @@ internal sealed class OpenMeteoProvider(IHttpClientFactory clients, TimeProvider
                 WindGustsMax = Number(At(daily, "wind_gusts_10m_max", index)),
                 Moonrise = UnixMilliseconds(At(daily, "moonrise", index)),
                 Moonset = UnixMilliseconds(At(daily, "moonset", index)),
-                MoonPhase = Number(At(daily, "moon_phase", index)) is double phase && phase is >= 0 and <= 1 ? phase : null
+                MoonPhase = Number(At(daily, "moon_phase", index)) is { } phase and >= 0 and <= 1 ? phase : null
             });
         }
 

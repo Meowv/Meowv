@@ -4,15 +4,15 @@
         <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     </PropertyGroup>
     <ItemGroup>
-        <FrameworkReference Include="Microsoft.AspNetCore.App" />
-        <PackageReference Include="Microsoft.Data.Sqlite" />
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <PackageReference Include="Microsoft.Data.Sqlite"/>
     </ItemGroup>
     <ItemGroup>
-        <Using Include="Meowv.Api.Infrastructure" />
-        <Using Include="Meowv.Api.Infrastructure.Authentication" />
-        <Using Include="Meowv.Api.Infrastructure.Database" />
-        <Using Include="Meowv.Api.Infrastructure.Http" />
-        <Using Include="Meowv.Api.Infrastructure.Modules" />
-        <Using Include="Meowv.Api.Infrastructure.Storage" />
+        <Using Include="Meowv.Api.Infrastructure"/>
+        <Using Include="Meowv.Api.Infrastructure.Authentication"/>
+        <Using Include="Meowv.Api.Infrastructure.Database"/>
+        <Using Include="Meowv.Api.Infrastructure.Http"/>
+        <Using Include="Meowv.Api.Infrastructure.Modules"/>
+        <Using Include="Meowv.Api.Infrastructure.Storage"/>
     </ItemGroup>
 </Project>

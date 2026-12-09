@@ -28,15 +28,15 @@ internal static class ModuleEndpoints
         {
             var state = registry.ReadState(module, http.RequestServices);
             return new ModuleDescriptor(module.Name, module.Description, [
-                    .. routes.Where(route => route.Metadata.GetMetadata<EndpointModuleMetadata>()?.Name == module.Name)
-                        .Select(route => new EndpointDescriptor(
-                            NormalizePath(route.RoutePattern.RawText ?? route.RoutePattern.ToString() ?? "/"),
-                            route.Metadata.GetMetadata<IEndpointSummaryMetadata>()?.Summary ?? "",
-                            route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Order(StringComparer.Ordinal).ToArray() ?? AnyMethod,
-                            DescribeAuthorization(route)))
-                        .OrderBy(route => route.Path, StringComparer.Ordinal)
-                        .ThenBy(route => string.Join(',', route.Methods), StringComparer.Ordinal)
-                ], state.ToStatus());
+                .. routes.Where(route => route.Metadata.GetMetadata<EndpointModuleMetadata>()?.Name == module.Name)
+                    .Select(route => new EndpointDescriptor(
+                        NormalizePath(route.RoutePattern.RawText ?? route.RoutePattern.ToString() ?? "/"),
+                        route.Metadata.GetMetadata<IEndpointSummaryMetadata>()?.Summary ?? "",
+                        route.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Order(StringComparer.Ordinal).ToArray() ?? AnyMethod,
+                        DescribeAuthorization(route)))
+                    .OrderBy(route => route.Path, StringComparer.Ordinal)
+                    .ThenBy(route => string.Join(',', route.Methods), StringComparer.Ordinal)
+            ], state.ToStatus());
         }).ToArray();
         return Results.Json(catalog, ApiJsonContext.Default.ModuleDescriptorArray);
     }

@@ -104,7 +104,7 @@ internal sealed class WorkspaceStore(MeowvOSDatabase database) : IWorkspaceStore
     private static async Task<PreferenceDocument?> ReadPreferencesAsync(SqliteConnection connection, SqliteTransaction? transaction, Guid id, CancellationToken cancellationToken)
     {
         await using var command = Command(connection, transaction,
-            "SELECT json,revision,updated_at FROM meowvos_preferences WHERE user_id=$id;", ("$id", (object?)id.ToString("D")));
+            "SELECT json,revision,updated_at FROM meowvos_preferences WHERE user_id=$id;", ("$id", id.ToString("D")));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken)
             ? new PreferenceDocument { UserId = id, Json = reader.GetString(0), Revision = reader.GetInt64(1), UpdatedAt = ParseTime(reader.GetString(2)) }
