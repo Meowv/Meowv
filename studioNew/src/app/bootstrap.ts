@@ -6,6 +6,7 @@ import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { createStorage, type AsyncStorage } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
+import { readControlCenterStorage, useControlCenterStore } from '@/features/control-center'
 import { usePreferencesStore } from '@/features/preferences'
 import { readWidgetCenterStorage, useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
@@ -30,6 +31,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const auth = useAuthStore()
   const desktop = useDesktopStore()
   const widgetCenter = useWidgetCenterStore()
+  const controlCenter = useControlCenterStore()
   const notes = useNotesStore()
   const settings = usePreferencesStore()
   const wallpaper = useWallpaperStore()
@@ -75,11 +77,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   async function restoreScope(userId: string | null): Promise<void> {
     if (scopeReady.value) {
-      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush()]).then((writes) => {
+      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush()]).then((writes) => {
         if (writes.some(write => write.status === 'rejected')) storageError.value = true
       })
     }
     widgetCenter.restoreStorage(null, null)
+    controlCenter.restoreStorage(null, undefined)
     notes.bindScope(null)
     scopeReady.value = false
     scopeStorage.value = null
@@ -96,11 +99,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
         return Promise.all([
           desktop.readStorage(target), settings.readStorage(target), wallpaper.read(target).catch(() => null),
           readWidgetCenterStorage(target).catch(() => { storageError.value = true; return null }),
+          readControlCenterStorage(target).catch(() => { storageError.value = true; return null }),
         ])
       },
-      ([layout, preferences, storedWallpaper, centerLayout]) => {
+      ([layout, preferences, storedWallpaper, centerLayout, controlLayout]) => {
         desktop.restoreStorage(target, layout)
         widgetCenter.restoreStorage(target, centerLayout)
+        controlCenter.restoreStorage(target, controlLayout)
         settings.restoreStorage(target, preferences)
         wallpaper.restore(target, storedWallpaper)
       },
@@ -144,7 +149,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   function flushLayout(): void {
     if (!scopeReady.value) return
-    for (const write of [desktop.flush(), widgetCenter.flush()]) {
+    for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush()]) {
       void write.catch(() => { storageError.value = true })
     }
   }
