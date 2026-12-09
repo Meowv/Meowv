@@ -17,6 +17,7 @@ const props = defineProps<{
   }[];
   geometry: StageGeometry;
   visible: boolean;
+  hidden?: boolean;
   disabled: boolean;
   edgeRevealBlocked?: boolean;
   dropping?: string;
@@ -38,6 +39,7 @@ const emphasized = ref<string>();
 const draggedGroup = computed(() =>
   props.drag?.source.kind === 'group' ? props.drag.source.id : undefined,
 );
+const shown = computed(() => props.visible && !props.hidden);
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let revealTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -133,9 +135,10 @@ watch(
     :inert="disabled ? true : undefined"
   >
     <button
+      v-if="!hidden"
       type="button"
-      :tabindex="visible ? -1 : 0"
-      :aria-hidden="visible ? true : undefined"
+      :tabindex="shown ? -1 : 0"
+      :aria-hidden="shown ? true : undefined"
       data-stage-reveal
       :aria-label="t('stage.reveal')"
       class="pointer-events-auto absolute left-0 w-2 touch-manipulation bg-transparent"
@@ -147,18 +150,18 @@ watch(
     <nav
       ref="rail"
       :aria-label="t('stage.recent')"
-      :aria-hidden="!visible ? true : undefined"
-      :inert="!visible ? true : undefined"
+      :aria-hidden="!shown ? true : undefined"
+      :inert="!shown ? true : undefined"
       data-stage-rail
       class="stage-rail absolute overflow-x-hidden overflow-y-auto overscroll-contain"
-      :class="{ 'pointer-events-auto': visible }"
+      :class="{ 'pointer-events-auto': shown }"
       :style="{
         left: `${geometry.rail.x}px`,
         top: `${geometry.rail.y}px`,
         width: `${geometry.rail.width}px`,
         height: `${geometry.rail.height}px`,
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'none' : 'translateX(calc(-100% - 30px))',
+        opacity: shown ? 1 : 0,
+        transform: shown ? 'none' : 'translateX(calc(-100% - 30px))',
       }"
       @pointerenter="reveal"
       @pointerleave="leave"

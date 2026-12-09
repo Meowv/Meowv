@@ -58,6 +58,7 @@ import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
 import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
+import { useFullscreenMenuBar } from './shell/useFullscreenMenuBar'
 import { showToast, confirmToast } from '@/shared/composables/useToast'
 import { dockMetrics } from '@/domain/dock'
 
@@ -89,6 +90,12 @@ const launcherDragging = ref(false)
 let suppressLauncherClick = false
 const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
 const menuBarInset = ref(0)
+const fullscreenMenuBar = useFullscreenMenuBar(
+  () => !!windowHost.value?.trueFullscreen,
+  () => !!activePanel.value,
+  () => windowHost.value?.trueFullscreenWindowId,
+)
+const menuBarHidden = computed(() => !!windowHost.value?.trueFullscreen && !fullscreenMenuBar.revealed.value)
 const wallpaperSurface = ref<InstanceType<typeof WallpaperSurface> | null>(null)
 const wallpaperPaused = ref(false)
 const desktopDockInset = computed(() =>
@@ -1032,6 +1039,7 @@ watch(locked, (value) => {
 
 onMounted(() => {
   measureViewport()
+  fullscreenMenuBar.start()
   window.addEventListener('resize', measureViewport)
   window.addEventListener('keydown', onSpaceLockKeydown)
   window.addEventListener('keyup', onSpaceLockKeyup)
@@ -1042,6 +1050,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  fullscreenMenuBar.stop()
   window.removeEventListener('resize', measureViewport)
   window.removeEventListener('keydown', onSpaceLockKeydown)
   window.removeEventListener('keyup', onSpaceLockKeyup)
@@ -1092,7 +1101,7 @@ onBeforeUnmount(() => {
       :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
       :time-zone="appTimeZone"
       :locked="locked"
-      :hidden="!!windowHost?.trueFullscreen"
+      :hidden="menuBarHidden"
       :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
         launcherDragging || !!windowHost?.stageDragging"
       :control-runtime="controlRuntime"
