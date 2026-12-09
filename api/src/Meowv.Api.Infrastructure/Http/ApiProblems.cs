@@ -11,7 +11,7 @@ public static class ApiProblems
         var problem = new ApiProblemDetails($"urn:meowv:error:{code.Replace('_', '-')}", title, status, code,
             context.TraceIdentifier, errors, current);
         return Results.Json(problem, ApiJsonContext.Default.ApiProblemDetails,
-            contentType: "application/problem+json", statusCode: status);
+            "application/problem+json", status);
     }
 
     public static Task WriteStatusAsync(HttpContext context)

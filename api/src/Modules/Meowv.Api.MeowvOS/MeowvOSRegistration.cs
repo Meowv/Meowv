@@ -24,7 +24,7 @@ internal static class MeowvOSRegistration
         services.AddSingleton<MeowvOSDatabase>();
         services.AddSingleton<StatisticsStore>();
         services.AddSingleton<MeowvOSInitialization>();
-        if (options.Enabled && !options.BindingFailed)
+        if (options is { Enabled: true, BindingFailed: false })
             services.AddHostedService(provider => provider.GetRequiredService<MeowvOSInitialization>());
 
         services.AddIdentity(configuration);

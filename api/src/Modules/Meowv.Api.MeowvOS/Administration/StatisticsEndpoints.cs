@@ -25,7 +25,7 @@ internal static class StatisticsEndpoints
 
         http.Response.Headers.CacheControl = "no-store";
         var result = await store.GetStatsAsync(clock.GetUtcNow(), cancellationToken);
-        using var connection = database.OpenConnection();
+        await using var connection = database.OpenConnection();
         var file = new FileInfo(connection.DataSource);
         return Results.Json(result with { DatabaseBytes = file.Exists ? file.Length : 0 }, IdentityJson.Options);
     }

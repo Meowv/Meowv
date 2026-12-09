@@ -123,7 +123,6 @@ internal sealed class MusicChartStore(SqliteConnectionFactory database)
 
     private static bool ValidText(string? value)
     {
-        return value is { Length: <= 180 } &&
-               !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+        return value is { Length: <= 180 } && !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
     }
 }

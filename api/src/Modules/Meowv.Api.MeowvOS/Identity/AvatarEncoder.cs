@@ -42,7 +42,7 @@ internal sealed class AvatarEncoder(ApiPaths paths, IOptions<AvatarEncoderOption
                      }) start.ArgumentList.Add(argument);
 
             using var process = Process.Start(start) ?? throw new InvalidOperationException("无法启动头像编码器。");
-            var drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
+            var drain = process.StandardError.BaseStream.CopyToAsync(Stream.Null, cancellationToken);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(5));
             try
@@ -52,7 +52,7 @@ internal sealed class AvatarEncoder(ApiPaths paths, IOptions<AvatarEncoderOption
             catch (OperationCanceledException)
             {
                 if (!process.HasExited) process.Kill(true);
-                await process.WaitForExitAsync();
+                await process.WaitForExitAsync(timeout.Token);
                 cancellationToken.ThrowIfCancellationRequested();
                 return null;
             }
@@ -62,7 +62,7 @@ internal sealed class AvatarEncoder(ApiPaths paths, IOptions<AvatarEncoderOption
             }
 
             var file = new FileInfo(output);
-            return process.ExitCode == 0 && file.Exists && file.Length is > 0 and <= AvatarLimits.MaxBytes
+            return process.ExitCode == 0 && file is { Exists: true, Length: > 0 and <= AvatarLimits.MaxBytes }
                 ? await File.ReadAllBytesAsync(output, cancellationToken)
                 : null;
         }

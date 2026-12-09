@@ -19,18 +19,14 @@ internal sealed class IdentityStore(MeowvOSDatabase database) : IIdentityStore
     public async Task<Guid?> FindSessionUserAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        await using var command = Command(connection, null, """
-                                                            SELECT user_id FROM meowvos_sessions WHERE token_hash=$token AND expires_at>$now AND revoked_at IS NULL;
-                                                            """, ("$token", tokenHash), ("$now", Ts(now)));
+        await using var command = Command(connection, null, "SELECT user_id FROM meowvos_sessions WHERE token_hash=$token AND expires_at>$now AND revoked_at IS NULL;", ("$token", tokenHash), ("$now", Ts(now)));
         return await command.ExecuteScalarAsync(cancellationToken) is string id ? Guid.Parse(id) : null;
     }
 
     public async Task RevokeSessionAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
-        await using var command = Command(connection, null, """
-                                                            UPDATE meowvos_sessions SET revoked_at=$now WHERE token_hash=$token AND revoked_at IS NULL;
-                                                            """, ("$token", tokenHash), ("$now", Ts(now)));
+        await using var command = Command(connection, null, "UPDATE meowvos_sessions SET revoked_at=$now WHERE token_hash=$token AND revoked_at IS NULL;", ("$token", tokenHash), ("$now", Ts(now)));
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -61,9 +57,7 @@ internal sealed class IdentityStore(MeowvOSDatabase database) : IIdentityStore
     {
         await using var connection = database.OpenConnection();
         await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
-        await using var delivery = Command(connection, transaction, """
-                                                                    UPDATE meowvos_login_challenges SET delivery=$delivery WHERE id=$id AND delivery='sending';
-                                                                    """, ("$id", challenge.Id.ToString("D")), ("$delivery", sent ? "sent" : "failed"));
+        await using var delivery = Command(connection, transaction, "UPDATE meowvos_login_challenges SET delivery=$delivery WHERE id=$id AND delivery='sending';", ("$id", challenge.Id.ToString("D")), ("$delivery", sent ? "sent" : "failed"));
         if (await delivery.ExecuteNonQueryAsync(cancellationToken) != 1) return false;
         if (sent)
         {

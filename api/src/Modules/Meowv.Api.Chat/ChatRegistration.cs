@@ -27,7 +27,7 @@ internal static class ChatRegistration
         services.AddSingleton<ChatService>();
         services.AddSingleton<ModerationService>();
         services.AddSingleton<ChatRuntime>();
-        if (options.Enabled && !options.BindingFailed)
+        if (options is { Enabled: true, BindingFailed: false })
         {
             services.AddHostedService<ChatInitializer>();
             services.AddHostedService<ChatMaintenanceWorker>();

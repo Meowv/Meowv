@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Meowv.Api.MeowvOS.Workspace.Preferences;
@@ -44,7 +45,7 @@ internal static class PreferencesEndpoints
         return saved
             ? Results.Json(current, WorkspaceJson.Options)
             : ApiProblems.Create(http, StatusCodes.Status409Conflict, ErrorCodes.RevisionConflict,
-                "偏好已在其他设备上更新。", current: System.Text.Json.JsonSerializer.SerializeToElement(
+                "偏好已在其他设备上更新。", current: JsonSerializer.SerializeToElement(
                     current, WorkspaceJsonContext.Default.PreferencesResponse));
     }
 }

@@ -108,12 +108,11 @@ internal sealed partial class CatalogSource : ICatalogSource
         foreach (var category in categories)
         {
             if (category is null || !Guid.TryParse(category.Id, out var id) || !categoryIds.Add(id) ||
-                string.IsNullOrWhiteSpace(category.Name) || category.Icon is null || category.Sites is null)
+                string.IsNullOrWhiteSpace(category.Name) || category.Icon is "")
                 throw new JsonException("MeowvOS catalog category is invalid or duplicated.");
             foreach (var site in category.Sites)
-                if (site is null || string.IsNullOrWhiteSpace(site.Id) || !siteIds.Add(site.Id) ||
-                    string.IsNullOrWhiteSpace(site.Title) || !LinkUrlPolicy.IsAllowed(site.Url) ||
-                    site.Icon is null || site.Description is null)
+                if (string.IsNullOrWhiteSpace(site.Id) || !siteIds.Add(site.Id) ||
+                    string.IsNullOrWhiteSpace(site.Title) || !LinkUrlPolicy.IsAllowed(site.Url))
                     throw new JsonException("MeowvOS catalog site is invalid or duplicated.");
         }
 

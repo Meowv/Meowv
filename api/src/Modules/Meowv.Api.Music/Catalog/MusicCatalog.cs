@@ -6,7 +6,6 @@ namespace Meowv.Api.Music.Catalog;
 
 internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider clock)
 {
-    // 与 Tune 的 fallbackQuery 保持顺序和小时桶一致。
     private static readonly string[] FallbackQueries = ["华语流行", "摇滚", "民谣", "电子", "说唱", "轻音乐", "ACG", "爵士"];
     private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
@@ -522,12 +521,6 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
                     ? x
                     : Match(x)).ToArray();
 
-            MusicSource Match(MusicSource source)
-            {
-                match ??= MusicCandidateMatcher.Compare(existing ?? incoming, incoming);
-                return source with { Confidence = Math.Min(.99, existing is null ? 1 : match.Confidence), Edition = match.Edition };
-            }
-
             var result = baseline with { Sources = matches, CoverUrl = baseline.CoverUrl ?? incoming.CoverUrl ?? existing?.CoverUrl };
             if (existing is not null && existing.Id != result.Id) _known.Remove(existing.Id);
             if (_known.Count >= 1000 && !_known.ContainsKey(result.Id)) _known.Remove(_known.MinBy(x => x.Value.Used).Key);
@@ -548,6 +541,12 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
             }
 
             return result;
+
+            MusicSource Match(MusicSource source)
+            {
+                match ??= MusicCandidateMatcher.Compare(existing ?? incoming, incoming);
+                return source with { Confidence = Math.Min(.99, existing is null ? 1 : match.Confidence), Edition = match.Edition };
+            }
         }
     }
 

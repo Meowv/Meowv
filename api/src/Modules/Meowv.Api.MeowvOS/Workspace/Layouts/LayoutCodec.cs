@@ -7,9 +7,8 @@ internal sealed class LayoutCodec : ILayoutCodec
     public DesktopLayout Deserialize(string json)
     {
         var layout = JsonSerializer.Deserialize(json, WorkspaceJsonContext.Default.DesktopLayout) ?? new DesktopLayout();
-        if (layout.Pages is not null)
-            foreach (var page in layout.Pages)
-                ClearUnknownStickyNoteFields(page);
+        foreach (var page in layout.Pages)
+            ClearUnknownStickyNoteFields(page);
         return layout;
     }
 

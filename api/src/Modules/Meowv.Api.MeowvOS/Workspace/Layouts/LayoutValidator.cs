@@ -8,7 +8,7 @@ internal static class LayoutValidator
 
         var result = new LayoutValidationResult();
 
-        if (layout.Pages is null || layout.Pages.Count == 0)
+        if (layout.Pages.Count == 0)
         {
             result.Error("invalid_pages", "pages", "Layout must contain at least one page.");
             return result;
@@ -24,11 +24,6 @@ internal static class LayoutValidator
         for (var pageIndex = 0; pageIndex < layout.Pages.Count; pageIndex++)
         {
             var page = layout.Pages[pageIndex];
-            if (page is null)
-            {
-                result.Error("null_page", $"pages[{pageIndex}]", "Page must be an array, not null.");
-                continue;
-            }
 
             for (var itemIndex = 0; itemIndex < page.Count; itemIndex++)
                 ValidateItem(page[itemIndex], $"pages[{pageIndex}][{itemIndex}]", 1, seenIds, result, ref itemCount);
@@ -97,7 +92,7 @@ internal static class LayoutValidator
         {
             case DesktopItemType.Link:
             case DesktopItemType.App:
-                if (item.Type == DesktopItemType.Link && item.Url is null)
+                if (item is { Type: DesktopItemType.Link, Url: null })
                     result.Error("link_without_url", path, "Link item must have a url.");
                 else if (item.Url is not null && !LinkUrlPolicy.IsAllowed(item.Url, out var reason))
                     result.Error("unsafe_url", $"{path}.url", reason ?? "URL is not allowed.");
@@ -119,7 +114,7 @@ internal static class LayoutValidator
                 for (var childIndex = 0; childIndex < item.Children.Count; childIndex++)
                 {
                     var child = item.Children[childIndex];
-                    if (child is not null && ReferenceEquals(child, item))
+                    if (ReferenceEquals(child, item))
                     {
                         result.Error("folder_cycle", $"{path}.children[{childIndex}]", "Folder cannot contain itself.");
                         continue;
