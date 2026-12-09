@@ -7,6 +7,7 @@ import { explore } from './explore';
 import { preferences } from './preferences';
 import { wallpaper } from './wallpaper';
 import { menuBar } from './menuBar';
+import { controlCenter } from './controlCenter';
 import { notes } from './notes';
 import { layoutSync } from './layoutSync';
 
@@ -25,6 +26,7 @@ const zh: MessageMap = {
   ...layoutSync,
   ...notes,
   ...menuBar,
+  ...controlCenter,
   ...wallpaper,
 };
 

@@ -1,0 +1,147 @@
+import {
+  CONTROL_SPANS,
+  type ControlCenterItem,
+  type ControlCenterLayout,
+  type ControlPosition,
+  type ControlSize,
+} from '@/domain/controlCenter';
+import { isDesktopPosition } from '@/domain/desktop';
+import {
+  canDropInSlot,
+  createGridPlacement,
+  positionAtCell,
+  type GridSlot,
+} from '@/shared/grid/placement';
+import { resolveReflow } from '@/shared/grid/reflow';
+import { getControlDefinition } from './registry';
+
+export const CONTROL_COLUMNS = 4;
+export const CONTROL_GAP = 10;
+const defaultPins = ['network', 'battery'];
+
+export function controlItem(
+  controlId: string,
+  size: ControlSize,
+  col = 0,
+  row = 0,
+): ControlCenterItem {
+  return { id: `control-${controlId}`, controlId, size, position: { col, row } };
+}
+
+function defaultItems() {
+  return [
+    controlItem('network', '2x1', 0, 0),
+    controlItem('battery', '2x1', 2, 0),
+    controlItem('appearance', '4x2', 0, 1),
+    controlItem('stage-manager', '1x1', 0, 3),
+    controlItem('dynamic-wallpaper', '1x1', 1, 3),
+    controlItem('wake-lock', '1x1', 2, 3),
+    controlItem('fullscreen', '1x1', 3, 3),
+    controlItem('settings', '2x1', 0, 4),
+    controlItem('lock-screen', '2x1', 2, 4),
+  ];
+}
+
+export function controlSlots(items: readonly ControlCenterItem[]) {
+  return new Map(items.map((item) => [item.id, { ...item.position, ...CONTROL_SPANS[item.size] }]));
+}
+
+export function controlRows(items: readonly ControlCenterItem[]) {
+  return items.reduce(
+    (rows, item) => Math.max(rows, item.position.row + CONTROL_SPANS[item.size].rows),
+    0,
+  );
+}
+
+export function planControlPlacement(
+  items: readonly ControlCenterItem[],
+  item: ControlCenterItem,
+  position?: ControlPosition,
+): ControlCenterItem[] | undefined {
+  const slots = controlSlots(items);
+  const original = slots.get(item.id);
+  const span = CONTROL_SPANS[item.size];
+  if (original?.cols !== span.cols || original.rows !== span.rows) {
+    slots.delete(item.id);
+    const placement = createGridPlacement(CONTROL_COLUMNS);
+    for (const slot of slots.values()) placement.reserve(slot, slot);
+    const start = original && { ...original, ...span };
+    slots.set(
+      item.id,
+      start && canDropInSlot(start, CONTROL_COLUMNS, slots)
+        ? start
+        : { ...positionAtCell(placement.place(span), CONTROL_COLUMNS), ...span },
+    );
+  }
+  const plan = resolveReflow({
+    slots,
+    sourceId: item.id,
+    position: position ?? slots.get(item.id)!,
+    columns: CONTROL_COLUMNS,
+  });
+  if (!plan.valid) return;
+  const next = original
+    ? items.map((entry) => (entry.id === item.id ? item : entry))
+    : [...items, item];
+  return next.map((entry) => {
+    const { col, row } = plan.slots.get(entry.id)!;
+    return col === entry.position.col && row === entry.position.row
+      ? entry
+      : { ...entry, position: { col, row } };
+  });
+}
+
+export function restoreControlLayout(value: unknown): ControlCenterLayout {
+  if (!value || typeof value !== 'object' || !('version' in value) || value.version !== 1)
+    return { version: 1, items: defaultItems(), menuBar: [...defaultPins] };
+
+  const menuBar =
+    'menuBar' in value && Array.isArray(value.menuBar)
+      ? [
+          ...new Set(
+            value.menuBar.filter(
+              (id): id is string =>
+                typeof id === 'string' && !!getControlDefinition(id)?.supportsMenuBar,
+            ),
+          ),
+        ]
+      : [...defaultPins];
+
+  if (!('items' in value) || !Array.isArray(value.items))
+    return { version: 1, items: defaultItems(), menuBar };
+
+  const placed = new Map<string, GridSlot>();
+  const placement = createGridPlacement(CONTROL_COLUMNS);
+  const seen = new Set<string>();
+  const items: ControlCenterItem[] = [];
+  for (const raw of value.items) {
+    if (!raw || typeof raw.controlId !== 'string' || seen.has(raw.controlId)) continue;
+    const definition = getControlDefinition(raw.controlId);
+    if (!definition) continue;
+    const size = definition.sizes.includes(raw.size)
+      ? (raw.size as ControlSize)
+      : definition.defaultSize;
+    const item = controlItem(definition.id, size);
+    seen.add(definition.id);
+    const span = CONTROL_SPANS[size];
+    if (isDesktopPosition(raw.position)) {
+      const slot = { col: raw.position.col, row: raw.position.row, ...span };
+      if (canDropInSlot(slot, CONTROL_COLUMNS, placed)) {
+        placed.set(item.id, slot);
+        placement.reserve(slot, span);
+      }
+    }
+    items.push(item);
+  }
+
+  return {
+    version: 1,
+    menuBar,
+    items: items.map((item) => {
+      const position =
+        placed.get(item.id) ??
+        positionAtCell(placement.place(CONTROL_SPANS[item.size]), CONTROL_COLUMNS);
+      return { ...item, position: { col: position.col, row: position.row } };
+    }),
+  };
+}

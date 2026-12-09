@@ -17,6 +17,7 @@ import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { SystemMenuBar, type SystemPanel } from '@/features/menu-bar'
+import { ControlCenter, useControlRuntime } from '@/features/control-center'
 import WidgetCenter from './widget-center/WidgetCenter.vue'
 import { useWidgetCenterStore } from './widget-center/widgetCenterStore'
 import { isCenterWidgetId } from './widget-center/widgetCenterLayout'
@@ -71,6 +72,8 @@ const store = useDesktopStore()
 const centerStore = useWidgetCenterStore()
 const systemMenuBar = ref<InstanceType<typeof SystemMenuBar> | null>(null)
 const widgetCenter = ref<InstanceType<typeof WidgetCenter> | null>(null)
+const controlCenter = ref<InstanceType<typeof ControlCenter> | null>(null)
+const editingControls = ref(false)
 const activePanel = ref<SystemPanel>()
 const mainPanelOpen = computed(() => activePanel.value === 'widget-center' || activePanel.value === 'control-center')
 const settings = usePreferencesStore()
@@ -908,6 +911,27 @@ watch(mainPanelOpen, (open) => {
   }
 })
 
+const controlRuntime = useControlRuntime({
+  get dynamicWallpaper() { return !!wallpaperSurface.value?.hasVideo },
+  get wallpaperPaused() { return wallpaperPaused.value },
+  get wallpaperLoading() { return wallpaper.loading },
+  toggleWallpaper: () => { wallpaperPaused.value = !wallpaperPaused.value },
+  nextWallpaper: () => nextWallpaper(true),
+  lock: () => {
+    systemMenuBar.value?.close(true)
+    locked.value = true
+  },
+  openApp: async (id) => {
+    systemMenuBar.value?.close(true)
+    await nextTick()
+    if (!locked.value) windowGateway.openFeature?.(id)
+  },
+})
+
+watch(activePanel, (panel) => {
+  if (panel !== 'control-center') editingControls.value = false
+}, { flush: 'sync' })
+
 watch([locked, () => auth.userId], () => { activePanel.value = undefined }, { flush: 'sync' })
 
 watch(() => windows.activeModal, (modal) => {
@@ -1071,16 +1095,28 @@ onBeforeUnmount(() => {
       :hidden="!!windowHost?.trueFullscreen"
       :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
         launcherDragging || !!windowHost?.stageDragging"
-      :dynamic-wallpaper="!!wallpaperSurface?.hasVideo"
-      :wallpaper-paused="wallpaperPaused"
+      :control-runtime="controlRuntime"
+      :editing-controls="editingControls"
+      :handle-control-escape="() => controlCenter?.escape() ?? false"
+      :suppress-control-click="event => controlCenter?.suppressClick(event) ?? false"
+      @pin-pointer="(event, id) => controlCenter?.pinPointer(event, id)"
       @inset="menuBarInset = $event"
       @open="windowGateway.openFeature?.($event)"
       @lock="locked = true"
       @login="openAuth"
       @logout="signOut"
-      @toggle-wallpaper="wallpaperPaused = !wallpaperPaused"
     />
     <Teleport defer to="#studio-system-overlays">
+      <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
+        <ControlCenter
+          v-if="activePanel === 'control-center' && !locked"
+          ref="controlCenter"
+          v-model:editing="editingControls"
+          :runtime="controlRuntime"
+          :inset="menuBarInset"
+          @close="systemMenuBar?.close(true)"
+        />
+      </Transition>
       <Transition name="widget-center-panel" :duration="{ enter: 260, leave: 180 }"
         @before-leave="deactivateWidgetCenter">
         <WidgetCenter
