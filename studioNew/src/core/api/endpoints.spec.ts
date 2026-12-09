@@ -6,9 +6,9 @@ afterEach(() => setApiClient(null))
 
 it('requires a version when replacing preferences', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ preferences: {} }))
-  setApiClient(new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl }))
   await meowvOSApi.user.putPreferences({ language: 'zh' }, 2)
-  expect(fetchImpl.mock.calls[0]).toEqual(['/api/os/user/preferences', expect.objectContaining({
+  expect(fetchImpl.mock.calls[0]).toEqual(['/api/v1/os/workspace/preferences/current', expect.objectContaining({
     method: 'PUT', headers: expect.objectContaining({ 'If-Match': '"preferences-2"' }), body: JSON.stringify({ preferences: { language: 'zh' } }),
   })])
 })
@@ -16,12 +16,12 @@ it('requires a version when replacing preferences', async () => {
 it('parses authenticated image errors using the existing API error envelope', async () => {
   const unauthorized = vi.fn()
   const client = new ApiClient({
-    baseUrl: '/api/os',
+    baseUrl: '/api/v1/os',
     getSessionGeneration: () => 1, onUnauthorized: unauthorized,
     fetchImpl: async () =>
       Response.json({ error: 'Session expired', code: 'unauthorized' }, { status: 401 }),
   })
-  await expect(client.getBlob('/user/avatar')).rejects.toMatchObject({
+  await expect(client.getBlob('/identity/users/me/avatar')).rejects.toMatchObject({
     status: 401,
     code: 'unauthorized',
   })
@@ -30,7 +30,7 @@ it('parses authenticated image errors using the existing API error envelope', as
 
 it('keeps the request timeout active until the binary response body finishes', async () => {
   const client = new ApiClient({
-    baseUrl: '/api/os',
+    baseUrl: '/api/v1/os',
     timeoutMs: 10,
     fetchImpl: async (_url, options) =>
       ({
@@ -45,7 +45,7 @@ it('keeps the request timeout active until the binary response body finishes', a
           ),
       }) as Response,
   })
-  await expect(client.getBlob('/user/avatar')).rejects.toMatchObject({
+  await expect(client.getBlob('/identity/users/me/avatar')).rejects.toMatchObject({
     status: 0,
     code: 'timeout',
   })
@@ -54,7 +54,7 @@ it('keeps the request timeout active until the binary response body finishes', a
 it('uses the MeowvOS prefix once and keeps the host health path separate', async () => {
   const fetchImpl = vi.fn(async () => Response.json({ status: 'healthy' }))
   setApiClient(new ApiClient({
-    baseUrl: resolveApiBaseUrl('http://localhost:4002/api/os/'),
+    baseUrl: resolveApiBaseUrl('http://localhost:4002/api/v1/os/'),
     getSessionGeneration: () => 1, fetchImpl,
   }))
 
@@ -64,22 +64,22 @@ it('uses the MeowvOS prefix once and keeps the host health path separate', async
   await meowvOSApi.layout.get()
 
   expect(fetchImpl.mock.calls).toEqual([
-    ['http://localhost:4002/api/health', expect.objectContaining({ method: 'GET' })],
-    ['http://localhost:4002/api/os/auth/email/challenges', expect.objectContaining({ method: 'POST', credentials: 'omit' })],
-    ['http://localhost:4002/api/os/auth/email/verify', expect.objectContaining({ method: 'POST', credentials: 'same-origin' })],
-    ['http://localhost:4002/api/os/layout', expect.objectContaining({ method: 'GET' })],
+    ['http://localhost:4002/api/v1/system/health/live', expect.objectContaining({ method: 'GET' })],
+    ['http://localhost:4002/api/v1/os/identity/email-challenges', expect.objectContaining({ method: 'POST', credentials: 'omit' })],
+    ['http://localhost:4002/api/v1/os/identity/email-challenges/verify', expect.objectContaining({ method: 'POST', credentials: 'same-origin' })],
+    ['http://localhost:4002/api/v1/os/workspace/layouts/current', expect.objectContaining({ method: 'GET' })],
   ])
 })
 
 it('resends verification anonymously by email', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ message: 'sent' }))
-  setApiClient(new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl }))
 
   await meowvOSApi.auth.challenge('user@example.com')
 
   expect(fetchImpl).toHaveBeenCalledOnce()
   const [url, options] = fetchImpl.mock.calls[0]!
-  expect(url).toBe('/api/os/auth/email/challenges')
+  expect(url).toBe('/api/v1/os/identity/email-challenges')
   expect(options?.method).toBe('POST')
   expect(options?.body).toBe(JSON.stringify({ email: 'user@example.com' }))
   expect(new Headers(options?.headers).has('Authorization')).toBe(false)
@@ -89,7 +89,7 @@ it('clears only the current session when the server rejects it', async () => {
   let generation = 1
   const onUnauthorized = vi.fn()
   const client = new ApiClient({
-    baseUrl: '/api/os',
+    baseUrl: '/api/v1/os',
     getSessionGeneration: () => generation,
     onUnauthorized,
     fetchImpl: async () => Response.json({ error: 'Unauthorized' }, { status: 401 }),
@@ -108,7 +108,7 @@ it('clears only the current session when the server rejects it', async () => {
 
 it('reads the public catalog through the new API without sending the session token', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ categories: [], sites: [], results: [] }))
-  const client = new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl })
+  const client = new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl })
   setApiClient(client)
   const controller = new AbortController()
 
@@ -117,20 +117,20 @@ it('reads the public catalog through the new API without sending the session tok
   await meowvOSApi.catalog.search('  AI & 搜索  ', 30, controller.signal)
 
   expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
-    '/api/os/preset-categories',
-    '/api/os/preset-categories/category%2Fid/sites',
-    '/api/os/preset-sites/search?q=AI%20%26%20%E6%90%9C%E7%B4%A2&limit=30',
+    '/api/v1/os/catalog/categories',
+    '/api/v1/os/catalog/categories/category%2Fid/sites',
+    '/api/v1/os/catalog/sites/search?q=AI%20%26%20%E6%90%9C%E7%B4%A2&limit=30',
   ])
   for (const [, options] of fetchImpl.mock.calls) {
     expect(new Headers(options?.headers).has('Authorization')).toBe(false)
     expect(options?.signal).toBeInstanceOf(AbortSignal)
   }
-  expect(meowvOSApi.catalog.faviconBaseUrl()).toBe('/api/os/favicon?size=64')
+  expect(meowvOSApi.catalog.faviconBaseUrl()).toBe('/api/v1/os/catalog/favicons?size=64')
 })
 
 it('requests weather through the public MeowvOS API with the city, language and unit', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ temperature: 32 }))
-  setApiClient(new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl }))
   await expect(meowvOSApi.weather.get('  北京 & 周边  ', 'zh', 'F')).resolves.toEqual({ temperature: 32 })
   await meowvOSApi.weather.get('  ', 'en', 'C')
   await meowvOSApi.weather.get({ id: 2, name: 'Paris', latitude: 33.66, longitude: -95.56, countryCode: 'US' }, 'zh', 'C')
@@ -142,39 +142,39 @@ it('requests weather through the public MeowvOS API with the city, language and 
     authorization: new Headers(options?.headers).get('Authorization'),
   }))
   expect(requests).toEqual([
-    { path: '/api/os/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
-    { path: '/api/os/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
-    { path: '/api/os/weather', query: { lang: 'zh', unit: 'C', latitude: '33.66', longitude: '-95.56', name: 'Paris', countryCode: 'US' }, authorization: null },
-    { path: '/api/os/weather/locations', query: { q: '武汉', lang: 'zh' }, authorization: null },
+    { path: '/api/v1/os/widgets/weather', query: { city: '北京 & 周边', lang: 'zh', unit: 'F' }, authorization: null },
+    { path: '/api/v1/os/widgets/weather', query: { lang: 'en', unit: 'C' }, authorization: null },
+    { path: '/api/v1/os/widgets/weather', query: { lang: 'zh', unit: 'C', latitude: '33.66', longitude: '-95.56', name: 'Paris', countryCode: 'US' }, authorization: null },
+    { path: '/api/v1/os/widgets/weather/locations', query: { q: '武汉', lang: 'zh' }, authorization: null },
   ])
 })
 
 it('requests the Weibo feed anonymously through the MeowvOS API', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ items: [] }))
-  setApiClient(new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl }))
   await meowvOSApi.weibo.hot()
   expect(fetchImpl.mock.calls.map(([url, options]) => [
     url, new Headers(options?.headers).has('Authorization'),
   ])).toEqual([
-    ['/api/os/trending/weibo', false],
+    ['/api/v1/os/widgets/trending/weibo', false],
   ])
 })
 
 it('requests the Bing daily wallpaper anonymously through the MeowvOS API', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ url: 'https://www.bing.com/th?id=today', date: '2026-12-05', fetchedAt: 1 }))
-  setApiClient(new ApiClient({ baseUrl: '/api/os', getSessionGeneration: () => 1, fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', getSessionGeneration: () => 1, fetchImpl }))
   await expect(meowvOSApi.wallpaper.bingDaily()).resolves.toEqual({ url: 'https://www.bing.com/th?id=today', date: '2026-12-05', fetchedAt: 1 })
   expect(fetchImpl.mock.calls.map(([url, options]) => [
     url, new Headers(options?.headers).has('Authorization'),
   ])).toEqual([
-    ['/api/os/bing-daily-wallpaper', false],
+    ['/api/v1/os/widgets/daily-wallpapers/bing', false],
   ])
 })
 
 it('binds writes to the displayed user so another tab changing the cookie cannot mix identities', async () => {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ revision: 1, preferences: {} }))
   setApiClient(new ApiClient({
-    baseUrl: '/api/os', getUserId: () => 'identity-a', getSessionGeneration: () => 1, fetchImpl,
+    baseUrl: '/api/v1/os', getUserId: () => 'identity-a', getSessionGeneration: () => 1, fetchImpl,
   }))
   await meowvOSApi.user.putPreferences({}, 0)
   expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get('X-MeowvOS-User')).toBe('identity-a')

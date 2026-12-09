@@ -22,6 +22,7 @@
         <Using Include="Meowv.Api.Modules.XiaomiCamera.Infrastructure.Cloud" />
         <Using Include="Meowv.Api.Modules.XiaomiCamera.Infrastructure.Protocol" />
         <Using Include="Meowv.Api.Platform.Hosting" />
+        <Using Include="Meowv.Api.Platform.Data" />
         <Using Include="Meowv.Api.Platform.Infrastructure" />
         <Using Include="Meowv.Api.Platform.Security" />
         <Using Include="Meowv.Api.SharedKernel" />

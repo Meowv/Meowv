@@ -9,6 +9,7 @@ namespace Meowv.Api.Modules.XiaomiCamera.Api;
 public sealed class XiaomiCameraHealthController : ControllerBase
 {
     [HttpGet("/api/xiaomi-camera/health")]
+    [HttpGet("/api/v1/camera/health")]
     [AllowAnonymous]
     [ModuleHealth]
     [EnableCors(ApiAuthorization.CorsPolicy)]

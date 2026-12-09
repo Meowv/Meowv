@@ -19,13 +19,15 @@ foreach (var register in registers) register(builder.Services, builder.Configura
 
 IReadOnlyList<Assembly> assemblies =
 [
-    typeof(HealthModule).Assembly,
-    typeof(DiagnosticsModule).Assembly,
-    typeof(AuthModule).Assembly,
+    typeof(ControlPlaneRegistration).Assembly,
     typeof(XiaomiCameraModule).Assembly,
     typeof(ChatModule).Assembly,
     typeof(MusicModule).Assembly,
-    typeof(OSModule).Assembly
+    typeof(OSModule).Assembly,
+    typeof(IdentityRegistration).Assembly,
+    typeof(WorkspaceRegistration).Assembly,
+    typeof(CatalogRegistration).Assembly,
+    typeof(WidgetsRegistration).Assembly
 ];
 builder.Services.AddApiControllers([.. assemblies]);
 

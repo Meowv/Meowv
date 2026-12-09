@@ -5,9 +5,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Meowv.Api.SharedKernel;
 using Meowv.Api.Platform;
-using Meowv.Api.Modules.Auth;
-using Meowv.Api.Modules.Diagnostics;
-using Meowv.Api.Modules.Health;
+using Meowv.Api.ControlPlane.Auth;
+using Meowv.Api.ControlPlane.Diagnostics;
+using Meowv.Api.ControlPlane.Health;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 using Meowv.Api.Modules.XiaomiCamera;
@@ -146,10 +146,10 @@ try
         // 目录整体快照：模块集合与每模块端点路径集合与迁移前基线一致。
         var expected = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            ["auth"] = ["/api/auth/access-code", "/api/auth/access-code/rotate", "/setup"],
-            ["diagnostics"] = ["/api/docs", "/api/modules"],
+            ["auth"] = ["/api/auth/access-code", "/api/auth/access-code/rotate", "/api/v1/setup/access-code", "/api/v1/setup/access-code/rotate", "/setup"],
+            ["diagnostics"] = ["/api/docs", "/api/modules", "/api/v1/system/docs", "/api/v1/system/modules"],
             ["first"] = ["/api/compat/probe", "/api/first/limited", "/api/first/mvc-body", "/api/first/mvc-probe", "/api/first/probe", "/api/first/public"],
-            ["health"] = ["/api/health"],
+            ["health"] = ["/api/health", "/api/v1/system/health/live"],
             ["second"] = ["/api/second/media/{ticket}", "/api/second/probe"],
         };
         Check(modules.Length == expected.Count, "Catalog module count matches baseline");

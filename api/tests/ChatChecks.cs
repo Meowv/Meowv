@@ -4,9 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Meowv.Api.SharedKernel;
 using Meowv.Api.Platform;
-using Meowv.Api.Modules.Auth;
+using Meowv.Api.ControlPlane.Auth;
 using Meowv.Api.Modules.Chat;
-using Meowv.Api.Modules.Health;
+using Meowv.Api.ControlPlane.Health;
 using Microsoft.Extensions.Options;
 
 var root = Path.Combine(Path.GetTempPath(), "meowv-chat-data-" + Guid.NewGuid().ToString("N"));
@@ -129,7 +129,7 @@ await using (var app = await Start(configuration))
     var guestId = session.GetProperty("guest").GetProperty("id").GetString()!;
     Check(session.GetProperty("guest").GetProperty("nickname").GetString() == "测试访客👩‍💻", "Unicode nickname normalized");
     var setCookie = joined.Headers.GetValues("Set-Cookie").Single();
-    Check(setCookie.Contains("httponly", StringComparison.OrdinalIgnoreCase) && setCookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase) && setCookie.Contains("path=/api/chat"), "HttpOnly Strict scoped cookie");
+    Check(setCookie.Contains("httponly", StringComparison.OrdinalIgnoreCase) && setCookie.Contains("samesite=strict", StringComparison.OrdinalIgnoreCase) && setCookie.Contains("path=/api"), "HttpOnly Strict scoped cookie");
     Check((await Post(client, "/api/chat/session", "{\"nickname\":\"another\"}")).StatusCode == HttpStatusCode.OK, "Existing session reused");
     using var first = await Socket(app, cookies);
     await Frame(first, frame => !frame.EnumerateObject().Any());

@@ -12,6 +12,7 @@ namespace Meowv.Api.Modules.XiaomiCamera.Api;
 public sealed class XiaomiCameraController : ControllerBase
 {
     [HttpGet("/api/xiaomi-camera/cameras")]
+    [HttpGet("/api/v1/camera/devices")]
     [Authorize]
     [EnableRateLimiting("xiaomi-access-code")]
     [EndpointSummary("列出支持 CS2 播放的摄像头。")]
@@ -21,6 +22,7 @@ public sealed class XiaomiCameraController : ControllerBase
     }
 
     [HttpPost("/api/xiaomi-camera/playback-sessions")]
+    [HttpPost("/api/v1/camera/playback-sessions")]
     [Authorize]
     [EnableRateLimiting("xiaomi-playback-session")]
     [EndpointSummary("为指定摄像头创建播放会话并返回 HLS 地址。")]
@@ -30,6 +32,7 @@ public sealed class XiaomiCameraController : ControllerBase
     }
 
     [HttpPost("/api/xiaomi-camera/cameras/{fingerprint}/ptz")]
+    [HttpPost("/api/v1/camera/devices/{fingerprint}/ptz")]
     [Authorize]
     [EnableRateLimiting("xiaomi-motor")]
     [EndpointSummary("向指定摄像头发送云台方向指令。")]
@@ -39,6 +42,7 @@ public sealed class XiaomiCameraController : ControllerBase
     }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/status")]
+    [HttpGet("/api/v1/camera/playback-sessions/{ticket}/status")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("查询播放会话的准备状态。")]
@@ -48,6 +52,7 @@ public sealed class XiaomiCameraController : ControllerBase
     }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/index.m3u8")]
+    [HttpGet("/api/v1/camera/playback-sessions/{ticket}/master.m3u8")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("读取 HLS 播放清单。")]
@@ -57,6 +62,7 @@ public sealed class XiaomiCameraController : ControllerBase
     }
 
     [HttpGet("/api/xiaomi-camera/playback-sessions/{ticket}/{name}")]
+    [HttpGet("/api/v1/camera/playback-sessions/{ticket}/segments/{name}")]
     [AllowAnonymous]
     [EndpointAccess("播放票据")]
     [EndpointSummary("读取 HLS 媒体分片。")]

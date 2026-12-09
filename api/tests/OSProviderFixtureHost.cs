@@ -1,6 +1,10 @@
 using Meowv.Api.Modules.OS.Api;
 using Meowv.Api.Modules.OS.Configuration;
-using Meowv.Api.Modules.OS.Domain.Shared;
+using Meowv.Api.Modules.OS.Catalog.Configuration;
+using Meowv.Api.Modules.OS.Identity.Configuration;
+using Meowv.Api.Modules.OS.Shared.Domain;
+using Meowv.Api.Modules.OS.Widgets.Configuration;
+using Meowv.Api.Modules.OS.Workspace.Configuration;
 using Meowv.Api.Platform.Hosting;
 using Meowv.Api.Platform.Security;
 using Meowv.Api.SharedKernel;
@@ -10,7 +14,12 @@ builder.Services.AddApiServices(builder.Configuration);
 builder.Services.AddOSModule(builder.Configuration);
 var clock = new OSProviderTestClock();
 builder.Services.AddSingleton<IOSClock>(clock);
-builder.Services.AddApiControllers(typeof(OSModule).Assembly);
+builder.Services.AddApiControllers(
+    typeof(OSModule).Assembly,
+    typeof(IdentityRegistration).Assembly,
+    typeof(WorkspaceRegistration).Assembly,
+    typeof(CatalogRegistration).Assembly,
+    typeof(WidgetsRegistration).Assembly);
 var upstream = new OSProviderFixtureState();
 foreach (var name in new[] { "os-weather", "os-trending", "os-favicon", "os-favicon-discovery" })
     builder.Services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new OSProviderFixture(upstream));

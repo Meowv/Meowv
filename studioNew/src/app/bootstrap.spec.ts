@@ -21,7 +21,7 @@ it('restores the local desktop when the profile API takes too long', async () =>
   const reportProgress = vi.fn()
   let profileSignal: AbortSignal | null | undefined
   vi.stubGlobal('fetch', (url: string, options: RequestInit) => {
-    if (!url.endsWith('/user/profile')) return Promise.resolve(new Response(null, { status: 503 }))
+    if (!url.endsWith('/identity/users/me')) return Promise.resolve(new Response(null, { status: 503 }))
     profileSignal = options.signal
     return new Promise((_, reject) => {
       profileSignal?.addEventListener('abort', () => reject(profileSignal?.reason), { once: true })
@@ -29,7 +29,7 @@ it('restores the local desktop when the profile API takes too long', async () =>
   })
 
   const boot = bootstrap({
-    apiBaseUrl: '/api/os',
+    apiBaseUrl: '/api/v1/os',
     storageOverride: new MemoryStorageAdapter(),
     reportProgress,
   })
@@ -47,25 +47,25 @@ it('restores the local desktop when the profile API takes too long', async () =>
 it('uploads the guest desktop when the cloud has no layout yet', async () => {
   setActivePinia(createPinia())
   const storage = new MemoryStorageAdapter()
-  const visitor = new ScopedStorage(storage, { serverOrigin: normalizeServerOrigin('/api/os'), userId: null })
+  const visitor = new ScopedStorage(storage, { serverOrigin: normalizeServerOrigin('/api/v1/os'), userId: null })
   const guest = { pages: [[{ id: 'guest', type: 'link' as const, title: 'Guest', url: 'https://example.test/guest' }]] }
   await visitor.setJson('layout', { layout: guest, pendingSync: true })
 
   const writes: unknown[] = []
   vi.stubGlobal('fetch', async (url: string, options?: RequestInit) => {
-    if (url.endsWith('/user/profile')) {
+    if (url.endsWith('/identity/users/me')) {
       return Response.json({ id: 'user', email: 'user@example.test', avatarRevision: 0, hasCustomAvatar: false })
     }
-    if (url.endsWith('/layout') && options?.method === 'PUT') {
+    if (url.endsWith('/workspace/layouts/current') && options?.method === 'PUT') {
       const layout = JSON.parse(String(options.body)).layout
       writes.push(layout)
       return Response.json({ revision: 1, layout, exists: true, updated_at: null })
     }
-    if (url.endsWith('/layout')) return Response.json({ revision: 0, layout: null, exists: false, updated_at: null })
+    if (url.endsWith('/workspace/layouts/current')) return Response.json({ revision: 0, layout: null, exists: false, updated_at: null })
     return Response.json(null)
   })
 
-  await bootstrap({ apiBaseUrl: '/api/os', storageOverride: storage })
+  await bootstrap({ apiBaseUrl: '/api/v1/os', storageOverride: storage })
 
   await vi.waitFor(() => expect(writes).toHaveLength(1))
   expect(writes[0]).toEqual(guest)

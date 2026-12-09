@@ -12,6 +12,7 @@
     </ItemGroup>
     <ItemGroup>
         <Using Include="Meowv.Api.Platform.Hosting" />
+        <Using Include="Meowv.Api.Platform.Data" />
         <Using Include="Meowv.Api.Platform.Infrastructure" />
         <Using Include="Meowv.Api.Platform.Security" />
         <Using Include="Meowv.Api.SharedKernel" />

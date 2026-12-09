@@ -21,7 +21,7 @@ cat >"$work_dir/Fixture.csproj" <<XML
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$api_dir/src/Meowv.Api.Modules.OS/Meowv.Api.Modules.OS.csproj" />
+    <ProjectReference Include="$api_dir/src/Meowv.Api.Modules.OS.Identity/Meowv.Api.Modules.OS.Identity.csproj" />
     <Compile Include="$api_dir/tests/OSProviderFixtureHost.cs" />
     <Compile Include="$api_dir/tests/OSProviderFixture.cs" />
   </ItemGroup>

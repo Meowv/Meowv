@@ -13,6 +13,7 @@ namespace Meowv.Api.Modules.Music.Api;
 public sealed class MusicController : ControllerBase
 {
     [HttpGet("/api/music/health")]
+    [HttpGet("/api/v1/music/health")]
     [AllowAnonymous]
     [ModuleHealth]
     [EndpointSummary("音乐模块与来源就绪状态。")]
@@ -22,6 +23,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpPost("/api/music/devices/register")]
+    [HttpPost("/api/v1/music/devices/registrations")]
     [AllowAnonymous]
     [ModuleReady]
     [EndpointAccess("首次登记待审批；换钥需匹配已激活的安装标识")]
@@ -34,6 +36,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/devices/status/{installationId}")]
+    [HttpGet("/api/v1/music/devices/{installationId}/status")]
     [AllowAnonymous]
     [ModuleReady]
     [EnableRateLimiting("music-activation-status")]
@@ -44,6 +47,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/setup/devices")]
+    [HttpGet("/api/v1/music/admin/devices")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("setup-ui")]
@@ -54,6 +58,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpPost("/api/music/setup/devices/{deviceId}/activate")]
+    [HttpPost("/api/v1/music/admin/devices/{deviceId}/activation")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
@@ -64,6 +69,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpDelete("/api/music/setup/devices/{deviceId}")]
+    [HttpDelete("/api/v1/music/admin/devices/{deviceId}")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
@@ -74,6 +80,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpDelete("/api/music/setup/devices/{deviceId}/record")]
+    [HttpDelete("/api/v1/music/admin/devices/{deviceId}/record")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
@@ -84,6 +91,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpPost("/api/music/admin/charts/refresh")]
+    [HttpPost("/api/v1/music/admin/charts/refresh")]
     [Authorize(Policy = ApiAuthorization.ManagementPolicy)]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("强制刷新每日榜单快照。")]
@@ -94,6 +102,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/providers")]
+    [HttpGet("/api/v1/music/catalog/providers")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -105,6 +114,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/search")]
+    [HttpGet("/api/v1/music/catalog/search")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -117,6 +127,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/charts/daily")]
+    [HttpGet("/api/v1/music/catalog/charts/daily")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -130,6 +141,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/recommendations")]
+    [HttpGet("/api/v1/music/recommendations")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -143,6 +155,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/recommendations/candidates")]
+    [HttpGet("/api/v1/music/recommendations/candidates")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -156,6 +169,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/recommendations/radio")]
+    [HttpGet("/api/v1/music/recommendations/radio")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -169,6 +183,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpGet("/api/music/lyrics")]
+    [HttpGet("/api/v1/music/lyrics")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]
@@ -180,6 +195,7 @@ public sealed class MusicController : ControllerBase
     }
 
     [HttpPost("/api/music/resolve")]
+    [HttpPost("/api/v1/music/tracks/resolve")]
     [Authorize(Policy = MusicAccessHandler.SchemeName)]
     [MusicProtected]
     [EndpointAccess("音乐专用 Bearer 设备令牌")]

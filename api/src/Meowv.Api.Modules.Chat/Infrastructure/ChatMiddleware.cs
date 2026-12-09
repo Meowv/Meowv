@@ -7,7 +7,7 @@ public sealed class ChatMiddleware(RequestDelegate next)
 {
     public async Task InvokeAsync(HttpContext context, ChatRuntime runtime, ChatOptions options, IOptions<ApiCorsOptions> cors, ILogger<ChatMiddleware> logger)
     {
-        if (!context.Request.Path.StartsWithSegments("/api/chat"))
+        if (!context.Request.Path.StartsWithSegments("/api/chat") && !context.Request.Path.StartsWithSegments("/api/v1/chat"))
         {
             await next(context);
             return;
@@ -15,7 +15,7 @@ public sealed class ChatMiddleware(RequestDelegate next)
 
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.XContentTypeOptions = "nosniff";
-        if (context.Request.Path == "/api/chat/health")
+        if (context.Request.Path == "/api/chat/health" || context.Request.Path == "/api/v1/chat/health")
         {
             await next(context);
             return;
@@ -27,7 +27,7 @@ public sealed class ChatMiddleware(RequestDelegate next)
             return;
         }
 
-        var hub = context.Request.Path.StartsWithSegments("/api/chat/hub");
+        var hub = context.Request.Path.StartsWithSegments("/api/chat/hub") || context.Request.Path.StartsWithSegments("/api/v1/chat/hub");
         var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !HttpMethods.IsOptions(context.Request.Method);
         if (hub || write)
         {

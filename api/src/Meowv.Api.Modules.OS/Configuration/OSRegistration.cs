@@ -1,8 +1,13 @@
 using System.Globalization;
-using System.Net;
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authorization;
+using Meowv.Api.Modules.OS.Catalog.Configuration;
+using Meowv.Api.Modules.OS.Identity.Configuration;
+using Meowv.Api.Modules.OS.Shared.Api.JsonContexts;
+using Meowv.Api.Modules.OS.Shared.Configuration;
+using Meowv.Api.Modules.OS.Shared.Domain;
+using Meowv.Api.Modules.OS.Shared.Infrastructure;
+using Meowv.Api.Modules.OS.Widgets.Configuration;
+using Meowv.Api.Modules.OS.Workspace.Configuration;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Meowv.Api.Modules.OS.Configuration;
@@ -13,111 +18,17 @@ public static class OSRegistration
     {
         var options = new OSOptions();
         configuration.GetSection(OSOptions.SectionName).Bind(options);
-        var smtp = new OSSmtpOptions();
-        configuration.GetSection($"{OSOptions.SectionName}:Smtp").Bind(smtp);
-
-        if (smtp.IsConfigured && !string.Equals(smtp.Security, "StartTls", StringComparison.OrdinalIgnoreCase) && !string.Equals(smtp.Security, "None", StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Modules:MeowvOS:Smtp:Security 仅支持 StartTls 或 None。");
-
         services.AddSingleton(options);
-        services.AddSingleton(smtp);
 
         services.AddSingleton<IOSClock, OSSystemClock>();
         services.AddSingleton<OSDatabase>();
-        services.AddSingleton<IOSStore, OSAccountStore>();
-        services.AddSingleton<IOSUserAssetStore, OSUserAssetStore>();
-        services.AddSingleton<IOSEmailSender, OSSmtpEmailSender>();
-        services.AddSingleton<IOSLayoutCodec, OSLayoutCodec>();
-        services.AddSingleton<IOSCatalogSource, OSCatalogSource>();
-        services.AddSingleton<OSCatalogService>();
-        services.AddSingleton<OSWeatherService>();
-        services.AddSingleton<OSWeatherLocation>();
-        services.AddSingleton<OSTrendingService>();
-        services.AddSingleton<OSBingDailyService>();
-        services.AddHttpClient(OSBingDailyService.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(5);
-            client.MaxResponseContentBufferSize = 256 * 1024;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0");
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-            MaxConnectionsPerServer = 4
-        });
-        services.AddHttpClient(OSTrendingService.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(5);
-            client.MaxResponseContentBufferSize = 2 * 1024 * 1024;
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0");
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-            MaxConnectionsPerServer = 8
-        });
-        services.AddHttpClient(OSWeatherService.ClientName, client =>
-        {
-            // Search, forecast, and air-quality requests already have operation deadlines.
-            client.Timeout = Timeout.InfiniteTimeSpan;
-            client.MaxResponseContentBufferSize = 256 * 1024;
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            MaxConnectionsPerServer = 8
-        });
-        services.AddSingleton<OSFaviconService>();
-        services.AddHttpClient(OSFaviconService.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(4);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0");
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            MaxConnectionsPerServer = 10
-        });
-        services.AddHttpClient(OSFaviconService.DiscoveryClientName, client => { client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0"); }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            UseProxy = false,
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli,
-            ConnectCallback = OSFaviconNetwork.ConnectAsync,
-            MaxConnectionsPerServer = 10
-        });
-
-        services.AddScoped<OSAuthService>();
-        services.AddScoped<OSUserService>();
-        services.AddScoped<OSLayoutService>();
-
         services.AddSingleton<IEndpointModule, OSModule>();
         services.AddHostedService<OSInitializationService>();
 
-        services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Insert(0, OSJsonContext.Default));
-
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, OSAuthenticationHandler>(OSPolicies.SchemeName, _ => { });
-
-        services.AddAuthorization(auth =>
-            auth.AddPolicy(OSPolicies.User, policy => policy
-                .AddAuthenticationSchemes(OSPolicies.SchemeName)
-                .RequireAuthenticatedUser()));
-
-        services.AddSingleton<OSCodeSecrets>();
-        services.AddHttpClient(OSAvatarProvider.ClientName, client =>
-        {
-            client.Timeout = TimeSpan.FromSeconds(2);
-            client.MaxResponseContentBufferSize = OSDesktopLimits.MaxAvatarBytes;
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false, UseCookies = false
-        });
-        services.AddSingleton<OSAvatarProvider>();
-        services.AddSingleton<OSAvatarEncoder>();
-
-        services.AddSingleton<IAuthorizationMiddlewareResultHandler, OSAuthorizationResultHandler>();
+        services.AddOSIdentityModule(configuration);
+        services.AddOSWorkspaceModule();
+        services.AddOSCatalogModule();
+        services.AddOSWidgetsModule();
 
         services.AddRateLimiter(limits =>
         {
@@ -129,7 +40,7 @@ public static class OSRegistration
                 if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                     http.Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
 
-                if (!http.Request.Path.StartsWithSegments("/api/os")) return;
+                if (!http.Request.Path.StartsWithSegments("/api/os") && !http.Request.Path.StartsWithSegments("/api/v1/os")) return;
 
                 var requestId = OSRequestIdMiddleware.ResolveOrCreate(http.Request);
                 http.Items[OSRequestIdMiddleware.ItemKey] = requestId;

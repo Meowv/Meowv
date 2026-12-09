@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.ControlPlane</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Meowv.Api.SharedKernel/Meowv.Api.SharedKernel.csproj" />
+        <ProjectReference Include="../Meowv.Api.Platform/Meowv.Api.Platform.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Platform.Hosting" />
+        <Using Include="Meowv.Api.Platform.Data" />
+        <Using Include="Meowv.Api.Platform.Infrastructure" />
+        <Using Include="Meowv.Api.Platform.Security" />
+        <Using Include="Meowv.Api.SharedKernel" />
+        <Using Include="Meowv.Api.ControlPlane" />
+        <Using Include="Meowv.Api.ControlPlane.Auth.Api" />
+        <Using Include="Meowv.Api.ControlPlane.Auth.Configuration" />
+        <Using Include="Meowv.Api.ControlPlane.Auth.Infrastructure" />
+        <Using Include="Meowv.Api.ControlPlane.Health.Api" />
+        <Using Include="Meowv.Api.ControlPlane.Health.Configuration" />
+        <Using Include="Meowv.Api.ControlPlane.Diagnostics.Api" />
+        <Using Include="Meowv.Api.ControlPlane.Diagnostics.Configuration" />
+    </ItemGroup>
+</Project>

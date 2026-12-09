@@ -10,6 +10,7 @@ namespace Meowv.Api.Modules.Chat.Api;
 public sealed class ChatController : ControllerBase
 {
     [HttpGet("/api/chat/health")]
+    [HttpGet("/api/v1/chat/health")]
     [AllowAnonymous]
     [ModuleHealth]
     [EndpointSummary("聊天室模块就绪状态。")]
@@ -19,6 +20,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("/api/chat/session")]
+    [HttpPost("/api/v1/chat/sessions")]
     [AllowAnonymous]
     [EnableRateLimiting("chat-session")]
     [EndpointSummary("创建匿名会话；已有会话时复用，昵称变化时改名。")]
@@ -40,6 +42,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/session")]
+    [HttpGet("/api/v1/chat/sessions/current")]
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("读取当前匿名会话信息。")]
@@ -49,6 +52,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("/api/chat/session")]
+    [HttpDelete("/api/v1/chat/sessions/current")]
     [AllowAnonymous]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("退出并销毁当前匿名会话。")]
@@ -60,6 +64,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/messages")]
+    [HttpGet("/api/v1/chat/messages")]
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("按游标分页读取历史消息。")]
@@ -71,6 +76,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/messages/{id}/context")]
+    [HttpGet("/api/v1/chat/messages/{id}/context")]
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("读取指定消息前后的上下文。")]
@@ -81,6 +87,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/participants")]
+    [HttpGet("/api/v1/chat/participants")]
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("在线与最近出现的参与者列表。")]
@@ -91,6 +98,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/status")]
+    [HttpGet("/api/v1/chat/status")]
     [Authorize(Policy = ChatGuestAuthenticationHandler.SchemeName)]
     [EnableRateLimiting("chat-http")]
     [EndpointSummary("在线人数与聊天室限制参数。")]
@@ -100,6 +108,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpGet("/api/chat/admin/session")]
+    [HttpGet("/api/v1/chat/admin/session")]
     [Authorize]
     [EnableRateLimiting("chat-admin-auth")]
     [EndpointSummary("校验管理凭据是否有效。")]
@@ -109,6 +118,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpDelete("/api/chat/admin/messages/{id}")]
+    [HttpDelete("/api/v1/chat/admin/messages/{id}")]
     [Authorize]
     [EnableRateLimiting("chat-admin-write")]
     [EndpointSummary("删除指定消息，permanent=true 时永久清除。")]
@@ -137,6 +147,7 @@ public sealed class ChatController : ControllerBase
     }
 
     [HttpPost("/api/chat/admin/messages/{id}/restore")]
+    [HttpPost("/api/v1/chat/admin/messages/{id}/restore")]
     [Authorize]
     [EnableRateLimiting("chat-admin-write")]
     [EndpointSummary("恢复已删除的指定消息。")]

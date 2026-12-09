@@ -26,7 +26,7 @@ internal static class ChatSessionCookie
             HttpOnly = true,
             Secure = !context.RequestServices.GetRequiredService<IHostEnvironment>().IsDevelopment() || context.Request.IsHttps,
             SameSite = SameSiteMode.Strict,
-            Path = "/api/chat",
+            Path = "/api",
             Expires = expires,
             MaxAge = expires.HasValue ? expires.Value - DateTimeOffset.UtcNow : null,
             IsEssential = true

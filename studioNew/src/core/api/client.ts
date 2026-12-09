@@ -1,10 +1,10 @@
 import { ApiError, apiErrorMessage, type ApiErrorBody } from './errors'
 
 /** MeowvOS API 前缀集中在此，避免调用点硬编码后端路径。 */
-const MEOWV_OS_API_PATH = '/api/os'
+const MEOWV_OS_API_PATH = '/api/v1/os'
 
 interface ApiClientOptions {
-  /** 绝对地址或同源地址，如 `https://host/api/os` 或 `/api/os`。 */
+  /** 绝对地址或同源地址，如 `https://host/api/v1/os` 或 `/api/v1/os`。 */
   baseUrl: string
   /** 请求发起时的会话代数，避免旧响应影响新会话。 */
   getSessionGeneration?: () => number | null
@@ -25,7 +25,7 @@ interface RequestOptions {
   acceptSession?: boolean
   signal?: AbortSignal
   /**
-   * 仅本次请求替换 base。健康检查在 `/api/health`，位于 MeowvOS 前缀之外，
+   * 仅本次请求替换 base。健康检查在 `/api/v1/system/health/live`，位于 MeowvOS 前缀之外，
    * 因此使用由 {@link originOfBase} 推导出的 base。
    */
   baseOverride?: string
@@ -59,23 +59,23 @@ export function getApiClient(): ApiClient {
 /**
  * 解析纯 Web 运行环境下的 MeowvOS API base。
  *
- * - 显式配置优先（结尾的 `/api/os` 不会重复拼接）；
- * - 否则使用同源地址 `${origin}/api/os`。
+ * - 显式配置优先（结尾的 `/api/v1/os` 不会重复拼接）；
+ * - 否则使用同源地址 `${origin}/api/v1/os`。
  * 无扩展分支：Web 页面总有 origin（测试中可为相对路径）。
  */
 export function resolveApiBaseUrl(configured?: string, location?: { origin: string }): string {
   const explicit = (configured ?? '').trim()
   if (explicit !== '') {
     return stripTrailingSlash(
-      /\/api\/os\/?$/.test(explicit) ? explicit : `${explicit.replace(/\/$/, '')}${MEOWV_OS_API_PATH}`,
+      /\/api\/v1\/os\/?$/.test(explicit) ? explicit : `${explicit.replace(/\/$/, '')}${MEOWV_OS_API_PATH}`,
     )
   }
   return stripTrailingSlash(`${location?.origin ?? ''}${MEOWV_OS_API_PATH}`)
 }
 
-/** 去掉 MeowvOS API 后缀，以便在同源/同主机请求 `/api/health`。 */
+/** 去掉 MeowvOS API 后缀，以便在同源/同主机请求系统接口。 */
 function originOfBase(base: string): string {
-  return stripTrailingSlash(base).replace(/\/api\/os\/?$/, '')
+  return stripTrailingSlash(base).replace(/\/api\/v1\/os\/?$/, '')
 }
 
 export { originOfBase }
@@ -209,8 +209,8 @@ export class ApiClient {
           apiErrorMessage(parsed.ok ? parsed.value : null, fallback),
           response.status,
           envelope?.code,
-          envelope?.request_id ?? requestId ?? undefined,
-          envelope?.details,
+          envelope?.request_id ?? envelope?.traceId ?? requestId ?? undefined,
+          envelope?.details ?? envelope?.errors,
           parsed.ok ? parsed.value : undefined,
         )
       }
@@ -250,11 +250,14 @@ function parseJson(text: string): ParsedJson {
   }
 }
 
-/** 同时接受 `{ error, ... }`（MeowvOS）与 `{ message, ... }`（chat）错误体。 */
+/** 接受 MeowvOS、chat 与 v1 problem+json 三种错误体。 */
 function asErrorEnvelope(parsed: ParsedJson): ApiErrorBody | null {
   if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) return null
   const body = parsed.value as ApiErrorBody
-  if (typeof body.error !== 'string' && typeof body.message !== 'string') return null
+  const hasMessage = ['error', 'message', 'title', 'detail'].some(
+    (key) => typeof (body as Record<string, unknown>)[key] === 'string',
+  )
+  if (!hasMessage && typeof body.code !== 'string') return null
   return body
 }
 
