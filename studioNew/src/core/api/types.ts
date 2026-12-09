@@ -91,7 +91,7 @@ export interface WeiboHotPayload {
   stale?: boolean
 }
 
-/** `GET /api/v1/os/widgets/daily-wallpapers/bing` 的响应。 */
+/** `GET /api/v1/os/wallpapers/bing` 的响应。 */
 export interface BingDailyWallpaperPayload {
   url: string
   /** `yyyy-MM-dd`，与 Bing 展示日期一致。 */

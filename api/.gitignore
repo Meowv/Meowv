@@ -10,4 +10,4 @@
 **/*.sqlite-*
 **/tools/ffmpeg/
 **/__pycache__/
-/src/Meowv.Api/meowvos/user-assets/
+**/meowvos/user-assets/

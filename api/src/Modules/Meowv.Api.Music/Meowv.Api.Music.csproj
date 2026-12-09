@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.Music</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <PackageReference Include="Microsoft.Data.Sqlite"/>
+        <PackageReference Include="NSec.Cryptography"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Infrastructure"/>
+        <Using Include="Meowv.Api.Infrastructure.Authentication"/>
+        <Using Include="Meowv.Api.Infrastructure.Database"/>
+        <Using Include="Meowv.Api.Infrastructure.Http"/>
+        <Using Include="Meowv.Api.Infrastructure.Modules"/>
+        <Using Include="Meowv.Api.Infrastructure.Storage"/>
+        <Using Include="Meowv.Api.Music"/>
+        <Using Include="Meowv.Api.Music.Catalog"/>
+        <Using Include="Meowv.Api.Music.Catalog.Contracts"/>
+        <Using Include="Meowv.Api.Music.Charts"/>
+        <Using Include="Meowv.Api.Music.Devices"/>
+        <Using Include="Meowv.Api.Music.Http"/>
+        <Using Include="Meowv.Api.Music.Lyrics"/>
+        <Using Include="Meowv.Api.Music.Lyrics.Contracts"/>
+        <Using Include="Meowv.Api.Music.Playback"/>
+        <Using Include="Meowv.Api.Music.Playback.Contracts"/>
+        <Using Include="Meowv.Api.Music.Providers"/>
+        <Using Include="Meowv.Api.Music.Providers.Netease"/>
+        <Using Include="Meowv.Api.Music.Providers.QQMusic"/>
+        <Using Include="Meowv.Api.Music.Providers.QQMusic.Account"/>
+        <Using Include="Meowv.Api.Music.Recommendations"/>
+        <Using Include="Meowv.Api.Music.Recommendations.Contracts"/>
+        <Using Include="Meowv.Api.Music.Serialization"/>
+        <Using Include="Meowv.Api.Music.Persistence.Migrations"/>
+    </ItemGroup>
+</Project>

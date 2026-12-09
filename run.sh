@@ -67,7 +67,7 @@ install_hint() {
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
     studio) echo "cd studio && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./run.sh" ;;
-    api) echo "dotnet run --project api/src/Meowv.Api" ;;
+    api) echo "dotnet run --project api/src/Meowv.Api.Host" ;;
   esac
 }
 
@@ -141,7 +141,7 @@ check_project() {
       echo "错误：未找到 .NET SDK，无法启动 api。" >&2
       exit 1
     fi
-    if [ ! -f "$ROOT_DIR/api/src/Meowv.Api/Meowv.Api.csproj" ]; then
+    if [ ! -f "$ROOT_DIR/api/src/Meowv.Api.Host/Meowv.Api.Host.csproj" ]; then
       echo "错误：未找到 api 项目文件。" >&2
       exit 1
     fi
@@ -187,7 +187,7 @@ run_project() {
     api)
       echo "[$project] 启动中：http://localhost:$port"
       cd "$ROOT_DIR/api"
-      exec dotnet run --project src/Meowv.Api --urls "http://localhost:$port" --contentRoot "$ROOT_DIR/api/src/Meowv.Api"
+      exec dotnet run --project src/Meowv.Api.Host --urls "http://localhost:$port" --contentRoot "${MEOWV_API_CONTENT_ROOT:-$ROOT_DIR/api/src/Meowv.Api.Host}"
       ;;
   esac
 }

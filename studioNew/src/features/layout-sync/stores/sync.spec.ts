@@ -143,7 +143,7 @@ it('keeps local edits on a stale write and handles a second revision conflict', 
   let cloud = envelope(layoutWith('original'), 1)
   useApi(async (_url, request) => {
     if (request?.method === 'GET') return Response.json(cloud)
-    return Response.json({ error: 'Conflict', code: 'revision_conflict', current: cloud }, { status: 409 })
+    return Response.json({ title: 'Conflict', status: 409, code: 'revision_conflict', current: cloud }, { status: 409 })
   })
 
   const sync = useSyncStore()
@@ -197,7 +197,7 @@ it('keeps the local layout only after saving against the conflicting cloud revis
     if (request?.method === 'GET') return Response.json(envelope(original, 1))
     writes.push((request?.headers as Record<string, string>)['If-Match']!)
     if (writes.length === 1) {
-      return Response.json({ error: 'Conflict', code: 'revision_conflict', current: remote }, { status: 409 })
+      return Response.json({ title: 'Conflict', status: 409, code: 'revision_conflict', current: remote }, { status: 409 })
     }
     expect(JSON.parse(String(request?.body)).layout).toEqual(withSystemApps(local))
     return Response.json(envelope(local, 3))

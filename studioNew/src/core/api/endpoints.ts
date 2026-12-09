@@ -46,10 +46,10 @@ export const meowvOSApi = {
       return (await getApiClient().post<EmailChallenge>('/identity/email-challenges', { email }, { anonymous: true, signal })).data
     },
     async verify(challengeId: string, code: string, signal?: AbortSignal): Promise<UserProfile> {
-      return (await getApiClient().post<UserProfile>('/identity/email-challenges/verify', { challengeId, code }, { anonymous: true, acceptSession: true, signal })).data
+      return (await getApiClient().post<UserProfile>('/identity/sessions', { challengeId, code }, { anonymous: true, acceptSession: true, signal })).data
     },
     async logout(): Promise<void> {
-      await getApiClient().post('/identity/sessions/current')
+      await getApiClient().delete('/identity/sessions/current')
     },
   },
 
@@ -68,7 +68,7 @@ export const meowvOSApi = {
     async uploadAvatar(file: File, signal?: AbortSignal): Promise<void> {
       const form = new FormData()
       form.append('file', file)
-      await getApiClient().post('/identity/users/me/avatar', form, { signal })
+      await getApiClient().put('/identity/users/me/avatar', form, { signal })
     },
     async readAvatar(signal?: AbortSignal): Promise<Blob> {
       return (await getApiClient().getBlob('/identity/users/me/avatar', { signal })).data
@@ -106,13 +106,13 @@ export const meowvOSApi = {
 
   weibo: {
     async hot(signal?: AbortSignal): Promise<WeiboHotPayload> {
-      return (await getApiClient().get<WeiboHotPayload>('/widgets/trending/weibo', { anonymous: true, signal })).data
+      return (await getApiClient().get<WeiboHotPayload>('/trending/weibo', { anonymous: true, signal })).data
     },
   },
 
   wallpaper: {
     async bingDaily(signal?: AbortSignal): Promise<BingDailyWallpaperPayload> {
-      return (await getApiClient().get<BingDailyWallpaperPayload>('/widgets/daily-wallpapers/bing', { anonymous: true, signal })).data
+      return (await getApiClient().get<BingDailyWallpaperPayload>('/wallpapers/bing', { anonymous: true, signal })).data
     },
   },
 
@@ -127,11 +127,11 @@ export const meowvOSApi = {
         query.set('name', location.name)
         if (location.countryCode) query.set('countryCode', location.countryCode)
       }
-      return (await getApiClient().get<WeatherPayload>(`/widgets/weather?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<WeatherPayload>(`/weather?${query}`, { anonymous: true, signal })).data
     },
     async searchLocations(name: string, language: 'zh' | 'en', signal?: AbortSignal): Promise<{ items: WeatherLocationOption[] }> {
       const query = new URLSearchParams({ q: name.trim(), lang: language })
-      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/widgets/weather/locations?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/weather/locations?${query}`, { anonymous: true, signal })).data
     },
   },
 
