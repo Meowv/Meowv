@@ -14,7 +14,13 @@
 
 .system-menu-layer-hidden {
   visibility: hidden;
+  opacity: 0;
   pointer-events: none;
+  transform: translateY(-100%);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 200ms;
 }
 
 .system-menu-bar {
@@ -34,6 +40,9 @@
   font-size: 13px;
   font-weight: 650;
   user-select: none;
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.2, 0.75, 0.24, 1);
 }
 
 .system-menu-bar[data-foreground='light'] {

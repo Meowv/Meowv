@@ -408,3 +408,32 @@ it('reveals thumbnail controls on hover and closes only the targeted window whil
     view.unmount();
   }
 });
+
+it('hides the stage rail while a true fullscreen window is in front', async () => {
+  const { view, open, windows } = openHost(true);
+  try {
+    await open('notes-a', true);
+    await open('notes-b', true);
+    view.vm.openWindow(
+      'notes-c', 'notes-c', { ...placement, maximizeToFullscreen: true }, 'notes-c',
+      { modal: true, stageManaged: true },
+    );
+    await nextTick();
+    expect(view.find('[data-stage-reveal]').exists()).toBe(true);
+    expect(view.get('[data-stage-rail]').attributes('aria-hidden')).toBeUndefined();
+
+    windows.setFullscreen('notes-c', true);
+    windows.setFlushFullscreen('notes-c', true);
+    await nextTick();
+    expect(view.find('[data-stage-reveal]').exists()).toBe(false);
+    expect(view.get('[data-stage-rail]').attributes('aria-hidden')).toBe('true');
+    expect(view.get('[data-stage-rail]').attributes('style')).toContain('opacity: 0');
+
+    windows.setFullscreen('notes-c', false);
+    await nextTick();
+    expect(view.find('[data-stage-reveal]').exists()).toBe(true);
+    expect(view.get('[data-stage-rail]').attributes('style')).toContain('opacity: 1');
+  } finally {
+    view.unmount();
+  }
+});

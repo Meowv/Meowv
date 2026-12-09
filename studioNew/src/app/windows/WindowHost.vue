@@ -732,12 +732,14 @@ function flushWindow(instance: WindowInstance, view: WindowView | undefined): bo
   return !!(view?.flushFullscreen || instance.flush || instance.stageKey === WALLPAPER_APP.id)
 }
 
-const trueFullscreen = computed(() => {
+const trueFullscreenWindowId = computed(() => {
   const front = foregroundWindows.value.at(-1)
-  return !!front && !front.presentation && front.instance.fullscreen && flushWindow(front.instance, front.view)
+  return front && !front.presentation && front.instance.fullscreen && flushWindow(front.instance, front.view)
+    ? front.instance.id : undefined
 })
+const trueFullscreen = computed(() => !!trueFullscreenWindowId.value)
 
-defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen, stageDragging: stageDrag.preview, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
+defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen, trueFullscreenWindowId, stageDragging: stageDrag.preview, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
 </script>
 
 <template>
@@ -825,6 +827,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       :items="railItems"
       :geometry="geometry"
       :visible="railVisible"
+      :hidden="trueFullscreen"
       :disabled="dockBlocked"
       :edge-reveal-blocked="edgeRevealBlocked"
       :dropping="stageDropGroup"
