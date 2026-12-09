@@ -175,7 +175,7 @@ MeowvOS 在新库创建模块表。数据库、版本登记与运行文件的处
 
 维护站点时按以下步骤操作。
 
-1. 备份当前运行目录文件，在同一目录的临时文件中编辑。文件根节点直接使用分类数组 `[...]`，每类含 `id`、`name`、`icon`、`sort_order`、`sites`，站点字段见上表。分类 `icon` 填前端内置图标名（如 `film`、`github`、`shopping-cart`，见 `studioNew/src/shared/icons/types.ts`），不使用 Emoji；站点 `icon` 留空表示按网址取 favicon。
+1. 备份当前运行目录文件，在同一目录的临时文件中编辑。文件根节点直接使用分类数组 `[...]`，每类含 `id`、`name`、`icon`、`sort_order`、`sites`，站点字段见上表。分类 `icon` 填前端内置图标名（如 `film`、`github`、`shopping-cart`，见 `meowvos/src/shared/icons/types.ts`），不使用 Emoji；站点 `icon` 留空表示按网址取 favicon。
 2. 保持分类 ID 为唯一 UUID，站点 ID 为全目录唯一字符串，站点网址使用 HTTP 或 HTTPS。修改标题、排序或描述时保留已有 ID。
 3. 校验 JSON 后，在同一文件系统中用重命名替换运行文件。服务收到目录请求时会按源码设定的间隔检查内容哈希，校验完整文件后切换快照。日常站点更新可单独完成，API 进程持续运行。
 4. 重新打开收藏夹窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。

@@ -25,7 +25,7 @@ usage() {
   ./build.sh all             编译全部项目
   ./build.sh <project> [...] 编译一个或多个指定项目
   ./build.sh studio --with-wallpapers 构建 Studio，并在构建前生成壁纸目录
-  ./build.sh studioNew [--with-wallpapers] 构建新版 MeowvOS 到独立目录
+  ./build.sh meowvos [--with-wallpapers] 构建新版 MeowvOS 到独立目录
   ./build.sh wallpapers      生成壁纸目录并同步至 MeowvOS，不执行项目构建
   ./build.sh livewall --with-dmg 构建 livewall，并额外打出可分发的 DMG
   ./build.sh api [--rid <RID>] 构建统一 API 服务，默认 win-x64
@@ -33,12 +33,12 @@ usage() {
 可选项目：
   blog, b    -> build/meowv.com
   studio, s  -> build/studio.meowv.com
-  studioNew  -> build/studio-new
+  meowvos    -> build/meowvos
   livewall, lw -> build/livewall/LiveWall.app
   api, a -> build/studio.meowv.com/api/<RID>/（含 FFmpeg）
 
 选项：
-  --with-wallpapers  仅可配合 studio 或 studioNew
+  --with-wallpapers  仅可配合 studio 或 meowvos
   --with-dmg         仅可配合 livewall，额外把 .app 打成 DMG，
                      DMG、version.json 与它的签名 version.json.sig
                      输出到 build/studio.meowv.com/data/livewall/
@@ -51,7 +51,7 @@ WITH_DMG=0
 API_RID="win-x64"
 API_RID_SPECIFIED=0
 HAS_STUDIO=0
-HAS_STUDIO_NEW=0
+HAS_MEOWVOS=0
 BUILD_EVERY_PROJECT=0
 HAS_API=0
 HAS_LIVEWALL=0
@@ -87,7 +87,7 @@ prepare_livewall_catalog() {
 }
 
 publish_wallpapers_only() {
-  local source_dir="$ROOT_DIR/studioNew/public/data"
+  local source_dir="$ROOT_DIR/meowvos/public/data"
   local build_data_dir="$BUILD_DIR/studio.meowv.com/data"
 
   [ ! -e "$LIVEWALL_STAGE_DIR" ] && [ ! -e "$STAGING_DIR" ] || { echo "错误：暂存目录已存在。" >&2; exit 1; }
@@ -103,7 +103,7 @@ publish_wallpapers_only() {
       --db "$ROOT_DIR/wallpapers/wallpapers.db" \
       --output-dir "$source_dir"
   )
-  node "$ROOT_DIR/studioNew/scripts/encrypt-wallpaper.mjs" "$source_dir" \
+  node "$ROOT_DIR/meowvos/scripts/encrypt-wallpaper.mjs" "$source_dir" \
     --key-file "$WALLPAPER_KEY_FILE" --reuse-key
 
   # 已存在构建产物时同步一份，便于直接部署 build/studio.meowv.com。
@@ -112,8 +112,8 @@ publish_wallpapers_only() {
     echo "[wallpapers] 加密目录数据已同步到 $build_data_dir"
   fi
 
-  if [ -d "$BUILD_DIR/studio-new" ]; then
-    node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$BUILD_DIR/studio-new/data"
+  if [ -d "$BUILD_DIR/meowvos" ]; then
+    node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$BUILD_DIR/meowvos/data"
   fi
 
   local promotion=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$source_dir/livewall" "-" "$source_dir/livewall.json")
@@ -141,7 +141,7 @@ destination_name() {
   case "$1" in
     blog) echo "meowv.com" ;;
     studio) echo "studio.meowv.com" ;;
-    studioNew) echo "studio-new" ;;
+    meowvos) echo "meowvos" ;;
     livewall) echo "livewall" ;;
     api) echo "studio.meowv.com/api" ;;
   esac
@@ -151,7 +151,7 @@ source_path() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/public" ;;
     studio) echo "$ROOT_DIR/studio/dist" ;;
-    studioNew) echo "$ROOT_DIR/studioNew/dist" ;;
+    meowvos) echo "$ROOT_DIR/meowvos/dist" ;;
     livewall) echo "$ROOT_DIR/livewall/build/LiveWall.app" ;;
     api) echo "$ROOT_DIR/api/build/$API_RID" ;;
   esac
@@ -161,7 +161,7 @@ project_binary() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
     studio) echo "$ROOT_DIR/studio/node_modules/.bin/vite" ;;
-    studioNew) echo "$ROOT_DIR/studioNew/node_modules/.bin/vite" ;;
+    meowvos) echo "$ROOT_DIR/meowvos/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
     api) echo "$ROOT_DIR/api/scripts/publish.sh" ;;
   esac
@@ -171,7 +171,7 @@ install_hint() {
   case "$1" in
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
     studio) echo "cd studio && pnpm install --frozen-lockfile" ;;
-    studioNew) echo "cd studioNew && pnpm install --frozen-lockfile" ;;
+    meowvos) echo "cd meowvos && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./build.sh" ;;
     api) echo "cd api && dotnet restore" ;;
   esac
@@ -221,7 +221,7 @@ check_project() {
   fi
 
   case "$project" in
-    studio | studioNew)
+    studio | meowvos)
       binaries=(
         "$ROOT_DIR/$project/node_modules/.bin/vue-tsc"
         "$ROOT_DIR/$project/node_modules/.bin/vite"
@@ -232,8 +232,8 @@ check_project() {
       ;;
   esac
 
-  if [ "$project" = "studioNew" ] && ! command -v pnpm >/dev/null 2>&1; then
-    echo "错误：未找到 pnpm，无法构建 studioNew。" >&2
+  if [ "$project" = "meowvos" ] && ! command -v pnpm >/dev/null 2>&1; then
+    echo "错误：未找到 pnpm，无法构建 meowvos。" >&2
     exit 1
   fi
 
@@ -270,9 +270,9 @@ build_project() {
         ./node_modules/.bin/vite build
       )
       ;;
-    studioNew)
+    meowvos)
       (
-        cd "$ROOT_DIR/studioNew"
+        cd "$ROOT_DIR/meowvos"
         pnpm build
       )
       ;;
@@ -604,7 +604,7 @@ else
       --with-dmg) WITH_DMG=1 ;;
       blog | b) add_project "blog" ;;
       studio | s) add_project "studio" ;;
-      studioNew) add_project "studioNew" ;;
+      meowvos) add_project "meowvos" ;;
       livewall | lw) add_project "livewall" ;;
       api | a) add_project "api" ;;
       all)
@@ -623,12 +623,12 @@ fi
 
 for project in "${SELECTED_PROJECTS[@]}"; do
   [ "$project" = "studio" ] && HAS_STUDIO=1
-  [ "$project" = "studioNew" ] && HAS_STUDIO_NEW=1
+  [ "$project" = "meowvos" ] && HAS_MEOWVOS=1
   [ "$project" = "api" ] && HAS_API=1
   [ "$project" = "livewall" ] && HAS_LIVEWALL=1
 done
 
-if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_STUDIO" -eq 1 ] || [ "$HAS_STUDIO_NEW" -eq 1 ]; then lock_livewall_build; fi
+if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_STUDIO" -eq 1 ] || [ "$HAS_MEOWVOS" -eq 1 ]; then lock_livewall_build; fi
 
 if [ "$API_RID_SPECIFIED" -eq 1 ] && [ "$HAS_API" -eq 0 ]; then
   echo "错误：--rid 只能与 api 项目一起使用。" >&2
@@ -640,8 +640,8 @@ for project in "${SELECTED_PROJECTS[@]}"; do
 done
 
 if [ "$WITH_WALLPAPERS" -eq 1 ]; then
-  if [ "$HAS_STUDIO" -eq 0 ] && [ "$HAS_STUDIO_NEW" -eq 0 ]; then
-    echo "错误：--with-wallpapers 只能与 studio 或 studioNew 一起使用。" >&2
+  if [ "$HAS_STUDIO" -eq 0 ] && [ "$HAS_MEOWVOS" -eq 0 ]; then
+    echo "错误：--with-wallpapers 只能与 studio 或 meowvos 一起使用。" >&2
     exit 1
   fi
   resolve_wallpapers_python
@@ -684,9 +684,9 @@ fi
 if [ "$WITH_WALLPAPERS" -eq 1 ]; then
   (
     cd "$ROOT_DIR/wallpapers"
-    PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/studioNew/public/data"
+    PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/meowvos/public/data"
   )
-  node "$ROOT_DIR/studioNew/scripts/encrypt-wallpaper.mjs" "$ROOT_DIR/studioNew/public/data" --key-file "$WALLPAPER_KEY_FILE" --reuse-key
+  node "$ROOT_DIR/meowvos/scripts/encrypt-wallpaper.mjs" "$ROOT_DIR/meowvos/public/data" --key-file "$WALLPAPER_KEY_FILE" --reuse-key
 fi
 
 for project in "${SELECTED_PROJECTS[@]}"; do
@@ -746,8 +746,8 @@ else
   fi
 fi
 if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
-  PROMOTION+=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$ROOT_DIR/studioNew/public/data/livewall"
-    "-" "$ROOT_DIR/studioNew/public/data/livewall.json")
+  PROMOTION+=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$ROOT_DIR/meowvos/public/data/livewall"
+    "-" "$ROOT_DIR/meowvos/public/data/livewall.json")
 fi
 if [ "$HAS_LIVEWALL" -eq 1 ]; then
   node "$ROOT_DIR/tools/livewall-artifacts.mjs" check "$LIVEWALL_STAGE_DIR/catalog/livewall" \
