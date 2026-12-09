@@ -1,6 +1,6 @@
 # Wallpapers Crawler
 
-采集公开壁纸接口的元数据和 CDN 地址，存入本地 SQLite；默认不下载图片或视频。它为 [MeowvOS](../studioNew/README.md) 生成加密壁纸目录，也为 [livewall](../livewall/README.md) 导出明文清单。采集器本身不构建或部署站点。
+采集公开壁纸接口的元数据和 CDN 地址，存入本地 SQLite；默认不下载图片或视频。它为 [MeowvOS](../meowvos/README.md) 生成加密壁纸目录，也为 [livewall](../livewall/README.md) 导出明文清单。采集器本身不构建或部署站点。
 
 修改边界与验证要求见 [AGENTS.md](./AGENTS.md)；仓库脚本见 [根 README](../README.md)。
 
@@ -50,7 +50,7 @@ PYTHONPATH=src python3 -m wallpapers crawl --device desktop --content dynamic --
 在 `wallpapers/` 目录运行：
 
 ```bash
-PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../studioNew/public/data
+PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../meowvos/public/data
 ```
 
 `publish` 输出四组版本化 JSON 目录、首屏 bootstrap 和 `wallpapers.catalog.json` manifest，供 MeowvOS 壁纸页使用。此命令只生成**加密前**的临时 JSON。要得到可部署目录，从仓库根目录运行：
@@ -65,7 +65,7 @@ PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../
 
 ## 导出 livewall 壁纸清单
 
-`export-livewall` 默认从数据库导出「桌面 + 动态」的明文清单到 `../studioNew/public/data/livewall/`：
+`export-livewall` 默认从数据库导出「桌面 + 动态」的明文清单到 `../meowvos/public/data/livewall/`：
 
 ```bash
 PYTHONPATH=src python3 -m wallpapers export-livewall --output-dir /tmp/livewall-export

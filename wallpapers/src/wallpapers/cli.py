@@ -43,8 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     publish.add_argument("--db", default=argparse.SUPPRESS, help="源 SQLite 数据库路径")
     publish.add_argument(
         "--output-dir",
-        default="../studioNew/public/data",
-        help="发布库输出目录，默认 ../studioNew/public/data",
+        default="../meowvos/public/data",
+        help="发布库输出目录，默认 ../meowvos/public/data",
     )
 
     export = sub.add_parser(
@@ -53,8 +53,8 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--db", default=argparse.SUPPRESS, help="源 SQLite 数据库路径")
     export.add_argument(
         "--output-dir",
-        default="../studioNew/public/data",
-        help="输出目录，索引与分类切片写入其下的 livewall/ 子目录，默认 ../studioNew/public/data",
+        default="../meowvos/public/data",
+        help="输出目录，索引与分类切片写入其下的 livewall/ 子目录，默认 ../meowvos/public/data",
     )
     export.add_argument("--device", choices=("desktop", "mobile"), default="desktop")
     export.add_argument("--content", choices=("static", "dynamic"), default="dynamic")

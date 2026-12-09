@@ -4,7 +4,7 @@ MeowvOS 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、�
 
 ## 本地运行
 
-在 `studioNew/` 中按 `package.json` 指定的 Node 和 pnpm 版本安装依赖，然后执行 `pnpm dev`。打开 `http://localhost:4002`，开发环境会把 `/api` 请求转发到本机的 API 服务。端口和代理以 [Vite 配置](vite.config.ts) 为准。
+在 `meowvos/` 中按 `package.json` 指定的 Node 和 pnpm 版本安装依赖，然后执行 `pnpm dev`。打开 `http://localhost:4002`，开发环境会把 `/api` 请求转发到本机的 API 服务。端口和代理以 [Vite 配置](vite.config.ts) 为准。
 
 - `pnpm test <路径>` 运行指定的 Vitest 测试。
 - `pnpm lint` 先检查架构依赖，再检查 Prettier 格式。只检查架构时使用 `pnpm lint:architecture`。
@@ -22,7 +22,7 @@ MeowvOS 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、�
 
 壁纸应用左侧导航把电脑/手机与收藏/最近/偏好分成两组；列表滚动到底自动加载，动态壁纸缩略图在鼠标移入时播放。分类筛选保持单一下拉，并按设备与内容类型过滤（每个目录分片内嵌全量分类）；随机来源的指定分类改用多选下拉并提升菜单层级，偏好设置分组标题与设置页保持一致。点击壁纸会在同一前台调度组内打开详情窗口，关闭壁纸应用会一并关闭详情。壁纸应用的最大化为真正全屏，详情窗口尺寸随其变化。
 
-新版使用 `public/data/` 下自己的加密 Web 壁纸目录，开发服务直接读取该目录。构建时用 `./build.sh studioNew` 输出至 `build/studio-new/`。如需先重新生成目录，用 `./build.sh studioNew --with-wallpapers`。`public/data/` 是生成内容，不提交 Git。
+新版使用 `public/data/` 下自己的加密 Web 壁纸目录，开发服务直接读取该目录。构建时用 `./build.sh meowvos` 输出至 `build/meowvos/`。如需先重新生成目录，用 `./build.sh meowvos --with-wallpapers`。`public/data/` 是生成内容，不提交 Git。
 
 目录密钥沿用本地 `.wallpaper-key` 或环境变量 `VITE_WALLPAPER_KEY`。LiveWall 原生目录由它自己的发布流程维护。
 
@@ -34,7 +34,7 @@ MeowvOS 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、�
 
 `src/shared/icons/assets/apps/` 下的 `<name>-256.webp` 与 `<name>-512.webp` 是唯一的应用图标资源，随仓库发布，运行时按 1x/2x 使用，不并存 SVG 版本。
 
-在 macOS 安装 `cwebp` 后，从 `studioNew/` 执行 `bash scripts/build-app-icons.sh` 可重新生成有本机来源的图标：从系统应用、CoreTypes 和本机 `/Applications/LiveWall.app` 提取，壁纸应用优先取 LiveWall 的 `AppIcon.icns`，未安装时回退到系统图片文件夹图标。脚本直接覆盖被跟踪的文件，审阅后提交即可。`countdown` 与 `weibo` 没有本机来源，是直接提交的固定资源，脚本不会改动。
+在 macOS 安装 `cwebp` 后，从 `meowvos/` 执行 `bash scripts/build-app-icons.sh` 可重新生成有本机来源的图标：从系统应用、CoreTypes 和本机 `/Applications/LiveWall.app` 提取，壁纸应用优先取 LiveWall 的 `AppIcon.icns`，未安装时回退到系统图片文件夹图标。脚本直接覆盖被跟踪的文件，审阅后提交即可。`countdown` 与 `weibo` 没有本机来源，是直接提交的固定资源，脚本不会改动。
 
 ## 源码职责
 

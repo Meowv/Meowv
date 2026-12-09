@@ -33,8 +33,8 @@
 - `run.sh` / `build.sh` 支持无参数、独占 `all`、一个或多个项目参数，以及 `blog`/`b`、`studio`/`s`、`livewall`/`lw`、`api`/`a` 简写。`run.sh wallpapers`/`w` 默认执行 `crawl`，并支持 `crawl`、`publish`、`stats`、`check`。
 - Blog 端口为 `4000`，Studio 端口为 `4001`，API 端口为 `5000`；Zitie 由 Studio 的 `/zitie/` 提供。端口清理只能影响对应监听进程。
 - `build.sh` 按参数顺序构建；全量构建成功后才替换 `build/`，指定项目只替换对应目录。固定产物目录为 `build/meowv.com/`、`build/studio.meowv.com/`、`build/studio.meowv.com/api/<RID>/` 和 `build/livewall/LiveWall.app/`。
-- `build.sh` 额外支持显式选择 `studioNew`，输出至 `build/studio-new/`。
-- `--with-wallpapers` 可与 `studio` 或 `studioNew` 使用，更新共享 Web 壁纸目录，选择旧 Studio 时还生成并签名 livewall 内容清单。`--with-dmg` 只能与 `livewall` 使用，把 DMG、`version.json` 和 `version.json.sig` 放入 Studio 部署目录。
+- `build.sh` 额外支持显式选择 `meowvos`，输出至 `build/meowvos/`。
+- `--with-wallpapers` 可与 `studio` 或 `meowvos` 使用，更新共享 Web 壁纸目录，选择旧 Studio 时还生成并签名 livewall 内容清单。`--with-dmg` 只能与 `livewall` 使用，把 DMG、`version.json` 和 `version.json.sig` 放入 Studio 部署目录。
 - `catalog.json` 与 `catalog.json.sig` 必须同批生成；`version.json` 与 `version.json.sig` 也必须同批。清理内容清单时不能误删版本更新文件。Studio 单独构建时要保留已有 livewall 更新产物和 API 产物。
 - 发布构建才传 `livewall/build.sh --bump-build`；本地运行路径不得递增 `CFBundleVersion`。DMG 文件名、摘要和 `fileURL` 由 `livewall/make-dmg.sh` 生成，根脚本只搬运和核对。
 - 保持 macOS Bash 3.2 兼容：不使用 `mapfile` 或关联数组；`set -u` 下遍历可能为空的数组使用 `${ARRAY[*]:-}`。变量紧邻中文或全角字符时使用 `${VAR}`。
