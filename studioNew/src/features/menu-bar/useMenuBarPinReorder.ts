@@ -1,4 +1,4 @@
-import { nextTick, type Ref } from 'vue';
+import { nextTick, shallowRef, type Ref } from 'vue';
 import { getControlDefinition, useControlCenterStore } from '@/features/control-center';
 
 const DRAG_THRESHOLD = 6;
@@ -12,8 +12,12 @@ interface Interaction {
 }
 
 /** Meta 键（Windows 徽标 / Command）拖动时移动原图标并重排菜单栏右侧的已固定控件。 */
-export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
+export function useMenuBarPinReorder(
+  zone: Ref<HTMLElement | undefined>,
+  bar: Ref<HTMLElement | undefined>,
+) {
   const store = useControlCenterStore();
+  const removingId = shallowRef<string>();
   let interaction: Interaction | undefined;
   let element: HTMLElement | undefined;
   let grabX = 0;
@@ -30,6 +34,11 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     offsetX = x - grabX - (rect.left - offsetX);
     offsetY = y - grabY - (rect.top - offsetY);
     element.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+  }
+
+  function outsideBar(x: number, y: number) {
+    const rect = bar.value?.getBoundingClientRect();
+    return !!rect && (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom);
   }
 
   function drop(x: number, y: number) {
@@ -61,6 +70,7 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     if (element) {
       element.style.transform = '';
       element.style.zIndex = '';
+      delete element.dataset.menuPinDragging;
     }
     element = undefined;
   }
@@ -71,6 +81,7 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     if (!started && Math.hypot(x - interaction.x, y - interaction.y) < DRAG_THRESHOLD) return;
     if (event.cancelable) event.preventDefault();
     started = true;
+    removingId.value = outsideBar(x, y) ? interaction.id : undefined;
     const token = ++moveToken;
     drop(x, y);
     position(x, y);
@@ -86,6 +97,7 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     window.removeEventListener('blur', cleanup);
     interaction = undefined;
     resetElement();
+    removingId.value = undefined;
     started = false;
     moveToken++;
   }
@@ -97,12 +109,16 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
   function finish(event: PointerEvent) {
     if (!interaction || event.pointerId !== interaction.pointer) return;
     if (started) {
-      drop(event.clientX, event.clientY);
-      released = {
-        x: event.clientX,
-        y: event.clientY,
-        until: performance.now() + CLICK_SUPPRESSION_MS,
-      };
+      if (removingId.value === interaction.id || outsideBar(event.clientX, event.clientY)) {
+        store.unpin(interaction.id);
+      } else {
+        drop(event.clientX, event.clientY);
+        released = {
+          x: event.clientX,
+          y: event.clientY,
+          until: performance.now() + CLICK_SUPPRESSION_MS,
+        };
+      }
     }
     cleanup();
   }
@@ -119,7 +135,9 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     offsetX = 0;
     offsetY = 0;
     started = false;
+    removingId.value = undefined;
     element = pin;
+    pin.dataset.menuPinDragging = '';
     pin.style.zIndex = '1';
     interaction = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY };
     released = undefined;
@@ -145,5 +163,5 @@ export function useMenuBarPinReorder(zone: Ref<HTMLElement | undefined>) {
     return true;
   }
 
-  return { begin, cleanup, suppressClick };
+  return { removingId, begin, cleanup, suppressClick };
 }

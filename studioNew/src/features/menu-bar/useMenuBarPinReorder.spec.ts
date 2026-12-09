@@ -10,12 +10,15 @@ let clicks: number;
 
 const Harness = defineComponent({
   setup() {
+    const bar = ref<HTMLElement>();
     const zone = ref<HTMLElement>();
     const store = useControlCenterStore();
-    reorder = useMenuBarPinReorder(zone);
+    reorder = useMenuBarPinReorder(zone, bar);
     return {
+      bar,
       zone,
       store,
+      removing: reorder.removingId,
       begin: reorder.begin,
       onClick(event: MouseEvent) {
         if (!reorder.suppressClick(event)) clicks++;
@@ -23,11 +26,14 @@ const Harness = defineComponent({
     };
   },
   template: `
-    <div ref="zone" class="zone">
-      <div v-for="id in store.menuBar" :key="id" :data-control-pin="id">
-        <button type="button" @pointerdown="begin($event, id)" @click="onClick">{{ id }}</button>
+    <div ref="bar" class="bar">
+      <div ref="zone" class="zone">
+        <div v-for="id in store.menuBar" :key="id" :data-control-pin="id">
+          <button type="button" @pointerdown="begin($event, id)" @click="onClick">{{ id }}</button>
+        </div>
       </div>
     </div>
+    <span v-if="removing" class="remove-hint">移除</span>
   `,
 });
 
@@ -46,6 +52,11 @@ function pointer(type: string, x: number, y: number, init: PointerEventInit = {}
 }
 
 function stubLayout(wrapper: VueWrapper) {
+  const bar = wrapper.find('.bar').element as HTMLElement;
+  Object.defineProperty(bar, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({ left: 0, right: 500, top: 0, bottom: 24, width: 500, height: 24 }),
+  });
   const zone = wrapper.find('.zone').element as HTMLElement;
   Object.defineProperty(zone, 'getBoundingClientRect', {
     configurable: true,
@@ -95,11 +106,13 @@ describe('useMenuBarPinReorder', () => {
     expect(store.menuBar).toEqual(['battery', 'network', 'appearance']);
     expect(pin('network').style.transform).toBe('translate(90px)');
     expect(pin('network').style.transform).not.toContain('scale');
+    expect(pin('network').dataset.menuPinDragging).toBe('');
 
     window.dispatchEvent(pointer('pointerup', 260, 10));
     await nextTick();
     expect(store.menuBar).toEqual(['battery', 'appearance', 'network']);
     expect(pin('network').style.transform).toBe('');
+    expect(pin('network').dataset.menuPinDragging).toBeUndefined();
 
     button('network').dispatchEvent(
       new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 260, clientY: 10 }),
@@ -116,12 +129,23 @@ describe('useMenuBarPinReorder', () => {
     expect(pin('network').style.transform).toBe('');
   });
 
-  it('keeps the order when the Meta drag leaves the pin zone', () => {
+  it('keeps the order when the Meta drag leaves the pin zone but stays in the bar', () => {
     button('network').dispatchEvent(pointer('pointerdown', 10, 10, { metaKey: true }));
     window.dispatchEvent(pointer('pointermove', 400, 10));
     window.dispatchEvent(pointer('pointerup', 400, 10));
 
     expect(store.menuBar).toEqual(['network', 'battery', 'appearance']);
     expect(pin('network').style.transform).toBe('');
+  });
+
+  it('unpins the icon when it is dragged out of the menu bar', async () => {
+    button('network').dispatchEvent(pointer('pointerdown', 10, 10, { metaKey: true }));
+    window.dispatchEvent(pointer('pointermove', 150, 80));
+    await nextTick();
+    expect(wrapper.find('.remove-hint').exists()).toBe(true);
+
+    window.dispatchEvent(pointer('pointerup', 150, 80));
+    await nextTick();
+    expect(store.menuBar).toEqual(['battery', 'appearance']);
   });
 });

@@ -64,7 +64,7 @@ const buttons = {
 };
 const controls = useControlCenterStore();
 const pinZone = ref<HTMLElement>();
-const pinReorder = useMenuBarPinReorder(pinZone);
+const pinReorder = useMenuBarPinReorder(pinZone, bar);
 const pinnedControls = computed(() => controls.menuBar.flatMap((id) => {
   const definition = getControlDefinition(id);
   return definition && (props.editingControls || props.controlRuntime.available(definition)) ? [definition] : [];
@@ -276,6 +276,8 @@ function unpin(id: string) {
               :aria-label="t('controlCenter.unpin', { name: t(definition.title) })" @click="unpin(definition.id)">
               <UiIcon name="remove" :size="10" />
             </button>
+            <span v-if="pinReorder.removingId.value === definition.id"
+              class="system-pin-remove-hint studio-glass-surface">{{ t('menuBar.unpinHint') }}</span>
           </div>
         </div>
         <button

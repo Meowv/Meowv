@@ -70,6 +70,10 @@
   .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {
     opacity: 0;
   }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-pin-dragging] [data-menu-glyph] {
+    opacity: 1;
+  }
 }
 
 @media (forced-colors: active) {
@@ -258,6 +262,40 @@
 
 .system-pin-unavailable {
   opacity: 0.45;
+}
+
+.system-pin-remove-hint {
+  --studio-glass-surface: var(--studio-dock-surface);
+  --glass-reflection: linear-gradient(
+    155deg,
+    light-dark(rgb(255 255 255 / 28%), rgb(227 239 255 / 16%)),
+    transparent 55%
+  );
+  --glass-blur: 18px;
+  --glass-saturation: 180%;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  padding: 4px 9px;
+  border: 1px solid light-dark(rgb(255 255 255 / 50%), rgb(222 235 255 / 21%));
+  border-radius: 6px;
+  box-shadow: 0 8px 24px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 32%));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.system-pin-remove-hint::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 4px solid transparent;
+  border-top-color: var(--studio-dock-surface);
+  content: '';
+  transform: translateX(-50%);
 }
 
 .system-pin-remove {
