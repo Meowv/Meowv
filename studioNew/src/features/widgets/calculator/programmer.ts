@@ -11,7 +11,6 @@ export const DEFAULT_INTEGER_FORMAT: IntegerFormat = { width: 64, signedness: 's
 const mask = (width: WordSize) => (1n << BigInt(width)) - 1n
 export const normalizeWord = (value: bigint, width: WordSize) => BigInt.asUintN(width, value)
 export const normalize64 = (value: bigint) => normalizeWord(value, 64)
-export const signed64 = (value: bigint) => BigInt.asIntN(64, value)
 export const binaryWord = (value: bigint, width: WordSize) =>
   normalizeWord(value, width).toString(2).padStart(width, '0')
 export const binary64 = (value: bigint) => binaryWord(value, 64)

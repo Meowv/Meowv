@@ -44,7 +44,7 @@ function editOnClick() {
   <div v-else class="note-paper-content" @click="editOnClick">
     <button
       type="button"
-      class="note-paper-content--button studio-control-glow"
+      class="note-paper-content--button meowv-os-control-glow"
       data-note-edit
       :aria-label="content || note.content.trim() ? t('notes.edit') : t('notes.placeholder')"
       :class="{ 'sr-only focus:not-sr-only': content }"

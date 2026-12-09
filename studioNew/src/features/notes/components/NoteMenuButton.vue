@@ -5,7 +5,7 @@ import type { UiIconName } from '@/shared/icons/types'
 import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import type { MenuEntry } from '@/shared/ui/contextMenu'
 
-const props = defineProps<{ label: string; entries: readonly MenuEntry[]; icon?: UiIconName }>()
+defineProps<{ label: string; entries: readonly MenuEntry[]; icon?: UiIconName }>()
 const emit = defineEmits<{ select: [id: string] }>()
 const anchor = ref<HTMLButtonElement>()
 const position = ref<{ x: number; y: number }>()
@@ -25,7 +25,7 @@ function select(id: string) {
   <button
     ref="anchor"
     type="button"
-    class="note-icon-button studio-control-glow"
+    class="note-icon-button meowv-os-control-glow"
     :aria-label="label"
     :title="label"
     aria-haspopup="menu"

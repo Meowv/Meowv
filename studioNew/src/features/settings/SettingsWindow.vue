@@ -11,7 +11,7 @@ import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import TimeZonePicker from '@/shared/ui/TimeZonePicker.vue'
 import { systemTimeZone, timeZoneLabel } from '@/shared/time/timeZones'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
-import SettingsSelect from '@/shared/ui/StudioSelect.vue'
+import SettingsSelect from '@/shared/ui/MeowvOSSelect.vue'
 import ProfileSettings from './ProfileSettings.vue'
 import WallpaperSettings from './WallpaperSettings.vue'
 import './settings.css'
@@ -122,7 +122,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <UiIcon v-else name="user" :size="21" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInStudio') }}</span>
+            <span class="block truncate">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInMeowvOS') }}</span>
             <small class="desktop-caption block truncate">{{ auth.profile?.email ?? t('settings.profile.syncDesktop') }}</small>
           </span>
           <UiIcon name="chevron-right" :size="16" class="settings-account-chevron" />
@@ -177,7 +177,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                     <input
                       class="sr-only"
                       type="radio"
-                      name="studio-appearance"
+                      name="meowv-os-appearance"
                       :value="mode"
                       :checked="settings.appearance === mode"
                       @change="changeAppearance(mode, $event)"

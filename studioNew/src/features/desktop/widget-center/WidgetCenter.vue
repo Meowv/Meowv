@@ -23,7 +23,7 @@ import type { Translate } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
-import StudioModal from '@/shared/ui/StudioModal.vue';
+import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import { getWidgetPixelSize, type GridMetrics, type GridSlot } from '../engine/gridMetrics';
 import DesktopWidgetTile from '../items/DesktopWidgetTile.vue';
@@ -526,7 +526,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
       </DesktopWidgetTile>
     </div>
 
-    <StudioModal
+    <MeowvOSModal
       v-if="configItem"
       :key="configItem.id"
       :title="`${desktopItemTitle(configItem, t)} · ${t('widget.config.title')}`"
@@ -550,8 +550,8 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
         :save-state="saveState"
         @save="saveConfig"
       />
-    </StudioModal>
-    <StudioModal
+    </MeowvOSModal>
+    <MeowvOSModal
       v-if="noteChoice"
       :title="t('notes.choose')"
       :close-label="t('common.close')"
@@ -570,6 +570,6 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
           @new="createNote()"
         />
       </div>
-    </StudioModal>
+    </MeowvOSModal>
   </div>
 </template>

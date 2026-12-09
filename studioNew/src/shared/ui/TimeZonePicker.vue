@@ -78,7 +78,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     <button
       :id="fieldId"
       type="button"
-      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--studio-selected)] text-left text-[var(--text)] transition-all focus:outline-none"
+      class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--meowv-os-selected)] text-left text-[var(--text)] transition-all focus:outline-none"
       :class="compact ? 'px-2.5 py-1.5 text-[13px]' : 'px-4 py-3.5 text-[14px]'"
       :aria-expanded="open"
       aria-haspopup="listbox"
@@ -88,7 +88,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <UiIcon
         name="chevron-down"
         :size="14"
-        class="ml-2 h-3.5 w-3.5 shrink-0 text-[var(--studio-accent)] transition-transform"
+        class="ml-2 h-3.5 w-3.5 shrink-0 text-[var(--meowv-os-accent)] transition-transform"
         :class="open ? 'rotate-180' : ''"
       />
     </button>
@@ -101,12 +101,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <input
         v-model="query"
         type="text"
-        class="mb-2 w-full rounded-lg border border-transparent bg-[var(--studio-tile)] px-3 py-2 text-[13px] text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--studio-focus)]"
+        class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-[13px] text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
         :aria-label="t('common.timeZone.search')"
         :placeholder="t('common.timeZone.search')"
         @keydown.escape="onEscape"
       />
-      <div class="studio-scrollbar max-h-[240px] overflow-y-auto">
+      <div class="meowv-os-scrollbar max-h-[240px] overflow-y-auto">
         <button
           v-for="option in options"
           :key="option.value"
@@ -115,7 +115,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           :class="
             modelValue === option.value
               ? 'text-[var(--text)]'
-              : 'text-[var(--text-secondary)] hover:bg-[var(--studio-tile)] hover:text-[var(--text)]'
+              : 'text-[var(--text-secondary)] hover:bg-[var(--meowv-os-tile)] hover:text-[var(--text)]'
           "
           role="option"
           :aria-selected="modelValue === option.value"
@@ -130,7 +130,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
             name="confirm"
             :size="12"
             :stroke="2"
-            class="shrink-0 text-[var(--studio-accent)]"
+            class="shrink-0 text-[var(--meowv-os-accent)]"
           />
         </button>
         <p

@@ -31,12 +31,12 @@ it('renders the clock and date in the configured time zone', () => {
   try {
     vi.setSystemTime(new Date('2026-12-07T23:30:00Z'));
     const tokyo = mountLock(null, 'Asia/Tokyo');
-    expect(tokyo.get('.studio-lock-time').text()).toBe('08:30');
-    expect(tokyo.get('.studio-lock-date').text()).toContain('12月8日');
+    expect(tokyo.get('.meowv-os-lock-time').text()).toBe('08:30');
+    expect(tokyo.get('.meowv-os-lock-date').text()).toContain('12月8日');
 
     const losAngeles = mountLock(null, 'America/Los_Angeles');
-    expect(losAngeles.get('.studio-lock-time').text()).toBe('15:30');
-    expect(losAngeles.get('.studio-lock-date').text()).toContain('12月7日');
+    expect(losAngeles.get('.meowv-os-lock-time').text()).toBe('15:30');
+    expect(losAngeles.get('.meowv-os-lock-date').text()).toContain('12月7日');
   } finally {
     vi.useRealTimers();
   }

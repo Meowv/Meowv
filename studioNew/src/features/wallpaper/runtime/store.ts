@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
-import { studioApi } from '@/core/api';
+import { meowvOSApi } from '@/core/api';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   DEFAULT_WALLPAPER_COLOR,
@@ -350,7 +350,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
         }),
         scopeRequest.signal,
       );
-      if (saved) await refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal));
+      if (saved) await refreshDailyDefault(signal => meowvOSApi.wallpaper.bingDaily(signal));
       return saved;
     } catch {
       return false;

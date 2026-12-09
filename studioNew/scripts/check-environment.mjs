@@ -31,7 +31,7 @@ async function json(origin, path) {
 }
 
 async function capabilities(origin) {
-  const config = await json(origin, '/api/studio/auth/config')
+  const config = await json(origin, '/api/os/auth/config')
   const fields = ['registration_enabled', 'email_verification_required', 'mail_configured']
   for (const field of fields) assert.equal(typeof config[field], 'boolean', `missing ${field}`)
   return fields.map(field => config[field])
@@ -48,9 +48,9 @@ try {
   assert.equal(proxied.status, 'healthy')
   const [directConfig, proxyConfig] = await Promise.all([api, frontend].map(capabilities))
   assert.deepEqual(proxyConfig, directConfig, 'proxy and direct API capabilities differ')
-  console.log(`PASS API health and Studio capabilities ${api} via ${frontend}`)
+  console.log(`PASS API health and MeowvOS capabilities ${api} via ${frontend}`)
 
-  const catalog = await read(frontend, '/api/studio/preset-categories')
+  const catalog = await read(frontend, '/api/os/preset-categories')
   if (catalog.ok) {
     const result = await catalog.json()
     assert.ok(Array.isArray(result.categories), 'catalog response has no categories array')

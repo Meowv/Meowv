@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import type { WeatherPayload } from '@/core/api/types';
-import { studioApi } from '@/core/api';
+import { meowvOSApi } from '@/core/api';
 import type { WeatherLocationOption } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -56,7 +56,7 @@ function scheduleSearch(delay = 350) {
   state.value = 'searching';
   timer = setTimeout(async () => {
     try {
-      const { items } = await studioApi.weather.searchLocations(
+      const { items } = await meowvOSApi.weather.searchLocations(
         term,
         props.language,
         pending.signal,
@@ -234,7 +234,7 @@ onBeforeUnmount(cancel);
       v-else-if="results.length"
       :id="resultId"
       :role="mode === 'app' ? 'listbox' : undefined"
-      class="studio-scrollbar weather-picker-results"
+      class="meowv-os-scrollbar weather-picker-results"
       :aria-label="t('widget.weather.searchResults')"
     >
       <li
@@ -293,7 +293,7 @@ onBeforeUnmount(cancel);
 
 <style scoped>
 .weather-picker {
-  border-top: 1px solid var(--studio-control);
+  border-top: 1px solid var(--meowv-os-control);
   padding: 6px 8px;
 }
 .weather-picker-input {
@@ -303,7 +303,7 @@ onBeforeUnmount(cancel);
   min-height: 38px;
   padding-inline: 9px;
   color: var(--text-secondary);
-  background: var(--studio-control);
+  background: var(--meowv-os-control);
   border-radius: 8px;
 }
 .weather-picker-input input {
@@ -338,7 +338,7 @@ onBeforeUnmount(cancel);
 .weather-picker-option:hover,
 .weather-picker-option[aria-selected='true'],
 .weather-picker-selected {
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
 }
 .weather-picker-selected {
   margin-top: 4px;
@@ -360,8 +360,8 @@ onBeforeUnmount(cancel);
 .weather-picker--app {
   --text: var(--weather-ink);
   --text-secondary: var(--weather-muted);
-  --studio-control: var(--weather-control);
-  --studio-tile: var(--weather-control-hover);
+  --meowv-os-control: var(--weather-control);
+  --meowv-os-tile: var(--weather-control-hover);
   padding: 0;
   border: 0;
 }

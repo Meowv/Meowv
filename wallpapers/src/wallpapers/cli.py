@@ -39,12 +39,12 @@ def build_parser() -> argparse.ArgumentParser:
     stats.add_argument("--db", default=argparse.SUPPRESS, help="SQLite 数据库路径")
     check = sub.add_parser("check", help="检查已保存 CDN 地址")
     check.add_argument("--db", default=argparse.SUPPRESS, help="SQLite 数据库路径")
-    publish = sub.add_parser("publish", help="生成供 Studio 前端使用的 JSON 发布目录")
+    publish = sub.add_parser("publish", help="生成供 MeowvOS 前端使用的 JSON 发布目录")
     publish.add_argument("--db", default=argparse.SUPPRESS, help="源 SQLite 数据库路径")
     publish.add_argument(
         "--output-dir",
-        default="../studio/public/data",
-        help="发布库输出目录，默认 ../studio/public/data",
+        default="../studioNew/public/data",
+        help="发布库输出目录，默认 ../studioNew/public/data",
     )
 
     export = sub.add_parser(
@@ -53,8 +53,8 @@ def build_parser() -> argparse.ArgumentParser:
     export.add_argument("--db", default=argparse.SUPPRESS, help="源 SQLite 数据库路径")
     export.add_argument(
         "--output-dir",
-        default="../studio/public/data",
-        help="输出目录，索引与分类切片写入其下的 livewall/ 子目录，默认 ../studio/public/data",
+        default="../studioNew/public/data",
+        help="输出目录，索引与分类切片写入其下的 livewall/ 子目录，默认 ../studioNew/public/data",
     )
     export.add_argument("--device", choices=("desktop", "mobile"), default="desktop")
     export.add_argument("--content", choices=("static", "dynamic"), default="dynamic")

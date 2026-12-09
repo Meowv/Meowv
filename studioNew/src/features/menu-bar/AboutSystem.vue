@@ -11,7 +11,7 @@ import {
   type UserAgentDataLike,
 } from './systemEnvironment';
 
-declare const __STUDIO_VERSION__: string;
+declare const __MEOWV_OS_VERSION__: string;
 
 interface AboutRow {
   label: string;
@@ -23,7 +23,7 @@ interface AboutRow {
 const props = defineProps<{ t: Translate }>();
 const settings = usePreferencesStore();
 
-const version = __STUDIO_VERSION__;
+const version = __MEOWV_OS_VERSION__;
 const year = new Date().getFullYear();
 const environment = detectEnvironment({
   userAgent: navigator.userAgent,

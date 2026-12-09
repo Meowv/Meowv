@@ -142,15 +142,15 @@ watch(seconds, (remaining, previous) => {
         id="setting-profile-avatar"
         ref="profileAvatar"
         type="button"
-        class="studio-control-glow group relative grid size-[72px] shrink-0 place-items-center rounded-full bg-[var(--studio-tile)] text-2xl font-semibold"
+        class="meowv-os-control-glow group relative grid size-[72px] shrink-0 place-items-center rounded-full bg-[var(--meowv-os-tile)] text-2xl font-semibold"
         :aria-label="t('profile.uploadAvatar')"
         :disabled="auth.busy || avatarBusy"
         @click="pickAvatar"
       >
         <img v-if="avatar" :src="avatar" alt="" class="size-full rounded-full object-cover" />
         <span v-else>{{ auth.profile.email[0]?.toUpperCase() }}</span>
-        <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-[var(--studio-image-badge)]">
-          <span class="size-5 rounded-full border-2 border-transparent border-t-[var(--studio-on-image)] motion-safe:animate-spin" />
+        <span v-if="avatarBusy" role="status" :aria-label="t('common.loading')" class="absolute inset-0 grid place-items-center rounded-full bg-[var(--meowv-os-image-badge)]">
+          <span class="size-5 rounded-full border-2 border-transparent border-t-[var(--meowv-os-on-image)] motion-safe:animate-spin" />
         </span>
         <span v-else aria-hidden="true" class="settings-avatar-edit absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           <UiIcon name="avatar-edit" :size="16" />
@@ -163,11 +163,11 @@ watch(seconds, (remaining, previous) => {
       <input ref="avatarInput" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" @change="upload" />
     </div>
     <div v-else id="setting-profile-avatar" class="flex flex-col items-center gap-3 pt-8 pb-4 text-center">
-      <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-[var(--studio-tile)] text-[var(--text-secondary)]">
+      <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-[var(--meowv-os-tile)] text-[var(--text-secondary)]">
         <UiIcon name="user" :size="39" />
       </span>
       <h2 class="text-xl font-semibold">{{ t('settings.profile.signInPrompt') }}</h2>
-      <button type="button" class="studio-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
+      <button type="button" class="meowv-os-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
     </div>
 
     <div v-if="auth.profile" class="space-y-2">
@@ -220,8 +220,8 @@ watch(seconds, (remaining, previous) => {
         <h4>{{ t('settings.backup.preview') }}</h4>
         <p class="text-[var(--text-secondary)]">{{ t('import.summary.total', { count: importPreview.itemCount, pages: importPreview.layout.pages.length }) }}</p>
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="studio-primary-button" @click="applyImport">{{ t('settings.backup.applyImport') }}</button>
-          <button type="button" class="studio-secondary-button" @click="importPreview = null">{{ t('common.cancel') }}</button>
+          <button type="button" class="meowv-os-primary-button" @click="applyImport">{{ t('settings.backup.applyImport') }}</button>
+          <button type="button" class="meowv-os-secondary-button" @click="importPreview = null">{{ t('common.cancel') }}</button>
         </div>
       </section>
     </div>
@@ -233,14 +233,14 @@ watch(seconds, (remaining, previous) => {
       <button v-if="!deleting" type="button" class="settings-action settings-destructive" @click="deleting = true">{{ t('profile.deleteAccount') }}</button>
       <form v-else class="settings-group flex flex-col items-start gap-3 p-3" @submit.prevent="deleteAccount">
         <p class="text-sm">{{ t('profile.deleteByCode') }}</p>
-        <button type="button" class="studio-secondary-button" :disabled="auth.busy || wait > 0" @click="send">
+        <button type="button" class="meowv-os-secondary-button" :disabled="auth.busy || wait > 0" @click="send">
           {{ wait ? t('auth.resendIn', { seconds: wait }) : t('auth.sendCode') }}
         </button>
         <VerificationCodeInput v-if="challengeId" :key="challengeId" v-model="code"
           :t="t" :disabled="auth.busy || !seconds" role="group" :aria-label="t('auth.code')" class="w-full" />
         <div class="flex flex-wrap gap-2">
-          <button type="submit" class="studio-danger-button" :disabled="auth.busy || !canVerify">{{ t('profile.deleteAccount') }}</button>
-          <button type="button" class="studio-secondary-button" @click="deleting = false; reset()">{{ t('common.cancel') }}</button>
+          <button type="submit" class="meowv-os-danger-button" :disabled="auth.busy || !canVerify">{{ t('profile.deleteAccount') }}</button>
+          <button type="button" class="meowv-os-secondary-button" @click="deleting = false; reset()">{{ t('common.cancel') }}</button>
         </div>
       </form>
     </div>

@@ -1,4 +1,4 @@
-@keyframes studio-fade-in {
+@keyframes meowv-os-fade-in {
   from {
     opacity: 0;
   }
@@ -7,7 +7,7 @@
   }
 }
 
-@keyframes studio-scale-in {
+@keyframes meowv-os-scale-in {
   from {
     opacity: 0;
     transform: scale(var(--window-enter-scale, 0.95));
@@ -18,7 +18,7 @@
   }
 }
 
-@keyframes studio-scale-out {
+@keyframes meowv-os-scale-out {
   from {
     opacity: 1;
     transform: scale(1);
@@ -29,7 +29,7 @@
   }
 }
 
-@keyframes studio-slide-in {
+@keyframes meowv-os-slide-in {
   from {
     opacity: 0;
     transform: translateX(-12px);
@@ -41,21 +41,21 @@
 }
 
 .animate-fadeIn {
-  animation: studio-fade-in 0.25s ease-out forwards;
+  animation: meowv-os-fade-in 0.25s ease-out forwards;
 }
 
 .animate-scaleIn {
-  animation: studio-scale-in var(--window-enter-duration, 0.35s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: meowv-os-scale-in var(--window-enter-duration, 0.35s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* 关闭前播放的退场动画，时长由窗口通过 `--window-exit-duration` 指定。 */
 .animate-scaleOut {
-  animation: studio-scale-out var(--window-exit-duration, 180ms) cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: meowv-os-scale-out var(--window-exit-duration, 180ms) cubic-bezier(0.4, 0, 1, 1) forwards;
   pointer-events: none;
 }
 
 .animate-slideIn {
-  animation: studio-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: meowv-os-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 body.popup-dragging,
@@ -85,11 +85,11 @@ body.popup-dragging * {
   }
 }
 
-.studio-modal-panel,
-.studio-window-frame,
-.studio-glass-surface,
+.meowv-os-modal-panel,
+.meowv-os-window-frame,
+.meowv-os-glass-surface,
 .context-menu-glass {
-  background: var(--glass-reflection), var(--studio-glass-surface, var(--glass-bg));
+  background: var(--glass-reflection), var(--meowv-os-glass-surface, var(--glass-bg));
   border-color: var(--glass-border);
   color: var(--text);
   -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
@@ -98,22 +98,22 @@ body.popup-dragging * {
 }
 
 .context-menu-glass {
-  --studio-glass-surface: var(--studio-raised);
-  border: 1px solid var(--studio-divider);
+  --meowv-os-glass-surface: var(--meowv-os-raised);
+  border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-menu);
 }
 
-.studio-glass-surface {
-  --studio-glass-surface: var(--studio-raised);
+.meowv-os-glass-surface {
+  --meowv-os-glass-surface: var(--meowv-os-raised);
 }
 
-.studio-widget-glass {
-  --widget-background: linear-gradient(155deg, var(--studio-widget-top), var(--studio-widget-bottom));
+.meowv-os-widget-glass {
+  --widget-background: linear-gradient(155deg, var(--meowv-os-widget-top), var(--meowv-os-widget-bottom));
   box-shadow: 0 6px 18px rgb(8 13 25 / 20%);
   backdrop-filter: blur(10px);
 }
 
-.studio-widget-glass::before {
+.meowv-os-widget-glass::before {
   content: '';
   position: absolute;
   z-index: -1;
@@ -123,7 +123,7 @@ body.popup-dragging * {
   opacity: var(--widget-fill-opacity, 1);
 }
 
-.studio-notification-glass {
+.meowv-os-notification-glass {
   color: var(--notification-text);
   background: var(--notification-reflection), var(--notification-bg);
   border: 1px solid var(--notification-edge);
@@ -136,11 +136,11 @@ body.popup-dragging * {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .studio-notification-glass { background: var(--notification-opaque); }
+  .meowv-os-notification-glass { background: var(--notification-opaque); }
 }
 
 @media (forced-colors: active) {
-  .studio-notification-glass {
+  .meowv-os-notification-glass {
     color: CanvasText;
     background: Canvas;
     border-color: CanvasText;
@@ -149,7 +149,7 @@ body.popup-dragging * {
   }
 }
 
-.studio-particle-layer {
+.meowv-os-particle-layer {
   position: fixed;
   inset: 0;
   z-index: 1200;
@@ -157,11 +157,11 @@ body.popup-dragging * {
   overflow: hidden;
 }
 
-:where(.studio-control-glow, .studio-primary-button, .studio-secondary-button, .studio-danger-button):not(:disabled):hover {
-  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--studio-accent) 22%, transparent), transparent 72%);
+:where(.meowv-os-control-glow, .meowv-os-primary-button, .meowv-os-secondary-button, .meowv-os-danger-button):not(:disabled):hover {
+  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--meowv-os-accent) 22%, transparent), transparent 72%);
 }
 
-.studio-title-confirm {
+.meowv-os-title-confirm {
   display: inline-flex;
   width: 2rem;
   height: 2rem;
@@ -170,44 +170,44 @@ body.popup-dragging * {
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   cursor: pointer;
   padding: 0;
   transition: background-color 150ms ease;
 }
 
-.studio-title-confirm:hover {
-  background: var(--studio-selected);
+.meowv-os-title-confirm:hover {
+  background: var(--meowv-os-selected);
 }
 
 
-.studio-title-confirm:disabled {
+.meowv-os-title-confirm:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-title-confirm {
+  .meowv-os-title-confirm {
     transition: none;
   }
 }
 
 :root,
-.studio-scrollbar,
+.meowv-os-scrollbar,
 .desktop-scrollbar,
 .desktop-app-scroll {
   scrollbar-width: thin;
-  scrollbar-color: var(--studio-scrollbar-thumb) transparent;
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 
-:is(.studio-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar {
+:is(.meowv-os-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-:is(.studio-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar-thumb {
+:is(.meowv-os-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: var(--studio-scrollbar-thumb);
+  background: var(--meowv-os-scrollbar-thumb);
 }
 
 @media (forced-colors: active) {
@@ -215,7 +215,7 @@ body.popup-dragging * {
 }
 
 
-.studio-section-label {
+.meowv-os-section-label {
   display: block;
   margin-bottom: 0.5rem;
   color: var(--text-muted);
@@ -225,14 +225,14 @@ body.popup-dragging * {
   text-transform: uppercase;
 }
 
-.studio-input {
+.meowv-os-input {
   width: 100%;
   border: 1px solid transparent;
   border-radius: 0.75rem;
-  background: var(--studio-input-bg);
+  background: var(--meowv-os-input-bg);
   padding: 0.75rem 1rem;
   color: var(--text);
-  caret-color: var(--studio-accent);
+  caret-color: var(--meowv-os-accent);
   font-size: 14px;
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
   transition:
@@ -241,22 +241,22 @@ body.popup-dragging * {
     box-shadow 0.15s ease;
 }
 
-.studio-input::placeholder {
+.meowv-os-input::placeholder {
   color: var(--text-muted);
 }
 
-.studio-input:focus {
+.meowv-os-input:focus {
   border-color: transparent;
-  background: var(--studio-focus);
+  background: var(--meowv-os-focus);
   box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
   outline: none;
 }
 
-.studio-input[aria-invalid='true'] { background: var(--studio-danger-bg); }
+.meowv-os-input[aria-invalid='true'] { background: var(--meowv-os-danger-bg); }
 
-.studio-primary-button,
-.studio-secondary-button,
-.studio-danger-button {
+.meowv-os-primary-button,
+.meowv-os-secondary-button,
+.meowv-os-danger-button {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
@@ -274,54 +274,54 @@ body.popup-dragging * {
     opacity 0.15s ease;
 }
 
-.studio-primary-button {
+.meowv-os-primary-button {
   border: 1px solid transparent;
-  background-color: var(--studio-accent);
-  color: var(--studio-accent-ink);
+  background-color: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
   box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
-.studio-primary-button:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--studio-accent) 92%, var(--text));
-  color: var(--studio-accent-ink);
+.meowv-os-primary-button:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--meowv-os-accent) 92%, var(--text));
+  color: var(--meowv-os-accent-ink);
   box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
-.studio-primary-button:active,
-.studio-secondary-button:active,
-.studio-danger-button:active {
+.meowv-os-primary-button:active,
+.meowv-os-secondary-button:active,
+.meowv-os-danger-button:active {
   transform: scale(0.98);
 }
 
-.studio-secondary-button {
+.meowv-os-secondary-button {
   border: 1px solid transparent;
-  background-color: var(--studio-control);
+  background-color: var(--meowv-os-control);
   color: var(--text-secondary);
 }
 
-.studio-secondary-button:hover {
-  background-color: var(--studio-selected);
+.meowv-os-secondary-button:hover {
+  background-color: var(--meowv-os-selected);
   color: var(--text);
 }
 
-.studio-danger-button {
+.meowv-os-danger-button {
   border: 1px solid transparent;
-  background-color: var(--studio-danger-bg);
-  color: var(--studio-danger);
+  background-color: var(--meowv-os-danger-bg);
+  color: var(--meowv-os-danger);
 }
 
-.studio-danger-button:hover {
-  background-color: color-mix(in srgb, var(--studio-danger) 18%, transparent);
+.meowv-os-danger-button:hover {
+  background-color: color-mix(in srgb, var(--meowv-os-danger) 18%, transparent);
 }
 
-.studio-primary-button:disabled,
-.studio-secondary-button:disabled,
-.studio-danger-button:disabled {
+.meowv-os-primary-button:disabled,
+.meowv-os-secondary-button:disabled,
+.meowv-os-danger-button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
 }
 
-.studio-list-row {
+.meowv-os-list-row {
   border: 1px solid transparent;
   border-radius: 0.75rem;
   transition:
@@ -330,35 +330,35 @@ body.popup-dragging * {
     transform 0.15s ease;
 }
 
-.studio-list-row:hover {
-  background: var(--studio-accent-hover);
+.meowv-os-list-row:hover {
+  background: var(--meowv-os-accent-hover);
 }
 
-.studio-list-row[aria-current='true'],
-.studio-list-row[aria-selected='true'] {
-  background-color: var(--studio-selected);
+.meowv-os-list-row[aria-current='true'],
+.meowv-os-list-row[aria-selected='true'] {
+  background-color: var(--meowv-os-selected);
   color: var(--text);
 }
 
 @media (min-resolution: 2dppx) {
   .context-menu-glass,
-  .studio-modal-panel,
-  .studio-window-frame {
+  .meowv-os-modal-panel,
+  .meowv-os-window-frame {
     box-shadow: var(--panel-shadow);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio-primary-button,
-  .studio-secondary-button,
-  .studio-danger-button {
+  .meowv-os-primary-button,
+  .meowv-os-secondary-button,
+  .meowv-os-danger-button {
     transition: none;
     transform: none;
   }
 
-  .studio-primary-button:active,
-  .studio-secondary-button:active,
-  .studio-danger-button:active { transform: none; }
+  .meowv-os-primary-button:active,
+  .meowv-os-secondary-button:active,
+  .meowv-os-danger-button:active { transform: none; }
 
   .animate-fadeIn,
   .animate-scaleIn,
@@ -368,7 +368,7 @@ body.popup-dragging * {
 }
 
 [data-window-motion-handoff] {
-  opacity: var(--studio-genie-live-opacity, 1) !important;
+  opacity: var(--meowv-os-genie-live-opacity, 1) !important;
 }
 
 [data-window-motion-hidden] {

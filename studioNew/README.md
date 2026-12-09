@@ -1,6 +1,6 @@
-# Meowv StudioNew
+# Meowv MeowvOS
 
-StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、书签、文件夹、壁纸和账号布局同步。它可以在本地使用，也可以连接同源的 Studio API。
+MeowvOS 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、书签、文件夹、壁纸和账号布局同步。它可以在本地使用，也可以连接同源的 MeowvOS API。
 
 ## 本地运行
 
@@ -22,7 +22,7 @@ StudioNew 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、
 
 壁纸应用左侧导航把电脑/手机与收藏/最近/偏好分成两组；列表滚动到底自动加载，动态壁纸缩略图在鼠标移入时播放。分类筛选保持单一下拉，并按设备与内容类型过滤（每个目录分片内嵌全量分类）；随机来源的指定分类改用多选下拉并提升菜单层级，偏好设置分组标题与设置页保持一致。点击壁纸会在同一前台调度组内打开详情窗口，关闭壁纸应用会一并关闭详情。壁纸应用的最大化为真正全屏，详情窗口尺寸随其变化。
 
-新版和旧版读取同一格式的加密 Web 壁纸目录。开发服务可直接读取仓库中已有的旧版分片。构建新版时，用 `./build.sh studioNew` 将清单及其引用的分片同步到新版，再输出至 `build/studio-new/`。如需先重新生成目录，用 `./build.sh studioNew --with-wallpapers`。直接使用 `pnpm build` 前，可从根目录运行 `node tools/sync-wallpaper-catalog.mjs` 准备分片。
+新版使用 `public/data/` 下自己的加密 Web 壁纸目录，开发服务直接读取该目录。构建时用 `./build.sh studioNew` 输出至 `build/studio-new/`。如需先重新生成目录，用 `./build.sh studioNew --with-wallpapers`。`public/data/` 是生成内容，不提交 Git。
 
 目录密钥沿用本地 `.wallpaper-key` 或环境变量 `VITE_WALLPAPER_KEY`。LiveWall 原生目录由它自己的发布流程维护。
 

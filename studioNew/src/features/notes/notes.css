@@ -27,7 +27,7 @@
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .note-paper {
-    background: color-mix(in srgb, var(--note-background) 92%, var(--studio-raised));
+    background: color-mix(in srgb, var(--note-background) 92%, var(--meowv-os-raised));
   }
 }
 .note-icon-button {
@@ -40,7 +40,7 @@
 }
 .note-icon-button:hover,
 .note-icon-button:focus-visible {
-  background-color: var(--studio-hover);
+  background-color: var(--meowv-os-hover);
 }
 .note-paper .note-icon-button:hover {
   background-color: var(--note-divider);
@@ -48,10 +48,10 @@
 .note-action-button {
   padding: 5px 10px;
   border-radius: 8px;
-  background-color: var(--studio-raised);
+  background-color: var(--meowv-os-raised);
 }
 .note-action-button:hover {
-  background-color: var(--studio-hover);
+  background-color: var(--meowv-os-hover);
 }
 .notes-empty {
   flex: 1;

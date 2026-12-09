@@ -1,13 +1,12 @@
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const root = fileURLToPath(new URL('../', import.meta.url))
 const manifestName = 'wallpapers.catalog.json'
 const buckets = ['desktop:dynamic', 'desktop:static', 'mobile:dynamic', 'mobile:static']
 
 async function main() {
-  const [source = join(root, 'studio/public/data'), target = join(root, 'studioNew/public/data')] = process.argv.slice(2)
+  const [source, target] = process.argv.slice(2)
+  if (!source || !target) throw new Error('用法：node tools/sync-wallpaper-catalog.mjs <源目录> <目标目录>')
   if (resolve(source) === resolve(target)) throw new Error('壁纸目录的源目录和目标目录不能相同。')
 
   const snapshot = await readFile(join(source, manifestName), 'utf8')

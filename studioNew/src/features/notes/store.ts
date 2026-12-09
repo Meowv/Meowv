@@ -125,7 +125,7 @@ export const useNotesStore = defineStore('notes', () => {
     const session = active.value
     if (!session || (session.ready && !session.failed)) return Promise.resolve()
     if (!channel && typeof BroadcastChannel !== 'undefined') {
-      channel = new BroadcastChannel('studio-desktop-notes')
+      channel = new BroadcastChannel('meowv-os-desktop-notes')
       channel.onmessage = (event) => {
         const target = active.value
         if (target?.ready && target.name === event.data)

@@ -115,22 +115,22 @@ function onKeydown(index: number, event: KeyboardEvent): void {
   border: 1px solid transparent;
   border-radius: 0.75rem;
   outline: none;
-  background: var(--studio-input-bg);
+  background: var(--meowv-os-input-bg);
   color: var(--text);
   text-align: center;
   font-size: 1.5rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  caret-color: var(--studio-accent);
+  caret-color: var(--meowv-os-accent);
   transition: background-color 150ms;
 }
 
 .auth-code-input:focus {
   border-color: transparent;
-  background: var(--studio-focus);
+  background: var(--meowv-os-focus);
 }
 
-.auth-code-input[aria-invalid='true'] { background: var(--studio-danger-bg); }
+.auth-code-input[aria-invalid='true'] { background: var(--meowv-os-danger-bg); }
 
 .auth-code-input:disabled {
   opacity: 0.6;

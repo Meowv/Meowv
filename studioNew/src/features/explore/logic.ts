@@ -4,7 +4,7 @@
  */
 
 import type { DesktopItem } from '@/domain/desktop'
-import type { ExploreSite, PresetCategory, PresetSite } from './types'
+import type { ExploreSite, PresetSite } from './types'
 
 /** 窗口先渲染较小的一段，滚动或点击按钮时再增长。 */
 export const INITIAL_RENDER_COUNT = 30
@@ -120,7 +120,6 @@ export function makeSiteItem(site: ExploreSite, id: string): DesktopItem {
 }
 
 interface MakeCategoryFolderOptions {
-  category: PresetCategory
   sites: readonly PresetSite[]
   existingUrls: ReadonlySet<string>
   /** 已翻译的显示名，用作文件夹标题。 */
@@ -137,7 +136,7 @@ export function makeCategoryFolder(options: MakeCategoryFolderOptions): {
   folder: DesktopItem
   skipped: number
 } {
-  const { category, sites, existingUrls, displayName, folderId, childId } = options
+  const { sites, existingUrls, displayName, folderId, childId } = options
   const { fresh, duplicates } = partitionSites(sites, existingUrls)
   return {
     folder: {

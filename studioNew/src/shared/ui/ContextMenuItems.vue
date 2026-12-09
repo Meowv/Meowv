@@ -13,7 +13,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 
 <template>
   <template v-for="(entry, index) in entries" :key="entry.id">
-    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-[var(--studio-divider)]" />
+    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-[var(--meowv-os-divider)]" />
     <div
       v-if="entry.grid"
       class="px-3.5 pb-2 pt-1.5"
@@ -35,11 +35,11 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
           :aria-checked="option.checked"
           :disabled="option.disabled"
           :data-menu-id="option.id"
-          class="studio-menu-item flex h-8 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold tabular-nums text-[var(--text)] transition-colors disabled:opacity-35"
+          class="meowv-os-menu-item flex h-8 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold tabular-nums text-[var(--text)] transition-colors disabled:opacity-35"
           @click="$emit('select', option)"
         >
           {{ option.label }}
-          <UiIcon v-if="option.checked" name="confirm" :size="10" :stroke="2.5" class="shrink-0 text-[var(--studio-accent)]" />
+          <UiIcon v-if="option.checked" name="confirm" :size="10" :stroke="2.5" class="shrink-0 text-[var(--meowv-os-accent)]" />
         </button>
       </div>
     </div>
@@ -47,10 +47,10 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
       v-else
       :ref="(element) => remember(entry.id, element as Element | null)"
       type="button"
-      class="studio-menu-item flex w-full items-center text-left text-[13px] transition-colors focus-visible:outline-none"
+      class="meowv-os-menu-item flex w-full items-center text-left text-[13px] transition-colors focus-visible:outline-none"
       :class="[
         compact ? 'min-h-7 gap-2 rounded-md px-2 py-1' : 'gap-3 rounded-lg px-4 py-2.5',
-        { 'studio-menu-item--danger': entry.danger },
+        { 'meowv-os-menu-item--danger': entry.danger },
       ]"
       :role="entry.checked === undefined ? 'menuitem' : entry.checkbox ? 'menuitemcheckbox' : 'menuitemradio'"
       :aria-checked="entry.checked"
@@ -70,7 +70,7 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
         name="confirm"
         :size="12"
         :stroke="2"
-        class="menu-check shrink-0 text-[var(--studio-accent)]"
+        class="menu-check shrink-0 text-[var(--meowv-os-accent)]"
       />
       <UiIcon
         v-if="entry.children?.length"
@@ -84,9 +84,9 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 </template>
 
 <style scoped>
-.studio-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
-.studio-menu-item:hover:not(:disabled) { background: var(--studio-accent-hover); }
-.studio-menu-item[aria-expanded='true'] { background: var(--studio-selected); }
-.studio-menu-item--danger { color: var(--studio-danger); }
-.studio-menu-item--danger:hover:not(:disabled) { background: var(--studio-danger-bg); }
+.meowv-os-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.meowv-os-menu-item:hover:not(:disabled) { background: var(--meowv-os-accent-hover); }
+.meowv-os-menu-item[aria-expanded='true'] { background: var(--meowv-os-selected); }
+.meowv-os-menu-item--danger { color: var(--meowv-os-danger); }
+.meowv-os-menu-item--danger:hover:not(:disabled) { background: var(--meowv-os-danger-bg); }
 </style>

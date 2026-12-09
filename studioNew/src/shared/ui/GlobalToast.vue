@@ -98,7 +98,7 @@ onBeforeUnmount(() => {
         <div
           v-for="item in toastItems"
           :key="item.id"
-          class="toast studio-notification-glass"
+          class="toast meowv-os-notification-glass"
           :role="item.kind === 'error' ? 'alert' : 'status'"
           @pointerenter="onPointerEnter($event, item.id)"
           @pointerleave="resumeToast(item.id, 'hover')"

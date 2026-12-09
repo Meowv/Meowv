@@ -45,14 +45,14 @@ const choices: Array<{
   {
     key: 'cloudOverwriteLocal',
     icon: 'download',
-    colour: 'text-[var(--studio-accent)]',
-    background: 'bg-[var(--studio-accent)]/20',
+    colour: 'text-[var(--meowv-os-accent)]',
+    background: 'bg-[var(--meowv-os-accent)]/20',
   },
   {
     key: 'localOverwriteCloud',
     icon: 'upload',
-    colour: 'text-[var(--studio-warning)]',
-    background: 'bg-[var(--studio-selected)]',
+    colour: 'text-[var(--meowv-os-warning)]',
+    background: 'bg-[var(--meowv-os-selected)]',
   },
 ]
 
@@ -60,11 +60,11 @@ const choices: Array<{
 
 <template>
   <div class="pointer-events-auto fixed inset-0 z-[260] flex items-center justify-center p-4" data-sync-conflict>
-    <div class="absolute inset-0 animate-fadeIn bg-[var(--studio-scrim)] backdrop-blur-sm" />
+    <div class="absolute inset-0 animate-fadeIn bg-[var(--meowv-os-scrim)] backdrop-blur-sm" />
 
     <div
       ref="panel"
-      class="studio-modal-panel animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]"
+      class="meowv-os-modal-panel animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]"
       :style="panelStyle"
       role="dialog"
       aria-modal="true"
@@ -72,7 +72,7 @@ const choices: Array<{
     >
       <div
         ref="header"
-        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-[var(--studio-tile)] px-3 md:h-14"
+        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-[var(--meowv-os-tile)] px-3 md:h-14"
         data-popup-drag-handle
         @pointerdown.capture="clearGlow"
         @pointerdown="onPointerDown"
@@ -85,19 +85,19 @@ const choices: Array<{
 
       <div class="desktop-scrollbar min-h-0 flex-1 overflow-y-auto p-6 md:p-8">
         <div class="mb-6 text-center">
-          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-transparent bg-[var(--studio-tile)]">
-            <UiIcon name="warning" :size="28" class="text-[var(--studio-warning)]" />
+          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-transparent bg-[var(--meowv-os-tile)]">
+            <UiIcon name="warning" :size="28" class="text-[var(--meowv-os-warning)]" />
           </div>
           <p class="text-[13px] leading-relaxed text-[var(--text-secondary)]">{{ props.t('sync.conflictDesc') }}</p>
         </div>
 
         <div class="mb-6 flex gap-3">
-          <div class="flex-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-3 text-center">
+          <div class="flex-1 rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-3 text-center">
             <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.localData') }}</p>
             <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.localCount }}</p>
             <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
           </div>
-          <div class="flex-1 rounded-xl border border-transparent bg-[var(--studio-tile)] p-3 text-center">
+          <div class="flex-1 rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-3 text-center">
             <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.cloudData') }}</p>
             <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.remoteCount }}</p>
             <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
@@ -111,7 +111,7 @@ const choices: Array<{
             type="button"
             :disabled="props.busy"
             :data-sync-strategy="choice.key"
-            class="w-full rounded-xl border border-transparent bg-[var(--studio-tile)] p-4 text-left transition-all hover:bg-[var(--studio-hover)] active:scale-[0.98] disabled:opacity-50"
+            class="w-full rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-4 text-left transition-all hover:bg-[var(--meowv-os-hover)] active:scale-[0.98] disabled:opacity-50"
             @click="emit('resolve', choice.key)"
           >
             <span class="flex items-center gap-3">

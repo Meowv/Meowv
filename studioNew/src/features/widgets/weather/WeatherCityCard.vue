@@ -95,11 +95,11 @@ const range = computed(() => {
   text-align: start;
 }
 .weather-city:hover {
-  box-shadow: inset 0 0 0 1px var(--studio-accent);
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
 }
 .weather-city[aria-pressed='true'] {
   box-shadow:
-    inset 0 0 0 2px var(--studio-accent),
+    inset 0 0 0 2px var(--meowv-os-accent),
     var(--weather-card-shadow);
 }
 .weather-city-main {

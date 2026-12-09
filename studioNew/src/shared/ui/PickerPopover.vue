@@ -118,7 +118,7 @@ watch(
         v-if="open"
         :id="id"
         ref="panel"
-        class="context-menu-glass picker-popover studio-scrollbar"
+        class="context-menu-glass picker-popover meowv-os-scrollbar"
         :style="{ ...position, width: props.width }"
         role="dialog"
         :aria-label="label"

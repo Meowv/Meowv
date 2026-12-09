@@ -69,7 +69,7 @@ watch(() => props.videoUrl, () => {
   aspect-ratio: 16 / 10;
   place-items: center;
   overflow: hidden;
-  background: var(--studio-control);
+  background: var(--meowv-os-control);
   color: var(--text-muted);
 }
 .wallpaper-thumbnail[data-device='mobile'] {

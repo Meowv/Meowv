@@ -94,7 +94,7 @@ function select(mode: string): void {
   color: light-dark(#242424, #f6f6f6);
 }
 .calculator-title-button:is(:hover, [aria-pressed='true'], [aria-expanded='true']):not(:disabled) {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 .calculator-title-button:disabled { opacity: .45; }
 @media (min-width: 768px) {

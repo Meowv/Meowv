@@ -1,6 +1,6 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ApiError, studioApi } from '@/core/api';
+import { ApiError, meowvOSApi } from '@/core/api';
 import { defaultT } from '@/i18n';
 import WeiboHotWidget from './WeiboHotWidget.vue';
 import { previewWeiboHot } from './preview';
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 it('renders rank, tag and heat and rejects an unsafe destination', async () => {
-  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({
+  vi.spyOn(meowvOSApi.weibo, 'hot').mockResolvedValue({
     items: [
       weibo().items[0]!,
       { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 },
@@ -54,7 +54,7 @@ it('renders rank, tag and heat and rejects an unsafe destination', async () => {
 });
 
 it('opens a row through click, middle button and keyboard only when the URL is safe', async () => {
-  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({
+  vi.spyOn(meowvOSApi.weibo, 'hot').mockResolvedValue({
     items: [
       weibo().items[0]!,
       { title: 'Broken destination', url: 'javascript:alert(1)', rank: 5 },
@@ -90,7 +90,7 @@ it('renders every returned row at every supported size', async () => {
     rank: index + 1,
     heat: 12000,
   }));
-  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue({ items, updatedAt: Date.now() });
+  vi.spyOn(meowvOSApi.weibo, 'hot').mockResolvedValue({ items, updatedAt: Date.now() });
 
   for (const size of ['medium', 'large', 'tall', 'xlarge'] as const) {
     const view = open(size);
@@ -104,7 +104,7 @@ it('renders every returned row at every supported size', async () => {
 
 it('shows spinner-only feedback without text or button background while refreshing', async () => {
   let resolve!: (value: ReturnType<typeof weibo>) => void;
-  vi.spyOn(studioApi.weibo, 'hot')
+  vi.spyOn(meowvOSApi.weibo, 'hot')
     .mockResolvedValueOnce(weibo())
     .mockImplementationOnce(
       () =>
@@ -138,7 +138,7 @@ it('shows spinner-only feedback without text or button background while refreshi
 });
 
 it('keeps the spin visible for a minimum duration when the request resolves immediately', async () => {
-  vi.spyOn(studioApi.weibo, 'hot').mockResolvedValue(weibo());
+  vi.spyOn(meowvOSApi.weibo, 'hot').mockResolvedValue(weibo());
   const view = open();
   await flushPromises();
 
@@ -160,7 +160,7 @@ it('keeps the spin visible for a minimum duration when the request resolves imme
 
 it('keeps the last feed during an outage and heals on reconnect', async () => {
   const lookup = vi
-    .spyOn(studioApi.weibo, 'hot')
+    .spyOn(meowvOSApi.weibo, 'hot')
     .mockResolvedValueOnce(weibo())
     .mockRejectedValueOnce(new ApiError('offline', 0))
     .mockResolvedValueOnce(weibo());
@@ -176,7 +176,7 @@ it('keeps the last feed during an outage and heals on reconnect', async () => {
 });
 
 it('reports a manual refresh that fails without a cached feed', async () => {
-  vi.spyOn(studioApi.weibo, 'hot').mockRejectedValue(new ApiError('offline', 0));
+  vi.spyOn(meowvOSApi.weibo, 'hot').mockRejectedValue(new ApiError('offline', 0));
   const view = open();
   await flushPromises();
   await view.get('[aria-label="widget.weiboHot.refresh"]').trigger('click');
@@ -187,7 +187,7 @@ it('reports a manual refresh that fails without a cached feed', async () => {
 });
 
 it('renders a valid empty feed and retries to a populated feed', async () => {
-  vi.spyOn(studioApi.weibo, 'hot')
+  vi.spyOn(meowvOSApi.weibo, 'hot')
     .mockResolvedValueOnce({ ...weibo(), items: [] })
     .mockResolvedValueOnce(weibo());
   const view = open();
@@ -200,7 +200,7 @@ it('renders a valid empty feed and retries to a populated feed', async () => {
 });
 
 it('renders preview data without calling the API', async () => {
-  const lookup = vi.spyOn(studioApi.weibo, 'hot');
+  const lookup = vi.spyOn(meowvOSApi.weibo, 'hot');
   wrapper = mount(WeiboHotWidget, {
     props: {
       size: 'medium',
@@ -221,7 +221,7 @@ it('fills the gallery preview with ranked, tagged and heated sample rows', async
   expect(preview.items[0]).toMatchObject({ rank: 1, heat: 1280000, tag: '沸' });
   expect(preview.items.every(({ title }) => !title.startsWith('widget.gallery.'))).toBe(true);
 
-  const lookup = vi.spyOn(studioApi.weibo, 'hot');
+  const lookup = vi.spyOn(meowvOSApi.weibo, 'hot');
   wrapper = mount(WeiboHotWidget, {
     props: {
       size: 'xlarge',

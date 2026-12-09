@@ -48,7 +48,7 @@ function select(location?: WeatherLocationOption) {
 <template>
   <div class="weather-settings">
     <div>
-      <p class="studio-section-label">{{ t('widget.weather.location') }}</p>
+      <p class="meowv-os-section-label">{{ t('widget.weather.location') }}</p>
       <div class="weather-setting-group">
         <div role="group" :aria-label="t('widget.weather.location')">
           <button
@@ -110,12 +110,12 @@ function select(location?: WeatherLocationOption) {
   gap: 16px;
   font-size: 13px;
 }
-.weather-settings .studio-section-label {
+.weather-settings .meowv-os-section-label {
   margin: 0 0 6px 4px;
 }
 .weather-setting-group {
   border-radius: 11px;
-  background: var(--studio-input-bg);
+  background: var(--meowv-os-input-bg);
 }
 .weather-setting-row {
   display: flex;
@@ -127,13 +127,13 @@ function select(location?: WeatherLocationOption) {
   text-align: start;
 }
 button.weather-setting-row:hover {
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
 }
 button.weather-setting-row:first-child {
   border-radius: 11px 11px 0 0;
 }
 button.weather-setting-row + button {
-  border-top: 1px solid var(--studio-control);
+  border-top: 1px solid var(--meowv-os-control);
 }
 .weather-setting-row > span {
   flex: 1;
@@ -149,14 +149,14 @@ button.weather-setting-row + button {
   border-radius: 50%;
 }
 [aria-pressed='true'] .weather-setting-radio {
-  border: 4px solid var(--studio-accent);
+  border: 4px solid var(--meowv-os-accent);
 }
 .weather-unit-control {
   display: flex;
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
-  background: var(--studio-control);
+  background: var(--meowv-os-control);
 }
 .weather-unit-control button {
   min-width: 36px;
@@ -166,7 +166,7 @@ button.weather-setting-row + button {
 }
 .weather-unit-control button[aria-pressed='true'] {
   color: var(--text);
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
   font-weight: 600;
 }
 </style>

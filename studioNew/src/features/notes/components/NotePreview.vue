@@ -70,7 +70,7 @@ watch(
       }
       const button = document.createElement('button')
       button.type = 'button'
-      button.className = 'studio-control-glow'
+      button.className = 'meowv-os-control-glow'
       button.dataset.previewImage = id
       button.setAttribute('aria-label', defaultT('notes.imageOpen'))
       button.append(image)
@@ -78,7 +78,7 @@ watch(
       if (props.removeImages) {
         const remove = document.createElement('button')
         remove.type = 'button'
-        remove.className = 'studio-control-glow'
+        remove.className = 'meowv-os-control-glow'
         remove.textContent = defaultT('notes.imageRemove')
         remove.dataset.removeImage = id
         node.append(remove)

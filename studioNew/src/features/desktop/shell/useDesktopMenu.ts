@@ -213,7 +213,7 @@ export function useDesktopMenu({
     if (
       !(trigger instanceof HTMLElement) ||
       trigger.closest(
-        '[role="menu"], [data-window-dock], [data-studio-modal], input, textarea, [contenteditable="true"]',
+        '[role="menu"], [data-window-dock], [data-meowv-os-modal], input, textarea, [contenteditable="true"]',
       ) ||
       Boolean(trigger.closest('[data-folder-dropout]')) !== Boolean(openedFolderId.value)
     )

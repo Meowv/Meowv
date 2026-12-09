@@ -38,7 +38,7 @@ class LocalStorageAdapter implements AsyncStorage {
     if (!target) return false
     try {
       // Safari 隐私模式暴露了 API，但写入会抛异常。
-      const probe = '__studio_probe__'
+      const probe = '__meowv-os_probe__'
       target.setItem(probe, '1')
       target.removeItem(probe)
       return true

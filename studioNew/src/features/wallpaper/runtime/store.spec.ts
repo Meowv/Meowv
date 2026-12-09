@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
-import { studioApi } from '@/core/api';
+import { meowvOSApi } from '@/core/api';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { defaultWallpaperConfig } from '@/domain/wallpaper';
@@ -35,7 +35,7 @@ afterEach(() => {
 
 async function setup() {
   const adapter = new MemoryStorageAdapter();
-  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://studio.test', userId: 'a' });
+  const storage = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.test', userId: 'a' });
   const wallpaper = useWallpaperStore();
   wallpaper.restore(storage, null);
   await wallpaper.read(storage);
@@ -73,7 +73,7 @@ it('restores the Bing daily wallpaper after the user chose another source', asyn
   const { wallpaper } = await setup();
   await wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' });
   await wallpaper.applyCatalog(catalogItem(7));
-  const fetchDaily = vi.spyOn(studioApi.wallpaper, 'bingDaily').mockResolvedValue({
+  const fetchDaily = vi.spyOn(meowvOSApi.wallpaper, 'bingDaily').mockResolvedValue({
     date: localDate(), url: 'https://www.bing.com/th?id=reset', fetchedAt: 1,
   });
 
@@ -150,7 +150,7 @@ it('discards a resource being validated when switching accounts', async () => {
   );
   const pending = wallpaper.setWallpaper('manual', { kind: 'color', color: '#abcdef' });
   wallpaper.resetScope();
-  const other = new ScopedStorage(adapter, { serverOrigin: 'https://studio.test', userId: 'b' });
+  const other = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.test', userId: 'b' });
   wallpaper.restore(other, null);
   finish();
   expect(await pending).toBe(false);

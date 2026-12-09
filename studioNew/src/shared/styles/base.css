@@ -24,8 +24,8 @@ body {
 }
 
 ::selection {
-  background: var(--studio-accent);
-  color: var(--studio-accent-ink);
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
 }
 
 a {

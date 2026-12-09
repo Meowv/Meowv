@@ -178,7 +178,7 @@ function onPreviewClick(event: MouseEvent): void {
         <span
           v-if="isMergeArmed"
           data-drag-merge-ready
-          class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-[var(--studio-success)] text-sm font-semibold leading-none text-[var(--bg)] shadow-md"
+          class="pointer-events-none absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-[var(--meowv-os-success)] text-sm font-semibold leading-none text-[var(--bg)] shadow-md"
         >
           <UiIcon name="add" :size="14" :stroke="2" />
         </span>
@@ -242,12 +242,12 @@ function onPreviewClick(event: MouseEvent): void {
 
 <style scoped>
 .group[data-folder-drop-target] .folder-icon-tile.folder-icon-drop-target {
-  background-color: color-mix(in srgb, var(--accent) 28%, var(--studio-control));
+  background-color: color-mix(in srgb, var(--accent) 28%, var(--meowv-os-control));
   scale: 1.09;
 }
 
 .folder-icon-drop-target-soft {
-  background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-hover));
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--meowv-os-hover));
 }
 
 .folder-icon-grid {

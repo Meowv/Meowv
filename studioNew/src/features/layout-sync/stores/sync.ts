@@ -1,7 +1,7 @@
 import { defaultT } from '@/i18n'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ApiError, studioApi } from '@/core/api'
+import { ApiError, meowvOSApi } from '@/core/api'
 import type { SyncConflict, SyncStrategy } from '../sync/types'
 import type { RemoteLayout } from '@/core/api/types'
 import { withSystemApps } from '@/domain/systemApps'
@@ -100,7 +100,7 @@ export const useSyncStore = defineStore('sync', () => {
     error.value = null
     await desktop.flush()
     if (signal.aborted) return false
-    const envelope = await studioApi.layout.put(layout, revision, signal)
+    const envelope = await meowvOSApi.layout.put(layout, revision, signal)
     if (signal.aborted) return false
     const replaced = replaceLocal && desktop.layout === before
     if (replaced) desktop.replaceLayout(layout, 'sync')
@@ -114,7 +114,7 @@ export const useSyncStore = defineStore('sync', () => {
     const { signal } = active.controller
     status.value = 'syncing'
     error.value = null
-    const remote = await studioApi.layout.get(signal)
+    const remote = await meowvOSApi.layout.get(signal)
     if (signal.aborted) return false
     active.hasRead = true
 

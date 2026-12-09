@@ -50,7 +50,7 @@ function openLink(event: MouseEvent): void {
 
 .about-github:hover,
 .about-github:focus-visible {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
   color: var(--text);
 }
 </style>

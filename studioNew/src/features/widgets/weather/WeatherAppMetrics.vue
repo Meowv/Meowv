@@ -238,7 +238,7 @@ const simpleMetrics = computed(() => {
       <path d="M0 42h160" stroke="var(--weather-divider)" />
       <path
         d="M6 42Q80-25 154 42"
-        stroke="var(--studio-warning)"
+        stroke="var(--meowv-os-warning)"
         stroke-opacity=".8"
         stroke-width="2"
         fill="none"
@@ -247,7 +247,7 @@ const simpleMetrics = computed(() => {
         :cx="6 + sunlight.progress * 148"
         :cy="42 - 134 * sunlight.progress * (1 - sunlight.progress)"
         r="4.5"
-        fill="var(--studio-warning)"
+        fill="var(--meowv-os-warning)"
       />
     </svg>
     <p class="weather-metric-caption">

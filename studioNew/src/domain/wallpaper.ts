@@ -14,8 +14,7 @@ export type WallpaperSource =
       url: string;
       posterUrl?: string;
       title?: string;
-    }
-  | { kind: 'legacy'; reference: string };
+    };
 
 export interface WallpaperEffects {
   blur: number;
@@ -119,7 +118,6 @@ export function wallpaperSourceKey(source: WallpaperSource): string {
       return source.mediaType + ':' + source.url;
     case 'catalog':
       return 'catalog:' + source.wallpaperId;
-    case 'legacy':
     case 'local':
       return source.reference;
   }

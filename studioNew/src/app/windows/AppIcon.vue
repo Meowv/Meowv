@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { AppIcon as StudioAppIcon, type AppIconName, type UiIconName } from '@/shared/icons'
+import { AppIcon as MeowvOSAppIcon, type AppIconName, type UiIconName } from '@/shared/icons'
 
 defineProps<{ icon: AppIconName | UiIconName }>()
 </script>
 
 <template>
-  <span aria-hidden="true" class="studio-app-icon">
-    <StudioAppIcon :name="icon" size="100%" />
+  <span aria-hidden="true" class="meowv-os-app-icon">
+    <MeowvOSAppIcon :name="icon" size="100%" />
   </span>
 </template>
 
 <style scoped>
-.studio-app-icon {
+.meowv-os-app-icon {
   display: grid;
   place-items: center;
   flex-shrink: 0;

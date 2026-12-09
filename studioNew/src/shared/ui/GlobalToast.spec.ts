@@ -28,7 +28,7 @@ it('renders queued toasts outside the mount root and runs their action', async (
   const toast = document.querySelector('[role=alert]') as HTMLElement
   expect(toast).not.toBeNull()
   expect(toast.textContent).toContain('同步失败')
-  expect(toast.className).toContain('studio-notification-glass')
+  expect(toast.className).toContain('meowv-os-notification-glass')
   expect(toast.querySelectorAll('svg')).toHaveLength(1)
   expect(toast.querySelector('.toast__close svg')).not.toBeNull()
 

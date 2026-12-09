@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
       <button
         type="button"
         :disabled="disabled || scanning"
-        class="studio-secondary-button min-h-0 px-3 py-1.5"
+        class="meowv-os-secondary-button min-h-0 px-3 py-1.5"
         data-folder-choose
         @click="chooseFolder"
       >
@@ -244,7 +244,7 @@ onBeforeUnmount(() => {
         v-if="needsPermission"
         type="button"
         :disabled="disabled || scanning"
-        class="studio-secondary-button min-h-0 px-3 py-1.5"
+        class="meowv-os-secondary-button min-h-0 px-3 py-1.5"
         data-folder-reconnect
         @click="reconnect"
       >
@@ -262,7 +262,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-if="folderName" class="break-all text-[11px] text-[var(--text-secondary)]">{{ folderName }}</p>
     <div v-if="scanning || loading" role="status" class="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--studio-accent)]" />
+      <span class="h-4 w-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--meowv-os-accent)]" />
       {{ t('common.loading') }}
     </div>
     <p
@@ -313,13 +313,13 @@ onBeforeUnmount(() => {
     </div>
     <dialog
       ref="dialog"
-      class="studio-modal-panel m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border text-[var(--text)] backdrop:bg-[var(--studio-scrim)] backdrop:backdrop-blur-sm"
+      class="meowv-os-modal-panel m-auto max-h-[90vh] w-[min(90vw,900px)] rounded-2xl border text-[var(--text)] backdrop:bg-[var(--meowv-os-scrim)] backdrop:backdrop-blur-sm"
       data-folder-preview
       @cancel.prevent="closePreview"
       @keydown.esc.stop.prevent="closePreview"
     >
       <div v-if="preview" class="space-y-3 p-4">
-        <header ref="previewHeader" class="relative isolate overflow-hidden rounded-lg bg-[var(--studio-tile)] px-3 py-2"
+        <header ref="previewHeader" class="relative isolate overflow-hidden rounded-lg bg-[var(--meowv-os-tile)] px-3 py-2"
           @pointermove="moveGlow" @pointerleave="clearGlow">
           <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
           <p class="break-all text-[12px]">{{ preview.file.name }}</p>
@@ -332,7 +332,7 @@ onBeforeUnmount(() => {
         <div class="flex justify-end gap-2">
           <button
             type="button"
-            class="studio-secondary-button !min-h-8 !py-1.5"
+            class="meowv-os-secondary-button !min-h-8 !py-1.5"
             @click="closePreview"
           >
             {{ t('common.cancel') }}
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             :disabled="disabled"
-            class="studio-primary-button !min-h-8 !py-1.5"
+            class="meowv-os-primary-button !min-h-8 !py-1.5"
             data-folder-apply
             @click="selectPreview"
           >

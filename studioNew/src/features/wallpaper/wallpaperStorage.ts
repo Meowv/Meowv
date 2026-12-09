@@ -2,7 +2,7 @@ import { scopePrefix } from '@/core/storage/namespace';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { withIndexedDbStore } from '@/core/storage/indexedDbStore';
 
-const DB_NAME = 'studio-user-assets';
+const DB_NAME = 'meowv-os-user-assets';
 const STORE = 'wallpapers';
 const REFERENCE_PREFIX = 'local-wallpaper:';
 
@@ -10,13 +10,8 @@ export function isLocalWallpaper(reference: string): boolean {
   return /^local-wallpaper:[a-f0-9-]{36}$/.test(reference);
 }
 
-export function isCloudWallpaper(reference: string): boolean {
-  return /^cloud-wallpaper:[a-f0-9]{64}$/.test(reference);
-}
-
 function imageKey(scope: ScopedStorage, reference: string): string {
-  if (!isLocalWallpaper(reference) && !isCloudWallpaper(reference))
-    throw new Error('Invalid wallpaper reference');
+  if (!isLocalWallpaper(reference)) throw new Error('Invalid wallpaper reference');
   return scope.keyOf(reference);
 }
 
@@ -40,27 +35,6 @@ export async function readLocalWallpaper(
 
 export async function removeLocalWallpaper(scope: ScopedStorage, reference: string): Promise<void> {
   if (!isLocalWallpaper(reference)) return;
-  await withIndexedDbStore(DB_NAME, STORE, 'readwrite', (store) =>
-    store.delete(imageKey(scope, reference)),
-  );
-}
-
-export async function cacheCloudWallpaper(
-  scope: ScopedStorage,
-  reference: string,
-  image: Blob,
-): Promise<void> {
-  if (!isCloudWallpaper(reference)) throw new Error('Invalid cloud wallpaper reference');
-  await withIndexedDbStore(DB_NAME, STORE, 'readwrite', (store) =>
-    store.put(image, imageKey(scope, reference)),
-  );
-}
-
-export async function removeCloudWallpaperCache(
-  scope: ScopedStorage,
-  reference: string,
-): Promise<void> {
-  if (!isCloudWallpaper(reference)) return;
   await withIndexedDbStore(DB_NAME, STORE, 'readwrite', (store) =>
     store.delete(imageKey(scope, reference)),
   );

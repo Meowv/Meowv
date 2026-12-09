@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.Modules.OS</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Infrastructure/Catalog/preset-catalog.json" />
+    </ItemGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Meowv.Api.SharedKernel/Meowv.Api.SharedKernel.csproj" />
+        <ProjectReference Include="../Meowv.Api.Platform/Meowv.Api.Platform.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Platform.Hosting" />
+        <Using Include="Meowv.Api.Platform.Infrastructure" />
+        <Using Include="Meowv.Api.Platform.Security" />
+        <Using Include="Meowv.Api.SharedKernel" />
+        <Using Include="Meowv.Api.Modules.OS.Api" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Widgets" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Widgets" />
+        <Using Include="Meowv.Api.Modules.OS.Api.JsonContexts" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Configuration" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Widgets" />
+    </ItemGroup>
+</Project>

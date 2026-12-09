@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import StudioModal from '@/shared/ui/StudioModal.vue'
+import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
-import { studioApi } from '@/core/api'
+import { meowvOSApi } from '@/core/api'
 import type { DesktopItem } from '@/domain/desktop'
 import { prepareLinkUrl } from '@/shared/urlPolicy'
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
@@ -90,7 +90,7 @@ watch(hostname, (host, _, onCleanup) => {
   const delay = setTimeout(async () => {
     timeout = setTimeout(() => controller.abort(), 3000)
     try {
-      const { results } = await studioApi.catalog.search(key, 20, controller.signal)
+      const { results } = await meowvOSApi.catalog.search(key, 20, controller.signal)
       if (controller.signal.aborted) return
       const match = results.find((site) => catalogHost(site.url) === key)
       automaticTitle.value = match?.title.trim() ?? ''
@@ -215,7 +215,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <StudioModal
+  <MeowvOSModal
     :title="t(item ? 'desktop.editLink' : 'desktop.addLink')"
     :close-label="t('common.close')"
     :max-width="420"
@@ -228,7 +228,7 @@ onBeforeUnmount(() => {
     @drop="blockFileDrop"
     @paste="blockFilePaste"
   >
-    <div class="studio-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
+    <div class="meowv-os-scrollbar max-h-[calc(100dvh-7rem)] overflow-y-auto p-5 sm:p-6" @keydown="onKeydown">
       <div class="mb-4 flex justify-center">
         <div class="relative">
           <DesktopIcon :item="preview" :favicon-base-url="faviconBaseUrl" preview hide-label inert aria-hidden="true" />
@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
             aria-controls="desktop-link-icon-editor"
             @click="toggleIcon"
           >
-            <span class="grid size-6 place-items-center rounded-full bg-[var(--studio-image-badge)] text-[var(--studio-on-image)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
+            <span class="grid size-6 place-items-center rounded-full bg-[var(--meowv-os-image-badge)] text-[var(--meowv-os-on-image)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="{ 'opacity-100!': iconOpen }">
               <UiIcon name="edit" :size="12" />
             </span>
           </button>
@@ -257,15 +257,15 @@ onBeforeUnmount(() => {
               ref="iconPanel"
               role="group"
               :aria-label="t('desktop.editIcon')"
-              class="mb-4 rounded-xl border border-transparent bg-[var(--studio-tile)] p-2"
+              class="mb-4 rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-2"
             >
               <div class="grid grid-cols-3 gap-1">
                 <button
                   v-for="option in [{ mode: 'auto', key: 'desktop.iconAuto' }, { mode: 'emoji', key: 'desktop.iconEmoji' }, { mode: 'url', key: 'desktop.iconUrl' }] as const"
                   :key="option.mode"
                   type="button"
-                  class="rounded-md px-1 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--studio-hover)]"
-                  :class="{ 'bg-[var(--studio-selected)] text-[var(--text)]!': iconMode === option.mode }"
+                  class="rounded-md px-1 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--meowv-os-hover)]"
+                  :class="{ 'bg-[var(--meowv-os-selected)] text-[var(--text)]!': iconMode === option.mode }"
                   :aria-pressed="iconMode === option.mode"
                   @click="chooseIcon(option.mode)"
                 >{{ t(option.key) }}</button>
@@ -275,7 +275,7 @@ onBeforeUnmount(() => {
                 ref="iconInput"
                 v-model="iconDraft"
                 type="text"
-                class="studio-input mt-2"
+                class="meowv-os-input mt-2"
                 :aria-label="t(iconMode === 'emoji' ? 'desktop.iconEmoji' : 'desktop.iconUrl')"
                 :placeholder="iconMode === 'emoji' ? 'Aa' : 'https://…'"
                 :aria-invalid="iconInvalid"
@@ -291,14 +291,14 @@ onBeforeUnmount(() => {
 
       <div class="space-y-3">
         <div>
-          <label class="studio-section-label ml-1" for="item-url">{{ t('desktop.itemUrl') }}</label>
+          <label class="meowv-os-section-label ml-1" for="item-url">{{ t('desktop.itemUrl') }}</label>
           <input
             id="item-url"
             ref="urlInput"
             v-model="url"
             type="text"
             inputmode="url"
-            class="studio-input min-h-[42px]"
+            class="meowv-os-input min-h-[42px]"
             :placeholder="t('desktop.itemUrlHint')"
             :aria-invalid="urlInvalid"
             autocomplete="off"
@@ -308,12 +308,12 @@ onBeforeUnmount(() => {
           />
         </div>
         <div>
-          <label class="studio-section-label ml-1" for="item-title">{{ t('desktop.itemTitle') }}</label>
-          <input id="item-title" v-model="title" type="text" class="studio-input min-h-[42px]" autocomplete="off" />
+          <label class="meowv-os-section-label ml-1" for="item-title">{{ t('desktop.itemTitle') }}</label>
+          <input id="item-title" v-model="title" type="text" class="meowv-os-input min-h-[42px]" autocomplete="off" />
         </div>
       </div>
     </div>
-  </StudioModal>
+  </MeowvOSModal>
 </template>
 
 <style scoped>

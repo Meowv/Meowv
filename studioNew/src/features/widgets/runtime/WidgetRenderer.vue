@@ -22,7 +22,7 @@ function cardStatus(message: string, loading: boolean) {
             loading
               ? h('span', {
                   class:
-                    'mx-auto block size-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--studio-accent)] motion-reduce:animate-none',
+                    'mx-auto block size-4 animate-spin rounded-full border-2 border-transparent border-t-[var(--meowv-os-accent)] motion-reduce:animate-none',
                   'aria-hidden': 'true',
                 })
               : null,
@@ -88,7 +88,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
       @open-url="emit('open-url', $event)"
     />
     <div v-else class="flex h-full w-full items-center justify-center px-3 text-center">
-      <span class="text-[10px] leading-snug text-[var(--studio-danger)]">
+      <span class="text-[10px] leading-snug text-[var(--meowv-os-danger)]">
         {{ t('widget.unknownType') }}: {{ item.widgetType ?? 'clock' }}
       </span>
     </div>

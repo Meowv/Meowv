@@ -17,7 +17,7 @@ onBeforeUnmount(() => dialog.value?.close());
 <template>
   <dialog
     ref="dialog"
-    class="note-image-dialog studio-modal-panel"
+    class="note-image-dialog meowv-os-modal-panel"
     :aria-label="defaultT('notes.imagePreview')"
     @cancel.prevent.stop="emit('close')"
     @keydown.esc.prevent.stop="emit('close')"
@@ -34,7 +34,7 @@ onBeforeUnmount(() => dialog.value?.close());
       <span>{{ defaultT('notes.imagePreview') }}</span>
       <button
         type="button"
-        class="note-icon-button studio-control-glow"
+        class="note-icon-button meowv-os-control-glow"
         :aria-label="defaultT('window.close')"
         :title="defaultT('window.close')"
         @click.stop="emit('close')"
@@ -59,7 +59,7 @@ onBeforeUnmount(() => dialog.value?.close());
   overflow: hidden;
 }
 .note-image-dialog::backdrop {
-  background: var(--studio-scrim);
+  background: var(--meowv-os-scrim);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
 }
@@ -72,7 +72,7 @@ onBeforeUnmount(() => dialog.value?.close());
   justify-content: space-between;
   gap: 16px;
   padding: 6px 12px;
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
   font-size: 13px;
   font-weight: 600;
 }

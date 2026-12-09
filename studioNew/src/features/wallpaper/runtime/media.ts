@@ -1,4 +1,3 @@
-import { studioApi } from '@/core/api';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   wallpaperUrlIsAllowed,
@@ -6,12 +5,7 @@ import {
   type WallpaperSource,
 } from '@/domain/wallpaper';
 import { canDisplayWallpaper } from '../wallpaperImage';
-import {
-  isCloudWallpaper,
-  readLocalWallpaper,
-  cacheCloudWallpaper,
-  removeCloudWallpaperCache,
-} from '../wallpaperStorage';
+import { readLocalWallpaper } from '../wallpaperStorage';
 
 export type PreparedWallpaper =
   | { kind: 'color'; color: string; release: () => void }
@@ -70,47 +64,6 @@ function loadVideo(url: string, signal: AbortSignal): Promise<boolean> {
   });
 }
 
-async function prepareCloudWallpaper(
-  reference: string,
-  scope: ScopedStorage,
-  signal: AbortSignal,
-): Promise<PreparedWallpaper> {
-  async function decode(blob: Blob): Promise<PreparedWallpaper> {
-    signal.throwIfAborted();
-    if (!blob.type.startsWith('image/') || !blob.size || blob.size > 5 * 1024 * 1024)
-      throw new Error('format');
-    const url = URL.createObjectURL(blob);
-    const release = () => URL.revokeObjectURL(url);
-    try {
-      const usable = await canDisplayWallpaper(url, signal);
-      signal.throwIfAborted();
-      if (!usable) throw new Error('media');
-      return { kind: 'image', url, release };
-    } catch (error) {
-      release();
-      throw error;
-    }
-  }
-
-  const cached = await readLocalWallpaper(scope, reference).catch(() => null);
-  if (cached) {
-    try {
-      return await decode(cached);
-    } catch (error) {
-      if (signal.aborted) throw error;
-      await removeCloudWallpaperCache(scope, reference).catch(() => {});
-    }
-  }
-  const image = await studioApi.user.background(reference.slice('cloud-wallpaper:'.length), signal);
-  const prepared = await decode(image);
-  await cacheCloudWallpaper(scope, reference, image).catch(() => {});
-  if (signal.aborted) {
-    prepared.release();
-    signal.throwIfAborted();
-  }
-  return prepared;
-}
-
 export async function prepareWallpaper(
   source: WallpaperSource,
   scope: ScopedStorage | null,
@@ -120,11 +73,6 @@ export async function prepareWallpaper(
   if (source.kind === 'color') {
     if (!/^#[a-f\d]{6}$/i.test(source.color)) throw new Error('format');
     return { kind: 'color', color: source.color, release() {} };
-  }
-  if (source.kind === 'legacy') {
-    if (!isCloudWallpaper(source.reference)) throw new Error('url');
-    if (!scope) throw new Error('storage');
-    return prepareCloudWallpaper(source.reference, scope, signal);
   }
   let ownedUrl: string | undefined;
   const release = () => {

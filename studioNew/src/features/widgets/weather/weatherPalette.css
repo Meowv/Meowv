@@ -1,5 +1,5 @@
 /*
- * 天气卡片跟随 Studio 的全局外观：底色与文字按 color-scheme 切换，
+ * 天气卡片跟随 MeowvOS 的全局外观：底色与文字按 color-scheme 切换，
  * 天气状况只决定 --weather-accent 的点缀色，不再固定整套深/浅配色。
  */
 :is(.weather-card, .weather-palette) {

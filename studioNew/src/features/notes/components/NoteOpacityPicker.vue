@@ -62,7 +62,7 @@ function closeOpacity(restore: boolean) {
     <button
       ref="opacityAnchor"
       type="button"
-      class="note-icon-button studio-control-glow"
+      class="note-icon-button meowv-os-control-glow"
       :aria-label="t('notes.opacity')"
       :title="t('notes.opacity')"
       aria-haspopup="dialog"
@@ -86,7 +86,7 @@ function closeOpacity(restore: boolean) {
     >
       <div class="note-opacity-popover" :style="style">
         <div
-          class="note-opacity-slider studio-control-glow"
+          class="note-opacity-slider meowv-os-control-glow"
           role="slider"
           tabindex="0"
           data-note-opacity-slider

@@ -34,7 +34,7 @@ function open(scopeStorage: ReturnType<typeof shallowRef<ScopedStorage | null>>)
 
 it('restores order and selection across reopen without leaking them into another account', async () => {
   const adapter = new MemoryStorageAdapter();
-  const first = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId: 'a' });
+  const first = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.example', userId: 'a' });
   const second = new ScopedStorage(adapter, { ...first.scope, userId: 'b' });
   const storage = shallowRef<ScopedStorage | null>(first);
   const window = open(storage);
@@ -67,7 +67,7 @@ it('restores order and selection across reopen without leaking them into another
 
 it('discards corrupt and duplicate locations and corrects an invalid selection', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), {
-    serverOrigin: 'https://studio.example',
+    serverOrigin: 'https://meowv-os.example',
     userId: null,
   });
   await scope.setJson('weather-app', {

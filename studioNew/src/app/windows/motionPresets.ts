@@ -1,4 +1,4 @@
-/** Studio 动效参数，按 Dock 与窗口之间的操作距离统一调节。 */
+/** MeowvOS 动效参数，按 Dock 与窗口之间的操作距离统一调节。 */
 export const motionPresets = {
   easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
   dock: {

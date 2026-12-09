@@ -9,7 +9,7 @@ defineProps<{ t: Translate; saveState: WidgetConfigSaveState }>();
 <template>
   <button
     type="button"
-    class="studio-title-confirm"
+    class="meowv-os-title-confirm"
     :aria-label="t('desktop.save')"
     :title="t(saveState.validating || saveState.saving ? 'common.loading' : 'desktop.save')"
     :disabled="!saveState.save || !saveState.canSave || saveState.validating || saveState.saving"
@@ -29,7 +29,7 @@ defineProps<{ t: Translate; saveState: WidgetConfigSaveState }>();
 
 
 <style scoped>
-.studio-title-confirm:disabled {
+.meowv-os-title-confirm:disabled {
   cursor: default;
   opacity: 0.48;
 }

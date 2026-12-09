@@ -58,7 +58,7 @@ afterEach(() => {
 
 it('keeps 90% progress and blocks input until the desktop can show its background', async () => {
   const { root, screen, progress, startup } = loadEntry()
-  const overlays = document.getElementById('studio-global-overlays')!
+  const overlays = document.getElementById('meowv-os-global-overlays')!
   expect(root.hasAttribute('inert')).toBe(true)
   startup.report('entry')
   startup.report('layout')

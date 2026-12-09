@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { resolveIcon } from '@/shared/site-icons/icons';
 import AppIcon from './AppIcon.vue';
-import StudioIcon from './StudioIcon.vue';
+import MeowvOSIcon from './MeowvOSIcon.vue';
 import { categoryIcon, weatherIcon } from './maps';
 import { APP_ICON_NAMES, appIconSources } from './registry/apps';
 
@@ -31,7 +31,7 @@ describe('built-in icons', () => {
   });
 
   it('renders legacy line names with the shared small-icon defaults', () => {
-    const wrapper = mount(StudioIcon, { props: { name: 'gear', size: 16 } });
+    const wrapper = mount(MeowvOSIcon, { props: { name: 'gear', size: 16 } });
     expect(wrapper.get('svg').attributes()).toMatchObject({
       width: '16',
       height: '16',

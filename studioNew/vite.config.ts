@@ -10,7 +10,7 @@ const { version } = JSON.parse(
 ) as { version: string };
 
 export default defineConfig({
-  define: { __STUDIO_VERSION__: JSON.stringify(version) },
+  define: { __MEOWV_OS_VERSION__: JSON.stringify(version) },
   plugins: [vue(), tailwindcss(), wallpaperCatalog()],
   resolve: {
     alias: [

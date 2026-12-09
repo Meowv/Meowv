@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
         v-model="email"
         type="email"
         autocomplete="email"
-        class="studio-input"
+        class="meowv-os-input"
         required
         :disabled="auth.busy"
         @input="dismissToastKey(inputToastKey)"
@@ -128,7 +128,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <button v-if="!challengeId" type="submit" class="studio-primary-button" :disabled="auth.busy">
+    <button v-if="!challengeId" type="submit" class="meowv-os-primary-button" :disabled="auth.busy">
       {{ props.t(auth.busy ? 'auth.sendingCode' : 'auth.sendCode') }}
     </button>
   </form>
@@ -169,7 +169,7 @@ onBeforeUnmount(() => {
   min-height: 2.75rem;
   border-radius: 0.5rem;
   padding: 0 0.5rem;
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   font-size: 0.8125rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
 }
 
 .auth-resend:hover:enabled {
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
 }

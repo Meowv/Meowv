@@ -1,13 +1,12 @@
 /**
  * 唯一允许出现后端路径的模块。
  *
- * 功能代码必须调用 `studioApi.*`，不得自行拼 URL。所有方法都会拆开客户端的
+ * 功能代码必须调用 `meowvOSApi.*`，不得自行拼 URL。所有方法都会拆开客户端的
  * `ApiResponse` 直接返回数据，因此数据层迁移不会扩散到 store 或组件。
  */
 import { getApiClient, originOfBase } from './client'
 import type {
   BingDailyWallpaperPayload,
-  BackgroundUploadResult,
   EmailChallenge,
   CategoriesResponse,
   HealthResponse,
@@ -25,7 +24,7 @@ import type { RemoteLayout } from './types'
 
 const HEALTH_PATH = '/api/health'
 
-export const studioApi = {
+export const meowvOSApi = {
   // -------------------------------------------------------------------------
   // 健康检查
   // -------------------------------------------------------------------------
@@ -77,21 +76,6 @@ export const studioApi = {
 
     async removeAvatar(signal?: AbortSignal): Promise<void> {
       await getApiClient().delete('/user/avatar', { signal })
-    },
-
-    async uploadBackground(image: Blob, signal?: AbortSignal): Promise<BackgroundUploadResult> {
-      const form = new FormData()
-      form.append('file', image, 'wallpaper')
-      return (await getApiClient().post<BackgroundUploadResult>('/user/background', form, { signal })).data
-    },
-
-    async background(revision: string, signal?: AbortSignal): Promise<Blob> {
-      return (await getApiClient().getBlob(`/user/background?revision=${encodeURIComponent(revision)}`, { signal })).data
-    },
-
-    async deleteBackground(revision: string, signal?: AbortSignal): Promise<void> {
-      const query = new URLSearchParams({ revision })
-      await getApiClient().delete(`/user/background?${query}`, { signal })
     },
 
     async deletionChallenge(): Promise<EmailChallenge> {

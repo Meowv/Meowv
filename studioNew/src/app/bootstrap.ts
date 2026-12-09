@@ -1,6 +1,6 @@
 import { useNotesStore } from '@/features/notes'
 import { ref, shallowRef, watch } from 'vue'
-import { ApiClient, resolveApiBaseUrl, setApiClient, studioApi } from '@/core/api'
+import { ApiClient, resolveApiBaseUrl, setApiClient, meowvOSApi } from '@/core/api'
 import { HydrationCoordinator } from '@/core/storage/hydration'
 import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
@@ -25,7 +25,7 @@ interface BootstrapOptions {
 export async function bootstrap(options: BootstrapOptions = {}): Promise<BootstrapResult> {
   const apiBaseUrl = options.apiBaseUrl ?? resolveApiBaseUrl(import.meta.env.VITE_API_URL, window.location)
   if (new URL(apiBaseUrl, window.location.origin).origin !== window.location.origin)
-    throw new Error('Studio requires a same-origin API for its browser session.')
+    throw new Error('MeowvOS requires a same-origin API for its browser session.')
   const serverOrigin = normalizeServerOrigin(apiBaseUrl)
   const storage = options.storageOverride ?? createStorage()
   const auth = useAuthStore()
@@ -70,8 +70,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   options.reportProgress?.('account')
 
   settings.bindRemote(
-    studioApi.user.preferences,
-    studioApi.user.putPreferences,
+    meowvOSApi.user.preferences,
+    meowvOSApi.user.putPreferences,
     () => scopeStorageAvailable && scopeReady.value && auth.isAuthenticated,
   )
 
@@ -126,10 +126,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
       if (scopeStorage.value !== target) return
       sync.prepareGuest(guest && guest.pendingSync !== false ? guest.layout : null)
     }
-    notes.bindScope(target.keyOf('meowv-studio-desktop-notes'))
+    notes.bindScope(target.keyOf('meowv-os-desktop-notes'))
     scopeKey.value++
     scopeReady.value = true
-    void wallpaper.refreshDailyDefault(signal => studioApi.wallpaper.bingDaily(signal))
+    void wallpaper.refreshDailyDefault(signal => meowvOSApi.wallpaper.bingDaily(signal))
     if (userId && result.status === 'applied') {
       void settings.pullRemote()
     }

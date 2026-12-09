@@ -18,21 +18,21 @@ const icon = sources['/src/features/desktop/items/DesktopIcon.vue']!.replace(
 );
 
 it('文件夹滚动条用主题色混色替代纯白', () => {
-  expect(readFileSync('src/shared/styles/tokens.css', 'utf8')).toMatch(/--studio-scrollbar-thumb:\s*color-mix\(in srgb, var\(--studio-accent\)/);
+  expect(readFileSync('src/shared/styles/tokens.css', 'utf8')).toMatch(/--meowv-os-scrollbar-thumb:\s*color-mix\(in srgb, var\(--meowv-os-accent\)/);
   expect(modal).toMatch(
-    /\.folder-scrollbar::before\s*\{\s*background:\s*var\(--studio-scrollbar-track\)/,
+    /\.folder-scrollbar::before\s*\{\s*background:\s*var\(--meowv-os-scrollbar-track\)/,
   );
   expect(modal).toMatch(
-    /\.folder-scrollbar-thumb::before\s*\{\s*background:\s*var\(--studio-scrollbar-thumb\)/,
+    /\.folder-scrollbar-thumb::before\s*\{\s*background:\s*var\(--meowv-os-scrollbar-thumb\)/,
   );
   expect(modal).toMatch(
-    /\.folder-scrollbar-thumb:hover::before,\s*\.folder-scrollbar-thumb:active::before\s*\{\s*background:\s*var\(--studio-accent\)/,
+    /\.folder-scrollbar-thumb:hover::before,\s*\.folder-scrollbar-thumb:active::before\s*\{\s*background:\s*var\(--meowv-os-accent\)/,
   );
 });
 
 it('添加按钮的悬停底色跟随主题色', () => {
   expect(modal).toMatch(
-    /\.group:hover \.folder-add-tile\s*\{\s*background:\s*var\(--studio-selected\)/,
+    /\.group:hover \.folder-add-tile\s*\{\s*background:\s*var\(--meowv-os-selected\)/,
   );
 });
 

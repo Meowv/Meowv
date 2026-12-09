@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { studioApi } from '@/core/api'
+import { meowvOSApi } from '@/core/api'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { UiIcon, categoryIcon } from '@/shared/icons'
 import ExploreSiteIcon from './ExploreSiteIcon.vue'
@@ -41,7 +41,7 @@ import type {
  * 收藏夹窗口**主体**。外框（标题栏、拖动、缩放、关闭）由 WindowHost 负责；
  * 本组件只渲染双栏预设站点浏览器，并把链接写入桌面 store。
  *
- * 公开目录读取走 Studio API。完整分类列表在本地缓存，
+ * 公开目录读取走 MeowvOS API。完整分类列表在本地缓存，
  * 因此分类文件夹始终包含全部条目，包括尚未渲染到屏幕上的行。
  */
 
@@ -80,7 +80,7 @@ const contentEl = ref<HTMLElement | null>(null)
 const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map())
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map())
 
-/** 目录行与桌面链接共用的 Studio favicon 代理。 */
+/** 目录行与桌面链接共用的 MeowvOS favicon 代理。 */
 const faviconBaseUrl = computed(() => getFaviconBaseUrl())
 
 interface PickerState {
@@ -166,7 +166,7 @@ async function loadCategories(): Promise<void> {
   loadingCategories.value = true
   categoriesError.value = null
   try {
-    const data = await studioApi.catalog.categories(categoriesController.signal)
+    const data = await meowvOSApi.catalog.categories(categoriesController.signal)
     if (categoriesController.signal.aborted) return
     const list = sortBySortOrder(data?.categories ?? [])
     categories.value = list
@@ -205,7 +205,7 @@ async function loadSitesForCategory(categoryId: string): Promise<void> {
   sitesLoading.value = true
   sitesError.value = null
   try {
-    const data = await studioApi.catalog.sites(categoryId, controller.signal)
+    const data = await meowvOSApi.catalog.sites(categoryId, controller.signal)
     if (controller.signal.aborted) return
     const sites = sortBySortOrder(data?.sites ?? [])
     siteCache.set(categoryId, sites)
@@ -258,7 +258,7 @@ watch([searchQuery, searchRetryToken], ([query]) => {
   searchTimer = setTimeout(() => {
     const controller = new AbortController()
     searchController = controller
-    studioApi.catalog
+    meowvOSApi.catalog
       .search(q, SEARCH_LIMIT, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return
@@ -345,7 +345,6 @@ function addCategoryAsFolder(category: PresetCategory, pageIndex: number): void 
 
   desktop.saveSnapshot()
   const { folder } = makeCategoryFolder({
-    category,
     sites: safe,
     existingUrls: existingUrls.value,
     displayName: getCategoryLabel(category.name),
@@ -461,7 +460,7 @@ onBeforeUnmount(() => {
 
         <div v-reveal-scrollbar ref="contentEl" class="explore-scroll desktop-app-scroll flex-1" @scroll.passive="onScroll">
           <div v-if="loading" class="grid h-32 place-items-center" role="status" :aria-label="t('common.loading')">
-            <div class="size-6 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--studio-accent)]" />
+            <div class="size-6 animate-spin rounded-full border-[3px] border-transparent border-t-[var(--meowv-os-accent)]" />
           </div>
           <div v-else-if="loadError" class="grid h-32 place-items-center">
             <button type="button" class="desktop-app-button explore-folder-button" @click="retryLoad">{{ t('common.retry') }}</button>
@@ -521,7 +520,7 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div v-if="picker" class="fixed inset-0 z-[400]" @click="picker = null">
         <div
-          class="context-menu-glass studio-scrollbar absolute max-h-[calc(100dvh_-_16px)] w-[180px] animate-scaleIn overflow-y-auto rounded-xl p-1.5"
+          class="context-menu-glass meowv-os-scrollbar absolute max-h-[calc(100dvh_-_16px)] w-[180px] animate-scaleIn overflow-y-auto rounded-xl p-1.5"
           :style="{ left: `${picker.x}px`, top: `${picker.y}px` }"
           @click.stop
         >
@@ -530,10 +529,10 @@ onBeforeUnmount(() => {
             v-for="index in pageCount"
             :key="index"
             type="button"
-            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-[var(--text-secondary)] hover:bg-[var(--studio-hover)] hover:text-[var(--text)]"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-[var(--text-secondary)] hover:bg-[var(--meowv-os-hover)] hover:text-[var(--text)]"
             @click="choosePage(index - 1)"
           >
-            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--studio-hover)] text-[10px] font-bold text-[var(--text-muted)]">{{ index }}</span>
+            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-[var(--meowv-os-hover)] text-[10px] font-bold text-[var(--text-muted)]">{{ index }}</span>
             {{ t('explore.addToPage', { page: index }) }}
           </button>
         </div>
@@ -551,7 +550,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   margin-bottom: 8px;
 }
-.explore-folder-button { background: var(--studio-tile); }
+.explore-folder-button { background: var(--meowv-os-tile); }
 .explore-list-enter-active { transition: opacity var(--duration-normal) var(--ease-out); }
 .explore-list-enter-from { opacity: 0; }
 .explore-site {
@@ -560,7 +559,7 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   transition: background var(--duration-fast);
 }
-.explore-site:hover, .explore-site:focus-within { background: var(--studio-accent-hover); }
+.explore-site:hover, .explore-site:focus-within { background: var(--meowv-os-accent-hover); }
 .explore-site-link {
   display: flex;
   flex: 1;

@@ -106,12 +106,12 @@ internal static class AuthSetupPage
                                          padding: 26px 16px 20px; overflow-y: auto;
                                          background: #15203a; color: #9aa8bf;
                                        }
-                                       #studio-stats {
+                                       #meowv-os-stats {
                                          display: grid; grid-template-columns: minmax(0, 1fr) auto;
                                          gap: 10px 32px; max-width: 560px; margin: 18px 0;
                                        }
-                                       #studio-stats dt { font-size: 13px; color: #64748b; }
-                                       #studio-stats dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+                                       #meowv-os-stats dt { font-size: 13px; color: #64748b; }
+                                       #meowv-os-stats dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
                                        .side-heading {
                                          padding: 0 10px; font-size: 10px; font-weight: 700;
                                          letter-spacing: .16em; text-transform: uppercase; color: #6d7d9b;
@@ -380,7 +380,7 @@ internal static class AuthSetupPage
                                              <a class="nav-item" href="#panel-camera"><span class="nav-dot"></span>摄像头</a>
                                              <a class="nav-item" href="#panel-music"><span class="nav-dot"></span>音乐凭据</a>
                                              <a class="nav-item" href="#panel-qq"><span class="nav-dot"></span>QQ 会员</a>
-                                             <a class="nav-item" href="#panel-studio"><span class="nav-dot"></span>Studio 数据统计</a>
+                                             <a class="nav-item" href="#panel-meowv-os"><span class="nav-dot"></span>MeowvOS 数据统计</a>
                                            </nav>
                                          </aside>
                                          <main class="main">
@@ -442,12 +442,12 @@ internal static class AuthSetupPage
                                                  ></span>
                                                  <span><strong>QQ 音乐会员</strong><small>扫码与设备授权</small></span>
                                                </a>
-                                               <a class="quick-card" href="#panel-studio">
+                                               <a class="quick-card" href="#panel-meowv-os">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                  ></span>
-                                                 <span><strong>Studio 数据统计</strong><small>查看用户、会话与同步汇总</small></span>
+                                                 <span><strong>MeowvOS 数据统计</strong><small>查看用户、会话与同步汇总</small></span>
                                                </a>
                                              </div>
                                              <section id="panel-code" class="panel" aria-labelledby="code-title">
@@ -574,20 +574,20 @@ internal static class AuthSetupPage
                                                  <div><button id="qq-save" class="secondary" data-private type="button">保存设备权限</button></div>
                                                </div>
                                              </section>
-                                             <section id="panel-studio" class="panel" aria-labelledby="studio-title">
+                                             <section id="panel-meowv-os" class="panel" aria-labelledby="meowv-os-title">
                                                <div class="panel-head">
                                                  <div class="card-title">
                                                    <span class="icon" aria-hidden="true"
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                    ></span>
-                                                   <div><h2 id="studio-title">Studio 数据统计</h2><p class="caption">查看 Studio 服务的汇总状态</p></div>
+                                                   <div><h2 id="meowv-os-title">MeowvOS 数据统计</h2><p class="caption">查看 MeowvOS 服务的汇总状态</p></div>
                                                  </div>
-                                                 <span id="studio-status" class="pill">待检查</span>
+                                                 <span id="meowv-os-status" class="pill">待检查</span>
                                                </div>
-                                               <p id="studio-description" class="status-note">正在检查 Studio 模块状态…</p>
-                                               <dl id="studio-stats" hidden></dl>
-                                               <button id="studio-refresh" class="secondary" type="button" data-private hidden>刷新统计</button>
+                                               <p id="meowv-os-description" class="status-note">正在检查 MeowvOS 模块状态…</p>
+                                               <dl id="meowv-os-stats" hidden></dl>
+                                               <button id="meowv-os-refresh" class="secondary" type="button" data-private hidden>刷新统计</button>
                                              </section>
                                            </div>
                                          </main>
@@ -882,9 +882,9 @@ internal static class AuthSetupPage
                                          await loadCamera();
                                          loadMusicDevices().catch((error) => { $("music-status").textContent = error.message; });
                                          loadQQ(true).catch((error) => { $("qq-status").textContent = error.message; });
-                                         loadStudio().catch((error) => {
-                                           badge("studio-status", "暂不可用", "warning");
-                                           $("studio-description").textContent = error.message;
+                                         loadMeowvOS().catch((error) => {
+                                           badge("meowv-os-status", "暂不可用", "warning");
+                                           $("meowv-os-description").textContent = error.message;
                                          });
                                        };
                                         $("auth-form").onsubmit = (event) => {
@@ -1171,25 +1171,25 @@ internal static class AuthSetupPage
                                          });
                                          await loadQQ(true);
                                        });
-                                       const resetStudio = () => {
-                                         $("studio-stats").replaceChildren();
-                                         $("studio-stats").hidden = true;
-                                         $("studio-refresh").hidden = true;
-                                         $("studio-description").textContent = "正在读取 Studio 统计…";
-                                         badge("studio-status", "待检查");
+                                       const resetMeowvOS = () => {
+                                         $("meowv-os-stats").replaceChildren();
+                                         $("meowv-os-stats").hidden = true;
+                                         $("meowv-os-refresh").hidden = true;
+                                         $("meowv-os-description").textContent = "正在读取 MeowvOS 统计…";
+                                         badge("meowv-os-status", "待检查");
                                        };
-                                       const loadStudio = async () => {
+                                       const loadMeowvOS = async () => {
                                          const epoch = managementEpoch;
-                                         resetStudio();
+                                         resetMeowvOS();
                                          try {
                                            const modules = await request("/api/modules");
                                            if (epoch !== managementEpoch) return;
-                                           if (!Array.isArray(modules) || !modules.some((module) => module.name === "studio")) {
-                                             badge("studio-status", "未启用", "warning");
-                                             $("studio-description").textContent = "Studio 模块未启用。";
+                                           if (!Array.isArray(modules) || !modules.some((module) => module.name === "os")) {
+                                             badge("meowv-os-status", "未启用", "warning");
+                                             $("meowv-os-description").textContent = "MeowvOS 模块未启用。";
                                              return;
                                            }
-                                           const stats = await request("/api/studio/setup/stats", { method: "GET" });
+                                           const stats = await request("/api/os/setup/stats", { method: "GET" });
                                            if (epoch !== managementEpoch) return;
                                            const fields = [
                                              ["users", "用户数"], ["customAvatars", "自定义头像"],
@@ -1198,34 +1198,33 @@ internal static class AuthSetupPage
                                              ["codesSent", "发送成功"], ["codesFailed", "发送失败"], ["codesPending", "待验证"],
                                              ["codesConsumed", "已消费"], ["codesExpired", "已过期"],
                                              ["layouts", "云布局数"], ["layoutItems", "布局项目总数"],
-                                             ["preferences", "已保存偏好数"], ["backgrounds", "云壁纸数"],
-                                             ["backgroundBytes", "云壁纸字节数"], ["databaseBytes", "API 共享数据库字节数"],
+                                             ["preferences", "已保存偏好数"], ["databaseBytes", "API 共享数据库字节数"],
                                            ];
                                            for (const [key, label] of fields) {
                                              const dt = document.createElement("dt");
                                              dt.textContent = label;
                                              const dd = document.createElement("dd");
                                              dd.textContent = Number(stats[key]).toLocaleString("zh-CN");
-                                             $("studio-stats").append(dt, dd);
+                                             $("meowv-os-stats").append(dt, dd);
                                            }
-                                           $("studio-description").textContent = "验证码统计为最近 " + stats.challengeRetentionHours + " 小时。";
-                                           $("studio-stats").hidden = false;
-                                           badge("studio-status", "已读取", "done");
+                                           $("meowv-os-description").textContent = "验证码统计为最近 " + stats.challengeRetentionHours + " 小时。";
+                                           $("meowv-os-stats").hidden = false;
+                                           badge("meowv-os-status", "已读取", "done");
                                          } catch (error) {
                                            if (epoch !== managementEpoch) return;
-                                           $("studio-description").textContent = error.message;
-                                           badge("studio-status", "暂不可用", "warning");
+                                           $("meowv-os-description").textContent = error.message;
+                                           badge("meowv-os-status", "暂不可用", "warning");
                                          } finally {
-                                           if (epoch === managementEpoch && authenticated) $("studio-refresh").hidden = false;
+                                           if (epoch === managementEpoch && authenticated) $("meowv-os-refresh").hidden = false;
                                          }
                                        };
-                                       $("studio-refresh").onclick = () => run(loadStudio);
+                                       $("meowv-os-refresh").onclick = () => run(loadMeowvOS);
                                         $("exit").onclick = () => {
                                           managementEpoch++;
                                           resetMusicDevices();
                                           clearSavedToken();
                                           resetQQ();
-                                          resetStudio();
+                                          resetMeowvOS();
                                           $("music-device-list").replaceChildren();
                                           $("qq-device-list").replaceChildren();
                                           managementToken = "";

@@ -249,13 +249,13 @@ watch(
             </div>
             <span
               aria-hidden="true"
-              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-[var(--studio-raised)] px-2 py-1 text-[12px] font-medium text-[var(--text)]"
+              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-[var(--meowv-os-raised)] px-2 py-1 text-[12px] font-medium text-[var(--text)]"
               :style="{ top: `${item.slot.height + 18}px` }"
               >{{ item.title }}</span
             >
             <button
               type="button"
-              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-[var(--studio-raised)] text-[var(--text)] shadow-md"
+              class="stage-close absolute top-0 left-2 grid size-7 place-items-center rounded-full bg-[var(--meowv-os-raised)] text-[var(--text)] shadow-md"
               :aria-label="
                 t(item.count > 1 ? 'stage.closeGroup' : 'stage.closeWindow', { title: item.title })
               "
@@ -285,8 +285,8 @@ watch(
   transition: background 140ms ease;
 }
 .stage-target.stage-drop-target {
-  background: var(--studio-selected);
-  outline: 1px solid var(--studio-accent);
+  background: var(--meowv-os-selected);
+  outline: 1px solid var(--meowv-os-accent);
   outline-offset: -2px;
 }
 .stage-app-icon {

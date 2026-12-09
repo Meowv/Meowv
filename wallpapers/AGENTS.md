@@ -6,12 +6,12 @@
 
 - 本项目使用 Python ≥3.12、标准库和 SQLite；测试依赖见 `pyproject.toml`。遵守已有数据模型、资源角色、UTC 时间和 SQLite 布尔值约定。
 - 只采集公开接口的元数据和 CDN 地址，不登录、读取 Cookie、下载媒体或绕过付费与权限校验。`fee_type`、`price` 保留接口原值。
-- `wallpapers.db`、虚拟环境和 Python 缓存是本地数据或生成物；Studio 的 catalog、bootstrap、manifest、加密 `.bin` 及 `../studio/public/data/livewall/` 清单也不手工修改或提交。
+- `wallpapers.db`、虚拟环境和 Python 缓存是本地数据或生成物；MeowvOS 的 catalog、bootstrap、manifest、加密 `.bin` 及 `../studioNew/public/data/livewall/` 清单也不手工修改或提交。
 - 加密密钥在仓库根 `.wallpaper-key`，签名私钥在仓库外；不在源码、日志或文档中写入密钥材料。
 
 ## 跨项目契约
 
-- `publish` 只产出加密前 JSON；部署数据须由根 `build.sh` 经 Studio 现有加密脚本生成。
+- `publish` 只产出加密前 JSON；部署数据须由根 `build.sh` 经 MeowvOS 的加密脚本生成。
 - `export-livewall` 的结构须与 `../livewall/Sources/LiveWallCore/CatalogModel.swift` 一致：`catalog.json` 只放分类和切片摘要，不放壁纸条目；新增可选条目字段不升 `schemaVersion`。
 - 一级分类以 `parent_id IS NULL` 确定，子树须覆盖更深层级；空分类留在索引中但不落切片。索引与切片同批生成，共用 `generatedAt`；摘要按写盘后的原始字节核对，索引自身由签名保护。
 - 重写索引要删除旧 `catalog.json.sig`。签名由根 `build.sh` 调用 `../livewall/tools/sign-version.swift` 完成；单独导出后的清单不可直接供客户端使用。

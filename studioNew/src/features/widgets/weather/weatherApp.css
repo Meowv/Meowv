@@ -24,12 +24,12 @@
 .weather-app {
   --weather-ink: var(--weather-text);
   --weather-muted: var(--weather-secondary);
-  --weather-accent-soft: var(--studio-accent);
-  --weather-control: var(--studio-hover);
-  --weather-control-hover: var(--studio-accent-hover);
-  --weather-selected: var(--studio-selected);
+  --weather-accent-soft: var(--meowv-os-accent);
+  --weather-control: var(--meowv-os-hover);
+  --weather-control-hover: var(--meowv-os-accent-hover);
+  --weather-selected: var(--meowv-os-selected);
   --weather-card-radius: calc(var(--radius-widget) - 4px);
-  --weather-card-fill: color-mix(in srgb, var(--studio-raised) 56%, transparent);
+  --weather-card-fill: color-mix(in srgb, var(--meowv-os-raised) 56%, transparent);
   --weather-card-shadow: 0 1px 4px light-dark(rgb(34 52 75 / 5%), rgb(0 0 0 / 8%));
   --weather-forecast-icon: 22px;
   position: relative;
@@ -45,11 +45,11 @@
   outline: 2px solid var(--weather-accent-soft);
   outline-offset: -2px;
 }
-.weather-app .studio-scrollbar {
-  scrollbar-color: var(--studio-scrollbar-thumb) transparent;
+.weather-app .meowv-os-scrollbar {
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
-.weather-app .studio-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--studio-scrollbar-thumb);
+.weather-app .meowv-os-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--meowv-os-scrollbar-thumb);
 }
 
 .weather-app-sidebar {
@@ -89,8 +89,8 @@
 .weather-city-order-move {
   transition: transform var(--weather-panel-duration) var(--ease-out);
 }
-.weather-location-menu .studio-menu-item--danger:hover:not(:disabled) {
-  background: var(--studio-accent-hover);
+.weather-location-menu .meowv-os-menu-item--danger:hover:not(:disabled) {
+  background: var(--meowv-os-accent-hover);
 }
 .weather-location-list {
   display: flex;
@@ -175,7 +175,7 @@
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: var(--studio-scrim);
+  background: var(--meowv-os-scrim);
   backdrop-filter: blur(3px);
 }
 

@@ -45,12 +45,12 @@ function clear(): void {
   height: var(--desktop-search-height);
   padding-inline: 9px 4px;
   border-radius: 10px;
-  background: var(--studio-input-bg);
+  background: var(--meowv-os-input-bg);
   color: var(--text-secondary);
   transition: background-color var(--duration-normal);
 }
 .desktop-search:focus-within {
-  background: var(--studio-focus);
+  background: var(--meowv-os-focus);
 }
 .desktop-search input,
 .desktop-search input:focus-visible {

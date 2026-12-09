@@ -81,17 +81,6 @@ public sealed class ChatPresenceService(ChatOptions options)
         foreach (var action in actions) action();
     }
 
-    internal void DisconnectAll()
-    {
-        string[] guests;
-        lock (_gate)
-        {
-            guests = [.. _connections.Values.Select(connection => connection.Guest.Id).Distinct()];
-        }
-
-        foreach (var guest in guests) Disconnect(guest);
-    }
-
     public void Expire()
     {
         string[] guests;

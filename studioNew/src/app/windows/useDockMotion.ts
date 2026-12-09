@@ -321,7 +321,7 @@ export function useDockMotion(
     themeObserver = new MutationObserver(cancelAll);
     themeObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-studio-appearance', 'style'],
+      attributeFilter: ['data-meowv-os-appearance', 'style'],
     });
   });
   onBeforeUnmount(() => {

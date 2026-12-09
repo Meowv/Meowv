@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { WallpaperEffects } from '@/domain/wallpaper';
-import StudioSelect from '@/shared/ui/StudioSelect.vue';
+import MeowvOSSelect from '@/shared/ui/MeowvOSSelect.vue';
 import type { Translate } from '@/i18n';
 
 const props = defineProps<{ effects: WallpaperEffects; t: Translate }>();
@@ -49,7 +49,7 @@ function range(key: (typeof sliders)[number]['key'], event: Event) {
     </label>
     <div v-for="list in lists" :key="list.key" class="wallpaper-setting-row">
       <span>{{ t('wallpaper.' + list.key) }}</span>
-      <StudioSelect
+      <MeowvOSSelect
         :value="props.effects[list.key]"
         :label="t('wallpaper.' + list.key)"
         :options="

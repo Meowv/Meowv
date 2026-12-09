@@ -29,7 +29,7 @@ it('restores the local desktop when the profile API takes too long', async () =>
   })
 
   const boot = bootstrap({
-    apiBaseUrl: '/api/studio',
+    apiBaseUrl: '/api/os',
     storageOverride: new MemoryStorageAdapter(),
     reportProgress,
   })
@@ -47,7 +47,7 @@ it('restores the local desktop when the profile API takes too long', async () =>
 it('uploads the guest desktop when the cloud has no layout yet', async () => {
   setActivePinia(createPinia())
   const storage = new MemoryStorageAdapter()
-  const visitor = new ScopedStorage(storage, { serverOrigin: normalizeServerOrigin('/api/studio'), userId: null })
+  const visitor = new ScopedStorage(storage, { serverOrigin: normalizeServerOrigin('/api/os'), userId: null })
   const guest = { pages: [[{ id: 'guest', type: 'link' as const, title: 'Guest', url: 'https://example.test/guest' }]] }
   await visitor.setJson('layout', { layout: guest, pendingSync: true })
 
@@ -65,7 +65,7 @@ it('uploads the guest desktop when the cloud has no layout yet', async () => {
     return Response.json(null)
   })
 
-  await bootstrap({ apiBaseUrl: '/api/studio', storageOverride: storage })
+  await bootstrap({ apiBaseUrl: '/api/os', storageOverride: storage })
 
   await vi.waitFor(() => expect(writes).toHaveLength(1))
   expect(writes[0]).toEqual(guest)

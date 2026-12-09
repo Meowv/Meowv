@@ -42,7 +42,7 @@ async function toggleAll() {
   <div class="notes-title-actions" data-no-drag>
     <button
       type="button"
-      class="notes-title-action studio-control-glow"
+      class="notes-title-action meowv-os-control-glow"
       data-notes-toggle-all
       :aria-label="toggleLabel"
       :title="toggleLabel"
@@ -55,7 +55,7 @@ async function toggleAll() {
     </button>
     <button
       type="button"
-      class="notes-title-action studio-control-glow"
+      class="notes-title-action meowv-os-control-glow"
       data-notes-create
       :aria-label="t('notes.new')"
       :title="t('notes.new')"
@@ -96,14 +96,14 @@ async function toggleAll() {
     opacity 0.15s ease;
 }
 .notes-title-action:not(:disabled):hover {
-  background-color: var(--studio-hover);
+  background-color: var(--meowv-os-hover);
   color: var(--text);
 }
 .notes-title-action:not(:disabled):active {
-  background-color: var(--studio-selected);
+  background-color: var(--meowv-os-selected);
 }
 .notes-title-action:focus-visible {
-  outline: 2px solid var(--studio-accent);
+  outline: 2px solid var(--meowv-os-accent);
   outline-offset: 1px;
 }
 .notes-title-action:disabled {
