@@ -12,7 +12,7 @@ export interface WallpaperDirectory {
   requestPermission(options: { mode: 'read' }): Promise<PermissionState>;
 }
 
-const DB_NAME = 'studio-wallpaper-folders';
+const DB_NAME = 'meowv-os-wallpaper-folders';
 const STORE = 'folders';
 
 export function saveWallpaperFolder(key: string, folder: WallpaperDirectory): Promise<IDBValidKey> {

@@ -1,6 +1,6 @@
-# StudioNew 协作指南
+# MeowvOS 协作指南
 
-遵循仓库根目录的 [AGENTS.md](../AGENTS.md)。本文件补充 StudioNew 的实现边界和验证方式。
+遵循仓库根目录的 [AGENTS.md](../AGENTS.md)。本文件补充 MeowvOS 的实现边界和验证方式。
 
 ## 依赖方向
 

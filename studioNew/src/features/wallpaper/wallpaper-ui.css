@@ -2,7 +2,7 @@
   min-width: 0;
   border: 0;
   border-radius: 12px;
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
 }
 .wallpaper-settings-group > legend {
   padding-block: 0 8px;
@@ -20,7 +20,7 @@
   font-size: 14px;
 }
 .wallpaper-setting-row + .wallpaper-setting-row {
-  border-top: 1px solid var(--studio-divider);
+  border-top: 1px solid var(--meowv-os-divider);
 }
 .wallpaper-range {
   display: flex;
@@ -44,10 +44,10 @@
   font-size: 13px;
 }
 .wallpaper-tabs > button[aria-pressed='true'] {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 .wallpaper-tabs > button:hover {
-  background: var(--studio-accent-hover);
+  background: var(--meowv-os-accent-hover);
 }
 
 .wallpaper-slider {
@@ -66,8 +66,8 @@
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--studio-accent) var(--range-progress),
-    var(--studio-range-track) var(--range-progress)
+    var(--meowv-os-accent) var(--range-progress),
+    var(--meowv-os-range-track) var(--range-progress)
   );
 }
 .wallpaper-slider::-webkit-slider-thumb {
@@ -77,24 +77,24 @@
   appearance: none;
   border: 0;
   border-radius: 50%;
-  background: var(--studio-accent);
+  background: var(--meowv-os-accent);
 }
 .wallpaper-slider::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: var(--studio-range-track);
+  background: var(--meowv-os-range-track);
 }
 .wallpaper-slider::-moz-range-progress {
   height: 4px;
   border-radius: 999px;
-  background: var(--studio-accent);
+  background: var(--meowv-os-accent);
 }
 .wallpaper-slider::-moz-range-thumb {
   width: 10px;
   height: 10px;
   border: 0;
   border-radius: 50%;
-  background: var(--studio-accent);
+  background: var(--meowv-os-accent);
 }
 @media (forced-colors: active) {
   .wallpaper-slider {

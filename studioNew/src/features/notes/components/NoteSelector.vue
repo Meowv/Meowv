@@ -29,7 +29,7 @@ onMounted(() => void notes.init())
         v-for="note in matching"
         :key="note.id"
         type="button"
-        class="studio-control-glow"
+        class="meowv-os-control-glow"
         @click="emit('choose', note.id)"
       >
         <span class="note-choice-color" :style="paperStyle(note.color)" />
@@ -48,12 +48,12 @@ onMounted(() => void notes.init())
           )
         }}
       </p>
-      <button v-if="notes.failed" type="button" class="studio-control-glow" @click="notes.init()">
+      <button v-if="notes.failed" type="button" class="meowv-os-control-glow" @click="notes.init()">
         {{ t('notes.retry') }}
       </button>
     </div>
     <div class="note-selector-actions">
-      <button v-if="allowNew" type="button" class="studio-control-glow" :disabled="!notes.ready" @click="emit('new')">
+      <button v-if="allowNew" type="button" class="meowv-os-control-glow" :disabled="!notes.ready" @click="emit('new')">
         {{ t('notes.new') }}
       </button>
     </div>
@@ -97,7 +97,7 @@ onMounted(() => void notes.init())
 .note-selector-actions button {
   padding: 5px 10px;
   border-radius: 7px;
-  background-color: var(--studio-raised);
+  background-color: var(--meowv-os-raised);
 }
 .note-choice-color {
   width: 14px;
@@ -108,6 +108,6 @@ onMounted(() => void notes.init())
 }
 .note-selector-items button:hover,
 .note-selector-actions button:hover {
-  background-color: var(--studio-hover);
+  background-color: var(--meowv-os-hover);
 }
 </style>

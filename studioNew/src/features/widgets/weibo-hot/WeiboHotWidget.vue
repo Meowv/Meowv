@@ -135,11 +135,11 @@ function onRefreshClick(): void {
 }
 
 const TAG_COLORS: Record<string, string> = {
-  热: 'var(--studio-warning)',
-  沸: 'var(--studio-danger)',
-  爆: 'var(--studio-danger)',
-  新: 'var(--studio-info)',
-  暖: 'var(--studio-danger)',
+  热: 'var(--meowv-os-warning)',
+  沸: 'var(--meowv-os-danger)',
+  爆: 'var(--meowv-os-danger)',
+  新: 'var(--meowv-os-info)',
+  暖: 'var(--meowv-os-danger)',
 };
 
 /** favicon 代理前缀仅在 bootstrap 后存在；组件测试可能在此之前挂载。 */
@@ -226,7 +226,7 @@ const {
         }}</span>
         <button
           type="button"
-          class="text-[11px] text-[var(--studio-danger)] transition-colors hover:text-[var(--studio-danger)] hover:underline"
+          class="text-[11px] text-[var(--meowv-os-danger)] transition-colors hover:text-[var(--meowv-os-danger)] hover:underline"
           @pointerdown.stop
           @click.stop="onRefreshClick"
         >
@@ -250,8 +250,8 @@ const {
           :tabindex="rowUrl(item.url) ? 0 : undefined"
           :aria-disabled="rowUrl(item.url) ? undefined : 'true'"
           :title="item.title"
-          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--studio-tile)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--studio-accent)]"
-          :class="rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--studio-tile)]' : 'cursor-default'"
+          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--meowv-os-tile)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--meowv-os-accent)]"
+          :class="rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--meowv-os-tile)]' : 'cursor-default'"
           data-weibo-row
           @click.stop="openRow(item.url)"
           @auxclick.stop="onRowAuxClick(item.url, $event)"
@@ -259,7 +259,7 @@ const {
         >
           <span
             class="text-right font-mono text-[10px] leading-[16px] tabular-nums"
-            :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[var(--studio-danger)]' : 'text-[var(--text-secondary)]'"
+            :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[var(--meowv-os-danger)]' : 'text-[var(--text-secondary)]'"
           >
             {{ item.rank ?? index + 1 }}
           </span>
@@ -272,7 +272,7 @@ const {
               class="max-w-[2.5rem] shrink-0 truncate rounded px-1 text-[9px] font-bold leading-[14px]"
               :style="{
                 color: TAG_COLORS[item.tag] ?? 'var(--text-muted)',
-                backgroundColor: 'var(--studio-control)',
+                backgroundColor: 'var(--meowv-os-control)',
               }"
             >
               {{ item.tag }}

@@ -39,7 +39,7 @@ function select(color: NoteColor) {
   <button
     ref="anchor"
     type="button"
-    class="note-icon-button studio-control-glow"
+    class="note-icon-button meowv-os-control-glow"
     :aria-label="`${t('notes.color')} · ${t('notes.colors.' + color)}`"
     :title="t('notes.color')"
     aria-haspopup="dialog"
@@ -65,7 +65,7 @@ function select(color: NoteColor) {
         v-for="(swatch, index) in NOTE_COLORS"
         :key="swatch"
         type="button"
-        class="studio-control-glow"
+        class="meowv-os-control-glow"
         role="radio"
         :aria-label="t('notes.colors.' + swatch)"
         :title="t('notes.colors.' + swatch)"

@@ -319,7 +319,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .context-menu-compact {
-  --studio-glass-surface: light-dark(rgb(250 250 251 / 96%), rgb(45 45 48 / 96%));
+  --meowv-os-glass-surface: light-dark(rgb(250 250 251 / 96%), rgb(45 45 48 / 96%));
   border-radius: 10px;
 }
 </style>

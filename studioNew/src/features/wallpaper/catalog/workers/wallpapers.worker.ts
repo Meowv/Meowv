@@ -2,7 +2,6 @@ import type {
   WallpaperContent,
   WallpaperDevice,
   WallpaperItem,
-  WallpaperQuery,
   WallpaperRandomQuery,
   WallpaperWorkerRequest,
   WallpaperWorkerResponse,
@@ -40,7 +39,7 @@ interface PersistedCatalog {
   payload: ArrayBuffer;
 }
 
-const CATALOG_CACHE_DB = 'studio-new-wallpaper-catalog';
+const CATALOG_CACHE_DB = 'meowv-os-wallpaper-catalog';
 const CATALOG_CACHE_STORE = 'catalogs';
 
 let manifest: CatalogManifest | null = null;

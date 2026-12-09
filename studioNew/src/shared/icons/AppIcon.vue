@@ -35,7 +35,7 @@ watch(
     :src="useFallback ? sources.fallback : sources.src"
     :srcset="useFallback ? undefined : sources.srcset"
     :alt="title ?? ''"
-    class="studio-app-art"
+    class="meowv-os-app-art"
     draggable="false"
     @error="useFallback = true"
   />
@@ -43,7 +43,7 @@ watch(
 </template>
 
 <style scoped>
-.studio-app-art {
+.meowv-os-app-art {
   display: block;
   flex: none;
   object-fit: contain;

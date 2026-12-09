@@ -13,7 +13,7 @@
         <ProjectReference Include="../Meowv.Api.Modules.Auth/Meowv.Api.Modules.Auth.csproj" />
         <ProjectReference Include="../Meowv.Api.Modules.Chat/Meowv.Api.Modules.Chat.csproj" />
         <ProjectReference Include="../Meowv.Api.Modules.Music/Meowv.Api.Modules.Music.csproj" />
-        <ProjectReference Include="../Meowv.Api.Modules.Studio/Meowv.Api.Modules.Studio.csproj" />
+        <ProjectReference Include="../Meowv.Api.Modules.OS/Meowv.Api.Modules.OS.csproj" />
         <ProjectReference Include="../Meowv.Api.Modules.XiaomiCamera/Meowv.Api.Modules.XiaomiCamera.csproj" />
         <ProjectReference Include="../Meowv.Api.Modules.Health/Meowv.Api.Modules.Health.csproj" />
         <ProjectReference Include="../Meowv.Api.Modules.Diagnostics/Meowv.Api.Modules.Diagnostics.csproj" />
@@ -52,14 +52,6 @@
         <Using Include="Meowv.Api.Modules.Music.Infrastructure.Persistence" />
         <Using Include="Meowv.Api.Modules.Music.Infrastructure.Providers" />
         <Using Include="Meowv.Api.Modules.Music.Infrastructure.Runtime" />
-        <Using Include="Meowv.Api.Modules.Studio.Api" />
-        <Using Include="Meowv.Api.Modules.Studio.Api.Contracts" />
-        <Using Include="Meowv.Api.Modules.Studio.Api.Controllers" />
-        <Using Include="Meowv.Api.Modules.Studio.Api.JsonContexts" />
-        <Using Include="Meowv.Api.Modules.Studio.Application" />
-        <Using Include="Meowv.Api.Modules.Studio.Configuration" />
-        <Using Include="Meowv.Api.Modules.Studio.Domain" />
-        <Using Include="Meowv.Api.Modules.Studio.Infrastructure" />
         <Using Include="Meowv.Api.Modules.XiaomiCamera.Api" />
         <Using Include="Meowv.Api.Modules.XiaomiCamera.Api.Contracts" />
         <Using Include="Meowv.Api.Modules.XiaomiCamera.Application" />
@@ -72,5 +64,33 @@
         <Using Include="Meowv.Api.Platform.Infrastructure" />
         <Using Include="Meowv.Api.Platform.Security" />
         <Using Include="Meowv.Api.SharedKernel" />
+        <Using Include="Meowv.Api.Modules.OS.Api" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Contracts.Widgets" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Api.Controllers.Widgets" />
+        <Using Include="Meowv.Api.Modules.OS.Api.JsonContexts" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Application.Ports.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Configuration" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Domain.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Catalog" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Desktop" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Identity" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Shared" />
+        <Using Include="Meowv.Api.Modules.OS.Infrastructure.Widgets" />
     </ItemGroup>
 </Project>

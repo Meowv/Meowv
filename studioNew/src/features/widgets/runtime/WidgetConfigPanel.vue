@@ -72,7 +72,7 @@ async function save(): Promise<void> {
 
 <template>
   <div
-    class="studio-scrollbar h-full w-full overflow-y-auto text-[var(--text)]"
+    class="meowv-os-scrollbar h-full w-full overflow-y-auto text-[var(--text)]"
     :class="definition?.config.compact ? 'p-5' : 'p-6 sm:p-8'"
     data-widget-config
   >
@@ -89,7 +89,7 @@ async function save(): Promise<void> {
       />
       <template v-for="field in fields" v-else :key="field.key">
         <div>
-          <label class="studio-section-label ml-1" :for="`field-${field.key}`">{{
+          <label class="meowv-os-section-label ml-1" :for="`field-${field.key}`">{{
             t(field.labelKey)
           }}</label>
 
@@ -102,7 +102,7 @@ async function save(): Promise<void> {
                 if (field === fields[0]) firstInput = element as HTMLTextAreaElement;
               }
             "
-            class="studio-input !py-3.5 h-32 resize-none"
+            class="meowv-os-input !py-3.5 h-32 resize-none"
             :maxlength="field.maxLength"
             :value="String(draft[field.key] ?? '')"
             :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
@@ -118,7 +118,7 @@ async function save(): Promise<void> {
             "
             type="text"
             :maxlength="field.maxLength"
-            class="studio-input !py-3.5"
+            class="meowv-os-input !py-3.5"
             :value="String(draft[field.key] ?? '')"
             :placeholder="field.placeholderKey ? t(field.placeholderKey) : ''"
             @input="update(field.key, ($event.target as HTMLInputElement).value)"
@@ -127,7 +127,7 @@ async function save(): Promise<void> {
           <!-- select：参考实现使用全宽分段行，而非原生 select -->
           <div
             v-else-if="field.kind === 'select'"
-            class="overflow-hidden rounded-xl border border-transparent bg-[var(--studio-input-bg)]"
+            class="overflow-hidden rounded-xl border border-transparent bg-[var(--meowv-os-input-bg)]"
           >
             <button
               v-for="(option, index) in field.options"
@@ -137,8 +137,8 @@ async function save(): Promise<void> {
               :class="[
                 index < field.options.length - 1 ? 'border-b border-transparent' : '',
                 draft[field.key] === option.value
-                  ? 'bg-[var(--studio-selected)] text-[var(--text)]'
-                  : 'text-[var(--text-muted)] hover:bg-[var(--studio-tile)] hover:text-[var(--text)]',
+                  ? 'bg-[var(--meowv-os-selected)] text-[var(--text)]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--meowv-os-tile)] hover:text-[var(--text)]',
               ]"
               :aria-pressed="draft[field.key] === option.value"
               @click="update(field.key, option.value)"
@@ -149,7 +149,7 @@ async function save(): Promise<void> {
                 name="confirm"
                 :size="14"
                 :stroke="2.4"
-                class="text-[var(--studio-accent)]"
+                class="text-[var(--meowv-os-accent)]"
               />
             </button>
           </div>
@@ -176,7 +176,7 @@ async function save(): Promise<void> {
 
       <div
         v-if="!customEditor && fields.length === 0"
-        class="rounded-xl border border-transparent bg-[var(--studio-input-bg)] p-4"
+        class="rounded-xl border border-transparent bg-[var(--meowv-os-input-bg)] p-4"
       >
         <p class="text-[13px] leading-relaxed text-[var(--text-muted)]">{{ t('widget.config.none') }}</p>
       </div>

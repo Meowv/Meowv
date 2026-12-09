@@ -293,6 +293,6 @@ function scrollByKey(event: KeyboardEvent) {
   background: var(--weather-accent);
 }
 .weather-solar-icon {
-  color: var(--studio-warning);
+  color: var(--meowv-os-warning);
 }
 </style>

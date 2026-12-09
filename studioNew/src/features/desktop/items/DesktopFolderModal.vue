@@ -225,8 +225,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (requestClose()) event.preventDefault()
 }
 
-function addLink(event: MouseEvent): void {
-  const trigger = event.currentTarget
+function addLink(): void {
   emit('add')
 }
 
@@ -369,7 +368,7 @@ function retainLeavingPosition(element: Element): void {
 
 <style scoped>
 .folder-backdrop {
-  background: var(--studio-scrim);
+  background: var(--meowv-os-scrim);
   backdrop-filter: blur(6px);
 }
 
@@ -420,7 +419,7 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar::before {
-  background: var(--studio-scrollbar-track);
+  background: var(--meowv-os-scrollbar-track);
 }
 
 .folder-scrollbar-thumb {
@@ -431,12 +430,12 @@ function retainLeavingPosition(element: Element): void {
 }
 
 .folder-scrollbar-thumb::before {
-  background: var(--studio-scrollbar-thumb);
+  background: var(--meowv-os-scrollbar-thumb);
 }
 
 .folder-scrollbar-thumb:hover::before,
 .folder-scrollbar-thumb:active::before {
-  background: var(--studio-accent);
+  background: var(--meowv-os-accent);
 }
 
 .folder-scrollbar-thumb:active {
@@ -456,13 +455,13 @@ function retainLeavingPosition(element: Element): void {
 
 
 .folder-add-tile {
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
   transition: background-color var(--duration-fast), color var(--duration-fast);
 }
 
 .group:hover .folder-add-tile {
-  background: var(--studio-selected);
-  color: var(--studio-accent);
+  background: var(--meowv-os-selected);
+  color: var(--meowv-os-accent);
 }
 
 .folder-item-move,

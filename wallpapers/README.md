@@ -1,6 +1,6 @@
 # Wallpapers Crawler
 
-采集公开壁纸接口的元数据和 CDN 地址，存入本地 SQLite；默认不下载图片或视频。它为 [Studio](../studio/README.md) 生成加密壁纸目录，也为 [livewall](../livewall/README.md) 导出明文清单。采集器本身不构建或部署站点。
+采集公开壁纸接口的元数据和 CDN 地址，存入本地 SQLite；默认不下载图片或视频。它为 [MeowvOS](../studioNew/README.md) 生成加密壁纸目录，也为 [livewall](../livewall/README.md) 导出明文清单。采集器本身不构建或部署站点。
 
 修改边界与验证要求见 [AGENTS.md](./AGENTS.md)；仓库脚本见 [根 README](../README.md)。
 
@@ -11,7 +11,7 @@
 | `src/wallpapers/cli.py` | 命令入口与参数 |
 | `src/wallpapers/pipeline.py`、`sources/` | 抓取流程与公开接口适配 |
 | `src/wallpapers/db.py` | SQLite 表结构、迁移和查询 |
-| `src/wallpapers/publish.py`、`export.py` | Studio 目录与 livewall 清单 |
+| `src/wallpapers/publish.py`、`export.py` | MeowvOS 目录与 livewall 清单 |
 | `tests/` | 数据库、抓取与导出测试 |
 | `wallpapers.db` | 默认本地数据库，不提交 Git |
 
@@ -45,27 +45,27 @@ PYTHONPATH=src python3 -m wallpapers crawl --device desktop --content dynamic --
 
 数据库包含壁纸、资源、分类、关键词及其关系表，并保存抓取任务和增量游标。字段与迁移以 [`db.py`](src/wallpapers/db.py) 为准；时间字段为 UTC ISO 8601 文本，SQLite 布尔值为 `0` / `1`。
 
-## 生成 Studio 发布目录
+## 生成 MeowvOS 发布目录
 
 在 `wallpapers/` 目录运行：
 
 ```bash
-PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../studio/public/data
+PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../studioNew/public/data
 ```
 
-`publish` 输出四组版本化 JSON 目录、首屏 bootstrap 和 `wallpapers.catalog.json` manifest，供 Studio 壁纸页使用。此命令只生成**加密前**的临时 JSON。要得到可部署目录，从仓库根目录运行：
+`publish` 输出四组版本化 JSON 目录、首屏 bootstrap 和 `wallpapers.catalog.json` manifest，供 MeowvOS 壁纸页使用。此命令只生成**加密前**的临时 JSON。要得到可部署目录，从仓库根目录运行：
 
 ```bash
 ./build.sh wallpapers
-# 或在构建 Studio 前生成
+# 或在构建 MeowvOS 前生成
 ./build.sh studio --with-wallpapers
 ```
 
-根脚本会生成 Studio 目录、加密为版本化 `.bin`，同时导出并签名 livewall 清单。`./build.sh wallpapers` 不构建 Studio；如果 `build/studio.meowv.com/` 已存在，还会同步数据产物。普通 `./build.sh studio` 不读取壁纸数据库。生成目录均不提交 Git。
+根脚本会生成 MeowvOS 目录、加密为版本化 `.bin`，同时导出并签名 livewall 清单。`./build.sh wallpapers` 不构建前端；如果已有构建产物，还会同步数据产物。生成目录均不提交 Git。
 
 ## 导出 livewall 壁纸清单
 
-`export-livewall` 默认从数据库导出「桌面 + 动态」的明文清单到 `../studio/public/data/livewall/`：
+`export-livewall` 默认从数据库导出「桌面 + 动态」的明文清单到 `../studioNew/public/data/livewall/`：
 
 ```bash
 PYTHONPATH=src python3 -m wallpapers export-livewall --output-dir /tmp/livewall-export

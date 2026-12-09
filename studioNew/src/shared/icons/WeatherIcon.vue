@@ -11,7 +11,7 @@ withDefaults(defineProps<{ name: WeatherIconName; size?: number | string }>(), {
     viewBox="0 0 32 32"
     aria-hidden="true"
     focusable="false"
-    class="studio-weather-icon"
+    class="meowv-os-weather-icon"
   >
     <g
       v-if="name === 'clear-day' || name === 'partly-cloudy'"
@@ -100,7 +100,7 @@ withDefaults(defineProps<{ name: WeatherIconName; size?: number | string }>(), {
 </template>
 
 <style scoped>
-.studio-weather-icon {
+.meowv-os-weather-icon {
   display: block;
   flex: none;
 }

@@ -84,8 +84,8 @@ export default [
   },
   {
     files: ['src/**/*.{ts,vue}'],
-    plugins: { studio: { rules: { 'module-boundary': moduleBoundary } } },
-    rules: { 'studio/module-boundary': 'error', 'no-control-regex': 'error' },
+    plugins: { meowvOS: { rules: { 'module-boundary': moduleBoundary } } },
+    rules: { 'meowvOS/module-boundary': 'error', 'no-control-regex': 'error' },
   },
   {
     files: ['src/shared/**/*.{ts,vue}'],

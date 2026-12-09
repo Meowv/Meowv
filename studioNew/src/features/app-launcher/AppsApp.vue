@@ -343,10 +343,10 @@ onBeforeUnmount(finishDrag);
   padding-inline: 12px 5px;
   border-radius: 10px;
   color: var(--text-secondary);
-  background: var(--studio-input-bg);
+  background: var(--meowv-os-input-bg);
 }
 .apps-search:focus-within {
-  background: var(--studio-focus);
+  background: var(--meowv-os-focus);
 }
 .apps-search input {
   flex: 1;
@@ -366,7 +366,7 @@ onBeforeUnmount(finishDrag);
   border-radius: 6px;
 }
 .apps-search button:hover {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
 }
 .apps-scroll {
   overflow: auto;
@@ -393,11 +393,11 @@ onBeforeUnmount(finishDrag);
   user-select: none;
 }
 .apps-tile:hover {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
 }
 .apps-tile:focus-visible,
 .apps-tile-selected {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 .apps-tile-grabbed {
   opacity: 0.22;

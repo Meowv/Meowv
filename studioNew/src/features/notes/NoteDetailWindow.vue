@@ -92,13 +92,13 @@ onBeforeUnmount(() => {
           )
         }}
       </p>
-      <button v-if="notes.failed" type="button" class="note-action-button studio-control-glow" @click="notes.init()">
+      <button v-if="notes.failed" type="button" class="note-action-button meowv-os-control-glow" @click="notes.init()">
         {{ t('notes.retry') }}
       </button>
       <button
         v-if="note?.deletedAt"
         type="button"
-        class="note-action-button studio-control-glow"
+        class="note-action-button meowv-os-control-glow"
         @click="notes.markDeleted(note.id, false)"
       >
         {{ t('notes.restore') }}

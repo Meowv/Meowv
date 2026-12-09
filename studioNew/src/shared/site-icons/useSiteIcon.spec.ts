@@ -14,7 +14,7 @@ vi.mock('./faviconCache', async (importOriginal) => ({
 const NativeURL = URL;
 const revoke = vi.fn();
 const item = ref<IconSource>({ type: 'link', title: 'Example', url: 'https://example.test' });
-const base = ref('/api/studio/favicon?size=64');
+const base = ref('/api/os/favicon?size=64');
 let wrapper: VueWrapper | undefined;
 let handle: ReturnType<typeof useSiteIcon>;
 
@@ -28,7 +28,7 @@ beforeEach(() => {
   );
   vi.mocked(resolveFaviconUrl).mockResolvedValue('blob:current');
   item.value = { type: 'link', title: 'Example', url: 'https://example.test' };
-  base.value = '/api/studio/favicon?size=64';
+  base.value = '/api/os/favicon?size=64';
 });
 
 afterEach(() => {
@@ -169,7 +169,7 @@ it('keeps requested favicon sizes in separate cache entries', async () => {
     expect.stringContaining('size=64&url='),
     '64:https://example.test',
   );
-  base.value = '/api/studio/favicon?size=128';
+  base.value = '/api/os/favicon?size=128';
   await flushPromises();
   expect(resolveFaviconUrl).toHaveBeenLastCalledWith(
     expect.stringContaining('size=128&url='),

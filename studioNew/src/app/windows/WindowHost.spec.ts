@@ -122,7 +122,7 @@ it('reverses the same Genie layer and commits the minimized state after it finis
       finish = complete;
       showSource = setSourceVisible;
       const layer = document.createElement('canvas');
-      layer.className = 'studio-genie-motion';
+      layer.className = 'meowv-os-genie-motion';
       if (handoff()) host.append(layer);
       return { reverse, cancel: () => layer.remove() };
     },
@@ -161,33 +161,33 @@ it('reverses the same Genie layer and commits the minimized state after it finis
     expect(wrapper.get('[data-window-id="widget"]').isVisible()).toBe(true);
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
     expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(true);
-    const motion = wrapper.get('.studio-genie-motion').element;
+    const motion = wrapper.get('.meowv-os-genie-motion').element;
     await wrapper.get('[data-dock-item]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(false);
     expect(wrapper.get('[data-window-id="widget"] textarea').element).toBe(detached);
-    expect(wrapper.get('.studio-genie-motion').element).toBe(motion);
+    expect(wrapper.get('.meowv-os-genie-motion').element).toBe(motion);
     expect(reverse).toHaveBeenCalledOnce();
     finish();
     await flushPromises();
     expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(false);
-    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+    expect(wrapper.find('.meowv-os-genie-motion').exists()).toBe(false);
 
     await wrapper.get('[data-window-minimize]').trigger('click');
     finish();
     await flushPromises();
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
-    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+    expect(wrapper.find('.meowv-os-genie-motion').exists()).toBe(false);
 
     await wrapper.get('[data-dock-item]').trigger('click');
-    expect(wrapper.find('.studio-genie-motion').exists()).toBe(true);
+    expect(wrapper.find('.meowv-os-genie-motion').exists()).toBe(true);
     expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(true);
     showSource(true);
     await nextTick();
     expect(wrapper.find('[data-window-motion-hidden]').exists()).toBe(false);
     expect(wrapper.get('[data-window-id="widget"]').attributes()).toHaveProperty('inert', '');
-    expect(wrapper.find('.studio-genie-motion').exists()).toBe(true);
+    expect(wrapper.find('.meowv-os-genie-motion').exists()).toBe(true);
     wrapper.vm.closeWindow('widget');
-    expect(wrapper.find('.studio-genie-motion').exists()).toBe(false);
+    expect(wrapper.find('.meowv-os-genie-motion').exists()).toBe(false);
     finish();
     await flushPromises();
     expect(wrapper.find('[data-window-id="widget"]').exists()).toBe(false);
@@ -274,7 +274,7 @@ it('opens Settings with its own navigation and restores the same page from the D
       ).toBe('紫色'),
     );
     expect(wrapper.get('[data-dock-window="settings"] .window-dock-running').classes()).toContain(
-      'bg-[var(--studio-accent)]',
+      'bg-[var(--meowv-os-accent)]',
     );
     await wrapper.get('[data-window-minimize]').trigger('click');
     expect(wrapper.find('[data-window-minimized]').exists()).toBe(true);
@@ -284,7 +284,7 @@ it('opens Settings with its own navigation and restores the same page from the D
     wrapper.vm.openFeatureWindow('settings', 'profile:1');
     await flushPromises();
     expect(wrapper.get('[data-settings-page]').attributes('data-settings-page')).toBe('profile');
-    await wrapper.get('.settings-content .studio-primary-button').trigger('click');
+    await wrapper.get('.settings-content .meowv-os-primary-button').trigger('click');
     expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(true);
     expect(wrapper.find('[data-window-id="settings"]').exists()).toBe(true);
   } finally {

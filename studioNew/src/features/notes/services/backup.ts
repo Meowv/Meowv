@@ -21,7 +21,7 @@ import {
 import type { NotesSnapshot } from './repository'
 
 const MANIFEST = 'stickies.json'
-const FORMAT = 'meowv-studio-stickies'
+const FORMAT = 'meowv-os-stickies'
 const VERSION = 1
 const TYPES = new Set(['image/png', 'image/jpeg'])
 const PATH = /^attachments\/([0-9a-f-]{36})$/

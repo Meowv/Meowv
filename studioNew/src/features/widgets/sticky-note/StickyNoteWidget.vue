@@ -66,7 +66,7 @@ watch(
     <button
       v-if="!note || note.deletedAt"
       type="button"
-      class="note-widget-message studio-control-glow"
+      class="note-widget-message meowv-os-control-glow"
       @click.stop="emit('note-action', 'change')"
     >
       {{ missing }}
@@ -74,7 +74,7 @@ watch(
     <button
       v-else
       type="button"
-      class="note-widget-content studio-control-glow"
+      class="note-widget-content meowv-os-control-glow"
       :aria-label="summary.title || t('notes.open')"
       @click.stop="emit('open-detail')"
     >
@@ -165,7 +165,7 @@ watch(
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .note-single-widget {
-    background: color-mix(in srgb, var(--note-background) 92%, var(--studio-raised));
+    background: color-mix(in srgb, var(--note-background) 92%, var(--meowv-os-raised));
   }
 }
 </style>

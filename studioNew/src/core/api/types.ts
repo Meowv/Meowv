@@ -1,13 +1,6 @@
-/** Studio 当前邮箱身份、布局同步与公开数据接口的类型。 */
+/** MeowvOS 当前邮箱身份、布局同步与公开数据接口的类型。 */
 
 import type { DesktopLayout } from '@/domain/desktop'
-
-export interface BackgroundUploadResult {
-  reference: string
-  fileSize: number
-  contentType: string
-  updatedAt: string
-}
 
 export interface EmailChallenge {
   challengeId: string
@@ -30,7 +23,7 @@ export interface HealthResponse {
   status: string
 }
 
-/** `GET/PUT /api/studio/layout` 的线上信封。 */
+/** `GET/PUT /api/os/layout` 的线上信封。 */
 export interface RemoteLayout {
   layout: DesktopLayout | null
   /** 线上字段名为 snake_case，与 API 信封一致。 */
@@ -42,7 +35,7 @@ export interface RemoteLayout {
 }
 
 // ---------------------------------------------------------------------------
-// Studio 公开预设站点目录
+// MeowvOS 公开预设站点目录
 // ---------------------------------------------------------------------------
 
 export interface PresetCategory {
@@ -98,7 +91,7 @@ export interface WeiboHotPayload {
   stale?: boolean
 }
 
-/** `GET /api/studio/bing-daily-wallpaper` 的响应。 */
+/** `GET /api/os/bing-daily-wallpaper` 的响应。 */
 export interface BingDailyWallpaperPayload {
   url: string
   /** `yyyy-MM-dd`，与 Bing 展示日期一致。 */

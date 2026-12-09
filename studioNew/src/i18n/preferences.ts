@@ -1,6 +1,6 @@
 export const preferences = {
   'settings.tab.dock': '程序坞',
-  'settings.profile.signInStudio': '登录 Studio',
+  'settings.profile.signInMeowvOS': '登录 MeowvOS',
   'settings.profile.syncDesktop': '同步你的桌面数据',
   'settings.profile.account': 'Meowv OS 账户',
   'settings.profile.signInPrompt': '登录以同步您的数据',

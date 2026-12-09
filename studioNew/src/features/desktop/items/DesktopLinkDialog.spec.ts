@@ -42,8 +42,8 @@ it('提交入口只在标题栏打勾按钮，不再显示底部添加按钮', a
   })
   try {
     await dialog.get('#item-url').setValue('https://example.test')
-    expect(dialog.find('.studio-primary-button').exists()).toBe(false)
-    const confirm = dialog.get('[data-studio-modal-confirm]')
+    expect(dialog.find('.meowv-os-primary-button').exists()).toBe(false)
+    const confirm = dialog.get('[data-meowv-os-modal-confirm]')
     expect(confirm.attributes('disabled')).toBeUndefined()
     await confirm.trigger('click')
     expect(dialog.emitted('submit')?.[0]?.[0]).toMatchObject({ url: 'https://example.test' })

@@ -11,7 +11,7 @@ vi.mock('@/shared/site-icons/faviconCache', async (importOriginal) => ({
   resolveFaviconUrl: vi.fn(),
 }))
 
-const base = '/api/studio/favicon?size=64'
+const base = '/api/os/favicon?size=64'
 const NativeURL = URL
 let wrapper: VueWrapper | undefined
 let enterViewport: () => void

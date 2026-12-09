@@ -8,4 +8,4 @@ playwright-report/
 *.local
 .DS_Store
 docs/
-/public/data/wallpapers.catalog.*
+/public/data/

@@ -1,6 +1,6 @@
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ApiError, studioApi } from '@/core/api';
+import { ApiError, meowvOSApi } from '@/core/api';
 import type { WeatherPayload } from '@/core/api/types';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
 import { clearToasts } from '@/shared/composables/useToast';
@@ -97,12 +97,12 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
     longitude: -95.56,
   };
   const search = vi
-    .spyOn(studioApi.weather, 'searchLocations')
+    .spyOn(meowvOSApi.weather, 'searchLocations')
     .mockResolvedValueOnce({ items: [] })
     .mockRejectedValueOnce(new ApiError('offline', 0))
     .mockResolvedValue({ items: [france, texas] });
   let confirm!: (data: WeatherPayload) => void;
-  const forecast = vi.spyOn(studioApi.weather, 'get').mockImplementation(
+  const forecast = vi.spyOn(meowvOSApi.weather, 'get').mockImplementation(
     () =>
       new Promise((resolve) => {
         confirm = resolve;
@@ -158,7 +158,7 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
 
 it('allows unit changes for a saved location without a request and discards it when saving automatic mode', async () => {
   const location = { id: 1, name: '武汉', latitude: 30.58, longitude: 114.27 };
-  const forecast = vi.spyOn(studioApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
+  const forecast = vi.spyOn(meowvOSApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
   const wrapper = open('weatherDetails', {
     widgetType: 'weatherDetails',
     locationMode: 'manual',

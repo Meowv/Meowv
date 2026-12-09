@@ -35,7 +35,7 @@ const bodyClip = useId();
         :width="20.8 * fraction"
         height="8.3"
         rx="1.25"
-        :fill="fraction < 0.2 ? 'var(--studio-danger)' : 'currentColor'"
+        :fill="fraction < 0.2 ? 'var(--meowv-os-danger)' : 'currentColor'"
         :opacity="showPercentage || charging ? 0.27 : 1"
       />
     </template>

@@ -8,7 +8,7 @@ export interface BootstrapResult {
   scopeStorage: Readonly<Ref<ScopedStorage | null>>;
 }
 
-export const BOOT_RESULT_KEY: InjectionKey<BootstrapResult> = Symbol('studioNew.boot');
+export const BOOT_RESULT_KEY: InjectionKey<BootstrapResult> = Symbol('meowvOS.boot');
 export type PrepareDesktopVisual = (timeoutMs: number, signal: AbortSignal) => Promise<void>;
 export const DESKTOP_READY_KEY: InjectionKey<(prepareVisual?: PrepareDesktopVisual) => void> =
-  Symbol('studioNew.desktopReady');
+  Symbol('meowvOS.desktopReady');

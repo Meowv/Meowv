@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { ApiError, studioApi } from '@/core/api'
+import { ApiError, meowvOSApi } from '@/core/api'
 import type { UserProfile } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { readableError } from '@/core/shared/errors'
@@ -44,7 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function hydrate(signal?: AbortSignal): Promise<void> {
     const cached = await storage.getJson<UserProfile>(IDENTITY_KEY).catch(() => null)
     try {
-      setProfile(await studioApi.user.profile(signal))
+      setProfile(await meowvOSApi.user.profile(signal))
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) saveIdentity(null)
       else if (cached?.id && cached.email) setProfile(cached)
@@ -55,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
     if (!profile.value) return false
     const generation = sessionGeneration.value
     try {
-      const user = await studioApi.user.profile()
+      const user = await meowvOSApi.user.profile()
       if (generation !== sessionGeneration.value) return false
       setProfile(user)
       return true
@@ -82,11 +82,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function requestCode(email: string) {
-    return run(() => studioApi.auth.challenge(email))
+    return run(() => meowvOSApi.auth.challenge(email))
   }
 
   async function signIn(challengeId: string, code: string): Promise<boolean> {
-    const user = await run(() => studioApi.auth.verify(challengeId, code))
+    const user = await run(() => meowvOSApi.auth.verify(challengeId, code))
     if (!user) return false
     setProfile(user)
     return true
@@ -94,7 +94,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function signOut(): Promise<boolean> {
     const ok = await run(async () => {
-      await studioApi.auth.logout()
+      await meowvOSApi.auth.logout()
       return true
     })
     if (!ok) return !isAuthenticated.value
@@ -104,22 +104,22 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function changeAvatar(file?: File): Promise<boolean> {
     return (await run(async () => {
-      if (file) await studioApi.user.uploadAvatar(file)
-      else await studioApi.user.removeAvatar()
+      if (file) await meowvOSApi.user.uploadAvatar(file)
+      else await meowvOSApi.user.removeAvatar()
       await refreshProfile()
       return true
     })) === true
   }
 
   function requestDeletionCode() {
-    return run(() => studioApi.user.deletionChallenge())
+    return run(() => meowvOSApi.user.deletionChallenge())
   }
 
   async function deleteAccount(challengeId: string, code: string): Promise<boolean> {
     const id = userId.value
     if (!id) return false
     const deleted = await run(async () => {
-      await studioApi.user.deleteAccount(challengeId, code)
+      await meowvOSApi.user.deleteAccount(challengeId, code)
       return true
     })
     if (!deleted) return false

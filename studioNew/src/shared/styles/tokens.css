@@ -16,31 +16,31 @@
   --text-muted: light-dark(#48566b, #bcc1cd);
   --text-subtle: light-dark(#59667a, #aab1c0);
   --accent: #62b644;
-  --studio-accent: light-dark(
+  --meowv-os-accent: light-dark(
     color-mix(in srgb, var(--accent) 58%, #111827),
     color-mix(in srgb, var(--accent) 68%, #f4f6fb)
   );
-  --studio-accent-ink: light-dark(#fff, #111827);
-  --studio-accent-hover: color-mix(in srgb, var(--studio-accent) 11%, var(--studio-hover));
-  --studio-selected: color-mix(in srgb, var(--studio-accent) 19%, var(--studio-hover));
-  --studio-focus: color-mix(in srgb, var(--studio-accent) 32%, var(--studio-hover));
-  --studio-scrollbar-thumb: color-mix(in srgb, var(--studio-accent) 75%, var(--text-muted));
-  --studio-scrollbar-track: color-mix(in srgb, var(--studio-accent) 16%, transparent);
-  --studio-tile: light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 6%));
-  --studio-hover: light-dark(rgb(28 42 68 / 8%), rgb(255 255 255 / 8%));
-  --studio-control: light-dark(rgb(28 42 68 / 13%), rgb(255 255 255 / 13%));
-  --studio-divider: light-dark(rgb(28 42 68 / 16%), rgb(186 198 223 / 14%));
-  --studio-input-bg: light-dark(rgb(28 42 68 / 8%), rgb(0 0 0 / 26%));
-  --studio-range-track: light-dark(#8290a3, #758399);
-  --studio-scrim: light-dark(rgb(25 34 53 / 22%), rgb(0 0 0 / 40%));
-  --studio-on-image: #f8fafc;
-  --studio-image-badge: rgb(21 27 39 / 88%);
-  --studio-danger: light-dark(#a5233b, #ffabb3);
-  --studio-danger-bg: light-dark(rgb(178 35 56 / 10%), rgb(255 95 105 / 14%));
-  --studio-warning: light-dark(#865000, #ffd166);
-  --studio-success: light-dark(#2d6a2f, #8fdc85);
-  --studio-info: light-dark(#176182, #9adafa);
-  accent-color: var(--studio-accent);
+  --meowv-os-accent-ink: light-dark(#fff, #111827);
+  --meowv-os-accent-hover: color-mix(in srgb, var(--meowv-os-accent) 11%, var(--meowv-os-hover));
+  --meowv-os-selected: color-mix(in srgb, var(--meowv-os-accent) 19%, var(--meowv-os-hover));
+  --meowv-os-focus: color-mix(in srgb, var(--meowv-os-accent) 32%, var(--meowv-os-hover));
+  --meowv-os-scrollbar-thumb: color-mix(in srgb, var(--meowv-os-accent) 75%, var(--text-muted));
+  --meowv-os-scrollbar-track: color-mix(in srgb, var(--meowv-os-accent) 16%, transparent);
+  --meowv-os-tile: light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 6%));
+  --meowv-os-hover: light-dark(rgb(28 42 68 / 8%), rgb(255 255 255 / 8%));
+  --meowv-os-control: light-dark(rgb(28 42 68 / 13%), rgb(255 255 255 / 13%));
+  --meowv-os-divider: light-dark(rgb(28 42 68 / 16%), rgb(186 198 223 / 14%));
+  --meowv-os-input-bg: light-dark(rgb(28 42 68 / 8%), rgb(0 0 0 / 26%));
+  --meowv-os-range-track: light-dark(#8290a3, #758399);
+  --meowv-os-scrim: light-dark(rgb(25 34 53 / 22%), rgb(0 0 0 / 40%));
+  --meowv-os-on-image: #f8fafc;
+  --meowv-os-image-badge: rgb(21 27 39 / 88%);
+  --meowv-os-danger: light-dark(#a5233b, #ffabb3);
+  --meowv-os-danger-bg: light-dark(rgb(178 35 56 / 10%), rgb(255 95 105 / 14%));
+  --meowv-os-warning: light-dark(#865000, #ffd166);
+  --meowv-os-success: light-dark(#2d6a2f, #8fdc85);
+  --meowv-os-info: light-dark(#176182, #9adafa);
+  accent-color: var(--meowv-os-accent);
 
   /* 圆角：桌面各表面共用同一套刻度。 */
   --radius-icon: 18px;
@@ -53,11 +53,11 @@
 
   /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
   --glass-bg: light-dark(rgb(235 240 248 / 88%), rgb(14 19 29 / 78%));
-  --studio-raised: light-dark(rgb(243 247 252 / 96%), rgb(25 32 46 / 96%));
+  --meowv-os-raised: light-dark(rgb(243 247 252 / 96%), rgb(25 32 46 / 96%));
   /* 程序坞托盘贴近 macOS：低不透明度底色，让壁纸经模糊后仍能透出来。 */
-  --studio-dock-surface: light-dark(rgb(244 248 255 / 30%), rgb(18 24 36 / 42%));
-  --studio-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
-  --studio-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
+  --meowv-os-dock-surface: light-dark(rgb(244 248 255 / 30%), rgb(18 24 36 / 42%));
+  --meowv-os-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
+  --meowv-os-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
   --glass-reflection: linear-gradient(155deg, rgb(220 235 255 / 8%), transparent 45%);
   --glass-saturation: 145%;
   --glass-blur: 24px;
@@ -65,7 +65,7 @@
   --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
   --panel-shadow: 0 24px 72px light-dark(rgb(22 39 64 / 28%), rgb(0 0 0 / 50%));
 
-  /* 通知独立于窗口玻璃，并随 Studio 的深浅外观切换。 */
+  /* 通知独立于窗口玻璃，并随 MeowvOS 的深浅外观切换。 */
   --notification-width: 340px;
   --notification-min-height: 64px;
   --notification-radius: 24px;
@@ -103,20 +103,20 @@
   :root { color-scheme: dark; }
 }
 
-:root[data-studio-appearance='light'] {
+:root[data-meowv-os-appearance='light'] {
   color-scheme: light;
 }
 
-:root[data-studio-appearance='dark'] {
+:root[data-meowv-os-appearance='dark'] {
   color-scheme: dark;
 }
 
 @media (forced-colors: active) {
   :root {
-    --studio-accent: Highlight;
-    --studio-accent-ink: HighlightText;
-    --studio-selected: Highlight;
-    --studio-focus: Highlight;
-    --studio-scrollbar-thumb: CanvasText;
+    --meowv-os-accent: Highlight;
+    --meowv-os-accent-ink: HighlightText;
+    --meowv-os-selected: Highlight;
+    --meowv-os-focus: Highlight;
+    --meowv-os-scrollbar-thumb: CanvasText;
   }
 }

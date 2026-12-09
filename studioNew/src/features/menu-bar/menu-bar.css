@@ -152,7 +152,7 @@
 
 /* 系统菜单的右键列表与其它系统弹层共用同一套 Dock 玻璃参数。 */
 .system-menu-layer [data-system-popover].context-menu-glass {
-  --studio-glass-surface: var(--studio-dock-surface);
+  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
   --glass-reflection: linear-gradient(
     155deg,
     light-dark(rgb(255 255 255 / 30%), rgb(227 239 255 / 18%)),
@@ -275,7 +275,7 @@
 }
 
 .system-pin-remove-hint {
-  --studio-glass-surface: var(--studio-dock-surface);
+  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
   --glass-reflection: linear-gradient(
     155deg,
     light-dark(rgb(255 255 255 / 28%), rgb(227 239 255 / 16%)),
@@ -303,7 +303,7 @@
   top: 100%;
   left: 50%;
   border: 4px solid transparent;
-  border-top-color: var(--studio-dock-surface);
+  border-top-color: var(--meowv-os-dock-surface);
   content: '';
   transform: translateX(-50%);
 }
@@ -317,14 +317,14 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--studio-raised);
+  background: var(--meowv-os-raised);
   color: var(--text);
   z-index: 1;
 }
 
 body:has([data-control-drag-target='menu']) .system-menu-pins-editing {
-  box-shadow: inset 0 0 0 1px var(--studio-accent);
-  background: var(--studio-accent-hover);
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
+  background: var(--meowv-os-accent-hover);
 }
 
 @media (max-width: 540px) {

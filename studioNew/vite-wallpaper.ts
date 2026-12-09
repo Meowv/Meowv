@@ -3,13 +3,13 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
-const legacyCatalog = fileURLToPath(new URL('../studio/public/data/', import.meta.url));
+const catalogDirectory = fileURLToPath(new URL('./public/data/', import.meta.url));
 const keyFile = fileURLToPath(new URL('../.wallpaper-key', import.meta.url));
 
 export function wallpaperCatalog(): Plugin {
   let isDevelopment = false;
   return {
-    name: 'studio-new-wallpaper-catalog',
+    name: 'meowv-os-wallpaper-catalog',
     config(_, env) {
       isDevelopment = env.command === 'serve';
       const key =
@@ -25,7 +25,7 @@ export function wallpaperCatalog(): Plugin {
           request.url?.split('?')[0] ?? '',
         );
         if (!match) return next();
-        const file = join(legacyCatalog, match[1]!);
+        const file = join(catalogDirectory, match[1]!);
         if (!existsSync(file)) return next();
         response.setHeader(
           'Content-Type',

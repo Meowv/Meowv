@@ -25,8 +25,8 @@ usage() {
   ./build.sh all             编译全部项目
   ./build.sh <project> [...] 编译一个或多个指定项目
   ./build.sh studio --with-wallpapers 构建 Studio，并在构建前生成壁纸目录
-  ./build.sh studioNew [--with-wallpapers] 构建新版 Studio 到独立目录
-  ./build.sh wallpapers      生成壁纸目录并同步至两版 Studio，不执行项目构建
+  ./build.sh studioNew [--with-wallpapers] 构建新版 MeowvOS 到独立目录
+  ./build.sh wallpapers      生成壁纸目录并同步至 MeowvOS，不执行项目构建
   ./build.sh livewall --with-dmg 构建 livewall，并额外打出可分发的 DMG
   ./build.sh api [--rid <RID>] 构建统一 API 服务，默认 win-x64
 
@@ -87,7 +87,7 @@ prepare_livewall_catalog() {
 }
 
 publish_wallpapers_only() {
-  local source_dir="$ROOT_DIR/studio/public/data"
+  local source_dir="$ROOT_DIR/studioNew/public/data"
   local build_data_dir="$BUILD_DIR/studio.meowv.com/data"
 
   [ ! -e "$LIVEWALL_STAGE_DIR" ] && [ ! -e "$STAGING_DIR" ] || { echo "错误：暂存目录已存在。" >&2; exit 1; }
@@ -103,10 +103,8 @@ publish_wallpapers_only() {
       --db "$ROOT_DIR/wallpapers/wallpapers.db" \
       --output-dir "$source_dir"
   )
-  node "$ROOT_DIR/studio/scripts/encrypt-wallpaper.mjs" "$source_dir" \
+  node "$ROOT_DIR/studioNew/scripts/encrypt-wallpaper.mjs" "$source_dir" \
     --key-file "$WALLPAPER_KEY_FILE" --reuse-key
-
-  node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
 
   # 已存在构建产物时同步一份，便于直接部署 build/studio.meowv.com。
   if [ -d "$BUILD_DIR/studio.meowv.com" ]; then
@@ -273,7 +271,6 @@ build_project() {
       )
       ;;
     studioNew)
-      node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
       (
         cd "$ROOT_DIR/studioNew"
         pnpm build
@@ -687,10 +684,9 @@ fi
 if [ "$WITH_WALLPAPERS" -eq 1 ]; then
   (
     cd "$ROOT_DIR/wallpapers"
-    PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/studio/public/data"
+    PYTHONPATH=src "$WALLPAPERS_PYTHON" -m wallpapers publish --db "$ROOT_DIR/wallpapers/wallpapers.db" --output-dir "$ROOT_DIR/studioNew/public/data"
   )
-  node "$ROOT_DIR/studio/scripts/encrypt-wallpaper.mjs" "$ROOT_DIR/studio/public/data" --key-file "$WALLPAPER_KEY_FILE" --reuse-key
-  node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs"
+  node "$ROOT_DIR/studioNew/scripts/encrypt-wallpaper.mjs" "$ROOT_DIR/studioNew/public/data" --key-file "$WALLPAPER_KEY_FILE" --reuse-key
 fi
 
 for project in "${SELECTED_PROJECTS[@]}"; do
@@ -750,8 +746,8 @@ else
   fi
 fi
 if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
-  PROMOTION+=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$ROOT_DIR/studio/public/data/livewall"
-    "-" "$ROOT_DIR/studio/public/data/livewall.json")
+  PROMOTION+=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$ROOT_DIR/studioNew/public/data/livewall"
+    "-" "$ROOT_DIR/studioNew/public/data/livewall.json")
 fi
 if [ "$HAS_LIVEWALL" -eq 1 ]; then
   node "$ROOT_DIR/tools/livewall-artifacts.mjs" check "$LIVEWALL_STAGE_DIR/catalog/livewall" \

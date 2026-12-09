@@ -11,7 +11,7 @@
   color: var(--text);
 }
 
-:is(.studio-window-frame, .studio-modal-panel).desktop-app-window:not([data-app-window-flush]) {
+:is(.meowv-os-window-frame, .meowv-os-modal-panel).desktop-app-window:not([data-app-window-flush]) {
   border-radius: var(--desktop-window-radius);
   border: 0;
   box-shadow:
@@ -38,7 +38,7 @@
   height: 12px;
 }
 .desktop-app-window .desktop-app-titlebar .desktop-app-mobile-control {
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
   color: var(--text);
 }
 
@@ -87,12 +87,12 @@
   flex: none;
 }
 .desktop-nav-item:hover {
-  background: var(--studio-accent-hover);
+  background: var(--meowv-os-accent-hover);
   color: var(--text);
 }
 .desktop-nav-item[aria-current='page'],
 .desktop-nav-item[aria-selected='true'] {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
   color: var(--text);
 }
 .desktop-content-title {
@@ -106,7 +106,7 @@
   font-size: 12px;
 }
 .desktop-content-enter {
-  animation: studio-fade-in var(--duration-normal) var(--ease-out);
+  animation: meowv-os-fade-in var(--duration-normal) var(--ease-out);
 }
 .desktop-app-scroll {
   min-height: 0;
@@ -115,7 +115,7 @@
   transition: scrollbar-color 200ms var(--ease-out);
 }
 .desktop-app-scroll:is(:hover, :focus-within, [data-scrolling]) {
-  scrollbar-color: var(--studio-scrollbar-thumb) transparent;
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 .desktop-app-scroll:not(:hover, :focus-within, [data-scrolling])::-webkit-scrollbar-thumb {
   background: transparent;
@@ -137,7 +137,7 @@
     scale 100ms;
 }
 .desktop-app-button:hover {
-  background: var(--studio-accent-hover);
+  background: var(--meowv-os-accent-hover);
   color: var(--text);
 }
 .desktop-app-button:active:not(:disabled) {

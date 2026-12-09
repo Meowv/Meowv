@@ -111,7 +111,7 @@ function makeParticles(tile: HTMLElement, color: string, source: 'icon' | 'tile'
 }
 
 /** 删除已提交后，在磁贴原位播放一次。所有画布共用同一帧循环。 */
-export const ITEM_DISSOLVE: InjectionKey<ReturnType<typeof useItemDissolve>> = Symbol('studio-dissolve')
+export const ITEM_DISSOLVE: InjectionKey<ReturnType<typeof useItemDissolve>> = Symbol('meowv-os-dissolve')
 
 export function useItemDissolve(layer: Ref<HTMLElement | null>) {
   const bursts = new Map<string, Burst>()

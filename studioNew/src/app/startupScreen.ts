@@ -33,7 +33,7 @@ function startupMode(root: HTMLElement, reducedMotion: boolean): StartupMode {
 
 export function createStartupScreen(root: HTMLElement, screen: HTMLElement) {
   const progress = screen.querySelector<HTMLElement>('[role="progressbar"]')!
-  const overlays = document.getElementById('studio-global-overlays')
+  const overlays = document.getElementById('meowv-os-global-overlays')
   const lifetime = new AbortController()
   let current = 0
   const pending = () => screen.dataset.state === 'loading' || screen.dataset.state === 'preparing'

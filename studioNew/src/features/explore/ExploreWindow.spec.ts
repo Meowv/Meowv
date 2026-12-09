@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ApiClient, setApiClient, studioApi } from '@/core/api';
+import { ApiClient, setApiClient, meowvOSApi } from '@/core/api';
 import type { PresetCategory, PresetSite, SearchResult, SitesResponse } from '@/core/api/types';
 import { DESKTOP_LIMITS } from '@/domain/desktop';
 import { useDesktopStore } from '@/features/desktop';
@@ -40,9 +40,9 @@ beforeEach(() => {
   setActivePinia(createPinia());
   const desktop = useDesktopStore();
   desktop.restoreStorage(null, { layout: { pages: [[]] } });
-  setApiClient(new ApiClient({ baseUrl: '/api/studio' }));
-  vi.spyOn(studioApi.catalog, 'categories').mockResolvedValue({ categories });
-  vi.spyOn(studioApi.catalog, 'sites').mockResolvedValue({ sites });
+  setApiClient(new ApiClient({ baseUrl: '/api/os' }));
+  vi.spyOn(meowvOSApi.catalog, 'categories').mockResolvedValue({ categories });
+  vi.spyOn(meowvOSApi.catalog, 'sites').mockResolvedValue({ sites });
 });
 
 afterEach(() => {
@@ -118,7 +118,7 @@ it('keeps duplicate URLs out of a category folder and restores the single-site b
 it('switches back to a cached category while another category is loading', async () => {
   await open();
   let complete!: (value: SitesResponse) => void;
-  vi.mocked(studioApi.catalog.sites).mockImplementationOnce(
+  vi.mocked(meowvOSApi.catalog.sites).mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         complete = resolve;
@@ -128,7 +128,7 @@ it('switches back to a cached category while another category is loading', async
   expect(folderButton().attributes('disabled')).toBeDefined();
   expect(wrapper!.findAll('[data-explore-site]')).toHaveLength(0);
   await categoryButton('a').trigger('click');
-  expect(vi.mocked(studioApi.catalog.sites).mock.calls.at(-1)?.[1]?.aborted).toBe(true);
+  expect(vi.mocked(meowvOSApi.catalog.sites).mock.calls.at(-1)?.[1]?.aborted).toBe(true);
   expect(wrapper!.findAll('[data-explore-site]')).toHaveLength(30);
   expect(folderButton().attributes('disabled')).toBeUndefined();
   complete({ sites: [{ ...sites[0]!, id: 'late-site' }] });
@@ -145,7 +145,7 @@ it('preserves server search relevance and clears an in-flight search when select
     category_name: 'Video',
     category_icon: '🎬',
   }));
-  vi.spyOn(studioApi.catalog, 'search').mockResolvedValue({ results });
+  vi.spyOn(meowvOSApi.catalog, 'search').mockResolvedValue({ results });
   await wrapper!.find('input').setValue('site');
   await vi.advanceTimersByTimeAsync(300);
   await flushPromises();
@@ -160,7 +160,7 @@ it('preserves server search relevance and clears an in-flight search when select
 });
 
 it('shows a retryable catalog error and uses letter icons after image errors', async () => {
-  vi.mocked(studioApi.catalog.categories).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(meowvOSApi.catalog.categories).mockRejectedValueOnce(new Error('offline'));
   await open();
   expect(wrapper!.text()).not.toContain('explore.categoriesError');
   expect(toastItems.value[0]?.message).toBe('explore.categoriesError');
@@ -181,14 +181,14 @@ it('shows a retryable catalog error and uses letter icons after image errors', a
 
 it('keeps search usable after a category request fails', async () => {
   await open();
-  vi.mocked(studioApi.catalog.sites).mockRejectedValueOnce(new Error('offline'));
+  vi.mocked(meowvOSApi.catalog.sites).mockRejectedValueOnce(new Error('offline'));
   await categoryButton('b').trigger('click');
   await flushPromises();
   expect(wrapper!.text()).not.toContain('explore.sitesError');
   expect(toastItems.value[0]?.message).toBe('explore.sitesError');
 
   vi.useFakeTimers();
-  vi.spyOn(studioApi.catalog, 'search').mockResolvedValue({
+  vi.spyOn(meowvOSApi.catalog, 'search').mockResolvedValue({
     results: [
       {
         ...sites[0]!,

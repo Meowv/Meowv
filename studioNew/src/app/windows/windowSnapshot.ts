@@ -178,7 +178,7 @@ export async function captureWindow(
         const trackSize = style.getPropertyValue('--settings-range-height');
         if (source.type === 'range' && trackFill && trackSize) {
           const accent = style.accentColor;
-          const track = style.getPropertyValue('--studio-range-track');
+          const track = style.getPropertyValue('--meowv-os-range-track');
           target.style.backgroundImage = `linear-gradient(to right, ${accent} ${trackFill}, ${track} ${trackFill})`;
           target.style.backgroundSize = `100% ${trackSize}`;
           target.style.backgroundPosition = 'center';

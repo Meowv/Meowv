@@ -76,7 +76,7 @@ function action(id: string) {
       <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
       <button
         type="button"
-        class="note-icon-button note-card-collapse studio-control-glow"
+        class="note-icon-button note-card-collapse meowv-os-control-glow"
         :aria-label="collapsed ? t('notes.expand') : t('notes.collapse')"
         :title="collapsed ? t('notes.expand') : t('notes.collapse')"
         @click.stop="toggle"

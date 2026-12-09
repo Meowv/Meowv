@@ -13,7 +13,7 @@ IReadOnlyList<Action<IServiceCollection, IConfiguration>> registers =
     (services, configuration) => services.AddXiaomiCameraModule(configuration),
     (services, configuration) => services.AddChatModule(configuration),
     (services, configuration) => services.AddMusicModule(configuration),
-    (services, configuration) => services.AddStudioModule(configuration)
+    (services, configuration) => services.AddOSModule(configuration)
 ];
 foreach (var register in registers) register(builder.Services, builder.Configuration);
 
@@ -25,7 +25,7 @@ IReadOnlyList<Assembly> assemblies =
     typeof(XiaomiCameraModule).Assembly,
     typeof(ChatModule).Assembly,
     typeof(MusicModule).Assembly,
-    typeof(StudioModule).Assembly
+    typeof(OSModule).Assembly
 ];
 builder.Services.AddApiControllers([.. assemblies]);
 

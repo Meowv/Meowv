@@ -215,7 +215,7 @@ function moveDay(event: KeyboardEvent, from: Date): void {
   opacity: 0.3;
 }
 .date-picker-panel button:enabled:hover {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
 }
 .date-picker-days,
 .date-picker-periods {
@@ -234,20 +234,20 @@ function moveDay(event: KeyboardEvent, from: Date): void {
   color: var(--text-muted);
 }
 .date-picker-panel [aria-current='date'] {
-  color: var(--studio-accent);
-  box-shadow: inset 0 0 0 1px var(--studio-accent);
+  color: var(--meowv-os-accent);
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
   font-weight: 700;
 }
 .date-picker-panel [aria-pressed='true'],
 .date-picker-panel [aria-pressed='true']:hover {
-  color: var(--studio-accent);
-  background: var(--studio-selected);
+  color: var(--meowv-os-accent);
+  background: var(--meowv-os-selected);
   font-weight: 700;
 }
 .date-picker-today {
   width: 100%;
   margin-top: 4px;
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   font-weight: 600;
 }
 </style>

@@ -125,7 +125,7 @@ function onKeydown(part: Part, event: KeyboardEvent, limit: number): void {
   inset: calc(2 * var(--time-row)) 0 auto;
   height: var(--time-row);
   border-radius: 8px;
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
   content: '';
   pointer-events: none;
 }

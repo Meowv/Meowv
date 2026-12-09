@@ -155,7 +155,7 @@ it('defaults to Chinese and ignores unsupported stored or remote locales', async
 it('keeps the current wallpaper if browser storage rejects the replacement', async () => {
   const settings = usePreferencesStore()
   const storage = new MemoryStorageAdapter()
-  const target = new ScopedStorage(storage, { serverOrigin: 'https://studio.example', userId: null })
+  const target = new ScopedStorage(storage, { serverOrigin: 'https://meowv-os.example', userId: null })
   const previous = 'https://example.test/current.png'
   settings.restoreStorage(target, { backgroundImage: previous })
   const remote = vi.fn()
@@ -189,7 +189,7 @@ function deferred<T>() {
 
 function setupStorage(userId: string | null = null) {
   const adapter = new MemoryStorageAdapter()
-  const target = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId })
+  const target = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.example', userId })
   const settings = usePreferencesStore()
   settings.restoreStorage(target, { backgroundImage: 'https://example.test/current.png' })
   return { settings, adapter, target }

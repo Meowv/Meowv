@@ -69,18 +69,18 @@ function updateTarget(field: 'date' | 'time', value: string): void {
 
 <template>
   <div class="countdown-editor space-y-4">
-    <div class="h-24 rounded-[var(--radius-widget)] bg-[var(--studio-input-bg)]">
+    <div class="h-24 rounded-[var(--radius-widget)] bg-[var(--meowv-os-input-bg)]">
       <CountdownWidget :item="previewItem" size="small" :language="language" :t="t" />
     </div>
 
     <div>
-      <label class="studio-section-label ml-1" :for="`${id}-event-name`">{{
+      <label class="meowv-os-section-label ml-1" :for="`${id}-event-name`">{{
         t('widget.countdown.eventName')
       }}</label>
       <input
         :id="`${id}-event-name`"
         ref="nameInput"
-        class="studio-input"
+        class="meowv-os-input"
         name="eventName"
         type="text"
         :value="eventName"
@@ -114,7 +114,7 @@ function updateTarget(field: 'date' | 'time', value: string): void {
         @update:model-value="updateTarget('time', $event)"
       />
     </div>
-    <p v-if="!valid" :id="`${id}-date-error`" class="text-xs text-[var(--studio-danger)]">
+    <p v-if="!valid" :id="`${id}-date-error`" class="text-xs text-[var(--meowv-os-danger)]">
       {{ t('widget.config.invalidDate') }}
     </p>
   </div>

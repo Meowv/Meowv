@@ -7,7 +7,6 @@ import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_D
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
 import { supportedTimeZone } from '@/shared/time/timeZones'
-import { isCloudWallpaper } from '@/features/wallpaper'
 
 /**
  * 用户可见偏好的功能内视图。书签数据与设置窗口本身由 `@/features/settings` 负责；
@@ -21,8 +20,8 @@ import { isCloudWallpaper } from '@/features/wallpaper'
  *
  * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言或壁纸不会泄漏到其他账号命名空间。
  *
- * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸字段只保存云端引用或
- * 较短的 HTTP(S) URL，本地资源引用不会离开当前作用域。
+ * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸字段只保存较短的
+ * HTTP(S) URL，本地资源引用不会离开当前作用域。
  */
 
 const LOGICAL_KEY = 'settings'
@@ -32,7 +31,7 @@ type PreferencesGetter = (signal: AbortSignal) => Promise<PreferencesEnvelope>
 type PreferencesSetter = (preferences: Preferences, revision: number, signal: AbortSignal) => Promise<PreferencesEnvelope>
 
 /**
- * 偏好文档中只保存云端引用和较短的 HTTP(S) URL。
+ * 偏好文档中只保存较短的 HTTP(S) URL。
  * 本地照片及其作用域内引用留在浏览器存储中。
  */
 const MAX_REMOTE_WALLPAPER_LENGTH = 4096
@@ -40,7 +39,7 @@ const MAX_REMOTE_WALLPAPER_LENGTH = 4096
 function isRemoteSafeWallpaper(value: string): boolean {
   if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
   if (/^data:/i.test(value)) return false
-  return isCloudWallpaper(value) || /^https?:\/\//i.test(value)
+  return /^https?:\/\//i.test(value)
 }
 
 /** 设置窗口提供的选项；原实现同样提供这五个值加“永不”。 */

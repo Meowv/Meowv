@@ -8,7 +8,7 @@ const script = source.match(/<script>([\s\S]*?)<\/script>/)[1];
 const management = 'YOUR_SYNTHETIC_MANAGEMENT_TOKEN_FOR_UI_TESTS';
 const accessCode = 'YOUR_SYNTHETIC_ACCESS_CODE_FOR_UI_TESTS';
 const moduleName = { name: 'xiaomi-camera' };
-const studioModule = { name: 'studio' };
+const meowvOSModule = { name: 'os' };
 
 // 用内存 DOM 和合成响应验证页面状态转换，不调用账号、摄像头或真实服务。
 function createPage(respond, storage = new Map()) {
@@ -83,14 +83,14 @@ function createPage(respond, storage = new Map()) {
   };
 }
 
-async function settleStudio() {
+async function settleMeowvOS() {
   for (let i = 0; i < 10; i++) await new Promise(resolve => setImmediate(resolve));
 }
 
 function standardResponse({ path, method }) {
   if (path === '/api/auth/access-code') return { body: { accessCode } };
-  if (path === '/api/modules') return { body: [moduleName, studioModule] };
-  if (path === '/api/studio/setup/stats') {
+  if (path === '/api/modules') return { body: [moduleName, meowvOSModule] };
+  if (path === '/api/os/setup/stats') {
     assert.equal(method, 'GET');
     return { body: { users: 3, challengeRetentionHours: 24 } };
   }
@@ -405,18 +405,18 @@ test('daily chart snapshot can be refreshed from the setup page', async () => {
   assert.equal(page.element('message').textContent, '每日榜单快照已刷新。');
 });
 
-test('Studio setup loads and clears authenticated aggregate statistics', async () => {
+test('MeowvOS setup loads and clears authenticated aggregate statistics', async () => {
   const page = createPage(standardResponse);
-  assert.ok(!page.requests.some(request => request.path === '/api/studio/setup/stats'));
+  assert.ok(!page.requests.some(request => request.path === '/api/os/setup/stats'));
   await page.authenticate();
-  await settleStudio();
-  assert.equal(page.element('studio-stats').hidden, false);
-  assert.equal(page.element('studio-status').textContent, '已读取');
-  assert.match(page.element('studio-description').textContent, /最近 24 小时/);
-  assert.equal(page.element('studio-stats').children[1].textContent, '3');
-  await page.trigger('studio-refresh');
-  assert.equal(page.requests.filter(request => request.path === '/api/studio/setup/stats').length, 2);
+  await settleMeowvOS();
+  assert.equal(page.element('meowv-os-stats').hidden, false);
+  assert.equal(page.element('meowv-os-status').textContent, '已读取');
+  assert.match(page.element('meowv-os-description').textContent, /最近 24 小时/);
+  assert.equal(page.element('meowv-os-stats').children[1].textContent, '3');
+  await page.trigger('meowv-os-refresh');
+  assert.equal(page.requests.filter(request => request.path === '/api/os/setup/stats').length, 2);
   await page.trigger('exit');
-  assert.equal(page.element('studio-stats').hidden, true);
-  assert.deepEqual(page.element('studio-stats').children, []);
+  assert.equal(page.element('meowv-os-stats').hidden, true);
+  assert.deepEqual(page.element('meowv-os-stats').children, []);
 });

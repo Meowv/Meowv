@@ -104,7 +104,7 @@
 }
 
 .control-tile:has(button:hover:not(:disabled)):not([data-preview]) {
-  background: color-mix(in srgb, var(--control-tint) 76%, var(--studio-raised));
+  background: color-mix(in srgb, var(--control-tint) 76%, var(--meowv-os-raised));
 }
 
 .control-tile:has(> button:active:not(:disabled)) {
@@ -152,8 +152,8 @@
 
 .control-is-active .control-icon-base,
 .control-size-1x1.control-is-active {
-  background: var(--studio-accent);
-  color: var(--studio-accent-ink);
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
 }
 
 .control-size-1x1.control-is-active .control-icon-base {
@@ -161,7 +161,7 @@
 }
 
 .control-size-1x1.control-is-active:has(button:hover:not(:disabled)) {
-  background: color-mix(in srgb, var(--studio-accent) 85%, var(--studio-accent-ink));
+  background: color-mix(in srgb, var(--meowv-os-accent) 85%, var(--meowv-os-accent-ink));
 }
 
 .control-edit-unavailable > .control-tile,
@@ -236,12 +236,12 @@
 }
 
 .control-appearance-options button[aria-pressed='true'] {
-  background: var(--studio-selected);
-  color: var(--studio-accent);
+  background: var(--meowv-os-selected);
+  color: var(--meowv-os-accent);
 }
 
 .control-appearance-options button:hover:not(:disabled) {
-  background: var(--studio-accent-hover);
+  background: var(--meowv-os-accent-hover);
 }
 
 .control-appearance-options button:disabled {
@@ -262,7 +262,7 @@
   width: 100%;
   min-height: 18px;
   margin: 0;
-  accent-color: var(--studio-accent);
+  accent-color: var(--meowv-os-accent);
 }
 
 .control-edit-button,
@@ -285,7 +285,7 @@
 
 .control-edit-button:hover,
 .control-remove:hover {
-  background: var(--studio-raised);
+  background: var(--meowv-os-raised);
 }
 
 .control-vacant,
@@ -306,8 +306,8 @@
 }
 
 .control-drop-slot {
-  border: 1px dashed var(--studio-accent);
-  background: var(--studio-selected);
+  border: 1px dashed var(--meowv-os-accent);
+  background: var(--meowv-os-selected);
 }
 
 .control-edit-hit {
@@ -333,7 +333,7 @@
   color: var(--text);
   border: 1px solid var(--control-rim);
   border-radius: 50%;
-  background: var(--studio-raised);
+  background: var(--meowv-os-raised);
   box-shadow: 0 1px 4px rgb(0 0 0 / 16%);
 }
 
@@ -367,7 +367,7 @@
   gap: 8px;
   min-height: 0;
   padding: 14px 10px 8px;
-  border-inline-end: 1px solid var(--studio-divider);
+  border-inline-end: 1px solid var(--meowv-os-divider);
 }
 
 .control-gallery-categories,
@@ -392,7 +392,7 @@
 
 .control-gallery-categories .desktop-nav-item[aria-current],
 .control-gallery-categories .desktop-nav-item:hover {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 
 .control-gallery-results {
@@ -403,7 +403,7 @@
 .control-gallery-group + .control-gallery-group {
   margin-top: 15px;
   padding-top: 12px;
-  border-top: 1px solid var(--studio-divider);
+  border-top: 1px solid var(--meowv-os-divider);
 }
 
 .control-gallery-group header {
@@ -449,7 +449,7 @@
 }
 
 .control-gallery-preview:hover {
-  outline: 1px solid var(--studio-accent);
+  outline: 1px solid var(--meowv-os-accent);
 }
 
 .control-gallery-preview[aria-disabled='true'] .control-tile {
@@ -464,7 +464,7 @@
   gap: 9px;
   padding: 7px 12px;
   min-height: 47px;
-  border-top: 1px solid var(--studio-divider);
+  border-top: 1px solid var(--meowv-os-divider);
 }
 
 .control-gallery-footer span {
@@ -486,12 +486,12 @@
 }
 
 .control-done {
-  background: var(--studio-accent);
-  color: var(--studio-accent-ink);
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
 }
 
 .control-undo {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
   color: var(--text);
 }
 
@@ -515,7 +515,7 @@
   padding: 14px;
   border: 1px solid var(--control-rim);
   border-radius: 18px;
-  --studio-glass-surface: var(--studio-dock-surface);
+  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
   --glass-blur: 24px;
   outline: none;
 }
@@ -542,7 +542,7 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
 }
 
 .control-detail-rows {
@@ -572,12 +572,12 @@
   width: 100%;
   padding: 6px 10px;
   border-radius: 10px;
-  background: var(--studio-raised);
+  background: var(--meowv-os-raised);
   font-size: 12px;
 }
 
 .control-save-error button {
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   text-decoration: underline;
 }
 
@@ -667,7 +667,7 @@
   .control-gallery-sidebar {
     padding: 8px;
     border-inline-end: none;
-    border-bottom: 1px solid var(--studio-divider);
+    border-bottom: 1px solid var(--meowv-os-divider);
   }
 
   .control-gallery-categories {

@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
           v-show="!searching"
           name="weather-city-order"
           tag="ul"
-          class="weather-location-list studio-scrollbar"
+          class="weather-location-list meowv-os-scrollbar"
           :data-sorting="dragged != null ? '' : undefined"
         >
           <li key="automatic">
@@ -578,7 +578,7 @@ onBeforeUnmount(() => {
     <div ref="dragLayer" class="weather-drag-layer" aria-hidden="true" inert />
     <main
       ref="main"
-      class="weather-app-main studio-scrollbar"
+      class="weather-app-main meowv-os-scrollbar"
       :inert="frame.narrow && sidebar ? true : undefined"
     >
       <div class="weather-app-shell">

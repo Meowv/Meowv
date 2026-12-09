@@ -1091,7 +1091,7 @@ onBeforeUnmount(() => {
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
     />
-    <div id="studio-system-overlays" />
+    <div id="meowv-os-system-overlays" />
     <SystemMenuBar
       ref="systemMenuBar"
       v-model="activePanel"
@@ -1115,7 +1115,7 @@ onBeforeUnmount(() => {
       @login="openAuth"
       @logout="signOut"
     />
-    <Teleport defer to="#studio-system-overlays">
+    <Teleport defer to="#meowv-os-system-overlays">
       <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
         <ControlCenter
           v-if="activePanel === 'control-center' && !locked"
@@ -1179,7 +1179,7 @@ onBeforeUnmount(() => {
               <template v-for="item in page" :key="item.id">
                 <div
                   v-if="item.id === GALLERY_WIDGET_ID"
-                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-[var(--studio-selected)]"
+                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-[var(--meowv-os-selected)]"
                   :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
                   data-gallery-drop-slot
                   aria-hidden="true"
@@ -1235,7 +1235,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage > 0"
         type="button"
-        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--studio-raised)] hover:opacity-100"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage - 1)"
       >
@@ -1246,7 +1246,7 @@ onBeforeUnmount(() => {
       <button
         v-show="store.currentPage < store.totalPages - 1"
         type="button"
-        class="studio-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--studio-raised)] hover:opacity-100"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
         :aria-label="t('desktop.moveToPage')"
         @click="goToPage(store.currentPage + 1)"
       >
@@ -1269,7 +1269,7 @@ onBeforeUnmount(() => {
         >
           <span class="pointer-events-none size-1.5 rounded-full bg-[var(--glass-bg)]" />
         </button>
-        <span class="desktop-page-dot-current absolute rounded-full bg-[var(--studio-accent)]" aria-hidden="true" />
+        <span class="desktop-page-dot-current absolute rounded-full bg-[var(--meowv-os-accent)]" aria-hidden="true" />
       </div>
     </div>
 
@@ -1431,11 +1431,11 @@ onBeforeUnmount(() => {
     <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="studio-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-[var(--text-secondary)] md:top-16"
+      class="meowv-os-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-[var(--text-secondary)] md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}
-      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--studio-accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
+      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--meowv-os-accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
     </div>
 
     <!-- 长按空格锁屏：屏幕中央的圆环跟随按住时长，满圈之后才盖上锁屏 -->

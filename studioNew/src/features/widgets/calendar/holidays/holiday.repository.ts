@@ -11,7 +11,7 @@ import type { HolidayRepositoryState, HolidaySnapshot, HolidaySourceId } from '.
 export { resolveHolidayData } from './holiday.service';
 
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const CACHE_PREFIX = 'meowv-studio-new:calendar-cache:v1:';
+const CACHE_PREFIX = 'meowv-os:calendar-cache:v1:';
 const REQUEST_TIMEOUT_MS = 8000;
 const RETRY_INTERVAL_MS = 60_000;
 const SOURCES: HolidaySourceId[] = ['lanceliao', 'muhac'];

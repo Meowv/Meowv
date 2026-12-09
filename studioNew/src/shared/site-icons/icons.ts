@@ -1,4 +1,4 @@
-import { studioApi } from '@/core/api';
+import { meowvOSApi } from '@/core/api';
 import { resolveAppIcon } from '@/shared/icons/resolve';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
@@ -92,7 +92,7 @@ export function folderPreviewNodes<T extends IconSource & { children?: T[] }>(ch
   return out;
 }
 
-/** Studio 共用的 favicon 接口。 */
+/** MeowvOS 共用的 favicon 接口。 */
 export function getFaviconBaseUrl(): string {
-  return studioApi.catalog.faviconBaseUrl();
+  return meowvOSApi.catalog.faviconBaseUrl();
 }

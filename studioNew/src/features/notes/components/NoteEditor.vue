@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
         v-for="action in NOTE_TEXT_ACTIONS"
         :key="action.title"
         type="button"
-        class="studio-control-glow"
+        class="meowv-os-control-glow"
         :title="action.title"
         :aria-label="action.title"
         @mousedown.prevent

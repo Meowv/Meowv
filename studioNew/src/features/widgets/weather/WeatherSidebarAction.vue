@@ -32,27 +32,27 @@ const open = computed(() =>
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--meowv-os-divider);
   border-radius: 50%;
   color: var(--text-secondary);
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
   transition:
     background-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out);
 }
 .weather-sidebar-action[aria-expanded='true'] {
   color: var(--text);
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 @media (hover: hover) {
   .weather-sidebar-action:hover {
     color: var(--text);
-    background: var(--studio-focus);
-    box-shadow: 0 0 0 1px var(--studio-accent);
+    background: var(--meowv-os-focus);
+    box-shadow: 0 0 0 1px var(--meowv-os-accent);
   }
 }
 .weather-sidebar-action:focus-visible {
-  outline: 2px solid var(--studio-accent);
+  outline: 2px solid var(--meowv-os-accent);
   outline-offset: -2px;
 }
 @media (min-width: 768px) {

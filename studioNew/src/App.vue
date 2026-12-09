@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { inject, onMounted, provide, ref, watch } from 'vue'
-import { studioApi } from '@/core/api'
+import { meowvOSApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue'
 import GlobalToast from '@/shared/ui/GlobalToast.vue'
-import StudioShell from '@/layouts/StudioShell.vue'
+import MeowvOSShell from '@/layouts/MeowvOSShell.vue'
 import { routeLoading } from '@/core/shared/route-state'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { THEME_COLORS, usePreferencesStore } from '@/features/preferences'
@@ -16,7 +16,7 @@ import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
 const dissolveLayer = ref<HTMLElement | null>(null)
 provide(ITEM_DISSOLVE, useItemDissolve(dissolveLayer))
-const globalOverlays = document.getElementById('studio-global-overlays') ?? 'body'
+const globalOverlays = document.getElementById('meowv-os-global-overlays') ?? 'body'
 
 const route = useRoute()
 const boot = inject(BOOT_RESULT_KEY)
@@ -30,7 +30,7 @@ watch(() => settings.themeColor, (theme) => {
 }, { immediate: true, flush: 'sync' })
 
 watch(() => settings.appearance, (appearance) => {
-  document.documentElement.dataset.studioAppearance = appearance
+  document.documentElement.dataset.meowvOsAppearance = appearance
 }, { immediate: true, flush: 'sync' })
 
 function reportHealthFailure(): void {
@@ -57,7 +57,7 @@ function reportSyncFailure(): void {
 
 async function checkHealth(): Promise<void> {
   try {
-    const failed = (await studioApi.health()).status !== 'healthy'
+    const failed = (await meowvOSApi.health()).status !== 'healthy'
     healthFailed.value = failed
     if (failed) reportHealthFailure()
   } catch {
@@ -133,9 +133,9 @@ onMounted(() => void checkHealth())
 
 <template>
   <Teleport to="body">
-    <div ref="dissolveLayer" class="studio-particle-layer" aria-hidden="true" />
+    <div ref="dissolveLayer" class="meowv-os-particle-layer" aria-hidden="true" />
   </Teleport>
-  <StudioShell>
+  <MeowvOSShell>
     <div class="route-content" :data-shell="route.meta.shell ?? 'scroll'">
       <AppErrorBoundary>
         <section v-if="routeLoading || (boot && !boot.scopeReady.value)" class="route-loading" aria-live="polite">
@@ -152,14 +152,14 @@ onMounted(() => void checkHealth())
       :t="settings.t"
       @resolve="(strategy) => void sync.resolve(strategy)"
     />
-  </StudioShell>
+  </MeowvOSShell>
   <div v-if="settings.preferenceConflict && !sync.conflict" role="alert"
-    class="studio-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-[var(--text)]">
+    class="meowv-os-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-[var(--text)]">
     <p>{{ settings.t('sync.preferenceConflict') }}</p>
     <div class="mt-3 flex gap-2">
-      <button type="button" class="studio-secondary-button" :disabled="settings.resolvingPreferences"
+      <button type="button" class="meowv-os-secondary-button" :disabled="settings.resolvingPreferences"
         @click="settings.resolvePreferences(false)">{{ settings.t('sync.cloudOverwriteLocal') }}</button>
-      <button type="button" class="studio-secondary-button" :disabled="settings.resolvingPreferences"
+      <button type="button" class="meowv-os-secondary-button" :disabled="settings.resolvingPreferences"
         @click="settings.resolvePreferences(true)">{{ settings.t('sync.localOverwriteCloud') }}</button>
     </div>
   </div>
@@ -193,7 +193,7 @@ onMounted(() => void checkHealth())
   height: 1.5rem;
   margin: 0 auto;
   border: 2px solid var(--border, #2a2f3a);
-  border-top-color: var(--studio-accent);
+  border-top-color: var(--meowv-os-accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }

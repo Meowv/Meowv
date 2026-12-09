@@ -57,7 +57,7 @@ const cells = computed(() => {
     class="calendar-card calendar-colors"
     :data-calendar-card="size === 'medium' ? (variant === 'date' ? 'date' : 'month') : size"
   >
-    <div v-if="size === 'mini'" class="calendar-mini studio-widget-glass">
+    <div v-if="size === 'mini'" class="calendar-mini meowv-os-widget-glass">
       <span class="calendar-weekday">{{ weekday }}</span>
       <span class="calendar-number">{{ today.getDate() }}</span>
     </div>

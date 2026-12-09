@@ -23,12 +23,12 @@ withDefaults(
     :aria-label="title"
     :aria-hidden="title ? undefined : 'true'"
     focusable="false"
-    class="studio-ui-icon"
+    class="meowv-os-ui-icon"
   />
 </template>
 
 <style scoped>
-.studio-ui-icon {
+.meowv-os-ui-icon {
   display: block;
   flex-shrink: 0;
 }

@@ -9,8 +9,8 @@ import { WALLPAPER_INTERVALS } from '@/domain/wallpaper';
 import { UiIcon, type UiIconName } from '@/shared/icons';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
-import StudioSelect from '@/shared/ui/StudioSelect.vue';
-import StudioMultiSelect from '@/shared/ui/StudioMultiSelect.vue';
+import MeowvOSSelect from '@/shared/ui/MeowvOSSelect.vue';
+import MeowvOSMultiSelect from '@/shared/ui/MeowvOSMultiSelect.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 import { confirmToast, showToast } from '@/shared/composables/useToast';
@@ -332,7 +332,7 @@ onBeforeUnmount(() => {
               {{ t('wallpaper.' + content) }}
             </button>
           </div>
-          <StudioSelect
+          <MeowvOSSelect
             :value="categoryId"
             :label="t('wallpaper.category')"
             :options="[
@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
             />
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.mode') }}
-              <StudioSelect
+              <MeowvOSSelect
                 :label="t('wallpaper.mode')"
                 :value="app.preferences.mode"
                 :options="
@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
             <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.scope') }}
-              <StudioSelect
+              <MeowvOSSelect
                 :label="t('wallpaper.scope')"
                 :value="app.preferences.random.scope"
                 :options="
@@ -410,7 +410,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.content') }}
-              <StudioSelect
+              <MeowvOSSelect
                 :label="t('wallpaper.content')"
                 :value="app.preferences.random.content"
                 :options="
@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
               class="wallpaper-setting-row"
             >
               {{ t('wallpaper.categories') }}
-              <StudioMultiSelect
+              <MeowvOSMultiSelect
                 :label="t('wallpaper.categories')"
                 :values="app.preferences.random.categoryIds"
                 :options="randomCategoryOptions"
@@ -491,7 +491,7 @@ onBeforeUnmount(() => {
             />
             <div v-if="app.preferences.schedule.enabled" class="wallpaper-setting-row">
               {{ t('wallpaper.interval') }}
-              <StudioSelect
+              <MeowvOSSelect
                 :label="t('wallpaper.interval')"
                 :value="app.preferences.schedule.intervalMinutes"
                 :options="
@@ -527,7 +527,7 @@ onBeforeUnmount(() => {
             <div class="wallpaper-settings-group wallpaper-group-panel">
             <div class="wallpaper-setting-row">
               {{ t('wallpaper.shortcut') }}
-              <StudioSelect
+              <MeowvOSSelect
                 :label="t('wallpaper.shortcut')"
                 :value="app.preferences.shortcut.clickCount"
                 :options="
@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
   position: relative;
   overflow: hidden;
   border-radius: 10px;
-  background: var(--studio-tile);
+  background: var(--meowv-os-tile);
 }
 .wallpaper-card-main {
   display: grid;
@@ -678,7 +678,7 @@ onBeforeUnmount(() => {
   text-align: left;
 }
 .wallpaper-card-main[aria-current='true'] {
-  background: var(--studio-selected);
+  background: var(--meowv-os-selected);
 }
 .wallpaper-card-title {
   padding: 8px;
@@ -686,13 +686,13 @@ onBeforeUnmount(() => {
 }
 .wallpaper-current {
   padding: 0 8px 8px;
-  color: var(--studio-accent);
+  color: var(--meowv-os-accent);
   font-size: 12px;
   font-weight: 600;
 }
 .wallpaper-card-main:focus-visible,
 .wallpaper-favorite:focus-visible {
-  outline: 2px solid var(--studio-accent);
+  outline: 2px solid var(--meowv-os-accent);
   outline-offset: -2px;
 }
 .wallpaper-card-main:focus-visible {
@@ -720,7 +720,7 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--studio-on-image);
+  color: var(--meowv-os-on-image);
   isolation: isolate;
 }
 .wallpaper-favorite::before {
@@ -730,7 +730,7 @@ onBeforeUnmount(() => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--studio-image-badge);
+  background: var(--meowv-os-image-badge);
 }
 .wallpaper-favorite[aria-pressed='true'] {
   color: color-mix(in srgb, var(--accent) 70%, #f4f6fb);
@@ -749,7 +749,7 @@ onBeforeUnmount(() => {
 .wallpaper-nav-divider {
   height: 1px;
   margin: 10px 12px;
-  background: var(--studio-divider);
+  background: var(--meowv-os-divider);
 }
 @container (min-width: 1120px) {
   .wallpaper-grid {

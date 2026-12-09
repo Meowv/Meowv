@@ -1,5 +1,5 @@
 export { clearWallpaperFolder } from './localWallpaperFolder'
-export { clearWallpaperAssets, isCloudWallpaper } from './wallpaperStorage'
+export { clearWallpaperAssets } from './wallpaperStorage'
 export { default as LocalWallpaperFolder } from './LocalWallpaperFolder.vue'
 export { default as WallpaperSurface } from './components/WallpaperSurface.vue'
 export { useWallpaperStore, useWallpaperScheduler, wallpaperError } from './runtime/store'

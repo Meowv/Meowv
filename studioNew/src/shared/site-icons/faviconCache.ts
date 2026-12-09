@@ -1,4 +1,4 @@
-const DB_NAME = 'studio-assets';
+const DB_NAME = 'meowv-os-assets';
 const STORE = 'favicons';
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ICON_BYTES = 512 * 1024;

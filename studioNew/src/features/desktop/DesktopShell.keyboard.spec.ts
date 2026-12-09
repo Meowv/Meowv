@@ -16,7 +16,7 @@ import { featureWindow } from '@/app/registry'
 import { usePreferencesStore } from '@/features/preferences'
 import { useNotesStore } from '@/features/notes'
 import { useAuthStore } from '@/features/account'
-import { studioApi } from '@/core/api'
+import { meowvOSApi } from '@/core/api'
 import { SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS } from './shell/spaceLock'
 
 vi.mock('../notes/services/repository', async importOriginal => {
@@ -92,7 +92,7 @@ async function press(key: string, options: KeyboardEventInit = {}): Promise<bool
 }
 
 beforeEach(() => {
-  setApiClient(new ApiClient({ baseUrl: '/api/studio' }))
+  setApiClient(new ApiClient({ baseUrl: '/api/os' }))
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion'),
     addEventListener() {},
@@ -781,7 +781,7 @@ it('keeps built-in desktop shortcuts independent of Dock pins and uses one runni
     const dockSelector = `[data-dock-item="${app.id}"]`
     const windowId = app.id.slice(4)
     const viewSelector = `[data-window-id="${windowId}"]`
-    const iconSelector = `img.studio-app-art[src*="${app.icon}-256.webp"]`
+    const iconSelector = `img.meowv-os-app-art[src*="${app.icon}-256.webp"]`
 
     expect(wrapper.get(desktopSelector).find(iconSelector).exists()).toBe(true)
     expect(wrapper.find(dockSelector).exists()).toBe(false)
@@ -930,7 +930,7 @@ it('requests the lock-screen avatar only for signed-in users with the switch on'
   const { pinia } = mountDesktop([[link('Google')]])
   const settings = usePreferencesStore(pinia)
   settings.restoreStorage(null, { lockScreenAvatar: true })
-  const readAvatar = vi.spyOn(studioApi.user, 'readAvatar').mockRejectedValue(new Error('no avatar'))
+  const readAvatar = vi.spyOn(meowvOSApi.user, 'readAvatar').mockRejectedValue(new Error('no avatar'))
   const auth = useAuthStore(pinia)
   await nextTick()
   // 游客：开关即使为真，也不产生头像请求。
@@ -1005,7 +1005,7 @@ it('keeps the desktop covered while locked, swiping, and animating out', async (
   lock!.click()
   await nextTick()
   const lockScreen = wrapper.get<HTMLElement>('[data-lock-screen]')
-  const content = lockScreen.get('.studio-lock-content')
+  const content = lockScreen.get('.meowv-os-lock-content')
   expect(document.activeElement).toBe(lockScreen.element)
   expect(desktopContent.isVisible()).toBe(false)
   expect(wallpaper.classes()).toContain('z-[650]')
@@ -1013,15 +1013,15 @@ it('keeps the desktop covered while locked, swiping, and animating out', async (
   lockScreen.element.setPointerCapture = vi.fn()
   await lockScreen.trigger('pointerdown', { isPrimary: true, pointerId: 1, button: 0, clientY: 120 })
   await lockScreen.trigger('pointermove', { pointerId: 1, clientY: 95 })
-  expect(content.attributes('style')).toContain('--studio-lock-offset: -25px')
+  expect(content.attributes('style')).toContain('--meowv-os-lock-offset: -25px')
   expect(lockScreen.attributes('style')).toBeUndefined()
   expect(desktopContent.isVisible()).toBe(false)
   await lockScreen.trigger('pointercancel', { pointerId: 1 })
 
   await lockScreen.trigger('keydown', { key: 'Escape' })
-  expect(content.classes()).toContain('studio-lock-leaving')
+  expect(content.classes()).toContain('meowv-os-lock-leaving')
   expect(desktopContent.isVisible()).toBe(false)
-  await content.trigger('animationend', { animationName: 'studio-lock-out' })
+  await content.trigger('animationend', { animationName: 'meowv-os-lock-out' })
   expect(wrapper.find('[data-lock-screen]').exists()).toBe(false)
   expect(desktopContent.isVisible()).toBe(true)
   expect(wallpaper.classes()).toContain('-z-10')
@@ -1031,7 +1031,7 @@ it('opens Settings from its app icon in the desktop context menu', async () => {
   const { wrapper } = mountDesktop([[link('Home')]])
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const entry = wrapper.findAll('[role="menuitem"]').find(item => item.text() === defaultT('desktop.settings'))
-  expect(entry?.get('img.studio-app-art').attributes('src')).toContain('settings-256.webp')
+  expect(entry?.get('img.meowv-os-app-art').attributes('src')).toContain('settings-256.webp')
   await entry!.trigger('click')
   expect(wrapper.find('[data-window-id="settings"]').exists()).toBe(true)
 })
@@ -1067,7 +1067,7 @@ it('shows the shortened blank desktop menu and uses the widgets app icon', async
   expect(items.map(item => item.textContent?.trim())).toEqual([
     '添加链接', '新建文件夹', '小组件', '整理', '设置', '锁定',
   ])
-  expect(items.find(item => item.textContent?.trim() === '小组件')?.querySelector('img.studio-app-art')?.getAttribute('src')).toContain('widgets-256.webp')
+  expect(items.find(item => item.textContent?.trim() === '小组件')?.querySelector('img.meowv-os-app-art')?.getAttribute('src')).toContain('widgets-256.webp')
   expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件')
 })
 

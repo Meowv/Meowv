@@ -3,7 +3,7 @@ import { ref, useId, useTemplateRef } from 'vue';
 import { UiIcon } from '@/shared/icons';
 import PickerPopover from './PickerPopover.vue';
 
-const props = defineProps<{
+defineProps<{
   label: string;
   name?: string;
   placeholder: string;
@@ -52,13 +52,13 @@ function choose(value: string, dismiss = false): void {
 
 <template>
   <div>
-    <label class="studio-section-label ml-1" :for="id">{{ label }}</label>
+    <label class="meowv-os-section-label ml-1" :for="id">{{ label }}</label>
     <div ref="anchor" class="picker-field">
       <input
         :id="id"
         ref="input"
         v-model="model"
-        class="studio-input"
+        class="meowv-os-input"
         :name="name"
         type="text"
         autocomplete="off"
@@ -107,7 +107,7 @@ function choose(value: string, dismiss = false): void {
 .picker-field {
   position: relative;
 }
-.picker-field .studio-input {
+.picker-field .meowv-os-input {
   padding-inline: 10px 34px;
   font-variant-numeric: tabular-nums;
 }
@@ -122,6 +122,6 @@ function choose(value: string, dismiss = false): void {
 }
 .picker-field-button:hover {
   color: var(--text);
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
 }
 </style>

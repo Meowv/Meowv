@@ -488,7 +488,7 @@ watch(
             v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
             class="window-dock-running absolute rounded-full"
-            :class="entry.minimized ? 'border border-[var(--studio-accent)]/65' : 'bg-[var(--studio-accent)]'"
+            :class="entry.minimized ? 'border border-[var(--meowv-os-accent)]/65' : 'bg-[var(--meowv-os-accent)]'"
           />
         </button>
       </li>
@@ -530,7 +530,7 @@ watch(
   background:
     linear-gradient(180deg, light-dark(rgb(255 255 255 / 36%), rgb(255 255 255 / 10%)), light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 3%)) 46%, transparent 78%),
     linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 5%)),
-    var(--studio-dock-surface);
+    var(--meowv-os-dock-surface);
   /* 亮上沿 + 暗下沿构成玻璃厚度，外层只保留离地感，避免糊成实心块。 */
   box-shadow:
     inset 0 1px 0 rgb(240 246 255 / 58%),
@@ -563,7 +563,7 @@ watch(
 .dock-reveal[aria-hidden='true'] { pointer-events: none; }
 .window-dock-tray.is-drop-target {
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
-  background-color: color-mix(in srgb, var(--accent) 22%, var(--studio-dock-surface));
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--meowv-os-dock-surface));
   box-shadow:
     inset 0 1px 0 rgb(240 246 255 / 58%),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
@@ -586,7 +586,7 @@ watch(
   inset-block: calc(var(--dock-button-size) * 0.2);
   left: 0;
   width: 1px;
-  background: var(--studio-divider);
+  background: var(--meowv-os-divider);
   box-shadow: 1px 0 0 rgb(35 48 71 / 11%);
 }
 .window-dock-button {
@@ -599,7 +599,7 @@ watch(
   transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
 }
 .window-dock-button[data-dock-dragging] {
-  background: var(--studio-hover);
+  background: var(--meowv-os-hover);
   opacity: 0.35;
 }
 .window-dock-icon {

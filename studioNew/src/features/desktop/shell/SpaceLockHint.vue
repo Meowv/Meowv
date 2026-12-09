@@ -22,7 +22,7 @@ let frame = 0;
 let startedAt = 0;
 
 function paint(progress: number): void {
-  root.value?.style.setProperty('--studio-space-lock-progress', String(progress));
+  root.value?.style.setProperty('--meowv-os-space-lock-progress', String(progress));
 }
 
 function stop(): void {
@@ -62,24 +62,24 @@ onBeforeUnmount(stop);
 <template>
   <div
     ref="root"
-    class="studio-space-lock"
+    class="meowv-os-space-lock"
     :data-phase="phase"
-    :style="{ '--studio-space-lock-settle': `${SPACE_LOCK_SETTLE_MS}ms` }"
+    :style="{ '--meowv-os-space-lock-settle': `${SPACE_LOCK_SETTLE_MS}ms` }"
     data-space-lock-hint
     aria-hidden="true"
   >
-    <div class="studio-space-lock-disc">
-      <svg class="studio-space-lock-ring" viewBox="0 0 96 96">
-        <circle class="studio-space-lock-ring-track" cx="48" cy="48" r="43" pathLength="1" />
-        <circle class="studio-space-lock-ring-fill" cx="48" cy="48" r="43" pathLength="1" />
+    <div class="meowv-os-space-lock-disc">
+      <svg class="meowv-os-space-lock-ring" viewBox="0 0 96 96">
+        <circle class="meowv-os-space-lock-ring-track" cx="48" cy="48" r="43" pathLength="1" />
+        <circle class="meowv-os-space-lock-ring-fill" cx="48" cy="48" r="43" pathLength="1" />
       </svg>
-      <UiIcon name="lock" :size="22" class="studio-space-lock-icon" />
+      <UiIcon name="lock" :size="22" class="meowv-os-space-lock-icon" />
     </div>
   </div>
 </template>
 
 <style scoped>
-.studio-space-lock {
+.meowv-os-space-lock {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -87,31 +87,31 @@ onBeforeUnmount(stop);
   transform: translate(-50%, -50%);
   pointer-events: none;
   /* 延迟 110ms 才浮现：轻点一下空格（例如拾取图标）不该闪出一个圆盘。 */
-  animation: studio-space-lock-in 200ms cubic-bezier(0.22, 1, 0.36, 1) 110ms backwards;
+  animation: meowv-os-space-lock-in 200ms cubic-bezier(0.22, 1, 0.36, 1) 110ms backwards;
 }
 
-.studio-space-lock-disc {
+.meowv-os-space-lock-disc {
   position: relative;
   display: grid;
   width: 96px;
   height: 96px;
   place-items: center;
-  border: 1px solid var(--studio-divider);
+  border: 1px solid var(--meowv-os-divider);
   border-radius: 50%;
-  background: var(--glass-reflection), var(--studio-raised);
+  background: var(--glass-reflection), var(--meowv-os-raised);
   /* 比窗口用的 `--panel-shadow` 收紧：96px 的圆盘撑不起 72px 的晕开。 */
   box-shadow: 0 12px 32px light-dark(rgb(22 39 64 / 22%), rgb(0 0 0 / 45%));
   -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   color: var(--text-secondary);
-  transition: opacity var(--studio-space-lock-settle, 160ms) ease-out;
+  transition: opacity var(--meowv-os-space-lock-settle, 160ms) ease-out;
 }
 
-.studio-space-lock[data-phase='settling'] .studio-space-lock-disc {
+.meowv-os-space-lock[data-phase='settling'] .meowv-os-space-lock-disc {
   opacity: 0;
 }
 
-.studio-space-lock-ring {
+.meowv-os-space-lock-ring {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -120,38 +120,38 @@ onBeforeUnmount(stop);
   transform: rotate(-90deg);
 }
 
-.studio-space-lock-ring-track,
-.studio-space-lock-ring-fill {
+.meowv-os-space-lock-ring-track,
+.meowv-os-space-lock-ring-fill {
   fill: none;
   stroke-width: 3.5;
 }
 
-.studio-space-lock-ring-track {
-  stroke: var(--studio-control);
+.meowv-os-space-lock-ring-track {
+  stroke: var(--meowv-os-control);
 }
 
-.studio-space-lock-ring-fill {
-  stroke: var(--studio-accent);
+.meowv-os-space-lock-ring-fill {
+  stroke: var(--meowv-os-accent);
   stroke-linecap: round;
   stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--studio-space-lock-progress, 0));
+  stroke-dashoffset: calc(1 - var(--meowv-os-space-lock-progress, 0));
 }
 
-.studio-space-lock-icon {
+.meowv-os-space-lock-icon {
   color: inherit;
   transition: color 120ms ease;
 }
 
-.studio-space-lock[data-phase='complete'] .studio-space-lock-icon {
-  color: var(--studio-accent);
+.meowv-os-space-lock[data-phase='complete'] .meowv-os-space-lock-icon {
+  color: var(--meowv-os-accent);
 }
 
 /* 只有回退时才给弧度加过渡：按住期间每帧写值，带过渡会拖影。 */
-.studio-space-lock[data-phase='settling'] .studio-space-lock-ring-fill {
-  transition: stroke-dashoffset var(--studio-space-lock-settle, 160ms) cubic-bezier(0.4, 0, 1, 1);
+.meowv-os-space-lock[data-phase='settling'] .meowv-os-space-lock-ring-fill {
+  transition: stroke-dashoffset var(--meowv-os-space-lock-settle, 160ms) cubic-bezier(0.4, 0, 1, 1);
 }
 
-@keyframes studio-space-lock-in {
+@keyframes meowv-os-space-lock-in {
   from {
     opacity: 0;
     transform: translate(-50%, -50%) scale(0.92);
@@ -164,13 +164,13 @@ onBeforeUnmount(stop);
 
 @media (prefers-reduced-motion: reduce) {
   /* 只保留 110ms 的浮现延迟，去掉缩放与淡入：轻点空格仍然不会闪出圆盘。 */
-  .studio-space-lock {
+  .meowv-os-space-lock {
     animation-duration: 1ms;
   }
 
-  .studio-space-lock-disc,
-  .studio-space-lock-icon,
-  .studio-space-lock[data-phase='settling'] .studio-space-lock-ring-fill {
+  .meowv-os-space-lock-disc,
+  .meowv-os-space-lock-icon,
+  .meowv-os-space-lock[data-phase='settling'] .meowv-os-space-lock-ring-fill {
     transition: none;
   }
 }

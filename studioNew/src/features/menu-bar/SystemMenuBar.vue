@@ -277,7 +277,7 @@ function unpin(id: string) {
               <UiIcon name="remove" :size="10" />
             </button>
             <span v-if="pinReorder.removingId.value === definition.id"
-              class="system-pin-remove-hint studio-glass-surface">{{ t('menuBar.unpinHint') }}</span>
+              class="system-pin-remove-hint meowv-os-glass-surface">{{ t('menuBar.unpinHint') }}</span>
           </div>
         </div>
         <button

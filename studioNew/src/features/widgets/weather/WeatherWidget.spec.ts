@@ -1,7 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { nextTick, ref, shallowRef } from 'vue'
-import { ApiError, studioApi } from '@/core/api'
+import { ApiError, meowvOSApi } from '@/core/api'
 import type { WeatherPayload } from '@/core/api/types'
 import WeatherWidget from './WeatherWidget.vue'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 it('renders zero and the high/low range in a legacy response', async () => {
-  vi.spyOn(studioApi.weather, 'get').mockResolvedValue(reading())
+  vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue(reading())
   const view = open()
   await flushPromises()
   expect(view.text()).toContain('0°C')
@@ -54,7 +54,7 @@ it('renders zero and the high/low range in a legacy response', async () => {
 
 it('shows only the city name on cards using the fallback location', async () => {
   const { location } = previewWeather(defaultT)
-  vi.spyOn(studioApi.weather, 'get').mockResolvedValue({
+  vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue({
     ...reading(), city: '武汉', location: { ...location!, name: '武汉', source: 'fallback' },
   })
   const view = open()
@@ -65,7 +65,7 @@ it('shows only the city name on cards using the fallback location', async () => 
 })
 
 it('retains only the same city and locale reading through an outage and refreshes on reconnect', async () => {
-  const api = vi.spyOn(studioApi.weather, 'get').mockResolvedValueOnce(reading())
+  const api = vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValueOnce(reading())
     .mockRejectedValueOnce(new ApiError('offline', 0))
     .mockResolvedValueOnce({ ...reading(), temperature: 2 })
     .mockRejectedValue(new ApiError('offline', 0))
@@ -89,7 +89,7 @@ it('retains only the same city and locale reading through an outage and refreshe
 it('automatically loads the forecast after a transient error on first open', async () => {
   vi.useFakeTimers()
   try {
-    const api = vi.spyOn(studioApi.weather, 'get')
+    const api = vi.spyOn(meowvOSApi.weather, 'get')
       .mockRejectedValueOnce(new ApiError('unavailable', 502, 'weather_unavailable'))
       .mockResolvedValueOnce(reading())
     const view = open()
@@ -108,7 +108,7 @@ it('automatically loads the forecast after a transient error on first open', asy
 it('shows retry after the short recovery attempts and cancels polling when closed', async () => {
   vi.useFakeTimers()
   try {
-    const api = vi.spyOn(studioApi.weather, 'get')
+    const api = vi.spyOn(meowvOSApi.weather, 'get')
       .mockRejectedValue(new ApiError('unavailable', 502, 'weather_unavailable'))
     const view = open()
     await flushPromises()
@@ -127,7 +127,7 @@ it('shows retry after the short recovery attempts and cancels polling when close
 
 it('aborts an obsolete request when the language changes', async () => {
   let complete!: (data: WeatherPayload) => void
-  const api = vi.spyOn(studioApi.weather, 'get')
+  const api = vi.spyOn(meowvOSApi.weather, 'get')
     .mockImplementationOnce(() => new Promise((resolve) => { complete = resolve }))
     .mockResolvedValueOnce({ ...reading(), city: '武汉', condition: '晴' })
   const view = open()
@@ -142,7 +142,7 @@ it('aborts an obsolete request when the language changes', async () => {
 })
 
 it('identifies a city lookup failure and rejects a response with a mismatched unit', async () => {
-  vi.spyOn(studioApi.weather, 'get')
+  vi.spyOn(meowvOSApi.weather, 'get')
     .mockRejectedValueOnce(new ApiError('unknown city', 404, 'weather_city_not_found'))
     .mockRejectedValueOnce(new ApiError('unknown city', 404, 'weather_city_not_found'))
     .mockResolvedValueOnce({ ...reading(), unit: 'F' })
@@ -161,9 +161,9 @@ it('identifies a city lookup failure and rejects a response with a mismatched un
 
 it('restores weather on a new mount when offline and keeps the reading in its account scope', async () => {
   const adapter = new MemoryStorageAdapter()
-  const first = new ScopedStorage(adapter, { serverOrigin: 'https://studio.example', userId: 'a' })
+  const first = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.example', userId: 'a' })
   const second = new ScopedStorage(adapter, { ...first.scope, userId: 'b' })
-  vi.spyOn(studioApi.weather, 'get').mockResolvedValueOnce(reading())
+  vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValueOnce(reading())
     .mockRejectedValue(new ApiError('offline', 0))
   open(first)
   await flushPromises()
@@ -181,7 +181,7 @@ it('restores weather on a new mount when offline and keeps the reading in its ac
 })
 
 it('bounds concurrent cache writes and ignores expired, malformed, and out-of-order readings', async () => {
-  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://studio.example', userId: null })
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://meowv-os.example', userId: null })
   const now = Date.now()
   await storage.setJson('weather-readings', { expired: { ...reading(), updatedAt: now - 7 * 60 * 60 * 1000 }, corrupt: null })
   await Promise.all(Array.from({ length: 36 }, (_, index) =>
@@ -194,7 +194,7 @@ it('bounds concurrent cache writes and ignores expired, malformed, and out-of-or
 })
 
 it('renders each of the seven weather layouts from local samples without issuing requests', async () => {
-  const api = vi.spyOn(studioApi.weather, 'get');
+  const api = vi.spyOn(meowvOSApi.weather, 'get');
   const data = previewWeather(defaultT);
   for (const [variant, size, hours, days] of [
     ['weather', 'small', 0, 0],
@@ -221,7 +221,7 @@ it('renders each of the seven weather layouts from local samples without issuing
 });
 
 it('shares one request and reconnect refresh while any matching card is subscribed', async () => {
-  const api = vi.spyOn(studioApi.weather, 'get')
+  const api = vi.spyOn(meowvOSApi.weather, 'get')
     .mockResolvedValueOnce(reading())
     .mockResolvedValueOnce({ ...reading(), temperature: 4 });
   const first = open();
@@ -247,12 +247,12 @@ it('shares one request and reconnect refresh while any matching card is subscrib
 
 it('keeps the observation timestamp visible and skips expired hours in a cached forecast', async () => {
   const now = Date.now();
-  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://studio.example', userId: null });
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://meowv-os.example', userId: null });
   await saveWeatherCache(storage, JSON.stringify(['', 'en', 'F']), {
     ...reading(), unit: 'F', temperature: 32, schemaVersion: 2, fetchedAt: now, updatedAt: now - 90 * 60_000,
     hourly: [{ time: now - 5000, temperature: 100 }, { time: now + 60_000, temperature: 50 }],
   });
-  const api = vi.spyOn(studioApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
+  const api = vi.spyOn(meowvOSApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
   const view = open(storage);
   await view.setProps({
     size: 'large', t: defaultT, config: { widgetType: 'weather', unit: 'F' },

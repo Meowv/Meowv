@@ -68,14 +68,14 @@ onBeforeUnmount(() => {
   <section class="notes-app" data-notes-app data-no-stage>
     <div v-if="notes.failed || !notes.ready" class="notes-empty">
       <p role="status">{{ t(notes.failed ? 'notes.loadFailed' : 'widget.cardLoading') }}</p>
-      <button v-if="notes.failed" type="button" class="note-action-button studio-control-glow" @click="notes.init()">
+      <button v-if="notes.failed" type="button" class="note-action-button meowv-os-control-glow" @click="notes.init()">
         {{ t('notes.retry') }}
       </button>
     </div>
     <div v-else-if="!items.length" class="notes-empty">
       <h2>{{ t('notes.noNotes') }}</h2>
       <p>{{ t('notes.noNotesHint') }}</p>
-      <button type="button" class="note-action-button studio-control-glow" @click="createNoteWindow(context)">
+      <button type="button" class="note-action-button meowv-os-control-glow" @click="createNoteWindow(context)">
         {{ t('notes.new') }}
       </button>
     </div>

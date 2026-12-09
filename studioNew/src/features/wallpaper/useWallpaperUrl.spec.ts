@@ -4,16 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { readLocalWallpaper } from './wallpaperStorage';
-import { cacheCloudWallpaper, removeCloudWallpaperCache } from './wallpaperStorage';
-import { studioApi } from '@/core/api';
 import { useWallpaperUrl } from './useWallpaperUrl';
 import { canDisplayWallpaper } from './wallpaperImage';
 
 vi.mock('./wallpaperStorage', async (original) => ({
   ...(await original<object>()),
   readLocalWallpaper: vi.fn(),
-  cacheCloudWallpaper: vi.fn(),
-  removeCloudWallpaperCache: vi.fn(),
 }));
 vi.mock('./wallpaperImage', () => ({ canDisplayWallpaper: vi.fn() }));
 
@@ -43,12 +39,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   source.value = reference;
   scope.value = new ScopedStorage(new MemoryStorageAdapter(), {
-    serverOrigin: 'https://studio.example',
+    serverOrigin: 'https://meowv-os.example',
     userId: 'a',
   });
   vi.mocked(readLocalWallpaper).mockResolvedValue(image);
-  vi.mocked(cacheCloudWallpaper).mockResolvedValue(undefined);
-  vi.mocked(removeCloudWallpaperCache).mockResolvedValue(undefined);
   vi.mocked(canDisplayWallpaper).mockResolvedValue(true);
   URL.createObjectURL = vi.fn(() => 'blob:current');
   URL.revokeObjectURL = vi.fn();
@@ -105,7 +99,7 @@ it('drops a delayed read after a scope change and clears the previous account im
   );
   const oldRead = handle.refresh();
   scope.value = new ScopedStorage(new MemoryStorageAdapter(), {
-    serverOrigin: 'https://studio.example',
+    serverOrigin: 'https://meowv-os.example',
     userId: 'b',
   });
   vi.mocked(readLocalWallpaper).mockResolvedValueOnce(null);
@@ -140,57 +134,4 @@ it('falls back and releases an asset rejected by the browser decoder', async () 
   expect(handle.url.value).toBe('/fallback.jpg');
   expect(handle.unavailable.value).toBe(true);
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:current');
-});
-
-it('downloads a missing cloud image and caches it in the current account scope', async () => {
-  source.value = 'cloud-wallpaper:' + 'a'.repeat(64);
-  vi.mocked(readLocalWallpaper).mockResolvedValue(null);
-  const download = vi.spyOn(studioApi.user, 'background').mockResolvedValue(image);
-  open();
-  await flushPromises();
-  expect(download).toHaveBeenCalledWith('a'.repeat(64), expect.any(AbortSignal));
-  expect(cacheCloudWallpaper).toHaveBeenCalledWith(scope.value, source.value, image);
-  expect(handle.url.value).toBe('blob:current');
-  download.mockRestore();
-});
-
-it('uses the account-scoped cloud cache without a network request', async () => {
-  source.value = 'cloud-wallpaper:' + 'a'.repeat(64);
-  const download = vi.spyOn(studioApi.user, 'background');
-  open();
-  await flushPromises();
-  expect(download).not.toHaveBeenCalled();
-  expect(handle.url.value).toBe('blob:current');
-  download.mockRestore();
-});
-
-it('invalidates a cloud cache entry rejected by the browser decoder', async () => {
-  source.value = 'cloud-wallpaper:' + 'a'.repeat(64);
-  vi.mocked(canDisplayWallpaper).mockResolvedValueOnce(false);
-  open();
-  await flushPromises();
-  expect(removeCloudWallpaperCache).toHaveBeenCalledWith(scope.value, source.value);
-  expect(handle.unavailable.value).toBe(true);
-});
-
-it('discards a cloud download that completes after leaving its account scope', async () => {
-  source.value = 'cloud-wallpaper:' + 'a'.repeat(64);
-  vi.mocked(readLocalWallpaper).mockResolvedValue(null);
-  let finish!: (image: Blob) => void;
-  const download = vi.spyOn(studioApi.user, 'background').mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-  );
-  open();
-  await flushPromises();
-  expect(download).toHaveBeenCalledOnce();
-  scope.value = null;
-  await flushPromises();
-  finish(image);
-  await flushPromises();
-  expect(cacheCloudWallpaper).not.toHaveBeenCalled();
-  expect(URL.createObjectURL).not.toHaveBeenCalled();
-  expect(handle.url.value).toBe('/fallback.jpg');
 });

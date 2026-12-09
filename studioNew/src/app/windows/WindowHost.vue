@@ -747,7 +747,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
     <button
       v-if="windows.activeModal && modalZ !== undefined"
       type="button"
-      class="pointer-events-auto absolute inset-0 animate-fadeIn cursor-default bg-[var(--studio-scrim)] backdrop-blur-[2px]"
+      class="pointer-events-auto absolute inset-0 animate-fadeIn cursor-default bg-[var(--meowv-os-scrim)] backdrop-blur-[2px]"
       :style="{ zIndex: modalZ - 1 }"
       :aria-label="t('window.close')"
       data-window-backdrop

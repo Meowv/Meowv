@@ -3,7 +3,6 @@ import {
   WALLPAPER_IMAGE_TIMEOUT_MS,
 } from './wallpaperImage';
 export { canDisplayWallpaper } from './wallpaperImage';
-export const MAX_LOCAL_WALLPAPER_BYTES = 20 * 1024 * 1024;
 
 function encode(
   canvas: HTMLCanvasElement,

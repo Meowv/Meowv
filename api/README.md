@@ -1,6 +1,6 @@
 # Meowv.Api
 
-基于 .NET 10 / ASP.NET Core 的统一后端，提供公共授权、健康检查、接口目录、小米摄像头模块、匿名公共聊天室和 Studio 账号/桌面布局。Studio 通过 API 访问账号、布局、设备目录、实时预览和云台控制。
+基于 .NET 10 / ASP.NET Core 的统一后端，提供公共授权、健康检查、接口目录、小米摄像头模块、匿名公共聊天室和 MeowvOS 账号/桌面布局。MeowvOS 通过 API 访问账号、布局、设备目录、实时预览和云台控制。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -70,7 +70,7 @@ dotnet run --project api/src/Meowv.Api -- --contentRoot /YOUR_CHECKOUT/api/src/M
 | `GET /api/modules` | 已装配模块及接口清单，不表示业务就绪 |
 | `GET /api/docs` | 按模块查看接口路径、描述、请求方式和认证要求，支持搜索与筛选 |
 | `GET /setup` | 统一初始化向导：系统授权码和摄像头登录，密钥保存在浏览器本地，退出管理时清除 |
-| `GET /api/studio/setup/stats` | 管理密钥请求头；读取 Studio 聚合统计 |
+| `GET /api/os/setup/stats` | 管理密钥请求头；读取 OS 聚合统计 |
 | `POST /api/auth/access-code` | `X-Api-Bootstrap-Token`；首次返回授权码，已存在时返回 `accessCode: null` |
 | `POST /api/auth/access-code/rotate` | 同上；轮换所有模块共用的授权码 |
 | `/api/xiaomi-camera/setup/...` | 同样使用 `X-Api-Bootstrap-Token`；小米账号登录、验证码验证和会话重置 |
@@ -185,57 +185,56 @@ node --test api/tests/publish-layout.test.mjs
 
 `setup-page.test.mjs` 使用内存 DOM 和合成响应检查初始化、验证码、模块故障、授权码轮换、密钥记忆与清除、设备激活与撤销、QQ 设备列表及退出清理；`publish-layout.test.mjs` 使用发布和下载替身检查各 RID 的目录布局、缓存校验和打包白名单。
 
-`bash api/scripts/check-studio.sh --no-build` 使用已有 Release、临时 SQLite 和本机合成 SMTP 验证验证码、Cookie 会话、头像、同步、注销及平台统计。
+`bash api/scripts/check-os.sh --no-build` 使用已有 Release、临时 SQLite 和本机合成 SMTP 验证验证码、Cookie 会话、头像、同步、注销及平台统计。
 
 这些检查不构建完整 API，不连接真实账号或摄像头，也不执行真实发布。完整构建、目标平台启动、真实设备预览及生产验证需分别确认。
 
-## Studio 邮箱身份与桌面同步
+## MeowvOS 邮箱身份与桌面同步
 
-Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次验证后生成身份，布局、偏好和图片都按内部身份隔离。浏览器同源提交写请求并携带 30 天可撤销的安全 Cookie。部署时让 Studio 网页和 `/api/studio` 使用同一个 HTTPS origin，并保留原 Host 和可信代理的 HTTPS 转发头。
+OS 挂载在 `/api/os`，登录仅使用邮箱验证码。用户首次验证后生成身份，布局、偏好和图片都按内部身份隔离。浏览器同源提交写请求并携带 30 天可撤销的安全 Cookie。部署时让 OS 网页和 `/api/os` 使用同一个 HTTPS origin，并保留原 Host 和可信代理的 HTTPS 转发头。
 
 | 配置 | 用途 |
 | --- | --- |
-| `Modules:Studio:Enabled` | 启用 Studio |
-| `Modules:Studio:Smtp:*` | 验证码 SMTP 配置；未配置时发码返回 503 |
-| `Modules:Studio:AvatarDirectory` | Studio 私有头像目录，相对内容根 |
-| `Modules:Studio:AvatarMaxBytes` | 头像输入字节上限，默认 2 MiB |
+| `Modules:MeowvOS:Enabled` | 启用 MeowvOS |
+| `Modules:MeowvOS:Smtp:*` | 验证码 SMTP 配置；未配置时发码返回 503 |
+| `Modules:MeowvOS:AvatarDirectory` | OS 私有头像目录，相对内容根 |
+| `Modules:MeowvOS:AvatarMaxBytes` | 头像输入字节上限，默认 2 MiB |
 | `Tools:FFmpeg:Path` | 可选，指定头像重编码所用的 FFmpeg；默认优先使用随 API 发布的文件 |
 
 | 接口 | 行为 |
 | --- | --- |
-| `POST /api/studio/auth/email/challenges` | 输入邮箱，发码成功返回 202、挑战 ID、有效期和重发间隔 |
-| `POST /api/studio/auth/email/verify` | 验证挑战 ID 与验证码，创建或恢复邮箱身份并设置 Cookie |
-| `GET /api/studio/user/profile` | 读取邮箱及头像版本 |
-| `POST /api/studio/auth/logout` | 撤销当前会话、清除 Cookie |
-| `POST /api/studio/user/account/challenges` / `DELETE /api/studio/user/account` | 发送注销验证码，验证后删除当前身份与资料 |
-| `GET / POST / DELETE /api/studio/user/avatar` | 读取自定义头像或 Cravatar、上传重编码头像、移除自定义头像 |
-| `GET / PUT /api/studio/layout` | 双向同步布局，写入使用 `If-Match: "layout-N"` |
-| `GET / PUT /api/studio/user/preferences` | 双向同步偏好，写入使用 `If-Match: "preferences-N"` |
-| `POST / GET / DELETE /api/studio/user/background` | 上传、按内容版本读取和删除云壁纸，变更同步偏好版本 |
-| `GET /api/studio/setup/stats` | `/setup/` 在管理解锁后读取 Studio 汇总，仅接受平台管理密钥请求头 |
+| `POST /api/os/auth/email/challenges` | 输入邮箱，发码成功返回 202、挑战 ID、有效期和重发间隔 |
+| `POST /api/os/auth/email/verify` | 验证挑战 ID 与验证码，创建或恢复邮箱身份并设置 Cookie |
+| `GET /api/os/user/profile` | 读取邮箱及头像版本 |
+| `POST /api/os/auth/logout` | 撤销当前会话、清除 Cookie |
+| `POST /api/os/user/account/challenges` / `DELETE /api/os/user/account` | 发送注销验证码，验证后删除当前身份与资料 |
+| `GET / POST / DELETE /api/os/user/avatar` | 读取自定义头像或 Cravatar、上传重编码头像、移除自定义头像 |
+| `GET / PUT /api/os/layout` | 双向同步布局，写入使用 `If-Match: "layout-N"` |
+| `GET / PUT /api/os/user/preferences` | 双向同步偏好，写入使用 `If-Match: "preferences-N"` |
+| `GET /api/os/setup/stats` | `/setup/` 在管理解锁后读取 MeowvOS 汇总，仅接受平台管理密钥请求头 |
 
 旧版本写入返回 `409 revision_conflict` 及当前版本。账户切换隔离本机分区；从游客切换为登录时，云端尚无布局则用游客桌面建立该账户的第一份布局，云端已有布局则直接采用云端副本、不带入游客数据。验证码和默认头像使用短期状态，应用重启后尚未使用的验证码需要重新发送。
 
 ### 空库初始化
 
-本版没有旧数据兼容。Studio 使用共享数据库中的独立表，既有环境需先停服并核对实际 SQLite 与头像目录路径。经确认后在事务中清理 `studio_backgrounds`、`studio_layouts`、`studio_preferences`、`studio_sessions`、`studio_email_outbox`、`studio_email_tokens`、`studio_login_challenges`、`studio_users` 及 `schema_migrations` 中 `studio`、`studio-backgrounds` 两条记录，然后清理 Studio 私有头像目录。其他模块表和平台管理配置保留。浏览器使用 Studio v3 命名空间，旧版匿名、账号和资产缓存可用开发者工具手动清理。应用启动时按新结构建表。
+本版没有旧数据兼容。OS 使用共享数据库中的独立表，既有环境需先停服并核对实际 SQLite 与头像目录路径。经确认后在事务中清理 `meowvos_layouts`、`meowvos_preferences`、`meowvos_sessions`、`meowvos_email_outbox`、`meowvos_email_tokens`、`meowvos_login_challenges`、`meowvos_users` 及 `schema_migrations` 中 `meowvos` 记录，然后清理 OS 私有头像目录。其他模块表和平台管理配置保留。浏览器使用 MeowvOS v3 命名空间，旧版匿名、账号和资产缓存可用开发者工具手动清理。应用启动时按新结构建表。
 
-定向检查使用 `bash api/scripts/check-studio.sh --no-build`。新增源码可在隔离测试宿主复验，Release 产物未更新前无需对运行数据库做任何清理。
+定向检查使用 `bash api/scripts/check-os.sh --no-build`。新增源码可在隔离测试宿主复验，Release 产物未更新前无需对运行数据库做任何清理。
 
-### Studio 收藏夹目录
+### MeowvOS 收藏夹目录
 
-收藏夹目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `studioApi.catalog` 调用。
+收藏夹目录通过匿名接口读取。分类及站点保持原版的 `sort_order`、`site_count` 等字段，前端通过统一的 `meowvOSApi.catalog` 调用。
 
 | 请求 | 返回内容 |
 | --- | --- |
-| `GET /api/studio/preset-categories` | `{ categories: [{ id, name, icon, sort_order, site_count }] }` |
-| `GET /api/studio/preset-categories/{id}/sites` | `{ sites: [{ id, title, url, icon, description, sort_order }] }`，返回整类站点，前端分批展示并支持整类添加 |
-| `GET /api/studio/preset-sites/search?q=DeepSeek&limit=50` | `{ results: [...] }`，每个站点增加 `category_id`、`category_name`、`category_icon`，保留服务端相关性顺序 |
-| `GET /api/studio/favicon?url=https%3A%2F%2Fgithub.com&size=64` | 图片响应，失败返回 `404`，前端显示字母图标 |
+| `GET /api/os/preset-categories` | `{ categories: [{ id, name, icon, sort_order, site_count }] }` |
+| `GET /api/os/preset-categories/{id}/sites` | `{ sites: [{ id, title, url, icon, description, sort_order }] }`，返回整类站点，前端分批展示并支持整类添加 |
+| `GET /api/os/preset-sites/search?q=DeepSeek&limit=50` | `{ results: [...] }`，每个站点增加 `category_id`、`category_name`、`category_icon`，保留服务端相关性顺序 |
+| `GET /api/os/favicon?url=https%3A%2F%2Fgithub.com&size=64` | 图片响应，失败返回 `404`，前端显示字母图标 |
 
 **站点日常更新**
 
-运行目录为内容根目录下的 `data/studio/preset-catalog.json`。内容根目录遵循本 README 的[根目录与配置](#根目录与配置)约定。首次访问收藏夹接口时，服务从内置种子创建文件，已有文件会被保留。这个运行文件应和数据库一起备份，升级时保留。
+运行目录为内容根目录下的 `data/meowvos/preset-catalog.json`。内容根目录遵循本 README 的[根目录与配置](#根目录与配置)约定。首次访问收藏夹接口时，服务从内置种子创建文件，已有文件会被保留。这个运行文件应和数据库一起备份，升级时保留。
 
 维护站点时按以下步骤操作。
 
@@ -245,41 +244,41 @@ Studio 挂载在 `/api/studio`，登录仅使用邮箱验证码。用户首次�
 4. 重新打开收藏夹窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
 5. 遇到无效 JSON、重复 ID、无效网址或文件暂时不可读，运行中的服务保留上一份可用快照并记录告警。修正文件后，后续请求可再次加载。首次启动遇到无效文件时使用内置目录。需要恢复时将备份原子替换回运行文件。
 
-运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.Studio/Infrastructure/Catalog/preset-catalog.json)，根节点直接使用分类数组。默认目录直接维护该 JSON 文件。
+运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.OS/Infrastructure/Catalog/preset-catalog.json)，根节点直接使用分类数组。默认目录直接维护该 JSON 文件。
 
-查询规则由 [`StudioCatalogService.cs`](src/Meowv.Api.Modules.Studio/Application/StudioCatalogService.cs) 管理，文件初始化、校验和重载由 [`StudioCatalogSource.cs`](src/Meowv.Api.Modules.Studio/Infrastructure/StudioCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
+查询规则由 [`OSCatalogService.cs`](src/Meowv.Api.Modules.OS/Application/Catalog/OSCatalogService.cs) 管理，文件初始化、校验和重载由 [`OSCatalogSource.cs`](src/Meowv.Api.Modules.OS/Infrastructure/Catalog/OSCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
 
 图标代理依次查询 Google S2、DuckDuckGo、Favicone，再尝试站点的 `/favicon.ico`、页面图标链接和 web app manifest。图标需通过格式与尺寸检查。仅找到小图标时会短期缓存，以便后续再次查找。站点发现使用 HTTPS，每次连接只尝试 DNS 解析中通过公网地址检查的 IP，并限制重定向次数、读取大小及耗时。图标代理与目录文件分别维护。
 
-仓库根目录下可运行 `bash api/scripts/check-studio.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。显式传入 `--build` 才会编译 Release。
+仓库根目录下可运行 `bash api/scripts/check-os.sh --no-build`，使用已有 Release 产物在临时内容目录复验。目录用例覆盖首次生成、匿名读取、搜索排序、运行文件替换、无效更新保留快照和修复恢复。显式传入 `--build` 才会编译 Release。
 
-`bash api/scripts/check-studio.sh --no-build --catalog-only` 独立检查 C2。它验证图标二进制与响应头、目录限流 429、关闭 Studio 后目录和图标不可用，以及重启恢复自定义文件。图标正向用例需要可访问的图标来源。
+`bash api/scripts/check-os.sh --no-build --catalog-only` 独立检查 C2。它验证图标二进制与响应头、目录限流 429、关闭 OS 后目录和图标不可用，以及重启恢复自定义文件。图标正向用例需要可访问的图标来源。
 
-### Studio 天气
+### MeowvOS 天气
 
-`GET /api/studio/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到手动指定的城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。
+`GET /api/os/weather?city=武汉&lang=zh&unit=C` 允许匿名读取。`lang` 支持 `zh` 和 `en`，`unit` 支持 `C` 和 `F`。找不到手动指定的城市时返回 `404`，上游不可用且没有缓存时返回 `502`。响应提供当前温度、体感温度、当天最高及最低温、湿度、风速和天气数据时间。风速为 m/s，`updatedAt` 为 Unix 毫秒时间。
 
-城市留空时，服务器可从内容目录的 `data/studio/ip2region.xdb` 查询公网 IPv4 的城市和国家。使用宿主可信代理处理后的连接地址，随后只向既有天气服务查询城市。IPv6、回环和私网、文件缺失或无法识别、定位或天气查询失败时回退武汉。可选的 IPv4 XDB 由环境自行提供，替换后重启，文件来源见 [ip2region](https://github.com/lionsoul2014/ip2region)。
+城市留空时，服务器可从内容目录的 `data/meowvos/ip2region.xdb` 查询公网 IPv4 的城市和国家。使用宿主可信代理处理后的连接地址，随后只向既有天气服务查询城市。IPv6、回环和私网、文件缺失或无法识别、定位或天气查询失败时回退武汉。可选的 IPv4 XDB 由环境自行提供，替换后重启，文件来源见 [ip2region](https://github.com/lionsoul2014/ip2region)。
 
 API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从同一读数换算。正常缓存 30 分钟。上游故障时可以返回最长保留 6 小时的历史读数，响应标记 `stale: true`。天气组件显示来源并链接至 [Open-Meteo 数据许可证](https://open-meteo.com/en/license)。免费 API 的使用范围见 [Open-Meteo 服务条款](https://open-meteo.com/en/terms)。
 
-`bash api/scripts/check-studio.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及微博榜单。正向用例需要能访问原有外部数据源。
+`bash api/scripts/check-os.sh --no-build --providers-only` 使用已有 Release 产物和合成 IPv4 数据库，检查本机天气、武汉回退、自动城市、手动覆盖、温标换算、输入校验及微博榜单。正向用例需要能访问原有外部数据源。
 
-`bash api/scripts/check-studio-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、旧读数、无缓存故障与恢复。
+`bash api/scripts/check-os-provider-fixtures.sh` 使用临时 API 宿主和受控上游验证图标发现、旧读数、无缓存故障与恢复。
 
-### Studio 每日壁纸
+### MeowvOS 每日壁纸
 
-`GET /api/studio/bing-daily-wallpaper` 可匿名读取，返回 Bing 当日首页图片的绝对 HTTPS 地址、`date`（`yyyy-MM-dd`）和 `FetchedAt`（Unix 毫秒）。服务端读取 `HPImageArchive` 并缓存一小时；上游不可用且无缓存时返回 `502`。前端只在用户没有自选壁纸且日期变化时更新，图片版权归原作者，应用只把它作为背景显示。
+`GET /api/os/bing-daily-wallpaper` 可匿名读取，返回 Bing 当日首页图片的绝对 HTTPS 地址、`date`（`yyyy-MM-dd`）和 `FetchedAt`（Unix 毫秒）。服务端读取 `HPImageArchive` 并缓存一小时；上游不可用且无缓存时返回 `502`。前端只在用户没有自选壁纸且日期变化时更新，图片版权归原作者，应用只把它作为背景显示。
 
-### Studio 趋势榜
+### MeowvOS 趋势榜
 
-`GET /api/studio/trending/weibo` 可匿名读取，条目包含排名、搜索链接、热度和标签。
+`GET /api/os/trending/weibo` 可匿名读取，条目包含排名、搜索链接、热度和标签。
 
 结果缓存一小时。`updatedAt` 为获取榜单的 Unix 毫秒时间。上游故障时可以返回最近三小时内保存的榜单，并标记 `stale: true`。没有可用快照的上游故障返回 `502`。
 
 ## Chat 公共聊天室
 
-Chat 挂载在 `/api/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，不注册聊天 Hub 和写接口，也不创建 Chat 表。前端入口为 Studio 菜单 `/chat`，首页正文不展示 Chat。
+Chat 挂载在 `/api/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，不注册聊天 Hub 和写接口，也不创建 Chat 表。前端入口为 MeowvOS 菜单 `/chat`，首页正文不展示 Chat。
 
 启用前通过环境变量设置 `Modules__Chat__Enabled=true`，并在**现有** `Cors:AllowedOrigins` 中列出 Studio 的精确 Origin，例如生产的 `https://studio.meowv.com` 或开发的 `http://localhost:4001`。Chat 不维护第二份来源白名单；写接口与所有 Hub 传输均用这份配置校验 Origin，来源未配置时模块保持不可用。Chat 管理使用 `/setup` 生成的通用授权码，不使用 `Security:BootstrapToken`。模块状态为 `GET /api/chat/health`，初始化或 SQLite 故障只影响 Chat。
 

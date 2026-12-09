@@ -87,7 +87,7 @@ const style = computed(() => ({
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
-  ...(props.strongGlass ? { '--studio-glass-surface': 'var(--studio-raised)' } : {}),
+  ...(props.strongGlass ? { '--meowv-os-glass-surface': 'var(--meowv-os-raised)' } : {}),
   ...props.stageStyle,
   ...props.frameStyle,
 }))
@@ -206,7 +206,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
-    class="studio-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0"
+    class="meowv-os-window-frame pointer-events-auto fixed flex flex-col overflow-hidden border-0"
     :class="[
       desktopApp && 'desktop-app-window',
       customEnterAnimation || exiting ? '' : 'animate-scaleIn',
@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
       class="desktop-app-titlebar relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--studio-tile)]']"
+      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--meowv-os-tile)]']"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
         <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex" data-no-drag>
         <button
           type="button"
-          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
           :aria-label="closeLabel"
           data-window-close
           @click.stop="emit('close')"
@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
         <button
           v-if="minimizeLabel"
           type="button"
-          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
+          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
           :aria-label="minimizeLabel"
           data-window-minimize
           @click.stop="emit('minimize')"
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
         <button
           v-if="resizable !== false"
           type="button"
-          class="studio-window-light studio-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
+          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
           :aria-label="fullscreenLabel"
           :disabled="maximizable === false"
           data-window-fullscreen
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
         <button
           v-if="showEdit"
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--studio-hover)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-selected)] hover:text-[var(--text)]"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--meowv-os-hover)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-selected)] hover:text-[var(--text)]"
           :title="editLabel ?? defaultT('common.edit')"
           data-window-edit
           @click.stop="emit('edit')"
@@ -307,7 +307,7 @@ onBeforeUnmount(() => {
         <button
           v-if="minimizeLabel"
           type="button"
-          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--studio-control)] text-[var(--text-secondary)]"
+          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--meowv-os-control)] text-[var(--text-secondary)]"
           :aria-label="minimizeLabel"
           data-window-mobile-minimize
           @click.stop="emit('minimize')"
@@ -316,7 +316,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--studio-control)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--studio-selected)] hover:text-[var(--text)]"
+          class="desktop-app-mobile-control flex h-8 w-8 items-center justify-center rounded-lg md:hidden bg-[var(--meowv-os-control)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-selected)] hover:text-[var(--text)]"
           :aria-label="closeLabel"
           data-window-mobile-close
           @click.stop="emit('close')"
@@ -357,11 +357,11 @@ onBeforeUnmount(() => {
 </style>
 
 <style scoped>
-.studio-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
+.meowv-os-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
 @media (max-width: 767px) {
-  .studio-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
-  .studio-window-frame:not(.desktop-app-window) .has-custom-title > [data-custom-window-title] { grid-column: 1; }
-  .studio-window-frame:not(.desktop-app-window) .has-custom-title > .col-start-3 { grid-column: 2; }
-  .studio-window-frame:not(.desktop-app-window) .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > [data-custom-window-title] { grid-column: 1; }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > .col-start-3 { grid-column: 2; }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
 }
 </style>

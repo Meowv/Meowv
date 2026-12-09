@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
-import { studioApi } from '@/core/api';
+import { meowvOSApi } from '@/core/api';
 import type { WidgetType } from '@/domain/widget';
 import { defaultT } from '@/i18n';
 import { WIDGET_REGISTRY } from '../registry';
@@ -11,8 +11,8 @@ afterEach(() => vi.restoreAllMocks());
 it.each(WIDGET_REGISTRY)(
   'loads the $type preview through the registry',
   async ({ type, layout }) => {
-    const weather = vi.spyOn(studioApi.weather, 'get');
-    const weibo = vi.spyOn(studioApi.weibo, 'hot');
+    const weather = vi.spyOn(meowvOSApi.weather, 'get');
+    const weibo = vi.spyOn(meowvOSApi.weibo, 'hot');
     const view = mount(WidgetRenderer, {
       props: {
         item: {

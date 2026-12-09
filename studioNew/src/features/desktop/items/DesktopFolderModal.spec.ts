@@ -35,7 +35,7 @@ function panel(wrapper: VueWrapper): HTMLElement {
 }
 
 beforeEach(() => {
-  setApiClient(new ApiClient({ baseUrl: '/api/studio' }));
+  setApiClient(new ApiClient({ baseUrl: '/api/os' }));
   vi.stubGlobal('innerWidth', 1280);
   vi.stubGlobal('innerHeight', 800);
   vi.stubGlobal('matchMedia', (query: string) => ({

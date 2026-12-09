@@ -64,12 +64,12 @@ test('旧摄像头路由不再注册', () => {
   assert.doesNotMatch(controller, /"\/api\/playback-sessions/);
 });
 
-test('Studio uses email challenges and an independent setup statistics policy', () => {
-  const studioRoot = join(srcRoot, 'Meowv.Api.Modules.Studio');
-  const registration = textOf(join(studioRoot, 'Configuration', 'StudioRegistration.cs'));
-  const controller = textOf(join(studioRoot, 'Api', 'Controllers', 'StudioAuthController.cs'));
-  const stats = textOf(join(studioRoot, 'Api', 'Controllers', 'StudioSetupStatsController.cs'));
-  assert.match(registration, /AddIpPolicy\(limits, "studio-email", 5/);
+test('OS uses email challenges and an independent setup statistics policy', () => {
+  const osRoot = join(srcRoot, 'Meowv.Api.Modules.OS');
+  const registration = textOf(join(osRoot, 'Configuration', 'OSRegistration.cs'));
+  const controller = textOf(join(osRoot, 'Api', 'Controllers', 'Identity', 'OSAuthController.cs'));
+  const stats = textOf(join(osRoot, 'Api', 'Controllers', 'Shared', 'OSSetupStatsController.cs'));
+  assert.match(registration, /AddIpPolicy\(limits, "os-email", 5/);
   assert.match(controller, /auth\/email\/challenges/);
   assert.match(controller, /auth\/email\/verify/);
   assert.match(stats, /ApiAuthorization.ManagementPolicy/);

@@ -6,7 +6,7 @@ import {
   type WallpaperEffects,
   type WallpaperSource,
 } from '@/domain/wallpaper';
-import { isCloudWallpaper, isLocalWallpaper } from '../wallpaperStorage';
+import { isLocalWallpaper } from '../wallpaperStorage';
 
 function choose<T>(value: unknown, values: readonly T[], fallback: T): T {
   return values.includes(value as T) ? (value as T) : fallback;
@@ -32,8 +32,6 @@ function source(value?: WallpaperSource | null): WallpaperSource | null {
   switch (value?.kind) {
     case 'color':
       return /^#[a-f\d]{6}$/i.test(value.color) ? value : null;
-    case 'legacy':
-      return isCloudWallpaper(value.reference) ? value : null;
     case 'local':
       return ['image', 'video'].includes(value.mediaType) && isLocalWallpaper(value.reference)
         ? value

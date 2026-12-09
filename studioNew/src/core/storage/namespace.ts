@@ -1,11 +1,11 @@
 /**
  * 存储命名空间：`服务端 origin + 用户 id`。
  *
- * 原实现使用扁平键（`studio-layout-storage`、`studio-config`），带来两类问题：
+ * 原实现使用扁平的布局与配置键，带来两类问题：
  * 1. **账号串数据**：在看过用户 A 数据的浏览器登录用户 B 时，
  *    服务端响应到达前会短暂渲染 A 的桌面。
  * 2. **服务端串数据**：客户端切换到另一服务端时，仍会读取并可能写入旧服务端的缓存。
- * 现在所有记录都位于 `studio:v3:<origin>:<user>:<logicalKey>` 下。
+ * 现在所有记录都位于 `meowv-os:v3:<origin>:<user>:<logicalKey>` 下。
  */
 
 /** 记录所属的服务端与登录用户。 */
@@ -19,7 +19,7 @@ export interface StorageScope {
 /** 仅在布局数据结构迁移时递增。 */
 const STORAGE_SCHEMA_VERSION = 3
 
-const KEY_PREFIX = 'studio'
+const KEY_PREFIX = 'meowv-os'
 const ANON_SEGMENT = 'anon'
 
 /** 把配置的 API base 规范为纯 origin。 */

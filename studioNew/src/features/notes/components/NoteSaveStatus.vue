@@ -21,9 +21,9 @@ function resolve(keep: boolean) {
   <div v-if="status === 'failed' || status === 'conflict'" class="note-feedback" role="status">
     <span>{{ t(status === 'conflict' ? 'notes.conflict' : 'notes.saveFailed') }}</span>
     <template v-if="status === 'conflict'">
-      <button type="button" class="studio-control-glow" @click="resolve(true)">{{ t('notes.keepDraft') }}</button>
-      <button type="button" class="studio-control-glow" @click="resolve(false)">{{ t('notes.useRemote') }}</button>
+      <button type="button" class="meowv-os-control-glow" @click="resolve(true)">{{ t('notes.keepDraft') }}</button>
+      <button type="button" class="meowv-os-control-glow" @click="resolve(false)">{{ t('notes.useRemote') }}</button>
     </template>
-    <button v-else type="button" class="studio-control-glow" @click="retry">{{ t('notes.retry') }}</button>
+    <button v-else type="button" class="meowv-os-control-glow" @click="retry">{{ t('notes.retry') }}</button>
   </div>
 </template>

@@ -182,7 +182,7 @@ export function createGenieRenderer() {
       );
       const w = (layer.width = Math.max(1, Math.round(width * scale)));
       const h = (layer.height = Math.max(1, Math.round(height * scale)));
-      layer.className = 'studio-genie-motion';
+      layer.className = 'meowv-os-genie-motion';
       layer.setAttribute('aria-hidden', 'true');
       Object.assign(layer.style, {
         position: 'fixed',
@@ -248,13 +248,13 @@ export function createGenieRenderer() {
         if (revealSource) {
           // Source-over would make two glass surfaces briefly more opaque.
           const liveOpacity = (1 - layerOpacity) / (1 - snapshot!.coverage * layerOpacity);
-          element.style.setProperty('--studio-genie-live-opacity', String(liveOpacity));
+          element.style.setProperty('--meowv-os-genie-live-opacity', String(liveOpacity));
         }
         if (revealSource !== sourceVisible) {
           sourceVisible = revealSource;
           layer.toggleAttribute('data-genie-handoff', revealSource);
           element.toggleAttribute('data-window-motion-handoff', revealSource);
-          if (!revealSource) element.style.removeProperty('--studio-genie-live-opacity');
+          if (!revealSource) element.style.removeProperty('--meowv-os-genie-live-opacity');
           setSourceVisible(revealSource);
         }
 
@@ -290,7 +290,7 @@ export function createGenieRenderer() {
         effects.delete(onFinish);
         gl!.deleteTexture(texture);
         element.removeAttribute('data-window-motion-handoff');
-        element.style.removeProperty('--studio-genie-live-opacity');
+        element.style.removeProperty('--meowv-os-genie-live-opacity');
         layer.remove();
         layer.width = layer.height = 1;
       }

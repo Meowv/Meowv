@@ -1,6 +1,6 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore } from '../stores/auth'
-import { studioApi } from '@/core/api'
+import { meowvOSApi } from '@/core/api'
 
 /**
  * 读取当前用户头像，并在换号或卸载时释放对象 URL。
@@ -27,7 +27,7 @@ export function useAvatarBlobUrl(enabled: () => boolean = () => true) {
     if (!auth.isAuthenticated || !enabled()) return
 
     try {
-      const blob = await studioApi.user.readAvatar(signal)
+      const blob = await meowvOSApi.user.readAvatar(signal)
       if (signal.aborted || !blob?.type.startsWith('image/')) return
       objectUrl = URL.createObjectURL(blob)
       blobUrl.value = objectUrl
