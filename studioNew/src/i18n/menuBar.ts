@@ -55,6 +55,7 @@ export const menuBar = {
   'menuBar.editWidgets': '编辑小组件',
   'menuBar.widgetDone': '完成',
   'menuBar.removeWidget': '移除{name}小组件',
+  'menuBar.unpinHint': '移除',
   'menuBar.widgetPlacementFailed': '这个位置放不下小组件。',
   'menuBar.widgetSaveFailed': '小组件布局暂未保存，之后会重试。',
   'menuBar.widgetNoteFailed': '未能创建便笺小组件。',
