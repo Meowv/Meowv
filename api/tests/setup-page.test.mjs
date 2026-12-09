@@ -3,7 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../src/Meowv.Api.Modules.Auth/Api/AuthSetupPage.cs', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/Meowv.Api.ControlPlane/Auth/Api/AuthSetupPage.cs', import.meta.url), 'utf8');
 const script = source.match(/<script>([\s\S]*?)<\/script>/)[1];
 const management = 'YOUR_SYNTHETIC_MANAGEMENT_TOKEN_FOR_UI_TESTS';
 const accessCode = 'YOUR_SYNTHETIC_ACCESS_CODE_FOR_UI_TESTS';
@@ -88,20 +88,20 @@ async function settleMeowvOS() {
 }
 
 function standardResponse({ path, method }) {
-  if (path === '/api/auth/access-code') return { body: { accessCode } };
-  if (path === '/api/modules') return { body: [moduleName, meowvOSModule] };
-  if (path === '/api/os/setup/stats') {
+  if (path === '/api/v1/setup/access-code') return { body: { accessCode } };
+  if (path === '/api/v1/system/modules') return { body: [moduleName, meowvOSModule] };
+  if (path === '/api/v1/os/setup/stats') {
     assert.equal(method, 'GET');
     return { body: { users: 3, challengeRetentionHours: 24 } };
   }
-  if (path === '/api/xiaomi-camera/health') return { body: { status: 'ready' } };
-  if (path === '/api/xiaomi-camera/setup/session') return method === 'DELETE' ? { status: 204 } : { body: { status: 'login_required' } };
+  if (path === '/api/v1/camera/health') return { body: { status: 'ready' } };
+  if (path === '/api/v1/camera/admin/session') return method === 'DELETE' ? { status: 204 } : { body: { status: 'login_required' } };
   throw new Error('Unexpected test request: ' + path);
 }
 
 test('one management entry creates a code and completes camera verification without losing the code', async () => {
   const page = createPage(request => {
-    if (request.path === '/api/xiaomi-camera/setup/login') {
+    if (request.path === '/api/v1/camera/admin/session/login') {
       assert.deepEqual(JSON.parse(request.body), { username: 'SYNTHETIC_USER', password: 'SYNTHETIC_PASSWORD', region: 'cn' });
       return { status: 202, body: { status: 'verification_required', attemptId: 'synthetic-attempt', verificationKind: '验证码', verificationDestination: '测试账号' } };
     }
@@ -137,8 +137,8 @@ test('one management entry creates a code and completes camera verification with
 
 test('existing authorization and saved camera session are reused', async () => {
   const page = createPage(request => {
-    if (request.path === '/api/auth/access-code') return { body: { accessCode: null } };
-    if (request.path === '/api/xiaomi-camera/setup/session') return { body: { status: 'completed' } };
+    if (request.path === '/api/v1/setup/access-code') return { body: { accessCode: null } };
+    if (request.path === '/api/v1/camera/admin/session') return { body: { status: 'completed' } };
     return standardResponse(request);
   });
   await page.authenticate();
@@ -152,8 +152,8 @@ test('existing authorization and saved camera session are reused', async () => {
 test('disabled or unavailable camera leaves system authorization usable', async () => {
   for (const scenario of ['disabled', 'unavailable']) {
     const page = createPage(request => {
-      if (request.path === '/api/modules' && scenario === 'disabled') return { body: [] };
-      if (request.path === '/api/xiaomi-camera/health') return { status: 503, body: { status: 'unavailable' } };
+      if (request.path === '/api/v1/system/modules' && scenario === 'disabled') return { body: [] };
+      if (request.path === '/api/v1/camera/health') return { status: 503, body: { status: 'unavailable' } };
       return standardResponse(request);
     });
     await page.authenticate();
@@ -169,8 +169,8 @@ test('disabled or unavailable camera leaves system authorization usable', async 
 test('camera retries and failed logins preserve the newly issued authorization code', async () => {
   let healthy = false;
   const page = createPage(request => {
-    if (request.path === '/api/xiaomi-camera/health' && !healthy) return { status: 503, body: { status: 'unavailable' } };
-    if (request.path.endsWith('/setup/login')) return { status: 400, body: { message: '测试登录失败' } };
+    if (request.path === '/api/v1/camera/health' && !healthy) return { status: 503, body: { status: 'unavailable' } };
+    if (request.path.endsWith('/session/login')) return { status: 400, body: { message: '测试登录失败' } };
     return standardResponse(request);
   });
   await page.authenticate();
@@ -182,7 +182,7 @@ test('camera retries and failed logins preserve the newly issued authorization c
   assert.equal(page.element('message').textContent, '测试登录失败');
   assert.equal(page.element('password').value, '');
   assert.equal(page.element('access-code').value, accessCode);
-  assert.equal(page.requests.filter(request => request.path === '/api/auth/access-code').length, 1);
+  assert.equal(page.requests.filter(request => request.path === '/api/v1/setup/access-code').length, 1);
 });
 
 test('rotation and account reset require an explicit user action and confirmation', async () => {
@@ -225,21 +225,21 @@ test('music management activates, reactivates and deletes the selected device', 
   let status = 'pending';
   const deviceId = 'device-1';
   const page = createPage(request => {
-    if (request.path === '/api/music/setup/devices') {
+    if (request.path === '/api/v1/music/admin/devices') {
       return { body: status === 'removed' ? [] : [{ deviceId, installationId: 'installation-1', deviceCode: 'BEEF-CAFE', keyFingerprint: '0123456789ABCDEF', model: '<img onerror=unsafe>', osVersion: '9', status }] };
     }
-    if (request.path === '/api/music/setup/devices/device-1/activate') {
+    if (request.path === '/api/v1/music/admin/devices/device-1/activate') {
       assert.equal(request.method, 'POST');
       status = 'active';
       return { body: { deviceId, status } };
     }
-    if (request.path === '/api/music/setup/devices/device-1/record') {
+    if (request.path === '/api/v1/music/admin/devices/device-1/record') {
       assert.equal(request.method, 'DELETE');
       assert.equal(status, 'revoked');
       status = 'removed';
       return { status: 204 };
     }
-    if (request.path === '/api/music/setup/devices/device-1') {
+    if (request.path === '/api/v1/music/admin/devices/device-1') {
       assert.equal(request.method, 'DELETE');
       status = 'revoked';
       return { status: 204 };
@@ -289,8 +289,8 @@ test('music management activates, reactivates and deletes the selected device', 
 test('late device activation cannot update the music list after management exit', async () => {
   let finish;
   const page = createPage(request => {
-    if (request.path === '/api/music/setup/devices/device-1/activate') return new Promise(resolve => { finish = resolve; });
-    if (request.path === '/api/music/setup/devices')
+    if (request.path === '/api/v1/music/admin/devices/device-1/activate') return new Promise(resolve => { finish = resolve; });
+    if (request.path === '/api/v1/music/admin/devices')
       return { body: [{ deviceId: 'device-1', deviceCode: 'BEEF-CAFE', model: 'Test car', osVersion: '9', status: 'pending' }] };
     return standardResponse(request);
   });
@@ -305,7 +305,7 @@ test('late device activation cannot update the music list after management exit'
 });
 
 test('QQ membership setup keeps the QR in memory and manages grants for existing devices', async () => {
-  const qq = '/api/music/setup/qq';
+  const qq = '/api/v1/music/admin/qq';
   const deviceId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
   const attemptId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
   let attempt = null;
@@ -314,7 +314,7 @@ test('QQ membership setup keeps the QR in memory and manages grants for existing
     if (request.path === qq + '/session') {
       return { body: { status: 'connected', canLogin: true, attempt, devices: granted ? [deviceId] : [] } };
     }
-    if (request.path === '/api/music/setup/devices') {
+    if (request.path === '/api/v1/music/admin/devices') {
       return { body: [
         { deviceId: 'pending', deviceCode: 'CCCC-DDDD', model: '未激活设备', osVersion: '9', status: 'pending' },
         { deviceId, deviceCode: 'AAAA-BBBB', model: '测试车机', osVersion: '9', status: 'active' },
@@ -390,7 +390,7 @@ test('a rejected stored token is removed so the next load asks again', async () 
 test('daily chart snapshot can be refreshed from the setup page', async () => {
   let refreshes = 0;
   const page = createPage(request => {
-    if (request.path === '/api/music/admin/charts/refresh') {
+    if (request.path === '/api/v1/music/admin/charts/refresh') {
       assert.equal(request.method, 'POST');
       refreshes++;
       return { body: { chart: 'daily', period: '2026-11-20', items: [{ id: '1' }, { id: '2' }], partial: false, warnings: [] } };
@@ -407,7 +407,7 @@ test('daily chart snapshot can be refreshed from the setup page', async () => {
 
 test('MeowvOS setup loads and clears authenticated aggregate statistics', async () => {
   const page = createPage(standardResponse);
-  assert.ok(!page.requests.some(request => request.path === '/api/os/setup/stats'));
+  assert.ok(!page.requests.some(request => request.path === '/api/v1/os/setup/stats'));
   await page.authenticate();
   await settleMeowvOS();
   assert.equal(page.element('meowv-os-stats').hidden, false);
@@ -415,7 +415,7 @@ test('MeowvOS setup loads and clears authenticated aggregate statistics', async 
   assert.match(page.element('meowv-os-description').textContent, /最近 24 小时/);
   assert.equal(page.element('meowv-os-stats').children[1].textContent, '3');
   await page.trigger('meowv-os-refresh');
-  assert.equal(page.requests.filter(request => request.path === '/api/os/setup/stats').length, 2);
+  assert.equal(page.requests.filter(request => request.path === '/api/v1/os/setup/stats').length, 2);
   await page.trigger('exit');
   assert.equal(page.element('meowv-os-stats').hidden, true);
   assert.deepEqual(page.element('meowv-os-stats').children, []);

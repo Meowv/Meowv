@@ -23,7 +23,7 @@ export interface HealthResponse {
   status: string
 }
 
-/** `GET/PUT /api/os/layout` 的线上信封。 */
+/** `GET/PUT /api/v1/os/workspace/layouts/current` 的线上信封。 */
 export interface RemoteLayout {
   layout: DesktopLayout | null
   /** 线上字段名为 snake_case，与 API 信封一致。 */
@@ -91,7 +91,7 @@ export interface WeiboHotPayload {
   stale?: boolean
 }
 
-/** `GET /api/os/bing-daily-wallpaper` 的响应。 */
+/** `GET /api/v1/os/widgets/daily-wallpapers/bing` 的响应。 */
 export interface BingDailyWallpaperPayload {
   url: string
   /** `yyyy-MM-dd`，与 Bing 展示日期一致。 */

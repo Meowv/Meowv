@@ -92,7 +92,7 @@ async function press(key: string, options: KeyboardEventInit = {}): Promise<bool
 }
 
 beforeEach(() => {
-  setApiClient(new ApiClient({ baseUrl: '/api/os' }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os' }))
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion'),
     addEventListener() {},

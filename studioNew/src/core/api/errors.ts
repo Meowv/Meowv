@@ -1,8 +1,9 @@
 /**
  * API 错误体。
  *
- * MeowvOS 端点使用 `{ error, code, request_id, details }`，主项目的 chat 风格使用
- * `{ code, message }`。分别读取模块错误和平台错误。
+ * MeowvOS 端点使用 `{ error, code, request_id, details }`，v1 问题详情使用
+ * `{ title, status, code, detail, traceId, errors }`，chat 风格使用 `{ code, message }`。
+ * 按优先级归一化，调用方只看 {@link ApiError.code}。
  * 其他字段（如 409 布局冲突的 `current`）保留在 {@link ApiError} 的 `body` 上。
  */
 interface ApiErrorDetail {
@@ -13,8 +14,12 @@ interface ApiErrorDetail {
 export interface ApiErrorBody {
   error?: string
   message?: string
+  title?: string
+  detail?: string
   code?: string
   request_id?: string
+  traceId?: string
+  errors?: ApiErrorDetail[]
   details?: ApiErrorDetail[]
   [key: string]: unknown
 }
@@ -56,6 +61,8 @@ function apiErrorMessage(body: unknown, fallback: string): string {
   const candidate = body as ApiErrorBody
   if (typeof candidate.error === 'string' && candidate.error !== '') return candidate.error
   if (typeof candidate.message === 'string' && candidate.message !== '') return candidate.message
+  if (typeof candidate.detail === 'string' && candidate.detail !== '') return candidate.detail
+  if (typeof candidate.title === 'string' && candidate.title !== '') return candidate.title
   return fallback
 }
 

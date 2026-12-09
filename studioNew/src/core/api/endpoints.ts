@@ -22,7 +22,7 @@ import type { WeatherLocationOption } from '@/domain/widget'
 import type { DesktopLayout } from '@/domain/desktop'
 import type { RemoteLayout } from './types'
 
-const HEALTH_PATH = '/api/health'
+const HEALTH_PATH = '/api/v1/system/health/live'
 
 export const meowvOSApi = {
   // -------------------------------------------------------------------------
@@ -43,46 +43,46 @@ export const meowvOSApi = {
   // -------------------------------------------------------------------------
   auth: {
     async challenge(email: string, signal?: AbortSignal): Promise<EmailChallenge> {
-      return (await getApiClient().post<EmailChallenge>('/auth/email/challenges', { email }, { anonymous: true, signal })).data
+      return (await getApiClient().post<EmailChallenge>('/identity/email-challenges', { email }, { anonymous: true, signal })).data
     },
     async verify(challengeId: string, code: string, signal?: AbortSignal): Promise<UserProfile> {
-      return (await getApiClient().post<UserProfile>('/auth/email/verify', { challengeId, code }, { anonymous: true, acceptSession: true, signal })).data
+      return (await getApiClient().post<UserProfile>('/identity/email-challenges/verify', { challengeId, code }, { anonymous: true, acceptSession: true, signal })).data
     },
     async logout(): Promise<void> {
-      await getApiClient().post('/auth/logout')
+      await getApiClient().post('/identity/sessions/current')
     },
   },
 
   user: {
     async profile(signal?: AbortSignal): Promise<UserProfile> {
-      return (await getApiClient().get<UserProfile>('/user/profile', { signal })).data
+      return (await getApiClient().get<UserProfile>('/identity/users/me', { signal })).data
     },
     async preferences(signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().get<PreferencesEnvelope>('/user/preferences', { signal })).data
+      return (await getApiClient().get<PreferencesEnvelope>('/workspace/preferences/current', { signal })).data
     },
     async putPreferences(preferences: Preferences, revision: number, signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().put<PreferencesEnvelope>('/user/preferences', { preferences }, {
+      return (await getApiClient().put<PreferencesEnvelope>('/workspace/preferences/current', { preferences }, {
         headers: { 'If-Match': `"preferences-${revision}"` }, signal,
       })).data
     },
     async uploadAvatar(file: File, signal?: AbortSignal): Promise<void> {
       const form = new FormData()
       form.append('file', file)
-      await getApiClient().post('/user/avatar', form, { signal })
+      await getApiClient().post('/identity/users/me/avatar', form, { signal })
     },
     async readAvatar(signal?: AbortSignal): Promise<Blob> {
-      return (await getApiClient().getBlob('/user/avatar', { signal })).data
+      return (await getApiClient().getBlob('/identity/users/me/avatar', { signal })).data
     },
 
     async removeAvatar(signal?: AbortSignal): Promise<void> {
-      await getApiClient().delete('/user/avatar', { signal })
+      await getApiClient().delete('/identity/users/me/avatar', { signal })
     },
 
     async deletionChallenge(): Promise<EmailChallenge> {
-      return (await getApiClient().post<EmailChallenge>('/user/account/challenges')).data
+      return (await getApiClient().post<EmailChallenge>('/identity/users/me/account-deletion-challenges')).data
     },
     async deleteAccount(challengeId: string, code: string): Promise<void> {
-      await getApiClient().send('DELETE', '/user/account', { challengeId, code })
+      await getApiClient().send('DELETE', '/identity/users/me', { challengeId, code })
     },
   },
 
@@ -91,12 +91,12 @@ export const meowvOSApi = {
   // -------------------------------------------------------------------------
   layout: {
     async get(signal?: AbortSignal): Promise<RemoteLayout> {
-      return (await getApiClient().get<RemoteLayout>('/layout', { signal })).data
+      return (await getApiClient().get<RemoteLayout>('/workspace/layouts/current', { signal })).data
     },
 
     async put(layout: DesktopLayout, revision: number, signal?: AbortSignal): Promise<RemoteLayout> {
       return (
-        await getApiClient().put<RemoteLayout>('/layout', { layout }, {
+        await getApiClient().put<RemoteLayout>('/workspace/layouts/current', { layout }, {
           headers: { 'If-Match': `"layout-${revision}"` },
           signal,
         })
@@ -106,13 +106,13 @@ export const meowvOSApi = {
 
   weibo: {
     async hot(signal?: AbortSignal): Promise<WeiboHotPayload> {
-      return (await getApiClient().get<WeiboHotPayload>('/trending/weibo', { anonymous: true, signal })).data
+      return (await getApiClient().get<WeiboHotPayload>('/widgets/trending/weibo', { anonymous: true, signal })).data
     },
   },
 
   wallpaper: {
     async bingDaily(signal?: AbortSignal): Promise<BingDailyWallpaperPayload> {
-      return (await getApiClient().get<BingDailyWallpaperPayload>('/bing-daily-wallpaper', { anonymous: true, signal })).data
+      return (await getApiClient().get<BingDailyWallpaperPayload>('/widgets/daily-wallpapers/bing', { anonymous: true, signal })).data
     },
   },
 
@@ -127,35 +127,35 @@ export const meowvOSApi = {
         query.set('name', location.name)
         if (location.countryCode) query.set('countryCode', location.countryCode)
       }
-      return (await getApiClient().get<WeatherPayload>(`/weather?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<WeatherPayload>(`/widgets/weather?${query}`, { anonymous: true, signal })).data
     },
     async searchLocations(name: string, language: 'zh' | 'en', signal?: AbortSignal): Promise<{ items: WeatherLocationOption[] }> {
       const query = new URLSearchParams({ q: name.trim(), lang: language })
-      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/weather/locations?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/widgets/weather/locations?${query}`, { anonymous: true, signal })).data
     },
   },
 
   catalog: {
     faviconBaseUrl(size = 64): string {
-      return `${getApiClient().base}/favicon?size=${size}`
+      return `${getApiClient().base}/catalog/favicons?size=${size}`
     },
 
     async categories(signal?: AbortSignal): Promise<CategoriesResponse> {
-      return (await getApiClient().get<CategoriesResponse>('/preset-categories', {
+      return (await getApiClient().get<CategoriesResponse>('/catalog/categories', {
         anonymous: true, signal,
       })).data
     },
 
     async sites(categoryId: string, signal?: AbortSignal): Promise<SitesResponse> {
       return (await getApiClient().get<SitesResponse>(
-        `/preset-categories/${encodeURIComponent(categoryId)}/sites`,
+        `/catalog/categories/${encodeURIComponent(categoryId)}/sites`,
         { anonymous: true, signal },
       )).data
     },
 
     async search(query: string, limit = 50, signal?: AbortSignal): Promise<SearchResponse> {
       return (await getApiClient().get<SearchResponse>(
-        `/preset-sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`,
+        `/catalog/sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`,
         { anonymous: true, signal },
       )).data
     },

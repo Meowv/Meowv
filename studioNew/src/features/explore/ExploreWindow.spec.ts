@@ -40,7 +40,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   const desktop = useDesktopStore();
   desktop.restoreStorage(null, { layout: { pages: [[]] } });
-  setApiClient(new ApiClient({ baseUrl: '/api/os' }));
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os' }));
   vi.spyOn(meowvOSApi.catalog, 'categories').mockResolvedValue({ categories });
   vi.spyOn(meowvOSApi.catalog, 'sites').mockResolvedValue({ sites });
 });

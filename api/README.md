@@ -244,9 +244,9 @@ OS 挂载在 `/api/os`，登录仅使用邮箱验证码。用户首次验证后�
 4. 重新打开收藏夹窗口或刷新页面，核对分类数量、代表性搜索和添加操作。已打开窗口的分类缓存保留到窗口关闭。
 5. 遇到无效 JSON、重复 ID、无效网址或文件暂时不可读，运行中的服务保留上一份可用快照并记录告警。修正文件后，后续请求可再次加载。首次启动遇到无效文件时使用内置目录。需要恢复时将备份原子替换回运行文件。
 
-运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.OS/Infrastructure/Catalog/preset-catalog.json)，根节点直接使用分类数组。默认目录直接维护该 JSON 文件。
+运行文件位于已忽略的 `data/`，宿主的发布内容规则会排除该目录。内置种子位于 [`Infrastructure/Catalog/preset-catalog.json`](src/Meowv.Api.Modules.OS.Catalog/Infrastructure/preset-catalog.json)，根节点直接使用分类数组。默认目录直接维护该 JSON 文件。
 
-查询规则由 [`OSCatalogService.cs`](src/Meowv.Api.Modules.OS/Application/Catalog/OSCatalogService.cs) 管理，文件初始化、校验和重载由 [`OSCatalogSource.cs`](src/Meowv.Api.Modules.OS/Infrastructure/Catalog/OSCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
+查询规则由 [`OSCatalogService.cs`](src/Meowv.Api.Modules.OS.Catalog/Application/OSCatalogService.cs) 管理，文件初始化、校验和重载由 [`OSCatalogSource.cs`](src/Meowv.Api.Modules.OS.Catalog/Infrastructure/OSCatalogSource.cs) 管理。分类接口返回整类数据，窗口按原版批次展示，整类添加包含未渲染行。搜索最多返回 100 项，空搜索返回空数组。
 
 图标代理依次查询 Google S2、DuckDuckGo、Favicone，再尝试站点的 `/favicon.ico`、页面图标链接和 web app manifest。图标需通过格式与尺寸检查。仅找到小图标时会短期缓存，以便后续再次查找。站点发现使用 HTTPS，每次连接只尝试 DNS 解析中通过公网地址检查的 IP，并限制重定向次数、读取大小及耗时。图标代理与目录文件分别维护。
 

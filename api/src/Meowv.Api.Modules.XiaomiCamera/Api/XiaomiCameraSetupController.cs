@@ -13,6 +13,7 @@ namespace Meowv.Api.Modules.XiaomiCamera.Api;
 public sealed class XiaomiCameraSetupController : ControllerBase
 {
     [HttpGet("/api/xiaomi-camera/setup/session")]
+    [HttpGet("/api/v1/camera/admin/session")]
     [EnableRateLimiting("setup-ui")]
     [EndpointSummary("读取小米账号登录状态。")]
     public IResult Session([FromServices] XiaomiCredentialCache cache)
@@ -21,6 +22,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
     }
 
     [HttpDelete("/api/xiaomi-camera/setup/session")]
+    [HttpDelete("/api/v1/camera/admin/session")]
     [EnableRateLimiting("xiaomi-bootstrap")]
     [EndpointSummary("清除已保存的小米账号登录。")]
     public IResult ClearSession([FromServices] XiaomiCredentialCache cache, [FromServices] XiaomiCameraDirectoryService directory)
@@ -31,6 +33,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
     }
 
     [HttpPost("/api/xiaomi-camera/setup/login")]
+    [HttpPost("/api/v1/camera/admin/session/login")]
     [EnableRateLimiting("xiaomi-bootstrap")]
     [EndpointSummary("使用小米账号密码登录，必要时转入验证码。")]
     public async Task<IResult> Login([FromBody] XiaomiSetupLoginRequest input, [FromServices] XiaomiAccountLoginFlow loginFlow, [FromServices] XiaomiCredentialCache cache, CancellationToken cancellationToken)
@@ -54,6 +57,7 @@ public sealed class XiaomiCameraSetupController : ControllerBase
     }
 
     [HttpPost("/api/xiaomi-camera/setup/{attemptId:guid}/verify")]
+    [HttpPost("/api/v1/camera/admin/session/{attemptId:guid}/verify")]
     [EnableRateLimiting("xiaomi-bootstrap")]
     [EndpointSummary("提交短信或邮箱验证码完成登录。")]
     public async Task<IResult> Verify([FromRoute] Guid attemptId, [FromBody] XiaomiSetupVerificationRequest input, [FromServices] XiaomiAccountLoginFlow loginFlow, [FromServices] XiaomiCredentialCache cache, CancellationToken cancellationToken)

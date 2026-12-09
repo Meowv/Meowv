@@ -15,10 +15,13 @@ public sealed class ChatModule : IEndpointModule
     {
         if (!endpoints.ServiceProvider.GetRequiredService<ChatOptions>().Enabled) return;
 
-        endpoints.MapHub<ChatHub>("/api/chat/hub", transport => transport.CloseOnAuthenticationExpiration = true)
-            .WithSummary("SignalR 实时消息通道。")
-            .RequireAuthorization(ChatGuestAuthenticationHandler.SchemeName)
-            .WithMetadata(new EndpointAccessMetadata("ChatGuest 匿名会话 Cookie + 可信 Origin"))
-            .RequireRateLimiting("chat-http");
+        foreach (var path in new[] { "/api/chat/hub", "/api/v1/chat/hub" })
+        {
+            endpoints.MapHub<ChatHub>(path, transport => transport.CloseOnAuthenticationExpiration = true)
+                .WithSummary("SignalR 实时消息通道。")
+                .RequireAuthorization(ChatGuestAuthenticationHandler.SchemeName)
+                .WithMetadata(new EndpointAccessMetadata("ChatGuest 匿名会话 Cookie + 可信 Origin"))
+                .RequireRateLimiting("chat-http");
+        }
     }
 }

@@ -11,6 +11,7 @@ namespace Meowv.Api.Modules.Music.Api;
 public sealed class MusicQQSetupController : ControllerBase
 {
     [HttpGet("/api/music/setup/qq/session")]
+    [HttpGet("/api/v1/music/admin/qq/session")]
     [ModuleReady]
     [EnableRateLimiting("music-qq-status")]
     [EndpointSummary("读取 QQ 音乐登录和授权设备状态。")]
@@ -20,6 +21,7 @@ public sealed class MusicQQSetupController : ControllerBase
     }
 
     [HttpPost("/api/music/setup/qq/login")]
+    [HttpPost("/api/v1/music/admin/qq/login")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("发起 QQ 音乐 App 扫码登录。")]
@@ -29,6 +31,7 @@ public sealed class MusicQQSetupController : ControllerBase
     }
 
     [HttpGet("/api/music/setup/qq/login/{id:guid}/qr")]
+    [HttpGet("/api/v1/music/admin/qq/login/{id:guid}/qr")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("读取当次 QQ 音乐登录二维码。")]
@@ -38,6 +41,7 @@ public sealed class MusicQQSetupController : ControllerBase
     }
 
     [HttpDelete("/api/music/setup/qq/login/{id:guid}")]
+    [HttpDelete("/api/v1/music/admin/qq/login/{id:guid}")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("取消当次 QQ 音乐扫码。")]
@@ -48,6 +52,7 @@ public sealed class MusicQQSetupController : ControllerBase
     }
 
     [HttpDelete("/api/music/setup/qq/session")]
+    [HttpDelete("/api/v1/music/admin/qq/session")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("注销后端保存的 QQ 音乐会话。")]
@@ -58,6 +63,7 @@ public sealed class MusicQQSetupController : ControllerBase
     }
 
     [HttpPut("/api/music/setup/qq/devices/{id}")]
+    [HttpPut("/api/v1/music/admin/qq/devices/{id}")]
     [ModuleReady]
     [EnableRateLimiting("api-auth")]
     [EndpointSummary("设置指定设备的 QQ 音乐会员播放权限。")]

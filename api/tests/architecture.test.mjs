@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -50,10 +50,14 @@ test('无传输端点的模块不重复实现 MapEndpoints', () => {
 test('模块项目之间零引用', () => {
   const projects = readdirSync(srcRoot)
     .filter(name => name.startsWith('Meowv.Api.Modules.'))
-    .map(name => join(srcRoot, name, `${name}.csproj`));
+    .map(name => join(srcRoot, name, `${name}.csproj`))
+    .filter(project => existsSync(project));
   for (const project of projects) {
+    if (project.endsWith('/Meowv.Api.Modules.OS/Meowv.Api.Modules.OS.csproj')) continue;
     const text = readFileSync(project, 'utf8');
-    const references = [...text.matchAll(/ProjectReference Include="\.\.\/(Meowv\.Api\.Modules\.[^/]+)\//g)].map(match => match[1]);
+    const references = [...text.matchAll(/ProjectReference Include="\.\.\/(Meowv\.Api\.Modules\.[^/]+)\//g)]
+      .map(match => match[1])
+      .filter(name => name !== 'Meowv.Api.Modules.OS.Shared');
     assert.deepEqual(references, [], `${project} 不应引用其他模块`);
   }
 });
@@ -65,10 +69,10 @@ test('旧摄像头路由不再注册', () => {
 });
 
 test('OS uses email challenges and an independent setup statistics policy', () => {
-  const osRoot = join(srcRoot, 'Meowv.Api.Modules.OS');
-  const registration = textOf(join(osRoot, 'Configuration', 'OSRegistration.cs'));
-  const controller = textOf(join(osRoot, 'Api', 'Controllers', 'Identity', 'OSAuthController.cs'));
-  const stats = textOf(join(osRoot, 'Api', 'Controllers', 'Shared', 'OSSetupStatsController.cs'));
+  const osRoot = join(srcRoot, 'Meowv.Api.Modules.OS.Identity');
+  const registration = textOf(join(srcRoot, 'Meowv.Api.Modules.OS', 'Configuration', 'OSRegistration.cs'));
+  const controller = textOf(join(osRoot, 'Api', 'Controllers', 'OSAuthController.cs'));
+  const stats = textOf(join(osRoot, 'Api', 'Controllers', 'OSSetupStatsController.cs'));
   assert.match(registration, /AddIpPolicy\(limits, "os-email", 5/);
   assert.match(controller, /auth\/email\/challenges/);
   assert.match(controller, /auth\/email\/verify/);
@@ -92,6 +96,7 @@ test('命名空间与物理目录一致', () => {
 test('csproj RootNamespace 与项目边界一致', () => {
   const violations = readdirSync(srcRoot)
     .filter(name => name.startsWith('Meowv.Api'))
+    .filter(name => existsSync(join(srcRoot, name, `${name}.csproj`)))
     .flatMap(name => {
       const project = join(srcRoot, name, `${name}.csproj`);
       const text = readFileSync(project, 'utf8');

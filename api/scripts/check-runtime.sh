@@ -24,6 +24,15 @@ cat >"$work_dir/Checks.csproj" <<EOF
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
+    <Using Include="Microsoft.Extensions.Options" />
+    <Using Include="Meowv.Api.Platform.Data" />
+    <Using Include="Meowv.Api.ControlPlane.Auth.Api" />
+    <Using Include="Meowv.Api.ControlPlane.Auth.Configuration" />
+    <Using Include="Meowv.Api.ControlPlane.Auth.Infrastructure" />
+    <Using Include="Meowv.Api.ControlPlane.Health.Api" />
+    <Using Include="Meowv.Api.ControlPlane.Health.Configuration" />
+    <Using Include="Meowv.Api.ControlPlane.Diagnostics.Api" />
+    <Using Include="Meowv.Api.ControlPlane.Diagnostics.Configuration" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <Compile Include="$project_dir/tests/RuntimeChecks.cs" />
     <Compile Include="$project_dir/tests/Usings.Runtime.cs" />
@@ -37,14 +46,13 @@ cat >"$work_dir/Checks.csproj" <<EOF
     <Compile Include="$project_dir/tests/ModuleInitializationChecks.cs" />
     <Compile Include="$project_dir/tests/FfmpegPathChecks.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.SharedKernel/*.cs" />
+    <Compile Include="$project_dir/src/Meowv.Api.Platform/Data/*.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Platform/Infrastructure/*.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Platform/Hosting/*.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Platform/Security/*.cs" />
-    <Compile Include="$project_dir/src/Meowv.Api.Modules.Auth/**/*.cs" />
+    <Compile Include="$project_dir/src/Meowv.Api.ControlPlane/**/*.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Modules.Chat/**/*.cs" />
-    <Compile Include="$project_dir/src/Meowv.Api.Modules.Diagnostics/**/*.cs" />
-    <Compile Include="$project_dir/src/Meowv.Api.Modules.Health/**/*.cs" />
-    <Compile Include="$project_dir/src/Meowv.Api.Modules.Music/**/*.cs" />
+            <Compile Include="$project_dir/src/Meowv.Api.Modules.Music/**/*.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Modules.XiaomiCamera/Configuration/XiaomiCameraOptions.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Modules.XiaomiCamera/Configuration/XiaomiModuleOptions.cs" />
     <Compile Include="$project_dir/src/Meowv.Api.Modules.XiaomiCamera/Configuration/XiaomiMediaOptions.cs" />

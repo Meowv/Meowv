@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Meowv.Api.SharedKernel;
 using Meowv.Api.Platform;
-using Meowv.Api.Modules.Auth;
+using Meowv.Api.ControlPlane.Auth;
 using Meowv.Api.Modules.XiaomiCamera;
 
 internal static class ModuleInitializationChecks

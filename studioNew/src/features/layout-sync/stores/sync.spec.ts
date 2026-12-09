@@ -38,7 +38,7 @@ afterEach(() => {
 })
 
 function useApi(fetchImpl: typeof fetch): void {
-  setApiClient(new ApiClient({ baseUrl: '/api/os', fetchImpl }))
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', fetchImpl }))
 }
 
 it('imports the guest layout when the cloud has no layout yet', async () => {
