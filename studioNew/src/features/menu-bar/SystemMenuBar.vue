@@ -13,6 +13,7 @@ import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
 import { useMenuBarMask } from './menuBarMask';
+import { useMenuBarPinReorder } from './useMenuBarPinReorder';
 import './menu-bar.css';
 
 import type { SystemPanel } from './systemPanel';
@@ -62,6 +63,8 @@ const buttons = {
   'widget-center': clockButton,
 };
 const controls = useControlCenterStore();
+const pinZone = ref<HTMLElement>();
+const pinReorder = useMenuBarPinReorder(pinZone);
 const pinnedControls = computed(() => controls.menuBar.flatMap((id) => {
   const definition = getControlDefinition(id);
   return definition && (props.editingControls || props.controlRuntime.available(definition)) ? [definition] : [];
@@ -172,6 +175,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measure);
   document.removeEventListener('pointerdown', onPointerDown, true);
   window.removeEventListener('keydown', onKeydown, true);
+  pinReorder.cleanup();
   device.stop();
 });
 
@@ -182,8 +186,14 @@ function pinLabel(definition: ControlDefinition) {
   return [t(definition.title), status].filter(Boolean).join(' · ');
 }
 
+function onPinPointerDown(event: PointerEvent, id: string) {
+  pinReorder.begin(event, id);
+  if (props.editingControls && !event.metaKey) emit('pinPointer', event, id);
+}
+
 function clickPin(event: MouseEvent, definition: ControlDefinition) {
-  if (props.suppressControlClick?.(event) || props.editingControls) return;
+  if (pinReorder.suppressClick(event) || props.suppressControlClick?.(event) || props.editingControls)
+    return;
   if (definition.kind === 'status' || definition.kind === 'selector')
     openPanel(definition.id as 'network' | 'battery' | 'appearance');
   else void props.controlRuntime.execute(definition);
@@ -242,6 +252,7 @@ function unpin(id: string) {
       </div>
       <div class="system-menu-end">
         <div
+          ref="pinZone"
           class="system-menu-pins" :class="{ 'system-menu-pins-editing': editingControls }"
           :data-control-pin-zone="editingControls ? '' : undefined"
           :aria-label="editingControls ? t('controlCenter.pinZone') : undefined"
@@ -256,7 +267,7 @@ function unpin(id: string) {
               :aria-expanded="!editingControls && (definition.kind === 'status' || definition.kind === 'selector') ? active === definition.id : undefined"
               :aria-pressed="!editingControls && definition.kind === 'toggle' ? !!controlRuntime.state(definition).active : undefined"
               :disabled="!editingControls && controlRuntime.busy(definition)"
-              @pointerdown="editingControls && emit('pinPointer', $event, definition.id)"
+              @pointerdown="onPinPointerDown($event, definition.id)"
               @click="clickPin($event, definition)" @keydown="movePin($event, definition.id)"
             >
               <ControlGlyph :definition="definition" :runtime="controlRuntime" menu-bar data-menu-glyph />
