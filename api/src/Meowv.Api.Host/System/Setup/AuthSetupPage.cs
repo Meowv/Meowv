@@ -12,22 +12,32 @@ internal static class AuthSetupPage
                                      <meta name="color-scheme" content="light" />
                                      <title>服务初始化 · Meowv API</title>
                                      <style>
+
                                        :root {
-                                         font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-                                         color: #1f2937;
-                                         background: #f4f6fa;
-                                         font-synthesis: none;
-                                         --accent: #5a50d8;
-                                         --accent-dark: #4a40c2;
-                                         --accent-soft: #efedfc;
-                                         --muted: #6b7280;
-                                         --line: #e6e9f0;
-                                         --ok: #2c9a70;
-                                         --warn: #bd8128;
+                                         color-scheme: light;
+                                         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+                                         --bg: #f8fafc;
+                                         --surface: #ffffff;
+                                         --surface-soft: #f1f5f9;
+                                         --text: #0f172a;
+                                         --muted: #475569;
+                                         --faint: #94a3b8;
+                                         --line: #e2e8f0;
+                                         --accent: #2563eb;
+                                         --accent-dark: #1d4ed8;
+                                         --accent-soft: #eff6ff;
+                                         --ok: #047857;
+                                         --ok-soft: #ecfdf5;
+                                         --warn: #b45309;
+                                         --warn-soft: #fff7ed;
+                                         --danger: #b91c1c;
+                                         --danger-soft: #fef2f2;
+                                         --radius: 8px;
+                                         --topbar: 56px;
                                        }
                                        * { box-sizing: border-box; }
                                        [hidden] { display: none !important; }
-                                       body { margin: 0; min-height: 100svh; background: #f4f6fa; }
+                                       body { margin: 0; min-height: 100svh; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; }
                                        h1, h2, h3, p, ol { margin: 0; }
                                        svg { display: block; flex-shrink: 0; }
                                        a { color: inherit; text-decoration: none; }
@@ -35,30 +45,19 @@ internal static class AuthSetupPage
                                        button { cursor: pointer; border: 0; }
                                        button:disabled { cursor: not-allowed; opacity: .55; }
                                        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-                                         outline: 3px solid #c9c2f8;
-                                         outline-offset: 2px;
+                                         outline: 2px solid var(--accent); outline-offset: 2px;
                                        }
                                        input:not([type="checkbox"]), select {
-                                         width: 100%;
-                                         min-width: 0;
-                                         border: 1px solid #dfe3ec;
-                                         border-radius: 8px;
-                                         padding: 10px 12px;
-                                         background: #fff;
-                                         color: #1f2937;
-                                         font-size: 13px;
-                                         transition: border-color .15s, box-shadow .15s;
+                                         width: 100%; min-width: 0; height: 40px;
+                                         border: 1px solid var(--line); border-radius: var(--radius);
+                                         padding: 0 11px; background: var(--surface); color: var(--text); font-size: 13px;
                                        }
-                                       input::placeholder { color: #9aa1af; }
-                                       input:focus, select:focus {
-                                         outline: none;
-                                         border-color: var(--accent);
-                                         box-shadow: 0 0 0 3px #5a50d81c;
-                                       }
-                                       input[readonly] { background: #f8f9fc; color: #4b5563; }
-                                       label { display: block; font-size: 12px; font-weight: 600; color: #374151; }
-                                       label > input, label > select { margin-top: 7px; font-weight: 400; }
-                                       .check-line { display: flex; align-items: center; gap: 9px; font-weight: 500; line-height: 1.5; }
+                                       input::placeholder { color: var(--faint); }
+                                       input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #2563eb1a; }
+                                       input[readonly] { background: var(--surface-soft); color: var(--muted); }
+                                       label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+                                       label > input, label > select { margin-top: 6px; font-weight: 400; }
+                                       .check-line { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 1.5; }
                                        #qq-grant { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
                                        #qq-qr { max-width: 100%; height: auto; }
                                        .sr-only {
@@ -70,222 +69,190 @@ internal static class AuthSetupPage
                                        .topbar {
                                          position: sticky; top: 0; z-index: 20;
                                          display: flex; align-items: center; justify-content: space-between; gap: 16px;
-                                         height: 60px; padding: 0 28px;
-                                         background: #fff; border-bottom: 1px solid var(--line);
+                                         height: var(--topbar); padding: 0 24px;
+                                         background: var(--surface); border-bottom: 1px solid var(--line);
                                        }
-                                       .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+                                       .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
                                        .brand-mark {
-                                         width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
-                                         display: grid; place-items: center; color: #fff;
-                                         background: linear-gradient(145deg, #756be4, #5146c6);
+                                         width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+                                         display: grid; place-items: center; color: #fff; background: var(--accent);
                                        }
-                                       .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -.2px; white-space: nowrap; }
-                                       .brand-divider { width: 1px; height: 18px; background: #dfe3ec; }
-                                       .brand-sub { font-size: 12px; color: var(--muted); white-space: nowrap; }
-                                       .topbar-meta { display: flex; align-items: center; gap: 12px; }
-                                       .env-tag {
-                                         font-size: 11px; color: #7b8496; padding: 4px 9px;
-                                         border: 1px solid var(--line); border-radius: 6px; white-space: nowrap;
+                                       .brand-name { font-size: 14px; font-weight: 600; white-space: nowrap; }
+                                       .brand-sep { color: var(--faint); }
+                                       .brand-crumb { font-size: 13px; color: var(--muted); white-space: nowrap; }
+                                       .topbar-meta { display: flex; align-items: center; gap: 6px; }
+                                       .topbar-link {
+                                         display: inline-flex; align-items: center; height: 36px; padding: 0 9px;
+                                         border-radius: 7px; color: var(--muted); font-size: 12px; font-weight: 500;
+                                         transition: background .15s, color .15s;
                                        }
+                                       .topbar-link:hover { background: var(--surface-soft); color: var(--text); }
                                        .global-status {
                                          display: inline-flex; align-items: center; gap: 7px;
-                                         padding: 5px 11px; border-radius: 999px;
-                                         background: #f3f4f8; color: #6b7280; font-size: 12px; font-weight: 600; white-space: nowrap;
+                                         padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px;
+                                         background: var(--surface-soft); color: var(--muted);
+                                         font-size: 11px; font-weight: 500; white-space: nowrap;
                                        }
-                                       .global-status:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #9ca3af; }
-                                       .global-status[data-state="done"] { background: #e9f7f0; color: #25795a; }
+                                       .global-status:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+                                       .global-status[data-state="done"] { background: var(--ok-soft); border-color: #d1fae5; color: var(--ok); }
                                        .global-status[data-state="done"]:before { background: var(--ok); }
-                                       .global-status[data-state="warning"] { background: #fff5e6; color: #a46b1c; }
+                                       .global-status[data-state="warning"] { background: var(--warn-soft); border-color: #fed7aa; color: var(--warn); }
                                        .global-status[data-state="warning"]:before { background: var(--warn); }
 
                                        /* 侧边栏 */
-                                       .app-body { display: grid; grid-template-columns: 244px minmax(0, 1fr); }
+                                       .app-body { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
                                        .sidebar {
-                                         position: sticky; top: 60px; height: calc(100svh - 60px);
+                                         position: sticky; top: var(--topbar); height: calc(100svh - var(--topbar));
                                          display: flex; flex-direction: column; gap: 24px;
-                                         padding: 26px 16px 20px; overflow-y: auto;
-                                         background: #15203a; color: #9aa8bf;
+                                         padding: 20px 12px; overflow-y: auto;
+                                         background: var(--surface); border-right: 1px solid var(--line);
                                        }
+                                       .side-heading { padding: 0 10px 8px; font-size: 11px; font-weight: 600; color: var(--faint); }
+                                       .steps { list-style: none; padding: 0; display: grid; gap: 2px; }
+                                       .step { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; }
+                                       .step-number {
+                                         width: 22px; height: 22px; display: grid; place-items: center; flex-shrink: 0;
+                                         border: 1px solid var(--line); border-radius: 50%;
+                                         background: var(--surface-soft); color: var(--faint);
+                                         font-size: 10px; font-weight: 600;
+                                       }
+                                       .step strong { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+                                       .step[data-state="current"] { background: var(--accent-soft); }
+                                       .step[data-state="current"] .step-number { background: var(--accent); border-color: var(--accent); color: #fff; }
+                                       .step[data-state="current"] strong { color: var(--accent); font-weight: 600; }
+                                       .step[data-state="done"] .step-number { background: var(--ok-soft); border-color: #d1fae5; color: var(--ok); }
+                                       .step[data-state="done"] strong { color: var(--muted); }
+                                       .step[data-state="warning"] .step-number { background: var(--warn-soft); border-color: #fed7aa; color: var(--warn); }
+                                       .side-nav { display: grid; gap: 2px; padding-top: 12px; border-top: 1px solid var(--line); }
+                                       .nav-item {
+                                         display: flex; align-items: center; padding: 7px 10px; border-radius: 6px;
+                                         color: var(--muted); font-size: 13px; transition: background .15s, color .15s;
+                                       }
+                                       .nav-item:hover { background: var(--surface-soft); color: var(--text); }
                                        #meowv-os-stats {
                                          display: grid; grid-template-columns: minmax(0, 1fr) auto;
-                                         gap: 10px 32px; max-width: 560px; margin: 18px 0;
+                                         gap: 8px 24px; max-width: 560px; margin: 16px 0;
                                        }
-                                       #meowv-os-stats dt { font-size: 13px; color: #64748b; }
+                                       #meowv-os-stats dt { font-size: 13px; color: var(--muted); }
                                        #meowv-os-stats dd { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-                                       .side-heading {
-                                         padding: 0 10px; font-size: 10px; font-weight: 700;
-                                         letter-spacing: .16em; text-transform: uppercase; color: #6d7d9b;
-                                       }
-                                       .steps { list-style: none; padding: 0; }
-                                       .step { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 11px; padding: 0 10px 22px; }
-                                       .step:last-child { padding-bottom: 0; }
-                                       .step:not(:last-child):after {
-                                         content: ""; position: absolute; left: 24px; top: 31px; bottom: 5px;
-                                         border-left: 1px dashed #33415d;
-                                       }
-                                       .step-number {
-                                         width: 28px; height: 28px; display: grid; place-items: center; flex-shrink: 0;
-                                         border: 1px solid #3a4762; border-radius: 50%; background: #1d2940;
-                                         font-size: 11px; font-weight: 700; color: #8898b3;
-                                       }
-                                       .step strong { display: block; margin: 3px 0 4px; font-size: 12.5px; font-weight: 600; color: #98a7bf; }
-                                       .step p { font-size: 11px; line-height: 1.5; color: #647591; }
-                                       .step[data-state="current"] .step-number {
-                                         background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px #5a50d833;
-                                       }
-                                       .step[data-state="current"] strong { color: #fff; }
-                                       .step[data-state="done"] .step-number { background: #1d4839; border-color: #2c7a5c; color: #8ee0ba; }
-                                       .step[data-state="done"] strong { color: #c2cfdd; }
-                                       .step[data-state="warning"] .step-number { background: #4a3b1f; border-color: #9a7226; color: #efc882; }
-                                       .side-nav { display: grid; gap: 3px; padding-top: 20px; border-top: 1px solid #2a3753; }
-                                       .nav-item {
-                                         display: flex; align-items: center; gap: 10px;
-                                         padding: 9px 11px; border-radius: 8px; font-size: 12.5px; color: #96a4bb;
-                                         transition: background .15s, color .15s;
-                                       }
-                                       .nav-item:hover { background: #1e2b47; color: #fff; }
-                                       .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: #70809d; flex-shrink: 0; }
-                                       .nav-item:nth-child(1) .nav-dot { background: #8b7ff0; }
-                                       .nav-item:nth-child(2) .nav-dot { background: #57b895; }
-                                       .nav-item:nth-child(3) .nav-dot { background: #d8a85e; }
-                                       .nav-item:nth-child(4) .nav-dot { background: #d47791; }
 
                                        /* 主内容 */
-                                       .main { width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 34px 70px; }
-                                       .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-                                       .eyebrow { margin-bottom: 6px; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
-                                       .page-title { font-size: 23px; font-weight: 700; letter-spacing: -.5px; color: #1f2937; }
-                                       .page-sub { margin-top: 6px; font-size: 12px; color: var(--muted); }
+                                       .app-body > * { min-width: 0; }
+                                       .main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 28px 32px 64px; }
+                                       .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+                                       .page-title { font-size: 24px; font-weight: 600; letter-spacing: -.4px; }
                                        .workspace-toolbar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-                                       .quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+                                       .quick-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-bottom: 20px; }
                                        .quick-card {
-                                         display: flex; align-items: center; gap: 11px; min-width: 0;
-                                         padding: 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff;
-                                         box-shadow: 0 1px 2px #1f293705; transition: border-color .15s, transform .15s;
-                                       }
-                                       .quick-card:hover { border-color: #c9c3f2; transform: translateY(-1px); }
-                                       .quick-icon {
-                                         width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px;
-                                         display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
-                                       }
-                                       .quick-card:nth-child(2) .quick-icon { background: #e8f6ef; color: var(--ok); }
-                                       .quick-card:nth-child(3) .quick-icon { background: #fff3e3; color: #b97920; }
-                                       .quick-card:nth-child(4) .quick-icon { background: #fdeef2; color: #bd5578; }
-                                       .quick-card strong { display: block; font-size: 12.5px; font-weight: 650; white-space: nowrap; }
-                                       .quick-card small { display: block; margin-top: 3px; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
-
-                                       .panel {
-                                         background: #fff; border: 1px solid var(--line); border-radius: 14px;
-                                         padding: 21px 24px; margin-bottom: 18px; box-shadow: 0 1px 3px #1f293707;
-                                         scroll-margin-top: 78px;
-                                       }
-                                       .panel:target { border-color: #c9c3f2; box-shadow: 0 0 0 3px #5a50d812; }
-                                       .panel-head {
-                                         display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
-                                         padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid #f0f2f6;
-                                       }
-                                       .card-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
-                                       .icon {
-                                         width: 38px; height: 38px; flex-shrink: 0; border-radius: 10px;
-                                         display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
-                                       }
-                                       .icon.green { background: #e8f6ef; color: var(--ok); }
-                                       .icon.amber { background: #fff3e3; color: #b97920; }
-                                       .icon.pink { background: #fdeef2; color: #bd5578; }
-                                       .panel h2 { font-size: 16px; font-weight: 700; letter-spacing: -.2px; color: #1f2937; }
-                                       .caption { margin-top: 4px; font-size: 11px; color: var(--muted); }
-                                       .pill {
-                                         display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0;
-                                         padding: 5px 10px; border: 1px solid #e4e6ef; border-radius: 999px;
-                                         background: #f8f9fc; color: #70788a; font-size: 11px; white-space: nowrap;
-                                       }
-                                       .pill:before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #a6acba; }
-                                       .pill[data-state="done"] { color: #2d826a; background: #edf8f3; border-color: #d8eee4; }
-                                       .pill[data-state="done"]:before { background: var(--ok); }
-                                       .pill[data-state="warning"] { color: #ad7a31; background: #fff8eb; border-color: #f3e7cf; }
-                                       .pill[data-state="warning"]:before { background: var(--warn); }
-
-                                       .form-stack { display: grid; gap: 16px; }
-                                       .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-                                       .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-                                       .actions.tight { margin-top: 14px; }
-                                       #qq-qr-box, #qq-devices { margin-top: 14px; }
-                                       .hint { font-size: 11px; color: #8b93a3; line-height: 1.7; }
-                                       .description { font-size: 13px; color: var(--muted); margin-bottom: 18px; line-height: 1.7; }
-                                       .status-note { font-size: 12px; color: var(--muted); line-height: 1.75; }
-                                       .verification-hint { font-size: 12px; color: var(--muted); line-height: 1.8; margin-bottom: 14px; }
-                                       .notice {
-                                         padding: 12px 15px; margin-bottom: 18px; border: 1px solid #ded9f8; border-radius: 10px;
-                                         background: var(--accent-soft); color: #4d4594; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere;
-                                       }
-                                       .notice[data-kind="error"] { background: #fff1f0; border-color: #f6d8d5; color: #ac5653; }
-                                       .notice[data-kind="success"] { background: #edf7f1; border-color: #d7eee2; color: #39836a; }
-                                       .code-box { padding: 15px; border: 1px solid #e4e0f5; border-radius: 11px; background: #faf9ff; }
-                                       .code-box label { font-size: 11px; color: #71678e; }
-                                       .code-row { display: flex; align-items: center; gap: 9px; margin-top: 9px; }
-                                       .code-row input {
-                                         font: 12px ui-monospace, SFMono-Regular, Consolas, monospace;
-                                         letter-spacing: .1px; margin: 0;
-                                       }
-                                       .code-row button { flex-shrink: 0; }
-                                       .code-box .hint { margin-top: 10px; color: #8b7fa0; }
-                                       .divider { height: 1px; margin: 18px 0 14px; background: #f0f2f6; }
-                                       .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-                                       .saved-state {
-                                         display: flex; align-items: center; gap: 12px; padding: 14px;
-                                         border: 1px solid #d7eee2; border-radius: 10px; background: #f1faf5;
-                                       }
-                                       .saved-state > span {
-                                         width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%;
-                                         display: grid; place-items: center; background: #d9f1e5; color: #25805d; font-weight: 700;
-                                       }
-                                       .saved-state strong { display: block; font-size: 12.5px; color: #3d7963; margin-bottom: 4px; }
-                                       .saved-state p { font-size: 11px; color: #7d9387; }
-                                       .list-head {
-                                         display: flex; align-items: center; justify-content: space-between;
-                                         padding: 0 2px 8px; color: var(--muted); font-size: 11px;
-                                       }
-                                       .list-head strong { color: #374151; font-size: 12px; }
-                                       .device-list { display: grid; gap: 8px; }
-                                       .device-row {
-                                         display: flex; align-items: center; gap: 10px;
-                                         padding: 11px 13px; border: 1px solid var(--line); border-radius: 9px;
-                                         background: #fff; cursor: pointer;
+                                         display: flex; align-items: center; gap: 10px; min-width: 0;
+                                         padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
                                          transition: border-color .15s, background .15s;
                                        }
-                                       .device-row:hover { border-color: #c9c3f2; background: #faf9ff; }
-                                       .device-row:has(input:checked) { border-color: var(--accent); background: #f7f6fe; }
-                                       .device-row input {
-                                         width: 15px; height: 15px; margin: 0; flex-shrink: 0;
-                                         accent-color: var(--accent);
+                                       .quick-card:hover { border-color: #bfdbfe; background: var(--accent-soft); }
+                                       .quick-icon {
+                                         width: 32px; height: 32px; flex-shrink: 0; border-radius: 7px;
+                                         display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
                                        }
+                                       .quick-card strong { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; }
+
+                                       .panel {
+                                         background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+                                         padding: 20px 22px; margin-bottom: 16px; scroll-margin-top: 72px;
+                                       }
+                                       .panel:target { border-color: #bfdbfe; }
+                                       .panel-head {
+                                         display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+                                         padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--line);
+                                       }
+                                       .card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+                                       .icon {
+                                         width: 34px; height: 34px; flex-shrink: 0; border-radius: 8px;
+                                         display: grid; place-items: center; background: var(--accent-soft); color: var(--accent);
+                                       }
+                                       .panel h2 { font-size: 16px; font-weight: 600; letter-spacing: -.2px; }
+                                       .panel > .description, .panel > .status-note, .panel > .form-stack, .panel > .actions { max-width: 760px; }
+                                       .pill {
+                                         display: inline-flex; align-items: center; flex-shrink: 0;
+                                         padding: 3px 8px; border: 1px solid transparent; border-radius: 5px;
+                                         background: var(--surface-soft); color: var(--muted);
+                                         font-size: 11px; white-space: nowrap;
+                                       }
+                                       .pill[data-state="done"] { background: var(--ok-soft); color: var(--ok); }
+                                       .pill[data-state="warning"] { background: var(--warn-soft); color: var(--warn); }
+
+                                       .form-stack { display: grid; gap: 14px; }
+                                       .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                                       .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+                                       .actions.tight { margin-top: 12px; }
+                                       #qq-qr-box, #qq-devices { margin-top: 12px; }
+                                       .hint { font-size: 11px; color: var(--faint); line-height: 1.7; }
+                                       .description { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.7; }
+                                       .status-note { font-size: 12px; color: var(--muted); line-height: 1.75; }
+                                       .verification-hint { font-size: 12px; color: var(--muted); line-height: 1.8; margin-bottom: 12px; }
+                                       .notice {
+                                         padding: 10px 12px; margin-bottom: 16px; border: 1px solid #bfdbfe; border-radius: var(--radius);
+                                         background: var(--accent-soft); color: var(--accent); font-size: 12px; line-height: 1.7; overflow-wrap: anywhere;
+                                       }
+                                       .notice[data-kind="error"] { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+                                       .notice[data-kind="success"] { background: var(--ok-soft); border-color: #d1fae5; color: var(--ok); }
+                                       .code-box { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
+                                       .code-box label { font-size: 11px; color: var(--muted); }
+                                       .code-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+                                       .code-row input { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .1px; margin: 0; }
+                                       .code-row button { flex-shrink: 0; }
+                                       .code-box .hint { margin-top: 8px; }
+                                       .divider { height: 1px; margin: 16px 0 12px; background: var(--line); }
+                                       .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+                                       .saved-state {
+                                         display: flex; align-items: center; gap: 10px; padding: 12px;
+                                         border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft);
+                                       }
+                                       .saved-state > span {
+                                         width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%;
+                                         display: grid; place-items: center; background: var(--ok-soft); color: var(--ok); font-weight: 600;
+                                       }
+                                       .saved-state strong { display: block; font-size: 12.5px; color: var(--ok); }
+                                       .list-head {
+                                         display: flex; align-items: center; justify-content: space-between;
+                                         padding: 0 2px 6px; color: var(--faint); font-size: 11px;
+                                       }
+                                       .list-head strong { color: var(--muted); font-size: 12px; font-weight: 500; }
+                                       .device-list { display: grid; gap: 6px; }
+                                       .device-row {
+                                         display: flex; align-items: center; gap: 10px;
+                                         padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px;
+                                         background: var(--surface); cursor: pointer; transition: border-color .15s, background .15s;
+                                       }
+                                       .device-row:hover { border-color: #bfdbfe; background: var(--accent-soft); }
+                                       .device-row:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+                                       .device-row input { width: 15px; height: 15px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
                                        .device-name {
-                                         flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; color: #374151;
+                                         flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--text);
                                          overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
                                        }
-                                       .device-state {
-                                         padding: 3px 9px; border-radius: 999px; white-space: nowrap;
-                                         background: #f3f4f8; color: #6b7280; font-size: 11px; font-weight: 500;
-                                       }
-                                       .device-state.on { background: #e9f7f0; color: #25795a; }
-                                       .device-state.off { background: #fff5e6; color: #a46b1c; }
-                                       .gate-panel { max-width: 620px; padding: 28px; }
+                                       .device-state { padding: 2px 7px; border-radius: 5px; white-space: nowrap; background: var(--surface-soft); color: var(--muted); font-size: 11px; }
+                                       .device-state.on { background: var(--ok-soft); color: var(--ok); }
+                                       .device-state.off { background: var(--warn-soft); color: var(--warn); }
+                                       .gate-panel { max-width: 440px; margin: 64px auto; padding: 28px; }
+                                       .gate-panel .panel-head { border: 0; padding-bottom: 0; margin-bottom: 16px; }
                                        .gate-panel .form-stack { gap: 18px; }
+                                       .gate-panel .description { margin-bottom: 18px; }
 
                                        /* 按钮 */
                                        .primary, .secondary, .text-button {
                                          display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-                                         padding: 9px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
-                                         line-height: 1.5; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+                                         padding: 8px 14px; border-radius: var(--radius);
+                                         font-size: 12px; font-weight: 500; line-height: 1.5; white-space: nowrap;
+                                         transition: background .15s, color .15s, border-color .15s;
                                        }
-                                       .primary { color: #fff; background: var(--accent); box-shadow: 0 2px 6px #5a50d825; }
+                                       .primary { color: #fff; background: var(--accent); }
                                        .primary:hover { background: var(--accent-dark); }
-                                       .secondary { color: #374151; background: #fff; border: 1px solid #d9dde7; }
-                                       .secondary:hover { background: #f8f9fc; border-color: #c4cad8; }
-                                       .text-button { padding: 8px 4px; color: var(--muted); background: transparent; }
+                                       .secondary { color: var(--text); background: var(--surface); border: 1px solid var(--line); }
+                                       .secondary:hover { background: var(--surface-soft); border-color: #cbd5e1; }
+                                       .text-button { padding: 6px 4px; color: var(--muted); background: transparent; }
                                        .text-button:hover { color: var(--accent); }
-                                       .text-button.danger { color: #b85c55; }
-                                       .text-button.danger:hover { color: #9d3d36; }
+                                       .text-button.danger { color: var(--danger); }
+                                       .text-button.danger:hover { color: #991b1b; }
                                        .busy-icon {
                                          width: 13px; height: 13px; border: 2px solid currentColor;
                                          border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite;
@@ -295,34 +262,40 @@ internal static class AuthSetupPage
                                          *, *:before, *:after { animation: none !important; transition: none !important; }
                                        }
 
+                                       @media (max-width: 1180px) {
+                                         .quick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+                                       }
                                        @media (max-width: 1080px) {
-                                         .main { padding: 24px 22px 60px; }
-                                         .app-body { grid-template-columns: 216px minmax(0, 1fr); }
+                                         .main { padding: 24px 22px 56px; }
+                                         .app-body { grid-template-columns: 208px minmax(0, 1fr); }
                                        }
                                        @media (max-width: 900px) {
-                                         .app-body { grid-template-columns: 1fr; }
+                                         .app-body { display: block; }
                                          .sidebar {
-                                           position: static; height: auto; overflow: visible; gap: 14px;
-                                           padding: 14px 18px; border-bottom: 1px solid #27334d;
+                                           position: static; height: auto; overflow: visible; gap: 12px;
+                                           padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line);
                                          }
                                          .side-heading { display: none; }
-                                         .steps { display: flex; gap: 16px; }
-                                         .step { flex: 1; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; padding: 0; }
-                                         .step:not(:last-child):after, .step p { display: none; }
-                                         .step-number { width: 24px; height: 24px; font-size: 10px; }
-                                         .step strong { margin: 2px 0 0; font-size: 11px; line-height: 1.5; }
-                                         .side-nav { display: flex; gap: 4px; padding-top: 12px; border-top: 1px solid #2a3753; overflow-x: auto; }
+                                         .steps { display: flex; gap: 6px; }
+                                         .step { flex: 1; padding: 6px 8px; }
+                                         .step-number { width: 20px; height: 20px; }
+                                         .step strong { font-size: 11px; }
+                                         .side-nav { display: flex; gap: 4px; padding-top: 10px; overflow-x: auto; }
                                          .nav-item { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+                                         .main { padding: 20px 16px 48px; }
                                        }
                                        @media (max-width: 640px) {
-                                         .topbar { height: 56px; padding: 0 16px; }
-                                         .brand-sub, .brand-divider, .env-tag { display: none; }
-                                         .main { padding: 20px 14px 50px; }
-                                         .page-head { align-items: flex-start; flex-direction: column; gap: 14px; }
-                                         .page-title { font-size: 21px; }
-                                         .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-                                         .panel { padding: 18px; border-radius: 12px; }
-                                         .gate-panel { padding: 22px 18px; }
+                                         .topbar { padding: 0 16px; gap: 8px; }
+                                         .brand-crumb, .brand-sep { display: none; }
+                                         .topbar-meta { gap: 4px; }
+                                         .topbar-link, .global-status { padding: 4px 7px; font-size: 11px; }
+                                         .page-head { align-items: flex-start; flex-direction: column; gap: 10px; }
+                                         .page-title { font-size: 22px; }
+                                         .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+                                         .quick-card { padding: 10px; }
+                                         .quick-card strong { white-space: normal; }
+                                         .panel { padding: 18px; }
+                                         .gate-panel { margin: 24px auto; padding: 22px 18px; }
                                          .form-row { grid-template-columns: 1fr; }
                                          .panel-head { flex-wrap: wrap; }
                                          .card-bottom { align-items: flex-start; flex-direction: column; }
@@ -331,12 +304,11 @@ internal static class AuthSetupPage
                                          .code-row button { width: 100%; }
                                        }
                                        @media (max-width: 420px) {
-                                         .sidebar { padding: 12px; }
-                                         .steps { gap: 8px; }
-                                         .step { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+                                         .sidebar { padding: 10px 12px; }
+                                         .steps { gap: 4px; }
+                                         .step { padding: 5px 6px; }
                                          .step strong { font-size: 10px; }
-                                         .quick-card strong { font-size: 11.5px; }
-                                         .quick-card small { font-size: 10px; }
+                                         .quick-grid { grid-template-columns: 1fr; }
                                        }
                                      </style>
                                    </head>
@@ -350,38 +322,38 @@ internal static class AuthSetupPage
                                                <path d="M8 7 9 4h6l1 3" /></svg
                                            ></span>
                                            <span class="brand-name">Meowv API</span>
-                                           <span class="brand-divider"></span>
-                                           <span class="brand-sub">管理控制台</span>
+                                           <span class="brand-sep" aria-hidden="true">/</span>
+                                           <span class="brand-crumb">服务初始化</span>
                                          </div>
                                          <div class="topbar-meta">
-                                           <span class="env-tag">本地服务</span>
+                                           <a id="docs-link" class="topbar-link" href="/docs">接口目录</a>
                                            <span id="overall-status" class="global-status" role="status">等待初始化</span>
                                          </div>
                                        </header>
                                        <div class="app-body">
                                          <aside class="sidebar">
-                                           <div class="side-heading">初始化流程</div>
-                                           <ol class="steps" aria-label="初始化进度">
-                                             <li id="step-auth" class="step" data-state="current">
-                                               <span class="step-number">1</span>
-                                               <div><strong>验证管理权限</strong><p>使用服务管理密钥继续</p></div>
-                                             </li>
-                                             <li id="step-code" class="step">
-                                               <span class="step-number">2</span>
-                                               <div><strong>配置系统授权</strong><p>一个授权码，连接所有模块</p></div>
-                                             </li>
-                                             <li id="step-camera" class="step">
-                                               <span class="step-number">3</span>
-                                               <div><strong>接入摄像头</strong><p>登录账号，保存云端会话</p></div>
-                                             </li>
-                                           </ol>
-                                           <nav class="side-nav" aria-label="配置分区">
-                                             <a class="nav-item" href="#panel-code"><span class="nav-dot"></span>系统授权</a>
-                                             <a class="nav-item" href="#panel-camera"><span class="nav-dot"></span>摄像头</a>
-                                             <a class="nav-item" href="#panel-music"><span class="nav-dot"></span>音乐凭据</a>
-                                             <a class="nav-item" href="#panel-qq"><span class="nav-dot"></span>QQ 会员</a>
-                                             <a class="nav-item" href="#panel-meowv-os"><span class="nav-dot"></span>MeowvOS 数据统计</a>
-                                           </nav>
+                                          <div class="side-heading">初始化</div>
+                                          <ol class="steps" aria-label="初始化进度">
+                                            <li id="step-auth" class="step" data-state="current">
+                                              <span class="step-number">1</span>
+                                              <div><strong>验证权限</strong></div>
+                                            </li>
+                                            <li id="step-code" class="step">
+                                              <span class="step-number">2</span>
+                                              <div><strong>系统授权</strong></div>
+                                            </li>
+                                            <li id="step-camera" class="step">
+                                              <span class="step-number">3</span>
+                                              <div><strong>摄像头</strong></div>
+                                            </li>
+                                          </ol>
+                                          <nav class="side-nav" aria-label="配置分区">
+                                            <a class="nav-item" href="#panel-code">系统授权</a>
+                                            <a class="nav-item" href="#panel-camera">摄像头</a>
+                                            <a class="nav-item" href="#panel-music">音乐凭据</a>
+                                            <a class="nav-item" href="#panel-qq">QQ 会员</a>
+                                            <a class="nav-item" href="#panel-meowv-os">MeowvOS</a>
+                                          </nav>
                                          </aside>
                                          <main class="main">
                                            <h1 class="sr-only">服务初始化</h1>
@@ -393,61 +365,57 @@ internal static class AuthSetupPage
                                                    ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></svg
                                                  ></span>
-                                                 <div><h2 id="gate-title">验证管理权限</h2><p class="caption">欢迎使用 Meowv API</p></div>
-                                               </div>
-                                             </div>
-                                             <p class="description">输入管理密钥，开始配置服务。已有的授权码和登录状态将自动保留。</p>
-                                             <form id="auth-form" class="form-stack">
-                                               <label for="token">管理密钥<input id="token" type="password" autocomplete="off" placeholder="输入服务的管理密钥" required /></label>
-                                               <div><button id="continue" class="primary" type="submit">验证并初始化 <span aria-hidden="true">→</span></button></div>
-                                             </form>
+                                                <div><h2 id="gate-title">验证管理权限</h2></div>
+                                              </div>
+                                            </div>
+                                            <p class="description">输入管理密钥继续，已有配置会保留。</p>
+                                            <form id="auth-form" class="form-stack">
+                                              <label for="token">管理密钥<input id="token" type="password" autocomplete="off" placeholder="管理密钥" required /></label>
+                                              <div><button id="continue" class="primary" type="submit">验证并继续 <span aria-hidden="true">→</span></button></div>
+                                            </form>
                                            </section>
                                            <div id="workspace" hidden>
-                                             <div class="page-head">
-                                               <div>
-                                                 <div class="eyebrow">Setup Console</div>
-                                                 <h2 class="page-title">服务初始化</h2>
-                                                 <p class="page-sub">集中管理系统授权、摄像头会话与音乐设备凭据。</p>
-                                               </div>
-                                               <div class="workspace-toolbar">
-                                                 <button id="exit" class="secondary" data-private type="button">退出管理</button>
-                                               </div>
-                                             </div>
-                                             <div class="quick-grid" aria-label="配置分区快捷入口">
+                                            <div class="page-head">
+                                              <h2 class="page-title">服务初始化</h2>
+                                              <div class="workspace-toolbar">
+                                                <button id="exit" class="secondary" data-private type="button">退出管理</button>
+                                              </div>
+                                            </div>
+                                            <div class="quick-grid" aria-label="配置分区快捷入口">
                                                <a class="quick-card" href="#panel-code">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 6l3 3M14 8l3 3" /></svg
                                                  ></span>
-                                                 <span><strong>系统授权码</strong><small>通用授权与轮换</small></span>
+                                                 <span><strong>系统授权码</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-camera">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M6 7h12l2 12H4L6 7ZM9 7V4h6v3" /><circle cx="12" cy="13" r="3" /></svg
                                                  ></span>
-                                                 <span><strong>小米摄像头</strong><small>登录会话接入</small></span>
+                                                 <span><strong>小米摄像头</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-music">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg
                                                  ></span>
-                                                 <span><strong>音乐设备</strong><small>激活与撤销</small></span>
+                                                 <span><strong>音乐设备</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-qq">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M12 3c-3.5 0-6 2.8-6 6.5 0 2.4-1 3.5-1 5 0 1 .8 1.7 1.8 1.7.5 2.3 2.4 3.8 5.2 3.8s4.7-1.5 5.2-3.8c1 0 1.8-.7 1.8-1.7 0-1.5-1-2.6-1-5C18 5.8 15.5 3 12 3Z" /></svg
                                                  ></span>
-                                                 <span><strong>QQ 音乐会员</strong><small>扫码与设备授权</small></span>
+                                                 <span><strong>QQ 会员</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-meowv-os">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                  ></span>
-                                                 <span><strong>MeowvOS 数据统计</strong><small>查看用户、会话与同步汇总</small></span>
+                                                 <span><strong>MeowvOS</strong></span>
                                                </a>
                                              </div>
                                              <section id="panel-code" class="panel" aria-labelledby="code-title">
@@ -457,7 +425,7 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 6l3 3M14 8l3 3" /></svg
                                                    ></span>
-                                                   <div><h2 id="code-title">系统授权码</h2><p class="caption">所有接入公共授权的模块共用</p></div>
+                                                   <div><h2 id="code-title">系统授权码</h2></div>
                                                  </div>
                                                  <span id="code-status" class="pill" data-state="done">已配置</span>
                                                </div>
@@ -468,13 +436,11 @@ internal static class AuthSetupPage
                                                    <input id="access-code" readonly autocomplete="off" spellcheck="false" />
                                                    <button id="copy-code" class="secondary" type="button">复制</button>
                                                  </div>
-                                                 <p class="hint">请立即保存。离开页面后无法再次查看，遗失时可手动轮换。</p>
-                                               </div>
-                                               <div class="divider"></div>
-                                               <div class="card-bottom">
-                                                 <span class="hint">轮换后，旧授权码和旧播放票据将失效。</span>
-                                                 <button id="rotate" class="text-button" data-private type="button">生成授权码 ↗</button>
-                                               </div>
+                                                <p class="hint">仅显示一次，请立即保存。</p>
+                                              </div>
+                                              <div class="card-bottom">
+                                                <button id="rotate" class="text-button" data-private type="button" title="轮换后旧授权码和播放票据失效">生成授权码 ↗</button>
+                                              </div>
                                              </section>
                                              <section id="panel-camera" class="panel" aria-labelledby="camera-title">
                                                <div class="panel-head">
@@ -483,15 +449,15 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M6 7h12l2 12H4L6 7ZM9 7V4h6v3" /><circle cx="12" cy="13" r="3" /></svg
                                                    ></span>
-                                                   <div><h2 id="camera-title">小米摄像头</h2><p class="caption">保存登录会话，连接你的设备</p></div>
+                                                   <div><h2 id="camera-title">小米摄像头</h2></div>
                                                  </div>
                                                  <span id="camera-status" class="pill">待检查</span>
                                                </div>
-                                               <p id="camera-description" class="status-note">正在检查模块和登录状态…</p>
-                                               <div id="camera-saved" class="saved-state" hidden>
-                                                 <span aria-hidden="true">✓</span>
-                                                 <div><strong>已保存小米登录会话</strong><p>可以使用系统授权码连接摄像头服务。</p></div>
-                                               </div>
+                                                <p id="camera-description" class="status-note">检查中…</p>
+                                                <div id="camera-saved" class="saved-state" hidden>
+                                                  <span aria-hidden="true">✓</span>
+                                                  <div><strong>已保存小米登录会话</strong></div>
+                                                </div>
                                                <form id="login-form" class="form-stack" hidden>
                                                  <div class="form-row">
                                                    <label for="username">小米账号<input id="username" name="username" autocomplete="username" placeholder="手机号 / 邮箱 / 小米 ID" required /></label>
@@ -502,7 +468,7 @@ internal static class AuthSetupPage
                                                    <option value="sg">新加坡</option><option value="ru">俄罗斯</option><option value="i2">印度</option>
                                                  </select></label>
                                                  <div><button class="primary" data-private type="submit">登录并保存会话 <span aria-hidden="true">→</span></button></div>
-                                                 <p class="hint">账号密码和验证码不写入数据库，仅保存换取的云会话。</p>
+                                                 <p class="hint">仅保存云会话，不保存密码。</p>
                                                </form>
                                                <form id="verify-form" hidden>
                                                  <p id="verification-hint" class="verification-hint"></p>
@@ -524,26 +490,25 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg
                                                    ></span>
-                                                   <div><h2 id="music-title">音乐设备</h2><p class="caption">按设备激活音乐服务</p></div>
+                                                   <div><h2 id="music-title">音乐设备</h2></div>
                                                  </div>
                                                </div>
-                                               <p class="description">在 App 设置中核对设备码，再激活该设备。QQ 会员播放需单独授权。</p>
-                                               <div class="form-stack">
-                                                 <div><button id="music-load" class="secondary" data-private type="button">刷新设备列表</button></div>
-                                                 <div class="list-head"><strong>音乐设备</strong><span>状态</span></div>
-                                                 <select id="music-devices" aria-label="音乐设备" hidden></select>
-                                                 <div id="music-device-list" class="device-list"></div>
-                                                 <p id="music-status" class="hint" aria-live="polite">正在加载设备列表…</p>
-                                                 <div class="actions">
-                                                   <button id="music-activate" class="primary" data-private type="button" hidden>激活选中设备</button>
-                                                   <button id="music-revoke" class="text-button danger" data-private type="button" hidden>撤销选中设备</button>
-                                                   <button id="music-delete" class="text-button danger" data-private type="button" hidden>删除记录</button>
-                                                 </div>
-                                                 <div class="divider"></div>
-                                                 <div class="list-head"><strong>每日榜单快照</strong></div>
-                                                 <p id="charts-status" class="hint">可手动强制刷新每日榜单快照，生成后各设备立即可用。</p>
-                                                 <div><button id="charts-refresh" class="secondary" data-private type="button">强制刷新榜单</button></div>
-                                               </div>
+                                              <div class="form-stack">
+                                                <div><button id="music-load" class="secondary" data-private type="button">刷新设备</button></div>
+                                                <div class="list-head"><strong>音乐设备</strong><span>状态</span></div>
+                                                <select id="music-devices" aria-label="音乐设备" hidden></select>
+                                                <div id="music-device-list" class="device-list"></div>
+                                                <p id="music-status" class="hint" aria-live="polite">加载中…</p>
+                                                <div class="actions">
+                                                  <button id="music-activate" class="primary" data-private type="button" hidden>激活选中设备</button>
+                                                  <button id="music-revoke" class="text-button danger" data-private type="button" hidden>撤销选中设备</button>
+                                                  <button id="music-delete" class="text-button danger" data-private type="button" hidden>删除记录</button>
+                                                </div>
+                                                <div class="divider"></div>
+                                                <div class="list-head"><strong>每日榜单快照</strong></div>
+                                                <p id="charts-status" class="hint">刷新后各设备立即可用。</p>
+                                                <div><button id="charts-refresh" class="secondary" data-private type="button">强制刷新榜单</button></div>
+                                              </div>
                                              </section>
                                              <section id="panel-qq" class="panel" aria-labelledby="qq-title">
                                                <div class="panel-head">
@@ -552,10 +517,10 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M12 3c-3.5 0-6 2.8-6 6.5 0 2.4-1 3.5-1 5 0 1 .8 1.7 1.8 1.7.5 2.3 2.4 3.8 5.2 3.8s4.7-1.5 5.2-3.8c1 0 1.8-.7 1.8-1.7 0-1.5-1-2.6-1-5C18 5.8 15.5 3 12 3Z" /></svg
                                                    ></span>
-                                                   <div><h2 id="qq-title">QQ 音乐会员</h2><p class="caption">扫码登录、扫码状态与设备播放权限</p></div>
+                                                   <div><h2 id="qq-title">QQ 会员</h2></div>
                                                  </div>
                                                </div>
-                                               <p id="qq-status" class="status-note" role="status">正在加载 QQ 音乐状态…</p>
+                                               <p id="qq-status" class="status-note" role="status">加载中…</p>
                                                <div class="actions tight">
                                                  <button id="qq-load" class="secondary" data-private type="button">刷新状态</button>
                                                  <button id="qq-login" class="primary" data-private type="button" hidden>扫码登录</button>
@@ -563,14 +528,14 @@ internal static class AuthSetupPage
                                                  <button id="qq-logout" class="text-button danger" data-private type="button" hidden>退出 QQ 音乐</button>
                                                </div>
                                                <div id="qq-qr-box" class="form-stack" hidden>
-                                                 <p class="hint">打开 QQ 音乐 App 扫一扫，并在手机上确认。</p>
+                                                 <p class="hint">用 QQ 音乐 App 扫码并确认。</p>
                                                  <img id="qq-qr" width="224" height="224" alt="QQ 音乐登录二维码" />
                                                </div>
                                                <div id="qq-devices" class="form-stack" hidden>
                                                  <div class="list-head"><strong>已激活设备</strong><span>会员权限</span></div>
                                                  <select id="qq-device" data-private hidden></select>
                                                  <div id="qq-device-list" class="device-list"></div>
-                                                 <label class="check-line"><input id="qq-grant" data-private type="checkbox" /> 允许选中设备播放 QQ 音乐会员曲目</label>
+                                                 <label class="check-line"><input id="qq-grant" data-private type="checkbox" /> 允许选中设备播放会员曲目</label>
                                                  <div><button id="qq-save" class="secondary" data-private type="button">保存设备权限</button></div>
                                                </div>
                                              </section>
@@ -581,11 +546,11 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
                                                    ></span>
-                                                   <div><h2 id="meowv-os-title">MeowvOS 数据统计</h2><p class="caption">查看 MeowvOS 服务的汇总状态</p></div>
+                                                   <div><h2 id="meowv-os-title">MeowvOS</h2></div>
                                                  </div>
                                                  <span id="meowv-os-status" class="pill">待检查</span>
                                                </div>
-                                               <p id="meowv-os-description" class="status-note">正在检查 MeowvOS 模块状态…</p>
+                                               <p id="meowv-os-description" class="status-note">检查中…</p>
                                                <dl id="meowv-os-stats" hidden></dl>
                                                <button id="meowv-os-refresh" class="secondary" type="button" data-private hidden>刷新统计</button>
                                              </section>
@@ -596,6 +561,7 @@ internal static class AuthSetupPage
                                      <script>
                                        const $ = (id) => document.getElementById(id);
                                        const apiRoot = location.pathname.replace(/\/setup\/?$/, "");
+                                       $("docs-link").href = apiRoot + "/docs";
                                         let managementEpoch = 0;
                                         let managementToken = "",
                                           authenticated = false,
@@ -667,7 +633,7 @@ internal static class AuthSetupPage
                                            .forEach((node) => (node.disabled = value || !authenticated));
                                          $("continue").innerHTML = value
                                            ? '<span class="busy-icon" aria-hidden="true"></span> 正在处理…'
-                                           : '验证并初始化 <span aria-hidden="true">→</span>';
+                                           : '验证并继续 <span aria-hidden="true">→</span>';
                                        };
                                        let qqTimer = 0, qqImage = "", qqImageFor = "", qqAttempt = "", qqEnabled = new Set();
                                        const clearQQImage = () => {
@@ -770,13 +736,13 @@ internal static class AuthSetupPage
                                          if (value) {
                                            $("access-code").value = value;
                                            $("code-result").hidden = false;
-                                           $("code-description").textContent = rotated
-                                             ? "授权码已轮换。请保存新授权码，并更新客户端配置。"
-                                             : "已为你生成通用授权码。保存后即可用于连接各模块。";
-                                         } else if (!$("access-code").value) {
-                                           $("code-result").hidden = true;
-                                           $("code-description").textContent =
-                                             "系统已有授权码，可继续使用。已有授权码无法再次显示，遗失时请手动轮换。";
+                                          $("code-description").textContent = rotated
+                                            ? "已轮换。请保存新授权码并更新客户端。"
+                                            : "已生成。保存后即可连接各模块。";
+                                        } else if (!$("access-code").value) {
+                                          $("code-result").hidden = true;
+                                          $("code-description").textContent =
+                                            "已有授权码，无法再次显示。需要时请轮换。";
                                          }
                                          step("step-code", "done");
                                        };
