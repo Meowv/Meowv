@@ -16,7 +16,7 @@ export const common = {
   'stage.closeGroup': '关闭分组 {title}',
   'stage.recent': '最近使用的窗口',
   'stage.reveal': '显示最近使用的窗口',
-  'stage.autoHide': '自动隐藏左侧调度区',
+  'stage.autoHide': '隐藏台前调度',
   'stage.activateGroup': '切换到 {title}',
   'stage.activateWindow': '切换到 {title}',
   'window.minimize': '最小化',
