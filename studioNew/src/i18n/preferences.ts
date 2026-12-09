@@ -47,7 +47,7 @@ export const preferences = {
   'settings.dock.title.minimize': '最小化',
   'settings.dock.title.none': '无操作',
   'settings.dock.behavior': '程序坞行为',
-  'settings.dock.autoHide': '自动隐藏和显示程序坞',
+  'settings.dock.autoHide': '隐藏和显示程序坞',
   'settings.dock.bounce': '弹跳打开应用程序',
   'settings.dock.indicators': '为打开的应用程序显示指示灯',
   'settings.dock.reveal': '显示程序坞',

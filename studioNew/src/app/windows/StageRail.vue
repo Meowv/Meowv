@@ -105,6 +105,18 @@ watch(
   },
 );
 
+watch(
+  () => props.hidden,
+  (hidden) => {
+    if (!hidden) return;
+    clearTimeout(revealTimer);
+    clearTimeout(hideTimer);
+    emphasized.value = undefined;
+    emit('emphasis', undefined);
+    emit('reveal', false);
+  },
+);
+
 function revealByKeyboard(): void {
   reveal();
   void nextTick(() =>

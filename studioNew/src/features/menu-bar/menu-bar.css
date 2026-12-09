@@ -225,6 +225,7 @@
 @media (prefers-reduced-motion: reduce) {
   .system-popover-enter-active,
   .system-popover-leave-active,
+  .system-menu-layer,
   .system-menu-bar,
   .system-status-button {
     transition: none;

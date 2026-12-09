@@ -437,3 +437,32 @@ it('hides the stage rail while a true fullscreen window is in front', async () =
     view.unmount();
   }
 });
+
+it('drops a pending stage reveal when fullscreen hides the rail', async () => {
+  vi.useFakeTimers();
+  const { view, open, windows } = openHost(true);
+  try {
+    await view.setProps({ stageAutoHide: true });
+    await open('notes-a', true);
+    await open('notes-b', true);
+    view.vm.openWindow(
+      'notes-c', 'notes-c', { ...placement, maximizeToFullscreen: true }, 'notes-c',
+      { modal: true, stageManaged: true },
+    );
+    await nextTick();
+    view.get('[data-stage-reveal]').element.dispatchEvent(
+      new PointerEvent('pointerenter', { pointerType: 'mouse' }),
+    );
+
+    windows.setFullscreen('notes-c', true);
+    windows.setFlushFullscreen('notes-c', true);
+    await nextTick();
+    vi.advanceTimersByTime(200);
+    windows.setFullscreen('notes-c', false);
+    await nextTick();
+    expect(view.get('[data-stage-rail]').attributes('aria-hidden')).toBe('true');
+  } finally {
+    view.unmount();
+    vi.useRealTimers();
+  }
+});
