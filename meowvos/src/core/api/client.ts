@@ -1,10 +1,10 @@
 import { ApiError, apiErrorMessage, type ApiErrorBody } from './errors'
 
-/** MeowvOS API 前缀集中在此，避免调用点硬编码后端路径。 */
-const MEOWV_OS_API_PATH = '/api/v1/os'
+/** 平台 API 前缀集中在此，避免调用点硬编码后端路径；模块路径由 `endpoints.ts` 追加。 */
+const MEOWV_API_PATH = '/api/v1'
 
 interface ApiClientOptions {
-  /** 绝对地址或同源地址，如 `https://host/api/v1/os` 或 `/api/v1/os`。 */
+  /** 绝对地址或同源地址，如 `https://host/api/v1` 或 `/api/v1`。 */
   baseUrl: string
   /** 请求发起时的会话代数，避免旧响应影响新会话。 */
   getSessionGeneration?: () => number | null
@@ -22,10 +22,15 @@ interface RequestOptions {
   headers?: Record<string, string>
   /** 不使用当前会话，例如登录或公共资源。 */
   anonymous?: boolean
+  /**
+   * 可选身份：携带会话但 401 不清除全局账户，用于 VIP 等按登录状态投影的公共接口。
+   * 与 {@link anonymous} 互斥，优先级低于它。
+   */
+  optional?: boolean
   acceptSession?: boolean
   signal?: AbortSignal
   /**
-   * 仅本次请求替换 base。健康检查在 `/api/v1/system/health/live`，位于 MeowvOS 前缀之外，
+   * 仅本次请求替换 base。健康检查在 `/api/v1/system/health/live`，位于模块前缀之外，
    * 因此使用由 {@link originOfBase} 推导出的 base。
    */
   baseOverride?: string
@@ -57,25 +62,26 @@ export function getApiClient(): ApiClient {
 }
 
 /**
- * 解析纯 Web 运行环境下的 MeowvOS API base。
+ * 解析纯 Web 运行环境下的平台 API base。
  *
- * - 显式配置优先（结尾的 `/api/v1/os` 不会重复拼接）；
- * - 否则使用同源地址 `${origin}/api/v1/os`。
+ * - 显式配置优先（结尾的 `/api/v1` 不会重复拼接，旧配置中的 `/api/v1/os` 会被收敛）；
+ * - 否则使用同源地址 `${origin}/api/v1`。
  * 无扩展分支：Web 页面总有 origin（测试中可为相对路径）。
  */
 export function resolveApiBaseUrl(configured?: string, location?: { origin: string }): string {
   const explicit = (configured ?? '').trim()
   if (explicit !== '') {
+    const normalized = explicit.replace(/\/api\/v1\/os\/?$/, MEOWV_API_PATH).replace(/\/$/, '')
     return stripTrailingSlash(
-      /\/api\/v1\/os\/?$/.test(explicit) ? explicit : `${explicit.replace(/\/$/, '')}${MEOWV_OS_API_PATH}`,
+      /\/api\/v1$/.test(normalized) ? normalized : `${normalized}${MEOWV_API_PATH}`,
     )
   }
-  return stripTrailingSlash(`${location?.origin ?? ''}${MEOWV_OS_API_PATH}`)
+  return stripTrailingSlash(`${location?.origin ?? ''}${MEOWV_API_PATH}`)
 }
 
-/** 去掉 MeowvOS API 后缀，以便在同源/同主机请求系统接口。 */
+/** 去掉平台 API 后缀，以便在同源/同主机请求系统接口。 */
 function originOfBase(base: string): string {
-  return stripTrailingSlash(base).replace(/\/api\/v1\/os\/?$/, '')
+  return stripTrailingSlash(base).replace(/\/api\/v1\/?$/, '')
 }
 
 export { originOfBase }
@@ -160,7 +166,8 @@ export class ApiClient {
     }
     const generation = options.anonymous ? null : this.options.getSessionGeneration?.() ?? null
     const userId = options.anonymous ? null : this.options.getUserId?.()
-    if (userId) headers['X-MeowvOS-User'] = userId
+    // 仅用于识别账户切换，不是认证凭据；只发向可信 API。
+    if (userId) headers['X-Meowv-User'] = userId
 
     // 合并调用方的 signal 与超时 signal，任一触发即可中止请求。
     const timeoutController = new AbortController()
@@ -183,6 +190,8 @@ export class ApiClient {
 
       if (
         response.status === 401 &&
+        !options.anonymous &&
+        !options.optional &&
         generation !== null &&
         generation === this.options.getSessionGeneration?.() &&
         !signal.aborted

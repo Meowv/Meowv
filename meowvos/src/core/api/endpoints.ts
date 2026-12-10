@@ -58,10 +58,10 @@ export const meowvOSApi = {
       return (await getApiClient().get<UserProfile>('/identity/users/me', { signal })).data
     },
     async preferences(signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().get<PreferencesEnvelope>('/workspace/preferences/current', { signal })).data
+      return (await getApiClient().get<PreferencesEnvelope>('/os/workspace/preferences/current', { signal })).data
     },
     async putPreferences(preferences: Preferences, revision: number, signal?: AbortSignal): Promise<PreferencesEnvelope> {
-      return (await getApiClient().put<PreferencesEnvelope>('/workspace/preferences/current', { preferences }, {
+      return (await getApiClient().put<PreferencesEnvelope>('/os/workspace/preferences/current', { preferences }, {
         headers: { 'If-Match': `"preferences-${revision}"` }, signal,
       })).data
     },
@@ -91,12 +91,12 @@ export const meowvOSApi = {
   // -------------------------------------------------------------------------
   layout: {
     async get(signal?: AbortSignal): Promise<RemoteLayout> {
-      return (await getApiClient().get<RemoteLayout>('/workspace/layouts/current', { signal })).data
+      return (await getApiClient().get<RemoteLayout>('/os/workspace/layouts/current', { signal })).data
     },
 
     async put(layout: DesktopLayout, revision: number, signal?: AbortSignal): Promise<RemoteLayout> {
       return (
-        await getApiClient().put<RemoteLayout>('/workspace/layouts/current', { layout }, {
+        await getApiClient().put<RemoteLayout>('/os/workspace/layouts/current', { layout }, {
           headers: { 'If-Match': `"layout-${revision}"` },
           signal,
         })
@@ -106,13 +106,13 @@ export const meowvOSApi = {
 
   weibo: {
     async hot(signal?: AbortSignal): Promise<WeiboHotPayload> {
-      return (await getApiClient().get<WeiboHotPayload>('/trending/weibo', { anonymous: true, signal })).data
+      return (await getApiClient().get<WeiboHotPayload>('/os/trending/weibo', { anonymous: true, signal })).data
     },
   },
 
   wallpaper: {
     async bingDaily(signal?: AbortSignal): Promise<BingDailyWallpaperPayload> {
-      return (await getApiClient().get<BingDailyWallpaperPayload>('/wallpapers/bing', { anonymous: true, signal })).data
+      return (await getApiClient().get<BingDailyWallpaperPayload>('/os/wallpapers/bing', { anonymous: true, signal })).data
     },
   },
 
@@ -127,35 +127,35 @@ export const meowvOSApi = {
         query.set('name', location.name)
         if (location.countryCode) query.set('countryCode', location.countryCode)
       }
-      return (await getApiClient().get<WeatherPayload>(`/weather?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<WeatherPayload>(`/os/weather?${query}`, { anonymous: true, signal })).data
     },
     async searchLocations(name: string, language: 'zh' | 'en', signal?: AbortSignal): Promise<{ items: WeatherLocationOption[] }> {
       const query = new URLSearchParams({ q: name.trim(), lang: language })
-      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/weather/locations?${query}`, { anonymous: true, signal })).data
+      return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/os/weather/locations?${query}`, { anonymous: true, signal })).data
     },
   },
 
   catalog: {
     faviconBaseUrl(size = 64): string {
-      return `${getApiClient().base}/catalog/favicons?size=${size}`
+      return `${getApiClient().base}/os/catalog/favicons?size=${size}`
     },
 
     async categories(signal?: AbortSignal): Promise<CategoriesResponse> {
-      return (await getApiClient().get<CategoriesResponse>('/catalog/categories', {
+      return (await getApiClient().get<CategoriesResponse>('/os/catalog/categories', {
         anonymous: true, signal,
       })).data
     },
 
     async sites(categoryId: string, signal?: AbortSignal): Promise<SitesResponse> {
       return (await getApiClient().get<SitesResponse>(
-        `/catalog/categories/${encodeURIComponent(categoryId)}/sites`,
+        `/os/catalog/categories/${encodeURIComponent(categoryId)}/sites`,
         { anonymous: true, signal },
       )).data
     },
 
     async search(query: string, limit = 50, signal?: AbortSignal): Promise<SearchResponse> {
       return (await getApiClient().get<SearchResponse>(
-        `/catalog/sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`,
+        `/os/catalog/sites/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`,
         { anonymous: true, signal },
       )).data
     },
