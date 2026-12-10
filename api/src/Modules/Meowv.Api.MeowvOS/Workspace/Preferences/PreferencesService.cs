@@ -43,12 +43,16 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "backgroundImage" => pair.Value.ValueKind == JsonValueKind.Null ||
                                  (pair.Value.ValueKind == JsonValueKind.String && IsRemoteWallpaper(pair.Value.GetString()!)),
             "lockIdleTimeout" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
+            "holdSpaceToLock" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "linkOpenMode" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "new-tab" or "same-tab",
             "stageManager" or "stageAutoHide" or "dockAutoHide" or "dockBounce" or "dockIndicators" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "dockSize" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var size) && size is >= 24 and <= 32,
             "dockMagnification" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetDouble(out var magnification) && magnification is >= 1 and <= 2.5,
             "dockMinimizeEffect" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "off" or "genie" or "scale",
             "titleDoubleClick" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "fill" or "zoom" or "minimize" or "none",
+            "themeColor" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "blue" or "purple" or "pink" or "red" or "orange" or "yellow" or "green" or "gray",
+            "appearance" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "system" or "light" or "dark",
+            "lockScreenAvatar" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             _ => false
         }).ToDictionary();
     }
