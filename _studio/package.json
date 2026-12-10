@@ -51,7 +51,7 @@
     "jsqr": "1.4.0",
     "jszip": "^3.10.1",
     "lunar-javascript": "^1.7.7",
-    "markdown-it": "^14.3.0",
+    "markdown-it": "^14.3.3",
     "markmap-lib": "0.18.12",
     "markmap-view": "0.18.12",
     "mermaid": "^11.16.0",
