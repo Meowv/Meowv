@@ -1,0 +1,356 @@
+.system-menu-layer {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 275;
+  --menu-hit: light-dark(rgb(255 255 255 / 12%), rgb(255 255 255 / 8%));
+  --menu-selected: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 20%));
+  --menu-edge-left: max(12px, env(safe-area-inset-left, 0px));
+  --menu-edge-right: max(12px, env(safe-area-inset-right, 0px));
+}
+
+.system-menu-layer-raised {
+  z-index: var(--system-layer-menu);
+}
+
+.system-menu-layer-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-100%);
+  transition:
+    opacity 160ms ease,
+    transform 200ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s linear 200ms;
+}
+
+.system-menu-bar {
+  position: relative;
+  --menu-bar-foreground: light-dark(#000, #fff);
+  --menu-bar-hover: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 12%));
+  --menu-bar-active: light-dark(rgb(0 0 0 / 14%), rgb(255 255 255 / 19%));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: calc(var(--system-menu-bar-height) + var(--desktop-safe-top));
+  padding: var(--desktop-safe-top) max(16px, var(--menu-edge-right)) 0
+    max(16px, var(--menu-edge-left));
+  color: var(--menu-bar-foreground);
+  transition: color 200ms ease;
+  font-size: 13px;
+  font-weight: 650;
+  user-select: none;
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.2, 0.75, 0.24, 1);
+}
+
+.system-menu-bar[data-foreground='light'] {
+  --menu-bar-foreground: #fff;
+  --menu-bar-hover: rgb(255 255 255 / 12%);
+  --menu-bar-active: rgb(255 255 255 / 19%);
+}
+
+.system-menu-bar[data-foreground='dark'] {
+  --menu-bar-foreground: #000;
+  --menu-bar-hover: rgb(0 0 0 / 8%);
+  --menu-bar-active: rgb(0 0 0 / 14%);
+}
+
+/* Sample one shade from the visible strip, repeat it, then clip it to the foreground glyphs. */
+.system-menu-ink,
+.system-menu-ink-filter {
+  position: absolute;
+  pointer-events: none;
+}
+
+.system-menu-ink {
+  inset: 0;
+  visibility: hidden;
+}
+
+@supports (backdrop-filter: url('#menu-ink')) and (mask-image: url('')) {
+  .system-menu-bar[data-adaptive-ink] .system-menu-ink {
+    backdrop-filter: var(--menu-ink-filter);
+    mask: var(--menu-ink-mask);
+    visibility: visible;
+  }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {
+    opacity: 0;
+  }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-pin-dragging] [data-menu-glyph] {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .system-menu-bar[data-adaptive-ink] .system-menu-ink {
+    display: none;
+  }
+
+  .system-menu-bar[data-adaptive-ink] [data-menu-glyph] {
+    opacity: 1;
+  }
+}
+
+.system-menu-start,
+.system-menu-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.system-menu-start {
+  min-width: 0;
+}
+.system-menu-end {
+  flex: none;
+}
+.system-menu-app {
+  min-width: 0;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.system-status-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 28px;
+  height: calc(var(--system-menu-bar-height) - 4px);
+  padding-inline: 5px;
+  border-radius: 5px;
+  transition: background-color 120ms;
+}
+
+.system-status-button:hover {
+  background: var(--menu-bar-hover);
+}
+.system-status-button:is([aria-expanded='true'], [aria-pressed='true']) {
+  background: var(--menu-bar-active);
+}
+.system-menu-mark {
+  width: 16px;
+  height: 16px;
+}
+.system-menu-control-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.system-menu-clock {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 系统菜单的右键列表与其它系统弹层共用同一套 Dock 玻璃参数。 */
+.system-menu-layer [data-system-popover].context-menu-glass {
+  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
+  --glass-reflection: linear-gradient(
+    155deg,
+    light-dark(rgb(255 255 255 / 30%), rgb(227 239 255 / 18%)),
+    transparent 55%
+  );
+  --glass-blur: 24px;
+  --glass-saturation: 180%;
+  border: 1px solid light-dark(rgb(255 255 255 / 50%), rgb(222 235 255 / 21%));
+  border-radius: var(--radius-menu);
+  box-shadow:
+    inset 0 1px light-dark(rgb(255 255 255 / 64%), rgb(255 255 255 / 18%)),
+    0 10px 28px light-dark(rgb(22 39 64 / 22%), rgb(0 0 0 / 30%));
+}
+
+.system-popover {
+  --system-popover-width: min(240px, calc(100vw - var(--menu-edge-left) - var(--menu-edge-right)));
+  position: absolute;
+  top: calc(100% + 5px);
+  right: clamp(
+    var(--menu-edge-right),
+    var(--system-popover-anchor),
+    calc(100vw - var(--menu-edge-left) - var(--system-popover-width))
+  );
+  width: var(--system-popover-width);
+  max-height: calc(
+    100dvh - var(--system-menu-bar-height) - var(--desktop-safe-top) -
+      env(safe-area-inset-bottom, 0px) - 12px
+  );
+  overflow: auto;
+  padding: 14px;
+  font-size: 13px;
+  outline: none;
+  transform-origin: top right;
+}
+
+.system-popover-enter-active,
+.system-popover-leave-active {
+  transition:
+    opacity 180ms var(--system-overlay-ease),
+    transform 180ms var(--system-overlay-ease);
+}
+.system-popover-leave-active {
+  transition-duration: 150ms;
+  pointer-events: none;
+}
+.system-popover-enter-from,
+.system-popover-leave-to {
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+}
+
+@media (max-width: 767px) {
+  .system-status-button {
+    min-width: 36px;
+  }
+}
+
+@media (max-width: 380px) {
+  .system-menu-date {
+    display: none;
+  }
+  .system-menu-bar {
+    padding-inline: var(--menu-edge-left) var(--menu-edge-right);
+  }
+  .system-menu-end {
+    gap: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .system-popover-enter-active,
+  .system-popover-leave-active,
+  .system-menu-layer,
+  .system-menu-bar,
+  .system-status-button {
+    transition: none;
+  }
+}
+
+.system-menu-pins {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  height: 100%;
+  gap: 8px;
+}
+
+.system-menu-pins:empty:not(.system-menu-pins-editing) {
+  display: none;
+}
+
+.system-menu-pin {
+  position: relative;
+  flex: none;
+}
+
+.system-menu-pin .control-glyph {
+  width: 17px;
+  height: 17px;
+}
+
+.system-menu-pin .control-glyph-battery {
+  width: 26px;
+  height: 14px;
+}
+
+.system-menu-pins-editing {
+  min-width: 38px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--menu-bar-hover);
+}
+
+.system-menu-pins-editing .system-status-button {
+  touch-action: none;
+  cursor: grab;
+}
+
+.system-pin-unavailable {
+  opacity: 0.45;
+}
+
+.system-pin-remove-hint {
+  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
+  --glass-reflection: linear-gradient(
+    155deg,
+    light-dark(rgb(255 255 255 / 28%), rgb(227 239 255 / 16%)),
+    transparent 55%
+  );
+  --glass-blur: 18px;
+  --glass-saturation: 180%;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  z-index: 1;
+  padding: 4px 9px;
+  border: 1px solid light-dark(rgb(255 255 255 / 50%), rgb(222 235 255 / 21%));
+  border-radius: 6px;
+  box-shadow: 0 8px 24px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 32%));
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.system-pin-remove-hint::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 4px solid transparent;
+  border-top-color: var(--meowv-os-dock-surface);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.system-pin-remove {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--meowv-os-raised);
+  color: var(--text);
+  z-index: 1;
+}
+
+body:has([data-control-drag-target='menu']) .system-menu-pins-editing {
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
+  background: var(--meowv-os-accent-hover);
+}
+
+@media (max-width: 540px) {
+  .system-menu-end {
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .system-menu-pins {
+    min-width: 0;
+    gap: 2px;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+
+  .system-menu-pins-editing {
+    min-width: 30px;
+  }
+
+  .system-menu-pins .system-status-button {
+    padding-inline: 4px;
+  }
+
+  .system-pin-remove {
+    top: 0;
+    right: 0;
+  }
+}

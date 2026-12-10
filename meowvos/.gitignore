@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ssr/
+.pnpm-store/
+coverage/
+test-results/
+playwright-report/
+*.local
+.DS_Store
+docs/
+/public/data/

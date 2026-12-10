@@ -1,0 +1,11 @@
+/* 全局按钮焦点：统一博客主题色，并确保焦点文字保持清晰。 */
+button:focus,
+.btn:focus,
+.btn-large:focus,
+.btn-small:focus,
+.btn-floating:focus {
+  outline: 2px solid #5a9600;
+  outline-offset: 2px;
+  background-color: #5a9600 !important;
+  color: #fff !important;
+}

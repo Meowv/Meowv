@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.MeowvOS</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <PackageReference Include="Microsoft.Data.Sqlite"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Infrastructure"/>
+        <Using Include="Meowv.Api.Infrastructure.Authentication"/>
+        <Using Include="Meowv.Api.Infrastructure.Database"/>
+        <Using Include="Meowv.Api.Infrastructure.Http"/>
+        <Using Include="Meowv.Api.Infrastructure.Modules"/>
+        <Using Include="Meowv.Api.Infrastructure.Storage"/>
+        <Using Include="Meowv.Api.MeowvOS"/>
+        <Using Include="Meowv.Api.MeowvOS.Administration"/>
+        <Using Include="Meowv.Api.MeowvOS.Administration.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Catalog"/>
+        <Using Include="Meowv.Api.MeowvOS.Catalog.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Catalog.Favicons"/>
+        <Using Include="Meowv.Api.MeowvOS.Http"/>
+        <Using Include="Meowv.Api.MeowvOS.Identity"/>
+        <Using Include="Meowv.Api.MeowvOS.Identity.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Persistence"/>
+        <Using Include="Meowv.Api.MeowvOS.Persistence.Migrations"/>
+        <Using Include="Meowv.Api.MeowvOS.Serialization"/>
+        <Using Include="Meowv.Api.MeowvOS.Trending"/>
+        <Using Include="Meowv.Api.MeowvOS.Trending.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Wallpapers"/>
+        <Using Include="Meowv.Api.MeowvOS.Wallpapers.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Weather"/>
+        <Using Include="Meowv.Api.MeowvOS.Weather.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace.Layouts"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace.Layouts.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace.Models"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace.Preferences"/>
+        <Using Include="Meowv.Api.MeowvOS.Workspace.Preferences.Contracts"/>
+        <Using Include="Meowv.Api.MeowvOS.Weather.Providers"/>
+        <Using Include="Meowv.Api.MeowvOS.Trending.Providers"/>
+        <Using Include="Meowv.Api.MeowvOS.Wallpapers.Providers"/>
+    </ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="Catalog/preset-catalog.json"/>
+    </ItemGroup>
+</Project>

@@ -1,0 +1,174 @@
+import {
+  DESKTOP_LIMITS,
+  isDesktopPosition,
+  WIDGET_SIZE_MAP,
+  type DesktopItem,
+  type DesktopPosition,
+  type WidgetSize,
+} from '@/domain/desktop';
+import type { WidgetConfig, WidgetType } from '@/domain/widget';
+import {
+  createDefaultConfig,
+  getWidgetDefinition,
+  normalizeWidgetConfig,
+  supportsSize,
+} from '@/features/widgets';
+import {
+  canDropInSlot,
+  createGridPlacement,
+  isSlotWithinBounds,
+  itemSpan,
+  positionAtCell,
+  resolvePageSlots,
+  type GridMetrics,
+  type GridSlot,
+} from '../engine/gridMetrics';
+import { resolveReflow } from '../engine/reflowEngine';
+
+export const CENTER_COLUMNS = 4;
+export const CENTER_EDGE = 16;
+export const isCenterWidgetId = (id: string) => id.startsWith('widget-center-');
+
+export type CenterWidget = DesktopItem & {
+  type: 'widget';
+  widgetType: WidgetType;
+  widgetSize: WidgetSize;
+};
+
+export function centerGridMetrics(desktop: GridMetrics, availableWidth: number): GridMetrics {
+  const gap = Math.min(12, availableWidth / 8);
+  const columnWidth = Math.min(desktop.columnWidth, (availableWidth - gap * 3) / CENTER_COLUMNS);
+  return {
+    gap,
+    columnWidth,
+    rowHeight: (desktop.rowHeight * columnWidth) / desktop.columnWidth,
+    sideInset: 0,
+  };
+}
+
+export function createCenterWidget(
+  id: string,
+  type: WidgetType,
+  size: WidgetSize,
+  config?: WidgetConfig,
+): CenterWidget {
+  return {
+    id,
+    type: 'widget',
+    title: type.charAt(0).toUpperCase() + type.slice(1),
+    widgetType: type,
+    widgetSize: size,
+    widgetConfig:
+      config?.widgetType === type ? normalizeWidgetConfig(config) : createDefaultConfig(type),
+  };
+}
+
+function firstFreeSlot(slots: ReadonlyMap<string, GridSlot>, widget: CenterWidget): GridSlot {
+  const placement = createGridPlacement(CENTER_COLUMNS);
+  for (const slot of slots.values()) placement.reserve(slot, slot);
+  const span = itemSpan(widget);
+  return { ...positionAtCell(placement.place(span), CENTER_COLUMNS), ...span };
+}
+
+export function centerSlots(items: readonly CenterWidget[]) {
+  return resolvePageSlots(items, CENTER_COLUMNS);
+}
+
+/** Seed a new or resized widget in open space before asking the shared engine to move it. */
+export function planCenterPlacement(
+  original: ReadonlyMap<string, GridSlot>,
+  widget: CenterWidget,
+  desired?: DesktopPosition,
+) {
+  const originalSlot = original.get(widget.id);
+  const span = WIDGET_SIZE_MAP[widget.widgetSize];
+  const slots = new Map(original);
+  if (originalSlot?.cols !== span.cols || originalSlot.rows !== span.rows) {
+    slots.delete(widget.id);
+    const atOldPosition = originalSlot && { ...originalSlot, ...span };
+    const source =
+      atOldPosition && canDropInSlot(atOldPosition, CENTER_COLUMNS, slots)
+        ? atOldPosition
+        : firstFreeSlot(slots, widget);
+    slots.set(widget.id, source);
+  }
+  const source = slots.get(widget.id)!;
+  const target = desired ?? source;
+  return resolveReflow({ slots, sourceId: widget.id, position: target, columns: CENTER_COLUMNS });
+}
+
+export function applyCenterSlots(
+  items: readonly CenterWidget[],
+  slots: ReadonlyMap<string, GridSlot>,
+): CenterWidget[] {
+  return items.map((item) => {
+    const slot = slots.get(item.id);
+    if (!slot || (slot.col === item.position?.col && slot.row === item.position.row)) return item;
+    return { ...item, position: { col: slot.col, row: slot.row } };
+  });
+}
+
+function defaultWidgets(): CenterWidget[] {
+  const widgets = [
+    { type: 'calendar', size: 'medium', config: { widgetType: 'calendar', variant: 'date' } },
+    { type: 'clock', size: 'medium' },
+    { type: 'weather', size: 'large' },
+  ] as const;
+  const items = widgets.flatMap(({ type, size, ...options }) =>
+    supportsSize(type, size)
+      ? [
+          createCenterWidget(
+            `widget-center-default-${type}`,
+            type,
+            size,
+            'config' in options ? options.config : undefined,
+          ),
+        ]
+      : [],
+  );
+  return applyCenterSlots(items, centerSlots(items));
+}
+
+export function restoreCenterWidgets(value: unknown): CenterWidget[] {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('version' in value) ||
+    value.version !== 1 ||
+    !('items' in value) ||
+    !Array.isArray(value.items)
+  )
+    return defaultWidgets();
+
+  const ids = new Set<string>();
+  const items: CenterWidget[] = [];
+  for (const raw of value.items.slice(0, DESKTOP_LIMITS.maxItems) as Partial<CenterWidget>[]) {
+    if (
+      raw?.type !== 'widget' ||
+      typeof raw.id !== 'string' ||
+      !isCenterWidgetId(raw.id) ||
+      ids.has(raw.id)
+    )
+      continue;
+    const definition = getWidgetDefinition(raw.widgetType);
+    if (!definition) continue;
+    ids.add(raw.id);
+    const size =
+      raw.widgetSize && supportsSize(definition.type, raw.widgetSize)
+        ? raw.widgetSize
+        : definition.layout.defaultSize;
+    const item = createCenterWidget(raw.id, definition.type, size, raw.widgetConfig);
+    if (isDesktopPosition(raw.position)) item.position = raw.position;
+    if (typeof raw.widgetOpacity === 'number' && Number.isFinite(raw.widgetOpacity)) {
+      item.widgetOpacity = Math.max(0, Math.min(100, raw.widgetOpacity));
+    }
+    items.push(item);
+  }
+  const validSlots = new Map(
+    [...centerSlots(items)].filter(([, slot]) => isSlotWithinBounds(slot, CENTER_COLUMNS)),
+  );
+  return applyCenterSlots(
+    items.filter(({ id }) => validSlots.has(id)),
+    validSlots,
+  );
+}

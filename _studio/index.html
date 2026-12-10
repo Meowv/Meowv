@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="无需上传文件的本地工作台：在浏览器中打开、编辑、转换和导出图片、PDF、Markdown、Office 文档及更多内容。"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#fbfcf8" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="https://studio.meowv.com/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="Meowv Studio" />
+    <meta property="og:url" content="https://studio.meowv.com/" />
+    <meta property="og:title" content="Meowv Studio｜本地文件工作台" />
+    <meta
+      property="og:description"
+      content="无需上传文件的本地工作台：在浏览器中打开、编辑、转换和导出图片、PDF、Markdown、Office 文档及更多内容。"
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Meowv Studio｜本地文件工作台" />
+    <meta
+      name="twitter:description"
+      content="无需上传文件的本地工作台：在浏览器中打开、编辑、转换和导出图片、PDF、Markdown、Office 文档及更多内容。"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://www.googletagmanager.com;
+        worker-src 'self' blob: data:;
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' blob: data: http: https:;
+        media-src 'self' blob: http: https:;
+        font-src 'self' blob: data:;
+        connect-src 'self' blob: http: https: ws://localhost:4001 ws://127.0.0.1:4001 wss://studio.meowv.com;
+        frame-src 'self' blob: http: https:;
+        object-src 'none';
+        base-uri 'self';
+        form-action 'self';"
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/brand/studio.png" />
+    <link rel="apple-touch-icon" href="/icons/studio-192.png" />
+    <title>Meowv Studio｜本地文件工作台</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Meowv Studio",
+        "url": "https://studio.meowv.com/",
+        "description": "无需上传文件的本地工作台：在浏览器中打开、编辑、转换和导出图片、PDF、Markdown、Office 文档及更多内容。",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and a modern browser",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+        "featureList": ["Markdown 编辑器", "Office 文档编辑", "PDF 阅读", "在线白板", "思维导图"]
+      }
+    </script>
+    <script>
+      window.EXCALIDRAW_ASSET_PATH = '/excalidraw-assets/';
+    </script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() {
+        dataLayer.push(arguments);
+      }
+      gtag('js', new Date());
+      gtag('config', 'G-EPJQW4WXS0');
+
+      window.addEventListener('load', function () {
+        var loadAnalytics = function () {
+          var script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G-EPJQW4WXS0';
+          document.head.appendChild(script);
+        };
+        if ('requestIdleCallback' in window) {
+          window.requestIdleCallback(loadAnalytics, { timeout: 2000 });
+        } else {
+          window.setTimeout(loadAnalytics, 0);
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

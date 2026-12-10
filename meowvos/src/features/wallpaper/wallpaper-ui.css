@@ -1,0 +1,104 @@
+.wallpaper-settings-group {
+  min-width: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--meowv-os-tile);
+}
+.wallpaper-settings-group > legend {
+  padding-block: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wallpaper-setting-row {
+  display: flex;
+  min-height: 44px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+.wallpaper-setting-row + .wallpaper-setting-row {
+  border-top: 1px solid var(--meowv-os-divider);
+}
+.wallpaper-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wallpaper-range output {
+  min-width: 4ch;
+  font-size: 12px;
+  text-align: end;
+  color: var(--text-muted);
+}
+.wallpaper-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.wallpaper-tabs > button {
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.wallpaper-tabs > button[aria-pressed='true'] {
+  background: var(--meowv-os-selected);
+}
+.wallpaper-tabs > button:hover {
+  background: var(--meowv-os-accent-hover);
+}
+
+.wallpaper-slider {
+  width: clamp(72px, 22cqw, 210px);
+  height: 22px;
+  appearance: none;
+  background: transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+@media (pointer: coarse) {
+  .wallpaper-slider { height: 44px; }
+}
+.wallpaper-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--meowv-os-accent) var(--range-progress),
+    var(--meowv-os-range-track) var(--range-progress)
+  );
+}
+.wallpaper-slider::-webkit-slider-thumb {
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--meowv-os-accent);
+}
+.wallpaper-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--meowv-os-range-track);
+}
+.wallpaper-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--meowv-os-accent);
+}
+.wallpaper-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--meowv-os-accent);
+}
+@media (forced-colors: active) {
+  .wallpaper-slider {
+    appearance: auto;
+    forced-color-adjust: auto;
+  }
+}

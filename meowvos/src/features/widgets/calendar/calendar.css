@@ -1,0 +1,94 @@
+.calendar-colors {
+  --calendar-text: light-dark(#202124, #f5f5f7);
+  --calendar-secondary: light-dark(#66666d, #aaaab3);
+  --calendar-weekend: light-dark(#71717a, #a1a1aa);
+  --calendar-accent: light-dark(#c9211d, #ff6b64);
+  --calendar-today: light-dark(#c9211d, #cc2e26);
+  --calendar-divider: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%));
+  --calendar-term: light-dark(#236e49, #86d5a5);
+  --calendar-workday: light-dark(#88500e, #e6ae75);
+  --calendar-selection: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 11%));
+
+  color: var(--calendar-text);
+}
+
+.calendar-detail {
+  --calendar-secondary: light-dark(#51525a, #bbc0ca);
+  --calendar-weekend: light-dark(#585963, #b9b9c2);
+  --calendar-accent: light-dark(#a31e1b, #ffa39b);
+  --calendar-term: light-dark(#1d6240, #86d5a5);
+  --calendar-workday: light-dark(#78470a, #efbf88);
+  --calendar-app-divider: light-dark(rgb(43 48 59 / 8%), rgb(225 229 239 / 10%));
+  --calendar-app-hover: light-dark(rgb(34 41 56 / 6%), rgb(255 255 255 / 8%));
+  --calendar-app-selected: light-dark(rgb(201 33 29 / 9%), rgb(255 107 100 / 12%));
+  --calendar-app-control: light-dark(rgb(28 42 68 / 7%), rgb(255 255 255 / 7%));
+  --meowv-os-focus: var(--calendar-accent);
+}
+
+.calendar-detail .calendar-picker.context-menu-glass,
+.calendar-day-menu.context-menu-glass {
+  --meowv-os-glass-surface: light-dark(rgb(245 248 253 / 94%), rgb(35 40 51 / 94%));
+  --glass-saturation: 112%;
+  --glass-blur: 18px;
+  --panel-shadow: 0 8px 22px light-dark(rgb(29 40 62 / 16%), rgb(0 0 0 / 30%));
+  border-color: light-dark(rgb(80 90 107 / 16%), rgb(225 233 251 / 16%));
+}
+
+[data-window-frame].meowv-os-window-frame:has([data-calendar-detail]) {
+  --calendar-window-tint: light-dark(rgb(242 246 253 / 87%), rgb(26 30 40 / 86%));
+  --calendar-window-edge: light-dark(rgb(255 255 255 / 62%), rgb(225 233 251 / 18%));
+  --glass-reflection: linear-gradient(
+    145deg,
+    light-dark(rgb(255 255 255 / 24%), rgb(238 244 255 / 8%)),
+    transparent 50%
+  );
+  --glass-saturation: 112%;
+  --glass-blur: 30px;
+  --text: light-dark(#202124, #f5f5f7);
+
+  background: var(--glass-reflection), var(--calendar-window-tint);
+}
+
+[data-window-frame].meowv-os-window-frame:has([data-calendar-detail]):not([data-app-window-flush]) {
+  box-shadow:
+    inset 0 0 0 1px var(--calendar-window-edge),
+    0 12px 34px light-dark(rgb(29 40 62 / 17%), rgb(0 0 0 / 34%));
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-window-frame].meowv-os-window-frame:has([data-calendar-detail]) {
+    --calendar-window-tint: light-dark(#f2f6fd, #1a1e28);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-window-frame].meowv-os-window-frame:has([data-calendar-detail]) {
+    --calendar-window-tint: light-dark(#f2f6fd, #1a1e28);
+  }
+}
+
+.calendar-detail .calendar-day-number {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  inline-size: min(100%, var(--calendar-day-marker));
+  aspect-ratio: 1;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.calendar-detail [aria-current='date'] .calendar-day-number {
+  color: #fff;
+}
+
+.calendar-detail [aria-current='date'] .calendar-day-number::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--calendar-today);
+  content: '';
+}

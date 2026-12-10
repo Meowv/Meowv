@@ -1,0 +1,194 @@
+/** MeowvOS 当前邮箱身份、布局同步与公开数据接口的类型。 */
+
+import type { DesktopLayout } from '@/domain/desktop'
+
+export interface EmailChallenge {
+  challengeId: string
+  expiresIn: number
+  resendAfter: number
+}
+
+export interface UserProfile {
+  id: string
+  email: string
+  avatarRevision: number
+  hasCustomAvatar: boolean
+}
+
+export interface Preferences {
+  [key: string]: unknown
+}
+
+export interface HealthResponse {
+  status: string
+}
+
+/** `GET/PUT /api/v1/os/workspace/layouts/current` 的线上信封。 */
+export interface RemoteLayout {
+  layout: DesktopLayout | null
+  /** 线上字段名为 snake_case，与 API 信封一致。 */
+  updated_at: string | null
+  /** 单调递增的修订号，用于乐观并发；0 表示尚无存储内容。 */
+  revision: number
+  /** 是否存在布局记录。不要从 `layout === null` 推断。 */
+  exists: boolean
+}
+
+// ---------------------------------------------------------------------------
+// MeowvOS 公开预设站点目录
+// ---------------------------------------------------------------------------
+
+export interface PresetCategory {
+  id: string
+  name: string
+  icon: string
+  sort_order: number
+  site_count: number
+}
+
+export interface PresetSite {
+  id: string
+  title: string
+  url: string
+  icon: string
+  description: string
+  sort_order: number
+}
+
+export interface SearchResult extends PresetSite {
+  category_id: string
+  category_name: string
+  category_icon: string
+}
+
+export interface CategoriesResponse {
+  categories: PresetCategory[]
+}
+
+export interface SitesResponse {
+  sites: PresetSite[]
+}
+
+export interface SearchResponse {
+  results: SearchResult[]
+}
+
+// ---------------------------------------------------------------------------
+// 远程组件响应载荷
+// ---------------------------------------------------------------------------
+
+export interface WeiboHotItem {
+  title: string
+  url?: string
+  rank?: number
+  heat?: number
+  tag?: string
+}
+
+export interface WeiboHotPayload {
+  items: WeiboHotItem[]
+  updatedAt: number
+  stale?: boolean
+}
+
+/** `GET /api/v1/os/wallpapers/bing` 的响应。 */
+export interface BingDailyWallpaperPayload {
+  url: string
+  /** `yyyy-MM-dd`，与 Bing 展示日期一致。 */
+  date: string
+  fetchedAt: number
+}
+
+export interface WeatherLocation {
+  name: string
+  latitude: number
+  longitude: number
+  countryCode?: string
+  timezone: string
+  utcOffsetSeconds: number
+  source: 'manual' | 'ip' | 'fallback'
+}
+
+export interface WeatherHourly {
+  time: number
+  temperature?: number | null
+  weatherCode?: number | null
+  isDay?: boolean
+  precipitationProbability?: number | null
+  precipitation?: number | null
+  uvIndex?: number | null
+  windSpeed?: number | null
+  windDirection?: number | null
+  windGusts?: number | null
+  humidity?: number | null
+  feelsLike?: number | null
+}
+
+export interface WeatherDaily {
+  date: string
+  weatherCode?: number | null
+  low?: number | null
+  high?: number | null
+  precipitationProbability?: number | null
+  precipitation?: number | null
+  sunrise?: number
+  sunset?: number
+  uvIndexMax?: number | null
+  windSpeedMax?: number | null
+  windGustsMax?: number | null
+  moonrise?: number | null
+  moonset?: number | null
+  moonPhase?: number | null
+}
+
+export interface WeatherAirQuality {
+  aqi: number
+  standard: 'US' | 'EU'
+  pm25?: number
+  pm10?: number
+  updatedAt: number
+  stale: boolean
+}
+
+export interface WeatherPayload {
+  schemaVersion?: 2
+  city: string
+  temperature: number
+  unit: 'C' | 'F'
+  condition: string
+  icon: string
+  weatherCode?: number
+  isDay?: boolean
+  humidity?: number
+  windSpeed?: number
+  windSpeedUnit?: 'm/s'
+  windDirection?: number
+  precipitation?: number
+  feelsLike?: number
+  low?: number
+  high?: number
+  windGusts?: number | null
+  surfacePressure?: number | null
+  seaLevelPressure?: number | null
+  visibility?: number | null
+  dewPoint?: number | null
+  cloudCover?: number | null
+  location?: WeatherLocation
+  hourly?: WeatherHourly[]
+  daily?: WeatherDaily[]
+  airQuality?: WeatherAirQuality
+  fetchedAt?: number
+  updatedAt: number
+  stale: boolean
+}
+
+// ---------------------------------------------------------------------------
+// 端点签名使用的小型响应信封
+// ---------------------------------------------------------------------------
+
+export interface PreferencesEnvelope {
+  revision: number
+  preferences: Preferences
+  updated_at?: string | null
+}
+

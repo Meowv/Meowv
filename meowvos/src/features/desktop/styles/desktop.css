@@ -1,0 +1,155 @@
+/**
+ * 共享外壳未提供的桌面专属样式。
+ *
+ * 放在功能内部，保持 `src/shared/styles/**` 不受影响。类名沿用已迁移组件使用的名称，
+ * 无需改动模板。
+ */
+
+:root {
+  --gradient-desktop: linear-gradient(135deg, var(--meowv-os-widget-top), var(--meowv-os-widget-bottom));
+}
+
+.glass-panel-dark {
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 1rem;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/**
+ * 放置/取消落位：残影回飞时淡出，原位占位符（仍带 `data-dragging`）在
+ * 与拖放浮层的 220ms 曲线同步淡入。没有这段时，
+ * 占位符要等残影完全卸载后才恢复，会有一帧两者都不可见。
+ * 选择器优先级高于 `.opacity-30`，但只在短暂落位窗口生效，
+ * 稳态渲染不受影响。
+ */
+[data-desktop-root][data-drag-settling] [data-dragging='true'] {
+  opacity: 1;
+  transition: opacity 220ms cubic-bezier(0.18, 0.67, 0.6, 1.22);
+}
+
+@property --desktop-page-dot-lead {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --desktop-page-dot-tail {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.desktop-page-dots {
+  --desktop-page-dot-button-width: 1.5rem;
+  --desktop-page-dot-gap: 0.125rem;
+  gap: var(--desktop-page-dot-gap);
+}
+
+.desktop-page-dot-button {
+  flex: 0 0 var(--desktop-page-dot-button-width);
+}
+
+.desktop-page-dot-current {
+  --desktop-page-dot-position: calc(
+    var(--desktop-page-dot-button-width) / 2 +
+    var(--desktop-page-index) * (var(--desktop-page-dot-button-width) + var(--desktop-page-dot-gap))
+  );
+  --desktop-page-dot-lead: var(--desktop-page-dot-position);
+  --desktop-page-dot-tail: var(--desktop-page-dot-position);
+  /* 前端先走、尾端稍后跟上。限制拉伸长度，跳过多页时也保持水滴大小。 */
+  --desktop-page-dot-stretch: max(
+    var(--desktop-page-dot-lead) - var(--desktop-page-dot-tail),
+    var(--desktop-page-dot-tail) - var(--desktop-page-dot-lead)
+  );
+  top: 50%;
+  left: calc((var(--desktop-page-dot-lead) + var(--desktop-page-dot-tail)) / 2);
+  width: calc(0.4375rem + min(var(--desktop-page-dot-stretch), 0.875rem));
+  height: 0.4375rem;
+  transform: translate(-50%, -50%);
+  transition:
+    --desktop-page-dot-lead 270ms cubic-bezier(0.24, 0.7, 0.3, 1),
+    --desktop-page-dot-tail 270ms cubic-bezier(0.24, 0.7, 0.3, 1) 65ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-desktop-root][data-drag-settling] [data-dragging='true'],
+  .desktop-page-dot-current {
+    transition: none;
+  }
+}
+
+/* The window Dock shares this inset with the desktop grid and page controls. */
+[data-desktop-root] {
+  --system-menu-bar-height: 28px;
+  --desktop-safe-top: env(safe-area-inset-top, 0px);
+  --desktop-top-inset: calc(var(--system-menu-bar-height) + var(--desktop-safe-top) + 24px);
+  --desktop-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --desktop-dock-inset: 6.5rem;
+  --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));
+}
+
+@media (max-width: 767px) {
+  [data-desktop-root] { --system-menu-bar-height: 36px; }
+}
+
+.desktop-pages-area { padding-top: var(--desktop-top-inset); }
+
+.desktop-pages-area,
+.desktop-page-controls {
+  margin-bottom: var(--desktop-bottom-inset);
+}
+
+.desktop-grid-drop {
+  background: var(--meowv-os-selected);
+  border: 1px solid rgb(16 19 24 / 12%);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 7%), 0 1px 0 rgb(255 255 255 / 18%);
+}
+
+.desktop-grid-drop-invalid {
+  background: rgb(239 68 68 / 12%);
+  border-color: rgb(239 68 68 / 36%);
+}
+
+.desktop-widget-material[data-widget-material='weather'] {
+  --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
+    linear-gradient(140deg, light-dark(#c4d9ef, #385c86), light-dark(#a8c6e8, #18354f));
+}
+
+.desktop-widget-material[data-widget-material='weather']:has(.weather-card)::before {
+  background: none;
+}
+
+.desktop-widget-material[data-widget-material='feed'] {
+  backdrop-filter: blur(5px);
+}
+
+.desktop-widget-material[data-widget-material='icon'] {
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.desktop-widget-material[data-widget-material='icon']::before {
+  content: none;
+}
+
+.desktop-icon-label {
+  color: var(--shortcut-label, var(--meowv-os-on-image));
+  text-shadow: var(--shortcut-label-shadow, 0 1px 2px rgb(0 0 0 / 94%), 0 2px 5px rgb(0 0 0 / 80%));
+}
+
+@media (max-width: 639px) {
+  [data-desktop-root] { --desktop-dock-inset: 5.25rem; }
+}

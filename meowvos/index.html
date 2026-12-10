@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN" data-meowv-boot>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Meowv OS — Your Digital Space." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        script-src 'self' 'unsafe-inline';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' blob: data: http: https:;
+        media-src 'self' blob: http: https:;
+        font-src 'self' blob: data:;
+        connect-src 'self' http: https: ws: wss: data: blob:;
+        worker-src 'self' blob:;
+        object-src 'none';
+        base-uri 'self';
+        form-action 'self';"
+    />
+    <link rel="icon" sizes="any" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Meowv OS</title>
+    <script>
+      (() => {
+        const RETRY_KEY = 'meowv-boot-retried';
+        const timeout = setTimeout(() => {
+          console.error('[meowv] startup timed out before the desktop was ready');
+          document.dispatchEvent(new Event('meowv:boot-failed'));
+        }, 15_000);
+
+        function stop() {
+          clearTimeout(timeout);
+          window.removeEventListener('error', onResourceError, true);
+          document.removeEventListener('meowv:boot-ready', ready);
+          document.removeEventListener('meowv:boot-failed', fail);
+        }
+
+        function ready() {
+          stop();
+          try {
+            sessionStorage.removeItem(RETRY_KEY);
+          } catch {}
+        }
+
+        function fail() {
+          stop();
+          const retry = () => {
+            const screen = document.getElementById('meowv-boot');
+            if (screen) screen.dataset.state = 'failed';
+            let retried = false;
+            try {
+              retried = sessionStorage.getItem(RETRY_KEY) === '1';
+              sessionStorage.setItem(RETRY_KEY, '1');
+            } catch {}
+            if (!retried) location.reload();
+          };
+          if (document.getElementById('meowv-boot')) retry();
+          else document.addEventListener('DOMContentLoaded', retry, { once: true });
+        }
+
+        function onResourceError(event) {
+          const resource = event.target;
+          if (
+            (resource instanceof HTMLScriptElement && resource.type === 'module') ||
+            (resource instanceof HTMLLinkElement &&
+              resource.rel === 'stylesheet' &&
+              document.head.contains(resource))
+          ) {
+            console.error('[meowv] startup resource failed to load', resource.src || resource.href);
+            document.dispatchEvent(new Event('meowv:boot-failed'));
+          }
+        }
+
+        window.addEventListener('error', onResourceError, true);
+        document.addEventListener('meowv:boot-ready', ready);
+        document.addEventListener('meowv:boot-failed', fail);
+      })();
+    </script>
+    <style>
+      html[data-meowv-boot],
+      html[data-meowv-boot] body {
+        background: #000;
+      }
+      #meowv-boot {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        overflow: hidden;
+        isolation: isolate;
+        background: transparent;
+        color: #fff;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        touch-action: none;
+      }
+      .meowv-boot-curtain,
+      .meowv-boot-glow {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      .meowv-boot-curtain {
+        background: #000;
+      }
+      #meowv-boot[data-reveal='radial'] .meowv-boot-curtain {
+        -webkit-mask-image: var(--meowv-boot-mask);
+        mask-image: var(--meowv-boot-mask);
+        --meowv-boot-mask: radial-gradient(
+          circle at var(--boot-x) var(--boot-y),
+          transparent max(0px, var(--boot-radius)),
+          #000 max(0px, calc(var(--boot-radius) + var(--boot-feather)))
+        );
+      }
+      .meowv-boot-glow {
+        opacity: var(--boot-glow-opacity, 0);
+      }
+      #meowv-boot[data-reveal='radial'] .meowv-boot-glow {
+        background: radial-gradient(
+          circle at var(--boot-x) var(--boot-y),
+          transparent max(0px, var(--boot-radius)),
+          white max(0px, calc(var(--boot-radius) + 24px)),
+          transparent max(0px, calc(var(--boot-radius) + 48px))
+        );
+      }
+      .meowv-boot-brand {
+        position: absolute;
+        z-index: 1;
+        top: 45%;
+        left: 50%;
+        transform: translate(-50%, -40px);
+        width: min(280px, calc(100% - 32px));
+        display: grid;
+        justify-items: center;
+        gap: 32px;
+        text-align: center;
+        animation: meowv-boot-brand-in 200ms ease-out both;
+      }
+      .meowv-boot-mark {
+        display: block;
+        width: 80px;
+        height: 80px;
+      }
+      #meowv-boot-progress {
+        width: 160px;
+        height: 4px;
+        border-radius: 999px;
+        overflow: hidden;
+        background: rgb(255 255 255 / 16%);
+      }
+      #meowv-boot-progress span {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+        background: #fff;
+        transform: scaleX(var(--meowv-boot-progress, 0));
+        transform-origin: left;
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      #meowv-boot[data-state='revealing'] #meowv-boot-progress span {
+        transition: none;
+      }
+      @keyframes meowv-boot-brand-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #meowv-boot-progress span {
+          transition: none;
+        }
+        .meowv-boot-brand {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <section id="meowv-boot" data-state="loading" aria-label="Meowv OS 正在启动">
+      <div class="meowv-boot-curtain" aria-hidden="true"></div>
+      <div class="meowv-boot-glow" aria-hidden="true"></div>
+      <div class="meowv-boot-brand">
+        <svg
+          class="meowv-boot-mark"
+          viewBox="0 0 100 100"
+          fill="#fff"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M50 92 C25 92 4 77.3 4 56.8 C4 48.7 7.4 43.2 9.2 36.1 C11.3 28 11.6 19.4 16 12.1 C18.1 8.6 21 7.1 24.2 8.6 C29.8 10.8 35.6 16.1 39.5 20.1 C40.4 21.1 41.5 21.6 43.2 21.5 C47.8 21.1 52.2 21.1 56.8 21.5 C58.5 21.6 59.6 21.1 60.5 20.1 C64.4 16.1 70.2 10.8 75.8 8.6 C79 7.1 81.9 8.6 84 12.1 C88.4 19.4 88.7 28 90.8 36.1 C92.6 43.2 96 48.7 96 56.8 C96 77.3 75 92 50 92 Z"
+          />
+        </svg>
+        <div
+          id="meowv-boot-progress"
+          role="progressbar"
+          aria-label="启动进度"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+        >
+          <span></span>
+        </div>
+      </div>
+    </section>
+    <div id="app" inert></div>
+    <div id="meowv-os-global-overlays" inert></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

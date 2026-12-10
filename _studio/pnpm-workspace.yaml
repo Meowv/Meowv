@@ -1,0 +1,12 @@
+allowBuilds:
+  core-js: true
+  tesseract.js: false
+minimumReleaseAgeExclude:
+  - mind-elixir@5.15.1
+  - '@zip.js/zip.js@2.8.46'
+  - cubing@0.63.4
+onlyBuiltDependencies:
+  - core-js
+patchedDependencies:
+  '@excalidraw/excalidraw@0.18.1': patches/@excalidraw__excalidraw@0.18.1.patch
+  jsoncrack-react@1.0.3: patches/jsoncrack-react@1.0.3.patch
