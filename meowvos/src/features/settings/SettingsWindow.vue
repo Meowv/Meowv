@@ -17,7 +17,8 @@ import WallpaperSettings from './WallpaperSettings.vue'
 import './settings.css'
 
 const props = defineProps<{ destination?: string }>()
-const emit = defineEmits<{ openAuth: []; openWallpaper: [] }>()
+// WindowHost 会为每个窗口组件绑定 close；声明后监听才会被消费，不会落到 fragment 根节点上。
+const emit = defineEmits<{ close: []; openAuth: []; openWallpaper: [] }>()
 const settings = usePreferencesStore()
 const t = settings.t
 const auth = useAuthStore()
