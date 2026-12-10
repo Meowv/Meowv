@@ -314,6 +314,7 @@ const updatedLabel = computed(() =>
   margin-inline-end: calc(32px / var(--tile-scale, 1));
 }
 .weather-hint {
+  flex: none;
   color: var(--weather-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -372,6 +373,17 @@ const updatedLabel = computed(() =>
   }
   .weather-layout-small .weather-content {
     --weather-temp-size: clamp(19px, 52cqmin, 30px);
+  }
+}
+/* 侧边栏 large 卡片只有桌面卡片约四分之三高；压缩排版，避免提示文字被 flex 挤压裁切。 */
+@container (max-height: 190px) {
+  .weather-layout-large .weather-content {
+    --weather-section-gap: 3px;
+    --weather-city-size: clamp(11px, 8cqmin, 14px);
+    --weather-temp-size: clamp(24px, 21cqmin, 34px);
+    --weather-main-icon: clamp(21px, 19cqmin, 30px);
+    --weather-forecast-icon: clamp(12px, 7.5cqmin, 14px);
+    font-size: 12px;
   }
 }
 @container (max-height: 108px) {

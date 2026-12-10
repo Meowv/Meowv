@@ -52,7 +52,7 @@ defineProps<{
 }
 .weather-hour {
   display: grid;
-  grid-template-rows: auto auto auto 1.1em;
+  grid-template-rows: repeat(3, auto) auto;
   justify-items: center;
   gap: 0.1em;
   font-size: 0.91em;
