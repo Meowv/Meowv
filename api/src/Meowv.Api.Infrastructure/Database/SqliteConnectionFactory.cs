@@ -14,9 +14,7 @@ public sealed class SqliteConnectionFactory
         var builder = string.IsNullOrWhiteSpace(configured)
             ? new SqliteConnectionStringBuilder { DataSource = Path.Combine(configuration["Storage:RootPath"] ?? ".", "api.db") }
             : new SqliteConnectionStringBuilder(configured);
-        if (string.IsNullOrWhiteSpace(builder.DataSource) || builder.DataSource == ":memory:" ||
-            builder.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || builder.Mode == SqliteOpenMode.Memory)
-            throw new InvalidOperationException("数据库必须配置为持久化文件路径。");
+        Validate(builder);
 
         builder.DataSource = paths.Resolve(builder.DataSource);
         Directory.CreateDirectory(Path.GetDirectoryName(builder.DataSource)!);
@@ -25,7 +23,17 @@ public sealed class SqliteConnectionFactory
 
     public SqliteConnectionFactory(string connectionString)
     {
-        _connectionString = Configure(new SqliteConnectionStringBuilder(connectionString));
+        var builder = new SqliteConnectionStringBuilder(connectionString);
+        Validate(builder);
+        _connectionString = Configure(builder);
+    }
+
+    /// <summary>内存库与 URI 形式无法保证持久化，两个入口都必须拒绝。</summary>
+    private static void Validate(SqliteConnectionStringBuilder builder)
+    {
+        if (string.IsNullOrWhiteSpace(builder.DataSource) || builder.DataSource == ":memory:" ||
+            builder.DataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || builder.Mode == SqliteOpenMode.Memory)
+            throw new InvalidOperationException("数据库必须配置为持久化文件路径。");
     }
 
     public SqliteConnection OpenConnection()
@@ -38,15 +46,14 @@ public sealed class SqliteConnectionFactory
             lock (_initialize)
             {
                 if (!_journalConfigured)
-                    lock (_initialize)
-                    {
-                        if (!_journalConfigured)
-                        {
-                            command.CommandText = "PRAGMA journal_mode=WAL;";
-                            command.ExecuteScalar();
-                            _journalConfigured = true;
-                        }
-                    }
+                {
+                    command.CommandText = "PRAGMA journal_mode=WAL;";
+                    var mode = command.ExecuteScalar() as string;
+                    // 不支持 WAL 的文件系统必须显式失败，不能静默标记成功。
+                    if (!string.Equals(mode, "wal", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException($"SQLite 未能启用 WAL 日志模式（当前 {mode ?? "unknown"}），请检查数据目录所在文件系统。");
+                    _journalConfigured = true;
+                }
             }
 
             command.CommandText = "PRAGMA synchronous=NORMAL;";

@@ -411,6 +411,11 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
 
     internal sealed class Access(QQMembership owner, string user, QQAccountClient.Credential credential)
     {
+        private volatile bool _usedMember;
+
+        /// <summary>本次请求是否实际用到会员凭据取流；只有这种情况才需要在返回前复查授权。</summary>
+        public bool UsedMember => _usedMember;
+
         public bool Current => owner.Current(user, credential);
 
         public Task<HashSet<string>> CheckAsync(QQAccountClient.Mp3[] tracks, CancellationToken ct)
@@ -418,9 +423,11 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
             return owner.CheckAsync(user, credential, tracks, ct);
         }
 
-        public Task<QQAccountClient.Resource?> ResolveAsync(QQAccountClient.Mp3 track, CancellationToken ct)
+        public async Task<QQAccountClient.Resource?> ResolveAsync(QQAccountClient.Mp3 track, CancellationToken ct)
         {
-            return owner.ResolveAsync(user, credential, track, ct);
+            var resource = await owner.ResolveAsync(user, credential, track, ct);
+            if (resource is not null) _usedMember = true;
+            return resource;
         }
     }
 }

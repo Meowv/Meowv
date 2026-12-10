@@ -10,6 +10,9 @@ internal sealed class IdentityStore(IdentityDatabase database) : IIdentityStore
 {
     public const int ChallengeRetentionHours = 24;
 
+    /// <summary>已结束会话的保留期；用于清理，不影响会话有效期。</summary>
+    public const int SessionRetentionDays = 7;
+
     public async Task<UserAccount?> FindUserByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();
@@ -176,6 +179,25 @@ internal sealed class IdentityStore(IdentityDatabase database) : IIdentityStore
         await update.ExecuteNonQueryAsync(cancellationToken);
         transaction.Commit();
         return (user.AvatarPath, user.AvatarRevision + 1);
+    }
+
+    /// <summary>删除过期验证码与已结束且超过保留期的会话，返回删除行数。</summary>
+    public async Task<int> PurgeAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
+        await using var challenges = Command(connection, transaction,
+            "DELETE FROM identity_login_challenges WHERE created_at<$cutoff;",
+            ("$cutoff", Ts(now.AddHours(-ChallengeRetentionHours))));
+        var removed = await challenges.ExecuteNonQueryAsync(cancellationToken);
+        await using var sessions = Command(connection, transaction, """
+                                                                     DELETE FROM identity_sessions
+                                                                     WHERE (revoked_at IS NOT NULL AND revoked_at<$cutoff)
+                                                                        OR (revoked_at IS NULL AND expires_at<$cutoff);
+                                                                     """, ("$cutoff", Ts(now.AddDays(-SessionRetentionDays))));
+        removed += await sessions.ExecuteNonQueryAsync(cancellationToken);
+        transaction.Commit();
+        return removed;
     }
 
     private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction,

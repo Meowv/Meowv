@@ -44,7 +44,10 @@ internal static class IdentityRegistration
         services.AddSingleton<AvatarProvider>();
         services.AddSingleton<AvatarEncoder>();
         if (options is { Enabled: true, BindingFailed: false })
+        {
             services.AddHostedService(provider => provider.GetRequiredService<IdentityInitialization>());
+            services.AddHostedService<IdentityMaintenanceWorker>();
+        }
 
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, UserSessionAuthenticationHandler>(
             UserAuthorization.Scheme, _ => { });

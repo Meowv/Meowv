@@ -24,18 +24,8 @@ internal sealed class MusicMiddleware(RequestDelegate next)
                 return;
             }
 
-            // 身份读取必须在异常边界内：身份存储故障只能降级为匿名，不能让免费功能整体失败。
-            UserSession session;
-            try
-            {
-                session = await MusicUser.ResolveAsync(context);
-            }
-            catch (Exception error) when (error is not OperationCanceledException)
-            {
-                logger.LogWarning("音乐可选身份读取失败，类型 {ErrorType}，按匿名处理。", error.GetType().Name);
-                session = UserSession.Unavailable;
-            }
-
+            // 身份存储故障由 IUserSessionAccessor 统一降级为 Unavailable，免费功能保持可用。
+            var session = await MusicUser.ResolveAsync(context);
             var partition = session.State == UserSessionState.Authenticated
                 ? MusicUser.Partition(context, session)
                 : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");

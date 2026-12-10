@@ -30,11 +30,18 @@ internal static class PlaybackEndpoints
         var input = await MusicRequest.ReadBody(http, MusicJsonContext.Default.MusicResolveRequest);
         if (input.TrackId is { Length: >= 1 and <= 128 } id && !catalog.HasTrack(id)) pool.Restore(id);
         var session = await MusicUser.ResolveAsync(http);
-        var resolved = await catalog.ResolveAsync(input, cancellationToken, member.ForUser(MusicUser.Id(session)));
+        var access = member.ForUser(MusicUser.Id(session));
+        var resolved = await catalog.ResolveAsync(input, cancellationToken, access);
 
-        // 下发第三方资源前复查会话：等待上游期间注销或撤销授权的请求不再得到新地址。
-        if (session.Identity is { } identity && !await validator.IsActiveAsync(identity.UserId, identity.SessionHash, cancellationToken))
-            throw new MusicException("session_expired", "登录状态已失效，请重新登录。", 401);
+        // 下发第三方资源前复查会话与 VIP 授权：等待上游期间注销或撤销授权的请求不再得到新地址。
+        if (session.Identity is { } identity)
+        {
+            if (!await validator.IsActiveAsync(identity.UserId, identity.SessionHash, cancellationToken))
+                throw new MusicException("session_expired", "登录状态已失效，请重新登录。", 401);
+            // 只有本次确实使用了会员通道才校验授权，普通曲目不受 VIP 撤销影响。
+            if (access is { UsedMember: true } && !access.Current)
+                throw new MusicException("vip_required", "该歌曲需要 VIP 授权。", 403);
+        }
 
         return Results.Json(resolved, MusicJsonContext.Default.MusicResolvedTrack);
     }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Camera.Http;
@@ -25,7 +26,8 @@ internal sealed partial class CameraRequestMiddleware(RequestDelegate next, ILog
                 _ => (StatusCodes.Status500InternalServerError, "服务暂时不可用。", "internal_error")
             };
 
-            if (status >= 500) LogUnhandled(ex, context.Request.Method, context.Request.Path.Value ?? string.Empty);
+            // 播放清单与分片路径含票据，日志只记录路由模板。
+            if (status >= 500) LogUnhandled(ex, context.Request.Method, RouteTemplate(context));
             if (context.RequestAborted.IsCancellationRequested) return;
 
             context.Response.Clear();
@@ -34,6 +36,11 @@ internal sealed partial class CameraRequestMiddleware(RequestDelegate next, ILog
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled camera exception for {Method} {Path}")]
-    private partial void LogUnhandled(Exception exception, string method, string path);
+    private static string RouteTemplate(HttpContext context)
+    {
+        return (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText ?? "unmatched";
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled camera exception for {Method} {Route}")]
+    private partial void LogUnhandled(Exception exception, string method, string route);
 }

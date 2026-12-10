@@ -6,4 +6,6 @@
     <Project Path="src/Modules/Meowv.Api.Music/Meowv.Api.Music.csproj"/>
     <Project Path="src/Modules/Meowv.Api.Chat/Meowv.Api.Chat.csproj"/>
     <Project Path="src/Modules/Meowv.Api.Camera/Meowv.Api.Camera.csproj"/>
+    <Project Path="tests/Meowv.Api.UnitTests/Meowv.Api.UnitTests.csproj"/>
+    <Project Path="tests/Meowv.Api.IntegrationTests/Meowv.Api.IntegrationTests.csproj"/>
 </Solution>

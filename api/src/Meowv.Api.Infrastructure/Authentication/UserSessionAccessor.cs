@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Infrastructure.Authentication;
 
@@ -27,9 +28,9 @@ public sealed class UserSessionAccessor : IUserSessionAccessor
         {
             result = await context.AuthenticateAsync(UserAuthorization.Scheme);
         }
-        catch (Exception error) when (error is InvalidOperationException or NotSupportedException)
+        catch (Exception error) when (IsUnavailable(error))
         {
-            // 方案未注册（Identity 禁用或初始化失败）时明确降级，不让匿名请求整体失败。
+            // 方案未注册、模块禁用或身份存储故障时明确降级，不让匿名请求整体失败。
             return UserSession.Unavailable;
         }
 
@@ -48,5 +49,12 @@ public sealed class UserSessionAccessor : IUserSessionAccessor
             UserSessionUnavailableException => UserSession.Unavailable,
             _ => UserSession.Invalid
         };
+    }
+
+    /// <summary>只降级可预期的身份存储/注册故障；其他异常继续上抛，避免掩盖程序错误。</summary>
+    private static bool IsUnavailable(Exception error)
+    {
+        return error is InvalidOperationException or NotSupportedException or ObjectDisposedException
+            or SqliteException or ApiDatabaseSchemaException;
     }
 }

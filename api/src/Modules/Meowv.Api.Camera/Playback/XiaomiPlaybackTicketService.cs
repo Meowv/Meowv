@@ -17,12 +17,14 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
     private readonly CameraAccessService _access;
     private readonly Timer _cleanupTimer;
     private readonly XiaomiCredentialCache _credentialCache;
+    private readonly XiaomiHlsService _hls;
     private readonly ConcurrentDictionary<string, PlaybackTicket> _tickets = new(StringComparer.Ordinal);
 
-    public XiaomiPlaybackTicketService(XiaomiCredentialCache credentialCache, CameraAccessService access)
+    public XiaomiPlaybackTicketService(XiaomiCredentialCache credentialCache, CameraAccessService access, XiaomiHlsService hls)
     {
         _credentialCache = credentialCache;
         _access = access;
+        _hls = hls;
         _cleanupTimer = new Timer(_ => PruneExpired(), null, CleanupInterval, CleanupInterval);
     }
 
@@ -55,7 +57,7 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
             entry.Target.SessionVersion != _credentialCache.GetSessionVersion() ||
             !await _access.IsTicketAuthorizedAsync(entry.UserId, entry.SessionHash, entry.GrantId, cancellationToken))
         {
-            _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry));
+            Drop(hash, entry);
             return null;
         }
 
@@ -73,10 +75,30 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
 
     public bool Release(string ticket)
     {
-        return !string.IsNullOrWhiteSpace(ticket) && _tickets.TryRemove(Hash(ticket), out _);
+        if (string.IsNullOrWhiteSpace(ticket)) return false;
+        var hash = Hash(ticket);
+        return _tickets.TryGetValue(hash, out var entry) && Drop(hash, entry);
     }
 
-    /// <summary>撤销某用户（或某个会话）的全部票据；不影响其他用户的流。</summary>
+    /// <summary>该设备是否仍有有效票据；用于判断共享流能否回收。</summary>
+    public bool HasAnyFor(string fingerprint)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return _tickets.Values.Any(ticket =>
+            string.Equals(ticket.Target.DeviceFingerprint, fingerprint, StringComparison.Ordinal) &&
+            !ticket.IsExpired(IdleLifetime, now));
+    }
+
+    /// <summary>
+    /// 释放一次未完成的观看引用：只有该设备已无其他观看者时才停止共享流，
+    /// 不能因为当前请求失败而中断其他用户的播放。
+    /// </summary>
+    public void ReleaseIfUnused(XiaomiPlaybackTarget target)
+    {
+        if (!HasAnyFor(target.DeviceFingerprint)) _hls.Stop(target);
+    }
+
+    /// <summary>撤销某用户（或某个会话）的全部票据；仅当设备已无其他观看者时才停止共享流。</summary>
     public int RevokeUser(Guid userId, string? sessionHash)
     {
         var removed = 0;
@@ -84,10 +106,18 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
         {
             if (entry.UserId != userId) continue;
             if (sessionHash is not null && !string.Equals(entry.SessionHash, sessionHash, StringComparison.Ordinal)) continue;
-            if (_tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry))) removed++;
+            if (Drop(hash, entry)) removed++;
         }
 
         return removed;
+    }
+
+    /// <summary>移除单个票据；最后一个观看者离开时回收共享流。</summary>
+    private bool Drop(string hash, PlaybackTicket entry)
+    {
+        if (!_tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry))) return false;
+        ReleaseIfUnused(entry.Target);
+        return true;
     }
 
     private void Prune()
@@ -96,7 +126,7 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
         var version = _credentialCache.GetSessionVersion();
         foreach (var (hash, entry) in _tickets)
             if (entry.Target.SessionVersion != version || entry.IsExpired(IdleLifetime, now))
-                _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry));
+                Drop(hash, entry);
     }
 
     private void PruneExpired()

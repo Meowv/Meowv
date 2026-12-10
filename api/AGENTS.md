@@ -22,4 +22,4 @@
 
 ## 验证
 
-日常用 `dotnet build api/Meowv.Api.slnx`（仓库根目录）确认编译通过；路由、认证与响应契约以源码和运行时 `GET /api/v1/system/docs` 为准（匿名，返回实际注册的端点、方法与认证要求）。按改动补充定向验证；认证、并发、迁移或流媒体修改不能只靠静态检查证明正确。完整构建、部署遵循根规则。
+日常用 `dotnet build api/Meowv.Api.slnx`（仓库根目录）确认编译通过，`dotnet test api/Meowv.Api.slnx` 运行单元与集成测试。测试位于 `tests/Meowv.Api.UnitTests`（迁移、存储、身份会话等纯逻辑）与 `tests/Meowv.Api.IntegrationTests`（真实宿主的认证、模块禁用与接口契约，使用临时 SQLite 目录）。集成测试不得连接生产数据库、真实摄像头或真实 SMTP。路由、认证与响应契约以源码和运行时 `GET /api/v1/system/docs` 为准（匿名，返回实际注册的端点、方法与认证要求）。按改动补充定向验证；认证、并发、迁移或流媒体修改不能只靠静态检查证明正确。完整构建、部署遵循根规则。

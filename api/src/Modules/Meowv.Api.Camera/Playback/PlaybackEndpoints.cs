@@ -74,20 +74,20 @@ internal static class PlaybackEndpoints
             if (recheck.Grant is not { } current || recheck.Status != CameraAccessStatus.Authorized ||
                 !string.Equals(current.GrantId, grant.GrantId, StringComparison.Ordinal))
             {
-                hls.Stop(target.Value);
+                tickets.ReleaseIfUnused(target.Value);
                 return ApiProblems.Create(http, StatusCodes.Status403Forbidden, "camera_forbidden", "当前账户没有摄像头使用权限。");
             }
 
             if (target.Value.SessionVersion != cache.GetSessionVersion())
             {
-                hls.Stop(target.Value);
+                tickets.ReleaseIfUnused(target.Value);
                 return CameraErrors.XiaomiSessionExpired(http);
             }
 
             var ticket = tickets.Create(target.Value, identity, current.GrantId);
             if (ticket is null)
             {
-                hls.Stop(target.Value);
+                tickets.ReleaseIfUnused(target.Value);
                 return CameraErrors.XiaomiSessionExpired(http);
             }
 
