@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import { defaultWallpaperConfig, wallpaperUrlIsAllowed } from '@/domain/wallpaper';
 import { restoreWallpaper } from './persistence';
-import { wallpaperFile } from './media';
 import {
   prepareCatalog,
   queryPreparedCatalogs,
@@ -21,14 +20,6 @@ it('rejects insecure and credentialed wallpaper URLs', () => {
   expect(wallpaperUrlIsAllowed('http://example.test/new.webp')).toBe(false);
   expect(wallpaperUrlIsAllowed('https://person:password@example.test/wallpaper.webp')).toBe(false);
   expect(wallpaperUrlIsAllowed('blob:https://example.test/foo')).toBe(false);
-});
-
-it('preserves supported original media bytes and rejects unsupported file types', () => {
-  const video = new File(['video'], 'fixture.webm', { type: 'video/webm' });
-  expect(wallpaperFile(video)).toEqual({ blob: video, mediaType: 'video' });
-  expect(() => wallpaperFile(new File(['html'], 'fixture.html', { type: 'text/html' }))).toThrow(
-    'format',
-  );
 });
 
 it('keeps device and content strict and pages through undated results', () => {

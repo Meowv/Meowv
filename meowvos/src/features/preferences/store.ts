@@ -78,7 +78,8 @@ interface PreferenceValues extends Partial<DockPreferences> {
 }
 
 const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
-  'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators'] as const
+  'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators',
+  'themeColor', 'appearance', 'lockScreenAvatar'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
   revision?: number | null
@@ -110,15 +111,13 @@ export const usePreferencesStore = defineStore('settings', () => {
   const lockIdleTimeout = ref<number>(0)
   const holdSpaceToLock = ref(false)
   /**
-   * 锁屏是否显示当前账号的头像。只对已登录用户有意义，因此不进 `preferenceKeys`：
-   * 服务端偏好白名单不接受这个键，放进同步列表只会让待提交键永远对不上而误报冲突。
-   * 存储方式与 `themeColor`、`appearance` 相同——随账号命名空间留在本机。
+   * 锁屏是否显示当前账号的头像。只对已登录用户有意义，随账号偏好一起同步。
    */
   const lockScreenAvatar = ref(false)
   /**
    * 生效时区（IANA 名）。空字符串表示跟随系统，默认即如此——
    * 这样默认值永远是「当前时区」，用户换时区后也不会被旧值钉住。
-   * 与 `themeColor` 同类：只存本地，不参与远端偏好同步。
+   * 时区只存本地：空值表示跟随系统，跨设备同步会覆盖本机的跟随设置。
    */
   const timeZone = ref('')
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
@@ -185,6 +184,9 @@ export const usePreferencesStore = defineStore('settings', () => {
       backgroundImage: backgroundImage.value,
       stageManager: stageManager.value,
       stageAutoHide: stageAutoHide.value,
+      themeColor: themeColor.value,
+      appearance: appearance.value,
+      lockScreenAvatar: lockScreenAvatar.value,
       ...savedDock.value,
     }
   }
@@ -329,6 +331,10 @@ export const usePreferencesStore = defineStore('settings', () => {
       linkOpenMode: preferences.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab',
       stageManager: typeof preferences.stageManager === 'boolean' ? preferences.stageManager : stageManager.value,
       stageAutoHide: typeof preferences.stageAutoHide === 'boolean' ? preferences.stageAutoHide : stageAutoHide.value,
+      themeColor: isThemeColor(preferences.themeColor) ? preferences.themeColor : themeColor.value,
+      appearance: isAppearanceMode(preferences.appearance) ? preferences.appearance : appearance.value,
+      lockScreenAvatar: typeof preferences.lockScreenAvatar === 'boolean'
+        ? preferences.lockScreenAvatar : lockScreenAvatar.value,
       ...readDock({ ...savedDock.value, ...preferences }),
     }
     const remoteWallpaper = preferences.backgroundImage
@@ -433,9 +439,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     await saveChange({ holdSpaceToLock: enabled })
   }
 
-  /** 只写本地：锁屏头像开关不参与远端偏好同步。 */
   function setLockScreenAvatar(enabled: boolean): Promise<boolean> {
-    return persist({ lockScreenAvatar: enabled })
+    return saveChange({ lockScreenAvatar: enabled })
   }
 
   /** 只写本地：时区不参与远端偏好同步。空值或非法值回落到「跟随系统」。 */
@@ -474,10 +479,10 @@ export const usePreferencesStore = defineStore('settings', () => {
   return {
     language,
     themeColor,
-    setThemeColor: (color: ThemeColor) => persist({ themeColor: color }),
+    setThemeColor: (color: ThemeColor) => saveChange({ themeColor: color }),
     appearance,
     flushLocalWrites: () => localQueue,
-    setAppearance: (mode: AppearanceMode) => persist({ appearance: mode }),
+    setAppearance: (mode: AppearanceMode) => saveChange({ appearance: mode }),
     backgroundImage,
     displayBackgroundImage,
     wallpaperPreview,

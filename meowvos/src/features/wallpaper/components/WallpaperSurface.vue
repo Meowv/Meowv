@@ -111,7 +111,7 @@ async function waitForVisualReady(timeoutMs: number, signal: AbortSignal): Promi
 
 watch(
   [() => props.profile.source, () => props.scopeVersion, () => props.scope, () => props.deferInitialColor],
-  async ([source, version, scope, deferColor]) => {
+  async ([source, version, , deferColor]) => {
     controller.abort();
     controller = new AbortController();
     const signal = controller.signal;
@@ -119,7 +119,7 @@ watch(
     lastScope = version;
     if (deferColor && source.kind === 'color') return;
     try {
-      const resource = await prepareWallpaper(source, scope, signal);
+      const resource = await prepareWallpaper(source, signal);
       if (signal.aborted) {
         resource.release();
         return;

@@ -50,30 +50,31 @@ it('defaults to green and restores the selected theme from local storage', async
   expect(settings.themeColor).toBe('purple')
 })
 
-it('restores appearance independently of the theme color and excludes both from remote updates', async () => {
+it('syncs appearance and theme color with remote preferences', async () => {
   const { settings, target } = setupStorage()
   expect(settings.appearance).toBe('system')
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 2, preferences: {} }))
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await Promise.all([settings.setAppearance('dark'), settings.setThemeColor('yellow')])
-  expect(remote).not.toHaveBeenCalled()
+  expect(await settings.pullRemote()).toBe(true)
+  expect(remote).toHaveBeenCalledOnce()
+  expect(remote.mock.calls[0]?.[0]).toMatchObject({ appearance: 'dark', themeColor: 'yellow' })
+  settings.stopRemote()
 
-  settings.restoreStorage(target, await settings.readStorage(target))
-  expect(settings.appearance).toBe('dark')
-  expect(settings.themeColor).toBe('yellow')
-
-  await settings.setAppearance('light')
-  await settings.setLockIdleTimeout(300)
+  settings.bindRemote(async () => ({
+    revision: 2,
+    preferences: { appearance: 'light', themeColor: 'purple' },
+  }), async () => ({ revision: 2, preferences: {} }), () => true)
   expect(await settings.pullRemote()).toBe(true)
   settings.stopRemote()
-  expect(remote).toHaveBeenCalledOnce()
-  expect(remote.mock.calls[0]?.[0]).not.toHaveProperty('appearance')
-  expect(remote.mock.calls[0]?.[0]).not.toHaveProperty('themeColor')
+  settings.restoreStorage(target, await settings.readStorage(target))
   expect(settings.appearance).toBe('light')
+  expect(settings.themeColor).toBe('purple')
 
-  settings.restoreStorage(target, { appearance: 'unknown' as never })
+  settings.restoreStorage(target, { appearance: 'unknown' as never, themeColor: 'unknown' as never })
   expect(settings.appearance).toBe('system')
+  expect(settings.themeColor).toBe('green')
 })
 
 it('starts without automatic locking and preserves an existing chosen interval', () => {
@@ -93,26 +94,34 @@ it('starts without automatic locking and preserves an existing chosen interval',
   expect(settings.language).toBe('zh')
 })
 
-it('keeps the lock-screen avatar switch off by default and out of remote preferences', async () => {
+it('syncs holdSpaceToLock with remote preferences', async () => {
+  const { settings } = setupStorage('account')
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+  await settings.setHoldSpaceToLock(true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(remote.mock.calls[0]?.[0]).toMatchObject({ holdSpaceToLock: true })
+  settings.stopRemote()
+})
+
+it('syncs the lock-screen avatar switch with remote preferences', async () => {
   const { settings, target } = setupStorage()
   expect(settings.lockScreenAvatar).toBe(false)
 
-  const remote = vi.fn(async () => ({ revision: 2, preferences: {} }))
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await settings.setLockScreenAvatar(true)
-  expect(settings.lockScreenAvatar).toBe(true)
-  expect(remote).not.toHaveBeenCalled()
-
-  settings.restoreStorage(target, await settings.readStorage(target))
-  expect(settings.lockScreenAvatar).toBe(true)
-
-  // 远端没有这个键，拉取后保持本地值，也不会产生待提交的同步冲突。
   expect(await settings.pullRemote()).toBe(true)
-  expect(settings.lockScreenAvatar).toBe(true)
-  expect(settings.preferencePending).toBe(false)
-  expect(remote).not.toHaveBeenCalled()
+  expect(remote).toHaveBeenCalledOnce()
+  expect(remote.mock.calls[0]?.[0]).toMatchObject({ lockScreenAvatar: true })
   settings.stopRemote()
+
+  settings.bindRemote(async () => ({ revision: 2, preferences: { lockScreenAvatar: false } }),
+    async () => ({ revision: 2, preferences: {} }), () => true)
+  expect(await settings.pullRemote()).toBe(true)
+  settings.stopRemote()
+  expect(settings.lockScreenAvatar).toBe(false)
 
   settings.restoreStorage(target, { lockScreenAvatar: 'yes' as never })
   expect(settings.lockScreenAvatar).toBe(false)
@@ -292,11 +301,11 @@ it('requires a choice when both sides edited preferences', async () => {
   settings.stopRemote()
 })
 
-it('keeps a local-only wallpaper off the cloud and preserves it when pulling preferences', async () => {
+it('keeps a data-URL wallpaper off the cloud and preserves it when pulling preferences', async () => {
   const { settings } = setupStorage('account')
   const save = vi.fn(async () => ({ revision: 2, preferences: {} }))
   settings.bindRemote(async () => ({ revision: 1, preferences: { backgroundImage: 'https://example.test/old.png' } }), save, () => true)
-  const local = 'local-wallpaper:12345678-1234-1234-1234-123456789abc'
+  const local = 'data:image/png;base64,iVBORw0KGgo='
   await settings.setBackgroundImage(local)
   expect(await settings.pullRemote()).toBe(true)
   expect(settings.backgroundImage).toBe(local)

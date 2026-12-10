@@ -5,7 +5,6 @@ export type WallpaperMediaType = 'image' | 'video';
 export type WallpaperSource =
   | { kind: 'color'; color: string }
   | { kind: 'remote'; mediaType: WallpaperMediaType; url: string; posterUrl?: string }
-  | { kind: 'local'; mediaType: WallpaperMediaType; reference: string; fileName?: string }
   | {
       kind: 'catalog';
       mediaType: WallpaperMediaType;
@@ -118,7 +117,5 @@ export function wallpaperSourceKey(source: WallpaperSource): string {
       return source.mediaType + ':' + source.url;
     case 'catalog':
       return 'catalog:' + source.wallpaperId;
-    case 'local':
-      return source.reference;
   }
 }

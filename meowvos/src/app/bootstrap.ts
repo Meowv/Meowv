@@ -10,7 +10,7 @@ import { readControlCenterStorage, useControlCenterStore } from '@/features/cont
 import { usePreferencesStore } from '@/features/preferences'
 import { readWidgetCenterStorage, useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
-import { clearWallpaperAssets, clearWallpaperFolder, useWallpaperStore } from '@/features/wallpaper'
+import { useWallpaperStore } from '@/features/wallpaper'
 
 import type { BootstrapResult } from '@/contracts/boot'
 
@@ -56,9 +56,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     await previousWrite
     const target = new ScopedStorage(storage, { serverOrigin, userId: id })
     await Promise.all([settings.readStorage(target), wallpaper.read(target)])
-    await Promise.all([
-      target.clear(), clearWallpaperAssets(target), clearWallpaperFolder(target.keyOf('wallpaper-folder')),
-    ])
+    await target.clear()
   })
   const profile = new AbortController()
   const profileTimeout = window.setTimeout(() => profile.abort(), STARTUP_PROFILE_TIMEOUT_MS)

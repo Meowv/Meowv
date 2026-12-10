@@ -33,7 +33,6 @@ it('loads a remote video once using normal media playback', async () => {
   const url = 'https://example.test/loop.mp4';
   const resource = await prepareWallpaper(
     { kind: 'remote', url, mediaType: 'video' },
-    null,
     new AbortController().signal,
   );
   expect(resource).toMatchObject({ kind: 'video', url });

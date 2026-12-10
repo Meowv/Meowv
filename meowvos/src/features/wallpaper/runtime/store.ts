@@ -17,10 +17,8 @@ import { showToast } from '@/shared/composables/useToast';
 import { wallpaperRepository, resetWallpaperRepository } from '../catalog/repository';
 import type { WallpaperItem } from '../catalog/types';
 import { catalogMedia } from '../catalog/mediaSources';
-import { prepareWallpaper, wallpaperFile } from './media';
+import { prepareWallpaper } from './media';
 import { restoreWallpaper } from './persistence';
-import { removeLocalWallpaper, saveLocalWallpaper } from '../wallpaperStorage';
-import { prepareLocalWallpaper } from '../wallpaper';
 
 const KEY = 'wallpaper-config:v1';
 const HISTORY_LIMIT = 40;
@@ -234,16 +232,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     return task;
   }
 
-  function localReferences(config: WallpaperConfig): Set<string> {
-    return new Set(
-      [
-        config.desktop.manual.source,
-        config.desktop.app.current,
-        config.lockScreen.independent.source,
-      ].flatMap((source) => (source?.kind === 'local' ? [source.reference] : [])),
-    );
-  }
-
   async function saveSource(
     target: Target,
     source: WallpaperSource,
@@ -252,12 +240,9 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     historyIndex?: number,
   ): Promise<boolean> {
     source = { ...source };
-    const scope = storage.value;
-    const prepared = await prepareWallpaper(source, scope, signal);
-    let before: Set<string> | undefined;
+    const prepared = await prepareWallpaper(source, signal);
     try {
       const saved = await persist((previous) => {
-        before = localReferences(previous.config);
         const config = copyConfig(previous.config);
         if (target === 'manual') {
           config.desktop.manual.source = source;
@@ -282,12 +267,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
         }
         return { config, daily: null };
       }, signal);
-      if (saved && scope && scope === storage.value && before) {
-        const retained = localReferences(state.value.config);
-        for (const reference of before) {
-          if (!retained.has(reference)) void removeLocalWallpaper(scope, reference).catch(() => {});
-        }
-      }
       return saved;
     } finally {
       prepared.release();
@@ -364,35 +343,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     if (source.kind === 'remote' && !wallpaperUrlIsAllowed(source.url))
       return Promise.reject(new Error('url'));
     return run((signal) => saveSource(target, source, signal));
-  }
-
-  function importFile(target: 'manual' | 'lockScreen', file: File): Promise<boolean> {
-    return run(async (signal) => {
-      const scope = storage.value;
-      if (!scope) throw new Error('storage');
-      const { blob, mediaType } = wallpaperFile(file);
-      const input = blob === file ? file : new File([blob], file.name, { type: blob.type });
-      const prepared =
-        mediaType === 'image' ? await prepareLocalWallpaper(input, signal, 'desktop') : blob;
-      signal.throwIfAborted();
-      if (!prepared) throw new Error('media');
-      const normalized = prepared.type.startsWith(mediaType + '/')
-        ? prepared
-        : new Blob([prepared], { type: blob.type });
-      const reference = await saveLocalWallpaper(scope, normalized);
-      let saved = false;
-      try {
-        signal.throwIfAborted();
-        saved = await saveSource(
-          target,
-          { kind: 'local', mediaType, reference, fileName: file.name },
-          signal,
-        );
-        return saved;
-      } finally {
-        if (!saved) await removeLocalWallpaper(scope, reference).catch(() => {});
-      }
-    });
   }
 
   function applyCatalog(item: WallpaperItem, fixed = false): Promise<boolean> {
@@ -545,7 +495,6 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     refreshDailyDefault,
     resetToDaily,
     setWallpaper,
-    importFile,
     applyCatalog,
     setEffects,
     previewEffects,

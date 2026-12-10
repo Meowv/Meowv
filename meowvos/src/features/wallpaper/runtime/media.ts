@@ -1,39 +1,12 @@
-import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   wallpaperUrlIsAllowed,
-  type WallpaperMediaType,
   type WallpaperSource,
 } from '@/domain/wallpaper';
 import { canDisplayWallpaper } from '../wallpaperImage';
-import { readLocalWallpaper } from '../wallpaperStorage';
 
 export type PreparedWallpaper =
   | { kind: 'color'; color: string; release: () => void }
   | { kind: 'image' | 'video'; url: string; poster?: string; release: () => void };
-
-export const WALLPAPER_FILE_ACCEPT =
-  'image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm';
-const imageLimit = 30 * 1024 * 1024;
-const videoLimit = 100 * 1024 * 1024;
-const localTypes: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  avif: 'image/avif',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
-};
-
-export function wallpaperFile(file: File): { blob: Blob; mediaType: WallpaperMediaType } {
-  const type = Object.values(localTypes).includes(file.type)
-    ? file.type
-    : localTypes[file.name.split('.').at(-1)?.toLowerCase() ?? ''];
-  if (!type || !file.size) throw new Error('format');
-  const mediaType = type.startsWith('video/') ? 'video' : 'image';
-  if (file.size > (mediaType === 'video' ? videoLimit : imageLimit)) throw new Error('size');
-  return { blob: file.type === type ? file : new Blob([file], { type }), mediaType };
-}
 
 function loadVideo(url: string, signal: AbortSignal): Promise<boolean> {
   return new Promise((resolve) => {
@@ -66,7 +39,6 @@ function loadVideo(url: string, signal: AbortSignal): Promise<boolean> {
 
 export async function prepareWallpaper(
   source: WallpaperSource,
-  scope: ScopedStorage | null,
   signal: AbortSignal,
 ): Promise<PreparedWallpaper> {
   signal.throwIfAborted();
@@ -74,35 +46,17 @@ export async function prepareWallpaper(
     if (!/^#[a-f\d]{6}$/i.test(source.color)) throw new Error('format');
     return { kind: 'color', color: source.color, release() {} };
   }
-  let ownedUrl: string | undefined;
-  const release = () => {
-    if (ownedUrl) URL.revokeObjectURL(ownedUrl);
-    ownedUrl = undefined;
-  };
-  try {
-    const kind = source.mediaType;
-    let url: string | undefined;
-    if (source.kind === 'local') {
-      if (!scope) throw new Error('storage');
-      const blob = await readLocalWallpaper(scope, source.reference).catch(() => null);
-      signal.throwIfAborted();
-      if (!blob || !blob.type.startsWith(kind + '/')) throw new Error('missing');
-      url = ownedUrl = URL.createObjectURL(blob);
-    } else if (wallpaperUrlIsAllowed(source.url, source.kind === 'catalog')) {
-      url = source.url;
-    }
-    if (!url) throw new Error('url');
-    const poster =
-      'posterUrl' in source && source.posterUrl && wallpaperUrlIsAllowed(source.posterUrl)
-        ? source.posterUrl
-        : undefined;
-    const usable =
-      kind === 'video' ? await loadVideo(url, signal) : await canDisplayWallpaper(url, signal);
-    signal.throwIfAborted();
-    if (!usable) throw new Error('media');
-    return { kind, url, poster, release };
-  } catch (error) {
-    release();
-    throw error;
-  }
+  const release = () => {};
+  const kind = source.mediaType;
+  const url = wallpaperUrlIsAllowed(source.url, source.kind === 'catalog') ? source.url : undefined;
+  if (!url) throw new Error('url');
+  const poster =
+    'posterUrl' in source && source.posterUrl && wallpaperUrlIsAllowed(source.posterUrl)
+      ? source.posterUrl
+      : undefined;
+  const usable =
+    kind === 'video' ? await loadVideo(url, signal) : await canDisplayWallpaper(url, signal);
+  signal.throwIfAborted();
+  if (!usable) throw new Error('media');
+  return { kind, url, poster, release };
 }

@@ -8,16 +8,10 @@ import { defaultWallpaperConfig } from '@/domain/wallpaper';
 import { useWallpaperStore, useWallpaperScheduler } from './store';
 import { prepareWallpaper } from './media';
 import { wallpaperRepository } from '../catalog/repository';
-import { removeLocalWallpaper } from '../wallpaperStorage';
 import type { WallpaperItem } from '../catalog/types';
 
 vi.mock('./media', () => ({
   prepareWallpaper: vi.fn(async () => ({ kind: 'color', color: '#111111', release: vi.fn() })),
-  wallpaperFile: vi.fn(),
-}));
-vi.mock('../wallpaperStorage', async (original) => ({
-  ...(await original<typeof import('../wallpaperStorage')>()),
-  removeLocalWallpaper: vi.fn(async () => {}),
 }));
 vi.mock('../catalog/repository', () => ({
   resetWallpaperRepository: vi.fn(),
@@ -234,19 +228,4 @@ it('keeps scheduling alive beyond the app window and catches up only once after 
   await vi.advanceTimersByTimeAsync(60000);
   expect(next).toHaveBeenCalledTimes(1);
   vi.restoreAllMocks();
-});
-
-it('retains a local file referenced by the independent lock screen until both uses change', async () => {
-  const { wallpaper, storage } = await setup();
-  const reference = 'local-wallpaper:12345678-1234-1234-1234-123456789abc';
-  const source = { kind: 'local', mediaType: 'image', reference } as const;
-  await wallpaper.setWallpaper('manual', source);
-  await wallpaper.setWallpaper('lockScreen', source);
-  const original = wallpaper.active.source;
-  await wallpaper.setEffects('manual', { blur: 12 });
-  expect(wallpaper.active.source).toBe(original);
-  await wallpaper.setWallpaper('manual', { kind: 'color', color: '#000000' });
-  expect(removeLocalWallpaper).not.toHaveBeenCalled();
-  await wallpaper.setWallpaper('lockScreen', { kind: 'color', color: '#ffffff' });
-  expect(removeLocalWallpaper).toHaveBeenCalledWith(storage, reference);
 });
