@@ -47,7 +47,7 @@ public enum ContentDigest {
 /// | 这个切片的内容被换过吗？ | 索引里的 `sha256`（`ContentDigest`） | **完整性** |
 ///
 /// 两者缺一不可。签名只覆盖索引，而**播放用的条目在切片里** —— 控制
-/// studio.meowv.com 的人（静态站被入侵、发布脚本被改、CDN 缓存被投毒、DNS/TLS 被绕过）
+/// meowv.com 的人（静态站被入侵、发布脚本被改、CDN 缓存被投毒、DNS/TLS 被绕过）
 /// 改不动签名，但能手换一个切片，于是 `url` / `coverUrl` 就换了内容：
 /// 前者是「下载并播放任意远端视频」，后者更直观 —— `coverUrl` 会被
 /// `setDesktopImageURL` 写进系统墙纸。反过来，只有摘要没有签名也不行：

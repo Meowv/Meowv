@@ -22,7 +22,7 @@ func updateTests() {
     suite("版本信息解析") {
 
         test("完整字段能解出来") {
-            let data = Data(#"{"version":"0.2.0","build":2,"notes":"修了锁屏预览","sizeBytes":3107840,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","fileURL":"https://studio.meowv.com/data/livewall/LiveWall-0.2.0.dmg"}"#.utf8)
+            let data = Data(#"{"version":"0.2.0","build":2,"notes":"修了锁屏预览","sizeBytes":3107840,"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","fileURL":"https://meowv.com/data/livewall/LiveWall-0.2.0.dmg"}"#.utf8)
             var warnings: [String] = []
             let feed = UpdateFeedCoding.decode(data, into: &warnings)
             expectNotNil(feed, "完整字段应当解析成功")
@@ -259,7 +259,7 @@ func updateTests() {
         test("有新版本的回执不能指向「检查更新」—— 那个入口此时是隐藏的") {
             let feed = UpdateFeed(
                 version: "0.2.0", build: 2, notes: "", sizeBytes: nil, sha256: sampleDigest,
-                fileURL: URL(string: "https://studio.meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
+                fileURL: URL(string: "https://meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
                 minOSVersion: nil
             )
             let found = UpdateMenu.feedback(.available(feed), warnings: [], currentVersion: "0.1.0")
@@ -269,7 +269,7 @@ func updateTests() {
         test("手动检查的三态都有回执 —— 不给就等于「点了没反应」") {
             let feed = UpdateFeed(
                 version: "0.2.0", build: 2, notes: "", sizeBytes: nil, sha256: sampleDigest,
-                fileURL: URL(string: "https://studio.meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
+                fileURL: URL(string: "https://meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
                 minOSVersion: nil
             )
 
@@ -293,7 +293,7 @@ func updateTests() {
         test("回执是一次性的 —— 不能常驻在状态区") {
             let feed = UpdateFeed(
                 version: "0.2.0", build: 2, notes: "", sizeBytes: nil, sha256: sampleDigest,
-                fileURL: URL(string: "https://studio.meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
+                fileURL: URL(string: "https://meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
                 minOSVersion: nil
             )
 
@@ -314,7 +314,7 @@ func updateTests() {
 
         let feed = UpdateFeed(
             version: "0.2.0", build: 2, notes: "", sizeBytes: nil, sha256: sampleDigest,
-            fileURL: URL(string: "https://studio.meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
+            fileURL: URL(string: "https://meowv.com/data/livewall/LiveWall-0.2.0.dmg")!,
             minOSVersion: nil
         )
 

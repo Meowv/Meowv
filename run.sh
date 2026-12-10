@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ALL_PROJECTS=(blog studio livewall api)
+ALL_PROJECTS=(meowvos blog api livewall)
 SELECTED_PROJECTS=()
 PIDS=()
 PID_PROJECTS=()
@@ -17,10 +17,10 @@ usage() {
   ./run.sh wallpapers [...] 执行 Wallpapers 命令（默认 crawl）
 
 可选项目：
-  blog, b    http://localhost:4000
-  studio, s  http://localhost:4001
+  meowvos, m  http://localhost:4000
+  blog, b     http://localhost:4001
+  api, a      http://localhost:5000
   livewall, lw  启动 macOS 动态壁纸 App
-  api, a  http://localhost:5000
   wallpapers, w  crawl / publish / stats / check
 EOF
 }
@@ -47,8 +47,8 @@ run_wallpapers() {
 
 project_port() {
   case "$1" in
-    blog) echo "4000" ;;
-    studio) echo "4001" ;;
+    meowvos) echo "4000" ;;
+    blog) echo "4001" ;;
     api) echo "5000" ;;
   esac
 }
@@ -56,7 +56,7 @@ project_port() {
 project_binary() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
-    studio) echo "$ROOT_DIR/studio/node_modules/.bin/vite" ;;
+    meowvos) echo "$ROOT_DIR/meowvos/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
     api) echo "dotnet" ;;
   esac
@@ -65,7 +65,7 @@ project_binary() {
 install_hint() {
   case "$1" in
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
-    studio) echo "cd studio && pnpm install --frozen-lockfile" ;;
+    meowvos) echo "cd meowvos && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./run.sh" ;;
     api) echo "dotnet run --project api/src/Meowv.Api.Host" ;;
   esac
@@ -174,9 +174,9 @@ run_project() {
       cd "$ROOT_DIR/blog"
       exec ./node_modules/.bin/hexo server --port "$port"
       ;;
-    studio)
+    meowvos)
       echo "[$project] 启动中：http://localhost:$port"
-      cd "$ROOT_DIR/studio"
+      cd "$ROOT_DIR/meowvos"
       exec ./node_modules/.bin/vite --port "$port" --strictPort
       ;;
     livewall)
@@ -238,7 +238,7 @@ else
   for argument in "$@"; do
     case "$argument" in
       blog | b) add_project "blog" ;;
-      studio | s) add_project "studio" ;;
+      meowvos | m) add_project "meowvos" ;;
       livewall | lw) add_project "livewall" ;;
       api | a) add_project "api" ;;
       all)

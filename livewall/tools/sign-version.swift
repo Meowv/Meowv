@@ -552,10 +552,10 @@ func usage() -> Never {
 
     示例：
       \(toolName) keygen
-      \(toolName) sign --json build/studio.meowv.com/data/livewall/version.json \\
+      \(toolName) sign --json build/meowv.com/data/livewall/version.json \\
                         --dmg build/LiveWall-0.2.0.dmg
-      \(toolName) sign --json studio/public/data/livewall/catalog.json --catalog
-      \(toolName) verify --json build/studio.meowv.com/data/livewall/version.json
+      \(toolName) sign --json meowvos/public/data/livewall/catalog.json --catalog
+      \(toolName) verify --json build/meowv.com/data/livewall/version.json
     """)
     exit(0)
 }

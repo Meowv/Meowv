@@ -38,7 +38,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# 仓库根。studio 的部署目录（build/studio.meowv.com/）在根下，不在 livewall/ 下 ——
+# 仓库根。MeowvOS 的部署目录（build/meowv.com/）在根下，不在 livewall/ 下 ——
 # 少了这一层 `../` 会一直找不到 build 号参照物，递增校验静默失效（每次只打印「跳过」）。
 REPO_ROOT="$(cd "${ROOT}/.." && pwd)"
 BUILD_DIR="${LIVEWALL_RELEASE_BUILD_DIR:-${ROOT}/build}"
@@ -107,8 +107,8 @@ BUILD_NUMBER="$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "${PLIST}" 2
 # `feed.build > localBuild`）。不递增的话用户**永远看不到更新提示**，
 # 而症状与「线上没发新版」完全一样，排障会往完全错误的方向走。
 #
-# 参照物优先取「上次已装进 studio 部署目录的那一份」（最接近线上），其次取本地产物。
-FEED_IN_DEPLOY="${REPO_ROOT}/build/studio.meowv.com/data/livewall/version.json"
+# 参照物优先取「上次已装进 MeowvOS 部署目录的那一份」（最接近线上），其次取本地产物。
+FEED_IN_DEPLOY="${REPO_ROOT}/build/meowv.com/data/livewall/version.json"
 FEED_IN_LIVEWALL="${ROOT}/build/version.json"
 PREVIOUS_FEED="${FEED_IN_DEPLOY}"
 [[ -f "${PREVIOUS_FEED}" ]] || PREVIOUS_FEED="${FEED_IN_LIVEWALL}"
@@ -376,7 +376,7 @@ cat > "${FEED_PATH}" <<JSON
   "notes": "",
   "sizeBytes": ${DMG_SIZE},
   "sha256": "${DMG_SHA}",
-  "fileURL": "https://studio.meowv.com/data/livewall/${DMG_NAME}",
+  "fileURL": "https://meowv.com/data/livewall/${DMG_NAME}",
   "minOSVersion": "26.0"
 }
 JSON

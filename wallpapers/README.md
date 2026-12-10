@@ -58,7 +58,7 @@ PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../
 ```bash
 ./build.sh wallpapers
 # 或在构建 MeowvOS 前生成
-./build.sh studio --with-wallpapers
+./build.sh meowvos --with-wallpapers
 ```
 
 根脚本会生成 MeowvOS 目录、加密为版本化 `.bin`，同时导出并签名 livewall 清单。`./build.sh wallpapers` 不构建前端；如果已有构建产物，还会同步数据产物。生成目录均不提交 Git。

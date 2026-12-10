@@ -2,9 +2,11 @@
 
 MeowvOS 是基于 Vue、Pinia 和 Vite 的浏览器桌面，提供小组件、书签、文件夹、壁纸和账号布局同步。它可以在本地使用，也可以连接同源的 MeowvOS API。
 
+线上绑定 `https://meowv.com`：构建产物输出到 `build/meowv.com/`，`/api` 由同域反向代理转发到 API 服务，LiveWall 的内容清单与更新文件也放在该目录的 `data/livewall/` 下。
+
 ## 本地运行
 
-在 `meowvos/` 中按 `package.json` 指定的 Node 和 pnpm 版本安装依赖，然后执行 `pnpm dev`。打开 `http://localhost:4002`，开发环境会把 `/api` 请求转发到本机的 API 服务。端口和代理以 [Vite 配置](vite.config.ts) 为准。
+在 `meowvos/` 中按 `package.json` 指定的 Node 和 pnpm 版本安装依赖，然后执行 `pnpm dev`。打开 `http://localhost:4000`，开发环境会把 `/api` 请求转发到本机的 API 服务。端口和代理以 [Vite 配置](vite.config.ts) 为准。
 
 - `pnpm test <路径>` 运行指定的 Vitest 测试。
 - `pnpm lint` 先检查架构依赖，再检查 Prettier 格式。只检查架构时使用 `pnpm lint:architecture`。

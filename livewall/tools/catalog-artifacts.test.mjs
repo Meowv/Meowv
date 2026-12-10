@@ -217,7 +217,7 @@ test('根发布入口：构建失败不换钥、不改旧产物；成功同步 A
     writeFileSync(file, content);
     if (executable) chmodSync(file, 0o755);
   }
-  for (const path of ['build.sh', 'tools/prepare-livewall-catalog.sh', 'tools/with-livewall-build-lock.py', 'tools/wallpapers-python.sh', 'tools/livewall-artifacts.mjs', 'livewall/tools/encrypt-catalog.mjs']) {
+  for (const path of ['build.sh', 'tools/prepare-livewall-catalog.sh', 'tools/with-livewall-build-lock.py', 'tools/wallpapers-python.sh', 'tools/livewall-artifacts.mjs', 'tools/sync-wallpaper-catalog.mjs', 'livewall/tools/encrypt-catalog.mjs']) {
     put(path, readFileSync(new URL(`../../${path}`, import.meta.url)), true);
   }
   put('livewall/Sources/LiveWallCore/UpdateSignature.swift', readFileSync(f.publicSource));
@@ -228,12 +228,12 @@ test('根发布入口：构建失败不换钥、不改旧产物；成功同步 A
     put(`${app}/Contents/Resources/livewall-catalog-key.txt`, readFileSync(f.key));
     put(`${app}/old-marker`, 'previous-app');
   }
-  put('studio/public/data/livewall/catalog.json', 'previous-catalog');
-  put('studio/public/data/livewall.json', 'previous-legacy');
-  put('build/studio.meowv.com/data/livewall/catalog.json', 'previous-deploy');
-  put('build/studio.meowv.com/data/livewall.json', 'previous-legacy');
-  put('build/studio.meowv.com/data/livewall/version.json', 'previous-version');
-  put('build/studio.meowv.com/data/livewall/LiveWall-0.1.0.dmg', 'previous-dmg');
+  put('meowvos/public/data/livewall/catalog.json', 'previous-catalog');
+  put('meowvos/public/data/livewall.json', 'previous-legacy');
+  put('build/meowv.com/data/livewall/catalog.json', 'previous-deploy');
+  put('build/meowv.com/data/livewall.json', 'previous-legacy');
+  put('build/meowv.com/data/livewall/version.json', 'previous-version');
+  put('build/meowv.com/data/livewall/LiveWall-0.1.0.dmg', 'previous-dmg');
   // 项目构建使用替身；真实根脚本、准备、加密、验签和晋升逻辑照常执行。
   put('livewall/build.sh', `#!/bin/bash
 set -eu
@@ -274,11 +274,14 @@ const dir=join(output,'livewall');mkdirSync(dir,{recursive:true});
 const slice={schemaVersion:1,generatedAt:'fixture',source:{deviceType:'desktop',contentType:'dynamic',categoryIds:[1]},items:[{id:1,title:'fixture',author:'',url:'https://example.test/test.mp4',tags:[],categoryIds:[1]}]};
 writeFileSync(join(dir,'category.1.json'),JSON.stringify(slice));
 writeFileSync(join(dir,'catalog.json'),JSON.stringify({schemaVersion:1,generatedAt:'fixture',source:slice.source,categories:[{id:1,name:'fixture',file:'category.1.json',itemCount:1}]}));`);
-  put('studio/scripts/encrypt-wallpaper.mjs', `import {writeFileSync} from 'node:fs';
+  put('tools/sync-wallpaper-catalog.mjs', `import {cpSync} from 'node:fs';
+cpSync(process.argv[2], process.argv[3], {recursive: true, force: true});`);
+  put('meowvos/scripts/encrypt-wallpaper.mjs', `import {writeFileSync} from 'node:fs';
 writeFileSync(process.argv[2]+'/wallpapers.catalog.json','{}');
 writeFileSync(process.argv[2]+'/wallpapers.catalog.fixture.bin','fixture');`);
-  put('studio/node_modules/.bin/vue-tsc', '#!/bin/bash\nexit 0\n', true);
-  put('studio/node_modules/.bin/vite', '#!/bin/bash\nmkdir -p dist/data\ncp -R public/data/livewall dist/data/\n', true);
+  put('bin/pnpm', '#!/bin/bash\nset -e\n[ "${1:-}" = build ] || { echo "unexpected pnpm args: $*" >&2; exit 1; }\nexec node_modules/.bin/vite build\n', true);
+  put('meowvos/node_modules/.bin/vue-tsc', '#!/bin/bash\nexit 0\n', true);
+  put('meowvos/node_modules/.bin/vite', '#!/bin/bash\nmkdir -p dist/data\ncp -R public/data/livewall dist/data/\n', true);
   put('livewall/make-dmg.sh', `#!/bin/bash
 set -eu
 [ "\${FIXTURE_DMG_FAIL:-0}" != 1 ] || exit 8
@@ -310,28 +313,28 @@ with open('.livewall-build.lock','a') as file:
   const failed = run(['livewall'], { FIXTURE_BUILD_FAIL: '1' });
   assert.notEqual(failed.status, 0);
   assert.deepEqual(readFileSync(join(repo, '.livewall-key')), before);
-  assert.equal(readFileSync(join(repo, 'studio/public/data/livewall/catalog.json'), 'utf8'), 'previous-catalog');
-  assert.equal(readFileSync(join(repo, 'build/studio.meowv.com/data/livewall/catalog.json'), 'utf8'), 'previous-deploy');
+  assert.equal(readFileSync(join(repo, 'meowvos/public/data/livewall/catalog.json'), 'utf8'), 'previous-catalog');
+  assert.equal(readFileSync(join(repo, 'build/meowv.com/data/livewall/catalog.json'), 'utf8'), 'previous-deploy');
   assert.equal(readFileSync(join(repo, 'livewall/build/LiveWall.app/old-marker'), 'utf8'), 'previous-app');
   for (const failure of [{ FIXTURE_SIGN_FAIL: '1' }, { FIXTURE_DMG_FAIL: '1' }]) {
     const result = run(['livewall', '--with-dmg'], failure);
     assert.notEqual(result.status, 0);
     assert.deepEqual(readFileSync(join(repo, '.livewall-key')), before);
-    assert.equal(readFileSync(join(repo, 'studio/public/data/livewall/catalog.json'), 'utf8'), 'previous-catalog');
-    assert.equal(readFileSync(join(repo, 'build/studio.meowv.com/data/livewall/catalog.json'), 'utf8'), 'previous-deploy');
+    assert.equal(readFileSync(join(repo, 'meowvos/public/data/livewall/catalog.json'), 'utf8'), 'previous-catalog');
+    assert.equal(readFileSync(join(repo, 'build/meowv.com/data/livewall/catalog.json'), 'utf8'), 'previous-deploy');
     assert.equal(readFileSync(join(repo, 'livewall/build/LiveWall.app/old-marker'), 'utf8'), 'previous-app');
   }
   const built = run(['livewall']);
   assert.equal(built.status, 0, built.stdout + built.stderr);
   const next = readFileSync(join(repo, '.livewall-key'));
   assert.notDeepEqual(next, before);
-  assert.ok(!existsSync(join(repo, 'studio/public/data/livewall.json')));
-  assert.ok(!existsSync(join(repo, 'build/studio.meowv.com/data/livewall.json')));
+  assert.ok(!existsSync(join(repo, 'meowvos/public/data/livewall.json')));
+  assert.ok(!existsSync(join(repo, 'build/meowv.com/data/livewall.json')));
   for (const app of ['livewall/build/LiveWall.app', 'build/livewall/LiveWall.app']) {
     assert.deepEqual(readFileSync(join(repo, app, 'Contents/Resources/livewall-catalog-key.txt')), next);
   }
-  const source = join(repo, 'studio/public/data/livewall');
-  const deploy = join(repo, 'build/studio.meowv.com/data/livewall');
+  const source = join(repo, 'meowvos/public/data/livewall');
+  const deploy = join(repo, 'build/meowv.com/data/livewall');
   const publicSource = join(repo, 'livewall/Sources/LiveWallCore/UpdateSignature.swift');
   checkCatalog(source, join(repo, '.livewall-key'), [], publicSource);
   checkCatalog(deploy, join(repo, '.livewall-key'), [], publicSource);
@@ -350,14 +353,14 @@ with open('.livewall-build.lock','a') as file:
     assert.ok(!existsSync(join(repo, '.livewall-promotion.json')));
     assert.ok(!readdirSync(join(repo, 'build')).some(name => name.includes('.livewall-backup.')));
   }
-  for (const args of [['wallpapers'], ['studio', '--with-wallpapers']]) {
+  for (const args of [['wallpapers'], ['meowvos', '--with-wallpapers']]) {
     const reused = run(args);
     assert.equal(reused.status, 0, reused.stdout + reused.stderr);
     assert.deepEqual(readFileSync(join(repo, '.livewall-key')), next);
     checkCatalog(source, join(repo, '.livewall-key'), [], publicSource);
     checkCatalog(deploy, join(repo, '.livewall-key'), [], publicSource);
   }
-  for (const args of [['livewall', '--with-dmg'], ['all'], [], ['livewall', 'studio'], ['studio', 'livewall']]) {
+  for (const args of [['livewall', '--with-dmg'], ['all'], [], ['livewall', 'meowvos'], ['meowvos', 'livewall']]) {
     const previous = readFileSync(join(repo, '.livewall-key'));
     const result = run(args);
     assert.equal(result.status, 0, result.stdout + result.stderr);
@@ -422,9 +425,9 @@ test('直接发布入口统一转交根构建，开发 release 使用明确的�
   assert.ok(readFileSync(record, 'utf8').includes('--development'));
 });
 
-test('独立 Studio 构建不需要 LiveWall 密钥，携带清单时仍严格校验', t => {
+test('独立 MeowvOS 构建不需要 LiveWall 密钥，携带清单时仍严格校验', t => {
   const f = fixture(t);
-  const repo = join(f.root, 'studio-only');
+  const repo = join(f.root, 'meowvos-only');
   function put(path, content, executable = false) {
     const file = join(repo, path);
     mkdirSync(join(file, '..'), { recursive: true });
@@ -434,33 +437,35 @@ test('独立 Studio 构建不需要 LiveWall 密钥，携带清单时仍严格�
   for (const path of ['build.sh', 'tools/wallpapers-python.sh', 'tools/with-livewall-build-lock.py', 'tools/livewall-artifacts.mjs', 'livewall/tools/encrypt-catalog.mjs']) {
     put(path, readFileSync(new URL(`../../${path}`, import.meta.url)), true);
   }
-  put('studio/public/data/unrelated.json', '{}');
-  put('studio/node_modules/.bin/vue-tsc', '#!/bin/bash\nexit 0\n', true);
-  put('studio/node_modules/.bin/vite', '#!/bin/bash\nset -e\nmkdir -p dist\necho fixture > dist/index.html\ncp -R public/data dist/\n', true);
-  const run = () => spawnSync('bash', ['build.sh', 'studio'], { cwd: repo, encoding: 'utf8' });
+  put('meowvos/public/data/unrelated.json', '{}');
+  put('bin/pnpm', '#!/bin/bash\nset -e\n[ "${1:-}" = build ] || { echo "unexpected pnpm args: $*" >&2; exit 1; }\nexec node_modules/.bin/vite build\n', true);
+  put('meowvos/node_modules/.bin/vue-tsc', '#!/bin/bash\nexit 0\n', true);
+  put('meowvos/node_modules/.bin/vite', '#!/bin/bash\nset -e\nmkdir -p dist\necho fixture > dist/index.html\ncp -R public/data dist/\n', true);
+  const env = { ...process.env, PATH: `${repo}/bin:${process.env.PATH}` };
+  const run = () => spawnSync('bash', ['build.sh', 'meowvos'], { cwd: repo, env, encoding: 'utf8' });
   let result = run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.ok(existsSync(join(repo, 'build/studio.meowv.com/index.html')));
+  assert.ok(existsSync(join(repo, 'build/meowv.com/index.html')));
   assert.ok(!existsSync(join(repo, '.livewall-key')));
-  put('build/studio.meowv.com/api/win-x64/marker', 'existing-api');
-  put('build/studio.meowv.com/xiaomiCamera/marker', 'retired-camera');
+  put('build/meowv.com/api/win-x64/marker', 'existing-api');
+  put('build/meowv.com/xiaomiCamera/marker', 'retired-camera');
   result = run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.equal(readFileSync(join(repo, 'build/studio.meowv.com/api/win-x64/marker'), 'utf8'), 'existing-api');
-  assert.ok(!existsSync(join(repo, 'build/studio.meowv.com/xiaomiCamera')), '不再复制已移除项目的产物');
-  put('studio/public/data/livewall.json', '{}');
+  assert.equal(readFileSync(join(repo, 'build/meowv.com/api/win-x64/marker'), 'utf8'), 'existing-api');
+  assert.ok(!existsSync(join(repo, 'build/meowv.com/xiaomiCamera')), '不再复制已移除项目的产物');
+  put('meowvos/public/data/livewall.json', '{}');
   assert.notEqual(run().status, 0, '旧明文不能随网站构建发布');
-  rmSync(join(repo, 'studio/public/data/livewall.json'));
-  const directory = f.catalog('valid-studio-catalog');
+  rmSync(join(repo, 'meowvos/public/data/livewall.json'));
+  const directory = f.catalog('valid-meowvos-catalog');
   encryptCatalogDirectory(directory, { keyFile: f.key }); f.signIndex(directory);
-  mkdirSync(join(repo, 'studio/public/data/livewall'));
-  for (const name of readdirSync(directory)) copyFileSync(join(directory, name), join(repo, 'studio/public/data/livewall', name));
+  mkdirSync(join(repo, 'meowvos/public/data/livewall'));
+  for (const name of readdirSync(directory)) copyFileSync(join(directory, name), join(repo, 'meowvos/public/data/livewall', name));
   assert.notEqual(run().status, 0, '已有内容目录缺钥时仍失败');
   put('.livewall-key', readFileSync(f.key));
   put('livewall/Sources/LiveWallCore/UpdateSignature.swift', readFileSync(f.publicSource));
   result = run();
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  put('studio/public/data/livewall/all.json', '{}');
+  put('meowvos/public/data/livewall/all.json', '{}');
   assert.notEqual(run().status, 0, '已有目录混入明文时仍失败');
 });
 

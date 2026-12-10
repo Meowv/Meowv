@@ -8,7 +8,7 @@ language: zh-CN # 语言
 timezone: "Asia/Shanghai" # 时区
 
 # URL
-url: https://meowv.com # 网址
+url: https://blog.meowv.com # 网址
 root: # 根目录
 permalink: /:title/ # 永久链接
 permalink_defaults: # 永久链接中各部分的默认值

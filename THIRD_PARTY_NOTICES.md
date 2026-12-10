@@ -8,7 +8,7 @@
 
 ## Studio 与 Zitie
 
-直接运行时依赖见 [`studio/package.json`](./studio/package.json)，解析版本见 [`studio/pnpm-lock.yaml`](./studio/pnpm-lock.yaml)。以下链接指向各上游项目；版权归相应项目作者和贡献者所有。
+直接运行时依赖见 [`_studio/package.json`](./_studio/package.json)，解析版本见 [`_studio/pnpm-lock.yaml`](./_studio/pnpm-lock.yaml)。以下链接指向各上游项目；版权归相应项目作者和贡献者所有。
 
 | 组件 | 声明的许可证 |
 | --- | --- |
@@ -75,13 +75,13 @@
 
 ### ONLYOFFICE 编辑器与转换器
 
-仓库包含 `studio/public/office-assets/sdkjs/`、`web-apps/`、`wasm/`、`libs/` 等编辑和转换资源，并由 `studio/src/features/office/runtime/` 加载。ONLYOFFICE 相关版权归 **Ascensio System SIA** 及相应贡献者所有。
+仓库包含 `_studio/public/office-assets/sdkjs/`、`web-apps/`、`wasm/`、`libs/` 等编辑和转换资源，并由 `_studio/src/features/office/runtime/` 加载。ONLYOFFICE 相关版权归 **Ascensio System SIA** 及相应贡献者所有。
 
 | 组件 | 上游及许可参考 | 本仓库状态 |
 | --- | --- | --- |
 | ONLYOFFICE SDKJS | [源码](https://github.com/ONLYOFFICE/sdkjs) · [LICENSE](https://github.com/ONLYOFFICE/sdkjs/blob/master/LICENSE)，AGPL v3 及上游适用的附加条款 | 本仓库中的具体来源版本、修改记录及完整声明尚需核对 |
 | ONLYOFFICE Web Apps | [源码](https://github.com/ONLYOFFICE/web-apps) · [LICENSE](https://github.com/ONLYOFFICE/web-apps/blob/master/LICENSE)，AGPL v3 及上游适用的附加条款 | 本仓库中的具体来源版本、修改记录及完整声明尚需核对 |
-| Office WebAssembly 转换器及辅助库 | 位于 `studio/public/office-assets/wasm/` 与 `libs/` | 需按实际资源确认构建来源、版本、许可及对应源码，不能直接视为 MIT |
+| Office WebAssembly 转换器及辅助库 | 位于 `_studio/public/office-assets/wasm/` 与 `libs/` | 需按实际资源确认构建来源、版本、许可及对应源码，不能直接视为 MIT |
 
 链接中的上游主分支用于定位项目，不等同于已经确认了本仓库所附二进制的对应源码版本。分发或部署涉及这些组件的版本时，须核对适用的 AGPL、版权与界面声明、商标、源码提供及其他上游要求；本文件中的列名、链接或根目录 MIT 声明均不能替代这些义务。相关集成是否构成受上游许可约束的衍生作品，也不能仅靠在此排除第三方目录来确定。
 
@@ -153,14 +153,14 @@ LiveWall 的 SwiftPM 清单不声明第三方 Swift 包，壁纸内容和系统�
 
 | 资源位置 / 名称 | 来源与许可说明 |
 | --- | --- |
-| `studio/public/office-assets/fonts/Noto*.ttf` | 文件内声明 SIL OFL 1.1，包含 Adobe 的版权与 Reserved Font Name 信息；见 [Noto CJK](https://github.com/notofonts/noto-cjk) |
-| `studio/public/fonts/studio-noto-sans-sc-subset.woff2` | Noto Sans SC 字体子集；应保留对应源字体的 OFL、版权及子集修改信息，具体源版本需核对 |
-| `studio/public/office-assets/fonts/LiberationSans*.ttf` | 文件内声明 SIL OFL 1.1，包含 Google 与 Red Hat 的版权；见 [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts) |
-| `studio/public/office-assets/fonts/ComicNeue*.ttf` | Comic Neue Project Authors；文件内声明 SIL OFL 1.1，见 [Comic Neue](https://github.com/crozynski/comicneue) |
-| `studio/public/office-assets/fonts/DejaVu*.ttf` | 包含 Bitstream Vera、部分 Arev 字形的条款及 DejaVu 修改的公共领域声明，见 [DejaVu 许可](https://dejavu-fonts.github.io/License.html)，不应简化为 MIT |
-| `studio/public/excalidraw-assets/fonts/` | 随 Excalidraw 提供的 Assistant、Cascadia、ComicShanns、Excalifont、Liberation、Lilita、Nunito、Virgil、Xiaolai 字体；须按各字体的原始许可分别保留声明，见 [上游字体目录](https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts)，不能直接套用 Excalidraw 软件的 MIT |
-| `studio/public/zitie/fonts/practice-*.woff2` | 练习字体的具体来源、修改记录和授权尚需核对，不由根目录 MIT 自动授权 |
-| `studio/public/sounds/carnival.wav` | 音频的具体来源和授权尚需核对，不由根目录 MIT 自动授权 |
+| `_studio/public/office-assets/fonts/Noto*.ttf` | 文件内声明 SIL OFL 1.1，包含 Adobe 的版权与 Reserved Font Name 信息；见 [Noto CJK](https://github.com/notofonts/noto-cjk) |
+| `_studio/public/fonts/studio-noto-sans-sc-subset.woff2` | Noto Sans SC 字体子集；应保留对应源字体的 OFL、版权及子集修改信息，具体源版本需核对 |
+| `_studio/public/office-assets/fonts/LiberationSans*.ttf` | 文件内声明 SIL OFL 1.1，包含 Google 与 Red Hat 的版权；见 [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts) |
+| `_studio/public/office-assets/fonts/ComicNeue*.ttf` | Comic Neue Project Authors；文件内声明 SIL OFL 1.1，见 [Comic Neue](https://github.com/crozynski/comicneue) |
+| `_studio/public/office-assets/fonts/DejaVu*.ttf` | 包含 Bitstream Vera、部分 Arev 字形的条款及 DejaVu 修改的公共领域声明，见 [DejaVu 许可](https://dejavu-fonts.github.io/License.html)，不应简化为 MIT |
+| `_studio/public/excalidraw-assets/fonts/` | 随 Excalidraw 提供的 Assistant、Cascadia、ComicShanns、Excalifont、Liberation、Lilita、Nunito、Virgil、Xiaolai 字体；须按各字体的原始许可分别保留声明，见 [上游字体目录](https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts)，不能直接套用 Excalidraw 软件的 MIT |
+| `_studio/public/zitie/fonts/practice-*.woff2` | 练习字体的具体来源、修改记录和授权尚需核对，不由根目录 MIT 自动授权 |
+| `_studio/public/sounds/carnival.wav` | 音频的具体来源和授权尚需核对，不由根目录 MIT 自动授权 |
 | 博客主题图标字体与插图 | 依各资源自己的许可；Font Awesome 的字体、图标与代码许可不同，见上方说明 |
 | `blog/source/games/ztype/`、`blog/source/games/plonky/` | 游戏程序、引擎、字体与媒体应分别核对权利人和分发授权；当前未确认完整授权链，不适用本项目 MIT 的重新授权 |
 | 壁纸、封面、视频、文章配图与转载内容 | 权利属于各自权利人；公开接口可访问、可下载或被采集不表示允许再分发或商用，也不表示适用本项目 MIT |

@@ -84,7 +84,7 @@ bash tools/test-backup.sh   # 备份专项测试与 App 静态类型检查，不
 
 ## 内容清单与签名
 
-线上内容位于 `https://studio.meowv.com/data/livewall/`：
+线上内容位于 `https://meowv.com/data/livewall/`：
 
 | 文件 | 用途 |
 | --- | --- |
@@ -100,7 +100,7 @@ bash tools/test-backup.sh   # 备份专项测试与 App 静态类型检查，不
 
 ## 版本检查与更新
 
-App 从 `https://studio.meowv.com/data/livewall/version.json` 检查更新，以 `CFBundleVersion` 对应的 `build` 数值判断新旧。发现新版本后只下载并校验 DMG，交由用户安装；不会自动覆盖运行中的 App。手动检查会在菜单中反馈结果，自动检查失败只记日志。
+App 从 `https://meowv.com/data/livewall/version.json` 检查更新，以 `CFBundleVersion` 对应的 `build` 数值判断新旧。发现新版本后只下载并校验 DMG，交由用户安装；不会自动覆盖运行中的 App。手动检查会在菜单中反馈结果，自动检查失败只记日志。
 
 ### 更新清单签名
 
@@ -120,12 +120,12 @@ DMG 挂载后的窗口使用定制背景图（安装提示和箭头）、固定�
 
 ```bash
 ./build.sh livewall --with-dmg
-./deploy.sh studio --dry-run
-./deploy.sh studio
+./deploy.sh meowvos --dry-run
+./deploy.sh meowvos
 ```
 
 换钥后新版 App 必须先联网获取对应目录，无法使用旧密钥缓存。加密只用于避免直接阅读，不作为访问控制。单独构建 App 而不带 `--with-dmg` 时，会从新部署产物中移除使用旧密钥的安装包和更新清单；需要分发时使用同批 `--with-dmg`。
 
-根脚本按旧 App 与更新清单中的最大 build 递增必要的 `CFBundleVersion`，无 DMG 的连续发布也会递增；DMG 与版本清单及其签名放入 `build/studio.meowv.com/data/livewall/`。`CFBundleShortVersionString` 仍需人工决定；只构建 Studio 时，根脚本会保留已有更新产物。部署后应核对线上 `version.json`、`version.json.sig` 和 DMG 属于同次构建。部署前先读[根目录的发布说明](../README.md)。
+根脚本按旧 App 与更新清单中的最大 build 递增必要的 `CFBundleVersion`，无 DMG 的连续发布也会递增；DMG 与版本清单及其签名放入 `build/meowv.com/data/livewall/`。`CFBundleShortVersionString` 仍需人工决定；只构建 MeowvOS 时，根脚本会保留已有更新产物。部署后应核对线上 `version.json`、`version.json.sig` 和 DMG 属于同次构建。部署前先读[根目录的发布说明](../README.md)。
 
 发布版使用 ad-hoc 签名，未公证；其他 Mac 首次打开时可能需要在「系统设置 → 隐私与安全性」中允许该 App。

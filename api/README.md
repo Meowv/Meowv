@@ -84,7 +84,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ## 发布
 
-仓库根目录执行 `build.sh` 时，应用先发布到 `api/build/<RID>/`，再汇总到 `build/studio.meowv.com/api/<RID>/`。单独运行 `publish.sh` 只生成项目发布目录，也可用 `--output <目录>` 指定发布根目录。
+仓库根目录执行 `build.sh` 时，应用先发布到 `api/build/<RID>/`，再汇总到 `build/meowv.com/api/<RID>/`。单独运行 `publish.sh` 只生成项目发布目录，也可用 `--output <目录>` 指定发布根目录。
 
 ```bash
 ./build.sh api                       # 默认 win-x64
@@ -115,8 +115,8 @@ win-x64/
 将独立的 Windows 平台目录上传到服务器，在管理员终端执行以下命令；路径按实际发布位置调整，NSSM 需已加入 `PATH`：
 
 ```powershell
-nssm install Meowv.Api "C:\_qix\studio.meowv.com\api\win-x64\Meowv.Api.exe"
-nssm set Meowv.Api AppDirectory "C:\_qix\studio.meowv.com\api\win-x64"
+nssm install Meowv.Api "C:\_qix\meowv.com\api\win-x64\Meowv.Api.exe"
+nssm set Meowv.Api AppDirectory "C:\_qix\meowv.com\api\win-x64"
 nssm set Meowv.Api AppEnvironmentExtra "DOTNET_ENVIRONMENT=Production" "ASPNETCORE_ENVIRONMENT=Production" "ASPNETCORE_URLS=http://localhost:5000"
 nssm set Meowv.Api Start SERVICE_AUTO_START
 nssm edit Meowv.Api
@@ -213,7 +213,7 @@ API 使用 Open-Meteo，按城市和语言缓存摄氏读数，华氏结果从�
 
 Chat 挂载在 `/api/v1/chat`，复用当前 SQLite、宿主和管理认证。默认 `Modules:Chat:Enabled=false`，禁用时 Chat 接口返回不可用状态，启动时也不会初始化 Chat 表。前端入口为 MeowvOS 菜单 `/chat`，首页正文不展示 Chat。
 
-启用前通过环境变量设置 `Modules__Chat__Enabled=true`，并在**现有** `Cors:AllowedOrigins` 中列出 Studio 的精确 Origin，例如生产的 `https://studio.meowv.com` 或开发的 `http://localhost:4001`。Chat 不维护第二份来源白名单；写接口与所有 Hub 传输均用这份配置校验 Origin，来源未配置时模块保持不可用。Chat 管理使用 `/setup` 生成的通用授权码，不使用 `Security:BootstrapToken`。模块状态为 `GET /api/v1/chat/health`，初始化或 SQLite 故障只影响 Chat。
+启用前通过环境变量设置 `Modules__Chat__Enabled=true`，并在**现有** `Cors:AllowedOrigins` 中列出 MeowvOS 的精确 Origin，例如生产的 `https://meowv.com` 或开发的 `http://localhost:4000`。Chat 不维护第二份来源白名单；写接口与所有 Hub 传输均用这份配置校验 Origin，来源未配置时模块保持不可用。Chat 管理使用 `/setup` 生成的通用授权码，不使用 `Security:BootstrapToken`。模块状态为 `GET /api/v1/chat/health`，初始化或 SQLite 故障只影响 Chat。
 
 限流、消息保留和访客会话设置见 [Chat 配置](docs/CONFIGURATION.md#chat)。
 

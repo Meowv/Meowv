@@ -7,7 +7,7 @@ ORIGINAL_ARGUMENTS=("$@")
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$ROOT_DIR/tools/wallpapers-python.sh"
 BUILD_DIR="$ROOT_DIR/build"
-ALL_PROJECTS=(blog studio livewall api)
+ALL_PROJECTS=(meowvos blog api livewall)
 SELECTED_PROJECTS=()
 STAGING_DIR="$ROOT_DIR/.build-staging.$$"
 BACKUP_PATH=""
@@ -24,24 +24,22 @@ usage() {
   ./build.sh                 编译全部项目
   ./build.sh all             编译全部项目
   ./build.sh <project> [...] 编译一个或多个指定项目
-  ./build.sh studio --with-wallpapers 构建 Studio，并在构建前生成壁纸目录
-  ./build.sh meowvos [--with-wallpapers] 构建新版 MeowvOS 到独立目录
+  ./build.sh meowvos --with-wallpapers 构建 MeowvOS，并在构建前生成壁纸目录
   ./build.sh wallpapers      生成壁纸目录并同步至 MeowvOS，不执行项目构建
   ./build.sh livewall --with-dmg 构建 livewall，并额外打出可分发的 DMG
   ./build.sh api [--rid <RID>] 构建统一 API 服务，默认 win-x64
 
 可选项目：
-  blog, b    -> build/meowv.com
-  studio, s  -> build/studio.meowv.com
-  meowvos    -> build/meowvos
+  meowvos, m   -> build/meowv.com
+  blog, b      -> build/blog.meowv.com
+  api, a       -> build/meowv.com/api/<RID>/（含 FFmpeg）
   livewall, lw -> build/livewall/LiveWall.app
-  api, a -> build/studio.meowv.com/api/<RID>/（含 FFmpeg）
 
 选项：
-  --with-wallpapers  仅可配合 studio 或 meowvos
+  --with-wallpapers  仅可配合 meowvos
   --with-dmg         仅可配合 livewall，额外把 .app 打成 DMG，
                      DMG、version.json 与它的签名 version.json.sig
-                     输出到 build/studio.meowv.com/data/livewall/
+                     输出到 build/meowv.com/data/livewall/
   --rid <RID>        仅可配合 api，默认 win-x64
 EOF
 }
@@ -50,7 +48,6 @@ WITH_WALLPAPERS=0
 WITH_DMG=0
 API_RID="win-x64"
 API_RID_SPECIFIED=0
-HAS_STUDIO=0
 HAS_MEOWVOS=0
 BUILD_EVERY_PROJECT=0
 HAS_API=0
@@ -88,7 +85,7 @@ prepare_livewall_catalog() {
 
 publish_wallpapers_only() {
   local source_dir="$ROOT_DIR/meowvos/public/data"
-  local build_data_dir="$BUILD_DIR/studio.meowv.com/data"
+  local build_data_dir="$BUILD_DIR/meowv.com/data"
 
   [ ! -e "$LIVEWALL_STAGE_DIR" ] && [ ! -e "$STAGING_DIR" ] || { echo "错误：暂存目录已存在。" >&2; exit 1; }
   trap cleanup EXIT
@@ -106,18 +103,14 @@ publish_wallpapers_only() {
   node "$ROOT_DIR/meowvos/scripts/encrypt-wallpaper.mjs" "$source_dir" \
     --key-file "$WALLPAPER_KEY_FILE" --reuse-key
 
-  # 已存在构建产物时同步一份，便于直接部署 build/studio.meowv.com。
-  if [ -d "$BUILD_DIR/studio.meowv.com" ]; then
+  # 已存在构建产物时同步一份，便于直接部署 build/meowv.com。
+  if [ -d "$BUILD_DIR/meowv.com" ]; then
     node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$build_data_dir"
     echo "[wallpapers] 加密目录数据已同步到 $build_data_dir"
   fi
 
-  if [ -d "$BUILD_DIR/meowvos" ]; then
-    node "$ROOT_DIR/tools/sync-wallpaper-catalog.mjs" "$source_dir" "$BUILD_DIR/meowvos/data"
-  fi
-
   local promotion=("$LIVEWALL_STAGE_DIR/catalog/livewall" "$source_dir/livewall" "-" "$source_dir/livewall.json")
-  if [ -d "$BUILD_DIR/studio.meowv.com" ]; then
+  if [ -d "$BUILD_DIR/meowv.com" ]; then
     stage_livewall_catalog "$build_data_dir/livewall" "$LIVEWALL_STAGE_DIR/deploy-catalog" 0
     promotion+=("$LIVEWALL_STAGE_DIR/deploy-catalog" "$build_data_dir/livewall" "-" "$build_data_dir/livewall.json")
   fi
@@ -139,18 +132,16 @@ stage_livewall_catalog() {
 
 destination_name() {
   case "$1" in
-    blog) echo "meowv.com" ;;
-    studio) echo "studio.meowv.com" ;;
-    meowvos) echo "meowvos" ;;
+    blog) echo "blog.meowv.com" ;;
+    meowvos) echo "meowv.com" ;;
     livewall) echo "livewall" ;;
-    api) echo "studio.meowv.com/api" ;;
+    api) echo "meowv.com/api" ;;
   esac
 }
 
 source_path() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/public" ;;
-    studio) echo "$ROOT_DIR/studio/dist" ;;
     meowvos) echo "$ROOT_DIR/meowvos/dist" ;;
     livewall) echo "$ROOT_DIR/livewall/build/LiveWall.app" ;;
     api) echo "$ROOT_DIR/api/build/$API_RID" ;;
@@ -160,7 +151,6 @@ source_path() {
 project_binary() {
   case "$1" in
     blog) echo "$ROOT_DIR/blog/node_modules/.bin/hexo" ;;
-    studio) echo "$ROOT_DIR/studio/node_modules/.bin/vite" ;;
     meowvos) echo "$ROOT_DIR/meowvos/node_modules/.bin/vite" ;;
     livewall) echo "$ROOT_DIR/livewall/run.sh" ;;
     api) echo "$ROOT_DIR/api/scripts/publish.sh" ;;
@@ -170,7 +160,6 @@ project_binary() {
 install_hint() {
   case "$1" in
     blog) echo "cd blog && yarn install --frozen-lockfile" ;;
-    studio) echo "cd studio && pnpm install --frozen-lockfile" ;;
     meowvos) echo "cd meowvos && pnpm install --frozen-lockfile" ;;
     livewall) echo "cd livewall && ./build.sh" ;;
     api) echo "cd api && dotnet restore" ;;
@@ -221,7 +210,7 @@ check_project() {
   fi
 
   case "$project" in
-    studio | meowvos)
+    meowvos)
       binaries=(
         "$ROOT_DIR/$project/node_modules/.bin/vue-tsc"
         "$ROOT_DIR/$project/node_modules/.bin/vite"
@@ -260,17 +249,10 @@ build_project() {
         ./node_modules/.bin/hexo generate
       )
       ;;
-    studio)
-      if [ "$LIVEWALL_CATALOG_READY" -eq 0 ]; then
-        check_existing_livewall_catalog "$ROOT_DIR/studio/public/data"
-      fi
-      (
-        cd "$ROOT_DIR/studio"
-        ./node_modules/.bin/vue-tsc --noEmit
-        ./node_modules/.bin/vite build
-      )
-      ;;
     meowvos)
+      if [ "$LIVEWALL_CATALOG_READY" -eq 0 ]; then
+        check_existing_livewall_catalog "$ROOT_DIR/meowvos/public/data"
+      fi
       (
         cd "$ROOT_DIR/meowvos"
         pnpm build
@@ -449,8 +431,8 @@ publish_one() {
   RESTORE_PATH=""
 }
 
-# https://studio.meowv.com/data/livewall/<dmg 文件名>，而 deploy.sh 只上传
-# build/studio.meowv.com/ —— 放进 build/livewall/ 等于永远发不出去。
+# https://meowv.com/data/livewall/<dmg 文件名>，而 deploy.sh 只上传
+# build/meowv.com/ —— 放进 build/livewall/ 等于永远发不出去。
 install_livewall_update_feed() {
   local dmg dmg_name feed_path sig_path target_dir
 
@@ -459,7 +441,7 @@ install_livewall_update_feed() {
   dmg="$(find "$LIVEWALL_RELEASE_BUILD_DIR" -maxdepth 1 -name '*.dmg' -print -quit 2>/dev/null)"
   feed_path="$LIVEWALL_RELEASE_BUILD_DIR/version.json"
   sig_path="${feed_path}.sig"
-  target_dir="$STAGING_DIR/studio.meowv.com/data/livewall"
+  target_dir="$STAGING_DIR/meowv.com/data/livewall"
 
   if [ -z "$dmg" ] || [ ! -f "$feed_path" ]; then
     echo "错误：未找到 make-dmg.sh 产出的 dmg / version.json。" >&2
@@ -494,13 +476,13 @@ install_livewall_update_feed() {
   echo "[livewall] 分发产物：$target_dir/${dmg_name} + version.json + version.json.sig"
 }
 
-# Studio 每次都会整体重建部署目录，而 dmg / version.json 是 livewall 的分发产物，
-# 不在 studio/dist 里。只构建 studio 时把它们接进暂存区一并带过去 —— 否则一次
-# `./build.sh studio` 就会把客户端正在下载的安装包从本地产物里抹掉。
+# MeowvOS 每次都会整体重建部署目录，而 dmg / version.json 是 livewall 的分发产物，
+# 不在 meowvos/dist 里。只构建 meowvos 时把它们接进暂存区一并带过去 —— 否则一次
+# `./build.sh meowvos` 就会把客户端正在下载的安装包从本地产物里抹掉。
 # 带了 --with-dmg 时也不冲突：install_livewall_update_feed 稍后会清掉旧 dmg 再放新的。
 preserve_livewall_update_feed() {
-  local source_dir="$BUILD_DIR/studio.meowv.com/data/livewall"
-  local target_dir="$STAGING_DIR/studio.meowv.com/data/livewall"
+  local source_dir="$BUILD_DIR/meowv.com/data/livewall"
+  local target_dir="$STAGING_DIR/meowv.com/data/livewall"
   local dmg
 
   [ -d "$source_dir" ] || return 0
@@ -517,34 +499,34 @@ preserve_livewall_update_feed() {
     if [ -f "$source_dir/version.json.sig" ]; then
       cp "$source_dir/version.json.sig" "$target_dir"/
     else
-      echo "[studio] 警告：$source_dir/version.json 没有配套的 .sig，客户端会因验签不过而看不到更新。" >&2
-      echo "[studio]       重跑 ./livewall/make-dmg.sh 可补上（它会在生成清单后立刻签名）。" >&2
+      echo "[meowvos] 警告：$source_dir/version.json 没有配套的 .sig，客户端会因验签不过而看不到更新。" >&2
+      echo "[meowvos]       重跑 ./livewall/make-dmg.sh 可补上（它会在生成清单后立刻签名）。" >&2
     fi
   fi
-  echo "[studio] 沿用上次的分发产物 $(basename "$dmg")"
+  echo "[meowvos] 沿用上次的分发产物 $(basename "$dmg")"
 }
 
-# 后端与 Studio 共享部署根目录；仅在本次未构建 API 时沿用其产物。
+# 后端与 MeowvOS 共享部署根目录；仅在本次未构建 API 时沿用其产物。
 preserve_api_deployment() {
   [ "$HAS_API" -eq 0 ] || return 0
-  local source_dir="$BUILD_DIR/studio.meowv.com/api"
-  local target_dir="$STAGING_DIR/studio.meowv.com/api"
+  local source_dir="$BUILD_DIR/meowv.com/api"
+  local target_dir="$STAGING_DIR/meowv.com/api"
   [ -d "$source_dir" ] || return 0
   mkdir -p "$target_dir"
   cp -R "$source_dir"/. "$target_dir"/
-  echo "[studio] 沿用上次的 API 服务产物"
+  echo "[meowvos] 沿用上次的 API 服务产物"
 }
 
 # 版本清单与安装包由 tune 仓库的 ./build.sh release 直接写进部署目录，
-# 不在 studio/dist 里。只构建 studio 时整目录带过去，否则一次
-# `./build.sh studio` 就会把待发布的版本包从本地产物里抹掉。
+# 不在 meowvos/dist 里。只构建 meowvos 时整目录带过去，否则一次
+# `./build.sh meowvos` 就会把待发布的版本包从本地产物里抹掉。
 preserve_meowvtune_manifest() {
-  local source_dir="$BUILD_DIR/studio.meowv.com/data/meowvtune"
-  local target_dir="$STAGING_DIR/studio.meowv.com/data/meowvtune"
+  local source_dir="$BUILD_DIR/meowv.com/data/meowvtune"
+  local target_dir="$STAGING_DIR/meowv.com/data/meowvtune"
   [ -d "$source_dir" ] || return 0
   mkdir -p "$target_dir"
   cp -R "$source_dir"/. "$target_dir"/
-  echo "[studio] 沿用已有的版本清单产物 data/meowvtune"
+  echo "[meowvos] 沿用已有的版本清单产物 data/meowvtune"
 }
 
 add_project() {
@@ -603,8 +585,7 @@ else
       --with-wallpapers) WITH_WALLPAPERS=1 ;;
       --with-dmg) WITH_DMG=1 ;;
       blog | b) add_project "blog" ;;
-      studio | s) add_project "studio" ;;
-      meowvos) add_project "meowvos" ;;
+      meowvos | m) add_project "meowvos" ;;
       livewall | lw) add_project "livewall" ;;
       api | a) add_project "api" ;;
       all)
@@ -622,13 +603,12 @@ else
 fi
 
 for project in "${SELECTED_PROJECTS[@]}"; do
-  [ "$project" = "studio" ] && HAS_STUDIO=1
   [ "$project" = "meowvos" ] && HAS_MEOWVOS=1
   [ "$project" = "api" ] && HAS_API=1
   [ "$project" = "livewall" ] && HAS_LIVEWALL=1
 done
 
-if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_STUDIO" -eq 1 ] || [ "$HAS_MEOWVOS" -eq 1 ]; then lock_livewall_build; fi
+if [ "$HAS_LIVEWALL" -eq 1 ] || [ "$HAS_MEOWVOS" -eq 1 ]; then lock_livewall_build; fi
 
 if [ "$API_RID_SPECIFIED" -eq 1 ] && [ "$HAS_API" -eq 0 ]; then
   echo "错误：--rid 只能与 api 项目一起使用。" >&2
@@ -640,8 +620,8 @@ for project in "${SELECTED_PROJECTS[@]}"; do
 done
 
 if [ "$WITH_WALLPAPERS" -eq 1 ]; then
-  if [ "$HAS_STUDIO" -eq 0 ] && [ "$HAS_MEOWVOS" -eq 0 ]; then
-    echo "错误：--with-wallpapers 只能与 studio 或 meowvos 一起使用。" >&2
+  if [ "$HAS_MEOWVOS" -eq 0 ]; then
+    echo "错误：--with-wallpapers 只能与 meowvos 一起使用。" >&2
     exit 1
   fi
   resolve_wallpapers_python
@@ -669,7 +649,7 @@ trap 'exit 143' TERM
 
 mkdir "$STAGING_DIR"
 
-if [ "$HAS_LIVEWALL" -eq 1 ] || { [ "$HAS_STUDIO" -eq 1 ] && [ "$WITH_WALLPAPERS" -eq 1 ]; }; then
+if [ "$HAS_LIVEWALL" -eq 1 ] || { [ "$HAS_MEOWVOS" -eq 1 ] && [ "$WITH_WALLPAPERS" -eq 1 ]; }; then
   mkdir "$LIVEWALL_STAGE_DIR"
   if [ "$HAS_LIVEWALL" -eq 1 ]; then
     LIVEWALL_KEY_TEMP="$LIVEWALL_STAGE_DIR/key"
@@ -699,31 +679,31 @@ for project in "${SELECTED_PROJECTS[@]}"; do
     )
   fi
   stage_output "$project"
-  # 分发产物要在 studio 产物拷进暂存区**之后**才补，顺序反了会被覆盖。
-  if [ "$project" = "studio" ]; then
+  # 分发产物要在 MeowvOS 产物拷进暂存区**之后**才补，顺序反了会被覆盖。
+  if [ "$project" = "meowvos" ]; then
     preserve_livewall_update_feed
     if [ "$LIVEWALL_CATALOG_READY" -eq 0 ]; then
-      check_existing_livewall_catalog "$STAGING_DIR/studio.meowv.com/data"
+      check_existing_livewall_catalog "$STAGING_DIR/meowv.com/data"
     fi
     preserve_api_deployment
     preserve_meowvtune_manifest
   fi
 done
 
-# 构建顺序可以是 studio/livewall 任意排列，最后统一覆盖清单并核对 App。
+# 构建顺序可以是 meowvos/livewall 任意排列，最后统一覆盖清单并核对 App。
 if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
-  catalog_target="$STAGING_DIR/studio.meowv.com/data/livewall"
-  if [ "$HAS_STUDIO" -eq 1 ]; then
+  catalog_target="$STAGING_DIR/meowv.com/data/livewall"
+  if [ "$HAS_MEOWVOS" -eq 1 ]; then
     # 先移走 Vite 拷出的旧目录，避免把旧明文切片带进新产物。
     if [ -d "$catalog_target" ]; then
       mv "$catalog_target" "$LIVEWALL_STAGE_DIR/vite-catalog"
     fi
     previous_catalog="$LIVEWALL_STAGE_DIR/vite-catalog"
   else
-    previous_catalog="$BUILD_DIR/studio.meowv.com/data/livewall"
+    previous_catalog="$BUILD_DIR/meowv.com/data/livewall"
   fi
   stage_livewall_catalog "$previous_catalog" "$catalog_target" "$HAS_LIVEWALL"
-  rm -f "$STAGING_DIR/studio.meowv.com/data/livewall.json"
+  rm -f "$STAGING_DIR/meowv.com/data/livewall.json"
 fi
 if [ "$WITH_DMG" -eq 1 ]; then install_livewall_update_feed; fi
 if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
@@ -736,13 +716,13 @@ if [ "$BUILD_EVERY_PROJECT" -eq 1 ]; then
   PROMOTION+=("$STAGING_DIR" "$BUILD_DIR")
 else
   for project in "${SELECTED_PROJECTS[@]}"; do
-    if [ "$project" = "api" ] && [ "$HAS_STUDIO" -eq 1 ]; then continue; fi
+    if [ "$project" = "api" ] && [ "$HAS_MEOWVOS" -eq 1 ]; then continue; fi
     folder="$(destination_name "$project")"
     PROMOTION+=("$STAGING_DIR/$folder" "$BUILD_DIR/$folder")
   done
-  if [ "$HAS_LIVEWALL" -eq 1 ] && [ "$HAS_STUDIO" -eq 0 ]; then
-    PROMOTION+=("$STAGING_DIR/studio.meowv.com/data/livewall" "$BUILD_DIR/studio.meowv.com/data/livewall"
-      "-" "$BUILD_DIR/studio.meowv.com/data/livewall.json")
+  if [ "$HAS_LIVEWALL" -eq 1 ] && [ "$HAS_MEOWVOS" -eq 0 ]; then
+    PROMOTION+=("$STAGING_DIR/meowv.com/data/livewall" "$BUILD_DIR/meowv.com/data/livewall"
+      "-" "$BUILD_DIR/meowv.com/data/livewall.json")
   fi
 fi
 if [ "$LIVEWALL_CATALOG_READY" -eq 1 ]; then
@@ -765,10 +745,11 @@ else
     publish_all
   else
     for project in "${SELECTED_PROJECTS[@]}"; do
-      if [ "$project" = "api" ] && [ "$HAS_STUDIO" -eq 1 ]; then continue; fi
+      if [ "$project" = "api" ] && [ "$HAS_MEOWVOS" -eq 1 ]; then continue; fi
       publish_one "$project"
     done
-    find "$STAGING_DIR" -depth -type d -empty -exec rmdir {} \;
+    # 用 rm -rf 清理空目录：部分 macOS 环境（如 /private/tmp）对 rmdir 返回 EPERM。
+    find "$STAGING_DIR" -depth -type d -empty -exec rm -rf {} \;
     if [ -d "$STAGING_DIR" ]; then
       echo "错误：发布后临时目录仍有未处理内容：$STAGING_DIR" >&2
       exit 1
@@ -789,8 +770,8 @@ for project in "${SELECTED_PROJECTS[@]}"; do
   echo "  $(destination_name "$project")/"
 done
 if [ "$WITH_DMG" -eq 1 ]; then
-  echo "  studio.meowv.com/data/livewall/  # LiveWall-<版本>.dmg + version.json + version.json.sig"
+  echo "  meowv.com/data/livewall/  # LiveWall-<版本>.dmg + version.json + version.json.sig"
 fi
 if [ "$HAS_API" -eq 1 ]; then
-  echo "  studio.meowv.com/api/$API_RID/（含 FFmpeg）"
+  echo "  meowv.com/api/$API_RID/（含 FFmpeg）"
 fi
