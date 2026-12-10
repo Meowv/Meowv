@@ -5,7 +5,6 @@ import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import type { DesktopItem } from '@/domain/desktop';
 import { defaultT } from '@/i18n';
-import { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { canEditItem } from '../items/canEditItem';
 import { useDesktopStore } from '../stores/desktop';
 import { useDesktopMenu } from './useDesktopMenu';
@@ -56,7 +55,15 @@ it('keeps clock and countdown menus layout-only while other items keep their edi
     openedFolderId: ref(null),
     locked: ref(false),
     t: defaultT,
-    dissolve: useItemDissolve(ref(null)),
+    // 菜单逻辑不依赖动效实现；用 stub 避免在组件外触发 onMounted/onBeforeUnmount。
+    dissolve: {
+      capture: vi.fn(),
+      play: vi.fn(),
+      playCaptured: vi.fn(),
+      clear: vi.fn(),
+      removeRestored: vi.fn(),
+      remove: vi.fn(),
+    },
     blocked: () => false,
     canRename: () => false,
     startRename: vi.fn(),

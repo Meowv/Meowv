@@ -14,7 +14,9 @@ afterEach(() => {
 
 it('distinguishes a delayed card module from a failed card module', async () => {
   vi.useFakeTimers();
+  // 本用例主动让 chunk 加载失败；Vue 的默认错误处理会把它打到 console，这里静音以保持输出干净。
   vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   let rejectLoad!: (error: Error) => void;
   load.mockImplementation(
     () =>
