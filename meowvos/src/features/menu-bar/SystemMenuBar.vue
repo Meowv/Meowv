@@ -1,0 +1,360 @@
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { useAuthStore } from '@/features/account';
+import { useDeviceStore } from '@/features/device';
+import { usePreferencesStore } from '@/features/preferences';
+import { ControlCenterIcon, MeowvLogo, UiIcon } from '@/shared/icons';
+import {
+  ControlDetail, ControlGlyph, getControlDefinition, useControlCenterStore,
+  type ControlDefinition, type ControlRuntime,
+} from '@/features/control-center';
+import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { restorePopupFocus } from '@/shared/windows/popupFocus';
+import { systemMenuEntries } from './systemMenu';
+import { useMenuBarClock } from './useMenuBarClock';
+import { useMenuBarMask } from './menuBarMask';
+import { useMenuBarPinReorder } from './useMenuBarPinReorder';
+import './menu-bar.css';
+
+import type { SystemPanel } from './systemPanel';
+const props = defineProps<{
+  appName?: string;
+  foreground?: 'light' | 'dark' | 'adaptive';
+  timeZone?: string;
+  locked: boolean;
+  hidden: boolean;
+  blocked: boolean;
+  controlRuntime: ControlRuntime;
+  editingControls: boolean;
+  handleControlEscape?: () => boolean;
+  suppressControlClick?: (event: MouseEvent) => boolean;
+  handleWidgetEscape?: () => boolean;
+}>();
+const emit = defineEmits<{
+  inset: [height: number];
+  open: [feature: string];
+  lock: [];
+  login: [];
+  logout: [];
+  pinPointer: [event: PointerEvent, id: string];
+  focusWidgets: [];
+}>();
+
+const settings = usePreferencesStore();
+const auth = useAuthStore();
+const device = useDeviceStore();
+const t = settings.t;
+const { date, time } = useMenuBarClock(
+  () => props.timeZone,
+  () => settings.language,
+);
+const root = ref<HTMLElement>();
+const bar = ref<HTMLElement>();
+const panel = ref<HTMLElement>();
+const systemButton = ref<HTMLButtonElement>();
+const pinButtons = new Map<string, HTMLButtonElement>();
+const controlButton = ref<HTMLButtonElement>();
+const clockButton = ref<HTMLButtonElement>();
+const active = defineModel<SystemPanel | undefined>();
+const anchor = ref({ left: 0, top: 0, right: 0 });
+const buttons = {
+  system: systemButton,
+  'control-center': controlButton,
+  'widget-center': clockButton,
+};
+const controls = useControlCenterStore();
+const pinZone = ref<HTMLElement>();
+const pinReorder = useMenuBarPinReorder(pinZone, bar);
+const pinnedControls = computed(() => controls.menuBar.flatMap((id) => {
+  const definition = getControlDefinition(id);
+  return definition && (props.editingControls || props.controlRuntime.available(definition)) ? [definition] : [];
+}));
+const activeControl = computed(() => active.value && getControlDefinition(active.value));
+function triggerFor(panel: SystemPanel) {
+  return panel in buttons ? buttons[panel as keyof typeof buttons].value : pinButtons.get(panel);
+}
+function rememberPin(id: string, element: unknown) {
+  if (element instanceof HTMLButtonElement) pinButtons.set(id, element);
+  else pinButtons.delete(id);
+}
+const contrastMask = useMenuBarMask(bar, () => props.foreground === 'adaptive');
+const contrastFilterId = useId();
+const logoMask = `${import.meta.env.BASE_URL}branding/logo.svg`;
+const unavailable = computed(() => props.locked || props.hidden || props.blocked);
+let observer: ResizeObserver | undefined;
+
+const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
+
+function measureAnchor() {
+  const trigger = active.value && triggerFor(active.value);
+  if (!trigger) return;
+  const { left, bottom, right } = trigger.getBoundingClientRect();
+  anchor.value = { left, top: bottom + 5, right: Math.max(0, innerWidth - right) };
+}
+
+function measure() {
+  if (bar.value) emit('inset', bar.value.offsetHeight);
+  measureAnchor();
+}
+
+function close(restoreFocus = false) {
+  if (!active.value) return;
+  const trigger = triggerFor(active.value);
+  active.value = undefined;
+  if (restoreFocus && trigger) restorePopupFocus(trigger);
+}
+
+function openPanel(next: SystemPanel) {
+  if (unavailable.value) return;
+  if (active.value === next) {
+    close(true);
+    return;
+  }
+  active.value = next;
+  measureAnchor();
+  if (next !== 'system')
+    void nextTick(() => {
+      if (active.value !== next) return;
+      if (next === 'widget-center') emit('focusWidgets');
+      else if (next !== 'control-center') panel.value?.focus({ preventScroll: true });
+    });
+}
+
+async function openFeature(id: string) {
+  close(true);
+  await nextTick();
+  emit('open', id);
+}
+
+function selectSystem(id: string) {
+  if (id === 'lock' || id === 'login' || id === 'logout') {
+    close(id === 'lock');
+    if (id === 'lock') emit('lock');
+    else if (id === 'login') emit('login');
+    else emit('logout');
+  } else void openFeature(id);
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (active.value === 'widget-center' || active.value === 'control-center') return;
+  if (event.target instanceof Node && !root.value?.contains(event.target)) close();
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.isComposing || !active.value) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (active.value === 'widget-center' && props.handleWidgetEscape?.()) return;
+  if (active.value === 'control-center' && props.handleControlEscape?.()) return;
+  close(true);
+}
+
+watch(unavailable, (value) => {
+  if (value) close();
+}, { flush: 'sync' });
+watch(() => props.locked, device.setLocked);
+watch(pinnedControls, (definitions) => {
+  if (activeControl.value && !definitions.includes(activeControl.value)) close();
+  else void nextTick(measureAnchor);
+});
+
+onMounted(() => {
+  device.setLocked(props.locked);
+  void device.start();
+  measure();
+  if (typeof ResizeObserver !== 'undefined' && bar.value) {
+    observer = new ResizeObserver(measure);
+    observer.observe(bar.value);
+  }
+  window.addEventListener('resize', measure);
+  document.addEventListener('pointerdown', onPointerDown, true);
+  window.addEventListener('keydown', onKeydown, true);
+});
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener('resize', measure);
+  document.removeEventListener('pointerdown', onPointerDown, true);
+  window.removeEventListener('keydown', onKeydown, true);
+  pinReorder.cleanup();
+  device.stop();
+});
+
+defineExpose({ close });
+
+function pinLabel(definition: ControlDefinition) {
+  const status = props.controlRuntime.state(definition).subtitle;
+  return [t(definition.title), status].filter(Boolean).join(' · ');
+}
+
+function onPinPointerDown(event: PointerEvent, id: string) {
+  pinReorder.begin(event, id);
+  if (props.editingControls && !event.metaKey) emit('pinPointer', event, id);
+}
+
+function clickPin(event: MouseEvent, definition: ControlDefinition) {
+  if (pinReorder.suppressClick(event) || props.suppressControlClick?.(event) || props.editingControls)
+    return;
+  if (definition.kind === 'status' || definition.kind === 'selector')
+    openPanel(definition.id as 'network' | 'battery' | 'appearance');
+  else void props.controlRuntime.execute(definition);
+}
+
+function movePin(event: KeyboardEvent, id: string) {
+  if (!props.editingControls || !event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  const pins = controls.menuBar;
+  const index = pins.indexOf(id);
+  const next = index + (event.key === 'ArrowLeft' ? -1 : 1);
+  if (next < 0 || next >= pins.length) return;
+  event.preventDefault();
+  controls.pin(id, pins[next < index ? next : next + 1]);
+  void nextTick(() => restorePopupFocus(pinButtons.get(id)));
+}
+
+function unpin(id: string) {
+  controls.unpin(id);
+  restorePopupFocus(controlButton.value);
+}
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="system-menu-layer"
+    :class="{ 'system-menu-layer-hidden': locked || hidden, 'system-menu-layer-raised': active === 'widget-center' || active === 'control-center' }"
+    :inert="unavailable ? true : undefined"
+    data-system-menu-bar
+    data-no-stage
+    data-ignore-space-lock
+    @contextmenu.prevent.stop
+  >
+    <div
+      ref="bar"
+      class="system-menu-bar"
+      role="group"
+      :data-foreground="foreground"
+      :data-adaptive-ink="contrastMask ? '' : undefined"
+      :aria-label="t('menuBar.label')"
+    >
+      <div class="system-menu-start">
+        <button
+          ref="systemButton"
+          class="system-status-button"
+          type="button"
+          :aria-label="t('menuBar.system')"
+          aria-haspopup="menu"
+          :aria-expanded="active === 'system'"
+          @click="openPanel('system')"
+          @keydown.down.prevent="openPanel('system')"
+        >
+          <MeowvLogo class="system-menu-mark" data-menu-glyph :data-menu-glyph-source="logoMask" />
+        </button>
+        <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{ appName }}</span>
+      </div>
+      <div class="system-menu-end">
+        <div
+          ref="pinZone"
+          class="system-menu-pins" :class="{ 'system-menu-pins-editing': editingControls }"
+          :data-control-pin-zone="editingControls ? '' : undefined"
+          :aria-label="editingControls ? t('controlCenter.pinZone') : undefined"
+          role="group" @scroll.passive="measureAnchor"
+        >
+          <div v-for="definition in pinnedControls" :key="definition.id" class="system-menu-pin" :data-control-pin="definition.id">
+            <button
+              :ref="element => rememberPin(definition.id, element)" type="button" class="system-status-button"
+              :class="{ 'system-status-battery': definition.id === 'battery', 'system-pin-unavailable': !controlRuntime.available(definition) }"
+              :title="pinLabel(definition)" :aria-label="pinLabel(definition)"
+              :aria-haspopup="!editingControls && (definition.kind === 'status' || definition.kind === 'selector') ? 'dialog' : undefined"
+              :aria-expanded="!editingControls && (definition.kind === 'status' || definition.kind === 'selector') ? active === definition.id : undefined"
+              :aria-pressed="!editingControls && definition.kind === 'toggle' ? !!controlRuntime.state(definition).active : undefined"
+              :disabled="!editingControls && controlRuntime.busy(definition)"
+              @pointerdown="onPinPointerDown($event, definition.id)"
+              @click="clickPin($event, definition)" @keydown="movePin($event, definition.id)"
+            >
+              <ControlGlyph :definition="definition" :runtime="controlRuntime" menu-bar data-menu-glyph />
+            </button>
+            <button v-if="editingControls" type="button" class="system-pin-remove"
+              :aria-label="t('controlCenter.unpin', { name: t(definition.title) })" @click="unpin(definition.id)">
+              <UiIcon name="remove" :size="10" />
+            </button>
+            <span v-if="pinReorder.removingId.value === definition.id"
+              class="system-pin-remove-hint meowv-os-glass-surface">{{ t('menuBar.unpinHint') }}</span>
+          </div>
+        </div>
+        <button
+          ref="controlButton"
+          class="system-status-button"
+          type="button"
+          :aria-label="t('menuBar.controlCenter')"
+          aria-haspopup="dialog"
+          :aria-expanded="active === 'control-center'"
+          @click="openPanel('control-center')"
+        >
+          <ControlCenterIcon class="system-menu-control-icon" data-menu-glyph />
+        </button>
+        <button
+          ref="clockButton"
+          class="system-status-button system-menu-clock"
+          type="button"
+          :aria-label="t('menuBar.clock', { date, time })"
+          aria-haspopup="dialog"
+          :aria-expanded="active === 'widget-center'"
+          @click="openPanel('widget-center')"
+        >
+          <span class="system-menu-date" data-menu-glyph>{{ date }}</span><span data-menu-glyph>{{ time }}</span>
+        </button>
+      </div>
+      <span v-if="contrastMask" class="system-menu-ink" aria-hidden="true"
+        :style="{ '--menu-ink-filter': `url(#${contrastFilterId})`, '--menu-ink-mask': contrastMask.mask }" />
+    </div>
+
+    <svg v-if="contrastMask" class="system-menu-ink-filter" aria-hidden="true" width="0" height="0">
+      <filter
+        :id="contrastFilterId"
+        x="0" y="0" :width="contrastMask.width" :height="contrastMask.height"
+        filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"
+      >
+        <feGaussianBlur :stdDeviation="`${contrastMask.width / 5} ${contrastMask.height / 4}`" edgeMode="duplicate" result="soft" />
+        <feColorMatrix in="soft" type="saturate" values="0" result="gray" />
+        <!-- feTile needs a whole CSS pixel for the single-color sample. -->
+        <feComponentTransfer
+          in="gray" :x="contrastMask.sampleX" :y="contrastMask.sampleY"
+          width="1" height="1" result="ink"
+        >
+          <feFuncR type="discrete" tableValues="1 0" />
+          <feFuncG type="discrete" tableValues="1 0" />
+          <feFuncB type="discrete" tableValues="1 0" />
+        </feComponentTransfer>
+        <feTile in="ink" x="0" y="0" :width="contrastMask.width" :height="contrastMask.height" />
+      </filter>
+    </svg>
+
+    <ContextMenu
+      v-if="active === 'system'"
+      :entries="systemEntries"
+      :anchor="systemButton"
+      :return-target="systemButton"
+      placement="left-start"
+      :offset="6"
+      :draggable="false"
+      density="compact"
+      :min-width="200"
+      data-system-popover
+      data-no-drag
+      :aria-label="t('menuBar.system')"
+      @select="selectSystem"
+      @close="close()"
+    />
+
+    <Transition name="system-popover">
+      <section
+        v-if="activeControl" :key="activeControl.id" ref="panel" tabindex="-1"
+        class="system-popover context-menu-glass" role="dialog"
+        :aria-label="t(activeControl.title)"
+        :style="{ '--system-popover-anchor': `${anchor.right}px` }"
+        data-system-popover
+      >
+        <ControlDetail :definition="activeControl" :runtime="controlRuntime" />
+      </section>
+    </Transition>
+  </div>
+</template>

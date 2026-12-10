@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { appIconSources, isAppIconName, type AppIconName } from './registry/apps';
+import type { UiIconName } from './registry/ui';
+import UiIcon from './UiIcon.vue';
+
+const props = withDefaults(
+  defineProps<{
+    name: AppIconName | UiIconName;
+    size?: number | string;
+    title?: string;
+  }>(),
+  { size: 48 },
+);
+
+const sizeCss = computed(() => (typeof props.size === 'number' ? `${props.size}px` : props.size));
+const sources = computed(() =>
+  isAppIconName(props.name) ? appIconSources(props.name) : undefined,
+);
+const legacyName = computed(() => (isAppIconName(props.name) ? undefined : props.name));
+const useFallback = ref(false);
+watch(
+  () => props.name,
+  () => {
+    useFallback.value = false;
+  },
+);
+</script>
+
+<template>
+  <img
+    v-if="sources"
+    :key="name"
+    :style="{ width: sizeCss, height: sizeCss }"
+    :src="useFallback ? sources.fallback : sources.src"
+    :srcset="useFallback ? undefined : sources.srcset"
+    :alt="title ?? ''"
+    class="meowv-os-app-art"
+    draggable="false"
+    @error="useFallback = true"
+  />
+  <UiIcon v-else-if="legacyName" :name="legacyName" :size="size" :title="title" />
+</template>
+
+<style scoped>
+.meowv-os-app-art {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  user-select: none;
+}
+</style>

@@ -1,0 +1,17 @@
+/.vscode/
+/.idea/
+*.DotSettings.user
+/.workbuddy-ai/
+/build/
+/.build-staging.*/
+/.build-backup.*/
+/.wallpaper-key
+/.livewall-key
+/.livewall-build.lock
+/.livewall-promotion.json*
+/.livewall-staging.*/
+/.livewall-key.*.tmp
+/.deploy.env
+/.deploy-cache/
+/.codegraph/
+/nginx.conf

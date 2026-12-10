@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import type { MenuEntry } from './contextMenu';
+import { AppIcon, UiIcon } from '@/shared/icons';
+
+defineProps<{
+  entries: readonly MenuEntry[];
+  expanded?: string;
+  compact?: boolean;
+  remember: (id: string, element: Element | null) => void;
+}>();
+defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
+</script>
+
+<template>
+  <template v-for="(entry, index) in entries" :key="entry.id">
+    <div v-if="entry.divider && index > 0" class="mx-2.5 my-1 h-[1px] bg-[var(--meowv-os-divider)]" />
+    <div
+      v-if="entry.grid"
+      class="px-3.5 pb-2 pt-1.5"
+      role="group"
+      :aria-label="entry.label"
+      @pointerenter="$emit('hover', entry)"
+    >
+      <p class="mb-1.5 flex items-center gap-2 text-[13px] font-semibold text-[var(--text)]">
+        <UiIcon name="layout-grid" :size="15" />
+        {{ entry.label }}
+      </p>
+      <div class="grid grid-cols-[repeat(3,3.25rem)] gap-1.5">
+        <button
+          v-for="option in entry.grid"
+          :key="option.id"
+          :ref="(element) => remember(option.id, element as Element | null)"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="option.checked"
+          :disabled="option.disabled"
+          :data-menu-id="option.id"
+          class="meowv-os-menu-item flex h-8 items-center justify-center gap-1 rounded-lg text-[13px] font-semibold tabular-nums text-[var(--text)] transition-colors disabled:opacity-35"
+          @click="$emit('select', option)"
+        >
+          {{ option.label }}
+          <UiIcon v-if="option.checked" name="confirm" :size="10" :stroke="2.5" class="shrink-0 text-[var(--meowv-os-accent)]" />
+        </button>
+      </div>
+    </div>
+    <button
+      v-else
+      :ref="(element) => remember(entry.id, element as Element | null)"
+      type="button"
+      class="meowv-os-menu-item flex w-full items-center text-left text-[13px] transition-colors focus-visible:outline-none"
+      :class="[
+        compact ? 'min-h-7 gap-2 rounded-md px-2 py-1' : 'gap-3 rounded-lg px-4 py-2.5',
+        { 'meowv-os-menu-item--danger': entry.danger },
+      ]"
+      :role="entry.checked === undefined ? 'menuitem' : entry.checkbox ? 'menuitemcheckbox' : 'menuitemradio'"
+      :aria-checked="entry.checked"
+      :aria-haspopup="entry.children?.length ? 'menu' : undefined"
+      :aria-expanded="entry.children?.length ? expanded === entry.id : undefined"
+      :disabled="entry.disabled"
+      @pointerenter="(event) => event.pointerType !== 'touch' && $emit('hover', entry)"
+      @click="!entry.disabled && $emit('select', entry)"
+    >
+      <span class="grid shrink-0 place-items-center" :class="compact ? 'size-[15px]' : 'size-4'" aria-hidden="true">
+        <AppIcon v-if="entry.appIcon" :name="entry.appIcon" :size="compact ? 15 : 16" />
+        <UiIcon v-else-if="entry.icon" :name="entry.icon" :size="compact ? 15 : 16" />
+      </span>
+      <span class="flex-1 truncate">{{ entry.label }}</span>
+      <UiIcon
+        v-if="entry.checked"
+        name="confirm"
+        :size="12"
+        :stroke="2"
+        class="menu-check shrink-0 text-[var(--meowv-os-accent)]"
+      />
+      <UiIcon
+        v-if="entry.children?.length"
+        name="chevron-right"
+        :size="12"
+        class="shrink-0 text-[var(--text-muted)]"
+      />
+      <span v-if="entry.hint" class="shrink-0 text-[11px] text-[var(--text-muted)]">{{ entry.hint }}</span>
+    </button>
+  </template>
+</template>
+
+<style scoped>
+.meowv-os-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
+.meowv-os-menu-item:hover:not(:disabled) { background: var(--meowv-os-accent-hover); }
+.meowv-os-menu-item[aria-expanded='true'] { background: var(--meowv-os-selected); }
+.meowv-os-menu-item--danger { color: var(--meowv-os-danger); }
+.meowv-os-menu-item--danger:hover:not(:disabled) { background: var(--meowv-os-danger-bg); }
+</style>

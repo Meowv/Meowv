@@ -1,0 +1,320 @@
+categories:
+  developer:
+    - id: postwoman
+      name: Postwoman
+      description: A free, fast and beautiful API request builder
+      icon:
+        url: https://postwoman.com.cn/favicon.ico
+      url: https://postwoman.com.cn
+
+    - id: hoppscotch
+      name: Hoppscotch
+      description: Open source API development ecosystem
+      icon:
+        url: https://hoppscotch.io/favicon.ico
+      url: https://hoppscotch.io
+
+    - id: drawio
+      name: Drawio
+      description: Flowchart Maker & Online Diagram Software
+      icon:
+        url: https://app.diagrams.net/favicon.ico
+      url: https://app.diagrams.net
+
+    - id: it-tools
+      name: IT - Tools
+      description: Handy tools for developers
+      icon:
+        url: https://it-tools.tech/favicon.ico
+      url: https://it-tools.tech
+
+  games:
+    - id: quenqsvicecity
+      name: Quenq Vice City
+      description: Play GTA Vice City Online in Browser
+      icon:
+        url: https://quenqsvicecity.com/wp-content/uploads/2026/08/cropped-ChatGPT-Image-Aug-1-2026-05_27_50-AM-32x32.png
+      url: https://vc.quenqsvicecity.com
+
+    - id: plonky
+      name: Plonky
+      description: 基于物理引擎的趣味解谜闯关游戏
+      icon:
+        url: https://cdn.vietdp.com/file/vietdp-games/games/t52025/plonky/icons/icon-32.png
+      url: https://cdn.vietdp.com/file/vietdp-games/games/t52025/plonky/index.html
+
+    - id: dongdongpark
+      name: 动动乐园
+      description: 用摄像头玩的儿童体感游戏
+      icon:
+        url: https://dongdongpark.com/favicon.svg
+      url: https://dongdongpark.com
+
+    - id: imsai
+      name: 竹知了
+      description: 传统竹蝉玩具的网页模拟版：按住画圈甩起来，转得越快叫得越响
+      icon:
+        url: https://imsai.top/icon-192.png
+      url: https://imsai.top
+
+    - id: paiwawa
+      name: 拍哇哇
+      description: 3D 街景拍照解谜游戏
+      icon:
+        url: https://paiwawa.site/favicon.ico
+      url: https://paiwawa.site
+
+    - id: museum
+      name: 史前动物博物馆
+      description: 亲子 3D 史前动物展
+      icon:
+        url: https://leon-made-this.work/museum/favicon.svg
+      url: https://leon-made-this.work/museum
+
+    - id: webscreen
+      name: WebScreen
+      description: 超级在线网页屏保
+      icon:
+        url: https://webscreen.net/favicon.ico
+      url: https://webscreen.net
+
+  bookmarks:
+    - id: zitie
+      name: 字帖生成
+      icon:
+        url: /zitie/icon.png
+      url: https://studio.meowv.com/zitie
+
+    - id: xszn
+      name: 免费和开源软件列表
+      icon:
+        url: https://xszn.org/favicon.ico
+      url: https://xszn.org
+
+    - id: massgrave
+      name: Microsoft Activation Scripts
+      icon:
+        url: https://massgrave.dev/img/favicon.ico
+      url: https://massgrave.dev
+
+    - id: officetool
+      name: Office Tool Plus
+      icon:
+        url: https://www.officetool.plus/favicon.ico
+      url: https://www.officetool.plus
+
+    - id: itellyou
+      name: NEXT, ITELLYOU
+      icon:
+        url: https://next.itellyou.cn/favicon.ico
+      url: https://next.itellyou.cn
+
+    - id: picsum
+      name: Lorem Picsum
+      icon:
+        url: https://picsum.photos/favicon.ico
+      url: https://picsum.photos
+
+    - id: bgsub
+      name: 消除或者替换图像背景
+      icon:
+        url: https://bgsub.cn/favicon.ico
+      url: https://bgsub.cn
+
+    - id: remove-bg
+      name: 在线抠图软件，图片去除背景
+      icon:
+        url: https://www.remove.bg/favicon-32x32.png
+      url: https://www.remove.bg
+
+    - id: photopea
+      name: Photopea
+      icon:
+        url: https://www.photopea.com/promo/icon512.png
+      url: https://www.photopea.com
+
+    - id: ps-gaoding
+      name: 在线PS
+      icon:
+        url: https://ps.gaoding.com/favicon.ico
+      url: https://ps.gaoding.com
+
+    - id: dute
+      name: 独特工具箱
+      icon:
+        url: https://static-r1.tool.dute.me/assets/images/web/favicon.ico
+      url: https://www.dute.org
+
+    - id: tool-browser
+      name: 帮小忙
+      icon:
+        url: https://tool.browser.qq.com/favicon.ico
+      url: https://tool.browser.qq.com
+
+    - id: sv-bugpk
+      name: 短视频去水印解析工具
+      icon:
+        url: https://static.esa.ifphp.com/img/bugpk-Api-256%C3%97256.ico
+      url: https://sv.bugpk.com
+
+    - id: yiso
+      name: 易搜
+      icon:
+        url: https://i.imgur.com/ngVYS9s.png
+      url: https://yiso.fun
+
+    - id: upyunso
+      name: UP云搜
+      icon:
+        url: https://www.upyunso.com/favicon.ico
+      url: https://www.upyunso.com
+
+    - id: nmme
+      name: 橘子盘搜
+      icon:
+        url: https://www.nmme.xyz/favicon.ico
+      url: https://www.nmme.xyz
+
+    - id: kaixinso
+      name: 开心搜
+      icon:
+        url: https://kaixinso.com/favicon.ico
+      url: https://kaixinso.com
+
+    - id: zhuiju
+      name: 追剧么指南
+      icon:
+        url: https://zhuiju.me/icon.svg
+      url: https://zhuiju.me
+
+    - id: botvod
+      name: 在线视频下载网站
+      icon:
+        url: https://botvod.com/favicon.ico
+      url: https://botvod.com
+
+    - id: netflixgc
+      name: 奈飞工厂
+      icon:
+        url: https://www.netflixgc.com/upload/site/20241029-1/708c271d0bbf43725b96fad94d0c1eb4.png
+      url: https://www.netflixgc.com
+
+    - id: i8k
+      name: 在线影视网站导航
+      icon:
+        url: https://best.i8k.tv/favicon.ico
+      url: https://i8k.tv
+
+    - id: zoo
+      name: 聚合全网优质修改版软件资源
+      icon:
+        url: https://zoo.ink/wp-content/themes/zoo/assets/img/favicon.png
+      url: https://zoo.ink
+
+    - id: ppnix
+      name: PPnix - 在线看电影看电视
+      icon:
+        url: https://www.ppnix.com/favicon.ico
+      url: https://www.ppnix.com
+
+    - id: moovie
+      name: Moovie 影牛
+      icon:
+        url: https://moovie.c2v2.com/static/img/moovie-app.png
+      url: https://moovie.c2v2.com
+
+    - id: dongpian17
+      name: 懂片帝
+      icon:
+        url: https://dongpian17.com/assets/app-icon-64.png
+      url: https://dongpian17.com
+
+    - id: 1234yy
+      name: FreeOK
+      icon:
+        url: http://www.1234yy.cc/template/MB-002/statics/img/favicon.ico
+      url: http://www.1234yy.cc
+
+    - id: novipnoad
+      name: NO视频
+      icon:
+        url: https://www.novipnoad.ca/favicon.ico
+      url: https://www.novipnoad.ca
+
+    - id: bpz7
+      name: 搜剧AI
+      icon:
+        url: https://bpz7.app/assets/app-icon-64.png
+      url: https://bpz7.app
+
+    - id: rrdynb
+      name: 人人电影网
+      icon:
+        url: https://www.rrdynb.com/favicon.ico
+      url: https://www.rrdynb.com
+
+    - id: 1lou
+      name: BT之家1LOU站
+      icon:
+        url: https://1lou.me/view/img/favicon.ico
+      url: https://1lou.me
+
+    - id: libvio
+      name: LIBVIO
+      icon:
+        url: https://libvio.lol/favicon.ico
+      url: https://libvio.lol
+
+    - id: flysheep6
+      name: flysheep资源避难所
+      icon:
+        url: https://r534.com/flysheep/i/2023/02/25/5fgq.jpg
+      url: https://www.flysheep6.com
+
+    - id: archive
+      name: Wayback Machine
+      icon:
+        url: https://web-static.archive.org/_static/images/archive.ico
+      url: https://web.archive.org
+
+    - id: radio
+      name: Radio Garden
+      icon:
+        url: https://radio.garden/icons/favicon.png
+      url: https://radio.garden
+
+    - id: gdstudio
+      name: GD音乐台
+      icon:
+        url: https://music.gdstudio.xyz/favicon.ico
+      url: https://music.gdstudio.xyz
+
+    - id: copychar
+      name: Copychar
+      icon:
+        url: https://copychar.cc/assets/images/icons/favicon-32x32.png
+      url: https://copychar.cc
+
+    - id: tophub
+      name: 今日热榜
+      icon:
+        url: https://i.imgur.com/wEdxAPV.png
+      url: https://tophub.today
+
+    - id: rebang
+      name: 全网热榜
+      icon:
+        url: https://rebang.today/favicon.ico
+      url: https://rebang.today
+
+    - id: newsnow
+      name: NewsNow
+      icon:
+        url: https://newsnow.busiyi.world/icon.svg
+      url: https://newsnow.busiyi.world
+
+    - id: whatshot
+      name: 什么火了
+      icon:
+        url: https://whatshot.top/favicon.ico
+      url: https://whatshot.top

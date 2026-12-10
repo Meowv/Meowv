@@ -1,0 +1,1448 @@
+<script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import './styles/desktop.css'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
+import { APPS_APP_ID, appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
+import { useDesktopFolder } from './shell/useDesktopFolder'
+import { useDesktopNotes } from './shell/useDesktopNotes'
+import { openNoteWindow, useNotesStore } from '@/features/notes'
+import { useDesktopMenu } from './shell/useDesktopMenu'
+import { useDesktopRename } from './shell/useDesktopRename'
+import { useDesktopKeyboard } from './shell/useDesktopKeyboard'
+import { usePageSwipe } from './shell/usePageSwipe'
+import { GALLERY_WIDGET_ID, useWidgetGallery } from './shell/useWidgetGallery'
+import { useDesktopStore } from './stores/desktop'
+import { getWidgetDefinition } from '@/features/widgets'
+import { desktopItemTitle } from './items/itemTitle'
+import { compactFolderSide, folderCoverLinks } from './items/icon'
+import { SystemMenuBar, type SystemPanel } from '@/features/menu-bar'
+import { ControlCenter, useControlRuntime } from '@/features/control-center'
+import WidgetCenter from './widget-center/WidgetCenter.vue'
+import { useWidgetCenterStore } from './widget-center/widgetCenterStore'
+import { isCenterWidgetId } from './widget-center/widgetCenterLayout'
+import { usePreferencesStore } from '@/features/preferences'
+import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
+import { useSyncStore } from '@/features/layout-sync'
+import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
+import { effectiveTimeZone } from '@/shared/time/timeZones'
+import type { AppIconName, UiIconName } from '@/shared/icons/types'
+import {
+  getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
+  resolvePageSlots, samePosition, type GridSlot,
+} from './engine/gridMetrics'
+import { applyPageSlots, planPageReflow, type PageReflow } from './engine/freePlacement'
+import { findItem, locateItem, reorderInsideFolderList } from './engine/layoutEngine'
+import { FlipManager, toFlipRect } from './engine/flipAnimation'
+import { DOCK_DROP_PREFIX, dockPreviewPins, useDesktopDrag } from './composables/useDesktopDrag'
+import type { DragSubject } from './engine/dragEngine'
+import { useIdleTimer } from './composables/useIdleTimer'
+import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve'
+import DesktopIcon from './items/DesktopIcon.vue'
+import DesktopWidgetTile from './items/DesktopWidgetTile.vue'
+import ContextMenu from '@/shared/ui/ContextMenu.vue'
+import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
+import DesktopFolderModal from './items/DesktopFolderModal.vue'
+import LockScreen from './items/LockScreen.vue'
+import SpaceLockHint from './shell/SpaceLockHint.vue'
+import {
+  SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS, type SpaceLockPhase,
+} from './shell/spaceLock'
+import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
+import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
+import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
+import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget'
+import { launcherApps } from '@/app/registry'
+import WindowHost from '@/app/windows/WindowHost.vue'
+import { useWindowsStore } from '@/app/windows/windows'
+import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
+import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
+import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
+import { useFullscreenMenuBar } from './shell/useFullscreenMenuBar'
+import { showToast, confirmToast } from '@/shared/composables/useToast'
+import { dockMetrics } from '@/domain/dock'
+
+/**
+ * 桌面外壳。
+ *
+ * 只负责组合：本组件管理可见区域的布局，并把 store 变更转换为所需的引擎调用。
+ * 布局计算、碰撞、拖拽事务与 FLIP 位于 `engine/`，持久化位于 `stores/desktop`。
+ */
+
+const store = useDesktopStore()
+const centerStore = useWidgetCenterStore()
+const systemMenuBar = ref<InstanceType<typeof SystemMenuBar> | null>(null)
+const widgetCenter = ref<InstanceType<typeof WidgetCenter> | null>(null)
+const controlCenter = ref<InstanceType<typeof ControlCenter> | null>(null)
+const editingControls = ref(false)
+const activePanel = ref<SystemPanel>()
+const mainPanelOpen = computed(() => activePanel.value === 'widget-center' || activePanel.value === 'control-center')
+const settings = usePreferencesStore()
+const auth = useAuthStore()
+const sync = useSyncStore()
+const windows = useWindowsStore()
+const WIDGET_GALLERY_WINDOW_ID = 'widgets'
+const galleryPageIndex = ref<number>()
+watch(() => windows.isOpen(WIDGET_GALLERY_WINDOW_ID), (open) => {
+  if (!open) galleryPageIndex.value = undefined
+})
+const launcherDragging = ref(false)
+let suppressLauncherClick = false
+const windowHost = ref<InstanceType<typeof WindowHost> | null>(null)
+const menuBarInset = ref(0)
+const fullscreenMenuBar = useFullscreenMenuBar(
+  () => !!windowHost.value?.trueFullscreen,
+  () => !!activePanel.value,
+  () => windowHost.value?.trueFullscreenWindowId,
+)
+const menuBarHidden = computed(() => !!windowHost.value?.trueFullscreen && !fullscreenMenuBar.revealed.value)
+const wallpaperSurface = ref<InstanceType<typeof WallpaperSurface> | null>(null)
+const wallpaperPaused = ref(false)
+const desktopDockInset = computed(() =>
+  settings.dock.dockAutoHide ? 0 : (windowHost.value?.dockInset ?? dockMetrics(settings.dock.dockSize).inset),
+)
+const widgetWindows = ref<InstanceType<typeof WidgetWindowLayer> | null>(null)
+const windowGateway: WindowGateway = {
+  isOpen: windows.isOpen,
+  openFeature: (...args) => windowHost.value?.openFeatureWindow(...args) ?? false,
+  openWindow: (...args) => windowHost.value?.openWindow(...args),
+  closeWindow: (...args) => windowHost.value?.closeWindow(...args),
+  activateWindow: (id) => windowHost.value?.activateWindow(id) ?? false,
+  resizeTo: (...args) => windowHost.value?.resizeTo(...args),
+}
+const widgetHost: WidgetHost = {
+  canAddWidget: () => store.itemCount < DESKTOP_LIMITS.maxItems,
+  addWidget(type, size, config) {
+    store.saveSnapshot()
+    store.addWidget(type, size, config, store.currentPage)
+  },
+  updateConfig(id, config, snapshot) {
+    if (snapshot) store.saveSnapshot()
+    store.updateWidgetConfig(id, config)
+  },
+}
+function deactivateWidgetCenter(element: Element) {
+  if (element instanceof HTMLElement) element.inert = true
+}
+
+function resolveWidgetHost(id: string) {
+  return isCenterWidgetId(id) ? centerStore.host : widgetHost
+}
+
+function saveWidgetConfig(id: string, config: WidgetConfig) {
+  if (isCenterWidgetId(id)) centerStore.updateConfig(id, config)
+  else {
+    store.saveSnapshot()
+    store.updateItem(id, { widgetConfig: config })
+  }
+}
+
+const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params)
+watch(() => centerStore.persistError, (error) => {
+  if (error) showToast(t('menuBar.widgetSaveFailed'), { kind: 'error', key: 'widget-center-save' })
+})
+const desktopNotes = useDesktopNotes(store, windowGateway, t)
+const notesStore = useNotesStore()
+
+// ---------------------------------------------------------------------------
+// 视口
+// ---------------------------------------------------------------------------
+
+const rootRef = ref<HTMLElement | null>(null)
+const dissolveLayer = ref<HTMLElement | null>(null)
+const sharedDissolve = inject(ITEM_DISSOLVE, null)
+const dissolve = sharedDissolve ?? useItemDissolve(dissolveLayer)
+const viewport = ref({ width: 1280, height: 800 })
+
+const metrics = computed(() => getDesktopGridMetrics(viewport.value.width, viewport.value.height))
+const columns = computed(() => getGridColumns(viewport.value.width))
+
+const gridStyle = computed(() => ({
+  gridTemplateColumns: `repeat(${columns.value}, ${metrics.value.columnWidth}px)`,
+  gridAutoRows: `${metrics.value.rowHeight}px`,
+  gap: `${metrics.value.gap}px`,
+  // `max-content` 防止固定像素轨道被挤压；父元素负责让网格居中。
+  width: 'max-content',
+  maxWidth: '100%',
+  justifyContent: 'center',
+}))
+
+function measureViewport(): void {
+  const { innerWidth: width, innerHeight: height } = window
+  if (width === viewport.value.width && height === viewport.value.height) return
+  viewport.value = { width, height }
+  cancelKeyboardDragAndRestoreFocus()
+}
+
+// ---------------------------------------------------------------------------
+// 壁纸
+// ---------------------------------------------------------------------------
+
+const boot = inject(BOOT_RESULT_KEY)
+const reportDesktopReady = inject(DESKTOP_READY_KEY, undefined)
+const bootBackdrop = document.documentElement.hasAttribute('data-meowv-boot')
+const wallpaper = useWallpaperStore()
+watch(() => wallpaper.active.source, () => { wallpaperPaused.value = false })
+useWallpaperScheduler(wallpaper)
+const wallpaperShortcut = useWallpaperShortcut()
+
+function nextWallpaper(takeOver = false): void {
+  if (wallpaper.loading) return
+  void wallpaper.nextWallpaper(false, takeOver).catch(error => showToast(wallpaperError(error), {
+    kind: 'warning', key: 'wallpaper-switch',
+  }))
+}
+
+// favicon 地址为空时，图标降级为站点首字母。
+const faviconBaseUrl = computed(() => getFaviconBaseUrl())
+
+// ---------------------------------------------------------------------------
+// 菜单、对话框、文件夹、锁屏
+// ---------------------------------------------------------------------------
+
+function focusDesktopItem(id: string): void {
+  rootRef.value?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true })
+}
+
+const itemsById = computed(() => new Map(store.flatItems.map((item) => [item.id, item])))
+const {
+  openedFolderId, openedFolder, folderTrigger, folderOrigin, openFolder,
+  dialog, duplicateItem, openFolderLinkDialog, createDesktopFolder, closeLinkDialog, submitLink,
+} = useDesktopFolder({
+  store, rootRef, t, itemsById, metrics, columns, startRename: (item) => startRename(item), focusDesktopItem,
+})
+const { renamingId, canRename, startRename, saveItemName, finishRename } =
+  useDesktopRename(store, openedFolderId, itemsById, focusDesktopItem)
+const {
+  trackStyle, pageStyle, goToPage, onPagesPointerDown, onPagesPointerMove,
+  onPagesPointerCancel, onPagesPointerUp, onPagesClickCapture,
+} =
+  usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
+const {
+  galleryWidget, galleryFeedback, onWidgetAdded, chooseGalleryNote, onWidgetGrab, previewGalleryDrop,
+  commit: commitGallery, galleryDragging,
+} = useWidgetGallery({
+  store, metrics, getDrag: () => drag,
+  pageIndexForGallery: () => windows.isOpen(WIDGET_GALLERY_WINDOW_ID) ? galleryPageIndex.value : undefined,
+  goToPage, showPreview, t, notes: desktopNotes,
+})
+
+function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined {
+  if (window.id !== WIDGET_GALLERY_WINDOW_ID) return undefined
+  const title = t('desktop.widgets')
+  return {
+    title,
+    component: WidgetGalleryWindow,
+    desktopApp: true,
+    dock: { key: WIDGETS_APP_ID, icon: 'widgets', title, showUnpinned: true },
+    hidden: galleryDragging.value,
+    props: {
+      t,
+      language: settings.language,
+      timeZone: appTimeZone.value,
+      pixelSize: widgetPreviewPixelSize,
+      dragging: galleryDragging.value,
+      lastAdded: galleryFeedback.value,
+    },
+    listeners: { add: onWidgetAdded, grab: onWidgetGrab, chooseNote: chooseGalleryNote },
+  }
+}
+
+function widgetPreviewPixelSize(size: WidgetSize) {
+  return getWidgetPixelSize(size, metrics.value)
+}
+
+// 布局写入失败时 store 已回滚；此处把失败显示出来。
+const stopPersistFailure = store.onPersistFailure(() => {
+  dissolve.clear('desktop:')
+  dissolve.clear('dock:')
+  showToast(t('desktop.saveFailed'), { kind: 'error' })
+})
+
+const locked = ref(false)
+const signingOut = ref(false)
+const syncing = ref(false)
+const pending = computed(() => store.pendingSync || settings.preferencePending)
+
+function openAuth(): void {
+  windowGateway.openFeature?.('auth')
+}
+
+async function syncNow(): Promise<boolean> {
+  if (syncing.value) return false
+  syncing.value = true
+  try {
+    const [layout, preferences, profile] = await Promise.all([
+      sync.pull(), settings.pullRemote(), auth.refreshProfile(),
+    ])
+    return layout && preferences && profile
+  } finally {
+    syncing.value = false
+  }
+}
+
+async function signOut(): Promise<void> {
+  if (signingOut.value || auth.busy || syncing.value) return
+  signingOut.value = true
+  const user = auth.userId
+  try {
+    const safe = !pending.value || (await syncNow() && !pending.value)
+    if (auth.userId !== user) return
+    // 等待用户点确认期间不占用 signingOut，否则菜单栏与程序坞会整段时间不可用。
+    signingOut.value = false
+    if (!await confirmToast({
+      message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
+      confirmLabel: t('profile.signOut'),
+    })) return
+    signingOut.value = true
+    if (auth.userId === user && !await auth.signOut() && auth.lastError) {
+      showToast(auth.lastError, { kind: 'error' })
+    }
+  } finally {
+    signingOut.value = false
+  }
+}
+let lockTrigger: HTMLElement | null = null
+
+useIdleTimer(
+  () => {
+    locked.value = true
+  },
+  {
+    // `0` 表示“永不锁定”，计时器将其表达为禁用状态。
+    enabled: computed(() => !locked.value && settings.lockIdleTimeout > 0),
+    timeoutMs: computed(() => settings.lockIdleTimeout * 1000),
+  },
+)
+
+// ---------------------------------------------------------------------------
+// 锁屏头像
+// ---------------------------------------------------------------------------
+
+/** 已登录且开关打开时才取图：游客与关闭状态不产生头像请求。 */
+const { blobUrl: lockAvatarUrl } = useAvatarBlobUrl(() => settings.lockScreenAvatar && auth.isAuthenticated)
+
+/** 全站生效时区：锁屏时钟与时间类小组件都用它；偏好为空时回落到系统时区。 */
+const appTimeZone = computed(() => effectiveTimeZone(settings.timeZone))
+
+// ---------------------------------------------------------------------------
+// 拖拽
+// ---------------------------------------------------------------------------
+
+const previewLayout = shallowRef<DesktopLayout | null>(null)
+const displayedFolder = computed(() => {
+  const id = openedFolderId.value
+  const layout = previewLayout.value
+  return (id && layout ? findItem(layout, id) : null) ?? openedFolder.value
+})
+const displayedPages = computed(() =>
+  store.visiblePages.map((page, index) => previewLayout.value?.pages[index] ?? page),
+)
+const committedPageSlots = computed(() => store.visiblePages.map(page => resolvePageSlots(page, columns.value)))
+const displayedPageSlots = computed(() => previewLayout.value
+  ? displayedPages.value.map(page => resolvePageSlots(page, columns.value))
+  : committedPageSlots.value)
+
+function slotStyle(slot: GridSlot | undefined) {
+  return slot ? {
+    gridColumn: `${slot.col + 1} / span ${slot.cols}`,
+    gridRow: `${slot.row + 1} / span ${slot.rows}`,
+  } : undefined
+}
+
+watch(itemsById, items => dissolve.removeRestored(items, 'desktop:'))
+watch([() => store.currentPage, () => store.layout, locked], ([page, layout, isLocked], [oldPage, oldLayout]) => {
+  if (isLocked || (page !== oldPage && layout === oldLayout)) dissolve.clear('desktop:')
+})
+let dragLayout: DesktopLayout | null = null
+const gridPlans = new Map<string, PageReflow>()
+let previewGeneration = 0
+const previewDockOrder = shallowRef<string[] | null>(null)
+
+function playPreviewFlip(previousLayout: DesktopLayout | null, previousDockOrder: string[] | null): void {
+  const generation = ++previewGeneration
+  drag.snapshotForFlip(drag.draggingId.value ?? '')
+  previewLayout.value = previousLayout
+  previewDockOrder.value = previousDockOrder
+  // Vue 的 nextTick 是微任务：执行时 DOM 已更新，FLIP 可在同一帧开始。
+  // 此处再加一次 rAF 会让槽位明显比指针晚一帧。
+  void nextTick(() => {
+    if (generation === previewGeneration) drag.playFlip()
+  })
+}
+
+function showPreview(next: DesktopLayout | null): void {
+  if (previewLayout.value === next && !previewDockOrder.value) return
+  playPreviewFlip(next, null)
+}
+
+function showDockPreview(next: string[] | null): void {
+  if (previewDockOrder.value === next && !previewLayout.value) return
+  playPreviewFlip(null, next)
+}
+
+/** Dock 项图标：Widget 用定义里的图标，文件夹与应用用内置图标名。 */
+function dockIconOf(item: DesktopItem): AppIconName | UiIconName {
+  const widget = getWidgetDefinition(item.widgetType)?.meta.icon
+  if (widget) return widget
+  if (item.type === 'folder') return 'folder'
+  if (item.type === 'app') return resolveIcon(item).icon ?? 'default'
+  return 'default'
+}
+
+function dockItem(id: string): DesktopItem | undefined {
+  const app = getSystemApp(id)
+  return app ? appShortcut(app) : itemsById.value.get(id)
+}
+
+const launcherHost: AppLauncherHost = {
+  apps: launcherApps,
+  interactive: canUseLauncher,
+  order: () => store.appOrder,
+  saveOrder: store.saveAppOrder,
+  hasShortcut: (id) => itemsById.value.has(id),
+  toggleShortcut(id) {
+    if (!itemsById.value.has(id)) {
+      withLayoutMotion(store.currentPage, () => store.addAppShortcut(id))
+      return
+    }
+    store.saveSnapshot()
+    store.removeItem(id)
+  },
+  isPinned: (id) => store.dockPins.includes(id),
+  togglePin(id) {
+    if (store.dockPins.includes(id)) unpinDockItem(id)
+    else store.pinToDock(id)
+  },
+  dragging(active) {
+    launcherDragging.value = active
+    if (!active) suppressLauncherClick = true
+  },
+  drop: dropAppShortcut,
+}
+
+function onRootPointerDown(): void {
+  suppressLauncherClick = false
+  drag.cancelKeyboardDrag()
+}
+
+function preventLauncherDragClick(event: MouseEvent): void {
+  if (!suppressLauncherClick || !event.detail) return
+  suppressLauncherClick = false
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+function canUseLauncher(): boolean {
+  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value
+}
+
+function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'desktop' | 'dock' | undefined {
+  if (!canUseLauncher()) return
+  const hit = document.elementFromPoint(x, y)
+  if (!hit || !rootRef.value?.contains(hit) || hit.closest('[inert]')) return
+  const tray = hit.closest('[data-dock-tray]')
+  if (tray) {
+    if (commit && !store.dockPins.includes(id)) {
+      const keys = [...tray.querySelectorAll<HTMLElement>('[data-dock-pinned]')]
+      const next = keys.find((key) => {
+        const rect = key.getBoundingClientRect()
+        return x < rect.left + rect.width / 2
+      })
+      const nextIndex = next?.dataset.dockItem ? store.dockPins.indexOf(next.dataset.dockItem) : -1
+      store.pinToDock(id, nextIndex < 0 ? undefined : nextIndex)
+    }
+    return 'dock'
+  }
+  const page = hit.closest<HTMLElement>('[data-page-drop]')
+  const pageIndex = Number(page?.dataset.pageDrop)
+  if (!page || pageIndex !== store.currentPage) return
+  if (commit && !itemsById.value.has(id)) {
+    const grid = page.querySelector('[data-drag-grid]')?.getBoundingClientRect()
+    const { columnWidth, rowHeight, gap } = metrics.value
+    let position: DesktopPosition | undefined
+    if (grid && x >= grid.left && x < grid.right && y >= grid.top) {
+      const col = Math.floor((x - grid.left) / (columnWidth + gap))
+      const row = Math.floor((y - grid.top) / (rowHeight + gap))
+      const slots = committedPageSlots.value[pageIndex]
+      const occupied = slots && [...slots.values()].some(slot =>
+        col >= slot.col && col < slot.col + slot.cols && row >= slot.row && row < slot.row + slot.rows,
+      )
+      if (!occupied && col < columns.value && row <= DESKTOP_LIMITS.maxGridRow) position = { col, row }
+    }
+    withLayoutMotion(pageIndex, () => store.addAppShortcut(id, pageIndex, position))
+  }
+  return 'desktop'
+}
+
+const dockPins = computed<DockPin[]>(() => (previewDockOrder.value ?? store.dockPins).flatMap((id) => {
+  const item = dockItem(id)
+  if (!item) return []
+  const links = folderCoverLinks(item)
+  const side = compactFolderSide(links.length)
+  return [{
+    key: id, title: desktopItemTitle(item, t),
+    icon: dockIconOf(item),
+    site: item.type === 'link' ? item : undefined,
+    folderCover: item.type === 'folder' ? { side, items: links.slice(0, side * side) } : undefined,
+  }]
+}))
+const dockDropIndex = computed(() => {
+  const id = drag.targetId.value
+  return id?.startsWith(DOCK_DROP_PREFIX) ? Number(id.slice(DOCK_DROP_PREFIX.length)) : undefined
+})
+
+function reflowAt(id: string, pageIndex: number, position: DesktopPosition): PageReflow | undefined {
+  const slots = committedPageSlots.value[pageIndex]
+  if (!dragLayout || dragLayout !== store.desktopLayout || !slots?.has(id)) return undefined
+  const key = `${columns.value}:${pageIndex}:${id}:${position.col}:${position.row}`
+  const cached = gridPlans.get(key)
+  if (cached) return cached
+  const plan = planPageReflow(dragLayout, pageIndex, id, position, columns.value, slots)
+  if (gridPlans.size >= 16) gridPlans.delete(gridPlans.keys().next().value!)
+  gridPlans.set(key, plan)
+  return plan
+}
+
+function reflowAtItem(id: string, pageIndex: number, targetId: string): PageReflow | undefined {
+  const position = committedPageSlots.value[pageIndex]?.get(targetId)
+  return position ? reflowAt(id, pageIndex, position) : undefined
+}
+
+/** 越过半格后再多走一小段才切换，避免指针在格线附近来回触发。 */
+function snapGridCoordinate(value: number, previous: number): number {
+  return Math.abs(value - previous) <= 0.6 ? previous : Math.round(value)
+}
+
+const drag = useDesktopDrag({
+  root: rootRef,
+  lookupType: (id) => dockItem(id)?.type ?? null,
+  lookupItem: (id) => dockItem(id) ?? null,
+  onStart: () => {
+    dragLayout = store.desktopLayout
+    gridPlans.clear()
+  },
+  isCurrent: () => dragLayout === store.desktopLayout,
+  findGridDrop: (id, pageIndex, origin, point, draggedRect, sourceRect, previous) => {
+    const current = committedPageSlots.value[pageIndex]?.get(id)
+    if (!current || point.x < 0 || point.x >= origin.width) return null
+    const { columnWidth, rowHeight, gap } = metrics.value
+    const columnPitch = columnWidth + gap
+    const rowPitch = rowHeight + gap
+    const last = previous?.plan.columns === columns.value ? previous.position : current
+    const col = current.col + (draggedRect.left - sourceRect.left) / columnPitch
+    const row = current.row + (draggedRect.top - sourceRect.top) / rowPitch
+    const position = {
+      col: Math.max(0, Math.min(columns.value - current.cols, snapGridCoordinate(col, last.col))),
+      row: Math.max(0, snapGridCoordinate(row, last.row)),
+    }
+    if (samePosition(current, position)) return null
+    const plan = reflowAt(id, pageIndex, position)
+    if (!plan) return null
+    return {
+      pageIndex,
+      position,
+      plan,
+      rect: {
+        left: position.col * columnPitch, top: position.row * rowPitch,
+        width: current.cols * columnPitch - gap, height: current.rows * rowPitch - gap,
+      },
+    }
+  },
+  dockEnabled: (subject) => !locked.value && !dialog.value && !openedFolder.value &&
+    !windows.activeModal && subject.id !== GALLERY_WIDGET_ID && (subject.container === 'page' || subject.container === 'dock'),
+  dockSlotIds: () => store.dockPins,
+  onPreview: (subject, targetId, plan) => {
+    if (plan) {
+      showPreview(applyPageSlots(plan))
+      return
+    }
+    if (subject.id === GALLERY_WIDGET_ID) {
+      previewGalleryDrop(targetId)
+      return
+    }
+    const dockOrder = dockPreviewPins(
+      store.dockPins, subject.id, store.dockPins.includes(subject.id), targetId,
+    )
+    if (dockOrder) {
+      showDockPreview(dockOrder)
+      return
+    }
+    const source = locateItem(store.layout, subject.id)
+    const target = targetId ? locateItem(store.layout, targetId) : null
+    if (!target || !source || !targetId || source.pageIndex !== target.pageIndex ||
+      source.parentFolderId !== target.parentFolderId || subject.id === targetId) {
+      showPreview(null)
+      return
+    }
+    const folderId = source.parentFolderId
+    if (!folderId) {
+      const keyboardPlan = reflowAtItem(subject.id, source.pageIndex, targetId)
+      showPreview(keyboardPlan?.result.valid ? applyPageSlots(keyboardPlan) : null)
+      return
+    }
+    const layout = { pages: store.desktopLayout.pages.map((page, index) => index === source.pageIndex
+      ? reorderInsideFolderList(page, folderId, subject.id, targetId) : page) }
+    showPreview(layout)
+  },
+  onFinish: () => {
+    galleryWidget.value = null
+    dragLayout = null
+    gridPlans.clear()
+    previewGeneration++
+    previewLayout.value = null
+    previewDockOrder.value = null
+    void nextTick(() => drag.playFlip())
+  },
+  pageIndex: () => store.currentPage,
+  totalPages: () => store.totalPages,
+  onCommit: (subject, target) => {
+    if (subject.id === GALLERY_WIDGET_ID) {
+      commitGallery(target)
+      return
+    }
+    const previous = store.layout
+    const folder = openedFolder.value
+
+    switch (target.kind) {
+      case 'reorder':
+        if (subject.container === 'folder' && folder) {
+          store.reorderInsideFolder(folder.id, subject.id, target.targetId)
+        } else {
+          const source = locateItem(store.layout, subject.id)
+          const destination = locateItem(store.layout, target.targetId)
+          if (source && destination && source.pageIndex === destination.pageIndex) {
+            const plan = reflowAtItem(subject.id, source.pageIndex, target.targetId)
+            return !!plan && store.applyReflow(plan, 'reorder')
+          }
+          store.reorder(subject.id, target.targetId, columns.value)
+        }
+        break
+      case 'place':
+        return target.plan.columns === columns.value && store.applyReflow(target.plan)
+      case 'into-folder':
+        store.moveToFolder(subject.id, target.targetId)
+        break
+      case 'merge-folder':
+        if (store.canCreateFolderByMerge) {
+          store.mergeToNewFolder(subject.id, target.targetId)
+        } else {
+          showToast(t('desktop.mergeFolderFull'), { kind: 'warning' })
+        }
+        break
+      case 'to-page': {
+        if (subject.container === 'page' && target.pageIndex === store.currentPage) break
+        store.moveToPage(subject.id, target.pageIndex)
+        const destination = store.layout.pages.findIndex(page => page.some(item => item.id === subject.id))
+        if (destination >= 0 && store.layout !== previous) goToPage(destination)
+        break
+      }
+      case 'pin-to-dock':
+        store.pinToDock(subject.id, target.index)
+        return
+      case 'dock-app-to-desktop':
+        if (dropAppShortcut(subject.id, target.point.x, target.point.y, true) !== 'desktop') return false
+        if (subject.id !== APPS_APP_ID) unpinDockItem(subject.id)
+        return
+      case 'unpin-from-dock':
+        unpinDockItem(subject.id)
+        return
+      case 'folder-out':
+        if (folder) store.moveOutOfFolder(subject.id, folder.id, store.currentPage)
+        break
+    }
+
+    if (store.layout === previous) return target.kind === 'none' ? undefined : false
+    store.saveSnapshot(previous)
+    void nextTick(() => drag.playFlip())
+  },
+})
+
+const gridDropStyle = computed(() => {
+  const rect = drag.gridDrop.value?.rect
+  return rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : undefined
+})
+
+/**
+ * 拖动残影与组件中心一致：渲染真实卡片，不再退化成图标占位。
+ *
+ * 只有依赖网络数据的卡片改用预览数据——残影是每次按下新挂载、落位即卸载的临时实例，
+ * 真实挂载会重复发请求并注册定时器；其余卡片（便签、倒计时、日历、计算器、时钟）
+ * 读本地数据或配置，按真实内容渲染。画廊拖出的新组件没有配置，同样走预览数据。
+ */
+const DRAG_PREVIEW_SAMPLE_WIDGETS: ReadonlySet<string> = new Set([
+  'weather', 'weatherDetails', 'weatherDaily', 'weiboHot',
+])
+const dragPreviewUsesSample = computed(() => {
+  const item = drag.draggingItem.value
+  if (!item || item.type !== 'widget') return false
+  return item.id === GALLERY_WIDGET_ID || DRAG_PREVIEW_SAMPLE_WIDGETS.has(item.widgetType ?? '')
+})
+
+const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
+  useDesktopKeyboard({
+    store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
+    blocked: () => mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
+      !!context.value || !!blankMenu.value,
+  })
+
+watch(locked, (isLocked) => {
+  if (isLocked) {
+    const focused = document.activeElement
+    lockTrigger = focused instanceof HTMLElement && rootRef.value?.contains(focused) ? focused : null
+    drag.cancelPointerDrag()
+    drag.cancelKeyboardDrag()
+    return
+  }
+  const trigger = lockTrigger
+  lockTrigger = null
+  void nextTick(() => {
+    if (locked.value) return
+    const target = trigger?.isConnected && !trigger.closest('[inert]') ? trigger : rootRef.value
+    target?.focus({ preventScroll: true })
+  })
+}, { flush: 'sync' })
+
+watch(() => store.desktopLayout, (layout) => {
+  if (!drag.isDragging.value || dragLayout === layout) return
+  if (drag.isKeyboardDragging.value) cancelKeyboardDragAndRestoreFocus()
+  else drag.cancelPointerDrag()
+}, { flush: 'post' })
+
+function onItemPointerDown(event: PointerEvent, item: DesktopItem, container: DragSubject['container']): void {
+  if (renamingId.value || drag.isKeyboardDragging.value) return
+  layoutFlip.cancelRunning()
+  drag.onPointerDown(event, item, container)
+}
+
+// ---------------------------------------------------------------------------
+// 激活
+// ---------------------------------------------------------------------------
+
+function openExternal(url: string): void {
+  if (settings.linkOpenMode === 'same-tab') {
+    window.location.href = url
+    return
+  }
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+/** 点击组件会打开设置；在此之前先抑制拖拽尾随点击。 */
+function openWidget(item: DesktopItem): void {
+  if (item.widgetType === 'stickyNote') { void desktopNotes.open(item); return }
+  widgetWindows.value?.openWidgetDetail(item)
+}
+
+async function openCenterWidget(item: DesktopItem) {
+  activePanel.value = undefined
+  await nextTick()
+  if (locked.value || !centerStore.findItem(item.id)) return
+  if (item.widgetType === 'stickyNote') {
+    const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
+    if (config?.mode === 'single') openNoteWindow(windowGateway, config.noteId, item.id)
+  } else widgetWindows.value?.openWidgetDetail(item)
+}
+
+function addCenterNoteWidget(id: string) {
+  const added = centerStore.addWidget('stickyNote', 'medium', { widgetType: 'stickyNote', mode: 'single', noteId: id })
+  showToast(t(added ? 'menuBar.noteWidgetAdded' : 'menuBar.widgetPlacementFailed'), { kind: added ? 'success' : 'warning' })
+  return Boolean(added)
+}
+
+function activateWidget(item: DesktopItem): void {
+  if (drag.consumeClickSuppression()) return
+  openWidget(item)
+}
+
+function unpinDockItem(id: string): void {
+  const wasPinned = store.dockPins.includes(id)
+  const button = rootRef.value?.querySelector<HTMLElement>(`[data-dock-pinned][data-dock-item="${CSS.escape(id)}"]`)
+  // 取消固定后，正在运行的窗口图标仍会留在程序坞。
+  const target = button && !button.hasAttribute('data-dock-window')
+    ? button.querySelector<HTMLElement>('[data-dock-visual]') ?? button
+    : undefined
+  const snapshot = wasPinned ? dissolve.capture(target, undefined, 'icon') : undefined
+  store.unpinFromDock(id)
+  if (wasPinned && !store.dockPins.includes(id)) {
+    dissolve.playCaptured(`dock:${id}`, snapshot)
+    const isLink = itemsById.value.get(id)?.type === 'link'
+    if (isLink) {
+      const sourcePage = locateItem(store.layout, id)?.pageIndex
+      if (sourcePage !== undefined && sourcePage !== store.currentPage) goToPage(sourcePage)
+    }
+  }
+}
+
+watch(() => store.dockPins, pins => {
+  for (const id of pins) dissolve.remove(`dock:${id}`)
+})
+
+function startDockDrag(id: string, event: PointerEvent): void {
+  const item = dockItem(id)
+  if (!item || !store.dockPins.includes(id) || drag.isKeyboardDragging.value) return
+  const icon = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>('[data-dock-visual]')
+  const size = icon?.getBoundingClientRect().width || settings.dock.dockSize
+  drag.onPointerDown(event, item, 'dock', { width: size, height: size })
+}
+
+function activateDockPin(id: string, trigger: HTMLElement): void {
+  const item = dockItem(id)
+  if (item) activate(item, trigger)
+}
+
+function blankDesktopClick(event: MouseEvent): void {
+  const target = event.target
+  // A window can replace the clicked content before the event reaches the desktop.
+  const insideControl = event.composedPath().some(node => node instanceof Element && node.matches(
+    '[data-item-id], [data-window-host], [data-stage-rail], [data-window-dock], [data-system-menu-bar], [data-lock-screen], [role="menu"], button, input, textarea, a, [contenteditable]',
+  ))
+  if (!(target instanceof Element) || locked.value || dialog.value ||
+      openedFolder.value || windows.activeModal || context.value || blankMenu.value ||
+      drag.isDragging.value || drag.isKeyboardDragging.value || renamingId.value ||
+      insideControl) {
+    wallpaperShortcut(event, 0)
+    return
+  }
+  if (drag.consumeClickSuppression()) {
+    wallpaperShortcut(event, 0)
+    return
+  }
+  const shortcut = wallpaper.state.config.desktop.app.preferences.shortcut.clickCount
+  if (wallpaperShortcut(event, shortcut)) nextWallpaper(true)
+  windowHost.value?.minimizeDesktopWindows()
+}
+
+function activate(item: DesktopItem, trigger?: HTMLElement): void {
+  if (drag.consumeClickSuppression()) return
+
+  if (item.type === 'folder') {
+    openFolder(item, trigger)
+    return
+  }
+
+  if (item.type === 'widget') {
+    openWidget(item)
+    return
+  }
+
+  if (item.type === 'app') {
+    if (item.id === WIDGETS_APP_ID) {
+      openCreationDialog('add-widget', store.currentPage)
+      return
+    }
+    const app = getSystemApp(item.id)
+    if (app && windowGateway.openFeature?.(app.windowId)) return
+    showToast(`${item.title}: ${t('desktop.appPending')}`)
+    return
+  }
+
+  if (item.url) openExternal(item.url)
+}
+
+// ---------------------------------------------------------------------------
+// 右键菜单
+// ---------------------------------------------------------------------------
+
+const layoutFlip = new FlipManager({ durationMs: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+
+function layoutElements(pageIndex: number): Map<string, HTMLElement> {
+  const grid = rootRef.value?.querySelector(`[data-page-drop="${pageIndex}"] [data-drag-grid]`)
+  const elements = new Map<string, HTMLElement>()
+  grid?.querySelectorAll<HTMLElement>('[data-item-id]').forEach((element) => {
+    const id = element.dataset.itemId
+    if (id) elements.set(id, element.closest<HTMLElement>('[data-folder-icon-root]') ?? element)
+  })
+  return elements
+}
+
+function withLayoutMotion(pageIndex: number, update: () => boolean): boolean {
+  layoutFlip.cancelRunning()
+  layoutFlip.snapshot([...layoutElements(pageIndex)].map(([id, tile]) => [id, toFlipRect(tile.getBoundingClientRect())]))
+  if (!update()) {
+    layoutFlip.clear()
+    return false
+  }
+  void nextTick(() => {
+    const elements = layoutElements(pageIndex)
+    layoutFlip.play(id => store.currentPage === pageIndex ? (elements.get(id) ?? null) : null)
+  })
+  return true
+}
+
+function undoLayout(): void {
+  if (drag.isDragging.value) return
+  withLayoutMotion(store.currentPage, () => store.rollback())
+}
+
+function tidyLayout(): void {
+  if (drag.isDragging.value) return
+  const pageIndex = store.currentPage
+  try {
+    withLayoutMotion(pageIndex, () => store.tidyLayout(pageIndex, columns.value))
+  } catch {
+    layoutFlip.clear()
+  }
+}
+
+function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number): void {
+  if (mode === 'add-widget') {
+    galleryPageIndex.value = pageIndex
+    if (!windows.isOpen(WIDGET_GALLERY_WINDOW_ID)) galleryFeedback.value = null
+    windowGateway.openFeature?.(WIDGET_GALLERY_WINDOW_ID)
+    return
+  }
+  duplicateItem.value = null
+  dialog.value = { mode, pageIndex }
+}
+
+const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
+  useDesktopMenu({
+    store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
+    blocked: () => mainPanelOpen.value || drag.isDragging.value || !!dialog.value || !!windows.activeModal,
+    canRename, startRename, openFolderLinkDialog, createDesktopFolder,
+    tidyLayout, undoLayout,
+    openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
+    openFeatureWindow: (id) => windowHost.value?.openFeatureWindow(id),
+    openLinkEdit: (item) => {
+      duplicateItem.value = null
+      dialog.value = { mode: 'edit-link', item }
+    },
+    openCreationDialog,
+  })
+
+watch(mainPanelOpen, (open) => {
+  if (open) {
+    context.value = null
+    blankMenu.value = null
+    resetSpaceLock()
+  }
+})
+
+const controlRuntime = useControlRuntime({
+  get dynamicWallpaper() { return !!wallpaperSurface.value?.hasVideo },
+  get wallpaperPaused() { return wallpaperPaused.value },
+  get wallpaperLoading() { return wallpaper.loading },
+  toggleWallpaper: () => { wallpaperPaused.value = !wallpaperPaused.value },
+  nextWallpaper: () => nextWallpaper(true),
+  lock: () => {
+    systemMenuBar.value?.close(true)
+    locked.value = true
+  },
+  openApp: async (id) => {
+    systemMenuBar.value?.close(true)
+    await nextTick()
+    if (!locked.value) windowGateway.openFeature?.(id)
+  },
+})
+
+watch(activePanel, (panel) => {
+  if (panel !== 'control-center') editingControls.value = false
+}, { flush: 'sync' })
+
+watch([locked, () => auth.userId], () => { activePanel.value = undefined }, { flush: 'sync' })
+
+watch(() => windows.activeModal, (modal) => {
+  if (!modal) return
+  context.value = null
+  blankMenu.value = null
+})
+
+function canCloseFolder(): boolean {
+  return !dialog.value && !context.value && !blankMenu.value &&
+    !windows.activeModal && !locked.value && !drag.isDragging.value && !drag.consumeClickSuppression()
+}
+
+// ---------------------------------------------------------------------------
+// 长按空格锁屏
+// ---------------------------------------------------------------------------
+
+const spaceLockPhase = ref<SpaceLockPhase>('idle')
+let spaceLockHoldTimer: ReturnType<typeof setTimeout> | undefined
+let spaceLockPhaseTimer: ReturnType<typeof setTimeout> | undefined
+
+function clearSpaceLockTimers(): void {
+  if (spaceLockHoldTimer) clearTimeout(spaceLockHoldTimer)
+  if (spaceLockPhaseTimer) clearTimeout(spaceLockPhaseTimer)
+  spaceLockHoldTimer = undefined
+  spaceLockPhaseTimer = undefined
+}
+
+/** 收起提示并清空计时：失焦、卸载和锁定之后都走这里。 */
+function resetSpaceLock(): void {
+  clearSpaceLockTimers()
+  spaceLockPhase.value = 'idle'
+}
+
+/** 到达阈值：进度条停在满格，锁屏在完成态可见之后才盖上。 */
+function commitSpaceLock(): void {
+  spaceLockHoldTimer = undefined
+  spaceLockPhase.value = 'complete'
+  spaceLockPhaseTimer = setTimeout(() => {
+    spaceLockPhaseTimer = undefined
+    spaceLockPhase.value = 'idle'
+    if (!locked.value) locked.value = true
+  }, SPACE_LOCK_CONFIRM_MS)
+}
+
+/** 未达阈值松开：进度回退到 0 再消失，明确「这次没有锁」。 */
+function settleSpaceLock(): void {
+  if (spaceLockHoldTimer) clearTimeout(spaceLockHoldTimer)
+  spaceLockHoldTimer = undefined
+  if (spaceLockPhase.value !== 'holding') return
+  spaceLockPhase.value = 'settling'
+  spaceLockPhaseTimer = setTimeout(() => {
+    spaceLockPhaseTimer = undefined
+    spaceLockPhase.value = 'idle'
+  }, SPACE_LOCK_SETTLE_MS)
+}
+
+function onSpaceLockKeydown(event: KeyboardEvent): void {
+  if (event.code !== 'Space' || event.repeat || event.defaultPrevented || event.isComposing ||
+      event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  if (!settings.holdSpaceToLock || settings.lockIdleTimeout <= 0 || locked.value ||
+      spaceLockPhase.value === 'complete' ||
+      dialog.value || context.value || blankMenu.value || windows.activeModal) return
+  const target = event.target
+  if (target instanceof Element &&
+      target.closest('input, textarea, select, [contenteditable], [role="textbox"], [data-ignore-space-lock]')) return
+  clearSpaceLockTimers()
+  if (!(target instanceof Element) ||
+      !target.closest('button, a, [role="button"], [role="menuitem"]')) event.preventDefault()
+  spaceLockPhase.value = 'holding'
+  spaceLockHoldTimer = setTimeout(commitSpaceLock, SPACE_LOCK_HOLD_MS)
+}
+
+function onSpaceLockKeyup(event: KeyboardEvent): void {
+  if (event.code !== 'Space') return
+  if (spaceLockPhase.value === 'complete') {
+    // 已到阈值：锁定照常发生，这次 keyup 不再交给页面其他部分。
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
+  settleSpaceLock()
+}
+
+function onSpaceLockBlur(): void {
+  resetSpaceLock()
+}
+
+// 空闲计时器或菜单先一步锁定桌面时，提示没有理由继续留着。
+watch(locked, (value) => {
+  if (value) void notesStore.flush()
+  if (value) resetSpaceLock()
+})
+
+// ---------------------------------------------------------------------------
+// 生命周期
+// ---------------------------------------------------------------------------
+
+onMounted(() => {
+  measureViewport()
+  fullscreenMenuBar.start()
+  window.addEventListener('resize', measureViewport)
+  window.addEventListener('keydown', onSpaceLockKeydown)
+  window.addEventListener('keyup', onSpaceLockKeyup)
+  window.addEventListener('blur', onSpaceLockBlur)
+  if (reportDesktopReady) {
+    void nextTick(() => reportDesktopReady(wallpaperSurface.value?.waitForVisualReady))
+  }
+})
+
+onBeforeUnmount(() => {
+  fullscreenMenuBar.stop()
+  window.removeEventListener('resize', measureViewport)
+  window.removeEventListener('keydown', onSpaceLockKeydown)
+  window.removeEventListener('keyup', onSpaceLockKeyup)
+  window.removeEventListener('blur', onSpaceLockBlur)
+  resetSpaceLock()
+  layoutFlip.clear()
+  stopPersistFailure()
+  windows.closeAll(boot && !boot.scopeReady.value ? 'settings' : undefined)
+})
+
+</script>
+
+<template>
+  <div
+    ref="rootRef"
+    class="relative h-full w-full select-none overflow-hidden"
+    data-desktop-root
+    :data-boot-performance="wallpaper.active.effects.playback === 'performance' ? '' : undefined"
+    :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
+    tabindex="-1"
+    :data-drag-settling="drag.settling.value ? 'true' : undefined"
+    @pointerdown.capture="onRootPointerDown"
+    @contextmenu="onRootContextMenu"
+    @keydown="onContextKeydown"
+    @click.capture="preventLauncherDragClick"
+    @click="blankDesktopClick"
+  >
+    <WallpaperSurface
+      ref="wallpaperSurface"
+      :paused="!locked && wallpaperPaused"
+      :contrast-strip-height="locked || windowHost?.trueFullscreen ? 0 : menuBarInset"
+      :class="locked ? 'z-[650]' : '-z-10'"
+      :profile="locked ? wallpaper.lockScreen : wallpaper.active"
+      :scope="wallpaper.storage"
+      :scope-version="wallpaper.scopeVersion"
+      :covered="!locked && windowHost?.desktopCovered"
+      :boot-backdrop="bootBackdrop"
+      :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
+      @availability="value => wallpaper.unavailable = !value"
+    />
+    <div id="meowv-os-system-overlays" />
+    <SystemMenuBar
+      ref="systemMenuBar"
+      v-model="activePanel"
+      :handle-widget-escape="() => widgetCenter?.escape() ?? false"
+      @focus-widgets="widgetCenter?.focus()"
+      :foreground="wallpaperSurface?.menuBarForeground"
+      :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
+      :time-zone="appTimeZone"
+      :locked="locked"
+      :hidden="menuBarHidden"
+      :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
+        launcherDragging || !!windowHost?.stageDragging"
+      :control-runtime="controlRuntime"
+      :editing-controls="editingControls"
+      :handle-control-escape="() => controlCenter?.escape() ?? false"
+      :suppress-control-click="event => controlCenter?.suppressClick(event) ?? false"
+      @pin-pointer="(event, id) => controlCenter?.pinPointer(event, id)"
+      @inset="menuBarInset = $event"
+      @open="windowGateway.openFeature?.($event)"
+      @lock="locked = true"
+      @login="openAuth"
+      @logout="signOut"
+    />
+    <Teleport defer to="#meowv-os-system-overlays">
+      <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
+        <ControlCenter
+          v-if="activePanel === 'control-center' && !locked"
+          ref="controlCenter"
+          v-model:editing="editingControls"
+          :runtime="controlRuntime"
+          :inset="menuBarInset"
+          @close="systemMenuBar?.close(true)"
+        />
+      </Transition>
+      <Transition name="widget-center-panel" :duration="{ enter: 260, leave: 180 }"
+        @before-leave="deactivateWidgetCenter">
+        <WidgetCenter
+          v-if="activePanel === 'widget-center' && !locked"
+          ref="widgetCenter"
+          :desktop-metrics="metrics"
+          :width="viewport.width"
+          :inset="menuBarInset"
+          :language="settings.language"
+          :time-zone="appTimeZone"
+          :t="t"
+          @close="systemMenuBar?.close(true)"
+          @open="openCenterWidget"
+          @open-url="openExternal"
+        />
+      </Transition>
+    </Teleport>
+    <div v-show="!locked" class="contents" :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined" data-desktop-content>
+    <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
+
+    <!-- 页面 -->
+    <div
+      class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 md:pb-9"
+      @pointerdown="onPagesPointerDown"
+      @pointermove="onPagesPointerMove"
+      @pointerup="onPagesPointerUp"
+      @pointerleave="onPagesPointerCancel"
+      @pointercancel="onPagesPointerCancel"
+      @lostpointercapture.self="onPagesPointerCancel"
+      @click.capture="onPagesClickCapture"
+    >
+      <div class="desktop-pages-track flex h-full" :style="trackStyle">
+        <section
+          v-for="(page, pageIndex) in displayedPages"
+          :key="pageIndex"
+          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden no-scrollbar"
+          :style="{ ...pageStyle, paddingInline: `${metrics.sideInset}px` }"
+          :data-page-drop="pageIndex"
+          :inert="pageIndex !== store.currentPage ? true : undefined"
+        >
+          <div class="flex w-full flex-col items-center pt-2">
+            <div class="relative grid w-full" :style="gridStyle" data-drag-grid>
+              <div
+                v-if="drag.gridDrop.value?.pageIndex === pageIndex"
+                class="desktop-grid-drop pointer-events-none absolute rounded-[var(--radius-icon)]"
+                :class="{ 'desktop-grid-drop-invalid': !drag.gridDrop.value.plan.result.valid }"
+                :style="gridDropStyle"
+                data-grid-drop
+                aria-hidden="true"
+              />
+              <template v-for="item in page" :key="item.id">
+                <div
+                  v-if="item.id === GALLERY_WIDGET_ID"
+                  class="pointer-events-none rounded-[var(--radius-widget)] border border-dashed border-transparent bg-[var(--meowv-os-selected)]"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
+                  data-gallery-drop-slot
+                  aria-hidden="true"
+                />
+                <DesktopWidgetTile
+                  v-else-if="item.type === 'widget'"
+                  data-boot-layer="widget"
+                  :item="item"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
+                  :is-dragging="drag.draggingId.value === item.id"
+                  :is-drop-target="keyboardDropTargetId === item.id"
+                  tabindex="0"
+                  @pointerdown="onItemPointerDown($event, item, 'page')"
+                  @context="onItemContext($event)"
+                  @keydown.enter.self="!drag.isKeyboardDragging.value && activateWidget(item)"
+                  @click="activateWidget(item)"
+                >
+                  <WidgetRenderer
+                    :item="item"
+                    :language="settings.language"
+                    :time-zone="appTimeZone"
+                    :t="t"
+                    @open-detail="activateWidget"
+                    @note-action="(item) => !drag.consumeClickSuppression() && desktopNotes.action(item)"
+                    @open-url="openExternal"
+                  />
+                </DesktopWidgetTile>
+                <DesktopIcon
+                  v-else
+                  data-boot-layer="icon"
+                  :item="item"
+                  :style="slotStyle(displayedPageSlots[pageIndex]?.get(item.id))"
+                  :renaming="renamingId === item.id"
+                  :favicon-base-url="faviconBaseUrl"
+                  :is-dragging="drag.draggingId.value === item.id"
+                  :is-drop-target="keyboardDropTargetId === item.id"
+                  :is-folder-drop-target="item.type === 'folder' && drag.mergeTargetId.value === item.id"
+                  :suppress-preview-click="drag.consumeClickSuppression"
+                  @pointerdown="onItemPointerDown($event, item, 'page')"
+                  @activate="activate"
+                  @rename="(title, restore) => finishRename(item.id, title, restore)"
+                  @context="onItemContext($event)"
+                />
+              </template>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 翻页箭头（同原实现，仅桌面端） -->
+    <div class="pointer-events-none absolute inset-y-0 left-0 hidden w-[48px] items-center md:flex">
+      <button
+        v-show="store.currentPage > 0"
+        type="button"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
+        :aria-label="t('desktop.moveToPage')"
+        @click="goToPage(store.currentPage - 1)"
+      >
+        <UiIcon name="chevron-left" :size="16" />
+      </button>
+    </div>
+    <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[48px] items-center md:flex">
+      <button
+        v-show="store.currentPage < store.totalPages - 1"
+        type="button"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
+        :aria-label="t('desktop.moveToPage')"
+        @click="goToPage(store.currentPage + 1)"
+      >
+        <UiIcon name="chevron-right" :size="16" />
+      </button>
+    </div>
+
+    <!-- 分页圆点随 Dock 的出现让出底部空间。 -->
+    <div data-boot-layer="pagination" class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center md:bottom-2.5">
+      <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
+        <button
+          v-for="(_page, index) in store.visiblePages"
+          :key="index"
+          type="button"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full"
+          :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
+          :aria-current="index === store.currentPage"
+          :data-page-target="index"
+          @click="!drag.consumeClickSuppression() && goToPage(index)"
+        >
+          <span class="pointer-events-none size-1.5 rounded-full bg-[var(--glass-bg)]" />
+        </button>
+        <span class="desktop-page-dot-current absolute rounded-full bg-[var(--meowv-os-accent)]" aria-hidden="true" />
+      </div>
+    </div>
+
+    <!-- 使用同一层叠上下文，让主菜单和子菜单都显示在普通窗口上方。 -->
+    <div v-if="context || blankMenu" class="pointer-events-none fixed inset-0 z-[260]">
+      <ContextMenu
+        v-if="context"
+        :key="`item-${context.x}-${context.y}`"
+        :x="context.x"
+        :y="context.y"
+        :entries="ITEM_MENU"
+        :return-target="context.trigger"
+        @select="handleItemMenu"
+        @close="context = null"
+      />
+      <ContextMenu
+        v-if="blankMenu"
+        :key="`blank-${blankMenu.x}-${blankMenu.y}`"
+        :x="blankMenu.x"
+        :y="blankMenu.y"
+        :min-width="200"
+        :entries="BLANK_MENU"
+        :return-target="blankMenu.trigger"
+        @select="handleBlankMenu"
+        @close="blankMenu = null"
+      />
+    </div>
+
+    <!-- 文件夹浮层 -->
+    <DesktopFolderModal
+      v-if="displayedFolder"
+      :key="displayedFolder.id"
+      :favicon-base-url="faviconBaseUrl"
+      :suppress-preview-click="drag.consumeClickSuppression"
+      :folder="displayedFolder"
+      :trigger="folderTrigger"
+      :origin="folderOrigin"
+      :can-close="canCloseFolder"
+      :renaming-id="renamingId"
+      :dragging-id="drag.draggingId.value"
+      :target-id="keyboardDropTargetId"
+      :keyboard-dragging="drag.isKeyboardDragging.value"
+      :t="t"
+      @close="openedFolderId = null"
+      @activate="activate"
+      @context="onItemContext($event)"
+      @pointerdown="onItemPointerDown($event.event, $event.item, 'folder')"
+      @rename="saveItemName"
+      @rename-child="finishRename"
+      @add="openFolderLinkDialog"
+    />
+
+    <DesktopLinkDialog
+      v-if="dialog"
+      :key="dialog.mode"
+      :item="dialog.mode === 'edit-link' ? dialog.item : undefined"
+      :favicon-base-url="faviconBaseUrl"
+      :t="t"
+      :duplicate="duplicateItem"
+      @submit="submitLink"
+      @clear-error="duplicateItem = null"
+      @cancel="closeLinkDialog()"
+    />
+
+    </div>
+
+    <!-- 浮动窗口 -->
+    <WidgetWindowLayer
+      ref="widgetWindows"
+      v-slot="{ resolveWindow }"
+      :windows="windowGateway"
+      :host="widgetHost"
+      :language="settings.language"
+      :time-zone="appTimeZone"
+      :t="t"
+      :find-item="(id) => isCenterWidgetId(id) ? centerStore.findItem(id) : itemsById.get(id)"
+      :host-for-source="resolveWidgetHost"
+      :item-title="(item) => desktopItemTitle(item, t)"
+      :save-config="saveWidgetConfig"
+    >
+      <WindowHost
+        ref="windowHost"
+        :t="t"
+        :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
+        :add-note-widget="desktopNotes.add"
+        :add-center-note-widget="addCenterNoteWidget"
+        :inert="mainPanelOpen || undefined"
+        :app-launcher="launcherHost"
+        :dock-pins="dockPins"
+        :dock-drop-index="dockDropIndex"
+        :dock-dragging-key="drag.draggingId.value"
+        :dock-favicon-base-url="faviconBaseUrl"
+        :suppress-dock-click="drag.consumeClickSuppression"
+        @activate-pin="activateDockPin"
+        @unpin="unpinDockItem"
+        @drag-pin="startDockDrag"
+        :suspended="locked"
+        :stage-enabled="settings.stageManager"
+        :menu-bar-inset="menuBarInset"
+        :dock-preferences="settings.dock"
+        :dock-magnification-preview="settings.previewingDockMagnification"
+        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
+        :stage-auto-hide="settings.stageAutoHide"
+        :dock-disabled="!!dialog || !!openedFolder"
+      />
+    </WidgetWindowLayer>
+
+    <!-- 锁屏 -->
+    <LockScreen
+      v-if="locked"
+      shared-wallpaper
+      :language="settings.language"
+      :unlock-label="t('lockScreen.unlock')"
+      :avatar-url="lockAvatarUrl"
+      :time-zone="appTimeZone"
+      @unlock="locked = false"
+    />
+
+    <!-- 拖拽预览跟随指针，不绑定布局状态；键盘拖拽没有指针采样，
+         改用淡出的源项 + 高亮的目标代替残影。 -->
+    <div
+      v-if="drag.draggingItem.value && !drag.isKeyboardDragging.value"
+      :ref="drag.bindPreviewElement"
+      class="pointer-events-none fixed z-[400] will-change-transform"
+      :style="drag.previewStyle.value"
+      data-drag-preview
+      aria-hidden="true"
+      inert
+    >
+      <!-- 缩放/透明度由 useDesktopDrag 中唯一的 WAAPI 时间线控制；此处不按类名缩放
+           （Tailwind v4 的 `scale-*` 是独立属性，`transition-transform` 不会过渡）。 -->
+      <div class="h-full w-full origin-center drop-shadow-[0_16px_50px_rgba(0,0,0,0.4)]">
+        <DesktopWidgetTile
+          v-if="drag.draggingItem.value.type === 'widget'"
+          :item="drag.draggingItem.value"
+          preview
+          class="!h-full !w-full"
+          :class="galleryDragging && !previewLayout ? 'outline-2 -outline-offset-2 outline-red-400/70' : ''"
+        >
+          <WidgetRenderer
+            :item="drag.draggingItem.value"
+            :language="settings.language"
+            :time-zone="appTimeZone"
+            :t="t"
+            :preview="dragPreviewUsesSample"
+          />
+        </DesktopWidgetTile>
+        <DesktopIcon
+          v-else
+          :item="drag.draggingItem.value"
+          :favicon-base-url="faviconBaseUrl"
+          :is-merge-armed="Boolean(drag.mergeTargetId.value)"
+          preview
+          class="!h-full !w-full"
+        />
+      </div>
+    </div>
+
+    <!-- 键盘拖拽提示 -->
+    <div
+      v-if="drag.isKeyboardDragging.value"
+      class="meowv-os-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-[var(--text-secondary)] md:top-16"
+      role="status"
+    >
+      {{ t('desktop.keyboardDragHint') }}
+      <span v-if="keyboardTargetTitle" class="ml-2 text-[var(--meowv-os-accent)]">{{ t('desktop.keyboardDragTarget', { title: keyboardTargetTitle }) }}</span>
+    </div>
+
+    <!-- 长按空格锁屏：屏幕中央的圆环跟随按住时长，满圈之后才盖上锁屏 -->
+    <SpaceLockHint
+      v-if="spaceLockPhase !== 'idle'"
+      :phase="spaceLockPhase"
+    />
+
+  </div>
+</template>

@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { ControlSize } from '@/domain/controlCenter';
+import AppearanceOptions from './AppearanceOptions.vue';
+import ControlGlyph from './ControlGlyph.vue';
+import ControlSlider from './ControlSlider.vue';
+import type { ControlDefinition } from './registry';
+import type { ControlRuntime } from './runtime';
+
+const props = defineProps<{
+  definition: ControlDefinition;
+  size: ControlSize;
+  runtime: ControlRuntime;
+  preview?: boolean;
+  expanded?: boolean;
+}>();
+const emit = defineEmits<{ detail: [trigger: HTMLElement] }>();
+const state = computed(() => props.runtime.state(props.definition));
+const title = computed(() => props.runtime.t(props.definition.title));
+const unavailable = computed(() => !props.runtime.available(props.definition));
+const pending = computed(() => props.runtime.busy(props.definition));
+const showChoices = computed(
+  () => props.definition.kind === 'selector' && props.size.startsWith('4'),
+);
+const hasDetail = computed(
+  () => props.definition.kind === 'status' || props.definition.kind === 'selector',
+);
+
+function activate(event: MouseEvent) {
+  if (hasDetail.value) emit('detail', event.currentTarget as HTMLElement);
+  else void props.runtime.execute(props.definition);
+}
+</script>
+
+<template>
+  <div
+    class="control-tile"
+    :class="[
+      'control-size-' + size,
+      { 'control-is-active': state.active, 'control-is-unavailable': unavailable && !preview },
+    ]"
+    :data-preview="preview ? '' : undefined"
+    :aria-hidden="preview ? true : undefined"
+    :inert="preview || undefined"
+  >
+    <div
+      v-if="showChoices"
+      class="control-appearance"
+      :class="{ 'control-appearance-compact': size === '4x1' }"
+    >
+      <span v-if="size === '4x2'" class="control-appearance-heading">{{ title }}</span>
+      <AppearanceOptions :definition="definition" :runtime="runtime" :preview="preview" />
+    </div>
+    <ControlSlider
+      v-else-if="definition.slider"
+      :definition="definition"
+      :runtime="runtime"
+      :slider="definition.slider"
+      :preview="preview"
+    />
+    <component
+      :is="preview ? 'div' : 'button'"
+      v-else
+      class="control-tile-button"
+      :type="preview ? undefined : 'button'"
+      :disabled="!preview && (unavailable || pending)"
+      :title="preview ? undefined : state.subtitle ? title + ' · ' + state.subtitle : title"
+      :aria-label="title"
+      :aria-description="state.subtitle"
+      :aria-haspopup="hasDetail ? 'dialog' : undefined"
+      :aria-expanded="hasDetail ? !!expanded : undefined"
+      :aria-pressed="definition.kind === 'toggle' ? !!state.active : undefined"
+      :aria-busy="pending || undefined"
+      @click="activate"
+    >
+      <span class="control-icon-base">
+        <ControlGlyph :definition="definition" :runtime="runtime" />
+      </span>
+      <span v-if="size !== '1x1'" class="control-tile-text">
+        <strong>{{ title }}</strong>
+        <small v-if="state.subtitle">{{ state.subtitle }}</small>
+      </span>
+    </component>
+  </div>
+</template>
