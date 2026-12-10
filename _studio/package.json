@@ -36,7 +36,7 @@
     "cubing": "0.63.4",
     "d3": "^7.9.0",
     "docx": "^9.7.1",
-    "dompurify": "^3.4.12",
+    "dompurify": "^3.5.0",
     "fflate": "0.8.3",
     "foliate-js": "github:johnfactotum/foliate-js#78914aef4466eb960965702401634c2cb348e9b1",
     "hanzi-writer-data": "2.0.1",
