@@ -13,18 +13,15 @@ menu:
   归档:
     url: /archives
     icon: fas fa-archive
-  关于:
-    url: /about
-    icon: fas fa-user-circle
-  留言板:
-    url: /contact
-    icon: fas fa-comments
+  # 关于:
+  #   url: /about
+  #   icon: fas fa-user-circle
+  # 留言板:
+  #   url: /contact
+  #   icon: fas fa-comments
   # 友情链接:
   #   url: /friends
   #   icon: fas fa-address-book
-  MeowvOS:
-    url: https://meowv.com
-    icon: fas fa-tools
   # Secondary menu example
   # 二级菜单写法如下
   #Medias:
@@ -76,7 +73,7 @@ dream:
 # Whether to display the musics.
 # 是否在首页显示音乐.
 music:
-  enable: true
+  enable: false
   mode: meting # 播放模式，可选值: 'local', 'meting'
   local:
     artist: 阿星𝑷𝒍𝒖𝒔 # 本地歌曲默认作者，歌单文件为 source/_data/music.yml

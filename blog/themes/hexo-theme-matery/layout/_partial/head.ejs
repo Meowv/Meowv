@@ -12,10 +12,6 @@
         title = __('contact');
     } else if (title == 'friends') {
         title = __('friends');
-    } else if (title == 'games') {
-        title = __('games');
-    } else if (title == 'labs') {
-        title = __('labs');
     }
 
     // archives, category, tag pages title
@@ -44,14 +40,7 @@
     }
 
     // 页面 SEO 信息。
-    var toolData = null;
-    if (page.toolSlug && site.data && site.data.tools) {
-        toolData = site.data.tools.find(function (tool) {
-            return tool.slug === page.toolSlug;
-        });
-    }
-
-    var description = page.description || (toolData && toolData.description) || page.summary;
+    var description = page.description || page.summary;
     if (!description && page.hasOwnProperty('__post') && page.__post) {
         description = strip_html(page.content).substring(0, 160);
     }
@@ -110,24 +99,6 @@
                 ? page.date.toISOString()
                 : undefined
         };
-    } else if (toolData) {
-        structuredData = {
-            '@context': 'https://schema.org',
-            '@type': 'WebApplication',
-            name: toolData.name,
-            description: description,
-            url: canonicalUrl,
-            applicationCategory: 'UtilitiesApplication',
-            operatingSystem: 'Any',
-            browserRequirements: 'Requires JavaScript',
-            offers: {
-                '@type': 'Offer',
-                price: '0',
-                priceCurrency: 'CNY'
-            }
-        };
-    } else if (page.type === 'labs' || page.layout === 'labs') {
-        structuredData['@type'] = 'CollectionPage';
     } else if (canonicalPath === '/') {
         structuredData = {
             '@context': 'https://schema.org',

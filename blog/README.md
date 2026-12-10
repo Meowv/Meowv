@@ -20,12 +20,11 @@ yarn build   # 生成 public/
 | 路径 | 用途 |
 | --- | --- |
 | `source/_posts/` | 文章及同名资源目录 |
-| `source/_data/` | 站点共享数据 |
-| `source/games/` | 独立静态游戏，由 Hexo 原样拷贝 |
+| `source/_data/` | 站点共享数据（当前为友情链接数据） |
 | `themes/hexo-theme-matery/` | 主题模板、样式与资源；菜单等设置在其 `_config.yml` |
 | `_config.yml` | 站点地址、永久链接、渲染与插件配置 |
 
-站点配置使用 `/:title/` 作为文章永久链接，开启 `post_asset_folder`，并通过 `skip_render` 跳过 `games/**/*`。其他配置以 [`_config.yml`](./_config.yml) 和[主题配置](./themes/hexo-theme-matery/_config.yml) 为准。
+站点配置使用 `/:title/` 作为文章永久链接，开启 `post_asset_folder`。其他配置以 [`_config.yml`](./_config.yml) 和[主题配置](./themes/hexo-theme-matery/_config.yml) 为准。
 
 ## 构建与部署
 
