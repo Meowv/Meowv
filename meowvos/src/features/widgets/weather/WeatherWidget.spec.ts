@@ -199,7 +199,7 @@ it('renders each of the seven weather layouts from local samples without issuing
   for (const [variant, size, hours, days] of [
     ['weather', 'small', 0, 0],
     ['weather', 'medium', 0, 0],
-    ['weather', 'large', 7, 0],
+    ['weather', 'large', 7, 3],
     ['weather', 'xlarge', 7, 6],
     ['weather', 'tall', 5, 10],
     ['weatherDetails', 'medium', 0, 0],

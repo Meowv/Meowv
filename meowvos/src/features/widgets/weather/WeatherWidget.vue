@@ -129,6 +129,10 @@ const days = computed(() => {
     mode.value === 'tall' ? Math.min(10, Math.max(7, fitting)) : mode.value === 'xlarge' ? 6 : 5;
   return allDays.value.slice(0, count);
 });
+const largeDays = computed(() => {
+  const count = listHeight.value != null && listHeight.value < 52 ? 2 : 3;
+  return allDays.value.filter(({ date }) => date !== today.value).slice(0, count);
+});
 const trend = computed(() =>
   data.value && (mode.value === 'large' || mode.value === 'xlarge')
     ? weatherTrend(data.value, now.value, today.value, !stale.value)
@@ -164,14 +168,26 @@ const updatedLabel = computed(() =>
         {{ t(trend.key, trend.params) }}
       </p>
 
-      <WeatherHourlyStrip
-        v-if="showHours"
-        :hours="hours"
-        :current="current"
-        :location="data.location"
-        :unit="unit"
-        :t="t"
-      />
+      <div class="weather-hours-section" :class="{ 'weather-large-body': mode === 'large' }">
+        <WeatherHourlyStrip
+          v-if="showHours"
+          :hours="hours"
+          :current="current"
+          :location="data.location"
+          :unit="unit"
+          :t="t"
+        />
+
+        <div v-if="mode === 'large'" ref="listViewport" class="weather-large-days">
+          <WeatherDailyList
+            :days="largeDays"
+            :today="today"
+            :unit="unit"
+            :language="language"
+            :t="t"
+          />
+        </div>
+      </div>
 
       <WeatherMetrics
         v-if="mode === 'medium' || mode === 'details'"
@@ -298,7 +314,6 @@ const updatedLabel = computed(() =>
 .weather-layout-large .weather-content {
   --weather-temp-size: clamp(24px, 26cqmin, 49px);
   --weather-main-icon: clamp(21px, 25cqmin, 43px);
-  justify-content: center;
 }
 .weather-layout-tall .weather-content {
   --weather-temp-size: clamp(24px, 24cqmin, 39px);
@@ -313,6 +328,9 @@ const updatedLabel = computed(() =>
 .weather-preview :deep(.weather-current-caption) {
   margin-inline-end: calc(32px / var(--tile-scale, 1));
 }
+.weather-preview.weather-layout-large :deep(.weather-condition) {
+  margin-inline-end: calc(40px / var(--tile-scale, 1));
+}
 .weather-hint {
   flex: none;
   color: var(--weather-secondary);
@@ -324,6 +342,41 @@ const updatedLabel = computed(() =>
 .weather-outlook {
   border-top: 1px solid var(--weather-divider);
   padding-block-start: var(--weather-section-gap);
+}
+.weather-hours-section {
+  display: contents;
+}
+.weather-large-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: clamp(6px, 2.5cqw, 14px);
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--weather-divider);
+  padding-block-start: var(--weather-section-gap);
+}
+.weather-large-body :deep(.weather-hours) {
+  height: 100%;
+  border-top: 0;
+  padding-block-start: 0;
+  align-content: space-between;
+}
+.weather-large-body :deep(.weather-hour) {
+  align-content: space-between;
+}
+.weather-large-days {
+  display: flex;
+  min-height: 0;
+  border-inline-start: 1px solid var(--weather-divider);
+  padding-inline-start: clamp(6px, 2.5cqw, 14px);
+}
+.weather-large-days :deep(.weather-days) {
+  flex: 1;
+  align-content: stretch;
+}
+.weather-large-days :deep(.weather-day) {
+  min-height: 0;
+  font-size: 0.95em;
 }
 .weather-outlook {
   flex: 1;

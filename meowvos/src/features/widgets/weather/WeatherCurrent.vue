@@ -163,6 +163,20 @@ const feelsLike = computed(
 .weather-current-medium .weather-feels-like {
   margin-top: clamp(2px, 2cqh, 5px);
 }
+.weather-current-large {
+  grid-template-areas: 'place summary' 'main range';
+  align-items: center;
+}
+.weather-current-large .weather-summary {
+  display: contents;
+}
+.weather-current-large .weather-condition {
+  grid-area: summary;
+}
+.weather-current-large .weather-range {
+  grid-area: range;
+  justify-self: end;
+}
 .weather-current-small {
   grid-template-areas: 'place summary' 'main summary';
 }
