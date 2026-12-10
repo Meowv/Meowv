@@ -36,7 +36,6 @@ public static class CallerContextExtensions
             }
         }
 
-        var version = ApiAuthorization.GetVersion(context.User);
-        return new CallerContext(ip, userId, userSessionHash, guestId, guestSessionHash, version > 0 ? version : null);
+        return new CallerContext(ip, userId, userSessionHash, guestId, guestSessionHash);
     }
 }

@@ -7,17 +7,17 @@ internal static class ModerationEndpoints
     internal static void MapModerationEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/chat/admin/session", AdminSession)
-            .RequireAuthorization(ApiAuthorization.AccessCodePolicy)
+            .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .RequireRateLimiting("chat-admin-auth")
-            .WithSummary("校验管理凭据是否有效。");
+            .WithSummary("校验平台管理密钥是否有效。");
 
         endpoints.MapDelete("/chat/admin/messages/{id}", DeleteMessage)
-            .RequireAuthorization(ApiAuthorization.AccessCodePolicy)
+            .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .RequireRateLimiting("chat-admin-write")
             .WithSummary("删除指定消息，permanent=true 时永久清除。");
 
         endpoints.MapPost("/chat/admin/messages/{id}/restore", RestoreMessage)
-            .RequireAuthorization(ApiAuthorization.AccessCodePolicy)
+            .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .RequireRateLimiting("chat-admin-write")
             .WithSummary("恢复已删除的指定消息。");
     }

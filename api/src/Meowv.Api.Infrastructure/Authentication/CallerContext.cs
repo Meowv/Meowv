@@ -9,8 +9,7 @@ public sealed record CallerContext(
     Guid? UserId = null,
     string? UserSessionHash = null,
     string? GuestId = null,
-    string? GuestSessionHash = null,
-    int? AccessCodeVersion = null)
+    string? GuestSessionHash = null)
 {
     public bool IsUser => UserId is not null;
     public bool IsGuest => GuestId is not null;

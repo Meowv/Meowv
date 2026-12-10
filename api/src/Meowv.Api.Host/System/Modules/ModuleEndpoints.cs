@@ -54,8 +54,6 @@ internal static class ModuleEndpoints
         if (authorization.Any(data => data.Policy == ApiAuthorization.ManagementPolicy ||
                                       data.AuthenticationSchemes?.Split(',').Any(scheme => scheme.Trim() == ApiAuthorization.ManagementScheme) == true))
             requirements.Add("管理密钥");
-        else if (authorization.Any(data => string.IsNullOrEmpty(data.Policy) && string.IsNullOrEmpty(data.AuthenticationSchemes)))
-            requirements.Add("通用授权码");
 
         foreach (var data in authorization)
         {

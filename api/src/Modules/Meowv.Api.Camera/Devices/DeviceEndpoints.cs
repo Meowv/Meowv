@@ -10,7 +10,7 @@ internal static class DeviceEndpoints
             .RequireCors(ApiAuthorization.CorsPolicy)
             .RequireAuthorization(UserAuthorization.Policy)
             .AddEndpointFilter<CameraAccessFilter>()
-            .RequireRateLimiting("xiaomi-access-code")
+            .RequireRateLimiting("xiaomi-devices")
             .WithSummary("列出支持 CS2 播放的摄像头；需要登录且已获摄像头授权。");
     }
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -15,7 +14,7 @@ internal abstract class ServiceAuthenticationHandler(
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected abstract ApiCredential ReadCredential(HttpRequest request);
-    protected abstract bool Verify(ApiCredential credential, out int version);
+    protected abstract bool Verify(ApiCredential credential);
 
     protected sealed override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -24,12 +23,11 @@ internal abstract class ServiceAuthenticationHandler(
 
         var credential = ReadCredential(Request);
         if (!credential.Present) return Task.FromResult(AuthenticateResult.NoResult());
-        if (credential.State != ApiCredentialState.Valid || !Verify(credential, out var version))
+        if (credential.State != ApiCredentialState.Valid || !Verify(credential))
             return Task.FromResult(AuthenticateResult.Fail(errorMessage));
 
         var identity = new ClaimsIdentity(Scheme.Name);
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, "service"));
-        if (version > 0) identity.AddClaim(new Claim(ApiAuthorization.VersionClaim, version.ToString(CultureInfo.InvariantCulture)));
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
     }
 

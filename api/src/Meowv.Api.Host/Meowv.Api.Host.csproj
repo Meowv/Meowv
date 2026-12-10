@@ -23,7 +23,6 @@
         <Using Include="Meowv.Api.Camera"/>
         <Using Include="Meowv.Api.Chat"/>
         <Using Include="Meowv.Api.Host.Hosting"/>
-        <Using Include="Meowv.Api.Host.System.Authentication"/>
         <Using Include="Meowv.Api.Host.System.Documentation"/>
         <Using Include="Meowv.Api.Host.System.Health"/>
         <Using Include="Meowv.Api.Host.System.Modules"/>

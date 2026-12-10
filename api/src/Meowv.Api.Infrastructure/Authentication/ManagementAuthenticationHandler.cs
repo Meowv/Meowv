@@ -17,9 +17,8 @@ internal sealed class ManagementAuthenticationHandler(
         return ApiCredentials.ReadManagementToken(request);
     }
 
-    protected override bool Verify(ApiCredential credential, out int version)
+    protected override bool Verify(ApiCredential credential)
     {
-        version = 0;
         var token = credential.Value;
         if (string.IsNullOrEmpty(token) || token.Length > 1024) return false;
         var provided = Encoding.UTF8.GetBytes(token);

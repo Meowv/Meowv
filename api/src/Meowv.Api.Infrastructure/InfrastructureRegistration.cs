@@ -40,12 +40,11 @@ public static class InfrastructureRegistration
             options.AddPolicy(ApiAuthorization.CorsPolicy, policy => policy.WithOrigins(cors.AllowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
         });
         services.AddAuthentication()
-            .AddScheme<AuthenticationSchemeOptions, AccessCodeAuthenticationHandler>(ApiAuthorization.AccessCodeScheme, _ => { })
             .AddScheme<AuthenticationSchemeOptions, ManagementAuthenticationHandler>(ApiAuthorization.ManagementScheme, _ => { });
         services.AddAuthorization(options =>
         {
-            options.DefaultPolicy = new AuthorizationPolicyBuilder(ApiAuthorization.AccessCodeScheme).RequireAuthenticatedUser().Build();
-            options.AddPolicy(ApiAuthorization.AccessCodePolicy, policy => policy.AddAuthenticationSchemes(ApiAuthorization.AccessCodeScheme).RequireAuthenticatedUser());
+            // 默认策略按最高权限处理：遗漏显式声明的端点要求管理密钥，而不是任意方案通过。
+            options.DefaultPolicy = new AuthorizationPolicyBuilder(ApiAuthorization.ManagementScheme).RequireAuthenticatedUser().Build();
             options.AddPolicy(ApiAuthorization.ManagementPolicy, policy => policy.AddAuthenticationSchemes(ApiAuthorization.ManagementScheme).RequireAuthenticatedUser());
         });
         services.AddRateLimiter(options =>

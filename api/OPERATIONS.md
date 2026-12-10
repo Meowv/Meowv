@@ -30,9 +30,9 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Modules__Music__Enabled` | 音乐模块开关 |
 | `Modules__Music__Providers__*` | QQ 音乐相关能力 |
 
-不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥，生成公共授权码；按模块需要初始化云会话、完成用户授权或检查运行状态。已有授权码、用户授权和云会话不应在升级时重置。
+不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥；按模块需要初始化云会话、完成用户授权或检查运行状态。已有用户授权和云会话不应在升级时重置。
 
-认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；平台用户使用 Identity 的浏览器会话（`__Secure-meowv_session`）；Chat 访客使用独立的匿名会话 Cookie。四类凭据不混用。音乐目录等公开数据匿名可读，仅 VIP 播放按有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且被列入摄像头授权名单。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换废止旧码及依赖它的票据；用户注销或授权撤销由会话失效通知即时清理相关播放票据。
+认证方式只有三类，不混用：平台管理使用 `X-Api-Bootstrap-Token`；平台用户使用 Identity 的浏览器会话（`__Secure-meowv_session`）；Chat 访客使用独立的匿名会话 Cookie。没有通用授权码，业务授权一律通过用户身份加模块自有白名单表达。音乐目录等公开数据匿名可读，仅 VIP 播放按有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且被列入摄像头授权名单；Chat 管理使用平台管理密钥。实际要求查看 `/docs`。用户注销、账户删除与授权撤销由会话失效通知即时清理相关播放票据。
 
 ## 模块维护
 

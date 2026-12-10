@@ -32,7 +32,7 @@ internal static class XiaomiCameraServiceCollectionExtensions
         services.AddRateLimiter(options =>
         {
             options.AddPolicy("xiaomi-bootstrap", context => CreateLimiter(context, 10));
-            options.AddPolicy("xiaomi-access-code", context => CreateLimiter(context, 30));
+            options.AddPolicy("xiaomi-devices", context => CreateLimiter(context, 30));
             options.AddPolicy("xiaomi-playback-session", context => CreateLimiter(context, 20));
             options.AddPolicy("xiaomi-motor", context => CreateLimiter(context, 20));
             options.AddPolicy("camera-access", context => CreateLimiter(context, 60));

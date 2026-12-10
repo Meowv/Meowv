@@ -194,12 +194,6 @@ internal static class AuthSetupPage
                                        }
                                        .notice[data-kind="error"] { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
                                        .notice[data-kind="success"] { background: var(--ok-soft); border-color: #d1fae5; color: var(--ok); }
-                                       .code-box { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-soft); }
-                                       .code-box label { font-size: 11px; color: var(--muted); }
-                                       .code-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-                                       .code-row input { font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; letter-spacing: .1px; margin: 0; }
-                                       .code-row button { flex-shrink: 0; }
-                                       .code-box .hint { margin-top: 8px; }
                                        .divider { height: 1px; margin: 16px 0 12px; background: var(--line); }
                                        .card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
                                        .saved-state {
@@ -298,9 +292,6 @@ internal static class AuthSetupPage
                                          .form-row { grid-template-columns: 1fr; }
                                          .panel-head { flex-wrap: wrap; }
                                          .card-bottom { align-items: flex-start; flex-direction: column; }
-                                         .code-row { flex-wrap: wrap; }
-                                         .code-row input { flex-basis: 100%; }
-                                         .code-row button { width: 100%; }
                                        }
                                        @media (max-width: 420px) {
                                          .sidebar { padding: 10px 12px; }
@@ -337,17 +328,12 @@ internal static class AuthSetupPage
                                               <span class="step-number">1</span>
                                               <div><strong>验证权限</strong></div>
                                             </li>
-                                            <li id="step-code" class="step">
-                                              <span class="step-number">2</span>
-                                              <div><strong>系统授权</strong></div>
-                                            </li>
                                             <li id="step-camera" class="step">
-                                              <span class="step-number">3</span>
+                                              <span class="step-number">2</span>
                                               <div><strong>摄像头</strong></div>
                                             </li>
                                           </ol>
                                           <nav class="side-nav" aria-label="配置分区">
-                                            <a class="nav-item" href="#panel-code">系统授权</a>
                                             <a class="nav-item" href="#panel-users">用户账户</a>
                                             <a class="nav-item" href="#panel-camera">摄像头</a>
                                             <a class="nav-item" href="#panel-music">音乐</a>
@@ -382,13 +368,6 @@ internal static class AuthSetupPage
                                               </div>
                                             </div>
                                             <div class="quick-grid" aria-label="配置分区快捷入口">
-                                               <a class="quick-card" href="#panel-code">
-                                                 <span class="quick-icon" aria-hidden="true"
-                                                   ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                                                     <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 6l3 3M14 8l3 3" /></svg
-                                                 ></span>
-                                                 <span><strong>系统授权码</strong></span>
-                                               </a>
                                                <a class="quick-card" href="#panel-users">
                                                  <span class="quick-icon" aria-hidden="true"
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -425,30 +404,6 @@ internal static class AuthSetupPage
                                                  <span><strong>MeowvOS</strong></span>
                                                </a>
                                              </div>
-                                             <section id="panel-code" class="panel" aria-labelledby="code-title">
-                                               <div class="panel-head">
-                                                 <div class="card-title">
-                                                   <span class="icon" aria-hidden="true"
-                                                     ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
-                                                       <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 6l3 3M14 8l3 3" /></svg
-                                                   ></span>
-                                                   <div><h2 id="code-title">系统授权码</h2></div>
-                                                 </div>
-                                                 <span id="code-status" class="pill" data-state="done">已配置</span>
-                                               </div>
-                                               <p id="code-description" class="status-note"></p>
-                                               <div id="code-result" class="code-box" hidden>
-                                                 <label for="access-code">你的通用授权码</label>
-                                                 <div class="code-row">
-                                                   <input id="access-code" readonly autocomplete="off" spellcheck="false" />
-                                                   <button id="copy-code" class="secondary" type="button">复制</button>
-                                                 </div>
-                                                <p class="hint">仅显示一次，请立即保存。</p>
-                                              </div>
-                                              <div class="card-bottom">
-                                                <button id="rotate" class="text-button" data-private type="button" title="轮换后旧授权码和播放票据失效">生成授权码 ↗</button>
-                                              </div>
-                                             </section>
                                              <section id="panel-users" class="panel" aria-labelledby="users-title">
                                                <div class="panel-head">
                                                  <div class="card-title">
@@ -611,13 +566,7 @@ internal static class AuthSetupPage
                                          const node = $(id);
                                          node.dataset.state = state;
                                          node.querySelector(".step-number").textContent =
-                                           state === "done"
-                                             ? "✓"
-                                             : id === "step-auth"
-                                               ? "1"
-                                               : id === "step-code"
-                                                 ? "2"
-                                                 : "3";
+                                           state === "done" ? "✓" : id === "step-auth" ? "1" : "2";
                                        };
                                        const badge = (id, text, state = "") => {
                                          const node = $(id);
@@ -723,8 +672,6 @@ internal static class AuthSetupPage
                                               clearSavedToken();
                                               resetQQ();
                                               resetUsers();
-                                              $("access-code").value = "";
-                                              $("code-result").hidden = true;
                                               $("workspace").hidden = true;
                                               $("gate").hidden = false;
                                               step("step-auth", "current");
@@ -760,20 +707,6 @@ internal static class AuthSetupPage
                                          } finally {
                                            if (epoch === managementEpoch) setBusy(false);
                                          }
-                                       };
-                                       const showCode = (value, rotated = false) => {
-                                         if (value) {
-                                           $("access-code").value = value;
-                                           $("code-result").hidden = false;
-                                          $("code-description").textContent = rotated
-                                            ? "已轮换。请保存新授权码并更新客户端。"
-                                            : "已生成。保存后即可连接各模块。";
-                                        } else if (!$("access-code").value) {
-                                          $("code-result").hidden = true;
-                                          $("code-description").textContent =
-                                            "已有授权码，无法再次显示。需要时请轮换。";
-                                         }
-                                         step("step-code", "done");
                                        };
                                        const showCamera = (state, text) => {
                                          cameraState = state;
@@ -864,16 +797,13 @@ internal static class AuthSetupPage
                                           managementEpoch++;
                                           managementToken = token.trim();
                                           if (!managementToken) return;
-                                          const data = await request("/api/v1/setup/access-code", {
-                                            method: "POST",
-                                          });
+                                          await request("/api/v1/setup/session");
                                           authenticated = true;
                                           saveToken(managementToken);
                                           $("token").value = "";
                                           $("gate").hidden = true;
                                           $("workspace").hidden = false;
                                           step("step-auth", "done");
-                                         showCode(data.accessCode);
                                          await loadCamera();
                                          resetUsers();
                                          loadUsers(true).catch((error) => {
@@ -890,29 +820,6 @@ internal static class AuthSetupPage
                                           event.preventDefault();
                                           run(() => startSession($("token").value));
                                         };
-                                       $("rotate").onclick = () => {
-                                         if (!confirm("轮换将使所有模块的旧授权码和旧播放票据失效，确定继续？"))
-                                           return;
-                                         run(async () => {
-                                           const data = await request("/api/v1/setup/access-code/rotate", {
-                                             method: "POST",
-                                           });
-                                           if (!data.accessCode)
-                                             throw new Error("没有收到新授权码，请检查服务状态。");
-                                           showCode(data.accessCode, true);
-                                           notify("授权码已轮换，请保存新授权码。", "success");
-                                         });
-                                       };
-                                       $("copy-code").onclick = async () => {
-                                         try {
-                                           await navigator.clipboard.writeText($("access-code").value);
-                                           notify("授权码已复制，请妥善保存。", "success");
-                                         } catch {
-                                           $("access-code").focus();
-                                           $("access-code").select();
-                                           notify("无法自动复制，已选中授权码，请手动复制。");
-                                         }
-                                       };
                                        $("retry-camera").onclick = () => run(loadCamera);
                                        $("login-form").onsubmit = (event) => {
                                          event.preventDefault();
@@ -1222,15 +1129,12 @@ internal static class AuthSetupPage
                                          authenticated = false;
                                          attemptId = "";
                                          cameraState = "pending";
-                                         $("access-code").value = "";
-                                         $("code-result").hidden = true;
                                          $("auth-form").reset();
                                          $("login-form").reset();
                                          $("verify-form").reset();
                                          $("workspace").hidden = true;
                                          $("gate").hidden = false;
                                          step("step-auth", "current");
-                                         step("step-code", "");
                                          step("step-camera", "");
                                          notify("");
                                          setBusy(false);

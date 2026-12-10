@@ -399,7 +399,6 @@ internal static class EndpointCatalogPage
                                        const authMap = {
                                          "匿名": { label: "公开", tone: "public" },
                                          "管理密钥": { label: "管理", tone: "admin" },
-                                         "通用授权码": { label: "授权码", tone: "code" },
                                          "播放票据": { label: "票据", tone: "ticket" },
                                          "策略：ChatGuest": { label: "ChatGuest", tone: "policy" },
                                          "策略：ChatGuest + ChatGuest 匿名会话 Cookie + 可信 Origin": { label: "ChatGuest+", tone: "policy" },

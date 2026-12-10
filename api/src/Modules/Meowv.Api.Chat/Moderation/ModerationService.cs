@@ -45,6 +45,6 @@ internal sealed class ModerationService(ChatService messages, MessageStore store
 
     private static string Actor(CallerContext caller)
     {
-        return caller.AccessCodeVersion is { } version ? "access_code_v" + version.ToString(CultureInfo.InvariantCulture) : "unknown";
+        return "management";
     }
 }

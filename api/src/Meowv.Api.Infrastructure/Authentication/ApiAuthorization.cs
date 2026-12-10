@@ -1,19 +1,9 @@
-using System.Globalization;
-using System.Security.Claims;
-
 namespace Meowv.Api.Infrastructure.Authentication;
 
+/// <summary>平台管理凭据的唯一方案与策略；业务授权一律走用户身份或模块自有策略。</summary>
 public static class ApiAuthorization
 {
-    public const string AccessCodeScheme = "ApiAccessCode";
     public const string ManagementScheme = "ApiManagement";
     public const string ManagementPolicy = "ApiManagement";
-    public const string AccessCodePolicy = "ApiAccessCode";
-    public const string VersionClaim = "api_access_code_version";
     public const string CorsPolicy = "api";
-
-    public static int GetVersion(ClaimsPrincipal principal)
-    {
-        return int.TryParse(principal.FindFirst(VersionClaim)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var version) ? version : 0;
-    }
 }
