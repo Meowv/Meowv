@@ -8,6 +8,7 @@ internal static class CatalogRegistration
     {
         services.AddSingleton<ICatalogSource, CatalogSource>();
         services.AddSingleton<CatalogService>();
+        services.AddSingleton<FaviconService>();
         services.AddHttpClient(FaviconService.ClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(4);
