@@ -13,7 +13,7 @@ internal sealed class LayoutService(
         return Envelope(row);
     }
 
-    public async Task<AccountResult<LayoutOperationResult>> PutAsync(
+    public async Task<OperationResult<LayoutOperationResult>> PutAsync(
         Guid userId,
         DesktopLayout layout,
         long expectedRevision,
@@ -23,15 +23,15 @@ internal sealed class LayoutService(
         if (!validation.IsValid)
         {
             var first = validation.Errors.First();
-            return AccountResult<LayoutOperationResult>.Failure(first.Code, first.Message);
+            return OperationResult<LayoutOperationResult>.Failure(first.Code, first.Message);
         }
 
         var json = codec.Serialize(layout);
         if (Encoding.UTF8.GetByteCount(json) > DesktopLimits.MaxLayoutJsonBytes)
-            return AccountResult<LayoutOperationResult>.Failure(ErrorCodes.PayloadTooLarge, "布局超过 2 MiB 上限。");
+            return OperationResult<LayoutOperationResult>.Failure(ErrorCodes.PayloadTooLarge, "布局超过 2 MiB 上限。");
 
         var result = await store.PutLayoutAsync(userId, json, expectedRevision, clock.GetUtcNow(), cancellationToken);
-        return AccountResult<LayoutOperationResult>.Success(new LayoutOperationResult
+        return OperationResult<LayoutOperationResult>.Success(new LayoutOperationResult
         {
             Status = result.Status,
             Envelope = Envelope(result.Current)

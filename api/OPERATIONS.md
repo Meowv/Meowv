@@ -20,9 +20,11 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Storage__RootPath`、`ConnectionStrings__DefaultConnection` | 本地运行数据、SQLite |
 | `Security__BootstrapToken` | 平台管理认证 |
 | `Cors__AllowedOrigins__0` 等 | 精确来源白名单 |
+| `Modules__Identity__Enabled` | 平台账户模块开关 |
+| `Modules__Identity__Smtp__*` | 邮箱验证码 SMTP |
+| `Modules__Identity__AvatarDirectory` | 头像文件目录，相对内容根 |
+| `Modules__Identity__FFmpeg__Path` | 头像编码；留空时用程序目录或 PATH 中的 ffmpeg |
 | `Modules__MeowvOS__Enabled` | OS 模块开关 |
-| `Modules__MeowvOS__Identity__Smtp__*` | 邮箱验证码 SMTP |
-| `Modules__MeowvOS__Identity__FFmpeg__Path` | 头像编码；留空时用程序目录或 PATH 中的 ffmpeg |
 | `Modules__Chat__Enabled` | Chat 模块开关 |
 | `Modules__Camera__Enabled`、`Modules__Camera__FFmpeg__Path` | 摄像头与 FFmpeg |
 | `Modules__Music__Enabled` | 音乐模块开关 |
@@ -30,13 +32,19 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥，生成公共授权码；按模块需要初始化云会话、完成用户授权或检查运行状态。已有授权码、用户授权和云会话不应在升级时重置。
 
-认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；OS 和 Chat 使用各自浏览器会话及来源校验。音乐目录等公开数据匿名可读，仅 VIP 播放按 MeowvOS 登录用户授权。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换立即废止旧码及相关摄像头播放票据。
+认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；平台用户使用 Identity 的浏览器会话（`__Secure-meowv_session`）；Chat 访客使用独立的匿名会话 Cookie。四类凭据不混用。音乐目录等公开数据匿名可读，仅 VIP 播放按有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且被列入摄像头授权名单。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换废止旧码及依赖它的票据；用户注销或授权撤销由会话失效通知即时清理相关播放票据。
 
 ## 模块维护
 
+### Identity
+
+平台统一身份，拥有 `identity_users`、`identity_sessions`、`identity_login_challenges`。接口前缀为 `/api/v1/identity`：验证码登录、会话注销、本人资料与头像、账户注销，以及 `/identity/admin/users`、`/identity/admin/stats` 管理查询。登录会话 Cookie 为 `__Secure-meowv_session`，仅服务端保存会话哈希；注销、过期与账户删除都会广播会话失效，下游据此撤销派生的票据。
+
+生产网页与 API 使用同一 HTTPS origin，反向代理保留 Host 和可信 HTTPS 转发头。写请求要求同源 `Origin`，Cookie 不承担 CSRF 校验。头像目录默认 `identity/user-assets`，按用户隔离；账户删除时同步清理。升级保留现有数据库与头像目录，不自动重置。
+
 ### MeowvOS
 
-生产网页和 `/api/v1/os` 使用同一 HTTPS origin，反向代理保留 Host 和可信 HTTPS 转发头。邮箱验证码登录后发放可撤销的安全 Cookie；布局及偏好按身份隔离，写入使用 `If-Match` 版本，冲突返回 `409 revision_conflict`。保留头像及用户资源目录，勿覆盖现有数据。
+`/api/v1/os` 只承载桌面数据与外部内容：布局、偏好、收藏夹、天气、壁纸与趋势。布局及偏好按平台用户身份隔离，写入使用 `If-Match` 版本，冲突返回 `409 revision_conflict`。账户与会话由 Identity 负责，`/api/v1/os/setup/stats` 只返回桌面数据统计。
 
 收藏夹内置种子为 [`preset-catalog.json`](src/Modules/Meowv.Api.MeowvOS/Catalog/preset-catalog.json)。运行目录为内容根下 `data/meowvos/preset-catalog.json`；首次访问会初始化，已有运行文件保留。日常修改运行目录文件即可，不必重新发包：
 
@@ -58,7 +66,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 - `Modules__Music__Providers__QQMusicMemberEnabled=true`：按需开启会员播放。
 - `Modules__Music__Providers__QQMusicSessionKey`：用于加密 QQ 会话的 32 字节随机密钥（Base64），由部署环境保存，重启沿用。
 
-在 `/setup` 通过 QQ 音乐 App 扫码绑定后，填写 MeowvOS 用户 id（UUID）为账号授予 VIP 播放权限；撤销授权不会删除用户或其他配置。授权只控制 VIP 曲目，普通曲目不受影响，逐曲权限检查始终保留。用户 id 可从 `/api/v1/os/identity/users/me` 获取。不要直接改数据库。丢失会话密钥需要重新绑定。关闭会员播放不等于清除保存的会话；需要清除时使用管理页退出 QQ 音乐。部署主机需能访问相关 HTTPS、扫码 WebSocket 与 CDN。
+在 `/setup` 通过 QQ 音乐 App 扫码绑定后，在「用户账户」中按邮箱选择账户授予 VIP 播放权限；重复授予与重复撤销均幂等，目标账户不存在时返回 `404`。授权只控制 VIP 曲目，普通曲目不受影响，逐曲权限检查与下发前的会话复查始终保留。账户删除会级联清理该用户的 VIP 授权。不要直接改数据库。丢失会话密钥需要重新绑定。关闭会员播放不等于清除保存的会话；需要清除时使用管理页退出 QQ 音乐。部署主机需能访问相关 HTTPS、扫码 WebSocket 与 CDN。
 
 ### Chat
 
@@ -68,7 +76,9 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ### Camera
 
-摄像头模块需有效云会话与包含所需编码能力的 FFmpeg。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。媒体流依赖短期播放票据；变更云会话或轮换通用授权码会撤销相应旧票据，不应复用旧地址。
+摄像头模块需有效云会话与包含所需编码能力的 FFmpeg。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。默认拒绝：设备目录、播放会话与云台指令都要求有效用户会话，且该用户在 `camera_user_grants` 中；授权在 `/setup` 的「用户账户」中授予或撤销。
+
+媒体流依赖短期播放票据。票据绑定用户、会话、授权版本与上游会话版本，空闲 10 分钟或签发满 60 分钟失效；注销、撤销授权、切换小米账号都会使旧票据失效，不应复用旧地址。云台指令额外要求本人当前持有该设备的观看票据。
 
 ## 发布与运行数据
 

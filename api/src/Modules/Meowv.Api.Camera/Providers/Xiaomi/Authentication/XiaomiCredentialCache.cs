@@ -6,12 +6,12 @@ namespace Meowv.Api.Camera.Providers.Xiaomi.Authentication;
 
 internal sealed class XiaomiCredentialCache
 {
-    private readonly SqliteConnectionFactory _database;
+    private readonly CameraDatabase _database;
     private readonly Lock _sessionGate = new();
 
     private long _sessionVersion;
 
-    public XiaomiCredentialCache(SqliteConnectionFactory database)
+    public XiaomiCredentialCache(CameraDatabase database)
     {
         _database = database;
         Initialize();
@@ -119,7 +119,7 @@ internal sealed class XiaomiCredentialCache
 
     private void Initialize()
     {
-        XiaomiSessionMigration.Apply(_database);
+        _database.Initialize();
     }
 
     private SqliteConnection OpenConnection()

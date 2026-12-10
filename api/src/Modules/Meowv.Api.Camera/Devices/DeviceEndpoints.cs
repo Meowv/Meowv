@@ -8,17 +8,13 @@ internal static class DeviceEndpoints
     {
         endpoints.MapGet("/camera/devices", Cameras)
             .RequireCors(ApiAuthorization.CorsPolicy)
-            .RequireAuthorization()
+            .RequireAuthorization(UserAuthorization.Policy)
+            .AddEndpointFilter<CameraAccessFilter>()
             .RequireRateLimiting("xiaomi-access-code")
-            .WithSummary("列出支持 CS2 播放的摄像头。");
+            .WithSummary("列出支持 CS2 播放的摄像头；需要登录且已获摄像头授权。");
     }
 
-    private static Task<IResult> Cameras(HttpContext context, [FromServices] XiaomiCredentialCache cache, [FromServices] XiaomiCameraDirectoryService directory, CancellationToken cancellationToken)
-    {
-        return CamerasCore(context, cache, directory, cancellationToken);
-    }
-
-    private static async Task<IResult> CamerasCore(HttpContext context, XiaomiCredentialCache cache, XiaomiCameraDirectoryService directory, CancellationToken cancellationToken)
+    private static async Task<IResult> Cameras(HttpContext context, [FromServices] XiaomiCredentialCache cache, [FromServices] XiaomiCameraDirectoryService directory, CancellationToken cancellationToken)
     {
         var credentials = cache.TryLoad(out var sessionVersion);
         if (credentials is null) return CameraErrors.XiaomiSessionExpired(context);

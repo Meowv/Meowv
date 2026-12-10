@@ -7,8 +7,8 @@ public static class ApiAuthorization
 {
     public const string AccessCodeScheme = "ApiAccessCode";
     public const string ManagementScheme = "ApiManagement";
-    public const string OSSessionScheme = "OSSession";
     public const string ManagementPolicy = "ApiManagement";
+    public const string AccessCodePolicy = "ApiAccessCode";
     public const string VersionClaim = "api_access_code_version";
     public const string CorsPolicy = "api";
 

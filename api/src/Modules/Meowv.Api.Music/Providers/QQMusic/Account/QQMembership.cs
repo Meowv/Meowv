@@ -86,12 +86,12 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         }
     }
 
-    public bool SetUser(string id, bool enabled)
+    public async Task<MusicGrantOutcome> SetUserAsync(Guid user, bool enabled, CancellationToken cancellationToken)
     {
         RequireConfigured();
         try
         {
-            return store.SetUser(id, enabled);
+            return await store.SetUserAsync(user, enabled, cancellationToken);
         }
         catch (Exception error) when (StorageError(error))
         {

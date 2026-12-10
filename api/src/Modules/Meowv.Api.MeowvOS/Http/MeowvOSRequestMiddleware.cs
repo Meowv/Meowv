@@ -7,8 +7,7 @@ internal sealed partial class MeowvOSRequestMiddleware(RequestDelegate next, ILo
         try
         {
             var request = context.Request;
-            if (request.Path.StartsWithSegments("/api/v1/os/identity") || request.Path.StartsWithSegments("/api/v1/os/workspace") ||
-                request.Path.StartsWithSegments("/api/v1/os/setup"))
+            if (request.Path.StartsWithSegments("/api/v1/os/workspace") || request.Path.StartsWithSegments("/api/v1/os/setup"))
                 context.Response.Headers.CacheControl = "no-store";
             if (!HttpMethods.IsGet(request.Method) && !HttpMethods.IsHead(request.Method) && !HttpMethods.IsOptions(request.Method))
             {

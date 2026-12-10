@@ -28,7 +28,6 @@ public static class MusicModule
         endpoints.MapLyricsEndpoints();
         endpoints.MapRecommendationEndpoints();
         endpoints.MapChartEndpoints();
-        endpoints.MapDeviceEndpoints();
         endpoints.MapAccountEndpoints();
     }
 }

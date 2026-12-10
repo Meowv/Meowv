@@ -7,6 +7,7 @@
     </PropertyGroup>
     <ItemGroup>
         <ProjectReference Include="../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+        <ProjectReference Include="../Modules/Meowv.Api.Identity/Meowv.Api.Identity.csproj"/>
         <ProjectReference Include="../Modules/Meowv.Api.MeowvOS/Meowv.Api.MeowvOS.csproj"/>
         <ProjectReference Include="../Modules/Meowv.Api.Music/Meowv.Api.Music.csproj"/>
         <ProjectReference Include="../Modules/Meowv.Api.Chat/Meowv.Api.Chat.csproj"/>
@@ -27,6 +28,7 @@
         <Using Include="Meowv.Api.Host.System.Health"/>
         <Using Include="Meowv.Api.Host.System.Modules"/>
         <Using Include="Meowv.Api.Host.System.Setup"/>
+        <Using Include="Meowv.Api.Identity"/>
         <Using Include="Meowv.Api.Infrastructure"/>
         <Using Include="Meowv.Api.Infrastructure.Authentication"/>
         <Using Include="Meowv.Api.Infrastructure.Database"/>

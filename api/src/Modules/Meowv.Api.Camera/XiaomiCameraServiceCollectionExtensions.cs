@@ -13,9 +13,13 @@ internal static class XiaomiCameraServiceCollectionExtensions
             .Bind(configuration.GetSection(XiaomiModuleOptions.SectionName))
             .Validate(options => !options.Enabled || options.MaxConcurrentStreams > 0, "Modules:Camera:MaxConcurrentStreams 必须大于 0。");
         services.AddSingleton<XiaomiCameraOptions>();
+        services.AddSingleton<CameraDatabase>();
         services.AddSingleton<XiaomiAccountLoginFlow>();
         services.AddSingleton<XiaomiCredentialCache>();
         services.AddSingleton<XiaomiCameraDirectoryService>();
+        services.AddSingleton<CameraGrantStore>();
+        services.AddSingleton<CameraAccessService>();
+        services.AddSingleton<IUserSessionObserver, CameraSessionObserver>();
         services.AddSingleton<XiaomiPlaybackTicketService>();
         services.AddSingleton<XiaomiLiveStreamService>();
         services.AddSingleton<XiaomiFfmpegResolver>();
@@ -31,6 +35,7 @@ internal static class XiaomiCameraServiceCollectionExtensions
             options.AddPolicy("xiaomi-access-code", context => CreateLimiter(context, 30));
             options.AddPolicy("xiaomi-playback-session", context => CreateLimiter(context, 20));
             options.AddPolicy("xiaomi-motor", context => CreateLimiter(context, 20));
+            options.AddPolicy("camera-access", context => CreateLimiter(context, 60));
         });
         return services;
     }

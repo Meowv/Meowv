@@ -12,7 +12,7 @@ internal sealed class ChatGuestAuthenticationHandler(IOptionsMonitor<Authenticat
     {
         var session = sessions.ByToken(ChatSessionCookie.Token(Context));
         if (session is not { Active: true }) return Task.FromResult(AuthenticateResult.NoResult());
-        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, session.Guest.Id), new Claim("chat_hash", session.TokenHash)], SchemeName);
+        var identity = new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, session.Guest.Id), new Claim(CallerClaims.GuestSessionHash, session.TokenHash)], SchemeName);
         return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), new AuthenticationProperties { ExpiresUtc = session.ExpiresAt }, SchemeName)));
     }
 

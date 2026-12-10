@@ -1,6 +1,7 @@
 <Solution>
     <Project Path="src/Meowv.Api.Host/Meowv.Api.Host.csproj"/>
     <Project Path="src/Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+    <Project Path="src/Modules/Meowv.Api.Identity/Meowv.Api.Identity.csproj"/>
     <Project Path="src/Modules/Meowv.Api.MeowvOS/Meowv.Api.MeowvOS.csproj"/>
     <Project Path="src/Modules/Meowv.Api.Music/Meowv.Api.Music.csproj"/>
     <Project Path="src/Modules/Meowv.Api.Chat/Meowv.Api.Chat.csproj"/>

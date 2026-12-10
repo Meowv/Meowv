@@ -392,6 +392,7 @@ internal static class EndpointCatalogPage
                                          chat: "聊天室",
                                          diagnostics: "系统诊断",
                                          health: "健康检查",
+                                         identity: "平台身份",
                                          music: "音乐服务",
                                          os: "MeowvOS",
                                        };
@@ -402,8 +403,11 @@ internal static class EndpointCatalogPage
                                          "播放票据": { label: "票据", tone: "ticket" },
                                          "策略：ChatGuest": { label: "ChatGuest", tone: "policy" },
                                          "策略：ChatGuest + ChatGuest 匿名会话 Cookie + 可信 Origin": { label: "ChatGuest+", tone: "policy" },
-                                         "匿名；VIP 曲目需 MeowvOS 登录并在 /setup 授权": { label: "VIP 按用户", tone: "policy" },
-                                         "策略：UserAccount": { label: "UserAccount", tone: "policy" },
+                                         "策略：AuthenticatedUser": { label: "登录用户", tone: "policy" },
+                                         "可选身份": { label: "可选登录", tone: "policy" },
+                                         "匿名 + 同源": { label: "匿名+同源", tone: "public" },
+                                         "匿名；VIP 状态按有效用户会话投影": { label: "VIP 投影", tone: "policy" },
+                                         "匿名；VIP 曲目需有效用户会话且已获 VIP 授权": { label: "VIP 按用户", tone: "policy" },
                                        };
                                        const state = { q: "", module: "", method: "", auth: "" };
                                  let modules = [];

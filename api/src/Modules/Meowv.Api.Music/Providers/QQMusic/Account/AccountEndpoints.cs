@@ -40,13 +40,13 @@ internal static class AccountEndpoints
             .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .WithMetadata(ModuleEndpointAvailability.Ready)
             .RequireRateLimiting("api-auth")
-            .WithSummary("授权指定 MeowvOS 用户播放 VIP 曲目。");
+            .WithSummary("授权指定平台用户播放 VIP 曲目；重复授予保持幂等。");
 
         endpoints.MapDelete("/music/admin/qq/users/{userId}", RevokeUser)
             .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .WithMetadata(ModuleEndpointAvailability.Ready)
             .RequireRateLimiting("api-auth")
-            .WithSummary("撤销指定用户的 VIP 播放授权。");
+            .WithSummary("撤销指定用户的 VIP 播放授权；未授权时保持幂等。");
     }
 
     private static IResult Session([FromServices] QQMembership membership)
@@ -76,13 +76,24 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
-    private static IResult GrantUser([FromRoute] string userId, [FromServices] QQMembership membership)
+    private static Task<IResult> GrantUser(HttpContext http, [FromRoute] string userId, [FromServices] QQMembership membership, CancellationToken cancellationToken)
     {
-        return membership.SetUser(userId, true) ? Results.NoContent() : Results.NotFound();
+        return SetUser(http, userId, true, membership, cancellationToken);
     }
 
-    private static IResult RevokeUser([FromRoute] string userId, [FromServices] QQMembership membership)
+    private static Task<IResult> RevokeUser(HttpContext http, [FromRoute] string userId, [FromServices] QQMembership membership, CancellationToken cancellationToken)
     {
-        return membership.SetUser(userId, false) ? Results.NoContent() : Results.NotFound();
+        return SetUser(http, userId, false, membership, cancellationToken);
+    }
+
+    private static async Task<IResult> SetUser(HttpContext http, string userId, bool enabled, QQMembership membership, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(userId, out var target))
+            return ApiProblems.Create(http, StatusCodes.Status400BadRequest, "invalid_user_id", "用户标识必须是有效 GUID。");
+        return await membership.SetUserAsync(target, enabled, cancellationToken) switch
+        {
+            MusicGrantOutcome.UserNotFound => ApiProblems.Create(http, StatusCodes.Status404NotFound, "user_not_found", "目标账户不存在。"),
+            _ => Results.NoContent()
+        };
     }
 }

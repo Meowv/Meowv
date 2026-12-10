@@ -13,6 +13,8 @@ public static class InfrastructureRegistration
     {
         services.AddSingleton<ApiPaths>();
         services.AddSingleton<SqliteConnectionFactory>();
+        services.AddSingleton<IUserSessionAccessor, UserSessionAccessor>();
+        services.AddSingleton<UserSessionEvents>();
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -34,7 +36,8 @@ public static class InfrastructureRegistration
         services.AddCors(options =>
         {
             options.AddDefaultPolicy(policy => policy.WithOrigins(cors.AllowedOrigins).AllowAnyHeader().AllowAnyMethod());
-            options.AddPolicy(ApiAuthorization.CorsPolicy, policy => policy.WithOrigins(cors.AllowedOrigins).AllowAnyHeader().AllowAnyMethod());
+            // Cookie 会话的跨域开发调试需要显式凭据；来源仍是精确白名单，不使用通配符。
+            options.AddPolicy(ApiAuthorization.CorsPolicy, policy => policy.WithOrigins(cors.AllowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
         });
         services.AddAuthentication()
             .AddScheme<AuthenticationSchemeOptions, AccessCodeAuthenticationHandler>(ApiAuthorization.AccessCodeScheme, _ => { })
@@ -42,6 +45,7 @@ public static class InfrastructureRegistration
         services.AddAuthorization(options =>
         {
             options.DefaultPolicy = new AuthorizationPolicyBuilder(ApiAuthorization.AccessCodeScheme).RequireAuthenticatedUser().Build();
+            options.AddPolicy(ApiAuthorization.AccessCodePolicy, policy => policy.AddAuthenticationSchemes(ApiAuthorization.AccessCodeScheme).RequireAuthenticatedUser());
             options.AddPolicy(ApiAuthorization.ManagementPolicy, policy => policy.AddAuthenticationSchemes(ApiAuthorization.ManagementScheme).RequireAuthenticatedUser());
         });
         services.AddRateLimiter(options =>

@@ -16,7 +16,7 @@ internal sealed class MusicMiddleware(RequestDelegate next)
         context.Response.Headers.CacheControl = "no-store";
         context.Response.Headers.XContentTypeOptions = "nosniff";
         IDisposable? lease = null;
-        if (context.GetEndpoint()?.Metadata.GetMetadata<MusicProtectedEndpoint>() is not null)
+        if (context.GetEndpoint()?.Metadata.GetMetadata<MusicRuntimeEndpoint>() is not null)
         {
             if (!runtime.Available)
             {
@@ -24,8 +24,21 @@ internal sealed class MusicMiddleware(RequestDelegate next)
                 return;
             }
 
-            var user = await MusicOptionalUser.IdAsync(context);
-            var partition = user ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+            // 身份读取必须在异常边界内：身份存储故障只能降级为匿名，不能让免费功能整体失败。
+            UserSession session;
+            try
+            {
+                session = await MusicUser.ResolveAsync(context);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                logger.LogWarning("音乐可选身份读取失败，类型 {ErrorType}，按匿名处理。", error.GetType().Name);
+                session = UserSession.Unavailable;
+            }
+
+            var partition = session.State == UserSessionState.Authenticated
+                ? MusicUser.Partition(context, session)
+                : "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
             if (!runtime.TryEnter(partition, out lease, out var wait))
             {
                 await MusicErrors.Write(context, 429, "rate_limited", "音乐请求过于频繁。", wait);

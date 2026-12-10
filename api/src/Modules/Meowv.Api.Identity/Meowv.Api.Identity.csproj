@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Meowv.Api.Identity</RootNamespace>
+        <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <PackageReference Include="Microsoft.Data.Sqlite"/>
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Meowv.Api.Identity"/>
+        <Using Include="Meowv.Api.Identity.Accounts"/>
+        <Using Include="Meowv.Api.Identity.Administration"/>
+        <Using Include="Meowv.Api.Identity.Administration.Contracts"/>
+        <Using Include="Meowv.Api.Identity.Authentication"/>
+        <Using Include="Meowv.Api.Identity.Contracts"/>
+        <Using Include="Meowv.Api.Identity.Avatars"/>
+        <Using Include="Meowv.Api.Identity.Email"/>
+        <Using Include="Meowv.Api.Identity.Http"/>
+        <Using Include="Meowv.Api.Identity.Persistence"/>
+        <Using Include="Meowv.Api.Identity.Persistence.Migrations"/>
+        <Using Include="Meowv.Api.Identity.Serialization"/>
+        <Using Include="Meowv.Api.Identity.Sessions"/>
+        <Using Include="Meowv.Api.Identity.Verification"/>
+        <Using Include="Meowv.Api.Infrastructure"/>
+        <Using Include="Meowv.Api.Infrastructure.Authentication"/>
+        <Using Include="Meowv.Api.Infrastructure.Database"/>
+        <Using Include="Meowv.Api.Infrastructure.Http"/>
+        <Using Include="Meowv.Api.Infrastructure.Modules"/>
+        <Using Include="Meowv.Api.Infrastructure.Storage"/>
+    </ItemGroup>
+</Project>

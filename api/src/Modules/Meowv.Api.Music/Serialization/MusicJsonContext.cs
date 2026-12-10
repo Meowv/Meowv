@@ -9,6 +9,7 @@ namespace Meowv.Api.Music.Serialization;
 [JsonSerializable(typeof(MusicRecommendationPage))]
 [JsonSerializable(typeof(MusicResolveRequest))]
 [JsonSerializable(typeof(MusicResolvedTrack))]
+[JsonSerializable(typeof(MusicAccess))]
 [JsonSerializable(typeof(MusicLyrics))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]

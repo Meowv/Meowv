@@ -58,7 +58,6 @@ internal static class AuthSetupPage
                                        label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
                                        label > input, label > select { margin-top: 6px; font-weight: 400; }
                                        .check-line { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 1.5; }
-                                       #qq-user-id { flex: 1; min-width: 0; }
                                        #qq-qr { max-width: 100%; height: auto; }
                                        .sr-only {
                                          position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -349,6 +348,7 @@ internal static class AuthSetupPage
                                           </ol>
                                           <nav class="side-nav" aria-label="配置分区">
                                             <a class="nav-item" href="#panel-code">系统授权</a>
+                                            <a class="nav-item" href="#panel-users">用户账户</a>
                                             <a class="nav-item" href="#panel-camera">摄像头</a>
                                             <a class="nav-item" href="#panel-music">音乐</a>
                                             <a class="nav-item" href="#panel-qq">QQ 会员</a>
@@ -388,6 +388,13 @@ internal static class AuthSetupPage
                                                      <circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M16 6l3 3M14 8l3 3" /></svg
                                                  ></span>
                                                  <span><strong>系统授权码</strong></span>
+                                               </a>
+                                               <a class="quick-card" href="#panel-users">
+                                                 <span class="quick-icon" aria-hidden="true"
+                                                   ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                                     <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
+                                                 ></span>
+                                                 <span><strong>用户账户</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-camera">
                                                  <span class="quick-icon" aria-hidden="true"
@@ -441,6 +448,30 @@ internal static class AuthSetupPage
                                               <div class="card-bottom">
                                                 <button id="rotate" class="text-button" data-private type="button" title="轮换后旧授权码和播放票据失效">生成授权码 ↗</button>
                                               </div>
+                                             </section>
+                                             <section id="panel-users" class="panel" aria-labelledby="users-title">
+                                               <div class="panel-head">
+                                                 <div class="card-title">
+                                                   <span class="icon" aria-hidden="true"
+                                                     ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                                                       <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9.5" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg
+                                                   ></span>
+                                                   <div><h2 id="users-title">用户账户</h2></div>
+                                                 </div>
+                                                 <span id="users-status" class="pill">待读取</span>
+                                               </div>
+                                               <p id="users-description" class="status-note">读取平台账户、会话与验证码统计。</p>
+                                               <dl id="identity-stats" hidden></dl>
+                                               <div class="divider"></div>
+                                               <div class="form-row">
+                                                 <label for="user-query">按邮箱或昵称搜索<input id="user-query" type="search" autocomplete="off" placeholder="留空显示全部" /></label>
+                                               </div>
+                                               <div class="actions tight">
+                                                 <button id="users-refresh" class="secondary" data-private type="button">查询</button>
+                                                 <button id="users-more" class="text-button" data-private type="button" hidden>加载更多</button>
+                                               </div>
+                                               <div class="list-head"><strong>账户列表</strong><span>音乐 VIP / 摄像头</span></div>
+                                               <div id="user-list" class="device-list"></div>
                                              </section>
                                              <section id="panel-camera" class="panel" aria-labelledby="camera-title">
                                                <div class="panel-head">
@@ -525,11 +556,7 @@ internal static class AuthSetupPage
                                                <div id="qq-users" class="form-stack" hidden>
                                                  <div class="list-head"><strong>VIP 授权用户</strong><span>状态</span></div>
                                                  <div id="qq-user-list" class="device-list"></div>
-                                                 <label>VIP 用户授权<input id="qq-user-id" data-private type="text" placeholder="MeowvOS 用户 id（UUID）" /></label>
-                                                 <div class="actions tight">
-                                                   <button id="qq-grant-user" class="secondary" data-private type="button">授权</button>
-                                                   <button id="qq-revoke-user" class="text-button danger" data-private type="button">撤销</button>
-                                                 </div>
+                                                 <p class="hint">VIP 授权在「用户账户」中按用户授予或撤销。</p>
                                                </div>
                                              </section>
                                              <section id="panel-meowv-os" class="panel" aria-labelledby="meowv-os-title">
@@ -638,6 +665,17 @@ internal static class AuthSetupPage
                                          qqImageFor = "";
                                          $("qq-qr-box").hidden = true;
                                        };
+                                       const resetUsers = () => {
+                                         userCursor = "";
+                                         musicVip = new Set();
+                                         cameraGrants = new Set();
+                                         $("identity-stats").replaceChildren();
+                                         $("identity-stats").hidden = true;
+                                         $("user-list").replaceChildren();
+                                         $("users-more").hidden = true;
+                                         $("users-description").textContent = "读取平台账户、会话与验证码统计。";
+                                         badge("users-status", "待读取");
+                                       };
                                        const resetQQ = () => {
                                          if (qqTimer) clearTimeout(qqTimer);
                                          qqTimer = 0;
@@ -684,6 +722,7 @@ internal static class AuthSetupPage
                                               managementToken = "";
                                               clearSavedToken();
                                               resetQQ();
+                                              resetUsers();
                                               $("access-code").value = "";
                                               $("code-result").hidden = true;
                                               $("workspace").hidden = true;
@@ -836,6 +875,11 @@ internal static class AuthSetupPage
                                           step("step-auth", "done");
                                          showCode(data.accessCode);
                                          await loadCamera();
+                                         resetUsers();
+                                         loadUsers(true).catch((error) => {
+                                           $("users-description").textContent = error.message;
+                                           badge("users-status", "暂不可用", "warning");
+                                         });
                                          loadQQ().catch((error) => { $("qq-status").textContent = error.message; });
                                          loadMeowvOS().catch((error) => {
                                            badge("meowv-os-status", "暂不可用", "warning");
@@ -1013,15 +1057,118 @@ internal static class AuthSetupPage
                                          await request(qqRoot + "/session", { method: "DELETE" });
                                          await loadQQ();
                                        });
-                                       const grantQQUser = async (method) => {
-                                         const id = $("qq-user-id").value.trim();
-                                         if (!id) throw new Error("请填写 MeowvOS 用户 id。");
-                                         await request(qqRoot + "/users/" + encodeURIComponent(id), { method });
-                                         $("qq-user-id").value = "";
-                                         await loadQQ();
+                                       const identityRoot = "/api/v1/identity/admin";
+                                       const cameraUsersRoot = "/api/v1/camera/admin/users";
+                                       let userCursor = "";
+                                       let musicVip = new Set();
+                                       let cameraGrants = new Set();
+
+                                       const soft = async (path) => {
+                                         try {
+                                           return await request(path);
+                                         } catch (error) {
+                                           if (error.message === "管理会话已结束，请重新验证。") throw error;
+                                           return null;
+                                         }
                                        };
-                                       $("qq-grant-user").onclick = () => run(() => grantQQUser("PUT"));
-                                       $("qq-revoke-user").onclick = () => run(() => grantQQUser("DELETE"));
+                                       const renderIdentityStats = (stats) => {
+                                         const target = $("identity-stats");
+                                         target.replaceChildren();
+                                         if (!stats) {
+                                           target.hidden = true;
+                                           return;
+                                         }
+                                         const fields = [
+                                           ["users", "账户数"], ["customAvatars", "自定义头像"],
+                                           ["sessions", "会话总数"], ["activeSessions", "有效会话"],
+                                           ["expiredSessions", "过期会话"], ["revokedSessions", "撤销会话"],
+                                           ["codesSent", "验证码发送成功"], ["codesFailed", "发送失败"],
+                                           ["codesPending", "待验证"], ["codesConsumed", "已消费"], ["codesExpired", "已过期"],
+                                           ["databaseBytes", "共享数据库字节数"],
+                                         ];
+                                         for (const [key, label] of fields) {
+                                           const dt = document.createElement("dt");
+                                           dt.textContent = label;
+                                           const dd = document.createElement("dd");
+                                           dd.textContent = Number(stats[key]).toLocaleString("zh-CN");
+                                           target.append(dt, dd);
+                                         }
+                                         $("users-description").textContent = "验证码统计为最近 " + stats.challengeRetentionHours + " 小时；授权变更立即影响新请求。";
+                                         target.hidden = false;
+                                       };
+                                       const renderUserRow = (user) => {
+                                         const row = document.createElement("div");
+                                         row.className = "device-row";
+                                         const name = document.createElement("span");
+                                         name.className = "device-name";
+                                         name.textContent = user.email + (user.displayName ? "（" + user.displayName + "）" : "");
+                                         const actions = document.createElement("span");
+                                         actions.className = "device-state";
+                                         const music = document.createElement("button");
+                                         music.type = "button";
+                                         music.className = "text-button";
+                                         music.dataset.action = musicVip.has(user.id) ? "music-revoke" : "music-grant";
+                                         music.dataset.user = user.id;
+                                         music.textContent = musicVip.has(user.id) ? "撤销 VIP" : "授予 VIP";
+                                         const camera = document.createElement("button");
+                                         camera.type = "button";
+                                         camera.className = "text-button";
+                                         camera.dataset.action = cameraGrants.has(user.id) ? "camera-revoke" : "camera-grant";
+                                         camera.dataset.user = user.id;
+                                         camera.textContent = cameraGrants.has(user.id) ? "撤销摄像头" : "授予摄像头";
+                                         actions.append(music, document.createTextNode(" "), camera);
+                                         row.append(name, actions);
+                                         return row;
+                                       };
+                                       const loadUsers = async (reset) => {
+                                         const epoch = managementEpoch;
+                                         if (reset) {
+                                           userCursor = "";
+                                           $("user-list").replaceChildren();
+                                         }
+                                         const query = new URLSearchParams({ limit: "20" });
+                                         const text = $("user-query").value.trim();
+                                         if (text) query.set("q", text);
+                                         if (userCursor) query.set("cursor", userCursor);
+                                         const [page, stats, music, camera] = await Promise.all([
+                                           request(identityRoot + "/users?" + query),
+                                           soft(identityRoot + "/stats"),
+                                           soft(qqRoot + "/session"),
+                                           soft(cameraUsersRoot),
+                                         ]);
+                                         if (epoch !== managementEpoch) return;
+                                         musicVip = new Set(Array.isArray(music?.users) ? music.users : []);
+                                         cameraGrants = new Set(Array.isArray(camera?.items) ? camera.items.map((item) => item.userId) : []);
+                                         renderIdentityStats(stats);
+                                         const items = Array.isArray(page?.items) ? page.items : [];
+                                         for (const user of items) $("user-list").append(renderUserRow(user));
+                                         if (!items.length && !userCursor) {
+                                           const empty = document.createElement("p");
+                                           empty.className = "hint";
+                                           empty.textContent = "没有匹配的账户。";
+                                           $("user-list").append(empty);
+                                         }
+                                         userCursor = page?.nextCursor || "";
+                                         $("users-more").hidden = !userCursor;
+                                         badge("users-status", "已读取", "done");
+                                       };
+                                       $("users-refresh").onclick = () => run(() => loadUsers(true));
+                                       $("users-more").onclick = () => run(() => loadUsers(false));
+                                       $("user-list").onclick = (event) => {
+                                         const button = event.target.closest("button[data-action]");
+                                         if (!button) return;
+                                         const id = button.dataset.user;
+                                         const action = button.dataset.action;
+                                         run(async () => {
+                                           if (action === "music-grant" || action === "music-revoke") {
+                                             await request(qqRoot + "/users/" + encodeURIComponent(id), { method: action === "music-grant" ? "PUT" : "DELETE" });
+                                           } else {
+                                             await request(cameraUsersRoot + "/" + encodeURIComponent(id), { method: action === "camera-grant" ? "PUT" : "DELETE" });
+                                           }
+                                           notify(action.endsWith("revoke") ? "已撤销授权。" : "已授予授权。", "success");
+                                           await loadUsers(true);
+                                         });
+                                       };
                                        const resetMeowvOS = () => {
                                          $("meowv-os-stats").replaceChildren();
                                          $("meowv-os-stats").hidden = true;
@@ -1043,11 +1190,6 @@ internal static class AuthSetupPage
                                            const stats = await request("/api/v1/os/setup/stats", { method: "GET" });
                                            if (epoch !== managementEpoch) return;
                                            const fields = [
-                                             ["users", "用户数"], ["customAvatars", "自定义头像"],
-                                             ["sessions", "会话总数"], ["activeSessions", "有效会话"],
-                                             ["expiredSessions", "过期会话"], ["revokedSessions", "撤销会话"],
-                                             ["codesSent", "发送成功"], ["codesFailed", "发送失败"], ["codesPending", "待验证"],
-                                             ["codesConsumed", "已消费"], ["codesExpired", "已过期"],
                                              ["layouts", "云布局数"], ["layoutItems", "布局项目总数"],
                                              ["preferences", "已保存偏好数"], ["databaseBytes", "API 共享数据库字节数"],
                                            ];
@@ -1058,7 +1200,7 @@ internal static class AuthSetupPage
                                              dd.textContent = Number(stats[key]).toLocaleString("zh-CN");
                                              $("meowv-os-stats").append(dt, dd);
                                            }
-                                           $("meowv-os-description").textContent = "验证码统计为最近 " + stats.challengeRetentionHours + " 小时。";
+                                           $("meowv-os-description").textContent = "账户、会话与验证码统计见「用户账户」。";
                                            $("meowv-os-stats").hidden = false;
                                            badge("meowv-os-status", "已读取", "done");
                                          } catch (error) {
@@ -1074,6 +1216,7 @@ internal static class AuthSetupPage
                                           managementEpoch++;
                                           clearSavedToken();
                                           resetQQ();
+                                          resetUsers();
                                           resetMeowvOS();
                                           managementToken = "";
                                          authenticated = false;

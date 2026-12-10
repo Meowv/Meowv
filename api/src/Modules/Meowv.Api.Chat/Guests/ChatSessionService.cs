@@ -22,7 +22,7 @@ internal sealed class ChatSessionService(GuestStore guests)
 
     internal ChatSession Require(CallerContext caller)
     {
-        var session = ByHash(caller.SessionHash);
+        var session = ByHash(caller.GuestSessionHash);
         return session is not { Active: true } ? throw new ChatException("session_expired", "会话已失效，请重新加入。", 401) : session;
     }
 

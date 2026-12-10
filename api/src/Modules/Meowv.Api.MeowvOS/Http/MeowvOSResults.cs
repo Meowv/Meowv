@@ -2,7 +2,7 @@ namespace Meowv.Api.MeowvOS.Http;
 
 internal static class MeowvOSResults
 {
-    public static IResult From<T>(AccountResult<T> result, HttpContext context, Func<T, IResult>? onSuccess = null)
+    public static IResult From<T>(OperationResult<T> result, HttpContext context, Func<T, IResult>? onSuccess = null)
     {
         if (result.Ok)
             return onSuccess is not null ? onSuccess(result.Value!) : Results.NoContent();

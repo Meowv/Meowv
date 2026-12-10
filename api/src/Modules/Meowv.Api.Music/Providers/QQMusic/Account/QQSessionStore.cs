@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Meowv.Api.Music.Providers.QQMusic.Account;
 
-internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOptions options)
+internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOptions options, IUserDirectory directory)
 {
     private readonly Lock _gate = new();
     private bool _initialized;
@@ -114,9 +114,10 @@ internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOpti
         return command.ExecuteScalar() is long;
     }
 
-    public bool SetUser(string id, bool enabled)
+    /// <summary>授权目标必须是已存在的平台账户；重复授予或撤销保持幂等。</summary>
+    public async Task<MusicGrantOutcome> SetUserAsync(Guid user, bool enabled, CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(id, out var user)) throw MusicException.Invalid();
+        if (!await directory.ExistsAsync(user, cancellationToken)) return MusicGrantOutcome.UserNotFound;
         Initialize();
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
@@ -124,7 +125,10 @@ internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOpti
         command.CommandText = enabled
             ? "INSERT OR IGNORE INTO music_qq_users(user_id) VALUES($id);"
             : "DELETE FROM music_qq_users WHERE user_id = $id;";
-        return command.ExecuteNonQuery() > 0 || !enabled;
+        var changed = command.ExecuteNonQuery() > 0;
+        return enabled
+            ? changed ? MusicGrantOutcome.Granted : MusicGrantOutcome.AlreadyGranted
+            : changed ? MusicGrantOutcome.Revoked : MusicGrantOutcome.NotGranted;
     }
 
     private AesGcm Cipher()

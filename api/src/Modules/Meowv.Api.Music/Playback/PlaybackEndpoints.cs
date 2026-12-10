@@ -8,17 +8,41 @@ internal static class PlaybackEndpoints
     {
         endpoints.MapPost("/music/tracks/resolve", Resolve)
             .AllowAnonymous()
-            .WithMetadata(new MusicProtectedEndpoint())
-            .WithMetadata(new EndpointAccessMetadata("匿名；VIP 曲目需 MeowvOS 登录并在 /setup 授权"))
+            .WithMetadata(new MusicRuntimeEndpoint())
+            .WithMetadata(new EndpointAccessMetadata("匿名；VIP 曲目需有效用户会话且已获 VIP 授权"))
             .RequireRateLimiting("music")
             .WithSummary("解析曲目的可播放资源地址；VIP 曲目按用户授权。");
+
+        endpoints.MapGet("/music/access", Access)
+            .AllowAnonymous()
+            .WithMetadata(new EndpointAccessMetadata("匿名"))
+            .WithSummary("读取当前用户的 VIP 展示状态；不作为播放授权依据。");
     }
 
-    private static async Task<IResult> Resolve(HttpContext http, [FromServices] MusicCatalog catalog, [FromServices] QQMembership member, [FromServices] MusicCandidatePool pool)
+    private static async Task<IResult> Resolve(
+        HttpContext http,
+        [FromServices] MusicCatalog catalog,
+        [FromServices] QQMembership member,
+        [FromServices] MusicCandidatePool pool,
+        [FromServices] IUserSessionValidator validator,
+        CancellationToken cancellationToken)
     {
         var input = await MusicRequest.ReadBody(http, MusicJsonContext.Default.MusicResolveRequest);
         if (input.TrackId is { Length: >= 1 and <= 128 } id && !catalog.HasTrack(id)) pool.Restore(id);
-        var user = await MusicOptionalUser.IdAsync(http);
-        return Results.Json(await catalog.ResolveAsync(input, http.RequestAborted, member.ForUser(user)), MusicJsonContext.Default.MusicResolvedTrack);
+        var session = await MusicUser.ResolveAsync(http);
+        var resolved = await catalog.ResolveAsync(input, cancellationToken, member.ForUser(MusicUser.Id(session)));
+
+        // 下发第三方资源前复查会话：等待上游期间注销或撤销授权的请求不再得到新地址。
+        if (session.Identity is { } identity && !await validator.IsActiveAsync(identity.UserId, identity.SessionHash, cancellationToken))
+            throw new MusicException("session_expired", "登录状态已失效，请重新登录。", 401);
+
+        return Results.Json(resolved, MusicJsonContext.Default.MusicResolvedTrack);
+    }
+
+    private static async Task<IResult> Access(HttpContext http, [FromServices] QQMembership member)
+    {
+        var session = await MusicUser.ResolveAsync(http);
+        var granted = session.Identity is not null && member.ForUser(MusicUser.Id(session)) is not null;
+        return Results.Json(new MusicAccess(granted, granted), MusicJsonContext.Default.MusicAccess);
     }
 }

@@ -8,12 +8,12 @@ internal static class PreferencesEndpoints
     internal static void MapPreferencesEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/os/workspace/preferences/current", Get)
-            .RequireAuthorization(Policies.User)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("os-read")
             .WithSummary("读取当前用户偏好与版本。");
 
         endpoints.MapPut("/os/workspace/preferences/current", Put)
-            .RequireAuthorization(Policies.User)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("os-write")
             .WithMetadata(new RequestSizeLimitAttribute(64 * 1024))
             .WithSummary("按 If-Match 版本保存当前用户偏好。");
@@ -24,7 +24,7 @@ internal static class PreferencesEndpoints
         [FromServices] PreferencesService preferences,
         CancellationToken cancellationToken)
     {
-        var result = await preferences.ReadAsync(CurrentUser.Id(http.User)!.Value, cancellationToken);
+        var result = await preferences.ReadAsync(UserClaims.UserId(http.User)!.Value, cancellationToken);
         http.Response.Headers.ETag = Revision.Format("preferences", result.Revision);
         return Results.Json(result, WorkspaceJson.Options);
     }
@@ -40,7 +40,7 @@ internal static class PreferencesEndpoints
         var expected = Revision.Parse(http.Request.Headers.IfMatch, "preferences");
         if (expected is null)
             return MeowvOSResults.Error(400, "需要有效的 If-Match 偏好版本。", ErrorCodes.RevisionRequired, http);
-        var (saved, current) = await preferences.PutAsync(CurrentUser.Id(http.User)!.Value, request.Preferences, expected.Value, cancellationToken);
+        var (saved, current) = await preferences.PutAsync(UserClaims.UserId(http.User)!.Value, request.Preferences, expected.Value, cancellationToken);
         http.Response.Headers.ETag = Revision.Format("preferences", current.Revision);
         return saved
             ? Results.Json(current, WorkspaceJson.Options)

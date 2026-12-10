@@ -364,7 +364,9 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
 
         var primary = known?.Track.Sources.FirstOrDefault()?.ProviderId;
         MusicException? firstFailure = null;
+        // 缺少授权与“已授权但上游不给播放权”是不同语义，不能都提示开通会员。
         var vipBlocked = false;
+        var memberUnavailable = false;
         foreach (var source in sources.Where(x => x is IMusicResolverProvider && x.ProviderId != excluded && (requested is null || x.ProviderId == requested)).OrderByDescending(x => x.ProviderId == primary))
         {
             ct.ThrowIfCancellationRequested();
@@ -389,11 +391,13 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
             catch (MusicException error) when (requested is null && excluded is null &&
                                                error is { Code: "no_playable_match", RetryAfterSeconds: null })
             {
-                firstFailure ??= error;
+                if (member) memberUnavailable = true;
+                else firstFailure ??= error;
             }
         }
 
         if (vipBlocked) throw new MusicException("vip_required", "该歌曲需要 VIP 授权。", 403);
+        if (memberUnavailable) throw new MusicException("member_unavailable", "会员来源暂不可用或没有播放权。", 503);
         if (firstFailure is not null) throw firstFailure;
         if (known is not null || sources.Any(x => x.FindTrack(request.TrackId) is not null))
             throw new MusicException("no_playable_match", "此结果仅提供元数据，暂无完整播放来源。", 422);

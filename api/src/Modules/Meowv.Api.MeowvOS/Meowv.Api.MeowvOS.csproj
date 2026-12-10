@@ -24,8 +24,6 @@
         <Using Include="Meowv.Api.MeowvOS.Catalog.Contracts"/>
         <Using Include="Meowv.Api.MeowvOS.Catalog.Favicons"/>
         <Using Include="Meowv.Api.MeowvOS.Http"/>
-        <Using Include="Meowv.Api.MeowvOS.Identity"/>
-        <Using Include="Meowv.Api.MeowvOS.Identity.Contracts"/>
         <Using Include="Meowv.Api.MeowvOS.Persistence"/>
         <Using Include="Meowv.Api.MeowvOS.Persistence.Migrations"/>
         <Using Include="Meowv.Api.MeowvOS.Serialization"/>

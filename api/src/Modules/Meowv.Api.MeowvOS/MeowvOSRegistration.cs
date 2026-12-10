@@ -10,9 +10,7 @@ internal static class MeowvOSRegistration
         var options = new MeowvOSOptions();
         try
         {
-            var section = configuration.GetSection(MeowvOSOptions.SectionName);
-            section.GetSection("Identity").Bind(options);
-            options.Enabled = section.GetValue(nameof(MeowvOSOptions.Enabled), options.Enabled);
+            configuration.GetSection(MeowvOSOptions.SectionName).Bind(options);
         }
         catch (InvalidOperationException)
         {
@@ -27,7 +25,6 @@ internal static class MeowvOSRegistration
         if (options is { Enabled: true, BindingFailed: false })
             services.AddHostedService(provider => provider.GetRequiredService<MeowvOSInitialization>());
 
-        services.AddIdentity(configuration);
         services.AddWorkspace();
         services.AddCatalog();
         services.AddExternalContent(configuration);
@@ -35,8 +32,6 @@ internal static class MeowvOSRegistration
         services.AddRateLimiter(limits =>
         {
             limits.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-            AddIpPolicy(limits, "os-auth", 20, TimeSpan.FromMinutes(1));
-            AddIpPolicy(limits, "os-email", 5, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "os-read", 120, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "os-favicon", 240, TimeSpan.FromMinutes(1));
             AddIpPolicy(limits, "os-write", 60, TimeSpan.FromMinutes(1));

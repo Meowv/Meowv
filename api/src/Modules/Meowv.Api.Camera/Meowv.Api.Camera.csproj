@@ -13,6 +13,8 @@
     </ItemGroup>
     <ItemGroup>
         <Using Include="Meowv.Api.Camera" />
+        <Using Include="Meowv.Api.Camera.Access" />
+        <Using Include="Meowv.Api.Camera.Access.Contracts" />
         <Using Include="Meowv.Api.Camera.Devices" />
         <Using Include="Meowv.Api.Camera.Http" />
         <Using Include="Meowv.Api.Camera.PTZ" />
@@ -31,6 +33,7 @@
         <Using Include="Meowv.Api.Infrastructure.Http" />
         <Using Include="Meowv.Api.Infrastructure.Modules" />
         <Using Include="Meowv.Api.Infrastructure.Storage" />
+        <Using Include="Meowv.Api.Camera.Persistence" />
         <Using Include="Meowv.Api.Camera.Persistence.Migrations" />
     </ItemGroup>
 </Project>

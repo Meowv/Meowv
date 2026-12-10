@@ -14,4 +14,7 @@ namespace Meowv.Api.Camera.Serialization;
 [JsonSerializable(typeof(XiaomiPlaybackSessionResponse))]
 [JsonSerializable(typeof(XiaomiSetupResponse))]
 [JsonSerializable(typeof(XiaomiPlaybackPreparation))]
+[JsonSerializable(typeof(CameraAccessResponse))]
+[JsonSerializable(typeof(CameraGrantSummary[]))]
+[JsonSerializable(typeof(CameraGrantListResponse))]
 internal partial class XiaomiHttpJsonContext : JsonSerializerContext;

@@ -6,7 +6,7 @@ public static class MeowvOSModule
     {
         builder.Services.AddMeowvOSServices(builder.Configuration);
         builder.Services.AddSingleton(new ModuleRegistration(
-            "os", "MeowvOS 后端服务。",
+            "os", "MeowvOS 桌面与系统服务。",
             services => services.GetRequiredService<MeowvOSInitialization>().State,
             app => app.UseMiddleware<MeowvOSRequestMiddleware>()));
     }
@@ -15,8 +15,6 @@ public static class MeowvOSModule
     {
         var endpoints = api.MapGroup("").WithMetadata(new EndpointModuleMetadata("os"));
         var account = endpoints.MapGroup("").WithMetadata(ModuleEndpointAvailability.Ready);
-        IdentityEndpoints.MapIdentityEndpoints(account);
-        UserEndpoints.MapUserEndpoints(account);
         StatisticsEndpoints.MapStatisticsEndpoints(account);
         LayoutEndpoints.MapLayoutEndpoints(account);
         PreferencesEndpoints.MapPreferencesEndpoints(account);

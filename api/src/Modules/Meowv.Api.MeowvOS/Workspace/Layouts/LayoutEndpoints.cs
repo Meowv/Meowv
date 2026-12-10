@@ -8,12 +8,12 @@ internal static class LayoutEndpoints
     internal static void MapLayoutEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/os/workspace/layouts/current", Get)
-            .RequireAuthorization(Policies.User)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("os-read")
             .WithSummary("读取当前用户桌面布局与 revision。");
 
         endpoints.MapPut("/os/workspace/layouts/current", Put)
-            .RequireAuthorization(Policies.User)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("os-write")
             .WithMetadata(new RequestSizeLimitAttribute(DesktopLimits.MaxLayoutJsonBytes + 4096))
             .WithSummary("整份保存桌面布局；使用 If-Match + revision 做乐观并发控制。");
@@ -24,7 +24,7 @@ internal static class LayoutEndpoints
         [FromServices] LayoutService layouts,
         CancellationToken cancellationToken)
     {
-        var userId = CurrentUser.Id(http.User);
+        var userId = UserClaims.UserId(http.User);
         if (userId is null) return MeowvOSResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", ErrorCodes.Unauthorized, http);
 
         var envelope = await layouts.GetEnvelopeAsync(userId.Value, cancellationToken);
@@ -38,7 +38,7 @@ internal static class LayoutEndpoints
         [FromBody] LayoutWriteRequest? request,
         CancellationToken cancellationToken)
     {
-        var userId = CurrentUser.Id(http.User);
+        var userId = UserClaims.UserId(http.User);
         if (userId is null) return MeowvOSResults.Error(StatusCodes.Status401Unauthorized, "登录状态无效。", ErrorCodes.Unauthorized, http);
 
         if (request?.Layout is null)

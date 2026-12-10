@@ -8,7 +8,7 @@ internal static class LyricsEndpoints
     {
         endpoints.MapGet("/music/lyrics", Lyrics)
             .AllowAnonymous()
-            .WithMetadata(new MusicProtectedEndpoint())
+            .WithMetadata(new MusicRuntimeEndpoint())
             .WithMetadata(new EndpointAccessMetadata("匿名"))
             .RequireRateLimiting("music")
             .WithSummary("读取指定曲目的歌词。");

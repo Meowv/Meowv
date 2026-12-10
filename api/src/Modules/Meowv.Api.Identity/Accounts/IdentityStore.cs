@@ -1,0 +1,213 @@
+using System.Data;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.Sqlite;
+
+namespace Meowv.Api.Identity.Accounts;
+
+internal sealed class IdentityStore(IdentityDatabase database) : IIdentityStore
+{
+    public const int ChallengeRetentionHours = 24;
+
+    public async Task<UserAccount?> FindUserByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        return await ReadUserAsync(connection, null, id.ToString("D"), cancellationToken);
+    }
+
+    public async Task<Guid?> FindSessionUserAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = Command(connection, null,
+            "SELECT user_id FROM identity_sessions WHERE token_hash=$token AND expires_at>$now AND revoked_at IS NULL;",
+            ("$token", tokenHash), ("$now", Ts(now)));
+        return await command.ExecuteScalarAsync(cancellationToken) is string id ? Guid.Parse(id) : null;
+    }
+
+    public async Task<bool> IsSessionActiveAsync(Guid userId, string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = Command(connection, null,
+            "SELECT 1 FROM identity_sessions WHERE token_hash=$token AND user_id=$user AND expires_at>$now AND revoked_at IS NULL;",
+            ("$token", tokenHash), ("$user", userId.ToString("D")), ("$now", Ts(now)));
+        return await command.ExecuteScalarAsync(cancellationToken) is long;
+    }
+
+    public async Task RevokeSessionAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = Command(connection, null,
+            "UPDATE identity_sessions SET revoked_at=$now WHERE token_hash=$token AND revoked_at IS NULL;",
+            ("$token", tokenHash), ("$now", Ts(now)));
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<int> RevokeAllSessionsAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var command = Command(connection, null,
+            "UPDATE identity_sessions SET revoked_at=$now WHERE user_id=$user AND revoked_at IS NULL;",
+            ("$user", userId.ToString("D")), ("$now", Ts(now)));
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task<bool> ReserveChallengeAsync(LoginChallenge challenge, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
+        await using var prune = Command(connection, transaction,
+            "DELETE FROM identity_login_challenges WHERE created_at<$cutoff;",
+            ("$cutoff", Ts(challenge.CreatedAt.AddHours(-ChallengeRetentionHours))));
+        await prune.ExecuteNonQueryAsync(cancellationToken);
+        await using var insert = Command(connection, transaction, """
+                                                                  INSERT INTO identity_login_challenges(id,email,purpose,user_id,code_hash,created_at,expires_at,delivery)
+                                                                  SELECT $id,$email,$purpose,$user,$hash,$now,$expires,'sending'
+                                                                  WHERE ($user IS NULL OR EXISTS(SELECT 1 FROM identity_users WHERE id=$user AND email=$email))
+                                                                    AND NOT EXISTS(SELECT 1 FROM identity_login_challenges WHERE email=$email AND created_at>$cooldown)
+                                                                    AND (SELECT COUNT(*) FROM identity_login_challenges WHERE email=$email AND created_at>$hour)<5;
+                                                                  """, ("$id", challenge.Id.ToString("D")), ("$email", challenge.Email), ("$purpose", challenge.Purpose),
+            ("$user", challenge.UserId?.ToString("D")), ("$hash", challenge.CodeHash), ("$now", Ts(challenge.CreatedAt)),
+            ("$expires", Ts(challenge.ExpiresAt)), ("$cooldown", Ts(challenge.CreatedAt.AddSeconds(-60))),
+            ("$hour", Ts(challenge.CreatedAt.AddHours(-1))));
+        var reserved = await insert.ExecuteNonQueryAsync(cancellationToken) == 1;
+        transaction.Commit();
+        return reserved;
+    }
+
+    public async Task<bool> FinishDeliveryAsync(LoginChallenge challenge, bool sent, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
+        await using var delivery = Command(connection, transaction,
+            "UPDATE identity_login_challenges SET delivery=$delivery WHERE id=$id AND delivery='sending';",
+            ("$id", challenge.Id.ToString("D")), ("$delivery", sent ? "sent" : "failed"));
+        if (await delivery.ExecuteNonQueryAsync(cancellationToken) != 1) return false;
+        if (sent)
+        {
+            await using var supersede = Command(connection, transaction, """
+                                                                         UPDATE identity_login_challenges SET invalidated_at=$now
+                                                                         WHERE email=$email AND purpose=$purpose AND id<>$id AND created_at<$now
+                                                                           AND consumed_at IS NULL AND invalidated_at IS NULL;
+                                                                         """, ("$id", challenge.Id.ToString("D")), ("$email", challenge.Email),
+                ("$purpose", challenge.Purpose), ("$now", Ts(challenge.CreatedAt)));
+            await supersede.ExecuteNonQueryAsync(cancellationToken);
+        }
+
+        transaction.Commit();
+        return true;
+    }
+
+    public async Task<ChallengeResult?> ConsumeChallengeAsync(Guid id, Guid? userId, string hash,
+        string? token, string? tokenHash, DateTimeOffset now, DateTimeOffset sessionExpiry, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
+        var challengeId = id.ToString("D");
+        var owner = userId?.ToString("D");
+        var nowText = Ts(now);
+        string email;
+        string storedHash;
+        await using (var lookup = Command(connection, transaction, """
+                                                                   SELECT email,code_hash FROM identity_login_challenges AS challenge
+                                                                    WHERE id=$id AND purpose=$purpose AND user_id IS $user AND delivery='sent'
+                                                                      AND expires_at>$now AND consumed_at IS NULL AND invalidated_at IS NULL AND attempts<5
+                                                                      AND (SELECT COALESCE(SUM(other.attempts),0) FROM identity_login_challenges AS other
+                                                                           WHERE other.email=challenge.email AND other.created_at>$hour)<25;
+                                                                   """, ("$id", challengeId), ("$purpose", userId is null ? "login" : "delete"),
+                         ("$user", owner), ("$now", nowText), ("$hour", Ts(now.AddHours(-1)))))
+        {
+            await using var reader = await lookup.ExecuteReaderAsync(cancellationToken);
+            if (!await reader.ReadAsync(cancellationToken)) return null;
+            email = reader.GetString(0);
+            storedHash = reader.GetString(1);
+        }
+
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(storedHash), Encoding.ASCII.GetBytes(hash)))
+        {
+            await using var attempted = Command(connection, transaction,
+                "UPDATE identity_login_challenges SET attempts=attempts+1 WHERE id=$id;", ("$id", challengeId));
+            await attempted.ExecuteNonQueryAsync(cancellationToken);
+            transaction.Commit();
+            return null;
+        }
+
+        await using var consume = Command(connection, transaction,
+            "UPDATE identity_login_challenges SET consumed_at=$now WHERE id=$id;", ("$now", nowText), ("$id", challengeId));
+        await consume.ExecuteNonQueryAsync(cancellationToken);
+
+        if (owner is not null)
+        {
+            var deleted = await ReadUserAsync(connection, transaction, owner, cancellationToken);
+            if (deleted is null || deleted.Email != email) return null;
+            await using var delete = Command(connection, transaction, """
+                                                                      DELETE FROM identity_login_challenges WHERE email=$email;
+                                                                      DELETE FROM identity_users WHERE id=$user;
+                                                                      """, ("$email", email), ("$user", owner));
+            await delete.ExecuteNonQueryAsync(cancellationToken);
+            transaction.Commit();
+            return new ChallengeResult(deleted, null, deleted.AvatarPath);
+        }
+
+        await using var create = Command(connection, transaction, """
+                                                                  INSERT INTO identity_users(id,email,created_at) VALUES($id,$email,$now) ON CONFLICT(email) DO NOTHING;
+                                                                  SELECT id FROM identity_users WHERE email=$email;
+                                                                  """, ("$id", Guid.CreateVersion7().ToString("D")), ("$email", email), ("$now", nowText));
+        var identity = (string)(await create.ExecuteScalarAsync(cancellationToken))!;
+        var user = (await ReadUserAsync(connection, transaction, identity, cancellationToken))!;
+        await using var session = Command(connection, transaction, """
+                                                                   INSERT INTO identity_sessions(token_hash,user_id,created_at,expires_at) VALUES($token,$user,$now,$expires);
+                                                                   """, ("$token", tokenHash), ("$user", identity), ("$now", nowText), ("$expires", Ts(sessionExpiry)));
+        await session.ExecuteNonQueryAsync(cancellationToken);
+        transaction.Commit();
+        return new ChallengeResult(user, token);
+    }
+
+    public async Task<(string? PreviousPath, long Revision)?> SetAvatarAsync(Guid userId, string? path, CancellationToken cancellationToken)
+    {
+        await using var connection = database.OpenConnection();
+        await using var transaction = connection.BeginTransaction(IsolationLevel.Serializable, false);
+        var id = userId.ToString("D");
+        var user = await ReadUserAsync(connection, transaction, id, cancellationToken);
+        if (user is null) return null;
+        await using var update = Command(connection, transaction,
+            "UPDATE identity_users SET avatar_path=$path, avatar_revision=avatar_revision+1 WHERE id=$id;",
+            ("$path", path), ("$id", id));
+        await update.ExecuteNonQueryAsync(cancellationToken);
+        transaction.Commit();
+        return (user.AvatarPath, user.AvatarRevision + 1);
+    }
+
+    private static SqliteCommand Command(SqliteConnection connection, SqliteTransaction? transaction,
+        string sql, params (string Name, object? Value)[] args)
+    {
+        var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        foreach (var (name, value) in args) command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        return command;
+    }
+
+    private static async Task<UserAccount?> ReadUserAsync(SqliteConnection connection, SqliteTransaction? transaction,
+        string id, CancellationToken cancellationToken)
+    {
+        await using var command = Command(connection, transaction,
+            "SELECT id,email,display_name,created_at,avatar_path,avatar_revision FROM identity_users WHERE id=$id;", ("$id", id));
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken)
+            ? new UserAccount(Guid.Parse(reader.GetString(0)), reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetString(2), ParseTime(reader.GetString(3)),
+                reader.IsDBNull(4) ? null : reader.GetString(4), reader.GetInt64(5))
+            : null;
+    }
+
+    private static string Ts(DateTimeOffset value)
+    {
+        return value.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
+    }
+
+    private static DateTimeOffset ParseTime(string value)
+    {
+        return DateTimeOffset.Parse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+    }
+}

@@ -1,21 +1,28 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Meowv.Api.Camera.Playback;
 
+/// <summary>
+/// HLS 播放票据：绑定用户会话、授权版本、目标流与上游会话版本。
+/// 票据本身是不透明随机值，服务端只保存其哈希；任何一次访问都会复查有效性。
+/// </summary>
 internal sealed class XiaomiPlaybackTicketService : IDisposable
 {
-    private static readonly TimeSpan IdleLifetime = TimeSpan.FromMinutes(10);
+    internal static readonly TimeSpan IdleLifetime = TimeSpan.FromMinutes(10);
+    internal static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromMinutes(60);
     private static readonly TimeSpan CleanupInterval = TimeSpan.FromMinutes(1);
-    private readonly IAccessCodeValidator _accessCodes;
+
+    private readonly CameraAccessService _access;
     private readonly Timer _cleanupTimer;
     private readonly XiaomiCredentialCache _credentialCache;
     private readonly ConcurrentDictionary<string, PlaybackTicket> _tickets = new(StringComparer.Ordinal);
 
-    public XiaomiPlaybackTicketService(XiaomiCredentialCache credentialCache, IAccessCodeValidator accessCodes)
+    public XiaomiPlaybackTicketService(XiaomiCredentialCache credentialCache, CameraAccessService access)
     {
         _credentialCache = credentialCache;
-        _accessCodes = accessCodes;
+        _access = access;
         _cleanupTimer = new Timer(_ => PruneExpired(), null, CleanupInterval, CleanupInterval);
     }
 
@@ -24,52 +31,79 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
         _cleanupTimer.Dispose();
     }
 
-    public string? Create(XiaomiPlaybackTarget target, int accessCodeVersion)
+    public string? Create(XiaomiPlaybackTarget target, UserIdentity identity, string grantId)
     {
-        if (accessCodeVersion <= 0 || accessCodeVersion != _accessCodes.GetVersion() ||
-            target.SessionVersion != _credentialCache.GetSessionVersion())
-            return null;
+        if (target.SessionVersion != _credentialCache.GetSessionVersion()) return null;
 
-        Prune(accessCodeVersion);
+        Prune();
         while (true)
         {
             var ticket = GenerateTicket();
-            if (_tickets.TryAdd(ticket, new PlaybackTicket(target, accessCodeVersion))) return ticket;
+            var entry = new PlaybackTicket(target, identity.UserId, identity.SessionHash, grantId, DateTimeOffset.UtcNow);
+            if (_tickets.TryAdd(Hash(ticket), entry)) return ticket;
         }
     }
 
-    public bool TryGetPlayback(string ticket, out XiaomiPlaybackTarget target)
+    /// <summary>校验票据并返回目标；失败返回 null，调用方不得沿用旧的允许结果。</summary>
+    public async Task<XiaomiPlaybackTarget?> ResolveAsync(string ticket, CancellationToken cancellationToken)
     {
-        target = default;
-        if (string.IsNullOrWhiteSpace(ticket) || !_tickets.TryGetValue(ticket, out var playbackTicket)) return false;
+        if (string.IsNullOrWhiteSpace(ticket)) return null;
+        var hash = Hash(ticket);
+        if (!_tickets.TryGetValue(hash, out var entry)) return null;
 
-        var currentVersion = _accessCodes.GetVersion();
-        if (currentVersion != playbackTicket.AccessCodeVersion ||
-            playbackTicket.Target.SessionVersion != _credentialCache.GetSessionVersion() ||
-            !playbackTicket.TryTouch(IdleLifetime))
+        if (!entry.TryTouch(IdleLifetime) ||
+            entry.Target.SessionVersion != _credentialCache.GetSessionVersion() ||
+            !await _access.IsTicketAuthorizedAsync(entry.UserId, entry.SessionHash, entry.GrantId, cancellationToken))
         {
-            _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(ticket, playbackTicket));
-            return false;
+            _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry));
+            return null;
         }
 
-        target = playbackTicket.Target;
-        return true;
+        return entry.Target;
     }
 
-    private void Prune(int currentVersion)
+    /// <summary>该用户是否仍持有指定设备的有效票据；用于云台控制的前置校验。</summary>
+    public bool HasActiveFor(Guid userId, string fingerprint)
     {
-        foreach (var (ticket, playbackTicket) in _tickets)
-            if (playbackTicket.AccessCodeVersion < currentVersion ||
-                playbackTicket.Target.SessionVersion != _credentialCache.GetSessionVersion() ||
-                playbackTicket.IsExpired(IdleLifetime))
-                _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(ticket, playbackTicket));
+        var now = DateTimeOffset.UtcNow;
+        return _tickets.Values.Any(ticket =>
+            ticket.UserId == userId && string.Equals(ticket.Target.DeviceFingerprint, fingerprint, StringComparison.Ordinal) &&
+            !ticket.IsExpired(IdleLifetime, now));
+    }
+
+    public bool Release(string ticket)
+    {
+        return !string.IsNullOrWhiteSpace(ticket) && _tickets.TryRemove(Hash(ticket), out _);
+    }
+
+    /// <summary>撤销某用户（或某个会话）的全部票据；不影响其他用户的流。</summary>
+    public int RevokeUser(Guid userId, string? sessionHash)
+    {
+        var removed = 0;
+        foreach (var (hash, entry) in _tickets)
+        {
+            if (entry.UserId != userId) continue;
+            if (sessionHash is not null && !string.Equals(entry.SessionHash, sessionHash, StringComparison.Ordinal)) continue;
+            if (_tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry))) removed++;
+        }
+
+        return removed;
+    }
+
+    private void Prune()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var version = _credentialCache.GetSessionVersion();
+        foreach (var (hash, entry) in _tickets)
+            if (entry.Target.SessionVersion != version || entry.IsExpired(IdleLifetime, now))
+                _tickets.TryRemove(new KeyValuePair<string, PlaybackTicket>(hash, entry));
     }
 
     private void PruneExpired()
     {
         try
         {
-            Prune(_accessCodes.GetVersion());
+            Prune();
         }
         catch
         {
@@ -90,30 +124,39 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
         }
     }
 
-    private sealed class PlaybackTicket(XiaomiPlaybackTarget target, int accessCodeVersion)
+    private static string Hash(string ticket)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ticket)));
+    }
+
+    private sealed class PlaybackTicket(XiaomiPlaybackTarget target, Guid userId, string sessionHash, string grantId, DateTimeOffset createdAt)
     {
         private readonly Lock _gate = new();
-        private DateTimeOffset _lastAccess = DateTimeOffset.UtcNow;
+        private DateTimeOffset _lastAccess = createdAt;
 
         public XiaomiPlaybackTarget Target { get; } = target;
-        public int AccessCodeVersion { get; } = accessCodeVersion;
+        public Guid UserId { get; } = userId;
+        public string SessionHash { get; } = sessionHash;
+        public string GrantId { get; } = grantId;
+        public DateTimeOffset AbsoluteExpiresAt { get; } = createdAt.Add(AbsoluteLifetime);
 
         public bool TryTouch(TimeSpan idleLifetime)
         {
             lock (_gate)
             {
-                if (DateTimeOffset.UtcNow - _lastAccess > idleLifetime) return false;
+                var now = DateTimeOffset.UtcNow;
+                if (now >= AbsoluteExpiresAt || now - _lastAccess > idleLifetime) return false;
 
-                _lastAccess = DateTimeOffset.UtcNow;
+                _lastAccess = now;
                 return true;
             }
         }
 
-        public bool IsExpired(TimeSpan idleLifetime)
+        public bool IsExpired(TimeSpan idleLifetime, DateTimeOffset now)
         {
             lock (_gate)
             {
-                return DateTimeOffset.UtcNow - _lastAccess > idleLifetime;
+                return now >= AbsoluteExpiresAt || now - _lastAccess > idleLifetime;
             }
         }
     }

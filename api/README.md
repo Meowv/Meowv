@@ -7,11 +7,12 @@
 | 项目 | 职责 |
 | --- | --- |
 | `Meowv.Api.Host` | 宿主、系统入口、模块装配及 HTTP 管线 |
-| `Meowv.Api.Infrastructure` | 公共认证、存储及基础设施 |
-| `Meowv.Api.MeowvOS` | 邮箱身份、桌面同步、收藏夹、天气、壁纸及趋势 |
+| `Meowv.Api.Infrastructure` | 公共认证、身份契约、存储及基础设施 |
+| `Meowv.Api.Identity` | 平台账户、邮箱验证码会话、资料与头像 |
+| `Meowv.Api.MeowvOS` | 桌面布局与偏好、收藏夹、天气、壁纸及趋势 |
 | `Meowv.Api.Music` | 音乐目录、推荐、歌词与取流；VIP 按用户授权 |
 | `Meowv.Api.Chat` | 匿名公共聊天室、SignalR、消息及管理 |
-| `Meowv.Api.Camera` | 小米摄像头设备、预览、媒体流及云台控制 |
+| `Meowv.Api.Camera` | 小米摄像头设备、预览、媒体流及云台控制；默认拒绝 |
 
 解决方案为 `Meowv.Api.slnx`；宿主入口见 [`Program.cs`](src/Meowv.Api.Host/Program.cs)，模块位于 `src/Modules/`。各业务模块保持独立，宿主负责装配。
 

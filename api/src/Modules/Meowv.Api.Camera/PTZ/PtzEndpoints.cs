@@ -8,17 +8,19 @@ internal static class PtzEndpoints
     {
         endpoints.MapPost("/camera/devices/{fingerprint}/ptz", Ptz)
             .RequireCors(ApiAuthorization.CorsPolicy)
-            .RequireAuthorization()
+            .RequireAuthorization(UserAuthorization.Policy)
+            .AddEndpointFilter<CameraAccessFilter>()
             .RequireRateLimiting("xiaomi-motor")
-            .WithSummary("向指定摄像头发送云台方向指令。");
+            .WithSummary("向指定摄像头发送云台方向指令；需要登录、授权及有效的观看会话。");
     }
 
-    private static Task<IResult> Ptz(HttpContext context, [FromRoute] string fingerprint, [FromBody] XiaomiMotorStepRequest input, [FromServices] XiaomiHlsService hls, CancellationToken cancellationToken)
-    {
-        return PtzCore(context, fingerprint, input, hls, cancellationToken);
-    }
-
-    private static async Task<IResult> PtzCore(HttpContext context, string fingerprint, XiaomiMotorStepRequest input, XiaomiHlsService hls, CancellationToken cancellationToken)
+    private static async Task<IResult> Ptz(
+        HttpContext context,
+        [FromRoute] string fingerprint,
+        [FromBody] XiaomiMotorStepRequest input,
+        [FromServices] XiaomiHlsService hls,
+        [FromServices] XiaomiPlaybackTicketService tickets,
+        CancellationToken cancellationToken)
     {
         var operation = input.Direction?.ToLowerInvariant() switch
         {
@@ -26,6 +28,10 @@ internal static class PtzEndpoints
         };
         if (operation == 0)
             return ApiProblems.Create(context, StatusCodes.Status400BadRequest, "invalid_direction", "方向仅支持 left、right、up、down。");
+
+        // 云台只允许作用于本人当前持有的观看会话，避免仅有授权就盲控设备。
+        if (UserClaims.UserId(context.User) is not { } userId || !tickets.HasActiveFor(userId, fingerprint))
+            return ApiProblems.Create(context, StatusCodes.Status409Conflict, "camera_session_unavailable", "请先启动该摄像头的预览。");
 
         try
         {
