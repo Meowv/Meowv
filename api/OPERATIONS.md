@@ -117,7 +117,6 @@ nssm edit Meowv.Api
 ## 检查
 
 - 编译检查：`dotnet build api/Meowv.Api.slnx`（仓库根目录）。
-- 测试：`dotnet test api/Meowv.Api.slnx`。集成测试使用临时目录与内存配置，只启用 Identity，不访问真实 SMTP、摄像头或上游网络。
 - `/api/v1/system/health/live` 检查宿主存活；`/api/v1/system/health/ready` 和 `/api/v1/system/modules` 检查模块状态。
 - `/docs` 核对端点路径、认证和摘要；`/setup` 核对配置及初始化状态。
 - 实际验证当前启用模块的关键操作；检查日志时脱敏，不将宿主存活等同于业务就绪。

@@ -14,7 +14,7 @@
 | `Meowv.Api.Chat` | 匿名公共聊天室、SignalR、消息及管理 |
 | `Meowv.Api.Camera` | 小米摄像头设备、预览、媒体流及云台控制；默认拒绝 |
 
-解决方案为 `Meowv.Api.slnx`；宿主入口见 [`Program.cs`](src/Meowv.Api.Host/Program.cs)，模块位于 `src/Modules/`，测试位于 `tests/`。各业务模块保持独立，宿主负责装配。
+解决方案为 `Meowv.Api.slnx`；宿主入口见 [`Program.cs`](src/Meowv.Api.Host/Program.cs)，模块位于 `src/Modules/`。各业务模块保持独立，宿主负责装配。
 
 ## 运行
 
@@ -22,7 +22,6 @@
 
 ```bash
 dotnet build api/Meowv.Api.slnx
-dotnet test api/Meowv.Api.slnx
 ./run.sh api
 ```
 

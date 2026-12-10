@@ -8,9 +8,4 @@
         <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
-    <ItemGroup>
-        <!-- 测试项目需要访问模块内部实现；生产程序集不因测试而放宽对外可见性。 -->
-        <InternalsVisibleTo Include="Meowv.Api.UnitTests"/>
-        <InternalsVisibleTo Include="Meowv.Api.IntegrationTests"/>
-    </ItemGroup>
 </Project>
