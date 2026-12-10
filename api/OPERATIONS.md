@@ -1,0 +1,111 @@
+# API 运维指南
+
+适用于本地运行和生产部署。接口详情以运行时 `/docs`、各模块端点元数据及源码为准，配置以 [appsettings.json](src/Meowv.Api.Host/appsettings.json) 为准。
+
+## 配置与初始化
+
+仓库根目录执行 `./run.sh api`，默认内容根为 `api/src/Meowv.Api.Host/`，可以通过 `MEOWV_API_CONTENT_ROOT` 指定其他根目录。直接运行时明确指定绝对内容根：
+
+```bash
+dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/src/Meowv.Api.Host
+```
+
+发布后默认以可执行文件所在目录为内容根。公共配置、环境配置及环境变量按宿主的 `Hosting/ApiConfiguration.cs` 加载；数据库和 FFmpeg 相对路径以内容根解析。
+
+本地将私有配置写入被忽略的 `appsettings.Development.json`，生产使用环境变量或服务器受保护的配置。至少准备 `Security__BootstrapToken`（随机管理密钥，至少 32 字符）；按实际需求配置以下选项：
+
+| 配置 | 用途 |
+| --- | --- |
+| `Server__Urls` | 监听地址 |
+| `Storage__RootPath`、`ConnectionStrings__DefaultConnection` | 本地运行数据、SQLite |
+| `Security__BootstrapToken` | 平台管理认证 |
+| `Cors__AllowedOrigins__0` 等 | 精确来源白名单 |
+| `Modules__MeowvOS__Enabled` | OS 模块开关 |
+| `Modules__MeowvOS__Identity__Smtp__*` | 邮箱验证码 SMTP |
+| `Modules__Chat__Enabled` | Chat 模块开关 |
+| `Modules__Camera__Enabled`、`Modules__Camera__FFmpeg__Path` | 摄像头与 FFmpeg |
+| `Modules__Music__Enabled` | 音乐模块开关 |
+| `Modules__Music__Providers__*` | QQ 音乐相关能力 |
+
+不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥，生成公共授权码；按模块需要初始化云会话、激活设备或检查运行状态。已有授权码、设备和云会话不应在升级时重置。
+
+认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；音乐业务使用设备令牌；OS 和 Chat 使用各自浏览器会话及来源校验。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换立即废止旧码及相关摄像头播放票据。
+
+## 模块维护
+
+### MeowvOS
+
+生产网页和 `/api/v1/os` 使用同一 HTTPS origin，反向代理保留 Host 和可信 HTTPS 转发头。邮箱验证码登录后发放可撤销的安全 Cookie；布局及偏好按身份隔离，写入使用 `If-Match` 版本，冲突返回 `409 revision_conflict`。保留头像及用户资源目录，勿覆盖现有数据。
+
+收藏夹内置种子为 [`preset-catalog.json`](src/Modules/Meowv.Api.MeowvOS/Catalog/preset-catalog.json)。运行目录为内容根下 `data/meowvos/preset-catalog.json`；首次访问会初始化，已有运行文件保留。日常修改运行目录文件即可，不必重新发包：
+
+1. 备份运行文件，在同一目录编辑临时 JSON。
+2. 保持分类 UUID、站点 ID 唯一，站点 URL 使用 HTTP(S)；修改标题和排序时保留 ID。分类图标使用前端内置名称，站点图标为空时按网址取 favicon。
+3. 校验 JSON 后原子替换。服务按内容哈希检查并切换快照，错误时保留上一份有效目录；新进程首次读到无效文件时使用内置种子。
+4. 刷新窗口，检查分类、搜索及添加；有问题原子恢复备份。
+
+查询及重载规则见 [`CatalogService.cs`](src/Modules/Meowv.Api.MeowvOS/Catalog/CatalogService.cs) 和 [`CatalogSource.cs`](src/Modules/Meowv.Api.MeowvOS/Catalog/CatalogSource.cs)。
+
+天气、Bing 每日壁纸、微博趋势等匿名接口由 OS 模块负责。天气定位可选内容根下的 `data/meowvos/ip2region.xdb`，文件由环境提供；替换后重启。使用可信代理后的连接地址，不依赖用户提供的任意转发头。上游不可用时按当前缓存/回退规则处理，不能将旧数据当作实时数据。天气数据来源及许可参见 [Open-Meteo](https://open-meteo.com/en/license)。
+
+### Music
+
+通过 `/setup` 核对安装设备码与公钥指纹后激活。设备令牌与公共授权码独立；撤销设备会使后续音乐 API 鉴权失效。已下发的第三方媒体地址遵循上游有效期。安装 ID 属于敏感恢复标识，不应泄露到公开日志。
+
+- `Modules__Music__Providers__QQMusicSkillApiKey`：账号推荐能力的密钥。
+- `Modules__Music__RollingRecommendationsEnabled=true`：滚动候选池；预热、缓存和分页以当前实现为准。
+- `Modules__Music__Providers__QQMusicMemberEnabled=true`：按需开启会员播放。
+- `Modules__Music__Providers__QQMusicSessionKey`：用于加密 QQ 会话的 32 字节随机密钥（Base64），由部署环境保存，重启沿用。
+
+在 `/setup` 通过 QQ 音乐 App 扫码绑定后，只向获授权设备开放账号可合法播放的内容，保留逐曲权限检查。设备撤销、重新激活及删除按管理页面操作；不要直接改数据库。丢失会话密钥需要重新绑定。关闭会员播放不等于清除保存的会话；需要清除时使用管理页退出 QQ 音乐。部署主机需能访问相关 HTTPS、扫码 WebSocket 与 CDN。
+
+### Chat
+
+启用 `Modules__Chat__Enabled=true` 并配置 `Cors__AllowedOrigins` 中的精确网页 Origin。写请求与 Hub 传输复用同一白名单。生产要求 HTTPS 和安全 Cookie；Nginx 的 WebSocket Upgrade 代理及 CSP 需由实际部署环境提供。当前 MeowvOS 的可见入口以其源码注册为准，不假设旧 Studio 的路由仍存在。
+
+会话、消息、管理审计等数据保存在共享 SQLite。消息清理默认关闭；开启 `Modules__Chat__MessageCleanupEnabled=true` 后按 `RetentionDays` 与清理配置处理。管理删除分标记删除和不可恢复的永久删除，标记删除可恢复；操作需审计。不得将聊天正文、令牌或私有信息写入诊断日志。浏览器写请求要求相应 Origin 与 `X-Chat-Request: 1`。
+
+### Camera
+
+摄像头模块需有效云会话与包含所需编码能力的 FFmpeg。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。媒体流依赖短期播放票据；变更云会话或轮换通用授权码会撤销相应旧票据，不应复用旧地址。
+
+## 发布与运行数据
+
+从仓库根目录执行：
+
+```bash
+./build.sh api                        # 默认 win-x64
+./build.sh api --rid linux-x64
+```
+
+独立发布可在 `api/` 下执行：
+
+```bash
+bash scripts/publish.sh --rid osx-arm64
+bash scripts/publish.sh --rid linux-x64 --without-ffmpeg
+```
+
+每个 RID 的产物是独立目录，包含 `Meowv.Api`（Windows 为 `.exe`）、公共 `appsettings.json`、FFmpeg（如启用打包）及来源记录。应用为框架依赖的压缩单文件，目标环境需 .NET 10 运行时。`--without-ffmpeg` 只跳过工具准备，不自动禁用摄像头或清理已有工具。
+
+发布脚本不携带私有开发配置、数据库或运行数据。生产建议将 SQLite、私有文件和用户资源放在独立持久化目录，并连同密钥和必要配置安全备份；升级前停止服务，完成备份及程序替换后再启动。已有数据库 schema 不兼容时由明确迁移方案处理，不自动覆盖。根上传脚本保护已有数据库及配置，但不能替代完整备份。
+
+## Windows NSSM 服务示例
+
+在管理员终端执行，路径按实际部署位置调整，NSSM 已加入 PATH：
+
+```powershell
+nssm install Meowv.Api "C:\_qix\meowv.com\api\win-x64\Meowv.Api.exe"
+nssm set Meowv.Api AppDirectory "C:\_qix\meowv.com\api\win-x64"
+nssm set Meowv.Api AppEnvironmentExtra "DOTNET_ENVIRONMENT=Production" "ASPNETCORE_ENVIRONMENT=Production" "ASPNETCORE_URLS=http://localhost:5000"
+nssm set Meowv.Api Start SERVICE_AUTO_START
+nssm edit Meowv.Api
+```
+
+在 NSSM Environment 中保留已有条目，另行配置 `Security__BootstrapToken`、数据库、SMTP 等所需私有值；不要勾选 Replace default environment。保存后 `nssm start Meowv.Api`。首次部署另行准备生产公共配置（根 deploy 不上传 appsettings）。升级使用 `nssm stop Meowv.Api`，备份并替换发布文件后重新启动。部署流程见 [DEVELOPMENT.md](../DEVELOPMENT.md)。
+
+## 检查
+
+- 本地静态检查：`bash api/scripts/verify.sh --static`（仓库根目录）。
+- `/api/v1/system/health/live` 检查宿主存活；`/api/v1/system/health/ready` 和 `/api/v1/system/modules` 检查模块状态。
+- `/docs` 核对端点路径、认证和摘要；`/setup` 核对配置及初始化状态。
+- 实际验证当前启用模块的关键操作；检查日志时脱敏，不将宿主存活等同于业务就绪。

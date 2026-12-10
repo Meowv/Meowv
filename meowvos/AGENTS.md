@@ -1,31 +1,24 @@
-# MeowvOS 协作指南
+# MeowvOS AGENTS
 
-遵循仓库根目录的 [AGENTS.md](../AGENTS.md)。本文件补充 MeowvOS 的实现边界和验证方式。
+继承 [根 AGENTS.md](../AGENTS.md)。仅记录 MeowvOS 特有的实现约束。
 
-## 依赖方向
+## 架构
 
-- 功能跨目录协作时，从目标功能的 `index.ts` 导入，只公开调用方实际使用的能力。功能内部使用相对导入。
-- `shared` 可以使用 `core`、`domain` 和 `i18n`。禁止导入 `app` 或 `features`。
-- `core` 负责网络与存储，可以引用领域数据类型。禁止导入 `app`、`features` 或 `shared/ui`。
-- 桌面外壳组合通用窗口宿主与小组件窗口层。小组件通过显式宿主接口添加条目和更新配置，桌面 store 保留撤销、归一化与持久化职责。
-- API 路径和线上信封由 `core/api` 管理。布局持久化中的组件类型、尺寸和配置字段是兼容契约。
-- 翻译通过 `i18n` 聚合，各词典按用途维护。
+- 使用 Vue Composition API、TypeScript、Pinia、现有 Vite 与 pnpm 配置。跨 feature 只经目标 feature 的 `index.ts` 导入，内部使用相对路径；不绕过 `eslint.config.js` 的边界检查。
+- `shared` 不得依赖 `app` 或 `features`；`core` 不得依赖 `app`、`features` 或 `shared/ui`。跨层共享类型放 `domain` 或 `contracts`。
+- 功能和应用入口以 `src/app/registry.ts`、`src/domain/systemApps.ts` 为准；窗口使用通用宿主，不为单个功能复制窗口、弹层或桌面逻辑。
+- 小组件通过显式宿主接口添加条目、更新配置；桌面 store 负责撤销、布局归一化、持久化。布局中的组件类型、尺寸、配置字段及账号作用域属于持久化契约，不随意改动。
+- API 路径与信封由 `core/api` 统一管理；翻译在 `i18n` 按职责组织。不要绕过已有 API、同步、存储和账号隔离机制。
 
-## 新增小组件
+## 小组件与 UI
 
-1. 在 `src/domain/widget.ts` 中登记配置字段和持久化类型。
-2. 在 `src/features/widgets/` 新建组件目录，写入卡片和 `definition.ts`。卡片使用 `WidgetCardProps`，交互通过 `open-detail` 或 `open-url` 事件交给宿主。需要详情时使用 `WidgetDetailProps`、`WidgetDetailEvents` 和窗口 placement。
-3. 在 `src/features/widgets/registry.ts` 登记定义，填写排序、支持尺寸、默认配置和异步加载器。通过 schema 声明通用配置字段，组件专有规则写在定义中。复杂编辑界面可提供 `configEditor`。
-4. 在 `src/i18n/widgets/<组件>.ts` 添加文案并在 `src/i18n/widgets/index.ts` 聚合，补充注册表、卡片预览、配置或详情的定向测试。预览使用本地样例数据。
-
-## 图标
-
-- 桌面、Dock、台前调度和小组件入口使用 `AppIcon`，共用应用资源与名称。新增图标在 `src/shared/icons/registry/apps.ts` 登记，并在 `src/shared/icons/assets/apps/` 提供 `<name>-256.webp` 与 `<name>-512.webp`：有本机应用来源的由 `scripts/build-app-icons.sh` 提取，没有来源的直接提交两档 WebP，仓库内不保留 SVG 运行时图标。旧布局名称和 Emoji 在 `aliases.ts` 解析，布局字段沿用原值。
-- 操作图标使用 `UiIcon`，通过 `registry/ui.ts` 按语义登记 Tabler 组件。默认继承 `currentColor`，描边 1.75，无投影。菜单使用 16px，工具栏使用 18px，按钮的点击区域由外层样式负责。
-- 窗口交通灯及设置侧栏的系统图形使用 `SystemIcon`。天气卡片用 `WeatherIcon`，探索分类与天气状态的历史映射在 `maps.ts`。
-- 网站图标统一走 `shared/site-icons/SiteIcon.vue`。保留用户选择的 Emoji 和图片 URL，加载失败显示字母占位；文件夹预览沿用现有网格。
+- 新增小组件：在 `src/domain/widget.ts` 登记类型及配置；在 `src/features/widgets/<name>/` 提供卡片、`definition.ts` 与所需详情/配置界面；在 `registry.ts` 登记排序、支持尺寸、默认配置和异步加载器；在 `src/i18n/widgets/` 登记文案；补充定向测试。
+- 卡片遵循 `WidgetCardProps`，通过 `open-detail` / `open-url` 交给宿主；详情遵循 `WidgetDetailProps`、`WidgetDetailEvents` 和 placement；通用配置使用 schema，专属规则留在 definition，复杂编辑可提供 `configEditor`。预览使用本地样例。
+- 保持系统视觉和交互一致：复用已有窗口、菜单、通知、主题及共享 UI；检查浅色/深色、窄屏、焦点、层级、拖拽和撤销。不要引入另一套并行组件体系。
+- App 图标走 `AppIcon`，资源与名称集中在 `src/shared/icons/registry/apps.ts` 和 `assets/apps/` 的 256/512 WebP；按 `scripts/build-app-icons.sh` 维护可提取资源，无来源的两档 WebP 直接维护。保留 `aliases.ts` 对旧名称与 Emoji 的解析。
+- 操作图标通过 `UiIcon` 按语义登记 Tabler 图标，默认 `currentColor`、描边 1.75、无投影；菜单 16px、工具栏 18px。系统图形使用 `SystemIcon`，天气使用 `WeatherIcon`，网站图标使用 `SiteIcon.vue`，保留 Emoji/URL 及失败占位逻辑。
+- 不提交 `public/data/` 生成的壁纸目录；不上传本地壁纸文件，不混用游客与账号分区。
 
 ## 验证
 
-- 执行 `pnpm lint:architecture` 和受影响模块的定向 Vitest。编辑过的文档、脚本和代码执行对应格式或语法检查。
-- 调整交互时，验证正常入口、窗口焦点、撤销与既有布局。完整构建和全量端到端验证按根目录约定执行。
+按任务范围执行 `pnpm lint:architecture`、`pnpm test <路径>`、`pnpm typecheck` 和相关格式检查。布局、窗口、菜单、拖拽、同步等变更需验证实际入口、正常与异常路径及既有布局；完整构建、全量测试按根规则处理。
