@@ -26,4 +26,4 @@ yarn server --port 4001
 ./deploy.sh blog
 ```
 
-Hexo 生成 `blog/public/`，根脚本汇总至 `build/blog.meowv.com/`。当前不使用 `yarn deploy` 发布。详见[开发与部署](../DEVELOPMENT.md)。
+Hexo 生成 `blog/public/`，根脚本汇总至 `build/blog.meowv.com/`。发布不使用 Hexo deployer，统一走 `build.sh` + `deploy.sh`。详见[开发与部署](../DEVELOPMENT.md)。

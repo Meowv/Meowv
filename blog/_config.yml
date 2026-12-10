@@ -93,11 +93,6 @@ ignore: []
 # Extensions
 theme: hexo-theme-matery # 主题名称
 
-# Deployment
-## Docs: https://hexo.io/docs/one-command-deployment
-deploy:
-  type: git
-
 # 搜索
 search:
   path: search.xml
