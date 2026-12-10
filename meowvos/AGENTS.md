@@ -12,10 +12,10 @@
 
 ## 小组件与 UI
 
-- 新增小组件：在 `src/domain/widget.ts` 登记类型及配置；在 `src/features/widgets/<name>/` 提供卡片、`definition.ts` 与所需详情/配置界面；在 `registry.ts` 登记排序、支持尺寸、默认配置和异步加载器；在 `src/i18n/widgets/` 登记文案；补充定向测试。
+- 新增小组件：在 `src/domain/widget.ts` 登记类型及配置；在 `src/features/widgets/<name>/` 提供卡片、`definition.ts`（声明排序、支持尺寸、默认配置和异步加载器）及所需详情/配置界面；在 `src/features/widgets/registry.ts` 注册该定义；在 `src/i18n/widgets/` 登记文案；补充定向测试。
 - 卡片遵循 `WidgetCardProps`，通过 `open-detail` / `open-url` 交给宿主；详情遵循 `WidgetDetailProps`、`WidgetDetailEvents` 和 placement；通用配置使用 schema，专属规则留在 definition，复杂编辑可提供 `configEditor`。预览使用本地样例。
 - 保持系统视觉和交互一致：复用已有窗口、菜单、通知、主题及共享 UI；检查浅色/深色、窄屏、焦点、层级、拖拽和撤销。不要引入另一套并行组件体系。
-- App 图标走 `AppIcon`，资源与名称集中在 `src/shared/icons/registry/apps.ts` 和 `assets/apps/` 的 256/512 WebP；按 `scripts/build-app-icons.sh` 维护可提取资源，无来源的两档 WebP 直接维护。保留 `aliases.ts` 对旧名称与 Emoji 的解析。
+- App 图标走 `AppIcon`，资源与名称集中在 `src/shared/icons/registry/apps.ts` 和 `assets/apps/` 的 256/512 WebP；按 `scripts/build-app-icons.sh` 维护可提取资源，无来源的两档 WebP 直接维护。布局中保存的图标名只认已登记的 App/Ui 图标，其余回落为 `default`（`src/shared/icons/resolve.ts`）；用户为桌面链接自选的 Emoji 或图片 URL 不走该解析。
 - 操作图标通过 `UiIcon` 按语义登记 Tabler 图标，默认 `currentColor`、描边 1.75、无投影；菜单 16px、工具栏 18px。系统图形使用 `SystemIcon`，天气使用 `WeatherIcon`，网站图标使用 `SiteIcon.vue`，保留 Emoji/URL 及失败占位逻辑。
 - 不提交 `public/data/` 生成的壁纸目录；不上传本地壁纸文件，不混用游客与账号分区。
 

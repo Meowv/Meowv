@@ -2,7 +2,6 @@ export type { AppIconName, SystemIconName, UiIconName, WeatherIconName } from '.
 export { categoryIcon, weatherIcon, weatherIconFromCode } from './maps';
 export { default as AppIcon } from './AppIcon.vue';
 export { default as FolderGlyph } from './FolderGlyph.vue';
-export { default as MeowvOSIcon } from './MeowvOSIcon.vue';
 export { default as SystemIcon } from './SystemIcon.vue';
 export { default as UiIcon } from './UiIcon.vue';
 export { default as WeatherIcon } from './WeatherIcon.vue';

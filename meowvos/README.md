@@ -22,13 +22,14 @@ pnpm test <测试路径>
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/app/` | 启动、功能注册、通用窗口宿主 |
+| `src/app/` | 启动、功能注册、通用窗口宿主；`src/layouts/`、`src/router/` 为外壳与路由 |
 | `src/domain/`、`src/contracts/` | 领域类型、持久化结构与跨层协议 |
-| `src/core/` | API、网络与本地存储 |
+| `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
 | `src/features/menu-bar/`、`control-center/` | 系统菜单栏与控制中心 |
+| `src/features/device/` | 网络与电池等设备状态，供菜单栏和控制中心使用 |
 | `src/features/app-launcher/`、`notes/`、`explore/` | 应用入口与独立功能 |
 | `src/features/account/`、`layout-sync/`、`preferences/`、`settings/` | 账号、同步及设置 |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
