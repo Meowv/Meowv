@@ -26,7 +26,8 @@ bash tools/test-backup.sh      # 备份专项
 | `Sources/LiveWallCore/` | 配置、清单、播放策略等可测试逻辑 |
 | `Sources/LiveWallDesktop/` | AppKit 桌面层窗口与层级探测 |
 | `Sources/LiveWall/` | App、菜单栏、播放器、浏览、锁屏及更新编排 |
-| `Tests/LiveWallCoreTests/` | 自建断言测试运行器 |
+| `Tests/LiveWallCoreTests/` | SwiftPM 自建断言测试运行器 |
+| `Tests/LiveWallAppTests/` | App 层定向测试，由 `test-preview.sh` 直接编译，不进入 SwiftPM |
 | `Resources/` | App 资源与 Info.plist |
 | `tools/` | 签名、打包辅助及专项验证 |
 
