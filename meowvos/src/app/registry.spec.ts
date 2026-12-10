@@ -24,7 +24,8 @@ it('loads feature window definitions and keeps only the desktop navigation', asy
   expect(router.resolve('/explore').matched[0]?.redirect).toBe('/')
   expect(router.resolve('/settings').matched[0]?.redirect).toBe('/')
   expect(router.resolve('/verify-email').meta.shell).toBeUndefined()
-})
+  // 首次动态导入全部 feature 在并行跑测试时接近默认 5 秒上限。
+}, 20_000)
 
 it('gates feature windows, routes and navigation together', async () => {
   vi.stubEnv('VITE_ENABLE_EXPLORE', 'false')

@@ -12,12 +12,6 @@ import { notesFeature } from '@/features/notes'
 import { wallpaperFeature } from '@/features/wallpaper'
 import { settingsFeature } from '@/features/settings'
 
-/** 若某能力确实被配置关闭，则返回其开关名。 */
-function capabilityGate(capability?: string): string | undefined {
-  if (capability === undefined) return undefined
-  return capability
-}
-
 /**
  * 新增功能 = 新增目录 + 在此登记一项；外壳、路由和启动流程都无需改动。
  * 纯库模块与独立的后台 HTML 入口不在此登记：它们不提供路由、导航项或窗口。
@@ -35,10 +29,7 @@ const featureApps: FeatureApp[] = [
 ]
 
 export function enabledFeatures(): FeatureApp[] {
-  return featureApps.filter((feature) => {
-    const gate = capabilityGate(feature.capability)
-    return gate === undefined || isCapabilityEnabled(gate)
-  })
+  return featureApps.filter((feature) => feature.capability === undefined || isCapabilityEnabled(feature.capability))
 }
 
 const featureWindows = new Map<string, FeatureWindow & { component: ReturnType<typeof defineAsyncComponent> }>()
@@ -58,12 +49,9 @@ export function featureWindow(id: string) {
 
 /** 应用外壳导航中可见的功能：按能力开关过滤，并按 `order` 排序。 */
 export function visibleNavigation(): Array<FeatureApp & { nav: FeatureNav }> {
+  // enabledFeatures 已经按能力过滤，这里只保留有导航项的条目。
   return enabledFeatures()
     .filter((feature): feature is FeatureApp & { nav: FeatureNav } => feature.nav !== undefined)
-    .filter((feature) => {
-      const gate = capabilityGate(feature.capability)
-      return gate === undefined || isCapabilityEnabled(gate)
-    })
     .sort((a, b) => (a.nav.order ?? 100) - (b.nav.order ?? 100))
 }
 

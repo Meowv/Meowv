@@ -4,7 +4,7 @@ import { ApiClient, resolveApiBaseUrl, setApiClient, meowvOSApi } from '@/core/a
 import { HydrationCoordinator } from '@/core/storage/hydration'
 import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
-import { createStorage, type AsyncStorage } from '@/core/storage/storage'
+import { classifyStorageError, createStorage, type AsyncStorage, type StorageStatus } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
 import { readControlCenterStorage, useControlCenterStore } from '@/features/control-center'
 import { usePreferencesStore } from '@/features/preferences'
@@ -40,8 +40,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const scopeReady = ref(false)
   const visitor = new ScopedStorage(storage, { serverOrigin, userId: null })
   const scopeKey = ref(0)
-  const storageError = ref(storage.kind === 'memory')
+  const storageStatus = ref<StorageStatus>(storage.status ?? 'available')
+  const storageError = ref(storageStatus.value !== 'available')
   const scopeStorage = shallowRef<ScopedStorage | null>(null)
+
+  /** 运行期写入失败也要归类，避免把“未持久化”当成成功。 */
+  function markStorageFailure(settled?: PromiseSettledResult<unknown>): void {
+    const reason = settled && settled.status === 'rejected' ? settled.reason : undefined
+    storageStatus.value = reason === undefined ? 'unavailable' : classifyStorageError(reason)
+    storageError.value = true
+  }
   let previousWrite = Promise.resolve()
   let scopeStorageAvailable = false
 
@@ -56,6 +64,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     await previousWrite
     const target = new ScopedStorage(storage, { serverOrigin, userId: id })
     await Promise.all([settings.readStorage(target), wallpaper.read(target)])
+    // 便笺正文、附件与画布在独立 IndexedDB 中，必须与键值数据一起清除。
+    await notes.eraseScope(target.keyOf('meowv-os-desktop-notes'))
     await target.clear()
   })
   const profile = new AbortController()
@@ -70,13 +80,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   settings.bindRemote(
     meowvOSApi.user.preferences,
     meowvOSApi.user.putPreferences,
-    () => scopeStorageAvailable && scopeReady.value && auth.isAuthenticated,
+    () => scopeStorageAvailable && scopeReady.value && auth.isVerified,
   )
 
   async function restoreScope(userId: string | null): Promise<void> {
     if (scopeReady.value) {
       previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush()]).then((writes) => {
-        if (writes.some(write => write.status === 'rejected')) storageError.value = true
+        if (writes.some(write => write.status === 'rejected')) markStorageFailure(writes.find(write => write.status === 'rejected'))
       })
     }
     widgetCenter.restoreStorage(null, null)
@@ -96,8 +106,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
         await previousWrite
         return Promise.all([
           desktop.readStorage(target), settings.readStorage(target), wallpaper.read(target).catch(() => null),
-          readWidgetCenterStorage(target).catch(() => { storageError.value = true; return null }),
-          readControlCenterStorage(target).catch(() => { storageError.value = true; return null }),
+          readWidgetCenterStorage(target).catch((error: unknown) => { markStorageFailure({ status: 'rejected', reason: error }); return null }),
+          readControlCenterStorage(target).catch((error: unknown) => { markStorageFailure({ status: 'rejected', reason: error }); return null }),
         ])
       },
       ([layout, preferences, storedWallpaper, centerLayout, controlLayout]) => {
@@ -112,7 +122,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     scopeStorageAvailable = result.status === 'applied'
     scopeStorage.value = scopeStorageAvailable ? target : null
     if (result.status === 'failed') {
-      storageError.value = true
+      markStorageFailure()
       desktop.restoreStorage(null, null)
       widgetCenter.restoreStorage(null, undefined)
       settings.restoreStorage(null, null)
@@ -133,9 +143,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     }
   }
 
-  watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
-  watch(
-    () => scopeReady.value && auth.isAuthenticated,
+  const stopScopeWatch = watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
+  const stopSyncWatch = watch(
+    () => scopeReady.value && auth.isVerified,
     (ready) => {
       if (ready && scopeStorageAvailable) void sync.start()
       else sync.stop()
@@ -148,7 +158,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   function flushLayout(): void {
     if (!scopeReady.value) return
     for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush()]) {
-      void write.catch(() => { storageError.value = true })
+      void write.catch((error: unknown) => markStorageFailure({ status: 'rejected', reason: error }))
     }
   }
 
@@ -160,10 +170,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   }
 
   window.addEventListener('online', refreshAccountData)
-  document.addEventListener('visibilitychange', () => {
+  function onVisibilityChange(): void {
     if (document.visibilityState === 'hidden') flushLayout()
     else refreshAccountData()
-  })
+  }
 
-  return { scopeReady, scopeKey, storageError, scopeStorage }
+  document.addEventListener('visibilitychange', onVisibilityChange)
+
+  let disposed = false
+  function dispose(): void {
+    if (disposed) return
+    disposed = true
+    window.removeEventListener('pagehide', flushLayout)
+    window.removeEventListener('online', refreshAccountData)
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    stopScopeWatch()
+    stopSyncWatch()
+    sync.stop()
+  }
+
+  return { scopeReady, scopeKey, storageError, storageStatus, scopeStorage, dispose }
 }

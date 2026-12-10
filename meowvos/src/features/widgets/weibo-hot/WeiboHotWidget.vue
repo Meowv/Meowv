@@ -250,7 +250,7 @@ const {
           :tabindex="rowUrl(item.url) ? 0 : undefined"
           :aria-disabled="rowUrl(item.url) ? undefined : 'true'"
           :title="item.title"
-          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--meowv-os-tile)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--meowv-os-accent)]"
+          class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--meowv-os-tile)] focus-visible:outline-none"
           :class="rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--meowv-os-tile)]' : 'cursor-default'"
           data-weibo-row
           @click.stop="openRow(item.url)"

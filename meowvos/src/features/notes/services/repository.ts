@@ -153,5 +153,26 @@ export function createNotesRepository(name: string) {
         data.attachments.forEach((attachment) => get('attachments').add(attachment))
         if (data.preferences) get('preferences').put(data.preferences, 'settings')
       }),
+    /** 只关闭连接，保留数据；切换账号时释放内存占用。 */
+    close: async () => {
+      const pending = opening
+      opening = undefined
+      if (!pending) return
+      const db = await pending.catch(() => undefined)
+      db?.close()
+    },
+    /** 关闭并删除整个账户的便笺数据库；账户删除时使用。 */
+    destroy: async () => {
+      const pending = opening
+      opening = undefined
+      if (pending) (await pending.catch(() => undefined))?.close()
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(name)
+        request.onsuccess = () => resolve()
+        request.onerror = () => reject(request.error ?? new Error('无法删除便笺数据库。'))
+        request.onblocked = () =>
+          reject(new Error('便笺数据库仍被其他标签页占用，请关闭其他标签页后重试。'))
+      })
+    },
   }
 }

@@ -13,7 +13,7 @@ import { layoutsEqual } from '../sync/normalize'
 
 const DEBOUNCE_MS = 250
 
-type SyncStatus = 'idle' | 'syncing' | 'saved' | 'conflict' | 'error'
+type SyncStatus = 'idle' | 'pending' | 'syncing' | 'saved' | 'offline' | 'conflict' | 'error'
 
 interface SyncSession {
   controller: AbortController
@@ -28,7 +28,8 @@ export const useSyncStore = defineStore('sync', () => {
   const error = ref<string | null>(null)
   const conflict = ref<SyncConflict | null>(null)
   const resolving = ref(false)
-  const enabled = computed(() => auth.isAuthenticated)
+  // 只有服务端确认的会话才允许云同步，离线缓存身份不得触发上传。
+  const enabled = computed(() => auth.isVerified)
 
   let session: SyncSession | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -69,12 +70,22 @@ export const useSyncStore = defineStore('sync', () => {
     status.value = 'conflict'
   }
 
+  /** 网络不可达与服务端拒绝要分开表达：前者可自动恢复，后者需要用户处理。 */
+  function isOffline(cause: unknown): boolean {
+    return cause instanceof ApiError && (cause.status === 0 || cause.code === 'network_error' || cause.code === 'timeout')
+  }
+
   function saveError(cause: unknown): void {
     const stale = cause instanceof ApiError && cause.status === 409 && cause.code === 'revision_conflict'
     const current = stale ? (cause.body as { current?: RemoteLayout } | undefined)?.current : undefined
     if (current?.layout) {
       setConflict(current)
       error.value = null
+      return
+    }
+    if (isOffline(cause)) {
+      status.value = 'offline'
+      error.value = defaultT('sync.error')
       return
     }
     status.value = conflict.value ? 'conflict' : 'error'
@@ -85,7 +96,8 @@ export const useSyncStore = defineStore('sync', () => {
     desktop.acknowledgeSync(envelope.revision, saved)
     conflict.value = null
     error.value = null
-    status.value = 'saved'
+    // 同步期间可能又产生了新改动，此时不能标记为已保存。
+    status.value = desktop.pendingSync ? 'pending' : 'saved'
   }
 
   async function write(
@@ -166,6 +178,7 @@ export const useSyncStore = defineStore('sync', () => {
 
   function schedulePush(): void {
     if (conflict.value || !enabled.value) return
+    if (status.value !== 'syncing') status.value = 'pending'
     clearTimer()
     timer = setTimeout(() => void pushNow(), DEBOUNCE_MS)
   }

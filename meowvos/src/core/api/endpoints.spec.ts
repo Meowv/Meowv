@@ -127,7 +127,8 @@ it('clears only the current session when the server rejects it', async () => {
   await expect(meowvOSApi.auth.verify('challenge', '123456')).rejects.toMatchObject({ status: 401 })
   const staleRequest = meowvOSApi.user.profile()
   generation = 2
-  await expect(staleRequest).rejects.toMatchObject({ status: 401 })
+  // 旧会话的迟到响应直接丢弃，不会触发账户清理。
+  await expect(staleRequest).rejects.toMatchObject({ name: 'StaleSessionError' })
   expect(onUnauthorized).not.toHaveBeenCalled()
 
   await expect(meowvOSApi.user.profile()).rejects.toMatchObject({ status: 401 })

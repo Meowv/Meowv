@@ -17,16 +17,15 @@ interface ApiClientOptions {
   fetchImpl?: typeof fetch
 }
 
+/** 认证模式：决定是否携带会话、是否因 401 清除账户、是否丢弃旧会话响应。 */
+type AuthMode = 'anonymous' | 'optional' | 'required'
+
 interface RequestOptions {
   /** 覆盖默认请求头。 */
   headers?: Record<string, string>
-  /** 不使用当前会话，例如登录或公共资源。 */
-  anonymous?: boolean
-  /**
-   * 可选身份：携带会话但 401 不清除全局账户，用于 VIP 等按登录状态投影的公共接口。
-   * 与 {@link anonymous} 互斥，优先级低于它。
-   */
-  optional?: boolean
+  /** 默认 `required`：携带会话，401 清除账户，并丢弃属于旧账户的迟到响应。 */
+  mode?: AuthMode
+  /** 显式接收服务端 Cookie，仅登录请求使用；不影响认证模式。 */
   acceptSession?: boolean
   signal?: AbortSignal
   /**
@@ -43,6 +42,14 @@ interface ApiResponse<T> {
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000
+
+/** 请求所属会话已被替换；调用方应静默丢弃结果。 */
+export class StaleSessionError extends Error {
+  constructor() {
+    super('stale_session')
+    this.name = 'StaleSessionError'
+  }
+}
 
 /**
  * store 无法使用 `inject`，故使用进程级共享客户端。
@@ -164,8 +171,9 @@ export class ApiClient {
     if (body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json'
     }
-    const generation = options.anonymous ? null : this.options.getSessionGeneration?.() ?? null
-    const userId = options.anonymous ? null : this.options.getUserId?.()
+    const mode = options.mode ?? 'required'
+    const generation = mode === 'anonymous' ? null : this.options.getSessionGeneration?.() ?? null
+    const userId = mode === 'anonymous' ? null : this.options.getUserId?.()
     // 仅用于识别账户切换，不是认证凭据；只发向可信 API。
     if (userId) headers['X-Meowv-User'] = userId
 
@@ -181,17 +189,21 @@ export class ApiClient {
       const response = await this.fetchImpl(url, {
         method,
         headers,
-        credentials: options.anonymous && !options.acceptSession ? 'omit' : 'same-origin',
+        credentials: mode === 'anonymous' && !options.acceptSession ? 'omit' : 'same-origin',
         body:
           body === undefined ? undefined : isFormData ? (body as FormData) : JSON.stringify(body),
         signal,
       })
       const requestId = response.headers.get('X-Request-Id')
 
+      // 账户已切换：迟到的响应属于旧账户，既不能更新状态，也不应显示旧账户的错误。
+      if (mode === 'required' && generation !== null && generation !== this.options.getSessionGeneration?.()) {
+        throw new StaleSessionError()
+      }
+
       if (
         response.status === 401 &&
-        !options.anonymous &&
-        !options.optional &&
+        mode === 'required' &&
         generation !== null &&
         generation === this.options.getSessionGeneration?.() &&
         !signal.aborted
@@ -236,7 +248,7 @@ export class ApiClient {
 
       return { data: parsed.value as T, status: response.status, requestId }
     } catch (error) {
-      if (error instanceof ApiError || options.signal?.aborted) throw error
+      if (error instanceof ApiError || error instanceof StaleSessionError || options.signal?.aborted) throw error
       const reason = timeoutController.signal.aborted
         ? `Request timed out after ${this.timeoutMs} ms.`
         : 'Network request failed.'

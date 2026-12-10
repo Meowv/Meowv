@@ -393,3 +393,52 @@ it('preserves launcher order per storage scope and ignores duplicate or unknown 
   desktop.restoreStorage(storage, await desktop.readStorage(storage))
   expect(desktop.appOrder).toEqual(['app-calculator', EXPLORE_APP.id])
 })
+
+it('keeps a stale write from clearing the new partition failure state', async () => {
+  vi.useFakeTimers()
+  try {
+    let releaseStale: () => void = () => {}
+    const stale = new Promise<void>((resolve) => {
+      releaseStale = resolve
+    })
+    const slow = new ScopedStorage(
+      {
+        kind: 'memory',
+        async get() { return null },
+        async set() { await stale },
+        async remove() {},
+        async keys() { return [] },
+      },
+      { serverOrigin: 'https://example.test', userId: 'a' },
+    )
+    const failing = new ScopedStorage(
+      {
+        kind: 'memory',
+        async get() { return null },
+        async set() { throw new Error('quota exceeded') },
+        async remove() {},
+        async keys() { return [] },
+      },
+      { serverOrigin: 'https://example.test', userId: 'b' },
+    )
+
+    const desktop = useDesktopStore()
+    desktop.restoreStorage(slow, { layout: { pages: [[link('a')]] }, pendingSync: false })
+    desktop.addItem(link('a-next'), 0)
+    await vi.advanceTimersByTimeAsync(300)
+
+    // 旧分区的写入仍挂起时切换到新分区，新分区随后写入失败。
+    desktop.restoreStorage(failing, { layout: { pages: [[link('b')]] }, pendingSync: false })
+    desktop.addItem(link('b-next'), 0)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(desktop.persistError).toContain('quota exceeded')
+
+    releaseStale()
+    await vi.advanceTimersByTimeAsync(0)
+
+    // 旧分区的成功写入不得清除新分区的失败标记。
+    expect(desktop.persistError).toContain('quota exceeded')
+  } finally {
+    vi.useRealTimers()
+  }
+})

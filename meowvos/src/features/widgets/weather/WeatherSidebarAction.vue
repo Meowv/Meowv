@@ -51,10 +51,6 @@ const open = computed(() =>
     box-shadow: 0 0 0 1px var(--meowv-os-accent);
   }
 }
-.weather-sidebar-action:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
-}
 @media (min-width: 768px) {
   .weather-sidebar-action {
     position: absolute;

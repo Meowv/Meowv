@@ -102,10 +102,6 @@ async function toggleAll() {
 .notes-title-action:not(:disabled):active {
   background-color: var(--meowv-os-selected);
 }
-.notes-title-action:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: 1px;
-}
 .notes-title-action:disabled {
   cursor: default;
   opacity: 0.38;

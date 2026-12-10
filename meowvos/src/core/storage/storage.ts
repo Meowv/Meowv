@@ -8,9 +8,25 @@
 
 type StorageKind = 'localStorage' | 'memory'
 
+/**
+ * 存储可用性。`read-only` 与 `quota-exceeded` 是运行期才可能出现的降级，
+ * 调用方必须把它们当作“没有持久化”处理，而不是假装写入成功。
+ */
+export type StorageStatus = 'available' | 'read-only' | 'quota-exceeded' | 'unavailable'
+
+/** 把浏览器写入异常归类为可展示的存储状态。 */
+export function classifyStorageError(error: unknown): StorageStatus {
+  const name = error instanceof DOMException ? error.name : ''
+  if (name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED') return 'quota-exceeded'
+  if (name === 'SecurityError' || name === 'NotAllowedError' || name === 'InvalidAccessError') return 'read-only'
+  return 'unavailable'
+}
+
 /** 异步字符串键值存储；JSON 编码由调用方负责。 */
 export interface AsyncStorage {
   readonly kind: StorageKind
+  /** 当前可用性；未实现的适配器视为 `available`。 */
+  readonly status?: StorageStatus
   get(key: string): Promise<string | null>
   set(key: string, value: string): Promise<void>
   remove(key: string): Promise<void>
@@ -28,9 +44,14 @@ class StorageUnavailableError extends Error {
 
 class LocalStorageAdapter implements AsyncStorage {
   readonly kind = 'localStorage' as const
+  private current: StorageStatus = 'available'
 
   constructor(private readonly store: Storage) {
     if (!store) throw new StorageUnavailableError('localStorage', 'no Storage instance supplied')
+  }
+
+  get status(): StorageStatus {
+    return this.current
   }
 
   static isSupported(store?: Storage): boolean {
@@ -52,11 +73,23 @@ class LocalStorageAdapter implements AsyncStorage {
   }
 
   async set(key: string, value: string): Promise<void> {
-    this.store.setItem(key, value)
+    try {
+      this.store.setItem(key, value)
+      this.current = 'available'
+    } catch (error) {
+      this.current = classifyStorageError(error)
+      throw error
+    }
   }
 
   async remove(key: string): Promise<void> {
-    this.store.removeItem(key)
+    try {
+      this.store.removeItem(key)
+      this.current = 'available'
+    } catch (error) {
+      this.current = classifyStorageError(error)
+      throw error
+    }
   }
 
   async keys(prefix = ''): Promise<string[]> {
@@ -72,6 +105,7 @@ class LocalStorageAdapter implements AsyncStorage {
 /** 兜底后端：维持当前会话，但刷新后不保留。 */
 export class MemoryStorageAdapter implements AsyncStorage {
   readonly kind = 'memory' as const
+  readonly status: StorageStatus = 'unavailable'
 
   private readonly values = new Map<string, string>()
 

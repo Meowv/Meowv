@@ -158,11 +158,6 @@ function closeOpacity(restore: boolean) {
   pointer-events: none;
   transform: translateX(-50%);
 }
-.note-opacity-slider:focus-visible {
-  border-radius: 8px;
-  outline: 2px solid var(--note-accent);
-  outline-offset: 2px;
-}
 .note-opacity-value {
   flex: none;
   min-width: 34px;

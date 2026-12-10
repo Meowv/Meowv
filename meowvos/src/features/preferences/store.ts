@@ -84,6 +84,8 @@ type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
   revision?: number | null
   pendingPreferenceKeys?: PreferenceKey[]
+  /** 最后一次与服务端一致的值，用于判断哪些字段是本地改动、哪些是远端改动。 */
+  syncedPreferences?: Preferences
 }
 
 function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): DockPreferences {
@@ -136,6 +138,8 @@ export const usePreferencesStore = defineStore('settings', () => {
   let storage: ScopedStorage | null = null
   let controller = new AbortController()
   let revision: number | null = null
+  /** 三方合并的基准快照；为 null 时退回整份冲突处理。 */
+  let syncedPreferences: Preferences | null = null
   const preferenceConflict = ref<PreferencesEnvelope | null>(null)
   const preferenceError = ref(false)
   const resolvingPreferences = ref(false)
@@ -228,6 +232,7 @@ export const usePreferencesStore = defineStore('settings', () => {
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
       : []
     revision = persisted?.revision ?? null
+    syncedPreferences = persisted?.syncedPreferences ?? null
     hydrated.value = true
   }
 
@@ -249,6 +254,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
+        syncedPreferences: syncedPreferences ?? undefined,
       }
       await target?.setJson(LOGICAL_KEY, payload)
       if (!signal.aborted) restoreStorage(target, payload)
@@ -256,6 +262,33 @@ export const usePreferencesStore = defineStore('settings', () => {
     })
     localQueue = task.then(() => {}, () => {})
     return task
+  }
+
+  /**
+   * 三方合并：以最后一次同步快照为基准，判断每个本地改动字段是否与远端冲突。
+   * 只有同一字段两端都改了且值不同才返回冲突。
+   */
+  function planMerge(local: Preferences, remote: Preferences): { keepLocal: PreferenceValues; conflicts: PreferenceKey[] } {
+    const keepLocal: Record<string, unknown> = {}
+    const conflicts: PreferenceKey[] = []
+    const base = syncedPreferences
+    for (const key of pendingKeys.value) {
+      const localValue = local[key]
+      const remoteValue = remote[key]
+      if (localValue === remoteValue) continue
+      // 没有基准时无法区分"远端也改了"，退回整份冲突处理。
+      if (!base) {
+        conflicts.push(key)
+        continue
+      }
+      if (remoteValue === base[key]) {
+        keepLocal[key] = localValue
+        continue
+      }
+      if (localValue === base[key]) continue
+      conflicts.push(key)
+    }
+    return { keepLocal: keepLocal as PreferenceValues, conflicts }
   }
 
   function showRemoteError(cause: unknown): void {
@@ -269,6 +302,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     const snapshot = remotePayload()
     const saved = await remoteSetter!(snapshot, expected, signal)
     if (signal.aborted) return false
+    syncedPreferences = snapshot
     await persist({}, keys => {
       const latest = remotePayload()
       return keys.filter(key => snapshot[key] !== latest[key])
@@ -344,6 +378,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         ? remoteWallpaper : ''
     }
 
+    syncedPreferences = remote.preferences
     await persist(change, () => [], remote)
   }
 
@@ -367,8 +402,22 @@ export const usePreferencesStore = defineStore('settings', () => {
           preferenceError.value = false
           return true
         }
-        preferenceConflict.value = remote
-        return false
+        const merge = planMerge(current, remote.preferences)
+        if (merge.conflicts.length > 0) {
+          preferenceConflict.value = remote
+          return false
+        }
+        await syncFromRemote(remote)
+        if (signal.aborted) return false
+        const keepLocal = Object.keys(merge.keepLocal) as PreferenceKey[]
+        if (keepLocal.length === 0) {
+          preferenceError.value = false
+          return true
+        }
+        // 先采用远端，再把本地独占的字段合并回来并写回服务端。
+        await persist(merge.keepLocal, keys => [...new Set([...keys, ...keepLocal])])
+        if (signal.aborted) return false
+        return writePreferences(remote.revision, signal)
       }
       return writePreferences(remote.revision, signal)
     })

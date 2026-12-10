@@ -30,7 +30,7 @@ const online = ref(navigator.onLine)
 const pending = computed(() => desktop.pendingSync || settings.preferencePending)
 const syncStatus = computed(() => {
   if (!auth.isAuthenticated) return 'local'
-  if (!online.value) return 'offline'
+  if (!online.value || sync.status === 'offline') return 'offline'
   if (sync.conflict || settings.preferenceConflict) return 'conflict'
   if (syncing.value || sync.status === 'syncing' || settings.preferenceSyncing) return 'syncing'
   if (sync.status === 'error' || settings.preferenceError || profileSyncFailed.value) return 'error'

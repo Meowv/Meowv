@@ -23,6 +23,7 @@ const emptyEnvelope = { revision: 0, layout: null, exists: false, updated_at: nu
 beforeEach(() => {
   setActivePinia(createPinia())
   useAuthStore().$patch({
+    status: 'authenticated',
     profile: {
       id: 'account',
       email: 'example@example.test',

@@ -104,6 +104,8 @@ export const useDesktopStore = defineStore('desktop', () => {
   /** 当前批量提交前的布局，用于写入失败时回滚。 */
   let previousLayout: DesktopLayout | null = null
   let commitVersion = 0
+  /** 分区代数：切换账户时递增，用于丢弃属于旧分区的持久化结果。 */
+  let scopeGeneration = 0
 
   // -------------------------------------------------------------------------
   // 派生状态
@@ -252,6 +254,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   }
 
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
+    scopeGeneration += 1
     storage = target
     const savedDock = persisted?.dockPins
     const pins = Array.isArray(savedDock) ? savedDock :
@@ -300,11 +303,12 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   function schedulePersist(): void {
     if (persistTimer !== null) clearTimeout(persistTimer)
     const version = commitVersion
+    const scope = scopeGeneration
     persistTimer = setTimeout(() => {
       persistTimer = null
       void flush().catch((error: unknown) => {
-        // 更新的提交已安排了自己的写入；最终结果由它决定。
-        if (version !== commitVersion) return
+        // 更新的提交或新的分区已安排了自己的写入；最终结果由它决定。
+        if (scope !== scopeGeneration || version !== commitVersion) return
         const rollback = previousLayout
         previousLayout = null
         if (rollback) {
@@ -323,14 +327,19 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
       clearTimeout(persistTimer)
       persistTimer = null
     }
-    if (!storage) return
+    const target = storage
+    if (!target) return
 
+    const scope = scopeGeneration
+    const version = commitVersion
     const payload: PersistedLayout = {
       layout: layout.value,
       syncedRevision: syncedRevision.value,
       pendingSync: pendingSync.value,
     }
-    await Promise.all([storage.setJson(LOGICAL_KEY, payload), dockWrite, appOrderWrite])
+    await Promise.all([target.setJson(LOGICAL_KEY, payload), dockWrite, appOrderWrite])
+    // 写入期间切换分区或产生了新提交时，这些标记属于新状态，不能被本次写入清理。
+    if (scope !== scopeGeneration || version !== commitVersion) return
     previousLayout = null
     persistError.value = null
   }

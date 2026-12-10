@@ -59,7 +59,7 @@ export const useNotesStore = defineStore('notes', () => {
 
   function bindScope(name: string | null) {
     const previous = active.value
-    if (previous) void flushSession(previous)
+    if (previous && previous.name !== name) void release(previous)
     if (!name) {
       active.value = null
       editing.value = ''
@@ -75,6 +75,29 @@ export const useNotesStore = defineStore('notes', () => {
           next.failed = true
         })
     }
+  }
+
+  /** 保存后释放会话对象并关闭数据库连接，避免多账户长期占用内存。 */
+  function release(session: Session): Promise<void> {
+    // 先同步移除，避免切回同一账户时复用一个正在关闭的会话。
+    sessions.delete(session.name)
+    if (active.value === session) active.value = null
+    return flushSession(session)
+      .catch(() => undefined)
+      .then(() => session.repository.close().catch(() => undefined))
+  }
+
+  /** 删除某个账户的便笺数据：未加载的账户直接删库，已加载的先保存再删。 */
+  async function eraseScope(name: string) {
+    const session = sessions.get(name)
+    if (!session) {
+      await createNotesRepository(name).destroy()
+      return
+    }
+    sessions.delete(name)
+    if (active.value === session) active.value = null
+    await flushSession(session).catch(() => undefined)
+    await session.repository.destroy()
   }
 
   function schedule<T>(session: Session, work: () => Promise<T>): Promise<T> {
@@ -422,6 +445,7 @@ export const useNotesStore = defineStore('notes', () => {
 
   return {
     bindScope,
+    eraseScope,
     init,
     ready,
     failed,

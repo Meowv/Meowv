@@ -105,7 +105,7 @@ it('plays the detail preview, falls back to its cover, and offers the original t
     await flushPromises();
     expect(actions[1]!.text()).toBe(defaultT('wallpaper.unfavorite'));
     expect(actions[1]!.attributes('aria-pressed')).toBe('true');
-    expect(actions.every(button => button.classes().includes('wallpaper-detail-action'))).toBe(true);
+    expect(actions.every(button => button.classes().includes('desktop-app-button'))).toBe(true);
 
     const config = structuredClone(wallpaper.state.config);
     config.desktop.manager = 'app';

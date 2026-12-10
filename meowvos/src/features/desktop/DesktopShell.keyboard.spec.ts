@@ -91,6 +91,11 @@ async function press(key: string, options: KeyboardEventInit = {}): Promise<bool
   return event.defaultPrevented
 }
 
+/** 窗口内容是异步组件，默认 1 秒等待在整文件顺序执行时不够用。 */
+function waitFor<T>(callback: () => T, options?: { timeout?: number; interval?: number }): Promise<T> {
+  return vi.waitFor(callback, { timeout: 5_000, ...options });
+}
+
 beforeEach(() => {
   setApiClient(new ApiClient({ baseUrl: '/api/v1/os' }))
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -211,7 +216,7 @@ it('previews the full widget footprint and commits only the last pointer positio
   const previous = store.layout
   dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
   dispatch('pointermove', 3)
-  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1'))
+  await waitFor(() => expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1'))
   expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('2 / span 1')
   expect(wrapper.get('[data-grid-drop]').attributes('style')).toContain('left: 366px')
   expect(store.layout).toBe(previous)
@@ -239,7 +244,7 @@ it('renders the real widget card in the pointer drag preview', async () => {
   const { wrapper, dispatch } = mountReflowDesktop([calculator])
   dispatch('pointerdown', 0, tile(wrapper, 'Calculator'))
   dispatch('pointermove', 2)
-  await vi.waitFor(() =>
+  await waitFor(() =>
     expect(wrapper.find('[data-drag-preview] [data-widget-body="calculator"] .calculator-widget').exists()).toBe(true))
   expect(wrapper.find('[data-drag-preview] [data-item-id]').exists()).toBe(false)
 })
@@ -249,7 +254,7 @@ it('restores the preview on Escape and rejects a drop after an external update',
   const previous = store.layout
   dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
   dispatch('pointermove', 3)
-  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('2 / span 1'))
+  await waitFor(() => expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('2 / span 1'))
   window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
   await nextTick()
   expect(tileSlot(tile(wrapper, 'D')).gridColumn).toBe('5 / span 1')
@@ -258,7 +263,7 @@ it('restores the preview on Escape and rejects a drop after an external update',
 
   dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
   dispatch('pointermove', 3)
-  await vi.waitFor(() => expect(wrapper.find('[data-grid-drop]').exists()).toBe(true))
+  await waitFor(() => expect(wrapper.find('[data-grid-drop]').exists()).toBe(true))
   store.replaceLayout({ pages: [[link('Synced')]] }, 'sync')
   const replacement = store.layout
   dispatch('pointerup', 3)
@@ -293,7 +298,7 @@ it('makes room at a folder edge and only merges after a sustained hold in the ce
   const { store, wrapper, dispatch } = mountReflowDesktop([{ ...link('A'), position: { col: 0, row: 0 } }, folder])
   dispatch('pointerdown', 0, tile(wrapper, 'A'))
   dispatch('pointermove', 3)
-  await vi.waitFor(() => expect(tileSlot(tile(wrapper, 'Folder')).gridColumn).toBe('1 / span 1'))
+  await waitFor(() => expect(tileSlot(tile(wrapper, 'Folder')).gridColumn).toBe('1 / span 1'))
   dispatch('pointerup', 3)
   await nextTick()
   expect(store.layout.pages[0]?.find(item => item.id === 'A')?.position).toEqual({ col: 3, row: 0 })
@@ -302,7 +307,7 @@ it('makes room at a folder edge and only merges after a sustained hold in the ce
 
   dispatch('pointerdown', 0, tile(wrapper, 'A'), 47, 96)
   dispatch('pointermove', 3, window, 47, 96)
-  await vi.waitFor(() => expect(tile(wrapper, 'Folder').hasAttribute('data-folder-drop-target')).toBe(true))
+  await waitFor(() => expect(tile(wrapper, 'Folder').hasAttribute('data-folder-drop-target')).toBe(true))
   expect(tileSlot(tile(wrapper, 'Folder')).gridColumn).toBe('4 / span 1')
   dispatch('pointerup', 3, window, 47, 96)
   expect(store.layout.pages[0]?.find(item => item.id === 'Folder')?.children?.map(item => item.id)).toEqual(['Inside', 'A'])
@@ -364,7 +369,7 @@ it('leaves Space on a nested widget button alone and accepts it on the widget ti
     noteTile('note'),
   ]])
   const note = tile(wrapper, 'note')
-  await vi.waitFor(() => expect(note.querySelector('button')).toBeTruthy())
+  await waitFor(() => expect(note.querySelector('button')).toBeTruthy())
   const button = note.querySelector('button')!
   button.focus()
   expect(await press(' ')).toBe(false)
@@ -437,8 +442,8 @@ it('opens one shared note window from two widgets and persists only the widget r
 
   await nextTick()
   tile(wrapper, tiles[0]!.id).click()
-  const frame = await vi.waitFor(() => wrapper.get(`[data-window-id="note-detail:${note.id}"]`))
-  const editor = await vi.waitFor(() => frame.get('textarea'))
+  const frame = await waitFor(() => wrapper.get(`[data-window-id="note-detail:${note.id}"]`))
+  const editor = await waitFor(() => frame.get('textarea'))
   await editor.setValue('From the window')
   expect(notes.find(note.id)?.content).toBe('From the window')
   expect(store.flatItems.filter(item => item.widgetType === 'stickyNote').map(item => item.widgetConfig))
@@ -448,7 +453,7 @@ it('opens one shared note window from two widgets and persists only the widget r
   await flushPromises()
   expect(wrapper.findAll(`[data-window-id="note-detail:${note.id}"]`)).toHaveLength(1)
   await frame.get('[data-window-close]').trigger('click')
-  await vi.waitFor(() => expect(frame.element.isConnected).toBe(false))
+  await waitFor(() => expect(frame.element.isConnected).toBe(false))
   expect(notes.statuses[note.id]).toBeUndefined()
 })
 
@@ -461,28 +466,28 @@ it('keeps the notes app simple and mirrors note opacity on desktop widgets', asy
   store.addItem(noteTile('note-widget', note.id), 0)
   await nextTick()
 
-  const widget = await vi.waitFor(() =>
+  const widget = await waitFor(() =>
     wrapper.get('[data-item-id="note-widget"] .note-single-widget'),
   )
   expect(widget.attributes('style')).toContain('--note-fill: 45%')
   expect(widget.attributes('style')).toContain('--note-glass-alpha: 36%')
 
   await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
-  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  const app = await waitFor(() => wrapper.get('[data-notes-app]'))
   expect(app.find('input').exists()).toBe(false)
   expect(app.find('.notes-title-actions').exists()).toBe(false)
   const frame = wrapper.get(`[data-window-id="${NOTES_APP.id.slice(4)}"]`)
-  const actions = await vi.waitFor(() => frame.findAll('.notes-title-action'))
+  const actions = await waitFor(() => frame.findAll('.notes-title-action'))
   expect(actions).toHaveLength(2)
   expect(frame.get('[data-notes-toggle-all]').text()).toContain(defaultT('notes.collapseAll'))
   expect(frame.get('[data-notes-create]').text()).toContain(defaultT('notes.new'))
   const card = app.get(`[data-note-card="${note.id}"]`)
   await card.get(`[aria-label="${defaultT('notes.opacity')}"]`).trigger('click')
-  expect(await vi.waitFor(() => document.querySelector('[data-note-opacity-slider]'))).not.toBeNull()
+  expect(await waitFor(() => document.querySelector('[data-note-opacity-slider]'))).not.toBeNull()
   const collapse = card.get('.note-card-collapse')
   expect(collapse.element.nextElementSibling?.classList.contains('note-card-title')).toBe(true)
   await collapse.trigger('click')
-  await vi.waitFor(() => expect(notes.canvas.get(note.id)?.collapsed).toBe(true))
+  await waitFor(() => expect(notes.canvas.get(note.id)?.collapsed).toBe(true))
 })
 
 it('keeps note content clicks inside the notes window with Stage Manager enabled', async () => {
@@ -493,7 +498,7 @@ it('keeps note content clicks inside the notes window with Stage Manager enabled
   notes.updateContent(note.id, '出行计划\n- 啊实打实的\n- 是的阿萨德')
 
   await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
-  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  const app = await waitFor(() => wrapper.get('[data-notes-app]'))
   const frame = wrapper.get(`[data-window-id="${NOTES_APP.id.slice(4)}"]`)
   expect(frame.attributes('data-stage-view')).toBe('workspace')
 
@@ -511,14 +516,14 @@ it.each(['empty', 'toolbar', 'shortcut'])('opens a new note in its own editor fr
   const windows = useWindowsStore(pinia)
   await usePreferencesStore(pinia).setStageManager(true)
   await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
-  const app = await vi.waitFor(() => wrapper.get('[data-notes-app]'))
+  const app = await waitFor(() => wrapper.get('[data-notes-app]'))
   const main = wrapper.get<HTMLElement>('[data-window-id="notes"]')
 
   if (entry === 'shortcut') {
     main.element.focus()
     expect(await press('n', { metaKey: true })).toBe(true)
   } else {
-    const button = await vi.waitFor(() => {
+    const button = await waitFor(() => {
       const target = main.get<HTMLButtonElement>(
         entry === 'empty' ? '.notes-empty button' : '[data-notes-create]',
       )
@@ -528,14 +533,14 @@ it.each(['empty', 'toolbar', 'shortcut'])('opens a new note in its own editor fr
     await button.trigger('click')
   }
 
-  const detail = await vi.waitFor(() =>
+  const detail = await waitFor(() =>
     wrapper.get<HTMLElement>('[data-window-id^="note-detail:"]'),
   )
   expect(notes.recent).toHaveLength(1)
   expect(detail.attributes('data-window-id')).toBe(`note-detail:${notes.recent[0]!.id}`)
   expect(main.attributes('data-stage-view')).toBe('thumbnail')
   expect(app.find('textarea').exists()).toBe(false)
-  const editor = await vi.waitFor(() => detail.get('textarea'))
+  const editor = await waitFor(() => detail.get('textarea'))
   expect(document.activeElement).toBe(editor.element)
   await editor.setValue('新便笺\n正文')
   expect(await press('Escape')).toBe(true)
@@ -559,19 +564,19 @@ it('shares paper actions between the card and detail window without a pin comman
   const { wrapper, pinia } = mountDesktop([[NOTES_APP]])
   const notes = useNotesStore(pinia)
   await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('click')
-  const create = await vi.waitFor(() => {
+  const create = await waitFor(() => {
     const button = wrapper.get<HTMLButtonElement>('[data-notes-create]')
     expect(button.element.disabled).toBe(false)
     return button
   })
   await create.trigger('click')
-  const id = await vi.waitFor(() => {
+  const id = await waitFor(() => {
     expect(notes.recent).toHaveLength(1)
     return notes.recent[0]!.id
   })
   const card = wrapper.get(`[data-note-card="${id}"]`)
-  const detail = await vi.waitFor(() => wrapper.get(`[data-window-id="note-detail:${id}"]`))
-  const actions = await vi.waitFor(() => detail.get('.note-paper-actions'))
+  const detail = await waitFor(() => wrapper.get(`[data-window-id="note-detail:${id}"]`))
+  const actions = await waitFor(() => detail.get('.note-paper-actions'))
   const labels = (buttons: ReturnType<typeof actions.findAll>) =>
     buttons.map((button) => button.attributes('aria-label'))
   expect(labels(actions.findAll('button'))).toEqual(
@@ -579,14 +584,14 @@ it('shares paper actions between the card and detail window without a pin comman
   )
   await actions.get(`[aria-label="${defaultT('notes.opacity')}"]`).trigger('click')
   const slider = document.querySelector('[data-note-opacity-slider]')
-  await vi.waitFor(() => expect(document.activeElement).toBe(slider))
+  await waitFor(() => expect(document.activeElement).toBe(slider))
   expect(await press('ArrowLeft', { shiftKey: true })).toBe(true)
-  await vi.waitFor(() => expect(slider?.getAttribute('aria-valuenow')).toBe('90'))
+  await waitFor(() => expect(slider?.getAttribute('aria-valuenow')).toBe('90'))
   expect(card.attributes('style')).toContain('--note-fill: 90%')
   expect(detail.get('[data-window-header]').attributes('style')).toContain('--note-fill: 90%')
   expect(await press('Escape')).toBe(true)
   await actions.get(`[aria-label="${defaultT('notes.more')}"]`).trigger('click')
-  const menu = await vi.waitFor(() => wrapper.get('[role="menu"]'))
+  const menu = await waitFor(() => wrapper.get('[role="menu"]'))
   expect(menu.text()).not.toContain('在便笺中查看')
   expect(menu.text()).not.toContain('编辑正文')
   expect(menu.text()).not.toContain('窗口置顶')
@@ -598,7 +603,7 @@ it('adds a countdown from the calendar detail through the desktop host', async (
   ]])
   tile(wrapper, 'calendar').focus()
   tile(wrapper, 'calendar').click()
-  const calendar = await vi.waitFor(() => wrapper.get('[data-calendar-detail]'))
+  const calendar = await waitFor(() => wrapper.get('[data-calendar-detail]'))
   const options = calendar.get('[role="group"]')
   await options.get('button:first-child').trigger('click')
   const year = calendar.get('[data-calendar-year]')
@@ -624,12 +629,12 @@ it('adds the gallery selection and renders its lazy preview', async () => {
     ?? [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent?.includes(defaultT('desktop.widgets')))
   expect(entry).toBeDefined()
   entry!.click()
-  const gallery = await vi.waitFor(() => wrapper.get('[data-widget-gallery]'))
+  const gallery = await waitFor(() => wrapper.get('[data-widget-gallery]'))
   await gallery.get('[data-widget-option="stickyNote"]').trigger('click')
   const preview = gallery.get('[data-preview-size="small"]')
-  await vi.waitFor(() => expect(preview.text()).toContain('周末计划'))
+  await waitFor(() => expect(preview.text()).toContain('周末计划'))
   await preview.get('.gallery-add').trigger('click')
-  await vi.waitFor(() => expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' }))
+  await waitFor(() => expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')).toMatchObject({ widgetSize: 'small' }))
 })
 
 it('adds the two calendar presets with the same size and distinct styles', async () => {
@@ -679,7 +684,7 @@ it('lets widgets drop onto the desktop through the temporarily hidden gallery wi
 
   dispatch('pointerdown', 0, grab)
   dispatch('pointermove', 3)
-  await vi.waitFor(() => expect(wrapper.find('[data-gallery-drop-slot]').exists()).toBe(true))
+  await waitFor(() => expect(wrapper.find('[data-gallery-drop-slot]').exists()).toBe(true))
   expect(gallery.element.style.visibility).toBe('hidden')
   expect(gallery.attributes()).toHaveProperty('inert')
   expect(store.layout).toBe(previous)
@@ -688,7 +693,7 @@ it('lets widgets drop onto the desktop through the temporarily hidden gallery wi
   await nextTick()
   expect(gallery.element.style.visibility).toBe('')
   expect(gallery.attributes('inert')).toBeUndefined()
-  await vi.waitFor(() => expect(store.flatItems.some(item => item.widgetType === 'stickyNote')).toBe(true))
+  await waitFor(() => expect(store.flatItems.some(item => item.widgetType === 'stickyNote')).toBe(true))
   expect(store.rollback()).toBe(true)
   expect(store.layout).toEqual(previous)
 })
@@ -974,10 +979,14 @@ it('opens the calculator from the desktop and keeps Space inside the window', as
   const calculator = wrapper.get('[data-item-id="calculator"]')
   expect(calculator.attributes('data-widget-material')).toBe('neutral')
   const launcher = '[data-widget-body="calculator"] button'
-  await vi.waitFor(() => expect(calculator.get(launcher).text()).toBe('计算器'))
+  await waitFor(() => expect(calculator.get(launcher).text()).toBe('计算器'))
   await calculator.get(launcher).trigger('click')
+  // 窗口内容是异步组件，必须在面板出现后再取引用，否则拿到的是被替换掉的旧节点。
+  await waitFor(
+    () => expect(wrapper.find('[data-window-id="calculator"] [data-calculator-panel]').exists()).toBe(true),
+    { timeout: 5_000 },
+  )
   const frame = wrapper.get('[data-window-id="calculator"]')
-  await vi.waitFor(() => expect(frame.find('[data-calculator-panel]').exists()).toBe(true))
   expect(frame.get('[data-window-fullscreen]').attributes()).toHaveProperty('disabled')
 
   vi.useFakeTimers()
@@ -1041,7 +1050,7 @@ it('restores a single launcher, focuses search, and opens a matching app in Stag
   await usePreferencesStore(pinia).setStageManager(true)
   const dock = wrapper.get(`[data-dock-item="${APPS_APP_ID}"]`)
   await dock.trigger('click')
-  const search = await vi.waitFor(() => wrapper.get<HTMLInputElement>('[data-window-id="apps"] input[type="search"]'))
+  const search = await waitFor(() => wrapper.get<HTMLInputElement>('[data-window-id="apps"] input[type="search"]'))
   expect(document.activeElement).toBe(search.element)
   expect(wrapper.find(`[data-app-id="${APPS_APP_ID}"]`).exists()).toBe(false)
 
@@ -1182,12 +1191,12 @@ it('keeps two note windows independent and restores one minimized window from th
   const windowId = (id: string) => `note-detail:${id}`
   const open = async (id: string) => {
     store.addItem(noteTile(id, id), 0)
-    const button = await vi.waitFor(() => wrapper.get(`[data-item-id="${id}"] .note-widget-content`))
+    const button = await waitFor(() => wrapper.get(`[data-item-id="${id}"] .note-widget-content`))
     await button.trigger('click')
-    return vi.waitFor(() => wrapper.get(`[data-window-id="${windowId(id)}"]`), { timeout: 3000 })
+    return waitFor(() => wrapper.get(`[data-window-id="${windowId(id)}"]`), { timeout: 3000 })
   }
   const a = await open(first.id)
-  const editor = await vi.waitFor(() => a.get('textarea'))
+  const editor = await waitFor(() => a.get('textarea'))
   await editor.setValue('独立草稿')
   const b = await open(second.id)
   expect(notes.find(second.id)?.content).toBe('')
@@ -1212,7 +1221,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   tile(wrapper, 'countdown').click()
   await nextTick()
   const window = wrapper.get('[data-window-id="widget-config:countdown"]')
-  const input = await vi.waitFor(() => window.get<HTMLInputElement>('input[name="eventName"]'))
+  const input = await waitFor(() => window.get<HTMLInputElement>('input[name="eventName"]'))
   await input.setValue('A draft')
   await window.get('[data-window-mobile-minimize]').trigger('click')
   expect(window.isVisible()).toBe(false)
@@ -1239,7 +1248,7 @@ it('opens countdown settings by keyboard and dismisses its date picker before di
   tile(wrapper, 'countdown-keys').focus()
   await press('Enter')
   const window = wrapper.get('[data-window-id="widget-config:countdown-keys"]')
-  const date = await vi.waitFor(() => window.get<HTMLInputElement>('input[name="targetDate"]'))
+  const date = await waitFor(() => window.get<HTMLInputElement>('input[name="targetDate"]'))
   date.element.focus()
   await press('ArrowDown')
   expect(wrapper.find('.picker-popover').exists()).toBe(true)
@@ -1292,7 +1301,7 @@ it('opens an item menu with Shift+F10, traverses pages, and returns focus on Esc
   const trigger = tile(wrapper, 'Keyboard menu')
   trigger.focus()
   expect(await press('F10', { shiftKey: true })).toBe(true)
-  await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe(defaultT('desktop.rename')))
+  await waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe(defaultT('desktop.rename')))
   await press('ArrowDown')
   await press('ArrowDown')
   expect(document.activeElement?.getAttribute('aria-haspopup')).toBe('menu')
@@ -1338,7 +1347,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(menu.findAll('[role="menuitem"]').map((item) => item.text())).toEqual([
     defaultT('window.hide'), defaultT('window.quit'),
   ])
-  await vi.waitFor(() => expect(menu.element.contains(document.activeElement)).toBe(true))
+  await waitFor(() => expect(menu.element.contains(document.activeElement)).toBe(true))
   await press('Escape')
   expect(wrapper.find('[data-dock-menu]').exists()).toBe(false)
   expect(document.activeElement).toBe(dockItem.element)
@@ -1386,7 +1395,7 @@ it('shows a pinned folder’s compact cover and opens the folder from the Dock',
   expect(cover.findAll('.folder-preview-cell')).toHaveLength(4)
   expect(cover.find('a').exists()).toBe(false)
   await pin.trigger('click')
-  await vi.waitFor(() => expect(wrapper.find('[data-folder-panel]').exists()).toBe(true))
+  await waitFor(() => expect(wrapper.find('[data-folder-panel]').exists()).toBe(true))
 })
 
 it('minimizes open note windows from the desktop and restores the requested one from its Dock entry', async () => {
@@ -1398,11 +1407,11 @@ it('minimizes open note windows from the desktop and restores the requested one 
   const windowId = (id: string) => `note-detail:${id}`
   for (const note of [first, second]) {
     store.addItem(noteTile(note.id, note.id), 0)
-    const button = await vi.waitFor(() =>
+    const button = await waitFor(() =>
       wrapper.get(`[data-item-id="${note.id}"] .note-widget-content`),
     )
     await button.trigger('click')
-    await vi.waitFor(() => expect(windows.isOpen(windowId(note.id))).toBe(true), { timeout: 3000 })
+    await waitFor(() => expect(windows.isOpen(windowId(note.id))).toBe(true), { timeout: 3000 })
   }
   await wrapper.get('.desktop-pages-area').trigger('click')
   expect(windows.get(windowId(first.id))?.minimized).toBe(true)

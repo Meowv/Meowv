@@ -386,3 +386,27 @@ it('syncs new Dock and Stage preferences and keeps existing local Stage preferen
   expect(settings.stageAutoHide).toBe(false)
   expect(settings.dock.dockSize).toBe(32)
 })
+
+it('merges preferences when each side edited a different field', async () => {
+  const { settings } = setupStorage('account')
+  let cloud = { revision: 1, preferences: { lockIdleTimeout: 600, themeColor: 'green' } }
+  const save = vi.fn(async () => ({ revision: 2, preferences: { lockIdleTimeout: 900, themeColor: 'purple' } }))
+  settings.bindRemote(async () => cloud, save, () => true)
+
+  await settings.pullRemote()
+  await settings.setThemeColor('purple')
+
+  // 远端只改了锁屏超时，本地只改了主题色：应自动合并而不是提示冲突。
+  cloud = { revision: 2, preferences: { lockIdleTimeout: 900, themeColor: 'green' } }
+  expect(await settings.pullRemote()).toBe(true)
+
+  expect(settings.preferenceConflict).toBeNull()
+  expect(settings.themeColor).toBe('purple')
+  expect(settings.lockIdleTimeout).toBe(900)
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({ lockIdleTimeout: 900, themeColor: 'purple' }),
+    2,
+    expect.any(AbortSignal),
+  )
+  settings.stopRemote()
+})

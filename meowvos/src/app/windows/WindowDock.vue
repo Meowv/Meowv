@@ -537,7 +537,7 @@ watch(
     inset 1px 0 0 rgb(240 246 255 / 20%),
     inset -1px 0 0 rgb(255 255 255 / 10%),
     inset 0 -1px 0 rgb(8 14 26 / 14%),
-    0 0 0 0.5px rgb(255 255 255 / 20%),
+    0 0 0 0.5px rgb(148 163 184 / 22%),
     0 2px 4px rgb(8 14 26 / 10%),
     0 14px 32px rgb(8 14 26 / 20%),
     0 30px 64px rgb(8 14 26 / 10%);
@@ -568,7 +568,7 @@ watch(
     inset 0 1px 0 rgb(240 246 255 / 58%),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
     inset 0 -1px 0 rgb(8 14 26 / 14%),
-    0 0 0 0.5px rgb(255 255 255 / 20%),
+    0 0 0 0.5px rgb(148 163 184 / 22%),
     0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
     0 14px 32px rgb(8 14 26 / 20%),
     0 30px 64px rgb(8 14 26 / 10%);

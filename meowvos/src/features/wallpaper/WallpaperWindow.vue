@@ -690,11 +690,6 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 600;
 }
-.wallpaper-card-main:focus-visible,
-.wallpaper-favorite:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
-}
 .wallpaper-card-main:focus-visible {
   border-radius: inherit;
 }

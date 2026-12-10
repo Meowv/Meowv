@@ -8,12 +8,19 @@ import { defaultT } from '@/i18n'
 
 const IDENTITY_KEY = 'identity'
 
+/** guest：无身份；checking：启动校验中；offline：有本地缓存身份但服务端未确认；authenticated：服务端已确认。 */
+export type AuthStatus = 'guest' | 'checking' | 'offline' | 'authenticated'
+
 export const useAuthStore = defineStore('auth', () => {
   const profile = ref<UserProfile | null>(null)
   const busy = ref(false)
   const lastError = ref<string | null>(null)
+  const status = ref<AuthStatus>('guest')
   const userId = computed(() => profile.value?.id ?? null)
+  /** 本地存在账户分区，可用于桌面读写；不等于服务端会话有效。 */
   const isAuthenticated = computed(() => profile.value !== null)
+  /** 服务端已确认的会话，只有它可以作为联网能力与业务授权的依据。 */
+  const isVerified = computed(() => status.value === 'authenticated')
   const sessionGeneration = ref(0)
   let storage: ScopedStorage
   let eraseLocal: (id: string) => Promise<void>
@@ -38,16 +45,28 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function clearSession(): void {
+    status.value = 'guest'
     if (profile.value) setProfile(null)
   }
 
   async function hydrate(signal?: AbortSignal): Promise<void> {
+    status.value = 'checking'
     const cached = await storage.getJson<UserProfile>(IDENTITY_KEY).catch(() => null)
     try {
       setProfile(await meowvOSApi.user.profile(signal))
+      status.value = 'authenticated'
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) saveIdentity(null)
-      else if (cached?.id && cached.email) setProfile(cached)
+      if (error instanceof ApiError && error.status === 401) {
+        saveIdentity(null)
+        setProfile(null)
+        status.value = 'guest'
+      } else if (cached?.id && cached.email) {
+        // 断网时保留本地分区，但明确标记未验证，联网能力保持关闭。
+        setProfile(cached)
+        status.value = 'offline'
+      } else {
+        status.value = 'guest'
+      }
     }
   }
 
@@ -58,9 +77,13 @@ export const useAuthStore = defineStore('auth', () => {
       const user = await meowvOSApi.user.profile()
       if (generation !== sessionGeneration.value) return false
       setProfile(user)
+      status.value = 'authenticated'
       return true
-    } catch {
-      // 断网时继续使用当前分区，服务端拒绝会话时由 API 客户端处理。
+    } catch (error) {
+      if (generation !== sessionGeneration.value) return false
+      // 断网时继续使用当前分区，但降级为未验证；服务端拒绝会话时由 API 客户端清除身份。
+      if (error instanceof ApiError && error.status === 401) clearSession()
+      else if (profile.value) status.value = 'offline'
       return false
     }
   }
@@ -89,6 +112,7 @@ export const useAuthStore = defineStore('auth', () => {
     const user = await run(() => meowvOSApi.auth.verify(challengeId, code))
     if (!user) return false
     setProfile(user)
+    status.value = 'authenticated'
     return true
   }
 
@@ -129,7 +153,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   return {
-    profile, busy, lastError, userId, isAuthenticated, sessionGeneration,
+    profile, busy, lastError, status, userId, isAuthenticated, isVerified, sessionGeneration,
     bind, hydrate, clearSession, refreshProfile, requestCode, signIn, signOut, changeAvatar,
     requestDeletionCode, deleteAccount,
   }
