@@ -55,9 +55,8 @@ cd Meowv
 | `build/meowv.com/api/<RID>/` | API 发布目录 |
 | `build/livewall/LiveWall.app/` | 原生 App，不直接上传 |
 | `build/meowv.com/data/livewall/` | 加密内容目录；指定 `--with-dmg` 时包含安装包和更新清单 |
-| `build/meowv.com/data/meowvtune/` | 外部 Tune 项目的已有发布文件；由其发布流程生成 |
 
-全量构建在全部成功后替换 `build/`；指定项目只替换对应产物（LiveWall 同步更新配套目录）。单独构建 MeowvOS 保留已有 API、LiveWall 及 Tune 发布文件，具体以 `build.sh` 为准。
+全量构建在全部成功后替换 `build/`；指定项目只替换对应产物（LiveWall 同步更新配套目录）。单独构建 MeowvOS 保留已有 API 及 LiveWall 产物，具体以 `build.sh` 为准。
 
 注意：`./build.sh api` 会整体替换 `build/meowv.com/api/`，其他 RID 的旧产物随之移除。需要多个 RID 时先备份或在部署前补齐，否则 `deploy.sh` 的增量删除会连带删除远端对应文件。
 
