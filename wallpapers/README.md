@@ -1,88 +1,54 @@
-# Wallpapers Crawler
+# Wallpapers
 
-采集公开壁纸接口的元数据和 CDN 地址，存入本地 SQLite；默认不下载图片或视频。它为 [MeowvOS](../meowvos/README.md) 生成加密壁纸目录，也为 [livewall](../livewall/README.md) 导出明文清单。采集器本身不构建或部署站点。
+Python / SQLite 壁纸元数据采集器，为 MeowvOS 与 LiveWall 生成壁纸目录。只采集公开元数据和 CDN 地址，默认不下载媒体。
 
-修改边界与验证要求见 [AGENTS.md](./AGENTS.md)；仓库脚本见 [根 README](../README.md)。
+## 使用
 
-## 结构与环境
-
-| 路径 | 用途 |
-| --- | --- |
-| `src/wallpapers/cli.py` | 命令入口与参数 |
-| `src/wallpapers/pipeline.py`、`sources/` | 抓取流程与公开接口适配 |
-| `src/wallpapers/db.py` | SQLite 表结构、迁移和查询 |
-| `src/wallpapers/publish.py`、`export.py` | MeowvOS 目录与 livewall 清单 |
-| `tests/` | 数据库、抓取与导出测试 |
-| `wallpapers.db` | 默认本地数据库，不提交 Git |
-
-需要 Python 3.12 或更高版本；运行时只用标准库。在 `wallpapers/` 目录可直接运行，无需安装：
+需要 Python 3.12+，运行时仅依赖标准库。在 `wallpapers/` 中执行：
 
 ```bash
-PYTHONPATH=src python3 -m wallpapers crawl
 PYTHONPATH=src python3 -m wallpapers stats
+PYTHONPATH=src python3 -m wallpapers crawl --device desktop --content dynamic --max-pages 2
 PYTHONPATH=src python3 -m wallpapers check
 ```
 
-也可用 `python3 -m pip install -e .` 安装为 `wallpapers` 命令，或从仓库根目录使用 `./run.sh w [crawl|publish|stats|check] ...`；`run.sh w` 默认执行 `crawl`。完整参数以 `PYTHONPATH=src python3 -m wallpapers <命令> --help` 为准。`--db PATH` 可放在主命令或子命令后，默认是 `wallpapers.db`。
+`crawl` 默认增量模式；`quick` 仅抓第一页，`full` 完整遍历（符合全量校对条件时标记长期失踪记录）。支持设备、静态/动态、分类、关键词和页数限制。`check` 通过 HEAD 检查 CDN 地址；默认数据库为 `wallpapers.db`。完整参数使用 `PYTHONPATH=src python3 -m wallpapers <命令> --help` 查看。
 
-## 数据范围与抓取
+## 目录
 
-`crawl` 默认抓取 `desktop` / `mobile` 的 `dynamic` / `static` 内容，按设备、内容、分类或关键词缩小范围。`--category` 和 `--keyword` 可重复传入；指定关键词时走搜索接口，不再按分类分页。用 `--max-pages N` 限制每个作用域的请求页数。
-
-| 模式 | 行为 |
+| 路径 | 职责 |
 | --- | --- |
-| `incremental`（默认） | 从第一页开始，遇到已知且无更新的页面时停止；新作用域会遍历完整分页 |
-| `quick` | 每个作用域只抓第一页，不更新正式游标 |
-| `full` | 遍历分页；未指定分类、关键词或页数上限时还会校对失踪资源，两次完整校对未见后标记为 `inactive` |
+| `src/wallpapers/cli.py` | CLI |
+| `src/wallpapers/pipeline.py`、`sources/` | 采集和数据源 |
+| `src/wallpapers/db.py` | SQLite 与迁移 |
+| `src/wallpapers/publish.py`、`export.py` | Web 目录及 LiveWall 导出 |
+| `tests/` | 测试 |
 
-例如只抓电脑动态壁纸的「风景」分类：
+## 生成数据
 
-```bash
-PYTHONPATH=src python3 -m wallpapers crawl --device desktop --content dynamic --category 风景 --max-pages 2
-```
-
-`stats` 按设备和内容类型统计数据库条目。`check` 对已保存的 CDN 地址逐条发 `HEAD` 请求，更新可访问状态，不下载媒体。采集器只访问公开接口，不登录或绕过付费与权限校验。
-
-数据库包含壁纸、资源、分类、关键词及其关系表，并保存抓取任务和增量游标。字段与迁移以 [`db.py`](src/wallpapers/db.py) 为准；时间字段为 UTC ISO 8601 文本，SQLite 布尔值为 `0` / `1`。
-
-## 生成 MeowvOS 发布目录
-
-在 `wallpapers/` 目录运行：
-
-```bash
-PYTHONPATH=src python3 -m wallpapers publish --db wallpapers.db --output-dir ../meowvos/public/data
-```
-
-`publish` 输出四组版本化 JSON 目录、首屏 bootstrap 和 `wallpapers.catalog.json` manifest，供 MeowvOS 壁纸页使用。此命令只生成**加密前**的临时 JSON。要得到可部署目录，从仓库根目录运行：
+在仓库根目录执行：
 
 ```bash
 ./build.sh wallpapers
-# 或在构建 MeowvOS 前生成
+# 或同时构建 MeowvOS
 ./build.sh meowvos --with-wallpapers
 ```
 
-根脚本会生成 MeowvOS 目录、加密为版本化 `.bin`，同时导出并签名 livewall 清单。`./build.sh wallpapers` 不构建前端；如果已有构建产物，还会同步数据产物。生成目录均不提交 Git。
-
-## 导出 livewall 壁纸清单
-
-`export-livewall` 默认从数据库导出「桌面 + 动态」的明文清单到 `../meowvos/public/data/livewall/`：
+直接调用 `publish` 只生成加密前 Web JSON；`export-livewall` 只生成 LiveWall 明文索引和切片。建议导出至临时目录，例如在本项目下：
 
 ```bash
 PYTHONPATH=src python3 -m wallpapers export-livewall --output-dir /tmp/livewall-export
-PYTHONPATH=src python3 -m wallpapers export-livewall --device mobile --content dynamic --default-category 风景
 ```
 
-| 文件 | 内容 |
-| --- | --- |
-| `catalog.json` | 分类、默认分类、切片文件名和 SHA-256 摘要；不含壁纸条目 |
-| `all.json` | 按壁纸 ID 去重的全部条目；无条目时不生成 |
-| `category.<一级分类 id>.json` | 每个有内容的一级分类及其子树各一份；空分类只列在索引中 |
-| `catalog.json.sig` | 索引的 Ed25519 签名，由根 `build.sh` 调用签名工具生成 |
+`--output-dir` 是 `livewall/` 的父目录。默认导出电脑动态壁纸，使用活动记录及可用视频预览地址，静态封面从 `image` 资源读取。索引不包含完整壁纸条目；切片按全部及一级分类子树划分。
 
-导出只保留活动记录和可用的 `video_preview` 播放地址；静态图地址从 `image` 资源读取，写为 `coverUrl`。同一壁纸可属于多个分类。`--output-dir` 指定的是 `livewall/` 的**父目录**；`--device`、`--content` 和 `--default-category` 可调整范围与默认分类。字段契约见 [`export.py`](src/wallpapers/export.py) 和 [客户端模型](../livewall/Sources/LiveWallCore/CatalogModel.swift)。
-
-单独运行 `export-livewall` 只生成中间 JSON，**不会加密或签名**，重写索引时会移除旧签名。应导出到临时目录，不能作为部署产物。根 `build.sh` 在暂存目录完成加密、密文摘要对账与签名后才晋升产物；签名工具的 `--catalog` 只接受已加密的 schema v2 索引。加密格式、密钥复用与轮换、客户端缓存和正式发布规则统一见 [LiveWall README](../livewall/README.md#内容清单与签名)。
+根脚本负责生成加密目录、校验摘要、签名及同步部署数据。不得直接发布中间 JSON。发布契约见 [LiveWall 运维](../livewall/OPERATIONS.md)。
 
 ## 验证
 
-修改代码时按 [AGENTS.md](./AGENTS.md) 的范围执行定向检查；测试依赖定义在 [`pyproject.toml`](pyproject.toml) 的 `test` extra 中。
+```bash
+python3 -m pip install -e '.[test]'
+PYTHONPATH=src python3 -m pytest
+```
+
+修改范围、数据安全与验证约束见 [AGENTS.md](AGENTS.md)。

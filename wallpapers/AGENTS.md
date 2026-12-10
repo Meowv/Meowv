@@ -1,25 +1,11 @@
-# wallpapers 协作指南
+# Wallpapers AGENTS
 
-适用范围：`wallpapers/`。仓库通用规则见 [根 AGENTS.md](../AGENTS.md)；用途、结构、命令和产物见 [README.md](./README.md)。
+继承 [根 AGENTS.md](../AGENTS.md)。
 
-## 修改边界
-
-- 本项目使用 Python ≥3.12、标准库和 SQLite；测试依赖见 `pyproject.toml`。遵守已有数据模型、资源角色、UTC 时间和 SQLite 布尔值约定。
-- 只采集公开接口的元数据和 CDN 地址，不登录、读取 Cookie、下载媒体或绕过付费与权限校验。`fee_type`、`price` 保留接口原值。
-- `wallpapers.db`、虚拟环境和 Python 缓存是本地数据或生成物；MeowvOS 的 catalog、bootstrap、manifest、加密 `.bin` 及 `../meowvos/public/data/livewall/` 清单也不手工修改或提交。
-- 加密密钥在仓库根 `.wallpaper-key`，签名私钥在仓库外；不在源码、日志或文档中写入密钥材料。
-
-## 跨项目契约
-
-- `publish` 只产出加密前 JSON；部署数据须由根 `build.sh` 经 MeowvOS 的加密脚本生成。
-- `export-livewall` 的结构须与 `../livewall/Sources/LiveWallCore/CatalogModel.swift` 一致：`catalog.json` 只放分类和切片摘要，不放壁纸条目；新增可选条目字段不升 `schemaVersion`。
-- 一级分类以 `parent_id IS NULL` 确定，子树须覆盖更深层级；空分类留在索引中但不落切片。索引与切片同批生成，共用 `generatedAt`；摘要按写盘后的原始字节核对，索引自身由签名保护。
-- 重写索引要删除旧 `catalog.json.sig`。签名由根 `build.sh` 调用 `../livewall/tools/sign-version.swift` 完成；单独导出后的清单不可直接供客户端使用。
-- `coverUrl` 只能来自数据库中的 `image` 地址，不从视频 URL 推导；`asset.accessible` 对静态图不代表实时可访问。
-- SQLite `ORDER BY` 中裸整数表示结果列位置，不用作哨兵值。
-
-## 验证
-
-- 改采集、数据库、导出或发布逻辑：在 `wallpapers/` 运行 `PYTHONPATH=src python3 -m pytest`；测试依赖可用 `python3 -m pip install -e '.[test]'` 安装。语法检查用 `PYTHONPATH=src python3 -m compileall -q src`。
-- 改导出与签名链路时，另核对根 `./build.sh wallpapers` 的切片摘要和签名结果；这会生成数据并需要本机签名私钥，运行前遵守仓库对构建的确认要求。
-- 默认不运行整站线上抓取；需要抓取时先确认接口访问频率，并用 `--max-pages` 控制范围。收尾检查 `git diff --check` 与 `git status --short`。
+- 使用 Python 3.12+、标准库与 SQLite，测试依赖以 `pyproject.toml` 为准；遵守当前数据模型、资源角色、UTC 时间、SQLite 布尔值约定。SQL `ORDER BY` 的裸整数是结果列位置，不当作哨兵值。
+- 只采集公开接口元数据与 CDN 地址；不登录、读取 Cookie、下载媒体或绕过付费和权限检查；保留 `fee_type`、`price` 原值。默认不执行整站抓取；必要时明确范围、请求频率和 `--max-pages`。
+- 不提交 `wallpapers.db`、虚拟环境、缓存、明文临时目录及加密发布生成物；不暴露加密/签名密钥。`publish` 仅生成加密前 JSON，正式部署必须经根构建流程。
+- `export-livewall` 与 `../livewall/Sources/LiveWallCore/CatalogModel.swift` 同步：索引只放分类、切片摘要等元数据，不放条目；兼容性可选字段不随意提升 schemaVersion。
+- 一级分类以 `parent_id IS NULL` 为准，切片覆盖整个子树；空分类只留索引。索引与切片共用 `generatedAt`，摘要以实际落盘字节核对；重写索引删除旧签名，正式加密后由根脚本签名，不能直接发布明文。
+- `coverUrl` 只来自数据库 `image` 资源，不从视频推导；静态资源的 `accessible` 不等于实时可访问。
+- 修改采集、数据库、导出或发布时在项目目录运行 `PYTHONPATH=src python3 -m pytest` 或定向测试；语法检查可用 `PYTHONPATH=src python3 -m compileall -q src`。涉及真实加密/签名构建，按根规则取得授权后再验证。

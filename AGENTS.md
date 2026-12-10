@@ -1,64 +1,52 @@
-# 仓库协作指南
+# AGENTS.md
 
-适用于仓库根目录及 `meowvos/`、`blog/`、`wallpapers/`、`livewall/`、`api/`。`_studio/` 是已停止维护的备份目录，只读。项目用途、结构和命令写在各项目 `README.md`；项目修改边界和验证写在各项目 `AGENTS.md`。本文件只保留跨项目规则、根脚本约定和共享安全边界。
+适用于整个仓库。修改前阅读目标项目的 `README.md` 和适用的 `AGENTS.md`；子项目规则补充本文件，不放宽仓库级安全边界。根目录 README 用于 GitHub Profile，开发和发布命令统一见 [DEVELOPMENT.md](DEVELOPMENT.md)。
 
-## 通用规则
+## 项目边界
 
-- 默认使用简体中文；代码、命令、路径、API 名称和原始报错保持原文。
-- 先确认任务所属项目，只改授权范围内的文件；保留用户已有的无关改动。
-- 遵循现有架构、命名、包管理器和格式，优先最小完整改动；不因顺手优化扩大范围。
-- 已授权的读操作、检查、可逆修改和修复直接执行。未经明确要求，不提交、推送、建 Tag、建 PR、部署或发布。
-- 新增生产依赖、上传、外部服务、遥测或权限变更前，说明必要性和影响并取得同意。
-- 文档以脚本、`package.json`、`pyproject.toml`、SwiftPM 配置和源码的实际行为为准；会漂移的清单、数量、版本和测试项不要凭记忆写死。
+| 目录 | 职责 |
+| --- | --- |
+| `meowvos/` | Vue / TypeScript 浏览器桌面 |
+| `api/` | ASP.NET Core 模块化后端 |
+| `blog/` | Hexo 博客，仅进行内容维护 |
+| `livewall/` | Swift / AppKit 原生 macOS 动态壁纸 |
+| `wallpapers/` | Python / SQLite 壁纸数据采集与导出 |
+| `tools/` | 跨项目构建辅助工具 |
+| `_studio/` | 历史源码备份，只读；不参与任何运行、构建、部署或新文档导航 |
 
-线上地址固定为：
+- Blog 默认只修改 `blog/source/_posts/` 中的目标文章和同名资源。遵循相邻文章及 `blog/scaffolds/post.md` 的 Front Matter；不主动改主题、站点配置、依赖或历史文章。仅在明确要求修复站点时调整相应代码。
+- `_studio/` 内旧 README、AGENTS 和配置仅供历史参考，不是现行指令。新功能写入 `meowvos/`，不得恢复旧站点入口。
+- 当前线上站点为 `https://meowv.com` 和 `https://blog.meowv.com`；LiveWall 清单及更新位于前者的 `/data/livewall/`。不再使用 `studio.meowv.com`，不猜测其他域名跳转、TLS 或生产配置。
 
-- MeowvOS：`https://meowv.com`
-- Blog：`https://blog.meowv.com`
-- LiveWall 内容与更新：`https://meowv.com/data/livewall/`
+## 工作约定
 
-`studio.meowv.com` 已下线，不要再新增指向它的链接、配置或构建产物。
+- 默认使用简体中文；代码、命令、路径、API 名称及原始错误保留原文。
+- 先读代码、配置和现有测试，确认实际行为；遵循当前架构、命名、格式和包管理器。各项目独立安装依赖，无根 Workspace。
+- 只改任务授权范围，保留用户未提交的无关修改。优先最小且完整的改动，不顺带重构或新增兼容层。
+- 已授权的读取、检查及可逆修改直接执行；新增生产依赖、外部服务、上传、遥测或权限变更需先说明影响并取得同意。
+- 未明确授权，不提交、推送、打 Tag、创建 PR、部署或发布；删除重要数据、覆盖运行文件、改写历史、远端删除等不可逆操作必须事前说明范围、风险与恢复方案并取得确认。
+- 文档以当前源码、脚本、配置及依赖清单为准；不要把动态版本、功能数量、实现清单和历史结论硬编码到多份文档。
 
-不得自行推断 `www` 跳转、证书、Nginx 路由或生产目录。
+## 安全和生成物
 
-## `_studio/` 只读
+- 不输出或提交密码、令牌、API key、签名私钥、证书、用户数据和私有配置。示例使用占位符；不读取敏感材料来填充文档、日志或源码。
+- 保护 `.deploy.env`、`.wallpaper-key`、`.livewall-key`、`~/.livewall-signing/version-key.txt`、API 本地配置和运行数据库。
+- 不提交依赖、缓存、构建结果、测试报告及本地运行数据。以各项目 `.gitignore` 为准，注意 `meowvos/public/` 内存在正式跟踪的静态资源，不能整体排除；生成的 `meowvos/public/data/` 不提交。
+- 保护现有 SQLite、用户媒体、云会话、签名材料和生产配置；初始化和升级不得自行清空或覆盖。
 
-- `_studio/` 是原 Studio 前端的源码备份，仅供阅读参考。不得修改其内容，也不得把它接入任何脚本、构建、启动、部署或文档导航。
-- 需要参考旧实现时可以直接读代码；新功能一律写入 `meowvos/`。
-- 不新增指向 `_studio/` 的链接或命令；已有的许可证声明除外，见 `THIRD_PARTY_NOTICES.md`。
+## 跨项目构建契约
 
-## 安全与生成物
+- `run.sh`、`build.sh`、`deploy.sh` 面向 macOS Bash 3.2。修改时同步检查参数、别名、依赖、端口、输入输出映射和异常路径；不使用关联数组或 `mapfile`，`set -u` 下兼容空数组，变量邻接中文时使用 `${VAR}`。
+- `run.sh` 会终止目标端口的监听进程；只允许影响对应端口，不扩大清理范围。Wallpapers 的 `run.sh w` 默认抓取网络数据，非抓取任务优先使用明确的 `stats` 等子命令。
+- 发布先暂存并验证，再替换对应产物；全量构建成功前不替换旧 `build/`。MeowvOS 单独重建应保留已有 API、LiveWall 内容及适用的更新产物，以及 `data/meowvtune/` 发布文件。
+- LiveWall 内容索引及签名、更新清单及签名分别同批生成；正式发布的 App、目录加密密钥和切片必须匹配。不得绕过签名或摘要检查。保留发布锁、事务晋升及异常恢复机制；清理内容文件不得误删不属于本次发布的产物。
+- LiveWall 开发运行不递增 build 号；只有正式发布递增。DMG 和更新文件由对应脚本生成，根脚本负责组织、校验和汇总。
+- `deploy.sh` 只处理已有 MeowvOS、Blog 产物，API 随 MeowvOS 上传；不得自动注册或重启服务，必须保护生产配置和数据库。
 
-- 不输出或提交 API key、令牌、密码、私钥、证书或个人文件内容。示例使用占位符或环境变量。
-- 本机敏感配置：`.deploy.env`、`.wallpaper-key`、`.livewall-key`、`~/.livewall-signing/version-key.txt`。不要读取后复制到源码、日志或文档。
-- 不提交 `node_modules/`、`build/`、`.build/`、`dist/`、`public/`、`wallpapers.db`、Python 缓存、`.venv/`、测试报告、覆盖率和 `.DS_Store`。各项目生成物以其 `AGENTS.md` 为准。
-- 批量删除、覆盖重要文件、改写 Git 历史、生产部署、远程删除或其他不可逆外部操作，执行前必须说明范围、影响和恢复方式并取得确认。
+## 验证与交付
 
-## 根目录脚本
-
-根目录 `run.sh`、`build.sh`、`deploy.sh` 面向 macOS Bash；子项目脚本由对应项目文档负责。
-
-- 项目顺序为 `meowvos`、`blog`、`api`、`livewall`。`run.sh` / `build.sh` 支持无参数、独占 `all`、一个或多个项目参数，以及 `meowvos`/`m`、`blog`/`b`、`api`/`a`、`livewall`/`lw` 简写。`run.sh wallpapers`/`w` 默认执行 `crawl`，并支持 `crawl`、`publish`、`stats`、`check`。
-- MeowvOS 端口为 `4000`，Blog 端口为 `4001`，API 端口为 `5000`；端口清理只能影响对应监听进程。
-- `build.sh` 按参数顺序构建；全量构建成功后才替换 `build/`，指定项目只替换对应目录。固定产物目录为 `build/meowv.com/`、`build/blog.meowv.com/`、`build/meowv.com/api/<RID>/` 和 `build/livewall/LiveWall.app/`。
-- `--with-wallpapers` 只能与 `meowvos` 使用，更新共享 Web 壁纸目录并生成签名 livewall 内容清单。`--with-dmg` 只能与 `livewall` 使用，把 DMG、`version.json` 和 `version.json.sig` 放入 MeowvOS 部署目录的 `data/livewall/`。
-- `catalog.json` 与 `catalog.json.sig` 必须同批生成；`version.json` 与 `version.json.sig` 也必须同批。清理内容清单时不能误删版本更新文件。单独构建 MeowvOS 时要保留已有 livewall 更新产物、内容清单和 API 产物。
-- 发布构建才传 `livewall/build.sh --bump-build`；本地运行路径不得递增 `CFBundleVersion`。DMG 文件名、摘要和 `fileURL` 由 `livewall/make-dmg.sh` 生成，根脚本只搬运和核对。
-- 保持 macOS Bash 3.2 兼容：不使用 `mapfile` 或关联数组；`set -u` 下遍历可能为空的数组使用 `${ARRAY[*]:-}`。变量紧邻中文或全角字符时使用 `${VAR}`。
-
-修改根脚本后，检查参数帮助、项目数组、别名、端口、依赖检查、构建或启动分支、源目录和目标目录是否同步。
-
-## 验证
-
-- 文档和代码改动后执行相关的语法、类型、Lint、定向测试或 `git diff --check`；只报告实际执行过的检查。
-- 修改 shell 脚本至少运行 `bash -n <脚本>`，并在非 `C` locale 下执行一次帮助或 dry-run 路径。
-- UI、窗口、交互或部署链路改动，条件允许时做目标环境的短时实际检查；静态检查不能替代人工交互验证。
-- 除非用户明确要求，不主动执行完整构建、全量测试、生产部署或端到端验证；若只有这些步骤才能可靠验证，先说明原因并取得确认。
-
-## 文档归属
-
-- 项目用途、目录、运行和构建命令 → 项目 `README.md`
-- 项目修改边界、实现不变量和验证 → 项目 `AGENTS.md`
-- 跨项目规则、根脚本和产物映射 → 本文件与根 `README.md`
-
-同一事实只维护一份，其他文档使用链接指向来源。
+- 按改动执行相关语法、类型、Lint、定向测试，收尾检查 `git diff --check` 与 `git status --short`。
+- Shell 改动至少执行 `bash -n <脚本>`，并在非 `C` locale 下检查帮助或安全 dry-run 路径；涉及远端访问、端口终止、签名、数据生成时先遵守授权边界。
+- Blog 内容更新检查 Markdown、Front Matter、相对资源路径和永久链接；有条件时检查目标页面。
+- UI、窗口、交互和部署改动不能只靠静态检查证明实际效果；条件允许时验证目标环境。
+- 默认不主动执行完整构建、全量测试、端到端验证或发布流程；需要时说明原因并取得确认。只报告实际完成的验证，明确未验证事项。
