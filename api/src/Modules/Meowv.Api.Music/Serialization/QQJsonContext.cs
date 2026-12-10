@@ -6,5 +6,4 @@ namespace Meowv.Api.Music.Serialization;
 [JsonSerializable(typeof(QQAccountClient.Credential))]
 [JsonSerializable(typeof(QQLoginAttempt))]
 [JsonSerializable(typeof(QQSessionStatus))]
-[JsonSerializable(typeof(QQDeviceGrant))]
 internal sealed partial class QQJsonContext : JsonSerializerContext;

@@ -3,10 +3,6 @@ using System.Text.Json.Serialization;
 namespace Meowv.Api.Music.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(MusicDeviceRegister))]
-[JsonSerializable(typeof(MusicDeviceActivation))]
-[JsonSerializable(typeof(MusicDeviceStatus))]
-[JsonSerializable(typeof(MusicDevice[]))]
 [JsonSerializable(typeof(MusicHealth))]
 [JsonSerializable(typeof(MusicProviders))]
 [JsonSerializable(typeof(MusicSearchPage))]

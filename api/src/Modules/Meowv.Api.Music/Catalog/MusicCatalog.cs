@@ -364,6 +364,7 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
 
         var primary = known?.Track.Sources.FirstOrDefault()?.ProviderId;
         MusicException? firstFailure = null;
+        var vipBlocked = false;
         foreach (var source in sources.Where(x => x is IMusicResolverProvider && x.ProviderId != excluded && (requested is null || x.ProviderId == requested)).OrderByDescending(x => x.ProviderId == primary))
         {
             ct.ThrowIfCancellationRequested();
@@ -372,6 +373,7 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
             if (id is null) continue;
             if (source.FindTrack(id) is not { } track) continue;
             var member = track.Availability == "unavailable" && source is QQMusicProvider && access is not null;
+            if (track.Availability == "unavailable" && source is QQMusicProvider && access is null) vipBlocked = true;
             if (track.Availability != "candidate" && !member) continue;
             if (known is not null && (excluded is not null || source.ProviderId != primary) &&
                 !MusicCandidateMatcher.CanMerge(known.Track, track)) continue;
@@ -391,6 +393,7 @@ internal sealed class MusicCatalog(MusicProviderRegistry registry, TimeProvider 
             }
         }
 
+        if (vipBlocked) throw new MusicException("vip_required", "该歌曲需要 VIP 授权。", 403);
         if (firstFailure is not null) throw firstFailure;
         if (known is not null || sources.Any(x => x.FindTrack(request.TrackId) is not null))
             throw new MusicException("no_playable_match", "此结果仅提供元数据，暂无完整播放来源。", 422);

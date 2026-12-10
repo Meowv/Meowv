@@ -11,17 +11,6 @@ internal sealed class MusicInitializer(
         if (!runtime.Configured) return Task.CompletedTask;
         cancellationToken.ThrowIfCancellationRequested();
 
-        try
-        {
-            services.GetRequiredService<MusicDeviceStore>().Initialize();
-        }
-        catch (Exception error) when (!cancellationToken.IsCancellationRequested)
-        {
-            runtime.SetState(ModuleState.Faulted);
-            logger.LogWarning("音乐设备存储初始化失败，类型 {ErrorType}。", error.GetType().Name);
-            return Task.CompletedTask;
-        }
-
         var state = InitializeDependency(() => services.GetRequiredService<MusicChartStore>().Initialize());
         if (options.RollingRecommendationsEnabled)
             state &= InitializeDependency(() => services.GetRequiredService<MusicCandidateStore>().Initialize());

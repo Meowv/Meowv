@@ -10,7 +10,7 @@ internal static class AccountEndpoints
             .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .WithMetadata(ModuleEndpointAvailability.Ready)
             .RequireRateLimiting("music-qq-status")
-            .WithSummary("读取 QQ 音乐登录和授权设备状态。");
+            .WithSummary("读取 QQ 音乐登录和 VIP 授权用户状态。");
 
         endpoints.MapPost("/music/admin/qq/login", Login)
             .RequireAuthorization(ApiAuthorization.ManagementPolicy)
@@ -36,11 +36,17 @@ internal static class AccountEndpoints
             .RequireRateLimiting("api-auth")
             .WithSummary("注销后端保存的 QQ 音乐会话。");
 
-        endpoints.MapPut("/music/admin/qq/devices/{id}", SetDevice)
+        endpoints.MapPut("/music/admin/qq/users/{userId}", GrantUser)
             .RequireAuthorization(ApiAuthorization.ManagementPolicy)
             .WithMetadata(ModuleEndpointAvailability.Ready)
             .RequireRateLimiting("api-auth")
-            .WithSummary("设置指定设备的 QQ 音乐会员播放权限。");
+            .WithSummary("授权指定 MeowvOS 用户播放 VIP 曲目。");
+
+        endpoints.MapDelete("/music/admin/qq/users/{userId}", RevokeUser)
+            .RequireAuthorization(ApiAuthorization.ManagementPolicy)
+            .WithMetadata(ModuleEndpointAvailability.Ready)
+            .RequireRateLimiting("api-auth")
+            .WithSummary("撤销指定用户的 VIP 播放授权。");
     }
 
     private static IResult Session([FromServices] QQMembership membership)
@@ -70,10 +76,13 @@ internal static class AccountEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> SetDevice(HttpContext http, [FromRoute] string id, [FromServices] QQMembership membership)
+    private static IResult GrantUser([FromRoute] string userId, [FromServices] QQMembership membership)
     {
-        var body = await MusicRequest.ReadBody(http, QQJsonContext.Default.QQDeviceGrant, 256);
-        if (body.Enabled is not { } enabled) throw MusicException.Invalid();
-        return membership.SetDevice(id, enabled) ? Results.NoContent() : Results.NotFound();
+        return membership.SetUser(userId, true) ? Results.NoContent() : Results.NotFound();
+    }
+
+    private static IResult RevokeUser([FromRoute] string userId, [FromServices] QQMembership membership)
+    {
+        return membership.SetUser(userId, false) ? Results.NoContent() : Results.NotFound();
     }
 }

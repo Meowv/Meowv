@@ -28,9 +28,9 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Modules__Music__Enabled` | 音乐模块开关 |
 | `Modules__Music__Providers__*` | QQ 音乐相关能力 |
 
-不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥，生成公共授权码；按模块需要初始化云会话、激活设备或检查运行状态。已有授权码、设备和云会话不应在升级时重置。
+不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥，生成公共授权码；按模块需要初始化云会话、完成用户授权或检查运行状态。已有授权码、用户授权和云会话不应在升级时重置。
 
-认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；音乐业务使用设备令牌；OS 和 Chat 使用各自浏览器会话及来源校验。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换立即废止旧码及相关摄像头播放票据。
+认证方式必须区分：平台管理使用 `X-Api-Bootstrap-Token`；通用受保护接口使用 `Authorization: Bearer YOUR_ACCESS_CODE`；OS 和 Chat 使用各自浏览器会话及来源校验。音乐目录等公开数据匿名可读，仅 VIP 播放按 MeowvOS 登录用户授权。Chat 管理使用通用授权码而非平台管理密钥。实际要求查看 `/docs`。通用授权码轮换立即废止旧码及相关摄像头播放票据。
 
 ## 模块维护
 
@@ -51,14 +51,14 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ### Music
 
-通过 `/setup` 核对安装设备码与公钥指纹后激活。设备令牌与公共授权码独立；撤销设备会使后续音乐 API 鉴权失效。已下发的第三方媒体地址遵循上游有效期。安装 ID 属于敏感恢复标识，不应泄露到公开日志。
+音乐目录、歌词、推荐、榜单与来源列表匿名可读，未登录也能拿到完整曲目元数据。普通曲目直接返回播放地址；VIP 曲目返回 `403 vip_required`，需登录并在 `/setup` 授权该用户后才可解析。已下发的第三方媒体地址遵循上游有效期。
 
 - `Modules__Music__Providers__QQMusicSkillApiKey`：账号推荐能力的密钥。
 - `Modules__Music__RollingRecommendationsEnabled=true`：滚动候选池；预热、缓存和分页以当前实现为准。
 - `Modules__Music__Providers__QQMusicMemberEnabled=true`：按需开启会员播放。
 - `Modules__Music__Providers__QQMusicSessionKey`：用于加密 QQ 会话的 32 字节随机密钥（Base64），由部署环境保存，重启沿用。
 
-在 `/setup` 通过 QQ 音乐 App 扫码绑定后，只向获授权设备开放账号可合法播放的内容，保留逐曲权限检查。设备撤销、重新激活及删除按管理页面操作；不要直接改数据库。丢失会话密钥需要重新绑定。关闭会员播放不等于清除保存的会话；需要清除时使用管理页退出 QQ 音乐。部署主机需能访问相关 HTTPS、扫码 WebSocket 与 CDN。
+在 `/setup` 通过 QQ 音乐 App 扫码绑定后，填写 MeowvOS 用户 id（UUID）为账号授予 VIP 播放权限；撤销授权不会删除用户或其他配置。授权只控制 VIP 曲目，普通曲目不受影响，逐曲权限检查始终保留。用户 id 可从 `/api/v1/os/identity/users/me` 获取。不要直接改数据库。丢失会话密钥需要重新绑定。关闭会员播放不等于清除保存的会话；需要清除时使用管理页退出 QQ 音乐。部署主机需能访问相关 HTTPS、扫码 WebSocket 与 CDN。
 
 ### Chat
 

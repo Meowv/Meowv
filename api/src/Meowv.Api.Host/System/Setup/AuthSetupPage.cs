@@ -58,7 +58,7 @@ internal static class AuthSetupPage
                                        label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
                                        label > input, label > select { margin-top: 6px; font-weight: 400; }
                                        .check-line { display: flex; align-items: center; gap: 8px; font-weight: 500; line-height: 1.5; }
-                                       #qq-grant { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
+                                       #qq-user-id { flex: 1; min-width: 0; }
                                        #qq-qr { max-width: 100%; height: auto; }
                                        .sr-only {
                                          position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -184,7 +184,7 @@ internal static class AuthSetupPage
                                        .form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
                                        .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
                                        .actions.tight { margin-top: 12px; }
-                                       #qq-qr-box, #qq-devices { margin-top: 12px; }
+                                       #qq-qr-box, #qq-users { margin-top: 12px; }
                                        .hint { font-size: 11px; color: var(--faint); line-height: 1.7; }
                                        .description { font-size: 13px; color: var(--muted); margin-bottom: 14px; line-height: 1.7; }
                                        .status-note { font-size: 12px; color: var(--muted); line-height: 1.75; }
@@ -350,7 +350,7 @@ internal static class AuthSetupPage
                                           <nav class="side-nav" aria-label="配置分区">
                                             <a class="nav-item" href="#panel-code">系统授权</a>
                                             <a class="nav-item" href="#panel-camera">摄像头</a>
-                                            <a class="nav-item" href="#panel-music">音乐凭据</a>
+                                            <a class="nav-item" href="#panel-music">音乐</a>
                                             <a class="nav-item" href="#panel-qq">QQ 会员</a>
                                             <a class="nav-item" href="#panel-meowv-os">MeowvOS</a>
                                           </nav>
@@ -401,7 +401,7 @@ internal static class AuthSetupPage
                                                    ><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                      <path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg
                                                  ></span>
-                                                 <span><strong>音乐设备</strong></span>
+                                                 <span><strong>音乐</strong></span>
                                                </a>
                                                <a class="quick-card" href="#panel-qq">
                                                  <span class="quick-icon" aria-hidden="true"
@@ -490,23 +490,14 @@ internal static class AuthSetupPage
                                                      ><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
                                                        <path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg
                                                    ></span>
-                                                   <div><h2 id="music-title">音乐设备</h2></div>
+                                                   <div><h2 id="music-title">音乐</h2></div>
                                                  </div>
                                                </div>
                                               <div class="form-stack">
-                                                <div><button id="music-load" class="secondary" data-private type="button">刷新设备</button></div>
-                                                <div class="list-head"><strong>音乐设备</strong><span>状态</span></div>
-                                                <select id="music-devices" aria-label="音乐设备" hidden></select>
-                                                <div id="music-device-list" class="device-list"></div>
-                                                <p id="music-status" class="hint" aria-live="polite">加载中…</p>
-                                                <div class="actions">
-                                                  <button id="music-activate" class="primary" data-private type="button" hidden>激活选中设备</button>
-                                                  <button id="music-revoke" class="text-button danger" data-private type="button" hidden>撤销选中设备</button>
-                                                  <button id="music-delete" class="text-button danger" data-private type="button" hidden>删除记录</button>
-                                                </div>
+                                                <p class="hint">曲目、歌词与榜单对所有访客开放；VIP 播放需登录并在下方授权。</p>
                                                 <div class="divider"></div>
                                                 <div class="list-head"><strong>每日榜单快照</strong></div>
-                                                <p id="charts-status" class="hint">刷新后各设备立即可用。</p>
+                                                <p id="charts-status" class="hint">刷新后所有用户立即可用。</p>
                                                 <div><button id="charts-refresh" class="secondary" data-private type="button">强制刷新榜单</button></div>
                                               </div>
                                              </section>
@@ -531,12 +522,14 @@ internal static class AuthSetupPage
                                                  <p class="hint">用 QQ 音乐 App 扫码并确认。</p>
                                                  <img id="qq-qr" width="224" height="224" alt="QQ 音乐登录二维码" />
                                                </div>
-                                               <div id="qq-devices" class="form-stack" hidden>
-                                                 <div class="list-head"><strong>已激活设备</strong><span>会员权限</span></div>
-                                                 <select id="qq-device" data-private hidden></select>
-                                                 <div id="qq-device-list" class="device-list"></div>
-                                                 <label class="check-line"><input id="qq-grant" data-private type="checkbox" /> 允许选中设备播放会员曲目</label>
-                                                 <div><button id="qq-save" class="secondary" data-private type="button">保存设备权限</button></div>
+                                               <div id="qq-users" class="form-stack" hidden>
+                                                 <div class="list-head"><strong>VIP 授权用户</strong><span>状态</span></div>
+                                                 <div id="qq-user-list" class="device-list"></div>
+                                                 <label>VIP 用户授权<input id="qq-user-id" data-private type="text" placeholder="MeowvOS 用户 id（UUID）" /></label>
+                                                 <div class="actions tight">
+                                                   <button id="qq-grant-user" class="secondary" data-private type="button">授权</button>
+                                                   <button id="qq-revoke-user" class="text-button danger" data-private type="button">撤销</button>
+                                                 </div>
                                                </div>
                                              </section>
                                              <section id="panel-meowv-os" class="panel" aria-labelledby="meowv-os-title">
@@ -635,7 +628,7 @@ internal static class AuthSetupPage
                                            ? '<span class="busy-icon" aria-hidden="true"></span> 正在处理…'
                                            : '验证并继续 <span aria-hidden="true">→</span>';
                                        };
-                                       let qqTimer = 0, qqImage = "", qqImageFor = "", qqAttempt = "", qqEnabled = new Set();
+                                       let qqTimer = 0, qqImage = "", qqImageFor = "", qqAttempt = "", qqUsers = new Set();
                                        const clearQQImage = () => {
                                          if (qqImage) {
                                            URL.revokeObjectURL(qqImage);
@@ -650,13 +643,13 @@ internal static class AuthSetupPage
                                          qqTimer = 0;
                                          clearQQImage();
                                          qqAttempt = "";
-                                         qqEnabled.clear();
-                                         $("qq-devices").hidden = true;
-                                         $("qq-device").replaceChildren();
+                                         qqUsers.clear();
+                                         $("qq-users").hidden = true;
+                                         $("qq-user-list").replaceChildren();
                                          $("qq-login").hidden = true;
                                          $("qq-cancel").hidden = true;
                                          $("qq-logout").hidden = true;
-                                         $("qq-status").textContent = "刷新状态后管理登录和设备。";
+                                         $("qq-status").textContent = "刷新状态后管理登录和 VIP 授权。";
                                        };
                                        const request = async (path, init = {}, image = false) => {
                                          const epoch = managementEpoch;
@@ -690,12 +683,9 @@ internal static class AuthSetupPage
                                               authenticated = false;
                                               managementToken = "";
                                               clearSavedToken();
-                                              resetMusicDevices();
-                                             resetQQ();
+                                              resetQQ();
                                               $("access-code").value = "";
                                               $("code-result").hidden = true;
-                                              $("music-device-list").replaceChildren();
-                                              $("qq-device-list").replaceChildren();
                                               $("workspace").hidden = true;
                                               $("gate").hidden = false;
                                               step("step-auth", "current");
@@ -846,8 +836,7 @@ internal static class AuthSetupPage
                                           step("step-auth", "done");
                                          showCode(data.accessCode);
                                          await loadCamera();
-                                         loadMusicDevices().catch((error) => { $("music-status").textContent = error.message; });
-                                         loadQQ(true).catch((error) => { $("qq-status").textContent = error.message; });
+                                         loadQQ().catch((error) => { $("qq-status").textContent = error.message; });
                                          loadMeowvOS().catch((error) => {
                                            badge("meowv-os-status", "暂不可用", "warning");
                                            $("meowv-os-description").textContent = error.message;
@@ -949,94 +938,6 @@ internal static class AuthSetupPage
                                        const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (char) => ({
                                          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
                                        })[char]);
-                                       const deviceRow = (name, id, label, selected, state, stateClass) =>
-                                         '<label class="device-row">' +
-                                           '<input type="radio" name="' + name + '" value="' + escapeHtml(id) + '"' +
-                                             (id === selected ? " checked" : "") + ' />' +
-                                           '<span class="device-name">' + escapeHtml(label) + '</span>' +
-                                           '<span class="device-state ' + stateClass + '">' + state + '</span>' +
-                                         '</label>';
-                                       $("music-device-list").onchange = (event) => {
-                                         if (event.target?.name !== "music-device") return;
-                                         $("music-devices").value = event.target.value;
-                                         syncMusicActions();
-                                       };
-                                       $("qq-device-list").onchange = (event) => {
-                                         if (event.target?.name !== "qq-device") return;
-                                         $("qq-device").value = event.target.value;
-                                         $("qq-grant").checked = qqEnabled.has(event.target.value);
-                                       };
-                                       let musicDevices = [];
-                                       const deviceLabel = (device) => [device.deviceCode, device.model, "Android " + device.osVersion].join(" · ");
-                                       const selectedMusicDevice = () => musicDevices.find(d => d.deviceId === $("music-devices").value);
-                                       const syncMusicActions = () => {
-                                         const status = selectedMusicDevice()?.status;
-                                         $("music-activate").hidden = status !== "pending" && status !== "revoked";
-                                         $("music-activate").textContent = status === "revoked" ? "重新激活" : "激活选中设备";
-                                         $("music-delete").hidden = status !== "revoked";
-                                         $("music-revoke").hidden = status !== "active" && status !== "pending";
-                                       };
-                                       const resetMusicDevices = () => {
-                                         musicDevices = [];
-                                         $("music-devices").replaceChildren();
-                                         syncMusicActions();
-                                       };
-                                       const loadMusicDevices = async () => {
-                                         const devices = await request("/api/v1/music/admin/devices");
-                                         if (!Array.isArray(devices)) throw new Error("设备列表格式无效。");
-                                         musicDevices = devices;
-                                         const selected = devices.some(d => d.deviceId === $("music-devices").value)
-                                           ? $("music-devices").value
-                                           : (devices.find(d => d.status !== "revoked")?.deviceId || devices[0]?.deviceId || "");
-                                         $("music-devices").replaceChildren();
-                                         const labels = { pending: "待激活", active: "已激活", revoked: "已撤销" };
-                                         devices.forEach((device) => {
-                                           const option = document.createElement("option");
-                                           option.value = device.deviceId;
-                                           option.textContent = deviceLabel(device);
-                                           $("music-devices").appendChild(option);
-                                         });
-                                         $("music-devices").value = selected;
-                                         $("music-device-list").innerHTML = devices.map(device =>
-                                           deviceRow("music-device", device.deviceId, deviceLabel(device), selected,
-                                             labels[device.status] || "未知", device.status === "active" ? "on" : "off")
-                                         ).join("") || '<p class="hint">暂无设备登记。</p>';
-                                         $("music-status").textContent = "";
-                                         syncMusicActions();
-                                       };
-                                       $("music-load").onclick = () => run(loadMusicDevices);
-                                       $("music-activate").onclick = () => {
-                                         const device = selectedMusicDevice();
-                                         if (!device || (device.status !== "pending" && device.status !== "revoked")) return;
-                                         const action = device.status === "revoked" ? "重新激活" : "激活";
-                                         if (!confirm("请核对 App 中的设备码 " + device.deviceCode + " 和公钥指纹 " + device.keyFingerprint + "。两项一致后确认" + action + "。")) return;
-                                         run(async () => {
-                                           await request("/api/v1/music/admin/devices/" + encodeURIComponent(device.deviceId) + "/activation", { method: "POST" });
-                                           await loadMusicDevices();
-                                           if (!$("qq-devices").hidden) await loadQQ(true);
-                                           $("music-status").textContent = "设备已激活。";
-                                         });
-                                       };
-                                       $("music-revoke").onclick = () => {
-                                         const device = selectedMusicDevice();
-                                         if (!device || device.status === "revoked" || !confirm("确认撤销设备 " + device.deviceCode + "？")) return;
-                                         run(async () => {
-                                           await request("/api/v1/music/admin/devices/" + encodeURIComponent(device.deviceId), { method: "DELETE" });
-                                           await loadMusicDevices();
-                                           if (!$("qq-devices").hidden) await loadQQ(true);
-                                           $("music-status").textContent = "设备已撤销。";
-                                         });
-                                       };
-                                       $("music-delete").onclick = () => {
-                                         const device = selectedMusicDevice();
-                                         if (device?.status !== "revoked" ||
-                                             !confirm("确认删除设备 " + device.deviceCode + " 的记录？App 下次检查状态时会以同一设备码重新登记为待激活设备。")) return;
-                                         run(async () => {
-                                           await request("/api/v1/music/admin/devices/" + encodeURIComponent(device.deviceId) + "/record", { method: "DELETE" });
-                                           await loadMusicDevices();
-                                           $("music-status").textContent = "设备记录已删除。";
-                                         });
-                                       };
                                        const qqRoot = "/api/v1/music/admin/qq";
                                        $("charts-refresh").onclick = () => run(async () => {
                                          const page = await request("/api/v1/music/admin/charts/refresh", { method: "POST" });
@@ -1047,34 +948,20 @@ internal static class AuthSetupPage
                                          notify("每日榜单快照已刷新。", "success");
                                        });
 
-                                       const loadQQDevices = async () => {
-                                         const devices = await request("/api/v1/music/admin/devices");
-                                         if (!Array.isArray(devices)) throw new Error("设备列表格式无效。");
-                                         const active = devices.filter(device => device.status === "active");
-                                         const selected = active.some(device => device.deviceId === $("qq-device").value)
-                                           ? $("qq-device").value : (active[0]?.deviceId || "");
-                                         $("qq-device").replaceChildren();
-                                         active.forEach((device) => {
-                                           const option = document.createElement("option");
-                                           option.value = device.deviceId;
-                                           option.textContent = deviceLabel(device);
-                                           $("qq-device").appendChild(option);
-                                         });
-                                         if (selected) $("qq-device").value = selected;
-                                         $("qq-device-list").innerHTML = active.map((device) =>
-                                           deviceRow("qq-device", device.deviceId, deviceLabel(device), selected, qqEnabled.has(device.deviceId) ? "已授权" : "未授权",
-                                             qqEnabled.has(device.deviceId) ? "on" : "off")
-                                         ).join("") || '<p class="hint">暂无已激活的设备。</p>';
-                                         $("qq-grant").checked = qqEnabled.has(selected);
+                                       const renderQQUsers = () => {
+                                         $("qq-user-list").innerHTML = qqUsers.size
+                                           ? [...qqUsers].map((id) => '<div class="device-row"><span class="device-name">' + escapeHtml(id) + '</span><span class="device-state on">已授权</span></div>').join("")
+                                           : '<p class="hint">暂无 VIP 授权用户。</p>';
                                        };
-                                       const loadQQ = async (devices = false) => {
+                                       const loadQQ = async () => {
                                          if (qqTimer) clearTimeout(qqTimer);
                                          qqTimer = 0;
                                          const epoch = managementEpoch;
                                          const data = await request(qqRoot + "/session");
                                          if (epoch !== managementEpoch) return;
-                                         if (!data || !Array.isArray(data.devices)) throw new Error("QQ 音乐状态无效。");
-                                         qqEnabled = new Set(data.devices);
+                                         if (!data || !Array.isArray(data.users)) throw new Error("QQ 音乐状态无效。");
+                                         qqUsers = new Set(data.users);
+                                         renderQQUsers();
                                          const active = ["starting", "pending", "scanned"].includes(data.attempt?.status);
                                          qqAttempt = active ? data.attempt.id : "";
                                          const ready = data.attempt?.qrReady && active;
@@ -1090,7 +977,7 @@ internal static class AuthSetupPage
                                          $("qq-login").textContent = data.status === "connected" ? "重新绑定" : "扫码登录";
                                          $("qq-cancel").hidden = !active;
                                          $("qq-logout").hidden = !usable || !["connected", "expired", "unavailable"].includes(data.status);
-                                         $("qq-devices").hidden = !usable;
+                                         $("qq-users").hidden = !usable;
                                          if (!ready) clearQQImage();
                                          if (ready && qqImageFor !== qqAttempt) {
                                            const requested = qqAttempt;
@@ -1106,12 +993,11 @@ internal static class AuthSetupPage
                                              if (epoch === managementEpoch && qqAttempt === requested) $("qq-status").textContent = error.message;
                                            }
                                          }
-                                         if (devices && usable) await loadQQDevices();
                                          if (active && epoch === managementEpoch) qqTimer = setTimeout(() => loadQQ().catch((error) => {
                                            if (epoch === managementEpoch) $("qq-status").textContent = error.message;
                                          }), 2500);
                                        };
-                                       $("qq-load").onclick = () => run(() => loadQQ(true));
+                                       $("qq-load").onclick = () => run(loadQQ);
                                        $("qq-login").onclick = () => run(async () => {
                                          await request(qqRoot + "/login", { method: "POST" });
                                          await loadQQ();
@@ -1122,21 +1008,20 @@ internal static class AuthSetupPage
                                          await loadQQ();
                                        });
                                        $("qq-logout").onclick = () => run(async () => {
-                                         if (!confirm("确定退出 QQ 音乐？指定设备会恢复当前公开可播曲库。")) return;
+                                         if (!confirm("确定退出 QQ 音乐？已授权用户将失去 VIP 播放能力。")) return;
                                          if (qqTimer) clearTimeout(qqTimer);
                                          await request(qqRoot + "/session", { method: "DELETE" });
                                          await loadQQ();
                                        });
-                                       $("qq-device").onchange = () => { $("qq-grant").checked = qqEnabled.has($("qq-device").value); };
-                                       $("qq-save").onclick = () => run(async () => {
-                                         const id = $("qq-device").value;
-                                         if (!id) throw new Error("请先激活并选择一个音乐设备。");
-                                         await request(qqRoot + "/devices/" + encodeURIComponent(id), {
-                                           method: "PUT", headers: { "Content-Type": "application/json" },
-                                           body: JSON.stringify({ enabled: $("qq-grant").checked }),
-                                         });
-                                         await loadQQ(true);
-                                       });
+                                       const grantQQUser = async (method) => {
+                                         const id = $("qq-user-id").value.trim();
+                                         if (!id) throw new Error("请填写 MeowvOS 用户 id。");
+                                         await request(qqRoot + "/users/" + encodeURIComponent(id), { method });
+                                         $("qq-user-id").value = "";
+                                         await loadQQ();
+                                       };
+                                       $("qq-grant-user").onclick = () => run(() => grantQQUser("PUT"));
+                                       $("qq-revoke-user").onclick = () => run(() => grantQQUser("DELETE"));
                                        const resetMeowvOS = () => {
                                          $("meowv-os-stats").replaceChildren();
                                          $("meowv-os-stats").hidden = true;
@@ -1187,12 +1072,9 @@ internal static class AuthSetupPage
                                        $("meowv-os-refresh").onclick = () => run(loadMeowvOS);
                                         $("exit").onclick = () => {
                                           managementEpoch++;
-                                          resetMusicDevices();
                                           clearSavedToken();
                                           resetQQ();
                                           resetMeowvOS();
-                                          $("music-device-list").replaceChildren();
-                                          $("qq-device-list").replaceChildren();
                                           managementToken = "";
                                          authenticated = false;
                                          attemptId = "";

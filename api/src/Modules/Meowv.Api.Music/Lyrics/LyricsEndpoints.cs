@@ -7,9 +7,9 @@ internal static class LyricsEndpoints
     internal static void MapLyricsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/music/lyrics", Lyrics)
-            .RequireAuthorization(MusicAccessHandler.SchemeName)
+            .AllowAnonymous()
             .WithMetadata(new MusicProtectedEndpoint())
-            .WithMetadata(new EndpointAccessMetadata("音乐专用 Bearer 设备令牌"))
+            .WithMetadata(new EndpointAccessMetadata("匿名"))
             .RequireRateLimiting("music")
             .WithSummary("读取指定曲目的歌词。");
     }

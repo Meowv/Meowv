@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Music.Providers.QQMusic.Account;
 
-internal sealed class QQMembership(QQSessionStore store, QQAccountClient client, MusicOptions options, MusicDeviceStore devices, TimeProvider clock, IHostApplicationLifetime lifetime)
+internal sealed class QQMembership(QQSessionStore store, QQAccountClient client, MusicOptions options, TimeProvider clock, IHostApplicationLifetime lifetime)
 {
     private readonly SemaphoreSlim _checks = new(1);
     private readonly Lock _gate = new();
@@ -25,8 +25,7 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
             ReadSession();
             try
             {
-                devices.Initialize();
-                return new QQSessionStatus(_status, _attempt?.Snapshot(), store.Devices(), true);
+                return new QQSessionStatus(_status, _attempt?.Snapshot(), store.Users(), true);
             }
             catch (Exception error) when (StorageError(error))
             {
@@ -87,13 +86,12 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         }
     }
 
-    public bool SetDevice(string id, bool enabled)
+    public bool SetUser(string id, bool enabled)
     {
         RequireConfigured();
         try
         {
-            devices.Initialize();
-            return store.SetDevice(id, enabled);
+            return store.SetUser(id, enabled);
         }
         catch (Exception error) when (StorageError(error))
         {
@@ -101,17 +99,17 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         }
     }
 
-    public Access? ForDevice(string? deviceId)
+    public Access? ForUser(string? userId)
     {
-        if (!store.Configured || !Guid.TryParseExact(deviceId, "N", out _)) return null;
+        if (!store.Configured) return null;
         lock (_gate)
         {
             ReadSession();
-            return _credential is { } credential && IsAllowed(deviceId) ? new Access(this, deviceId, credential) : null;
+            return _credential is { } credential && IsAllowed(userId) ? new Access(this, userId!, credential) : null;
         }
     }
 
-    private bool IsAllowed(string id)
+    private bool IsAllowed(string? id)
     {
         try
         {
@@ -123,16 +121,16 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         }
     }
 
-    private bool Current(string device, QQAccountClient.Credential credential)
+    private bool Current(string user, QQAccountClient.Credential credential)
     {
         lock (_gate)
         {
             ReadSession();
-            return ReferenceEquals(_credential, credential) && IsAllowed(device);
+            return ReferenceEquals(_credential, credential) && IsAllowed(user);
         }
     }
 
-    private async Task<HashSet<string>> CheckAsync(string device, QQAccountClient.Credential credential, QQAccountClient.Mp3[] tracks, CancellationToken ct)
+    private async Task<HashSet<string>> CheckAsync(string user, QQAccountClient.Credential credential, QQAccountClient.Mp3[] tracks, CancellationToken ct)
     {
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         if (tracks.Length == 0) return allowed;
@@ -192,12 +190,12 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         {
         }
 
-        return Current(device, credential) ? allowed : [];
+        return Current(user, credential) ? allowed : [];
     }
 
-    private async Task<QQAccountClient.Resource?> ResolveAsync(string device, QQAccountClient.Credential credential, QQAccountClient.Mp3 track, CancellationToken ct)
+    private async Task<QQAccountClient.Resource?> ResolveAsync(string user, QQAccountClient.Credential credential, QQAccountClient.Mp3 track, CancellationToken ct)
     {
-        if (!Current(device, credential)) return null;
+        if (!Current(user, credential)) return null;
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(ct);
         budget.CancelAfter(TimeSpan.FromSeconds(5));
         try
@@ -215,7 +213,7 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
                 QQAccountClient.Resource? resource = null;
                 if (entitled.Streams.TryGetValue(track.Mid, out var available))
                     resource = await client.ConfirmAsync(track, available, budget.Token);
-                if (!Current(device, credential)) return null;
+                if (!Current(user, credential)) return null;
                 lock (_gate)
                 {
                     if (!ReferenceEquals(_credential, credential)) return null;
@@ -411,18 +409,18 @@ internal sealed class QQMembership(QQSessionStore store, QQAccountClient client,
         }
     }
 
-    internal sealed class Access(QQMembership owner, string device, QQAccountClient.Credential credential)
+    internal sealed class Access(QQMembership owner, string user, QQAccountClient.Credential credential)
     {
-        public bool Current => owner.Current(device, credential);
+        public bool Current => owner.Current(user, credential);
 
         public Task<HashSet<string>> CheckAsync(QQAccountClient.Mp3[] tracks, CancellationToken ct)
         {
-            return owner.CheckAsync(device, credential, tracks, ct);
+            return owner.CheckAsync(user, credential, tracks, ct);
         }
 
         public Task<QQAccountClient.Resource?> ResolveAsync(QQAccountClient.Mp3 track, CancellationToken ct)
         {
-            return owner.ResolveAsync(device, credential, track, ct);
+            return owner.ResolveAsync(user, credential, track, ct);
         }
     }
 }

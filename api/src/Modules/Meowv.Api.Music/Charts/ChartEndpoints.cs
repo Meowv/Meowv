@@ -12,9 +12,9 @@ internal static class ChartEndpoints
             .WithSummary("强制刷新每日榜单快照。");
 
         endpoints.MapGet("/music/catalog/charts/daily", DailyCharts)
-            .RequireAuthorization(MusicAccessHandler.SchemeName)
+            .AllowAnonymous()
             .WithMetadata(new MusicProtectedEndpoint())
-            .WithMetadata(new EndpointAccessMetadata("音乐专用 Bearer 设备令牌"))
+            .WithMetadata(new EndpointAccessMetadata("匿名"))
             .RequireRateLimiting("music")
             .WithSummary("读取当日榜单快照。");
     }
@@ -26,6 +26,7 @@ internal static class ChartEndpoints
 
     private static async Task<IResult> DailyCharts(HttpContext http, CancellationToken ct, [FromServices] MusicDailyFeeds feeds, [FromServices] QQMembership member)
     {
-        return Results.Json(await feeds.GetDailyAsync(false, ct, member.ForDevice(http.ToCallerContext().DeviceId)), MusicChartJsonContext.Default.MusicDailyPage);
+        var user = await MusicOptionalUser.IdAsync(http);
+        return Results.Json(await feeds.GetDailyAsync(false, ct, member.ForUser(user)), MusicChartJsonContext.Default.MusicDailyPage);
     }
 }

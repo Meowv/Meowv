@@ -22,7 +22,6 @@
         <Using Include="Meowv.Api.Music.Catalog"/>
         <Using Include="Meowv.Api.Music.Catalog.Contracts"/>
         <Using Include="Meowv.Api.Music.Charts"/>
-        <Using Include="Meowv.Api.Music.Devices"/>
         <Using Include="Meowv.Api.Music.Http"/>
         <Using Include="Meowv.Api.Music.Lyrics"/>
         <Using Include="Meowv.Api.Music.Lyrics.Contracts"/>

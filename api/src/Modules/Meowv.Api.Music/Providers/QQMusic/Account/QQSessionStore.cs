@@ -91,49 +91,39 @@ internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOpti
         command.ExecuteNonQuery();
     }
 
-    public string[] Devices()
+    public string[] Users()
     {
         Initialize();
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-                              SELECT g.device_id FROM music_qq_devices g JOIN music_device_activation d ON d.device_id = g.device_id
-                              WHERE d.status='active' ORDER BY g.device_id;
-                              """;
+        command.CommandText = "SELECT user_id FROM music_qq_users ORDER BY user_id;";
         using var reader = command.ExecuteReader();
         var result = new List<string>();
         while (reader.Read()) result.Add(reader.GetString(0));
         return [.. result];
     }
 
-    public bool Allowed(string id)
+    public bool Allowed(string? id)
     {
-        if (!Guid.TryParseExact(id, "N", out _)) return false;
+        if (id is null || !Guid.TryParse(id, out var user)) return false;
         Initialize();
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.CommandText = """
-                              SELECT 1 FROM music_qq_devices g JOIN music_device_activation d ON d.device_id = g.device_id
-                              WHERE d.status='active' AND g.device_id = $id;
-                              """;
-        command.Parameters.AddWithValue("$id", id);
+        command.CommandText = "SELECT 1 FROM music_qq_users WHERE user_id = $id;";
+        command.Parameters.AddWithValue("$id", user.ToString("D"));
         return command.ExecuteScalar() is long;
     }
 
-    public bool SetDevice(string id, bool enabled)
+    public bool SetUser(string id, bool enabled)
     {
-        if (!Guid.TryParseExact(id, "N", out _)) throw MusicException.Invalid();
+        if (!Guid.TryParse(id, out var user)) throw MusicException.Invalid();
         Initialize();
         using var connection = database.OpenConnection();
         using var command = connection.CreateCommand();
-        command.Parameters.AddWithValue("$id", id);
+        command.Parameters.AddWithValue("$id", user.ToString("D"));
         command.CommandText = enabled
-            ? """
-              INSERT INTO music_qq_devices(device_id)
-              SELECT device_id FROM music_device_activation WHERE device_id = $id AND status='active'
-              ON CONFLICT(device_id) DO UPDATE SET device_id = excluded.device_id;
-              """
-            : "DELETE FROM music_qq_devices WHERE device_id = $id;";
+            ? "INSERT OR IGNORE INTO music_qq_users(user_id) VALUES($id);"
+            : "DELETE FROM music_qq_users WHERE user_id = $id;";
         return command.ExecuteNonQuery() > 0 || !enabled;
     }
 

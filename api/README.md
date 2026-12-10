@@ -9,7 +9,7 @@
 | `Meowv.Api.Host` | 宿主、系统入口、模块装配及 HTTP 管线 |
 | `Meowv.Api.Infrastructure` | 公共认证、存储及基础设施 |
 | `Meowv.Api.MeowvOS` | 邮箱身份、桌面同步、收藏夹、天气、壁纸及趋势 |
-| `Meowv.Api.Music` | 设备授权、音乐目录、推荐、取流与歌词 |
+| `Meowv.Api.Music` | 音乐目录、推荐、歌词与取流；VIP 按用户授权 |
 | `Meowv.Api.Chat` | 匿名公共聊天室、SignalR、消息及管理 |
 | `Meowv.Api.Camera` | 小米摄像头设备、预览、媒体流及云台控制 |
 

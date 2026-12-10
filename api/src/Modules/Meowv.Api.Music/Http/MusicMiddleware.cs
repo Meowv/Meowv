@@ -1,6 +1,4 @@
-using System.Security.Claims;
 using System.Text.Json;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Music.Http;
@@ -26,14 +24,8 @@ internal sealed class MusicMiddleware(RequestDelegate next)
                 return;
             }
 
-            var authentication = await context.AuthenticateAsync(MusicAccessHandler.SchemeName);
-            if (!authentication.Succeeded)
-            {
-                await context.ChallengeAsync(MusicAccessHandler.SchemeName);
-                return;
-            }
-
-            var partition = authentication.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "unknown";
+            var user = await MusicOptionalUser.IdAsync(context);
+            var partition = user ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
             if (!runtime.TryEnter(partition, out lease, out var wait))
             {
                 await MusicErrors.Write(context, 429, "rate_limited", "音乐请求过于频繁。", wait);

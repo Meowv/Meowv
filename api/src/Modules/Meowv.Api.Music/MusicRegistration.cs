@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Meowv.Api.Music;
@@ -22,7 +21,6 @@ internal static class MusicRegistration
         services.AddSingleton(options);
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<MusicRuntime>();
-        services.AddSingleton<MusicDeviceStore>();
         services.AddSingleton<MusicChartStore>();
         services.AddSingleton<MusicDailyFeeds>();
         services.AddSingleton<MusicCandidateStore>();
@@ -56,13 +54,9 @@ internal static class MusicRegistration
         services.AddSingleton<QQMembership>();
         services.AddSingleton(provider => new QQAccountClient(provider.GetRequiredService<IHttpClientFactory>().CreateClient("MusicQQ"), provider.GetRequiredService<TimeProvider>()));
         services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Add(MusicJsonContext.Default));
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, MusicAccessHandler>(MusicAccessHandler.SchemeName, _ => { });
-        services.AddAuthorization(auth => auth.AddPolicy(MusicAccessHandler.SchemeName, policy => policy.AddAuthenticationSchemes(MusicAccessHandler.SchemeName).RequireAuthenticatedUser()));
         services.AddRateLimiter(limits =>
         {
             limits.AddPolicy("music", new MusicRatePolicy(options));
-            AddIpLimit("music-register", 5);
-            AddIpLimit("music-activation-status", 30);
             // 二维码状态轮询使用独立配额，保留管理写操作的额度。
             AddIpLimit("music-qq-status", 45);
             return;

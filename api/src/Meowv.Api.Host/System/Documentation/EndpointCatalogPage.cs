@@ -402,9 +402,8 @@ internal static class EndpointCatalogPage
                                          "播放票据": { label: "票据", tone: "ticket" },
                                          "策略：ChatGuest": { label: "ChatGuest", tone: "policy" },
                                          "策略：ChatGuest + ChatGuest 匿名会话 Cookie + 可信 Origin": { label: "ChatGuest+", tone: "policy" },
-                                         "策略：MusicDevice + 音乐专用 Bearer 设备令牌": { label: "MusicDevice", tone: "policy" },
+                                         "匿名；VIP 曲目需 MeowvOS 登录并在 /setup 授权": { label: "VIP 按用户", tone: "policy" },
                                          "策略：UserAccount": { label: "UserAccount", tone: "policy" },
-                                         "首次登记待审批；换钥需匹配已激活的安装标识": { label: "登记/换钥", tone: "compound" },
                                        };
                                        const state = { q: "", module: "", method: "", auth: "" };
                                  let modules = [];
