@@ -1,6 +1,6 @@
 # 仓库协作指南
 
-适用于仓库根目录及 `blog/`、`studio/`、`wallpapers/`、`livewall/`、`api/`。项目用途、结构和命令写在各项目 `README.md`；项目修改边界和验证写在各项目 `AGENTS.md`。本文件只保留跨项目规则、根脚本约定和共享安全边界。
+适用于仓库根目录及 `meowvos/`、`blog/`、`wallpapers/`、`livewall/`、`api/`。`_studio/` 是已停止维护的备份目录，只读。项目用途、结构和命令写在各项目 `README.md`；项目修改边界和验证写在各项目 `AGENTS.md`。本文件只保留跨项目规则、根脚本约定和共享安全边界。
 
 ## 通用规则
 
@@ -13,11 +13,19 @@
 
 线上地址固定为：
 
-- Blog：`https://meowv.com`
-- Studio：`https://studio.meowv.com`
-- Zitie：`https://studio.meowv.com/zitie/`
+- MeowvOS：`https://meowv.com`
+- Blog：`https://blog.meowv.com`
+- LiveWall 内容与更新：`https://meowv.com/data/livewall/`
+
+`studio.meowv.com` 已下线，不要再新增指向它的链接、配置或构建产物。
 
 不得自行推断 `www` 跳转、证书、Nginx 路由或生产目录。
+
+## `_studio/` 只读
+
+- `_studio/` 是原 Studio 前端的源码备份，仅供阅读参考。不得修改其内容，也不得把它接入任何脚本、构建、启动、部署或文档导航。
+- 需要参考旧实现时可以直接读代码；新功能一律写入 `meowvos/`。
+- 不新增指向 `_studio/` 的链接或命令；已有的许可证声明除外，见 `THIRD_PARTY_NOTICES.md`。
 
 ## 安全与生成物
 
@@ -30,12 +38,11 @@
 
 根目录 `run.sh`、`build.sh`、`deploy.sh` 面向 macOS Bash；子项目脚本由对应项目文档负责。
 
-- `run.sh` / `build.sh` 支持无参数、独占 `all`、一个或多个项目参数，以及 `blog`/`b`、`studio`/`s`、`livewall`/`lw`、`api`/`a` 简写。`run.sh wallpapers`/`w` 默认执行 `crawl`，并支持 `crawl`、`publish`、`stats`、`check`。
-- Blog 端口为 `4000`，Studio 端口为 `4001`，API 端口为 `5000`；Zitie 由 Studio 的 `/zitie/` 提供。端口清理只能影响对应监听进程。
-- `build.sh` 按参数顺序构建；全量构建成功后才替换 `build/`，指定项目只替换对应目录。固定产物目录为 `build/meowv.com/`、`build/studio.meowv.com/`、`build/studio.meowv.com/api/<RID>/` 和 `build/livewall/LiveWall.app/`。
-- `build.sh` 额外支持显式选择 `meowvos`，输出至 `build/meowvos/`。
-- `--with-wallpapers` 可与 `studio` 或 `meowvos` 使用，更新共享 Web 壁纸目录，选择旧 Studio 时还生成并签名 livewall 内容清单。`--with-dmg` 只能与 `livewall` 使用，把 DMG、`version.json` 和 `version.json.sig` 放入 Studio 部署目录。
-- `catalog.json` 与 `catalog.json.sig` 必须同批生成；`version.json` 与 `version.json.sig` 也必须同批。清理内容清单时不能误删版本更新文件。Studio 单独构建时要保留已有 livewall 更新产物和 API 产物。
+- 项目顺序为 `meowvos`、`blog`、`api`、`livewall`。`run.sh` / `build.sh` 支持无参数、独占 `all`、一个或多个项目参数，以及 `meowvos`/`m`、`blog`/`b`、`api`/`a`、`livewall`/`lw` 简写。`run.sh wallpapers`/`w` 默认执行 `crawl`，并支持 `crawl`、`publish`、`stats`、`check`。
+- MeowvOS 端口为 `4000`，Blog 端口为 `4001`，API 端口为 `5000`；端口清理只能影响对应监听进程。
+- `build.sh` 按参数顺序构建；全量构建成功后才替换 `build/`，指定项目只替换对应目录。固定产物目录为 `build/meowv.com/`、`build/blog.meowv.com/`、`build/meowv.com/api/<RID>/` 和 `build/livewall/LiveWall.app/`。
+- `--with-wallpapers` 只能与 `meowvos` 使用，更新共享 Web 壁纸目录并生成签名 livewall 内容清单。`--with-dmg` 只能与 `livewall` 使用，把 DMG、`version.json` 和 `version.json.sig` 放入 MeowvOS 部署目录的 `data/livewall/`。
+- `catalog.json` 与 `catalog.json.sig` 必须同批生成；`version.json` 与 `version.json.sig` 也必须同批。清理内容清单时不能误删版本更新文件。单独构建 MeowvOS 时要保留已有 livewall 更新产物、内容清单和 API 产物。
 - 发布构建才传 `livewall/build.sh --bump-build`；本地运行路径不得递增 `CFBundleVersion`。DMG 文件名、摘要和 `fileURL` 由 `livewall/make-dmg.sh` 生成，根脚本只搬运和核对。
 - 保持 macOS Bash 3.2 兼容：不使用 `mapfile` 或关联数组；`set -u` 下遍历可能为空的数组使用 `${ARRAY[*]:-}`。变量紧邻中文或全角字符时使用 `${VAR}`。
 

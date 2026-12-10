@@ -163,7 +163,7 @@ if [[ "$BUMP_BUILD" -eq 1 ]]; then
   /usr/bin/python3 "$ROOT/tools/prepare-build-version.py" --plist "$PLIST_PATH" \
     --previous-app "$REPO_ROOT/build/livewall/LiveWall.app" \
     --previous-app "$ROOT/build/LiveWall.app" \
-    --previous-feed "$REPO_ROOT/build/studio.meowv.com/data/livewall/version.json" \
+    --previous-feed "$REPO_ROOT/build/meowv.com/data/livewall/version.json" \
     --previous-feed "$ROOT/build/version.json"
 fi
 

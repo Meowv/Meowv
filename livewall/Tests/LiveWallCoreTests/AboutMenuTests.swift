@@ -42,11 +42,11 @@ func aboutMenuTests() {
             expectEqual(url?.scheme, "https", "博客地址必须走 https")
         }
 
-        test("赞助入口指向 studio 首页，且是合法 https") {
+        test("赞助入口指向站点首页，且是合法 https") {
             let url = URL(string: AboutMenu.donationURLString)
             expectNotNil(url, "赞助地址应是合法 URL")
             expectEqual(url?.scheme, "https", "赞助地址必须走 https")
-            expectEqual(url?.host, "studio.meowv.com", "赞助入口指向 studio 首页（页脚有赞助弹窗）")
+            expectEqual(url?.host, "meowv.com", "赞助入口指向站点首页")
         }
     }
 }

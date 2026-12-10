@@ -1,14 +1,5 @@
 [
   {
-    "slug": "studio",
-    "name": "Meowv Studio",
-    "description": "无需上传文件的本地文件工作台：在浏览器中处理图片、PDF、Markdown 与 Office 文档，内容始终留在你的设备上",
-    "emoji": "⚙ ⚙ ⚙",
-    "url": "https://studio.meowv.com",
-    "category": "效率办公",
-    "featured": true
-  },
-  {
     "slug": "date-calculator",
     "name": "日期计算",
     "description": "日期加减、间隔与工作日天数计算",

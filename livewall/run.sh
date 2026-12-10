@@ -12,7 +12,7 @@
 # 本脚本（连同它调的 `build.sh`）**不会**递增 CFBundleVersion：递增只属于发布路径
 # （根 `build.sh`、`make-dmg.sh` 会传 `--bump-build`），本地运行不碰源 Info.plist。
 #
-# 清单由 App 自己从线上拉取（https://studio.meowv.com/data/livewall/catalog.json），
+# 清单由 App 自己从线上拉取（https://meowv.com/data/livewall/catalog.json），
 # 断网时用上次成功拉取的本地副本兜底 —— 这里不再同步任何清单文件。
 #
 # 注意：本脚本是 livewall 子项目的运行脚本，与仓库根目录的 run.sh 无关
@@ -68,7 +68,7 @@ if [[ ! -x "$APP/Contents/MacOS/LiveWall" ]]; then
 fi
 
 echo "[run] 启动 ${APP}（$CONFIGURATION 构建）"
-echo "[run] 清单：https://studio.meowv.com/data/livewall/catalog.json"
+echo "[run] 清单：https://meowv.com/data/livewall/catalog.json"
 echo "[run] 日志：~/Library/Logs/com.meowv.livewall/livewall.log"
 echo "[run] 退出：菜单栏图标 → 退出动态壁纸，或 pkill -x LiveWall"
 

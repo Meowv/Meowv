@@ -155,8 +155,8 @@ func catalogSignatureTests() {
 
         test("与线上实际地址形状一致") {
             expectEqual(
-                CatalogSignature.documentURL(for: URL(string: "https://studio.meowv.com/data/livewall/catalog.json")!)?.absoluteString,
-                "https://studio.meowv.com/data/livewall/catalog.json.sig",
+                CatalogSignature.documentURL(for: URL(string: "https://meowv.com/data/livewall/catalog.json")!)?.absoluteString,
+                "https://meowv.com/data/livewall/catalog.json.sig",
                 "线上真实地址"
             )
         }

@@ -377,12 +377,12 @@ func powerTests() {
             // 切片文件名（`category.<id>.json`），条目按分类单独拉。
             expectEqual(
                 Preferences.default.remoteCatalogURL,
-                "https://studio.meowv.com/data/livewall/catalog.json",
+                "https://meowv.com/data/livewall/catalog.json",
                 "默认远程地址"
             )
             expectEqual(
                 Preferences.default.resolvedRemoteURL?.absoluteString,
-                "https://studio.meowv.com/data/livewall/catalog.json",
+                "https://meowv.com/data/livewall/catalog.json",
                 "默认地址应能解析成 URL"
             )
         }

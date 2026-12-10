@@ -12,10 +12,10 @@ TEMP_FILES=()
 usage() {
   cat <<'EOF'
 用法：
-  ./deploy.sh [all | blog/b studio/s ...] [--dry-run]
+  ./deploy.sh [all | blog/b meowvos/m ...] [--dry-run]
 
 无项目参数时部署全部项目；只使用 build/ 中已有产物，不执行构建。
-Studio 的书库、API 配置与数据库文件不上传也不删除。
+MeowvOS 的 API 配置与数据库文件不上传也不删除。
 macOS 生成的 .DS_Store 不参与上传和删除。
 --dry-run  连接服务器并预览需要上传和删除的文件，不实际修改远端
 EOF
@@ -32,7 +32,7 @@ for arg in "$@"; do
     --dry-run) DRY_RUN=1 ;;
     all) SAW_ALL=1 ;;
     blog|b) SELECTED_PROJECTS+=(blog) ;;
-    studio|s) SELECTED_PROJECTS+=(studio) ;;
+    meowvos|m) SELECTED_PROJECTS+=(meowvos) ;;
     *) fail "未知参数：${arg}" ;;
   esac
 done
@@ -41,7 +41,7 @@ if [ "$SAW_ALL" -eq 1 ] && [ -n "${SELECTED_PROJECTS[*]:-}" ]; then
   fail "all 不能与其他项目混用。"
 fi
 if [ -z "${SELECTED_PROJECTS[*]:-}" ]; then
-  SELECTED_PROJECTS=(blog studio)
+  SELECTED_PROJECTS=(meowvos blog)
 fi
 
 PROJECTS=()
@@ -77,8 +77,8 @@ esac
 
 site_name() {
   case "$1" in
-    blog) echo "meowv.com" ;;
-    studio) echo "studio.meowv.com" ;;
+    blog) echo "blog.meowv.com" ;;
+    meowvos) echo "meowv.com" ;;
   esac
 }
 
@@ -132,13 +132,10 @@ for project in "${PROJECTS[@]}"; do
   deleted_file="$CACHE_DIR/.$site.deleted.$$"
   TEMP_FILES+=("$current_file" "$changed_file" "$deleted_file")
 
-  skip_prefix=""
   skip_api_data=0
-  if [ "$project" = studio ]; then
-    skip_prefix="data/books/"
+  if [ "$project" = meowvos ]; then
     skip_api_data=1
     rclone hashsum SHA256 "$source_dir" --config /dev/null --output-file "$current_file" --ignore-case \
-      --exclude '/data/books/**' \
       --exclude '/{,**/}.DS_Store' \
       --exclude '/api/{,**/}appsettings*.json' --exclude '/api/{,**/}*.config' \
       --exclude '/api/{,**/}*.db' --exclude '/api/{,**/}*.db-*' \
@@ -154,7 +151,7 @@ for project in "${PROJECTS[@]}"; do
       { path = substr($0, 67); if (!(path in previous) || previous[path] != substr($0, 1, 64)) print path }
     ' "$state_file" "$current_file" > "$changed_file"
     # --files-from-raw 不应用排除规则；删除清单也要过滤旧记录中的受保护文件。
-    awk -v skip_prefix="$skip_prefix" -v skip_api_data="$skip_api_data" '
+    awk -v skip_api_data="$skip_api_data" '
       NR == FNR { current[substr($0, 67)] = 1; next }
       {
         path = substr($0, 67)
@@ -163,7 +160,6 @@ for project in "${PROJECTS[@]}"; do
         sub(/^.*\//, "", name)
         # 旧清单里可能残留 .DS_Store，忽略它以免顺带删除远端文件。
         if (name == ".ds_store") next
-        if (skip_prefix != "" && index(normalized, skip_prefix) == 1) next
         if (skip_api_data && normalized ~ /^api\//) {
           if (name ~ /^appsettings.*\.json$/ || name ~ /\.config$/ || name ~ /\.(db|sqlite|sqlite3)(-.*)?$/) next
         }
