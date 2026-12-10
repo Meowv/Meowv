@@ -29,10 +29,6 @@
   <p><a href="https://meowv.com"><strong>立即体验 MeowvOS →</strong></a></p>
 </div>
 
-<!-- 添加真实桌面截图后，可在此处插入：
-[![MeowvOS Desktop](https://raw.githubusercontent.com/Meowv/Meowv/main/assets/meowvos.webp)](https://meowv.com)
--->
-
 ## More Projects
 
 <table>

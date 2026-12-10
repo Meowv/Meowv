@@ -34,7 +34,7 @@ cd Meowv
 
 `run.sh` 和 `build.sh` 无参数或单独传入 `all` 时按 `meowvos`、`blog`、`api`、`livewall` 顺序处理；支持多个项目并去重。别名为 `m`、`b`、`a`、`lw`、`w`。`wallpapers` 单独执行，不包含在默认项目组内。
 
-`run.sh` 不安装依赖，会终止目标项目端口上的现有监听进程；多项目通过 Ctrl+C 停止本次启动的进程。LiveWall 会接管桌面壁纸层。`./run.sh w` 默认执行 `crawl`，需要统计时明确指定 `stats`。完整参数以脚本 `--help` 为准。
+`run.sh` 不安装依赖；对 `meowvos`、`blog`、`api` 会终止对应端口上的现有监听进程，LiveWall 无端口。多项目通过 Ctrl+C 停止本次启动的进程。LiveWall 会接管桌面壁纸层。`./run.sh w` 默认执行 `crawl`，需要统计时明确指定 `stats`。完整参数以脚本 `--help` 为准。
 
 ## 构建与产物
 
@@ -43,7 +43,7 @@ cd Meowv
 ./build.sh blog
 ./build.sh api                       # 默认 win-x64
 ./build.sh api --rid linux-x64
-./build.sh wallpapers               # 只更新壁纸数据
+./build.sh wallpapers               # 重建壁纸与 LiveWall 目录（含签名），同步到已有 build/
 ./build.sh meowvos --with-wallpapers
 ./build.sh livewall --with-dmg
 ```
@@ -58,6 +58,8 @@ cd Meowv
 | `build/meowv.com/data/meowvtune/` | 外部 Tune 项目的已有发布文件；由其发布流程生成 |
 
 全量构建在全部成功后替换 `build/`；指定项目只替换对应产物（LiveWall 同步更新配套目录）。单独构建 MeowvOS 保留已有 API、LiveWall 及 Tune 发布文件，具体以 `build.sh` 为准。
+
+注意：`./build.sh api` 会整体替换 `build/meowv.com/api/`，其他 RID 的旧产物随之移除。需要多个 RID 时先备份或在部署前补齐，否则 `deploy.sh` 的增量删除会连带删除远端对应文件。
 
 壁纸更新需要本地 SQLite、Python、Node.js 及所需加密/签名材料。可用 `WALLPAPERS_PYTHON` 指定符合要求的解释器。只更新内容时复用 LiveWall 现有目录密钥；正式 App 发布轮换密钥，配套密文、索引、签名及 App 作为同一事务晋升。不得将明文导出直接部署。详见 [Wallpapers](wallpapers/README.md) 与 [LiveWall 发布与维护](livewall/OPERATIONS.md)。
 
