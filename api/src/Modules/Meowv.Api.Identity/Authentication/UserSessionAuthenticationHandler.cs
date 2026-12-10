@@ -6,8 +6,8 @@ using Microsoft.Data.Sqlite;
 namespace Meowv.Api.Identity.Authentication;
 
 /// <summary>
-/// 平台用户 Cookie 会话认证。Cookie 仅保存不透明令牌，服务端以哈希索引会话；
-/// <see cref="UserAuthorization.SwitchHeader"/> 只用于识别账户切换，不是凭据。
+///     平台用户 Cookie 会话认证。Cookie 仅保存不透明令牌，服务端以哈希索引会话；
+///     <see cref="UserAuthorization.SwitchHeader" /> 只用于识别账户切换，不是凭据。
 /// </summary>
 internal sealed class UserSessionAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,

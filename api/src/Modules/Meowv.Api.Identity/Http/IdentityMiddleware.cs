@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Identity.Http;
 
-/// <summary>身份模块的异常边界与缓存头；写请求的来源校验由 <see cref="TrustedOriginMiddleware"/> 负责。</summary>
+/// <summary>身份模块的异常边界与缓存头；写请求的来源校验由 <see cref="TrustedOriginMiddleware" /> 负责。</summary>
 internal sealed partial class IdentityMiddleware(RequestDelegate next, ILogger<IdentityMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)

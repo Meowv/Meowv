@@ -1,8 +1,8 @@
 namespace Meowv.Api.Camera.Persistence.Migrations;
 
 /// <summary>
-/// 摄像头模块基线：provider 会话状态与用户授权白名单。
-/// 按全新数据库设计，不含旧授权码设备表；授权通过外键关联平台账户。
+///     摄像头模块基线：provider 会话状态与用户授权白名单。
+///     按全新数据库设计，不含旧授权码设备表；授权通过外键关联平台账户。
 /// </summary>
 internal static class CameraSchemaMigration
 {

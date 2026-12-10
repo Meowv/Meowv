@@ -5,8 +5,8 @@ using System.Text;
 namespace Meowv.Api.Camera.Playback;
 
 /// <summary>
-/// HLS 播放票据：绑定用户会话、授权版本、目标流与上游会话版本。
-/// 票据本身是不透明随机值，服务端只保存其哈希；任何一次访问都会复查有效性。
+///     HLS 播放票据：绑定用户会话、授权版本、目标流与上游会话版本。
+///     票据本身是不透明随机值，服务端只保存其哈希；任何一次访问都会复查有效性。
 /// </summary>
 internal sealed class XiaomiPlaybackTicketService : IDisposable
 {
@@ -138,7 +138,7 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
         public Guid UserId { get; } = userId;
         public string SessionHash { get; } = sessionHash;
         public string GrantId { get; } = grantId;
-        public DateTimeOffset AbsoluteExpiresAt { get; } = createdAt.Add(AbsoluteLifetime);
+        private DateTimeOffset AbsoluteExpiresAt { get; } = createdAt.Add(AbsoluteLifetime);
 
         public bool TryTouch(TimeSpan idleLifetime)
         {

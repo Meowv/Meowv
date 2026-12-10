@@ -119,8 +119,8 @@ internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOpti
     {
         if (!await directory.ExistsAsync(user, cancellationToken)) return MusicGrantOutcome.UserNotFound;
         Initialize();
-        using var connection = database.OpenConnection();
-        using var command = connection.CreateCommand();
+        await using var connection = database.OpenConnection();
+        await using var command = connection.CreateCommand();
         command.Parameters.AddWithValue("$id", user.ToString("D"));
         command.CommandText = enabled
             ? "INSERT OR IGNORE INTO music_qq_users(user_id) VALUES($id);"
@@ -128,7 +128,9 @@ internal sealed class QQSessionStore(SqliteConnectionFactory database, MusicOpti
         var changed = command.ExecuteNonQuery() > 0;
         return enabled
             ? changed ? MusicGrantOutcome.Granted : MusicGrantOutcome.AlreadyGranted
-            : changed ? MusicGrantOutcome.Revoked : MusicGrantOutcome.NotGranted;
+            : changed
+                ? MusicGrantOutcome.Revoked
+                : MusicGrantOutcome.NotGranted;
     }
 
     private AesGcm Cipher()

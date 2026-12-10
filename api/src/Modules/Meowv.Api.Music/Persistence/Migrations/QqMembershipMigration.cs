@@ -1,8 +1,8 @@
 namespace Meowv.Api.Music.Persistence.Migrations;
 
 /// <summary>
-/// QQ 音乐 VIP 白名单基线。按全新数据库设计：不含设备授权表，也不迁移历史会话；
-/// 授权目标通过外键关联平台账户，账户删除时级联清理。
+///     QQ 音乐 VIP 白名单基线。按全新数据库设计：不含设备授权表，也不迁移历史会话；
+///     授权目标通过外键关联平台账户，账户删除时级联清理。
 /// </summary>
 internal static class QqMembershipMigration
 {

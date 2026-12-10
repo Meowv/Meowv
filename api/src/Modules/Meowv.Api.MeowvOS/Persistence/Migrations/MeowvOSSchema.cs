@@ -1,8 +1,8 @@
 namespace Meowv.Api.MeowvOS.Persistence.Migrations;
 
 /// <summary>
-/// 桌面数据基线。账户由 Identity 模块拥有，这里只保存与桌面相关的表，
-/// 通过外键引用 <c>identity_users</c> 保证删除账户时级联清理。
+///     桌面数据基线。账户由 Identity 模块拥有，这里只保存与桌面相关的表，
+///     通过外键引用 <c>identity_users</c> 保证删除账户时级联清理。
 /// </summary>
 internal static class MeowvOSSchema
 {

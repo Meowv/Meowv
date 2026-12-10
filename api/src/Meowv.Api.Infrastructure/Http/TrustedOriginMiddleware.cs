@@ -1,8 +1,8 @@
 namespace Meowv.Api.Infrastructure.Http;
 
 /// <summary>
-/// 浏览器写请求的可信来源校验。Cookie 会话不能依赖 CORS 代替 CSRF 校验，
-/// 因此使用 Cookie 的模块统一在管线中校验同源 Origin。
+///     浏览器写请求的可信来源校验。Cookie 会话不能依赖 CORS 代替 CSRF 校验，
+///     因此使用 Cookie 的模块统一在管线中校验同源 Origin。
 /// </summary>
 public sealed class TrustedOriginMiddleware(RequestDelegate next)
 {

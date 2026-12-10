@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Authentication;
 namespace Meowv.Api.Infrastructure.Authentication;
 
 /// <summary>
-/// 通过 <see cref="UserAuthorization.Scheme"/> 读取可选身份。方案由 Identity 模块注册；
-/// 未注册或存储故障时返回 <see cref="UserSessionState.Unavailable"/>，不升级权限。
+///     通过 <see cref="UserAuthorization.Scheme" /> 读取可选身份。方案由 Identity 模块注册；
+///     未注册或存储故障时返回 <see cref="UserSessionState.Unavailable" />，不升级权限。
 /// </summary>
 public sealed class UserSessionAccessor : IUserSessionAccessor
 {
@@ -33,7 +33,7 @@ public sealed class UserSessionAccessor : IUserSessionAccessor
             return UserSession.Unavailable;
         }
 
-        if (result.Succeeded && result.Principal is { } principal)
+        if (result is { Succeeded: true, Principal: { } principal })
         {
             var raw = principal.FindFirstValue(ClaimTypes.NameIdentifier);
             var hash = principal.FindFirstValue(UserAuthorization.SessionClaim);

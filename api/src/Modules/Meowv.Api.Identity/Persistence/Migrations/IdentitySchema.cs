@@ -1,7 +1,7 @@
 namespace Meowv.Api.Identity.Persistence.Migrations;
 
 /// <summary>
-/// 平台身份的数据库基线。按全新环境设计：不含旧 MeowvOS 账户表，也不提供数据迁移。
+///     平台身份的数据库基线。按全新环境设计：不含旧 MeowvOS 账户表，也不提供数据迁移。
 /// </summary>
 internal static class IdentitySchema
 {

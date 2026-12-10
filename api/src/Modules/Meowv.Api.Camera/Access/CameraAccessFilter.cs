@@ -1,8 +1,8 @@
 namespace Meowv.Api.Camera.Access;
 
 /// <summary>
-/// 摄像头业务端点的统一准入检查：先确认登录与授权，再进入端点，
-/// 避免同一规则在多个端点重复实现。失败时明确区分 401 / 403 / 503。
+///     摄像头业务端点的统一准入检查：先确认登录与授权，再进入端点，
+///     避免同一规则在多个端点重复实现。失败时明确区分 401 / 403 / 503。
 /// </summary>
 internal sealed class CameraAccessFilter(IUserSessionAccessor sessions, CameraAccessService access) : IEndpointFilter
 {

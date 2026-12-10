@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Meowv.Api.Identity.Administration;
 
 internal sealed class IdentityAdminStore(IdentityDatabase database)
@@ -25,7 +27,7 @@ internal sealed class IdentityAdminStore(IdentityDatabase database)
         while (await reader.ReadAsync(cancellationToken))
             items.Add(new IdentityUserSummary(
                 Guid.Parse(reader.GetString(0)), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                DateTimeOffset.Parse(reader.GetString(3), System.Globalization.CultureInfo.InvariantCulture),
+                DateTimeOffset.Parse(reader.GetString(3), CultureInfo.InvariantCulture),
                 reader.GetInt64(4), !reader.IsDBNull(5)));
 
         var next = items.Count > limit ? items[^1].Id.ToString("D") : null;

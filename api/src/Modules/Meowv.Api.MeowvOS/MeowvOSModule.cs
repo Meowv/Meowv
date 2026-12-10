@@ -15,7 +15,7 @@ public static class MeowvOSModule
     {
         var endpoints = api.MapGroup("").WithMetadata(new EndpointModuleMetadata("os"));
         var account = endpoints.MapGroup("").WithMetadata(ModuleEndpointAvailability.Ready);
-        StatisticsEndpoints.MapStatisticsEndpoints(account);
+        account.MapStatisticsEndpoints();
         LayoutEndpoints.MapLayoutEndpoints(account);
         PreferencesEndpoints.MapPreferencesEndpoints(account);
         CatalogEndpoints.MapCatalogEndpoints(endpoints);

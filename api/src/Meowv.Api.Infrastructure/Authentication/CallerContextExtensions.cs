@@ -5,8 +5,8 @@ namespace Meowv.Api.Infrastructure.Authentication;
 public static class CallerContextExtensions
 {
     /// <summary>
-    /// 按认证方案区分主体：只有 <see cref="UserAuthorization.Scheme"/> 的 identity 视为平台用户，
-    /// 只有携带访客会话声明的 identity 视为聊天访客。不遍历所有 principal 后取第一个 ID。
+    ///     按认证方案区分主体：只有 <see cref="UserAuthorization.Scheme" /> 的 identity 视为平台用户，
+    ///     只有携带访客会话声明的 identity 视为聊天访客。不遍历所有 principal 后取第一个 ID。
     /// </summary>
     public static CallerContext ToCallerContext(this HttpContext context)
     {

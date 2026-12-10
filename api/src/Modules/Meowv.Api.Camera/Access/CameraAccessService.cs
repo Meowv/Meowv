@@ -3,8 +3,8 @@ using Microsoft.Data.Sqlite;
 namespace Meowv.Api.Camera.Access;
 
 /// <summary>
-/// 摄像头准入判定：用户会话必须有效、授权必须存在且版本一致。
-/// 存储异常按不可用处理，不沿用旧的允许结果。
+///     摄像头准入判定：用户会话必须有效、授权必须存在且版本一致。
+///     存储异常按不可用处理，不沿用旧的允许结果。
 /// </summary>
 internal sealed class CameraAccessService(
     CameraGrantStore grants,

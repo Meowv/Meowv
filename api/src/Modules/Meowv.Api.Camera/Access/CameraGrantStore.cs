@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Meowv.Api.Camera.Access;
 
 /// <summary>摄像头模块级用户白名单；默认拒绝，新用户无权限。</summary>
@@ -11,7 +13,7 @@ internal sealed class CameraGrantStore(CameraDatabase database, IUserDirectory u
         command.Parameters.AddWithValue("$id", userId.ToString("D"));
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken)
-            ? new CameraGrant(userId, reader.GetString(0), DateTimeOffset.Parse(reader.GetString(1)))
+            ? new CameraGrant(userId, reader.GetString(0), DateTimeOffset.Parse(reader.GetString(1), CultureInfo.CurrentCulture))
             : null;
     }
 
@@ -24,7 +26,7 @@ internal sealed class CameraGrantStore(CameraDatabase database, IUserDirectory u
         var grants = new List<CameraGrant>();
         while (await reader.ReadAsync(cancellationToken))
             grants.Add(new CameraGrant(Guid.Parse(reader.GetString(0)), reader.GetString(1),
-                DateTimeOffset.Parse(reader.GetString(2))));
+                DateTimeOffset.Parse(reader.GetString(2), CultureInfo.CurrentCulture)));
         return [.. grants];
     }
 
