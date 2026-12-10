@@ -12,7 +12,7 @@ PYTHONPATH=src python3 -m wallpapers crawl --device desktop --content dynamic --
 PYTHONPATH=src python3 -m wallpapers check
 ```
 
-`crawl` 默认增量模式；`quick` 仅抓第一页，`full` 完整遍历（符合全量校对条件时标记长期失踪记录）。支持设备、静态/动态、分类、关键词和页数限制。`check` 通过 HEAD 检查 CDN 地址；默认数据库为 `wallpapers.db`。完整参数使用 `PYTHONPATH=src python3 -m wallpapers <命令> --help` 查看。
+`crawl` 默认 `--mode incremental`；`--mode quick` 仅抓第一页，`--mode full` 完整遍历（符合全量校对条件时标记长期失踪记录），`--refresh` 等同 full。支持设备、静态/动态、分类、关键词和页数限制。`check` 通过 HEAD 检查 CDN 地址；默认数据库为 `wallpapers.db`。完整参数使用 `PYTHONPATH=src python3 -m wallpapers <命令> --help` 查看。
 
 ## 目录
 
