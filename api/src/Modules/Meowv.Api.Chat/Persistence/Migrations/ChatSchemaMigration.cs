@@ -4,7 +4,7 @@ internal static class ChatSchemaMigration
 {
     internal static void Apply(SqliteConnectionFactory database)
     {
-        database.Migrate("chat", new DatabaseMigration(3, """
+        database.Migrate("chat", new DatabaseMigration(1, """
                                                           CREATE TABLE chat_guest_sessions (
                                                               guest_id TEXT PRIMARY KEY, token_hash TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL,
                                                               avatar_seed TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL, revoked_at TEXT
