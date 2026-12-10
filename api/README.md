@@ -20,8 +20,8 @@
 安装 `global.json` 要求的 .NET SDK，按 [运维指南](OPERATIONS.md) 准备本地配置。在仓库根目录执行：
 
 ```bash
+dotnet build api/Meowv.Api.slnx
 ./run.sh api
-bash api/scripts/verify.sh --static
 ```
 
 - 服务：`http://localhost:5000`

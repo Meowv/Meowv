@@ -22,6 +22,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Cors__AllowedOrigins__0` 等 | 精确来源白名单 |
 | `Modules__MeowvOS__Enabled` | OS 模块开关 |
 | `Modules__MeowvOS__Identity__Smtp__*` | 邮箱验证码 SMTP |
+| `Modules__MeowvOS__Identity__FFmpeg__Path` | 头像编码；留空时用程序目录或 PATH 中的 ffmpeg |
 | `Modules__Chat__Enabled` | Chat 模块开关 |
 | `Modules__Camera__Enabled`、`Modules__Camera__FFmpeg__Path` | 摄像头与 FFmpeg |
 | `Modules__Music__Enabled` | 音乐模块开关 |
@@ -105,7 +106,7 @@ nssm edit Meowv.Api
 
 ## 检查
 
-- 本地静态检查：`bash api/scripts/verify.sh --static`（仓库根目录）。
+- 编译检查：`dotnet build api/Meowv.Api.slnx`（仓库根目录）。
 - `/api/v1/system/health/live` 检查宿主存活；`/api/v1/system/health/ready` 和 `/api/v1/system/modules` 检查模块状态。
 - `/docs` 核对端点路径、认证和摘要；`/setup` 核对配置及初始化状态。
 - 实际验证当前启用模块的关键操作；检查日志时脱敏，不将宿主存活等同于业务就绪。
