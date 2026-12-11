@@ -13,8 +13,8 @@ export const radioDefinition: WidgetDefinition<'radio'> = {
   card: () => import('./RadioWidget.vue'),
   layout: {
     defaultSize: 'medium',
-    sizes: ['small', 'medium', 'large'],
-    legacySizes: ['mini'],
+    sizes: ['small', 'medium'],
+    legacySizes: ['mini', 'large'],
   },
   gallery: {
     presets: [
@@ -23,12 +23,6 @@ export const radioDefinition: WidgetDefinition<'radio'> = {
         id: 'radio-waveform',
         size: 'medium',
         labelKey: 'widget.radio.waveform',
-        config: { widgetType: 'radio', variant: 'waveform' },
-      },
-      {
-        id: 'radio-wide-waveform',
-        size: 'large',
-        labelKey: 'widget.radio.wideWaveform',
         config: { widgetType: 'radio', variant: 'waveform' },
       },
     ],
