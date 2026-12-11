@@ -15,7 +15,7 @@ internal static class PreferencesEndpoints
         endpoints.MapPut("/os/workspace/preferences/current", Put)
             .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("os-write")
-            .WithMetadata(new RequestSizeLimitAttribute(64 * 1024))
+            .WithMetadata(new RequestSizeLimitAttribute(DesktopLimits.MaxLayoutJsonBytes + 4096))
             .WithSummary("按 If-Match 版本保存当前用户偏好。");
     }
 
@@ -40,7 +40,11 @@ internal static class PreferencesEndpoints
         var expected = Revision.Parse(http.Request.Headers.IfMatch, "preferences");
         if (expected is null)
             return MeowvOSResults.Error(400, "需要有效的 If-Match 偏好版本。", ErrorCodes.RevisionRequired, http);
-        var (saved, current) = await preferences.PutAsync(UserClaims.UserId(http.User)!.Value, request.Preferences, expected.Value, cancellationToken);
+
+        var result = await preferences.PutAsync(UserClaims.UserId(http.User)!.Value, request.Preferences, expected.Value, cancellationToken);
+        if (!result.Ok) return MeowvOSResults.From(result, http);
+
+        var (saved, current) = result.Value;
         http.Response.Headers.ETag = Revision.Format("preferences", current.Revision);
         return saved
             ? Results.Json(current, WorkspaceJson.Options)

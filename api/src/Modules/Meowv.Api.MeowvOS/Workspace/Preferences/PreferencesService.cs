@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace Meowv.Api.MeowvOS.Workspace.Preferences;
@@ -9,18 +10,22 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
         return ToResponse(await store.GetPreferencesAsync(userId, cancellationToken));
     }
 
-    public async Task<(bool Saved, PreferencesResponse Current)> PutAsync(
+    public async Task<OperationResult<(bool Saved, PreferencesResponse Current)>> PutAsync(
         Guid userId, Dictionary<string, JsonElement> input, long expectedRevision, CancellationToken cancellationToken)
     {
         var clean = KeepValidPreferences(input);
+        var json = JsonSerializer.Serialize(clean, WorkspaceJsonContext.Default.DictionaryStringJsonElement);
+        if (Encoding.UTF8.GetByteCount(json) > DesktopLimits.MaxLayoutJsonBytes)
+            return OperationResult<(bool Saved, PreferencesResponse Current)>.Failure(ErrorCodes.PayloadTooLarge, "偏好超过 2 MiB 上限。");
+
         var row = new PreferenceDocument
         {
             UserId = userId,
             UpdatedAt = clock.GetUtcNow(),
-            Json = JsonSerializer.Serialize(clean, WorkspaceJsonContext.Default.DictionaryStringJsonElement)
+            Json = json
         };
         var (saved, current) = await store.PutPreferencesAsync(row, expectedRevision, cancellationToken);
-        return (saved, ToResponse(current));
+        return OperationResult<(bool Saved, PreferencesResponse Current)>.Success((saved, ToResponse(current)));
     }
 
     private static PreferencesResponse ToResponse(PreferenceDocument? row)
@@ -40,6 +45,9 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
         return values.Where(pair => pair.Key switch
         {
             "language" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() == "zh",
+            "timeZone" => pair.Value.ValueKind == JsonValueKind.String &&
+                          pair.Value.GetString() is { Length: <= 64 } zone &&
+                          (zone.Length == 0 || TimeZoneInfo.TryFindSystemTimeZoneById(zone, out _)),
             "lockIdleTimeout" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
             "holdSpaceToLock" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "linkOpenMode" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "new-tab" or "same-tab",
@@ -51,7 +59,33 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "themeColor" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "blue" or "purple" or "pink" or "red" or "orange" or "yellow" or "green" or "gray",
             "appearance" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "system" or "light" or "dark",
             "lockScreenAvatar" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "dockPins" or "appOrder" => StringArray(pair.Value, 64, 128),
+            "currentPage" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var page) && page is >= 0 and <= 100,
+            "widgetCenter" => ObjectArray(pair.Value, "items", 5000),
+            "controlCenter" => ObjectArray(pair.Value, "items", 64) && ObjectArray(pair.Value, "menuBar", 64),
+            "wallpaper" => Wallpaper(pair.Value),
             _ => false
         }).ToDictionary();
+    }
+
+    private static bool StringArray(JsonElement value, int maxCount, int maxLength)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() > maxCount) return false;
+        return value.EnumerateArray().All(item =>
+            item.ValueKind == JsonValueKind.String && (item.GetString()?.Length ?? 0) <= maxLength);
+    }
+
+    private static bool ObjectArray(JsonElement value, string property, int maxCount)
+    {
+        return value.ValueKind == JsonValueKind.Object &&
+               value.TryGetProperty(property, out var items) &&
+               items.ValueKind == JsonValueKind.Array && items.GetArrayLength() <= maxCount;
+    }
+
+    private static bool Wallpaper(JsonElement value)
+    {
+        return value.ValueKind == JsonValueKind.Object &&
+               value.TryGetProperty("config", out var config) && config.ValueKind == JsonValueKind.Object &&
+               ObjectArray(value, "favorites", 500);
     }
 }
