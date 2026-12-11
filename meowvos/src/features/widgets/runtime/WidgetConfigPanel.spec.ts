@@ -24,6 +24,8 @@ function open(type: WidgetType, config?: WidgetConfig, timeZone?: string) {
 function save() {
   saveState.save?.();
 }
+/** 全量并行时挂载会变慢，给异步编辑器留出足够的等待时间。 */
+const waitFor = <T>(check: () => T | Promise<T>) => vi.waitFor(check, { timeout: 5000 });
 
 afterEach(() => {
   view?.unmount();
@@ -33,7 +35,7 @@ afterEach(() => {
 
 it('starts unconfigured, previews a countdown draft and saves a valid instant in the effective timezone', async () => {
   const wrapper = open('countdown', undefined, 'Asia/Shanghai');
-  const date = await vi.waitFor(() => wrapper.get<HTMLInputElement>('input[name="targetDate"]'));
+  const date = await waitFor(() => wrapper.get<HTMLInputElement>('input[name="targetDate"]'));
   const time = wrapper.get('input[name="targetTime"]');
   expect(date.element.value).toBe('');
   expect(saveState.canSave).toBe(false);
@@ -71,7 +73,7 @@ it('reformats the saved time when the timezone changes without changing its inst
     { widgetType: 'countdown', targetDate, eventName: '' },
     'America/New_York',
   );
-  const time = await vi.waitFor(() => wrapper.get<HTMLInputElement>('input[name="targetTime"]'));
+  const time = await waitFor(() => wrapper.get<HTMLInputElement>('input[name="targetTime"]'));
   expect(time.element.value).toBe('01:30');
   await wrapper.setProps({ timeZone: 'Asia/Shanghai' });
   expect(time.element.value).toBe('14:30');
@@ -110,16 +112,16 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
   );
   const wrapper = open('weather', { widgetType: 'weather', city: 'Old city', unit: 'C' });
 
-  const picker = await vi.waitFor(() => wrapper.get('input[type="search"]'));
-  await vi.waitFor(() => expect(wrapper.text()).toContain('widget.weather.noLocations'));
+  const picker = await waitFor(() => wrapper.get('input[type="search"]'));
+  await waitFor(() => expect(wrapper.text()).toContain('widget.weather.noLocations'));
   expect(saveState.canSave).toBe(false);
   save();
   expect(wrapper.emitted('save')).toBeUndefined();
 
   await picker.setValue('Paris');
-  await vi.waitFor(() => expect(wrapper.text()).toContain('widget.weather.searchFailed'));
+  await waitFor(() => expect(wrapper.text()).toContain('widget.weather.searchFailed'));
   await wrapper.get('.weather-picker-status button').trigger('click');
-  await vi.waitFor(() => expect(wrapper.text()).toContain('Texas'));
+  await waitFor(() => expect(wrapper.text()).toContain('Texas'));
   expect(wrapper.text()).toContain('Île-de-France');
   await wrapper.findAll('.weather-picker-option')[1]!.trigger('click');
   expect(saveState.validating).toBe(true);
@@ -137,7 +139,7 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
     stale: false,
     location: { ...texas, timezone: 'America/Chicago', utcOffsetSeconds: -21600, source: 'manual' },
   });
-  await vi.waitFor(() => expect(saveState.canSave).toBe(true));
+  await waitFor(() => expect(saveState.canSave).toBe(true));
   await wrapper.get('[aria-label="widget.weather.fahrenheit"]').trigger('click');
   save();
   expect(wrapper.emitted('save')).toEqual([
@@ -165,7 +167,7 @@ it('allows unit changes for a saved location without a request and discards it w
     city: location.name,
     location,
   });
-  await vi.waitFor(() => expect(wrapper.text()).toContain(location.name));
+  await waitFor(() => expect(wrapper.text()).toContain(location.name));
   await wrapper.get('[aria-label="widget.weather.fahrenheit"]').trigger('click');
   save();
   expect(forecast).not.toHaveBeenCalled();

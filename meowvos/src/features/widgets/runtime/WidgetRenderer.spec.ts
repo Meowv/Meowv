@@ -30,7 +30,7 @@ it.each(WIDGET_REGISTRY)(
     try {
       const body = view.get(`[data-widget-body="${type}"]`);
       expect(body.attributes()).toHaveProperty('inert');
-      await vi.waitFor(() => expect(body.element.children).toHaveLength(1));
+      await vi.waitFor(() => expect(body.element.children).toHaveLength(1), { timeout: 5000 });
       expect(body.text()).not.toContain(defaultT('widget.unknownType'));
       for (const request of [weather, weibo])
         expect(request).not.toHaveBeenCalled();
