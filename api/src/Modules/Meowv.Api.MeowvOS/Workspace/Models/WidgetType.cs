@@ -13,5 +13,7 @@ internal enum WidgetType
     Calculator,
     WeiboHot,
     WeatherDetails,
-    WeatherDaily
+    WeatherDaily,
+    Radio,
+    Music
 }

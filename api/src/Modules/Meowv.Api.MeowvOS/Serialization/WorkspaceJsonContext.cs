@@ -20,6 +20,8 @@ namespace Meowv.Api.MeowvOS.Serialization;
 [JsonSerializable(typeof(StickyNoteWidgetConfig))]
 [JsonSerializable(typeof(CalculatorWidgetConfig))]
 [JsonSerializable(typeof(WeiboHotWidgetConfig))]
+[JsonSerializable(typeof(RadioWidgetConfig))]
+[JsonSerializable(typeof(MusicWidgetConfig))]
 [JsonSerializable(typeof(Dictionary<string, JsonElement>))]
 [JsonSerializable(typeof(MeowvOSStatsResponse))]
 internal partial class WorkspaceJsonContext : JsonSerializerContext;

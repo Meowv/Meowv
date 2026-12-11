@@ -85,8 +85,8 @@ internal static class LayoutValidator
             result.Error("children_on_non_folder", path, "Only folders may contain children.");
 
         if (item.WidgetSize == WidgetSize.Mini &&
-            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock or WidgetType.Calendar or WidgetType.Countdown })
-            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator, clock, calendar and countdown widgets.");
+            item is not { Type: DesktopItemType.Widget, WidgetType: WidgetType.Calculator or WidgetType.Clock or WidgetType.Calendar or WidgetType.Countdown or WidgetType.Radio or WidgetType.Music })
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "'mini' is reserved for calculator, clock, calendar, countdown, radio and music widgets.");
 
         switch (item.Type)
         {
