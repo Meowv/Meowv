@@ -5,6 +5,7 @@ import { countdown } from './countdown';
 import { stickyNote } from './stickyNote';
 import { weather } from './weather';
 import { weiboHot } from './weiboHot';
+import { radioWidget } from './radio';
 
 /** 窗口宿主、图库与配置面板的通用文案，不属于任何单个组件。 */
 const host = {
@@ -48,4 +49,5 @@ export const widgets = {
   ...stickyNote,
   ...calculator,
   ...weiboHot,
+  ...radioWidget,
 };

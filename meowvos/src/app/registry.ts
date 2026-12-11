@@ -9,6 +9,7 @@ import { accountFeature } from '@/features/account'
 import { exploreFeature } from '@/features/explore'
 import { menuBarFeature } from '@/features/menu-bar'
 import { notesFeature } from '@/features/notes'
+import { radioFeature } from '@/features/radio'
 import { wallpaperFeature } from '@/features/wallpaper'
 import { settingsFeature } from '@/features/settings'
 
@@ -23,6 +24,7 @@ const featureApps: FeatureApp[] = [
   settingsFeature,
   wallpaperFeature,
   notesFeature,
+  radioFeature,
   menuBarFeature,
   widgetAppFeature,
   appsFeature,

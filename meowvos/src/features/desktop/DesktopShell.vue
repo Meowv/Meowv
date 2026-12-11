@@ -733,6 +733,14 @@ function openWidget(item: DesktopItem): void {
   widgetWindows.value?.openWidgetDetail(item)
 }
 
+/** 小组件里的“打开应用”：先收起系统面板，再按窗口注册表打开。 */
+async function openAppFromWidget(windowId: string) {
+  activePanel.value = undefined
+  await nextTick()
+  if (locked.value) return
+  windowGateway.openFeature?.(windowId)
+}
+
 async function openCenterWidget(item: DesktopItem) {
   activePanel.value = undefined
   await nextTick()
@@ -1140,6 +1148,7 @@ onBeforeUnmount(() => {
           @close="systemMenuBar?.close(true)"
           @open="openCenterWidget"
           @open-url="openExternal"
+          @open-app="openAppFromWidget"
         />
       </Transition>
     </Teleport>
@@ -1205,6 +1214,7 @@ onBeforeUnmount(() => {
                     @open-detail="activateWidget"
                     @note-action="(item) => !drag.consumeClickSuppression() && desktopNotes.action(item)"
                     @open-url="openExternal"
+                    @open-app="openAppFromWidget"
                   />
                 </DesktopWidgetTile>
                 <DesktopIcon

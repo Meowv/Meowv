@@ -5,6 +5,7 @@ import type { useDeviceStore } from '@/features/device';
 import type { usePreferencesStore } from '@/features/preferences';
 import type { Translate } from '@/i18n';
 import type { AppIconName, UiIconName } from '@/shared/icons/types';
+import type { MediaSource } from '@/domain/media';
 
 export const controlCategories = [
   'connection',
@@ -54,9 +55,11 @@ export interface ControlDefinition {
   id: string;
   title: string;
   category: Category;
-  kind: 'toggle' | 'action' | 'app' | 'status' | 'selector' | 'slider';
+  kind: 'toggle' | 'action' | 'app' | 'status' | 'selector' | 'slider' | 'media';
   icon: UiIconName;
   appIcon?: AppIconName;
+  /** 复合媒体控件的数据源；kind 为 media 时必填。 */
+  mediaSource?: MediaSource;
   sizes: readonly ControlSize[];
   defaultSize: ControlSize;
   supportsMenuBar?: boolean;
@@ -323,6 +326,19 @@ export const controlDefinitions: readonly ControlDefinition[] = [
       }),
     },
   ),
+  {
+    id: 'radio-playback',
+    title: 'controlCenter.radio',
+    category: 'apps',
+    icon: 'radio',
+    appIcon: 'radio',
+    kind: 'media',
+    mediaSource: 'radio',
+    sizes: ['2x2', '4x1', '4x2'],
+    defaultSize: '4x2',
+    keywords: ['radio', '电台', '广播', '直播'],
+  },
+  app('app-radio', 'apps'),
   app('app-weather', 'apps'),
   app('app-explore', 'apps'),
   app('app-apps', 'apps'),

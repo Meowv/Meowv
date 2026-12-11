@@ -16,8 +16,8 @@ import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 /**
  * 注册表测试。
  *
- * 验收标准是“注册表恰好包含 9 种类型”。这里连同从 `AddWidgetModal.tsx` 转录的
- * 各类型尺寸列表一起硬断言，因为悄悄多出的类型或原实现从未提供的尺寸都会改变布局语言。
+ * 验收标准是“注册表恰好包含已登记的类型”。这里连同各类型尺寸列表一起硬断言，
+ * 因为悄悄多出的类型或未声明的尺寸都会改变布局语言。
  */
 
 /** 各类型真实支持的尺寸，来自 docs/baseline/behavior.md §2。 */
@@ -31,11 +31,12 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   stickyNote: ['small', 'medium', 'large'],
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
+  radio: ['mini', 'small', 'medium'],
 };
 
 describe('WIDGET_REGISTRY', () => {
-  it('contains exactly the 9 supported types', () => {
-    expect(WIDGET_REGISTRY).toHaveLength(9);
+  it('contains exactly the registered types', () => {
+    expect(WIDGET_REGISTRY).toHaveLength(Object.keys(EXPECTED_SIZES).length);
     expect(WIDGET_REGISTRY.map((definition) => definition.type).sort()).toEqual(
       Object.keys(EXPECTED_SIZES).sort(),
     );
@@ -91,6 +92,7 @@ describe('WIDGET_REGISTRY', () => {
       'stickyNote',
       'calculator',
       'weiboHot',
+      'radio',
     ]);
     expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     expect(widgetDefinitions.weatherDaily.meta.icon).toBe(widgetDefinitions.weather.meta.icon);

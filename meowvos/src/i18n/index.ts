@@ -10,6 +10,8 @@ import { menuBar } from './menuBar';
 import { controlCenter } from './controlCenter';
 import { notes } from './notes';
 import { layoutSync } from './layoutSync';
+import { media } from './media';
+import { radio } from './radio';
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -24,6 +26,8 @@ const zh: MessageMap = {
   ...explore,
   ...preferences,
   ...layoutSync,
+  ...media,
+  ...radio,
   ...notes,
   ...menuBar,
   ...controlCenter,

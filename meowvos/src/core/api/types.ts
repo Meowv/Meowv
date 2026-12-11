@@ -192,3 +192,115 @@ export interface PreferencesEnvelope {
   updated_at?: string | null
 }
 
+
+// ---------------------------------------------------------------------------
+// 音乐（Meowv.Api.Music）
+// ---------------------------------------------------------------------------
+
+export interface MusicSourceDto {
+  providerId: string
+  sourceTrackId: string
+  confidence?: number | null
+  edition?: string | null
+}
+
+export interface MusicTrackDto {
+  id: string
+  title: string
+  artists: string[]
+  album: string | null
+  durationMs: number | null
+  coverUrl: string | null
+  isrc: string | null
+  availability: string
+  sources: MusicSourceDto[]
+}
+
+export interface MusicSearchPage {
+  items: MusicTrackDto[]
+  nextCursor: string | null
+  partial: boolean
+  warnings: string[]
+}
+
+export interface MusicRecommendationPage {
+  items: MusicTrackDto[]
+  nextCursor: string | null
+  strategy: string
+  generatedAt: string
+  partial: boolean
+  warnings: string[] | null
+  discoveryTrackIds?: string[] | null
+}
+
+export interface MusicDailyRank {
+  source: string
+  rank: number
+}
+
+export interface MusicDailyItem {
+  track: MusicTrackDto
+  ranks: MusicDailyRank[]
+}
+
+export interface MusicDailySource {
+  source: string
+  capturedAt: string
+  sourceUpdatedAt: string
+  stale: boolean
+}
+
+export interface MusicDailyPage {
+  chart: string
+  period: string
+  sources: MusicDailySource[]
+  items: MusicDailyItem[]
+  partial: boolean
+  warnings: string[]
+}
+
+export interface MusicLyricsDto {
+  trackId: string
+  providerId: string | null
+  lrc: string | null
+}
+
+export interface MusicAudioDto {
+  url: string
+  mimeType: string | null
+  durationMs: number | null
+  expiresAt: string | null
+  seekable: boolean
+}
+
+export interface MusicResolvedTrack {
+  trackId: string
+  providerId: string
+  sourceTrackId: string
+  confidence: number
+  audio: MusicAudioDto
+}
+
+export interface MusicAccess {
+  membershipGranted: boolean
+  membershipAvailable: boolean
+}
+
+export interface MusicProviderDto {
+  id: string
+  displayName: string
+  status: string
+  capabilities: string[]
+  supportsFullTrack: boolean
+}
+
+export interface MusicProviders {
+  providers: MusicProviderDto[]
+}
+
+export interface MusicResolveRequest {
+  trackId: string
+  preferredProviderId?: string
+  quality?: string
+  excludedProviderId?: string
+}

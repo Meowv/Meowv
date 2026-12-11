@@ -197,7 +197,8 @@ export class ApiClient {
       const requestId = response.headers.get('X-Request-Id')
 
       // 账户已切换：迟到的响应属于旧账户，既不能更新状态，也不应显示旧账户的错误。
-      if (mode === 'required' && generation !== null && generation !== this.options.getSessionGeneration?.()) {
+      // optional 同样可能携带 VIP 投影或短期资源地址，必须按同一规则丢弃。
+      if (mode !== 'anonymous' && generation !== null && generation !== this.options.getSessionGeneration?.()) {
         throw new StaleSessionError()
       }
 

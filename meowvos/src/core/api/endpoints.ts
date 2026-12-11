@@ -7,6 +7,14 @@
 import { getApiClient, originOfBase } from './client'
 import type {
   BingDailyWallpaperPayload,
+  MusicAccess,
+  MusicDailyPage,
+  MusicLyricsDto,
+  MusicProviders,
+  MusicRecommendationPage,
+  MusicResolveRequest,
+  MusicResolvedTrack,
+  MusicSearchPage,
   EmailChallenge,
   CategoriesResponse,
   HealthResponse,
@@ -132,6 +140,71 @@ export const meowvOSApi = {
     async searchLocations(name: string, language: 'zh' | 'en', signal?: AbortSignal): Promise<{ items: WeatherLocationOption[] }> {
       const query = new URLSearchParams({ q: name.trim(), lang: language })
       return (await getApiClient().get<{ items: WeatherLocationOption[] }>(`/os/weather/locations?${query}`, { mode: 'anonymous', signal })).data
+    },
+  },
+
+  // -------------------------------------------------------------------------
+  // 音乐（Meowv.Api.Music）
+  // -------------------------------------------------------------------------
+  music: {
+    async search(q: string, cursor?: string | null, limit = 30, signal?: AbortSignal): Promise<MusicSearchPage> {
+      const query = new URLSearchParams({ q: q.trim(), limit: String(limit) })
+      if (cursor) query.set('cursor', cursor)
+      return (await getApiClient().get<MusicSearchPage>(`/music/catalog/search?${query}`, {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async recommendations(signal?: AbortSignal): Promise<MusicRecommendationPage> {
+      return (await getApiClient().get<MusicRecommendationPage>('/music/recommendations', {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async candidates(cursor?: string | null, limit = 30, signal?: AbortSignal): Promise<MusicRecommendationPage> {
+      const query = new URLSearchParams({ limit: String(limit) })
+      if (cursor) query.set('cursor', cursor)
+      return (await getApiClient().get<MusicRecommendationPage>(`/music/recommendations/candidates?${query}`, {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async radio(signal?: AbortSignal): Promise<MusicRecommendationPage> {
+      return (await getApiClient().get<MusicRecommendationPage>('/music/recommendations/radio', {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async charts(signal?: AbortSignal): Promise<MusicDailyPage> {
+      return (await getApiClient().get<MusicDailyPage>('/music/catalog/charts/daily', {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async lyrics(trackId: string, providerId?: string | null, signal?: AbortSignal): Promise<MusicLyricsDto> {
+      const query = new URLSearchParams({ trackId })
+      if (providerId) query.set('providerId', providerId)
+      return (await getApiClient().get<MusicLyricsDto>(`/music/lyrics?${query}`, {
+        mode: 'anonymous', signal,
+      })).data
+    },
+
+    async resolve(input: MusicResolveRequest, signal?: AbortSignal): Promise<MusicResolvedTrack> {
+      return (await getApiClient().post<MusicResolvedTrack>('/music/tracks/resolve', input, {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async access(signal?: AbortSignal): Promise<MusicAccess> {
+      return (await getApiClient().get<MusicAccess>('/music/access', {
+        mode: 'optional', signal,
+      })).data
+    },
+
+    async providers(signal?: AbortSignal): Promise<MusicProviders> {
+      return (await getApiClient().get<MusicProviders>('/music/catalog/providers', {
+        mode: 'anonymous', signal,
+      })).data
     },
   },
 

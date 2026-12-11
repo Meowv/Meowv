@@ -53,7 +53,12 @@ const props = defineProps<{
   timeZone?: string;
   t: Translate;
 }>();
-const emit = defineEmits<{ close: []; open: [item: DesktopItem]; openUrl: [url: string] }>();
+const emit = defineEmits<{
+  close: [];
+  open: [item: DesktopItem];
+  openUrl: [url: string];
+  openApp: [windowId: string];
+}>();
 const store = useWidgetCenterStore();
 const notes = useNotesStore();
 const editing = ref(false);
@@ -429,6 +434,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
                   @open-detail="openWidget(item)"
                   @note-action="onNoteAction(item)"
                   @open-url="emit('openUrl', $event)"
+                  @open-app="emit('openApp', $event)"
                 />
               </DesktopWidgetTile>
               <button

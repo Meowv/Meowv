@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
 import AppearanceOptions from './AppearanceOptions.vue';
 import ControlGlyph from './ControlGlyph.vue';
+import { MediaControlCard } from '@/features/media';
 import ControlSlider from './ControlSlider.vue';
 import type { ControlDefinition } from './registry';
 import type { ControlRuntime } from './runtime';
@@ -25,6 +26,10 @@ const showChoices = computed(
 const hasDetail = computed(
   () => props.definition.kind === 'status' || props.definition.kind === 'selector',
 );
+
+function openMediaApp() {
+  if (props.definition.mediaSource) void props.runtime.context.openApp(props.definition.mediaSource);
+}
 
 function activate(event: MouseEvent) {
   if (hasDetail.value) emit('detail', event.currentTarget as HTMLElement);
@@ -51,6 +56,14 @@ function activate(event: MouseEvent) {
       <span v-if="size === '4x2'" class="control-appearance-heading">{{ title }}</span>
       <AppearanceOptions :definition="definition" :runtime="runtime" :preview="preview" />
     </div>
+    <MediaControlCard
+      v-else-if="definition.kind === 'media' && definition.mediaSource"
+      :source="definition.mediaSource"
+      :size="size"
+      :t="runtime.t"
+      :preview="preview"
+      :open-app="openMediaApp"
+    />
     <ControlSlider
       v-else-if="definition.slider"
       :definition="definition"

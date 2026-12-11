@@ -1,0 +1,315 @@
+/**
+ * Radio Browser 目录访问。
+ *
+ * 只做目录读取与映射：不携带平台 Cookie / X-Meowv-User，不访问任意 URL。
+ * 镜像按顺序失败切换，单次调用最多 4 次请求。
+ */
+import type { RadioScope } from '../queue';
+
+export interface RadioStation {
+  uuid: string;
+  name: string;
+  countryCode: string | null;
+  iconUrl?: string;
+  streamUrl?: string;
+  resolvedStreamUrl?: string;
+  codec?: string;
+  bitrate?: number;
+  isHls: boolean;
+}
+
+export interface RadioPage {
+  stations: RadioStation[];
+  nextOffset: number | null;
+}
+
+export interface RadioCountry {
+  code: string;
+  stations: number;
+}
+
+const MIRRORS = [
+  'https://de1.api.radio-browser.info',
+  'https://at1.api.radio-browser.info',
+  'https://nl1.api.radio-browser.info',
+] as const;
+
+const REQUEST_BUDGET = 4;
+const TIMEOUT_MS = 8_000;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UNKNOWN_NAME = '未命名电台';
+
+export function isRadioUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
+function cleanName(value: unknown): string {
+  if (typeof value !== 'string') return UNKNOWN_NAME;
+  const text = value
+    .replace(/<[^>]*>/g, ' ')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text ? text.slice(0, 120) : UNKNOWN_NAME;
+}
+
+function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.local')) return true;
+  if (host === '::1' || host === '0.0.0.0') return true;
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!ipv4) return false;
+  const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168)
+  );
+}
+
+/** 只接受合法的 http(s) 地址，拒绝凭据、环回与私网字面地址。 */
+export function safeStreamUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+    if (url.username || url.password) return undefined;
+    if (isPrivateHost(url.hostname)) return undefined;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** 台标只接受 HTTPS，避免混合内容与不可信图片代理。 */
+export function safeIconUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value.trim()) return undefined;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === 'https:' && !isPrivateHost(url.hostname) ? url.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+interface RawStation {
+  stationuuid?: unknown;
+  name?: unknown;
+  countrycode?: unknown;
+  favicon?: unknown;
+  url?: unknown;
+  url_resolved?: unknown;
+  codec?: unknown;
+  bitrate?: unknown;
+}
+
+export function mapStation(raw: RawStation): RadioStation | undefined {
+  if (!isRadioUuid(raw.stationuuid)) return undefined;
+  const stream = safeStreamUrl(raw.url_resolved) ?? safeStreamUrl(raw.url);
+  if (!stream) return undefined;
+  const resolved = safeStreamUrl(raw.url_resolved);
+  const codec =
+    typeof raw.codec === 'string' && raw.codec.trim() ? raw.codec.trim().slice(0, 24) : undefined;
+  const bitrate =
+    typeof raw.bitrate === 'number' && raw.bitrate > 0 ? Math.round(raw.bitrate) : undefined;
+  const countryCode =
+    typeof raw.countrycode === 'string' && /^[A-Za-z]{2}$/.test(raw.countrycode)
+      ? raw.countrycode.toUpperCase()
+      : null;
+  return {
+    uuid: raw.stationuuid,
+    name: cleanName(raw.name),
+    countryCode,
+    iconUrl: safeIconUrl(raw.favicon),
+    streamUrl: stream,
+    resolvedStreamUrl: resolved,
+    codec,
+    bitrate,
+    isHls: /hls/i.test(codec ?? '') || /\.m3u8(\?|$)/i.test(stream ?? ''),
+  };
+}
+
+/** 去重并保持原始顺序；过滤无效 UUID 与无流地址条目。 */
+export function mapStations(raw: readonly RawStation[]): RadioStation[] {
+  const seen = new Set<string>();
+  const stations: RadioStation[] = [];
+  for (const entry of raw) {
+    const station = mapStation(entry);
+    if (!station || seen.has(station.uuid) || !station.streamUrl) continue;
+    seen.add(station.uuid);
+    stations.push(station);
+  }
+  return stations;
+}
+
+class RadioDirectoryError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'RadioDirectoryError';
+  }
+}
+
+function mergeSignals(
+  signal: AbortSignal,
+  timeout: AbortSignal,
+): { signal: AbortSignal; dispose: () => void } {
+  if (typeof AbortSignal.any === 'function')
+    return { signal: AbortSignal.any([signal, timeout]), dispose: () => {} };
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal.aborted || timeout.aborted) controller.abort();
+  signal.addEventListener('abort', abort, { once: true });
+  timeout.addEventListener('abort', abort, { once: true });
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      signal.removeEventListener('abort', abort);
+      timeout.removeEventListener('abort', abort);
+    },
+  };
+}
+
+async function request(path: string, signal: AbortSignal): Promise<unknown> {
+  let budget = REQUEST_BUDGET;
+  let lastError: unknown;
+  for (const mirror of MIRRORS) {
+    while (budget > 0) {
+      budget -= 1;
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);
+      const combined = mergeSignals(signal, timeout.signal);
+      try {
+        const response = await fetch(`${mirror}${path}`, {
+          signal: combined.signal,
+          headers: { Accept: 'application/json' },
+          credentials: 'omit',
+        });
+        if (response.status === 404) return [];
+        if (response.status === 429)
+          throw new RadioDirectoryError('rate_limited', 'radio_rate_limited');
+        if (!response.ok) {
+          lastError = new RadioDirectoryError(
+            'source_unavailable',
+            `radio_http_${response.status}`,
+          );
+          break;
+        }
+        return (await response.json()) as unknown;
+      } catch (error) {
+        if (signal.aborted) throw error;
+        lastError = error;
+        if (error instanceof RadioDirectoryError && error.code === 'rate_limited') throw error;
+        break;
+      } finally {
+        clearTimeout(timer);
+        combined.dispose();
+      }
+    }
+    if (budget <= 0) break;
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new RadioDirectoryError('source_unavailable', 'radio_unavailable');
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+export async function fetchCountries(signal: AbortSignal): Promise<RadioCountry[]> {
+  const payload = asArray(await request('/json/countrycodes', signal));
+  const countries = payload.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const record = entry as { name?: unknown; stationcount?: unknown };
+    if (typeof record.name !== 'string' || !/^[A-Za-z]{2}$/.test(record.name)) return [];
+    const stations = typeof record.stationcount === 'number' ? record.stationcount : 0;
+    return [{ code: record.name.toUpperCase(), stations }];
+  });
+  return countries.sort((a, b) => b.stations - a.stations);
+}
+
+export interface StationQuery {
+  scope: RadioScope;
+  offset: number;
+  limit: number;
+  /** 随机顺序用于“猜你喜欢”式浏览；目录列表默认按点击量降序。 */
+  order?: 'clickcount' | 'random';
+  signal: AbortSignal;
+}
+
+export async function fetchStations({
+  scope,
+  offset,
+  limit,
+  order = 'clickcount',
+  signal,
+}: StationQuery): Promise<RadioPage> {
+  const query = new URLSearchParams({
+    hidebroken: 'true',
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (scope.mode === 'country') query.set('countrycode', scope.countryCode);
+  if (order === 'random') {
+    query.set('order', 'random');
+  } else {
+    query.set('order', 'clickcount');
+    query.set('reverse', 'true');
+  }
+  const payload = asArray(await request(`/json/stations/search?${query}`, signal));
+  return {
+    stations: mapStations(payload as RawStation[]),
+    // 分页推进按原始行数判断，过滤后的条目不足一页也不能提前结束。
+    nextOffset: payload.length >= limit ? offset + payload.length : null,
+  };
+}
+
+export async function fetchStation(
+  uuid: string,
+  signal: AbortSignal,
+): Promise<RadioStation | null> {
+  if (!isRadioUuid(uuid)) return null;
+  const payload = asArray(await request(`/json/stations/byuuid/${uuid}`, signal));
+  return mapStations(payload as RawStation[])[0] ?? null;
+}
+
+/** 点击计数返回的播放地址；失败不阻塞已知流起播。 */
+export async function fetchClickUrl(
+  uuid: string,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  if (!isRadioUuid(uuid)) return undefined;
+  try {
+    const payload = await request(`/json/url/${uuid}`, signal);
+    if (!payload || typeof payload !== 'object') return undefined;
+    return safeStreamUrl((payload as { url?: unknown }).url);
+  } catch {
+    return undefined;
+  }
+}
+
+export function countryName(code: string, language: string): string {
+  try {
+    const region = new Intl.DisplayNames([language || 'zh'], { type: 'region' });
+    return region.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** 浏览器 locale 的显式地区；没有则回退全球。 */
+export function localeRegion(language: string): string | undefined {
+  try {
+    const locale = new Intl.Locale(language);
+    const region = locale.region;
+    return region && /^[A-Z]{2}$/.test(region) ? region : undefined;
+  } catch {
+    return undefined;
+  }
+}

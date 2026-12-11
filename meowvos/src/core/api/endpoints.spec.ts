@@ -13,6 +13,21 @@ it('requires a version when replacing preferences', async () => {
   })])
 })
 
+it('drops optional responses that belong to a replaced session', async () => {
+  let generation = 1
+  const client = new ApiClient({
+    baseUrl: '/api/v1',
+    getSessionGeneration: () => generation,
+    fetchImpl: async () => {
+      generation = 2
+      return Response.json({ items: [], nextCursor: null, partial: false, warnings: [] })
+    },
+  })
+  await expect(client.get('/music/catalog/search?q=a', { mode: 'optional' })).rejects.toMatchObject({
+    name: 'StaleSessionError',
+  })
+})
+
 it('parses authenticated image errors using Problem Details', async () => {
   const unauthorized = vi.fn()
   const client = new ApiClient({

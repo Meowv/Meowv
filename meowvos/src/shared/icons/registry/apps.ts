@@ -21,6 +21,7 @@ export const APP_ICON_NAMES = [
   'wallpapers',
   'widgets',
   'folder',
+  'radio',
   'default',
 ] as const;
 
