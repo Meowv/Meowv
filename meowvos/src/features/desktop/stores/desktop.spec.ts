@@ -17,11 +17,11 @@ const link = (id: string): DesktopItem => ({
 
 beforeEach(() => setActivePinia(createPinia()))
 
-it('restores legacy Dock choices and keeps built-in app shortcuts independent', async () => {
+it('restores Dock pins and keeps built-in app shortcuts independent', async () => {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
   const desktop = useDesktopStore()
   const explore = { ...EXPLORE_APP, position: { col: 1, row: 0 } }
-  desktop.restoreStorage(storage, { layout: { pages: [[explore, link('a')]] }, dockPins: [explore.id] })
+  desktop.restoreStorage(storage, { layout: { pages: [[explore, link('a')]] }, dockPins: { pins: [explore.id] } })
   expect(desktop.dockPins).toEqual([APPS_APP_ID, explore.id])
   expect(desktop.visiblePages[0]).toContainEqual(explore)
 

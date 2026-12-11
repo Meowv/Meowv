@@ -1,7 +1,7 @@
 import { effectiveTimeZone } from '@/shared/time/timeZones';
 
 const ISO_DATE =
-  /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2}))?$/;
+  /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const WALL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const OFFSET_SAMPLE_DISTANCE = 36 * 60 * 60 * 1000;
 
@@ -11,11 +11,10 @@ function wallTimeAsUtc(value: string): number {
   return Number.isFinite(ms) && new Date(ms).toISOString().startsWith(value) ? ms : NaN;
 }
 
-/** 旧日历生成的纯日期沿用原有的 UTC 零点语义。 */
 export function parseTargetDate(value: unknown): number {
   if (typeof value !== 'string') return NaN;
   const parts = ISO_DATE.exec(value);
-  if (!parts || !Number.isFinite(wallTimeAsUtc(`${parts[1]}T${parts[2] ?? '00:00'}`))) return NaN;
+  if (!parts || !Number.isFinite(wallTimeAsUtc(`${parts[1]}T${parts[2]}`))) return NaN;
   return Date.parse(value);
 }
 

@@ -11,13 +11,13 @@ it('round-trips wall time in the effective time zone and handles fractional-hour
   expect(dateTimeInputIso(value, 'invalid-zone')).toBe(local.toISOString());
 });
 
-it('rejects impossible dates and times while preserving legacy date-only instants', () => {
-  expect(dateTimeInputValue('2026-02-17', 'Asia/Shanghai')).toBe('2026-02-17T08:00');
+it('rejects impossible dates, times and date-only instants', () => {
+  expect(dateTimeInputValue('2026-02-17T00:00:00Z', 'Asia/Shanghai')).toBe('2026-02-17T08:00');
   expect(dateTimeInputIso('2028-02-29T12:00', 'UTC')).toBe('2028-02-29T12:00:00.000Z');
   for (const value of ['', 'invalid', '2026-02-30T12:00', '2026-11-27T25:00', '2026-01-01T24:00']) {
     expect(dateTimeInputIso(value, 'UTC'), value).toBeNull();
   }
-  for (const value of ['', '2026-02-29', '2026-02-30T00:00:00Z', '2026-01-01T24:00:00Z']) {
+  for (const value of ['', '2026-02-17', '2026-02-29', '2026-02-30T00:00:00Z', '2026-01-01T24:00:00Z']) {
     expect(parseTargetDate(value), value).toBeNaN();
   }
   expect(parseTargetDate('2026-12-27T00:00:00+08:00')).toBe(Date.parse('2026-12-26T16:00:00Z'));

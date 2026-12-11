@@ -58,7 +58,7 @@ it('shows a repair state for missing and impossible dates and keeps precise long
   expect(view.text()).not.toContain('0天');
   await view.setProps({ item: target('2026-02-30', '错误日期') });
   expect(view.get('[data-countdown-status]').attributes('data-countdown-status')).toBe('invalid');
-  await view.setProps({ item: target('1900-01-01', '过去的事件') });
+  await view.setProps({ item: target('1900-01-01T00:00:00.000Z', '过去的事件') });
   expect(view.get('.countdown-number').text()).toMatch(/^\d{5}$/);
   expect(view.text()).toContain('已过去');
 });

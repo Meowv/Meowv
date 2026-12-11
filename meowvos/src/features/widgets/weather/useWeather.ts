@@ -6,7 +6,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import type { RemoteState } from '@/shared/composables/useRemoteData';
 import type { WeatherLocationOption } from '@/domain/widget';
 import { loadWeather } from './loadWeather';
-import { isRecentWeather, readCelsiusWeatherCache, saveWeatherCache } from './weatherCache';
+import { isRecentWeather, readWeatherCache, saveWeatherCache } from './weatherCache';
 
 const REFRESH_MS = 30 * 60 * 1000;
 const FAILURE_REFRESH_MS = 60_000;
@@ -17,7 +17,7 @@ type Query = readonly [location: string | WeatherLocationOption, language: 'zh' 
 
 export function weatherQueryKey([location, language]: Query): string {
   return typeof location === 'string'
-    ? JSON.stringify([location, language, 'C']) // Retain existing Celsius caches.
+    ? JSON.stringify([location, language])
     : JSON.stringify([location.id, location.latitude, location.longitude, language]);
 }
 
@@ -62,8 +62,7 @@ function subscribe(storage: ScopedStorage | null, query: Query): WeatherResource
   const reading = shallowRef<WeatherPayload>();
   const controller = new AbortController();
   const { signal } = controller;
-  const legacyFahrenheitKey = typeof location === 'string' ? JSON.stringify([location, language, 'F']) : undefined;
-  const cached = storage ? readCelsiusWeatherCache(storage, key, legacyFahrenheitKey) : undefined;
+  const cached = storage ? readWeatherCache(storage, key, 'C') : undefined;
   let timer: number | undefined;
   let fetching = false;
   let retryCount = 0;

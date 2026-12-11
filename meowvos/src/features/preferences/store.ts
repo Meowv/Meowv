@@ -10,7 +10,7 @@ import { supportedTimeZone } from '@/shared/time/timeZones'
 
 /**
  * 用户可见偏好的功能内视图。书签数据与设置窗口本身由 `@/features/settings` 负责；
- * 本 store 保存桌面使用的各项值（语言、壁纸、空闲锁定、打开方式），
+ * 本 store 保存桌面使用的各项值（语言、外观、空闲锁定、Dock、打开方式），
  * 以及所有桌面组件使用的 `t` 翻译函数。
  * 远端钩子由应用注入，因此本功能不直接调用账号 API。
  */
@@ -18,10 +18,9 @@ import { supportedTimeZone } from '@/shared/time/timeZones'
 /**
  * 需要在刷新后保留的用户可见设置。
  *
- * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言或壁纸不会泄漏到其他账号命名空间。
+ * 持久化通过 `ScopedStorage` 完成，未登录时选择的语言不会泄漏到其他账号命名空间。
  *
- * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。壁纸字段只保存较短的
- * HTTP(S) URL，本地资源引用不会离开当前作用域。
+ * `linkOpenMode` 与 `lockIdleTimeout` 遵循参考偏好。
  */
 
 const LOGICAL_KEY = 'settings'
@@ -29,18 +28,6 @@ const LOGICAL_KEY = 'settings'
 /** 账号会话可用后由应用注入的远端钩子。 */
 type PreferencesGetter = (signal: AbortSignal) => Promise<PreferencesEnvelope>
 type PreferencesSetter = (preferences: Preferences, revision: number, signal: AbortSignal) => Promise<PreferencesEnvelope>
-
-/**
- * 偏好文档中只保存较短的 HTTP(S) URL。
- * 本地照片及其作用域内引用留在浏览器存储中。
- */
-const MAX_REMOTE_WALLPAPER_LENGTH = 4096
-
-function isRemoteSafeWallpaper(value: string): boolean {
-  if (value.length > MAX_REMOTE_WALLPAPER_LENGTH) return false
-  if (/^data:/i.test(value)) return false
-  return /^https?:\/\//i.test(value)
-}
 
 /** 设置窗口提供的选项；原实现同样提供这五个值加“永不”。 */
 export const LOCK_IDLE_OPTIONS = [60, 300, 900, 1800, 0] as const
@@ -67,7 +54,6 @@ interface PreferenceValues extends Partial<DockPreferences> {
   themeColor?: ThemeColor
   appearance?: AppearanceMode
   language?: Locale
-  backgroundImage?: string
   lockIdleTimeout?: number
   holdSpaceToLock?: boolean
   lockScreenAvatar?: boolean
@@ -77,7 +63,7 @@ interface PreferenceValues extends Partial<DockPreferences> {
   stageAutoHide?: boolean
 }
 
-const preferenceKeys = ['language', 'backgroundImage', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
+const preferenceKeys = ['language', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
   'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators',
   'themeColor', 'appearance', 'lockScreenAvatar'] as const
 type PreferenceKey = (typeof preferenceKeys)[number]
@@ -106,10 +92,6 @@ function readDock(source: Partial<Record<keyof DockPreferences, unknown>>): Dock
 
 export const usePreferencesStore = defineStore('settings', () => {
   const language = ref<Locale>(DEFAULT_LOCALE)
-  const backgroundImage = ref<string>('')
-  /** 壁纸选择器产生的运行时草稿；从不持久化。 */
-  const wallpaperPreview = ref<string | null>(null)
-  const displayBackgroundImage = computed(() => wallpaperPreview.value ?? backgroundImage.value)
   const lockIdleTimeout = ref<number>(0)
   const holdSpaceToLock = ref(false)
   /**
@@ -185,21 +167,12 @@ export const usePreferencesStore = defineStore('settings', () => {
       lockIdleTimeout: lockIdleTimeout.value,
       holdSpaceToLock: holdSpaceToLock.value,
       linkOpenMode: linkOpenMode.value,
-      backgroundImage: backgroundImage.value,
       stageManager: stageManager.value,
       stageAutoHide: stageAutoHide.value,
       themeColor: themeColor.value,
       appearance: appearance.value,
       lockScreenAvatar: lockScreenAvatar.value,
       ...savedDock.value,
-    }
-  }
-
-  /** 不安全的壁纸写为 null，以清除旧值。 */
-  function remotePayload(): Preferences {
-    return {
-      ...syncableValues(),
-      backgroundImage: isRemoteSafeWallpaper(backgroundImage.value) ? backgroundImage.value : null,
     }
   }
 
@@ -213,10 +186,6 @@ export const usePreferencesStore = defineStore('settings', () => {
     themeColor.value = isThemeColor(persisted?.themeColor) ? persisted.themeColor : 'green'
     appearance.value = isAppearanceMode(persisted?.appearance) ? persisted.appearance : 'system'
     language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE
-    backgroundImage.value = typeof persisted?.backgroundImage === 'string' && persisted.backgroundImage
-      ? persisted.backgroundImage
-      : ''
-    wallpaperPreview.value = null
     lockIdleTimeout.value = typeof persisted?.lockIdleTimeout === 'number' && persisted.lockIdleTimeout >= 0
       ? persisted.lockIdleTimeout
       : 0
@@ -299,12 +268,12 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   async function writePreferences(expected: number, signal: AbortSignal): Promise<boolean> {
-    const snapshot = remotePayload()
+    const snapshot = syncableValues()
     const saved = await remoteSetter!(snapshot, expected, signal)
     if (signal.aborted) return false
     syncedPreferences = snapshot
     await persist({}, keys => {
-      const latest = remotePayload()
+      const latest = syncableValues()
       return keys.filter(key => snapshot[key] !== latest[key])
     }, saved)
     if (signal.aborted) return false
@@ -334,13 +303,8 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   async function saveChange(change: PreferenceValues): Promise<boolean> {
     const signal = controller.signal
-    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change &&
-      (key !== 'backgroundImage' || isRemoteSafeWallpaper(change.backgroundImage!))) : []
-    const saved = await persist(change, keys => {
-      const edited = 'backgroundImage' in change && !changes.includes('backgroundImage')
-        ? keys.filter(key => key !== 'backgroundImage') : keys
-      return [...new Set([...edited, ...changes])]
-    })
+    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change) : []
+    const saved = await persist(change, keys => [...new Set([...keys, ...changes])])
     if (!signal.aborted && pendingKeys.value.length > 0) {
       clearTimeout(timer)
       timer = setTimeout(() => void pullRemote(), 250)
@@ -371,13 +335,6 @@ export const usePreferencesStore = defineStore('settings', () => {
         ? preferences.lockScreenAvatar : lockScreenAvatar.value,
       ...readDock({ ...savedDock.value, ...preferences }),
     }
-    const remoteWallpaper = preferences.backgroundImage
-    const localOnlyWallpaper = !isRemoteSafeWallpaper(backgroundImage.value)
-    if (!localOnlyWallpaper) {
-      change.backgroundImage = typeof remoteWallpaper === 'string' && isRemoteSafeWallpaper(remoteWallpaper)
-        ? remoteWallpaper : ''
-    }
-
     syncedPreferences = remote.preferences
     await persist(change, () => [], remote)
   }
@@ -396,7 +353,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         return true
       }
       if (remote.revision !== (revision ?? 0)) {
-        const current = remotePayload()
+        const current = syncableValues()
         if (pendingKeys.value.every(key => current[key] === remote.preferences[key])) {
           await syncFromRemote(remote)
           preferenceError.value = false
@@ -444,40 +401,6 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   async function setLanguage(next: Locale): Promise<void> {
     await saveChange({ language: next })
-  }
-
-  async function setBackgroundImage(next: string): Promise<boolean> {
-    return saveChange({ backgroundImage: next })
-  }
-
-  /** 预览壁纸候选但不写入；关闭选择器会恢复已保存的图片。 */
-  function previewWallpaper(next: string | null): void {
-    wallpaperPreview.value = next && next !== backgroundImage.value ? next : null
-  }
-
-  function clearWallpaperPreview(): void {
-    wallpaperPreview.value = null
-  }
-
-  /** 云端变更已在同一服务端事务中更新账号偏好。 */
-  async function adoptCloudWallpaper(next: string): Promise<boolean> {
-    const signal = controller.signal
-    const current = await remoteGetter!(signal)
-    if (signal.aborted) return false
-    return persist({ backgroundImage: next }, keys => keys.filter(key => key !== 'backgroundImage'), current)
-  }
-
-  /** 云壁纸更新偏好版本前，先处理本机待提交设置。 */
-  async function queueCloudWallpaperMutation<T>(operation: () => Promise<T>): Promise<T> {
-    const signal = controller.signal
-    if (!await pullRemote() || signal.aborted || preferenceConflict.value)
-      throw new Error(t('sync.preferenceConflict'))
-    const task = remoteQueue.then(async () => {
-      signal.throwIfAborted()
-      return operation()
-    })
-    remoteQueue = task.then(() => true, () => false)
-    return task
   }
 
   async function setLockIdleTimeout(seconds: number): Promise<void> {
@@ -532,9 +455,6 @@ export const usePreferencesStore = defineStore('settings', () => {
     appearance,
     flushLocalWrites: () => localQueue,
     setAppearance: (mode: AppearanceMode) => saveChange({ appearance: mode }),
-    backgroundImage,
-    displayBackgroundImage,
-    wallpaperPreview,
     lockIdleTimeout,
     holdSpaceToLock,
     lockScreenAvatar,
@@ -560,11 +480,6 @@ export const usePreferencesStore = defineStore('settings', () => {
     bindRemote,
     pullRemote,
     setLanguage,
-    setBackgroundImage,
-    previewWallpaper,
-    clearWallpaperPreview,
-    adoptCloudWallpaper,
-    queueCloudWallpaperMutation,
     setLockIdleTimeout,
     setHoldSpaceToLock,
     setLockScreenAvatar,

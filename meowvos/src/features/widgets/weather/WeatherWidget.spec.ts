@@ -43,7 +43,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('renders zero and the high/low range in a legacy response', async () => {
+it('renders zero and the high/low range in a response', async () => {
   vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue(reading())
   const view = open()
   await flushPromises()
@@ -183,7 +183,7 @@ it('restores weather on a new mount when offline and keeps the reading in its ac
 it('bounds concurrent cache writes and ignores expired, malformed, and out-of-order readings', async () => {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://meowv-os.example', userId: null })
   const now = Date.now()
-  await storage.setJson('weather-readings', { expired: { ...reading(), updatedAt: now - 7 * 60 * 60 * 1000 }, corrupt: null })
+  await storage.setJson('weather-readings-v2', { expired: { ...reading(), updatedAt: now - 7 * 60 * 60 * 1000 }, corrupt: null })
   await Promise.all(Array.from({ length: 36 }, (_, index) =>
     saveWeatherCache(storage, 'city-' + index, { ...reading(), updatedAt: now - 100 + index })))
   await saveWeatherCache(storage, 'city-35', { ...reading(), temperature: 99, updatedAt: now - 200 })
@@ -248,9 +248,9 @@ it('shares one request and reconnect refresh while any matching card is subscrib
 it('keeps the observation timestamp visible and skips expired hours in a cached forecast', async () => {
   const now = Date.now();
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://meowv-os.example', userId: null });
-  await saveWeatherCache(storage, JSON.stringify(['', 'en', 'F']), {
-    ...reading(), unit: 'F', temperature: 32, schemaVersion: 2, fetchedAt: now, updatedAt: now - 90 * 60_000,
-    hourly: [{ time: now - 5000, temperature: 100 }, { time: now + 60_000, temperature: 50 }],
+  await saveWeatherCache(storage, JSON.stringify(['', 'en']), {
+    ...reading(), schemaVersion: 2, fetchedAt: now, updatedAt: now - 90 * 60_000,
+    hourly: [{ time: now - 5000, temperature: 38 }, { time: now + 60_000, temperature: 10 }],
   });
   const api = vi.spyOn(meowvOSApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
   const view = open(storage);

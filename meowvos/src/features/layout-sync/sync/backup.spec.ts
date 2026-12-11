@@ -2,15 +2,14 @@ import { expect, it } from 'vitest'
 import { createDefaultLayout } from '@/features/desktop'
 import { readLayoutBackup } from './backup'
 
-it('upgrades mini calculator tiles and leaves small ones unchanged', () => {
+it('rejects unsupported calculator sizes and accepts supported ones', () => {
   const tiles = ['mini', 'small'].map(widgetSize => ({
     id: widgetSize, type: 'widget', title: 'Calculator', widgetType: 'calculator', widgetSize,
   }))
-  expect(readLayoutBackup({ layout: { pages: [tiles] } })).toMatchObject({
-    layout: { pages: [[{ ...tiles[0], widgetSize: 'small' }, tiles[1]]] },
-  })
-  expect(readLayoutBackup({ layout: { pages: [[{ ...tiles[0], widgetType: 'stickyNote' }]] } }))
+  expect(readLayoutBackup({ layout: { pages: [[tiles[0]]] } }))
     .toMatchObject({ errorPath: 'layout.pages[0][0].widgetSize' })
+  expect(readLayoutBackup({ layout: { pages: [[tiles[1]]] } }))
+    .toMatchObject({ layout: { pages: [[tiles[1]]] } })
 })
 
 it('round-trips all countdown sizes, calendar dates and configurations with no target yet', () => {
@@ -18,7 +17,7 @@ it('round-trips all countdown sizes, calendar dates and configurations with no t
   const config = { widgetType: 'countdown', targetDate: '2026-12-26T16:00:00.000Z', eventName: '😀'.repeat(40) }
   const layout = { pages: [[
     { ...widget, widgetSize: 'mini', widgetConfig: config },
-    { ...widget, id: 'legacy', widgetSize: 'small', widgetConfig: { ...config, targetDate: '2026-12-27' } },
+    { ...widget, id: 'other', widgetSize: 'small', widgetConfig: { ...config, targetDate: '2026-12-27T00:00:00.000Z' } },
     { ...widget, id: 'unset', widgetSize: 'medium' },
   ]] }
   expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
@@ -44,9 +43,9 @@ it('round-trips a current desktop backup with widget configuration', () => {
   expect('itemCount' in restored && restored.itemCount).toBeGreaterThan(0)
 })
 
-it('rejects old containers, unsafe URLs and malformed widget configs before applying a backup', () => {
+it('rejects malformed containers, unsafe URLs and widget configs before applying a backup', () => {
   expect(readLayoutBackup({ items: [] })).toHaveProperty('errorPath')
-  expect(readLayoutBackup({ layout: { pages: [[]], dock: [] } })).toHaveProperty('errorPath')
+  expect(readLayoutBackup({ layout: { dock: [] } })).toHaveProperty('errorPath')
   const item = { id: 'a', type: 'link', title: 'A', url: 'javascript:alert(1)' }
   expect(readLayoutBackup({ layout: { pages: [[item]] } })).toHaveProperty('errorPath', 'layout.pages[0][0].url')
   const widget = { id: 'a', type: 'widget', title: 'Note', widgetType: 'stickyNote',
@@ -65,12 +64,12 @@ it('preserves top-level grid positions and rejects invalid or nested positions',
     .toEqual({ errorPath: 'layout.pages[0][0].children[0].position' })
 })
 
-it('restores both legacy city names and selected weather locations from a backup', () => {
+it('restores city names and selected weather locations from a backup', () => {
   const widget = { id: 'weather', type: 'widget', title: '天气', widgetType: 'weather', widgetSize: 'large' }
-  const legacy = { ...widget, widgetConfig: { widgetType: 'weather', city: 'Paris', unit: 'C' } }
+  const cityOnly = { ...widget, widgetConfig: { widgetType: 'weather', city: 'Paris', unit: 'C' } }
   const location = { id: 2, name: 'Paris', admin1: 'Texas', latitude: 33.66, longitude: -95.56 }
-  const manual = { ...legacy, id: 'manual', widgetConfig: { ...legacy.widgetConfig, locationMode: 'manual', location } }
-  const layout = { pages: [[legacy, manual]] }
+  const manual = { ...cityOnly, id: 'manual', widgetConfig: { ...cityOnly.widgetConfig, locationMode: 'manual', location } }
+  const layout = { pages: [[cityOnly, manual]] }
   expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
   expect(readLayoutBackup({ layout: { pages: [[{
     ...manual, widgetConfig: { ...manual.widgetConfig, location: { ...location, longitude: 200 } },

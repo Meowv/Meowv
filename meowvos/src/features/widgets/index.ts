@@ -3,7 +3,6 @@ export {
   createDefaultConfig,
   getWidgetDefinition,
   normalizeWidgetConfig,
-  normalizeWidgetSize,
   supportsSize,
   widgetSizeLabel,
   widgetAppFeature,

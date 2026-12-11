@@ -40,7 +40,7 @@ describe('built-in icons', () => {
     expect(categoryIcon('Video', '🎬')).toBe('film');
   });
 
-  it('maps legacy weather emoji and current icon names', () => {
+  it('maps weather emoji and current icon names', () => {
     expect(weatherIcon('☀️')).toBe('clear-day');
     expect(weatherIcon('❄️')).toBe('snow');
     expect(weatherIcon('clear-day')).toBe('clear-day');

@@ -12,6 +12,5 @@ export function desktopItemTitle(item: DesktopItem, t: (key: string) => string):
   if (item.type !== 'widget' || !type) return item.title
   const definition = getWidgetDefinition(type)
   const generated = type.charAt(0).toUpperCase() + type.slice(1)
-  return definition && (item.title === generated || definition.meta.legacyTitles?.includes(item.title))
-    ? t(definition.meta.labelKey) : item.title
+  return definition && item.title === generated ? t(definition.meta.labelKey) : item.title
 }

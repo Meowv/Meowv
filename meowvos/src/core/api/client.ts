@@ -71,14 +71,14 @@ export function getApiClient(): ApiClient {
 /**
  * 解析纯 Web 运行环境下的平台 API base。
  *
- * - 显式配置优先（结尾的 `/api/v1` 不会重复拼接，旧配置中的 `/api/v1/os` 会被收敛）；
+ * - 显式配置优先（结尾的 `/api/v1` 不会重复拼接）；
  * - 否则使用同源地址 `${origin}/api/v1`。
  * 无扩展分支：Web 页面总有 origin（测试中可为相对路径）。
  */
 export function resolveApiBaseUrl(configured?: string, location?: { origin: string }): string {
   const explicit = (configured ?? '').trim()
   if (explicit !== '') {
-    const normalized = explicit.replace(/\/api\/v1\/os\/?$/, MEOWV_API_PATH).replace(/\/$/, '')
+    const normalized = explicit.replace(/\/$/, '')
     return stripTrailingSlash(
       /\/api\/v1$/.test(normalized) ? normalized : `${normalized}${MEOWV_API_PATH}`,
     )

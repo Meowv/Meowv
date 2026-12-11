@@ -95,7 +95,6 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
     order: number;
     labelKey: string;
     keywords: readonly string[];
-    legacyTitles?: readonly string[];
     source: 'local' | 'remote' | 'platform';
   };
   gallery?: {
@@ -109,8 +108,6 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   layout: {
     defaultSize: WidgetSize;
     sizes: readonly WidgetSize[];
-    /** 旧布局里仍可读、但会迁移到 defaultSize 的尺寸。 */
-    legacySizes?: readonly WidgetSize[];
     material?: 'weather' | 'feed';
     unframedSizes?: readonly WidgetSize[];
   };

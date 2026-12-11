@@ -1,7 +1,7 @@
 import { readStickyNoteConfig } from '@/domain/widget'
-import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopLayout } from '@/domain/desktop'
+import { DESKTOP_LIMITS, FOLDER_SIZES, isDesktopPosition, type DesktopItem, type DesktopLayout } from '@/domain/desktop'
 import { isSystemApp } from '@/domain/systemApps'
-import { getWidgetDefinition, normalizeWidgetSize } from '@/features/widgets'
+import { getWidgetDefinition } from '@/features/widgets'
 import type { WidgetSize } from '@/domain/desktop'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 
@@ -13,18 +13,9 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function migrateItem(value: Record<string, unknown>): Record<string, unknown> {
-  const item = { ...value }
-  if (item.type === 'widget' && item.widgetSize !== undefined)
-    item.widgetSize = normalizeWidgetSize(item.widgetType, item.widgetSize as WidgetSize)
-  if (Array.isArray(item.children))
-    item.children = item.children.map(child => record(child) ? migrateItem(child) : child)
-  return item
-}
-
 export function readLayoutBackup(raw: unknown): BackupResult {
   if (!record(raw) || !record(raw.layout) || !Array.isArray(raw.layout.pages)
-    || 'dock' in raw.layout || raw.layout.pages.length === 0 || raw.layout.pages.length > DESKTOP_LIMITS.maxPages) {
+    || raw.layout.pages.length === 0 || raw.layout.pages.length > DESKTOP_LIMITS.maxPages) {
     return { errorPath: 'layout.pages' }
   }
 
@@ -54,8 +45,7 @@ export function readLayoutBackup(raw: unknown): BackupResult {
       const definition = getWidgetDefinition(value.widgetType)
       if (!definition) return path + '.widgetType'
       if (value.widgetSize !== undefined &&
-        !definition.layout.sizes.includes(value.widgetSize as WidgetSize) &&
-        !definition.layout.legacySizes?.includes(value.widgetSize as WidgetSize))
+        !definition.layout.sizes.includes(value.widgetSize as WidgetSize))
         return path + '.widgetSize'
       if (definition.type === 'stickyNote' && !readStickyNoteConfig(value.widgetConfig, value.widgetSize as WidgetSize))
         return path + '.widgetConfig'
@@ -90,8 +80,6 @@ export function readLayoutBackup(raw: unknown): BackupResult {
     if (error) return { errorPath: error }
   }
 
-  const pages = raw.layout.pages.map(page =>
-    page.map((item: unknown) => record(item) ? migrateItem(item) : item),
-  )
+  const pages = raw.layout.pages.map((page: unknown[]) => [...page] as DesktopItem[])
   return { layout: { pages }, itemCount: ids.size }
 }

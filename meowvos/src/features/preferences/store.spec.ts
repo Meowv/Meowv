@@ -161,33 +161,18 @@ it('defaults to Chinese and ignores unsupported stored or remote locales', async
   expect(settings.language).toBe('zh')
 })
 
-it('keeps the current wallpaper if browser storage rejects the replacement', async () => {
+it('keeps the current theme color if browser storage rejects the replacement', async () => {
   const settings = usePreferencesStore()
   const storage = new MemoryStorageAdapter()
   const target = new ScopedStorage(storage, { serverOrigin: 'https://meowv-os.example', userId: null })
-  const previous = 'https://example.test/current.png'
-  settings.restoreStorage(target, { backgroundImage: previous })
+  settings.restoreStorage(target, { themeColor: 'green' })
   const remote = vi.fn()
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
   vi.spyOn(storage, 'set').mockRejectedValueOnce(new DOMException('Quota reached', 'QuotaExceededError'))
 
-  await expect(settings.setBackgroundImage('https://example.test/large.png')).rejects.toThrow('Quota reached')
-  expect(settings.backgroundImage).toBe(previous)
+  await expect(settings.setThemeColor('red')).rejects.toThrow('Quota reached')
+  expect(settings.themeColor).toBe('green')
   expect(remote).not.toHaveBeenCalled()
-})
-
-it('previews a wallpaper without persisting it and restores the saved image on clear', async () => {
-  const { settings, adapter } = setupStorage()
-  const saved = settings.backgroundImage
-  const writes = vi.spyOn(adapter, 'set')
-
-  settings.previewWallpaper('https://example.test/preview.png')
-  expect(settings.displayBackgroundImage).toBe('https://example.test/preview.png')
-  expect(settings.backgroundImage).toBe(saved)
-  expect(writes).not.toHaveBeenCalled()
-
-  settings.clearWallpaperPreview()
-  expect(settings.displayBackgroundImage).toBe(saved)
 })
 
 function deferred<T>() {
@@ -200,11 +185,11 @@ function setupStorage(userId: string | null = null) {
   const adapter = new MemoryStorageAdapter()
   const target = new ScopedStorage(adapter, { serverOrigin: 'https://meowv-os.example', userId })
   const settings = usePreferencesStore()
-  settings.restoreStorage(target, { backgroundImage: 'https://example.test/current.png' })
+  settings.restoreStorage(target, { themeColor: 'green' })
   return { settings, adapter, target }
 }
 
-it('serializes wallpaper and general preference writes without losing either change', async () => {
+it('serializes theme and general preference writes without losing either change', async () => {
   const { settings, adapter, target } = setupStorage()
   const gate = deferred<void>()
   const originalSet = adapter.set.bind(adapter)
@@ -213,29 +198,29 @@ it('serializes wallpaper and general preference writes without losing either cha
     await originalSet(key, value)
   })
 
-  const wallpaper = settings.setBackgroundImage('https://example.test/next.png')
+  const theme = settings.setThemeColor('red')
   await vi.waitFor(() => expect(adapter.set).toHaveBeenCalledTimes(1))
   const language = settings.setLanguage('zh')
-  expect(settings.backgroundImage).toBe('https://example.test/current.png')
+  expect(settings.themeColor).toBe('green')
   gate.resolve()
-  await Promise.all([wallpaper, language])
+  await Promise.all([theme, language])
 
   expect(await target.getJson('settings')).toMatchObject({
-    language: 'zh', backgroundImage: 'https://example.test/next.png',
+    language: 'zh', themeColor: 'red',
   })
   expect(settings.language).toBe('zh')
-  expect(settings.backgroundImage).toBe('https://example.test/next.png')
+  expect(settings.themeColor).toBe('red')
 })
 
-it('recovers the write queue after a rejected wallpaper while keeping later settings', async () => {
+it('recovers the write queue after a rejected theme write while keeping later settings', async () => {
   const { settings, adapter, target } = setupStorage()
   vi.spyOn(adapter, 'set').mockRejectedValueOnce(new Error('No space'))
-  const wallpaper = settings.setBackgroundImage('https://example.test/large.png')
+  const theme = settings.setThemeColor('red')
   const language = settings.setLanguage('zh')
-  await expect(wallpaper).rejects.toThrow('No space')
+  await expect(theme).rejects.toThrow('No space')
   await language
   expect(await target.getJson('settings')).toMatchObject({
-    language: 'zh', backgroundImage: 'https://example.test/current.png',
+    language: 'zh', themeColor: 'green',
   })
 })
 
@@ -249,16 +234,16 @@ it('finishes an in-flight write in its original account without changing the new
   })
   const remote = vi.fn()
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
-  const wallpaper = settings.setBackgroundImage('https://example.test/account-a.png')
+  const theme = settings.setThemeColor('red')
   await vi.waitFor(() => expect(adapter.set).toHaveBeenCalledTimes(1))
   settings.stopRemote()
   const other = new ScopedStorage(adapter, { ...target.scope, userId: 'account-b' })
-  settings.restoreStorage(other, { language: 'zh', backgroundImage: 'https://example.test/account-b.png' })
+  settings.restoreStorage(other, { language: 'zh', themeColor: 'blue' })
   gate.resolve()
-  await wallpaper
-  expect(settings.backgroundImage).toBe('https://example.test/account-b.png')
+  await theme
+  expect(settings.themeColor).toBe('blue')
   expect(settings.language).toBe('zh')
-  expect(await target.getJson('settings')).toMatchObject({ backgroundImage: 'https://example.test/account-a.png' })
+  expect(await target.getJson('settings')).toMatchObject({ themeColor: 'red' })
   expect(await other.getJson('settings')).toBeNull()
   expect(remote).not.toHaveBeenCalled()
 })
@@ -298,28 +283,6 @@ it('requires a choice when both sides edited preferences', async () => {
   expect(await settings.resolvePreferences(true)).toBe(true)
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ lockIdleTimeout: 300 }), 2, expect.any(AbortSignal))
   expect(settings.preferenceConflict).toBeNull()
-  settings.stopRemote()
-})
-
-it('keeps a data-URL wallpaper off the cloud and preserves it when pulling preferences', async () => {
-  const { settings } = setupStorage('account')
-  const save = vi.fn(async () => ({ revision: 2, preferences: {} }))
-  settings.bindRemote(async () => ({ revision: 1, preferences: { backgroundImage: 'https://example.test/old.png' } }), save, () => true)
-  const local = 'data:image/png;base64,iVBORw0KGgo='
-  await settings.setBackgroundImage(local)
-  expect(await settings.pullRemote()).toBe(true)
-  expect(settings.backgroundImage).toBe(local)
-  expect(save).not.toHaveBeenCalled()
-  settings.stopRemote()
-})
-
-it('never uploads a legacy built-in identifier', async () => {
-  const { settings } = setupStorage('account')
-  const save = vi.fn(async () => ({ revision: 1, preferences: {} }))
-  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), save, () => true)
-  await settings.setBackgroundImage('builtin-wallpaper:1')
-  expect(await settings.pullRemote()).toBe(true)
-  expect(save).not.toHaveBeenCalled()
   settings.stopRemote()
 })
 

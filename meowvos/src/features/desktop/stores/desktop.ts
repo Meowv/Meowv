@@ -5,7 +5,7 @@ import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/domain/desktop'
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
-import { normalizeWidgetConfig, normalizeWidgetSize } from '@/features/widgets'
+import { normalizeWidgetConfig } from '@/features/widgets'
 import {
   addToFolder,
   allItems,
@@ -143,13 +143,6 @@ export const useDesktopStore = defineStore('desktop', () => {
     let changed = false
     const result = items.flatMap(original => {
       let item = original
-      if (item.type === 'widget' && item.widgetSize) {
-        const size = normalizeWidgetSize(item.widgetType, item.widgetSize)
-        if (size !== item.widgetSize) {
-          changed = true
-          item = { ...item, widgetSize: size }
-        }
-      }
       if (item.type === 'widget' && item.widgetType === 'stickyNote') {
         const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
         if (!config) { changed = true; return [] }
@@ -257,8 +250,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     scopeGeneration += 1
     storage = target
     const savedDock = persisted?.dockPins
-    const pins = Array.isArray(savedDock) ? savedDock :
-      savedDock && typeof savedDock === 'object' && 'pins' in savedDock ? savedDock.pins : null
+    const pins = savedDock && typeof savedDock === 'object' && 'pins' in savedDock ? savedDock.pins : null
     const restoredPins = Array.isArray(pins)
       ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
       : [...DEFAULT_DOCK_IDS]
@@ -279,9 +271,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
       : null
-    pendingSync.value = typeof persisted?.pendingSync === 'boolean'
-      ? persisted.pendingSync
-      : JSON.stringify(layout.value) !== JSON.stringify(fallback)
+    pendingSync.value = persisted?.pendingSync === true
     if (persistTimer !== null) {
       clearTimeout(persistTimer)
       persistTimer = null

@@ -17,7 +17,7 @@ const sizeCss = computed(() => (typeof props.size === 'number' ? `${props.size}p
 const sources = computed(() =>
   isAppIconName(props.name) ? appIconSources(props.name) : undefined,
 );
-const legacyName = computed(() => (isAppIconName(props.name) ? undefined : props.name));
+const uiIconName = computed(() => (isAppIconName(props.name) ? undefined : props.name));
 const useFallback = ref(false);
 watch(
   () => props.name,
@@ -39,7 +39,7 @@ watch(
     draggable="false"
     @error="useFallback = true"
   />
-  <UiIcon v-else-if="legacyName" :name="legacyName" :size="size" :title="title" />
+  <UiIcon v-else-if="uiIconName" :name="uiIconName" :size="size" :title="title" />
 </template>
 
 <style scoped>

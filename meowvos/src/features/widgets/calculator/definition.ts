@@ -12,7 +12,6 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
     keywords: ['calculator', '计算'],
     labelKey: 'widget.calculator',
     source: 'local',
-    legacyTitles: ['科学计算器'],
   },
   card: () => import('./CalculatorWidget.vue'),
   detail: {
@@ -33,7 +32,7 @@ export const calculatorDefinition: WidgetDefinition<'calculator'> = {
       resizesWithContent: true,
     }),
   },
-  layout: { defaultSize: 'small', sizes: ['small'], legacySizes: ['mini'] },
+  layout: { defaultSize: 'small', sizes: ['small'] },
   config: {
     default: () => ({ widgetType: 'calculator' }),
   },
