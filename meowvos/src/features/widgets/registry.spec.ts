@@ -143,8 +143,11 @@ describe('createDefaultConfig', () => {
   });
 
   it('offers only single-note Stickies presets', () => {
-    expect(widgetDefinitions.stickyNote.gallery?.presets?.map((preset) => preset.id))
-      .toEqual(['note-medium', 'note-small', 'note-large']);
+    expect(widgetDefinitions.stickyNote.gallery?.presets?.map((preset) => preset.id)).toEqual([
+      'note-medium',
+      'note-small',
+      'note-large',
+    ]);
   });
 
   it('gives a countdown a target roughly 30 days out', () => {
@@ -160,29 +163,47 @@ describe('createDefaultConfig', () => {
 });
 
 it('validates Stickies references and never includes note content in a widget config', () => {
-  const single = { widgetType: 'stickyNote', mode: 'single', noteId: '00000000-0000-4000-8000-000000000001' };
+  const single = {
+    widgetType: 'stickyNote',
+    mode: 'single',
+    noteId: '00000000-0000-4000-8000-000000000001',
+  };
   expect(readStickyNoteConfig({ ...single, content: 'private' }, 'small')).toEqual(single);
   expect(readStickyNoteConfig({ ...single, noteId: 'missing' }, 'medium')).toBeUndefined();
-  expect(readStickyNoteConfig({ widgetType: 'stickyNote', mode: 'recent' }, 'large')).toBeUndefined();
+  expect(
+    readStickyNoteConfig({ widgetType: 'stickyNote', mode: 'recent' }, 'large'),
+  ).toBeUndefined();
 });
 
 it('preserves explicit calendar styles and defaults old or invalid styles to month', () => {
-  expect(normalizeWidgetConfig({ widgetType: 'calendar' })).toEqual(createDefaultConfig('calendar'));
-  expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'date' }))
-    .toMatchObject({ variant: 'date' });
-  expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'invalid' as never }))
-    .toMatchObject({ variant: 'month' });
+  expect(normalizeWidgetConfig({ widgetType: 'calendar' })).toEqual(
+    createDefaultConfig('calendar'),
+  );
+  expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'date' })).toMatchObject({
+    variant: 'date',
+  });
+  expect(
+    normalizeWidgetConfig({ widgetType: 'calendar', variant: 'invalid' as never }),
+  ).toMatchObject({ variant: 'month' });
 });
 
-it('lists five music and two radio presets and normalizes each compact variant', () => {
+it('lists three music and two radio presets and normalizes each compact variant', () => {
   expect(widgetDefinitions.music.gallery?.presets?.map(({ id }) => id)).toEqual([
-    'music-compact', 'music-artwork', 'music-vinyl', 'music-wide', 'music-wide-vinyl',
+    'music-compact',
+    'music-vinyl',
+    'music-wide-vinyl',
   ]);
   expect(widgetDefinitions.radio.gallery?.presets?.map(({ id }) => id)).toEqual([
-    'radio-compact', 'radio-waveform',
+    'radio-compact',
+    'radio-waveform',
   ]);
-  expect(normalizeWidgetConfig({ widgetType: 'music', variant: 'vinyl' }, 'small'))
-    .toMatchObject({ variant: 'artwork' });
-  expect(normalizeWidgetConfig({ widgetType: 'radio', variant: 'waveform' }, 'small'))
-    .toMatchObject({ variant: 'artwork' });
+  expect(normalizeWidgetConfig({ widgetType: 'music', variant: 'vinyl' }, 'small')).toMatchObject({
+    variant: 'artwork',
+  });
+  expect(
+    normalizeWidgetConfig({ widgetType: 'music', variant: 'artwork' }, 'medium'),
+  ).toMatchObject({ variant: 'vinyl' });
+  expect(
+    normalizeWidgetConfig({ widgetType: 'radio', variant: 'waveform' }, 'small'),
+  ).toMatchObject({ variant: 'artwork' });
 });

@@ -8,6 +8,7 @@ import { useMediaSource } from '../useMediaSource';
 import MediaArtwork from './MediaArtwork.vue';
 import MediaControlCard from './MediaControlCard.vue';
 import MediaWidgetContent from './MediaWidgetContent.vue';
+import MediaVinylDisc from './MediaVinylDisc.vue';
 import type { MediaSource } from '@/domain/media';
 const wrappers: VueWrapper[] = [];
 describe('source projections and preview surfaces', () => {
@@ -290,5 +291,38 @@ describe('source projections and preview surfaces', () => {
     wrappers.push(widget);
     expect(widget.find('.media-wave').exists()).toBe(true);
     expect(widget.find('input[type="range"]').exists()).toBe(false);
+  });
+
+  it('renders a moonlit label case with an instrumental placeholder and read-only progress', () => {
+    const widget = mount(MediaWidgetContent, {
+      props: { source: 'music', size: 'large', preview: true, t: defaultT },
+    });
+    wrappers.push(widget);
+    expect(widget.attributes('data-moonlit')).toBeDefined();
+    expect(widget.get('.media-widget-lyric').text()).toBe('纯音乐');
+    expect(widget.get('input[type="range"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('opens the music app from the exhibit surface but not from controls', async () => {
+    const widget = mount(MediaWidgetContent, {
+      props: { source: 'music', size: 'small', t: defaultT },
+    });
+    wrappers.push(widget);
+    await widget.get('.media-widget-layout').trigger('click');
+    expect(widget.emitted('open-app')).toHaveLength(1);
+    await widget.get('.media-transport-primary').trigger('click');
+    expect(widget.emitted('open-app')).toHaveLength(1);
+  });
+
+  it('marks the vinyl tonearm state without relying on the icon alone', async () => {
+    const widget = mount(MediaVinylDisc, {
+      props: { active: false, phase: 'paused', t: defaultT },
+    });
+    wrappers.push(widget);
+    expect(widget.get('.media-vinyl').attributes('data-vinyl-phase')).toBe('paused');
+    expect(widget.find('.media-vinyl-sheen').exists()).toBe(true);
+    await widget.setProps({ active: true, phase: 'playing' });
+    expect(widget.get('.media-vinyl').attributes('data-vinyl-phase')).toBe('playing');
+    expect(widget.get('.media-vinyl').classes()).toContain('is-active');
   });
 });

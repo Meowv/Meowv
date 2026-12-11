@@ -19,14 +19,12 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   gallery: {
     presets: [
       { id: 'music-compact', size: 'small' },
-      { id: 'music-artwork', size: 'medium', labelKey: 'widget.music.artwork' },
       {
         id: 'music-vinyl',
         size: 'medium',
         labelKey: 'widget.music.vinyl',
         config: { widgetType: 'music', variant: 'vinyl' },
       },
-      { id: 'music-wide', size: 'large', labelKey: 'media.wide' },
       {
         id: 'music-wide-vinyl',
         size: 'large',
@@ -37,24 +35,13 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   },
   interaction: { interactive: true },
   config: {
-    default: () => ({ widgetType: 'music', variant: 'artwork' }),
+    default: () => ({ widgetType: 'music', variant: 'vinyl' }),
     normalize: (config, size) => {
       if (config.widgetType !== 'music') return config;
-      const variant = size !== 'small' && config.variant === 'vinyl' ? 'vinyl' : 'artwork';
+      const variant = size === 'small' ? 'artwork' : 'vinyl';
       return config.variant === variant ? config : { ...config, variant };
     },
-    sizes: ['medium', 'large'],
-    fields: [
-      {
-        key: 'variant',
-        kind: 'select',
-        labelKey: 'media.appearance',
-        options: [
-          { value: 'artwork', labelKey: 'widget.music.artwork' },
-          { value: 'vinyl', labelKey: 'widget.music.vinyl' },
-        ],
-      },
-    ],
+    backupKeys: ['variant'],
     backupErrorField: (config) =>
       config.variant === undefined || config.variant === 'artwork' || config.variant === 'vinyl'
         ? undefined
