@@ -9,8 +9,10 @@ const props = withDefaults(
     alt?: string;
     icon?: UiIconName;
     size?: number | string;
+    fit?: 'cover' | 'contain';
+    eager?: boolean;
   }>(),
-  { icon: 'music', size: 48 },
+  { icon: 'music', size: 48, fit: 'cover', eager: false },
 );
 const failed = ref(false);
 watch(
@@ -24,9 +26,19 @@ watch(
 <template>
   <span
     class="media-artwork"
-    :style="{ '--artwork-size': typeof size === 'number' ? size + 'px' : size }"
+    :style="{
+      '--artwork-size': typeof size === 'number' ? size + 'px' : size,
+      '--artwork-fit': fit,
+    }"
   >
-    <img v-if="src && !failed" :src="src" :alt="alt ?? ''" loading="lazy" @error="failed = true" />
+    <img
+      v-if="src && !failed"
+      :src="src"
+      :alt="alt ?? ''"
+      :loading="eager ? 'eager' : 'lazy'"
+      decoding="async"
+      @error="failed = true"
+    />
     <UiIcon v-else :name="icon" :size="'62%'" />
   </span>
 </template>
@@ -47,6 +59,6 @@ watch(
 .media-artwork img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: var(--artwork-fit);
 }
 </style>

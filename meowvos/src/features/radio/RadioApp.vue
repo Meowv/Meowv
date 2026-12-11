@@ -1,22 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useMediaStore } from '@/features/media';
+import {
+  MediaAppLayout,
+  MediaContentState,
+  mediaErrorMessage,
+  useMediaSource,
+  useMediaStore,
+} from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
-import type { RadioStation } from './services/directory';
+import { countryName, type RadioStation } from './services/directory';
 import RadioScopePicker from './components/RadioScopePicker.vue';
 import RadioStationList from './components/RadioStationList.vue';
 import RadioStationCard from './components/RadioStationCard.vue';
 import RadioPlayerBar from './components/RadioPlayerBar.vue';
 import { useRadioStore } from './store';
 import { usePreferencesStore } from '@/features/preferences';
-
 const props = defineProps<{ t: Translate }>();
 const settings = usePreferencesStore();
 const store = useRadioStore();
 const media = useMediaStore();
+const source = useMediaSource('radio');
 const {
   scope,
   resolvedScope,
@@ -28,82 +34,85 @@ const {
   error,
   order,
   currentStation,
-  playing,
 } = storeToRefs(store);
-const { phase, canPrevious, canNext, volume, muted, errorCode } = storeToRefs(media);
+const { phase, canPrevious, canNext, navigationError, navigationPending, navigationDirection } =
+  source;
+const { volume, muted } = storeToRefs(media);
 const language = computed(() => settings.language);
 const view = ref<'list' | 'cards'>('list');
 const cardIndex = ref(0);
-
+const direction = ref(1);
 const focused = computed<RadioStation | null>(() => stations.value[cardIndex.value] ?? null);
 const hasMore = computed(() => store.nextOffset !== null);
-const currentUuid = computed(() => (media.item?.source === 'radio' ? media.item.id : null));
-
+const currentUuid = computed(() => source.item.value?.id ?? null);
+const heading = computed(() =>
+  resolvedScope.value.mode === 'country'
+    ? props.t('radio.regionTitle', {
+        region: countryName(resolvedScope.value.countryCode, language.value),
+      })
+    : props.t('radio.scope.global'),
+);
+watch(currentUuid, (uuid) => {
+  const index = stations.value.findIndex((station) => station.uuid === uuid);
+  if (index >= 0) cardIndex.value = index;
+});
 watch(
-  () => currentUuid.value,
-  (uuid) => {
-    const index = uuid ? stations.value.findIndex((station) => station.uuid === uuid) : -1;
-    if (index >= 0) cardIndex.value = index;
+  () => stations.value.length,
+  (length) => {
+    cardIndex.value = Math.min(cardIndex.value, Math.max(0, length - 1));
   },
 );
-
-watch(errorCode, (code) => {
-  if (!code || media.item?.source !== 'radio') return;
-  const key = `radio.error.${code}`;
-  const message = props.t(key);
-  showToast(message === key ? props.t('radio.failed') : message, {
-    kind: 'error',
-    key: `radio-${code}`,
-  });
-});
-
 function selectScope(next: Parameters<typeof store.setScope>[0]) {
+  cardIndex.value = 0;
   void store.setScope(next);
 }
-
-function expandCountries() {
-  void store.loadCountries();
+function setView(next: 'list' | 'cards') {
+  if (next === 'cards') {
+    const index = stations.value.findIndex((station) => station.uuid === currentUuid.value);
+    if (index >= 0) cardIndex.value = index;
+  }
+  view.value = next;
 }
-
 async function playStation(station: RadioStation) {
-  const isCurrent = station.uuid === currentUuid.value;
-  if (isCurrent) {
-    await media.toggle();
+  if (station.uuid === currentUuid.value) await source.toggle();
+  else await store.playStation(station);
+}
+function togglePlay() {
+  if (source.owns.value) {
+    void source.toggle();
     return;
   }
-  await store.playStation(station);
+  const station = view.value === 'cards' ? focused.value : stations.value[0];
+  if (station) void store.playStation(station);
+  else showToast(props.t('radio.pickHint'));
 }
-
-function toggleFocused() {
-  if (!focused.value) return;
-  void playStation(focused.value);
+async function stepCard(delta: number) {
+  direction.value = delta;
+  const target = cardIndex.value + delta;
+  if (target < 0) return;
+  if (target >= stations.value.length && hasMore.value && !loading.value) await store.loadMore();
+  if (target < stations.value.length) cardIndex.value = target;
 }
-
-function stepCard(delta: number) {
-  if (!stations.value.length) return;
-  cardIndex.value = (cardIndex.value + delta + stations.value.length) % stations.value.length;
-}
-
 function cardKeys(event: KeyboardEvent) {
-  if (event.key === 'ArrowLeft') {
+  if (
+    (event.target as HTMLElement).closest('button,input,textarea') ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey
+  )
+    return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
     event.preventDefault();
-    stepCard(-1);
-  } else if (event.key === 'ArrowRight') {
-    event.preventDefault();
-    stepCard(1);
+    void stepCard(event.key === 'ArrowRight' ? 1 : -1);
   }
 }
-
 onMounted(() => {
-  // 重新打开窗口时保留已加载的目录与当前范围，不重复请求。
-  if (!stations.value.length) void store.load();
+  if (!stations.value.length && !loading.value) void store.load();
 });
 </script>
-
 <template>
-  <div class="radio-app">
-    <aside class="radio-sidebar">
-      <h1>{{ t('radio.title') }}</h1>
+  <MediaAppLayout :loading="loading">
+    <template #sidebar>
       <RadioScopePicker
         :scope="scope"
         :resolved-scope="resolvedScope"
@@ -113,259 +122,215 @@ onMounted(() => {
         :language="language"
         :t="t"
         @select="selectScope"
-        @expand="expandCountries"
+        @expand="store.loadCountries()"
       />
-      <div class="radio-order" role="group" :aria-label="t('radio.order')">
-        <button
-          type="button"
-          :class="{ 'is-active': order === 'sequential' }"
-          @click="store.setOrder('sequential')"
-        >
-          {{ t('radio.order.sequential') }}
-        </button>
-        <button
-          type="button"
-          :class="{ 'is-active': order === 'shuffle' }"
-          @click="store.setOrder('shuffle')"
-        >
-          {{ t('radio.order.shuffle') }}
-        </button>
+    </template>
+    <template #toolbar>
+      <div class="radio-heading">
+        <strong>{{ heading }}</strong><small>{{
+          t('radio.stationCount', { count: stations.length })
+        }}</small>
       </div>
-      <p class="radio-count">{{ t('radio.stationCount', { count: stations.length }) }}</p>
-    </aside>
-
-    <section class="radio-main">
-      <header class="radio-toolbar">
-        <span class="radio-heading">
-          {{ t('radio.title') }}
-          <small v-if="loading">{{ t('radio.loading') }}</small>
-        </span>
-        <div class="radio-view" role="group">
+      <div class="radio-tools">
+        <div
+          class="radio-order"
+          role="group"
+          :aria-label="t('radio.order')"
+          :title="order === 'shuffle' ? t('radio.shuffleHint') : t('radio.order')"
+        >
+          <button
+            v-for="mode in ['sequential', 'shuffle'] as const"
+            :key="mode"
+            type="button"
+            :aria-pressed="order === mode"
+            @click="store.setOrder(mode)"
+          >
+            {{ t('radio.order.' + mode) }}
+          </button>
+        </div>
+        <div class="radio-view" role="group" :aria-label="t('radio.view')">
           <button
             type="button"
-            :class="{ 'is-active': view === 'list' }"
             :aria-label="t('radio.list')"
             :aria-pressed="view === 'list'"
-            @click="view = 'list'"
+            @click="setView('list')"
           >
             <UiIcon name="list" :size="16" />
           </button>
           <button
             type="button"
-            :class="{ 'is-active': view === 'cards' }"
             :aria-label="t('radio.cards')"
             :aria-pressed="view === 'cards'"
-            @click="view = 'cards'"
+            @click="setView('cards')"
           >
             <UiIcon name="layout-grid" :size="16" />
           </button>
         </div>
-      </header>
-
-      <div class="radio-body">
-        <RadioStationList
-          v-if="view === 'list'"
-          :stations="stations"
-          :current-uuid="currentUuid"
-          :phase="phase"
-          :loading="loading"
-          :error="error"
-          :has-more="hasMore"
-          :t="t"
-          @play="playStation"
-          @retry="store.load()"
-          @more="store.loadMore()"
-        />
-        <div v-else class="radio-card-view" tabindex="0" @keydown="cardKeys">
-          <RadioStationCard
-            :station="focused"
-            :phase="phase"
-            :playing="playing && focused?.uuid === currentUuid"
-            :t="t"
-            @play="toggleFocused"
-            @previous="stepCard(-1)"
-            @next="stepCard(1)"
-          />
-        </div>
       </div>
-    </section>
-
-    <RadioPlayerBar
-      :station="currentStation"
-      :phase="phase"
-      :can-previous="canPrevious"
-      :can-next="canNext"
-      :volume="volume"
-      :muted="muted"
-      :t="t"
-      @toggle="media.toggle()"
-      @previous="media.previous()"
-      @next="media.next()"
-      @update:volume="media.setVolume($event)"
-      @toggle-mute="media.toggleMute()"
-    />
-  </div>
+    </template>
+    <div class="radio-body">
+      <RadioStationList
+        v-if="view === 'list'"
+        :stations="stations"
+        :current-uuid="currentUuid"
+        :phase="phase"
+        :loading="loading"
+        :error="error"
+        :has-more="hasMore"
+        :language="language"
+        :t="t"
+        @play="playStation"
+        @retry="store.load()"
+        @more="store.loadMore()"
+      />
+      <MediaContentState
+        v-else-if="!stations.length"
+        :kind="error ? 'error' : loading ? 'loading' : 'empty'"
+        :title="
+          error
+            ? mediaErrorMessage('radio', error, t)
+            : loading
+              ? t('radio.loading')
+              : t('radio.empty')
+        "
+        :action-label="error ? t('radio.retry') : undefined"
+        @action="store.load()"
+      />
+      <div v-else class="radio-card-view" tabindex="0" @keydown="cardKeys">
+        <p class="radio-position">{{ cardIndex + 1 }} / {{ stations.length }}</p>
+        <RadioStationCard
+          :station="focused"
+          :phase="focused?.uuid === currentUuid ? phase : 'idle'"
+          :playing="focused?.uuid === currentUuid && phase === 'playing'"
+          :can-previous="cardIndex > 0"
+          :can-next="cardIndex < stations.length - 1 || hasMore"
+          :language="language"
+          :direction="direction"
+          :t="t"
+          @play="focused && playStation(focused)"
+          @previous="stepCard(-1)"
+          @next="stepCard(1)"
+        />
+        <p v-if="error" class="radio-inline-error" role="status">
+          {{ mediaErrorMessage('radio', error, t) }}
+          <button type="button" @click="store.loadMore()">{{ t('radio.retry') }}</button>
+        </p>
+      </div>
+    </div>
+    <template #player>
+      <p v-if="navigationError" class="radio-inline-error" role="status">
+        {{ t('media.' + navigationError) }}
+        <button
+          type="button"
+          @click="navigationDirection === 'previous' ? source.previous() : source.next()"
+        >
+          {{ t('radio.retry') }}
+        </button>
+      </p>
+      <RadioPlayerBar
+        :navigation-pending="navigationPending"
+        :station="currentStation"
+        :phase="phase"
+        :can-previous="canPrevious"
+        :can-next="canNext"
+        :volume="volume"
+        :muted="muted"
+        :t="t"
+        @toggle="togglePlay"
+        @previous="source.previous()"
+        @next="source.next()"
+        @update:volume="media.setVolume($event)"
+        @toggle-mute="media.toggleMute()"
+      />
+    </template>
+  </MediaAppLayout>
 </template>
-
 <style scoped>
-.radio-app {
-  display: grid;
-  grid-template-columns: 196px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: 100%;
+.radio-body {
   height: 100%;
-  min-height: 0;
-  background: var(--surface);
-  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-top: 10px;
 }
-
-.radio-sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px 10px;
-  border-inline-end: 1px solid var(--meowv-os-divider);
-  background: light-dark(rgb(248 250 253 / 72%), rgb(21 26 36 / 52%));
-  min-height: 0;
-}
-
-.radio-sidebar h1 {
-  margin: 0 8px 8px;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.radio-order {
-  display: flex;
+.radio-heading {
+  display: grid;
   gap: 2px;
-  margin: 6px 8px 0;
+  min-width: 0;
+}
+.radio-heading strong {
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.radio-heading small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.radio-tools,
+.radio-order,
+.radio-view {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.radio-tools {
+  gap: 8px;
+}
+.radio-order,
+.radio-view {
   padding: 2px;
   border-radius: 9px;
   background: var(--meowv-os-input-bg);
 }
-
-.radio-order button {
-  flex: 1;
-  padding: 5px 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.radio-order button.is-active {
-  background: var(--meowv-os-raised);
-  color: var(--text);
-  box-shadow: 0 1px 3px light-dark(rgb(20 32 50 / 12%), rgb(0 0 0 / 30%));
-}
-
-.radio-count {
-  margin: auto 8px 0;
-  color: var(--text-subtle);
-  font-size: 11px;
-}
-
-.radio-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.radio-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-
-.radio-heading {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.radio-heading small {
-  color: var(--text-subtle);
-  font-size: 11px;
-  font-weight: 400;
-}
-
-.radio-view {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--meowv-os-input-bg);
-}
-
+.radio-order button,
 .radio-view button {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 26px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 7px;
   border: 0;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 7px;
   color: var(--text-muted);
+  background: transparent;
+  font-size: 11px;
   cursor: pointer;
 }
-
-.radio-view button.is-active {
+button[aria-pressed='true'] {
   background: var(--meowv-os-raised);
   color: var(--text);
 }
-
-.radio-body {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding-top: 10px;
-}
-
 .radio-card-view {
   display: grid;
-  place-items: center;
+  align-content: center;
   min-height: 100%;
-  outline: none;
+  container: radio-cards / size;
 }
-
+.radio-position {
+  margin: 4px 16px;
+  text-align: end;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .radio-card-view:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--meowv-os-focus);
+  outline: 2px solid var(--meowv-os-focus);
+  outline-offset: -2px;
 }
-
-.radio-player {
-  grid-column: 1 / -1;
+.radio-inline-error {
+  margin: 0;
+  padding: 6px 16px;
+  font-size: 11px;
+  color: var(--text-muted);
 }
-
-@media (max-width: 640px) {
-  .radio-app {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .radio-sidebar {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--meowv-os-divider);
-    padding: 8px 10px;
-  }
-
-  .radio-sidebar h1,
-  .radio-count {
-    display: none;
-  }
-
-  .radio-order {
-    margin: 0;
-  }
+.radio-inline-error button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-decoration: underline;
 }
 </style>

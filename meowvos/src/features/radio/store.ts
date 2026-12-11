@@ -9,9 +9,9 @@ import {
   type RadioCountry,
   type RadioStation,
 } from './services/directory';
+import { stationSubtitle } from './format';
 import { resolveStream } from './services/streamResolver';
 import {
-  currentUuid,
   emptyHistory,
   findStation,
   nextFromHistory,
@@ -54,6 +54,10 @@ export const useRadioStore = defineStore('radio', () => {
   /** 播放上下文：切台/上一台只看这份快照，不受浏览范围变化影响。 */
   const playbackStations = ref<RadioStation[]>([]);
   const playbackScope = ref<string | null>(null);
+  const playbackResolvedScope = ref<RadioScope>({ mode: 'global' });
+  const playbackNextOffset = ref<number | null>(null);
+  const metadata = new Map<string, RadioStation>();
+  let contextGeneration = 0;
 
   let browse: AbortController | null = null;
   let sequence = 0;
@@ -61,31 +65,52 @@ export const useRadioStore = defineStore('radio', () => {
   const currentStation = computed<RadioStation | null>(() => {
     const item = media.item;
     if (!item || item.source !== 'radio') return null;
-    return findStation(playbackStations.value, item.id) ?? findStation(stations.value, item.id);
+    return (
+      findStation(playbackStations.value, item.id) ??
+      findStation(stations.value, item.id) ??
+      metadata.get(item.id) ??
+      null
+    );
   });
 
-  const playing = computed(() => media.item?.source === 'radio');
+  const ownsSession = computed(() => media.item?.source === 'radio');
+  const isPlaying = computed(() => ownsSession.value && media.phase === 'playing');
 
   function toItem(station: RadioStation): MediaItem {
     return {
       source: 'radio',
       id: station.uuid,
       title: station.name,
-      subtitle: [station.countryCode, station.codec].filter(Boolean).join(' · '),
+      subtitle: stationSubtitle(station),
       artwork: station.iconUrl,
       live: true,
     };
   }
 
   function remember(station: RadioStation): void {
-    if (!playbackStations.value.some((entry) => entry.uuid === station.uuid))
-      playbackStations.value = [station, ...playbackStations.value];
-    const known = stations.value.findIndex((entry) => entry.uuid === station.uuid);
-    if (known >= 0) stations.value[known] = { ...stations.value[known], ...station };
+    metadata.delete(station.uuid);
+    metadata.set(station.uuid, station);
+    if (metadata.size > 150) metadata.delete(metadata.keys().next().value!);
   }
 
   function stationFor(uuid: string | null): RadioStation | null {
-    return findStation(playbackStations.value, uuid) ?? findStation(stations.value, uuid) ?? null;
+    return (
+      findStation(playbackStations.value, uuid) ??
+      findStation(stations.value, uuid) ??
+      (uuid ? metadata.get(uuid) : null) ??
+      null
+    );
+  }
+  function mergeStations(existing: RadioStation[], incoming: RadioStation[]) {
+    const seen = new Set(existing.map((station) => station.uuid));
+    return [
+      ...existing,
+      ...incoming.filter((station) => {
+        if (seen.has(station.uuid)) return false;
+        seen.add(station.uuid);
+        return true;
+      }),
+    ];
   }
 
   async function loadCountries(): Promise<void> {
@@ -114,12 +139,12 @@ export const useRadioStore = defineStore('radio', () => {
       signal: controller.signal,
     });
     if (controller.signal.aborted) return;
-    const seen = new Set(stations.value.map((station) => station.uuid));
-    stations.value =
-      offset === 0
-        ? page.stations
-        : [...stations.value, ...page.stations.filter((station) => !seen.has(station.uuid))];
+    stations.value = offset === 0 ? page.stations : mergeStations(stations.value, page.stations);
     nextOffset.value = page.nextOffset;
+    if (playbackScope.value === scopeKey(target)) {
+      playbackStations.value = mergeStations(playbackStations.value, page.stations);
+      playbackNextOffset.value = page.nextOffset;
+    }
   }
 
   async function load(): Promise<void> {
@@ -155,6 +180,7 @@ export const useRadioStore = defineStore('radio', () => {
           // 回退也失败时保留原始错误。
         }
       }
+      if (controller.signal.aborted || request !== sequence) return;
       error.value = errorCodeOf(failure);
     } finally {
       if (request === sequence) loading.value = false;
@@ -189,8 +215,14 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   async function playStation(station: RadioStation): Promise<void> {
+    const key = scopeKey(resolvedScope.value);
+    if (key !== playbackScope.value) history.value = emptyHistory();
+    contextGeneration++;
+    playbackScope.value = key;
+    playbackResolvedScope.value = { ...resolvedScope.value };
+    playbackStations.value = mergeStations(stations.value.slice(), [station]);
+    playbackNextOffset.value = nextOffset.value;
     remember(station);
-    playbackScope.value = scopeKey(resolvedScope.value);
     await media.play(toItem(station));
   }
 
@@ -199,22 +231,40 @@ export const useRadioStore = defineStore('radio', () => {
     if (station) await playStation(station);
   }
 
+  function historyStation(direction: 'next' | 'previous', uuid: string | null) {
+    const successful = history.value.played[history.value.position] ?? null;
+    if (uuid !== successful) return direction === 'previous' ? stationFor(successful) : null;
+    return stationFor(
+      direction === 'previous'
+        ? previousFromHistory(history.value)
+        : nextFromHistory(history.value),
+    );
+  }
+
   function pickNextStation(direction: 'next' | 'previous'): RadioStation | null {
-    const uuid = currentUuid(history.value) ?? media.item?.id ?? null;
+    const uuid = media.item?.source === 'radio' ? media.item.id : null;
     if (direction === 'previous') {
-      const previous = previousFromHistory(history.value);
-      const known = stationFor(previous);
+      const known = historyStation('previous', uuid);
       if (known) return known;
       const index = stationIndex(playbackStations.value, uuid);
       return index > 0 ? playbackStations.value[index - 1]! : null;
     }
-    const forward = nextFromHistory(history.value);
-    const remembered = stationFor(forward);
+    const remembered = historyStation('next', uuid);
     if (remembered) return remembered;
     return pickNext(playbackStations.value, uuid, order.value, history.value);
   }
 
   media.registerAdapter('radio', {
+    capabilities: (item) => ({
+      canPrevious:
+        !!historyStation('previous', item.id) || stationIndex(playbackStations.value, item.id) > 0,
+      canNext:
+        !!historyStation('next', item.id) ||
+        (order.value === 'shuffle'
+          ? playbackStations.value.some((station) => station.uuid !== item.id)
+          : stationIndex(playbackStations.value, item.id) < playbackStations.value.length - 1 ||
+            playbackNextOffset.value !== null),
+    }),
     resolve: async (item, signal) => {
       const station = stationFor(item.id);
       if (!station)
@@ -225,8 +275,22 @@ export const useRadioStore = defineStore('radio', () => {
       const station = pickNextStation('previous');
       return station ? toItem(station) : null;
     },
-    next: async () => {
-      const station = pickNextStation('next');
+    next: async (_, signal) => {
+      let station = pickNextStation('next');
+      if (!station && order.value === 'sequential' && playbackNextOffset.value !== null) {
+        const generation = contextGeneration;
+        const target = playbackResolvedScope.value;
+        const offset = playbackNextOffset.value;
+        const page = await fetchStations({ scope: target, offset, limit: PAGE_SIZE, signal });
+        if (signal.aborted || generation !== contextGeneration) return null;
+        playbackStations.value = mergeStations(playbackStations.value, page.stations);
+        playbackNextOffset.value = page.nextOffset;
+        if (scopeKey(resolvedScope.value) === scopeKey(target)) {
+          stations.value = mergeStations(stations.value, page.stations);
+          nextOffset.value = page.nextOffset;
+        }
+        station = pickNextStation('next');
+      }
       return station ? toItem(station) : null;
     },
     onPlaying: (item) => {
@@ -248,7 +312,8 @@ export const useRadioStore = defineStore('radio', () => {
     history,
     playbackScope,
     currentStation,
-    playing,
+    ownsSession,
+    isPlaying,
     load,
     loadMore,
     setScope,

@@ -27,4 +27,12 @@ export const media = {
   'media.sourceUnavailable': '媒体来源暂不可用',
   'media.rateLimited': '请求过于频繁，请稍后再试',
   'media.network': '网络连接失败',
+  'media.cancel': '取消播放',
+  'media.retry': '重试',
+  'media.undo': '撤销',
+  'media.open': '打开应用',
+  'media.volumePercent': '{percent}%',
+  'media.progressTime': '{current} / {total}',
+  'media.navigation_failed': '切换失败，当前播放继续',
+  'media.navigation_unavailable': '暂无可播放的下一项',
 };

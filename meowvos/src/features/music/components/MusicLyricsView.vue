@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { MediaContentState, mediaErrorMessage } from '@/features/media';
 import type { Translate } from '@/i18n';
 import { activeLineIndex } from '../services/lyrics';
 import type { MusicLyrics } from '../types';
@@ -12,6 +13,7 @@ const props = defineProps<{
   t: Translate;
 }>();
 
+const emit = defineEmits<{ retry: [] }>();
 const scroller = ref<HTMLElement>();
 const follow = ref(true);
 const activeIndex = computed(() => {
@@ -19,39 +21,73 @@ const activeIndex = computed(() => {
   return activeLineIndex(props.lyrics.lines, props.positionMs);
 });
 
+function scrollToLine(index: number, smooth: boolean) {
+  const el = scroller.value;
+  const line = el?.querySelector<HTMLElement>(`[data-lyric="${index}"]`);
+  if (!el || !line) return;
+  const delta =
+    line.getBoundingClientRect().top -
+    el.getBoundingClientRect().top +
+    line.offsetHeight / 2 -
+    el.clientHeight / 2;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+  el.scrollTo({
+    top: Math.max(0, el.scrollTop + delta),
+    behavior: smooth && !reduced ? 'smooth' : 'auto',
+  });
+}
 watch(activeIndex, async (index) => {
-  if (!follow.value || index < 0 || !scroller.value) return;
+  if (!follow.value || index < 0) return;
   await nextTick();
-  const line = scroller.value.querySelector<HTMLElement>(`[data-lyric="${index}"]`);
-  line?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (follow.value && index === activeIndex.value) scrollToLine(index, true);
 });
-
+watch(
+  () => props.lyrics?.trackId,
+  async () => {
+    follow.value = true;
+    await nextTick();
+    if (activeIndex.value >= 0) scrollToLine(activeIndex.value, false);
+    else if (scroller.value) scroller.value.scrollTop = 0;
+  },
+);
 function pauseFollow() {
   follow.value = false;
 }
-
+function manualKey(event: KeyboardEvent) {
+  if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key))
+    pauseFollow();
+}
 function resumeFollow() {
   follow.value = true;
-  const index = activeIndex.value;
-  if (index < 0 || !scroller.value) return;
-  scroller.value
-    .querySelector<HTMLElement>(`[data-lyric="${index}"]`)
-    ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (activeIndex.value >= 0) scrollToLine(activeIndex.value, true);
 }
 </script>
 
 <template>
   <div class="music-lyrics">
-    <p v-if="loading" class="music-lyrics-state">{{ t('music.lyrics.loading') }}</p>
-    <p v-else-if="error" class="music-lyrics-state">{{ t('music.error.' + error) }}</p>
-    <p v-else-if="!lyrics?.lines.length" class="music-lyrics-state">
-      {{ t('music.lyrics.empty') }}
-    </p>
+    <MediaContentState
+      v-if="loading || error || !lyrics?.lines.length"
+      :kind="error ? 'error' : loading ? 'loading' : 'empty'"
+      :title="
+        error
+          ? mediaErrorMessage('music', error, t)
+          : loading
+            ? t('music.lyrics.loading')
+            : t('music.lyrics.empty')
+      "
+      :action-label="error ? t('music.retry') : undefined"
+      @action="emit('retry')"
+    />
     <template v-else>
       <div
         ref="scroller"
         class="music-lyrics-scroll"
         :class="{ 'is-manual': !follow }"
+        tabindex="0"
+        role="region"
+        :aria-label="t('music.lyrics')"
+        @keydown="manualKey"
+        @pointerdown.passive="pauseFollow"
         @wheel.passive="pauseFollow"
         @touchmove.passive="pauseFollow"
       >
@@ -80,6 +116,9 @@ function resumeFollow() {
 <style scoped>
 .music-lyrics {
   position: relative;
+  container: lyrics / size;
+  overflow: hidden;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -100,7 +139,8 @@ function resumeFollow() {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 32% 0 40%;
+  padding: 45cqh 0;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
 }
 
@@ -109,7 +149,7 @@ function resumeFollow() {
   padding: 7px 8px;
   border-radius: 8px;
   color: var(--text-subtle);
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.5;
   text-align: center;
   white-space: pre-line;
@@ -120,12 +160,10 @@ function resumeFollow() {
 
 .music-lyric-line.is-active {
   color: var(--text);
-  font-size: 16px;
-  font-weight: 600;
-  transform: scale(1.01);
+  font-weight: 650;
 }
 
-.music-lyrics.is-manual .music-lyric-line.is-active {
+.music-lyrics-scroll.is-manual .music-lyric-line.is-active {
   color: var(--text-secondary);
 }
 

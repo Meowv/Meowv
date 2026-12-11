@@ -19,7 +19,7 @@ export class MusicQueue {
 
   get hasNext(): boolean {
     if (!this.tracks.length) return false;
-    if (this.shuffle) return true;
+    if (this.shuffle) return this.tracks.length > 1 || this.repeat === 'all';
     return this.index + 1 < this.tracks.length || this.repeat === 'all';
   }
 
@@ -29,7 +29,8 @@ export class MusicQueue {
   }
 
   load(tracks: readonly MusicTrack[], startId?: string): void {
-    this.tracks = [...tracks];
+    this.tracks = [];
+    this.append(tracks);
     const start = startId ? this.tracks.findIndex((track) => track.id === startId) : 0;
     this.index = this.tracks.length ? Math.max(0, start) : -1;
     this.shuffleHistory = [];
@@ -55,12 +56,44 @@ export class MusicQueue {
     return index >= 0 ? this.playAt(index) : null;
   }
 
+  /** 读取候选不推进游标，异步意图验证后才 select。 */
+  peekNext(reason: 'manual' | 'ended'): MusicTrack | null {
+    return this.copy().next(reason);
+  }
+
+  peekPrevious(): MusicTrack | null {
+    return this.copy().previous();
+  }
+
+  private copy(): MusicQueue {
+    const copy = new MusicQueue();
+    copy.tracks = this.tracks;
+    copy.index = this.index;
+    copy.repeat = this.repeat;
+    copy.shuffle = this.shuffle;
+    copy.shuffleHistory = [...this.shuffleHistory];
+    return copy;
+  }
+
+  select(id: string): void {
+    const index = this.tracks.findIndex((track) => track.id === id);
+    if (index < 0 || index === this.index) return;
+    if (this.shuffle) {
+      if (this.shuffleHistory.at(-1) === index) this.shuffleHistory.pop();
+      else if (this.index >= 0) {
+        this.shuffleHistory.push(this.index);
+        if (this.shuffleHistory.length > 100) this.shuffleHistory.shift();
+      }
+    }
+    this.index = index;
+  }
+
   next(reason: 'manual' | 'ended', random: () => number = Math.random): MusicTrack | null {
     if (!this.tracks.length) return null;
     if (reason === 'ended' && this.repeat === 'one' && this.index >= 0) return this.current;
 
     if (this.shuffle) {
-      if (this.tracks.length === 1) return this.current;
+      if (this.tracks.length === 1) return this.repeat === 'all' ? this.current : null;
       let next = this.index;
       for (let attempt = 0; attempt < 8 && next === this.index; attempt++)
         next = Math.floor(random() * this.tracks.length);
@@ -103,7 +136,9 @@ export class MusicQueue {
   removeAt(index: number): void {
     if (index < 0 || index >= this.tracks.length) return;
     this.tracks.splice(index, 1);
-    this.shuffleHistory = [];
+    this.shuffleHistory = this.shuffleHistory
+      .filter((entry) => entry !== index)
+      .map((entry) => (entry > index ? entry - 1 : entry));
     if (!this.tracks.length) {
       this.index = -1;
     } else if (index < this.index) {

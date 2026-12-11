@@ -176,10 +176,12 @@ function mergeSignals(
 }
 
 async function request(path: string, signal: AbortSignal): Promise<unknown> {
+  signal.throwIfAborted();
   let budget = REQUEST_BUDGET;
   let lastError: unknown;
   for (const mirror of MIRRORS) {
     while (budget > 0) {
+      signal.throwIfAborted();
       budget -= 1;
       const timeout = new AbortController();
       const timer = setTimeout(() => timeout.abort(), TIMEOUT_MS);

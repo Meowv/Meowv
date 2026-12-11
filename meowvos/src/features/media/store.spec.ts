@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import type { MediaAdapter, MediaItem } from '@/domain/media';
 import type { AudioEngine, AudioEngineEvents } from './engine/audioEngine';
@@ -8,17 +8,19 @@ function fakeEngine() {
   let events: AudioEngineEvents | null = null;
   const loads: string[] = [];
   let hasSource = false;
+  let generation = 0;
   const engine: AudioEngine = {
     element: null,
     get hasSource() {
       return hasSource;
     },
-    load: vi.fn((url: string) => {
+    load: vi.fn((url: string, token: number) => {
+      generation = token;
       loads.push(url);
       hasSource = true;
     }),
     play: vi.fn(async () => {
-      events?.onPlaying();
+      events?.onPlaying(generation);
     }),
     pause: vi.fn(),
     stop: vi.fn(() => {
@@ -33,7 +35,7 @@ function fakeEngine() {
     events = handlers;
     return engine;
   };
-  return { factory, engine, loads, events: () => events };
+  return { factory, engine, loads, generation: () => generation, events: () => events };
 }
 
 const radioItem: MediaItem = { source: 'radio', id: 'a', title: 'A', live: true };
@@ -47,6 +49,10 @@ function adapter(overrides: Partial<MediaAdapter> = {}): MediaAdapter {
 }
 
 describe('media store', () => {
+  afterEach(() => {
+    useMediaStore().stop();
+    vi.useRealTimers();
+  });
   beforeEach(() => {
     setActivePinia(createPinia());
     setMediaEngineFactory(null);
@@ -64,6 +70,8 @@ describe('media store', () => {
     expect(fake.loads).toEqual(['https://media.test/a.mp3']);
     expect(store.phase).toBe('playing');
     expect(onPlaying).toHaveBeenCalledWith(radioItem);
+    await store.resume();
+    expect(fake.engine.play).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a late resolve after a newer intent', async () => {
@@ -154,5 +162,231 @@ describe('media store', () => {
     expect(store.phase).toBe('idle');
     expect(store.item).toBeNull();
     expect(fake.engine.stop).toHaveBeenCalled();
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+describe('media intent boundaries', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+  });
+  afterEach(() => {
+    useMediaStore().stop();
+    setMediaEngineFactory(null);
+    vi.useRealTimers();
+  });
+
+  it.each(['switch', 'pause', 'stop'] as const)(
+    'ignores late navigation after %s',
+    async (action) => {
+      const fake = fakeEngine();
+      setMediaEngineFactory(fake.factory);
+      const store = useMediaStore();
+      const pending = deferred<MediaItem | null>();
+      const selected = vi.fn();
+      store.registerAdapter(
+        'radio',
+        adapter({ next: () => pending.promise, onSelected: selected }),
+      );
+      store.registerAdapter('music', adapter());
+      await store.play(radioItem);
+      const navigation = store.next();
+      if (action === 'switch') await store.play(musicItem);
+      else store[action]();
+      pending.resolve({ ...radioItem, id: 'late' });
+      await navigation;
+      expect(store.item?.id).toBe(
+        action === 'switch' ? musicItem.id : action === 'pause' ? radioItem.id : undefined,
+      );
+      expect(selected).toHaveBeenCalledTimes(1);
+      expect(fake.loads.some((url) => url.includes('late'))).toBe(false);
+    },
+  );
+
+  it('last navigation wins and commits only its candidate', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const jobs = [
+      deferred<MediaItem | null>(),
+      deferred<MediaItem | null>(),
+      deferred<MediaItem | null>(),
+    ];
+    let index = 0;
+    store.registerAdapter('music', adapter({ next: () => jobs[index++]!.promise }));
+    await store.play(musicItem);
+    const requests = [store.next(), store.next(), store.next()];
+    jobs[2]!.resolve({ ...musicItem, id: 'last' });
+    jobs[0]!.resolve({ ...musicItem, id: 'old1' });
+    jobs[1]!.resolve({ ...musicItem, id: 'old2' });
+    await Promise.all(requests);
+    expect(store.item?.id).toBe('last');
+    expect(fake.loads).toHaveLength(2);
+  });
+
+  it('ignores stale ended callbacks, native events and resume failures', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const ended = deferred<MediaItem | null>();
+    store.registerAdapter('music', adapter({ onEnded: () => ended.promise }));
+    store.registerAdapter('radio', adapter());
+    await store.play(musicItem);
+    const old = fake.generation();
+    fake.events()?.onEnded(old);
+    store.pause();
+    const resume = deferred<void>();
+    fake.engine.play = vi.fn(() => resume.promise);
+    const resuming = store.resume();
+    fake.engine.play = vi.fn(async () => {
+      fake.events()?.onPlaying(fake.generation());
+    });
+    await store.play(radioItem);
+    fake.events()?.onPlaying(old);
+    fake.events()?.onTime(123, 999, old);
+    fake.events()?.onError(old);
+    ended.resolve({ ...musicItem, id: 'late' });
+    resume.reject(new Error('old'));
+    await resuming;
+    await Promise.resolve();
+    expect(store.item?.source).toBe('radio');
+    expect(store.phase).toBe('playing');
+    expect(store.positionMs).toBe(0);
+  });
+
+  it('uses real capabilities and ignores invalid numeric inputs', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const next = vi.fn();
+    store.registerAdapter(
+      'music',
+      adapter({ next, capabilities: () => ({ canPrevious: false, canNext: false }) }),
+    );
+    await store.play(musicItem);
+    await store.next();
+    store.seek(NaN);
+    store.setVolume(Infinity);
+    expect(next).not.toHaveBeenCalled();
+    expect(fake.engine.seek).not.toHaveBeenCalled();
+    expect(store.volume).toBe(1);
+  });
+
+  it('times out resolving and waiting for actual playing', async () => {
+    vi.useFakeTimers();
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const pending = deferred<{ url: string; seekable: boolean }>();
+    store.registerAdapter('music', { resolve: () => pending.promise });
+    const playing = store.play(musicItem);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(store.errorCode).toBe('timeout');
+    pending.resolve({ url: 'https://media.test/late', seekable: true });
+    await playing;
+    fake.engine.play = vi.fn(async () => {});
+    store.registerAdapter('music', adapter());
+    await store.play(musicItem);
+    expect(store.phase).toBe('buffering');
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(store.phase).toBe('error');
+    expect(store.errorCode).toBe('timeout');
+  });
+
+  it('rejects a twice expired source and retries it on explicit resume', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const resolve = vi.fn(async () => ({
+      url: 'https://media.test/expired',
+      expiresAt: new Date(0).toISOString(),
+      seekable: true,
+    }));
+    store.registerAdapter('music', { resolve });
+    await store.play(musicItem);
+    expect(store.errorCode).toBe('source_expired');
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(fake.loads).toEqual([]);
+    resolve.mockResolvedValueOnce({
+      url: 'https://media.test/fresh',
+      expiresAt: new Date(Date.now() + 120000).toISOString(),
+      seekable: true,
+    });
+    await store.resume();
+    expect(fake.loads).toEqual(['https://media.test/fresh']);
+  });
+
+  it('cancels live retry without a late restart', async () => {
+    vi.useFakeTimers();
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    store.registerAdapter('radio', adapter());
+    await store.play(radioItem);
+    fake.events()?.onError(fake.generation());
+    expect(store.phase).toBe('retrying');
+    store.pause();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fake.loads).toHaveLength(1);
+    expect(store.phase).toBe('paused');
+  });
+  it('shows pending navigation and bounds it without stopping current audio', async () => {
+    vi.useFakeTimers();
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    store.registerAdapter('music', adapter({ next: () => new Promise(() => {}) }));
+    await store.play(musicItem);
+    const next = store.next();
+    expect(store.navigationPending).toBe('next');
+    await vi.advanceTimersByTimeAsync(20_000);
+    await next;
+    expect(store.navigationPending).toBeNull();
+    expect(store.navigationError).toBe('navigation_failed');
+    expect(store.phase).toBe('playing');
+  });
+  it('keeps the timeout reason when resume never reaches actual playback', async () => {
+    vi.useFakeTimers();
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    store.registerAdapter('music', adapter());
+    await store.play(musicItem);
+    store.pause();
+    fake.engine.play = vi.fn(() => new Promise<void>(() => {}));
+    const resuming = store.resume();
+    await vi.advanceTimersByTimeAsync(12_000);
+    await resuming;
+    expect(store.phase).toBe('error');
+    expect(store.errorCode).toBe('timeout');
+  });
+  it('limits live retries to two and does not duplicate history during buffering', async () => {
+    vi.useFakeTimers();
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const onPlaying = vi.fn();
+    store.registerAdapter('radio', adapter({ onPlaying }));
+    await store.play(radioItem);
+    fake.events()?.onBuffering(fake.generation());
+    fake.events()?.onPlaying(fake.generation());
+    expect(onPlaying).toHaveBeenCalledTimes(1);
+    fake.events()?.onError(fake.generation());
+    await vi.advanceTimersByTimeAsync(1000);
+    fake.events()?.onError(fake.generation());
+    await vi.advanceTimersByTimeAsync(3000);
+    fake.events()?.onError(fake.generation());
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fake.loads).toHaveLength(3);
+    expect(store.phase).toBe('error');
   });
 });

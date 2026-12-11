@@ -1,5 +1,8 @@
-import { computed, ref, watch } from 'vue';
+import { computed, ref, shallowReactive, watch } from 'vue';
 import { defineStore } from 'pinia';
+import { defaultT } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
+import { mediaErrorMessage } from './format';
 import type { MediaAdapter, MediaItem, MediaPhase } from '@/domain/media';
 import { createAudioEngine, type AudioEngine, type AudioEngineEvents } from './engine/audioEngine';
 import { bindMediaSession, syncMediaPosition, syncMediaSession } from './engine/mediaSession';
@@ -31,6 +34,29 @@ function isExpiringSoon(expiresAt?: string | null): boolean {
   return Number.isFinite(time) && time - Date.now() < EXPIRY_MARGIN_MS;
 }
 
+/** 让取消也能结束不合作的解析 Promise，同时不接收迟到结果。 */
+function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new DOMException('Aborted', 'AbortError'));
+    if (signal.aborted) {
+      promise.catch(() => {});
+      abort();
+      return;
+    }
+    signal.addEventListener('abort', abort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', abort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', abort);
+        reject(error);
+      },
+    );
+  });
+}
+
 export type MediaEngineFactory = (events: AudioEngineEvents) => AudioEngine;
 
 /** 允许测试或未来的替代实现替换底层引擎；不改变 store 的公开契约。 */
@@ -43,7 +69,7 @@ export function setMediaEngineFactory(factory: MediaEngineFactory | null): void 
 /**
  * 系统唯一媒体会话。
  *
- * - 同一时刻只有一个 `HTMLAudioElement` 和一个有效意图；
+ * - 同一时刻只有一个有效的 `HTMLAudioElement` 和一个有效意图；
  * - 队列与解析策略属于各应用适配器，这里只做状态机、竞态与系统集成；
  * - 播放成功才回调 `onPlaying`，应用据此写入历史。
  */
@@ -56,17 +82,50 @@ export const useMediaStore = defineStore('media', () => {
   const volume = ref(1);
   const muted = ref(false);
   const errorCode = ref<string | undefined>();
-  const canPrevious = ref(false);
-  const canNext = ref(false);
+  const canPrevious = computed(
+    () =>
+      !!item.value &&
+      (adapters.get(item.value.source)?.capabilities?.(item.value).canPrevious ??
+        !!adapters.get(item.value.source)?.previous),
+  );
+  const canNext = computed(
+    () =>
+      !!item.value &&
+      (adapters.get(item.value.source)?.capabilities?.(item.value).canNext ??
+        !!adapters.get(item.value.source)?.next),
+  );
   const intentId = ref(0);
 
-  const adapters = new Map<string, MediaAdapter>();
+  const adapters = shallowReactive(new Map<string, MediaAdapter>());
   let audio: AudioEngine | null = null;
   let controller: AbortController | null = null;
   let navigation: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let pausedByUser = false;
   let attempt = 0;
+  let engineGeneration = -1;
+  let expiresAt: string | null | undefined;
+  let reportedPlaying = false;
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  const navigationError = ref<string | undefined>();
+  const navigationPending = ref<'previous' | 'next' | null>(null);
+  const navigationDirection = ref<'previous' | 'next'>('next');
+
+  function clearWatchdog() {
+    if (watchdog !== undefined) clearTimeout(watchdog);
+    watchdog = undefined;
+  }
+  function armWatchdog(ms: number, intent = intentId.value) {
+    clearWatchdog();
+    watchdog = setTimeout(() => {
+      if (intent !== intentId.value || pausedByUser) return;
+      controller?.abort();
+      fail('timeout');
+    }, ms);
+  }
+  function validEvent(generation: number) {
+    return generation === engineGeneration && !!item.value;
+  }
 
   const snapshot = computed(() => ({
     item: item.value,
@@ -95,33 +154,50 @@ export const useMediaStore = defineStore('media', () => {
   function ensureEngine(): AudioEngine {
     if (audio) return audio;
     audio = engineFactory({
-      onBuffering: () => {
-        if (phase.value === 'playing') phase.value = 'buffering';
+      onBuffering: (generation) => {
+        if (!validEvent(generation) || pausedByUser || phase.value !== 'playing') return;
+        phase.value = 'buffering';
+        armWatchdog(15_000);
       },
-      onPlaying: () => {
+      onPlaying: (generation) => {
         const current = item.value;
-        if (!current) return;
+        if (!current || !validEvent(generation) || pausedByUser || phase.value !== 'buffering')
+          return;
+        clearWatchdog();
         phase.value = 'playing';
         errorCode.value = undefined;
-        adapters.get(current.source)?.onPlaying?.(current);
+        if (!reportedPlaying) {
+          reportedPlaying = true;
+          adapters.get(current.source)?.onPlaying?.(current);
+        }
       },
-      onPaused: () => {
-        if (phase.value === 'playing' || phase.value === 'buffering') phase.value = 'paused';
+      onPaused: (generation) => {
+        if (validEvent(generation) && (phase.value === 'playing' || phase.value === 'buffering')) {
+          clearWatchdog();
+          phase.value = 'paused';
+        }
       },
-      onTime: (position, duration) => {
-        positionMs.value = position;
-        if (duration !== null) durationMs.value = duration;
+      onTime: (position, duration, generation) => {
+        if (!validEvent(generation) || item.value?.live) return;
+        if (Number.isFinite(position)) positionMs.value = Math.max(0, position);
+        durationMs.value =
+          duration !== null && Number.isFinite(duration) && duration > 0 ? duration : null;
       },
-      onEnded: () => {
-        void handleEnded();
+      onEnded: (generation) => {
+        if (validEvent(generation) && !pausedByUser && phase.value === 'playing')
+          void handleEnded();
       },
-      onError: () => {
-        if (!item.value) return;
-        if (phase.value !== 'buffering' && phase.value !== 'playing' && phase.value !== 'paused')
+      onError: (generation) => {
+        if (
+          !validEvent(generation) ||
+          pausedByUser ||
+          !['buffering', 'playing'].includes(phase.value)
+        )
           return;
         fail('media_error');
       },
-      onVolume: (value, isMuted) => {
+      onVolume: (value, isMuted, generation) => {
+        if (!validEvent(generation) || !Number.isFinite(value)) return;
         volume.value = value;
         muted.value = isMuted;
       },
@@ -138,27 +214,31 @@ export const useMediaStore = defineStore('media', () => {
     return audio;
   }
 
-  function resetState(target: MediaItem | null, adapter?: MediaAdapter): void {
+  function resetState(target: MediaItem | null): void {
     item.value = target;
     phase.value = target ? 'resolving' : 'idle';
     errorCode.value = undefined;
     positionMs.value = 0;
     durationMs.value = null;
     seekable.value = false;
-    canPrevious.value = !!adapter?.previous;
-    canNext.value = !!adapter?.next;
+    navigationError.value = undefined;
   }
 
   function scheduleRetry(target: MediaItem, attempt: number): void {
+    clearWatchdog();
+    engineGeneration = -1;
+    controller?.abort();
+    audio?.stop();
     phase.value = 'retrying';
     errorCode.value = undefined;
     clearRetry();
+    const intent = intentId.value;
     retryTimer = setTimeout(
       () => {
         retryTimer = undefined;
         const current = item.value;
         if (!current || current.id !== target.id || current.source !== target.source) return;
-        if (pausedByUser) return;
+        if (pausedByUser || intent !== intentId.value) return;
         void startPlayback(target, attempt);
       },
       RETRY_DELAYS[Math.min(attempt - 1, RETRY_DELAYS.length - 1)],
@@ -166,11 +246,17 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   function fail(code: string): void {
+    clearWatchdog();
     const current = item.value;
     if (
       current &&
       current.live &&
-      code !== 'autoplay_blocked' &&
+      ![
+        'autoplay_blocked',
+        'unsupported_source',
+        'hls_unsupported',
+        'playlist_unsupported',
+      ].includes(code) &&
       !pausedByUser &&
       attempt < MAX_RETRIES
     ) {
@@ -179,62 +265,70 @@ export const useMediaStore = defineStore('media', () => {
       scheduleRetry(current, attempt);
       return;
     }
+    engineGeneration = -1;
+    controller?.abort();
+    audio?.stop();
     phase.value = 'error';
     errorCode.value = code;
-    audio?.pause();
   }
 
   async function startPlayback(target: MediaItem, nextAttempt = 0): Promise<void> {
-    const adapter = adapters.get(target.source);
-    if (!adapter) {
-      resetState(target);
-      fail('unsupported_source');
-      return;
-    }
-
-    attempt = nextAttempt;
     const intent = ++intentId.value;
     controller?.abort();
     controller = new AbortController();
     const { signal } = controller;
     navigation?.abort();
     navigation = null;
+    navigationPending.value = null;
     clearRetry();
-    pausedByUser = false;
+    clearWatchdog();
+    engineGeneration = -1;
     audio?.stop();
-    resetState(target, adapter);
+    pausedByUser = false;
+    attempt = nextAttempt;
+    expiresAt = null;
+    reportedPlaying = false;
+    const adapter = adapters.get(target.source);
+    resetState(target);
+    if (!adapter) {
+      fail('unsupported_source');
+      return;
+    }
+    armWatchdog(20_000, intent);
 
     try {
-      let resolved = await adapter.resolve(target, signal);
+      adapter.onSelected?.(target);
+      let resolved = await abortable(adapter.resolve(target, signal), signal);
       if (intent !== intentId.value || signal.aborted) return;
       // 只剩很短有效期时重新解析一次；仍过期就按失败处理，避免反复请求。
       if (isExpiringSoon(resolved.expiresAt)) {
-        resolved = await adapter.resolve(target, signal);
+        resolved = await abortable(adapter.resolve(target, signal), signal);
         if (intent !== intentId.value || signal.aborted) return;
       }
-      seekable.value = resolved.seekable;
+      if (isExpiringSoon(resolved.expiresAt))
+        throw Object.assign(new Error('source_expired'), { code: 'source_expired' });
+      expiresAt = resolved.expiresAt;
+      seekable.value = !target.live && resolved.seekable;
       const engine = ensureEngine();
-      engine.load(resolved.url);
+      engineGeneration = intent;
+      engine.load(resolved.url, intent);
       if (pausedByUser) {
         engine.pause();
         return;
       }
       phase.value = 'buffering';
-      await engine.play();
+      armWatchdog(12_000, intent);
+      await abortable(engine.play(), signal);
     } catch (error) {
       if (intent !== intentId.value || signal.aborted) return;
+      clearWatchdog();
       if (isAutoplayBlocked(error)) {
+        audio?.pause();
         phase.value = 'paused';
         errorCode.value = 'autoplay_blocked';
         return;
       }
-      if (attempt < MAX_RETRIES && target.live) {
-        attempt += 1;
-        scheduleRetry(target, attempt);
-        return;
-      }
-      phase.value = 'error';
-      errorCode.value = errorCodeOf(error);
+      fail(errorCodeOf(error));
     }
   }
 
@@ -245,33 +339,44 @@ export const useMediaStore = defineStore('media', () => {
 
   function pause(): void {
     pausedByUser = true;
+    intentId.value++;
+    controller?.abort();
+    navigation?.abort();
+    navigation = null;
+    navigationPending.value = null;
     clearRetry();
-    if (phase.value === 'resolving' || phase.value === 'retrying') {
-      controller?.abort();
-      phase.value = 'paused';
-      return;
-    }
-    if (phase.value === 'playing' || phase.value === 'buffering') {
-      audio?.pause();
-      phase.value = 'paused';
-    }
+    clearWatchdog();
+    audio?.pause();
+    if (item.value) phase.value = 'paused';
   }
 
   async function resume(): Promise<void> {
     const current = item.value;
-    if (!current) return;
-    pausedByUser = false;
-    // 直播暂停后连接通常已失效，恢复时重新解析；点播沿用已加载资源。
-    if (current.live || !audio?.hasSource) {
+    if (!current || ['playing', 'buffering', 'resolving', 'retrying'].includes(phase.value)) return;
+    if (current.live || !audio?.hasSource || phase.value === 'error' || isExpiringSoon(expiresAt)) {
       await startPlayback(current);
       return;
     }
+    const intent = ++intentId.value;
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    navigation?.abort();
+    navigation = null;
+    navigationPending.value = null;
+    pausedByUser = false;
+    errorCode.value = undefined;
+    phase.value = 'buffering';
+    armWatchdog(12_000, intent);
     try {
-      phase.value = 'buffering';
-      await ensureEngine().play();
+      await abortable(audio.play(), signal);
     } catch (error) {
-      phase.value = isAutoplayBlocked(error) ? 'paused' : 'error';
-      errorCode.value = isAutoplayBlocked(error) ? 'autoplay_blocked' : errorCodeOf(error);
+      if (intent !== intentId.value || signal.aborted || pausedByUser) return;
+      clearWatchdog();
+      if (isAutoplayBlocked(error)) {
+        phase.value = 'paused';
+        errorCode.value = 'autoplay_blocked';
+      } else fail(errorCodeOf(error));
     }
   }
 
@@ -293,52 +398,80 @@ export const useMediaStore = defineStore('media', () => {
     controller = null;
     navigation?.abort();
     navigation = null;
+    navigationPending.value = null;
     clearRetry();
+    clearWatchdog();
+    engineGeneration = -1;
     pausedByUser = false;
     audio?.stop();
     resetState(null);
   }
 
-  async function navigate(direction: 'previous' | 'next'): Promise<void> {
+  async function navigate(direction: 'previous' | 'next', ended = false): Promise<void> {
     const current = item.value;
-    if (!current) return;
+    if (!current || (!ended && !(direction === 'next' ? canNext.value : canPrevious.value))) return;
     const adapter = adapters.get(current.source);
-    const pick = direction === 'next' ? adapter?.next : adapter?.previous;
-    if (!adapter || !pick) return;
+    const pick = ended
+      ? (adapter?.onEnded ?? adapter?.next)
+      : direction === 'next'
+        ? adapter?.next
+        : adapter?.previous;
+    if (!adapter || !pick) {
+      if (ended) phase.value = 'paused';
+      return;
+    }
     navigation?.abort();
-    navigation = new AbortController();
+    const request = new AbortController();
+    navigation = request;
+    navigationPending.value = direction;
+    navigationDirection.value = direction;
+    const intent = intentId.value;
+    navigationError.value = undefined;
+    const valid = () =>
+      !request.signal.aborted &&
+      navigation === request &&
+      intent === intentId.value &&
+      item.value?.source === current.source &&
+      item.value.id === current.id;
+    const timer = setTimeout(() => {
+      if (valid()) {
+        navigationError.value = 'navigation_failed';
+        request.abort();
+      }
+    }, 20_000);
     try {
-      const target = await pick.call(adapter, current, navigation.signal);
-      if (navigation.signal.aborted) return;
+      const target = await abortable(
+        Promise.resolve(pick.call(adapter, current, request.signal)),
+        request.signal,
+      );
+      if (!valid()) return;
       if (target) await startPlayback(target);
+      else if (ended) phase.value = 'paused';
+      else navigationError.value = 'navigation_unavailable';
     } catch {
-      // 切台/切歌失败保留当前条目，不额外打断正在播放的音频。
+      if (!valid()) return;
+      if (ended) fail('playback_failed');
+      else navigationError.value = 'navigation_failed';
+    } finally {
+      clearTimeout(timer);
+      if (navigation === request) {
+        navigation = null;
+        navigationPending.value = null;
+      }
     }
   }
 
   async function handleEnded(): Promise<void> {
-    const current = item.value;
-    if (!current) return;
-    const adapter = adapters.get(current.source);
-    if (adapter?.onEnded) {
-      try {
-        const target = await adapter.onEnded(current);
-        if (target) await startPlayback(target);
-        else phase.value = 'paused';
-      } catch {
-        phase.value = 'error';
-        errorCode.value = 'playback_failed';
-      }
-      return;
-    }
-    await next();
+    clearWatchdog();
+    phase.value = 'paused';
+    await navigate('next', true);
   }
 
   const next = () => navigate('next');
   const previous = () => navigate('previous');
 
   function seek(position: number): void {
-    if (!item.value || !seekable.value || item.value.live) return;
+    if (!Number.isFinite(position) || !item.value || !seekable.value || item.value.live) return;
     const limit = durationMs.value ?? Number.POSITIVE_INFINITY;
     const target = Math.min(Math.max(0, position), limit);
     positionMs.value = target;
@@ -346,6 +479,7 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   function setVolume(value: number): void {
+    if (!Number.isFinite(value)) return;
     volume.value = Math.min(1, Math.max(0, value));
     audio?.setVolume(volume.value);
     if (volume.value > 0 && muted.value) setMuted(false);
@@ -365,8 +499,20 @@ export const useMediaStore = defineStore('media', () => {
   );
 
   watch(
-    () => [positionMs.value, durationMs.value, seekable.value] as const,
-    ([position, duration, canSeek]) => syncMediaPosition(item.value, canSeek, position, duration),
+    () => [item.value, positionMs.value, durationMs.value, seekable.value] as const,
+    ([current, position, duration, canSeek]) =>
+      syncMediaPosition(current, canSeek, position, duration),
+  );
+
+  watch(
+    () => [intentId.value, errorCode.value] as const,
+    ([intent, code]) => {
+      if (!code || !item.value || pausedByUser) return;
+      showToast(mediaErrorMessage(item.value.source, code, defaultT), {
+        kind: 'error',
+        key: `media-${intent}`,
+      });
+    },
   );
 
   return {
@@ -378,6 +524,9 @@ export const useMediaStore = defineStore('media', () => {
     volume,
     muted,
     errorCode,
+    navigationError,
+    navigationPending,
+    navigationDirection,
     canPrevious,
     canNext,
     snapshot,

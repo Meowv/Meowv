@@ -1,49 +1,61 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
+import { MediaArtwork } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
 import type { RadioStation } from '../services/directory';
-
+import { stationSubtitle } from '../format';
 const props = defineProps<{
   station: RadioStation | null;
   phase: MediaPhase;
   playing: boolean;
+  canPrevious: boolean;
+  canNext: boolean;
+  direction: number;
+  language: string;
   t: Translate;
 }>();
 const emit = defineEmits<{ play: []; previous: []; next: [] }>();
-const failed = ref(false);
-const busy = computed(
-  () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
-);
-const active = computed(
-  () => props.playing && (props.phase === 'playing' || props.phase === 'buffering' || busy.value),
-);
+const busy = computed(() => ['resolving', 'buffering', 'retrying'].includes(props.phase));
+let pointer: { x: number; y: number; id: number } | null = null;
+function start(event: PointerEvent) {
+  if (!event.isPrimary || event.button !== 0 || (event.target as HTMLElement).closest('button'))
+    return;
+  pointer = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+}
+function end(event: PointerEvent) {
+  const start = pointer;
+  pointer = null;
+  if (!start || start.id !== event.pointerId) return;
+  const x = event.clientX - start.x,
+    y = event.clientY - start.y;
+  if (Math.abs(x) < 50 || Math.abs(x) < Math.abs(y) * 1.5) return;
+  if (x < 0 && props.canNext) emit('next');
+  else if (x > 0 && props.canPrevious) emit('previous');
+}
 </script>
-
 <template>
-  <div class="radio-card">
-    <div class="radio-card-art">
-      <img
-        v-if="station?.iconUrl && !failed"
-        :src="station.iconUrl"
-        alt=""
-        @error="failed = true"
-      />
-      <UiIcon v-else name="radio" :size="64" />
-    </div>
-    <h2>{{ station?.name ?? t('radio.choose') }}</h2>
-    <p>
-      {{
-        [station?.countryCode, station?.codec, station?.bitrate ? station.bitrate + ' kbps' : null]
-          .filter(Boolean)
-          .join(' · ') || t('radio.pickHint')
-      }}
-    </p>
+  <div class="radio-card" @pointerdown="start" @pointerup="end" @pointercancel="pointer = null">
+    <Transition :name="direction > 0 ? 'card-next' : 'card-prev'" mode="out-in">
+      <div :key="station?.uuid" class="radio-card-content">
+        <MediaArtwork
+          :src="station?.iconUrl"
+          icon="radio"
+          fit="contain"
+          size="clamp(56px, 32cqh, 160px)"
+          eager
+        />
+        <h2 :title="station?.name">{{ station?.name ?? t('radio.choose') }}</h2>
+        <p>{{ station ? stationSubtitle(station, language) : t('radio.pickHint') }}</p>
+      </div>
+    </Transition>
     <div class="radio-card-actions">
       <button
         type="button"
         class="radio-card-step"
+        :disabled="!canPrevious"
         :aria-label="t('radio.cardPrevious')"
         @click="emit('previous')"
       >
@@ -52,18 +64,31 @@ const active = computed(
       <button
         type="button"
         class="radio-card-play"
-        :aria-label="active ? t('radio.pause') : t('radio.play')"
+        :disabled="!station"
+        :aria-label="
+          t(
+            busy
+              ? 'media.cancel'
+              : playing
+                ? 'media.pause'
+                : phase === 'error'
+                  ? 'media.retry'
+                  : 'media.play',
+          )
+        "
+        :aria-busy="busy || undefined"
         @click="emit('play')"
       >
         <UiIcon
-          :name="busy ? 'loader' : active ? 'player-pause' : 'player-play'"
+          :name="busy ? 'loader' : playing ? 'player-pause' : 'player-play'"
           :size="24"
-          :class="{ 'radio-card-spin': phase === 'resolving' }"
+          :class="{ 'radio-card-spin': busy }"
         />
       </button>
       <button
         type="button"
         class="radio-card-step"
+        :disabled="!canNext"
         :aria-label="t('radio.cardNext')"
         @click="emit('next')"
       >
@@ -72,94 +97,110 @@ const active = computed(
     </div>
   </div>
 </template>
-
 <style scoped>
 .radio-card {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 28px 24px 32px;
+  gap: 14px;
+  padding: 12px 20px 20px;
   text-align: center;
+  touch-action: pan-y;
+  min-width: 0;
 }
-
-.radio-card-art {
+.radio-card-content {
   display: grid;
-  place-items: center;
-  width: min(210px, 52%);
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: 24px;
-  background: var(--meowv-os-tile);
-  box-shadow: 0 16px 40px light-dark(rgb(24 38 60 / 18%), rgb(0 0 0 / 45%));
-  color: var(--text-muted);
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
-
-.radio-card-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 .radio-card h2 {
-  margin: 16px 0 0;
-  font-size: 19px;
-  font-weight: 600;
+  max-width: 100%;
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 650;
 }
-
 .radio-card p {
   margin: 0;
-  color: var(--text-subtle);
+  color: var(--text-muted);
   font-size: 12px;
 }
-
 .radio-card-actions {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin-top: 16px;
 }
-
-.radio-card-step {
+.radio-card button {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   background: transparent;
   color: var(--text-secondary);
   cursor: pointer;
 }
-
-.radio-card-step:hover {
+.radio-card button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.radio-card button:hover:not(:disabled) {
   background: var(--meowv-os-hover);
 }
-
-.radio-card-play {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: 999px;
+.radio-card .radio-card-play {
+  width: 48px;
+  height: 48px;
   background: var(--meowv-os-accent);
   color: var(--meowv-os-accent-ink);
-  cursor: pointer;
 }
-
+.radio-card .radio-card-play:hover {
+  background: var(--meowv-os-accent);
+}
+.radio-card button:focus-visible {
+  outline: 2px solid var(--meowv-os-focus);
+  outline-offset: 2px;
+}
+.card-next-enter-active,
+.card-next-leave-active,
+.card-prev-enter-active,
+.card-prev-leave-active {
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease;
+}
+.card-next-enter-from,
+.card-prev-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+.card-prev-enter-from,
+.card-next-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
 .radio-card-spin {
   animation: radio-spin 900ms linear infinite;
 }
-
 @keyframes radio-spin {
   to {
     transform: rotate(360deg);
   }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .radio-card-spin {
     animation: none;
+  }
+  .card-next-enter-active,
+  .card-next-leave-active,
+  .card-prev-enter-active,
+  .card-prev-leave-active {
+    transition: none;
+    transform: none;
   }
 }
 </style>

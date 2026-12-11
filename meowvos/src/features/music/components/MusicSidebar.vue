@@ -4,7 +4,7 @@ import type { Translate } from '@/i18n';
 import type { MusicAccessState, MusicSection } from '../types';
 
 defineProps<{
-  active: MusicSection | 'search';
+  active: MusicSection | 'search' | 'lyrics';
   access: MusicAccessState | null;
   t: Translate;
 }>();
@@ -23,7 +23,6 @@ const sections: Array<{
 
 <template>
   <aside class="music-sidebar">
-    <h1>{{ t('music.title') }}</h1>
     <nav>
       <button
         v-for="section in sections"
@@ -50,16 +49,9 @@ const sections: Array<{
   flex-direction: column;
   gap: 6px;
   padding: 16px 10px;
-  border-inline-end: 1px solid var(--meowv-os-divider);
-  background: light-dark(rgb(248 250 253 / 72%), rgb(21 26 36 / 52%));
-  min-height: 0;
-}
 
-.music-sidebar h1 {
-  margin: 0 8px 8px;
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  height: 100%;
+  min-height: 0;
 }
 
 .music-sidebar nav {
@@ -103,7 +95,7 @@ const sections: Array<{
   color: var(--meowv-os-success);
 }
 
-@media (max-width: 640px) {
+@container media-app (max-width: 720px) {
   .music-sidebar {
     flex-direction: row;
     align-items: center;
@@ -113,7 +105,6 @@ const sections: Array<{
     overflow-x: auto;
   }
 
-  .music-sidebar h1,
   .music-access {
     display: none;
   }

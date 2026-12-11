@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { MediaArtwork, MediaContentState, mediaErrorMessage } from '@/features/media';
+import { stationSubtitle } from '../format';
 import { UiIcon } from '@/shared/icons';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
@@ -13,14 +14,9 @@ const props = defineProps<{
   error?: string;
   hasMore: boolean;
   t: Translate;
+  language: string;
 }>();
 const emit = defineEmits<{ play: [station: RadioStation]; retry: []; more: [] }>();
-const failedIcons = ref(new Set<string>());
-
-function markFailed(uuid: string) {
-  failedIcons.value = new Set(failedIcons.value).add(uuid);
-}
-
 function statusFor(station: RadioStation): string | undefined {
   if (station.uuid !== props.currentUuid) return undefined;
   if (props.phase === 'playing') return props.t('radio.playing');
@@ -35,14 +31,19 @@ function statusFor(station: RadioStation): string | undefined {
 
 <template>
   <div class="radio-list-wrap">
-    <p v-if="error && !stations.length" class="radio-state" role="status">
-      {{ t('radio.error.' + error) }}
-      <button type="button" @click="emit('retry')">{{ t('radio.retry') }}</button>
-    </p>
-    <p v-else-if="loading && !stations.length" class="radio-state" role="status">
-      {{ t('radio.loading') }}
-    </p>
-    <p v-else-if="!stations.length" class="radio-state" role="status">{{ t('radio.empty') }}</p>
+    <MediaContentState
+      v-if="!stations.length"
+      :kind="error ? 'error' : loading ? 'loading' : 'empty'"
+      :title="
+        error
+          ? mediaErrorMessage('radio', error, t)
+          : loading
+            ? t('radio.loading')
+            : t('radio.empty')
+      "
+      :action-label="error ? t('radio.retry') : undefined"
+      @action="emit('retry')"
+    />
     <ul v-else class="radio-list">
       <li v-for="station in stations" :key="station.uuid">
         <button
@@ -50,38 +51,32 @@ function statusFor(station: RadioStation): string | undefined {
           class="radio-row"
           :class="{ 'is-current': station.uuid === currentUuid }"
           :aria-current="station.uuid === currentUuid ? 'true' : undefined"
+          :aria-label="
+            station.name +
+            ' · ' +
+            t(
+              station.uuid === currentUuid && ['resolving', 'buffering', 'retrying'].includes(phase)
+                ? 'media.cancel'
+                : station.uuid === currentUuid && phase === 'playing'
+                  ? 'media.pause'
+                  : 'media.play',
+            )
+          "
           @click="emit('play', station)"
         >
-          <span class="radio-row-art">
-            <img
-              v-if="station.iconUrl && !failedIcons.has(station.uuid)"
-              :src="station.iconUrl"
-              alt=""
-              loading="lazy"
-              @error="markFailed(station.uuid)"
-            />
-            <UiIcon v-else name="radio" :size="20" />
-          </span>
+          <MediaArtwork :src="station.iconUrl" icon="radio" :size="38" fit="contain" />
           <span class="radio-row-text">
             <strong>{{ station.name }}</strong>
-            <small>
-              {{
-                [
-                  station.countryCode,
-                  station.codec,
-                  station.bitrate ? station.bitrate + ' kbps' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || t('radio.countryUnknown')
-              }}
-            </small>
+            <small>{{ stationSubtitle(station, language) }}</small>
           </span>
-          <span v-if="statusFor(station)" class="radio-row-status">{{ statusFor(station) }}</span>
+          <span class="radio-row-status">{{ statusFor(station) }}</span>
           <UiIcon
             :name="
-              station.uuid === currentUuid && (phase === 'playing' || phase === 'buffering')
-                ? 'player-pause'
-                : 'player-play'
+              station.uuid === currentUuid && ['resolving', 'buffering', 'retrying'].includes(phase)
+                ? 'loader'
+                : station.uuid === currentUuid && phase === 'playing'
+                  ? 'player-pause'
+                  : 'player-play'
             "
             :size="18"
             class="radio-row-play"
@@ -89,6 +84,10 @@ function statusFor(station: RadioStation): string | undefined {
         </button>
       </li>
     </ul>
+    <p v-if="error && stations.length" class="radio-inline-error" role="status">
+      {{ mediaErrorMessage('radio', error, t) }}
+      <button type="button" @click="emit('more')">{{ t('radio.retry') }}</button>
+    </p>
     <button
       v-if="hasMore && stations.length"
       type="button"
@@ -109,27 +108,6 @@ function statusFor(station: RadioStation): string | undefined {
   padding: 0 18px 12px;
 }
 
-.radio-state {
-  display: grid;
-  place-items: center;
-  gap: 10px;
-  min-height: 180px;
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
-  text-align: center;
-}
-
-.radio-state button {
-  padding: 6px 14px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 999px;
-  background: var(--meowv-os-control);
-  color: var(--text);
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .radio-list {
   display: grid;
   gap: 2px;
@@ -139,11 +117,12 @@ function statusFor(station: RadioStation): string | undefined {
 }
 
 .radio-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 58px 24px;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
-  min-height: 58px;
+  min-height: 54px;
   padding: 7px 10px;
   border: 0;
   border-radius: 11px;
@@ -159,24 +138,6 @@ function statusFor(station: RadioStation): string | undefined {
 
 .radio-row.is-current {
   background: var(--meowv-os-selected);
-}
-
-.radio-row-art {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--meowv-os-tile);
-  color: var(--text-muted);
-}
-
-.radio-row-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .radio-row-text {
@@ -231,5 +192,37 @@ function statusFor(station: RadioStation): string | undefined {
 .radio-more:disabled {
   opacity: 0.6;
   cursor: default;
+}
+
+.radio-row {
+  transition: background 120ms ease;
+}
+.radio-row:focus-visible {
+  outline: 2px solid var(--meowv-os-focus);
+  outline-offset: -2px;
+}
+.radio-inline-error {
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.radio-inline-error button {
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  cursor: pointer;
+  text-decoration: underline;
+}
+@container media-app (max-width:580px) {
+  .radio-list-wrap {
+    padding-inline: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-row {
+    transition: none;
+  }
 }
 </style>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { useMediaStore } from '@/features/media';
+import { MediaAppLayout, useMediaSource, useMediaStore } from '@/features/media';
+import { useAuthStore } from '@/features/account';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
@@ -16,6 +17,8 @@ import type { MusicSection, MusicTrack } from './types';
 const props = defineProps<{ t: Translate }>();
 const store = useMusicStore();
 const media = useMediaStore();
+const source = useMediaSource('music');
+const auth = useAuthStore();
 const {
   recommend,
   radio,
@@ -29,15 +32,17 @@ const {
   access,
   queue,
 } = storeToRefs(store);
-const { phase, positionMs, durationMs, seekable, canPrevious, canNext, volume, muted, errorCode } =
-  storeToRefs(media);
+const { phase, positionMs, durationMs, seekable, canPrevious, canNext, navigationPending } = source;
+const { volume, muted } = storeToRefs(media);
 
-const section = ref<MusicSection>('recommend');
+const section = ref<Exclude<MusicSection, 'queue'>>('recommend');
 const view = ref<'feed' | 'queue' | 'lyrics'>('feed');
-const query = ref('');
+const query = ref(search.value.query);
+const body = ref<HTMLElement>();
+const scrollPositions = new Map<string, number>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-const mediaItem = computed(() => (media.item?.source === 'music' ? media.item : null));
+const mediaItem = source.item;
 const currentId = computed(() => mediaItem.value?.id ?? null);
 const tracks = computed<MusicTrack[]>(() => {
   if (search.value.query) return search.value.items;
@@ -72,9 +77,9 @@ const hasMore = computed(() => {
   return false;
 });
 const heading = computed(() => {
-  if (search.value.query) return props.t('music.search');
   if (view.value === 'queue') return props.t('music.queue');
   if (view.value === 'lyrics') return props.t('music.lyrics');
+  if (search.value.query) return props.t('music.search');
   if (section.value === 'recommend') return props.t('music.recommend');
   if (section.value === 'radio') return props.t('music.radio');
   if (section.value === 'chart') return props.t('music.chart');
@@ -84,34 +89,65 @@ const emptyLabel = computed(() =>
   search.value.query ? props.t('music.searchEmpty') : props.t('music.empty'),
 );
 
-watch(errorCode, (code) => {
-  if (!code || media.item?.source !== 'music') return;
-  const key = `music.error.${code}`;
-  const message = props.t(key);
-  showToast(message === key ? props.t('music.error.playback_failed') : message, {
-    kind: 'error',
-    key: `music-${code}`,
-  });
-});
-
-watch(query, (value) => {
-  if (searchTimer) clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    void store.runSearch(value);
-    if (value.trim()) view.value = 'feed';
-  }, 300);
-});
-
-watch(section, (value) => {
-  view.value = 'feed';
-  if (value === 'recommend') void store.loadFeed('recommend');
-  else if (value === 'radio') void store.loadFeed('radio');
-  else if (value === 'chart' && !chart.value) void store.loadChart();
-});
-
+watch(
+  query,
+  (value) => {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+    if (!value.trim()) {
+      store.clearSearch();
+      return;
+    }
+    view.value = 'feed';
+    store.prepareSearch(value);
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined;
+      void store.runSearch(value);
+    }, 300);
+  },
+  { flush: 'sync' },
+);
+function ensureFeed() {
+  if (section.value === 'chart') {
+    if (!chart.value) void store.loadChart();
+  } else if (!store[section.value].loaded) void store.loadFeed(section.value);
+}
 function selectSection(next: MusicSection) {
-  section.value = next;
+  if (next === 'queue') {
+    view.value = 'queue';
+    return;
+  }
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
   query.value = '';
+  store.clearSearch();
+  section.value = next;
+  view.value = 'feed';
+  ensureFeed();
+}
+watch(
+  () => auth.sessionGeneration,
+  () => {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+    query.value = '';
+    scrollPositions.clear();
+    ensureFeed();
+  },
+);
+const bodyKey = computed(() => `${view.value}:${section.value}:${search.value.query}`);
+watch(bodyKey, async (key, old) => {
+  if (old && body.value) scrollPositions.set(old, body.value.scrollTop);
+  if (scrollPositions.size > 30) scrollPositions.delete(scrollPositions.keys().next().value!);
+  await nextTick();
+  if (body.value) body.value.scrollTop = scrollPositions.get(key) ?? 0;
+});
+function clearQueue() {
+  const undo = store.clearQueue();
+  showToast(props.t('music.queueCleared'), {
+    key: 'music-queue',
+    action: { label: props.t('media.undo'), run: undo },
+  });
 }
 
 function playTrack(track: MusicTrack) {
@@ -142,141 +178,129 @@ function playQueueIndex(index: number) {
 }
 
 function togglePlay() {
+  if (!source.owns.value && !queue.value.current) {
+    void store.playAll(tracks.value);
+    return;
+  }
   store.togglePlay();
 }
 
 onMounted(() => {
-  void store.loadFeed('recommend');
+  ensureFeed();
   void store.refreshAccess();
 });
 
 onBeforeUnmount(() => {
-  if (searchTimer) clearTimeout(searchTimer);
+  if (searchTimer) {
+    clearTimeout(searchTimer);
+    store.clearSearch();
+  }
 });
 </script>
 
 <template>
-  <div class="music-app">
-    <MusicSidebar
-      :active="search.query ? 'search' : section"
-      :access="access"
-      :t="t"
-      @select="selectSection"
-    />
-
-    <section class="music-main">
-      <header class="music-toolbar">
-        <span class="music-heading">
-          {{ heading }}
-          <small v-if="listLoading">{{ t('music.loading') }}</small>
-        </span>
-        <DesktopSearch
-          v-model="query"
-          :label="t('music.search')"
-          :clear-label="t('common.clearSearch')"
-        />
-      </header>
-
-      <div class="music-body">
-        <MusicQueueView
-          v-if="view === 'queue'"
-          :tracks="queue.tracks"
+  <MediaAppLayout :loading="listLoading">
+    <template #sidebar
+      ><MusicSidebar
+        :active="
+          view === 'queue'
+            ? 'queue'
+            : view === 'lyrics'
+              ? 'lyrics'
+              : search.query
+                ? 'search'
+                : section
+        "
+        :access="access"
+        :t="t"
+        @select="selectSection"
+    /></template>
+    <template #toolbar>
+      <span class="music-heading">
+        {{ heading }}
+        <small v-if="view === 'feed' && listLoading">{{ t('music.loading') }}</small>
+      </span>
+      <DesktopSearch
+        class="music-search"
+        v-model="query"
+        :label="t('music.search')"
+        :clear-label="t('common.clearSearch')"
+      />
+    </template>
+    <div ref="body" class="music-body" :class="{ 'is-lyrics': view === 'lyrics' }">
+      <MusicQueueView
+        v-if="view === 'queue'"
+        :tracks="queue.tracks"
+        :current-id="currentId"
+        :t="t"
+        @play="playQueueIndex"
+        @remove="store.removeAt"
+        @clear="clearQueue"
+        :phase="phase"
+        @browse="view = 'feed'"
+      />
+      <MusicLyricsView
+        v-else-if="view === 'lyrics'"
+        :lyrics="lyrics"
+        :loading="lyricsLoading"
+        :error="lyricsError"
+        :position-ms="positionMs"
+        :t="t"
+        @retry="currentId && store.loadLyrics(currentId)"
+      />
+      <template v-else>
+        <p v-if="section === 'chart' && chart && !search.query" class="music-chart-meta">
+          {{ chart.chart }}
+          <small v-if="chart.period">{{ t('music.chart.period', { period: chart.period }) }}</small>
+        </p>
+        <MusicTrackList
+          :tracks="tracks"
           :current-id="currentId"
+          :phase="phase"
+          :loading="listLoading"
+          :error="listError"
+          :partial="listPartial"
+          :has-more="hasMore"
+          :empty-label="emptyLabel"
           :t="t"
-          @play="playQueueIndex"
-          @remove="store.removeAt"
-          @clear="store.clearQueue"
+          @play="playTrack"
+          @play-all="playAll"
+          @more="loadMore"
+          @retry="retry"
         />
-        <MusicLyricsView
-          v-else-if="view === 'lyrics'"
-          :lyrics="lyrics"
-          :loading="lyricsLoading"
-          :error="lyricsError"
-          :position-ms="positionMs"
-          :t="t"
-        />
-        <template v-else>
-          <p v-if="section === 'chart' && chart" class="music-chart-meta">
-            {{ chart.chart }}
-            <small v-if="chart.period">{{
-              t('music.chart.period', { period: chart.period })
-            }}</small>
-          </p>
-          <MusicTrackList
-            :tracks="tracks"
-            :current-id="currentId"
-            :phase="phase"
-            :loading="listLoading"
-            :error="listError"
-            :partial="listPartial"
-            :has-more="hasMore"
-            :empty-label="emptyLabel"
-            :t="t"
-            @play="playTrack"
-            @play-all="playAll"
-            @more="loadMore"
-            @retry="retry"
-          />
-        </template>
-      </div>
-    </section>
-
-    <MusicPlayerBar
-      class="music-player-bar"
-      :item="mediaItem"
-      :phase="phase"
-      :position-ms="positionMs"
-      :duration-ms="durationMs"
-      :seekable="seekable"
-      :can-previous="canPrevious"
-      :can-next="canNext"
-      :volume="volume"
-      :muted="muted"
-      :repeat="queue.repeat"
-      :shuffle="queue.shuffle"
-      :view="view"
-      :t="t"
-      @toggle="togglePlay"
-      @previous="media.previous()"
-      @next="media.next()"
-      @seek="media.seek($event)"
-      @update:volume="media.setVolume($event)"
-      @toggle-mute="media.toggleMute()"
-      @cycle-repeat="store.cycleRepeat()"
-      @toggle-shuffle="store.toggleShuffle()"
-      @view="view = $event"
-    />
-  </div>
+      </template>
+    </div>
+    <template #player
+      ><MusicPlayerBar
+        class="music-player-bar"
+        :navigation-pending="navigationPending"
+        :item="mediaItem"
+        :phase="phase"
+        :position-ms="positionMs"
+        :duration-ms="durationMs"
+        :seekable="seekable"
+        :can-previous="canPrevious"
+        :can-next="canNext"
+        :volume="volume"
+        :muted="muted"
+        :repeat="queue.repeat"
+        :shuffle="queue.shuffle"
+        :view="view"
+        :t="t"
+        @toggle="togglePlay"
+        @previous="source.previous()"
+        @next="source.next()"
+        @seek="source.seek($event)"
+        @update:volume="media.setVolume($event)"
+        @toggle-mute="media.toggleMute()"
+        @cycle-repeat="store.cycleRepeat()"
+        @toggle-shuffle="store.toggleShuffle()"
+        @view="view = $event"
+    /></template>
+  </MediaAppLayout>
 </template>
 
 <style scoped>
-.music-app {
-  display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.music-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-
-.music-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 11px 18px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-
 .music-heading {
   display: flex;
   align-items: baseline;
@@ -291,15 +315,21 @@ onBeforeUnmount(() => {
   font-weight: 400;
 }
 
-.music-toolbar :deep(.desktop-search) {
+.music-search {
   width: min(260px, 46%);
 }
 
 .music-body {
-  flex: 1;
+  height: 100%;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   padding-top: 10px;
+}
+
+.music-body.is-lyrics {
+  overflow: hidden;
 }
 
 .music-chart-meta {
@@ -316,16 +346,8 @@ onBeforeUnmount(() => {
   color: var(--text-subtle);
 }
 
-.music-player-bar {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 640px) {
-  .music-app {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .music-toolbar :deep(.desktop-search) {
+@container media-app (max-width: 720px) {
+  .music-search {
     width: min(220px, 55%);
   }
 }

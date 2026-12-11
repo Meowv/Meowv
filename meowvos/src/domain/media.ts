@@ -34,13 +34,16 @@ export interface MediaResolvedSource {
  * 媒体适配器由各应用实现。队列策略留在应用内，底座只请求“上一项/下一项”。
  */
 export interface MediaAdapter {
+  capabilities?(item: MediaItem): { canPrevious: boolean; canNext: boolean };
+  /** 候选通过意图检查后才提交队列游标。 */
+  onSelected?(item: MediaItem): void;
   resolve(item: MediaItem, signal: AbortSignal): Promise<MediaResolvedSource>;
   previous?(item: MediaItem, signal: AbortSignal): Promise<MediaItem | null>;
   next?(item: MediaItem, signal: AbortSignal): Promise<MediaItem | null>;
   /** 真实起播后回调；用于写入播放历史。 */
   onPlaying?(item: MediaItem): void;
   /** 自然播完时的去向；返回同一项表示单曲循环，返回 null 表示停止。 */
-  onEnded?(item: MediaItem): MediaItem | null | Promise<MediaItem | null>;
+  onEnded?(item: MediaItem, signal: AbortSignal): MediaItem | null | Promise<MediaItem | null>;
 }
 
 /** 只读状态快照，供小组件与控制中心渲染。 */

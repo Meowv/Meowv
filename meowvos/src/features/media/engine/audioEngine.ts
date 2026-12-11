@@ -1,25 +1,18 @@
-/**
- * 单一 `HTMLAudioElement` 的薄封装。
- *
- * 引擎不判断“当前意图”：所有事件都交给媒体 store，由它用 intentId 过滤旧事件。
- * 这样快速切源时旧元素事件无法覆盖新条目。
- */
-
+/** 换源时释放旧元素与监听器，任一时刻只有一个有效音源。 */
 export interface AudioEngineEvents {
-  onBuffering(): void;
-  onPlaying(): void;
-  onPaused(): void;
-  onTime(positionMs: number, durationMs: number | null): void;
-  onEnded(): void;
-  onError(): void;
-  onVolume(volume: number, muted: boolean): void;
+  onBuffering(generation: number): void;
+  onPlaying(generation: number): void;
+  onPaused(generation: number): void;
+  onTime(positionMs: number, durationMs: number | null, generation: number): void;
+  onEnded(generation: number): void;
+  onError(generation: number): void;
+  onVolume(volume: number, muted: boolean, generation: number): void;
 }
 
 export interface AudioEngine {
-  /** 惰性创建，首次 load/play 才实例化；预览与纯浏览不会创建。 */
   readonly element: HTMLAudioElement | null;
   readonly hasSource: boolean;
-  load(url: string): void;
+  load(url: string, generation: number): void;
   play(): Promise<void>;
   pause(): void;
   stop(): void;
@@ -29,39 +22,22 @@ export interface AudioEngine {
   dispose(): void;
 }
 
-function mediaDuration(element: HTMLAudioElement): number | null {
-  const seconds = element.duration;
-  return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : null;
-}
-
 export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
   let element: HTMLAudioElement | null = null;
-  let sourceLoaded = false;
+  let desiredVolume = 1;
+  let desiredMuted = false;
   let disposed = false;
+  let unbind = () => {};
 
-  function bind(audio: HTMLAudioElement): void {
-    audio.addEventListener('timeupdate', () => {
-      events.onTime(Math.round(audio.currentTime * 1000), mediaDuration(audio));
-    });
-    audio.addEventListener('playing', events.onPlaying);
-    audio.addEventListener('waiting', events.onBuffering);
-    audio.addEventListener('stalled', events.onBuffering);
-    audio.addEventListener('pause', events.onPaused);
-    audio.addEventListener('ended', events.onEnded);
-    audio.addEventListener('error', events.onError);
-    audio.addEventListener('volumechange', () => events.onVolume(audio.volume, audio.muted));
-  }
-
-  function ensure(): HTMLAudioElement {
-    if (disposed) throw new Error('media_engine_disposed');
-    if (element) return element;
-    if (typeof Audio === 'undefined') throw new Error('audio_unsupported');
-    const audio = new Audio();
-    audio.preload = 'auto';
-    // 不设置 crossOrigin：部分直播源未返回 CORS 头，强制跨域会直接拒绝播放。
-    bind(audio);
-    element = audio;
-    return audio;
+  function stop() {
+    const old = element;
+    element = null;
+    unbind();
+    unbind = () => {};
+    if (!old) return;
+    old.pause();
+    old.removeAttribute('src');
+    old.load();
   }
 
   return {
@@ -69,45 +45,76 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
       return element;
     },
     get hasSource() {
-      return sourceLoaded;
+      return !!element;
     },
-    load(url: string) {
-      const audio = ensure();
-      sourceLoaded = true;
+    load(url, generation) {
+      stop();
+      if (disposed) throw new Error('media_engine_disposed');
+      if (typeof Audio === 'undefined') throw new Error('audio_unsupported');
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.volume = desiredVolume;
+      audio.muted = desiredMuted;
+      element = audio;
+      const removers: (() => void)[] = [];
+      const bind = (name: string, handler: () => void) => {
+        const guarded = () => {
+          if (element === audio && !disposed) handler();
+        };
+        audio.addEventListener(name, guarded);
+        removers.push(() => audio.removeEventListener(name, guarded));
+      };
+      bind('timeupdate', () => {
+        const duration = audio.duration;
+        events.onTime(
+          Number.isFinite(audio.currentTime)
+            ? Math.max(0, Math.round(audio.currentTime * 1000))
+            : 0,
+          Number.isFinite(duration) && duration > 0 ? Math.round(duration * 1000) : null,
+          generation,
+        );
+      });
+      bind('playing', () => {
+        if (!audio.paused) events.onPlaying(generation);
+      });
+      bind('waiting', () => events.onBuffering(generation));
+      bind('stalled', () => events.onBuffering(generation));
+      bind('pause', () => events.onPaused(generation));
+      bind('ended', () => events.onEnded(generation));
+      bind('error', () => events.onError(generation));
+      bind('volumechange', () => events.onVolume(audio.volume, audio.muted, generation));
+      unbind = () => removers.forEach((remove) => remove());
+      // 部分直播不支持 CORS；保持原来的原生媒体加载方式。
       audio.src = url;
       audio.load();
     },
     play() {
-      return ensure().play();
+      return element ? element.play() : Promise.reject(new Error('media_source_missing'));
     },
     pause() {
       element?.pause();
     },
-    stop() {
-      if (!element) return;
-      element.pause();
-      element.removeAttribute('src');
-      element.load();
-      sourceLoaded = false;
-    },
-    seek(positionMs: number) {
+    stop,
+    seek(positionMs) {
       if (!element || !Number.isFinite(positionMs)) return;
-      element.currentTime = Math.max(0, positionMs) / 1000;
+      try {
+        element.currentTime = Math.max(0, positionMs) / 1000;
+      } catch {
+        /* 未就绪的流不可 seek。 */
+      }
     },
-    setVolume(volume: number) {
-      if (!element) return;
-      element.volume = Math.min(1, Math.max(0, volume));
+    setVolume(value) {
+      if (!Number.isFinite(value)) return;
+      desiredVolume = Math.min(1, Math.max(0, value));
+      if (element) element.volume = desiredVolume;
     },
-    setMuted(muted: boolean) {
-      if (!element) return;
-      element.muted = muted;
+    setMuted(value) {
+      desiredMuted = value;
+      if (element) element.muted = value;
     },
     dispose() {
       disposed = true;
-      element?.pause();
-      if (element) element.removeAttribute('src');
-      element = null;
-      sourceLoaded = false;
+      stop();
     },
   };
 }

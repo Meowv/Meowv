@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MediaArtwork, MediaTransport, MediaVolume } from '@/features/media';
+import { MediaArtwork, MediaTransport, MediaVolume, MediaProgress } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { MediaItem, MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
-import { formatDuration } from '../format';
 import type { RepeatMode } from '../queue';
 
 const props = defineProps<{
@@ -13,6 +12,7 @@ const props = defineProps<{
   positionMs: number;
   durationMs: number | null;
   seekable: boolean;
+  navigationPending?: 'previous' | 'next' | null;
   canPrevious: boolean;
   canNext: boolean;
   volume: number;
@@ -33,9 +33,6 @@ const emit = defineEmits<{
   toggleShuffle: [];
   view: [view: 'feed' | 'queue' | 'lyrics'];
 }>();
-const progressMax = computed(() => props.durationMs ?? 0);
-const progressValue = computed(() => Math.min(props.positionMs, progressMax.value));
-const showProgress = computed(() => !!props.item && !props.item.live && !!progressMax.value);
 const repeatIcon = computed(() => (props.repeat === 'one' ? 'repeat-once' : 'repeat'));
 const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 </script>
@@ -43,10 +40,14 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 <template>
   <footer class="music-player">
     <div class="music-player-now">
-      <MediaArtwork :src="item?.artwork" icon="music" :size="44" :alt="item?.title ?? ''" />
+      <MediaArtwork :src="item?.artwork" icon="music" :size="44" :alt="item?.title ?? ''" eager />
       <span class="music-player-text">
-        <strong>{{ item?.title ?? t('music.title') }}</strong>
-        <small>{{ item?.subtitle ?? t('media.idle') }}</small>
+        <strong>{{ item?.title ?? t('music.choose') }}</strong>
+        <small>{{
+          item
+            ? t('media.status.' + phase) + (item.subtitle ? ' · ' + item.subtitle : '')
+            : t('media.idle')
+        }}</small>
       </span>
     </div>
 
@@ -64,6 +65,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
         </button>
         <MediaTransport
           :phase="phase"
+          :pending="navigationPending"
           :can-previous="canPrevious"
           :can-next="canNext"
           :t="t"
@@ -77,28 +79,20 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
           :class="{ 'is-active': repeat !== 'off' }"
           :aria-label="repeatLabel"
           :title="repeatLabel"
+          :aria-pressed="repeat !== 'off'"
           @click="emit('cycleRepeat')"
         >
           <UiIcon :name="repeatIcon" :size="15" />
         </button>
       </div>
-      <div class="music-player-progress">
-        <span>{{
-          formatDuration(showProgress ? positionMs : null, t('music.durationUnknown'))
-        }}</span>
-        <input
-          v-if="showProgress && seekable"
-          type="range"
-          min="0"
-          :max="progressMax"
-          step="1000"
-          :value="progressValue"
-          :aria-label="t('media.seek')"
-          @input="emit('seek', Number(($event.target as HTMLInputElement).value))"
-        />
-        <span v-else class="music-player-progress-static" />
-        <span>{{ formatDuration(durationMs, t('music.durationUnknown')) }}</span>
-      </div>
+      <MediaProgress
+        :item-id="item ? item.source + ':' + item.id : null"
+        :position-ms="positionMs"
+        :duration-ms="durationMs"
+        :seekable="seekable"
+        :t="t"
+        @seek="emit('seek', $event)"
+      />
     </div>
 
     <div class="music-player-side">
@@ -138,7 +132,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 <style scoped>
 .music-player {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 1.2fr) minmax(0, 1fr);
   align-items: center;
   gap: 14px;
   padding: 9px 16px;
@@ -210,30 +204,6 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   color: var(--meowv-os-accent);
 }
 
-.music-player-progress {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  color: var(--text-subtle);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.music-player-progress input {
-  flex: 1;
-  min-width: 60px;
-  accent-color: var(--meowv-os-accent);
-  cursor: pointer;
-}
-
-.music-player-progress-static {
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--meowv-os-divider);
-}
-
 .music-player-side {
   display: flex;
   align-items: center;
@@ -246,7 +216,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   margin-inline-start: 6px;
 }
 
-@media (max-width: 720px) {
+@container media-app (max-width: 900px) {
   .music-player {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -256,8 +226,8 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
     grid-column: 1 / -1;
   }
 
-  .music-player-volume {
-    display: none;
+  .music-player {
+    gap: 6px 12px;
   }
 }
 </style>

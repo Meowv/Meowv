@@ -1,6 +1,7 @@
 /** 音乐应用内部领域类型；API DTO 只在 repository 中出现。 */
 export interface MusicTrack {
   id: string;
+  rank?: number;
   title: string;
   artists: string[];
   album: string | null;

@@ -2,12 +2,14 @@
 import { computed } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
 import { MEDIA_PHASE_LABELS, type MediaItem, type MediaSource } from '@/domain/media';
+import { AppIcon } from '@/shared/icons';
 import { useMediaStore } from '../store';
+import { useMediaSource } from '../useMediaSource';
 import MediaArtwork from './MediaArtwork.vue';
 import MediaTransport from './MediaTransport.vue';
 import MediaVolume from './MediaVolume.vue';
+import MediaProgress from './MediaProgress.vue';
 import type { Translate } from '@/i18n';
-
 const props = defineProps<{
   source: MediaSource;
   size: ControlSize;
@@ -15,102 +17,106 @@ const props = defineProps<{
   preview?: boolean;
   openApp?: () => void;
 }>();
-
 const media = useMediaStore();
-
-const sample = computed<MediaItem>(() => ({
-  source: props.source,
-  id: 'preview',
-  title: props.t(props.source === 'radio' ? 'media.sample.radio' : 'media.sample.music'),
-  subtitle: props.t(
-    props.source === 'radio' ? 'media.sample.radioSubtitle' : 'media.sample.musicSubtitle',
-  ),
-  live: props.source === 'radio',
-}));
-
-const item = computed(() => (props.preview ? sample.value : media.item));
-const current = computed(() => (item.value?.source === props.source ? item.value : null));
-const phase = computed(() => (props.preview ? 'paused' : media.phase));
-const status = computed(() => {
-  if (!current.value) return props.t('media.idle');
-  if (!props.preview && media.errorCode) return props.t('media.errorShort');
-  return props.t(MEDIA_PHASE_LABELS[phase.value]);
-});
+const source = useMediaSource(() => props.source);
+const current = computed<MediaItem | null>(() =>
+  props.preview
+    ? {
+        source: props.source,
+        id: 'preview',
+        title: props.t(`media.sample.${props.source}`),
+        subtitle: props.t(`media.sample.${props.source}Subtitle`),
+        live: props.source === 'radio',
+      }
+    : source.item.value,
+);
+const phase = computed(() => (props.preview ? 'paused' : source.phase.value));
+const status = computed(() =>
+  current.value ? props.t(MEDIA_PHASE_LABELS[phase.value]) : props.t('media.idle'),
+);
+const spec = computed(() =>
+  props.size === '4x1'
+    ? { art: 28, button: 24, primary: 28 }
+    : props.size === '4x2'
+      ? { art: 40, button: 28, primary: 32 }
+      : { art: 32, button: 24, primary: 28 },
+);
 const showProgress = computed(
   () =>
+    props.size === '4x2' &&
     props.source === 'music' &&
-    !props.preview &&
-    !!media.durationMs &&
-    media.seekable &&
-    !!current.value,
+    !!current.value &&
+    (props.preview || (source.durationMs.value ?? 0) > 0),
 );
-const progressMax = computed(() => media.durationMs ?? 0);
-const progressValue = computed(() => Math.min(media.positionMs, progressMax.value));
-
 function open() {
-  if (props.preview) return;
-  props.openApp?.();
+  if (!props.preview) props.openApp?.();
 }
-
 function toggle() {
   if (props.preview) return;
-  if (media.item?.source !== props.source) {
-    open();
-    return;
-  }
-  void media.toggle();
-}
-
-function previous() {
-  if (!props.preview) void media.previous();
-}
-
-function next() {
-  if (!props.preview) void media.next();
-}
-
-function seek(event: Event) {
-  if (!showProgress.value) return;
-  media.seek(Number((event.target as HTMLInputElement).value));
+  if (source.owns.value) void source.toggle();
+  else open();
 }
 </script>
-
 <template>
   <div
     class="media-control"
-    :class="[`media-control--${size}`, { 'media-control--idle': !current }]"
+    :class="[`media-control--${size}`, { 'has-progress': showProgress }]"
+    :inert="preview || undefined"
+    :style="{
+      '--transport-button-size': spec.button + 'px',
+      '--transport-primary-size': `min(${spec.primary}px, calc(var(--control-cell, 52px) - 10px))`,
+    }"
   >
     <button
       type="button"
       class="media-control-info"
       :aria-label="t('media.openApp')"
-      :disabled="preview"
       @click.stop="open"
     >
       <MediaArtwork
-        :src="current?.artwork"
-        :icon="source"
-        :size="size === '2x2' ? 44 : 56"
-        :alt="current?.title ?? ''"
+        v-if="current?.artwork"
+        :src="current.artwork"
+        :icon="props.source"
+        :size="size === '4x1' ? 'min(28px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
+        :fit="props.source === 'radio' ? 'contain' : 'cover'"
+        eager
+      />
+      <AppIcon
+        v-else
+        :name="props.source"
+        :size="size === '4x1' ? 'min(28px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
       />
       <span class="media-control-text">
-        <strong>{{
-          current?.title ?? t(source === 'radio' ? 'controlCenter.radio' : 'controlCenter.music')
+        <strong :title="current?.title">{{
+          current?.title ?? t(props.source === 'radio' ? 'radio.choose' : 'music.choose')
         }}</strong>
         <small>{{ current?.subtitle ?? status }}</small>
-        <small v-if="current" class="media-control-status">{{ status }}</small>
+        <small v-if="size === '4x2' && current" class="media-control-status">{{ status }}</small>
       </span>
     </button>
-
+    <MediaProgress
+      v-if="showProgress"
+      class="media-control-progress"
+      :item-id="props.source + ':' + current?.id"
+      :position-ms="preview ? 65000 : source.positionMs.value"
+      :duration-ms="preview ? 240000 : source.durationMs.value"
+      :seekable="preview || source.seekable.value"
+      :t="t"
+      @seek="!preview && source.seek($event)"
+    />
     <div class="media-control-actions">
       <MediaTransport
+        :pending="preview ? null : source.navigationPending.value"
         :phase="phase"
-        :can-previous="!preview && media.canPrevious && !!current"
-        :can-next="!preview && media.canNext && !!current"
-        :size="size === '4x2' ? 'regular' : 'compact'"
+        :can-previous="preview || source.canPrevious.value"
+        :can-next="preview || source.canNext.value"
+        :show-previous="!!current"
+        :show-next="!!current"
+        :primary-action="!current ? 'open' : undefined"
+        size="compact"
         :t="t"
-        @previous="previous"
-        @next="next"
+        @previous="!preview && source.previous()"
+        @next="!preview && source.next()"
         @toggle="toggle"
       />
       <MediaVolume
@@ -120,52 +126,40 @@ function seek(event: Event) {
         :muted="preview ? false : media.muted"
         :t="t"
         compact
-        @update:volume="(value) => !preview && media.setVolume(value)"
-        @toggle-mute="() => !preview && media.toggleMute()"
+        @update:volume="!preview && media.setVolume($event)"
+        @toggle-mute="!preview && media.toggleMute()"
       />
     </div>
-
-    <label v-if="showProgress" class="media-control-progress">
-      <span class="sr-only">{{ t('media.seek') }}</span>
-      <input
-        type="range"
-        min="0"
-        :max="progressMax"
-        step="1000"
-        :value="progressValue"
-        @click.stop
-        @input="seek"
-      />
-    </label>
   </div>
 </template>
-
 <style scoped>
 .media-control {
+  box-sizing: border-box;
   display: grid;
-  gap: 6px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
   width: 100%;
   height: 100%;
   min-width: 0;
-  padding: 10px;
-  align-content: start;
+  min-height: 0;
+  padding: 8px;
+  overflow: hidden;
 }
-
 .media-control--4x1 {
   grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
+  padding: 4px 8px;
   align-items: center;
-  padding: 8px 12px;
 }
-
-.media-control--4x2 {
-  grid-template-columns: minmax(0, 1fr);
+.media-control--4x2.has-progress {
+  grid-template-rows: minmax(0, 1fr) auto auto;
 }
-
 .media-control-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -173,78 +167,54 @@ function seek(event: Event) {
   text-align: start;
   cursor: pointer;
 }
-
-.media-control-info:disabled {
-  cursor: default;
+.media-control-info > :first-child {
+  flex: none;
 }
-
 .media-control-text {
   display: grid;
   min-width: 0;
   gap: 1px;
 }
-
-.media-control-text strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+.media-control-text strong,
 .media-control-text small {
   overflow: hidden;
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.2;
 }
-
-.media-control--2x2 .media-control-status,
-.media-control--4x1 .media-control-status {
-  display: none;
+.media-control-text strong {
+  font-size: 12px;
+  font-weight: 600;
 }
-
+.media-control-text small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
 .media-control-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 6px;
   min-width: 0;
 }
-
 .media-control--4x2 .media-control-actions {
   justify-content: space-between;
 }
-
 .media-control-volume {
+  flex: 0 1 94px;
+}
+.media-control-volume :deep(input) {
+  width: 100%;
   min-width: 0;
 }
-
-.media-control-progress {
-  display: block;
-  width: 100%;
+.media-control-info:focus-visible {
+  outline: 2px solid var(--meowv-os-focus);
+  outline-offset: 2px;
+  border-radius: 8px;
 }
-
-.media-control-progress input {
-  width: 100%;
-  height: 4px;
-  accent-color: var(--meowv-os-accent);
-  cursor: pointer;
-}
-
-.media-control--idle .media-control-actions {
-  opacity: 0.55;
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+@container (max-width:210px) {
+  .media-control--4x2 .media-control-status {
+    display: none;
+  }
 }
 </style>

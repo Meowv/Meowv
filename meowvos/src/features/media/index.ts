@@ -2,7 +2,7 @@
  * 公共媒体底座的唯一公开入口。
  * 电台与音乐只从这里导入，不互相引用内部文件。
  */
-export { useMediaStore } from './store';
+export { useMediaStore, setMediaEngineFactory } from './store';
 export type { MediaEngineFactory } from './store';
 export { default as MediaArtwork } from './components/MediaArtwork.vue';
 export { default as MediaTransport } from './components/MediaTransport.vue';
@@ -17,3 +17,11 @@ export type {
   MediaSnapshot,
   MediaSource,
 } from '@/domain/media';
+
+export { useMediaSource } from './useMediaSource';
+
+export { mediaErrorMessage } from './format';
+export { default as MediaAppLayout } from './components/MediaAppLayout.vue';
+export { default as MediaProgress } from './components/MediaProgress.vue';
+export { default as MediaContentState } from './components/MediaContentState.vue';
+export { default as MediaWidgetContent } from './components/MediaWidgetContent.vue';

@@ -8,6 +8,7 @@ import type { RadioStation } from '../services/directory';
 const props = defineProps<{
   station: RadioStation | null;
   phase: MediaPhase;
+  navigationPending?: 'previous' | 'next' | null;
   canPrevious: boolean;
   canNext: boolean;
   volume: number;
@@ -44,7 +45,14 @@ const status = computed(() => {
 <template>
   <footer class="radio-player">
     <div class="radio-player-now">
-      <MediaArtwork :src="station?.iconUrl" icon="radio" :size="40" :alt="station?.name ?? ''" />
+      <MediaArtwork
+        :src="station?.iconUrl"
+        icon="radio"
+        :size="40"
+        fit="contain"
+        eager
+        :alt="station?.name ?? ''"
+      />
       <span class="radio-player-text">
         <strong>{{ station?.name ?? t('radio.choose') }}</strong>
         <small>{{ status }}</small>
@@ -52,6 +60,7 @@ const status = computed(() => {
     </div>
     <MediaTransport
       :phase="phase"
+      :pending="navigationPending"
       :can-previous="canPrevious"
       :can-next="canNext"
       :t="t"
@@ -112,13 +121,15 @@ const status = computed(() => {
   justify-self: end;
 }
 
-@media (max-width: 620px) {
+@container media-app (max-width: 620px) {
   .radio-player {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding-inline: 10px;
   }
 
-  .radio-player-volume {
-    display: none;
+  .radio-player-volume :deep(.media-volume-range) {
+    width: 48px;
   }
 }
 </style>

@@ -73,3 +73,35 @@ describe('music queue', () => {
     expect(queue.tracks.map((entry) => entry.id)).toEqual(['a', 'b']);
   });
 });
+
+describe('music queue candidates', () => {
+  it('does not move until a candidate is committed and deduplicates snapshots', () => {
+    const queue = new MusicQueue();
+    queue.load([...tracks, track('b')]);
+    expect(queue.tracks).toHaveLength(3);
+    expect(queue.peekNext('manual')?.id).toBe('b');
+    expect(queue.current?.id).toBe('a');
+    queue.select('b');
+    expect(queue.peekPrevious()?.id).toBe('a');
+    expect(queue.current?.id).toBe('b');
+  });
+  it('does not claim a manual next for one shuffled track without list repeat', () => {
+    const queue = new MusicQueue();
+    queue.load([track('a')]);
+    queue.shuffle = true;
+    expect(queue.hasNext).toBe(false);
+    expect(queue.peekNext('ended')).toBeNull();
+    queue.repeat = 'all';
+    expect(queue.hasNext).toBe(true);
+  });
+  it('keeps shuffled history aligned after deleting an earlier item', () => {
+    const queue = new MusicQueue();
+    queue.load(tracks);
+    queue.shuffle = true;
+    queue.select('c');
+    queue.select('b');
+    queue.removeAt(0);
+    expect(queue.current?.id).toBe('b');
+    expect(queue.peekPrevious()?.id).toBe('c');
+  });
+});

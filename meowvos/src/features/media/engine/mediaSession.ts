@@ -15,12 +15,9 @@ function session(): MediaSession | undefined {
   return typeof navigator === 'undefined' ? undefined : navigator.mediaSession;
 }
 
-let handlersBound = false;
-
 export function bindMediaSession(handlers: MediaSessionHandlers): void {
   const target = session();
-  if (!target || handlersBound) return;
-  handlersBound = true;
+  if (!target) return;
   const bind = (action: MediaSessionAction, run: MediaSessionActionHandler) => {
     try {
       target.setActionHandler(action, run);
@@ -55,12 +52,16 @@ export function syncMediaSession(item: MediaItem | null, phase: MediaPhase): voi
     return;
   }
   if (typeof MediaMetadata !== 'undefined') {
-    target.metadata = new MediaMetadata({
-      title: item.title,
-      artist: item.subtitle ?? '',
-      album: '',
-      artwork: item.artwork ? [{ src: item.artwork }] : [],
-    });
+    try {
+      target.metadata = new MediaMetadata({
+        title: item.title,
+        artist: item.subtitle ?? '',
+        album: '',
+        artwork: item.artwork ? [{ src: item.artwork }] : [],
+      });
+    } catch {
+      target.metadata = null;
+    }
   }
   target.playbackState = PLAYBACK_STATE[phase] ?? 'none';
 }
@@ -72,12 +73,27 @@ export function syncMediaPosition(
   durationMs: number | null,
 ): void {
   const target = session();
-  if (!target?.setPositionState || !item || item.live || !seekable) return;
-  if (!durationMs || durationMs <= 0) return;
+  if (!target?.setPositionState) return;
+  if (
+    !item ||
+    item.live ||
+    !seekable ||
+    !durationMs ||
+    !Number.isFinite(durationMs) ||
+    durationMs <= 0
+  ) {
+    try {
+      target.setPositionState();
+    } catch {
+      /* 部分浏览器不支持清除位置。 */
+    }
+    return;
+  }
   try {
     target.setPositionState({
       duration: durationMs / 1000,
-      position: Math.min(positionMs, durationMs) / 1000,
+      position:
+        Math.max(0, Math.min(Number.isFinite(positionMs) ? positionMs : 0, durationMs)) / 1000,
       playbackRate: 1,
     });
   } catch {

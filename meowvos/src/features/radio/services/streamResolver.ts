@@ -88,6 +88,7 @@ export async function resolveStream(
   signal: AbortSignal,
 ): Promise<MediaResolvedSource> {
   const clicked = await clickUrl(station, signal).catch(() => undefined);
+  signal.throwIfAborted();
   const direct = firstPlayable(station, [clicked, station.resolvedStreamUrl, station.streamUrl]);
   if (direct) return direct;
 

@@ -72,7 +72,8 @@ export const musicRepository = {
         const track = toTrack(item.track);
         if (seen.has(track.id)) return [];
         seen.add(track.id);
-        return [track];
+        const rank = chartRank(item);
+        return [{ ...track, ...(rank < Number.MAX_SAFE_INTEGER ? { rank } : {}) }];
       });
     return { chart: page.chart ?? '', period: page.period ?? '', items };
   },

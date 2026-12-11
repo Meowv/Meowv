@@ -75,3 +75,38 @@ describe('radio directory mapping', () => {
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+
+it('does not start a request when already aborted', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const controller = new AbortController();
+  controller.abort();
+  await expect(
+    fetchStations({ scope: { mode: 'global' }, offset: 0, limit: 30, signal: controller.signal }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+it('falls back to another mirror and stops immediately on rate limiting', async () => {
+  const fetchMock = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError('network'))
+    .mockResolvedValueOnce(new Response('[]'));
+  vi.stubGlobal('fetch', fetchMock);
+  await fetchStations({
+    scope: { mode: 'global' },
+    offset: 0,
+    limit: 30,
+    signal: new AbortController().signal,
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  fetchMock.mockReset().mockResolvedValue(new Response('', { status: 429 }));
+  await expect(
+    fetchStations({
+      scope: { mode: 'global' },
+      offset: 0,
+      limit: 30,
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toMatchObject({ code: 'rate_limited' });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

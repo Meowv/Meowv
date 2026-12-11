@@ -237,6 +237,8 @@ function isAdded(selection: WidgetSelection): boolean {
   transform: scale(var(--tile-scale));
 }
 .gallery-add { cursor: grab; }
+.gallery-preview[data-preview-type='radio'], .gallery-preview[data-preview-type='music'] { padding-top:36px; }
+.gallery-preview[data-preview-type='radio'] .gallery-add-glyph, .gallery-preview[data-preview-type='music'] .gallery-add-glyph { translate:12px -42px; }
 .gallery-add:active { cursor: grabbing; }
 .gallery-add-glyph { transition: background var(--duration-fast), scale 100ms, color 180ms; }
 .gallery-preview[data-preview-type='clock'] .gallery-add-glyph { translate: 8px -20px; }
