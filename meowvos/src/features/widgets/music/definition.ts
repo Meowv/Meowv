@@ -38,10 +38,12 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   interaction: { interactive: true },
   config: {
     default: () => ({ widgetType: 'music', variant: 'artwork' }),
-    normalize: (config) =>
-      config.widgetType === 'music' && config.variant !== 'vinyl' && config.variant !== 'artwork'
-        ? { widgetType: 'music', variant: 'artwork' }
-        : config,
+    normalize: (config, size) => {
+      if (config.widgetType !== 'music') return config;
+      const variant = size !== 'small' && config.variant === 'vinyl' ? 'vinyl' : 'artwork';
+      return config.variant === variant ? config : { ...config, variant };
+    },
+    sizes: ['medium', 'large'],
     fields: [
       {
         key: 'variant',

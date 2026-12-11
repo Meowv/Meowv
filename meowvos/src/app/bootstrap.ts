@@ -10,6 +10,7 @@ import { useControlCenterStore } from '@/features/control-center'
 import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
+import { useMediaStore } from '@/features/media'
 import { useWallpaperStore } from '@/features/wallpaper'
 
 import type { BootstrapResult } from '@/contracts/boot'
@@ -36,6 +37,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   const settings = usePreferencesStore()
   const wallpaper = useWallpaperStore()
   const sync = useSyncStore()
+  const media = useMediaStore()
   const hydration = new HydrationCoordinator()
   const scopeReady = ref(false)
   const visitor = new ScopedStorage(storage, { serverOrigin, userId: null })
@@ -85,10 +87,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   async function restoreScope(userId: string | null): Promise<void> {
     if (scopeReady.value) {
-      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites()]).then((writes) => {
+      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites(), media.flushMemory()]).then((writes) => {
         if (writes.some(write => write.status === 'rejected')) markStorageFailure(writes.find(write => write.status === 'rejected'))
       })
     }
+    media.restoreMemory(null)
     widgetCenter.restoreStorage(null, null)
     controlCenter.restoreStorage(null, undefined)
     notes.bindScope(null)
@@ -106,9 +109,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
         await previousWrite
         return Promise.all([
           desktop.readStorage(target), settings.readStorage(target), wallpaper.read(target).catch(() => null),
+          media.readMemory(target).catch(() => null),
         ])
       },
-      ([layout, preferences, storedWallpaper]) => {
+      ([layout, preferences, storedWallpaper, playback]) => {
+        media.restoreMemory(target, playback)
         // 结构化偏好先恢复，其他 store 从这里读取自己的同步数据。
         settings.restoreStorage(target, preferences)
         desktop.restoreStorage(target, layout)
@@ -157,7 +162,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   function flushLayout(): void {
     if (!scopeReady.value) return
-    for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites()]) {
+    for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites(), media.flushMemory()]) {
       void write.catch((error: unknown) => markStorageFailure({ status: 'rejected', reason: error }))
     }
   }

@@ -31,7 +31,7 @@ watch(
 </script>
 
 <template>
-  <div class="media-artwork-background" aria-hidden="true">
+  <div class="media-artwork-background" :class="{ 'is-live': live }" aria-hidden="true">
     <Transition name="media-artwork-fade">
       <div v-if="layer" :key="layer.key" class="media-artwork-layer" :style="layer.colors">
         <img v-if="layer.image" :src="layer.image" alt="" decoding="async" />
@@ -65,17 +65,20 @@ watch(
   opacity: var(--widget-fill-opacity, 1);
   background: linear-gradient(145deg, light-dark(#f4effa, #242239), light-dark(#dedfec, #181c29));
 }
+.media-artwork-background.is-live {
+  background: linear-gradient(145deg, light-dark(#e2f3ef, #16322f), light-dark(#dce6ef, #1a2635));
+}
 .media-artwork-layer {
   background:
     radial-gradient(
       ellipse at 5% 0%,
-      color-mix(in srgb, var(--artwork-primary) 42%, light-dark(#fff, #242239)),
+      color-mix(in oklab, var(--artwork-primary) 46%, light-dark(#fff, #222530)),
       transparent 75%
     ),
     linear-gradient(
       142deg,
-      light-dark(#eeebf8, #222135),
-      color-mix(in srgb, var(--artwork-secondary) 32%, light-dark(#f9f5ff, #171a26))
+      light-dark(#f0f0f3, #242733),
+      color-mix(in oklab, var(--artwork-secondary) 40%, light-dark(#f7f7fa, #171a26))
     );
 }
 .media-artwork-layer img {
@@ -88,7 +91,7 @@ watch(
 }
 .media-artwork-fade-enter-active,
 .media-artwork-fade-leave-active {
-  transition: opacity 380ms ease;
+  transition: opacity 450ms ease;
 }
 .media-artwork-fade-enter-active {
   z-index: 1;

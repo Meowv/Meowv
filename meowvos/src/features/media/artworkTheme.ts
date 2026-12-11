@@ -7,7 +7,7 @@ interface ArtworkTheme {
 const cache = new Map<string, Promise<ArtworkTheme | null>>();
 const CACHE_LIMIT = 48;
 
-function loadImage(src: string, cors: boolean): Promise<HTMLImageElement | null> {
+function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
     const finish = (result: HTMLImageElement | null) => {
@@ -16,7 +16,7 @@ function loadImage(src: string, cors: boolean): Promise<HTMLImageElement | null>
       resolve(result);
     };
     const timeout = setTimeout(() => finish(null), 5000);
-    if (cors) image.crossOrigin = 'anonymous';
+    image.crossOrigin = 'anonymous';
     image.onload = () => finish(image);
     image.onerror = () => finish(null);
     image.src = src;
@@ -66,22 +66,16 @@ export function artworkTheme(src: string, live: boolean): Promise<ArtworkTheme |
     return cached;
   }
   const request = (async () => {
-    const image = await loadImage(src, true);
-    // An image without CORS may still be rendered normally. Never read its pixels.
-    const displayable = image ?? (!live ? await loadImage(src, false) : null);
-    if (!displayable) return null;
+    const image = await loadImage(src);
     const colors = image && sampleColors(image);
+    if (!image || !colors) return null;
     return {
-      primary: colors?.[0] ?? (live ? '#287e78' : '#705caa'),
-      secondary: colors?.[1] ?? (live ? '#365f87' : '#a14f82'),
-      // Station marks stay sharp in the foreground. Their colors tint the surface.
-      canBlur: !live && Math.min(displayable.naturalWidth, displayable.naturalHeight) >= 96,
+      primary: colors[0],
+      secondary: colors[1],
+      canBlur: !live && Math.min(image.naturalWidth, image.naturalHeight) >= 96,
     };
   })();
   cache.set(key, request);
   if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
-  void request.then((result) => {
-    if (!result && cache.get(key) === request) cache.delete(key);
-  });
   return request;
 }

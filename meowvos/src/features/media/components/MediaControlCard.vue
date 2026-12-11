@@ -23,14 +23,15 @@ const props = defineProps<{
 }>();
 const media = useMediaStore();
 const source = useMediaSource(() => props.source);
+source.initialize(() => !props.preview);
 const current = computed(() =>
-  props.preview ? mediaPreview(props.source, props.t) : source.item.value,
+  props.preview ? mediaPreview(props.source, props.t) : source.displayItem.value,
 );
 const phase = computed(() => (props.preview ? 'paused' : source.phase.value));
 const status = computed(() => {
   const code = !props.preview && source.errorCode.value;
   if (code) return mediaErrorMessage(props.source, code, props.t);
-  if (props.preview || phase.value === 'playing' || phase.value === 'paused')
+  if (current.value && !source.busy.value)
     return current.value?.subtitle ?? props.t(MEDIA_PHASE_LABELS[phase.value]);
   return props.t(MEDIA_PHASE_LABELS[phase.value]);
 });
@@ -53,7 +54,8 @@ function open() {
 }
 function toggle() {
   if (props.preview) return;
-  void source.toggleSource();
+  if (source.initialLoadFailed.value) void source.retryInitialization();
+  else void source.toggleSource();
 }
 </script>
 <template>
@@ -92,7 +94,7 @@ function toggle() {
       <span class="media-control-text">
         <MediaScrollingText
           class="media-control-title"
-          :text="current?.title ?? t(`${props.source}.choose`)"
+          :text="current?.title ?? t(source.loading.value ? 'media.loadingResource' : 'media.sourceUnavailable')"
           :animated="false"
         />
         <small>{{ status }}</small>
@@ -112,6 +114,8 @@ function toggle() {
       <MediaTransport
         :pending="preview ? null : source.navigationPending.value"
         :phase="phase"
+        :loading="!preview && source.loading.value"
+        :source="props.source"
         :can-previous="preview || source.canPrevious.value"
         :can-next="preview || source.canNext.value"
         :show-previous="!!current"

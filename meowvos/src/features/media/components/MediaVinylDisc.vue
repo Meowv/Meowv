@@ -4,7 +4,13 @@ import type { Translate } from '@/i18n';
 import MediaArtwork from './MediaArtwork.vue';
 import MediaTransport from './MediaTransport.vue';
 
-defineProps<{ src?: string; active: boolean; phase: MediaPhase; t: Translate }>();
+defineProps<{
+  src?: string;
+  active: boolean;
+  loading?: boolean;
+  phase: MediaPhase;
+  t: Translate;
+}>();
 const emit = defineEmits<{ toggle: [] }>();
 </script>
 
@@ -25,6 +31,7 @@ const emit = defineEmits<{ toggle: [] }>();
     <MediaTransport
       class="media-vinyl-control"
       :phase="phase"
+      :loading="loading"
       :t="t"
       :show-previous="false"
       :show-next="false"
@@ -38,13 +45,18 @@ const emit = defineEmits<{ toggle: [] }>();
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--media-vinyl-size);
+  width: var(--media-visual-side);
+  overflow: hidden;
   aspect-ratio: 1;
   flex: none;
 }
 .media-vinyl-disc {
   position: absolute;
-  inset: 0;
+  top: 50%;
+  left: 0;
+  width: 89%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -83,12 +95,12 @@ const emit = defineEmits<{ toggle: [] }>();
 .media-vinyl-arm {
   position: absolute;
   z-index: 1;
-  top: -5%;
-  right: -16%;
-  width: 39%;
-  height: 86%;
+  top: 0;
+  right: 0;
+  width: 34%;
+  height: 77%;
   overflow: visible;
-  transform: rotate(-10deg);
+  transform: rotate(-5deg);
   transform-origin: 73% 12%;
   filter: drop-shadow(1px 2px 2px #07040d70);
   transition: transform 420ms cubic-bezier(0.2, 0.65, 0.25, 1);
@@ -97,16 +109,21 @@ const emit = defineEmits<{ toggle: [] }>();
 .media-vinyl-control {
   position: relative;
   z-index: 2;
+  margin-inline-end: 11%;
   --media-ink: #fff;
   --media-button: #1d152b9e;
   --media-button-hover: #25192bdd;
-  --transport-primary-size: clamp(28px, calc(var(--media-vinyl-size) * 0.4), 54px);
+  width: 100%;
+  justify-content: center;
+}
+.media-vinyl-control :deep(button) {
+  --transport-primary-size: clamp(16px, calc(var(--media-visual-side) * 0.38), 48px);
 }
 .is-active .media-vinyl-disc {
   animation-play-state: running;
 }
 .is-active .media-vinyl-arm {
-  transform: rotate(19deg);
+  transform: rotate(21deg);
 }
 :global([inert] .media-vinyl-disc),
 :global([data-dragging] .media-vinyl-disc) {

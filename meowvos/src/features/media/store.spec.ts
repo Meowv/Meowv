@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
+import { ScopedStorage } from '@/core/storage/scopedStorage';
+import { MemoryStorageAdapter } from '@/core/storage/storage';
 import type { MediaAdapter, MediaItem } from '@/domain/media';
 import type { AudioEngine, AudioEngineEvents } from './engine/audioEngine';
 import { setMediaEngineFactory, useMediaStore } from './store';
@@ -118,6 +120,87 @@ describe('media store', () => {
     await store.toggleSource('music');
     expect(store.startErrors.has('music')).toBe(false);
     expect(fake.loads).toEqual(['https://media.test/m1.mp3']);
+  });
+
+  it('deduplicates metadata and ignores a result superseded by explicit play', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    let finish!: (item: MediaItem) => void;
+    const prepareStart = vi.fn(
+      () =>
+        new Promise<MediaItem>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    store.registerAdapter('music', adapter({ prepareStart }));
+    const first = store.initializeSource('music');
+    const second = store.initializeSource('music');
+    expect(prepareStart).toHaveBeenCalledOnce();
+    expect(fake.loads).toEqual([]);
+    const selected = { ...musicItem, id: 'manual' };
+    await store.play(selected);
+    finish(musicItem);
+    await Promise.all([first, second]);
+    expect(store.sourceMemory.get('music')?.item.id).toBe('manual');
+    expect(fake.loads).toEqual(['https://media.test/manual.mp3']);
+  });
+
+  it('changes a waiting station without taking over music and resumes the remembered position', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const next = { ...radioItem, id: 'b' };
+    const music = { ...musicItem, durationMs: 150_000 };
+    store.registerAdapter('music', adapter({ prepareStart: () => music }));
+    store.registerAdapter(
+      'radio',
+      adapter({ prepareStart: () => radioItem, next: async () => next }),
+    );
+    await Promise.all([store.initializeSource('music'), store.initializeSource('radio')]);
+    expect(store.phase).toBe('idle');
+    expect(fake.loads).toEqual([]);
+    await store.toggleSource('music');
+    fake.events()?.onTime(19_000, 150_000, fake.generation());
+    await store.navigateSource('radio', 'next');
+    expect(store.sourceMemory.get('radio')?.item.id).toBe('b');
+    expect(store.item?.source).toBe('music');
+    expect(fake.loads).toEqual(['https://media.test/m1.mp3']);
+    await store.toggleSource('radio');
+    expect(store.sourceMemory.get('music')?.positionMs).toBe(19_000);
+    expect(store.item?.id).toBe('b');
+    expect(store.positionMs).toBe(0);
+    await store.toggleSource('music');
+    expect(fake.engine.seek).toHaveBeenCalledWith(19_000);
+    expect(store.positionMs).toBe(19_000);
+  });
+
+  it('restores only metadata and progress from the matching storage scope', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const storage = new MemoryStorageAdapter();
+    const serverOrigin = 'https://media.test';
+    const viewer = new ScopedStorage(storage, { serverOrigin, userId: 'viewer' });
+    const guest = new ScopedStorage(storage, { serverOrigin, userId: null });
+    const track = { ...musicItem, durationMs: 120_000 };
+    const prepareStart = vi.fn((_, remembered?: MediaItem) => (remembered ? track : null));
+    store.registerAdapter('music', adapter({ prepareStart }));
+    store.restoreMemory(viewer);
+    await store.play(track);
+    store.seek(12_000);
+    await store.flushMemory();
+
+    store.restoreMemory(guest, await store.readMemory(guest));
+    await store.initializeSource('music');
+    expect(store.sourceMemory.has('music')).toBe(false);
+    store.restoreMemory(viewer, await store.readMemory(viewer));
+    await store.initializeSource('music');
+    expect(prepareStart.mock.lastCall?.[1]).toMatchObject({ id: track.id });
+    expect(store.item).toBeNull();
+    expect(store.sourceMemory.get('music')?.positionMs).toBe(12_000);
+    expect(fake.loads).toHaveLength(1);
+    expect(await viewer.get('media-playback')).not.toContain('.mp3');
   });
 
   it('resolves and plays through the adapter', async () => {

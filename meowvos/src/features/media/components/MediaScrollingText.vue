@@ -1,34 +1,23 @@
 <script setup lang="ts">
-import { onMounted, onScopeDispose, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, useTemplateRef, watch } from 'vue';
 
 const props = defineProps<{ text: string; animated: boolean }>();
 const frame = useTemplateRef<HTMLElement>('frame');
 const line = useTemplateRef<HTMLElement>('line');
+const distance = ref(0);
 let observer: ResizeObserver | undefined;
-let motion: MediaQueryList | undefined;
-let animation: Animation | undefined;
 
 function update() {
-  animation?.cancel();
-  animation = undefined;
-  if (!frame.value || !line.value || !props.animated || motion?.matches || !line.value.animate)
-    return;
-  const distance = Math.ceil(line.value.scrollWidth - frame.value.clientWidth);
-  if (distance <= 1) return;
-  const hold = 1700,
-    travel = (distance / 25) * 1000;
-  const duration = (hold + travel) * 2;
-  animation = line.value.animate(
-    [
-      { transform: 'translateX(0)', offset: 0 },
-      { transform: 'translateX(0)', offset: hold / duration },
-      { transform: `translateX(${-distance}px)`, offset: 0.5 },
-      { transform: `translateX(${-distance}px)`, offset: 0.5 + hold / duration },
-      { transform: 'translateX(0)', offset: 1 },
-    ],
-    { duration, iterations: Infinity },
-  );
+  distance.value =
+    frame.value && line.value
+      ? Math.max(0, Math.ceil(line.value.scrollWidth - frame.value.clientWidth))
+      : 0;
 }
+
+const animationStyle = computed(() => ({
+  '--media-title-travel': `-${distance.value}px`,
+  '--media-title-duration': `${3400 + distance.value * 80}ms`,
+}));
 
 onMounted(() => {
   if (typeof ResizeObserver !== 'undefined') {
@@ -36,21 +25,20 @@ onMounted(() => {
     if (frame.value) observer.observe(frame.value);
     if (line.value) observer.observe(line.value);
   }
-  motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  motion?.addEventListener('change', update);
   update();
 });
-watch(() => [props.text, props.animated], update, { flush: 'post' });
-onScopeDispose(() => {
-  observer?.disconnect();
-  motion?.removeEventListener('change', update);
-  animation?.cancel();
-});
+watch(() => props.text, update, { flush: 'post' });
+onScopeDispose(() => observer?.disconnect());
 </script>
 
 <template>
-  <span ref="frame" class="media-scrolling-text" :title="text">
-    <span ref="line">{{ text }}</span>
+  <span
+    ref="frame"
+    class="media-scrolling-text"
+    :class="{ 'media-scrolling-active': animated && distance > 1 }"
+    :title="text"
+  >
+    <span ref="line" :style="animationStyle">{{ text }}</span>
   </span>
 </template>
 
@@ -63,7 +51,39 @@ onScopeDispose(() => {
   white-space: nowrap;
 }
 .media-scrolling-text > span {
-  display: inline-block;
-  vertical-align: top;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-scrolling-active > span {
+  width: max-content;
+  overflow: visible;
+  animation: media-marquee var(--media-title-duration) linear infinite;
+}
+:global([inert] .media-scrolling-active > span),
+:global([data-dragging] .media-scrolling-active > span) {
+  width: auto;
+  overflow: hidden;
+  animation: none;
+}
+@keyframes media-marquee {
+  0%,
+  17% {
+    transform: translateX(0);
+  }
+  50%,
+  67% {
+    transform: translateX(var(--media-title-travel));
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-scrolling-active > span {
+    width: auto;
+    overflow: hidden;
+    animation: none;
+  }
 }
 </style>

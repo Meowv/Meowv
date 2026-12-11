@@ -17,10 +17,7 @@ export const musicFeature: FeatureApp = {
         aboveDock: true,
         maximizable: true,
       },
-      props: (t, payload) => ({
-        t,
-        lyricsRequest: payload?.startsWith('lyrics:') ? payload : undefined,
-      }),
+      props: (t) => ({ t }),
     },
   ],
 };

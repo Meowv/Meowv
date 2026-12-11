@@ -1,13 +1,28 @@
-import { computed, ref, shallowReactive, watch } from 'vue';
+import { computed, ref, shallowReactive, shallowRef, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
+import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { mediaErrorMessage } from './format';
 import type { MediaAdapter, MediaItem, MediaPhase, MediaSource } from '@/domain/media';
 import { createAudioEngine, type AudioEngine, type AudioEngineEvents } from './engine/audioEngine';
 import { bindMediaSession, syncMediaPosition, syncMediaSession } from './engine/mediaSession';
 
 /** 资源剩余有效期低于该阈值时重新解析，避免起播即过期。 */
+interface SourceMemory {
+  item: MediaItem;
+  positionMs: number;
+  durationMs: number | null;
+}
+
+type StoredMemory = Partial<Record<MediaSource, SourceMemory>>;
+const MEMORY_KEY = 'media-playback';
+const MEMORY_WRITE_MS = 5_000;
+
+function knownDuration(value?: number | null): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
 const EXPIRY_MARGIN_MS = 30_000;
 const MAX_RETRIES = 2;
 const RETRY_DELAYS = [1_000, 3_000] as const;
@@ -82,24 +97,37 @@ export const useMediaStore = defineStore('media', () => {
   const volume = ref(1);
   const muted = ref(false);
   const errorCode = ref<string | undefined>();
-  const canPrevious = computed(
-    () =>
-      !!item.value &&
-      (adapters.get(item.value.source)?.capabilities?.(item.value).canPrevious ??
-        !!adapters.get(item.value.source)?.previous),
-  );
-  const canNext = computed(
-    () =>
-      !!item.value &&
-      (adapters.get(item.value.source)?.capabilities?.(item.value).canNext ??
-        !!adapters.get(item.value.source)?.next),
-  );
+  const canPrevious = computed(() => !!item.value && sourceCapabilities(item.value).canPrevious);
+  const canNext = computed(() => !!item.value && sourceCapabilities(item.value).canNext);
   const intentId = ref(0);
   const preparingSource = ref<MediaSource | null>(null);
   const startErrors = shallowReactive(new Map<MediaSource, string>());
   let preparation: AbortController | null = null;
 
-  const adapters = shallowReactive(new Map<string, MediaAdapter>());
+  const adapters = shallowReactive(new Map<MediaSource, MediaAdapter>());
+  const sourceMemory = shallowReactive(new Map<MediaSource, SourceMemory>());
+  const initializing = shallowReactive(new Set<MediaSource>());
+  const initializations = new Map<
+    MediaSource,
+    { controller: AbortController; task: Promise<MediaItem | null> }
+  >();
+  const standbyNavigation = shallowReactive(
+    new Map<
+      MediaSource,
+      {
+        request: AbortController;
+        direction: 'previous' | 'next';
+      }
+    >(),
+  );
+  const standbyErrors = shallowReactive(
+    new Map<MediaSource, { code: string; direction: 'previous' | 'next' }>(),
+  );
+  const saved = shallowRef<StoredMemory>({});
+  let storage: ScopedStorage | null = null;
+  let memoryWrite: Promise<void> = Promise.resolve();
+  let memoryTimer: ReturnType<typeof setTimeout> | undefined;
+  let memoryDirty = false;
   let audio: AudioEngine | null = null;
   let controller: AbortController | null = null;
   let navigation: AbortController | null = null;
@@ -145,8 +173,192 @@ export const useMediaStore = defineStore('media', () => {
 
   const active = computed(() => phase.value === 'playing' || phase.value === 'buffering');
 
-  function registerAdapter(source: string, adapter: MediaAdapter): void {
+  function registerAdapter(source: MediaSource, adapter: MediaAdapter): void {
     adapters.set(source, adapter);
+  }
+
+  function remember(target: MediaItem, position: number, duration: number | null): void {
+    const entry = {
+      item: target,
+      positionMs: target.live ? 0 : position,
+      durationMs: target.live ? null : duration,
+    };
+    const previous = sourceMemory.get(target.source);
+    if (
+      previous?.item === target &&
+      previous.positionMs === entry.positionMs &&
+      previous.durationMs === entry.durationMs
+    )
+      return;
+    sourceMemory.set(target.source, entry);
+    saved.value = { ...saved.value, [target.source]: entry };
+    memoryDirty = true;
+    if (storage && memoryTimer === undefined) {
+      memoryTimer = setTimeout(() => void flushMemory().catch(() => {}), MEMORY_WRITE_MS);
+    }
+  }
+
+  function rememberCurrent(): void {
+    if (item.value) remember(item.value, positionMs.value, durationMs.value);
+  }
+
+  function flushMemory(): Promise<void> {
+    clearTimeout(memoryTimer);
+    memoryTimer = undefined;
+    if (!memoryDirty || !storage) return memoryWrite;
+    const target = storage;
+    const value = saved.value;
+    memoryDirty = false;
+    memoryWrite = memoryWrite.catch(() => {}).then(() => target.setJson(MEMORY_KEY, value));
+    return memoryWrite;
+  }
+
+  function readMemory(target: ScopedStorage): Promise<StoredMemory | null> {
+    return target.getJson<StoredMemory>(MEMORY_KEY);
+  }
+
+  function restoreMemory(target: ScopedStorage | null, value?: StoredMemory | null): void {
+    for (const source of ['music', 'radio'] as const) clearStart(source);
+    stop();
+    clearTimeout(memoryTimer);
+    memoryTimer = undefined;
+    memoryDirty = false;
+    sourceMemory.clear();
+    const restored: StoredMemory = {};
+    storage = target;
+    for (const source of ['music', 'radio'] as const) {
+      const entry = value?.[source];
+      if (
+        entry?.item?.source !== source ||
+        typeof entry.item.id !== 'string' ||
+        !entry.item.id ||
+        typeof entry.item.title !== 'string' ||
+        !entry.item.title.trim()
+      )
+        continue;
+      restored[source] = {
+        item: { ...entry.item, live: source === 'radio' },
+        durationMs: source === 'music' ? knownDuration(entry.durationMs) : null,
+        positionMs:
+          source === 'music' && Number.isFinite(entry.positionMs)
+            ? Math.max(0, entry.positionMs)
+            : 0,
+      };
+    }
+    saved.value = restored;
+    for (const adapter of adapters.values()) adapter.onScopeChanged?.();
+  }
+
+  function select(target: MediaItem): void {
+    const previous = saved.value[target.source];
+    const sameItem = previous?.item.id === target.id;
+    const duration = knownDuration(target.durationMs) ?? (sameItem ? previous.durationMs : null);
+    const position =
+      sameItem && previous.positionMs < (duration ?? Infinity) ? previous.positionMs : 0;
+    remember(target, position, duration);
+    adapters.get(target.source)?.onSelected?.(target);
+  }
+
+  function cancelInitialization(source: MediaSource): void {
+    initializations.get(source)?.controller.abort();
+    initializations.delete(source);
+    initializing.delete(source);
+  }
+
+  function initializeSource(source: MediaSource, retry = false): Promise<MediaItem | null> {
+    const selected = sourceMemory.get(source)?.item;
+    if (selected) return Promise.resolve(selected);
+    const existing = initializations.get(source);
+    if (existing) return existing.task;
+    const adapter = adapters.get(source);
+    if (!adapter?.prepareStart || (!retry && startErrors.has(source))) return Promise.resolve(null);
+    const controller = new AbortController();
+    const { signal } = controller;
+    initializing.add(source);
+    startErrors.delete(source);
+    const timer = setTimeout(() => {
+      startErrors.set(source, 'timeout');
+      controller.abort();
+    }, 20_000);
+    const task = (async () => {
+      try {
+        const candidate = await abortable(
+          Promise.resolve(adapter.prepareStart?.(signal, saved.value[source]?.item)),
+          signal,
+        );
+        if (signal.aborted) return null;
+        if (candidate?.source !== source) {
+          if (saved.value[source]) {
+            saved.value = { ...saved.value, [source]: undefined };
+            memoryDirty = true;
+          }
+          startErrors.set(source, 'no_media');
+          return null;
+        }
+        select(candidate);
+        return candidate;
+      } catch (error) {
+        if (!signal.aborted) startErrors.set(source, errorCodeOf(error));
+        return null;
+      }
+    })().finally(() => {
+      clearTimeout(timer);
+      if (initializations.get(source)?.controller === controller) {
+        initializations.delete(source);
+        initializing.delete(source);
+      }
+    });
+    initializations.set(source, { controller, task });
+    return task;
+  }
+
+  function sourceCapabilities(target: MediaItem) {
+    const adapter = adapters.get(target.source);
+    return (
+      adapter?.capabilities?.(target) ?? {
+        canPrevious: !!adapter?.previous,
+        canNext: !!adapter?.next,
+      }
+    );
+  }
+
+  async function navigateSource(
+    source: MediaSource,
+    direction: 'previous' | 'next',
+  ): Promise<void> {
+    if (item.value?.source === source) return navigate(direction);
+    const current = sourceMemory.get(source)?.item;
+    if (
+      !current ||
+      !sourceCapabilities(current)[direction === 'previous' ? 'canPrevious' : 'canNext']
+    )
+      return;
+    const adapter = adapters.get(source);
+    const pick = adapter?.[direction];
+    if (!pick) return;
+    standbyNavigation.get(source)?.request.abort();
+    const request = new AbortController();
+    standbyNavigation.set(source, { request, direction });
+    standbyErrors.delete(source);
+    const timer = setTimeout(() => {
+      standbyErrors.set(source, { code: 'navigation_failed', direction });
+      request.abort();
+    }, 20_000);
+    try {
+      const candidate = await abortable(
+        pick.call(adapter, current, request.signal),
+        request.signal,
+      );
+      if (request.signal.aborted) return;
+      if (candidate?.source === source) select(candidate);
+      else standbyErrors.set(source, { code: 'navigation_unavailable', direction });
+    } catch {
+      if (!request.signal.aborted)
+        standbyErrors.set(source, { code: 'navigation_failed', direction });
+    } finally {
+      clearTimeout(timer);
+      if (standbyNavigation.get(source)?.request === request) standbyNavigation.delete(source);
+    }
   }
 
   function clearRetry(): void {
@@ -183,8 +395,8 @@ export const useMediaStore = defineStore('media', () => {
       onTime: (position, duration, generation) => {
         if (!validEvent(generation) || item.value?.live) return;
         if (Number.isFinite(position)) positionMs.value = Math.max(0, position);
-        durationMs.value =
-          duration !== null && Number.isFinite(duration) && duration > 0 ? duration : null;
+        durationMs.value = knownDuration(duration) ?? knownDuration(item.value?.durationMs);
+        rememberCurrent();
       },
       onEnded: (generation) => {
         if (validEvent(generation) && !pausedByUser && phase.value === 'playing')
@@ -221,8 +433,9 @@ export const useMediaStore = defineStore('media', () => {
     item.value = target;
     phase.value = target ? 'resolving' : 'idle';
     errorCode.value = undefined;
-    positionMs.value = 0;
-    durationMs.value = null;
+    const memory = target ? sourceMemory.get(target.source) : undefined;
+    positionMs.value = memory?.positionMs ?? 0;
+    durationMs.value = memory?.durationMs ?? null;
     seekable.value = false;
     navigationError.value = undefined;
   }
@@ -276,6 +489,11 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   async function startPlayback(target: MediaItem, nextAttempt = 0): Promise<void> {
+    rememberCurrent();
+    cancelInitialization(target.source);
+    standbyNavigation.get(target.source)?.request.abort();
+    standbyErrors.delete(target.source);
+    select(target);
     const intent = ++intentId.value;
     controller?.abort();
     controller = new AbortController();
@@ -301,7 +519,6 @@ export const useMediaStore = defineStore('media', () => {
     armWatchdog(20_000, intent);
 
     try {
-      adapter.onSelected?.(target);
       let resolved = await abortable(adapter.resolve(target, signal), signal);
       if (intent !== intentId.value || signal.aborted) return;
       // 只剩很短有效期时重新解析一次；仍过期就按失败处理，避免反复请求。
@@ -316,6 +533,11 @@ export const useMediaStore = defineStore('media', () => {
       const engine = ensureEngine();
       engineGeneration = intent;
       engine.load(resolved.url, intent);
+      if (seekable.value && positionMs.value > 0) engine.seek(positionMs.value);
+      if (!seekable.value && positionMs.value) {
+        positionMs.value = 0;
+        rememberCurrent();
+      }
       if (pausedByUser) {
         engine.pause();
         return;
@@ -351,6 +573,10 @@ export const useMediaStore = defineStore('media', () => {
 
   function clearStart(source: MediaSource): void {
     cancelStart(source);
+    cancelInitialization(source);
+    standbyNavigation.get(source)?.request.abort();
+    standbyNavigation.delete(source);
+    standbyErrors.delete(source);
     startErrors.delete(source);
   }
 
@@ -359,7 +585,12 @@ export const useMediaStore = defineStore('media', () => {
     cancelStart();
     if (item.value?.source === source) return toggle();
 
+    standbyNavigation.get(source)?.request.abort();
+    const selected = sourceMemory.get(source)?.item;
+    if (selected) return startPlayback(selected);
+
     navigation?.abort();
+    const pending = initializations.get(source)?.task;
     const job = new AbortController();
     preparation = job;
     preparingSource.value = source;
@@ -370,14 +601,17 @@ export const useMediaStore = defineStore('media', () => {
     }, 20_000);
     try {
       const target = await abortable(
-        Promise.resolve(adapters.get(source)?.prepareStart?.(job.signal)),
+        pending ??
+          Promise.resolve(
+            adapters.get(source)?.prepareStart?.(job.signal, saved.value[source]?.item),
+          ),
         job.signal,
       );
       if (job.signal.aborted || preparation !== job) return;
       if (target?.source === source) {
         cancelStart(source);
         await startPlayback(target);
-      } else startErrors.set(source, 'no_media');
+      } else if (!startErrors.has(source)) startErrors.set(source, 'no_media');
     } catch (error) {
       if (!job.signal.aborted) startErrors.set(source, errorCodeOf(error));
     } finally {
@@ -398,6 +632,7 @@ export const useMediaStore = defineStore('media', () => {
     clearWatchdog();
     audio?.pause();
     if (item.value) phase.value = 'paused';
+    rememberCurrent();
   }
 
   async function resume(): Promise<void> {
@@ -444,6 +679,7 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   function stop(): void {
+    rememberCurrent();
     cancelStart();
     intentId.value++;
     controller?.abort();
@@ -518,6 +754,8 @@ export const useMediaStore = defineStore('media', () => {
   async function handleEnded(): Promise<void> {
     clearWatchdog();
     phase.value = 'paused';
+    positionMs.value = 0;
+    rememberCurrent();
     await navigate('next', true);
   }
 
@@ -530,6 +768,7 @@ export const useMediaStore = defineStore('media', () => {
     const target = Math.min(Math.max(0, position), limit);
     positionMs.value = target;
     audio?.seek(target);
+    rememberCurrent();
   }
 
   function setVolume(value: number): void {
@@ -590,6 +829,17 @@ export const useMediaStore = defineStore('media', () => {
     clearStart,
     toggleSource,
     registerAdapter,
+    sourceMemory,
+    rememberedSource: (source: MediaSource) => saved.value[source],
+    initializing,
+    initializeSource,
+    sourceCapabilities,
+    standbyNavigation,
+    standbyErrors,
+    navigateSource,
+    readMemory,
+    restoreMemory,
+    flushMemory,
     play,
     pause,
     resume,

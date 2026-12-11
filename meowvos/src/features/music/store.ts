@@ -73,9 +73,15 @@ export const useMusicStore = defineStore('music', () => {
   );
 
   const currentLyric = computed(() => {
-    const current = lyrics.value;
-    if (!current || current.trackId !== media.item?.id || !ownsSession.value) return '';
-    const index = current.synced ? activeLineIndex(current.lines, media.positionMs) : 0;
+    const memory = media.sourceMemory.get('music');
+    const id = memory?.item.id;
+    if (!id) return '';
+    const current = ownsSession.value
+      ? lyrics.value
+      : lyricsCache.get(`${id}:${providerIds.get(id) ?? ''}`);
+    if (!current || current.trackId !== id) return '';
+    const position = ownsSession.value ? media.positionMs : memory.positionMs;
+    const index = current.synced ? activeLineIndex(current.lines, position) : 0;
     return current.lines[index]?.text.split('\n', 1)[0] ?? '';
   });
 
@@ -100,6 +106,7 @@ export const useMusicStore = defineStore('music', () => {
       subtitle: track.artists.join(' / ') || undefined,
       artwork: track.coverUrl ?? undefined,
       live: false,
+      durationMs: track.durationMs,
     };
   }
   function cancelRequest(key: string) {
@@ -413,24 +420,35 @@ export const useMusicStore = defineStore('music', () => {
   );
 
   media.registerAdapter('music', {
-    async prepareStart(signal) {
+    async prepareStart(signal, remembered) {
       const account = auth.sessionGeneration;
       const current = queue.value.current;
       if (current && current.availability !== 'unavailable') {
         stopAfterCurrent.value = false;
         return toItem(current);
       }
-      const candidates = () =>
-        feeds.recommend.value.items.filter((track) => track.availability !== 'unavailable');
-      if (!candidates().length && !feeds.recommend.value.loaded)
+      const playableTrack = (track: MusicTrack) =>
+        !!track.id && !!track.title.trim() && track.availability !== 'unavailable';
+      if (!feeds.recommend.value.loaded || !feeds.recommend.value.items.some(playableTrack))
         await loadFeed('recommend', signal);
       if (signal.aborted || account !== auth.sessionGeneration) return null;
-      if (feeds.recommend.value.error)
+      const playable = feeds.recommend.value.items.filter(playableTrack);
+      let restored = remembered && playable.find((track) => track.id === remembered.id);
+      if (remembered && !restored) {
+        // 搜索只取目录元数据；实际授权和播放地址仍由 resolve 处理。
+        const query = [remembered.title, remembered.subtitle?.split(' / ')[0]]
+          .filter(Boolean)
+          .join(' ');
+        const page = await musicRepository.search(query, null, signal).catch(() => null);
+        if (signal.aborted || account !== auth.sessionGeneration) return null;
+        restored = page?.items.find((track) => track.id === remembered.id && playableTrack(track));
+        if (restored) playable.unshift(restored);
+      }
+      if (feeds.recommend.value.error && !playable.length)
         throw Object.assign(new Error('recommendations'), { code: feeds.recommend.value.error });
-      const playable = candidates();
       if (!playable.length) return null;
       stopAfterCurrent.value = false;
-      queue.value.load(playable);
+      queue.value.load(playable, restored?.id);
       return queue.value.current ? toItem(queue.value.current) : null;
     },
     capabilities: () => ({

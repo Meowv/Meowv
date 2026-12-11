@@ -53,14 +53,14 @@ export function createCenterWidget(
   size: WidgetSize,
   config?: WidgetConfig,
 ): CenterWidget {
+  const input = config?.widgetType === type ? config : createDefaultConfig(type);
   return {
     id,
     type: 'widget',
     title: type.charAt(0).toUpperCase() + type.slice(1),
     widgetType: type,
     widgetSize: size,
-    widgetConfig:
-      config?.widgetType === type ? normalizeWidgetConfig(config) : createDefaultConfig(type),
+    widgetConfig: input && normalizeWidgetConfig(input, size),
   };
 }
 
@@ -144,6 +144,7 @@ export function restoreCenterWidgets(value: unknown) {
   const ids = new Set<string>();
   const migrated = new Set<string>();
   const items: CenterWidget[] = [];
+  let configMigrated = false;
   for (const raw of value.items.slice(0, DESKTOP_LIMITS.maxItems) as Partial<CenterWidget>[]) {
     if (
       raw?.type !== 'widget' ||
@@ -159,6 +160,8 @@ export function restoreCenterWidgets(value: unknown) {
     if (raw.widgetSize && definition.layout.legacySizes?.includes(raw.widgetSize))
       migrated.add(raw.id);
     const item = createCenterWidget(raw.id, definition.type, size, raw.widgetConfig);
+    if ((raw.widgetConfig || definition.type === 'radio') && raw.widgetConfig !== item.widgetConfig)
+      configMigrated = true;
     if (isDesktopPosition(raw.position)) item.position = raw.position;
     if (typeof raw.widgetOpacity === 'number' && Number.isFinite(raw.widgetOpacity)) {
       item.widgetOpacity = Math.max(0, Math.min(100, raw.widgetOpacity));
@@ -178,6 +181,6 @@ export function restoreCenterWidgets(value: unknown) {
       items.filter(({ id }) => validSlots.has(id)),
       validSlots,
     ),
-    migrated: migrated.size > 0,
+    migrated: migrated.size > 0 || configMigrated,
   };
 }

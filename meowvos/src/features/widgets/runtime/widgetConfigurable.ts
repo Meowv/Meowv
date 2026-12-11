@@ -1,5 +1,5 @@
 import type { DesktopItem } from '@/domain/desktop'
-import { getWidgetDefinition } from '../registry'
+import { getWidgetDefinition, normalizeWidgetSize } from '../registry'
 
 /**
  * 组件是否有可编辑的配置字段。
@@ -10,6 +10,10 @@ import { getWidgetDefinition } from '../registry'
 export function isWidgetConfigurable(item: DesktopItem): boolean {
   if (item.type !== 'widget' || !item.widgetType) return false
   const definition = getWidgetDefinition(item.widgetType)
-  return !!definition && (!!definition.configEditor || (definition.config.fields?.length ?? 0) > 0)
+  if (!definition) return false
+  const { config } = definition
+  const size = normalizeWidgetSize(definition.type, item.widgetSize)
+  return (!config.sizes || config.sizes.includes(size)) &&
+    (!!definition.configEditor || (config.fields?.length ?? 0) > 0)
 }
 

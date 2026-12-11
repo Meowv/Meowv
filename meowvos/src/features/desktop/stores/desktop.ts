@@ -146,8 +146,11 @@ export const useDesktopStore = defineStore('desktop', () => {
           migrated.add(item.id)
           changed = true
         }
-        if (definition && item.widgetConfig && definition.layout.legacySizes) {
-          const config = normalizeWidgetConfig(item.widgetConfig)
+        if (definition && definition.layout.legacySizes && (item.widgetConfig || definition.type === 'radio')) {
+          const config = normalizeWidgetConfig(
+            item.widgetConfig ?? { widgetType: 'radio' },
+            item.widgetSize,
+          )
           if (config !== item.widgetConfig) {
             item = { ...item, widgetConfig: config }
             changed = true
@@ -346,7 +349,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   /** 按原实现 `sanitizeWidgetConfig` 的方式规范化组件配置。 */
   function sanitizeItem(item: DesktopItem): DesktopItem {
     if (item.type !== 'widget' || !item.widgetConfig) return item
-    const widgetConfig = normalizeWidgetConfig(item.widgetConfig)
+    const widgetConfig = normalizeWidgetConfig(item.widgetConfig, item.widgetSize)
     return widgetConfig === item.widgetConfig ? item : { ...item, widgetConfig }
   }
 

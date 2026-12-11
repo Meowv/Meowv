@@ -14,7 +14,7 @@ import MusicPlayerBar from './components/MusicPlayerBar.vue';
 import { useMusicStore } from './store';
 import type { MusicSection, MusicTrack } from './types';
 
-const props = defineProps<{ t: Translate; lyricsRequest?: string }>();
+const props = defineProps<{ t: Translate }>();
 const store = useMusicStore();
 const media = useMediaStore();
 const source = useMediaSource('music');
@@ -37,20 +37,13 @@ const { volume, muted } = storeToRefs(media);
 
 const section = ref<Exclude<MusicSection, 'queue'>>('recommend');
 const view = ref<'feed' | 'queue' | 'lyrics'>('feed');
-watch(
-  () => props.lyricsRequest,
-  (request) => {
-    if (request) view.value = 'lyrics';
-  },
-  { immediate: true },
-);
 const query = ref(search.value.query);
 const body = ref<HTMLElement>();
 const scrollPositions = new Map<string, number>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-const mediaItem = source.item;
-const currentId = computed(() => mediaItem.value?.id ?? null);
+const mediaItem = source.displayItem;
+const currentId = computed(() => source.item.value?.id ?? null);
 const tracks = computed<MusicTrack[]>(() => {
   if (search.value.query) return search.value.items;
   if (section.value === 'recommend') return recommend.value.items;

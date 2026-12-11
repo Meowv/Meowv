@@ -2,13 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { useMediaStore, setMediaEngineFactory } from '@/features/media';
 import { useRadioStore } from './store';
-import { fetchStations, type RadioPage, type RadioStation } from './services/directory';
+import { resolveStream } from './services/streamResolver';
+import {
+  fetchStation,
+  fetchStations,
+  type RadioPage,
+  type RadioStation,
+} from './services/directory';
 vi.mock('./services/directory', async (original) => ({
   ...(await original<typeof import('./services/directory')>()),
+  fetchStation: vi.fn(),
   fetchStations: vi.fn(),
   fetchCountries: vi.fn(),
 }));
-vi.mock('./services/streamResolver', () => ({
+vi.mock('./services/streamResolver', async (original) => ({
+  ...(await original<typeof import('./services/streamResolver')>()),
   resolveStream: vi.fn(async (station: RadioStation) => ({
     url: station.streamUrl,
     seekable: false,
@@ -64,6 +72,25 @@ describe('radio playback context', () => {
     expect(media.item?.id).toBe('b');
     expect(radio.history.played).toEqual(['a', 'b']);
     expect(fetchStations).toHaveBeenCalledOnce();
+  });
+
+  it('validates the remembered station by id before loading a general list', async () => {
+    useRadioStore();
+    const media = useMediaStore();
+    vi.mocked(fetchStation).mockResolvedValueOnce(station('b'));
+    media.restoreMemory(null, {
+      radio: {
+        item: { source: 'radio', id: 'b', title: 'b', live: true },
+        positionMs: 0,
+        durationMs: null,
+      },
+    });
+
+    await media.initializeSource('radio');
+    expect(fetchStation).toHaveBeenCalledWith('b', expect.any(AbortSignal));
+    expect(fetchStations).not.toHaveBeenCalled();
+    expect(resolveStream).not.toHaveBeenCalled();
+    expect(media.sourceMemory.get('radio')?.item.id).toBe('b');
   });
 
   it('uses the ordered directory snapshot and keeps it when browsing another scope', async () => {

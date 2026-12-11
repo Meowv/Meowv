@@ -108,7 +108,11 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     const current = slots.value.get(id);
     if (!widget || !current || size === widget.widgetSize || !supportsSize(widget.widgetType, size))
       return false;
-    const resized = { ...widget, widgetSize: size };
+    const resized = {
+      ...widget,
+      widgetSize: size,
+      widgetConfig: widget.widgetConfig && normalizeWidgetConfig(widget.widgetConfig, size),
+    };
     const column = Math.min(current.col, CENTER_COLUMNS - WIDGET_SIZE_MAP[size].cols);
     const plan = planCenterPlacement(slots.value, resized, { col: column, row: current.row });
     if (!plan.valid) return false;
@@ -125,7 +129,7 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     if (widget?.widgetType !== config.widgetType) return false;
     return commit(
       items.value.map((item) =>
-        item === widget ? { ...widget, widgetConfig: normalizeWidgetConfig(config) } : item,
+        item === widget ? { ...widget, widgetConfig: normalizeWidgetConfig(config, widget.widgetSize) } : item,
       ),
       snapshot,
     );

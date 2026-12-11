@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { UiIcon } from '@/shared/icons';
-import type { MediaPhase } from '@/domain/media';
+import type { MediaPhase, MediaSource } from '@/domain/media';
 import type { Translate } from '@/i18n';
 
 const props = withDefaults(
   defineProps<{
     phase: MediaPhase;
+    loading?: boolean;
+    source?: MediaSource;
     canPrevious?: boolean;
     canNext?: boolean;
     pending?: 'previous' | 'next' | null;
     showPrevious?: boolean;
     showNext?: boolean;
-    showPrimary?: boolean;
     primaryAction?: 'play' | 'pause' | 'cancel' | 'retry' | 'open';
     primaryDisabled?: boolean;
     size?: 'compact' | 'regular';
@@ -24,13 +25,16 @@ const props = withDefaults(
     size: 'regular',
     showPrevious: true,
     showNext: true,
-    showPrimary: true,
   },
 );
 const emit = defineEmits<{ previous: []; toggle: []; next: [] }>();
 const playing = computed(() => props.phase === 'playing');
 const busy = computed(
-  () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
+  () =>
+    props.loading ||
+    props.phase === 'resolving' ||
+    props.phase === 'buffering' ||
+    props.phase === 'retrying',
 );
 const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 </script>
@@ -43,7 +47,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       class="media-transport-button"
       :disabled="!canPrevious"
       :aria-busy="pending === 'previous' || undefined"
-      :aria-label="t('media.previous')"
+      :aria-label="t(source ? `media.${source}Previous` : 'media.previous')"
       data-no-drag
       @pointerdown.stop
       @click.stop="emit('previous')"
@@ -56,14 +60,21 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
     </button>
     <button
       type="button"
-      v-if="showPrimary"
       class="media-transport-button media-transport-primary"
-      :disabled="primaryDisabled"
+      :disabled="primaryDisabled || loading"
       :aria-label="
         t(
           'media.' +
             (primaryAction ??
-              (busy ? 'cancel' : phase === 'error' ? 'retry' : playing ? 'pause' : 'play')),
+              (loading
+                ? 'loadingResource'
+                : busy
+                  ? 'cancel'
+                  : phase === 'error'
+                    ? 'retry'
+                    : playing
+                      ? 'pause'
+                      : 'play')),
         )
       "
       :aria-busy="busy || undefined"
@@ -85,7 +96,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       class="media-transport-button"
       :disabled="!canNext"
       :aria-busy="pending === 'next' || undefined"
-      :aria-label="t('media.next')"
+      :aria-label="t(source ? `media.${source}Next` : 'media.next')"
       data-no-drag
       @pointerdown.stop
       @click.stop="emit('next')"
@@ -167,6 +178,9 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 :global([inert] .media-transport-spin),
 :global([data-dragging] .media-transport-spin) {
+  animation-play-state: paused;
+}
+:global([data-media-hidden] .media-transport-spin) {
   animation-play-state: paused;
 }
 

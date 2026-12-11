@@ -75,8 +75,13 @@ describe('source projections and preview surfaces', () => {
       props: { source: 'radio', size: 'medium', t: defaultT },
     });
     wrappers.push(wrapper);
+    expect(
+      wrapper.get('.media-widget-transport .media-transport-primary').attributes('disabled'),
+    ).toBeDefined();
+    await flushPromises();
+    expect(wrapper.text()).toContain('station');
     expect(wrapper.text()).not.toContain('song');
-    expect(wrapper.get('button[aria-label="下一项"]').attributes('disabled')).toBeDefined();
+    expect(wrapper.get('button[aria-label="下一电台"]').attributes('disabled')).toBeDefined();
     expect(media.item?.source).toBe('music');
     await wrapper.get('button[aria-label="播放"].media-transport-primary').trigger('click');
     await flushPromises();
@@ -84,6 +89,35 @@ describe('source projections and preview surfaces', () => {
     expect(media.phase).toBe('playing');
     expect(media.item?.source).toBe('radio');
     expect(next).not.toHaveBeenCalled();
+  });
+  it('keeps remembered metadata when validation fails and offers a metadata-only retry', async () => {
+    const media = useMediaStore();
+    const remembered = {
+      source: 'radio' as const,
+      id: 'saved',
+      title: 'Saved station',
+      live: true,
+    };
+    const resolve = vi.fn();
+    const prepareStart = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(remembered);
+    media.registerAdapter('radio', { prepareStart, resolve });
+    media.restoreMemory(null, { radio: { item: remembered, positionMs: 0, durationMs: null } });
+    const wrapper = mount(MediaWidgetContent, {
+      props: { source: 'radio', size: 'small', t: defaultT },
+    });
+    wrappers.push(wrapper);
+    expect(wrapper.text()).toContain(remembered.title);
+
+    await flushPromises();
+    expect(wrapper.text()).toContain(remembered.title);
+    await wrapper.get('.media-transport-primary[aria-label="重试"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.media-transport-primary').attributes('aria-label')).toBe('播放');
+    expect(prepareStart).toHaveBeenCalledTimes(2);
+    expect(resolve).not.toHaveBeenCalled();
   });
   it.each(['small', 'medium', 'large'] as const)(
     'renders inert %s previews without starting audio',
@@ -144,6 +178,11 @@ describe('source projections and preview surfaces', () => {
       props: { source: 'music', size: 'large', t: defaultT },
     });
     wrappers.push(vinyl, wide);
+    await flushPromises();
+    expect(vinyl.text()).toContain('Night');
+    expect(wide.text()).toContain('Night');
+    expect(media.item).toBeNull();
+    expect(vinyl.findAll('.media-widget-transport button')).toHaveLength(3);
     await vinyl.get('.media-vinyl button').trigger('click');
     await flushPromises();
     expect(prepareStart).toHaveBeenCalledOnce();
@@ -168,6 +207,31 @@ describe('source projections and preview surfaces', () => {
     await artwork.get('img.is-loading').trigger('error');
     expect(artwork.find('img').exists()).toBe(false);
     expect(artwork.find('svg').exists()).toBe(true);
+  });
+
+  it.each([
+    ['music', 'small', 'artwork'],
+    ['music', 'medium', 'artwork'],
+    ['music', 'medium', 'vinyl'],
+    ['music', 'large', 'artwork'],
+    ['music', 'large', 'vinyl'],
+    ['radio', 'small', 'artwork'],
+    ['radio', 'medium', 'waveform'],
+    ['radio', 'large', 'waveform'],
+  ] as const)('renders the required features for %s %s %s', (source, size, variant) => {
+    const widget = mount(MediaWidgetContent, {
+      props: { source, size, variant, preview: true, lyric: 'Example lyric', t: defaultT },
+    });
+    wrappers.push(widget);
+    expect(widget.findAll('.media-widget-transport button')).toHaveLength(3);
+    expect(widget.find('.media-wave').exists()).toBe(source === 'radio' && size !== 'small');
+    expect(widget.find('.media-widget-progress').exists()).toBe(
+      source === 'music' && size === 'large',
+    );
+    expect(widget.find('.media-widget-lyric').exists()).toBe(
+      source === 'music' && size === 'large',
+    );
+    expect(widget.find('button[aria-label="歌词"]').exists()).toBe(false);
   });
 
   it('renders a radio waveform without a fake progress slider', () => {

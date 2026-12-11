@@ -4,13 +4,14 @@ import { useMediaStore } from '@/features/media';
 import type { MediaItem } from '@/domain/media';
 import {
   fetchCountries,
+  fetchStation,
+  countryName,
   fetchStations,
   localeRegion,
   type RadioCountry,
   type RadioStation,
 } from './services/directory';
-import { stationSubtitle } from './format';
-import { resolveStream } from './services/streamResolver';
+import { canStartStation, resolveStream } from './services/streamResolver';
 import {
   emptyHistory,
   findStation,
@@ -65,8 +66,8 @@ export const useRadioStore = defineStore('radio', () => {
   let lastStation: RadioStation | null = null;
 
   const currentStation = computed<RadioStation | null>(() => {
-    const item = media.item;
-    if (!item || item.source !== 'radio') return null;
+    const item = media.sourceMemory.get('radio')?.item;
+    if (!item) return null;
     return (
       findStation(playbackStations.value, item.id) ??
       findStation(stations.value, item.id) ??
@@ -83,7 +84,7 @@ export const useRadioStore = defineStore('radio', () => {
       source: 'radio',
       id: station.uuid,
       title: station.name,
-      subtitle: stationSubtitle(station),
+      subtitle: station.countryCode ? countryName(station.countryCode, 'zh') : undefined,
       artwork: station.iconUrl,
       live: true,
     };
@@ -157,10 +158,13 @@ export const useRadioStore = defineStore('radio', () => {
     return task;
   }
 
-  async function loadDirectory(signal?: AbortSignal): Promise<void> {
+  function directoryScope(): RadioScope {
     const language = typeof navigator === 'undefined' ? 'zh-CN' : navigator.language;
-    const target =
-      scope.value.mode === 'auto' ? resolveAutoScope(localeRegion(language)) : scope.value;
+    return scope.value.mode === 'auto' ? resolveAutoScope(localeRegion(language)) : scope.value;
+  }
+
+  async function loadDirectory(signal?: AbortSignal): Promise<void> {
+    const target = directoryScope();
     browse?.abort();
     browse = new AbortController();
     const controller = browse;
@@ -263,8 +267,7 @@ export const useRadioStore = defineStore('radio', () => {
     );
   }
 
-  function pickNextStation(direction: 'next' | 'previous'): RadioStation | null {
-    const uuid = media.item?.source === 'radio' ? media.item.id : null;
+  function pickNextStation(direction: 'next' | 'previous', uuid: string): RadioStation | null {
     if (direction === 'previous') {
       const known = historyStation('previous', uuid);
       if (known) return known;
@@ -277,17 +280,42 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   media.registerAdapter('radio', {
-    async prepareStart(signal) {
+    async prepareStart(signal, remembered) {
       if (lastStation && playbackScope.value) return toItem(lastStation);
+      if (remembered) {
+        const station =
+          findStation(stations.value, remembered.id) ??
+          (await fetchStation(remembered.id, signal).catch(() => null));
+        if (signal.aborted) return null;
+        if (station && canStartStation(station)) {
+          if (!stations.value.length && !loading.value) resolvedScope.value = directoryScope();
+          return selectStation(station);
+        }
+      }
       if (!stations.value.length) {
         await (directoryLoad ?? load(signal));
         if (signal.aborted) return null;
         if (directoryLoad && loading.value) await directoryLoad;
       }
       if (signal.aborted) return null;
-      if (error.value) throw Object.assign(new Error('stations'), { code: error.value });
-      const station = pickNext(stations.value, null, order.value, emptyHistory());
+      let station = stations.value.find(canStartStation);
+      // 第一页可能只有浏览器不支持的流，用目录的下一页补充候选。
+      if (!station && nextOffset.value !== null && !error.value) {
+        await loadMore();
+        if (signal.aborted) return null;
+        station = stations.value.find(canStartStation);
+      }
+      if (!station && error.value)
+        throw Object.assign(new Error('stations'), { code: error.value });
       return station ? selectStation(station) : null;
+    },
+    onScopeChanged() {
+      contextGeneration++;
+      lastStation = null;
+      playbackScope.value = null;
+      playbackStations.value = [];
+      playbackNextOffset.value = null;
+      history.value = emptyHistory();
     },
     onSelected: (item) => {
       lastStation = stationFor(item.id);
@@ -308,12 +336,12 @@ export const useRadioStore = defineStore('radio', () => {
         throw Object.assign(new Error('station_missing'), { code: 'source_unavailable' });
       return resolveStream(station, signal);
     },
-    previous: async () => {
-      const station = pickNextStation('previous');
+    previous: async (item) => {
+      const station = pickNextStation('previous', item.id);
       return station ? toItem(station) : null;
     },
-    next: async (_, signal) => {
-      let station = pickNextStation('next');
+    next: async (item, signal) => {
+      let station = pickNextStation('next', item.id);
       if (!station && order.value === 'sequential' && playbackNextOffset.value !== null) {
         const generation = contextGeneration;
         const target = playbackResolvedScope.value;
@@ -326,7 +354,7 @@ export const useRadioStore = defineStore('radio', () => {
           stations.value = mergeStations(stations.value, page.stations);
           nextOffset.value = page.nextOffset;
         }
-        station = pickNextStation('next');
+        station = pickNextStation('next', item.id);
       }
       return station ? toItem(station) : null;
     },

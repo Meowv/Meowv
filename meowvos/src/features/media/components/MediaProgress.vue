@@ -93,10 +93,12 @@ function cancel() {
       :disabled="!valid"
       :aria-label="t('media.seek')"
       :aria-valuetext="
-        t('media.progressTime', {
-          current: mediaTime(value, '0:00'),
-          total: mediaTime(maximum, '0:00'),
-        })
+        maximum
+          ? t('media.progressTime', {
+              current: mediaTime(value, '0:00'),
+              total: mediaTime(maximum, '0:00'),
+            })
+          : undefined
       "
       @click.stop
       @pointerdown.stop="begin"

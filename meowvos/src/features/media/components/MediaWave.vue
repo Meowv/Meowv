@@ -5,7 +5,9 @@ import { useMediaVisualActivity } from '../visualActivity';
 defineProps<{ active: boolean }>();
 const wave = useTemplateRef<HTMLElement>('wave');
 const { onScreen, documentVisible } = useMediaVisualActivity(wave);
-const heights = [15, 23, 38, 55, 27, 70, 87, 48, 82, 100, 62, 41, 72, 57, 30, 48, 28, 16];
+const heights = [
+  15, 23, 38, 55, 27, 70, 87, 48, 82, 100, 62, 41, 72, 57, 33, 55, 68, 50, 31, 43, 28, 16,
+];
 </script>
 
 <template>
@@ -18,7 +20,11 @@ const heights = [15, 23, 38, 55, 27, 70, 87, 48, 82, 100, 62, 41, 72, 57, 30, 48
     <i
       v-for="(height, index) in heights"
       :key="index"
-      :style="{ '--height': height + '%', '--delay': -index * 95 + 'ms' }"
+      :style="{
+        '--height': height + '%',
+        '--delay': -index * 95 + 'ms',
+        '--speed': 620 + ((index * 137) % 740) + 'ms',
+      }"
     />
   </div>
 </template>
@@ -28,25 +34,27 @@ const heights = [15, 23, 38, 55, 27, 70, 87, 48, 82, 100, 62, 41, 72, 57, 30, 48
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(2px, 1cqw, 6px);
+  gap: clamp(1px, 0.9cqw, 5px);
   height: 100%;
   min-height: 12px;
   color: var(--media-progress-fill, var(--meowv-os-accent));
 }
 .media-wave i {
-  width: clamp(2px, 1.1cqw, 5px);
+  flex: 1;
+  min-width: 0;
   height: var(--height);
   border-radius: 9px;
   background: currentColor;
   opacity: 0.64;
-  transform: scaleY(0.4);
+  transform: scaleY(0.3);
+  transition: transform 220ms ease;
 }
 .media-wave.is-active i {
-  animation: media-wave-breathe 1.15s ease-in-out var(--delay) infinite alternate;
+  animation: media-wave-breathe var(--speed) ease-in-out var(--delay) infinite alternate;
 }
 :global([inert] .media-wave.is-active i),
 :global([data-dragging] .media-wave.is-active i) {
-  animation-play-state: paused;
+  animation: none;
 }
 @keyframes media-wave-breathe {
   from {
@@ -57,8 +65,10 @@ const heights = [15, 23, 38, 55, 27, 70, 87, 48, 82, 100, 62, 41, 72, 57, 30, 48
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .media-wave i,
   .media-wave.is-active i {
     animation: none;
+    transition: none;
   }
 }
 </style>

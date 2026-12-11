@@ -20,6 +20,7 @@ export interface MediaItem {
   artwork?: string;
   /** 直播流没有真实时长，也不提供进度。 */
   live: boolean;
+  durationMs?: number | null;
 }
 
 /** 适配器解析出的短期播放资源。 */
@@ -34,8 +35,9 @@ export interface MediaResolvedSource {
  * 媒体适配器由各应用实现。队列策略留在应用内，底座只请求“上一项/下一项”。
  */
 export interface MediaAdapter {
-  /** 由应用挑选首次播放的条目，只有用户明确起播时才调用。 */
-  prepareStart?(signal: AbortSignal): MediaItem | null | Promise<MediaItem | null>;
+  /** 准备可播放条目的元数据；媒体地址由 resolve 单独解析。 */
+  prepareStart?(signal: AbortSignal, remembered?: MediaItem): MediaItem | null | Promise<MediaItem | null>;
+  onScopeChanged?(): void;
   capabilities?(item: MediaItem): { canPrevious: boolean; canNext: boolean };
   /** 候选通过意图检查后才提交队列游标。 */
   onSelected?(item: MediaItem): void;

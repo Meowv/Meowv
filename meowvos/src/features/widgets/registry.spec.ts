@@ -172,3 +172,16 @@ it('preserves explicit calendar styles and defaults old or invalid styles to mon
   expect(normalizeWidgetConfig({ widgetType: 'calendar', variant: 'invalid' as never }))
     .toMatchObject({ variant: 'month' });
 });
+
+it('lists five music and three radio presets and normalizes each compact variant', () => {
+  expect(widgetDefinitions.music.gallery?.presets?.map(({ id }) => id)).toEqual([
+    'music-compact', 'music-artwork', 'music-vinyl', 'music-wide', 'music-wide-vinyl',
+  ]);
+  expect(widgetDefinitions.radio.gallery?.presets?.map(({ id }) => id)).toEqual([
+    'radio-compact', 'radio-waveform', 'radio-wide-waveform',
+  ]);
+  expect(normalizeWidgetConfig({ widgetType: 'music', variant: 'vinyl' }, 'small'))
+    .toMatchObject({ variant: 'artwork' });
+  expect(normalizeWidgetConfig({ widgetType: 'radio', variant: 'waveform' }, 'small'))
+    .toMatchObject({ variant: 'artwork' });
+});

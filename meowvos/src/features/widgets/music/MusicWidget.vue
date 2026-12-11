@@ -5,7 +5,7 @@ import { useMusicStore } from '@/features/music';
 
 const props = defineProps<WidgetCardProps>();
 const music = props.preview ? undefined : useMusicStore();
-const emit = defineEmits<{ 'open-app': [windowId: string, payload?: string] }>();
+const emit = defineEmits<{ 'open-app': [windowId: string] }>();
 </script>
 
 <template>
@@ -17,6 +17,5 @@ const emit = defineEmits<{ 'open-app': [windowId: string, payload?: string] }>()
     :lyric="size === 'large' ? music?.currentLyric : undefined"
     :t="t"
     @open-app="emit('open-app', 'music')"
-    @open-lyrics="emit('open-app', 'music', `lyrics:${Date.now()}`)"
   />
 </template>

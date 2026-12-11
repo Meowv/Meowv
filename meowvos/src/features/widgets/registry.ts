@@ -48,8 +48,8 @@ export function createDefaultConfig(type: WidgetType): WidgetConfig | undefined 
   return widgetDefinitions[type].config.default?.();
 }
 
-export function normalizeWidgetConfig(config: WidgetConfig): WidgetConfig {
-  return getWidgetDefinition(config.widgetType)?.config.normalize?.(config) ?? config;
+export function normalizeWidgetConfig(config: WidgetConfig, size?: WidgetSize): WidgetConfig {
+  return getWidgetDefinition(config.widgetType)?.config.normalize?.(config, size) ?? config;
 }
 
 export function supportsSize(type: WidgetType, size: WidgetSize): boolean {

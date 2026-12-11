@@ -95,7 +95,7 @@ describe('widget center', () => {
           widgetType: 'radio',
           widgetSize: 'mini',
           position: { col: 3, row: 0 },
-          widgetConfig: { widgetType: 'radio', variant: 'waveform' },
+          widgetConfig: { widgetType: 'radio', variant: 'artwork' },
         },
         {
           id: 'widget-center-music',

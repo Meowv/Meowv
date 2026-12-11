@@ -62,7 +62,7 @@ async function save(): Promise<void> {
       showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
       return;
     }
-    const config = normalizeWidgetConfig({ ...snapshot, widgetType: entry.type } as WidgetConfig);
+    const config = normalizeWidgetConfig({ ...snapshot, widgetType: entry.type } as WidgetConfig, props.item.widgetSize);
     emit('save', props.item.id, config);
   } finally {
     saveState.saving = false;

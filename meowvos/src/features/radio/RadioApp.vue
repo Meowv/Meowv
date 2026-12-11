@@ -77,7 +77,7 @@ async function playStation(station: RadioStation) {
   else await store.playStation(station);
 }
 function togglePlay() {
-  if (source.phase.value === 'idle' && view.value === 'cards' && focused.value) {
+  if (!source.owns.value && !source.busy.value && view.value === 'cards' && focused.value) {
     void store.playStation(focused.value);
   } else void source.toggleSource();
 }

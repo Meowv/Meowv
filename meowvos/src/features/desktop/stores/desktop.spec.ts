@@ -488,3 +488,20 @@ it('expands a restored media tile without displacing a positioned neighbor', () 
   expect(slots.get(neighbor.id)).toMatchObject(neighbor.position)
   expect(slotsOverlap(slots.get(old.id)!, slots.get(neighbor.id)!)).toBe(false)
 })
+
+it('updates a restored radio style without moving its desktop tile', () => {
+  const desktop = useDesktopStore()
+  const radio: DesktopItem = {
+    id: 'legacy-radio', type: 'widget', title: 'Radio', widgetType: 'radio',
+    widgetSize: 'large', position: { col: 0, row: 2 },
+    widgetConfig: { widgetType: 'radio', variant: 'artwork' },
+  }
+  desktop.restoreStorage(null, { layout: { pages: [[radio]] } })
+  expect(desktop.layout.pages[0]?.find(({ id }) => id === radio.id)).toMatchObject({
+    ...radio, widgetConfig: { widgetType: 'radio', variant: 'waveform' },
+  })
+  desktop.updateItem(radio.id, { widgetSize: 'small' })
+  expect(desktop.layout.pages[0]?.find(({ id }) => id === radio.id)).toMatchObject({
+    widgetSize: 'small', widgetConfig: { widgetType: 'radio', variant: 'artwork' },
+  })
+})

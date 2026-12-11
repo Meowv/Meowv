@@ -10,7 +10,7 @@ const widget = (widgetType: WidgetType): DesktopItem => ({
   widgetType,
 })
 
-const nonConfigurableWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot', 'clock']
+const nonConfigurableWidgets: WidgetType[] = ['calendar', 'calculator', 'weiboHot', 'clock', 'radio']
 const configurableWidgets: WidgetType[] = ['countdown', 'weather']
 
 describe('isWidgetConfigurable', () => {
@@ -24,6 +24,12 @@ describe('isWidgetConfigurable', () => {
     for (const type of configurableWidgets) {
       expect(isWidgetConfigurable(widget(type))).toBe(true)
     }
+  })
+
+  it('音乐只有中、大尺寸可选择样式', () => {
+    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'small' })).toBe(false)
+    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'medium' })).toBe(true)
+    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'large' })).toBe(true)
   })
 
   it('缺少 widgetType 或非组件返回 false', () => {

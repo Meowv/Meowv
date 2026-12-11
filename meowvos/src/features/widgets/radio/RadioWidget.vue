@@ -12,7 +12,6 @@ const emit = defineEmits<{ 'open-app': [windowId: string] }>();
   <MediaWidgetContent
     source="radio"
     :size="size"
-    :variant="item.widgetConfig?.widgetType === 'radio' ? item.widgetConfig.variant : undefined"
     :preview="preview"
     :t="t"
     @open-app="emit('open-app', 'radio')"
