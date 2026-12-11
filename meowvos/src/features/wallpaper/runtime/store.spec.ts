@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { effectScope, nextTick } from 'vue';
+import { effectScope, nextTick, reactive } from 'vue';
 import { meowvOSApi } from '@/core/api';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
@@ -199,6 +199,19 @@ it('identifies empty and filtered-out random wallpaper sources', async () => {
     options.random.content = 'all';
   });
   expect(wallpaper.randomSelectionIssue).toBeNull();
+});
+
+it('copies a config restored from a reactive proxy', async () => {
+  const { wallpaper, storage } = await setup();
+  wallpaper.restore(storage, {
+    config: reactive(defaultWallpaperConfig()),
+    favorites: [],
+    history: [],
+    historyIndex: -1,
+    daily: null,
+  });
+
+  await expect(wallpaper.setWallpaper('manual', { kind: 'color', color: '#334455' })).resolves.toBe(true);
 });
 
 it('keeps scheduling alive beyond the app window and catches up only once after a hidden interval', async () => {

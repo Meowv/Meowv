@@ -1,3 +1,4 @@
+import { toRaw } from 'vue';
 import {
   defaultWallpaperConfig,
   wallpaperUrlIsAllowed,
@@ -27,23 +28,24 @@ function effects(value?: Partial<WallpaperEffects>): WallpaperEffects {
   };
 }
 
+/** 恢复时去掉 Vue 响应式代理，后续配置可直接 structuredClone。 */
 function source(value?: WallpaperSource | null): WallpaperSource | null {
   switch (value?.kind) {
     case 'color':
-      return /^#[a-f\d]{6}$/i.test(value.color) ? value : null;
+      return /^#[a-f\d]{6}$/i.test(value.color) ? toRaw(value) : null;
     case 'catalog':
       if (!Number.isSafeInteger(value.wallpaperId) || !['desktop', 'mobile'].includes(value.device))
         return null;
       return ['image', 'video'].includes(value.mediaType) &&
         typeof value.url === 'string' &&
         wallpaperUrlIsAllowed(value.url)
-        ? value
+        ? toRaw(value)
         : null;
     case 'remote':
       return ['image', 'video'].includes(value.mediaType) &&
         typeof value.url === 'string' &&
         wallpaperUrlIsAllowed(value.url, false)
-        ? value
+        ? toRaw(value)
         : null;
     default:
       return null;
