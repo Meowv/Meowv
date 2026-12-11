@@ -1,6 +1,6 @@
 export const calendar = {
   'widget.calendar': '日历',
-  'widget.calendar.variant': '显示样式',
+  'widget.calendar.variant': '显示内容',
   'widget.calendar.variant.date': '日期',
   'widget.calendar.variant.month': '月历',
   'widget.calendar.view': '日历视图',

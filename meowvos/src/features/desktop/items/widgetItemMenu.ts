@@ -2,8 +2,14 @@ import type { DesktopItem } from '@/domain/desktop';
 import type { Translate } from '@/i18n';
 import { getWidgetDefinition, isWidgetConfigurable } from '@/features/widgets';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
+import type { UiIconName } from '@/shared/icons/types';
 
 const variants = ['date', 'month'] as const;
+
+const variantIcons: Record<(typeof variants)[number], UiIconName> = {
+  date: 'calendar',
+  month: 'calendar-month',
+};
 
 export function canEditWidgetFromMenu(item: DesktopItem) {
   return (
@@ -33,9 +39,11 @@ export function calendarMenu(item: DesktopItem, t: Translate): MenuEntry[] {
     {
       id: 'calendar-variant',
       label: t('widget.calendar.variant'),
+      icon: 'show',
       children: variants.map((variant) => ({
         id: `calendar-variant:${variant}`,
         label: t(`widget.calendar.variant.${variant}`),
+        icon: variantIcons[variant],
         checked: currentVariant(item) === variant,
       })),
     },
