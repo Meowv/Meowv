@@ -40,8 +40,6 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
         return values.Where(pair => pair.Key switch
         {
             "language" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() == "zh",
-            "backgroundImage" => pair.Value.ValueKind == JsonValueKind.Null ||
-                                 (pair.Value.ValueKind == JsonValueKind.String && IsRemoteWallpaper(pair.Value.GetString()!)),
             "lockIdleTimeout" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var seconds) && seconds is >= 0 and <= 31_536_000,
             "holdSpaceToLock" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             "linkOpenMode" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "new-tab" or "same-tab",
@@ -55,12 +53,5 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "lockScreenAvatar" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
             _ => false
         }).ToDictionary();
-    }
-
-    private static bool IsRemoteWallpaper(string value)
-    {
-        return value is "builtin-wallpaper:0" or "builtin-wallpaper:1" ||
-               (value.Length <= DesktopLimits.MaxUrlLength && Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
-                uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0);
     }
 }

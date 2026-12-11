@@ -1,6 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
-
 namespace Meowv.Api.MeowvOS.Workspace.Models;
 
 internal sealed class StickyNoteWidgetConfig : WidgetConfig
@@ -10,6 +7,4 @@ internal sealed class StickyNoteWidgetConfig : WidgetConfig
     public string? Mode { get; set; }
 
     public string? NoteId { get; set; }
-
-    [JsonExtensionData] public Dictionary<string, JsonElement>? UnknownFields { get; set; }
 }
