@@ -741,6 +741,11 @@ async function openAppFromWidget(windowId: string, payload?: string) {
   windowGateway.openFeature?.(windowId, payload)
 }
 
+function openAppFromDesktopWidget(windowId: string, payload?: string): void {
+  if (drag.consumeClickSuppression()) return
+  void openAppFromWidget(windowId, payload)
+}
+
 async function openCenterWidget(item: DesktopItem) {
   activePanel.value = undefined
   await nextTick()
@@ -1214,7 +1219,7 @@ onBeforeUnmount(() => {
                     @open-detail="activateWidget"
                     @note-action="(item) => !drag.consumeClickSuppression() && desktopNotes.action(item)"
                     @open-url="openExternal"
-                    @open-app="openAppFromWidget"
+                    @open-app="openAppFromDesktopWidget"
                   />
                 </DesktopWidgetTile>
                 <DesktopIcon

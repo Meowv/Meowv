@@ -236,6 +236,48 @@ it('previews the full widget footprint and commits only the last pointer positio
   expect(store.canRollback).toBe(false)
 })
 
+it.each([
+  ['music', '.media-widget-art', '/music/recommendations'],
+  ['radio', '.media-widget-text', '/json/stations/search'],
+] as const)('drags a compact %s widget without opening its app', async (source, handle, endpoint) => {
+  const fetchMock = vi.fn(async (request: RequestInfo | URL) => {
+    const url = String(request)
+    if (url.includes(endpoint)) return source === 'music'
+      ? Response.json({ items: [] })
+      : Response.json([])
+    return Response.json([])
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', fetchImpl: fetchMock }))
+  const item: DesktopItem = {
+    id: source, title: source, type: 'widget', widgetType: source,
+    widgetSize: 'small', position: { col: 0, row: 0 },
+  }
+  const { store, wrapper, dispatch } = mountReflowDesktop([item])
+  const control = await waitFor(() => wrapper.get<HTMLButtonElement>(`[data-item-id="${source}"] ${handle}`))
+  const primary = wrapper.get('.media-widget-transport .media-transport-primary').element
+
+  dispatch('pointerdown', 0, primary)
+  dispatch('pointermove', 3)
+  dispatch('pointerup', 3)
+  expect(store.layout.pages[0]?.find(({ id }) => id === source)?.position).toEqual({ col: 0, row: 0 })
+
+  dispatch('pointerdown', 0, control.element)
+  dispatch('pointermove', 3)
+  await waitFor(() => expect(wrapper.find('[data-drag-preview]').exists()).toBe(true))
+  dispatch('pointerup', 3)
+  control.element.click()
+  await nextTick()
+  expect(store.layout.pages[0]?.find(({ id }) => id === source)?.position).toEqual({ col: 3, row: 0 })
+  expect(wrapper.find(`[data-window-id="${source}"]`).exists()).toBe(false)
+
+  await new Promise(resolve => setTimeout(resolve, 0))
+  dispatch('pointerdown', 3, control.element)
+  dispatch('pointerup', 3)
+  control.element.click()
+  await waitFor(() => expect(wrapper.find(`[data-window-id="${source}"]`).exists()).toBe(true))
+})
+
 it('renders the real widget card in the pointer drag preview', async () => {
   const calculator: DesktopItem = {
     id: 'Calculator', type: 'widget', title: 'Calculator', widgetType: 'calculator', widgetSize: 'medium',

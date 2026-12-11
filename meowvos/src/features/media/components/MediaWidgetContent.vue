@@ -93,8 +93,6 @@ function toggle() {
           type="button"
           class="media-widget-art"
           :aria-label="t('media.openApp')"
-          data-no-drag
-          @pointerdown.stop
           @click.stop="open"
         >
           <MediaArtwork
@@ -108,13 +106,7 @@ function toggle() {
         </button>
       </div>
       <div class="media-widget-content">
-        <button
-          type="button"
-          class="media-widget-text"
-          data-no-drag
-          @pointerdown.stop
-          @click.stop="open"
-        >
+        <button type="button" class="media-widget-text" @click.stop="open">
           <template v-if="loading && !current">
             <span class="media-widget-skeleton" aria-hidden="true"></span>
             <span class="media-widget-skeleton" aria-hidden="true"></span>
