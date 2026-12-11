@@ -82,6 +82,27 @@ it('adopts the cloud layout and drops the guest layout when the cloud already ha
   expect(fetchImpl).toHaveBeenCalledTimes(1)
 })
 
+it('restores a legacy cloud media widget and syncs new size and style with the next edit', async () => {
+  const desktop = useDesktopStore()
+  const cloud: DesktopLayout = { pages: [[{
+    id: 'radio', type: 'widget', title: 'Radio', widgetType: 'radio', widgetSize: 'mini',
+  }]] }
+  const writes: DesktopLayout[] = []
+  useApi(async (_url, request) => {
+    if (request?.method === 'GET') return Response.json(envelope(cloud, 1))
+    const next = JSON.parse(String(request?.body)).layout
+    writes.push(next)
+    return Response.json(envelope(next, 2))
+  })
+
+  await useSyncStore().start()
+  expect(desktop.layout.pages.flat().find(({ id }) => id === 'radio')?.widgetSize).toBe('medium')
+  desktop.updateWidgetConfig('radio', { widgetType: 'radio', variant: 'waveform' })
+  await vi.waitFor(() => expect(writes[0]?.pages.flat().find(({ id }) => id === 'radio')).toMatchObject({
+    widgetSize: 'medium', widgetConfig: { widgetType: 'radio', variant: 'waveform' },
+  }))
+})
+
 it('keeps the account layout ahead of the guest layout when the cloud is empty', async () => {
   const desktop = useDesktopStore()
   const account = layoutWith('account')

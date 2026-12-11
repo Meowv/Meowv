@@ -47,8 +47,8 @@ export interface WidgetConfigMap {
   stickyNote: StickyNoteConfig;
   calculator: Record<never, never>;
   weiboHot: Record<never, never>;
-  radio: Record<never, never>;
-  music: Record<never, never>;
+  radio: { variant?: 'artwork' | 'waveform' };
+  music: { variant?: 'artwork' | 'vinyl' };
 }
 
 export type WidgetType = keyof WidgetConfigMap;

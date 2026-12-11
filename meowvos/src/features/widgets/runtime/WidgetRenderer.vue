@@ -64,9 +64,12 @@ provide(cardTranslator, (key, params) => props.t(key, params));
 const emit = defineEmits<{
   'open-detail': [item: DesktopItem];
   'open-url': [url: string];
-  'open-app': [windowId: string];
+  'open-app': [windowId: string, payload?: string];
   'note-action': [item: DesktopItem, action: 'change'];
 }>();
+function openApp(windowId: string, payload?: string) {
+  emit('open-app', windowId, payload);
+}
 function noteAction(action: 'change') {
   emit('note-action', props.item, action);
 }
@@ -91,7 +94,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
       @open-detail="emit('open-detail', item)"
       @note-action="noteAction"
       @open-url="emit('open-url', $event)"
-      @open-app="emit('open-app', $event)"
+      @open-app="openApp"
     />
     <div v-else class="flex h-full w-full items-center justify-center px-3 text-center">
       <span class="text-[10px] leading-snug text-[var(--meowv-os-danger)]">

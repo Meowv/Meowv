@@ -12,12 +12,50 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   },
   card: () => import('./MusicWidget.vue'),
   layout: {
-    defaultSize: 'small',
-    sizes: ['mini', 'small', 'medium'],
-    unframedSizes: ['mini'],
+    defaultSize: 'medium',
+    sizes: ['small', 'medium', 'large'],
+    legacySizes: ['mini'],
   },
-  interaction: { contextMenuEdit: false },
+  gallery: {
+    presets: [
+      { id: 'music-compact', size: 'small' },
+      { id: 'music-artwork', size: 'medium', labelKey: 'widget.music.artwork' },
+      {
+        id: 'music-vinyl',
+        size: 'medium',
+        labelKey: 'widget.music.vinyl',
+        config: { widgetType: 'music', variant: 'vinyl' },
+      },
+      { id: 'music-wide', size: 'large', labelKey: 'media.wide' },
+      {
+        id: 'music-wide-vinyl',
+        size: 'large',
+        labelKey: 'widget.music.vinyl',
+        config: { widgetType: 'music', variant: 'vinyl' },
+      },
+    ],
+  },
+  interaction: { interactive: true },
   config: {
-    default: () => ({ widgetType: 'music' }),
+    default: () => ({ widgetType: 'music', variant: 'artwork' }),
+    normalize: (config) =>
+      config.widgetType === 'music' && config.variant !== 'vinyl' && config.variant !== 'artwork'
+        ? { widgetType: 'music', variant: 'artwork' }
+        : config,
+    fields: [
+      {
+        key: 'variant',
+        kind: 'select',
+        labelKey: 'media.appearance',
+        options: [
+          { value: 'artwork', labelKey: 'widget.music.artwork' },
+          { value: 'vinyl', labelKey: 'widget.music.vinyl' },
+        ],
+      },
+    ],
+    backupErrorField: (config) =>
+      config.variant === undefined || config.variant === 'artwork' || config.variant === 'vinyl'
+        ? undefined
+        : 'variant',
   },
 };

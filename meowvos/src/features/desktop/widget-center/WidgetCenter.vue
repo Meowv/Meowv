@@ -57,7 +57,7 @@ const emit = defineEmits<{
   close: [];
   open: [item: DesktopItem];
   openUrl: [url: string];
-  openApp: [windowId: string];
+  openApp: [windowId: string, payload?: string];
 }>();
 const store = useWidgetCenterStore();
 const notes = useNotesStore();
@@ -434,7 +434,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
                   @open-detail="openWidget(item)"
                   @note-action="onNoteAction(item)"
                   @open-url="emit('openUrl', $event)"
-                  @open-app="emit('openApp', $event)"
+                  @open-app="(...args) => emit('openApp', ...args)"
                 />
               </DesktopWidgetTile>
               <button

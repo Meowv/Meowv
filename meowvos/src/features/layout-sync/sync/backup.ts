@@ -45,7 +45,8 @@ export function readLayoutBackup(raw: unknown): BackupResult {
       const definition = getWidgetDefinition(value.widgetType)
       if (!definition) return path + '.widgetType'
       if (value.widgetSize !== undefined &&
-        !definition.layout.sizes.includes(value.widgetSize as WidgetSize))
+        !definition.layout.sizes.includes(value.widgetSize as WidgetSize) &&
+        !definition.layout.legacySizes?.includes(value.widgetSize as WidgetSize))
         return path + '.widgetSize'
       if (definition.type === 'stickyNote' && !readStickyNoteConfig(value.widgetConfig, value.widgetSize as WidgetSize))
         return path + '.widgetConfig'

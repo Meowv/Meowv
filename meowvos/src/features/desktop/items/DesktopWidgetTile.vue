@@ -63,7 +63,8 @@ function onContextMenu(event: MouseEvent): void {
     :class="[
       preview ? '' : span,
       isDropTarget ? 'brightness-110' : '',
-      isDragging ? 'opacity-30' : isDropTarget || preview ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
+      isDragging ? 'opacity-30' : isDropTarget || preview || definition?.interaction?.interactive
+        ? '' : 'hover:scale-[1.02] active:scale-[0.985]',
     ]"
     :style="{ '--widget-fill-opacity': backgroundAlpha }"
     :data-widget-material="material"

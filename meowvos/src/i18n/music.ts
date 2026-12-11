@@ -7,6 +7,7 @@ export const music = {
   'music.lyrics': '歌词',
   'music.search': '搜索歌曲或歌手',
   'music.loading': '正在加载…',
+  'music.playbackEmpty': '暂无可播放歌曲',
   'music.empty': '暂无内容',
   'music.searchEmpty': '没有找到歌曲',
   'music.loadMore': '加载更多',

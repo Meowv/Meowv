@@ -5,7 +5,7 @@ import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/domain/desktop'
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
-import { normalizeWidgetConfig } from '@/features/widgets'
+import { getWidgetDefinition, normalizeWidgetConfig, normalizeWidgetSize } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
 import {
   addToFolder,
@@ -24,7 +24,7 @@ import {
   withoutPosition,
 } from '../engine/layoutEngine'
 import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
-import { getSlotCollisions, resolvePageSlots, withVirtualTrailingPage } from '../engine/gridMetrics'
+import { getGridColumns, getSlotCollisions, resolvePageSlots, withPosition, withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
 import { APPS_APP_ID, appShortcut, getSystemApp, isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
@@ -135,31 +135,57 @@ export const useDesktopStore = defineStore('desktop', () => {
   // -------------------------------------------------------------------------
 
   function normalizeLayout(layout: DesktopLayout): DesktopLayout {
-  function clean(items: DesktopItem[]): DesktopItem[] {
-    let changed = false
-    const result = items.flatMap(original => {
-      let item = original
-      if (item.type === 'widget' && item.widgetType === 'stickyNote') {
-        const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
-        if (!config) { changed = true; return [] }
-        const existing = item.widgetConfig
-        if (existing && Object.keys(existing).length === Object.keys(config).length) return [item]
+    const migrated = new Set<string>()
+    function clean(items: DesktopItem[]): DesktopItem[] {
+      let changed = false
+      const result = items.flatMap(original => {
+        let item = original
+        const definition = item.type === 'widget' && getWidgetDefinition(item.widgetType)
+        if (definition && item.widgetSize && definition.layout.legacySizes?.includes(item.widgetSize)) {
+          item = { ...item, widgetSize: normalizeWidgetSize(definition.type, item.widgetSize) }
+          migrated.add(item.id)
+          changed = true
+        }
+        if (definition && item.widgetConfig && definition.layout.legacySizes) {
+          const config = normalizeWidgetConfig(item.widgetConfig)
+          if (config !== item.widgetConfig) {
+            item = { ...item, widgetConfig: config }
+            changed = true
+          }
+        }
+        if (item.type === 'widget' && item.widgetType === 'stickyNote') {
+          const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize)
+          if (!config) { changed = true; return [] }
+          const existing = item.widgetConfig
+          if (existing && Object.keys(existing).length === Object.keys(config).length) return [item]
+          changed = true
+          return [{ ...item, widgetConfig: config }]
+        }
+        if (!item.children) return [item]
+        const children = clean(item.children)
+        if (children === item.children) return [item]
         changed = true
-        return [{ ...item, widgetConfig: config }]
-      }
-      if (!item.children) return [item]
-      const children = clean(item.children)
-      if (children === item.children) return [item]
-      changed = true
-      return [{ ...item, children }]
+        return [{ ...item, children }]
+      })
+      return changed ? result : items
+    }
+    const pages = layout.pages.map((page) => {
+      const items = clean(page)
+      if (!items.some(item => migrated.has(item.id))) return items
+      const columns = getGridColumns(typeof window === 'undefined' ? 0 : window.innerWidth)
+      const slots = resolvePageSlots([
+        ...items.filter(item => !migrated.has(item.id)),
+        ...items.filter(item => migrated.has(item.id)),
+      ], columns)
+      return items.map(item => {
+        const slot = slots.get(item.id)
+        return slot && migrated.has(item.id) ? withPosition(item, slot) : item
+      })
     })
-    return changed ? result : items
+    return pages.some((page, index) => page !== layout.pages[index]) ? { pages } : layout
   }
-  const pages = layout.pages.map(clean)
-  return pages.some((page, index) => page !== layout.pages[index]) ? { pages } : layout
-}
 
-function onMutation(listener: (event: MutationEvent) => void): () => void {
+  function onMutation(listener: (event: MutationEvent) => void): () => void {
     listeners.add(listener)
     return () => listeners.delete(listener)
   }

@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MediaArtwork, MediaTransport, MediaVolume, MediaProgress } from '@/features/media';
+import {
+  MediaArtwork,
+  MediaArtworkBackground,
+  MediaScrollingText,
+  mediaErrorMessage,
+  MediaTransport,
+  MediaVolume,
+  MediaProgress,
+} from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { MediaItem, MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
@@ -9,6 +17,7 @@ import type { RepeatMode } from '../queue';
 const props = defineProps<{
   item: MediaItem | null;
   phase: MediaPhase;
+  errorCode?: string;
   positionMs: number;
   durationMs: number | null;
   seekable: boolean;
@@ -38,15 +47,29 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 </script>
 
 <template>
-  <footer class="music-player">
+  <footer class="music-player media-themed">
+    <MediaArtworkBackground :src="item?.artwork" />
     <div class="music-player-now">
-      <MediaArtwork :src="item?.artwork" icon="music" :size="44" :alt="item?.title ?? ''" eager />
+      <MediaArtwork
+        :src="item?.artwork"
+        icon="music"
+        :size="50"
+        :alt="item?.title ?? ''"
+        eager
+        smooth
+      />
       <span class="music-player-text">
-        <strong>{{ item?.title ?? t('music.choose') }}</strong>
-        <small>{{
-          item
-            ? t('media.status.' + phase) + (item.subtitle ? ' · ' + item.subtitle : '')
-            : t('media.idle')
+        <MediaScrollingText
+          class="music-player-title"
+          :text="item?.title ?? t('music.choose')"
+          :animated="phase === 'playing'"
+        />
+        <small role="status">{{
+          errorCode
+            ? mediaErrorMessage('music', errorCode, t)
+            : [item?.subtitle, phase === 'playing' ? undefined : t('media.status.' + phase)]
+                .filter(Boolean)
+                .join(' · ')
         }}</small>
       </span>
     </div>
@@ -153,7 +176,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   gap: 1px;
 }
 
-.music-player-text strong {
+.music-player-title {
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -163,7 +186,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 
 .music-player-text small {
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--media-secondary);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -191,13 +214,13 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--media-secondary);
   cursor: pointer;
 }
 
 .music-player-mode:hover {
   background: var(--meowv-os-hover);
-  color: var(--text);
+  color: var(--media-ink);
 }
 
 .music-player-mode.is-active {

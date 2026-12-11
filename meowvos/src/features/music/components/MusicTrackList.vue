@@ -219,6 +219,7 @@ function statusOf(track: MusicTrack): string | undefined {
 }
 
 .music-track.is-current {
+  box-shadow: inset 2px 0 var(--meowv-os-accent);
   background: var(--meowv-os-selected);
 }
 

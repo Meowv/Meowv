@@ -84,6 +84,43 @@ describe('widget center', () => {
     expect(store.rollback()).toBe(false);
   });
 
+  it('restores and saves both legacy media sizes and their instance variants', async () => {
+    const { store, storage, settings } = setup();
+    await settings.writeExtra('widgetCenter', {
+      version: 1,
+      items: [
+        {
+          id: 'widget-center-radio',
+          type: 'widget',
+          widgetType: 'radio',
+          widgetSize: 'mini',
+          position: { col: 3, row: 0 },
+          widgetConfig: { widgetType: 'radio', variant: 'waveform' },
+        },
+        {
+          id: 'widget-center-music',
+          type: 'widget',
+          widgetType: 'music',
+          widgetSize: 'mini',
+          position: { col: 2, row: 0 },
+          widgetConfig: { widgetType: 'music', variant: 'vinyl' },
+        },
+      ],
+    });
+    store.restoreStorage(storage, undefined);
+    expect(store.items.map(({ widgetSize }) => widgetSize)).toEqual(['medium', 'medium']);
+    expect(validatePageSlots(store.slots, CENTER_COLUMNS)).toBe(true);
+    await store.flush();
+    expect(settings.readExtra('widgetCenter')).toMatchObject({
+      items: [{ widgetSize: 'medium' }, { widgetSize: 'medium' }],
+    });
+    store.restoreStorage(storage, undefined);
+    expect(store.items.map(({ widgetConfig }) => widgetConfig)).toEqual([
+      { widgetType: 'radio', variant: 'waveform' },
+      { widgetType: 'music', variant: 'vinyl' },
+    ]);
+  });
+
   it('scales four columns down to fit a narrow viewport', () => {
     const metrics = centerGridMetrics(
       { columnWidth: 80, rowHeight: 64, gap: 44, sideInset: 48 },

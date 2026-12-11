@@ -56,6 +56,11 @@ export function supportsSize(type: WidgetType, size: WidgetSize): boolean {
   return getWidgetDefinition(type)?.layout.sizes.includes(size) ?? false;
 }
 
+export function normalizeWidgetSize(type: WidgetType, size?: WidgetSize): WidgetSize {
+  const layout = widgetDefinitions[type].layout;
+  return size && layout.sizes.includes(size) ? size : layout.defaultSize;
+}
+
 /** 有独立详情的小组件应用，和其他内置窗口使用同一注册入口。 */
 export const widgetAppFeature: FeatureApp = {
   id: 'widget-apps',

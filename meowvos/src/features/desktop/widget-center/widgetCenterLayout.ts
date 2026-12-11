@@ -11,6 +11,7 @@ import {
   createDefaultConfig,
   getWidgetDefinition,
   normalizeWidgetConfig,
+  normalizeWidgetSize,
   supportsSize,
 } from '@/features/widgets';
 import {
@@ -129,7 +130,7 @@ function defaultWidgets(): CenterWidget[] {
   return applyCenterSlots(items, centerSlots(items));
 }
 
-export function restoreCenterWidgets(value: unknown): CenterWidget[] {
+export function restoreCenterWidgets(value: unknown) {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -138,9 +139,10 @@ export function restoreCenterWidgets(value: unknown): CenterWidget[] {
     !('items' in value) ||
     !Array.isArray(value.items)
   )
-    return defaultWidgets();
+    return { items: defaultWidgets(), migrated: false };
 
   const ids = new Set<string>();
+  const migrated = new Set<string>();
   const items: CenterWidget[] = [];
   for (const raw of value.items.slice(0, DESKTOP_LIMITS.maxItems) as Partial<CenterWidget>[]) {
     if (
@@ -153,10 +155,9 @@ export function restoreCenterWidgets(value: unknown): CenterWidget[] {
     const definition = getWidgetDefinition(raw.widgetType);
     if (!definition) continue;
     ids.add(raw.id);
-    const size =
-      raw.widgetSize && supportsSize(definition.type, raw.widgetSize)
-        ? raw.widgetSize
-        : definition.layout.defaultSize;
+    const size = normalizeWidgetSize(definition.type, raw.widgetSize);
+    if (raw.widgetSize && definition.layout.legacySizes?.includes(raw.widgetSize))
+      migrated.add(raw.id);
     const item = createCenterWidget(raw.id, definition.type, size, raw.widgetConfig);
     if (isDesktopPosition(raw.position)) item.position = raw.position;
     if (typeof raw.widgetOpacity === 'number' && Number.isFinite(raw.widgetOpacity)) {
@@ -165,10 +166,18 @@ export function restoreCenterWidgets(value: unknown): CenterWidget[] {
     items.push(item);
   }
   const validSlots = new Map(
-    [...centerSlots(items)].filter(([, slot]) => isSlotWithinBounds(slot, CENTER_COLUMNS)),
+    [
+      ...centerSlots([
+        ...items.filter(({ id }) => !migrated.has(id)),
+        ...items.filter(({ id }) => migrated.has(id)),
+      ]),
+    ].filter(([, slot]) => isSlotWithinBounds(slot, CENTER_COLUMNS)),
   );
-  return applyCenterSlots(
-    items.filter(({ id }) => validSlots.has(id)),
-    validSlots,
-  );
+  return {
+    items: applyCenterSlots(
+      items.filter(({ id }) => validSlots.has(id)),
+      validSlots,
+    ),
+    migrated: migrated.size > 0,
+  };
 }

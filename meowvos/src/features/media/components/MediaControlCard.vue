@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
-import { MEDIA_PHASE_LABELS, type MediaItem, type MediaSource } from '@/domain/media';
+import { MEDIA_PHASE_LABELS, type MediaSource } from '@/domain/media';
 import { AppIcon } from '@/shared/icons';
+import { mediaErrorMessage } from '../format';
+import { mediaPreview } from '../preview';
+import MediaArtworkBackground from './MediaArtworkBackground.vue';
+import MediaScrollingText from './MediaScrollingText.vue';
 import { useMediaStore } from '../store';
 import { useMediaSource } from '../useMediaSource';
 import MediaArtwork from './MediaArtwork.vue';
@@ -19,27 +23,23 @@ const props = defineProps<{
 }>();
 const media = useMediaStore();
 const source = useMediaSource(() => props.source);
-const current = computed<MediaItem | null>(() =>
-  props.preview
-    ? {
-        source: props.source,
-        id: 'preview',
-        title: props.t(`media.sample.${props.source}`),
-        subtitle: props.t(`media.sample.${props.source}Subtitle`),
-        live: props.source === 'radio',
-      }
-    : source.item.value,
+const current = computed(() =>
+  props.preview ? mediaPreview(props.source, props.t) : source.item.value,
 );
 const phase = computed(() => (props.preview ? 'paused' : source.phase.value));
-const status = computed(() =>
-  current.value ? props.t(MEDIA_PHASE_LABELS[phase.value]) : props.t('media.idle'),
-);
+const status = computed(() => {
+  const code = !props.preview && source.errorCode.value;
+  if (code) return mediaErrorMessage(props.source, code, props.t);
+  if (props.preview || phase.value === 'playing' || phase.value === 'paused')
+    return current.value?.subtitle ?? props.t(MEDIA_PHASE_LABELS[phase.value]);
+  return props.t(MEDIA_PHASE_LABELS[phase.value]);
+});
 const spec = computed(() =>
   props.size === '4x1'
-    ? { art: 28, button: 24, primary: 28 }
+    ? { art: 32, button: 26, primary: 32 }
     : props.size === '4x2'
-      ? { art: 40, button: 28, primary: 32 }
-      : { art: 32, button: 24, primary: 28 },
+      ? { art: 48, button: 30, primary: 34 }
+      : { art: 38, button: 25, primary: 30 },
 );
 const showProgress = computed(
   () =>
@@ -53,13 +53,12 @@ function open() {
 }
 function toggle() {
   if (props.preview) return;
-  if (source.owns.value) void source.toggle();
-  else open();
+  void source.toggleSource();
 }
 </script>
 <template>
   <div
-    class="media-control"
+    class="media-control media-themed"
     :class="[`media-control--${size}`, { 'has-progress': showProgress }]"
     :inert="preview || undefined"
     :style="{
@@ -67,31 +66,36 @@ function toggle() {
       '--transport-primary-size': `min(${spec.primary}px, calc(var(--control-cell, 52px) - 10px))`,
     }"
   >
+    <MediaArtworkBackground :src="current?.artwork" :live="props.source === 'radio'" />
     <button
       type="button"
       class="media-control-info"
       :aria-label="t('media.openApp')"
+      data-no-drag
+      @pointerdown.stop
       @click.stop="open"
     >
       <MediaArtwork
         v-if="current?.artwork"
         :src="current.artwork"
         :icon="props.source"
-        :size="size === '4x1' ? 'min(28px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
+        :size="size === '4x1' ? 'min(32px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
         :fit="props.source === 'radio' ? 'contain' : 'cover'"
         eager
+        smooth
       />
       <AppIcon
         v-else
         :name="props.source"
-        :size="size === '4x1' ? 'min(28px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
+        :size="size === '4x1' ? 'min(32px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
       />
       <span class="media-control-text">
-        <strong :title="current?.title">{{
-          current?.title ?? t(props.source === 'radio' ? 'radio.choose' : 'music.choose')
-        }}</strong>
-        <small>{{ current?.subtitle ?? status }}</small>
-        <small v-if="size === '4x2' && current" class="media-control-status">{{ status }}</small>
+        <MediaScrollingText
+          class="media-control-title"
+          :text="current?.title ?? t(`${props.source}.choose`)"
+          :animated="false"
+        />
+        <small>{{ status }}</small>
       </span>
     </button>
     <MediaProgress
@@ -100,7 +104,7 @@ function toggle() {
       :item-id="props.source + ':' + current?.id"
       :position-ms="preview ? 65000 : source.positionMs.value"
       :duration-ms="preview ? 240000 : source.durationMs.value"
-      :seekable="preview || source.seekable.value"
+      :seekable="!preview && source.seekable.value"
       :t="t"
       @seek="!preview && source.seek($event)"
     />
@@ -112,7 +116,6 @@ function toggle() {
         :can-next="preview || source.canNext.value"
         :show-previous="!!current"
         :show-next="!!current"
-        :primary-action="!current ? 'open' : undefined"
         size="compact"
         :t="t"
         @previous="!preview && source.previous()"
@@ -175,19 +178,19 @@ function toggle() {
   min-width: 0;
   gap: 1px;
 }
-.media-control-text strong,
+.media-control-title,
 .media-control-text small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.2;
 }
-.media-control-text strong {
+.media-control-title {
   font-size: 12px;
   font-weight: 600;
 }
 .media-control-text small {
-  color: var(--text-muted);
+  color: var(--media-secondary);
   font-size: 10px;
 }
 .media-control-actions {
@@ -212,8 +215,8 @@ function toggle() {
   border-radius: 8px;
 }
 @container (max-width:210px) {
-  .media-control--4x2 .media-control-status {
-    display: none;
+  .media-control-volume {
+    flex-basis: 72px;
   }
 }
 </style>

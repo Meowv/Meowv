@@ -4,7 +4,7 @@ import { useMediaStore } from '@/features/media';
 import { useAuthStore } from '@/features/account';
 import type { MediaItem } from '@/domain/media';
 import { musicRepository } from './services/musicRepository';
-import { parseLyrics } from './services/lyrics';
+import { activeLineIndex, parseLyrics } from './services/lyrics';
 import { MusicQueue, type RepeatMode } from './queue';
 import type { MusicAccessState, MusicChart, MusicLyrics, MusicPage, MusicTrack } from './types';
 
@@ -62,6 +62,7 @@ export const useMusicStore = defineStore('music', () => {
   const providerIds = new Map<string, string>();
   const lyricsCache = new Map<string, MusicLyrics>();
   const controllers = new Map<string, AbortController>();
+  const feedLoads = new Map<'recommend' | 'radio', Promise<void>>();
   let searchSequence = 0;
   let lyricsSequence = 0;
 
@@ -70,6 +71,13 @@ export const useMusicStore = defineStore('music', () => {
   const currentTrack = computed(() =>
     ownsSession.value && media.item ? findTrack(media.item.id) : null,
   );
+
+  const currentLyric = computed(() => {
+    const current = lyrics.value;
+    if (!current || current.trackId !== media.item?.id || !ownsSession.value) return '';
+    const index = current.synced ? activeLineIndex(current.lines, media.positionMs) : 0;
+    return current.lines[index]?.text.split('\n', 1)[0] ?? '';
+  });
 
   function findTrack(id: string): MusicTrack | null {
     return (
@@ -114,9 +122,29 @@ export const useMusicStore = defineStore('music', () => {
       },
     };
   }
-  async function loadFeed(kind: 'recommend' | 'radio') {
+  function loadFeed(kind: 'recommend' | 'radio', signal?: AbortSignal) {
+    if (signal?.aborted) return Promise.resolve();
+    const pending = feedLoads.get(kind);
+    if (pending) return pending;
+    if (feeds[kind].value.loading) return Promise.resolve();
+    const task = fetchFeed(kind).finally(() => {
+      if (feedLoads.get(kind) === task) feedLoads.delete(kind);
+    });
+    feedLoads.set(kind, task);
+    if (signal) {
+      const cancel = () => {
+        if (feedLoads.get(kind) !== task) return;
+        feedLoads.delete(kind);
+        cancelRequest(kind);
+        feeds[kind].value = { ...feeds[kind].value, loading: false };
+      };
+      signal.addEventListener('abort', cancel, { once: true });
+      void task.finally(() => signal.removeEventListener('abort', cancel));
+    }
+    return task;
+  }
+  async function fetchFeed(kind: 'recommend' | 'radio') {
     const state = feeds[kind];
-    if (state.value.loading) return;
     cancelRequest(`${kind}-more`);
     const job = request(kind);
     state.value = { ...state.value, loading: true, error: undefined };
@@ -134,8 +162,9 @@ export const useMusicStore = defineStore('music', () => {
           loading: false,
         };
     } catch (error) {
-      if (job.valid()) state.value = { ...state.value, loading: false, error: errorCodeOf(error) };
+      if (job.valid()) state.value = { ...state.value, error: errorCodeOf(error) };
     } finally {
+      if (job.valid() && state.value.loading) state.value = { ...state.value, loading: false };
       job.done();
     }
   }
@@ -341,16 +370,29 @@ export const useMusicStore = defineStore('music', () => {
   watch(
     () => media.item,
     (item) => {
-      if (item?.source === 'music') void loadLyrics(item.id);
-      else cancelLyrics();
+      cancelLyrics();
+      if (item?.source === 'music') lyricsLoading.value = true;
     },
     { flush: 'sync' },
+  );
+  watch(
+    () => media.phase,
+    (phase) => {
+      if (
+        ownsSession.value &&
+        (phase === 'error' || phase === 'paused') &&
+        !controllers.has('lyrics')
+      )
+        lyricsLoading.value = false;
+    },
   );
   watch(
     () => auth.sessionGeneration,
     () => {
       for (const controller of controllers.values()) controller.abort();
       controllers.clear();
+      feedLoads.clear();
+      media.clearStart('music');
       ++searchSequence;
       cancelLyrics();
       if (ownsSession.value) media.stop();
@@ -371,6 +413,26 @@ export const useMusicStore = defineStore('music', () => {
   );
 
   media.registerAdapter('music', {
+    async prepareStart(signal) {
+      const account = auth.sessionGeneration;
+      const current = queue.value.current;
+      if (current && current.availability !== 'unavailable') {
+        stopAfterCurrent.value = false;
+        return toItem(current);
+      }
+      const candidates = () =>
+        feeds.recommend.value.items.filter((track) => track.availability !== 'unavailable');
+      if (!candidates().length && !feeds.recommend.value.loaded)
+        await loadFeed('recommend', signal);
+      if (signal.aborted || account !== auth.sessionGeneration) return null;
+      if (feeds.recommend.value.error)
+        throw Object.assign(new Error('recommendations'), { code: feeds.recommend.value.error });
+      const playable = candidates();
+      if (!playable.length) return null;
+      stopAfterCurrent.value = false;
+      queue.value.load(playable);
+      return queue.value.current ? toItem(queue.value.current) : null;
+    },
     capabilities: () => ({
       canPrevious: !stopAfterCurrent.value && queue.value.hasPrevious,
       canNext: !stopAfterCurrent.value && queue.value.hasNext,
@@ -411,6 +473,7 @@ export const useMusicStore = defineStore('music', () => {
     lyrics,
     lyricsLoading,
     lyricsError,
+    currentLyric,
     access,
     currentTrack,
     ownsSession,

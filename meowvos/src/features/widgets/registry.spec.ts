@@ -30,8 +30,8 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   stickyNote: ['small', 'medium', 'large'],
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
-  radio: ['mini', 'small', 'medium'],
-  music: ['mini', 'small', 'medium'],
+  radio: ['small', 'medium', 'large'],
+  music: ['small', 'medium', 'large'],
 };
 
 describe('WIDGET_REGISTRY', () => {

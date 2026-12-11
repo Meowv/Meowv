@@ -137,6 +137,7 @@ function statusFor(station: RadioStation): string | undefined {
 }
 
 .radio-row.is-current {
+  box-shadow: inset 2px 0 var(--meowv-os-accent);
   background: var(--meowv-os-selected);
 }
 

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watchEffect } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
 import AppearanceOptions from './AppearanceOptions.vue';
 import ControlGlyph from './ControlGlyph.vue';
 import { MediaControlCard } from '@/features/media';
+import { useMusicStore } from '@/features/music';
+import { useRadioStore } from '@/features/radio';
 import ControlSlider from './ControlSlider.vue';
 import type { ControlDefinition } from './registry';
 import type { ControlRuntime } from './runtime';
@@ -26,6 +28,12 @@ const showChoices = computed(
 const hasDetail = computed(
   () => props.definition.kind === 'status' || props.definition.kind === 'selector',
 );
+
+watchEffect(() => {
+  if (props.preview) return;
+  if (props.definition.mediaSource === 'music') useMusicStore();
+  if (props.definition.mediaSource === 'radio') useRadioStore();
+});
 
 function openMediaApp() {
   if (props.definition.mediaSource) void props.runtime.context.openApp(props.definition.mediaSource);

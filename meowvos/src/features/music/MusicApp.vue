@@ -14,7 +14,7 @@ import MusicPlayerBar from './components/MusicPlayerBar.vue';
 import { useMusicStore } from './store';
 import type { MusicSection, MusicTrack } from './types';
 
-const props = defineProps<{ t: Translate }>();
+const props = defineProps<{ t: Translate; lyricsRequest?: string }>();
 const store = useMusicStore();
 const media = useMediaStore();
 const source = useMediaSource('music');
@@ -37,6 +37,13 @@ const { volume, muted } = storeToRefs(media);
 
 const section = ref<Exclude<MusicSection, 'queue'>>('recommend');
 const view = ref<'feed' | 'queue' | 'lyrics'>('feed');
+watch(
+  () => props.lyricsRequest,
+  (request) => {
+    if (request) view.value = 'lyrics';
+  },
+  { immediate: true },
+);
 const query = ref(search.value.query);
 const body = ref<HTMLElement>();
 const scrollPositions = new Map<string, number>();
@@ -178,11 +185,10 @@ function playQueueIndex(index: number) {
 }
 
 function togglePlay() {
-  if (!source.owns.value && !queue.value.current) {
+  const playable = tracks.value.some((track) => track.availability !== 'unavailable');
+  if (source.phase.value === 'idle' && !queue.value.current && playable) {
     void store.playAll(tracks.value);
-    return;
-  }
-  store.togglePlay();
+  } else void source.toggleSource();
 }
 
 onMounted(() => {
@@ -275,6 +281,7 @@ onBeforeUnmount(() => {
         class="music-player-bar"
         :navigation-pending="navigationPending"
         :item="mediaItem"
+        :error-code="source.errorCode.value"
         :phase="phase"
         :position-ms="positionMs"
         :duration-ms="durationMs"

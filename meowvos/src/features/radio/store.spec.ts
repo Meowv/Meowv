@@ -51,6 +51,21 @@ describe('radio playback context', () => {
     useMediaStore().stop();
     setMediaEngineFactory(null);
   });
+  it('loads the directory on the first widget play and resumes the last selected station', async () => {
+    const radio = useRadioStore();
+    const media = useMediaStore();
+    vi.mocked(fetchStations).mockResolvedValueOnce(page(['a', 'b']));
+    await media.toggleSource('radio');
+    expect(media.item?.id).toBe('a');
+    expect(radio.history.played).toEqual(['a']);
+    await media.next();
+    media.stop();
+    await media.toggleSource('radio');
+    expect(media.item?.id).toBe('b');
+    expect(radio.history.played).toEqual(['a', 'b']);
+    expect(fetchStations).toHaveBeenCalledOnce();
+  });
+
   it('uses the ordered directory snapshot and keeps it when browsing another scope', async () => {
     const store = useRadioStore();
     const media = useMediaStore();

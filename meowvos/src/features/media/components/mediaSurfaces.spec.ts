@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
-import { mount, type VueWrapper } from '@vue/test-utils';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defaultT } from '@/i18n';
 import { useMediaStore, setMediaEngineFactory } from '../store';
 import { useMediaSource } from '../useMediaSource';
+import MediaArtwork from './MediaArtwork.vue';
 import MediaControlCard from './MediaControlCard.vue';
 import MediaWidgetContent from './MediaWidgetContent.vue';
 import type { MediaSource } from '@/domain/media';
@@ -58,12 +59,16 @@ describe('source projections and preview surfaces', () => {
     await source.toggle();
     expect(media.phase).toBe('paused');
   });
-  it('opens an idle radio widget without controlling active music', async () => {
+  it('starts radio from an idle widget and keeps the inactive controls isolated', async () => {
     const media = useMediaStore();
     const next = vi.fn(async () => null);
     media.registerAdapter('music', {
       resolve: async () => ({ url: 'https://media.test/music', seekable: true }),
       next,
+    });
+    media.registerAdapter('radio', {
+      prepareStart: async () => ({ source: 'radio', id: 'same', title: 'station', live: true }),
+      resolve: async () => ({ url: 'https://media.test/radio', seekable: false }),
     });
     await media.play({ source: 'music', id: 'same', title: 'song', live: false });
     const wrapper = mount(MediaWidgetContent, {
@@ -71,13 +76,16 @@ describe('source projections and preview surfaces', () => {
     });
     wrappers.push(wrapper);
     expect(wrapper.text()).not.toContain('song');
-    expect(wrapper.findAll('.media-transport-button')).toHaveLength(1);
-    await wrapper.get('button[aria-label="打开应用"].media-transport-primary').trigger('click');
-    expect(wrapper.emitted('open-app')).toHaveLength(1);
+    expect(wrapper.get('button[aria-label="下一项"]').attributes('disabled')).toBeDefined();
+    expect(media.item?.source).toBe('music');
+    await wrapper.get('button[aria-label="播放"].media-transport-primary').trigger('click');
+    await flushPromises();
+    expect(wrapper.emitted('open-app')).toBeUndefined();
     expect(media.phase).toBe('playing');
+    expect(media.item?.source).toBe('radio');
     expect(next).not.toHaveBeenCalled();
   });
-  it.each(['mini', 'small', 'medium'] as const)(
+  it.each(['small', 'medium', 'large'] as const)(
     'renders inert %s previews without starting audio',
     async (size) => {
       const factory = vi.fn();
@@ -90,7 +98,7 @@ describe('source projections and preview surfaces', () => {
       expect(wrapper.emitted('open-app')).toBeUndefined();
       expect(factory).not.toHaveBeenCalled();
       expect(wrapper.attributes('inert')).toBeDefined();
-      expect(wrapper.find('.media-widget-progress').exists()).toBe(size === 'medium');
+      expect(wrapper.find('.media-widget-progress').exists()).toBe(size === 'large');
     },
   );
   it('switches a control card source safely and shows progress in its preview', async () => {
@@ -107,11 +115,67 @@ describe('source projections and preview surfaces', () => {
     await wrapper.setProps({ source: 'radio' });
     expect(wrapper.text()).not.toContain('Current song');
     await wrapper.get('.media-transport-primary').trigger('click');
+    expect(open).not.toHaveBeenCalled();
+    await wrapper.get('.media-control-info').trigger('click');
     expect(open).toHaveBeenCalledTimes(1);
     expect(media.phase).toBe('playing');
     await wrapper.setProps({ source: 'music', preview: true });
     expect(wrapper.find('.media-progress').exists()).toBe(true);
     await wrapper.get('.media-transport-primary').trigger('click');
     expect(media.phase).toBe('playing');
+  });
+
+  it('shares music playback with other widgets and freezes vinyl on pause and unmount', async () => {
+    const media = useMediaStore();
+    const prepareStart = vi.fn(async () => ({
+      source: 'music' as const,
+      id: 'song',
+      title: 'Night',
+      live: false,
+    }));
+    media.registerAdapter('music', {
+      prepareStart,
+      resolve: async () => ({ url: 'https://media.test/music', seekable: true }),
+    });
+    const vinyl = mount(MediaWidgetContent, {
+      props: { source: 'music', size: 'medium', variant: 'vinyl', t: defaultT },
+    });
+    const wide = mount(MediaWidgetContent, {
+      props: { source: 'music', size: 'large', t: defaultT },
+    });
+    wrappers.push(vinyl, wide);
+    await vinyl.get('.media-vinyl button').trigger('click');
+    await flushPromises();
+    expect(prepareStart).toHaveBeenCalledOnce();
+    expect(wide.text()).toContain('Night');
+    await wide.get('.media-transport-primary').trigger('click');
+    expect(vinyl.attributes('data-media-phase')).toBe('paused');
+    await wide.get('.media-transport-primary').trigger('click');
+    await flushPromises();
+    wrappers.shift()?.unmount();
+    expect(media.phase).toBe('playing');
+  });
+
+  it('keeps the old cover during loading, then falls back when the new cover fails', async () => {
+    const artwork = mount(MediaArtwork, {
+      props: { src: '/first.svg', smooth: true },
+    });
+    wrappers.push(artwork);
+    await artwork.get('img').trigger('load');
+    await artwork.setProps({ src: '/second.svg' });
+    expect(artwork.findAll('img')).toHaveLength(2);
+    expect(artwork.get('img.is-loading').attributes('src')).toBe('/second.svg');
+    await artwork.get('img.is-loading').trigger('error');
+    expect(artwork.find('img').exists()).toBe(false);
+    expect(artwork.find('svg').exists()).toBe(true);
+  });
+
+  it('renders a radio waveform without a fake progress slider', () => {
+    const widget = mount(MediaWidgetContent, {
+      props: { source: 'radio', size: 'large', variant: 'waveform', preview: true, t: defaultT },
+    });
+    wrappers.push(widget);
+    expect(widget.find('.media-wave').exists()).toBe(true);
+    expect(widget.find('input[type="range"]').exists()).toBe(false);
   });
 });

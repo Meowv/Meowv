@@ -88,6 +88,37 @@ describe('music request and queue ownership', () => {
     useMediaStore().stop();
     setMediaEngineFactory(null);
   });
+  it('starts from the shared recommendations, then resumes the music queue after a source switch', async () => {
+    const music = useMusicStore();
+    const media = useMediaStore();
+    const first = page(['disabled', 'b', 'c']);
+    first.items[0]!.availability = 'unavailable';
+    vi.mocked(musicRepository.recommendations).mockResolvedValueOnce(first);
+    await media.toggleSource('music');
+    expect(music.queue.tracks.map(({ id }) => id)).toEqual(['b', 'c']);
+    expect(media.item?.id).toBe('b');
+    expect(media.phase).toBe('playing');
+    await media.next();
+    media.stop();
+    await media.toggleSource('music');
+    expect(media.item?.id).toBe('c');
+    expect(musicRepository.recommendations).toHaveBeenCalledOnce();
+  });
+
+  it('cancels an old account’s deferred widget start before requesting any stream', async () => {
+    useMusicStore();
+    const media = useMediaStore();
+    const pending = deferred<MusicPage>();
+    vi.mocked(musicRepository.recommendations).mockReturnValueOnce(pending.promise);
+    const playing = media.toggleSource('music');
+    useAuthStore().sessionGeneration++;
+    pending.resolve(page(['prior-account']));
+    await playing;
+    expect(vi.mocked(musicRepository.recommendations).mock.calls[0]?.[0]?.aborted).toBe(true);
+    expect(musicRepository.resolve).not.toHaveBeenCalled();
+    expect(media.item).toBeNull();
+  });
+
   it('does not append old-query pages to a new search', async () => {
     const old = deferred<MusicPage>();
     vi.mocked(musicRepository.search)

@@ -58,6 +58,68 @@ describe('media store', () => {
     setMediaEngineFactory(null);
   });
 
+  it('cancels a pending first play without stopping the current source', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    let signal: AbortSignal | undefined;
+    const release: { run?: () => void } = {};
+    const prepareStart = vi.fn(
+      (request: AbortSignal) =>
+        new Promise<MediaItem>((resolve) => {
+          signal = request;
+          release.run = () => resolve(radioItem);
+        }),
+    );
+    store.registerAdapter('music', adapter());
+    store.registerAdapter('radio', adapter({ prepareStart }));
+    await store.play(musicItem);
+
+    const start = store.toggleSource('radio');
+    expect(store.preparingSource).toBe('radio');
+    await store.toggleSource('radio');
+    release.run?.();
+    await start;
+
+    expect(signal?.aborted).toBe(true);
+    expect(prepareStart).toHaveBeenCalledOnce();
+    expect(store.preparingSource).toBeNull();
+    expect(store.phase).toBe('playing');
+    expect(fake.loads).toEqual(['https://media.test/m1.mp3']);
+  });
+
+  it('plays only the latest first-play request and retries after an empty feed', async () => {
+    const fake = fakeEngine();
+    setMediaEngineFactory(fake.factory);
+    const store = useMediaStore();
+    const release: { run?: () => void } = {};
+    store.registerAdapter(
+      'radio',
+      adapter({
+        prepareStart: () =>
+          new Promise((resolve) => {
+            release.run = () => resolve(radioItem);
+          }),
+      }),
+    );
+    const prepareMusic = vi
+      .fn<NonNullable<MediaAdapter['prepareStart']>>()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(musicItem);
+    store.registerAdapter('music', adapter({ prepareStart: prepareMusic }));
+
+    const radio = store.toggleSource('radio');
+    await store.toggleSource('music');
+    release.run?.();
+    await radio;
+    expect(fake.loads).toEqual([]);
+    expect(store.startErrors.get('music')).toBe('no_media');
+
+    await store.toggleSource('music');
+    expect(store.startErrors.has('music')).toBe(false);
+    expect(fake.loads).toEqual(['https://media.test/m1.mp3']);
+  });
+
   it('resolves and plays through the adapter', async () => {
     const fake = fakeEngine();
     setMediaEngineFactory(fake.factory);

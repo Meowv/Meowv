@@ -61,6 +61,8 @@ export const useRadioStore = defineStore('radio', () => {
 
   let browse: AbortController | null = null;
   let sequence = 0;
+  let directoryLoad: Promise<void> | null = null;
+  let lastStation: RadioStation | null = null;
 
   const currentStation = computed<RadioStation | null>(() => {
     const item = media.item;
@@ -147,7 +149,15 @@ export const useRadioStore = defineStore('radio', () => {
     }
   }
 
-  async function load(): Promise<void> {
+  function load(signal?: AbortSignal): Promise<void> {
+    const task = loadDirectory(signal).finally(() => {
+      if (directoryLoad === task) directoryLoad = null;
+    });
+    directoryLoad = task;
+    return task;
+  }
+
+  async function loadDirectory(signal?: AbortSignal): Promise<void> {
     const language = typeof navigator === 'undefined' ? 'zh-CN' : navigator.language;
     const target =
       scope.value.mode === 'auto' ? resolveAutoScope(localeRegion(language)) : scope.value;
@@ -155,6 +165,13 @@ export const useRadioStore = defineStore('radio', () => {
     browse = new AbortController();
     const controller = browse;
     const request = ++sequence;
+    const cancel = () => {
+      controller.abort();
+      if (request !== sequence) return;
+      directoryLoad = null;
+      loading.value = false;
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
     resolvedScope.value = target;
     stations.value = [];
     nextOffset.value = 0;
@@ -162,7 +179,7 @@ export const useRadioStore = defineStore('radio', () => {
     loading.value = true;
     try {
       await fetchPage(target, 0, controller);
-      if (request !== sequence) return;
+      if (controller.signal.aborted || request !== sequence) return;
       // 自动范围失败时回退全球；手动选择失败保持原范围，不偷偷切换。
       if (!stations.value.length && target.mode === 'country' && scope.value.mode === 'auto') {
         resolvedScope.value = { mode: 'global' };
@@ -183,6 +200,7 @@ export const useRadioStore = defineStore('radio', () => {
       if (controller.signal.aborted || request !== sequence) return;
       error.value = errorCodeOf(failure);
     } finally {
+      signal?.removeEventListener('abort', cancel);
       if (request === sequence) loading.value = false;
     }
   }
@@ -214,7 +232,7 @@ export const useRadioStore = defineStore('radio', () => {
     order.value = next;
   }
 
-  async function playStation(station: RadioStation): Promise<void> {
+  function selectStation(station: RadioStation): MediaItem {
     const key = scopeKey(resolvedScope.value);
     if (key !== playbackScope.value) history.value = emptyHistory();
     contextGeneration++;
@@ -223,7 +241,11 @@ export const useRadioStore = defineStore('radio', () => {
     playbackStations.value = mergeStations(stations.value.slice(), [station]);
     playbackNextOffset.value = nextOffset.value;
     remember(station);
-    await media.play(toItem(station));
+    return toItem(station);
+  }
+
+  async function playStation(station: RadioStation): Promise<void> {
+    await media.play(selectStation(station));
   }
 
   async function playByUuid(uuid: string): Promise<void> {
@@ -255,6 +277,21 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   media.registerAdapter('radio', {
+    async prepareStart(signal) {
+      if (lastStation && playbackScope.value) return toItem(lastStation);
+      if (!stations.value.length) {
+        await (directoryLoad ?? load(signal));
+        if (signal.aborted) return null;
+        if (directoryLoad && loading.value) await directoryLoad;
+      }
+      if (signal.aborted) return null;
+      if (error.value) throw Object.assign(new Error('stations'), { code: error.value });
+      const station = pickNext(stations.value, null, order.value, emptyHistory());
+      return station ? selectStation(station) : null;
+    },
+    onSelected: (item) => {
+      lastStation = stationFor(item.id);
+    },
     capabilities: (item) => ({
       canPrevious:
         !!historyStation('previous', item.id) || stationIndex(playbackStations.value, item.id) > 0,

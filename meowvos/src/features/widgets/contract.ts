@@ -104,11 +104,12 @@ export interface WidgetDefinition<T extends WidgetType = WidgetType> {
   };
   card: AsyncComponentLoader;
   detail?: WidgetDetailDefinition;
-  interaction?: { contextMenuEdit?: boolean };
+  interaction?: { contextMenuEdit?: boolean; interactive?: boolean };
   layout: {
     defaultSize: WidgetSize;
     sizes: readonly WidgetSize[];
     material?: 'weather' | 'feed';
+    legacySizes?: readonly WidgetSize[];
     unframedSizes?: readonly WidgetSize[];
   };
   config: {

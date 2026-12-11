@@ -3,7 +3,7 @@ import { defineStore } from 'pinia';
 import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
 import { mediaErrorMessage } from './format';
-import type { MediaAdapter, MediaItem, MediaPhase } from '@/domain/media';
+import type { MediaAdapter, MediaItem, MediaPhase, MediaSource } from '@/domain/media';
 import { createAudioEngine, type AudioEngine, type AudioEngineEvents } from './engine/audioEngine';
 import { bindMediaSession, syncMediaPosition, syncMediaSession } from './engine/mediaSession';
 
@@ -95,6 +95,9 @@ export const useMediaStore = defineStore('media', () => {
         !!adapters.get(item.value.source)?.next),
   );
   const intentId = ref(0);
+  const preparingSource = ref<MediaSource | null>(null);
+  const startErrors = shallowReactive(new Map<MediaSource, string>());
+  let preparation: AbortController | null = null;
 
   const adapters = shallowReactive(new Map<string, MediaAdapter>());
   let audio: AudioEngine | null = null;
@@ -289,6 +292,7 @@ export const useMediaStore = defineStore('media', () => {
     expiresAt = null;
     reportedPlaying = false;
     const adapter = adapters.get(target.source);
+    startErrors.delete(target.source);
     resetState(target);
     if (!adapter) {
       fail('unsupported_source');
@@ -334,10 +338,56 @@ export const useMediaStore = defineStore('media', () => {
 
   /** 显式播放（用户手势），可立即切源。 */
   async function play(target: MediaItem): Promise<void> {
+    cancelStart();
     await startPlayback(target);
   }
 
+  function cancelStart(source?: MediaSource): void {
+    if (source && source !== preparingSource.value) return;
+    preparation?.abort();
+    preparation = null;
+    preparingSource.value = null;
+  }
+
+  function clearStart(source: MediaSource): void {
+    cancelStart(source);
+    startErrors.delete(source);
+  }
+
+  async function toggleSource(source: MediaSource): Promise<void> {
+    if (preparingSource.value === source) return cancelStart(source);
+    cancelStart();
+    if (item.value?.source === source) return toggle();
+
+    navigation?.abort();
+    const job = new AbortController();
+    preparation = job;
+    preparingSource.value = source;
+    startErrors.delete(source);
+    const timer = setTimeout(() => {
+      startErrors.set(source, 'timeout');
+      job.abort();
+    }, 20_000);
+    try {
+      const target = await abortable(
+        Promise.resolve(adapters.get(source)?.prepareStart?.(job.signal)),
+        job.signal,
+      );
+      if (job.signal.aborted || preparation !== job) return;
+      if (target?.source === source) {
+        cancelStart(source);
+        await startPlayback(target);
+      } else startErrors.set(source, 'no_media');
+    } catch (error) {
+      if (!job.signal.aborted) startErrors.set(source, errorCodeOf(error));
+    } finally {
+      clearTimeout(timer);
+      if (preparation === job) cancelStart(source);
+    }
+  }
+
   function pause(): void {
+    cancelStart();
     pausedByUser = true;
     intentId.value++;
     controller?.abort();
@@ -353,6 +403,7 @@ export const useMediaStore = defineStore('media', () => {
   async function resume(): Promise<void> {
     const current = item.value;
     if (!current || ['playing', 'buffering', 'resolving', 'retrying'].includes(phase.value)) return;
+    cancelStart();
     if (current.live || !audio?.hasSource || phase.value === 'error' || isExpiringSoon(expiresAt)) {
       await startPlayback(current);
       return;
@@ -393,6 +444,7 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   function stop(): void {
+    cancelStart();
     intentId.value++;
     controller?.abort();
     controller = null;
@@ -410,6 +462,8 @@ export const useMediaStore = defineStore('media', () => {
   async function navigate(direction: 'previous' | 'next', ended = false): Promise<void> {
     const current = item.value;
     if (!current || (!ended && !(direction === 'next' ? canNext.value : canPrevious.value))) return;
+    if (ended && preparation) return;
+    if (!ended) cancelStart();
     const adapter = adapters.get(current.source);
     const pick = ended
       ? (adapter?.onEnded ?? adapter?.next)
@@ -531,6 +585,10 @@ export const useMediaStore = defineStore('media', () => {
     canNext,
     snapshot,
     active,
+    preparingSource,
+    startErrors,
+    clearStart,
+    toggleSource,
     registerAdapter,
     play,
     pause,

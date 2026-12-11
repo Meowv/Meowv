@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MediaArtwork, MediaTransport, MediaVolume } from '@/features/media';
+import {
+  MediaArtwork,
+  MediaArtworkBackground,
+  MediaScrollingText,
+  mediaErrorMessage,
+  MediaTransport,
+  MediaVolume,
+} from '@/features/media';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
+import { stationSubtitle } from '../format';
 import type { RadioStation } from '../services/directory';
 
 const props = defineProps<{
   station: RadioStation | null;
   phase: MediaPhase;
+  errorCode?: string;
   navigationPending?: 'previous' | 'next' | null;
   canPrevious: boolean;
   canNext: boolean;
@@ -23,9 +32,12 @@ const emit = defineEmits<{
   'toggle-mute': [];
 }>();
 const status = computed(() => {
+  if (props.errorCode) return mediaErrorMessage('radio', props.errorCode, props.t);
   switch (props.phase) {
     case 'playing':
-      return props.t('radio.playing');
+      return [props.station && stationSubtitle(props.station), props.t('media.live')]
+        .filter(Boolean)
+        .join(' · ');
     case 'paused':
       return props.t('radio.paused');
     case 'buffering':
@@ -43,19 +55,25 @@ const status = computed(() => {
 </script>
 
 <template>
-  <footer class="radio-player">
+  <footer class="radio-player media-themed">
+    <MediaArtworkBackground :src="station?.iconUrl" live />
     <div class="radio-player-now">
       <MediaArtwork
         :src="station?.iconUrl"
         icon="radio"
-        :size="40"
+        :size="46"
         fit="contain"
         eager
+        smooth
         :alt="station?.name ?? ''"
       />
       <span class="radio-player-text">
-        <strong>{{ station?.name ?? t('radio.choose') }}</strong>
-        <small>{{ status }}</small>
+        <MediaScrollingText
+          class="radio-player-title"
+          :text="station?.name ?? t('radio.choose')"
+          :animated="phase === 'playing'"
+        />
+        <small role="status">{{ status }}</small>
       </span>
     </div>
     <MediaTransport
@@ -104,7 +122,7 @@ const status = computed(() => {
   gap: 1px;
 }
 
-.radio-player-text strong {
+.radio-player-title {
   overflow: hidden;
   font-size: 13px;
   font-weight: 600;
@@ -113,7 +131,7 @@ const status = computed(() => {
 }
 
 .radio-player-text small {
-  color: var(--text-muted);
+  color: var(--media-secondary);
   font-size: 11px;
 }
 

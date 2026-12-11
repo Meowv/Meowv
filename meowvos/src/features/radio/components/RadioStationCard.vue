@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MediaArtwork } from '@/features/media';
+import { MediaArtwork, MediaArtworkBackground, MediaWave } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
@@ -37,7 +37,13 @@ function end(event: PointerEvent) {
 }
 </script>
 <template>
-  <div class="radio-card" @pointerdown="start" @pointerup="end" @pointercancel="pointer = null">
+  <div
+    class="radio-card media-themed"
+    @pointerdown="start"
+    @pointerup="end"
+    @pointercancel="pointer = null"
+  >
+    <MediaArtworkBackground :src="station?.iconUrl" live />
     <Transition :name="direction > 0 ? 'card-next' : 'card-prev'" mode="out-in">
       <div :key="station?.uuid" class="radio-card-content">
         <MediaArtwork
@@ -51,6 +57,7 @@ function end(event: PointerEvent) {
         <p>{{ station ? stationSubtitle(station, language) : t('radio.pickHint') }}</p>
       </div>
     </Transition>
+    <MediaWave class="radio-card-wave" :active="playing" />
     <div class="radio-card-actions">
       <button
         type="button"
@@ -102,7 +109,9 @@ function end(event: PointerEvent) {
   display: grid;
   justify-items: center;
   gap: 14px;
-  padding: 12px 20px 20px;
+  padding: 16px 20px 20px;
+  width: min(88%, 440px);
+  border-radius: var(--radius-widget);
   text-align: center;
   touch-action: pan-y;
   min-width: 0;
@@ -125,8 +134,11 @@ function end(event: PointerEvent) {
 }
 .radio-card p {
   margin: 0;
-  color: var(--text-muted);
+  color: var(--media-secondary);
   font-size: 12px;
+}
+.radio-card-wave {
+  height: 23px;
 }
 .radio-card-actions {
   display: flex;
@@ -142,7 +154,7 @@ function end(event: PointerEvent) {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--media-secondary);
   cursor: pointer;
 }
 .radio-card button:disabled {

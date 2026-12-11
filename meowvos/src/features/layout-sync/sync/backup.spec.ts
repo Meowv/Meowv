@@ -82,3 +82,13 @@ it('restores a mini calendar and a saved 2×2 date style', () => {
   const layout = { pages: [[mini, date]] }
   expect(readLayoutBackup(JSON.parse(JSON.stringify({ layout })))).toMatchObject({ layout })
 })
+
+it('accepts old media sizes and current variants in backups, but rejects invalid variants', () => {
+  const item = { id: 'med', type: 'widget', title: 'Tune', widgetType: 'music', widgetSize: 'mini',
+    widgetConfig: { widgetType: 'music', variant: 'vinyl' } }
+  const layout = { pages: [[item]] }
+  expect(readLayoutBackup({ layout })).toMatchObject({ layout })
+  expect(readLayoutBackup({ layout: { pages: [[{
+    ...item, widgetConfig: { widgetType: 'music', variant: 'waveform' },
+  }]] } })).toHaveProperty('errorPath', 'layout.pages[0][0].widgetConfig.variant')
+})

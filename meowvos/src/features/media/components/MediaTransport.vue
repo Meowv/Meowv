@@ -12,17 +12,23 @@ const props = withDefaults(
     pending?: 'previous' | 'next' | null;
     showPrevious?: boolean;
     showNext?: boolean;
+    showPrimary?: boolean;
     primaryAction?: 'play' | 'pause' | 'cancel' | 'retry' | 'open';
     primaryDisabled?: boolean;
     size?: 'compact' | 'regular';
     t: Translate;
   }>(),
-  { canPrevious: false, canNext: false, size: 'regular', showPrevious: true, showNext: true },
+  {
+    canPrevious: false,
+    canNext: false,
+    size: 'regular',
+    showPrevious: true,
+    showNext: true,
+    showPrimary: true,
+  },
 );
 const emit = defineEmits<{ previous: []; toggle: []; next: [] }>();
-const playing = computed(
-  () => props.phase === 'playing' || props.phase === 'buffering' || props.phase === 'retrying',
-);
+const playing = computed(() => props.phase === 'playing');
 const busy = computed(
   () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
 );
@@ -38,6 +44,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       :disabled="!canPrevious"
       :aria-busy="pending === 'previous' || undefined"
       :aria-label="t('media.previous')"
+      data-no-drag
+      @pointerdown.stop
       @click.stop="emit('previous')"
     >
       <UiIcon
@@ -48,6 +56,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
     </button>
     <button
       type="button"
+      v-if="showPrimary"
       class="media-transport-button media-transport-primary"
       :disabled="primaryDisabled"
       :aria-label="
@@ -58,12 +67,16 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
         )
       "
       :aria-busy="busy || undefined"
+      data-no-drag
+      @pointerdown.stop
       @click.stop="emit('toggle')"
     >
       <UiIcon
-        :name="busy ? 'loader' : playing ? 'player-pause' : 'player-play'"
+        :name="
+          busy ? 'loader' : phase === 'error' ? 'refresh' : playing ? 'player-pause' : 'player-play'
+        "
+        :class="[busy ? 'media-transport-spin' : phase === 'error' ? '' : 'transport-primary-icon']"
         :size="iconSize + 2"
-        :class="{ 'media-transport-spin': busy }"
       />
     </button>
     <button
@@ -73,6 +86,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       :disabled="!canNext"
       :aria-busy="pending === 'next' || undefined"
       :aria-label="t('media.next')"
+      data-no-drag
+      @pointerdown.stop
       @click.stop="emit('next')"
     >
       <UiIcon
@@ -101,7 +116,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--media-secondary, var(--text-secondary));
   cursor: pointer;
   transition:
     background-color 120ms ease,
@@ -110,8 +125,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 
 .media-transport-button:hover:not(:disabled) {
-  background: var(--meowv-os-hover);
-  color: var(--text);
+  background: var(--media-button-hover, var(--meowv-os-hover));
+  color: var(--media-ink, var(--text));
 }
 
 .media-transport-button:active:not(:disabled) {
@@ -126,8 +141,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 .media-transport-primary {
   width: var(--transport-primary-size, 40px);
   height: var(--transport-primary-size, 40px);
-  background: var(--meowv-os-control);
-  color: var(--text);
+  background: var(--media-button, var(--meowv-os-control));
+  color: var(--media-ink, var(--text));
 }
 
 .media-transport--compact .media-transport-button {
@@ -141,11 +156,18 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 
 .media-transport-button:focus-visible {
-  background: var(--meowv-os-hover);
+  background: var(--media-button-hover, var(--meowv-os-hover));
 }
 
+.transport-primary-icon:not(.media-transport-spin) :deep(path:not([stroke='none'])) {
+  fill: currentColor;
+}
 .media-transport-spin {
   animation: media-spin 900ms linear infinite;
+}
+:global([inert] .media-transport-spin),
+:global([data-dragging] .media-transport-spin) {
+  animation-play-state: paused;
 }
 
 @keyframes media-spin {

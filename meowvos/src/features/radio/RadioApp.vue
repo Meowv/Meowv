@@ -9,7 +9,6 @@ import {
   useMediaStore,
 } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
-import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
 import { countryName, type RadioStation } from './services/directory';
 import RadioScopePicker from './components/RadioScopePicker.vue';
@@ -78,13 +77,9 @@ async function playStation(station: RadioStation) {
   else await store.playStation(station);
 }
 function togglePlay() {
-  if (source.owns.value) {
-    void source.toggle();
-    return;
-  }
-  const station = view.value === 'cards' ? focused.value : stations.value[0];
-  if (station) void store.playStation(station);
-  else showToast(props.t('radio.pickHint'));
+  if (source.phase.value === 'idle' && view.value === 'cards' && focused.value) {
+    void store.playStation(focused.value);
+  } else void source.toggleSource();
 }
 async function stepCard(delta: number) {
   direction.value = delta;
@@ -230,6 +225,7 @@ onMounted(() => {
       <RadioPlayerBar
         :navigation-pending="navigationPending"
         :station="currentStation"
+        :error-code="source.errorCode.value"
         :phase="phase"
         :can-previous="canPrevious"
         :can-next="canNext"

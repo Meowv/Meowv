@@ -25,13 +25,16 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
   const items = shallowRef<CenterWidget[]>([]);
   const persistError = shallowRef<unknown>(null);
   const slots = computed(() => centerSlots(items.value));
-  let scope: { saved: CenterWidget[]; queue: Promise<void> } | undefined;
+  let scope: { saved?: CenterWidget[]; queue: Promise<void> } | undefined;
   let history: CenterWidget[][] = [];
   let noteWrite: object | undefined;
 
-  function restoreStorage(storage: ScopedStorage | null, value: unknown) {
-    items.value = storage ? restoreCenterWidgets(settings.readExtra('widgetCenter')) : [];
-    scope = storage ? { saved: items.value, queue: Promise.resolve() } : undefined;
+  function restoreStorage(storage: ScopedStorage | null, _value: unknown) {
+    const restored = storage ? restoreCenterWidgets(settings.readExtra('widgetCenter')) : undefined;
+    items.value = restored?.items ?? [];
+    scope = restored
+      ? { saved: restored.migrated ? undefined : items.value, queue: Promise.resolve() }
+      : undefined;
     history = [];
     noteWrite = undefined;
     persistError.value = null;

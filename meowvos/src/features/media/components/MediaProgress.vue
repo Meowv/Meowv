@@ -42,10 +42,30 @@ function begin() {
   interactionItem = props.itemId;
   interacting = true;
 }
+function keydown(event: KeyboardEvent) {
+  if (
+    [
+      'ArrowLeft',
+      'ArrowRight',
+      'ArrowUp',
+      'ArrowDown',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+    ].includes(event.key)
+  )
+    begin();
+}
 function input(event: Event) {
   if (!valid.value) return;
   if (!interacting) begin();
-  draft.value = Number((event.target as HTMLInputElement).value);
+  const range = event.target as HTMLInputElement;
+  if (interactionItem !== props.itemId) {
+    range.value = String(value.value);
+    return;
+  }
+  draft.value = Number(range.value);
 }
 function commit(event: Event) {
   const ms = Number((event.target as HTMLInputElement).value);
@@ -68,6 +88,8 @@ function cancel() {
       :max="maximum || 1"
       step="1000"
       :value="value"
+      :style="{ '--media-progress-percent': maximum ? (value / maximum) * 100 + '%' : '0%' }"
+      data-no-drag
       :disabled="!valid"
       :aria-label="t('media.seek')"
       :aria-valuetext="
@@ -77,8 +99,8 @@ function cancel() {
         })
       "
       @click.stop
-      @pointerdown="begin"
-      @keydown="begin"
+      @pointerdown.stop="begin"
+      @keydown.stop="keydown"
       @input="input"
       @change="commit"
       @pointercancel="cancel"
@@ -95,7 +117,7 @@ function cancel() {
   width: 100%;
   min-width: 0;
   min-height: 16px;
-  color: var(--text-muted);
+  color: var(--media-secondary, var(--text-muted));
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
@@ -108,8 +130,44 @@ function cancel() {
   min-width: 0;
   height: 16px;
   margin: 0;
-  accent-color: var(--meowv-os-accent);
+  appearance: none;
+  background: transparent;
+  touch-action: none;
   cursor: pointer;
+}
+.media-progress input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--media-progress-fill, var(--meowv-os-accent)) var(--media-progress-percent),
+    var(--media-progress-track, var(--meowv-os-divider)) var(--media-progress-percent)
+  );
+}
+.media-progress input::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--media-progress-fill, var(--meowv-os-accent));
+}
+.media-progress input::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--media-progress-track, var(--meowv-os-divider));
+}
+.media-progress input::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--media-progress-fill, var(--meowv-os-accent));
+}
+.media-progress input::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--media-progress-fill, var(--meowv-os-accent));
 }
 .media-progress input:disabled {
   cursor: default;

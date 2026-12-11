@@ -6,7 +6,7 @@ import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useDesktopStore } from './desktop'
 import { usePreferencesStore } from '@/features/preferences'
-import { resolvePageSlots } from '../engine/gridMetrics'
+import { getGridColumns, resolvePageSlots, slotsOverlap } from '../engine/gridMetrics'
 import { planPageReflow } from '../engine/freePlacement'
 
 const link = (id: string): DesktopItem => ({
@@ -468,4 +468,23 @@ it('keeps a stale write from clearing the new partition failure state', async ()
   } finally {
     vi.useRealTimers()
   }
+})
+
+it('expands a restored media tile without displacing a positioned neighbor', () => {
+  const desktop = useDesktopStore()
+  const old: DesktopItem = {
+    id: 'legacy-music', type: 'widget', title: 'Music', widgetType: 'music',
+    widgetSize: 'mini', position: { col: 1, row: 0 },
+    widgetConfig: { widgetType: 'music', variant: 'vinyl' },
+  }
+  const neighbor = { ...link('neighbor'), position: { col: 2, row: 0 } }
+  desktop.restoreStorage(null, { layout: { pages: [[old, neighbor]] } })
+  const page = desktop.visiblePages[0]!
+  expect(page.find(({ id }) => id === old.id)).toMatchObject({
+    widgetSize: 'medium', widgetConfig: { variant: 'vinyl' },
+  })
+  const columns = getGridColumns(typeof window === 'undefined' ? 0 : window.innerWidth)
+  const slots = resolvePageSlots(page, columns)
+  expect(slots.get(neighbor.id)).toMatchObject(neighbor.position)
+  expect(slotsOverlap(slots.get(old.id)!, slots.get(neighbor.id)!)).toBe(false)
 })

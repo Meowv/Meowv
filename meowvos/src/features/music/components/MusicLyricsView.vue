@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { MediaContentState, mediaErrorMessage } from '@/features/media';
 import type { Translate } from '@/i18n';
 import { activeLineIndex } from '../services/lyrics';
@@ -36,6 +36,9 @@ function scrollToLine(index: number, smooth: boolean) {
     behavior: smooth && !reduced ? 'smooth' : 'auto',
   });
 }
+onMounted(() => {
+  if (activeIndex.value >= 0) scrollToLine(activeIndex.value, false);
+});
 watch(activeIndex, async (index) => {
   if (!follow.value || index < 0) return;
   await nextTick();
@@ -161,6 +164,7 @@ function resumeFollow() {
 .music-lyric-line.is-active {
   color: var(--text);
   font-weight: 650;
+  background: var(--meowv-os-selected);
 }
 
 .music-lyrics-scroll.is-manual .music-lyric-line.is-active {
