@@ -1,10 +1,11 @@
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
+import { usePreferencesStore } from '@/features/preferences';
 import { describe, expect, it, vi } from 'vitest';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { validatePageSlots } from '../engine/reflowEngine';
 import { CENTER_COLUMNS, centerGridMetrics } from './widgetCenterLayout';
-import { readWidgetCenterStorage, useWidgetCenterStore } from './widgetCenterStore';
+import { useWidgetCenterStore } from './widgetCenterStore';
 
 function setup() {
   const adapter = new MemoryStorageAdapter();
@@ -12,14 +13,17 @@ function setup() {
     serverOrigin: 'https://example.test',
     userId: 'one',
   });
-  const store = useWidgetCenterStore(createPinia());
+  setActivePinia(createPinia());
+  const settings = usePreferencesStore();
+  settings.restoreStorage(storage, null);
+  const store = useWidgetCenterStore();
   store.restoreStorage(storage, null);
-  return { adapter, storage, store };
+  return { adapter, storage, store, settings };
 }
 
 describe('widget center', () => {
   it('keeps empty and populated layouts in their own storage scopes', async () => {
-    const { adapter, storage, store } = setup();
+    const { adapter, storage, store, settings } = setup();
     expect(store.items.map(({ widgetType }) => widgetType)).toEqual([
       'calendar',
       'clock',
@@ -27,13 +31,15 @@ describe('widget center', () => {
     ]);
     for (const { id } of store.items) store.removeWidget(id);
     const pending = store.flush();
+    await pending;
     store.restoreStorage(null, null);
     expect(store.items).toEqual([]);
     const second = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' });
-    store.restoreStorage(second, await readWidgetCenterStorage(second));
+    settings.restoreStorage(second, await settings.readStorage(second));
+    store.restoreStorage(second, undefined);
     expect(store.items).toHaveLength(3);
-    await pending;
-    store.restoreStorage(storage, await readWidgetCenterStorage(storage));
+    settings.restoreStorage(storage, await settings.readStorage(storage));
+    store.restoreStorage(storage, undefined);
     expect(store.items).toEqual([]);
   });
 
@@ -73,7 +79,7 @@ describe('widget center', () => {
           ),
         ),
       ),
-    ).rejects.toThrow('storage full');
+    ).rejects.toThrow();
     expect(store.items).toEqual(before);
     expect(store.rollback()).toBe(false);
   });

@@ -6,6 +6,7 @@ import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { normalizeWidgetConfig } from '@/features/widgets'
+import { usePreferencesStore } from '@/features/preferences'
 import {
   addToFolder,
   allItems,
@@ -41,9 +42,6 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
  */
 
 const LOGICAL_KEY = 'layout'
-const DOCK_KEY = 'dock-pins'
-const APP_ORDER_KEY = 'app-order'
-const CURRENT_PAGE_KEY = 'current-page'
 const DEFAULT_DOCK_IDS = [APPS_APP_ID, 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
 const PERSIST_DEBOUNCE_MS = 250
 
@@ -51,9 +49,6 @@ interface PersistedLayout {
   layout: DesktopLayout
   syncedRevision?: number | null
   pendingSync?: boolean
-  dockPins?: unknown
-  appOrder?: unknown
-  currentPage?: number
 }
 
 type MutationReason =
@@ -78,6 +73,7 @@ interface MutationEvent {
 }
 
 export const useDesktopStore = defineStore('desktop', () => {
+  const settings = usePreferencesStore()
   const layout = ref<DesktopLayout>(createDefaultLayout())
   const hydrated = ref(false)
   const syncedRevision = ref<number | null>(null)
@@ -180,33 +176,18 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
 
   async function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
     if (!target) return null
-    const [persisted, pins, page, order] = await Promise.all([
-      target.getJson<PersistedLayout>(LOGICAL_KEY),
-      target.getJson<unknown>(DOCK_KEY).catch(() => null),
-      target.getJson<number>(CURRENT_PAGE_KEY).catch(() => null),
-      target.getJson<unknown>(APP_ORDER_KEY).catch(() => null),
-    ])
-    return pins === null && page === null && order === null
-      ? persisted
-      : {
-          ...(persisted ?? { layout: createDefaultLayout() }),
-          dockPins: pins ?? persisted?.dockPins,
-          currentPage: page ?? persisted?.currentPage,
-          appOrder: order,
-        }
+    return target.getJson<PersistedLayout>(LOGICAL_KEY)
   }
 
   function updateDockPins(next: string[]): void {
     const previous = dockPins.value
     if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
     dockPins.value = next
-    const target = storage
-    if (!target) return
     dockWrite = dockWrite.then(async () => {
-      await target.setJson(DOCK_KEY, { pins: next })
-      if (storage === target) savedDockPins = next
+      if (!await settings.writeExtra('dockPins', { pins: next })) return
+      savedDockPins = next
     }).catch(() => {
-      if (storage !== target || dockPins.value !== next) return
+      if (dockPins.value !== next) return
       dockPins.value = savedDockPins
       for (const listener of persistFailureListeners) listener()
     })
@@ -234,13 +215,11 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     const previous = appOrder.value
     if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
     appOrder.value = next
-    const target = storage
-    if (!target) return
     appOrderWrite = appOrderWrite.then(async () => {
-      await target.setJson(APP_ORDER_KEY, next)
-      if (storage === target) savedAppOrder = next
+      if (!await settings.writeExtra('appOrder', next)) return
+      savedAppOrder = next
     }).catch(() => {
-      if (storage !== target || appOrder.value !== next) return
+      if (appOrder.value !== next) return
       appOrder.value = savedAppOrder
       for (const listener of persistFailureListeners) listener()
     })
@@ -249,15 +228,15 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     scopeGeneration += 1
     storage = target
-    const savedDock = persisted?.dockPins
-    const pins = savedDock && typeof savedDock === 'object' && 'pins' in savedDock ? savedDock.pins : null
+    const pins = target ? settings.readExtra<{ pins?: unknown }>('dockPins')?.pins : undefined
     const restoredPins = Array.isArray(pins)
       ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
       : [...DEFAULT_DOCK_IDS]
     if (!restoredPins.includes(APPS_APP_ID)) restoredPins.unshift(APPS_APP_ID)
     dockPins.value = restoredPins
-    appOrder.value = Array.isArray(persisted?.appOrder)
-      ? [...new Set(persisted.appOrder.filter((id): id is string => typeof id === 'string' && isSystemAppId(id)))]
+    const savedOrder = target ? settings.readExtra<unknown>('appOrder') : undefined
+    appOrder.value = Array.isArray(savedOrder)
+      ? [...new Set(savedOrder.filter((id): id is string => typeof id === 'string' && isSystemAppId(id)))]
       : []
     savedDockPins = dockPins.value
     savedAppOrder = appOrder.value
@@ -278,7 +257,7 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     }
     commitVersion++
     snapshots.value = []
-    currentPage.value = clampPage(persisted?.currentPage ?? 0)
+    currentPage.value = clampPage((target ? settings.readExtra<number>('currentPage') : undefined) ?? 0)
     previousLayout = null
     persistError.value = null
     hydrated.value = true
@@ -677,8 +656,8 @@ function onMutation(listener: (event: MutationEvent) => void): () => void {
     const clamped = clampPage(page)
     if (clamped === currentPage.value) return
     currentPage.value = clamped
-    // 页码是本机界面状态，立即保存，避免刷新或同步布局时丢失。
-    void storage?.setJson(CURRENT_PAGE_KEY, clamped).catch(() => {})
+    // 立即保存，避免刷新或同步布局时丢失。
+    void settings.writeExtra('currentPage', clamped).catch(() => {})
   }
 
   /** 整体替换布局，如导入备份或拉取云端副本后。 */

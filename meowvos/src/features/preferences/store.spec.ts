@@ -127,16 +127,19 @@ it('syncs the lock-screen avatar switch with remote preferences', async () => {
   expect(settings.lockScreenAvatar).toBe(false)
 })
 
-it('defaults to following the system time zone and keeps the choice out of remote preferences', async () => {
+it('synchronizes the time zone and falls back to following the system', async () => {
   const { settings, target } = setupStorage()
   expect(settings.timeZone).toBe('')
 
-  const remote = vi.fn(async () => ({ revision: 2, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>, revision: number) => ({
+    revision: revision + 1, preferences,
+  }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await settings.setTimeZone('Asia/Tokyo')
   expect(settings.timeZone).toBe('Asia/Tokyo')
-  expect(remote).not.toHaveBeenCalled()
+  await settings.pullRemote()
+  expect(remote).toHaveBeenCalledWith(expect.objectContaining({ timeZone: 'Asia/Tokyo' }), 0, expect.any(AbortSignal))
 
   settings.restoreStorage(target, await settings.readStorage(target))
   expect(settings.timeZone).toBe('Asia/Tokyo')
@@ -145,8 +148,6 @@ it('defaults to following the system time zone and keeps the choice out of remot
   await settings.setTimeZone('')
   expect(settings.timeZone).toBe('')
   await settings.setTimeZone('Mars/Olympus')
-  expect(settings.timeZone).toBe('')
-  settings.restoreStorage(target, { timeZone: 'Nowhere/Nothing' })
   expect(settings.timeZone).toBe('')
   settings.stopRemote()
 })
@@ -371,5 +372,31 @@ it('merges preferences when each side edited a different field', async () => {
     2,
     expect.any(AbortSignal),
   )
+  settings.stopRemote()
+})
+
+it('syncs structured preferences and drops invalid remote values', async () => {
+  const { settings } = setupStorage('account')
+  let cloud = { revision: 0, preferences: {} as Record<string, unknown> }
+  const save = vi.fn(async (preferences: Record<string, unknown>, revision: number) => {
+    cloud = { revision: revision + 1, preferences }
+    return cloud
+  })
+  settings.bindRemote(async () => cloud, save, () => true)
+
+  await settings.writeExtra('dockPins', { pins: ['first'] })
+  expect(await settings.pullRemote()).toBe(true)
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ dockPins: { pins: ['first'] } }), 0, expect.any(AbortSignal))
+
+  cloud = { revision: 1, preferences: { dockPins: 'bad', appOrder: ['app-calculator'], themeColor: 'purple' } }
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.readExtra('dockPins')).toBeUndefined()
+  expect(settings.readExtra('appOrder')).toEqual(['app-calculator'])
+  expect(settings.themeColor).toBe('purple')
+
+  await settings.writeExtra('appOrder', ['app-weather'])
+  cloud = { revision: 2, preferences: { appOrder: ['app-clock'] } }
+  expect(await settings.pullRemote()).toBe(true)
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ appOrder: ['app-weather'] }), 2, expect.any(AbortSignal))
   settings.stopRemote()
 })

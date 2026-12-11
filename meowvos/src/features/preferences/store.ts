@@ -61,11 +61,63 @@ interface PreferenceValues extends Partial<DockPreferences> {
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
   stageAutoHide?: boolean
+  dockPins?: unknown
+  appOrder?: unknown
+  currentPage?: unknown
+  widgetCenter?: unknown
+  controlCenter?: unknown
+  wallpaper?: unknown
 }
 
-const preferenceKeys = ['language', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
+const structuredKeys = ['dockPins', 'appOrder', 'currentPage', 'widgetCenter', 'controlCenter', 'wallpaper'] as const
+type StructuredKey = (typeof structuredKeys)[number]
+
+const preferenceKeys = ['language', 'timeZone', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
   'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators',
-  'themeColor', 'appearance', 'lockScreenAvatar'] as const
+  'themeColor', 'appearance', 'lockScreenAvatar', ...structuredKeys] as const
+
+function equal(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+function stringArray(value: unknown, maxCount: number, maxLength: number): value is string[] {
+  return Array.isArray(value) && value.length <= maxCount &&
+    value.every(item => typeof item === 'string' && item.length <= maxLength)
+}
+
+function objectArray(value: unknown, property: string, maxCount: number): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value) &&
+    Array.isArray((value as Record<string, unknown>)[property]) &&
+    ((value as Record<string, unknown>)[property] as unknown[]).length <= maxCount
+}
+
+function validStructured(key: StructuredKey, value: unknown): boolean {
+  switch (key) {
+    case 'dockPins':
+      return !!value && typeof value === 'object' && stringArray((value as { pins?: unknown }).pins, 64, 128)
+    case 'appOrder':
+      return stringArray(value, 64, 128)
+    case 'currentPage':
+      return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100
+    case 'widgetCenter':
+      return objectArray(value, 'items', 5000)
+    case 'controlCenter':
+      return objectArray(value, 'items', 64) && objectArray(value, 'menuBar', 64)
+    case 'wallpaper':
+      return !!value && typeof value === 'object' &&
+        !!(value as { config?: unknown }).config && typeof (value as { config?: unknown }).config === 'object' &&
+        objectArray(value, 'favorites', 500)
+  }
+}
+
+function pickStructured(source: object): Preferences {
+  const result: Preferences = {}
+  const values = source as Record<string, unknown>
+  for (const key of structuredKeys) {
+    if (key in values && validStructured(key, values[key])) result[key] = values[key]
+  }
+  return result
+}
 type PreferenceKey = (typeof preferenceKeys)[number]
 interface PersistedSettings extends PreferenceValues {
   revision?: number | null
@@ -101,9 +153,10 @@ export const usePreferencesStore = defineStore('settings', () => {
   /**
    * 生效时区（IANA 名）。空字符串表示跟随系统，默认即如此——
    * 这样默认值永远是「当前时区」，用户换时区后也不会被旧值钉住。
-   * 时区只存本地：空值表示跟随系统，跨设备同步会覆盖本机的跟随设置。
    */
   const timeZone = ref('')
+  /** 结构化偏好：各功能通过这些键读写自己的同步数据。 */
+  const structured = ref<Preferences>({})
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
@@ -161,9 +214,10 @@ export const usePreferencesStore = defineStore('settings', () => {
     return remoteGetter !== null && canUseRemote()
   }
 
-  function syncableValues(): Required<Pick<PreferenceValues, PreferenceKey>> {
+  function syncableValues(): Preferences {
     return {
       language: language.value,
+      timeZone: timeZone.value,
       lockIdleTimeout: lockIdleTimeout.value,
       holdSpaceToLock: holdSpaceToLock.value,
       linkOpenMode: linkOpenMode.value,
@@ -173,6 +227,7 @@ export const usePreferencesStore = defineStore('settings', () => {
       appearance: appearance.value,
       lockScreenAvatar: lockScreenAvatar.value,
       ...savedDock.value,
+      ...structured.value,
     }
   }
 
@@ -196,6 +251,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
     savedDock.value = readDock(persisted ?? {})
+    structured.value = pickStructured(persisted ?? {})
     const storedPendingKeys = persisted?.pendingPreferenceKeys
     pendingKeys.value = Array.isArray(storedPendingKeys)
       ? preferenceKeys.filter(key => storedPendingKeys.includes(key))
@@ -244,17 +300,17 @@ export const usePreferencesStore = defineStore('settings', () => {
     for (const key of pendingKeys.value) {
       const localValue = local[key]
       const remoteValue = remote[key]
-      if (localValue === remoteValue) continue
+      if (equal(localValue, remoteValue)) continue
       // 没有基准时无法区分"远端也改了"，退回整份冲突处理。
       if (!base) {
         conflicts.push(key)
         continue
       }
-      if (remoteValue === base[key]) {
+      if (equal(remoteValue, base[key])) {
         keepLocal[key] = localValue
         continue
       }
-      if (localValue === base[key]) continue
+      if (equal(localValue, base[key])) continue
       conflicts.push(key)
     }
     return { keepLocal: keepLocal as PreferenceValues, conflicts }
@@ -274,7 +330,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     syncedPreferences = snapshot
     await persist({}, keys => {
       const latest = syncableValues()
-      return keys.filter(key => snapshot[key] !== latest[key])
+      return keys.filter(key => !equal(snapshot[key], latest[key]))
     }, saved)
     if (signal.aborted) return false
     preferenceConflict.value = null
@@ -321,6 +377,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     const { preferences } = remote
     const change: PreferenceValues = {
       language: isLocale(preferences.language) ? preferences.language : DEFAULT_LOCALE,
+      timeZone: supportedTimeZone(typeof preferences.timeZone === 'string' ? preferences.timeZone : undefined) ?? '',
       lockIdleTimeout: typeof preferences.lockIdleTimeout === 'number' &&
         Number.isInteger(preferences.lockIdleTimeout) && preferences.lockIdleTimeout >= 0
         ? preferences.lockIdleTimeout : 0,
@@ -335,7 +392,11 @@ export const usePreferencesStore = defineStore('settings', () => {
         ? preferences.lockScreenAvatar : lockScreenAvatar.value,
       ...readDock({ ...savedDock.value, ...preferences }),
     }
-    syncedPreferences = remote.preferences
+    const cleanStructured = pickStructured(preferences)
+    structured.value = cleanStructured
+    const synced = { ...preferences }
+    for (const key of structuredKeys) if (!(key in cleanStructured)) delete synced[key]
+    syncedPreferences = synced
     await persist(change, () => [], remote)
   }
 
@@ -354,12 +415,18 @@ export const usePreferencesStore = defineStore('settings', () => {
       }
       if (remote.revision !== (revision ?? 0)) {
         const current = syncableValues()
-        if (pendingKeys.value.every(key => current[key] === remote.preferences[key])) {
+        if (pendingKeys.value.every(key => equal(current[key], remote.preferences[key]))) {
           await syncFromRemote(remote)
           preferenceError.value = false
           return true
         }
         const merge = planMerge(current, remote.preferences)
+        // 结构化偏好两端都改时保留本地并写回，不进入人工冲突选择。
+        for (const key of merge.conflicts) {
+          if ((structuredKeys as readonly string[]).includes(key))
+            Object.assign(merge.keepLocal, { [key]: current[key] })
+        }
+        merge.conflicts = merge.conflicts.filter(key => !(structuredKeys as readonly string[]).includes(key))
         if (merge.conflicts.length > 0) {
           preferenceConflict.value = remote
           return false
@@ -415,9 +482,17 @@ export const usePreferencesStore = defineStore('settings', () => {
     return saveChange({ lockScreenAvatar: enabled })
   }
 
-  /** 只写本地：时区不参与远端偏好同步。空值或非法值回落到「跟随系统」。 */
+  /** 空值或非法值回落到「跟随系统」。 */
   function setTimeZone(zone: string): Promise<boolean> {
-    return persist({ timeZone: supportedTimeZone(zone) ?? '' })
+    return saveChange({ timeZone: supportedTimeZone(zone) ?? '' })
+  }
+
+  function readExtra<T>(key: StructuredKey): T | undefined {
+    return structured.value[key] as T | undefined
+  }
+
+  function writeExtra<T>(key: StructuredKey, value: T): Promise<boolean> {
+    return saveChange({ [key]: value } as PreferenceValues)
   }
 
   async function setLinkOpenMode(mode: LinkOpenMode): Promise<void> {
@@ -484,6 +559,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     setHoldSpaceToLock,
     setLockScreenAvatar,
     setTimeZone,
+    readExtra,
+    writeExtra,
     setLinkOpenMode,
     setStageManager,
     setStageAutoHide,

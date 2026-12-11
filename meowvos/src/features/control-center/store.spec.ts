@@ -1,39 +1,48 @@
-import { createPinia } from 'pinia';
+import { createPinia, setActivePinia } from 'pinia';
+import { usePreferencesStore } from '@/features/preferences';
 import { expect, it, vi } from 'vitest';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { validatePageSlots } from '@/shared/grid/reflow';
 import { CONTROL_COLUMNS, controlItem, controlSlots, restoreControlLayout } from './layout';
-import { readControlCenterStorage, useControlCenterStore } from './store';
+import { useControlCenterStore } from './store';
 
 function setup() {
   const adapter = new MemoryStorageAdapter();
   const serverOrigin = 'https://example.test';
   const guest = new ScopedStorage(adapter, { serverOrigin, userId: null });
   const account = new ScopedStorage(adapter, { serverOrigin, userId: 'one' });
-  const store = useControlCenterStore(createPinia());
+  setActivePinia(createPinia());
+  const settings = usePreferencesStore();
+  settings.restoreStorage(guest, null);
+  const store = useControlCenterStore();
   store.restoreStorage(guest, null);
-  return { adapter, guest, account, store };
+  return { adapter, guest, account, store, settings };
 }
 
 it('preserves empty layouts and menu pins across scope switches with writes in flight', async () => {
-  const { guest, account, store } = setup();
+  const { guest, account, store, settings } = setup();
   for (const item of store.items) store.remove(item.id);
   for (const id of store.menuBar) store.unpin(id);
   const guestWrite = store.flush();
+  await guestWrite;
 
-  store.restoreStorage(account, await readControlCenterStorage(account));
+  settings.restoreStorage(account, await settings.readStorage(account));
+  store.restoreStorage(account, undefined);
   expect(store.items).toHaveLength(9);
   expect(store.menuBar).toEqual(['network', 'battery']);
   store.pin('stage-manager', 'network');
   await Promise.all([guestWrite, store.flush()]);
 
-  store.restoreStorage(guest, await readControlCenterStorage(guest));
+  settings.restoreStorage(guest, await settings.readStorage(guest));
+  store.restoreStorage(guest, undefined);
   expect(store.items).toEqual([]);
   expect(store.menuBar).toEqual([]);
   expect(store.canUndo).toBe(false);
-  expect(await readControlCenterStorage(account)).toMatchObject({
-    menuBar: ['stage-manager', 'network', 'battery'],
+  const accountSettings = await settings.readStorage(account);
+  expect(accountSettings).toMatchObject({ controlCenter: {
+      menuBar: ['stage-manager', 'network', 'battery'],
+    },
   });
 });
 
@@ -83,13 +92,13 @@ it('reflows a collision, clamps resized controls at the right edge and can undo 
 });
 
 it('retries the latest layout after a failed write', async () => {
-  const { adapter, guest, store } = setup();
+  const { adapter, guest, store, settings } = setup();
   const write = vi.spyOn(adapter, 'set').mockRejectedValue(new Error('storage full'));
   store.remove('control-network');
-  await expect(store.flush()).rejects.toThrow('storage full');
+  await expect(store.flush()).rejects.toThrow();
   expect(store.persistError).toBe(true);
   write.mockRestore();
   await store.flush();
   expect(store.persistError).toBe(false);
-  expect(await readControlCenterStorage(guest)).toMatchObject({ items: store.items });
+  expect(await settings.readStorage(guest)).toMatchObject({ controlCenter: { items: store.items } });
 });

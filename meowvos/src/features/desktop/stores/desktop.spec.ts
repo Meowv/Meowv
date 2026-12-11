@@ -5,6 +5,7 @@ import { DESKTOP_LIMITS, type DesktopItem } from '@/domain/desktop'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useDesktopStore } from './desktop'
+import { usePreferencesStore } from '@/features/preferences'
 import { resolvePageSlots } from '../engine/gridMetrics'
 import { planPageReflow } from '../engine/freePlacement'
 
@@ -19,9 +20,11 @@ beforeEach(() => setActivePinia(createPinia()))
 
 it('restores Dock pins and keeps built-in app shortcuts independent', async () => {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
-  const desktop = useDesktopStore()
   const explore = { ...EXPLORE_APP, position: { col: 1, row: 0 } }
-  desktop.restoreStorage(storage, { layout: { pages: [[explore, link('a')]] }, dockPins: { pins: [explore.id] } })
+  const settings = usePreferencesStore()
+  settings.restoreStorage(storage, { dockPins: { pins: [explore.id] } })
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(storage, { layout: { pages: [[explore, link('a')]] } })
   expect(desktop.dockPins).toEqual([APPS_APP_ID, explore.id])
   expect(desktop.visiblePages[0]).toContainEqual(explore)
 
@@ -31,7 +34,10 @@ it('restores Dock pins and keeps built-in app shortcuts independent', async () =
   desktop.unpinFromDock(APPS_APP_ID)
   await desktop.flush()
 
-  const restored = useDesktopStore(createPinia())
+  setActivePinia(createPinia())
+  const restoredSettings = usePreferencesStore()
+  restoredSettings.restoreStorage(storage, await restoredSettings.readStorage(storage))
+  const restored = useDesktopStore()
   restored.restoreStorage(storage, await restored.readStorage(storage))
   expect(restored.dockPins).toEqual([APPS_APP_ID, explore.id, WIDGETS_APP.id])
   expect(restored.visiblePages[0]?.map(item => item.id)).toEqual(['a'])
@@ -118,7 +124,10 @@ it('keeps an arbitrary empty slot through persistence and leaves the other items
   expect(desktop.layout).toBe(placed)
 
   await desktop.flush()
-  const reloaded = useDesktopStore(createPinia())
+  setActivePinia(createPinia())
+  const reloadedSettings = usePreferencesStore()
+  reloadedSettings.restoreStorage(storage, await reloadedSettings.readStorage(storage))
+  const reloaded = useDesktopStore()
   reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
   expect(resolvePageSlots(reloaded.layout.pages[0]!, 6).get('a')).toMatchObject({ col: 5, row: 4 })
   expect(resolvePageSlots(reloaded.layout.pages[0]!, 4).get('a')?.col).toBeLessThan(4)
@@ -148,7 +157,10 @@ it('commits a multi-item reflow once, persists it and rolls back the whole page 
   expect(mutation.mock.calls[0]?.[0]).toMatchObject({ reason: 'place', itemIds: ['widget', 'a', 'b', 'c', 'd'] })
   expect(desktop.applyReflow(plan)).toBe(false)
   await desktop.flush()
-  const reloaded = useDesktopStore(createPinia())
+  setActivePinia(createPinia())
+  const reloadedSettings = usePreferencesStore()
+  reloadedSettings.restoreStorage(storage, await reloadedSettings.readStorage(storage))
+  const reloaded = useDesktopStore()
   reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
   expect(reloaded.layout).toEqual(desktop.layout)
   expect(desktop.rollback()).toBe(true)
@@ -286,25 +298,33 @@ it('restores the last page per account and clamps it when a remote layout has fe
   const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
   const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
   const layout = { pages: [[link('first')], [link('second')], [link('third')]] }
+  const settings = usePreferencesStore()
+  settings.restoreStorage(storage, null)
   const desktop = useDesktopStore()
   desktop.restoreStorage(storage, { layout, pendingSync: false })
   await desktop.flush()
   const onMutation = vi.fn()
   desktop.onMutation(onMutation)
   desktop.setCurrentPage(2)
+  await settings.flushLocalWrites()
   expect(onMutation).not.toHaveBeenCalled()
   expect(desktop.pendingSync).toBe(false)
 
-  const reloaded = useDesktopStore(createPinia())
+  setActivePinia(createPinia())
+  const reloadedSettings = usePreferencesStore()
+  reloadedSettings.restoreStorage(storage, await reloadedSettings.readStorage(storage))
+  const reloaded = useDesktopStore()
   reloaded.restoreStorage(storage, await reloaded.readStorage(storage))
   expect(reloaded.currentPage).toBe(2)
   reloaded.replaceLayout({ pages: [[link('updated')], ...layout.pages.slice(1)] }, 'sync')
   expect(reloaded.currentPage).toBe(2)
   reloaded.replaceLayout({ pages: [layout.pages[0]!] }, 'sync')
   expect(reloaded.currentPage).toBe(1)
-  expect(await storage.getJson('current-page')).toBe(1)
+  await reloadedSettings.flushLocalWrites()
+  expect(await storage.getJson('settings')).toMatchObject({ currentPage: 1 })
   await reloaded.flush()
 
+  reloadedSettings.restoreStorage(other, await reloadedSettings.readStorage(other))
   reloaded.restoreStorage(other, await reloaded.readStorage(other))
   expect(reloaded.currentPage).toBe(0)
 })
@@ -355,9 +375,11 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
   const adapter = new MemoryStorageAdapter()
   const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
   const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
+  const settings = usePreferencesStore()
+  settings.restoreStorage(storage, { dockPins: { pins: [] } })
   const desktop = useDesktopStore()
   const layout = { pages: [[link('first'), link('second')]] }
-  desktop.restoreStorage(storage, { layout, dockPins: { pins: [] } })
+  desktop.restoreStorage(storage, { layout })
   desktop.pinToDock('first')
   desktop.pinToDock('second', 0)
   desktop.pinToDock('first', 0)
@@ -367,12 +389,13 @@ it('persists ordered Dock pins separately from the desktop and per account', asy
 
   await desktop.flush()
   expect((await storage.getJson('layout'))).not.toHaveProperty('dockPins')
-  expect(await other.getJson('dock-pins')).toBeNull()
+  expect(await other.getJson('settings')).toBeNull()
+  settings.restoreStorage(storage, await settings.readStorage(storage))
   desktop.restoreStorage(storage, await desktop.readStorage(storage))
   expect(desktop.dockPins).toEqual(['first', 'second', APPS_APP_ID])
   desktop.unpinFromDock('first')
   await desktop.flush()
-  expect(await storage.getJson('dock-pins')).toEqual({ pins: ['second', APPS_APP_ID] })
+  expect(await storage.getJson('settings')).toMatchObject({ dockPins: { pins: ['second', APPS_APP_ID] } })
   expect(desktop.layout).toEqual(withSystemApps(layout))
 })
 
@@ -380,16 +403,20 @@ it('preserves launcher order per storage scope and ignores duplicate or unknown 
   const adapter = new MemoryStorageAdapter()
   const storage = new ScopedStorage(adapter, { serverOrigin: 'https://example.test', userId: 'one' })
   const other = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' })
+  const settings = usePreferencesStore()
+  settings.restoreStorage(storage, null)
   const desktop = useDesktopStore()
   desktop.restoreStorage(storage, null)
 
   desktop.saveAppOrder(['app-calculator', 'unknown', EXPLORE_APP.id, 'app-calculator'])
   await desktop.flush()
-  expect(await storage.getJson('app-order')).toEqual(['app-calculator', EXPLORE_APP.id])
+  expect(await storage.getJson('settings')).toMatchObject({ appOrder: ['app-calculator', EXPLORE_APP.id] })
   expect(await storage.getJson('layout')).not.toHaveProperty('appOrder')
 
+  settings.restoreStorage(other, await settings.readStorage(other))
   desktop.restoreStorage(other, await desktop.readStorage(other))
   expect(desktop.appOrder).toEqual([])
+  settings.restoreStorage(storage, await settings.readStorage(storage))
   desktop.restoreStorage(storage, await desktop.readStorage(storage))
   expect(desktop.appOrder).toEqual(['app-calculator', EXPLORE_APP.id])
 })

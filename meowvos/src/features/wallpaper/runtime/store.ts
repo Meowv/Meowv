@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { meowvOSApi } from '@/core/api';
+import { usePreferencesStore } from '@/features/preferences';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
   DEFAULT_WALLPAPER_COLOR,
@@ -96,6 +97,7 @@ export function wallpaperError(error: unknown): string {
 }
 
 export const useWallpaperStore = defineStore('wallpaper', () => {
+  const settings = usePreferencesStore();
   const state = shallowRef(initialState());
   const storage = shallowRef<ScopedStorage | null>(null);
   const scopeVersion = ref(0);
@@ -175,7 +177,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
 
   function restore(scope: ScopedStorage | null, data: State | null): void {
     storage.value = scope;
-    const config = restoreWallpaper(data?.config ?? null);
+    const synced = settings.readExtra<{ config?: unknown; favorites?: unknown[] }>('wallpaper');
+    const config = restoreWallpaper(((synced?.config ?? data?.config) as WallpaperConfig | undefined) ?? null);
     const history = Array.isArray(data?.history)
       ? data.history
           .filter(
@@ -201,8 +204,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       config,
       history,
       historyIndex: Math.min(history.length - 1, Math.max(-1, index)),
-      favorites: Array.isArray(data?.favorites)
-        ? data.favorites.filter((item) => item && catalogSource(item))
+      favorites: Array.isArray(synced?.favorites ?? data?.favorites)
+        ? ((synced?.favorites ?? data?.favorites) as WallpaperItem[]).filter((item) => item && catalogSource(item))
         : [],
       daily,
     };
@@ -216,7 +219,12 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       const result = { ...state.value, ...update(state.value) };
       if (scope) {
         try {
-          await scope.setJson(KEY, result);
+          await scope.setJson(KEY, {
+            history: result.history,
+            historyIndex: result.historyIndex,
+            daily: result.daily,
+          });
+          if (!await settings.writeExtra('wallpaper', { config: result.config, favorites: result.favorites })) throw new Error('save');
         } catch {
           throw new Error('save');
         }

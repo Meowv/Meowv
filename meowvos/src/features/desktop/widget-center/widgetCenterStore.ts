@@ -9,6 +9,7 @@ import {
 } from '@/domain/desktop';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
 import { normalizeWidgetConfig, supportsSize, type WidgetHost } from '@/features/widgets';
+import { usePreferencesStore } from '@/features/preferences';
 import {
   applyCenterSlots,
   CENTER_COLUMNS,
@@ -19,19 +20,18 @@ import {
   type CenterWidget,
 } from './widgetCenterLayout';
 
-const STORAGE_KEY = 'widget-center-layout';
-
 export const useWidgetCenterStore = defineStore('widget-center', () => {
+  const settings = usePreferencesStore();
   const items = shallowRef<CenterWidget[]>([]);
   const persistError = shallowRef<unknown>(null);
   const slots = computed(() => centerSlots(items.value));
-  let scope: { storage: ScopedStorage; saved: CenterWidget[]; queue: Promise<void> } | undefined;
+  let scope: { saved: CenterWidget[]; queue: Promise<void> } | undefined;
   let history: CenterWidget[][] = [];
   let noteWrite: object | undefined;
 
   function restoreStorage(storage: ScopedStorage | null, value: unknown) {
-    items.value = storage || value !== null ? restoreCenterWidgets(value) : [];
-    scope = storage ? { storage, saved: items.value, queue: Promise.resolve() } : undefined;
+    items.value = storage ? restoreCenterWidgets(settings.readExtra('widgetCenter')) : [];
+    scope = storage ? { saved: items.value, queue: Promise.resolve() } : undefined;
     history = [];
     noteWrite = undefined;
     persistError.value = null;
@@ -43,7 +43,7 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     const next = items.value;
     const write = target.queue.then(async () => {
       if (target.saved === next) return;
-      await target.storage.setJson(STORAGE_KEY, { version: 1, items: next });
+      if (!await settings.writeExtra('widgetCenter', { version: 1, items: next })) throw new Error('widget-center');
       target.saved = next;
       if (scope === target) persistError.value = null;
     });
@@ -176,7 +176,3 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     persistNotePlacement,
   };
 });
-
-export function readWidgetCenterStorage(storage: ScopedStorage): Promise<unknown> {
-  return storage.getJson(STORAGE_KEY);
-}

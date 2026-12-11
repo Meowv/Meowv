@@ -6,9 +6,9 @@ import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { classifyStorageError, createStorage, type AsyncStorage, type StorageStatus } from '@/core/storage/storage'
 import { useAuthStore } from '@/features/account'
-import { readControlCenterStorage, useControlCenterStore } from '@/features/control-center'
+import { useControlCenterStore } from '@/features/control-center'
 import { usePreferencesStore } from '@/features/preferences'
-import { readWidgetCenterStorage, useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
+import { useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
 import { useWallpaperStore } from '@/features/wallpaper'
 
@@ -85,7 +85,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   async function restoreScope(userId: string | null): Promise<void> {
     if (scopeReady.value) {
-      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush()]).then((writes) => {
+      previousWrite = Promise.allSettled([desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites()]).then((writes) => {
         if (writes.some(write => write.status === 'rejected')) markStorageFailure(writes.find(write => write.status === 'rejected'))
       })
     }
@@ -106,15 +106,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
         await previousWrite
         return Promise.all([
           desktop.readStorage(target), settings.readStorage(target), wallpaper.read(target).catch(() => null),
-          readWidgetCenterStorage(target).catch((error: unknown) => { markStorageFailure({ status: 'rejected', reason: error }); return null }),
-          readControlCenterStorage(target).catch((error: unknown) => { markStorageFailure({ status: 'rejected', reason: error }); return null }),
         ])
       },
-      ([layout, preferences, storedWallpaper, centerLayout, controlLayout]) => {
-        desktop.restoreStorage(target, layout)
-        widgetCenter.restoreStorage(target, centerLayout)
-        controlCenter.restoreStorage(target, controlLayout)
+      ([layout, preferences, storedWallpaper]) => {
+        // 结构化偏好先恢复，其他 store 从这里读取自己的同步数据。
         settings.restoreStorage(target, preferences)
+        desktop.restoreStorage(target, layout)
+        widgetCenter.restoreStorage(target, undefined)
+        controlCenter.restoreStorage(target, undefined)
         wallpaper.restore(target, storedWallpaper)
       },
     )
@@ -123,9 +122,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     scopeStorage.value = scopeStorageAvailable ? target : null
     if (result.status === 'failed') {
       markStorageFailure()
+      settings.restoreStorage(null, null)
       desktop.restoreStorage(null, null)
       widgetCenter.restoreStorage(null, undefined)
-      settings.restoreStorage(null, null)
+      controlCenter.restoreStorage(null, undefined)
       wallpaper.restore(null, null)
     }
     if (userId && result.status === 'applied') {
@@ -157,7 +157,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
 
   function flushLayout(): void {
     if (!scopeReady.value) return
-    for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush()]) {
+    for (const write of [desktop.flush(), widgetCenter.flush(), controlCenter.flush(), settings.flushLocalWrites()]) {
       void write.catch((error: unknown) => markStorageFailure({ status: 'rejected', reason: error }))
     }
   }

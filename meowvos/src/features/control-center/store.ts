@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import { usePreferencesStore } from '@/features/preferences';
 import {
   CONTROL_SPANS,
   type ControlCenterItem,
@@ -11,13 +12,8 @@ import {
 import { CONTROL_COLUMNS, controlItem, planControlPlacement, restoreControlLayout } from './layout';
 import { getControlDefinition } from './registry';
 
-const STORAGE_KEY = 'control-center-layout';
-
-export function readControlCenterStorage(storage: ScopedStorage): Promise<unknown> {
-  return storage.getJson(STORAGE_KEY);
-}
-
 export const useControlCenterStore = defineStore('control-center', () => {
+  const settings = usePreferencesStore();
   const layout = shallowRef(restoreControlLayout(undefined));
   const items = computed(() => layout.value.items);
   const menuBar = computed(() => layout.value.menuBar);
@@ -25,11 +21,11 @@ export const useControlCenterStore = defineStore('control-center', () => {
   const canUndo = ref(false);
   let history: ControlCenterLayout[] = [];
   let scope:
-    { storage: ScopedStorage; saved: ControlCenterLayout; queue: Promise<void> } | undefined;
+    { saved: ControlCenterLayout; queue: Promise<void> } | undefined;
 
   function restoreStorage(storage: ScopedStorage | null, value: unknown) {
-    layout.value = restoreControlLayout(value);
-    scope = storage ? { storage, saved: layout.value, queue: Promise.resolve() } : undefined;
+    layout.value = restoreControlLayout(storage ? settings.readExtra('controlCenter') : undefined);
+    scope = storage ? { saved: layout.value, queue: Promise.resolve() } : undefined;
     history = [];
     canUndo.value = false;
     persistError.value = false;
@@ -41,7 +37,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
     const next = layout.value;
     const write = target.queue.then(async () => {
       if (target.saved !== next) {
-        await target.storage.setJson(STORAGE_KEY, next);
+        if (!await settings.writeExtra('controlCenter', next)) throw new Error('control-center');
         target.saved = next;
       }
       if (scope === target) persistError.value = false;
