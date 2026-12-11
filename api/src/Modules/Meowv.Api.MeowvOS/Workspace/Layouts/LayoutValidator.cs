@@ -169,6 +169,15 @@ internal static class LayoutValidator
         if (item.WidgetConfig is CalendarWidgetConfig { Variant: not ("date" or "month") })
             result.Error("calendar_variant_invalid", $"{path}.widgetConfig.variant", "Invalid calendar variant.");
 
+        // Accept mini from existing clients and backups. MeowvOS expands it during layout restore.
+        if ((item.WidgetType is WidgetType.Music or WidgetType.Radio) &&
+            item.WidgetSize is not (null or WidgetSize.Mini or WidgetSize.Small or WidgetSize.Medium or WidgetSize.Large))
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "Invalid media widget size.");
+
+        if (item.WidgetConfig is MusicWidgetConfig { Variant: not ("artwork" or "vinyl") } or
+            RadioWidgetConfig { Variant: not ("artwork" or "waveform") })
+            result.Error("media_variant_invalid", $"{path}.widgetConfig.variant", "Invalid media widget variant.");
+
         if (item.WidgetConfig is WeatherWidgetConfig weather)
         {
             if (weather.LocationMode is not (null or "auto" or "manual"))
