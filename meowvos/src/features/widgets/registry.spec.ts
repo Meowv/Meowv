@@ -32,6 +32,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
   radio: ['mini', 'small', 'medium'],
+  music: ['mini', 'small', 'medium'],
 };
 
 describe('WIDGET_REGISTRY', () => {
@@ -93,6 +94,7 @@ describe('WIDGET_REGISTRY', () => {
       'calculator',
       'weiboHot',
       'radio',
+      'music',
     ]);
     expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     expect(widgetDefinitions.weatherDaily.meta.icon).toBe(widgetDefinitions.weather.meta.icon);

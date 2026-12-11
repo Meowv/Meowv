@@ -1,0 +1,47 @@
+/** 音乐应用内部领域类型；API DTO 只在 repository 中出现。 */
+export interface MusicTrack {
+  id: string;
+  title: string;
+  artists: string[];
+  album: string | null;
+  durationMs: number | null;
+  coverUrl: string | null;
+  isrc: string | null;
+  /** 后端 availability：candidate / unavailable / preview。 */
+  availability: string;
+}
+
+export interface MusicPage {
+  items: MusicTrack[];
+  nextCursor: string | null;
+  partial: boolean;
+  warnings: string[];
+}
+
+export interface MusicChart {
+  chart: string;
+  period: string;
+  items: MusicTrack[];
+}
+
+export interface LyricsLine {
+  /** 毫秒；纯文本歌词为 null。 */
+  time: number | null;
+  text: string;
+}
+
+export interface MusicLyrics {
+  trackId: string;
+  providerId: string | null;
+  lines: LyricsLine[];
+  synced: boolean;
+}
+
+export interface MusicAccessState {
+  granted: boolean;
+  available: boolean;
+}
+
+export type MusicFeedKind = 'recommend' | 'radio' | 'chart' | 'search';
+
+export type MusicSection = 'recommend' | 'radio' | 'chart' | 'queue';

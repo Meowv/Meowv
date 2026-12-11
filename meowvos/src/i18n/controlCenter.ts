@@ -1,5 +1,6 @@
 export const controlCenter = {
   'controlCenter.radio': '电台播放',
+  'controlCenter.music': '音乐播放',
   'controlCenter.edit': '编辑控制中心',
   'controlCenter.search': '搜索控制',
   'controlCenter.all': '所有控制',

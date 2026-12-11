@@ -11,6 +11,7 @@ import { stickyNoteDefinition } from './sticky-note/definition';
 import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './weibo-hot/definition';
 import { radioDefinition } from './radio/definition';
+import { musicDefinition } from './music/definition';
 
 /** 网格布局按列 × 行显示。 */
 export function widgetSizeLabel(size: WidgetSize): string {
@@ -29,6 +30,7 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   calculator: calculatorDefinition,
   weiboHot: weiboHotDefinition,
   radio: radioDefinition,
+  music: musicDefinition,
 };
 
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = Object.values(widgetDefinitions).sort(

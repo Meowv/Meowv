@@ -12,6 +12,7 @@ import { notes } from './notes';
 import { layoutSync } from './layoutSync';
 import { media } from './media';
 import { radio } from './radio';
+import { music } from './music';
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -28,6 +29,7 @@ const zh: MessageMap = {
   ...layoutSync,
   ...media,
   ...radio,
+  ...music,
   ...notes,
   ...menuBar,
   ...controlCenter,

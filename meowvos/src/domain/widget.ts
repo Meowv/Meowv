@@ -48,6 +48,7 @@ export interface WidgetConfigMap {
   calculator: Record<never, never>;
   weiboHot: Record<never, never>;
   radio: Record<never, never>;
+  music: Record<never, never>;
 }
 
 export type WidgetType = keyof WidgetConfigMap;

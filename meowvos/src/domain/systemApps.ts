@@ -85,6 +85,7 @@ export const APP_REGISTRY = [
     '计算',
   ]),
   app('app-radio', 'radio', 'Radio', 'radio.title', 'radio', ['dianta', 'dt', 'radio', '广播']),
+  app('app-music', 'music', 'Music', 'music.title', 'music', ['yinyue', 'yy', 'music', '歌曲']),
 ] as const;
 
 export type SystemApp = (typeof APP_REGISTRY)[number];
