@@ -198,8 +198,7 @@ function statusFor(station: RadioStation): string | undefined {
   transition: background 120ms ease;
 }
 .radio-row:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: -2px;
+  background: var(--meowv-os-hover);
 }
 .radio-inline-error {
   margin: 0;

@@ -250,8 +250,7 @@ function choose(scope: RadioScope) {
 }
 .radio-scope-panel button:focus-visible,
 .radio-scope-option:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 1px;
+  background: var(--meowv-os-hover);
 }
 @container media-app (max-width:720px) {
   .radio-scope {

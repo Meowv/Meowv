@@ -228,8 +228,7 @@ function toggle() {
   transform-origin: left center;
 }
 .media-widget-art:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 2px;
+  background: var(--meowv-os-hover);
   border-radius: 8px;
 }
 @container media-widget (max-width:180px) {

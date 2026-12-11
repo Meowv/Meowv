@@ -317,8 +317,7 @@ button[aria-pressed='true'] {
   font-variant-numeric: tabular-nums;
 }
 .radio-card-view:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: -2px;
+  background: var(--meowv-os-hover);
 }
 .radio-inline-error {
   margin: 0;

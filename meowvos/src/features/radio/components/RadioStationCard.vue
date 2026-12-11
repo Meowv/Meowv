@@ -162,8 +162,7 @@ function end(event: PointerEvent) {
   background: var(--meowv-os-accent);
 }
 .radio-card button:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 2px;
+  background: var(--meowv-os-hover);
 }
 .card-next-enter-active,
 .card-next-leave-active,

@@ -116,7 +116,6 @@ function cancel() {
   opacity: 0.45;
 }
 .media-progress input:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 2px;
+  background: var(--meowv-os-hover);
 }
 </style>

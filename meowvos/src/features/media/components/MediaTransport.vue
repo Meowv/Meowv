@@ -141,8 +141,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 
 .media-transport-button:focus-visible {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 2px;
+  background: var(--meowv-os-hover);
 }
 
 .media-transport-spin {

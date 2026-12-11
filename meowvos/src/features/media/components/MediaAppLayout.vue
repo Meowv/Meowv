@@ -62,8 +62,7 @@ defineProps<{ loading?: boolean }>();
 }
 .media-app-container :deep(button:focus-visible),
 .media-app-container :deep(input:focus-visible) {
-  outline: 2px solid var(--meowv-os-focus);
-  outline-offset: 2px;
+  background: var(--meowv-os-hover);
 }
 @container media-app (max-width:720px) {
   .media-app-layout {
