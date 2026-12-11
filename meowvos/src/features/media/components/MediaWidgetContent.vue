@@ -34,6 +34,7 @@ const current = computed(() =>
 );
 const phase = computed(() => (props.preview ? 'paused' : playback.phase.value));
 const loading = computed(() => !props.preview && playback.loading.value);
+const playDisabled = computed(() => loading.value && !current.value && !playback.busy.value);
 const wide = computed(() => props.size === 'large');
 const vinyl = computed(
   () => props.source === 'music' && props.size !== 'small' && props.variant === 'vinyl',
@@ -59,7 +60,7 @@ function open() {
   if (!props.preview) emit('open-app');
 }
 function toggle() {
-  if (props.preview || loading.value) return;
+  if (props.preview || playDisabled.value) return;
   if (playback.initialLoadFailed.value) void playback.retryInitialization();
   else void playback.toggleSource();
 }
@@ -84,7 +85,7 @@ function toggle() {
           :src="current?.artwork"
           :active="animated"
           :phase="phase"
-          :loading="loading"
+          :primary-disabled="playDisabled"
           :t="t"
           @toggle="toggle"
         />
@@ -154,7 +155,7 @@ function toggle() {
             class="media-widget-transport"
             :pending="preview ? null : playback.navigationPending.value"
             :phase="phase"
-            :loading="loading"
+            :primary-disabled="playDisabled"
             :source="source"
             :can-previous="preview || playback.canPrevious.value"
             :can-next="preview || playback.canNext.value"

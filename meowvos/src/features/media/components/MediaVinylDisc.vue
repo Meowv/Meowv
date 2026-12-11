@@ -7,7 +7,7 @@ import MediaTransport from './MediaTransport.vue';
 defineProps<{
   src?: string;
   active: boolean;
-  loading?: boolean;
+  primaryDisabled?: boolean;
   phase: MediaPhase;
   t: Translate;
 }>();
@@ -31,7 +31,7 @@ const emit = defineEmits<{ toggle: [] }>();
     <MediaTransport
       class="media-vinyl-control"
       :phase="phase"
-      :loading="loading"
+      :primary-disabled="primaryDisabled"
       :t="t"
       :show-previous="false"
       :show-next="false"

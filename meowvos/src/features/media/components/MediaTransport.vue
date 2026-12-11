@@ -7,7 +7,6 @@ import type { Translate } from '@/i18n';
 const props = withDefaults(
   defineProps<{
     phase: MediaPhase;
-    loading?: boolean;
     source?: MediaSource;
     canPrevious?: boolean;
     canNext?: boolean;
@@ -30,11 +29,7 @@ const props = withDefaults(
 const emit = defineEmits<{ previous: []; toggle: []; next: [] }>();
 const playing = computed(() => props.phase === 'playing');
 const busy = computed(
-  () =>
-    props.loading ||
-    props.phase === 'resolving' ||
-    props.phase === 'buffering' ||
-    props.phase === 'retrying',
+  () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
 );
 const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 </script>
@@ -61,20 +56,12 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
     <button
       type="button"
       class="media-transport-button media-transport-primary"
-      :disabled="primaryDisabled || loading"
+      :disabled="primaryDisabled"
       :aria-label="
         t(
           'media.' +
             (primaryAction ??
-              (loading
-                ? 'loadingResource'
-                : busy
-                  ? 'cancel'
-                  : phase === 'error'
-                    ? 'retry'
-                    : playing
-                      ? 'pause'
-                      : 'play')),
+              (busy ? 'cancel' : phase === 'error' ? 'retry' : playing ? 'pause' : 'play')),
         )
       "
       :aria-busy="busy || undefined"

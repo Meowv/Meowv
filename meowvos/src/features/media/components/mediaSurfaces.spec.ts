@@ -75,9 +75,10 @@ describe('source projections and preview surfaces', () => {
       props: { source: 'radio', size: 'medium', t: defaultT },
     });
     wrappers.push(wrapper);
-    expect(
-      wrapper.get('.media-widget-transport .media-transport-primary').attributes('disabled'),
-    ).toBeDefined();
+    const play = wrapper.get('.media-widget-transport .media-transport-primary');
+    expect(play.attributes('disabled')).toBeDefined();
+    expect(play.attributes('aria-label')).toBe('播放');
+    expect(play.find('.media-transport-spin').exists()).toBe(false);
     await flushPromises();
     expect(wrapper.text()).toContain('station');
     expect(wrapper.text()).not.toContain('song');
@@ -89,6 +90,54 @@ describe('source projections and preview surfaces', () => {
     expect(media.phase).toBe('playing');
     expect(media.item?.source).toBe('radio');
     expect(next).not.toHaveBeenCalled();
+  });
+  it('shows Play during a remembered station lookup and spins only after clicking', async () => {
+    const media = useMediaStore();
+    const remembered = {
+      source: 'radio' as const,
+      id: 'saved',
+      title: 'Saved station',
+      live: true,
+    };
+    let complete!: (item: typeof remembered) => void;
+    const prepareStart = vi.fn(
+      () =>
+        new Promise<typeof remembered>((done) => {
+          complete = done;
+        }),
+    );
+    const resolve = vi.fn(async () => ({ url: 'https://media.test/radio', seekable: false }));
+    media.registerAdapter('radio', { prepareStart, resolve });
+    media.restoreMemory(null, {
+      radio: { item: remembered, positionMs: 0, durationMs: null },
+    });
+
+    const widget = mount(MediaWidgetContent, {
+      props: { source: 'radio', size: 'small', t: defaultT },
+    });
+    const control = mount(MediaControlCard, {
+      props: { source: 'radio', size: '4x2', t: defaultT },
+    });
+    wrappers.push(widget, control);
+    const play = widget.get('.media-transport-primary');
+    const controlPlay = control.get('.media-transport-primary');
+    for (const button of [play, controlPlay]) {
+      expect(button.attributes('aria-label')).toBe('播放');
+      expect(button.attributes('disabled')).toBeUndefined();
+      expect(button.find('.media-transport-spin').exists()).toBe(false);
+    }
+    expect(prepareStart).toHaveBeenCalledOnce();
+    expect(resolve).not.toHaveBeenCalled();
+    await play.trigger('click');
+    expect(play.attributes('aria-label')).toBe('取消播放');
+    expect(controlPlay.find('.media-transport-spin').exists()).toBe(true);
+    expect(resolve).not.toHaveBeenCalled();
+    complete(remembered);
+    await flushPromises();
+
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(play.attributes('aria-label')).toBe('暂停');
+    expect(controlPlay.attributes('aria-label')).toBe('暂停');
   });
   it('keeps remembered metadata when validation fails and offers a metadata-only retry', async () => {
     const media = useMediaStore();

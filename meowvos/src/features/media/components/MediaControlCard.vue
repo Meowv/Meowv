@@ -28,6 +28,8 @@ const current = computed(() =>
   props.preview ? mediaPreview(props.source, props.t) : source.displayItem.value,
 );
 const phase = computed(() => (props.preview ? 'paused' : source.phase.value));
+const loading = computed(() => !props.preview && source.loading.value);
+const playDisabled = computed(() => loading.value && !current.value && !source.busy.value);
 const status = computed(() => {
   const code = !props.preview && source.errorCode.value;
   if (code) return mediaErrorMessage(props.source, code, props.t);
@@ -53,7 +55,7 @@ function open() {
   if (!props.preview) props.openApp?.();
 }
 function toggle() {
-  if (props.preview) return;
+  if (props.preview || playDisabled.value) return;
   if (source.initialLoadFailed.value) void source.retryInitialization();
   else void source.toggleSource();
 }
@@ -63,6 +65,7 @@ function toggle() {
     class="media-control media-themed"
     :class="[`media-control--${size}`, { 'has-progress': showProgress }]"
     :inert="preview || undefined"
+    :aria-busy="loading || undefined"
     :style="{
       '--transport-button-size': spec.button + 'px',
       '--transport-primary-size': `min(${spec.primary}px, calc(var(--control-cell, 52px) - 10px))`,
@@ -94,7 +97,7 @@ function toggle() {
       <span class="media-control-text">
         <MediaScrollingText
           class="media-control-title"
-          :text="current?.title ?? t(source.loading.value ? 'media.loadingResource' : 'media.sourceUnavailable')"
+          :text="current?.title ?? t(loading ? 'media.loadingResource' : 'media.sourceUnavailable')"
           :animated="false"
         />
         <small>{{ status }}</small>
@@ -114,7 +117,7 @@ function toggle() {
       <MediaTransport
         :pending="preview ? null : source.navigationPending.value"
         :phase="phase"
-        :loading="!preview && source.loading.value"
+        :primary-disabled="playDisabled"
         :source="props.source"
         :can-previous="preview || source.canPrevious.value"
         :can-next="preview || source.canNext.value"
