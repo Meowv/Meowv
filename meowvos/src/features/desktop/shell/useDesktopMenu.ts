@@ -8,6 +8,7 @@ import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMe
 import { canEditItem } from '../items/canEditItem';
 import { calendarConfigFromMenuId, calendarMenu, canEditWidgetFromMenu } from '../items/widgetItemMenu';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
+import type { UiIconName } from '@/shared/icons/types';
 
 interface ContextState {
   x: number;
@@ -39,6 +40,23 @@ interface DesktopMenuOptions {
 
 function canEditFromMenu(item: DesktopItem): boolean {
   return item.type === 'link' ? canEditItem(item) : canEditWidgetFromMenu(item);
+}
+
+/** 页码图标只覆盖 1–9；更靠后的页面用无数字的方框兜底，避免显示错误数字。 */
+const PAGE_NUMBER_ICONS = [
+  'square-number-1',
+  'square-number-2',
+  'square-number-3',
+  'square-number-4',
+  'square-number-5',
+  'square-number-6',
+  'square-number-7',
+  'square-number-8',
+  'square-number-9',
+] as const satisfies readonly UiIconName[];
+
+function pageIcon(page: number): UiIconName {
+  return PAGE_NUMBER_ICONS[page - 1] ?? 'square';
 }
 
 export function useDesktopMenu({
@@ -98,7 +116,13 @@ export function useDesktopMenu({
     const destinations = store.visiblePages.flatMap((_page, index) =>
       index === itemPageIndex || !store.canMoveToPage(index)
         ? []
-        : [{ id: `page:${index}`, label: t('desktop.moveToPageNumber', { page: index + 1 }) }],
+        : [
+            {
+              id: `page:${index}`,
+              label: t('desktop.moveToPageNumber', { page: index + 1 }),
+              icon: pageIcon(index + 1),
+            },
+          ],
     );
     if (destinations.length) {
       entries.push({
