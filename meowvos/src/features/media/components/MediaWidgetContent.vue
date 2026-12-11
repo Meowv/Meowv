@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue';
+import { computed, shallowRef, useTemplateRef } from 'vue';
 import type { WidgetSize } from '@/domain/desktop';
 import { MEDIA_PHASE_LABELS, type MediaSource } from '@/domain/media';
 import type { Translate } from '@/i18n';
+import type { ArtworkTheme } from '../artworkTheme';
 import { useMediaSource } from '../useMediaSource';
 import { mediaErrorMessage } from '../format';
 import { mediaPreview } from '../preview';
@@ -35,13 +36,18 @@ const current = computed(() =>
 const phase = computed(() => (props.preview ? 'paused' : playback.phase.value));
 const loading = computed(() => !props.preview && playback.loading.value);
 const playDisabled = computed(() => loading.value && !current.value && !playback.busy.value);
-const wide = computed(() => props.size === 'large');
+const wide = computed(() => props.source === 'music' && props.size === 'large');
 const vinyl = computed(
   () => props.source === 'music' && props.size !== 'small' && props.variant === 'vinyl',
 );
 const wave = computed(() => props.source === 'radio' && props.size !== 'small');
+const layoutSize = computed(() =>
+  props.size === 'small' ? 'small' : wide.value ? 'large' : 'medium',
+);
+const theme = shallowRef<ArtworkTheme | null>(null);
+const visible = computed(() => onScreen.value && documentVisible.value);
 const playing = computed(() => phase.value === 'playing');
-const animated = computed(() => playing.value && documentVisible.value && onScreen.value);
+const animated = computed(() => playing.value && visible.value);
 const idleMusic = computed(
   () => !props.preview && props.source === 'music' && !current.value && phase.value === 'idle',
 );
@@ -60,8 +66,8 @@ const subtitle = computed(() => {
   return undefined;
 });
 const lyricText = computed(() => {
-  if (props.source !== 'music' || error.value) return '';
-  return props.lyric || props.t('widget.music.instrumental');
+  if (!wide.value || !current.value || error.value) return '';
+  return props.lyric?.trim() ?? '';
 });
 
 function open() {
@@ -72,7 +78,7 @@ function openFromSurface(event: MouseEvent) {
   const target = event.target;
   if (target instanceof Element && target.closest('button, input, [data-no-open-app]')) return;
   event.stopPropagation();
-  emit('open-app');
+  open();
 }
 function toggle() {
   if (props.preview || playDisabled.value) return;
@@ -85,38 +91,37 @@ function toggle() {
   <div
     ref="root"
     class="media-widget media-themed"
-    :class="[`media-widget--${size}`, `media-widget--${source}`, { 'has-wave': wave }]"
+    :class="[`media-widget--${layoutSize}`, { 'has-wave': wave }]"
+    :style="{ '--media-artwork-hue': theme?.primary }"
     :data-media-phase="phase"
     :data-media-variant="vinyl ? 'vinyl' : wave ? 'waveform' : 'artwork'"
     :aria-busy="loading || undefined"
-    :data-media-hidden="!onScreen || !documentVisible ? '' : undefined"
-    :data-moonlit="source === 'music' ? '' : undefined"
+    :data-media-hidden="!visible ? '' : undefined"
     :inert="preview || undefined"
     @click="openFromSurface"
   >
-    <MediaArtworkBackground :src="current?.artwork" :live="source === 'radio'" />
+    <MediaArtworkBackground
+      :src="current?.artwork"
+      :live="source === 'radio'"
+      :visible="visible"
+      widget
+      @theme="theme = $event"
+    />
     <div class="media-widget-layout">
       <div class="media-widget-visual">
-        <MediaVinylDisc
-          v-if="vinyl"
-          :src="current?.artwork"
-          :active="animated"
-          :phase="phase"
-          :primary-disabled="playDisabled"
-          :t="t"
-          @toggle="toggle"
-        />
         <button
-          v-else
           type="button"
           class="media-widget-art"
+          :class="{ 'media-widget-art--vinyl': vinyl }"
           :aria-label="t('media.openApp')"
           @click.stop="open"
         >
+          <MediaVinylDisc v-if="vinyl" :src="current?.artwork" :active="animated" />
           <MediaArtwork
+            v-else
             :src="current?.artwork"
             :icon="source"
-            fit="contain"
+            :fit="source === 'radio' ? 'contain' : 'cover'"
             size="var(--media-visual-side)"
             eager
             smooth
@@ -146,24 +151,21 @@ function toggle() {
             </span>
           </template>
         </button>
-        <p
-          v-if="wide && source === 'music' && lyricText"
-          class="media-widget-lyric"
-          :title="lyricText"
-        >
+        <p v-if="lyricText" class="media-widget-lyric" :title="lyricText">
           {{ lyricText }}
         </p>
         <MediaProgress
-          v-if="wide && source === 'music' && current"
+          v-if="wide && current"
           class="media-widget-progress"
           data-no-open-app
           :item-id="current.id"
           :position-ms="preview ? 65000 : playback.positionMs.value"
           :duration-ms="preview ? 240000 : playback.durationMs.value"
           :seekable="false"
+          read-only
           :t="t"
         />
-        <MediaWave v-if="wave" class="media-widget-wave" :active="animated" />
+        <MediaWave v-if="wave" class="media-widget-wave" :active="playing" widget />
         <div class="media-widget-actions">
           <MediaTransport
             class="media-widget-transport"
@@ -171,6 +173,7 @@ function toggle() {
             :phase="phase"
             :primary-disabled="playDisabled"
             :source="source"
+            :size="layoutSize === 'small' ? 'compact' : 'regular'"
             :can-previous="preview || playback.canPrevious.value"
             :can-next="preview || playback.canNext.value"
             :t="t"
@@ -191,17 +194,33 @@ function toggle() {
   height: 100%;
   overflow: hidden;
   border-radius: inherit;
+  --media-ink: light-dark(#161a20, #f7f8fa);
+  --media-secondary: light-dark(#282e36, #ebedf1);
+  --media-caption: var(--media-secondary);
+  --media-button: light-dark(rgb(19 25 34 / 9%), rgb(245 249 255 / 12%));
+  --media-button-hover: light-dark(rgb(19 25 34 / 15%), rgb(245 249 255 / 18%));
+  --media-accent: light-dark(
+    color-mix(in srgb, var(--media-artwork-hue, #555c66) 30%, #192027),
+    color-mix(in srgb, var(--media-artwork-hue, #9ba1a9) 30%, #fff)
+  );
+  --media-accent-ink: light-dark(#fff, #13171c);
+  --media-progress-track: light-dark(rgb(19 25 34 / 23%), rgb(245 249 255 / 26%));
+  --media-progress-fill: var(--media-accent);
+  --transport-primary-background: var(--media-accent);
+  --transport-primary-color: var(--media-accent-ink);
+  --transport-primary-hover: color-mix(in srgb, var(--media-accent) 88%, var(--media-accent-ink));
+  --transport-focus: var(--media-accent);
 }
 .media-widget-layout {
   box-sizing: border-box;
   display: grid;
   grid-template: 'visual' minmax(0, 1fr) 'text' auto 'actions' auto / minmax(0, 1fr);
-  gap: clamp(2px, 2cqh, 5px);
+  gap: clamp(3px, 2.5cqh, 6px);
   width: 100%;
   height: 100%;
-  padding: clamp(5px, 5cqh, 14px);
-  --transport-button-size: clamp(22px, 20cqh, 42px);
-  --transport-primary-size: clamp(24px, 23cqh, 44px);
+  padding: clamp(5px, 4.5cqh, 12px) clamp(8px, 4cqw, 14px);
+  --transport-button-size: clamp(28px, 22cqh, 40px);
+  --transport-primary-size: clamp(32px, 23cqh, 44px);
 }
 .media-widget-visual {
   grid-area: visual;
@@ -210,9 +229,6 @@ function toggle() {
   place-items: center;
   min-width: 0;
   min-height: 0;
-}
-.media-widget-visual > * {
-  --media-visual-side: min(100cqw, 100cqh);
 }
 .media-widget-art,
 .media-widget-text {
@@ -224,24 +240,21 @@ function toggle() {
   cursor: pointer;
 }
 .media-widget-art {
+  --media-visual-side: min(100cqw, 100cqh);
+  --artwork-radius: calc(var(--media-visual-side) * 0.15);
+  --artwork-background: var(--media-button);
+  --artwork-color: var(--media-secondary);
   display: grid;
   place-items: center;
-  border-radius: calc(var(--media-visual-side) * 0.22);
-  box-shadow: 0 4px 13px rgb(15 11 31 / 20%);
+  border-radius: var(--artwork-radius);
 }
-.media-widget-art :deep(.media-artwork) {
-  color: var(--media-secondary);
-  background: var(--media-button);
+.media-widget-art--vinyl {
+  border-radius: 50%;
 }
-.media-widget--radio .media-widget-art {
-  box-shadow: none;
-}
-.media-widget--radio :deep(.media-artwork:has(img)) {
-  background: transparent;
-}
-.media-widget--radio :deep(.media-artwork img) {
-  box-sizing: border-box;
-  padding: 3%;
+.media-widget-art:focus-visible,
+.media-widget-text:focus-visible {
+  outline: 2px solid var(--media-accent);
+  outline-offset: 1px;
 }
 .media-widget-content {
   display: contents;
@@ -257,20 +270,19 @@ function toggle() {
 }
 .media-widget-title {
   width: 100%;
-  font-size: clamp(11px, 9cqh, 19px);
-  font-weight: 700;
-  line-height: 1.22;
+  font-size: clamp(12px, 9cqh, 17px);
+  font-weight: 600;
+  line-height: 1.15;
 }
 .media-widget-subtitle {
   display: flex;
-  justify-content: center;
   gap: 0.55em;
   align-items: center;
   min-width: 0;
   max-width: 100%;
   color: var(--media-secondary);
-  font-size: clamp(9px, 6cqh, 13px);
-  line-height: 1.25;
+  font-size: clamp(10px, 7cqh, 13px);
+  line-height: 1.2;
 }
 .media-widget-subtitle-text,
 .media-widget-lyric {
@@ -280,6 +292,7 @@ function toggle() {
 }
 .media-widget-live {
   flex: none;
+  font-size: 0.85em;
 }
 .media-widget-live::before {
   content: '';
@@ -289,7 +302,7 @@ function toggle() {
   margin-inline-end: 0.35em;
   border-radius: 50%;
   vertical-align: 0.1em;
-  background: var(--media-progress-fill);
+  background: var(--media-accent);
 }
 .media-widget-skeleton {
   width: 70%;
@@ -305,373 +318,159 @@ function toggle() {
 }
 .media-widget-actions {
   grid-area: actions;
-  display: grid;
-  justify-items: center;
+  display: flex;
+  justify-content: center;
   min-width: 0;
-}
-.media-widget-transport {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  justify-items: center;
-  gap: 0;
-  width: min(88%, 192px);
-}
-.media-widget-transport :deep(button) {
-  max-width: 100%;
-  outline-offset: -2px;
-}
-.media-widget-transport :deep(svg) {
-  max-width: 82%;
-  max-height: 82%;
-}
-.media-widget--small .media-widget-layout,
-.media-widget--large .media-widget-layout {
-  grid-template: 'visual content' minmax(0, 1fr) / min(39%, 100cqh) minmax(0, 1fr);
-  column-gap: clamp(4px, 4cqw, 20px);
-}
-.media-widget--small .media-widget-layout {
-  padding: clamp(2px, 6cqh, 9px) clamp(4px, 3cqw, 12px);
-  --transport-button-size: clamp(12px, calc(65cqh - 16px), 38px);
-  --transport-primary-size: clamp(14px, calc(65cqh - 15px), 44px);
 }
 .media-widget--small .media-widget-content,
 .media-widget--large .media-widget-content {
   grid-area: content;
   display: grid;
-  gap: clamp(1px, 2cqh, 8px);
+  gap: clamp(2px, 3cqh, 7px);
   align-content: center;
   min-width: 0;
   min-height: 0;
 }
-.media-widget--small .media-widget-content {
-  gap: 1px;
-}
-.media-widget--small .media-widget-text,
-.media-widget--large .media-widget-text {
-  grid-area: auto;
-}
 .media-widget--small .media-widget-text,
 .media-widget--large .media-widget-text,
-.has-wave.media-widget--medium .media-widget-text {
+.has-wave .media-widget-text {
   justify-items: start;
   text-align: start;
 }
-.media-widget--small .media-widget-title {
-  font-size: clamp(9px, 18cqh, 16px);
-}
-.media-widget--small .media-widget-subtitle {
-  font-size: clamp(8px, 13cqh, 12px);
-}
+.media-widget--small .media-widget-text,
+.media-widget--large .media-widget-text,
 .media-widget--small .media-widget-actions,
 .media-widget--large .media-widget-actions {
   grid-area: auto;
 }
-.media-widget--small .media-widget-transport {
-  width: 100%;
-  justify-items: stretch;
+.media-widget--small .media-widget-actions,
+.media-widget--large .media-widget-actions {
+  justify-content: start;
 }
-.media-widget--small :deep(.media-widget-transport button) {
-  width: 100%;
+.media-widget--small .media-widget-layout {
+  --compact-art: min(68cqh, 27cqw, 64px);
+  --transport-button-size: clamp(24px, 39cqh, 30px);
+  --transport-primary-size: clamp(24px, 44cqh, 34px);
+  grid-template: 'visual content' minmax(0, 1fr) / var(--compact-art) minmax(0, 1fr);
+  gap: clamp(6px, 4cqw, 12px);
+  padding: clamp(2px, 6cqh, 8px) clamp(6px, 5cqw, 14px);
 }
-.media-widget--small :deep(.media-widget-transport svg) {
-  width: clamp(10px, 27cqh, 18px);
+.media-widget--small .media-widget-title {
+  font-size: clamp(10px, 18cqh, 14px);
+}
+.media-widget--small .media-widget-subtitle {
+  font-size: clamp(9px, 15cqh, 12px);
 }
 .media-widget--large .media-widget-layout {
-  grid-template-columns: min(40%, 100cqh) minmax(0, 1fr);
-  padding: clamp(6px, 6cqh, 18px);
+  grid-template: 'visual content' minmax(0, 1fr) / 39% minmax(0, 1fr);
+  gap: clamp(8px, 3cqw, 22px);
+  padding: clamp(7px, 7cqh, 18px);
+}
+.media-widget--large .media-widget-art {
+  --media-visual-side: min(100cqw, 88cqh);
 }
 .media-widget--large .media-widget-title {
-  font-size: clamp(13px, 11cqh, 25px);
-}
-.media-widget--large .media-widget-transport {
-  width: min(100%, 210px);
+  font-size: clamp(14px, 11cqh, 20px);
 }
 .media-widget-lyric {
   margin: 0;
-  color: var(--media-secondary);
-  font-size: clamp(9px, 6.5cqh, 14px);
+  color: var(--media-caption);
+  font-size: clamp(10px, 7cqh, 13px);
   line-height: 1.2;
 }
-.media-lyric-enter-active {
-  transition: opacity 220ms ease;
+.media-widget-progress {
+  max-width: 340px;
 }
-.media-lyric-enter-from {
-  opacity: 0.4;
-}
-.has-wave.media-widget--medium .media-widget-layout {
+.has-wave .media-widget-layout {
   grid-template:
     'visual text' minmax(0, 1fr)
-    'wave wave' minmax(10px, 0.65fr)
-    'actions actions' auto / minmax(0, 39%) minmax(0, 1fr);
-  column-gap: clamp(4px, 5cqw, 13px);
+    'wave wave' clamp(12px, 12cqh, 22px)
+    'actions actions' auto / min(32%, 72px) minmax(0, 1fr);
+  column-gap: clamp(7px, 5cqw, 13px);
+}
+.has-wave .media-widget-art {
+  --media-visual-side: min(100cqw, 88cqh);
 }
 .media-widget-wave {
   grid-area: wave;
-  min-height: 0;
+  justify-self: center;
+  width: 74%;
 }
-.media-widget--large .media-widget-wave {
-  grid-area: auto;
-  height: clamp(15px, 25cqh, 50px);
+@container media-widget (max-height: 112px) {
+  .media-widget--medium .media-widget-layout,
+  .media-widget--large .media-widget-layout {
+    --transport-button-size: 26px;
+    --transport-primary-size: 30px;
+    padding-block: 5px;
+  }
+  .media-widget--large .media-widget-content {
+    gap: 1px;
+  }
+  .media-widget--large .media-widget-title,
+  .media-widget--large .media-widget-subtitle {
+    line-height: 1.05;
+  }
 }
-@container media-widget (max-height: 51px) {
+@container media-widget (max-height: 100px) {
+  .media-widget--medium[data-media-variant='vinyl'] .media-widget-layout {
+    grid-template: 'visual content' minmax(0, 1fr) / 27% minmax(0, 1fr);
+    padding-inline: 5px;
+    gap: 4px;
+    --transport-button-size: 24px;
+    --transport-primary-size: 26px;
+  }
+  .media-widget--medium[data-media-variant='vinyl'] .media-widget-content {
+    display: grid;
+    grid-area: content;
+    align-content: center;
+    gap: 2px;
+    min-width: 0;
+  }
+  .media-widget--medium[data-media-variant='vinyl'] .media-widget-text,
+  .media-widget--medium[data-media-variant='vinyl'] .media-widget-actions {
+    grid-area: auto;
+  }
+}
+@container media-widget (max-height: 83px) {
+  .media-widget--large .media-widget-content {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .media-widget--large .media-widget-text,
+  .media-widget-lyric,
+  .media-widget-progress {
+    grid-column: 1;
+  }
+  .media-widget--large .media-widget-actions {
+    grid-area: 1 / 2 / span 3;
+    align-items: center;
+  }
+}
+@container media-widget (max-height: 56px) {
+  .media-widget--small .media-widget-title,
+  .media-widget--small .media-widget-subtitle {
+    line-height: 1.1;
+  }
   .media-widget--small .media-widget-layout {
-    grid-template-columns: min(34%, 100cqh) minmax(0, 1fr);
+    padding-block: 2px;
+  }
+  .media-widget--small .media-widget-content {
+    gap: 0;
   }
   .media-widget--small .media-widget-text {
     gap: 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .media-lyric-enter-active {
-    transition: none;
+@container media-widget (max-height: 44px) {
+  .media-widget--small .media-widget-layout {
+    padding-block: 0;
   }
-}
-
-/* 留声月匣：让音乐小组件像桌面上的小型唱片雕塑，而不是播放器缩略图。 */
-.media-widget[data-moonlit] {
-  --moon-panel-top: light-dark(#f6f4ff, #15182f);
-  --moon-panel-bottom: light-dark(#ebe8f8, #0b0d1e);
-  --moon-void: light-dark(#e5e1f4, #090b17);
-  --moon-edge-light: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 10%));
-  --moon-edge-dark: light-dark(rgb(27 24 48 / 14%), rgb(0 0 0 / 30%));
-  --moon-control: light-dark(rgb(27 24 48 / 8%), rgb(255 255 255 / 10%));
-  --moon-control-edge: light-dark(rgb(27 24 48 / 16%), rgb(255 255 255 / 12%));
-  --moon-accent: light-dark(#8a6a2f, #e8d6a8);
-  --moon-accent-ink: light-dark(#fff, #15182f);
-  --media-ink: light-dark(#1b1830, #f5f2ff);
-  --media-secondary: light-dark(#57536f, #bfbcd8);
-  --media-caption: light-dark(#6e6a88, #a3a0be);
-  --media-button: var(--moon-control);
-  --media-button-hover: light-dark(rgb(27 24 48 / 16%), rgb(255 255 255 / 18%));
-  --media-progress-track: light-dark(rgb(27 24 48 / 18%), rgb(255 255 255 / 12%));
-  --media-progress-fill: var(--moon-accent);
-  --moon-glow: 0.45;
-  border-radius: inherit;
-  box-shadow:
-    inset 1px 1px 0 var(--moon-edge-light),
-    inset -1px -1px 0 var(--moon-edge-dark),
-    0 4px 12px rgb(8 10 24 / 18%);
-}
-.media-widget[data-moonlit]::after {
-  content: '';
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow:
-    inset 1px 1px 0 var(--moon-edge-light),
-    inset -1px -1px 0 var(--moon-edge-dark);
-}
-.media-widget[data-moonlit][data-media-phase='playing'] {
-  --moon-glow: 0.9;
-}
-.media-widget[data-moonlit] :deep(.media-artwork-background) {
-  background: linear-gradient(145deg, var(--moon-panel-top), var(--moon-panel-bottom));
-}
-.media-widget[data-moonlit] :deep(.media-artwork-layer) {
-  background:
-    radial-gradient(
-      ellipse at 6% 0%,
-      color-mix(in oklab, var(--artwork-primary) 24%, transparent),
-      transparent 72%
-    ),
-    linear-gradient(142deg, var(--moon-panel-top), var(--moon-panel-bottom));
-}
-.media-widget[data-moonlit] :deep(.media-artwork-layer img) {
-  opacity: 0.14;
-  filter: blur(20px);
-}
-.media-widget[data-moonlit] :deep(.media-artwork-background)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image: radial-gradient(rgb(255 255 255 / 3%) 0.5px, transparent 0.5px);
-  background-size: 5px 5px;
-}
-.media-widget[data-moonlit] .media-widget-art {
-  position: relative;
-  box-sizing: border-box;
-  width: var(--media-visual-side);
-  height: var(--media-visual-side);
-  padding: clamp(3px, 2.5cqh, 5px);
-  border-radius: calc(var(--media-visual-side) * 0.18);
-  background: var(--moon-void);
-  box-shadow:
-    inset 0 0 0 1px var(--moon-edge-dark),
-    0 4px 12px rgb(8 10 24 / 22%);
-}
-.media-widget[data-moonlit] .media-widget-art::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: linear-gradient(180deg, rgb(255 255 255 / 14%), transparent 32%);
-  opacity: var(--moon-glow);
-}
-.media-widget[data-moonlit] .media-widget-art :deep(.media-artwork) {
-  width: 100%;
-  height: 100%;
-  border-radius: calc(var(--media-visual-side) * 0.14);
-  background: var(--moon-void);
-}
-.media-widget[data-moonlit] .media-widget-title {
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-.media-widget[data-moonlit] .media-widget-subtitle {
-  color: var(--media-secondary);
-  letter-spacing: 0.03em;
-}
-.media-widget[data-moonlit] .media-widget-lyric {
-  min-height: 1.2em;
-  color: var(--media-caption);
-  font-size: clamp(11px, 6.2cqh, 13px);
-  line-height: 1.2;
-  transition: none;
-}
-.media-widget[data-moonlit][data-media-phase='paused'] .media-widget-lyric {
-  opacity: 0.72;
-}
-.media-widget[data-moonlit] :deep(.media-transport) {
-  gap: 8px;
-}
-.media-widget[data-moonlit] :deep(.media-transport-button) {
-  position: relative;
-  width: var(--transport-button-size);
-  height: var(--transport-button-size);
-  border: 1px solid var(--moon-control-edge);
-  background: var(--moon-control);
-  color: var(--media-ink);
-}
-.media-widget[data-moonlit] :deep(.media-transport-button)::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-}
-.media-widget[data-moonlit] :deep(.media-transport-primary) {
-  width: var(--transport-button-size);
-  height: var(--transport-button-size);
-  border-color: transparent;
-  background: var(--moon-accent);
-  color: var(--moon-accent-ink);
-}
-.media-widget[data-moonlit] :deep(.media-transport-button:active:not(:disabled)) {
-  background: color-mix(in srgb, var(--moon-accent) 24%, var(--moon-control));
-}
-.media-widget[data-moonlit] :deep(.media-vinyl-control .media-transport-primary) {
-  border-color: rgb(255 255 255 / 12%);
-  background: rgb(11 13 30 / 72%);
-  color: #fff;
-}
-.media-widget[data-moonlit] :deep(.media-progress) {
-  gap: 6px;
-  color: var(--media-caption);
-  font-size: 11px;
-}
-.media-widget[data-moonlit] :deep(.media-progress input) {
-  height: 16px;
-  opacity: 1;
-  cursor: default;
-}
-.media-widget[data-moonlit] :deep(.media-progress input::-webkit-slider-runnable-track) {
-  height: 3px;
-}
-.media-widget[data-moonlit] :deep(.media-progress input::-webkit-slider-thumb) {
-  width: 9px;
-  height: 9px;
-  margin-top: -3px;
-  border: 0;
-  background: var(--moon-accent);
-  box-shadow: 0 0 0 2px rgb(8 10 24 / 22%);
-}
-.media-widget[data-moonlit] :deep(.media-progress input::-moz-range-track),
-.media-widget[data-moonlit] :deep(.media-progress input::-moz-range-progress) {
-  height: 3px;
-}
-.media-widget[data-moonlit] :deep(.media-progress input::-moz-range-thumb) {
-  width: 9px;
-  height: 9px;
-  background: var(--moon-accent);
-}
-.media-widget[data-moonlit][data-media-phase='paused']
-  :deep(.media-progress input::-webkit-slider-thumb) {
-  border: 2px solid var(--moon-accent);
-  background: transparent;
-}
-.media-widget[data-moonlit][data-media-phase='paused']
-  :deep(.media-progress input::-moz-range-thumb) {
-  border: 2px solid var(--moon-accent);
-  background: transparent;
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-layout {
-  grid-template-columns: min(44%, 100cqh) minmax(0, 1fr);
-  column-gap: clamp(6px, 4cqw, 14px);
-  padding: clamp(4px, 5cqh, 9px) clamp(8px, 4cqw, 14px);
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-content {
-  grid-template-rows: minmax(0, 1fr) auto;
-  align-content: stretch;
-  gap: 0;
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-title {
-  font-size: clamp(12px, 15cqh, 14px);
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-subtitle {
-  font-size: clamp(10px, 12cqh, 11px);
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-actions {
-  align-self: end;
-  justify-self: end;
-}
-.media-widget[data-moonlit].media-widget--small .media-widget-transport {
-  width: auto;
-  justify-items: end;
-}
-.media-widget[data-moonlit].media-widget--small :deep(.media-widget-transport button) {
-  width: var(--transport-button-size);
-}
-.media-widget[data-moonlit].media-widget--small :deep(.media-widget-transport svg) {
-  width: clamp(11px, 26cqh, 16px);
-}
-.media-widget[data-moonlit].media-widget--medium .media-widget-layout {
-  grid-template-rows: minmax(0, 1.15fr) auto auto;
-  gap: clamp(6px, 4cqh, 10px);
-  padding: clamp(12px, 7cqh, 16px);
-}
-.media-widget[data-moonlit].media-widget--medium .media-widget-text {
-  gap: 4px;
-  align-content: center;
-}
-.media-widget[data-moonlit].media-widget--medium .media-widget-title {
-  font-size: clamp(15px, 9cqh, 17px);
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-layout {
-  grid-template-columns: min(40%, 100cqh) minmax(0, 1fr);
-  column-gap: clamp(16px, 4cqw, 24px);
-  padding: clamp(16px, 10cqh, 22px);
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-content {
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-  align-content: stretch;
-  row-gap: clamp(4px, 3cqh, 8px);
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-text {
-  align-self: start;
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-title {
-  font-size: clamp(19px, 11cqh, 22px);
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-progress {
-  width: 90%;
-  max-width: 320px;
-}
-.media-widget[data-moonlit].media-widget--large .media-widget-actions {
-  grid-row: 4;
-  align-self: end;
-  justify-self: end;
+  .media-widget--small .media-widget-title {
+    font-size: clamp(8px, 23cqh, 10px);
+    line-height: 1;
+  }
+  .media-widget--small .media-widget-subtitle {
+    font-size: clamp(7px, 20cqh, 9px);
+    line-height: 1;
+  }
 }
 </style>

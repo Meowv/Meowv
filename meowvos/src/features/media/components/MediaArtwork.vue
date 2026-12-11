@@ -15,25 +15,30 @@ const props = withDefaults(
   }>(),
   { icon: 'music', size: 48, fit: 'cover', eager: false },
 );
+interface ImageLayer {
+  id: number;
+  src: string;
+}
+
 const failed = ref(false);
-const shown = ref<string>();
-const pending = ref<string>();
+const shown = ref<ImageLayer>();
+const pending = ref<ImageLayer>();
+let sequence = 0;
 const layers = computed(() =>
-  [shown.value, pending.value].filter((src): src is string => Boolean(src)),
+  [shown.value, pending.value].filter((layer): layer is ImageLayer => Boolean(layer)),
 );
 watch(
-  () => props.src,
-  (src) => {
+  () => [props.src, props.smooth] as const,
+  ([src, smooth]) => {
     failed.value = false;
-    if (!props.smooth) return;
-    if (!src) shown.value = undefined;
-    pending.value = src === shown.value ? undefined : src;
+    if (!src || !smooth) shown.value = undefined;
+    pending.value = smooth && src && src !== shown.value?.src ? { id: ++sequence, src } : undefined;
   },
   { immediate: true },
 );
-function finish(src: string, ok: boolean) {
-  if (pending.value !== src) return;
-  shown.value = ok ? src : undefined;
+function finish(id: number, ok: boolean) {
+  if (pending.value?.id !== id) return;
+  shown.value = ok ? pending.value : undefined;
   pending.value = undefined;
 }
 </script>
@@ -51,14 +56,14 @@ function finish(src: string, ok: boolean) {
       <TransitionGroup name="media-artwork-image">
         <img
           v-for="layer in layers"
-          :key="layer"
-          :src="layer"
-          :alt="layer === shown ? (alt ?? '') : ''"
-          :aria-hidden="layer !== shown || undefined"
-          :class="{ 'is-loading': layer !== shown }"
+          :key="layer.id"
+          :src="layer.src"
+          :alt="layer.id === shown?.id ? (alt ?? '') : ''"
+          :aria-hidden="layer.id !== shown?.id || undefined"
+          :class="{ 'is-loading': layer.id !== shown?.id }"
           decoding="async"
-          @load="finish(layer, true)"
-          @error="finish(layer, false)"
+          @load="finish(layer.id, true)"
+          @error="finish(layer.id, false)"
         />
       </TransitionGroup>
     </template>
@@ -84,9 +89,9 @@ function finish(src: string, ok: boolean) {
   height: var(--artwork-size);
   min-height: 0;
   overflow: hidden;
-  border-radius: calc(var(--artwork-size) * 0.22);
-  background: var(--meowv-os-tile);
-  color: var(--text-muted);
+  border-radius: var(--artwork-radius, calc(var(--artwork-size) * 0.22));
+  background: var(--artwork-background, var(--meowv-os-tile));
+  color: var(--artwork-color, var(--text-muted));
 }
 
 .media-artwork-image-leave-active,

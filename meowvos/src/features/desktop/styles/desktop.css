@@ -122,6 +122,15 @@
   border-color: rgb(239 68 68 / 36%);
 }
 
+.desktop-widget-material:has(.media-widget) {
+  -webkit-backdrop-filter: saturate(115%) blur(18px);
+  backdrop-filter: saturate(115%) blur(18px);
+}
+
+.desktop-widget-material:has(.media-widget)::before {
+  content: none;
+}
+
 .desktop-widget-material[data-widget-material='weather'] {
   --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
     linear-gradient(140deg, light-dark(#c4d9ef, #385c86), light-dark(#a8c6e8, #18354f));

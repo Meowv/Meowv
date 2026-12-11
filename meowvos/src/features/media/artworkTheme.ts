@@ -1,11 +1,14 @@
-interface ArtworkTheme {
+export interface ArtworkTheme {
   primary: string;
   secondary: string;
   canBlur: boolean;
 }
 
-const cache = new Map<string, Promise<ArtworkTheme | null>>();
+const SAMPLE_SIZE = 32;
 const CACHE_LIMIT = 48;
+const FAILURE_TTL = 60_000;
+const cache = new Map<string, { theme: ArtworkTheme | null; expires: number }>();
+const pending = new Map<string, Promise<ArtworkTheme | null>>();
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -23,35 +26,71 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function sampleColors(image: HTMLImageElement): [string, string] | null {
+function pixelHue(red: number, green: number, blue: number, max: number, chroma: number) {
+  const sector =
+    max === red
+      ? (green - blue) / chroma
+      : max === green
+        ? 2 + (blue - red) / chroma
+        : 4 + (red - green) / chroma;
+  return (sector * 60 + 360) % 360;
+}
+
+export function sampleArtworkColors(data: Uint8ClampedArray): [string, string] | null {
+  const buckets = Array.from({ length: 24 }, () => ({ weight: 0, hue: 0, chroma: 0 }));
+  for (let i = 0; i + 3 < data.length; i += 4) {
+    const red = data[i]!;
+    const green = data[i + 1]!;
+    const blue = data[i + 2]!;
+    const alpha = data[i + 3]! / 255;
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const chroma = max - min;
+    if (alpha < 0.55 || chroma < 12 || max < 24 || min > 235) continue;
+
+    // Neutral backgrounds contribute no hue, so even a small colored station mark can win.
+    const weight = alpha * (chroma / 255) ** 1.5;
+    const hue = pixelHue(red, green, blue, max, chroma);
+    const bucket = buckets[Math.floor((hue + 7.5) / 15) % buckets.length]!;
+    const centeredHue = hue >= 352.5 ? hue - 360 : hue;
+    bucket.weight += weight;
+    bucket.hue += centeredHue * weight;
+    bucket.chroma += chroma * weight;
+  }
+
+  const [main, ...others] = buckets.sort((a, b) => b.weight - a.weight);
+  if (!main?.weight) return null;
+  const hue = main.hue / main.weight;
+  const saturation = Math.min(56, 28 + (main.chroma / main.weight / 255) * 30);
+  const secondary = others.find((bucket) => {
+    if (bucket.weight < main.weight * 0.32) return false;
+    const distance = Math.abs(bucket.hue / bucket.weight - hue);
+    return Math.min(distance, 360 - distance) >= 30;
+  });
+  // Pull the secondary toward the main hue so contrasting artwork still produces a calm panel.
+  const offset = secondary ? (((secondary.hue / secondary.weight - hue + 540) % 360) - 180) / 3 : 0;
+  return [
+    `hsl(${Math.round(hue)} ${Math.round(saturation)}% 52%)`,
+    `hsl(${Math.round(hue + offset)} ${Math.round(saturation * 0.72)}% 43%)`,
+  ];
+}
+
+async function readArtworkTheme(src: string, live: boolean): Promise<ArtworkTheme | null> {
   try {
+    const image = await loadImage(src);
+    if (!image) return null;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 32;
+    canvas.width = canvas.height = SAMPLE_SIZE;
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (!context) return null;
-    context.drawImage(image, 0, 0, 32, 32);
-    const { data } = context.getImageData(0, 0, 32, 32);
-    const buckets = new Map<number, { weight: number; rgb: number[] }>();
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i]!,
-        g = data[i + 1]!,
-        b = data[i + 2]!;
-      if (data[i + 3]! < 180 || Math.max(r, g, b) < 24 || Math.min(r, g, b) > 235) continue;
-      const key = (r >> 6) * 16 + (g >> 6) * 4 + (b >> 6);
-      const weight = 0.2 + (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
-      const bucket = buckets.get(key) ?? { weight: 0, rgb: [0, 0, 0] };
-      bucket.weight += weight;
-      bucket.rgb[0]! += r * weight;
-      bucket.rgb[1]! += g * weight;
-      bucket.rgb[2]! += b * weight;
-      buckets.set(key, bucket);
-    }
-    const sorted = [...buckets.values()].sort((a, b) => b.weight - a.weight);
-    const first = sorted[0];
-    if (!first) return null;
-    const rgb = ({ rgb, weight }: typeof first) =>
-      `rgb(${rgb.map((value) => Math.round(value / weight)).join(' ')})`;
-    return [rgb(first), rgb(sorted[1] ?? first)];
+    context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+    const colors = sampleArtworkColors(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data);
+    if (!colors) return null;
+    return {
+      primary: colors[0],
+      secondary: colors[1],
+      canBlur: !live && Math.min(image.naturalWidth, image.naturalHeight) >= 96,
+    };
   } catch {
     return null;
   }
@@ -59,23 +98,22 @@ function sampleColors(image: HTMLImageElement): [string, string] | null {
 
 export function artworkTheme(src: string, live: boolean): Promise<ArtworkTheme | null> {
   const key = `${live ? 'radio' : 'music'}:${src}`;
+  const active = pending.get(key);
+  if (active) return active;
+
   const cached = cache.get(key);
-  if (cached) {
-    cache.delete(key);
+  cache.delete(key);
+  if (cached && cached.expires > Date.now()) {
     cache.set(key, cached);
-    return cached;
+    return Promise.resolve(cached.theme);
   }
-  const request = (async () => {
-    const image = await loadImage(src);
-    const colors = image && sampleColors(image);
-    if (!image || !colors) return null;
-    return {
-      primary: colors[0],
-      secondary: colors[1],
-      canBlur: !live && Math.min(image.naturalWidth, image.naturalHeight) >= 96,
-    };
-  })();
-  cache.set(key, request);
-  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+
+  const request = readArtworkTheme(src, live).then((theme) => {
+    pending.delete(key);
+    cache.set(key, { theme, expires: theme ? Infinity : Date.now() + FAILURE_TTL });
+    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+    return theme;
+  });
+  pending.set(key, request);
   return request;
 }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { UiIcon } from '@/shared/icons';
+import type { UiIconName } from '@/shared/icons/types';
 import type { MediaPhase, MediaSource } from '@/domain/media';
 import type { Translate } from '@/i18n';
 
@@ -27,10 +28,27 @@ const props = withDefaults(
   },
 );
 const emit = defineEmits<{ previous: []; toggle: []; next: [] }>();
-const playing = computed(() => props.phase === 'playing');
 const busy = computed(
   () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
 );
+const action = computed(
+  () =>
+    props.primaryAction ??
+    (busy.value
+      ? 'cancel'
+      : props.phase === 'error'
+        ? 'retry'
+        : props.phase === 'playing'
+          ? 'pause'
+          : 'play'),
+);
+const actionIcons = {
+  play: 'player-play',
+  pause: 'player-pause',
+  cancel: 'loader',
+  retry: 'refresh',
+  open: 'open-external',
+} as const satisfies Record<typeof action.value, UiIconName>;
 const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 </script>
 
@@ -57,23 +75,18 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       type="button"
       class="media-transport-button media-transport-primary"
       :disabled="primaryDisabled"
-      :aria-label="
-        t(
-          'media.' +
-            (primaryAction ??
-              (busy ? 'cancel' : phase === 'error' ? 'retry' : playing ? 'pause' : 'play')),
-        )
-      "
-      :aria-busy="busy || undefined"
+      :aria-label="t('media.' + action)"
+      :aria-busy="action === 'cancel' || undefined"
       data-no-drag
       @pointerdown.stop
       @click.stop="emit('toggle')"
     >
       <UiIcon
-        :name="
-          busy ? 'loader' : phase === 'error' ? 'refresh' : playing ? 'player-pause' : 'player-play'
-        "
-        :class="[busy ? 'media-transport-spin' : phase === 'error' ? '' : 'transport-primary-icon']"
+        :name="actionIcons[action]"
+        :class="{
+          'media-transport-spin': action === 'cancel',
+          'transport-primary-icon': action === 'play' || action === 'pause',
+        }"
         :size="iconSize + 2"
       />
     </button>
@@ -128,7 +141,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 
 .media-transport-button:active:not(:disabled) {
-  transform: scale(0.94);
+  transform: scale(0.96);
 }
 
 .media-transport-button:disabled {
@@ -139,8 +152,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 .media-transport-primary {
   width: var(--transport-primary-size, 40px);
   height: var(--transport-primary-size, 40px);
-  background: var(--media-button, var(--meowv-os-control));
-  color: var(--media-ink, var(--text));
+  background: var(--transport-primary-background, var(--media-button, var(--meowv-os-control)));
+  color: var(--transport-primary-color, var(--media-ink, var(--text)));
 }
 
 .media-transport--compact .media-transport-button {
@@ -154,7 +167,12 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 
 .media-transport-button:focus-visible {
-  background: var(--media-button-hover, var(--meowv-os-hover));
+  outline: 2px solid var(--transport-focus, var(--meowv-os-accent));
+  outline-offset: 1px;
+}
+.media-transport-primary:hover:not(:disabled) {
+  background: var(--transport-primary-hover, var(--media-button-hover, var(--meowv-os-hover)));
+  color: var(--transport-primary-color, var(--media-ink, var(--text)));
 }
 
 .transport-primary-icon:not(.media-transport-spin) :deep(path:not([stroke='none'])) {
@@ -180,7 +198,9 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 @media (prefers-reduced-motion: reduce) {
   .media-transport-button {
     transition: none;
-    transform: none !important;
+  }
+  .media-transport-button:active:not(:disabled) {
+    transform: none;
   }
   .media-transport-spin {
     animation: none;

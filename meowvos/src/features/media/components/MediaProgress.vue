@@ -6,6 +6,7 @@ const props = defineProps<{
   positionMs: number;
   durationMs: number | null;
   seekable: boolean;
+  readOnly?: boolean;
   itemId: string | null;
   t: Translate;
 }>();
@@ -15,6 +16,7 @@ let interactionItem: string | null = null;
 let interacting = false;
 const valid = computed(
   () =>
+    !props.readOnly &&
     props.seekable &&
     !!props.itemId &&
     Number.isFinite(props.durationMs) &&
@@ -32,8 +34,17 @@ const value = computed(() =>
     ),
   ),
 );
+const percent = computed(() => (maximum.value ? (value.value / maximum.value) * 100 : 0) + '%');
+const valueText = computed(() =>
+  maximum.value
+    ? props.t('media.progressTime', {
+        current: mediaTime(value.value, '0:00'),
+        total: mediaTime(maximum.value, '0:00'),
+      })
+    : undefined,
+);
 watch(
-  () => props.itemId,
+  () => [props.itemId, props.readOnly],
   () => {
     draft.value = null;
   },
@@ -80,26 +91,38 @@ function cancel() {
 }
 </script>
 <template>
-  <div class="media-progress">
-    <span>{{ itemId && maximum ? mediaTime(value) : '' }}</span>
+  <div
+    v-if="!readOnly || (itemId && maximum)"
+    class="media-progress"
+    :class="{ 'is-read-only': readOnly }"
+  >
+    <span :aria-hidden="readOnly || undefined">{{
+      itemId && maximum ? mediaTime(value) : ''
+    }}</span>
+    <div
+      v-if="readOnly"
+      class="media-progress-track"
+      role="progressbar"
+      :aria-label="t('media.seek')"
+      :aria-valuemin="0"
+      :aria-valuemax="maximum"
+      :aria-valuenow="value"
+      :aria-valuetext="valueText"
+    >
+      <span :style="{ width: percent }"></span>
+    </div>
     <input
+      v-else
       type="range"
       min="0"
       :max="maximum || 1"
       step="1000"
       :value="value"
-      :style="{ '--media-progress-percent': maximum ? (value / maximum) * 100 + '%' : '0%' }"
+      :style="{ '--media-progress-percent': percent }"
       data-no-drag
       :disabled="!valid"
       :aria-label="t('media.seek')"
-      :aria-valuetext="
-        maximum
-          ? t('media.progressTime', {
-              current: mediaTime(value, '0:00'),
-              total: mediaTime(maximum, '0:00'),
-            })
-          : undefined
-      "
+      :aria-valuetext="valueText"
       @click.stop
       @pointerdown.stop="begin"
       @keydown.stop="keydown"
@@ -108,7 +131,9 @@ function cancel() {
       @pointercancel="cancel"
       @blur="cancel"
     />
-    <span>{{ itemId && maximum ? mediaTime(maximum) : '' }}</span>
+    <span :aria-hidden="readOnly || undefined">{{
+      itemId && maximum ? mediaTime(maximum) : ''
+    }}</span>
   </div>
 </template>
 <style scoped>
@@ -125,6 +150,24 @@ function cancel() {
 }
 .media-progress span {
   flex: none;
+}
+.media-progress.is-read-only {
+  min-height: 0;
+  color: var(--media-caption, var(--text-muted));
+}
+.media-progress-track {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--media-progress-track, var(--meowv-os-divider));
+}
+.media-progress-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--media-progress-fill, var(--meowv-os-accent));
 }
 .media-progress input {
   flex: 1;
