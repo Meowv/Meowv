@@ -2,24 +2,38 @@
 import { shallowRef, watch } from 'vue';
 import { artworkTheme, type ArtworkTheme } from '../artworkTheme';
 
-const props = defineProps<{ src?: string; live?: boolean; widget?: boolean; visible?: boolean }>();
+const props = withDefaults(
+  defineProps<{ src?: string; live?: boolean; widget?: boolean; visible?: boolean }>(),
+  { visible: true },
+);
 const emit = defineEmits<{ theme: [theme: ArtworkTheme | null] }>();
 const neutralLayer = { key: 'neutral', colors: {} };
 const layer = shallowRef<
-  { key: string; colors: Record<string, string>; image?: string } | undefined
+  { key: string; colors?: Record<string, string>; image?: string; imageTint?: boolean } | undefined
 >(props.widget ? neutralLayer : undefined);
 
+function showTint(event: Event) {
+  if (event.currentTarget instanceof HTMLImageElement) {
+    event.currentTarget.classList.add('is-ready');
+  }
+}
+
 watch(
-  () => [props.src, !!props.live, !props.widget || props.visible !== false] as const,
+  () => [props.src, !!props.live, !props.widget || props.visible] as const,
   async ([src, live, visible], _, onCleanup) => {
     if (!visible) return;
     let valid = true;
     onCleanup(() => {
       valid = false;
     });
-    const theme = src ? await artworkTheme(src, live) : null;
+    const result = src ? await artworkTheme(src, live) : null;
     if (!valid) return;
+    const theme = result === 'unreadable' ? null : result;
     if (props.widget) emit('theme', theme);
+    if (props.widget && src && result === 'unreadable') {
+      layer.value = { key: `tint:${live}:${src}`, image: src, imageTint: true };
+      return;
+    }
     layer.value = theme
       ? {
           key: `${live}:${src}`,
@@ -41,8 +55,14 @@ watch(
     aria-hidden="true"
   >
     <Transition name="media-artwork-fade">
-      <div v-if="layer" :key="layer.key" class="media-artwork-layer" :style="layer.colors">
-        <img v-if="layer.image" :src="layer.image" alt="" decoding="async" />
+      <div
+        v-if="layer"
+        :key="layer.key"
+        class="media-artwork-layer"
+        :class="{ 'media-artwork-layer--image-tint': layer.imageTint }"
+        :style="layer.colors"
+      >
+        <img v-if="layer.image" :src="layer.image" alt="" decoding="async" @load="showTint" />
       </div>
     </Transition>
   </div>
@@ -117,6 +137,28 @@ watch(
     color-mix(in srgb, var(--media-panel-top) var(--media-panel-alpha), transparent),
     color-mix(in srgb, var(--media-panel-bottom) var(--media-panel-alpha), transparent)
   );
+}
+.media-artwork-layer--image-tint img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  object-fit: fill;
+  filter: blur(clamp(18px, 26cqh, 42px)) saturate(1.4);
+  opacity: 0;
+  transform: scale(1.5);
+}
+.media-artwork-layer--image-tint:has(img.is-ready)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    148deg,
+    light-dark(rgb(244 245 246 / 58%), rgb(34 38 46 / 71%)),
+    light-dark(rgb(233 236 240 / 70%), rgb(21 25 31 / 80%))
+  );
+}
+.media-artwork-layer--image-tint img.is-ready {
+  opacity: 0.9;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .media-artwork-background--widget {

@@ -4,11 +4,14 @@ export interface ArtworkTheme {
   canBlur: boolean;
 }
 
+// A readable grayscale image has no accent. An unreadable image can still tint the card visually.
+type ArtworkThemeResult = ArtworkTheme | 'unreadable' | null;
+
 const SAMPLE_SIZE = 32;
 const CACHE_LIMIT = 48;
 const FAILURE_TTL = 60_000;
-const cache = new Map<string, { theme: ArtworkTheme | null; expires: number }>();
-const pending = new Map<string, Promise<ArtworkTheme | null>>();
+const cache = new Map<string, { theme: ArtworkThemeResult; expires: number }>();
+const pending = new Map<string, Promise<ArtworkThemeResult>>();
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -75,14 +78,14 @@ export function sampleArtworkColors(data: Uint8ClampedArray): [string, string] |
   ];
 }
 
-async function readArtworkTheme(src: string, live: boolean): Promise<ArtworkTheme | null> {
+async function readArtworkTheme(src: string, live: boolean): Promise<ArtworkThemeResult> {
   try {
     const image = await loadImage(src);
-    if (!image) return null;
+    if (!image) return 'unreadable';
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = SAMPLE_SIZE;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    if (!context) return null;
+    if (!context) return 'unreadable';
     context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
     const colors = sampleArtworkColors(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data);
     if (!colors) return null;
@@ -92,11 +95,11 @@ async function readArtworkTheme(src: string, live: boolean): Promise<ArtworkThem
       canBlur: !live && Math.min(image.naturalWidth, image.naturalHeight) >= 96,
     };
   } catch {
-    return null;
+    return 'unreadable';
   }
 }
 
-export function artworkTheme(src: string, live: boolean): Promise<ArtworkTheme | null> {
+export function artworkTheme(src: string, live: boolean): Promise<ArtworkThemeResult> {
   const key = `${live ? 'radio' : 'music'}:${src}`;
   const active = pending.get(key);
   if (active) return active;
@@ -110,7 +113,10 @@ export function artworkTheme(src: string, live: boolean): Promise<ArtworkTheme |
 
   const request = readArtworkTheme(src, live).then((theme) => {
     pending.delete(key);
-    cache.set(key, { theme, expires: theme ? Infinity : Date.now() + FAILURE_TTL });
+    cache.set(key, {
+      theme,
+      expires: theme === 'unreadable' ? Date.now() + FAILURE_TTL : Infinity,
+    });
     if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
     return theme;
   });

@@ -52,8 +52,8 @@ describe('artwork themes', () => {
     expect(station).not.toBe(first);
     expect(images).toHaveLength(2);
     images[0]!.onerror?.();
-    await expect(first).resolves.toBeNull();
-    await expect(artworkTheme('/artwork-retry.png', false)).resolves.toBeNull();
+    await expect(first).resolves.toBe('unreadable');
+    await expect(artworkTheme('/artwork-retry.png', false)).resolves.toBe('unreadable');
     images[1]!.onload?.();
     await expect(station).resolves.toMatchObject({ canBlur: false });
 
@@ -84,7 +84,7 @@ describe('artwork themes', () => {
         }),
       }),
     });
-    await expect(artworkTheme('/artwork-tainted.png', false)).resolves.toBeNull();
+    await expect(artworkTheme('/artwork-tainted.png', false)).resolves.toBe('unreadable');
   });
 
   it('times out and clears image listeners', async () => {
@@ -100,7 +100,7 @@ describe('artwork themes', () => {
     );
     const request = artworkTheme('/artwork-timeout.png', false);
     await vi.advanceTimersByTimeAsync(5000);
-    await expect(request).resolves.toBeNull();
+    await expect(request).resolves.toBe('unreadable');
     expect(image.onload).toBeNull();
     expect(image.onerror).toBeNull();
     expect(vi.getTimerCount()).toBe(0);

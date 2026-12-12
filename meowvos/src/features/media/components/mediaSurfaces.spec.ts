@@ -359,6 +359,47 @@ describe('source projections and preview surfaces', () => {
     }
   });
 
+  it('uses a display-only tint for unreadable covers and stays neutral for grayscale', async () => {
+    const sample = vi
+      .spyOn(themes, 'artworkTheme')
+      .mockResolvedValueOnce('unreadable')
+      .mockResolvedValueOnce(null);
+    try {
+      const background = mount(MediaArtworkBackground, {
+        props: { src: 'https://images.example/blocked.jpg', widget: true },
+      });
+      wrappers.push(background);
+      await flushPromises();
+      expect(background.emitted('theme')).toEqual([[null]]);
+      const image = background.get('.media-artwork-layer--image-tint img');
+      expect(image.attributes('src')).toBe('https://images.example/blocked.jpg');
+      expect(image.attributes('crossorigin')).toBeUndefined();
+      await image.trigger('error');
+      expect(image.classes()).not.toContain('is-ready');
+      await image.trigger('load');
+      expect(image.classes()).toContain('is-ready');
+      await background.setProps({ src: '/grayscale.png' });
+      await flushPromises();
+      expect(background.find('.media-artwork-layer--image-tint').exists()).toBe(false);
+    } finally {
+      sample.mockRestore();
+    }
+  });
+
+  it('leaves an unreadable control-center cover on its normal background', async () => {
+    const sample = vi.spyOn(themes, 'artworkTheme').mockResolvedValueOnce('unreadable');
+    try {
+      const background = mount(MediaArtworkBackground, {
+        props: { src: 'https://images.example/blocked.jpg' },
+      });
+      wrappers.push(background);
+      await flushPromises();
+      expect(background.find('.media-artwork-layer').exists()).toBe(false);
+    } finally {
+      sample.mockRestore();
+    }
+  });
+
   it('ignores a stale image event when a pending URL is revisited', async () => {
     const artwork = mount(MediaArtwork, { props: { src: '/a.svg', smooth: true } });
     wrappers.push(artwork);
