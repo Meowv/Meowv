@@ -6,7 +6,6 @@ import type { Translate } from '@/i18n';
 import type { ArtworkTheme } from '../artworkTheme';
 import { useMediaSource } from '../useMediaSource';
 import { mediaErrorMessage } from '../format';
-import { mediaPreview } from '../preview';
 import { useMediaVisualActivity } from '../visualActivity';
 import MediaArtwork from './MediaArtwork.vue';
 import MediaArtworkBackground from './MediaArtworkBackground.vue';
@@ -25,6 +24,7 @@ const props = defineProps<{
     error?: string;
   };
   preview?: boolean;
+  interactiveProgress?: boolean;
   t: Translate;
 }>();
 
@@ -33,9 +33,7 @@ const playback = useMediaSource(() => props.source);
 playback.initialize(() => !props.preview && !props.daily);
 const root = useTemplateRef<HTMLElement>('root');
 const { onScreen, documentVisible } = useMediaVisualActivity(root);
-const player = computed(() =>
-  props.preview ? mediaPreview(props.source, props.t) : playback.displayItem.value,
-);
+const player = computed(() => (props.preview ? null : playback.displayItem.value));
 const current = computed(() => (props.daily && !props.preview ? props.daily.track : player.value));
 const phase = computed(() =>
   props.preview
@@ -59,6 +57,7 @@ const visible = computed(() => onScreen.value && documentVisible.value);
 const playing = computed(() => phase.value === 'playing');
 const animated = computed(() => playing.value && visible.value);
 const subtitle = computed(() => {
+  if (props.preview) return '';
   if (props.daily) {
     if (!current.value)
       return loading.value
@@ -66,15 +65,13 @@ const subtitle = computed(() => {
         : props.daily.error
           ? mediaErrorMessage('music', props.daily.error, props.t)
           : props.t('music.playbackEmpty');
-    if (!props.daily.active || props.preview || !playback.errorCode.value)
+    if (!props.daily.active || !playback.errorCode.value)
       return [current.value.title, current.value.subtitle].filter(Boolean).join(' · ');
   }
-  if (!props.preview) {
-    if (playback.errorCode.value)
-      return mediaErrorMessage(props.source, playback.errorCode.value, props.t);
-    if (playback.navigationError.value) return props.t('media.' + playback.navigationError.value);
-    if (playback.busy.value) return props.t(MEDIA_PHASE_LABELS[phase.value]);
-  }
+  if (playback.errorCode.value)
+    return mediaErrorMessage(props.source, playback.errorCode.value, props.t);
+  if (playback.navigationError.value) return props.t('media.' + playback.navigationError.value);
+  if (playback.busy.value) return props.t(MEDIA_PHASE_LABELS[phase.value]);
   return (
     current.value?.subtitle ??
     (!current.value ? props.t(wave.value ? 'radio.pickHint' : 'widget.music.idleHint') : '')
@@ -110,6 +107,7 @@ function toggle() {
     ref="root"
     class="media-widget media-themed"
     :style="{ '--media-artwork-hue': theme?.primary }"
+    :class="{ 'with-volume': interactiveProgress }"
     :data-media-phase="phase"
     :data-media-variant="vinyl ? 'vinyl' : daily ? 'daily' : wave ? 'waveform' : 'artwork'"
     :aria-busy="loading || undefined"
@@ -150,16 +148,23 @@ function toggle() {
       </button>
       <MediaWave v-if="wave" class="media-widget-wave" :active="animated" />
       <MediaProgress
-        v-else-if="!vinyl && !daily && player"
+        v-else-if="
+          (!vinyl || interactiveProgress) &&
+          !daily &&
+          player &&
+          (playback.durationMs.value ?? 0) > 0
+        "
         class="media-widget-progress"
         data-no-open-app
         :item-id="player.id"
-        :position-ms="preview ? 65000 : playback.positionMs.value"
-        :duration-ms="preview ? 240000 : playback.durationMs.value"
-        :seekable="false"
-        read-only
+        :position-ms="playback.positionMs.value"
+        :duration-ms="playback.durationMs.value"
+        :seekable="!!interactiveProgress && playback.seekable.value"
+        :read-only="!interactiveProgress"
+        @seek="interactiveProgress && playback.seek($event)"
         :t="t"
       />
+      <slot name="volume" />
       <MediaTransport
         class="media-widget-transport"
         :pending="preview || daily ? null : playback.navigationPending.value"
@@ -326,5 +331,53 @@ function toggle() {
 }
 [data-media-variant='daily'] .media-widget-visual {
   justify-items: start;
+}
+
+.with-volume .media-widget-layout {
+  grid-template:
+    'visual text text' minmax(0, 1fr)
+    'visual signal signal' 18px 'visual controls volume' 32px / 29% minmax(86px, 1fr) minmax(
+      0,
+      0.85fr
+    );
+  padding: 8px 12px;
+  gap: 3px 8px;
+  --transport-button-size: 25px;
+  --transport-primary-size: 28px;
+  --transport-icon: 16px;
+  --transport-play-icon: 22px;
+}
+.with-volume .media-widget-text {
+  align-self: center;
+  gap: 2px;
+}
+.with-volume .media-widget-transport {
+  gap: 2px;
+  align-self: center;
+}
+.with-volume .media-widget-text strong {
+  font-size: 14px;
+}
+.with-volume .media-widget-text span {
+  font-size: 12px;
+}
+.with-volume .media-widget-progress :deep(> span) {
+  display: none;
+}
+@container media-widget (max-width:245px) {
+  .with-volume .media-widget-layout {
+    grid-template-columns: 24% minmax(80px, 1fr) minmax(0, 0.78fr);
+    padding: 6px 8px;
+    gap: 2px 4px;
+  }
+}
+@container media-widget (max-width:145px) {
+  .media-widget-layout {
+    padding: 8px;
+    gap: 3px 7px;
+  }
+  .media-widget-text {
+    gap: 3px;
+  }
 }
 </style>

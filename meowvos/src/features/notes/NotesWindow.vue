@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 .notes-board {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   position: relative;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;

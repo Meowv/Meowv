@@ -136,7 +136,7 @@ function statusOf(track: MusicTrack): string | undefined {
               track.album
             }}</span>
             <span class="music-track-badge" :class="{ 'is-live': track.id === currentId }">{{
-              track.availability === 'unavailable' ? t('music.unavailable') : statusOf(track)
+              statusOf(track)
             }}</span>
             <span class="music-track-time">{{
               formatDuration(track.durationMs, t('music.durationUnknown'))

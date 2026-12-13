@@ -91,12 +91,12 @@ const status = computed(() => {
     <div class="radio-options">
       <button
         type="button"
-        :aria-label="t('radio.order.shuffle')"
-        :aria-pressed="order === 'shuffle'"
+        :aria-label="t('radio.order.' + order)"
+        :class="{ active: order === 'shuffle' }"
         :title="t('radio.order.' + order)"
         @click="emit('order', order === 'shuffle' ? 'sequential' : 'shuffle')"
       >
-        <UiIcon :name="order === 'shuffle' ? 'shuffle' : 'playlist'" :size="18" />
+        <UiIcon :name="order === 'shuffle' ? 'shuffle' : 'play-sequential'" :size="18" />
       </button>
       <MediaVolume
         class="radio-player-volume"
@@ -132,7 +132,7 @@ const status = computed(() => {
   cursor: pointer;
 }
 .radio-options button:hover,
-.radio-options button[aria-pressed='true'] {
+.radio-options button.active {
   background: var(--media-button);
 }
 @container media-app (max-width:660px) {

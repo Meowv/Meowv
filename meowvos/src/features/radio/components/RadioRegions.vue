@@ -90,7 +90,7 @@ const options = computed(() => {
 
 .radio-scope-list {
   grid-template-columns: minmax(0, 1fr);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   display: grid;

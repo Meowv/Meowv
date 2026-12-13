@@ -53,7 +53,7 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   min-width: 0;
   min-height: 0;
   border-inline-end: 1px solid var(--meowv-os-divider);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   background: color-mix(in srgb, var(--meowv-os-input-bg) 66%, var(--surface));
 }
@@ -211,8 +211,8 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   .media-app-sidebar :deep(.media-nav) {
     display: flex;
     padding: 5px 10px;
-    overflow-x: auto;
-    scrollbar-width: thin;
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
   .media-app-sidebar :deep(.media-nav-heading) {
     display: none;

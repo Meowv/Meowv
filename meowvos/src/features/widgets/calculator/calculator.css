@@ -140,7 +140,7 @@
 .calculator-history {
   flex: 0 0 min(240px, 44%);
   min-width: 0;
-  overflow: auto;
+  overflow: hidden auto;
   padding: 8px 10px 12px;
   border-inline-end: 1px solid var(--calc-rule);
   background: color-mix(in srgb, var(--calc-bg) 66%, var(--meowv-os-raised));

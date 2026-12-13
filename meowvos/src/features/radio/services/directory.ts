@@ -16,6 +16,7 @@ export interface RadioStation {
   codec?: string;
   bitrate?: number;
   isHls: boolean;
+  cachedPlayable?: boolean;
 }
 
 export interface RadioPage {

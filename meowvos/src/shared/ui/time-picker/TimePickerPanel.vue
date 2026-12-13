@@ -132,7 +132,7 @@ function onKeydown(part: Part, event: KeyboardEvent, limit: number): void {
 .time-picker-scroll {
   position: relative;
   height: calc(5 * var(--time-row));
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding-block: calc(2 * var(--time-row));
   scroll-snap-type: y mandatory;

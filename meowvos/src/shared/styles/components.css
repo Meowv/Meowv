@@ -192,6 +192,11 @@ body.popup-dragging * {
   }
 }
 
+/* 纵向滚动区不能因子元素、阴影或缩放额外产生横向滚动条。 */
+:is(.meowv-os-scrollbar, .desktop-scrollbar, .overflow-y-auto):not(.overflow-x-auto) {
+  overflow-x: hidden;
+}
+
 :root,
 .meowv-os-scrollbar,
 .desktop-scrollbar,

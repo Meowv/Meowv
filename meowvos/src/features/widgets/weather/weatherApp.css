@@ -100,7 +100,7 @@
   min-height: 0;
   min-width: 0;
   padding-block-end: 4px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .weather-location-list li {
@@ -185,7 +185,7 @@
   min-width: 0;
   min-height: 0;
   container: weather-app-main / inline-size;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .weather-app[data-narrow='false'] .weather-app-main {

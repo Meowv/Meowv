@@ -73,7 +73,7 @@ onMounted(() => void notes.init())
   display: flex;
   flex: 1;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden auto;
   gap: 2px;
 }
 .note-selector-items button {

@@ -125,7 +125,7 @@
   min-height: 0;
   flex: 1;
   padding: 12px 14px;
-  overflow: auto;
+  overflow: hidden auto;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }

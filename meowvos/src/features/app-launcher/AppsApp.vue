@@ -369,7 +369,7 @@ onBeforeUnmount(finishDrag);
   background: var(--meowv-os-hover);
 }
 .apps-scroll {
-  overflow: auto;
+  overflow: hidden auto;
   padding: 0 18px 12px;
 }
 .apps-grid {

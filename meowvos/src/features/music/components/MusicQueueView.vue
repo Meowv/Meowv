@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { MediaArtwork, MediaContentState } from '@/features/media';
+import { MediaArtwork, MediaArtworkBackground, MediaContentState } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { Translate } from '@/i18n';
 import type { MediaPhase } from '@/domain/media';
@@ -19,7 +19,7 @@ const emit = defineEmits<{
   browse: [];
 }>();
 const root = ref<HTMLElement>();
-const heading = ref<HTMLElement>();
+
 const nowIndex = computed(() => props.tracks.findIndex((track) => track.id === props.currentId));
 const now = computed(() => props.tracks[nowIndex.value]);
 const remaining = computed(() =>
@@ -27,21 +27,45 @@ const remaining = computed(() =>
     .map((track, index) => ({ track, index }))
     .filter(({ track }) => track.id !== props.currentId),
 );
-async function remove(index: number) {
+// 清空前一次性测量，避免边移除边测量导致屏幕外的行也参与动画。
+const visibleRows = new WeakSet<Element>();
+function markVisibleRows() {
+  const clip = root.value?.parentElement?.getBoundingClientRect();
+  if (!clip || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  root.value?.querySelectorAll('.music-queue-item').forEach((row) => {
+    const box = row.getBoundingClientRect();
+    if (box.top < clip.bottom && box.bottom > clip.top) visibleRows.add(row);
+  });
+}
+function clear() {
+  markVisibleRows();
+  emit('clear');
+}
+function leaving(row: Element) {
+  if (visibleRows.delete(row)) row.classList.add('dissolving');
+  row.setAttribute('inert', '');
+}
+async function remove(index: number, event: MouseEvent) {
+  const row = (event.currentTarget as HTMLElement).closest('.music-queue-item');
+  if (row) visibleRows.add(row);
+  const position = remaining.value.findIndex((row) => row.index === index);
   emit('remove', index);
   await nextTick();
-  const buttons = root.value?.querySelectorAll<HTMLButtonElement>('[data-queue-play]');
-  if (buttons?.length) buttons[Math.min(index, buttons.length - 1)]?.focus({ preventScroll: true });
-  else heading.value?.focus({ preventScroll: true });
+  const buttons = root.value?.querySelectorAll<HTMLButtonElement>(
+    '[data-queue-play]:not([inert] *)',
+  );
+  if (buttons?.length)
+    buttons[Math.min(position, buttons.length - 1)]?.focus({ preventScroll: true });
+  else root.value?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
 }
 </script>
 <template>
   <div ref="root" class="music-queue">
-    <section v-if="now" class="music-queue-now">
-      <p>{{ t('music.nowPlaying') }}</p>
+    <section v-if="now" class="music-queue-now media-themed" :aria-label="t('music.nowPlaying')">
+      <MediaArtworkBackground widget :src="now.coverUrl ?? undefined" />
       <button
         type="button"
-        class="music-queue-play media-row"
+        class="music-queue-play"
         aria-current="true"
         @click="emit('play', nowIndex)"
       >
@@ -53,12 +77,15 @@ async function remove(index: number) {
         <small>{{ t('media.status.' + phase) }}</small>
       </button>
     </section>
-    <header class="music-queue-head">
-      <span ref="heading" tabindex="-1">{{
-        t('music.queueOther', { count: remaining.length })
-      }}</span>
-      <button v-if="remaining.length" type="button" @click="emit('clear')">
-        {{ t('music.queueClear') }}
+    <header v-if="remaining.length" class="music-queue-head">
+      <span>{{ t('music.queueOther', { count: remaining.length }) }}</span>
+      <button
+        type="button"
+        :title="t('music.queueClear')"
+        :aria-label="t('music.queueClear')"
+        @click="clear"
+      >
+        <UiIcon name="queue-clear" :size="18" />
       </button>
     </header>
     <MediaContentState
@@ -68,7 +95,17 @@ async function remove(index: number) {
       :action-label="t('music.browse')"
       @action="emit('browse')"
     />
-    <ul v-else>
+    <TransitionGroup
+      tag="ul"
+      name="queue"
+      @before-leave="leaving"
+      @leave-cancelled="
+        (row) => {
+          row.removeAttribute('inert');
+          row.classList.remove('dissolving');
+        }
+      "
+    >
       <li v-for="{ track, index } in remaining" :key="track.id" class="music-queue-item">
         <button
           type="button"
@@ -93,40 +130,65 @@ async function remove(index: number) {
           type="button"
           class="music-queue-remove"
           :aria-label="t('music.removeNamedTrack', { title: track.title })"
-          @click="remove(index)"
+          :title="t('music.removeNamedTrack', { title: track.title })"
+          @click="remove(index, $event)"
         >
-          <UiIcon name="close" :size="14" />
+          <UiIcon name="remove" :size="16" />
         </button>
       </li>
-    </ul>
+    </TransitionGroup>
   </div>
 </template>
 <style scoped>
 .music-queue {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   padding: 0 var(--media-inset) 16px;
 }
 .music-queue-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px;
   color: var(--text-muted);
-  font-size: 11px;
 }
-.music-queue-head button {
-  padding: 5px 10px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 999px;
-  color: var(--text-secondary);
-  background: transparent;
+.music-queue-head button,
+.music-queue-remove {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: 0;
+  background: none;
+  border-radius: 9px;
   cursor: pointer;
+  color: var(--text-secondary);
 }
-.music-queue-now p {
-  margin: 0 6px 8px;
-  color: var(--text-muted);
-  font-size: 11px;
+.music-queue-head button:hover,
+.music-queue-remove:hover {
+  background: var(--meowv-os-hover);
+  color: var(--meowv-os-danger);
+}
+.music-queue-now {
+  overflow: hidden;
+  border-radius: 15px;
+}
+.music-queue-now .music-queue-play {
+  padding: 14px;
+  gap: 14px;
+  color: inherit;
+}
+.music-queue-now .media-row-copy strong {
+  font-size: 16px;
+}
+.music-queue-now .media-row-copy small {
+  color: var(--media-secondary);
+}
+.music-queue-head {
+  font-weight: 600;
+  font-size: 12px;
+  padding: 2px 0 0 8px;
 }
 .music-queue ul {
   display: grid;
@@ -173,21 +235,65 @@ async function remove(index: number) {
 .music-queue-time {
   font-variant-numeric: tabular-nums;
 }
-.music-queue-remove {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border: 0;
-  border-radius: 50%;
-  color: var(--text-muted);
-  background: transparent;
-  cursor: pointer;
+.music-queue-item {
+  position: relative;
+  min-width: 0;
 }
-.music-queue-remove:hover {
-  background: var(--meowv-os-hover);
-  color: var(--text);
+.music-queue-item[inert]:not(.dissolving) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .queue-leave-active.dissolving {
+    transition:
+      opacity 0.32s ease,
+      max-height 0.32s ease 0.1s;
+    max-height: 64px;
+    pointer-events: none;
+  }
+  .queue-leave-to.dissolving {
+    opacity: 0;
+    max-height: 0;
+  }
+  .dissolving .music-queue-play {
+    animation: queue-out 0.28s ease-out both;
+  }
+  .dissolving::after {
+    content: '';
+    position: absolute;
+    left: 57px;
+    top: 50%;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    color: var(--meowv-os-accent);
+    background: currentColor;
+    box-shadow:
+      -6px 7px,
+      5px -8px,
+      12px 9px,
+      19px -3px,
+      -7px -4px,
+      3px 3px,
+      25px 4px,
+      13px -12px,
+      33px -6px;
+    animation: queue-dust 0.36s ease-out both;
+  }
+  @keyframes queue-out {
+    to {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+  @keyframes queue-dust {
+    from {
+      transform: scale(0.35);
+    }
+    to {
+      transform: translate(24px, -8px) scale(1.7);
+      opacity: 0;
+    }
+  }
 }
 @media (hover: hover) and (pointer: fine) {
   .music-queue-remove {

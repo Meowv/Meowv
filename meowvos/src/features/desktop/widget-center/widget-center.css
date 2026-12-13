@@ -47,7 +47,7 @@
   width: calc(100% + 16px);
   min-height: 0;
   padding: 8px;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
   scrollbar-width: none;

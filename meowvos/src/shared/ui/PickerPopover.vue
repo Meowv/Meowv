@@ -135,7 +135,7 @@ watch(
 .picker-popover {
   position: fixed;
   width: min(288px, calc(100vw - 16px));
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 10px;
   border-radius: 16px;

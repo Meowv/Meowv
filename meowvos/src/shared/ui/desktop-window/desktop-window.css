@@ -109,8 +109,9 @@
   animation: meowv-os-fade-in var(--duration-normal) var(--ease-out);
 }
 .desktop-app-scroll {
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   scrollbar-color: transparent transparent;
   transition: scrollbar-color 200ms var(--ease-out);
 }

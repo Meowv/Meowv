@@ -185,10 +185,10 @@ describe('source projections and preview surfaces', () => {
       expect(wrapper.emitted('open-app')).toBeUndefined();
       expect(factory).not.toHaveBeenCalled();
       expect(wrapper.attributes('inert')).toBeDefined();
-      expect(wrapper.find('.media-widget-progress').exists()).toBe(size === 'medium');
+      expect(wrapper.find('.media-widget-progress').exists()).toBe(false);
     },
   );
-  it('switches a control card source safely and shows progress in its preview', async () => {
+  it('switches a control card source safely and keeps previews inert', async () => {
     const media = useMediaStore();
     media.registerAdapter('music', {
       resolve: async () => ({ url: 'https://media.test/music', seekable: true }),
@@ -203,11 +203,11 @@ describe('source projections and preview surfaces', () => {
     expect(wrapper.text()).not.toContain('Current song');
     await wrapper.get('.media-transport-primary').trigger('click');
     expect(open).not.toHaveBeenCalled();
-    await wrapper.get('.media-control-info').trigger('click');
+    await wrapper.get('.media-widget-text').trigger('click');
     expect(open).toHaveBeenCalledTimes(1);
     expect(media.phase).toBe('playing');
     await wrapper.setProps({ source: 'music', preview: true });
-    expect(wrapper.find('.media-progress').exists()).toBe(true);
+    expect(wrapper.find('.media-progress').exists()).toBe(false);
     await wrapper.get('.media-transport-primary').trigger('click');
     expect(media.phase).toBe('playing');
   });
@@ -257,13 +257,12 @@ describe('source projections and preview surfaces', () => {
       props: { src: '/first.svg', smooth: true },
     });
     wrappers.push(artwork);
-    await artwork.get('img').trigger('load');
+    await artwork.get('img.is-loading').trigger('load');
     await artwork.setProps({ src: '/second.svg' });
     expect(artwork.findAll('img')).toHaveLength(2);
     expect(artwork.get('img.is-loading').attributes('src')).toBe('/second.svg');
     await artwork.get('img.is-loading').trigger('error');
-    expect(artwork.find('img').exists()).toBe(false);
-    expect(artwork.find('svg').exists()).toBe(true);
+    expect(artwork.find('.meowv-os-app-art').exists()).toBe(true);
   });
 
   it.each([
@@ -280,9 +279,7 @@ describe('source projections and preview surfaces', () => {
     expect(widget.findAll('.media-wave i')).toHaveLength(variant === 'waveform' ? 13 : 0);
     expect(widget.find('.media-vinyl').exists()).toBe(variant === 'vinyl');
     expect(widget.findAll('.media-transport-primary')).toHaveLength(1);
-    expect(widget.find('.media-widget-progress').exists()).toBe(
-      source === 'music' && size === 'medium',
-    );
+    expect(widget.find('.media-widget-progress').exists()).toBe(false);
     expect(widget.find('.media-widget-lyric').exists()).toBe(false);
     expect(widget.text()).not.toContain('1:05');
     expect(widget.find('button[aria-label="歌词"]').exists()).toBe(false);
@@ -319,8 +316,16 @@ describe('source projections and preview surfaces', () => {
   });
 
   it('omits missing lyrics and exposes a read-only progress bar', async () => {
+    const media = useMediaStore();
+    media.restoreMemory(null, {
+      music: {
+        item: { id: 'song', source: 'music', title: 'Track', live: false },
+        positionMs: 65000,
+        durationMs: 240000,
+      },
+    });
     const widget = mount(MediaWidgetContent, {
-      props: { source: 'music', size: 'medium', preview: true, t: defaultT },
+      props: { source: 'music', size: 'medium', t: defaultT },
     });
     wrappers.push(widget);
     expect(widget.find('.media-widget-lyric').exists()).toBe(false);
@@ -421,12 +426,12 @@ describe('source projections and preview surfaces', () => {
   it('ignores a stale image event when a pending URL is revisited', async () => {
     const artwork = mount(MediaArtwork, { props: { src: '/a.svg', smooth: true } });
     wrappers.push(artwork);
-    const old = artwork.get('img');
+    const old = artwork.get('img.is-loading');
     await artwork.setProps({ src: '/b.svg' });
     await artwork.setProps({ src: '/a.svg' });
     await old.trigger('error');
     expect(artwork.get('img.is-loading').attributes('src')).toBe('/a.svg');
-    await artwork.get('img').trigger('load');
+    await artwork.get('img.is-loading').trigger('load');
     expect(artwork.get('img').classes()).not.toContain('is-loading');
   });
 

@@ -267,10 +267,6 @@ onBeforeUnmount(() => {
         @select="selectSection"
       />
       <template v-else>
-        <p v-if="section === 'chart' && chart && !search.query" class="music-chart-meta">
-          <span v-if="chart.chart !== 'daily'">{{ chart.chart }}</span>
-          <small v-if="chart.period">{{ t('music.chart.period', { period: chart.period }) }}</small>
-        </p>
         <MusicTrackList
           :tracks="tracks"
           :daily="
@@ -315,7 +311,7 @@ onBeforeUnmount(() => {
         @seek="source.seek($event)"
         @update:volume="media.setVolume($event)"
         @toggle-mute="media.toggleMute()"
-        @cycle-repeat="store.cycleRepeat()"
+        @repeat="store.setRepeat"
         @toggle-shuffle="store.toggleShuffle()"
         @view="view = $event"
     /></template>
@@ -348,7 +344,7 @@ onBeforeUnmount(() => {
 .music-body {
   height: 100%;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
   padding-top: 4px;
@@ -357,20 +353,6 @@ onBeforeUnmount(() => {
 .music-body.is-lyrics {
   overflow: hidden;
   padding: 0 16px 16px;
-}
-
-.music-chart-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 0;
-  padding: 2px 24px 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-}
-
-.music-chart-meta small {
-  color: var(--text-subtle);
 }
 
 @container media-app (max-width: 720px) {

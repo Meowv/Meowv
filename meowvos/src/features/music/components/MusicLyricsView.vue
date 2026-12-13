@@ -202,7 +202,7 @@ function resumeFollow() {
   height: 100%;
   box-sizing: border-box;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   padding: 0;
   overscroll-behavior: contain;
   scrollbar-width: thin;

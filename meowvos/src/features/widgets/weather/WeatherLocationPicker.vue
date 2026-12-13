@@ -322,7 +322,7 @@ onBeforeUnmount(cancel);
   max-height: 220px;
   margin-top: 4px;
   min-height: 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .weather-picker-option {

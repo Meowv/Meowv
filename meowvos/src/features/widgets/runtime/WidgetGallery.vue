@@ -238,11 +238,11 @@ function isAdded(selection: WidgetSelection): boolean {
 }
 .gallery-add { cursor: grab; }
 .gallery-preview[data-preview-type='radio'], .gallery-preview[data-preview-type='music'] { padding-top:36px; }
-.gallery-preview[data-preview-type='radio'] .gallery-add-glyph, .gallery-preview[data-preview-type='music'] .gallery-add-glyph { translate:12px -42px; }
+.gallery-preview[data-preview-type='radio'] .gallery-add-glyph, .gallery-preview[data-preview-type='music'] .gallery-add-glyph { translate:4px -42px; }
 .gallery-add:active { cursor: grabbing; }
 .gallery-add-glyph { transition: background var(--duration-fast), scale 100ms, color 180ms; }
 .gallery-preview[data-preview-type='clock'] .gallery-add-glyph { translate: 8px -20px; }
-.gallery-preview[data-preview-preset='calendar-mini'] .gallery-add-glyph { translate: 10px -8px; }
+.gallery-preview[data-preview-preset='calendar-mini'] .gallery-add-glyph { translate: 8px -8px; }
 .gallery-add:hover .gallery-add-glyph { background: color-mix(in srgb, var(--meowv-os-accent) 24%, var(--meowv-os-raised)); }
 .gallery-add:active .gallery-add-glyph { scale: 0.94; }
 .gallery-add-glyph--added { color: var(--meowv-os-accent); }

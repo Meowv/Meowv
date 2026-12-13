@@ -1,4 +1,6 @@
-import { computed, ref } from 'vue';
+import { BOOT_RESULT_KEY } from '@/contracts/boot';
+import { directoryCache } from './services/directoryCache';
+import { hasInjectionContext, inject, computed, ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useMediaStore } from '@/features/media';
 import type { MediaItem } from '@/domain/media';
@@ -40,6 +42,12 @@ function errorCodeOf(error: unknown): string {
 
 export const useRadioStore = defineStore('radio', () => {
   const media = useMediaStore();
+  const boot = hasInjectionContext() ? inject(BOOT_RESULT_KEY, null) : null;
+  const cache = computed(() =>
+    boot?.scopeStorage.value ? directoryCache(boot.scopeStorage.value) : null,
+  );
+  let restoreScope = true;
+  let created = 0;
   const scope = ref<RadioScope>({ mode: 'auto' });
   const resolvedScope = ref<RadioScope>({ mode: 'global' });
   const countries = ref<RadioCountry[]>([]);
@@ -122,7 +130,12 @@ export const useRadioStore = defineStore('radio', () => {
     countriesError.value = undefined;
     const controller = new AbortController();
     try {
-      countries.value = await fetchCountries(controller.signal);
+      const directory = cache.value;
+      const stored = await directory?.countries();
+      const items = stored || (await fetchCountries(controller.signal));
+      if (directory !== cache.value) return;
+      countries.value = items;
+      if (!stored) void directory?.saveCountries(items);
     } catch (failure) {
       countriesError.value = errorCodeOf(failure);
     } finally {
@@ -144,6 +157,8 @@ export const useRadioStore = defineStore('radio', () => {
     if (controller.signal.aborted) return;
     stations.value = offset === 0 ? page.stations : mergeStations(stations.value, page.stations);
     nextOffset.value = page.nextOffset;
+    if (!offset) created = Date.now();
+    void cache.value?.save(scope.value, target, stations.value, page.nextOffset, created);
     if (playbackScope.value === scopeKey(target)) {
       playbackStations.value = mergeStations(playbackStations.value, page.stations);
       playbackNextOffset.value = page.nextOffset;
@@ -164,7 +179,7 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   async function loadDirectory(signal?: AbortSignal): Promise<void> {
-    const target = directoryScope();
+    let target = directoryScope();
     browse?.abort();
     browse = new AbortController();
     const controller = browse;
@@ -182,6 +197,24 @@ export const useRadioStore = defineStore('radio', () => {
     error.value = undefined;
     loading.value = true;
     try {
+      if (cache.value) {
+        const snapshot = await cache.value.read(restoreScope ? undefined : scope.value);
+        if (controller.signal.aborted || request !== sequence) return;
+        restoreScope = false;
+        if (snapshot) {
+          scope.value = snapshot.scope;
+          target = directoryScope();
+          if (scopeKey(snapshot.resolved) === scopeKey(target)) {
+            resolvedScope.value = snapshot.resolved;
+            cache.value.activate(snapshot.scope);
+            stations.value = snapshot.stations;
+            nextOffset.value = snapshot.nextOffset;
+            created = snapshot.created;
+            return;
+          }
+          resolvedScope.value = target;
+        }
+      }
       await fetchPage(target, 0, controller);
       if (controller.signal.aborted || request !== sequence) return;
       // 自动范围失败时回退全球；手动选择失败保持原范围，不偷偷切换。
@@ -228,6 +261,7 @@ export const useRadioStore = defineStore('radio', () => {
   }
 
   async function setScope(next: RadioScope): Promise<void> {
+    restoreScope = false;
     scope.value = next;
     await load();
   }
@@ -282,6 +316,10 @@ export const useRadioStore = defineStore('radio', () => {
   media.registerAdapter('radio', {
     async prepareStart(signal, remembered) {
       if (lastStation && playbackScope.value) return toItem(lastStation);
+      if (remembered && cache.value && restoreScope && !stations.value.length) {
+        await (directoryLoad ?? load(signal));
+        if (signal.aborted) return null;
+      }
       if (remembered) {
         const station =
           findStation(stations.value, remembered.id) ??
@@ -310,6 +348,15 @@ export const useRadioStore = defineStore('radio', () => {
       return station ? selectStation(station) : null;
     },
     onScopeChanged() {
+      browse?.abort();
+      sequence++;
+      directoryLoad = null;
+      loading.value = false;
+      stations.value = [];
+      nextOffset.value = 0;
+      scope.value = { mode: 'auto' };
+      restoreScope = true;
+      metadata.clear();
       contextGeneration++;
       lastStation = null;
       playbackScope.value = null;
@@ -353,6 +400,7 @@ export const useRadioStore = defineStore('radio', () => {
         if (scopeKey(resolvedScope.value) === scopeKey(target)) {
           stations.value = mergeStations(stations.value, page.stations);
           nextOffset.value = page.nextOffset;
+          void cache.value?.save(scope.value, target, stations.value, page.nextOffset, created);
         }
         station = pickNextStation('next', item.id);
       }

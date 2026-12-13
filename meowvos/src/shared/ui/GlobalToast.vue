@@ -156,7 +156,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   flex: 1;
   max-block-size: max(1lh, 10dvh);
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }

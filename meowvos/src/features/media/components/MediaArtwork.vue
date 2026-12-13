@@ -53,7 +53,7 @@ function finish(id: number, ok: boolean) {
     }"
   >
     <template v-if="smooth">
-      <AppIcon v-if="!shown && icon === 'radio'" name="radio" size="100%" />
+      <AppIcon v-if="!shown && (icon === 'music' || icon === 'radio')" :name="icon" size="100%" />
       <UiIcon v-else-if="!shown" :name="icon" :size="'62%'" />
       <TransitionGroup name="media-artwork-image">
         <img
@@ -77,7 +77,7 @@ function finish(id: number, ok: boolean) {
       decoding="async"
       @error="failed = true"
     />
-    <AppIcon v-else-if="icon === 'radio'" name="radio" size="100%" />
+    <AppIcon v-else-if="icon === 'music' || icon === 'radio'" :name="icon" size="100%" />
     <UiIcon v-else :name="icon" :size="'62%'" />
   </span>
 </template>

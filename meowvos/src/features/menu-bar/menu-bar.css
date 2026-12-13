@@ -181,7 +181,7 @@
     100dvh - var(--system-menu-bar-height) - var(--desktop-safe-top) -
       env(safe-area-inset-bottom, 0px) - 12px
   );
-  overflow: auto;
+  overflow: hidden auto;
   padding: 14px;
   font-size: 13px;
   outline: none;

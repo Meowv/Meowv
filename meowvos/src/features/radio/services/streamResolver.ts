@@ -85,6 +85,7 @@ function firstPlayable(
 
 /** 用目录已有信息排除确定不受支持的流，不连接电台。 */
 export function canStartStation(station: RadioStation): boolean {
+  if (station.cachedPlayable !== undefined) return station.cachedPlayable;
   return [station.resolvedStreamUrl, station.streamUrl].some((url) => {
     const candidate = evaluate(station, url);
     return candidate && 'source' in candidate;

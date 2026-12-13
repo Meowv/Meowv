@@ -124,7 +124,7 @@ onMounted(() => {
 <style scoped>
 .radio-body {
   height: 100%;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 4px 0 12px;
   box-sizing: border-box;

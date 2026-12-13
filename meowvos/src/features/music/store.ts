@@ -355,10 +355,6 @@ export const useMusicStore = defineStore('music', () => {
   function setRepeat(mode: RepeatMode) {
     queue.value.repeat = mode;
   }
-  function cycleRepeat() {
-    const modes: RepeatMode[] = ['off', 'all', 'one'];
-    setRepeat(modes[(modes.indexOf(queue.value.repeat) + 1) % modes.length]!);
-  }
   function toggleShuffle() {
     queue.value.shuffle = !queue.value.shuffle;
   }
@@ -585,7 +581,6 @@ export const useMusicStore = defineStore('music', () => {
     playAll,
     togglePlay,
     setRepeat,
-    cycleRepeat,
     toggleShuffle,
     removeAt,
     clearQueue,

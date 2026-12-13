@@ -759,7 +759,8 @@ onBeforeUnmount(() => {
   }
   .desktop-nav {
     display: flex;
-    overflow: auto;
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
   .desktop-nav-item {
     flex: none;

@@ -61,7 +61,7 @@
   min-height: 0;
   padding: 8px;
   margin: -8px;
-  overflow: auto;
+  overflow: hidden auto;
   scrollbar-width: none;
   overscroll-behavior: contain;
 }
@@ -373,7 +373,7 @@
 .control-gallery-categories,
 .control-gallery-results {
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 
