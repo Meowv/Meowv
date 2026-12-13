@@ -13,17 +13,22 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   card: () => import('./MusicWidget.vue'),
   layout: {
     defaultSize: 'medium',
-    sizes: ['small', 'medium', 'large'],
-    legacySizes: ['mini'],
+    sizes: ['medium', 'large'],
+    legacySizes: ['mini', 'small'],
   },
   gallery: {
     presets: [
-      { id: 'music-compact', size: 'small' },
       {
-        id: 'music-vinyl',
+        id: 'music-player',
         size: 'medium',
-        labelKey: 'widget.music.vinyl',
-        config: { widgetType: 'music', variant: 'vinyl' },
+        labelKey: 'widget.music.artwork',
+        config: { widgetType: 'music', variant: 'artwork' },
+      },
+      {
+        id: 'music-daily',
+        size: 'medium',
+        labelKey: 'music.daily',
+        config: { widgetType: 'music', variant: 'daily' },
       },
       {
         id: 'music-wide-vinyl',
@@ -35,15 +40,30 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   },
   interaction: { interactive: true },
   config: {
-    default: () => ({ widgetType: 'music', variant: 'vinyl' }),
+    default: () => ({ widgetType: 'music', variant: 'artwork' }),
+    sizes: ['medium'],
+    fields: [
+      {
+        key: 'variant',
+        kind: 'select',
+        labelKey: 'media.appearance',
+        options: [
+          { value: 'artwork', labelKey: 'widget.music.artwork' },
+          { value: 'daily', labelKey: 'music.daily' },
+        ],
+      },
+    ],
     normalize: (config, size) => {
       if (config.widgetType !== 'music') return config;
-      const variant = size === 'small' ? 'artwork' : 'vinyl';
+      const variant = size === 'large' ? 'vinyl' : config.variant === 'daily' ? 'daily' : 'artwork';
       return config.variant === variant ? config : { ...config, variant };
     },
     backupKeys: ['variant'],
     backupErrorField: (config) =>
-      config.variant === undefined || config.variant === 'artwork' || config.variant === 'vinyl'
+      config.variant === undefined ||
+      config.variant === 'artwork' ||
+      config.variant === 'vinyl' ||
+      config.variant === 'daily'
         ? undefined
         : 'variant',
   },

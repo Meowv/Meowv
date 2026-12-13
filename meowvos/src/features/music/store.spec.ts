@@ -84,6 +84,58 @@ describe('music request and queue ownership', () => {
       };
     });
   });
+  it('refreshes once across midnight and discards the previous account response', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-13T15:59:59.000Z'));
+    const pending = deferred<MusicPage>();
+    vi.mocked(musicRepository.recommendations)
+      .mockResolvedValueOnce(page(['first']))
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce(page(['new']));
+    const store = useMusicStore();
+    const stop = store.observeDaily();
+    try {
+      await store.loadFeed('recommend');
+      await vi.advanceTimersByTimeAsync(1200);
+      expect(store.dailyTrack).toBeUndefined();
+      expect(musicRepository.recommendations).toHaveBeenCalledTimes(2);
+      useAuthStore().sessionGeneration++;
+      await store.loadFeed('recommend');
+      pending.resolve(page(['old']));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store.dailyTrack?.id).toBe('new');
+      expect(musicRepository.recommendations).toHaveBeenCalledTimes(3);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
+  });
+  it('shares the daily feed, switches contexts even for the same track and follows the queue', async () => {
+    vi.mocked(musicRepository.recommendations).mockResolvedValue(page(['a', 'b']));
+    const store = useMusicStore();
+    const media = useMediaStore();
+    const stop1 = store.observeDaily();
+    const stop2 = store.observeDaily();
+    try {
+      await store.loadFeed('recommend');
+      expect(musicRepository.recommendations).toHaveBeenCalledOnce();
+      await store.playAll([track('a'), track('other')]);
+      expect(store.dailyActive).toBe(false);
+      await store.toggleDaily();
+      expect(store.dailyActive).toBe(true);
+      expect(media.phase).toBe('playing');
+      expect(store.queue.tracks.map((t) => t.id)).toEqual(['a', 'b']);
+      await media.navigateSource('music', 'next');
+      expect(store.dailyTrack?.id).toBe('b');
+      await store.toggleDaily();
+      expect(media.phase).toBe('paused');
+      await store.toggleDaily();
+      expect(media.phase).toBe('playing');
+    } finally {
+      stop1();
+      stop2();
+    }
+  });
   afterEach(() => {
     useMediaStore().stop();
     setMediaEngineFactory(null);

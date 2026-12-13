@@ -21,6 +21,7 @@ import {
   itemSpan,
   positionAtCell,
   resolvePageSlots,
+  restoreWidgetSlots,
   type GridMetrics,
   type GridSlot,
 } from '../engine/gridMetrics';
@@ -169,12 +170,9 @@ export function restoreCenterWidgets(value: unknown) {
     items.push(item);
   }
   const validSlots = new Map(
-    [
-      ...centerSlots([
-        ...items.filter(({ id }) => !migrated.has(id)),
-        ...items.filter(({ id }) => migrated.has(id)),
-      ]),
-    ].filter(([, slot]) => isSlotWithinBounds(slot, CENTER_COLUMNS)),
+    [...restoreWidgetSlots(items, CENTER_COLUMNS, migrated)].filter(([, slot]) =>
+      isSlotWithinBounds(slot, CENTER_COLUMNS),
+    ),
   );
   return {
     items: applyCenterSlots(

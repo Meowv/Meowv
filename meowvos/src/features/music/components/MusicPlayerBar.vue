@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import {
+  useMediaSource,
   MediaArtwork,
   MediaArtworkBackground,
-  MediaScrollingText,
   mediaErrorMessage,
   MediaTransport,
   MediaVolume,
@@ -18,7 +18,7 @@ const props = defineProps<{
   item: MediaItem | null;
   phase: MediaPhase;
   errorCode?: string;
-  positionMs: number;
+
   durationMs: number | null;
   seekable: boolean;
   navigationPending?: 'previous' | 'next' | null;
@@ -42,14 +42,15 @@ const emit = defineEmits<{
   toggleShuffle: [];
   view: [view: 'feed' | 'queue' | 'lyrics'];
 }>();
+const { positionMs } = useMediaSource('music');
 const repeatIcon = computed(() => (props.repeat === 'one' ? 'repeat-once' : 'repeat'));
 const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 </script>
 
 <template>
-  <footer class="music-player media-themed">
-    <MediaArtworkBackground :src="item?.artwork" />
-    <div class="music-player-now">
+  <footer class="music-player media-player media-themed">
+    <MediaArtworkBackground widget :src="item?.artwork" />
+    <div class="media-player-now">
       <MediaArtwork
         :src="item?.artwork"
         icon="music"
@@ -58,12 +59,8 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
         eager
         smooth
       />
-      <span class="music-player-text">
-        <MediaScrollingText
-          class="music-player-title"
-          :text="item?.title ?? t('music.choose')"
-          :animated="phase === 'playing'"
-        />
+      <span class="media-player-copy">
+        <strong :title="item?.title">{{ item?.title ?? t('music.choose') }}</strong>
         <small role="status">{{
           errorCode
             ? mediaErrorMessage('music', errorCode, t)
@@ -87,6 +84,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
           <UiIcon name="shuffle" :size="15" />
         </button>
         <MediaTransport
+          source="music"
           :phase="phase"
           :pending="navigationPending"
           :can-previous="canPrevious"
@@ -154,44 +152,8 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 
 <style scoped>
 .music-player {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 1.2fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 14px;
-  padding: 9px 16px;
-  border-top: 1px solid var(--meowv-os-divider);
-  background: var(--meowv-os-raised);
+  grid-template-columns: minmax(0, 1fr) minmax(198px, 1.45fr) minmax(0, 1fr);
 }
-
-.music-player-now {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.music-player-text {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-}
-
-.music-player-title {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-player-text small {
-  overflow: hidden;
-  color: var(--media-secondary);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .music-player-center {
   display: grid;
   gap: 2px;
@@ -224,7 +186,8 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 }
 
 .music-player-mode.is-active {
-  color: var(--meowv-os-accent);
+  color: var(--media-ink);
+  background: var(--media-button);
 }
 
 .music-player-side {
@@ -239,7 +202,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   margin-inline-start: 6px;
 }
 
-@container media-app (max-width: 900px) {
+@container media-app (max-width: 539px) {
   .music-player {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -251,6 +214,20 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 
   .music-player {
     gap: 6px 12px;
+  }
+}
+@container media-app (max-width:740px) {
+  .music-player-volume :deep(input) {
+    width: 48px;
+  }
+}
+@container media-app (max-width:420px) {
+  .music-player-volume {
+    margin: 0;
+  }
+  .media-player-now :deep(.media-artwork) {
+    max-width: 36px;
+    max-height: 36px;
   }
 }
 </style>

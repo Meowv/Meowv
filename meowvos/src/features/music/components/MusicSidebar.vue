@@ -12,9 +12,10 @@ const emit = defineEmits<{ select: [section: MusicSection] }>();
 const sections: Array<{
   id: MusicSection;
   labelKey: string;
-  icon: 'music' | 'heart-pulse' | 'bar-chart' | 'playlist';
+  icon: 'sparkles' | 'calendar' | 'heart-pulse' | 'bar-chart' | 'playlist';
 }> = [
-  { id: 'recommend', labelKey: 'music.recommend', icon: 'music' },
+  { id: 'recommend', labelKey: 'music.recommend', icon: 'sparkles' },
+  { id: 'daily', labelKey: 'music.daily', icon: 'calendar' },
   { id: 'radio', labelKey: 'music.radio', icon: 'heart-pulse' },
   { id: 'chart', labelKey: 'music.chart', icon: 'bar-chart' },
   { id: 'queue', labelKey: 'music.queue', icon: 'playlist' },
@@ -23,12 +24,13 @@ const sections: Array<{
 
 <template>
   <aside class="music-sidebar">
-    <nav>
+    <nav class="media-nav">
+      <span class="media-nav-heading">{{ t('media.discover') }}</span>
       <button
         v-for="section in sections"
         :key="section.id"
         type="button"
-        class="music-nav-item"
+        class="media-nav-item music-nav-item"
         :class="{ 'is-active': active === section.id }"
         :aria-current="active === section.id ? 'page' : undefined"
         @click="emit('select', section.id)"
@@ -48,40 +50,10 @@ const sections: Array<{
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 16px 10px;
+  padding: 0 0 16px;
 
   height: 100%;
   min-height: 0;
-}
-
-.music-sidebar nav {
-  display: grid;
-  gap: 2px;
-}
-
-.music-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  text-align: start;
-  cursor: pointer;
-}
-
-.music-nav-item:hover {
-  background: var(--meowv-os-hover);
-  color: var(--text);
-}
-
-.music-nav-item.is-active {
-  background: var(--meowv-os-selected);
-  color: var(--text);
-  font-weight: 600;
 }
 
 .music-access {
@@ -95,27 +67,12 @@ const sections: Array<{
   color: var(--meowv-os-success);
 }
 
-@container media-app (max-width: 720px) {
+@container media-app (max-width:720px) {
   .music-sidebar {
-    flex-direction: row;
-    align-items: center;
-    padding: 8px 10px;
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--meowv-os-divider);
-    overflow-x: auto;
+    padding: 0;
   }
-
   .music-access {
     display: none;
-  }
-
-  .music-sidebar nav {
-    display: flex;
-    gap: 2px;
-  }
-
-  .music-nav-item {
-    white-space: nowrap;
   }
 }
 </style>

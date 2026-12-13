@@ -56,10 +56,12 @@ function choose(scope: RadioScope) {
 </script>
 
 <template>
-  <nav class="radio-scope" :aria-label="t('radio.scope')">
+  <nav class="media-nav radio-scope" :aria-label="t('radio.scope')">
+    <span class="media-nav-heading">{{ t('radio.scope') }}</span>
     <button
       type="button"
-      class="radio-scope-option"
+      class="media-nav-item radio-scope-option"
+      :aria-pressed="scope.mode === 'auto'"
       :class="{ 'is-active': scope.mode === 'auto' }"
       @click="choose({ mode: 'auto' })"
     >
@@ -75,16 +77,17 @@ function choose(scope: RadioScope) {
     </button>
     <button
       type="button"
-      class="radio-scope-option"
+      class="media-nav-item radio-scope-option"
       :class="{ 'is-active': scope.mode === 'global' }"
+      :aria-pressed="scope.mode === 'global'"
       @click="choose({ mode: 'global' })"
     >
-      <UiIcon name="radio" :size="16" />
+      <UiIcon name="globe" :size="16" />
       <span>{{ t('radio.scope.global') }}</span>
     </button>
     <button
       type="button"
-      class="radio-scope-option"
+      class="media-nav-item radio-scope-option"
       :class="{ 'is-active': scope.mode === 'country', 'is-open': open }"
       ref="trigger"
       :aria-controls="panelId"
@@ -139,44 +142,11 @@ function choose(scope: RadioScope) {
 </template>
 
 <style scoped>
-.radio-scope {
-  position: relative;
-  display: grid;
-  gap: 2px;
-  padding: 8px 6px;
-}
-
-.radio-scope-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 13px;
-  text-align: start;
-  cursor: pointer;
-}
-
 .radio-scope-option span {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.radio-scope-option:hover,
-.radio-scope-option.is-open {
-  background: var(--meowv-os-hover);
-  color: var(--text);
-}
-
-.radio-scope-option.is-active {
-  background: var(--meowv-os-selected);
-  color: var(--text);
-  font-weight: 600;
 }
 
 .radio-scope-caret {
@@ -245,7 +215,7 @@ function choose(scope: RadioScope) {
 }
 .radio-auto-label small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }
 .radio-scope-panel button:focus-visible,
@@ -253,16 +223,11 @@ function choose(scope: RadioScope) {
   background: var(--meowv-os-hover);
 }
 @container media-app (max-width:720px) {
-  .radio-scope {
-    display: flex;
-    padding: 5px 10px;
-    overflow-x: auto;
-  }
   .radio-scope-option {
-    min-height: 36px;
-    flex: none;
-    padding: 4px 8px;
-    font-size: 12px;
+    max-width: 180px;
+  }
+  .radio-auto-label small {
+    display: none;
   }
   .radio-auto-label {
     display: flex;

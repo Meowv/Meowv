@@ -39,9 +39,14 @@ async function remove(index: number) {
   <div ref="root" class="music-queue">
     <section v-if="now" class="music-queue-now">
       <p>{{ t('music.nowPlaying') }}</p>
-      <button type="button" class="music-queue-play is-current" @click="emit('play', nowIndex)">
-        <MediaArtwork :src="now.coverUrl ?? undefined" icon="music" :size="38" eager />
-        <span class="music-queue-text"
+      <button
+        type="button"
+        class="music-queue-play media-row"
+        aria-current="true"
+        @click="emit('play', nowIndex)"
+      >
+        <MediaArtwork :src="now.coverUrl ?? undefined" icon="music" :size="52" eager />
+        <span class="media-row-copy"
           ><strong>{{ now.title }}</strong
           ><small>{{ now.artists.join(' / ') || t('music.artistUnknown') }}</small></span
         >
@@ -65,13 +70,18 @@ async function remove(index: number) {
     />
     <ul v-else>
       <li v-for="{ track, index } in remaining" :key="track.id" class="music-queue-item">
-        <button type="button" class="music-queue-play" data-queue-play @click="emit('play', index)">
+        <button
+          type="button"
+          class="music-queue-play media-row"
+          data-queue-play
+          @click="emit('play', index)"
+        >
           <span class="music-queue-index">{{ index + 1 }}</span><MediaArtwork
             :src="track.coverUrl ?? undefined"
             icon="music"
             :size="36"
           />
-          <span class="music-queue-text"
+          <span class="media-row-copy"
             ><strong>{{ track.title }}</strong
             ><small>{{ track.artists.join(' / ') || t('music.artistUnknown') }}</small></span
           >
@@ -95,7 +105,7 @@ async function remove(index: number) {
 .music-queue {
   display: grid;
   gap: 10px;
-  padding: 0 18px 16px;
+  padding: 0 var(--media-inset) 16px;
 }
 .music-queue-head {
   display: flex;
@@ -146,12 +156,6 @@ async function remove(index: number) {
   background: transparent;
   cursor: pointer;
 }
-.music-queue-play:hover {
-  background: var(--meowv-os-hover);
-}
-.music-queue-play.is-current {
-  background: var(--meowv-os-selected);
-}
 .music-queue-play > small {
   color: var(--text-muted);
   font-size: 11px;
@@ -162,23 +166,6 @@ async function remove(index: number) {
   color: var(--text-muted);
   font-size: 11px;
 }
-.music-queue-text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 1px;
-}
-.music-queue-text strong,
-.music-queue-text small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.music-queue-text strong {
-  font-size: 13px;
-  font-weight: 550;
-}
-.music-queue-text small,
 .music-queue-time {
   color: var(--text-muted);
   font-size: 11px;

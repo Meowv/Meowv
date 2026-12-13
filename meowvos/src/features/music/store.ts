@@ -4,11 +4,12 @@ import { useMediaStore } from '@/features/media';
 import { useAuthStore } from '@/features/account';
 import type { MediaItem } from '@/domain/media';
 import { musicRepository } from './services/musicRepository';
-import { activeLineIndex, parseLyrics } from './services/lyrics';
+import { parseLyrics } from './services/lyrics';
 import { MusicQueue, type RepeatMode } from './queue';
 import type { MusicAccessState, MusicChart, MusicLyrics, MusicPage, MusicTrack } from './types';
 
 interface FeedState {
+  day?: number;
   items: MusicTrack[];
   cursor: string | null;
   partial: boolean;
@@ -72,18 +73,61 @@ export const useMusicStore = defineStore('music', () => {
     ownsSession.value && media.item ? findTrack(media.item.id) : null,
   );
 
-  const currentLyric = computed(() => {
-    const memory = media.sourceMemory.get('music');
-    const id = memory?.item.id;
-    if (!id) return '';
-    const current = ownsSession.value
-      ? lyrics.value
-      : lyricsCache.get(`${id}:${providerIds.get(id) ?? ''}`);
-    if (!current || current.trackId !== id) return '';
-    const position = ownsSession.value ? media.positionMs : memory.positionMs;
-    const index = current.synced ? activeLineIndex(current.lines, position) : 0;
-    return current.lines[index]?.text.split('\n', 1)[0] ?? '';
-  });
+  // 与后端 MusicDailyFeeds 的上海自然日一致。多个窗口和卡片共用一次刷新。
+  const dayMs = 86_400_000;
+  const businessTime = () => Date.now() + 8 * 3_600_000;
+  const day = () => Math.floor(businessTime() / dayMs);
+  const dailyRequested = ref(false);
+  const dailyQueueDay = ref<number>();
+  let consumers = 0;
+  let rollover: ReturnType<typeof setTimeout> | undefined;
+  const dailyActive = computed(
+    () =>
+      ownsSession.value &&
+      dailyQueueDay.value !== undefined &&
+      dailyQueueDay.value === feeds.recommend.value.day &&
+      queue.value.current?.id === media.item?.id,
+  );
+  const dailyTrack = computed(() =>
+    dailyActive.value ? queue.value.current : feeds.recommend.value.items.find(playableTrack),
+  );
+
+  function playableTrack(track: MusicTrack) {
+    return !!track.id && !!track.title.trim() && track.availability !== 'unavailable';
+  }
+  function ensureDaily() {
+    const state = feeds.recommend.value;
+    if (state.loaded && state.day === day()) return;
+    if (state.day !== undefined && state.day !== day()) {
+      cancelRequest('recommend-more');
+      feeds.recommend.value = feed();
+    }
+    return loadFeed('recommend');
+  }
+  function scheduleRefresh() {
+    rollover = setTimeout(
+      () => {
+        void ensureDaily();
+        scheduleRefresh();
+      },
+      dayMs - (businessTime() % dayMs) + 100,
+    );
+  }
+  function observeDaily() {
+    if (++consumers === 1) scheduleRefresh();
+    void ensureDaily();
+    return () => {
+      if (--consumers === 0) clearTimeout(rollover);
+    };
+  }
+  async function toggleDaily() {
+    if (dailyActive.value && feeds.recommend.value.day === day()) return media.toggle();
+    if (!dailyTrack.value || feeds.recommend.value.day !== day()) {
+      await loadFeed('recommend');
+      return;
+    }
+    await playAll(feeds.recommend.value.items, dailyTrack.value.id);
+  }
 
   function findTrack(id: string): MusicTrack | null {
     return (
@@ -134,13 +178,16 @@ export const useMusicStore = defineStore('music', () => {
     const pending = feedLoads.get(kind);
     if (pending) return pending;
     if (feeds[kind].value.loading) return Promise.resolve();
-    const task = fetchFeed(kind).finally(() => {
-      if (feedLoads.get(kind) === task) feedLoads.delete(kind);
+    const requestedDay = day();
+    const task = fetchFeed(kind, requestedDay).finally(() => {
+      if (feedLoads.get(kind) !== task) return;
+      feedLoads.delete(kind);
+      if (kind === 'recommend' && consumers && requestedDay !== day()) void ensureDaily();
     });
     feedLoads.set(kind, task);
     if (signal) {
       const cancel = () => {
-        if (feedLoads.get(kind) !== task) return;
+        if (feedLoads.get(kind) !== task || (kind === 'recommend' && consumers)) return;
         feedLoads.delete(kind);
         cancelRequest(kind);
         feeds[kind].value = { ...feeds[kind].value, loading: false };
@@ -150,7 +197,7 @@ export const useMusicStore = defineStore('music', () => {
     }
     return task;
   }
-  async function fetchFeed(kind: 'recommend' | 'radio') {
+  async function fetchFeed(kind: 'recommend' | 'radio', requestedDay: number) {
     const state = feeds[kind];
     cancelRequest(`${kind}-more`);
     const job = request(kind);
@@ -163,6 +210,7 @@ export const useMusicStore = defineStore('music', () => {
       if (job.valid())
         state.value = {
           items: unique(page.items),
+          day: requestedDay,
           cursor: page.nextCursor,
           partial: page.partial,
           loaded: true,
@@ -266,19 +314,23 @@ export const useMusicStore = defineStore('music', () => {
       return;
     }
     stopAfterCurrent.value = false;
-    if (context?.length)
+    if (context?.length) {
+      dailyQueueDay.value =
+        context === feeds.recommend.value.items ? feeds.recommend.value.day : undefined;
       queue.value.load(
         context.filter((entry) => entry.availability !== 'unavailable'),
         track.id,
       );
-    else if (!queue.value.tracks.some((entry) => entry.id === track.id))
+    } else if (!queue.value.tracks.some((entry) => entry.id === track.id))
       queue.value.append([track]);
     await media.play(toItem(track));
   }
   async function playAll(tracks: readonly MusicTrack[], startId?: string) {
-    const playable = tracks.filter((track) => track.availability !== 'unavailable');
+    const playable = tracks.filter(playableTrack);
     if (!playable.length) return;
     stopAfterCurrent.value = false;
+    dailyQueueDay.value =
+      tracks === feeds.recommend.value.items ? feeds.recommend.value.day : undefined;
     queue.value.load(playable, startId);
     if (queue.value.current) await media.play(toItem(queue.value.current));
   }
@@ -407,6 +459,8 @@ export const useMusicStore = defineStore('music', () => {
       stopAfterCurrent.value = false;
       feeds.recommend.value = feed();
       feeds.radio.value = feed();
+      dailyQueueDay.value = undefined;
+      if (consumers) void ensureDaily();
       chart.value = null;
       chartLoading.value = false;
       chartError.value = undefined;
@@ -427,9 +481,11 @@ export const useMusicStore = defineStore('music', () => {
         stopAfterCurrent.value = false;
         return toItem(current);
       }
-      const playableTrack = (track: MusicTrack) =>
-        !!track.id && !!track.title.trim() && track.availability !== 'unavailable';
-      if (!feeds.recommend.value.loaded || !feeds.recommend.value.items.some(playableTrack))
+      if (
+        feeds.recommend.value.day !== day() ||
+        !feeds.recommend.value.loaded ||
+        !feeds.recommend.value.items.some(playableTrack)
+      )
         await loadFeed('recommend', signal);
       if (signal.aborted || account !== auth.sessionGeneration) return null;
       const playable = feeds.recommend.value.items.filter(playableTrack);
@@ -448,6 +504,10 @@ export const useMusicStore = defineStore('music', () => {
         throw Object.assign(new Error('recommendations'), { code: feeds.recommend.value.error });
       if (!playable.length) return null;
       stopAfterCurrent.value = false;
+      dailyQueueDay.value =
+        restored && !feeds.recommend.value.items.includes(restored)
+          ? undefined
+          : feeds.recommend.value.day;
       queue.value.load(playable, restored?.id);
       return queue.value.current ? toItem(queue.value.current) : null;
     },
@@ -491,7 +551,11 @@ export const useMusicStore = defineStore('music', () => {
     lyrics,
     lyricsLoading,
     lyricsError,
-    currentLyric,
+    dailyActive,
+    dailyTrack,
+    dailyRequested,
+    observeDaily,
+    toggleDaily,
     access,
     currentTrack,
     ownsSession,

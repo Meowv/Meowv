@@ -24,7 +24,7 @@ import {
   withoutPosition,
 } from '../engine/layoutEngine'
 import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
-import { getGridColumns, getSlotCollisions, resolvePageSlots, withPosition, withVirtualTrailingPage } from '../engine/gridMetrics'
+import { getGridColumns, getSlotCollisions, resolvePageSlots, restoreWidgetSlots, withPosition, withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
 import { APPS_APP_ID, appShortcut, getSystemApp, isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
 import { createDefaultLayout } from '../data/defaultLayout'
@@ -176,10 +176,7 @@ export const useDesktopStore = defineStore('desktop', () => {
       const items = clean(page)
       if (!items.some(item => migrated.has(item.id))) return items
       const columns = getGridColumns(typeof window === 'undefined' ? 0 : window.innerWidth)
-      const slots = resolvePageSlots([
-        ...items.filter(item => !migrated.has(item.id)),
-        ...items.filter(item => migrated.has(item.id)),
-      ], columns)
+      const slots = restoreWidgetSlots(items, columns, migrated)
       return items.map(item => {
         const slot = slots.get(item.id)
         return slot && migrated.has(item.id) ? withPosition(item, slot) : item
@@ -274,7 +271,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
-    layout.value = withSystemApps(normalizeLayout(restored))
+    const normalized = normalizeLayout(restored)
+    layout.value = withSystemApps(normalized)
     const storedRevision = persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
@@ -290,6 +288,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     previousLayout = null
     persistError.value = null
     hydrated.value = true
+    if (target && saved && normalized !== restored) schedulePersist()
   }
 
   function acknowledgeSync(revision: number, saved: DesktopLayout): void {

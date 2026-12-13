@@ -96,9 +96,7 @@ function cancel() {
     class="media-progress"
     :class="{ 'is-read-only': readOnly }"
   >
-    <span :aria-hidden="readOnly || undefined">{{
-      itemId && maximum ? mediaTime(value) : ''
-    }}</span>
+    <span v-if="!readOnly">{{ itemId && maximum ? mediaTime(value) : '' }}</span>
     <div
       v-if="readOnly"
       class="media-progress-track"
@@ -131,9 +129,7 @@ function cancel() {
       @pointercancel="cancel"
       @blur="cancel"
     />
-    <span :aria-hidden="readOnly || undefined">{{
-      itemId && maximum ? mediaTime(maximum) : ''
-    }}</span>
+    <span v-if="!readOnly">{{ itemId && maximum ? mediaTime(maximum) : '' }}</span>
   </div>
 </template>
 <style scoped>

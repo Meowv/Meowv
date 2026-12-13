@@ -26,5 +26,4 @@ export { default as MediaProgress } from './components/MediaProgress.vue';
 export { default as MediaContentState } from './components/MediaContentState.vue';
 export { default as MediaWidgetContent } from './components/MediaWidgetContent.vue';
 export { default as MediaArtworkBackground } from './components/MediaArtworkBackground.vue';
-export { default as MediaScrollingText } from './components/MediaScrollingText.vue';
 export { default as MediaWave } from './components/MediaWave.vue';

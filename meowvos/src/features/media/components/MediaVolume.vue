@@ -20,6 +20,8 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
       class="media-volume-button"
       :aria-label="t(muted ? 'media.unmute' : 'media.mute')"
       :aria-pressed="muted"
+      data-no-drag
+      @pointerdown.stop
       @click.stop="emit('toggle-mute')"
     >
       <UiIcon :name="muted || volume === 0 ? 'volume-off' : 'volume'" :size="compact ? 15 : 16" />
@@ -33,6 +35,8 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
       :value="percent"
       :aria-label="t('media.volume')"
       :aria-valuetext="t('media.volumePercent', { percent })"
+      data-no-drag
+      @pointerdown.stop
       @click.stop
       @input="emit('update:volume', Number(($event.target as HTMLInputElement).value) / 100)"
     />
@@ -56,7 +60,7 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--media-secondary, var(--text-secondary));
   cursor: pointer;
 }
 
@@ -68,7 +72,7 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
 .media-volume-range {
   width: 84px;
   min-width: 48px;
-  accent-color: var(--meowv-os-accent);
+  accent-color: var(--media-progress-fill, var(--meowv-os-accent));
   cursor: pointer;
 }
 

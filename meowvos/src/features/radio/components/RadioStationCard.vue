@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { MediaArtwork, MediaArtworkBackground, MediaWave } from '@/features/media';
+import { MediaArtwork, MediaArtworkBackground, MediaTransport, MediaWave } from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
@@ -9,7 +8,7 @@ import { stationSubtitle } from '../format';
 const props = defineProps<{
   station: RadioStation | null;
   phase: MediaPhase;
-  playing: boolean;
+
   canPrevious: boolean;
   canNext: boolean;
   direction: number;
@@ -17,7 +16,7 @@ const props = defineProps<{
   t: Translate;
 }>();
 const emit = defineEmits<{ play: []; previous: []; next: [] }>();
-const busy = computed(() => ['resolving', 'buffering', 'retrying'].includes(props.phase));
+
 let pointer: { x: number; y: number; id: number } | null = null;
 function start(event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0 || (event.target as HTMLElement).closest('button'))
@@ -43,138 +42,168 @@ function end(event: PointerEvent) {
     @pointerup="end"
     @pointercancel="pointer = null"
   >
-    <MediaArtworkBackground :src="station?.iconUrl" live />
-    <Transition :name="direction > 0 ? 'card-next' : 'card-prev'" mode="out-in">
+    <MediaArtworkBackground :src="station?.iconUrl" live widget />
+    <Transition :name="direction > 0 ? 'card-next' : 'card-prev'">
       <div :key="station?.uuid" class="radio-card-content">
         <MediaArtwork
           :src="station?.iconUrl"
           icon="radio"
           fit="contain"
-          size="clamp(56px, 32cqh, 160px)"
+          size="min(40cqw, 43cqh, 240px)"
           eager
         />
         <h2 :title="station?.name">{{ station?.name ?? t('radio.choose') }}</h2>
         <p>{{ station ? stationSubtitle(station, language) : t('radio.pickHint') }}</p>
       </div>
     </Transition>
-    <MediaWave class="radio-card-wave" :active="playing" />
-    <div class="radio-card-actions">
-      <button
-        type="button"
-        class="radio-card-step"
-        :disabled="!canPrevious"
-        :aria-label="t('radio.cardPrevious')"
-        @click="emit('previous')"
-      >
-        <UiIcon name="chevron-left" :size="18" />
-      </button>
-      <button
-        type="button"
-        class="radio-card-play"
-        :disabled="!station"
-        :aria-label="
-          t(
-            busy
-              ? 'media.cancel'
-              : playing
-                ? 'media.pause'
-                : phase === 'error'
-                  ? 'media.retry'
-                  : 'media.play',
-          )
-        "
-        :aria-busy="busy || undefined"
-        @click="emit('play')"
-      >
-        <UiIcon
-          :name="busy ? 'loader' : playing ? 'player-pause' : 'player-play'"
-          :size="24"
-          :class="{ 'radio-card-spin': busy }"
-        />
-      </button>
-      <button
-        type="button"
-        class="radio-card-step"
-        :disabled="!canNext"
-        :aria-label="t('radio.cardNext')"
-        @click="emit('next')"
-      >
-        <UiIcon name="chevron-right" :size="18" />
-      </button>
-    </div>
+    <MediaWave class="radio-card-wave" :active="phase === 'playing'" />
+
+    <button
+      type="button"
+      class="radio-card-step"
+      :disabled="!canPrevious"
+      :aria-label="t('radio.cardPrevious')"
+      @click="emit('previous')"
+    >
+      <UiIcon name="chevron-left" :size="18" />
+    </button>
+    <MediaTransport
+      :phase="phase"
+      source="radio"
+      :show-previous="false"
+      :show-next="false"
+      :primary-disabled="!station"
+      :t="t"
+      @toggle="emit('play')"
+    />
+    <button
+      type="button"
+      class="radio-card-step"
+      :disabled="!canNext"
+      :aria-label="t('radio.cardNext')"
+      @click="emit('next')"
+    >
+      <UiIcon name="chevron-right" :size="18" />
+    </button>
   </div>
 </template>
 <style scoped>
 .radio-card {
+  position: relative;
+  container: station / size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
   justify-items: center;
-  gap: 14px;
-  padding: 16px 20px 20px;
-  width: min(88%, 440px);
+  align-items: center;
   border-radius: var(--radius-widget);
-  text-align: center;
   touch-action: pan-y;
   min-width: 0;
+  overflow: hidden;
+  padding: 12px 0 18px;
+  gap: 8px;
 }
 .radio-card-content {
+  grid-area: 1 / 1;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: clamp(3px, 2cqh, 12px);
   min-width: 0;
+  max-width: calc(100% - 112px);
+  text-align: center;
+}
+.radio-card-content :deep(.media-artwork) {
+  --artwork-radius: 14%;
+  box-shadow: 0 10px 24px #10132020;
+}
+.radio-card h2,
+.radio-card p {
   max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin: 0;
 }
 .radio-card h2 {
-  max-width: 100%;
-  margin: 4px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 18px;
+  font-size: clamp(18px, 4cqw, 30px);
   font-weight: 650;
+  margin-top: 2cqh;
 }
 .radio-card p {
-  margin: 0;
+  font-size: 13px;
   color: var(--media-secondary);
-  font-size: 12px;
 }
 .radio-card-wave {
-  height: 23px;
+  height: 18px;
 }
-.radio-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.radio-card button {
+.radio-card-step {
+  position: absolute;
+  top: calc(50% - 20px);
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  padding: 0;
   border: 0;
   border-radius: 50%;
-  background: transparent;
-  color: var(--media-secondary);
+  background: var(--media-button);
+  color: inherit;
   cursor: pointer;
 }
-.radio-card button:disabled {
-  opacity: 0.4;
+.radio-card-step:first-of-type {
+  left: 5%;
+}
+.radio-card-step:last-of-type {
+  right: 5%;
+}
+.radio-card-step:disabled {
+  opacity: 0.36;
   cursor: default;
 }
-.radio-card button:hover:not(:disabled) {
-  background: var(--meowv-os-hover);
+.radio-card-step:hover:not(:disabled) {
+  background: var(--media-button-hover);
 }
-.radio-card .radio-card-play {
-  width: 48px;
-  height: 48px;
-  background: var(--meowv-os-accent);
-  color: var(--meowv-os-accent-ink);
+.radio-card :deep(.media-transport) {
+  --transport-primary-size: 48px;
+  --transport-primary-background: var(--media-ink);
+  --transport-primary-color: light-dark(white, #15191f);
+  --transport-primary-hover: color-mix(in srgb, var(--media-ink) 86%, transparent);
 }
-.radio-card .radio-card-play:hover {
-  background: var(--meowv-os-accent);
+@container station (max-height:300px) {
+  .radio-card-wave {
+    display: none;
+  }
+  .radio-card :deep(.media-transport) {
+    --transport-primary-size: 36px;
+    --transport-play-icon: 22px;
+  }
+  .radio-card-content :deep(.media-artwork) {
+    width: 32cqh;
+    height: 32cqh;
+  }
+  .radio-card h2 {
+    margin-top: 0;
+    font-size: 16px;
+  }
 }
-.radio-card button:focus-visible {
-  background: var(--meowv-os-hover);
+@container station (max-height:180px) {
+  .radio-card-content {
+    grid-template-columns: auto minmax(0, 1fr);
+    text-align: start;
+    justify-items: start;
+    gap: 0 10px;
+  }
+  .radio-card-content :deep(.media-artwork) {
+    grid-row: 1/3;
+    width: min(46cqh, 64px);
+    height: min(46cqh, 64px);
+  }
+  .radio-card-content h2 {
+    align-self: end;
+  }
+  .radio-card-content p {
+    align-self: start;
+  }
 }
 .card-next-enter-active,
 .card-next-leave-active,
@@ -194,18 +223,7 @@ function end(event: PointerEvent) {
   opacity: 0;
   transform: translateX(-16px);
 }
-.radio-card-spin {
-  animation: radio-spin 900ms linear infinite;
-}
-@keyframes radio-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .radio-card-spin {
-    animation: none;
-  }
   .card-next-enter-active,
   .card-next-leave-active,
   .card-prev-enter-active,

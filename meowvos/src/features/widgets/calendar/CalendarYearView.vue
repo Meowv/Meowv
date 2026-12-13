@@ -188,8 +188,7 @@ const yearMonths = computed(() =>
     --year-weekday-height: 11px;
   }
 }
-@container calendar-viewport (max-height: 200px),
-  calendar-viewport (max-width: 539px) and (max-height: 355px) {
+@container calendar-viewport (max-height: 200px) or ((max-width: 539px) and (max-height: 355px)) {
   .calendar-year {
     --year-padding: 2px;
     --year-row-gap: 2px;

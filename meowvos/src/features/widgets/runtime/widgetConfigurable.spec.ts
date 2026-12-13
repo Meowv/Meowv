@@ -26,10 +26,10 @@ describe('isWidgetConfigurable', () => {
     }
   })
 
-  it('音乐只有中、大尺寸可选择样式', () => {
-    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'small' })).toBe(false)
+  it('音乐只有中尺寸可选择样式，旧尺寸按中尺寸恢复', () => {
+    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'small' })).toBe(true)
     expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'medium' })).toBe(true)
-    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'large' })).toBe(true)
+    expect(isWidgetConfigurable({ ...widget('music'), widgetSize: 'large' })).toBe(false)
   })
 
   it('缺少 widgetType 或非组件返回 false', () => {

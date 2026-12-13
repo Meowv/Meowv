@@ -1,4 +1,5 @@
 export const music = {
+  'music.daily': '每日推荐',
   'music.title': '音乐',
   'music.recommend': '为你推荐',
   'music.radio': '猜你喜欢',

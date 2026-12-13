@@ -30,8 +30,8 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   stickyNote: ['small', 'medium', 'large'],
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
-  radio: ['small', 'medium'],
-  music: ['small', 'medium', 'large'],
+  radio: ['medium'],
+  music: ['medium', 'large'],
 };
 
 describe('WIDGET_REGISTRY', () => {
@@ -187,23 +187,24 @@ it('preserves explicit calendar styles and defaults old or invalid styles to mon
   ).toMatchObject({ variant: 'month' });
 });
 
-it('lists three music and two radio presets and normalizes each compact variant', () => {
+it('exposes only four media presets and preserves daily discovery', () => {
   expect(widgetDefinitions.music.gallery?.presets?.map(({ id }) => id)).toEqual([
-    'music-compact',
-    'music-vinyl',
+    'music-player',
+    'music-daily',
     'music-wide-vinyl',
   ]);
-  expect(widgetDefinitions.radio.gallery?.presets?.map(({ id }) => id)).toEqual([
-    'radio-compact',
-    'radio-waveform',
-  ]);
+  expect(widgetDefinitions.radio.gallery?.presets?.map(({ id }) => id)).toEqual(['radio-waveform']);
   expect(normalizeWidgetConfig({ widgetType: 'music', variant: 'vinyl' }, 'small')).toMatchObject({
     variant: 'artwork',
   });
   expect(
     normalizeWidgetConfig({ widgetType: 'music', variant: 'artwork' }, 'medium'),
-  ).toMatchObject({ variant: 'vinyl' });
+  ).toMatchObject({ variant: 'artwork' });
+  for (const type of ['music', 'radio'] as const) expect(supportsSize(type, 'small')).toBe(false);
+  const daily = { widgetType: 'music', variant: 'daily' } as const;
+  expect(normalizeWidgetConfig(daily, 'medium')).toBe(daily);
+  expect(normalizeWidgetConfig(daily, 'large')).toMatchObject({ variant: 'vinyl' });
   expect(
     normalizeWidgetConfig({ widgetType: 'radio', variant: 'waveform' }, 'small'),
-  ).toMatchObject({ variant: 'artwork' });
+  ).toMatchObject({ variant: 'waveform' });
 });

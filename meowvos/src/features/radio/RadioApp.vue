@@ -38,7 +38,7 @@ const { phase, canPrevious, canNext, navigationError, navigationPending, navigat
   source;
 const { volume, muted } = storeToRefs(media);
 const language = computed(() => settings.language);
-const view = ref<'list' | 'cards'>('list');
+const view = ref<'list' | 'cards'>('cards');
 const cardIndex = ref(0);
 const direction = ref(1);
 const focused = computed<RadioStation | null>(() => stations.value[cardIndex.value] ?? null);
@@ -192,11 +192,12 @@ onMounted(() => {
         @action="store.load()"
       />
       <div v-else class="radio-card-view" tabindex="0" @keydown="cardKeys">
-        <p class="radio-position">{{ cardIndex + 1 }} / {{ stations.length }}</p>
+        <p class="radio-position" role="status">
+          {{ loading ? t('radio.loading') : cardIndex + 1 + ' / ' + stations.length }}
+        </p>
         <RadioStationCard
           :station="focused"
           :phase="focused?.uuid === currentUuid ? phase : 'idle'"
-          :playing="focused?.uuid === currentUuid && phase === 'playing'"
           :can-previous="cardIndex > 0"
           :can-next="cardIndex < stations.length - 1 || hasMore"
           :language="language"
@@ -246,7 +247,8 @@ onMounted(() => {
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  padding-top: 10px;
+  padding: 4px 0 12px;
+  box-sizing: border-box;
 }
 .radio-heading {
   display: grid;
@@ -254,7 +256,7 @@ onMounted(() => {
   min-width: 0;
 }
 .radio-heading strong {
-  font-size: 15px;
+  font-size: clamp(17px, 2.35cqw, 22px);
   font-weight: 650;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -301,19 +303,21 @@ button[aria-pressed='true'] {
 }
 .radio-card-view {
   display: grid;
-  align-content: center;
-  min-height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+  padding: 0 var(--media-inset);
   container: radio-cards / size;
 }
 .radio-position {
-  margin: 4px 16px;
-  text-align: end;
+  margin: 0 0 8px;
+  text-align: center;
   color: var(--text-muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 .radio-card-view:focus-visible {
-  background: var(--meowv-os-hover);
+  outline: 2px solid var(--meowv-os-accent);
+  outline-offset: -2px;
 }
 .radio-inline-error {
   margin: 0;
@@ -327,5 +331,16 @@ button[aria-pressed='true'] {
   color: var(--text);
   cursor: pointer;
   text-decoration: underline;
+}
+@container media-app (max-width:460px) {
+  .radio-order button {
+    padding: 4px;
+  }
+  .radio-tools {
+    gap: 4px;
+  }
+  .radio-heading small {
+    display: none;
+  }
 }
 </style>

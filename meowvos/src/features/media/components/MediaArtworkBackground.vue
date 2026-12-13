@@ -72,12 +72,12 @@ watch(
 :global(.media-themed) {
   position: relative;
   isolation: isolate;
-  --media-ink: light-dark(#1d1930, #fcf7ff);
-  --media-secondary: light-dark(#4d465a, #d7cde3);
-  --media-button: light-dark(rgb(59 38 83 / 12%), rgb(245 230 255 / 19%));
-  --media-button-hover: light-dark(rgb(59 38 83 / 23%), rgb(245 230 255 / 30%));
-  --media-progress-track: light-dark(rgb(47 31 68 / 20%), rgb(245 230 255 / 25%));
-  --media-progress-fill: light-dark(#58417b, #e7d4ff);
+  --media-ink: light-dark(#161a20, #fcfcff);
+  --media-secondary: light-dark(#303540, #eceef4);
+  --media-button: light-dark(rgb(19 25 34 / 9%), rgb(245 249 255 / 12%));
+  --media-button-hover: light-dark(rgb(19 25 34 / 14%), rgb(245 249 255 / 18%));
+  --media-progress-track: light-dark(rgb(19 25 34 / 21%), rgb(245 249 255 / 23%));
+  --media-progress-fill: var(--media-ink);
   color: var(--media-ink);
 }
 .media-artwork-background,
@@ -114,19 +114,18 @@ watch(
   height: 100%;
   object-fit: cover;
   filter: blur(22px);
-  opacity: 0.24;
+  opacity: 0.12;
   transform: scale(1.26);
 }
 .media-artwork-background--widget,
 .media-artwork-background--widget.is-live {
-  --media-panel-alpha: 93%;
   background: none;
   box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 14%));
 }
 .media-artwork-background--widget .media-artwork-layer {
   --media-panel-top: light-dark(
-    color-mix(in srgb, var(--artwork-primary, #f4f5f6) 37%, #f4f5f6),
-    color-mix(in srgb, var(--artwork-primary, #22262e) 36%, #22262e)
+    color-mix(in srgb, var(--artwork-primary, #f4f5f6) 27%, #f4f5f6),
+    color-mix(in srgb, var(--artwork-primary, #22262e) 34%, #171b20)
   );
   --media-panel-bottom: light-dark(
     color-mix(in srgb, var(--artwork-secondary, #e9ecf0) 26%, #e9ecf0),
@@ -134,8 +133,8 @@ watch(
   );
   background: linear-gradient(
     148deg,
-    color-mix(in srgb, var(--media-panel-top) var(--media-panel-alpha), transparent),
-    color-mix(in srgb, var(--media-panel-bottom) var(--media-panel-alpha), transparent)
+    color-mix(in srgb, var(--media-panel-top) var(--media-panel-alpha, 94%), transparent),
+    color-mix(in srgb, var(--media-panel-bottom) var(--media-panel-alpha, 94%), transparent)
   );
 }
 .media-artwork-layer--image-tint img {
@@ -143,7 +142,7 @@ watch(
   inset: 0;
   display: block;
   object-fit: fill;
-  filter: blur(clamp(18px, 26cqh, 42px)) saturate(1.4);
+  filter: blur(clamp(18px, 26cqh, 42px)) saturate(1.65);
   opacity: 0;
   transform: scale(1.5);
 }
@@ -153,12 +152,18 @@ watch(
   inset: 0;
   background: linear-gradient(
     148deg,
-    light-dark(rgb(244 245 246 / 58%), rgb(34 38 46 / 71%)),
-    light-dark(rgb(233 236 240 / 70%), rgb(21 25 31 / 80%))
+    light-dark(rgb(244 245 246 / 78%), rgb(34 38 46 / 79%)),
+    light-dark(rgb(233 236 240 / 89%), rgb(21 25 31 / 80%))
   );
 }
 .media-artwork-layer--image-tint img.is-ready {
-  opacity: 0.9;
+  opacity: 0.85;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .media-artwork-background {
+    opacity: 1;
+    --media-panel-alpha: 100%;
+  }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .media-artwork-background--widget {

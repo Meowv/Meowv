@@ -3,7 +3,6 @@ import { computed } from 'vue';
 import {
   MediaArtwork,
   MediaArtworkBackground,
-  MediaScrollingText,
   mediaErrorMessage,
   MediaTransport,
   MediaVolume,
@@ -39,7 +38,9 @@ const status = computed(() => {
         .filter(Boolean)
         .join(' · ');
     case 'paused':
-      return props.t('radio.paused');
+      return [props.station && stationSubtitle(props.station), props.t('radio.paused')]
+        .filter(Boolean)
+        .join(' · ');
     case 'buffering':
       return props.t('radio.buffering');
     case 'resolving':
@@ -55,9 +56,9 @@ const status = computed(() => {
 </script>
 
 <template>
-  <footer class="radio-player media-themed">
-    <MediaArtworkBackground :src="station?.iconUrl" live />
-    <div class="radio-player-now">
+  <footer class="radio-player media-player media-themed">
+    <MediaArtworkBackground widget :src="station?.iconUrl" live />
+    <div class="media-player-now">
       <MediaArtwork
         :src="station?.iconUrl"
         icon="radio"
@@ -67,16 +68,13 @@ const status = computed(() => {
         smooth
         :alt="station?.name ?? ''"
       />
-      <span class="radio-player-text">
-        <MediaScrollingText
-          class="radio-player-title"
-          :text="station?.name ?? t('radio.choose')"
-          :animated="phase === 'playing'"
-        />
+      <span class="media-player-copy">
+        <strong :title="station?.name">{{ station?.name ?? t('radio.choose') }}</strong>
         <small role="status">{{ status }}</small>
       </span>
     </div>
     <MediaTransport
+      source="radio"
       :phase="phase"
       :pending="navigationPending"
       :can-previous="canPrevious"
@@ -100,41 +98,8 @@ const status = computed(() => {
 
 <style scoped>
 .radio-player {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--meowv-os-divider);
-  background: var(--meowv-os-raised);
 }
-
-.radio-player-now {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.radio-player-text {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-}
-
-.radio-player-title {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.radio-player-text small {
-  color: var(--media-secondary);
-  font-size: 11px;
-}
-
 .radio-player-volume {
   justify-self: end;
 }
@@ -148,6 +113,18 @@ const status = computed(() => {
 
   .radio-player-volume :deep(.media-volume-range) {
     width: 48px;
+  }
+}
+@container media-app (max-width:440px) {
+  .radio-player {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .radio-player-volume {
+    grid-column: 1/-1;
+    justify-self: stretch;
+  }
+  .radio-player-volume :deep(input) {
+    flex: 1;
   }
 }
 </style>

@@ -481,12 +481,29 @@ it('expands a restored media tile without displacing a positioned neighbor', () 
   desktop.restoreStorage(null, { layout: { pages: [[old, neighbor]] } })
   const page = desktop.visiblePages[0]!
   expect(page.find(({ id }) => id === old.id)).toMatchObject({
-    widgetSize: 'medium', widgetConfig: { variant: 'vinyl' },
+    widgetSize: 'medium', widgetConfig: { variant: 'artwork' },
   })
   const columns = getGridColumns(typeof window === 'undefined' ? 0 : window.innerWidth)
   const slots = resolvePageSlots(page, columns)
   expect(slots.get(neighbor.id)).toMatchObject(neighbor.position)
   expect(slotsOverlap(slots.get(old.id)!, slots.get(neighbor.id)!)).toBe(false)
+})
+
+it('keeps a compact player near its previous row and restores daily widgets idempotently', () => {
+  const desktop = useDesktopStore()
+  const music: DesktopItem = {
+    id: 'player', type: 'widget', title: 'Music', widgetType: 'music',
+    widgetSize: 'small', position: { col: 0, row: 20 },
+    widgetConfig: { widgetType: 'music', variant: 'artwork' },
+  }
+  const daily: DesktopItem = { ...music, id:'daily', widgetSize:'medium',
+    position:{col:0,row:21}, widgetConfig:{widgetType:'music',variant:'daily'} }
+  desktop.restoreStorage(null, {layout:{pages:[[],[music,daily]]}})
+  const page = desktop.layout.pages[1]!
+  expect(page[0]).toMatchObject({ ...music,widgetSize:'medium',position:{col:0,row:19} })
+  expect(page[1]).toEqual(daily)
+  desktop.restoreStorage(null, {layout:desktop.layout})
+  expect(desktop.layout.pages[1]).toEqual(page)
 })
 
 it('normalizes a restored radio tile and updates its style without moving it', () => {
@@ -502,6 +519,6 @@ it('normalizes a restored radio tile and updates its style without moving it', (
   })
   desktop.updateItem(radio.id, { widgetSize: 'small' })
   expect(desktop.layout.pages[0]?.find(({ id }) => id === radio.id)).toMatchObject({
-    widgetSize: 'small', widgetConfig: { widgetType: 'radio', variant: 'artwork' },
+    widgetSize: 'medium', widgetConfig: { widgetType: 'radio', variant: 'waveform' },
   })
 })

@@ -5,6 +5,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { defaultT } from '@/i18n';
 import { musicRepository } from './services/musicRepository';
 import MusicApp from './MusicApp.vue';
+import { useMusicStore } from './store';
 vi.mock('@/features/account', () => ({
   useAuthStore: defineStore('test-auth', () => ({ sessionGeneration: ref(0) })),
 }));
@@ -61,6 +62,18 @@ describe('music window navigation', () => {
     await flushPromises();
     expect(musicRepository.recommendations).toHaveBeenCalledTimes(1);
   });
+  it('opens daily discovery from a widget over an existing search, without reloading', async () => {
+    await flushPromises();
+    expect(wrapper.find('.discovery').exists()).toBe(true);
+    expect(musicRepository.chart).toHaveBeenCalledOnce();
+    await wrapper.get('input[type="search"]').setValue('old');
+    useMusicStore().dailyRequested = true;
+    await flushPromises();
+    expect(wrapper.get('.music-heading').text()).toBe(defaultT('music.daily'));
+    expect(useMusicStore().dailyRequested).toBe(false);
+    expect(useMusicStore().search.query).toBe('');
+    expect(musicRepository.recommendations).toHaveBeenCalledOnce();
+  });
   it('clears immediately and cancels a debounced search when switching navigation', async () => {
     await flushPromises();
     vi.useFakeTimers();
@@ -71,7 +84,10 @@ describe('music window navigation', () => {
     await vi.advanceTimersByTimeAsync(300);
     expect(musicRepository.search).not.toHaveBeenCalled();
     await input.setValue('old');
-    await wrapper.findAll('.music-nav-item')[2]!.trigger('click');
+    await wrapper
+      .findAll('.music-nav-item')
+      .find((button) => button.text() === defaultT('music.chart'))!
+      .trigger('click');
     await vi.advanceTimersByTimeAsync(300);
     await flushPromises();
     expect(musicRepository.search).not.toHaveBeenCalled();

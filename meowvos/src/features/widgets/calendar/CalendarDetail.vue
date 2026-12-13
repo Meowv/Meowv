@@ -955,8 +955,7 @@ function handleDayMenu(id: string): void {
     justify-content: flex-end;
   }
 }
-@container calendar-viewport (min-width: 570px),
-  calendar-viewport (min-width: 490px) and (max-height: 355px) {
+@container calendar-viewport (min-width: 570px) or ((min-width: 490px) and (max-height: 355px)) {
   .calendar-month-body {
     grid-template-columns: minmax(0, 1fr) clamp(158px, 24cqw, 252px);
     grid-template-rows: minmax(0, 1fr);

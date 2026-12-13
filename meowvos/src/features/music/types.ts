@@ -45,4 +45,4 @@ export interface MusicAccessState {
 
 export type MusicFeedKind = 'recommend' | 'radio' | 'chart' | 'search';
 
-export type MusicSection = 'recommend' | 'radio' | 'chart' | 'queue';
+export type MusicSection = 'daily' | 'recommend' | 'radio' | 'chart' | 'queue';

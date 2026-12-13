@@ -15,7 +15,7 @@ export const media = {
   'media.openApp': '打开应用',
   'media.errorShort': '播放失败',
   'media.appearance': '播放器样式',
-  'media.wide': '横向播放器',
+  'media.discover': '发现',
   'media.live': '直播',
   'media.sample.radio': '深夜城市电台',
   'media.sample.radioSubtitle': '上海',

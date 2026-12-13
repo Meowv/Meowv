@@ -7,6 +7,7 @@ import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
 import MusicSidebar from './components/MusicSidebar.vue';
+import MusicDiscovery from './components/MusicDiscovery.vue';
 import MusicTrackList from './components/MusicTrackList.vue';
 import MusicQueueView from './components/MusicQueueView.vue';
 import MusicLyricsView from './components/MusicLyricsView.vue';
@@ -32,10 +33,11 @@ const {
   access,
   queue,
 } = storeToRefs(store);
-const { phase, positionMs, durationMs, seekable, canPrevious, canNext, navigationPending } = source;
+const { phase, durationMs, seekable, canPrevious, canNext, navigationPending } = source;
 const { volume, muted } = storeToRefs(media);
 
 const section = ref<Exclude<MusicSection, 'queue'>>('recommend');
+const daily = computed(() => section.value === 'recommend' || section.value === 'daily');
 const view = ref<'feed' | 'queue' | 'lyrics'>('feed');
 const query = ref(search.value.query);
 const body = ref<HTMLElement>();
@@ -46,7 +48,7 @@ const mediaItem = source.displayItem;
 const currentId = computed(() => source.item.value?.id ?? null);
 const tracks = computed<MusicTrack[]>(() => {
   if (search.value.query) return search.value.items;
-  if (section.value === 'recommend') return recommend.value.items;
+  if (daily.value) return recommend.value.items;
   if (section.value === 'radio') return radio.value.items;
   if (section.value === 'chart') return chart.value?.items ?? [];
   return queue.value.tracks;
@@ -54,17 +56,17 @@ const tracks = computed<MusicTrack[]>(() => {
 const listLoading = computed(() => {
   if (search.value.query) return search.value.loading;
   if (section.value === 'chart') return chartLoading.value;
-  return section.value === 'recommend' ? recommend.value.loading : radio.value.loading;
+  return daily.value ? recommend.value.loading : radio.value.loading;
 });
 const listError = computed(() => {
   if (search.value.query) return search.value.error;
   if (section.value === 'chart') return chartError.value;
-  return section.value === 'recommend' ? recommend.value.error : radio.value.error;
+  return daily.value ? recommend.value.error : radio.value.error;
 });
 const listPartial = computed(() =>
   search.value.query
     ? search.value.partial
-    : section.value === 'recommend'
+    : daily.value
       ? recommend.value.partial
       : section.value === 'radio'
         ? radio.value.partial
@@ -72,7 +74,7 @@ const listPartial = computed(() =>
 );
 const hasMore = computed(() => {
   if (search.value.query) return !!search.value.cursor;
-  if (section.value === 'recommend') return !!recommend.value.cursor;
+  if (daily.value) return !!recommend.value.cursor;
   if (section.value === 'radio') return !!radio.value.cursor;
   return false;
 });
@@ -80,6 +82,7 @@ const heading = computed(() => {
   if (view.value === 'queue') return props.t('music.queue');
   if (view.value === 'lyrics') return props.t('music.lyrics');
   if (search.value.query) return props.t('music.search');
+  if (section.value === 'daily') return props.t('music.daily');
   if (section.value === 'recommend') return props.t('music.recommend');
   if (section.value === 'radio') return props.t('music.radio');
   if (section.value === 'chart') return props.t('music.chart');
@@ -110,7 +113,8 @@ watch(
 function ensureFeed() {
   if (section.value === 'chart') {
     if (!chart.value) void store.loadChart();
-  } else if (!store[section.value].loaded) void store.loadFeed(section.value);
+  } else if ((section.value === 'radio' || section.value === 'recommend') && !store.radio.loaded)
+    void store.loadFeed('radio');
 }
 function selectSection(next: MusicSection) {
   if (next === 'queue') {
@@ -161,15 +165,13 @@ function playAll() {
 
 function loadMore() {
   if (search.value.query) void store.loadMoreSearch();
-  else if (section.value === 'recommend' || section.value === 'radio')
-    void store.loadMore(section.value);
+  else void store.loadMore(daily.value ? 'recommend' : 'radio');
 }
 
 function retry() {
   if (search.value.query) void store.runSearch(search.value.query);
   else if (section.value === 'chart') void store.loadChart();
-  else if (section.value === 'recommend' || section.value === 'radio')
-    void store.loadFeed(section.value);
+  else void store.loadFeed(daily.value ? 'recommend' : 'radio');
 }
 
 function playQueueIndex(index: number) {
@@ -184,12 +186,24 @@ function togglePlay() {
   } else void source.toggleSource();
 }
 
+watch(
+  () => store.dailyRequested,
+  (requested) => {
+    if (!requested) return;
+    store.dailyRequested = false;
+    selectSection('daily');
+  },
+  { immediate: true },
+);
+let releaseDaily: (() => void) | undefined;
 onMounted(() => {
+  releaseDaily = store.observeDaily();
   ensureFeed();
   void store.refreshAccess();
 });
 
 onBeforeUnmount(() => {
+  releaseDaily?.();
   if (searchTimer) {
     clearTimeout(searchTimer);
     store.clearSearch();
@@ -240,20 +254,27 @@ onBeforeUnmount(() => {
       />
       <MusicLyricsView
         v-else-if="view === 'lyrics'"
+        :item="mediaItem"
         :lyrics="lyrics"
         :loading="lyricsLoading"
         :error="lyricsError"
-        :position-ms="positionMs"
         :t="t"
         @retry="currentId && store.loadLyrics(currentId)"
       />
+      <MusicDiscovery
+        v-else-if="section === 'recommend' && !search.query"
+        :t="t"
+        @select="selectSection"
+      />
       <template v-else>
         <p v-if="section === 'chart' && chart && !search.query" class="music-chart-meta">
-          {{ chart.chart }}
+          <span v-if="chart.chart !== 'daily'">{{ chart.chart }}</span>
           <small v-if="chart.period">{{ t('music.chart.period', { period: chart.period }) }}</small>
         </p>
         <MusicTrackList
           :tracks="tracks"
+          :daily="section === 'daily' && !search.query"
+          :chart="section === 'chart' && !search.query"
           :current-id="currentId"
           :phase="phase"
           :loading="listLoading"
@@ -276,7 +297,6 @@ onBeforeUnmount(() => {
         :item="mediaItem"
         :error-code="source.errorCode.value"
         :phase="phase"
-        :position-ms="positionMs"
         :duration-ms="durationMs"
         :seekable="seekable"
         :can-previous="canPrevious"
@@ -302,10 +322,14 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .music-heading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 14px;
+  font-size: clamp(17px, 2.35cqw, 22px);
   font-weight: 600;
 }
 
@@ -325,11 +349,12 @@ onBeforeUnmount(() => {
   overflow: auto;
   overscroll-behavior: contain;
   box-sizing: border-box;
-  padding-top: 10px;
+  padding-top: 4px;
 }
 
 .music-body.is-lyrics {
   overflow: hidden;
+  padding: 0 16px 16px;
 }
 
 .music-chart-meta {
@@ -349,6 +374,17 @@ onBeforeUnmount(() => {
 @container media-app (max-width: 720px) {
   .music-search {
     width: min(220px, 55%);
+  }
+}
+@container media-app (max-width:480px) {
+  .music-heading {
+    font-size: 16px;
+  }
+  .music-heading small {
+    display: none;
+  }
+  .music-search {
+    width: 48%;
   }
 }
 </style>

@@ -114,6 +114,8 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
   const placement = createGridPlacement(CONTROL_COLUMNS);
   const seen = new Set<string>();
   const items: ControlCenterItem[] = [];
+  // 先保留有效控件的位置，再安放需要扩容的旧媒体控件。
+  const pending: { item: ControlCenterItem; position: ControlPosition }[] = [];
   for (const raw of value.items) {
     if (!raw || typeof raw.controlId !== 'string' || seen.has(raw.controlId)) continue;
     const definition = getControlDefinition(raw.controlId);
@@ -125,6 +127,11 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
     seen.add(definition.id);
     const span = CONTROL_SPANS[size];
     if (isDesktopPosition(raw.position)) {
+      if (definition.mediaSource && raw.size !== size) {
+        pending.push({ item, position: raw.position });
+        items.push(item);
+        continue;
+      }
       const slot = { col: raw.position.col, row: raw.position.row, ...span };
       if (canDropInSlot(slot, CONTROL_COLUMNS, placed)) {
         placed.set(item.id, slot);
@@ -134,6 +141,11 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
     items.push(item);
   }
 
+  for (const { item, position } of pending) {
+    const span = CONTROL_SPANS[item.size];
+    const next = placement.reserveNearest(position, span);
+    if (next) placed.set(item.id, { ...next, ...span });
+  }
   return {
     version: 1,
     menuBar,

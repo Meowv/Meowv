@@ -7,7 +7,7 @@ defineProps<{ src?: string; active: boolean }>();
 <template>
   <span class="media-vinyl" :class="{ 'is-active': active }" aria-hidden="true">
     <span class="media-vinyl-disc">
-      <MediaArtwork :src="src" size="68%" eager smooth />
+      <MediaArtwork :src="src" size="82%" eager smooth />
     </span>
     <span class="media-vinyl-sheen"></span>
   </span>
@@ -27,11 +27,13 @@ defineProps<{ src?: string; active: boolean }>();
   background:
     repeating-radial-gradient(
       circle closest-side,
-      rgb(255 255 255 / 8%) 0 0.6px,
+      rgb(255 255 255 / 6%) 0 0.6px,
       transparent 1.1px 3px
     ),
     radial-gradient(circle, #18191d 66%, #282a31 76%, #101115 95%, #393b43 100%);
-  box-shadow: 0 3px 9px rgb(9 11 16 / 35%);
+  box-shadow:
+    0 3px 8px rgb(9 11 16 / 28%),
+    0 0 0 1px rgb(255 255 255 / 18%);
   --artwork-radius: 50%;
   --artwork-background: #24262e;
   --artwork-color: #d5d9e1;
@@ -42,7 +44,7 @@ defineProps<{ src?: string; active: boolean }>();
   inset: 0;
   border-radius: 50%;
   pointer-events: none;
-  mask-image: radial-gradient(circle closest-side, transparent 68%, #000 69%);
+  mask-image: radial-gradient(circle closest-side, transparent 82%, #000 83%);
   background: conic-gradient(
     from 20deg,
     transparent 10%,

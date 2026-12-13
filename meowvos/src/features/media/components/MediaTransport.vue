@@ -43,13 +43,13 @@ const action = computed(
           : 'play'),
 );
 const actionIcons = {
-  play: 'player-play',
-  pause: 'player-pause',
+  play: 'player-play-filled',
+  pause: 'player-pause-filled',
   cancel: 'loader',
   retry: 'refresh',
   open: 'open-external',
 } as const satisfies Record<typeof action.value, UiIconName>;
-const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
+const iconSize = computed(() => (props.size === 'compact' ? 16 : 20));
 </script>
 
 <template>
@@ -66,9 +66,9 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       @click.stop="emit('previous')"
     >
       <UiIcon
-        :name="pending === 'previous' ? 'loader' : 'player-skip-back'"
+        :name="pending === 'previous' ? 'loader' : 'player-skip-back-filled'"
         :class="{ 'media-transport-spin': pending === 'previous' }"
-        :size="iconSize"
+        :size="`var(--transport-icon, ${iconSize}px)`"
       />
     </button>
     <button
@@ -85,9 +85,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
         :name="actionIcons[action]"
         :class="{
           'media-transport-spin': action === 'cancel',
-          'transport-primary-icon': action === 'play' || action === 'pause',
         }"
-        :size="iconSize + 2"
+        :size="`var(--transport-play-icon, ${iconSize + 6}px)`"
       />
     </button>
     <button
@@ -102,9 +101,9 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
       @click.stop="emit('next')"
     >
       <UiIcon
-        :name="pending === 'next' ? 'loader' : 'player-skip-forward'"
+        :name="pending === 'next' ? 'loader' : 'player-skip-forward-filled'"
         :class="{ 'media-transport-spin': pending === 'next' }"
-        :size="iconSize"
+        :size="`var(--transport-icon, ${iconSize}px)`"
       />
     </button>
   </div>
@@ -127,7 +126,7 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--media-secondary, var(--text-secondary));
+  color: inherit;
   cursor: pointer;
   transition:
     background-color 120ms ease,
@@ -152,8 +151,8 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 .media-transport-primary {
   width: var(--transport-primary-size, 40px);
   height: var(--transport-primary-size, 40px);
-  background: var(--transport-primary-background, var(--media-button, var(--meowv-os-control)));
-  color: var(--transport-primary-color, var(--media-ink, var(--text)));
+  background: var(--transport-primary-background, transparent);
+  color: var(--transport-primary-color, inherit);
 }
 
 .media-transport--compact .media-transport-button {
@@ -172,12 +171,9 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 18));
 }
 .media-transport-primary:hover:not(:disabled) {
   background: var(--transport-primary-hover, var(--media-button-hover, var(--meowv-os-hover)));
-  color: var(--transport-primary-color, var(--media-ink, var(--text)));
+  color: var(--transport-primary-color, inherit);
 }
 
-.transport-primary-icon:not(.media-transport-spin) :deep(path:not([stroke='none'])) {
-  fill: currentColor;
-}
 .media-transport-spin {
   animation: media-spin 900ms linear infinite;
 }

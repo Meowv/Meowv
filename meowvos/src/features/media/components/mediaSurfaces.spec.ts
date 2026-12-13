@@ -117,10 +117,10 @@ describe('source projections and preview surfaces', () => {
     });
 
     const widget = mount(MediaWidgetContent, {
-      props: { source: 'radio', size: 'small', t: defaultT },
+      props: { source: 'radio', size: 'medium', t: defaultT },
     });
     const control = mount(MediaControlCard, {
-      props: { source: 'radio', size: '4x2', t: defaultT },
+      props: { source: 'radio', size: '2x2', t: defaultT },
     });
     wrappers.push(widget, control);
     const play = widget.get('.media-transport-primary');
@@ -159,7 +159,7 @@ describe('source projections and preview surfaces', () => {
     media.registerAdapter('radio', { prepareStart, resolve });
     media.restoreMemory(null, { radio: { item: remembered, positionMs: 0, durationMs: null } });
     const wrapper = mount(MediaWidgetContent, {
-      props: { source: 'radio', size: 'small', t: defaultT },
+      props: { source: 'radio', size: 'medium', t: defaultT },
     });
     wrappers.push(wrapper);
     expect(wrapper.text()).toContain(remembered.title);
@@ -172,7 +172,7 @@ describe('source projections and preview surfaces', () => {
     expect(prepareStart).toHaveBeenCalledTimes(2);
     expect(resolve).not.toHaveBeenCalled();
   });
-  it.each(['small', 'medium', 'large'] as const)(
+  it.each(['medium', 'large'] as const)(
     'renders inert %s previews without starting audio',
     async (size) => {
       const factory = vi.fn();
@@ -185,7 +185,7 @@ describe('source projections and preview surfaces', () => {
       expect(wrapper.emitted('open-app')).toBeUndefined();
       expect(factory).not.toHaveBeenCalled();
       expect(wrapper.attributes('inert')).toBeDefined();
-      expect(wrapper.find('.media-widget-progress').exists()).toBe(size === 'large');
+      expect(wrapper.find('.media-widget-progress').exists()).toBe(size === 'medium');
     },
   );
   it('switches a control card source safely and shows progress in its preview', async () => {
@@ -225,7 +225,7 @@ describe('source projections and preview surfaces', () => {
       resolve: async () => ({ url: 'https://media.test/music', seekable: true }),
     });
     const vinyl = mount(MediaWidgetContent, {
-      props: { source: 'music', size: 'medium', variant: 'vinyl', t: defaultT },
+      props: { source: 'music', size: 'large', t: defaultT },
     });
     const wide = mount(MediaWidgetContent, {
       props: { source: 'music', size: 'large', t: defaultT },
@@ -267,14 +267,12 @@ describe('source projections and preview surfaces', () => {
   });
 
   it.each([
-    ['music', 'small', 'artwork'],
-    ['music', 'medium', 'vinyl'],
+    ['music', 'medium', 'artwork'],
     ['music', 'large', 'vinyl'],
-    ['radio', 'small', 'artwork'],
     ['radio', 'medium', 'waveform'],
   ] as const)('renders the required features for %s %s %s', (source, size, variant) => {
     const widget = mount(MediaWidgetContent, {
-      props: { source, size, variant, preview: true, lyric: 'Example lyric', t: defaultT },
+      props: { source, size, preview: true, t: defaultT },
     });
     wrappers.push(widget);
     expect(widget.findAll('.media-widget-transport button')).toHaveLength(3);
@@ -283,17 +281,37 @@ describe('source projections and preview surfaces', () => {
     expect(widget.find('.media-vinyl').exists()).toBe(variant === 'vinyl');
     expect(widget.findAll('.media-transport-primary')).toHaveLength(1);
     expect(widget.find('.media-widget-progress').exists()).toBe(
-      source === 'music' && size === 'large',
+      source === 'music' && size === 'medium',
     );
-    expect(widget.find('.media-widget-lyric').exists()).toBe(
-      source === 'music' && size === 'large',
-    );
+    expect(widget.find('.media-widget-lyric').exists()).toBe(false);
+    expect(widget.text()).not.toContain('1:05');
     expect(widget.find('button[aria-label="歌词"]').exists()).toBe(false);
   });
 
+  it('keeps daily discovery independent of the current player', async () => {
+    const media = useMediaStore();
+    const widget = mount(MediaWidgetContent, {
+      props: {
+        source: 'music',
+        size: 'medium',
+        daily: { track: { title: 'Featured', subtitle: 'Artist' } },
+        t: defaultT,
+      },
+    });
+    wrappers.push(widget);
+    expect(widget.text()).toContain('Featured');
+    expect(widget.findAll('.media-transport button')).toHaveLength(1);
+    await widget.get('.media-transport-primary').trigger('click');
+    expect(widget.emitted('daily-toggle')).toHaveLength(1);
+    expect(media.item).toBeNull();
+    await widget.setProps({ preview: true });
+    expect(widget.text()).not.toContain('Featured');
+    await widget.get('.media-transport-primary').trigger('click');
+    expect(widget.emitted('daily-toggle')).toHaveLength(1);
+  });
   it('renders a radio waveform without a fake progress slider', () => {
     const widget = mount(MediaWidgetContent, {
-      props: { source: 'radio', size: 'medium', variant: 'waveform', preview: true, t: defaultT },
+      props: { source: 'radio', size: 'medium', preview: true, t: defaultT },
     });
     wrappers.push(widget);
     expect(widget.find('.media-wave').exists()).toBe(true);
@@ -302,7 +320,7 @@ describe('source projections and preview surfaces', () => {
 
   it('omits missing lyrics and exposes a read-only progress bar', async () => {
     const widget = mount(MediaWidgetContent, {
-      props: { source: 'music', size: 'large', preview: true, t: defaultT },
+      props: { source: 'music', size: 'medium', preview: true, t: defaultT },
     });
     wrappers.push(widget);
     expect(widget.find('.media-widget-lyric').exists()).toBe(false);
@@ -316,7 +334,7 @@ describe('source projections and preview surfaces', () => {
 
   it('opens the music app from the exhibit surface but not from controls', async () => {
     const widget = mount(MediaWidgetContent, {
-      props: { source: 'music', size: 'small', t: defaultT },
+      props: { source: 'music', size: 'medium', t: defaultT },
     });
     wrappers.push(widget);
     await widget.get('.media-widget-layout').trigger('click');
@@ -458,6 +476,6 @@ describe('source projections and preview surfaces', () => {
     const primary = transport.get('.media-transport-primary');
     expect(primary.attributes('aria-label')).toBe('播放');
     expect(primary.find('.media-transport-spin').exists()).toBe(false);
-    expect(primary.find('svg.tabler-icon-player-play').exists()).toBe(true);
+    expect(primary.find('svg.tabler-icon-player-play-filled').exists()).toBe(true);
   });
 });

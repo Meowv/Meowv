@@ -6,7 +6,6 @@ import { AppIcon } from '@/shared/icons';
 import { mediaErrorMessage } from '../format';
 import { mediaPreview } from '../preview';
 import MediaArtworkBackground from './MediaArtworkBackground.vue';
-import MediaScrollingText from './MediaScrollingText.vue';
 import { useMediaStore } from '../store';
 import { useMediaSource } from '../useMediaSource';
 import MediaArtwork from './MediaArtwork.vue';
@@ -38,11 +37,9 @@ const status = computed(() => {
   return props.t(MEDIA_PHASE_LABELS[phase.value]);
 });
 const spec = computed(() =>
-  props.size === '4x1'
-    ? { art: 32, button: 26, primary: 32 }
-    : props.size === '4x2'
-      ? { art: 48, button: 30, primary: 34 }
-      : { art: 38, button: 25, primary: 30 },
+  props.size === '4x2'
+    ? { art: 40, button: 30, primary: 34 }
+    : { art: 32, button: 26, primary: 30 },
 );
 const showProgress = computed(
   () =>
@@ -71,7 +68,7 @@ function toggle() {
       '--transport-primary-size': `min(${spec.primary}px, calc(var(--control-cell, 52px) - 10px))`,
     }"
   >
-    <MediaArtworkBackground :src="current?.artwork" :live="props.source === 'radio'" />
+    <MediaArtworkBackground :src="current?.artwork" :live="props.source === 'radio'" widget />
     <button
       type="button"
       class="media-control-info"
@@ -84,22 +81,16 @@ function toggle() {
         v-if="current?.artwork"
         :src="current.artwork"
         :icon="props.source"
-        :size="size === '4x1' ? 'min(32px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
+        :size="spec.art"
         :fit="props.source === 'radio' ? 'contain' : 'cover'"
         eager
         smooth
       />
-      <AppIcon
-        v-else
-        :name="props.source"
-        :size="size === '4x1' ? 'min(32px, calc(var(--control-cell, 52px) - 10px))' : spec.art"
-      />
+      <AppIcon v-else :name="props.source" :size="spec.art" />
       <span class="media-control-text">
-        <MediaScrollingText
-          class="media-control-title"
-          :text="current?.title ?? t(loading ? 'media.loadingResource' : 'media.sourceUnavailable')"
-          :animated="false"
-        />
+        <strong class="media-control-title" :title="current?.title">{{
+          current?.title ?? t(loading ? 'media.loadingResource' : 'media.sourceUnavailable')
+        }}</strong>
         <small>{{ status }}</small>
       </span>
     </button>
@@ -121,8 +112,6 @@ function toggle() {
         :source="props.source"
         :can-previous="preview || source.canPrevious.value"
         :can-next="preview || source.canNext.value"
-        :show-previous="!!current"
-        :show-next="!!current"
         size="compact"
         :t="t"
         @previous="!preview && source.previous()"
@@ -145,6 +134,7 @@ function toggle() {
 <style scoped>
 .media-control {
   box-sizing: border-box;
+  border-radius: inherit;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 4px;
@@ -152,14 +142,14 @@ function toggle() {
   height: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 8px;
+  padding: 10px 12px;
+  --media-panel-alpha: 62%;
+  --transport-play-icon: 21px;
   overflow: hidden;
 }
-.media-control--4x1 {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
-  padding: 4px 8px;
-  align-items: center;
+.media-control--2x2 .media-control-actions :deep(.media-transport) {
+  width: 100%;
+  justify-content: space-between;
 }
 .media-control--4x2.has-progress {
   grid-template-rows: minmax(0, 1fr) auto auto;
@@ -193,12 +183,12 @@ function toggle() {
   line-height: 1.2;
 }
 .media-control-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .media-control-text small {
   color: var(--media-secondary);
-  font-size: 10px;
+  font-size: 11px;
 }
 .media-control-actions {
   display: flex;
@@ -218,8 +208,11 @@ function toggle() {
   min-width: 0;
 }
 .media-control-info:focus-visible {
-  background: var(--meowv-os-hover);
+  outline: 2px solid currentColor;
   border-radius: 8px;
+}
+.media-control--2x2 {
+  padding-inline: clamp(6px, calc(var(--control-cell, 52px) - 44px), 12px);
 }
 @container (max-width:210px) {
   .media-control-volume {

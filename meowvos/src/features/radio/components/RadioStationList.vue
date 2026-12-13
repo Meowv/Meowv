@@ -48,7 +48,7 @@ function statusFor(station: RadioStation): string | undefined {
       <li v-for="station in stations" :key="station.uuid">
         <button
           type="button"
-          class="radio-row"
+          class="radio-row media-row"
           :class="{ 'is-current': station.uuid === currentUuid }"
           :aria-current="station.uuid === currentUuid ? 'true' : undefined"
           :aria-label="
@@ -59,13 +59,15 @@ function statusFor(station: RadioStation): string | undefined {
                 ? 'media.cancel'
                 : station.uuid === currentUuid && phase === 'playing'
                   ? 'media.pause'
-                  : 'media.play',
+                  : station.uuid === currentUuid && phase === 'error'
+                    ? 'media.retry'
+                    : 'media.play',
             )
           "
           @click="emit('play', station)"
         >
-          <MediaArtwork :src="station.iconUrl" icon="radio" :size="38" fit="contain" />
-          <span class="radio-row-text">
+          <MediaArtwork :src="station.iconUrl" icon="radio" :size="42" fit="contain" />
+          <span class="media-row-copy">
             <strong>{{ station.name }}</strong>
             <small>{{ stationSubtitle(station, language) }}</small>
           </span>
@@ -75,8 +77,10 @@ function statusFor(station: RadioStation): string | undefined {
               station.uuid === currentUuid && ['resolving', 'buffering', 'retrying'].includes(phase)
                 ? 'loader'
                 : station.uuid === currentUuid && phase === 'playing'
-                  ? 'player-pause'
-                  : 'player-play'
+                  ? 'player-pause-filled'
+                  : station.uuid === currentUuid && phase === 'error'
+                    ? 'refresh'
+                    : 'player-play-filled'
             "
             :size="18"
             class="radio-row-play"
@@ -105,7 +109,7 @@ function statusFor(station: RadioStation): string | undefined {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 18px 12px;
+  padding: 0 var(--media-inset) 16px;
 }
 
 .radio-list {
@@ -118,7 +122,7 @@ function statusFor(station: RadioStation): string | undefined {
 
 .radio-row {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 58px 24px;
+  grid-template-columns: 42px minmax(0, 1fr) 58px 24px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -130,38 +134,6 @@ function statusFor(station: RadioStation): string | undefined {
   color: var(--text);
   text-align: start;
   cursor: pointer;
-}
-
-.radio-row:hover {
-  background: var(--meowv-os-hover);
-}
-
-.radio-row.is-current {
-  box-shadow: inset 2px 0 var(--meowv-os-accent);
-  background: var(--meowv-os-selected);
-}
-
-.radio-row-text {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-}
-
-.radio-row-text strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 550;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.radio-row-text small {
-  overflow: hidden;
-  color: var(--text-subtle);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .radio-row-status {
@@ -195,12 +167,6 @@ function statusFor(station: RadioStation): string | undefined {
   cursor: default;
 }
 
-.radio-row {
-  transition: background 120ms ease;
-}
-.radio-row:focus-visible {
-  background: var(--meowv-os-hover);
-}
 .radio-inline-error {
   margin: 0;
   padding: 8px;

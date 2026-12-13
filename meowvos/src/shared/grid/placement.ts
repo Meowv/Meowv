@@ -1,4 +1,4 @@
-import { isDesktopPosition, type DesktopPosition } from '@/domain/desktop'
+import { DESKTOP_LIMITS, isDesktopPosition, type DesktopPosition } from '@/domain/desktop'
 
 /** 按 CSS Grid 的逐行自动放置顺序，从上一次放置的位置继续找空位。 */
 export function createGridPlacement(columns: number) {
@@ -49,6 +49,20 @@ export function createGridPlacement(columns: number) {
       if (!canReserve(cell, cols, rows)) return false
       occupy(cell, cols, rows)
       return true
+    },
+    // 按曼哈顿距离逐圈找空位，只在恢复旧尺寸时使用。
+    reserveNearest(origin: DesktopPosition, span: GridSpan): DesktopPosition | undefined {
+      const col = Math.min(origin.col, columns - span.cols)
+      if (col < 0) return
+      for (let distance = 0; distance <= DESKTOP_LIMITS.maxGridRow + columns; distance++) {
+        for (let x = Math.max(0, col - distance); x <= Math.min(columns - span.cols, col + distance); x++) {
+          const dy = distance - Math.abs(x - col)
+          for (const row of [origin.row + dy, origin.row - dy]) {
+            const position = { col: x, row }
+            if (isDesktopPosition(position) && this.reserve(position, span)) return position
+          }
+        }
+      }
     },
     nextIconCell: () => firstFit(1, 1),
     isOccupied: (cell: number) => occupied.has(cell),

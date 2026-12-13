@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { MediaArtwork, MediaContentState, mediaErrorMessage } from '@/features/media';
+import {
+  MediaArtworkBackground,
+  MediaArtwork,
+  MediaContentState,
+  mediaErrorMessage,
+} from '@/features/media';
 import { UiIcon } from '@/shared/icons';
 import { MEDIA_PHASE_LABELS, type MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
@@ -9,6 +14,8 @@ import type { MusicTrack } from '../types';
 
 const props = defineProps<{
   tracks: readonly MusicTrack[];
+  daily?: boolean;
+  chart?: boolean;
   currentId: string | null;
   phase: MediaPhase;
   loading: boolean;
@@ -29,7 +36,7 @@ const busy = computed(
 );
 
 function isPlaying(track: MusicTrack): boolean {
-  return track.id === props.currentId && (props.phase === 'playing' || props.phase === 'buffering');
+  return track.id === props.currentId && props.phase === 'playing';
 }
 
 function statusOf(track: MusicTrack): string | undefined {
@@ -50,7 +57,17 @@ function statusOf(track: MusicTrack): string | undefined {
       @action="emit('retry')"
     />
     <template v-else>
-      <div class="music-tracks-head">
+      <div class="music-tracks-head" :class="{ 'daily-head media-themed': daily }">
+        <template v-if="daily">
+          <MediaArtworkBackground widget :src="tracks[0]?.coverUrl ?? undefined" />
+          <MediaArtwork
+            :src="tracks[0]?.coverUrl ?? undefined"
+            size="clamp(60px,10cqw,100px)"
+            eager
+            smooth
+          />
+          <strong>{{ tracks[0]?.title }}</strong>
+        </template>
         <span>{{ t('music.trackCount', { count: tracks.length }) }}</span>
         <button
           type="button"
@@ -58,25 +75,19 @@ function statusOf(track: MusicTrack): string | undefined {
           :disabled="!tracks.some((track) => track.availability !== 'unavailable')"
           @click="emit('playAll')"
         >
-          <UiIcon name="player-play" :size="14" />
+          <UiIcon name="player-play-filled" :size="14" />
           {{ t('music.playAll') }}
         </button>
         <small v-if="partial">{{ t('music.partial') }}</small>
-      </div>
-      <div class="music-column-head" aria-hidden="true">
-        <span>#</span><span></span><span>{{ t('music.track') }}</span
-        ><span class="music-track-album">{{ t('music.album') }}</span
-        ><span class="music-track-badge"></span
-        ><span class="music-track-time">{{ t('music.duration') }}</span>
       </div>
       <ul class="music-track-list">
         <li v-for="(track, index) in tracks" :key="track.id">
           <button
             type="button"
-            class="music-track"
+            class="music-track media-row"
             :class="{ 'is-current': track.id === currentId }"
             :aria-current="track.id === currentId ? 'true' : undefined"
-            :aria-disabled="track.availability === 'unavailable' || undefined"
+            :disabled="track.availability === 'unavailable' || undefined"
             :aria-label="
               track.title +
               ' · ' +
@@ -90,14 +101,21 @@ function statusOf(track: MusicTrack): string | undefined {
             "
             @click="track.availability !== 'unavailable' && emit('play', track)"
           >
-            <span class="music-track-index">
+            <span
+              class="music-track-index"
+              :class="{ ranked: chart && track.rank && track.rank <= 3 }"
+            >
               <UiIcon v-if="track.id === currentId && busy" name="loader" :size="14" />
-              <UiIcon v-else-if="isPlaying(track)" name="player-pause" :size="14" />
-              <span v-else class="music-row-number">{{ track.rank ?? index + 1 }}</span><UiIcon
-                class="music-row-hover"
-                name="player-play"
-                :size="14"
+              <UiIcon v-else-if="isPlaying(track)" name="player-pause-filled" :size="14" />
+              <UiIcon
+                v-else-if="track.id === currentId && phase === 'error'"
+                name="refresh"
+                :size="15"
               />
+              <UiIcon v-else-if="track.id === currentId" name="player-play-filled" :size="15" />
+              <span v-else class="music-row-number">{{
+                chart ? (track.rank ?? '–') : index + 1
+              }}</span><UiIcon class="music-row-hover" name="player-play-filled" :size="14" />
             </span>
             <MediaArtwork
               :src="track.coverUrl ?? undefined"
@@ -105,7 +123,7 @@ function statusOf(track: MusicTrack): string | undefined {
               :size="36"
               :alt="track.title"
             />
-            <span class="music-track-text">
+            <span class="media-row-copy">
               <strong>{{ track.title }}</strong>
               <small>{{ track.artists.join(' / ') || t('music.artistUnknown') }}</small>
             </span>
@@ -145,7 +163,7 @@ function statusOf(track: MusicTrack): string | undefined {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 18px 16px;
+  padding: 0 var(--media-inset) 16px;
 }
 
 .music-more {
@@ -163,13 +181,14 @@ function statusOf(track: MusicTrack): string | undefined {
   align-items: center;
   gap: 10px;
   padding: 4px 6px 2px;
-  color: var(--text-subtle);
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
 .music-tracks-head small {
   margin-inline-start: auto;
-  color: var(--meowv-os-warning);
+  color: var(--media-secondary, var(--text-muted));
+  font-size: 11px;
 }
 
 .music-play-all {
@@ -186,8 +205,60 @@ function statusOf(track: MusicTrack): string | undefined {
   cursor: pointer;
 }
 
-.music-tracks-head small + .music-play-all {
-  margin-inline-start: 0;
+.daily-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 16px;
+  border-radius: 14px;
+  color: var(--media-secondary);
+  font-size: 12px;
+}
+.daily-head :deep(.media-artwork) {
+  grid-row: 1/3;
+}
+.daily-head strong {
+  align-self: end;
+  font-size: 18px;
+  color: var(--media-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.daily-head > span:not(.media-artwork) {
+  align-self: start;
+}
+.daily-head .music-play-all {
+  grid-column: 3;
+  grid-row: 1/3;
+  color: light-dark(white, #171b20);
+  background: var(--media-ink);
+  padding: 8px 14px;
+}
+.daily-head small {
+  grid-column: 2/-1;
+  margin: 0;
+}
+.music-track:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.music-track-index.ranked {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+@container media-app (max-width:460px) {
+  .daily-head {
+    padding: 10px;
+    gap: 4px 10px;
+  }
+  .daily-head strong {
+    font-size: 14px;
+  }
+  .daily-head .music-play-all {
+    padding: 6px 10px;
+  }
 }
 
 .music-track-list {
@@ -214,56 +285,24 @@ function statusOf(track: MusicTrack): string | undefined {
   cursor: pointer;
 }
 
-.music-track:hover {
-  background: var(--meowv-os-hover);
-}
-
-.music-track.is-current {
-  box-shadow: inset 2px 0 var(--meowv-os-accent);
-  background: var(--meowv-os-selected);
-}
-
 .music-track-index {
   display: grid;
   flex: none;
   place-items: center;
   width: 22px;
-  color: var(--text-subtle);
+  color: var(--text-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
 .music-track.is-current .music-track-index {
-  color: var(--meowv-os-accent);
-}
-
-.music-track-text {
-  display: grid;
-  flex: 1;
-  gap: 1px;
-  min-width: 0;
-}
-
-.music-track-text strong {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 550;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-track-text small {
-  overflow: hidden;
-  color: var(--text-subtle);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--text);
 }
 
 .music-track-album {
   flex: 0 1 22%;
   overflow: hidden;
-  color: var(--text-subtle);
+  color: var(--text-secondary);
   font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -273,19 +312,18 @@ function statusOf(track: MusicTrack): string | undefined {
   flex: none;
   padding: 1px 6px;
   border-radius: 5px;
-  background: var(--meowv-os-control);
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .music-track-badge.is-live {
-  color: var(--meowv-os-accent);
+  color: var(--text);
 }
 
 .music-track-time {
   flex: none;
   width: 42px;
-  color: var(--text-subtle);
+  color: var(--text-secondary);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -296,19 +334,6 @@ function statusOf(track: MusicTrack): string | undefined {
   margin-top: 6px;
 }
 
-.music-column-head {
-  display: grid;
-  grid-template-columns: 24px 36px minmax(0, 1.8fr) minmax(0, 1fr) 64px 44px;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 8px;
-  color: var(--text-muted);
-  font-size: 10px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-.music-column-head .music-track-badge {
-  background: transparent;
-}
 .music-row-hover {
   display: none;
 }
@@ -343,8 +368,7 @@ function statusOf(track: MusicTrack): string | undefined {
   }
 }
 @container media-app (max-width:850px) {
-  .music-track,
-  .music-column-head {
+  .music-track {
     grid-template-columns: 24px 36px minmax(0, 1fr) 64px 44px;
   }
   .music-track-album {
@@ -352,8 +376,7 @@ function statusOf(track: MusicTrack): string | undefined {
   }
 }
 @container media-app (max-width:580px) {
-  .music-track,
-  .music-column-head {
+  .music-track {
     grid-template-columns: 20px 36px minmax(0, 1fr) 44px;
   }
   .music-track-badge {

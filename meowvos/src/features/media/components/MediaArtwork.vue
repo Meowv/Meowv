@@ -46,6 +46,7 @@ function finish(id: number, ok: boolean) {
 <template>
   <span
     class="media-artwork"
+    :class="{ 'is-logo': fit === 'contain' }"
     :style="{
       '--artwork-size': typeof size === 'number' ? size + 'px' : size,
       '--artwork-fit': fit,
@@ -94,6 +95,9 @@ function finish(id: number, ok: boolean) {
   color: var(--artwork-color, var(--text-muted));
 }
 
+.media-artwork.is-logo:has(img) {
+  background: #fafafa;
+}
 .media-artwork-image-leave-active,
 .media-artwork img.is-loading {
   pointer-events: none;

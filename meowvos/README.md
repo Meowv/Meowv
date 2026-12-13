@@ -32,6 +32,7 @@ pnpm test <测试路径>
 | `src/features/device/` | 网络与电池等设备状态，供菜单栏和控制中心使用 |
 | `src/features/app-launcher/`、`notes/`、`explore/` | 应用入口与独立功能 |
 | `src/features/account/`、`layout-sync/`、`preferences/`、`settings/` | 账号、同步及设置 |
+| `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
 
 ## 数据与构建

@@ -117,10 +117,22 @@ describe('widget center', () => {
     store.restoreStorage(storage, undefined);
     expect(store.items.map(({ widgetConfig }) => widgetConfig)).toEqual([
       { widgetType: 'radio', variant: 'waveform' },
-      { widgetType: 'music', variant: 'vinyl' },
+      { widgetType: 'music', variant: 'artwork' },
     ]);
   });
 
+  it('keeps both medium music configurations independent through resize and restore',async()=>{
+    const {store,storage}=setup();
+    const a=store.addWidget('music','medium',{widgetType:'music',variant:'daily'});
+    const b=store.addWidget('music','medium',{widgetType:'music',variant:'artwork'});
+    expect(a && b).toBeTruthy();
+    expect(store.resizeWidget(b!, 'large')).toBe(true);
+    await store.flush();
+    store.restoreStorage(storage,null);
+    expect(store.findItem(a!)?.widgetConfig).toMatchObject({variant:'daily'});
+    expect(store.findItem(b!)?.widgetConfig).toMatchObject({variant:'vinyl'});
+    expect(validatePageSlots(store.slots,CENTER_COLUMNS)).toBe(true);
+  });
   it('scales four columns down to fit a narrow viewport', () => {
     const metrics = centerGridMetrics(
       { columnWidth: 80, rowHeight: 64, gap: 44, sideInset: 48 },

@@ -21,11 +21,17 @@ export const useControlCenterStore = defineStore('control-center', () => {
   const canUndo = ref(false);
   let history: ControlCenterLayout[] = [];
   let scope:
-    { saved: ControlCenterLayout; queue: Promise<void> } | undefined;
+    { saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
 
   function restoreStorage(storage: ScopedStorage | null, value: unknown) {
-    layout.value = restoreControlLayout(storage ? settings.readExtra('controlCenter') : undefined);
-    scope = storage ? { saved: layout.value, queue: Promise.resolve() } : undefined;
+    const raw = storage ? settings.readExtra<ControlCenterLayout>('controlCenter') : undefined;
+    layout.value = restoreControlLayout(raw);
+    const migrated = raw?.version === 1 && Array.isArray(raw.items) && raw.items.some(item => {
+      const definition = getControlDefinition(item?.controlId);
+      return definition?.mediaSource && !definition.sizes.includes(item.size);
+    });
+    scope = storage ? { saved: migrated ? undefined : layout.value, queue: Promise.resolve() } : undefined;
+    if (migrated) void flush().catch(() => {});
     history = [];
     canUndo.value = false;
     persistError.value = false;

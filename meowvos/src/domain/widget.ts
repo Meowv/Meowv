@@ -48,7 +48,7 @@ export interface WidgetConfigMap {
   calculator: Record<never, never>;
   weiboHot: Record<never, never>;
   radio: { variant?: 'artwork' | 'waveform' };
-  music: { variant?: 'artwork' | 'vinyl' };
+  music: { variant?: 'artwork' | 'vinyl' | 'daily' };
 }
 
 export type WidgetType = keyof WidgetConfigMap;

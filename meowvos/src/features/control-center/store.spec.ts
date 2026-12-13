@@ -91,6 +91,24 @@ it('reflows a collision, clamps resized controls at the right edge and can undo 
   expect(store.items).toEqual(beforeReset);
 });
 
+it('migrates old media controls once and reserves unrelated controls first', async () => {
+  const { guest, store, settings } = setup();
+  const neighbor = controlItem('network','2x1',0,5);
+  const previous = {version:1, menuBar:[],items:[
+    controlItem('music-playback','4x1',0,4),neighbor,controlItem('radio-playback','4x2',0,0)
+  ]};
+  await settings.writeExtra('controlCenter',previous);
+  store.restoreStorage(guest, null);
+  await store.flush();
+  expect(store.items[0]).toMatchObject({size:'4x2',position:{col:0,row:3}});
+  expect(store.items[1]).toEqual(neighbor);
+  expect(store.items[2]?.size).toBe('2x2');
+  expect(validatePageSlots(controlSlots(store.items),CONTROL_COLUMNS)).toBe(true);
+  const saved=settings.readExtra('controlCenter');
+  expect(saved).toEqual(restoreControlLayout(saved));
+  expect(saved).toMatchObject({items:store.items});
+});
+
 it('retries the latest layout after a failed write', async () => {
   const { adapter, guest, store, settings } = setup();
   const write = vi.spyOn(adapter, 'set').mockRejectedValue(new Error('storage full'));

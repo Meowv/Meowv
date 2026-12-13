@@ -88,6 +88,27 @@ export function resolvePageSlots(items: readonly DesktopItem[], columns: number)
   return slots
 }
 
+/** 保留其他项目的实际占位，只为扩容项目寻找邻近空位。 */
+export function restoreWidgetSlots(items: readonly DesktopItem[], columns: number, migrated: ReadonlySet<string>) {
+  if (!migrated.size) return resolvePageSlots(items, columns)
+  const slots = resolvePageSlots(items.filter(item => !migrated.has(item.id)), columns)
+  const placement = createGridPlacement(columns)
+  for (const slot of slots.values()) placement.reserve(slot, slot)
+  const pending = items.filter(item => migrated.has(item.id))
+  for (const item of pending) {
+    const span = itemSpan(item)
+    if (isDesktopPosition(item.position) && placement.reserve(item.position, span))
+      slots.set(item.id, { ...item.position, ...span })
+  }
+  for (const item of pending) {
+    if (slots.has(item.id)) continue
+    const span = itemSpan(item)
+    const near = isDesktopPosition(item.position) && placement.reserveNearest(item.position, span)
+    slots.set(item.id, { ...(near || positionAtCell(placement.place(span), columns)), ...span })
+  }
+  return slots
+}
+
 export function withPosition(item: DesktopItem, { col, row }: DesktopPosition): DesktopItem {
   const position = { col, row }
   return !isDesktopPosition(position) || samePosition(item.position, position) ? item : { ...item, position }
