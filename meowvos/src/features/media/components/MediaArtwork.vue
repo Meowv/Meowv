@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { UiIcon } from '@/shared/icons';
+import { AppIcon, UiIcon } from '@/shared/icons';
 import type { UiIconName } from '@/shared/icons/types';
 
 const props = withDefaults(
@@ -53,7 +53,8 @@ function finish(id: number, ok: boolean) {
     }"
   >
     <template v-if="smooth">
-      <UiIcon v-if="!shown" :name="icon" :size="'62%'" />
+      <AppIcon v-if="!shown && icon === 'radio'" name="radio" size="100%" />
+      <UiIcon v-else-if="!shown" :name="icon" :size="'62%'" />
       <TransitionGroup name="media-artwork-image">
         <img
           v-for="layer in layers"
@@ -76,6 +77,7 @@ function finish(id: number, ok: boolean) {
       decoding="async"
       @error="failed = true"
     />
+    <AppIcon v-else-if="icon === 'radio'" name="radio" size="100%" />
     <UiIcon v-else :name="icon" :size="'62%'" />
   </span>
 </template>
@@ -95,7 +97,7 @@ function finish(id: number, ok: boolean) {
   color: var(--artwork-color, var(--text-muted));
 }
 
-.media-artwork.is-logo:has(img) {
+.media-artwork.is-logo:has(img:not(.meowv-os-app-art)) {
   background: #fafafa;
 }
 .media-artwork-image-leave-active,

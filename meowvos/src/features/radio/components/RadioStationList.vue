@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTemplateRef, watch } from 'vue';
 import { MediaArtwork, MediaContentState, mediaErrorMessage } from '@/features/media';
 import { stationSubtitle } from '../format';
 import { UiIcon } from '@/shared/icons';
@@ -17,6 +18,30 @@ const props = defineProps<{
   language: string;
 }>();
 const emit = defineEmits<{ play: [station: RadioStation]; retry: []; more: [] }>();
+const sentinel = useTemplateRef<HTMLElement>('sentinel');
+watch(
+  sentinel,
+  (node, _, cleanup) => {
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const root = node.closest('.radio-body');
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (
+          entries.some((entry) => entry.isIntersecting) &&
+          node === sentinel.value &&
+          props.hasMore &&
+          !props.loading &&
+          !props.error
+        )
+          emit('more');
+      },
+      { root, rootMargin: '0px 0px 220px' },
+    );
+    observer.observe(node);
+    cleanup(() => observer.disconnect());
+  },
+  { flush: 'post' },
+);
 function statusFor(station: RadioStation): string | undefined {
   if (station.uuid !== props.currentUuid) return undefined;
   if (props.phase === 'playing') return props.t('radio.playing');
@@ -92,15 +117,15 @@ function statusFor(station: RadioStation): string | undefined {
       {{ mediaErrorMessage('radio', error, t) }}
       <button type="button" @click="emit('more')">{{ t('radio.retry') }}</button>
     </p>
-    <button
-      v-if="hasMore && stations.length"
-      type="button"
-      class="radio-more"
-      :disabled="loading"
-      @click="emit('more')"
-    >
-      {{ loading ? t('radio.loading') : t('radio.loadMore') }}
-    </button>
+    <div
+      v-if="hasMore && !error && !loading"
+      ref="sentinel"
+      class="radio-sentinel"
+      aria-hidden="true"
+    />
+    <div v-if="loading && stations.length" role="status" class="radio-loading">
+      {{ t('radio.loading') }}
+    </div>
   </div>
 </template>
 
@@ -151,22 +176,27 @@ function statusFor(station: RadioStation): string | undefined {
   color: var(--meowv-os-accent);
 }
 
-.radio-more {
-  align-self: center;
-  padding: 7px 18px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
+.radio-sentinel {
+  height: 1px;
+}
+.radio-loading {
+  text-align: center;
   font-size: 12px;
-  cursor: pointer;
+  color: var(--text-muted);
 }
-
-.radio-more:disabled {
-  opacity: 0.6;
-  cursor: default;
+.radio-row-play {
+  opacity: 0.48;
 }
-
+.radio-row:hover .radio-row-play,
+.radio-row.is-current .radio-row-play {
+  opacity: 1;
+}
+@container media-app (min-width:1020px) {
+  .radio-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 18px;
+  }
+}
 .radio-inline-error {
   margin: 0;
   padding: 8px;

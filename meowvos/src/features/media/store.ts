@@ -15,7 +15,9 @@ interface SourceMemory {
   durationMs: number | null;
 }
 
-type StoredMemory = Partial<Record<MediaSource, SourceMemory>>;
+type StoredMemory = Partial<Record<MediaSource, SourceMemory>> & {
+  daily?: { day: number; id: string };
+};
 const MEMORY_KEY = 'media-playback';
 const MEMORY_WRITE_MS = 5_000;
 
@@ -198,6 +200,13 @@ export const useMediaStore = defineStore('media', () => {
     }
   }
 
+  function rememberDaily(day: number, id: string) {
+    if (saved.value.daily?.day === day && saved.value.daily.id === id) return;
+    saved.value = { ...saved.value, daily: { day, id } };
+    memoryDirty = true;
+    void flushMemory().catch(() => {});
+  }
+
   function rememberCurrent(): void {
     if (item.value) remember(item.value, positionMs.value, durationMs.value);
   }
@@ -244,6 +253,13 @@ export const useMediaStore = defineStore('media', () => {
             ? Math.max(0, entry.positionMs)
             : 0,
       };
+    }
+    if (
+      value?.daily &&
+      Number.isSafeInteger(value.daily.day) &&
+      typeof value.daily.id === 'string'
+    ) {
+      restored.daily = { day: value.daily.day, id: value.daily.id };
     }
     saved.value = restored;
     for (const adapter of adapters.values()) adapter.onScopeChanged?.();
@@ -399,7 +415,11 @@ export const useMediaStore = defineStore('media', () => {
         rememberCurrent();
       },
       onEnded: (generation) => {
-        if (validEvent(generation) && !pausedByUser && phase.value === 'playing')
+        if (
+          validEvent(generation) &&
+          !pausedByUser &&
+          (phase.value === 'playing' || phase.value === 'buffering')
+        )
           void handleEnded();
       },
       onError: (generation) => {
@@ -830,6 +850,8 @@ export const useMediaStore = defineStore('media', () => {
     toggleSource,
     registerAdapter,
     sourceMemory,
+    rememberDaily,
+    dailyBookmark: computed(() => saved.value.daily),
     rememberedSource: (source: MediaSource) => saved.value[source],
     initializing,
     initializeSource,

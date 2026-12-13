@@ -33,6 +33,7 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
       max="100"
       step="1"
       :value="percent"
+      :style="{ '--volume-level': percent + '%' }"
       :aria-label="t('media.volume')"
       :aria-valuetext="t('media.volumePercent', { percent })"
       data-no-drag
@@ -70,16 +71,54 @@ const percent = computed(() => Math.round((props.muted ? 0 : props.volume) * 100
 }
 
 .media-volume-range {
-  width: 84px;
+  --fill: var(--media-progress-fill, currentColor);
+  --track: var(--media-progress-track, var(--meowv-os-divider));
+  width: clamp(102px, 15cqw, 160px);
   min-width: 48px;
-  accent-color: var(--media-progress-fill, var(--meowv-os-accent));
+  height: 26px;
+  margin: 0;
+  appearance: none;
+  background: none;
   cursor: pointer;
+  touch-action: none;
+  color: inherit;
 }
-
+.media-volume-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 8px;
+  background: linear-gradient(
+    to right,
+    var(--fill) var(--volume-level),
+    var(--track) var(--volume-level)
+  );
+}
+.media-volume-range::-webkit-slider-thumb {
+  appearance: none;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -3.5px;
+  background: var(--fill);
+}
+.media-volume-range::-moz-range-track,
+.media-volume-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 8px;
+  background: var(--track);
+}
+.media-volume-range::-moz-range-progress {
+  background: var(--fill);
+}
+.media-volume-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: none;
+  border-radius: 50%;
+  background: var(--fill);
+}
 .media-volume--compact .media-volume-range {
-  width: 64px;
+  width: 72px;
 }
-
 .media-volume-button:focus-visible,
 .media-volume-range:focus-visible {
   background: var(--meowv-os-hover);

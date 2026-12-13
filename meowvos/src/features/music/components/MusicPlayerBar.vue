@@ -142,7 +142,6 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
         :volume="volume"
         :muted="muted"
         :t="t"
-        compact
         @update:volume="emit('update:volume', $event)"
         @toggle-mute="emit('toggle-mute')"
       />
@@ -202,7 +201,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
   margin-inline-start: 6px;
 }
 
-@container media-app (max-width: 539px) {
+@container media-app (max-width: 569px) {
   .music-player {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -218,7 +217,7 @@ const repeatLabel = computed(() => props.t(`music.repeat.${props.repeat}`));
 }
 @container media-app (max-width:740px) {
   .music-player-volume :deep(input) {
-    width: 48px;
+    width: clamp(65px, 12cqw, 90px);
   }
 }
 @container media-app (max-width:420px) {

@@ -1,15 +1,33 @@
 <script setup lang="ts">
-defineProps<{ loading?: boolean }>();
+import MediaArtworkBackground from './MediaArtworkBackground.vue';
+defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: boolean }>();
 </script>
 <template>
   <div class="media-app-container">
     <div class="media-app-layout">
       <aside class="media-app-sidebar"><slot name="sidebar" /></aside>
       <section class="media-app-main">
+        <MediaArtworkBackground class="media-light" widget :src="artwork" :live="live" />
         <header class="media-app-toolbar"><slot name="toolbar" /></header>
         <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>
       </section>
-      <div class="media-app-footer"><slot name="player" /></div>
+      <div class="media-app-footer">
+        <slot name="player" />
+        <Transition name="media-disperse">
+          <span v-if="mediaId" :key="mediaId" class="media-glints" aria-hidden="true">
+            <i
+              v-for="n in 12"
+              :key="n"
+              :style="{
+                '--x': ((n * 13) % 37) + 'px',
+                '--y': ((n * 23) % 39) + 'px',
+                '--rise': -(((n * 9) % 32) + 16) + 'px',
+                '--drift': ((n * 17) % 40) - 12 + 'px',
+              }"
+            />
+          </span>
+        </Transition>
+      </div>
     </div>
   </div>
 </template>
@@ -24,7 +42,7 @@ defineProps<{ loading?: boolean }>();
 .media-app-layout {
   display: grid;
   --media-inset: clamp(16px, 2.4cqw, 32px);
-  grid-template-columns: clamp(170px, 19cqw, 220px) minmax(0, 1fr);
+  grid-template-columns: clamp(202px, 21cqw, 240px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
@@ -40,6 +58,8 @@ defineProps<{ loading?: boolean }>();
   background: color-mix(in srgb, var(--meowv-os-input-bg) 66%, var(--surface));
 }
 .media-app-main {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
@@ -59,6 +79,7 @@ defineProps<{ loading?: boolean }>();
   overflow: hidden;
 }
 .media-app-footer {
+  position: relative;
   grid-column: 1 / -1;
   min-width: 0;
 }
@@ -210,6 +231,50 @@ defineProps<{ loading?: boolean }>();
 @media (prefers-reduced-motion: reduce) {
   .media-app-body :deep(.media-row) {
     transition: none;
+  }
+}
+
+.media-light {
+  bottom: auto;
+  height: min(42%, 240px);
+  opacity: 0.62;
+  mask-image: radial-gradient(ellipse at top left, black, transparent 76%);
+}
+.media-app-footer :deep(.media-player-now .media-artwork) {
+  box-shadow: 0 3px 12px #1013201a;
+}
+.media-glints {
+  position: absolute;
+  left: var(--media-inset);
+  top: calc(50% - 20px);
+  pointer-events: none;
+  width: 46px;
+  height: 46px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .media-disperse-leave-active {
+    transition: opacity 0.68s ease;
+    opacity: 1;
+  }
+  .media-disperse-leave-to {
+    opacity: 0;
+  }
+  .media-disperse-leave-active i {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 5px #fff;
+    animation: disperse 0.62s ease-out forwards;
+  }
+  @keyframes disperse {
+    to {
+      transform: translate(var(--drift), var(--rise)) scale(0.2);
+      opacity: 0;
+    }
   }
 }
 </style>

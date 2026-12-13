@@ -44,7 +44,7 @@ export const music = {
   'music.error.media_error': '音频已中断',
   'music.error.autoplay_blocked': '浏览器阻止了自动播放，请点击播放',
   'music.choose': '选择歌曲',
-  'music.trackCount': '已加载 {count} 首歌曲',
+  'music.trackCount': '{count} 首',
   'music.track': '歌曲',
   'music.album': '专辑',
   'music.duration': '时长',

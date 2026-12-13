@@ -79,7 +79,10 @@ export function createAudioEngine(events: AudioEngineEvents): AudioEngine {
       });
       bind('waiting', () => events.onBuffering(generation));
       bind('stalled', () => events.onBuffering(generation));
-      bind('pause', () => events.onPaused(generation));
+      // 自然结束会先触发 pause，再触发 ended。保留结束事件的队列切换语义。
+      bind('pause', () => {
+        if (!audio.ended) events.onPaused(generation);
+      });
       bind('ended', () => events.onEnded(generation));
       bind('error', () => events.onError(generation));
       bind('volumechange', () => events.onVolume(audio.volume, audio.muted, generation));

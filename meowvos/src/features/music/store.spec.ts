@@ -110,6 +110,22 @@ describe('music request and queue ownership', () => {
       vi.useRealTimers();
     }
   });
+  it('resumes the same daily song after reload, then advances the real queue', async () => {
+    vi.mocked(musicRepository.recommendations).mockResolvedValue(page(['a', 'b', 'c']));
+    const media = useMediaStore();
+    media.restoreMemory(null, {
+      daily: { day: Math.floor((Date.now() + 28800000) / 86400000), id: 'b' },
+    });
+    const store = useMusicStore();
+    await store.loadFeed('recommend');
+    expect(store.dailyTrack?.id).toBe('b');
+    expect(media.item).toBeNull();
+    await store.toggleDaily();
+    ended();
+    await vi.waitFor(() => expect(media.item?.id).toBe('c'));
+    expect(media.dailyBookmark?.id).toBe('c');
+    expect(media.phase).toBe('playing');
+  });
   it('shares the daily feed, switches contexts even for the same track and follows the queue', async () => {
     vi.mocked(musicRepository.recommendations).mockResolvedValue(page(['a', 'b']));
     const store = useMusicStore();

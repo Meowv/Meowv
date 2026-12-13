@@ -212,7 +212,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MediaAppLayout :loading="listLoading">
+  <MediaAppLayout :loading="listLoading" :artwork="mediaItem?.artwork" :media-id="mediaItem?.id">
     <template #sidebar
       ><MusicSidebar
         :active="
@@ -273,7 +273,9 @@ onBeforeUnmount(() => {
         </p>
         <MusicTrackList
           :tracks="tracks"
-          :daily="section === 'daily' && !search.query"
+          :daily="
+            section === 'daily' && !search.query ? (store.dailyTrack ?? tracks[0]) : undefined
+          "
           :chart="section === 'chart' && !search.query"
           :current-id="currentId"
           :phase="phase"

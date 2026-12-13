@@ -2,7 +2,7 @@
 import { computed, ref, useId } from 'vue';
 import { UiIcon } from '@/shared/icons';
 import PickerPopover from '@/shared/ui/PickerPopover.vue';
-import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import RadioRegions from './RadioRegions.vue';
 import type { Translate } from '@/i18n';
 import type { RadioCountry } from '../services/directory';
 import { countryName } from '../services/directory';
@@ -10,7 +10,7 @@ import type { RadioScope } from '../queue';
 
 const props = defineProps<{
   scope: RadioScope;
-  resolvedScope: RadioScope;
+
   countries: readonly RadioCountry[];
   loading: boolean;
   error?: string;
@@ -19,45 +19,41 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [scope: RadioScope]; expand: [] }>();
 const open = ref(false);
-const query = ref('');
+
 const trigger = ref<HTMLButtonElement>();
 const panelId = useId();
 function close(restore: boolean) {
   open.value = false;
   if (restore) trigger.value?.focus({ preventScroll: true });
 }
-const countryOptions = computed(() =>
-  props.countries
-    .map((country) => ({ ...country, label: countryName(country.code, props.language) }))
-    .sort((a, b) => a.label.localeCompare(b.label, props.language)),
-);
-const options = computed(() => {
-  const term = query.value.trim().toLowerCase();
-  return countryOptions.value.filter(
-    (country) =>
-      !term ||
-      country.label.toLowerCase().includes(term) ||
-      country.code.toLowerCase().includes(term),
-  );
-});
 const activeCountry = computed(() =>
   props.scope.mode === 'country' ? props.scope.countryCode : undefined,
 );
 
+const regions = computed(() => ({
+  countries: props.countries,
+  language: props.language,
+  loading: props.loading,
+  error: props.error,
+  t: props.t,
+  activeCountry: activeCountry.value,
+}));
+function selectCountry(countryCode: string) {
+  choose({ mode: 'country', countryCode });
+}
 function toggle() {
   open.value = !open.value;
   if (open.value) emit('expand');
 }
 
 function choose(scope: RadioScope) {
-  close(true);
+  close(open.value);
   emit('select', scope);
 }
 </script>
 
 <template>
   <nav class="media-nav radio-scope" :aria-label="t('radio.scope')">
-    <span class="media-nav-heading">{{ t('radio.scope') }}</span>
     <button
       type="button"
       class="media-nav-item radio-scope-option"
@@ -66,14 +62,7 @@ function choose(scope: RadioScope) {
       @click="choose({ mode: 'auto' })"
     >
       <UiIcon name="current-location" :size="16" />
-      <span class="radio-auto-label"
-        >{{ t('radio.scope.auto')
-        }}<small>{{
-          resolvedScope.mode === 'country'
-            ? countryName(resolvedScope.countryCode, language)
-            : t('radio.scope.global')
-        }}</small></span
-      >
+      <span>{{ t('radio.scope.auto') }}</span>
     </button>
     <button
       type="button"
@@ -102,6 +91,7 @@ function choose(scope: RadioScope) {
       <UiIcon name="chevron-down" :size="14" class="radio-scope-caret" />
     </button>
 
+    <RadioRegions class="inline" v-bind="regions" @select="selectCountry" @retry="emit('expand')" />
     <PickerPopover
       v-if="trigger"
       :open="open"
@@ -111,32 +101,7 @@ function choose(scope: RadioScope) {
       focus-panel
       @close="close"
     >
-      <div class="radio-scope-panel">
-        <DesktopSearch
-          v-model="query"
-          :label="t('radio.scope.search')"
-          :clear-label="t('common.clearSearch')"
-        />
-        <p v-if="loading" class="radio-scope-note">{{ t('radio.loading') }}</p>
-        <p v-else-if="error" class="radio-scope-note radio-scope-error">
-          {{ t('radio.scope.failed') }}
-          <button type="button" @click="emit('expand')">{{ t('radio.retry') }}</button>
-        </p>
-        <p v-else-if="!options.length" class="radio-scope-note">{{ t('radio.scope.empty') }}</p>
-        <ul v-else class="radio-scope-list">
-          <li v-for="country in options" :key="country.code">
-            <button
-              type="button"
-              class="radio-scope-country"
-              :class="{ 'is-active': country.code === activeCountry }"
-              @click="choose({ mode: 'country', countryCode: country.code })"
-            >
-              <span>{{ country.label }}</span>
-              <small>{{ country.stations }}</small>
-            </button>
-          </li>
-        </ul>
-      </div>
+      <RadioRegions v-bind="regions" @select="selectCountry" @retry="emit('expand')" />
     </PickerPopover>
   </nav>
 </template>
@@ -157,82 +122,28 @@ function choose(scope: RadioScope) {
   transform: rotate(180deg);
 }
 
-.radio-scope-panel {
-  display: grid;
-  gap: 6px;
-  max-height: 320px;
-  overflow: auto;
-}
-
-.radio-scope-list {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.radio-scope-country {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.radio-scope-country:hover,
-.radio-scope-country.is-active {
-  background: var(--meowv-os-hover);
-  color: var(--text);
-}
-
-.radio-scope-country small {
-  color: var(--text-subtle);
-  font-variant-numeric: tabular-nums;
-}
-
-.radio-scope-note {
-  margin: 0;
-  padding: 8px;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.radio-scope-error {
-  color: var(--meowv-os-danger);
-}
-
-.radio-auto-label {
-  display: grid;
-  gap: 1px;
-}
-.radio-auto-label small {
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 400;
-}
-.radio-scope-panel button:focus-visible,
 .radio-scope-option:focus-visible {
   background: var(--meowv-os-hover);
 }
-@container media-app (max-width:720px) {
-  .radio-scope-option {
-    max-width: 180px;
+@container media-app (width > 720px) {
+  .media-nav.radio-scope {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
-  .radio-auto-label small {
+  .radio-scope .radio-scope-option[aria-haspopup] {
     display: none;
   }
-  .radio-auto-label {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
+  .inline {
+    margin-top: 14px;
+  }
+}
+@container media-app (max-width:720px) {
+  .inline {
+    display: none;
+  }
+  .radio-scope-option {
+    max-width: 180px;
   }
 }
 </style>

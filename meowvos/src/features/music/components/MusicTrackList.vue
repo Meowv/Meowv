@@ -14,7 +14,7 @@ import type { MusicTrack } from '../types';
 
 const props = defineProps<{
   tracks: readonly MusicTrack[];
-  daily?: boolean;
+  daily?: MusicTrack;
   chart?: boolean;
   currentId: string | null;
   phase: MediaPhase;
@@ -59,16 +59,19 @@ function statusOf(track: MusicTrack): string | undefined {
     <template v-else>
       <div class="music-tracks-head" :class="{ 'daily-head media-themed': daily }">
         <template v-if="daily">
-          <MediaArtworkBackground widget :src="tracks[0]?.coverUrl ?? undefined" />
+          <MediaArtworkBackground widget :src="daily.coverUrl ?? undefined" />
           <MediaArtwork
-            :src="tracks[0]?.coverUrl ?? undefined"
+            :src="daily.coverUrl ?? undefined"
             size="clamp(60px,10cqw,100px)"
             eager
             smooth
           />
-          <strong>{{ tracks[0]?.title }}</strong>
+          <strong>{{ daily.title }}</strong>
         </template>
-        <span>{{ t('music.trackCount', { count: tracks.length }) }}</span>
+        <span class="music-summary"
+          ><template v-if="daily?.artists.length">{{ daily.artists.join(' / ') }} · </template
+          >{{ t('music.trackCount', { count: tracks.length }) }}</span
+        >
         <button
           type="button"
           class="music-play-all"
@@ -78,7 +81,9 @@ function statusOf(track: MusicTrack): string | undefined {
           <UiIcon name="player-play-filled" :size="14" />
           {{ t('music.playAll') }}
         </button>
-        <small v-if="partial">{{ t('music.partial') }}</small>
+        <small v-if="partial" :title="t('music.partial')" :aria-label="t('music.partial')"
+          ><UiIcon name="info" :size="15"
+        /></small>
       </div>
       <ul class="music-track-list">
         <li v-for="(track, index) in tracks" :key="track.id">
@@ -235,9 +240,26 @@ function statusOf(track: MusicTrack): string | undefined {
   background: var(--media-ink);
   padding: 8px 14px;
 }
+.music-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .daily-head small {
-  grid-column: 2/-1;
-  margin: 0;
+  position: absolute;
+  bottom: 8px;
+  right: 12px;
+  opacity: 0.72;
+}
+.daily-head :deep(.media-artwork) {
+  box-shadow: 0 6px 16px #10132920;
+}
+.daily-head {
+  background: var(--meowv-os-input-bg);
+  overflow: hidden;
+}
+.daily-head .music-play-all:hover {
+  opacity: 0.85;
 }
 .music-track:disabled {
   opacity: 0.6;

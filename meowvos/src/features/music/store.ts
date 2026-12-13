@@ -88,9 +88,16 @@ export const useMusicStore = defineStore('music', () => {
       dailyQueueDay.value === feeds.recommend.value.day &&
       queue.value.current?.id === media.item?.id,
   );
-  const dailyTrack = computed(() =>
-    dailyActive.value ? queue.value.current : feeds.recommend.value.items.find(playableTrack),
-  );
+  const dailyTrack = computed(() => {
+    if (dailyActive.value) return queue.value.current;
+    const feed = feeds.recommend.value;
+    const bookmark = media.dailyBookmark;
+    const last =
+      bookmark && bookmark.day === feed.day
+        ? feed.items.find((track) => track.id === bookmark.id && playableTrack(track))
+        : undefined;
+    return last ?? feed.items.find(playableTrack);
+  });
 
   function playableTrack(track: MusicTrack) {
     return !!track.id && !!track.title.trim() && track.availability !== 'unavailable';
@@ -505,7 +512,10 @@ export const useMusicStore = defineStore('music', () => {
       if (!playable.length) return null;
       stopAfterCurrent.value = false;
       dailyQueueDay.value =
-        restored && !feeds.recommend.value.items.includes(restored)
+        restored &&
+        (!feeds.recommend.value.items.includes(restored) ||
+          (media.dailyBookmark &&
+            (media.dailyBookmark.day !== day() || media.dailyBookmark.id !== restored.id)))
           ? undefined
           : feeds.recommend.value.day;
       queue.value.load(playable, restored?.id);
@@ -515,7 +525,11 @@ export const useMusicStore = defineStore('music', () => {
       canPrevious: !stopAfterCurrent.value && queue.value.hasPrevious,
       canNext: !stopAfterCurrent.value && queue.value.hasNext,
     }),
-    onSelected: (item) => queue.value.select(item.id),
+    onSelected: (item) => {
+      queue.value.select(item.id);
+      if (dailyQueueDay.value !== undefined && dailyQueueDay.value === day())
+        media.rememberDaily(dailyQueueDay.value, item.id);
+    },
     resolve: async (item, signal) => {
       const account = auth.sessionGeneration;
       const resolved = await musicRepository.resolve(item.id, signal);

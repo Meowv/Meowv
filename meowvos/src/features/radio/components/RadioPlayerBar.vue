@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import { UiIcon } from '@/shared/icons';
+import type { RadioOrder } from '../queue';
 import {
   MediaArtwork,
   MediaArtworkBackground,
@@ -15,6 +17,7 @@ import type { RadioStation } from '../services/directory';
 const props = defineProps<{
   station: RadioStation | null;
   phase: MediaPhase;
+  order: RadioOrder;
   errorCode?: string;
   navigationPending?: 'previous' | 'next' | null;
   canPrevious: boolean;
@@ -25,6 +28,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   toggle: [];
+  order: [mode: RadioOrder];
   previous: [];
   next: [];
   'update:volume': [value: number];
@@ -84,15 +88,25 @@ const status = computed(() => {
       @previous="emit('previous')"
       @next="emit('next')"
     />
-    <MediaVolume
-      class="radio-player-volume"
-      :volume="volume"
-      :muted="muted"
-      :t="t"
-      compact
-      @update:volume="emit('update:volume', $event)"
-      @toggle-mute="emit('toggle-mute')"
-    />
+    <div class="radio-options">
+      <button
+        type="button"
+        :aria-label="t('radio.order.shuffle')"
+        :aria-pressed="order === 'shuffle'"
+        :title="t('radio.order.' + order)"
+        @click="emit('order', order === 'shuffle' ? 'sequential' : 'shuffle')"
+      >
+        <UiIcon :name="order === 'shuffle' ? 'shuffle' : 'playlist'" :size="18" />
+      </button>
+      <MediaVolume
+        class="radio-player-volume"
+        :volume="volume"
+        :muted="muted"
+        :t="t"
+        @update:volume="emit('update:volume', $event)"
+        @toggle-mute="emit('toggle-mute')"
+      />
+    </div>
   </footer>
 </template>
 
@@ -100,30 +114,48 @@ const status = computed(() => {
 .radio-player {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
-.radio-player-volume {
+.radio-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   justify-self: end;
 }
-
-@container media-app (max-width: 620px) {
+.radio-options button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.radio-options button:hover,
+.radio-options button[aria-pressed='true'] {
+  background: var(--media-button);
+}
+@container media-app (max-width:660px) {
   .radio-player {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 8px;
-    padding-inline: 10px;
   }
-
-  .radio-player-volume :deep(.media-volume-range) {
-    width: 48px;
+  .radio-options {
+    gap: 0;
+  }
+  .radio-options :deep(input) {
+    width: 86px;
   }
 }
-@container media-app (max-width:440px) {
+@container media-app (max-width:500px) {
   .radio-player {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .radio-player-volume {
+  .radio-options {
     grid-column: 1/-1;
     justify-self: stretch;
   }
-  .radio-player-volume :deep(input) {
+  .radio-player-volume,
+  .radio-options :deep(input) {
     flex: 1;
   }
 }

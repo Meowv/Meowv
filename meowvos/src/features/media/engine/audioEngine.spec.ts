@@ -6,6 +6,7 @@ class FakeAudio extends EventTarget {
   volume = 1;
   muted = false;
   paused = true;
+  ended = false;
   currentTime = 0;
   duration = 20;
   load() {}
@@ -30,6 +31,20 @@ const handlers = (): AudioEngineEvents => ({
 });
 describe('audio source lifecycle', () => {
   afterEach(() => vi.unstubAllGlobals());
+  it('distinguishes a native end-of-track pause from a user pause', () => {
+    vi.stubGlobal('Audio', FakeAudio);
+    const events = handlers();
+    const engine = createAudioEngine(events);
+    engine.load('https://media.test/song', 3);
+    const audio = engine.element!;
+    audio.dispatchEvent(new Event('pause'));
+    Object.assign(audio, { ended: true });
+    audio.dispatchEvent(new Event('pause'));
+    audio.dispatchEvent(new Event('ended'));
+    expect(events.onPaused).toHaveBeenCalledTimes(1);
+    expect(events.onEnded).toHaveBeenCalledWith(3);
+    engine.dispose();
+  });
   it('applies volume before first playback and detaches the replaced element', () => {
     vi.stubGlobal('Audio', FakeAudio);
     const events = handlers();
