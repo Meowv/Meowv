@@ -2,13 +2,7 @@
 import { computed } from 'vue';
 import { UiIcon } from '@/shared/icons';
 import type { RadioOrder } from '../queue';
-import {
-  MediaArtwork,
-  MediaArtworkBackground,
-  mediaErrorMessage,
-  MediaTransport,
-  MediaVolume,
-} from '@/features/media';
+import { MediaArtwork, mediaErrorMessage, MediaTransport, MediaVolume } from '@/features/media';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
 import { stationSubtitle } from '../format';
@@ -61,7 +55,6 @@ const status = computed(() => {
 
 <template>
   <footer class="radio-player media-player media-themed">
-    <MediaArtworkBackground widget :src="station?.iconUrl" live />
     <div class="media-player-now">
       <MediaArtwork
         :src="station?.iconUrl"

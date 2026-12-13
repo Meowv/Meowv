@@ -4,7 +4,6 @@ import PickerPopover from '@/shared/ui/PickerPopover.vue';
 import {
   useMediaSource,
   MediaArtwork,
-  MediaArtworkBackground,
   mediaErrorMessage,
   MediaTransport,
   MediaVolume,
@@ -71,7 +70,6 @@ function close(restore: boolean) {
 
 <template>
   <footer class="music-player media-player media-themed">
-    <MediaArtworkBackground widget :src="item?.artwork" />
     <div class="media-player-now">
       <MediaArtwork
         :src="item?.artwork"

@@ -1,13 +1,22 @@
 <script setup lang="ts">
+import { onMounted, shallowRef, useTemplateRef } from 'vue';
 import MediaArtworkBackground from './MediaArtworkBackground.vue';
 defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: boolean }>();
+// 标题栏由窗口宿主管理，整扇窗口只绘制一层封面底色。
+const container = useTemplateRef<HTMLElement>('container');
+const frame = shallowRef<HTMLElement | null>(null);
+onMounted(() => {
+  frame.value = container.value?.closest<HTMLElement>('[data-window-frame]') ?? null;
+});
 </script>
 <template>
-  <div class="media-app-container">
+  <div ref="container" class="media-app-container">
+    <Teleport :to="frame ?? 'body'" :disabled="!frame">
+      <MediaArtworkBackground class="media-window-tint" widget :src="artwork" :live="live" />
+    </Teleport>
     <div class="media-app-layout">
       <aside class="media-app-sidebar"><slot name="sidebar" /></aside>
       <section class="media-app-main">
-        <MediaArtworkBackground class="media-light" widget :src="artwork" :live="live" />
         <header class="media-app-toolbar"><slot name="toolbar" /></header>
         <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>
       </section>
@@ -33,6 +42,7 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
 </template>
 <style scoped>
 .media-app-container {
+  isolation: isolate;
   container: media-app / size;
   width: 100%;
   height: 100%;
@@ -47,7 +57,6 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   height: 100%;
   min-height: 0;
   color: var(--text);
-  background: var(--surface);
 }
 .media-app-sidebar {
   min-width: 0;
@@ -55,7 +64,6 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   border-inline-end: 1px solid var(--meowv-os-divider);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  background: color-mix(in srgb, var(--meowv-os-input-bg) 66%, var(--surface));
 }
 .media-app-main {
   position: relative;
@@ -77,6 +85,11 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--surface) 74%, transparent) min(28%, 140px)
+  );
 }
 .media-app-footer {
   position: relative;
@@ -177,8 +190,6 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   gap: 14px;
   padding: 10px var(--media-inset);
   border-top: 1px solid var(--meowv-os-divider);
-  background: var(--meowv-os-raised);
-  --media-panel-alpha: 45%;
 }
 .media-app-footer :deep(.media-player-now) {
   display: flex;
@@ -234,11 +245,10 @@ defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: bool
   }
 }
 
-.media-light {
-  bottom: auto;
-  height: min(42%, 240px);
-  opacity: 0.62;
-  mask-image: radial-gradient(ellipse at top left, black, transparent 76%);
+.media-window-tint.media-artwork-background {
+  background: var(--surface);
+  --media-panel-alpha: 72%;
+  box-shadow: none;
 }
 .media-app-footer :deep(.media-player-now .media-artwork) {
   box-shadow: 0 3px 12px #1013201a;
