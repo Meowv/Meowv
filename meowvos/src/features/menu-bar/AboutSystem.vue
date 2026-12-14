@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { version } from '../../../package.json';
 import { computed, onMounted, ref } from 'vue';
 import { usePreferencesStore } from '@/features/preferences';
 import { MeowvLogo } from '@/shared/icons';
@@ -11,8 +12,6 @@ import {
   type UserAgentDataLike,
 } from './systemEnvironment';
 
-declare const __MEOWV_OS_VERSION__: string;
-
 interface AboutRow {
   label: string;
   value: string;
@@ -23,7 +22,6 @@ interface AboutRow {
 const props = defineProps<{ t: Translate }>();
 const settings = usePreferencesStore();
 
-const version = __MEOWV_OS_VERSION__;
 const year = new Date().getFullYear();
 const environment = detectEnvironment({
   userAgent: navigator.userAgent,

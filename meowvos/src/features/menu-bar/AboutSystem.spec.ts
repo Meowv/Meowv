@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
+import { version } from '../../../package.json';
 import AboutSystem from './AboutSystem.vue';
 
 const edgeUserAgent =
@@ -43,7 +44,7 @@ it('renders the brand card with the detected environment', async () => {
   await flushPromises();
 
   expect(wrapper.get('.about-name').text()).toBe('Meowv OS');
-  expect(wrapper.get('.about-version').text()).toMatch(/^版本 \d+\.\d+\.\d+$/);
+  expect(wrapper.get('.about-version').text()).toBe(defaultT('about.version', { version }));
   expect(rows(wrapper)).toEqual([
     ['操作系统', 'macOS'],
     ['浏览器', 'Microsoft Edge'],

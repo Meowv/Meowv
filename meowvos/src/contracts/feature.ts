@@ -1,3 +1,4 @@
+import type { FileAssociation } from '@/domain/file';
 import type { FeatureWindowContext, WindowView } from './windows';
 import type { AsyncComponentLoader } from 'vue';
 import type { RouteRecordRaw } from 'vue-router';
@@ -15,6 +16,7 @@ export interface FeatureNav {
 export interface FeatureWindow {
   id: string;
   load: AsyncComponentLoader;
+  files?: FileAssociation;
   placement: WindowPlacement;
   floating?: boolean;
   customTitle?: boolean;

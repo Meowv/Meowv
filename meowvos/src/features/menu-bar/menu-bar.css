@@ -106,6 +106,18 @@
 .system-menu-start {
   min-width: 0;
 }
+.system-menu-start:has(.system-file-button) {
+  min-width: 86px;
+}
+.system-file-button {
+  font-weight: 500;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.system-file-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 .system-menu-end {
   flex: none;
 }

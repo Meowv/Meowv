@@ -4,6 +4,7 @@ import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
 import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
 import type { AppLauncherHost, DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
+import type { WindowFiles } from '@/contracts/files'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { showToast } from '@/shared/composables/useToast'
@@ -22,6 +23,7 @@ const props = defineProps<{
   addNoteWidget?: (id: string) => boolean
   addCenterNoteWidget?: (id: string) => boolean
   appLauncher?: AppLauncherHost
+  windowFiles?: (instance: WindowViewSource) => WindowFiles | undefined
   resolveWindow?: (window: WindowViewSource) => WindowView | undefined
   suspended?: boolean
   dockDisabled?: boolean
@@ -63,7 +65,7 @@ const closing = new Set<string>()
 /** 正在播放退场动画的窗口；动画结束后才真正关闭。 */
 const exiting = reactive(new Set<string>())
 const exitTimers = new Map<string, number>()
-const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow, activateWindow, openFeature: openFeatureWindow, minimizeWindow: (id) => minimizeWindow(id, false) }
+const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow: requestClose, activateWindow, openFeature: openFeatureWindow, minimizeWindow: (id) => minimizeWindow(id, false) }
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -79,20 +81,29 @@ function cancelExit(id: string): void {
 function requestClose(id: string, fromDock = false): void {
   if (closing.has(id) || exiting.has(id)) return
   const view = renderedWindows.value.find(entry => entry.instance.id === id)?.view
-  if (view?.exitAnimation && !prefersReducedMotion()) {
+  const instance = windows.get(id)
+  const finish = () => {
+    if (!instance || windows.get(id) !== instance) return
+    if (!view?.exitAnimation || prefersReducedMotion()) {
+      closeWindow(id, fromDock)
+      return
+    }
     exiting.add(id)
     exitTimers.set(id, window.setTimeout(() => {
       exitTimers.delete(id)
       exiting.delete(id)
-      closeWindow(id, fromDock)
+      if (windows.get(id) === instance) closeWindow(id, fromDock)
     }, view.exitAnimation))
-    return
   }
   const beforeClose = view?.beforeClose
-  if (!beforeClose) { closeWindow(id, fromDock); return }
+  if (!beforeClose) { finish(); return }
   closing.add(id)
-  void Promise.resolve().then(beforeClose).then(() => closeWindow(id, fromDock), () => {
-    showToast(props.t('notes.saveFailed'), { kind: 'error' })
+  void Promise.resolve().then(beforeClose).then(allowed => {
+    if (allowed !== false) finish()
+  }, () => {
+    if (windows.get(id) === instance) {
+      showToast(props.t(instance?.featureId === 'note-detail' ? 'notes.saveFailed' : 'files.write'), { kind: 'error' })
+    }
   }).finally(() => closing.delete(id))
 }
 
@@ -551,6 +562,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
     addNoteWidget: instance.widgetSourceId ? props.addCenterNoteWidget : props.addNoteWidget,
     addNoteWidgetLabel: instance.widgetSourceId ? props.t('menuBar.addNoteWidget') : undefined,
     appLauncher: props.appLauncher,
+    files: entry.files ? props.windowFiles?.(instance) : undefined,
   })
   return {
     title,
@@ -572,7 +584,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
 function openFeatureWindow(id: string, payloadId?: string, widgetSourceId?: string): boolean {
   const entry = featureWindow(id)
   const instanceId = entry?.instanceId ? entry.instanceId(payloadId) : id
-  if (!entry || !instanceId) return false
+  if (!entry || !instanceId || (entry.files && closing.has(instanceId))) return false
   const key = typeof entry.titleKey === 'function' ? entry.titleKey(payloadId) : entry.titleKey
   openWindow(instanceId, props.t(key), entry.placement, payloadId, {
     featureId: id, modal: !entry.floating, widgetSourceId,

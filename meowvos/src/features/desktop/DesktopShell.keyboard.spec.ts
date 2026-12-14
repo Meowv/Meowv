@@ -1,7 +1,9 @@
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import type { WindowFiles } from '@/contracts/files'
+import type { FileSession } from '@/domain/file'
+import { defineComponent, h, nextTick, onUnmounted, type PropType } from 'vue'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { defaultT } from '@/i18n'
 import { toastItems } from '@/shared/composables/useToast'
@@ -1109,6 +1111,91 @@ it('restores a single launcher, focuses search, and opens a matching app in Stag
   expect(wrapper.findAll('[data-window-id="apps"]')).toHaveLength(1)
   expect(document.activeElement).toBe(search.element)
   expect(search.element.value).toBe('')
+})
+
+it('delivers OS files to a mounted feature through the registry without persisting the payload', async () => {
+  const entry = featureWindow('explore')!
+  const original = { ...entry }
+  const sessions: FileSession[] = []
+  // 测试应用只在本例中替换已登记的浏览器窗口。
+  const component = defineComponent({
+    props: { files: { type: Object as PropType<WindowFiles>, required: true } },
+    setup(props) {
+      onUnmounted(props.files.receive(session => { sessions.push(session) }))
+      return () => h('div', 'Test reader')
+    },
+  })
+  Object.assign(entry, {
+    files: { extensions: ['txt'], operations: ['read'] },
+    context: ({ files }: {files: WindowFiles}) => ({ props: { files } }),
+    load: async () => component,
+    component,
+  })
+  try {
+    const { wrapper, store, pinia } = mountDesktop([[link('Home')]])
+    const windows = useWindowsStore(pinia)
+    const root = wrapper.get('[data-desktop-root]')
+    const drop = (...names: string[]) => root.trigger('drop', {
+      dataTransfer: { types: ['Files'], files: names.map(name => new File(['draft'], name)) },
+    })
+    await drop('one.txt', 'two.txt')
+    await waitFor(() => expect(sessions).toHaveLength(2))
+    expect(sessions.map(s => s.appId)).toEqual(['app-explore', 'app-explore'])
+    expect(windows.instances).toHaveLength(1)
+    expect(JSON.stringify([windows.instances, store.layout])).not.toContain('one.txt')
+    await wrapper.get('[data-window-close]').trigger('click')
+    expect(sessions[0].signal.aborted).toBe(true)
+    await drop('three.txt')
+    await waitFor(() => expect(sessions).toHaveLength(3))
+    expect(sessions[2].signal.aborted).toBe(false)
+    await root.trigger('contextmenu')
+    const lock = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(item => item.textContent?.trim() === defaultT('desktop.lock'))
+    lock!.click()
+    await nextTick()
+    await drop('four.txt')
+    await flushPromises()
+    expect(sessions).toHaveLength(3)
+  } finally {
+    delete entry.files
+    Object.assign(entry, original)
+  }
+})
+
+it('shows File only on the desktop and dismisses its popup when an app opens', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home')]])
+  await wrapper.get('[data-file-menu]').trigger('click')
+  expect(wrapper.find('[data-system-popover]').exists()).toBe(true)
+  await wrapper.get('[data-dock-item="app-apps"]').trigger('click')
+  await nextTick()
+  expect(wrapper.find('[data-menu-active-app]').exists()).toBe(true)
+  expect(wrapper.find('[data-file-menu]').exists()).toBe(false)
+  expect(wrapper.find('[data-system-popover]').exists()).toBe(false)
+  useWindowsStore(pinia).close('apps')
+  await nextTick()
+  expect(wrapper.find('[data-file-menu]').exists()).toBe(true)
+})
+
+it('opens the left File menu by keyboard, switches menus and returns focus on Escape', async () => {
+  const { wrapper } = mountDesktop([[link('Home')]])
+  const button = wrapper.get('[data-file-menu]')
+  await button.trigger('keydown', { key: 'ArrowDown' })
+  const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent?.trim())
+  expect(labels()).toEqual(['打开文件…', '最近文件'])
+  expect(document.activeElement?.textContent?.trim()).toBe('打开文件…')
+  await press('ArrowLeft')
+  expect(labels()).toContain(defaultT('menuBar.about'))
+  await press('ArrowRight')
+  await press('Escape')
+  expect(document.activeElement).toBe(button.element)
+  await button.trigger('click')
+  const recent = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === defaultT('files.recent'))
+  recent!.click()
+  await waitFor(() => expect(wrapper.get('[data-meowv-os-modal]').text()).toContain(defaultT('files.empty')))
+  expect(labels()).toEqual([])
+  await press('Escape')
+  expect(wrapper.find('[data-meowv-os-modal]').exists()).toBe(false)
 })
 
 it('shows the shortened blank desktop menu and uses the widgets app icon', async () => {

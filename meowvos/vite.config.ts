@@ -1,16 +1,10 @@
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
-import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
-const { version } = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url), 'utf8'),
-) as { version: string };
-
 export default defineConfig({
-  define: { __MEOWV_OS_VERSION__: JSON.stringify(version) },
   plugins: [vue(), tailwindcss(), wallpaperCatalog()],
   resolve: {
     alias: [

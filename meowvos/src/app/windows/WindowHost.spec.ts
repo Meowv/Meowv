@@ -374,3 +374,27 @@ it('tracks the foreground app separately from pinned windows and Stage Manager t
     wrapper.unmount();
   }
 });
+
+it('checks beforeClose before exit animation and preserves a cancelled window', async () => {
+  const beforeClose = vi.fn(async () => false);
+  const wrapper = mount(WindowHost, {
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      resolveWindow: () => ({ title: 'Draft', component: content, beforeClose, exitAnimation: 1 }),
+    },
+  });
+  try {
+    wrapper.vm.openWindow('draft', 'Draft', placement);
+    await nextTick();
+    await wrapper.get('[data-window-close]').trigger('click');
+    await flushPromises();
+    expect(beforeClose).toHaveBeenCalledOnce();
+    expect(useWindowsStore().isOpen('draft')).toBe(true);
+    beforeClose.mockResolvedValueOnce(true);
+    await wrapper.get('[data-window-close]').trigger('click');
+    await vi.waitFor(() => expect(useWindowsStore().isOpen('draft')).toBe(false));
+  } finally {
+    wrapper.unmount();
+  }
+});

@@ -1,1 +1,2 @@
-export type SystemPanel = 'system' | 'network' | 'battery' | 'appearance' | 'control-center' | 'widget-center';
+export type SystemPanel =
+  'system' | 'files' | 'network' | 'battery' | 'appearance' | 'control-center' | 'widget-center';

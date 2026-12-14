@@ -250,27 +250,47 @@ onBeforeUnmount(finishDrag);
 
 <template>
   <section class="apps-window" @keydown="onKeydown">
-    <div class="apps-search">
-      <UiIcon name="search" :size="17" aria-hidden="true" />
-      <input
-        ref="input"
-        v-model="query"
-        type="search"
-        :aria-label="t('desktop.searchApps')"
-        :placeholder="t('desktop.searchApps')"
-        data-window-initial-focus
-      />
-      <button
-        v-if="query"
-        type="button"
-        :aria-label="t('common.clearSearch')"
-        @click="
-          query = '';
-          input?.focus();
-        "
-      >
-        <UiIcon name="close" :size="16" />
-      </button>
+    <div class="apps-toolbar">
+      <div class="apps-search">
+        <UiIcon name="search" :size="17" aria-hidden="true" />
+        <input
+          ref="input"
+          v-model="query"
+          type="search"
+          :aria-label="t('desktop.searchApps')"
+          :placeholder="t('desktop.searchApps')"
+          data-window-initial-focus
+        />
+        <button
+          v-if="query"
+          type="button"
+          :aria-label="t('common.clearSearch')"
+          @click="
+            query = '';
+            input?.focus();
+          "
+        >
+          <UiIcon name="close" :size="16" />
+        </button>
+      </div>
+      <template v-if="host?.files">
+        <button
+          class="apps-file"
+          :title="t('files.pick')"
+          :aria-label="t('files.pick')"
+          @click="host.files.pick()"
+        >
+          <UiIcon name="files" :size="18" />
+        </button>
+        <button
+          class="apps-file"
+          :title="t('files.recent')"
+          :aria-label="t('files.recent')"
+          @click="host.files.recent()"
+        >
+          <UiIcon name="clock" :size="18" />
+        </button>
+      </template>
     </div>
     <div v-reveal-scrollbar class="apps-scroll desktop-app-scroll">
       <div ref="grid" class="apps-grid" data-app-grid>
@@ -333,12 +353,30 @@ onBeforeUnmount(finishDrag);
   height: 100%;
   padding-block: 12px;
 }
+.apps-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(28rem, calc(100% - 36px));
+  margin-inline: auto;
+}
+.apps-file {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: var(--text-secondary);
+}
+.apps-file:hover {
+  background: var(--meowv-os-hover);
+}
 .apps-search {
   display: flex;
-  flex: none;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 9px;
-  width: min(23rem, calc(100% - 36px));
   height: 37px;
   margin-inline: auto;
   padding-inline: 12px 5px;

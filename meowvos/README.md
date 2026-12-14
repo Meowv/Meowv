@@ -26,6 +26,7 @@ pnpm test <测试路径>
 | `src/domain/`、`src/contracts/` | 领域类型、持久化结构与跨层协议 |
 | `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
+| `src/features/file-center/`、`src/core/files/` | [文件中心](FILE_CENTER.md) 的选择、交接、最近文件和本地保存 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
 | `src/features/menu-bar/`、`control-center/` | 系统菜单栏与控制中心 |

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { FileActions } from '@/contracts/files';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { useDeviceStore } from '@/features/device';
@@ -19,6 +21,8 @@ import './menu-bar.css';
 import type { SystemPanel } from './systemPanel';
 const props = defineProps<{
   appName?: string;
+  files: FileActions;
+  filesDisabled: boolean;
   foreground?: 'light' | 'dark' | 'adaptive';
   timeZone?: string;
   locked: boolean;
@@ -52,6 +56,7 @@ const root = ref<HTMLElement>();
 const bar = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
 const systemButton = ref<HTMLButtonElement>();
+const fileButton = ref<HTMLButtonElement>();
 const pinButtons = new Map<string, HTMLButtonElement>();
 const controlButton = ref<HTMLButtonElement>();
 const clockButton = ref<HTMLButtonElement>();
@@ -59,6 +64,7 @@ const active = defineModel<SystemPanel | undefined>();
 const anchor = ref({ left: 0, top: 0, right: 0 });
 const buttons = {
   system: systemButton,
+  files: fileButton,
   'control-center': controlButton,
   'widget-center': clockButton,
 };
@@ -84,6 +90,16 @@ const unavailable = computed(() => props.locked || props.hidden || props.blocked
 let observer: ResizeObserver | undefined;
 
 const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
+const fileEntries = computed<MenuEntry[]>(() => [
+  { id: 'pick', label: t('files.pick'), icon: 'files' },
+  { id: 'recent', label: t('files.recent'), icon: 'clock' },
+]);
+const leftMenu = computed(() => active.value === 'system' || active.value === 'files');
+
+function switchMenu(next: 'system' | 'files', event?: PointerEvent) {
+  if (event && event.pointerType !== 'mouse') return;
+  if (leftMenu.value && active.value !== next) openPanel(next);
+}
 
 function measureAnchor() {
   const trigger = active.value && triggerFor(active.value);
@@ -105,14 +121,14 @@ function close(restoreFocus = false) {
 }
 
 function openPanel(next: SystemPanel) {
-  if (unavailable.value) return;
+  if (unavailable.value || (next === 'files' && (props.appName || props.filesDisabled))) return;
   if (active.value === next) {
     close(true);
     return;
   }
   active.value = next;
   measureAnchor();
-  if (next !== 'system')
+  if (next !== 'system' && next !== 'files')
     void nextTick(() => {
       if (active.value !== next) return;
       if (next === 'widget-center') emit('focusWidgets');
@@ -127,6 +143,12 @@ async function openFeature(id: string) {
 }
 
 function selectSystem(id: string) {
+  if (active.value === 'files') {
+    close(true);
+    if (id === 'pick') void props.files.pick();
+    if (id === 'recent') props.files.recent();
+    return;
+  }
   if (id === 'lock' || id === 'login' || id === 'logout') {
     close(id === 'lock');
     if (id === 'lock') emit('lock');
@@ -141,7 +163,14 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.isComposing || !active.value) return;
+  if (event.isComposing || !active.value) return;
+  if (!props.appName && leftMenu.value && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    switchMenu(active.value === 'files' ? 'system' : 'files');
+    return;
+  }
+  if (event.key !== 'Escape') return;
   event.preventDefault();
   event.stopImmediatePropagation();
   if (active.value === 'widget-center' && props.handleWidgetEscape?.()) return;
@@ -149,6 +178,9 @@ function onKeydown(event: KeyboardEvent) {
   close(true);
 }
 
+watch(() => props.appName, (name) => {
+  if (name && active.value === 'files') close();
+}, { flush: 'sync' });
 watch(unavailable, (value) => {
   if (value) close();
 }, { flush: 'sync' });
@@ -243,12 +275,28 @@ function unpin(id: string) {
           :aria-label="t('menuBar.system')"
           aria-haspopup="menu"
           :aria-expanded="active === 'system'"
+          @pointerenter="switchMenu('system', $event)"
           @click="openPanel('system')"
           @keydown.down.prevent="openPanel('system')"
         >
           <MeowvLogo class="system-menu-mark" data-menu-glyph :data-menu-glyph-source="logoMask" />
         </button>
         <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{ appName }}</span>
+        <button
+          v-else
+          ref="fileButton"
+          class="system-status-button system-file-button"
+          type="button"
+          data-file-menu
+          aria-haspopup="menu"
+          :aria-expanded="active === 'files'"
+          :disabled="filesDisabled"
+          @pointerenter="switchMenu('files', $event)"
+          @click="openPanel('files')"
+          @keydown.down.prevent="openPanel('files')"
+        >
+          <span data-menu-glyph>{{ t('files.menu') }}</span>
+        </button>
       </div>
       <div class="system-menu-end">
         <div
@@ -329,10 +377,11 @@ function unpin(id: string) {
     </svg>
 
     <ContextMenu
-      v-if="active === 'system'"
-      :entries="systemEntries"
-      :anchor="systemButton"
-      :return-target="systemButton"
+      v-if="leftMenu"
+      :key="active"
+      :entries="active === 'files' ? fileEntries : systemEntries"
+      :anchor="active === 'files' ? fileButton : systemButton"
+      :return-target="active === 'files' ? fileButton : systemButton"
       placement="left-start"
       :offset="6"
       :draggable="false"
@@ -340,7 +389,7 @@ function unpin(id: string) {
       :min-width="200"
       data-system-popover
       data-no-drag
-      :aria-label="t('menuBar.system')"
+      :aria-label="t(active === 'files' ? 'files.menu' : 'menuBar.system')"
       @select="selectSystem"
       @close="close()"
     />

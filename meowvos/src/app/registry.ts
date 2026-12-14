@@ -40,10 +40,28 @@ const featureWindows = new Map<string, FeatureWindow & { component: ReturnType<t
 for (const definition of enabledFeatures().flatMap((feature) => feature.windows ?? [])) {
   if (featureWindows.has(definition.id)) throw new Error(`Duplicate feature window: ${definition.id}`)
   const app = APP_REGISTRY.find(({ windowId }) => definition.id === windowId)
+  let pending: ReturnType<FeatureWindow['load']> | undefined
+  const load = definition.files ? () => {
+    pending ??= definition.load().catch(error => {
+      pending = undefined
+      throw error
+    })
+    return pending
+  } : definition.load
   featureWindows.set(definition.id, {
     ...definition,
     ...(app && { stage: { key: app.id, icon: app.icon }, showInDock: true }),
-    component: defineAsyncComponent(definition.load),
+    load,
+    component: defineAsyncComponent(load),
+  })
+}
+
+// 文件关联只来自已启用的系统应用窗口。准备组件时才加载应用代码。
+export function fileHandlers() {
+  return APP_REGISTRY.flatMap(({ id: appId, windowId }) => {
+    const entry = featureWindows.get(windowId)
+    if (!entry?.files) return []
+    return [{ ...entry.files, appId, windowId, instanceId: entry.instanceId, prepare: entry.load }]
   })
 }
 

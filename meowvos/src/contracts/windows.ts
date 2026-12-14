@@ -1,3 +1,4 @@
+import type { FileActions, WindowFiles } from './files';
 import type { SystemApp } from '@/domain/systemApps';
 import type { Translate } from '@/i18n';
 import type { IconSource } from '@/shared/site-icons/icons';
@@ -54,9 +55,11 @@ export interface FeatureWindowContext {
   addNoteWidget?: (id: string) => boolean;
   addNoteWidgetLabel?: string;
   appLauncher?: AppLauncherHost;
+  files?: WindowFiles;
 }
 
 export interface AppLauncherHost {
+  files?: FileActions;
   apps: () => readonly SystemApp[];
   interactive: () => boolean;
   order: () => readonly string[];
@@ -86,7 +89,7 @@ export interface DockEntry extends DockPin {
 
 export interface WindowView {
   title: string;
-  beforeClose?: () => void | Promise<void>;
+  beforeClose?: () => void | boolean | Promise<void | boolean>;
   dock?: { key: string; icon: AppIconName | UiIconName; title: string; showUnpinned?: boolean };
   component: Component;
   /** 暂时让出桌面的指针区域，保留窗口实例与内容状态。 */

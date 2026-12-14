@@ -1,3 +1,4 @@
+import { files } from './files';
 import { common } from './common';
 import { about } from './about';
 import { desktop } from './desktop';
@@ -20,6 +21,7 @@ type MessageMap = Record<string, string>;
 
 const zh: MessageMap = {
   ...common,
+  ...files,
   ...about,
   ...desktop,
   ...widgets,

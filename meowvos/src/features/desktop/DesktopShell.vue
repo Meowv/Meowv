@@ -56,7 +56,8 @@ import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue'
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar'
 import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
 import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget'
-import { launcherApps } from '@/app/registry'
+import { FileCenterDialog, useFileCenter } from '@/features/file-center'
+import { fileHandlers, launcherApps } from '@/app/registry'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
@@ -244,7 +245,7 @@ const { renamingId, canRename, startRename, saveItemName, finishRename } =
  * 翻页拦截：锁屏、系统浮层、对话框、文件夹、重命名、菜单与拖拽都优先于分页。
  * 这些状态在 setup 中晚于本 hook 初始化，因此只在事件回调里读取。
  */
-const swipeBlocked = () => locked.value || mainPanelOpen.value || !!dialog.value ||
+const swipeBlocked = () => fileBusy.value || locked.value || mainPanelOpen.value || !!dialog.value ||
   !!openedFolderId.value || !!renamingId.value || !!context.value || !!blankMenu.value ||
   !!windows.activeModal || drag.isDragging.value || drag.isKeyboardDragging.value
 const {
@@ -498,6 +499,7 @@ function dockItem(id: string): DesktopItem | undefined {
 
 const launcherHost: AppLauncherHost = {
   apps: launcherApps,
+  get files() { return fileEditing.value ? undefined : files.actions },
   interactive: canUseLauncher,
   order: () => store.appOrder,
   saveOrder: store.saveAppOrder,
@@ -535,7 +537,7 @@ function preventLauncherDragClick(event: MouseEvent): void {
 }
 
 function canUseLauncher(): boolean {
-  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value
+  return !fileBusy.value && !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value
 }
 
 function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'desktop' | 'dock' | undefined {
@@ -877,7 +879,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
     direction: () => direction.value,
-    blocked: () => mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
+    blocked: () => fileBusy.value || mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
       !!context.value || !!blankMenu.value,
   })
 
@@ -1119,6 +1121,19 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
     openCreationDialog,
   })
 
+const fileEditing = computed(() => !!renamingId.value || galleryDragging.value ||
+  windows.visible.some(instance => instance.id.startsWith('widget-config:')))
+const files = useFileCenter({
+  handlers: fileHandlers(), storage: boot?.scopeStorage.value ?? null, windows: windowGateway,
+  instances: () => windows.instances, t,
+  interactive: () => !locked.value && !signingOut.value && !syncing.value && !activePanel.value &&
+    !windows.activeModal && !dialog.value && !openedFolderId.value && !fileEditing.value &&
+    !systemEditing.value && !launcherDragging.value && !windowHost.value?.stageDragging &&
+    !drag.isDragging.value && !drag.isKeyboardDragging.value && !context.value && !blankMenu.value,
+})
+const { dialog: fileDialog, busy: fileBusy } = files
+watch(() => auth.userId, files.dispose, { flush: 'sync' })
+
 watch(mainPanelOpen, (open) => {
   if (open) {
     context.value = null
@@ -1284,6 +1299,8 @@ onBeforeUnmount(() => {
     tabindex="-1"
     :data-drag-settling="drag.settling.value ? 'true' : undefined"
     @pointerdown.capture="onRootPointerDown"
+    @dragover="files.drop($event)"
+    @drop="files.drop($event)"
     @contextmenu="onRootContextMenu"
     @keydown="onContextKeydown"
     @click.capture="preventLauncherDragClick"
@@ -1306,6 +1323,8 @@ onBeforeUnmount(() => {
     <SystemMenuBar
       ref="systemMenuBar"
       v-model="activePanel"
+      :files="files.actions"
+      :files-disabled="fileEditing"
       :handle-widget-escape="() => widgetCenter?.escape() ?? false"
       @focus-widgets="widgetCenter?.focus()"
       :foreground="wallpaperSurface?.menuBarForeground"
@@ -1356,7 +1375,7 @@ onBeforeUnmount(() => {
         />
       </Transition>
     </Teleport>
-    <div v-show="!locked" class="absolute inset-0" :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined" data-desktop-content>
+    <div v-show="!locked" class="absolute inset-0" :inert="locked || windows.activeModal || mainPanelOpen || fileBusy ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
@@ -1573,6 +1592,17 @@ onBeforeUnmount(() => {
 
     </div>
 
+    <FileCenterDialog
+      v-if="fileDialog"
+      :key="fileDialog.kind"
+      :state="fileDialog"
+      :t="t"
+      @close="files.close"
+      @open="files.reopen"
+      @remove="files.remove"
+      @pick="files.pickFromRecent"
+    />
+
     <!-- 浮动窗口 -->
     <WidgetWindowLayer
       ref="widgetWindows"
@@ -1593,7 +1623,8 @@ onBeforeUnmount(() => {
         :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
         :add-note-widget="desktopNotes.add"
         :add-center-note-widget="addCenterNoteWidget"
-        :inert="mainPanelOpen || undefined"
+        :inert="mainPanelOpen || fileBusy || undefined"
+        :window-files="files.forWindow"
         :app-launcher="launcherHost"
         :dock-pins="dockPins"
         :dock-drop-index="dockDropIndex"
@@ -1610,7 +1641,7 @@ onBeforeUnmount(() => {
         :dock-magnification-preview="settings.previewingDockMagnification"
         :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
         :stage-auto-hide="settings.stageAutoHide"
-        :dock-disabled="!!dialog || !!openedFolder"
+        :dock-disabled="fileBusy || !!dialog || !!openedFolder"
       />
     </WidgetWindowLayer>
 
