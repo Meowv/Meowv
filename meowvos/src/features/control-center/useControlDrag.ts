@@ -196,7 +196,7 @@ export function useControlDrag(
   }
 
   function cancel() {
-    if (!ghost.value) return false;
+    if (!interaction) return false;
     cleanup();
     return true;
   }

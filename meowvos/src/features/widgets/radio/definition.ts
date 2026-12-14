@@ -5,7 +5,7 @@ export const radioDefinition: WidgetDefinition<'radio'> = {
   appId: 'app-radio',
   meta: {
     icon: 'radio',
-    order: 100,
+    order: 80,
     keywords: ['radio', '电台', '广播', '直播'],
     labelKey: 'widget.radio',
     source: 'local',

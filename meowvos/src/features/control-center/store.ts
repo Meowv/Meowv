@@ -4,6 +4,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { usePreferencesStore } from '@/features/preferences';
 import {
   CONTROL_SPANS,
+  MIN_PAGE_BRIGHTNESS,
   type ControlCenterItem,
   type ControlCenterLayout,
   type ControlPosition,
@@ -11,26 +12,62 @@ import {
 } from '@/domain/controlCenter';
 import { CONTROL_COLUMNS, controlItem, planControlPlacement, restoreControlLayout } from './layout';
 import { getControlDefinition } from './registry';
+import { samePosition } from '@/shared/grid/placement';
+
+// 不依赖 JSON 键的排列顺序，正常刷新不写回偏好。
+function needsMigration(raw: ControlCenterLayout, restored: ControlCenterLayout) {
+  return (
+    raw.brightness !== restored.brightness ||
+    !Array.isArray(raw.menuBar) ||
+    raw.menuBar.length !== restored.menuBar.length ||
+    restored.menuBar.some((id, index) => raw.menuBar[index] !== id) ||
+    raw.items.length !== restored.items.length ||
+    restored.items.some((item, index) => {
+      const saved = raw.items[index];
+      return (
+        saved?.controlId !== item.controlId ||
+        saved.id !== item.id ||
+        saved.size !== item.size ||
+        !samePosition(saved.position, item.position)
+      );
+    })
+  );
+}
 
 export const useControlCenterStore = defineStore('control-center', () => {
   const settings = usePreferencesStore();
   const layout = shallowRef(restoreControlLayout(undefined));
   const items = computed(() => layout.value.items);
   const menuBar = computed(() => layout.value.menuBar);
+  const brightnessPreview = ref<number>();
+  const brightness = computed(() => brightnessPreview.value ?? layout.value.brightness ?? 100);
+
+  function setBrightness(value: number, preview = false) {
+    if (!Number.isFinite(value) || !items.value.some((item) => item.controlId === 'brightness'))
+      return;
+    const level = Math.min(100, Math.max(MIN_PAGE_BRIGHTNESS, Math.round(value)));
+    brightnessPreview.value = preview ? level : undefined;
+    if (preview || level === (layout.value.brightness ?? 100)) return;
+    const next = { ...layout.value };
+    if (level === 100) delete next.brightness;
+    else next.brightness = level;
+    commit(next, false);
+  }
+
   const persistError = ref(false);
   const canUndo = ref(false);
   let history: ControlCenterLayout[] = [];
-  let scope:
-    { saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
+  let scope: { saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
 
   function restoreStorage(storage: ScopedStorage | null, value: unknown) {
     const raw = storage ? settings.readExtra<ControlCenterLayout>('controlCenter') : undefined;
+    brightnessPreview.value = undefined;
     layout.value = restoreControlLayout(raw);
-    const migrated = raw?.version === 1 && Array.isArray(raw.items) && raw.items.some(item => {
-      const definition = getControlDefinition(item?.controlId);
-      return definition?.mediaSource && !definition.sizes.includes(item.size);
-    });
-    scope = storage ? { saved: migrated ? undefined : layout.value, queue: Promise.resolve() } : undefined;
+    const migrated =
+      raw?.version === 1 && Array.isArray(raw.items) && needsMigration(raw, layout.value);
+    scope = storage
+      ? { saved: migrated ? undefined : layout.value, queue: Promise.resolve() }
+      : undefined;
     if (migrated) void flush().catch(() => {});
     history = [];
     canUndo.value = false;
@@ -43,7 +80,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
     const next = layout.value;
     const write = target.queue.then(async () => {
       if (target.saved !== next) {
-        if (!await settings.writeExtra('controlCenter', next)) throw new Error('control-center');
+        if (!(await settings.writeExtra('controlCenter', next))) throw new Error('control-center');
         target.saved = next;
       }
       if (scope === target) persistError.value = false;
@@ -55,6 +92,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
   }
 
   function commit(next: ControlCenterLayout, snapshot = true) {
+    brightnessPreview.value = undefined;
     if (snapshot) history = [...history, layout.value].slice(-20);
     canUndo.value = history.length > 0;
     layout.value = next;
@@ -64,7 +102,9 @@ export const useControlCenterStore = defineStore('control-center', () => {
   function commitItems(next: ControlCenterItem[]) {
     if (next.length === items.value.length && next.every((item, i) => item === items.value[i]))
       return;
-    commit({ ...layout.value, items: next });
+    const updated = { ...layout.value, items: next };
+    if (!next.some((item) => item.controlId === 'brightness')) delete updated.brightness;
+    commit(updated);
   }
 
   function add(id: string, size: ControlSize, position?: ControlPosition) {
@@ -124,12 +164,24 @@ export const useControlCenterStore = defineStore('control-center', () => {
 
   function undo() {
     const previous = history.pop();
-    if (previous) commit(previous, false);
+    if (!previous) return;
+    // 撤销布局调整时，保留其后用户单独调节的页面亮度。
+    if (
+      previous.items.some((item) => item.controlId === 'brightness') &&
+      items.value.some((item) => item.controlId === 'brightness')
+    ) {
+      commit({ ...previous, brightness: layout.value.brightness }, false);
+    } else commit(previous, false);
   }
 
   return {
     items,
     menuBar,
+    brightness,
+    setBrightness,
+    clearBrightnessPreview: () => {
+      brightnessPreview.value = undefined;
+    },
     persistError,
     canUndo,
     restoreStorage,

@@ -61,7 +61,7 @@ const emit = defineEmits<{
 }>();
 const store = useWidgetCenterStore();
 const notes = useNotesStore();
-const editing = ref(false);
+const editing = defineModel<boolean>('editing', { default: false });
 const scroll = ref<HTMLElement | null>(null);
 const grid = ref<HTMLElement | null>(null);
 const action = ref<HTMLButtonElement | null>(null);
@@ -148,7 +148,16 @@ function escape() {
 }
 
 function openWidget(item: CenterWidget) {
-  if (editing.value) return;
+  if (editing.value) {
+    const trigger = grid.value?.querySelector<HTMLElement>(
+      `[data-item-id="${CSS.escape(item.id)}"]`,
+    );
+    if (trigger) {
+      const { left, bottom } = trigger.getBoundingClientRect();
+      openContext(item, left, bottom);
+    }
+    return;
+  }
   if (item.widgetType === 'stickyNote') {
     const config = readStickyNoteConfig(item.widgetConfig, item.widgetSize);
     if (
@@ -168,6 +177,7 @@ function onNoteAction(item: CenterWidget) {
 }
 
 function grabTile(item: CenterWidget, event: PointerEvent) {
+  if (!editing.value) return;
   if (
     event.target instanceof Element &&
     event.target.closest('input, textarea, select, [contenteditable], [data-no-drag]')
@@ -289,6 +299,26 @@ function openContext(item: CenterWidget, x: number, y: number) {
 }
 
 function keyboardContext(item: CenterWidget, event: KeyboardEvent) {
+  if (editing.value && event.altKey && !active.value) {
+    const slot = store.slots.get(item.id);
+    const offsets = {
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+    } as const;
+    const delta = offsets[event.key as keyof typeof offsets];
+    if (slot && delta) {
+      event.preventDefault();
+      animate(() =>
+        store.moveWidget(item.id, {
+          col: Math.max(0, Math.min(CENTER_COLUMNS - slot.cols, slot.col + delta[0])),
+          row: Math.max(0, slot.row + delta[1]),
+        }),
+      );
+      return;
+    }
+  }
   if (
     !editing.value ||
     !(event.currentTarget instanceof HTMLElement) ||
@@ -380,7 +410,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
     @contextmenu.prevent.stop
     @keydown="onKeydown"
   >
-    <div class="widget-center-backdrop" aria-hidden="true" @click="emit('close')" />
+    <div class="widget-center-backdrop" aria-hidden="true" @click="!editing && emit('close')" />
     <section
       class="widget-center"
       :class="{ 'widget-center-editing': editing }"
@@ -440,7 +470,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
               <button
                 v-if="editing"
                 type="button"
-                class="widget-center-remove context-menu-glass"
+                class="widget-center-remove editor-remove"
                 :aria-label="t('menuBar.removeWidget', { name: desktopItemTitle(item, t) })"
                 @click="remove(item)"
               >
@@ -453,7 +483,8 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
       <button
         ref="action"
         type="button"
-        class="widget-center-action context-menu-glass"
+        class="widget-center-action"
+        :class="editing ? 'editor-done' : 'context-menu-glass'"
         data-widget-center-edit
         @click="toggleEditing"
       >
@@ -465,13 +496,13 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
       <section
         v-if="editing"
         ref="gallery"
-        class="widget-center-gallery desktop-app-window context-menu-glass"
+        class="widget-center-gallery editor-panel desktop-app-window context-menu-glass"
         :aria-label="t('desktop.widgets')"
       >
         <WidgetGallery
           :t="t"
           :pixel-size="pixelSize"
-          :dragging="Boolean(active?.selection)"
+          :dragging="!!active"
           :last-added="lastAdded"
           @add="
             (selection, event) => {
@@ -516,7 +547,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
     <div
       v-if="ghost"
       class="widget-center-drag"
-      :class="{ 'widget-center-drag-invalid': ghost.invalid }"
+      :data-status="ghost.status"
       :style="ghostStyle"
       data-center-drag
       inert

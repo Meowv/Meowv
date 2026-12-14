@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, watchEffect } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
+import DisplayBrightness from './DisplayBrightness.vue';
 import AppearanceOptions from './AppearanceOptions.vue';
 import ControlGlyph from './ControlGlyph.vue';
 import { MediaControlCard } from '@/features/media';
 import { useMusicStore } from '@/features/music';
 import { useRadioStore } from '@/features/radio';
-import ControlSlider from './ControlSlider.vue';
 import type { ControlDefinition } from './registry';
 import type { ControlRuntime } from './runtime';
 
@@ -18,17 +18,15 @@ const props = defineProps<{
   expanded?: boolean;
 }>();
 const emit = defineEmits<{ detail: [trigger: HTMLElement] }>();
-const state = computed(() => props.runtime.state(props.definition));
-const title = computed(() => props.runtime.t(props.definition.title));
 const unavailable = computed(() => !props.runtime.available(props.definition));
+const state = computed(() => {
+  const current = props.runtime.state(props.definition);
+  return unavailable.value
+    ? { ...current, subtitle: props.runtime.t('controlCenter.unavailable') }
+    : current;
+});
+const title = computed(() => props.runtime.t(props.definition.title));
 const pending = computed(() => props.runtime.busy(props.definition));
-const showChoices = computed(
-  () => props.definition.kind === 'selector' && props.size.startsWith('4'),
-);
-const hasDetail = computed(
-  () => props.definition.kind === 'status' || props.definition.kind === 'selector',
-);
-
 watchEffect(() => {
   if (props.preview) return;
   if (props.definition.mediaSource === 'music') useMusicStore();
@@ -36,11 +34,12 @@ watchEffect(() => {
 });
 
 function openMediaApp() {
-  if (props.definition.mediaSource) void props.runtime.context.openApp(props.definition.mediaSource);
+  if (props.definition.mediaSource)
+    void props.runtime.context.openApp(props.definition.mediaSource);
 }
 
 function activate(event: MouseEvent) {
-  if (hasDetail.value) emit('detail', event.currentTarget as HTMLElement);
+  if (props.definition.kind === 'status') emit('detail', event.currentTarget as HTMLElement);
   else void props.runtime.execute(props.definition);
 }
 </script>
@@ -50,20 +49,23 @@ function activate(event: MouseEvent) {
     class="control-tile"
     :class="[
       'control-size-' + size,
-      { 'control-is-active': state.active, 'control-is-unavailable': unavailable && !preview },
+      {
+        'control-is-active': definition.kind === 'toggle' && state.active && !unavailable,
+        'control-is-unavailable': unavailable && !preview,
+      },
     ]"
     :data-preview="preview ? '' : undefined"
     :aria-hidden="preview ? true : undefined"
     :inert="preview || undefined"
   >
-    <div
-      v-if="showChoices"
-      class="control-appearance"
-      :class="{ 'control-appearance-compact': size === '4x1' }"
-    >
-      <span v-if="size === '4x2'" class="control-appearance-heading">{{ title }}</span>
+    <div v-if="definition.kind === 'selector'" class="control-appearance">
       <AppearanceOptions :definition="definition" :runtime="runtime" :preview="preview" />
     </div>
+    <DisplayBrightness
+      v-else-if="definition.kind === 'brightness'"
+      :t="runtime.t"
+      :preview="preview"
+    />
     <MediaControlCard
       v-else-if="definition.kind === 'media' && definition.mediaSource"
       :source="definition.mediaSource"
@@ -71,13 +73,6 @@ function activate(event: MouseEvent) {
       :t="runtime.t"
       :preview="preview"
       :open-app="openMediaApp"
-    />
-    <ControlSlider
-      v-else-if="definition.slider"
-      :definition="definition"
-      :runtime="runtime"
-      :slider="definition.slider"
-      :preview="preview"
     />
     <component
       :is="preview ? 'div' : 'button'"
@@ -88,8 +83,8 @@ function activate(event: MouseEvent) {
       :title="preview ? undefined : state.subtitle ? title + ' · ' + state.subtitle : title"
       :aria-label="title"
       :aria-description="state.subtitle"
-      :aria-haspopup="hasDetail ? 'dialog' : undefined"
-      :aria-expanded="hasDetail ? !!expanded : undefined"
+      :aria-haspopup="definition.kind === 'status' ? 'dialog' : undefined"
+      :aria-expanded="definition.kind === 'status' ? !!expanded : undefined"
       :aria-pressed="definition.kind === 'toggle' ? !!state.active : undefined"
       :aria-busy="pending || undefined"
       @click="activate"

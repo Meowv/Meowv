@@ -159,3 +159,137 @@
     padding-inline: 12px;
   }
 }
+
+/* Galleries share the desktop split view and the existing reveal-scrollbar directive. */
+.editor-gallery {
+  --desktop-sidebar-width: 196px;
+  --desktop-search-height: 38px;
+  --meowv-os-scrollbar-thumb: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 26%));
+}
+.editor-gallery .desktop-search:focus-within {
+  background: var(--meowv-os-input-bg);
+  box-shadow: inset 0 0 0 1.5px var(--meowv-os-accent);
+}
+.editor-gallery .desktop-app-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+@supports selector(::-webkit-scrollbar) {
+  .editor-gallery .desktop-app-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .editor-gallery .desktop-app-scroll::-webkit-scrollbar {
+    width: 4px;
+  }
+}
+.editor-gallery .desktop-content-enter {
+  animation-duration: 160ms;
+}
+.editor-results {
+  padding: 0 12px 16px;
+  container-type: inline-size;
+}
+.editor-gallery .desktop-split-columns {
+  column-gap: 12px;
+  padding-inline-end: 12px;
+}
+.editor-panel.context-menu-glass {
+  --meowv-os-glass-surface: var(--glass-bg);
+  --glass-blur: 36px;
+  border-radius: var(--desktop-window-radius);
+}
+.editor-panel .desktop-split-columns {
+  padding-top: 16px;
+}
+.editor-done {
+  border-radius: 999px;
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
+  min-height: 34px;
+  padding: 5px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    scale 100ms,
+    filter var(--duration-fast);
+}
+.editor-done:hover {
+  filter: brightness(1.08);
+}
+.editor-done:active {
+  scale: 0.96;
+}
+.editor-remove {
+  position: absolute;
+  z-index: 1;
+  top: -5px;
+  left: -5px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text);
+  background: var(--meowv-os-raised);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 20%);
+}
+.editor-remove:hover {
+  background: var(--surface);
+}
+@container (max-width: 520px) {
+  .editor-gallery .desktop-split-columns {
+    grid-template-columns: minmax(108px, 34%) minmax(0, 1fr);
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .editor-gallery .desktop-nav-item {
+    font-size: 12px;
+    padding-inline: 4px;
+    gap: 4px;
+  }
+  .editor-gallery .desktop-content-title {
+    font-size: 17px;
+  }
+}
+@media (any-pointer: coarse) {
+  .editor-gallery {
+    --desktop-nav-height: 44px;
+  }
+  .editor-remove::after {
+    position: absolute;
+    content: '';
+    inset: -11px;
+  }
+  .editor-done {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .editor-panel.context-menu-glass {
+    --meowv-os-glass-surface: var(--surface);
+    --glass-blur: 0px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-gallery .desktop-content-enter {
+    animation: none;
+  }
+  .editor-done,
+  .editor-gallery .desktop-app-scroll {
+    transition: none;
+  }
+}
+
+.editor-gallery :is(.gallery-add, .desktop-nav-item):focus-visible,
+.editor-remove:focus-visible,
+.editor-done:focus-visible,
+.control-edit-hit:focus-visible,
+.widget-center-editing [data-item-id]:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--meowv-os-accent);
+}
+.editor-gallery .desktop-nav-item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
+}

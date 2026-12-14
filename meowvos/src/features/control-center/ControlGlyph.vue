@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AppIcon, BatteryIcon, UiIcon } from '@/shared/icons';
+import { AppIcon, BatteryIcon, SystemIcon, UiIcon } from '@/shared/icons';
 import MenuBarWifiIcon from '@/shared/icons/MenuBarWifiIcon.vue';
 import type { ControlDefinition } from './registry';
 import type { ControlRuntime } from './runtime';
@@ -21,6 +21,16 @@ defineProps<{ definition: ControlDefinition; runtime: ControlRuntime; menuBar?: 
     :show-percentage="menuBar && !!runtime.context.device.battery"
     class="control-glyph control-glyph-battery"
   />
-  <AppIcon v-else-if="definition.appIcon" :name="definition.appIcon" class="control-glyph" />
+  <SystemIcon
+    v-else-if="!menuBar && definition.systemIcon"
+    :name="definition.systemIcon"
+    class="control-glyph"
+  />
+  <span v-else-if="!menuBar && definition.appIcon" class="control-glyph control-artwork">
+    <AppIcon :name="definition.appIcon" size="100%" />
+    <span v-if="definition.appIcon === 'wallpapers'" class="control-wallpaper-badge">
+      <UiIcon :name="runtime.state(definition).icon ?? definition.icon" :size="10" />
+    </span>
+  </span>
   <UiIcon v-else :name="runtime.state(definition).icon ?? definition.icon" class="control-glyph" />
 </template>

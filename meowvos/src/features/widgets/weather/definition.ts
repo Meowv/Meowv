@@ -83,21 +83,21 @@ function defineWeather<T extends WeatherWidgetType>(
 
 export const weatherDefinition = defineWeather(
   'weather',
-  30,
+  10,
   'widget.weather',
   ['small', 'medium', 'large', 'xlarge', 'tall'],
   { sizes: ['medium', 'large', 'xlarge', 'tall'] },
 );
 export const weatherDetailsDefinition = defineWeather(
   'weatherDetails',
-  31,
+  11,
   'widget.weather.details',
   ['medium'],
   { group: 'weather' },
 );
 export const weatherDailyDefinition = defineWeather(
   'weatherDaily',
-  32,
+  12,
   'widget.weather.daily',
   ['medium'],
   { group: 'weather' },

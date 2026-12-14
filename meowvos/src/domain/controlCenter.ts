@@ -1,3 +1,5 @@
+export const MIN_PAGE_BRIGHTNESS = 30;
+
 export const CONTROL_SPANS = {
   '1x1': { cols: 1, rows: 1 },
   '2x1': { cols: 2, rows: 1 },
@@ -20,4 +22,5 @@ export interface ControlCenterLayout {
   version: 1;
   items: ControlCenterItem[];
   menuBar: string[];
+  brightness?: number;
 }

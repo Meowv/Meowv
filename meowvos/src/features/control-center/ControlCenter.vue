@@ -36,6 +36,7 @@ const menu = shallowRef<{
   size: ControlSize;
   item?: ControlCenterItem;
 }>();
+let locateAnimation: Animation | undefined;
 const flip = new FlipManager({ durationMs: 200 });
 const ghostDefinition = computed(() => ghost.value && getControlDefinition(ghost.value.id));
 const gridSource = computed(() =>
@@ -46,9 +47,7 @@ const gridSource = computed(() =>
 const tiles = computed(() =>
   preview.value.flatMap((item) => {
     const definition = getControlDefinition(item.controlId);
-    return definition && (props.editing || props.runtime.available(definition))
-      ? [{ item, definition }]
-      : [];
+    return definition ? [{ item, definition }] : [];
   }),
 );
 const rows = computed(() =>
@@ -57,7 +56,14 @@ const rows = computed(() =>
     : controlRows(tiles.value.map(({ item }) => item)),
 );
 const vacantCells = computed(() => {
-  if (!props.editing) return [];
+  if (
+    !props.editing ||
+    !ghost.value ||
+    ghost.value.origin === 'menu' ||
+    (ghost.value.origin === 'gallery' &&
+      store.items.some((item) => item.controlId === ghost.value?.id))
+  )
+    return [];
   const occupied = new Set<number>();
   for (const slot of controlSlots(preview.value).values()) {
     for (let row = slot.row; row < slot.row + slot.rows; row++) {
@@ -74,28 +80,44 @@ const menuEntries = computed<MenuEntry[]>(() => {
   if (!selected) return [];
   const definition = getControlDefinition(selected.id)!;
   const t = props.runtime.t;
-  const entries: MenuEntry[] = selected.item
-    ? definition.sizes.map((size) => ({
+  const entries: MenuEntry[] = [];
+  if (selected.item && definition.sizes.length > 1) {
+    entries.push({
+      id: 'layout',
+      label: t('widget.gallery.size'),
+      grid: definition.sizes.map((size) => ({
         id: size,
-        label: t('controlCenter.size', { size: size.replace('x', '×') }),
+        label: size.replace('x', '×'),
         checked: selected.size === size,
-      }))
-    : [];
-  if (!selected.item && !store.items.some((item) => item.controlId === selected.id))
+      })),
+    });
+  }
+  if (!selected.item) {
+    const existing = store.items.some((item) => item.controlId === selected.id);
     entries.push({
       id: 'add',
-      label: t('controlCenter.add', {
+      icon: existing ? 'search' : 'add',
+      label: t(existing ? 'controlCenter.locate' : 'controlCenter.add', {
         name: t(definition.title),
         size: selected.size.replace('x', '×'),
       }),
     });
-  if (definition.supportsMenuBar && !store.menuBar.includes(definition.id))
-    entries.push({ id: 'pin', label: t('controlCenter.pin') });
+  }
+  if (definition.supportsMenuBar) {
+    const pinned = store.menuBar.includes(definition.id);
+    entries.push({
+      id: pinned ? 'unpin' : 'pin',
+      icon: pinned ? 'unpin' : 'pin',
+      label: t(pinned ? 'controlCenter.removePin' : 'controlCenter.pin'),
+      divider: !!selected.item,
+    });
+  }
   if (selected.item)
     entries.push({
       id: 'remove',
-      label: t('controlCenter.remove', { name: t(definition.title) }),
-      danger: true,
+      icon: 'delete',
+      label: t('widget.deleteWidget'),
+      divider: true,
     });
   return entries;
 });
@@ -131,12 +153,17 @@ watch(
   { flush: 'pre' },
 );
 
+function disableGallery(element: Element) {
+  if (element instanceof HTMLElement) element.inert = true;
+}
+
 function focus() {
   panel.value?.focus({ preventScroll: true });
 }
 
 async function setEditing(value: boolean) {
   drag.cancel();
+  locateAnimation?.cancel();
   menu.value = undefined;
   detail.value = undefined;
   emit('update:editing', value);
@@ -194,7 +221,8 @@ function openMenu(
   if (!props.editing || ghost.value) return;
   const trigger = event.currentTarget as HTMLElement;
   const box = trigger.getBoundingClientRect();
-  const hasPointer = 'clientX' in event && event.detail > 0;
+  const hasPointer =
+    'clientX' in event && (event.detail > 0 || event.clientX !== 0 || event.clientY !== 0);
   menu.value = {
     trigger,
     id,
@@ -206,12 +234,31 @@ function openMenu(
   if (!menuEntries.value.length) menu.value = undefined;
 }
 
+async function addOrLocate(id: string, size: ControlSize) {
+  if (!props.editing) return;
+  if (!store.items.some((item) => item.controlId === id)) store.add(id, size);
+  await nextTick();
+  const item = store.items.find((item) => item.controlId === id);
+  if (!item) return;
+  const tile = elements().find((node) => node.dataset.controlItem === item.id);
+  tile?.scrollIntoView?.({ block: 'nearest' });
+  const hit = tile?.querySelector<HTMLElement>('.control-edit-hit');
+  locateAnimation?.cancel();
+  if (hit?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    locateAnimation = hit.animate(
+      [{ boxShadow: '0 0 0 2px var(--meowv-os-accent)' }, { boxShadow: '0 0 0 2px transparent' }],
+      { duration: 850, easing: 'ease-out' },
+    );
+  } else hit?.focus({ preventScroll: true });
+}
+
 function applyMenu(action: string) {
   const selected = menu.value;
   menu.value = undefined;
   if (!selected) return;
   if (action === 'pin') store.pin(selected.id);
-  else if (action === 'add') store.add(selected.id, selected.size);
+  else if (action === 'unpin') store.unpin(selected.id);
+  else if (action === 'add') void addOrLocate(selected.id, selected.size);
   else if (action === 'remove' && selected.item) remove(selected.item);
   else if (selected.item) store.resize(selected.item.id, action as ControlSize);
 }
@@ -262,7 +309,10 @@ watch(
 );
 
 onMounted(focus);
-onBeforeUnmount(() => flip.clear());
+onBeforeUnmount(() => {
+  flip.clear();
+  locateAnimation?.cancel();
+});
 defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
 </script>
 
@@ -275,7 +325,7 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
     <div
       class="control-center-backdrop"
       aria-hidden="true"
-      @click.stop="emit('close')"
+      @click.stop="!editing && emit('close')"
       @contextmenu.stop.prevent
     />
     <section
@@ -294,12 +344,13 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
       @keydown.ctrl.z.exact="undoLayout"
       @keydown.meta.z.exact="undoLayout"
     >
-      <Transition name="control-gallery">
+      <Transition name="control-gallery" @before-leave="disableGallery">
         <ControlGallery
           v-if="editing"
           :runtime="runtime"
           @close="setEditing(false)"
-          @add="store.add"
+          :dragging="!!ghost"
+          @add="addOrLocate"
           @drag="(event, id, size) => drag.begin(event, { origin: 'gallery', id, size })"
           @menu="openMenu"
         />
@@ -330,7 +381,10 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
           />
         </section>
         <div v-else ref="scroller" v-reveal-scrollbar class="control-board-scroll">
-          <div ref="grid" class="control-grid" :style="{ '--grid-rows': rows }">
+          <div ref="grid" class="control-grid" :style="{ '--grid-rows': Math.max(1, rows) }">
+            <p v-if="!tiles.length && !ghost" class="control-empty">
+              {{ runtime.t('controlCenter.empty') }}
+            </p>
             <span
               v-for="index in vacantCells"
               :key="'cell-' + index"
@@ -389,7 +443,7 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
                   />
                   <button
                     type="button"
-                    class="control-remove"
+                    class="control-remove editor-remove"
                     :aria-label="
                       runtime.t('controlCenter.remove', { name: runtime.t(definition.title) })
                     "
@@ -421,7 +475,7 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
       :entries="menuEntries"
       :return-target="menu.trigger"
       :draggable="false"
-      density="compact"
+      :aria-label="runtime.t(getControlDefinition(menu.id)!.title)"
       class="control-context-menu"
       @close="menu = undefined"
       @select="applyMenu"

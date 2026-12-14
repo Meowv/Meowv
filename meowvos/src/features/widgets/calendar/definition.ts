@@ -6,7 +6,7 @@ export const calendarDefinition: WidgetDefinition<'calendar'> = {
   appId: 'app-calendar',
   meta: {
     icon: 'calendar',
-    order: 20,
+    order: 30,
     keywords: ['calendar', '日期', '月历'],
     labelKey: 'widget.calendar',
     source: 'local',

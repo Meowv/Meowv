@@ -81,19 +81,21 @@ describe('WIDGET_REGISTRY', () => {
     expect(new Set(WIDGET_REGISTRY.map(({ meta }) => meta.order)).size).toBe(
       WIDGET_REGISTRY.length,
     );
-    expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe('clock');
+    expect([...WIDGET_REGISTRY].sort((a, b) => a.meta.order - b.meta.order)[0]?.type).toBe(
+      'weather',
+    );
     expect(WIDGET_REGISTRY.map(({ type }) => type)).toEqual([
-      'clock',
-      'calendar',
       'weather',
       'weatherDetails',
       'weatherDaily',
+      'clock',
+      'calendar',
       'countdown',
       'stickyNote',
       'calculator',
-      'weiboHot',
-      'radio',
       'music',
+      'radio',
+      'weiboHot',
     ]);
     expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);
     expect(widgetDefinitions.weatherDaily.meta.icon).toBe(widgetDefinitions.weather.meta.icon);

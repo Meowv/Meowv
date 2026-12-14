@@ -1,5 +1,6 @@
 import {
   CONTROL_SPANS,
+  MIN_PAGE_BRIGHTNESS,
   type ControlCenterItem,
   type ControlCenterLayout,
   type ControlPosition,
@@ -32,13 +33,13 @@ function defaultItems() {
   return [
     controlItem('network', '2x1', 0, 0),
     controlItem('battery', '2x1', 2, 0),
-    controlItem('appearance', '4x2', 0, 1),
-    controlItem('stage-manager', '1x1', 0, 3),
-    controlItem('dynamic-wallpaper', '1x1', 1, 3),
-    controlItem('wake-lock', '1x1', 2, 3),
-    controlItem('fullscreen', '1x1', 3, 3),
-    controlItem('settings', '2x1', 0, 4),
-    controlItem('lock-screen', '2x1', 2, 4),
+    controlItem('appearance', '4x1', 0, 1),
+    controlItem('stage-manager', '1x1', 0, 2),
+    controlItem('dynamic-wallpaper', '1x1', 1, 2),
+    controlItem('wake-lock', '1x1', 2, 2),
+    controlItem('fullscreen', '1x1', 3, 2),
+    controlItem('settings', '2x1', 0, 3),
+    controlItem('lock-screen', '2x1', 2, 3),
   ];
 }
 
@@ -110,11 +111,28 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
   if (!('items' in value) || !Array.isArray(value.items))
     return { version: 1, items: defaultItems(), menuBar };
 
+  // 只收起原厂布局中外观缩小后留下的一行，保留自定义布局的留白。
+  const defaults = defaultItems();
+  const saved = value.items;
+  if (
+    saved.length === defaults.length &&
+    defaults.every(({ controlId, size, position }, index) => {
+      const item = saved[index];
+      return (
+        item?.controlId === controlId &&
+        item.size === (controlId === 'appearance' ? '4x2' : size) &&
+        item.position?.col === position.col &&
+        item.position.row === position.row + (position.row >= 2 ? 1 : 0)
+      );
+    })
+  )
+    return { version: 1, items: defaults, menuBar };
+
   const placed = new Map<string, GridSlot>();
   const placement = createGridPlacement(CONTROL_COLUMNS);
   const seen = new Set<string>();
   const items: ControlCenterItem[] = [];
-  // 先保留有效控件的位置，再安放需要扩容的旧媒体控件。
+  // 先保留有效控件的位置，再就近安放旧尺寸控件。
   const pending: { item: ControlCenterItem; position: ControlPosition }[] = [];
   for (const raw of value.items) {
     if (!raw || typeof raw.controlId !== 'string' || seen.has(raw.controlId)) continue;
@@ -127,7 +145,7 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
     seen.add(definition.id);
     const span = CONTROL_SPANS[size];
     if (isDesktopPosition(raw.position)) {
-      if (definition.mediaSource && raw.size !== size) {
+      if (raw.size !== size) {
         pending.push({ item, position: raw.position });
         items.push(item);
         continue;
@@ -155,5 +173,13 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
         positionAtCell(placement.place(CONTROL_SPANS[item.size]), CONTROL_COLUMNS);
       return { ...item, position: { col: position.col, row: position.row } };
     }),
+    ...('brightness' in value &&
+    typeof value.brightness === 'number' &&
+    Number.isInteger(value.brightness) &&
+    value.brightness >= MIN_PAGE_BRIGHTNESS &&
+    value.brightness < 100 &&
+    seen.has('brightness')
+      ? { brightness: value.brightness }
+      : {}),
   };
 }

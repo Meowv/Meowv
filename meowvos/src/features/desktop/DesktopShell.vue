@@ -17,7 +17,7 @@ import { getWidgetDefinition } from '@/features/widgets'
 import { desktopItemTitle } from './items/itemTitle'
 import { compactFolderSide, folderCoverLinks } from './items/icon'
 import { SystemMenuBar, type SystemPanel } from '@/features/menu-bar'
-import { ControlCenter, useControlRuntime } from '@/features/control-center'
+import { ControlCenter, useControlCenterStore, useControlRuntime } from '@/features/control-center'
 import WidgetCenter from './widget-center/WidgetCenter.vue'
 import { useWidgetCenterStore } from './widget-center/widgetCenterStore'
 import { isCenterWidgetId } from './widget-center/widgetCenterLayout'
@@ -74,7 +74,8 @@ const centerStore = useWidgetCenterStore()
 const systemMenuBar = ref<InstanceType<typeof SystemMenuBar> | null>(null)
 const widgetCenter = ref<InstanceType<typeof WidgetCenter> | null>(null)
 const controlCenter = ref<InstanceType<typeof ControlCenter> | null>(null)
-const editingControls = ref(false)
+const controls = useControlCenterStore()
+const systemEditing = ref(false)
 const activePanel = ref<SystemPanel>()
 const mainPanelOpen = computed(() => activePanel.value === 'widget-center' || activePanel.value === 'control-center')
 const settings = usePreferencesStore()
@@ -948,8 +949,8 @@ const controlRuntime = useControlRuntime({
   },
 })
 
-watch(activePanel, (panel) => {
-  if (panel !== 'control-center') editingControls.value = false
+watch(activePanel, () => {
+  systemEditing.value = false
 }, { flush: 'sync' })
 
 watch([locked, () => auth.userId], () => { activePanel.value = undefined }, { flush: 'sync' })
@@ -1081,6 +1082,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
+    :data-system-editing="systemEditing ? activePanel : undefined"
     :data-boot-performance="wallpaper.active.effects.playback === 'performance' ? '' : undefined"
     :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
     tabindex="-1"
@@ -1099,7 +1101,7 @@ onBeforeUnmount(() => {
       :profile="locked ? wallpaper.lockScreen : wallpaper.active"
       :scope="wallpaper.storage"
       :scope-version="wallpaper.scopeVersion"
-      :covered="!locked && windowHost?.desktopCovered"
+      :covered="!locked && !systemEditing && windowHost?.desktopCovered"
       :boot-backdrop="bootBackdrop"
       :defer-initial-color="bootBackdrop && !locked && wallpaper.waitingForDailyDefault"
       @availability="value => wallpaper.unavailable = !value"
@@ -1118,7 +1120,7 @@ onBeforeUnmount(() => {
       :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
         launcherDragging || !!windowHost?.stageDragging"
       :control-runtime="controlRuntime"
-      :editing-controls="editingControls"
+      :editing-controls="systemEditing && activePanel === 'control-center'"
       :handle-control-escape="() => controlCenter?.escape() ?? false"
       :suppress-control-click="event => controlCenter?.suppressClick(event) ?? false"
       @pin-pointer="(event, id) => controlCenter?.pinPointer(event, id)"
@@ -1133,17 +1135,18 @@ onBeforeUnmount(() => {
         <ControlCenter
           v-if="activePanel === 'control-center' && !locked"
           ref="controlCenter"
-          v-model:editing="editingControls"
+          v-model:editing="systemEditing"
           :runtime="controlRuntime"
           :inset="menuBarInset"
           @close="systemMenuBar?.close(true)"
         />
       </Transition>
-      <Transition name="widget-center-panel" :duration="{ enter: 260, leave: 180 }"
+      <Transition name="widget-center-panel" :duration="{ enter: 220, leave: 180 }"
         @before-leave="deactivateWidgetCenter">
         <WidgetCenter
           v-if="activePanel === 'widget-center' && !locked"
           ref="widgetCenter"
+          v-model:editing="systemEditing"
           :desktop-metrics="metrics"
           :width="viewport.width"
           :inset="menuBarInset"
@@ -1157,7 +1160,7 @@ onBeforeUnmount(() => {
         />
       </Transition>
     </Teleport>
-    <div v-show="!locked" class="contents" :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined" data-desktop-content>
+    <div v-show="!locked" class="absolute inset-0" :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
@@ -1392,6 +1395,11 @@ onBeforeUnmount(() => {
       />
     </WidgetWindowLayer>
 
+    <Teleport to="body">
+      <div v-if="!locked && controls.brightness < 100" class="page-dimmer" aria-hidden="true"
+        :style="{ opacity: 1 - controls.brightness / 100 }" />
+    </Teleport>
+
     <!-- 锁屏 -->
     <LockScreen
       v-if="locked"
@@ -1422,7 +1430,7 @@ onBeforeUnmount(() => {
           :item="drag.draggingItem.value"
           preview
           class="!h-full !w-full"
-          :class="galleryDragging && !previewLayout ? 'outline-2 -outline-offset-2 outline-red-400/70' : ''"
+          :class="galleryDragging ? 'outline-2 -outline-offset-2 outline-[var(--meowv-os-accent)]' : ''"
         >
           <WidgetRenderer
             :item="drag.draggingItem.value"
@@ -1461,3 +1469,26 @@ onBeforeUnmount(() => {
 
   </div>
 </template>
+
+<style>
+.page-dimmer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--system-layer-dialog);
+  pointer-events: none;
+  background: black;
+}
+[data-desktop-root] > :is([data-desktop-content], [data-window-host]) {
+  transition: opacity 200ms var(--system-overlay-ease);
+}
+[data-desktop-root][data-system-editing] > :is([data-desktop-content], [data-window-host]) {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-desktop-root] > :is([data-desktop-content], [data-window-host]) {
+    transition: none;
+  }
+}
+</style>

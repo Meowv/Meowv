@@ -40,7 +40,8 @@ it('preserves empty layouts and menu pins across scope switches with writes in f
   expect(store.menuBar).toEqual([]);
   expect(store.canUndo).toBe(false);
   const accountSettings = await settings.readStorage(account);
-  expect(accountSettings).toMatchObject({ controlCenter: {
+  expect(accountSettings).toMatchObject({
+    controlCenter: {
       menuBar: ['stage-manager', 'network', 'battery'],
     },
   });
@@ -93,20 +94,26 @@ it('reflows a collision, clamps resized controls at the right edge and can undo 
 
 it('migrates old media controls once and reserves unrelated controls first', async () => {
   const { guest, store, settings } = setup();
-  const neighbor = controlItem('network','2x1',0,5);
-  const previous = {version:1, menuBar:[],items:[
-    controlItem('music-playback','4x1',0,4),neighbor,controlItem('radio-playback','4x2',0,0)
-  ]};
-  await settings.writeExtra('controlCenter',previous);
+  const neighbor = controlItem('network', '2x1', 0, 5);
+  const previous = {
+    version: 1,
+    menuBar: [],
+    items: [
+      controlItem('music-playback', '4x1', 0, 4),
+      neighbor,
+      controlItem('radio-playback', '4x2', 0, 0),
+    ],
+  };
+  await settings.writeExtra('controlCenter', previous);
   store.restoreStorage(guest, null);
   await store.flush();
-  expect(store.items[0]).toMatchObject({size:'4x2',position:{col:0,row:3}});
+  expect(store.items[0]).toMatchObject({ size: '4x2', position: { col: 0, row: 3 } });
   expect(store.items[1]).toEqual(neighbor);
   expect(store.items[2]?.size).toBe('2x2');
-  expect(validatePageSlots(controlSlots(store.items),CONTROL_COLUMNS)).toBe(true);
-  const saved=settings.readExtra('controlCenter');
+  expect(validatePageSlots(controlSlots(store.items), CONTROL_COLUMNS)).toBe(true);
+  const saved = settings.readExtra('controlCenter');
   expect(saved).toEqual(restoreControlLayout(saved));
-  expect(saved).toMatchObject({items:store.items});
+  expect(saved).toMatchObject({ items: store.items });
 });
 
 it('retries the latest layout after a failed write', async () => {
@@ -118,5 +125,125 @@ it('retries the latest layout after a failed write', async () => {
   write.mockRestore();
   await store.flush();
   expect(store.persistError).toBe(false);
-  expect(await settings.readStorage(guest)).toMatchObject({ controlCenter: { items: store.items } });
+  expect(await settings.readStorage(guest)).toMatchObject({
+    controlCenter: { items: store.items },
+  });
+});
+
+it('uses a four-row default and only exposes the curated sizes', async () => {
+  const { controlDefinitions, controlCategories } = await import('./registry');
+  expect(controlCategories).toEqual(['connection', 'appearance', 'desktop', 'media', 'system']);
+  expect(Object.fromEntries(controlDefinitions.map((d) => [d.id, d.sizes]))).toEqual({
+    network: ['1x1', '2x1'],
+    battery: ['1x1', '2x1'],
+    appearance: ['4x1'],
+    brightness: ['4x1'],
+    'dynamic-wallpaper': ['1x1', '2x1'],
+    'next-wallpaper': ['1x1'],
+    'stage-manager': ['1x1', '2x1'],
+    'dock-auto-hide': ['1x1', '2x1'],
+    fullscreen: ['1x1'],
+    'wake-lock': ['1x1', '2x1'],
+    settings: ['2x1'],
+    'lock-screen': ['2x1'],
+    'radio-playback': ['2x2'],
+    'music-playback': ['2x2', '4x2'],
+  });
+  const { store } = setup();
+  const items = store.items;
+  expect(items.map((item) => item.position.row)).toEqual([0, 0, 1, 2, 2, 2, 2, 3, 3]);
+  const legacy = items.map((item) => ({
+    ...item,
+    size: item.controlId === 'appearance' ? '4x2' : item.size,
+    position: { ...item.position, row: item.position.row + Number(item.position.row >= 2) },
+  }));
+  expect(restoreControlLayout({ version: 1, items: legacy, menuBar: ['appearance'] })).toEqual({
+    version: 1,
+    items,
+    menuBar: ['appearance'],
+  });
+  store.add('network', '1x1');
+  store.add('fullscreen', '2x1');
+  store.add('clock', '1x1');
+  expect(store.items).toEqual(items);
+});
+
+it.each(['1x1', '2x1', '4x2'] as const)(
+  'migrates appearance %s without moving neighbors or resetting pins',
+  async (size) => {
+    const { guest, store, settings } = setup();
+    const neighbor = controlItem('battery', '2x1', 2, 3);
+    const previous = {
+      version: 1,
+      items: [
+        controlItem('appearance', size, 0, 3),
+        neighbor,
+        controlItem('dockSize', '4x1'),
+        controlItem('stage-auto-hide', '1x1'),
+        controlItem('music', '2x1'),
+        controlItem('settings', '1x1', 3, 0),
+        controlItem('fullscreen', '2x1', 0, 8),
+      ],
+      menuBar: ['appearance', 'music', 'fullscreen', 'fullscreen'],
+    };
+    await settings.writeExtra('controlCenter', previous);
+    const write = vi.spyOn(settings, 'writeExtra');
+    store.restoreStorage(guest, null);
+    await store.flush();
+    expect(store.items.map((item) => item.size)).toEqual(['4x1', '2x1', '2x1', '1x1']);
+    expect(store.items[1]).toEqual(neighbor);
+    expect(store.items[3]?.position.row).toBe(8);
+    expect(store.menuBar).toEqual(['appearance', 'fullscreen']);
+    expect(validatePageSlots(controlSlots(store.items), CONTROL_COLUMNS)).toBe(true);
+    const saved = settings.readExtra('controlCenter');
+    expect(saved).toEqual(restoreControlLayout(saved));
+    store.restoreStorage(guest, null);
+    await store.flush();
+    expect(write).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('previews page brightness locally, saves on release and restores full brightness on removal', async () => {
+  const { guest, account, store, settings } = setup();
+  expect(store.brightness).toBe(100);
+  store.add('brightness', '4x1');
+  await store.flush();
+  const write = vi.spyOn(settings, 'writeExtra');
+  store.setBrightness(52, true);
+  expect(store.brightness).toBe(52);
+  store.clearBrightnessPreview();
+  expect(store.brightness).toBe(100);
+  expect(write).not.toHaveBeenCalled();
+  store.setBrightness(52);
+  await store.flush();
+  store.restoreStorage(guest, null);
+  await store.flush();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(store.brightness).toBe(52);
+  expect(store.canUndo).toBe(false);
+  store.pin('appearance');
+  store.setBrightness(0);
+  store.undo();
+  expect(store.brightness).toBe(30);
+  store.remove('control-brightness');
+  expect(store.brightness).toBe(100);
+  store.undo();
+  expect(store.brightness).toBe(30);
+  await store.flush();
+  settings.restoreStorage(account, null);
+  store.restoreStorage(account, null);
+  expect(store.brightness).toBe(100);
+});
+
+it('ignores stale or unsafe dimming and reuses the system artwork for controls', async () => {
+  const { getControlDefinition } = await import('./registry');
+  expect(getControlDefinition('dock-auto-hide')?.systemIcon).toBe('dock');
+  expect(getControlDefinition('stage-manager')?.systemIcon).toBe('stage');
+  expect(getControlDefinition('dynamic-wallpaper')?.appIcon).toBe('wallpapers');
+  expect(getControlDefinition('next-wallpaper')?.icon).toBe('player-skip-forward-filled');
+  const layout = { version: 1, items: [controlItem('brightness', '4x1')], menuBar: [] };
+  for (const brightness of [0, -4, 101, NaN, '50']) {
+    expect(restoreControlLayout({ ...layout, brightness }).brightness).toBeUndefined();
+  }
+  expect(restoreControlLayout({ ...layout, items: [], brightness: 40 }).brightness).toBeUndefined();
 });

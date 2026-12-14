@@ -32,7 +32,12 @@ export function useWidgetCenterDrag(
 ) {
   let pending: Grab | undefined;
   const active = shallowRef<Grab>();
-  const ghost = shallowRef<{ item: CenterWidget; x: number; y: number; invalid: boolean }>();
+  const ghost = shallowRef<{
+    item: CenterWidget;
+    x: number;
+    y: number;
+    status: 'dragging' | 'valid' | 'invalid';
+  }>();
   const preview = shallowRef<Extract<ReflowResult, { valid: true }>>();
   let frame = 0;
   let point: Point | undefined;
@@ -106,7 +111,7 @@ export function useWidgetCenterDrag(
       item: grab.item,
       x: position.x - grab.offset.x,
       y: position.y - grab.offset.y,
-      invalid: !preview.value,
+      status: !target ? 'dragging' : preview.value ? 'valid' : 'invalid',
     };
   }
 

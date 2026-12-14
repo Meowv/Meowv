@@ -1,20 +1,17 @@
 import type { ControlSize } from '@/domain/controlCenter';
-import { DOCK_MAGNIFICATION, DOCK_SIZE } from '@/domain/dock';
 import { getSystemApp } from '@/domain/systemApps';
 import type { useDeviceStore } from '@/features/device';
 import type { usePreferencesStore } from '@/features/preferences';
 import type { Translate } from '@/i18n';
-import type { AppIconName, UiIconName } from '@/shared/icons/types';
+import type { AppIconName, SystemIconName, UiIconName } from '@/shared/icons/types';
 import type { MediaSource } from '@/domain/media';
 
 export const controlCategories = [
   'connection',
   'appearance',
   'desktop',
-  'wallpaper',
-  'utilities',
+  'media',
   'system',
-  'apps',
 ] as const;
 type Category = (typeof controlCategories)[number];
 
@@ -49,15 +46,15 @@ export const appearanceOptions = [
 ] as const;
 
 type ActionResult = void | Promise<void | boolean>;
-type DockSlider = 'dockSize' | 'dockMagnification';
 
 export interface ControlDefinition {
   id: string;
   title: string;
   category: Category;
-  kind: 'toggle' | 'action' | 'app' | 'status' | 'selector' | 'slider' | 'media';
+  kind: 'toggle' | 'action' | 'app' | 'status' | 'selector' | 'brightness' | 'media';
   icon: UiIconName;
   appIcon?: AppIconName;
+  systemIcon?: SystemIconName;
   /** 复合媒体控件的数据源；kind 为 media 时必填。 */
   mediaSource?: MediaSource;
   sizes: readonly ControlSize[];
@@ -68,7 +65,6 @@ export interface ControlDefinition {
   state?: (context: ControlContext) => ControlState;
   details?: (context: ControlContext) => [string, string][];
   run?: (context: ControlContext) => ActionResult;
-  slider?: { key: DockSlider; min: number; max: number; step: number };
 }
 
 const onOff = (t: Translate, enabled: boolean) =>
@@ -97,37 +93,7 @@ function toggle(
   };
 }
 
-function slider(
-  key: DockSlider,
-  range: typeof DOCK_SIZE | typeof DOCK_MAGNIFICATION,
-): ControlDefinition {
-  return {
-    id: key,
-    title: `controlCenter.${key}`,
-    category: 'desktop',
-    icon: 'adjustments',
-    kind: 'slider',
-    sizes: ['4x1'],
-    defaultSize: '4x1',
-    slider: { key, ...range },
-  };
-}
-
-function app(id: string, category: Category): ControlDefinition {
-  const definition = getSystemApp(id)!;
-  return {
-    id: definition.windowId,
-    title: definition.titleKey,
-    category,
-    icon: 'apps',
-    appIcon: definition.icon,
-    kind: 'app',
-    keywords: definition.search,
-    sizes: compactSizes,
-    defaultSize: '2x1',
-    run: ({ openApp }) => openApp(definition.windowId),
-  };
-}
+const settingsApp = getSystemApp('app-settings')!;
 
 const networkTypes = ['wifi', 'ethernet', 'cellular', 'bluetooth', 'wimax', 'other'];
 const networkQualities = ['slow-2g', '2g', '3g', '4g'];
@@ -206,19 +172,29 @@ export const controlDefinitions: readonly ControlDefinition[] = [
   },
   {
     id: 'appearance',
-    title: 'menuBar.appearance',
+    title: 'controlCenter.appearance',
     category: 'appearance',
     icon: 'adjustments',
     kind: 'selector',
     supportsMenuBar: true,
-    sizes: ['1x1', '2x1', '4x1', '4x2'],
-    defaultSize: '4x2',
+    sizes: ['4x1'],
+    defaultSize: '4x1',
     keywords: ['主题', '浅色', '深色', '自动', 'light', 'dark', 'auto'],
     state: ({ preferences, t }) => {
       const { icon, label } =
         appearanceOptions.find(({ id }) => id === preferences.appearance) ?? appearanceOptions[2];
       return { icon, subtitle: t(label) };
     },
+  },
+  {
+    id: 'brightness',
+    title: 'controlCenter.display',
+    category: 'appearance',
+    icon: 'sun',
+    kind: 'brightness',
+    sizes: ['4x1'],
+    defaultSize: '4x1',
+    keywords: ['亮度', '屏幕', '页面', 'brightness', 'display'],
   },
   toggle(
     'stage-manager',
@@ -227,7 +203,7 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     'layout-sidebar',
     ({ preferences }) => preferences.stageManager,
     ({ preferences }) => preferences.setStageManager(!preferences.stageManager),
-    { supportsMenuBar: true },
+    { supportsMenuBar: true, systemIcon: 'stage' },
   ),
   toggle(
     'dock-auto-hide',
@@ -236,25 +212,15 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     'layout-grid',
     ({ preferences }) => preferences.dock.dockAutoHide,
     ({ preferences }) => preferences.setDock('dockAutoHide', !preferences.dock.dockAutoHide),
+    { systemIcon: 'dock' },
   ),
-  toggle(
-    'stage-auto-hide',
-    'controlCenter.stageAutoHide',
-    'desktop',
-    'layout-sidebar',
-    ({ preferences }) => preferences.stageAutoHide,
-    ({ preferences }) => preferences.setStageAutoHide(!preferences.stageAutoHide),
-    { available: ({ preferences }) => preferences.stageManager },
-  ),
-  slider('dockSize', DOCK_SIZE),
-  slider('dockMagnification', DOCK_MAGNIFICATION),
   {
     id: 'fullscreen',
     title: 'menuBar.fullscreen',
     category: 'desktop',
     kind: 'toggle',
     icon: 'fullscreen',
-    sizes: compactSizes,
+    sizes: ['1x1'],
     defaultSize: '1x1',
     supportsMenuBar: true,
     available: ({ device }) => device.fullscreenSupported,
@@ -268,14 +234,16 @@ export const controlDefinitions: readonly ControlDefinition[] = [
   toggle(
     'dynamic-wallpaper',
     'menuBar.wallpaper',
-    'wallpaper',
-    'image',
+    'appearance',
+    'player-play-filled',
     ({ wallpaperPaused }) => !wallpaperPaused,
     ({ toggleWallpaper }) => toggleWallpaper(),
     {
       supportsMenuBar: true,
+      appIcon: 'wallpapers',
       available: ({ dynamicWallpaper }) => dynamicWallpaper,
       state: ({ wallpaperPaused, t }) => ({
+        icon: wallpaperPaused ? 'player-pause-filled' : 'player-play-filled',
         active: !wallpaperPaused,
         subtitle: t(wallpaperPaused ? 'menuBar.paused' : 'menuBar.playing'),
       }),
@@ -284,30 +252,14 @@ export const controlDefinitions: readonly ControlDefinition[] = [
   {
     id: 'next-wallpaper',
     title: 'controlCenter.nextWallpaper',
-    category: 'wallpaper',
-    icon: 'refresh',
+    category: 'appearance',
+    icon: 'player-skip-forward-filled',
+    appIcon: 'wallpapers',
     kind: 'action',
-    sizes: compactSizes,
+    sizes: ['1x1'],
     defaultSize: '1x1',
     state: ({ wallpaperLoading }) => ({ pending: wallpaperLoading }),
     run: ({ nextWallpaper }) => nextWallpaper(),
-  },
-  app('app-wallpaper', 'wallpaper'),
-  app('app-calculator', 'utilities'),
-  app('app-clock', 'utilities'),
-  app('app-calendar', 'utilities'),
-  app('app-notes', 'utilities'),
-  { ...app('app-settings', 'system'), title: 'menuBar.settings' },
-  {
-    id: 'lock-screen',
-    title: 'controlCenter.lock',
-    category: 'system',
-    icon: 'lock',
-    kind: 'action',
-    sizes: compactSizes,
-    defaultSize: '2x1',
-    supportsMenuBar: true,
-    run: ({ lock }) => lock(),
   },
   toggle(
     'wake-lock',
@@ -327,9 +279,33 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     },
   ),
   {
+    id: settingsApp.windowId,
+    title: 'menuBar.settings',
+    category: 'system',
+    kind: 'app',
+    icon: 'settings',
+    appIcon: settingsApp.icon,
+    keywords: settingsApp.search,
+    sizes: ['2x1'],
+    defaultSize: '2x1',
+    run: ({ openApp }) => openApp(settingsApp.windowId),
+  },
+  {
+    id: 'lock-screen',
+    title: 'controlCenter.lock',
+    category: 'system',
+    icon: 'lock',
+    systemIcon: 'lock',
+    kind: 'action',
+    sizes: ['2x1'],
+    defaultSize: '2x1',
+    supportsMenuBar: true,
+    run: ({ lock }) => lock(),
+  },
+  {
     id: 'radio-playback',
     title: 'controlCenter.radio',
-    category: 'apps',
+    category: 'media',
     icon: 'radio',
     appIcon: 'radio',
     kind: 'media',
@@ -338,11 +314,10 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     defaultSize: '2x2',
     keywords: ['radio', '电台', '广播', '直播'],
   },
-  app('app-radio', 'apps'),
   {
     id: 'music-playback',
     title: 'controlCenter.music',
-    category: 'apps',
+    category: 'media',
     icon: 'music',
     appIcon: 'music',
     kind: 'media',
@@ -351,11 +326,6 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     defaultSize: '4x2',
     keywords: ['music', '音乐', '歌曲', '播放'],
   },
-  app('app-music', 'apps'),
-  app('app-weather', 'apps'),
-  app('app-explore', 'apps'),
-  app('app-apps', 'apps'),
-  app('app-widgets', 'apps'),
 ];
 
 const definitions = new Map(controlDefinitions.map((definition) => [definition.id, definition]));

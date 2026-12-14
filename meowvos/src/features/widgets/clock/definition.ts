@@ -6,7 +6,7 @@ export const clockDefinition: WidgetDefinition<'clock'> = {
   appId: 'app-clock',
   meta: {
     icon: 'clock',
-    order: 10,
+    order: 20,
     keywords: ['clock', '时间', '时区'],
     labelKey: 'widget.clock',
     source: 'local',

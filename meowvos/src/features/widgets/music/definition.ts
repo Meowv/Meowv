@@ -5,7 +5,7 @@ export const musicDefinition: WidgetDefinition<'music'> = {
   appId: 'app-music',
   meta: {
     icon: 'music',
-    order: 101,
+    order: 70,
     keywords: ['music', '音乐', '歌曲', '播放'],
     labelKey: 'widget.music',
     source: 'local',
