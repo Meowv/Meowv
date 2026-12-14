@@ -79,14 +79,17 @@ async function remove(index: number, event: MouseEvent) {
     </section>
     <header v-if="remaining.length" class="music-queue-head">
       <span>{{ t('music.queueOther', { count: remaining.length }) }}</span>
-      <button
-        type="button"
-        :title="t('music.queueClear')"
-        :aria-label="t('music.queueClear')"
-        @click="clear"
-      >
-        <UiIcon name="queue-clear" :size="18" />
-      </button>
+      <div class="music-queue-clear">
+        <span>{{ t('music.queueClear') }}</span>
+        <button
+          type="button"
+          :title="t('music.queueClear')"
+          :aria-label="t('music.queueClear')"
+          @click="clear"
+        >
+          <UiIcon name="queue-clear" :size="18" />
+        </button>
+      </div>
     </header>
     <MediaContentState
       v-if="!tracks.length"
@@ -133,7 +136,7 @@ async function remove(index: number, event: MouseEvent) {
           :title="t('music.removeNamedTrack', { title: track.title })"
           @click="remove(index, $event)"
         >
-          <UiIcon name="remove" :size="16" />
+          <UiIcon name="delete" :size="16" />
         </button>
       </li>
     </TransitionGroup>
@@ -151,6 +154,11 @@ async function remove(index: number, event: MouseEvent) {
   align-items: center;
   justify-content: space-between;
   color: var(--text-muted);
+}
+.music-queue-clear {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .music-queue-head button,
 .music-queue-remove {

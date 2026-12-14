@@ -63,15 +63,6 @@ const listError = computed(() => {
   if (section.value === 'chart') return chartError.value;
   return daily.value ? recommend.value.error : radio.value.error;
 });
-const listPartial = computed(() =>
-  search.value.query
-    ? search.value.partial
-    : daily.value
-      ? recommend.value.partial
-      : section.value === 'radio'
-        ? radio.value.partial
-        : false,
-);
 const hasMore = computed(() => {
   if (search.value.query) return !!search.value.cursor;
   if (daily.value) return !!recommend.value.cursor;
@@ -281,7 +272,6 @@ onBeforeUnmount(() => {
           :phase="phase"
           :loading="listLoading"
           :error="listError"
-          :partial="listPartial"
           :has-more="hasMore"
           :empty-label="emptyLabel"
           :t="t"

@@ -20,7 +20,6 @@ const props = defineProps<{
   phase: MediaPhase;
   loading: boolean;
   error?: string;
-  partial?: boolean;
   hasMore: boolean;
   emptyLabel: string;
   t: Translate;
@@ -81,9 +80,6 @@ function statusOf(track: MusicTrack): string | undefined {
           <UiIcon name="player-play-filled" :size="14" />
           {{ t('music.playAll') }}
         </button>
-        <small v-if="partial" :title="t('music.partial')" :aria-label="t('music.partial')"
-          ><UiIcon name="info" :size="15"
-        /></small>
       </div>
       <ul class="music-track-list">
         <li v-for="(track, index) in tracks" :key="track.id">
@@ -244,12 +240,6 @@ function statusOf(track: MusicTrack): string | undefined {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.daily-head small {
-  position: absolute;
-  bottom: 8px;
-  right: 12px;
-  opacity: 0.72;
 }
 .daily-head :deep(.media-artwork) {
   box-shadow: 0 6px 16px #10132920;
