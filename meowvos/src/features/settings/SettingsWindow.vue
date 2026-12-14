@@ -3,7 +3,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
-import { AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
+import { appearanceIcons, AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
 import { showToast } from '@/shared/composables/useToast'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
@@ -183,7 +183,10 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                       :checked="settings.appearance === mode"
                       @change="changeAppearance(mode, $event)"
                     />
-                    <span>{{ t('settings.appearance.' + mode) }}</span>
+                    <span>
+                      <UiIcon :name="appearanceIcons[mode]" :size="16" />
+                      {{ t('settings.appearance.' + mode) }}
+                    </span>
                   </label>
                 </div>
               </div>

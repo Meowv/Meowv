@@ -1,5 +1,5 @@
 export type { AppIconName, SystemIconName, UiIconName, WeatherIconName } from './types';
-export { categoryIcon, weatherIcon, weatherIconFromCode } from './maps';
+export { appearanceIcons, categoryIcon, weatherIcon, weatherIconFromCode } from './maps';
 export { default as AppIcon } from './AppIcon.vue';
 export { default as FolderGlyph } from './FolderGlyph.vue';
 export { default as SystemIcon } from './SystemIcon.vue';

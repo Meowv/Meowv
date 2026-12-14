@@ -176,3 +176,9 @@ export function weatherIconFromCode(
       return 'unknown';
   }
 }
+
+export const appearanceIcons = {
+  light: 'appearance-light',
+  dark: 'appearance-dark',
+  system: 'appearance-auto',
+} as const;

@@ -155,7 +155,8 @@
   cursor: pointer;
 }
 .settings-appearance-option span {
-  display: grid;
+  display: flex;
+  gap: 4px;
   min-height: 28px;
   align-items: center;
   padding-inline: 10px;

@@ -1,3 +1,4 @@
+import { appearanceIcons } from '@/shared/icons/maps';
 import type { ControlSize } from '@/domain/controlCenter';
 import type { useDeviceStore } from '@/features/device';
 import type { usePreferencesStore } from '@/features/preferences';
@@ -39,9 +40,9 @@ interface ControlState {
 
 const compactSizes = ['1x1', '2x1'] as const;
 export const appearanceOptions = [
-  { id: 'light', label: 'settings.appearance.light', icon: 'appearance-light' },
-  { id: 'dark', label: 'settings.appearance.dark', icon: 'appearance-dark' },
-  { id: 'system', label: 'menuBar.auto', icon: 'appearance-auto' },
+  { id: 'light', label: 'settings.appearance.light', icon: appearanceIcons.light },
+  { id: 'dark', label: 'settings.appearance.dark', icon: appearanceIcons.dark },
+  { id: 'system', label: 'settings.appearance.system', icon: appearanceIcons.system },
 ] as const;
 
 type ActionResult = void | Promise<void | boolean>;

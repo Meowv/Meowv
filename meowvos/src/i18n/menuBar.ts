@@ -38,7 +38,6 @@ export const menuBar = {
   'menuBar.minutes': '{minutes} 分钟',
   'menuBar.controlCenter': '控制中心',
   'menuBar.appearance': '外观',
-  'menuBar.auto': '自动',
   'menuBar.stage': '台前调度',
   'menuBar.wallpaper': '动态壁纸',
   'menuBar.playing': '播放',
