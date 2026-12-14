@@ -127,6 +127,38 @@ it('syncs the lock-screen avatar switch with remote preferences', async () => {
   expect(settings.lockScreenAvatar).toBe(false)
 })
 
+it('persists and syncs the display name and lock-screen name switch', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.displayName).toBe('')
+  expect(settings.lockScreenName).toBe(false)
+
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+  await settings.setDisplayName('  星哥  ')
+  await settings.setLockScreenName(true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(remote).toHaveBeenCalledOnce()
+  expect(remote.mock.calls[0]?.[0]).toMatchObject({ displayName: '星哥', lockScreenName: true })
+  settings.stopRemote()
+
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.displayName).toBe('星哥')
+  expect(settings.lockScreenName).toBe(true)
+
+  settings.bindRemote(async () => ({
+    revision: 2,
+    preferences: { displayName: '阿喵', lockScreenName: false },
+  }), async () => ({ revision: 2, preferences: {} }), () => true)
+  expect(await settings.pullRemote()).toBe(true)
+  settings.stopRemote()
+  expect(settings.displayName).toBe('阿喵')
+  expect(settings.lockScreenName).toBe(false)
+
+  settings.restoreStorage(target, { displayName: 'x'.repeat(25), lockScreenName: 'yes' as never })
+  expect(settings.displayName).toBe('')
+  expect(settings.lockScreenName).toBe(false)
+})
+
 it('synchronizes the time zone and falls back to following the system', async () => {
   const { settings, target } = setupStorage()
   expect(settings.timeZone).toBe('')

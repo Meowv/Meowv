@@ -4,9 +4,9 @@ import LockScreen from './LockScreen.vue';
 
 const mounted: VueWrapper[] = [];
 
-function mountLock(avatarUrl?: string | null, timeZone?: string | null): VueWrapper {
+function mountLock(avatarUrl?: string | null, timeZone?: string | null, name?: string | null): VueWrapper {
   const wrapper = mount(LockScreen, {
-    props: { sharedWallpaper: true, language: 'zh', unlockLabel: '解锁', avatarUrl, timeZone },
+    props: { sharedWallpaper: true, language: 'zh', unlockLabel: '解锁', avatarUrl, timeZone, name },
   });
   mounted.push(wrapper);
   return wrapper;
@@ -24,6 +24,15 @@ it('shows the account avatar above the unlock chevron only when one is provided'
 
   expect(mountLock(null).find('img').exists()).toBe(false);
   expect(mountLock().find('img').exists()).toBe(false);
+});
+
+it('shows the display name below the avatar only when one is provided', () => {
+  const both = mountLock('blob:avatar', null, '星哥');
+  expect(both.get('.meowv-os-lock-name').text()).toBe('星哥');
+  expect(both.get('img').attributes('src')).toBe('blob:avatar');
+
+  expect(mountLock(null, null, '阿喵').get('.meowv-os-lock-name').text()).toBe('阿喵');
+  expect(mountLock().find('.meowv-os-lock-name').exists()).toBe(false);
 });
 
 it('renders the clock and date in the configured time zone', () => {

@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
  * 营造毛玻璃质感、不绘制背景框；壁纸和遮罩固定，仅日期、时钟和头像随手势移动。
  * 两种解锁交互均沿用原实现：点击任意位置，或向上滑动。
  * 滑动是真实手势（指针向上移动 > 40px），不是装饰动画，触控板轻扫也能解锁。
- * 底部不放提示图标；登录用户开启「锁屏显示头像」后，底部居中显示一枚圆形头像。
+ * 底部不放提示图标；开启「锁屏显示头像」后显示圆形头像，开启「锁屏显示名字」后在其下方显示名字。
  */
 
 const props = defineProps<{
@@ -19,6 +19,8 @@ const props = defineProps<{
   unlockLabel: string
   /** 已登录且开启「锁屏显示头像」时传入；游客或关闭时为 null。 */
   avatarUrl?: string | null
+  /** 开启「锁屏显示名字」且设置过名字时传入；否则为 null。 */
+  name?: string | null
   /** 设置页选定的时区；空值表示跟随系统。 */
   timeZone?: string | null
 }>()
@@ -169,13 +171,16 @@ onBeforeUnmount(() => {
           {{ timeParts.hours }}<span class="meowv-os-lock-colon">:</span>{{ timeParts.minutes }}
         </p>
       </div>
-      <div class="absolute inset-x-0 bottom-16 flex justify-center md:bottom-20">
+      <div class="absolute inset-x-0 bottom-16 flex flex-col items-center gap-3 px-6 md:bottom-20">
         <img
           v-if="avatarUrl"
           :src="avatarUrl"
           alt=""
           class="meowv-os-lock-avatar size-[72px] rounded-full object-cover"
         />
+        <p v-if="name" class="meowv-os-lock-name max-w-full truncate text-[20px] font-semibold sm:text-[22px]">
+          {{ name }}
+        </p>
       </div>
     </div>
   </div>
@@ -217,6 +222,11 @@ onBeforeUnmount(() => {
 /* 与个人资料页头像同尺寸（72px），只留一层柔和投影把图像从壁纸里托起来，不描边。 */
 .meowv-os-lock-avatar {
   box-shadow: 0 8px 22px light-dark(rgb(13 20 32 / 18%), rgb(0 0 0 / 35%));
+}
+
+.meowv-os-lock-name {
+  color: var(--text);
+  text-shadow: 0 2px 14px light-dark(rgb(13 20 32 / 10%), rgb(0 0 0 / 28%));
 }
 
 @keyframes meowv-os-lock-in {

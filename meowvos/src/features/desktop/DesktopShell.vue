@@ -1520,6 +1520,7 @@ onBeforeUnmount(() => {
       :language="settings.language"
       :unlock-label="t('lockScreen.unlock')"
       :avatar-url="lockAvatarUrl"
+      :name="settings.lockScreenName ? settings.displayName : null"
       :time-zone="appTimeZone"
       @unlock="locked = false"
     />

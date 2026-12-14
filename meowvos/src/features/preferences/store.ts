@@ -39,6 +39,15 @@ export type LinkOpenMode = 'new-tab' | 'same-tab'
 export const APPEARANCE_MODES = ['system', 'light', 'dark'] as const
 export type AppearanceMode = (typeof APPEARANCE_MODES)[number]
 
+/** 名字按 UTF-16 长度计数，与 API 偏好白名单的上限一致。 */
+export const DISPLAY_NAME_MAX_LENGTH = 24
+
+function readDisplayName(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  return trimmed.length > 0 && trimmed.length <= DISPLAY_NAME_MAX_LENGTH ? trimmed : ''
+}
+
 function isAppearanceMode(value: unknown): value is AppearanceMode {
   return APPEARANCE_MODES.some(mode => mode === value)
 }
@@ -60,6 +69,8 @@ interface PreferenceValues extends Partial<DockPreferences> {
   lockIdleTimeout?: number
   holdSpaceToLock?: boolean
   lockScreenAvatar?: boolean
+  displayName?: string
+  lockScreenName?: boolean
   timeZone?: string
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
@@ -82,7 +93,7 @@ type StructuredKey = (typeof structuredKeys)[number]
 
 const preferenceKeys = ['language', 'timeZone', 'lockIdleTimeout', 'holdSpaceToLock', 'linkOpenMode', 'stageManager', 'stageAutoHide',
   'dockSize', 'dockMagnification', 'dockMinimizeEffect', 'titleDoubleClick', 'dockAutoHide', 'dockBounce', 'dockIndicators',
-  'themeColor', 'appearance', 'lockScreenAvatar', ...structuredKeys] as const
+  'themeColor', 'appearance', 'lockScreenAvatar', 'displayName', 'lockScreenName', ...structuredKeys] as const
 
 function equal(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
@@ -158,6 +169,9 @@ export const usePreferencesStore = defineStore('settings', () => {
    * 锁屏是否显示当前账号的头像。只对已登录用户有意义，随账号偏好一起同步。
    */
   const lockScreenAvatar = ref(false)
+  /** 用户自定的名字；锁屏是否显示由 `lockScreenName` 决定。随账号偏好同步。 */
+  const displayName = ref('')
+  const lockScreenName = ref(false)
   /**
    * 生效时区（IANA 名）。空字符串表示跟随系统，默认即如此——
    * 这样默认值永远是「当前时区」，用户换时区后也不会被旧值钉住。
@@ -235,6 +249,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       themeColor: themeColor.value,
       appearance: appearance.value,
       lockScreenAvatar: lockScreenAvatar.value,
+      displayName: displayName.value,
+      lockScreenName: lockScreenName.value,
       ...savedDock.value,
       ...structured.value,
     }
@@ -255,6 +271,8 @@ export const usePreferencesStore = defineStore('settings', () => {
       : 0
     holdSpaceToLock.value = persisted?.holdSpaceToLock === true
     lockScreenAvatar.value = persisted?.lockScreenAvatar === true
+    displayName.value = readDisplayName(persisted?.displayName)
+    lockScreenName.value = persisted?.lockScreenName === true
     timeZone.value = supportedTimeZone(persisted?.timeZone) ?? ''
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
@@ -402,6 +420,9 @@ export const usePreferencesStore = defineStore('settings', () => {
       appearance: isAppearanceMode(preferences.appearance) ? preferences.appearance : appearance.value,
       lockScreenAvatar: typeof preferences.lockScreenAvatar === 'boolean'
         ? preferences.lockScreenAvatar : lockScreenAvatar.value,
+      displayName: readDisplayName(preferences.displayName),
+      lockScreenName: typeof preferences.lockScreenName === 'boolean'
+        ? preferences.lockScreenName : lockScreenName.value,
       ...readDock({ ...savedDock.value, ...preferences }),
     }
     const cleanStructured = pickStructured(preferences)
@@ -494,6 +515,14 @@ export const usePreferencesStore = defineStore('settings', () => {
     return saveChange({ lockScreenAvatar: enabled })
   }
 
+  function setDisplayName(value: string): Promise<boolean> {
+    return saveChange({ displayName: value.trim().slice(0, DISPLAY_NAME_MAX_LENGTH) })
+  }
+
+  function setLockScreenName(enabled: boolean): Promise<boolean> {
+    return saveChange({ lockScreenName: enabled })
+  }
+
   /** 空值或非法值回落到「跟随系统」。 */
   function setTimeZone(zone: string): Promise<boolean> {
     return saveChange({ timeZone: supportedTimeZone(zone) ?? '' })
@@ -550,6 +579,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     lockIdleTimeout,
     holdSpaceToLock,
     lockScreenAvatar,
+    displayName,
+    lockScreenName,
     timeZone,
     linkOpenMode,
     stageManager,
@@ -577,6 +608,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     setLockIdleTimeout,
     setHoldSpaceToLock,
     setLockScreenAvatar,
+    setDisplayName,
+    setLockScreenName,
     setTimeZone,
     readExtra,
     writeExtra,

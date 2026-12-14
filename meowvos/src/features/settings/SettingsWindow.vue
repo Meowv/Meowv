@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
+import { APPEARANCE_MODES, DISPLAY_NAME_MAX_LENGTH, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DESKTOP_SCROLL_DIRECTIONS, type DesktopScrollDirection } from '@/domain/desktop'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { appearanceIcons, AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
@@ -77,6 +77,10 @@ function save(operation: () => Promise<unknown>): void {
 
 function changeDesktopScrollDirection(value: DesktopScrollDirection): void {
   save(() => settings.setDesktopScrollDirection(value))
+}
+
+function changeDisplayName(event: Event): void {
+  save(() => settings.setDisplayName((event.target as HTMLInputElement).value))
 }
 
 function changeAppearance(mode: AppearanceMode, event: Event): void {  const group = (event.currentTarget as HTMLInputElement).closest('[role="radiogroup"]')
@@ -157,6 +161,23 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
           <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
           <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" @open-wallpaper="emit('openWallpaper')" />
           <section v-else-if="tab === 'general'" class="space-y-6">
+            <div class="space-y-2">
+              <h2 class="settings-group-title">{{ t('settings.general.identity') }}</h2>
+              <div class="settings-group">
+                <label id="setting-general-name" class="settings-row">
+                  <span>{{ t('settings.general.displayName') }}</span>
+                  <input
+                    class="meowv-os-input settings-name-input"
+                    type="text"
+                    :value="settings.displayName"
+                    :placeholder="t('settings.general.displayNamePlaceholder')"
+                    :maxlength="DISPLAY_NAME_MAX_LENGTH"
+                    autocomplete="nickname"
+                    @change="changeDisplayName"
+                  />
+                </label>
+              </div>
+            </div>
             <div class="space-y-2">
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>
               <div class="settings-group">
@@ -243,6 +264,9 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
               <SettingSwitch v-if="auth.isAuthenticated" id="setting-lock-avatar"
                 :label="t('settings.lock.avatar')" :checked="settings.lockScreenAvatar"
                 @change="value => save(() => settings.setLockScreenAvatar(value))" />
+              <SettingSwitch id="setting-lock-name"
+                :label="t('settings.lock.name')" :checked="settings.lockScreenName"
+                @change="value => save(() => settings.setLockScreenName(value))" />
             </div>
           </section>
           <section v-else-if="tab === 'dock'" class="space-y-5">
