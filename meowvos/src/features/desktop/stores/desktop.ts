@@ -24,6 +24,7 @@ import {
   withoutPosition,
 } from '../engine/layoutEngine'
 import { applyPageSlots, planPageReflow, planPageReorder, type PageReflow } from '../engine/freePlacement'
+import { resolveReflow } from '../engine/reflowEngine'
 import { getGridColumns, getSlotCollisions, resolvePageSlots, restoreWidgetSlots, withPosition, withVirtualTrailingPage } from '../engine/gridMetrics'
 import { tidyPage } from '../engine/tidyEngine'
 import { APPS_APP_ID, appShortcut, getSystemApp, isSystemApp, isSystemAppId, withSystemApps } from '@/domain/systemApps'
@@ -607,6 +608,39 @@ export const useDesktopStore = defineStore('desktop', () => {
     commit({ pages: cleanEmptyPages(pages) }, 'to-page', [sourceId])
   }
 
+  /**
+   * 跨页拖放的原子落位：移到目标页并落到指定格子，其余项按同一套让位规则重排。
+   *
+   * `moveToPage` 只追加到末尾且清空 position，无法表达「拖到第 2 页第 3 列」。
+   * 这里是单次事务：源页移除、目标页插入与让位、清理空页、只提交一次。
+   */
+  function moveToPageAtPosition(
+    sourceId: string, pageIndex: number, position: DesktopPosition, columns: number,
+  ): boolean {
+    if (!canMoveToPage(pageIndex)) return false
+    const location = locateItem(layout.value, sourceId)
+    if (!location || location.parentFolderId || location.pageIndex === pageIndex) return false
+
+    const extracted = extractItem(layout.value, sourceId)
+    if (!extracted.removed) return false
+
+    const pages = ensurePageCount(extracted.layout.pages, pageIndex)
+    const targetPage = [...(pages[pageIndex] ?? []), withoutPosition(extracted.removed)]
+    const result = resolveReflow({
+      slots: resolvePageSlots(targetPage, columns), sourceId, position, columns,
+    })
+    if (!result.valid) return false
+
+    pages[pageIndex] = targetPage.map(item => {
+      const slot = result.slots.get(item.id)
+      return slot ? withPosition(item, slot) : item
+    })
+    // 跨页拖拽是独立事务：自己留快照，撤销一次即回到原页与原布局。
+    saveSnapshot()
+    commit({ pages: cleanEmptyPages(pages) }, 'to-page', [sourceId])
+    return true
+  }
+
   function reorderInsideFolder(folderId: string, sourceId: string, targetId: string): void {
     if (sourceId === targetId) return
     const pages = layout.value.pages.map((page) => reorderInsideFolderList(page, folderId, sourceId, targetId))
@@ -747,6 +781,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     moveToFolder,
     canMoveToPage,
     moveToPage,
+    moveToPageAtPosition,
     reorderInsideFolder,
     moveOutOfFolder,
     mergeToNewFolder,

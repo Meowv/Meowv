@@ -1643,3 +1643,116 @@ it('leaves the layout untouched when the paging axis changes', async () => {
   expect(store.canRollback).toBe(false)
   expect(store.pendingSync).toBe(false)
 })
+
+// ---------------------------------------------------------------------------
+// 跨页拖拽
+// ---------------------------------------------------------------------------
+
+function mountCrossPageDesktop() {
+  vi.stubGlobal('innerWidth', 800)
+  vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains('desktop-page-viewport')) return new DOMRect(0, 0, 800, 600)
+    if (this.hasAttribute('data-drag-grid')) return new DOMRect(48, 60, 704, 300)
+    const style = tileSlot(this)
+    const col = parseInt(style.gridColumn)
+    const row = parseInt(style.gridRow)
+    if (!col || !row) return new DOMRect(0, 0, 80, 80)
+    const cols = Number(style.gridColumn.split('span ')[1])
+    const rows = Number(style.gridRow.split('span ')[1])
+    return new DOMRect(48 + (col - 1) * 122, 60 + (row - 1) * 100, cols * 122 - 28, rows * 100 - 28)
+  })
+  const clock: DesktopItem = {
+    id: 'Clock', type: 'widget', title: 'Clock', widgetType: 'clock', widgetSize: 'medium',
+    position: { col: 0, row: 0 },
+  }
+  const { store, wrapper } = mountDesktop([[clock, link('A')], [link('Target')]])
+  // jsdom 没有布局：给分页视口一个明确尺寸，行数上限才有确定值。
+  const viewport = wrapper.get<HTMLElement>('.desktop-page-viewport').element
+  Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 800 })
+  Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 600 })
+  window.dispatchEvent(new Event('resize'))
+  let hitPage: Element = wrapper.get('[data-page-drop="0"]').element
+  Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => hitPage })
+  afterReflowTest = () => Reflect.deleteProperty(document, 'elementFromPoint')
+  const dispatch = (type: string, x: number, y: number, target: EventTarget = window) => {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse',
+      button: 0, clientX: x, clientY: y,
+    }))
+  }
+  return {
+    store, wrapper, dispatch,
+    setHitPage: (element: Element) => { hitPage = element },
+  }
+}
+
+it('drags a tile across the paging edge and drops it onto the next page', async () => {
+  const { store, wrapper, dispatch, setHitPage } = mountCrossPageDesktop()
+  const clock = tile(wrapper, 'Clock')
+  dispatch('pointerdown', 60, 70, clock)
+  dispatch('pointermove', 70, 70)
+
+  // 停在右侧边缘：450ms 后切到下一页。
+  dispatch('pointermove', 780, 300)
+  await new Promise(resolve => setTimeout(resolve, 520))
+  await nextTick()
+  expect(store.currentPage).toBe(1)
+
+  // 进入目标页并落点。
+  setHitPage(wrapper.get('[data-page-drop="1"]').element)
+  dispatch('pointermove', 500, 300)
+  await new Promise(requestAnimationFrame)
+  await nextTick()
+  expect(wrapper.find('[data-grid-drop]').exists()).toBe(true)
+  const previewSlot = tileSlot(tile(wrapper, 'Clock')).gridColumn
+  const previewRow = tileSlot(tile(wrapper, 'Clock')).gridRow
+
+  dispatch('pointerup', 500, 300)
+  await nextTick()
+  expect(store.layout.pages[0]!.some(item => item.id === 'Clock')).toBe(false)
+  expect(store.layout.pages[1]!.some(item => item.id === 'Clock')).toBe(true)
+  // 预览落点与提交后的实际位置一致。
+  expect(tileSlot(tile(wrapper, 'Clock')).gridColumn).toBe(previewSlot)
+  expect(tileSlot(tile(wrapper, 'Clock')).gridRow).toBe(previewRow)
+  expect(store.currentPage).toBe(1)
+  expect(store.canRollback).toBe(true)
+
+  // 撤销一次回到原页与原布局。
+  expect(store.rollback()).toBe(true)
+  expect(store.layout.pages[0]!.some(item => item.id === 'Clock')).toBe(true)
+  expect(store.layout.pages[1]!.some(item => item.id === 'Clock')).toBe(false)
+})
+
+it('returns to the origin page when a cross-page drag is cancelled', async () => {
+  const { store, wrapper, dispatch } = mountCrossPageDesktop()
+  const clock = tile(wrapper, 'Clock')
+  dispatch('pointerdown', 60, 70, clock)
+  dispatch('pointermove', 70, 70)
+  dispatch('pointermove', 780, 300)
+  await new Promise(resolve => setTimeout(resolve, 520))
+  await nextTick()
+  expect(store.currentPage).toBe(1)
+
+  dispatch('pointercancel', 780, 300)
+  await nextTick()
+  expect(store.currentPage).toBe(0)
+  expect(store.layout.pages[0]!.some(item => item.id === 'Clock')).toBe(true)
+  expect(store.layout.pages[1]!.some(item => item.id === 'Clock')).toBe(false)
+})
+
+it('clamps the drop position to the visible rows instead of extending the page', async () => {
+  const { store, wrapper, dispatch } = mountCrossPageDesktop()
+  const clock = tile(wrapper, 'Clock')
+  dispatch('pointerdown', 60, 70, clock)
+  dispatch('pointermove', 70, 70)
+  // 拖到远低于一屏的位置：落点必须回到本页可见的最后一行。
+  dispatch('pointermove', 500, 2000)
+  await new Promise(requestAnimationFrame)
+  await nextTick()
+  dispatch('pointerup', 500, 2000)
+  await nextTick()
+
+  const position = store.layout.pages[0]!.find(item => item.id === 'Clock')?.position
+  // 600px 视口 / 100px 行距 = 6 行；组件占 2 行，最靠下只能落在第 5 行（0 基 4）。
+  expect(position).toEqual({ col: 4, row: 4 })
+})

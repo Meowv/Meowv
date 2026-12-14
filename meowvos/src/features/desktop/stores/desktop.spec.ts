@@ -522,3 +522,46 @@ it('normalizes a restored radio tile and updates its style without moving it', (
     widgetSize: 'medium', widgetConfig: { widgetType: 'radio', variant: 'waveform' },
   })
 })
+
+it('moves an item to a precise slot on another page in one transaction', () => {
+  const desktop = useDesktopStore()
+  desktop.restoreStorage(null, {
+    layout: { pages: [[link('first'), link('second')], [link('third')]] },
+    pendingSync: false,
+  })
+  const columns = getGridColumns(1024)
+  const previous = desktop.layout
+
+  expect(desktop.moveToPageAtPosition('first', 1, { col: 0, row: 0 }, columns)).toBe(true)
+
+  expect(desktop.layout.pages[0]!.map(item => item.id)).toEqual(['second'])
+  const target = desktop.layout.pages[1]!
+  expect(target.map(item => item.id).sort()).toEqual(['first', 'third'])
+  expect(target.find(item => item.id === 'first')?.position).toEqual({ col: 0, row: 0 })
+  expect(target.find(item => item.id === 'third')?.position).not.toEqual({ col: 0, row: 0 })
+  expect(desktop.canRollback).toBe(true)
+  expect(desktop.pendingSync).toBe(true)
+
+  // 一次撤销回到原始布局。
+  expect(desktop.rollback()).toBe(true)
+  expect(desktop.layout).toEqual(previous)
+})
+
+it('rejects cross-page placement for invalid targets and folders', () => {
+  const desktop = useDesktopStore()
+  const folder: DesktopItem = {
+    id: 'folder', type: 'folder', title: 'Folder', children: [link('child')],
+  }
+  desktop.restoreStorage(null, {
+    layout: { pages: [[link('first')], [folder]] },
+    pendingSync: false,
+  })
+  const columns = getGridColumns(1024)
+  const layout = desktop.layout
+
+  expect(desktop.moveToPageAtPosition('first', 1, { col: 99, row: 0 }, columns)).toBe(false)
+  expect(desktop.moveToPageAtPosition('first', 0, { col: 0, row: 0 }, columns)).toBe(false)
+  expect(desktop.moveToPageAtPosition('missing', 1, { col: 0, row: 0 }, columns)).toBe(false)
+  expect(desktop.moveToPageAtPosition('child', 0, { col: 1, row: 0 }, columns)).toBe(false)
+  expect(desktop.layout).toBe(layout)
+})

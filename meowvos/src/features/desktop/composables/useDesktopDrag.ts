@@ -1,5 +1,5 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
-import type { DesktopItem, DesktopItemType, DesktopPosition } from '@/domain/desktop'
+import type { DesktopItem, DesktopItemType, DesktopPosition, DesktopScrollDirection } from '@/domain/desktop'
 import { APPS_APP_ID, isSystemAppId } from '@/domain/systemApps'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
@@ -41,6 +41,11 @@ const PREVIEW_REST_OPACITY = 0.9
 
 /** 多格组件的预览重排间隔至少 150ms。 */
 const WIDGET_REORDER_INTERVAL_MS = 150
+/** 边缘停留多久切一页；切页后需离开边缘并等冷却结束才能再次触发。 */
+const EDGE_PAGE_HOLD_MS = 450
+const EDGE_PAGE_COOLDOWN_MS = 500
+/** 边缘自动滚动的速度（像素/帧）。 */
+const EDGE_SCROLL_SPEED = 10
 export const DOCK_DROP_PREFIX = 'dock-insert:'
 export const DOCK_REMOVE_ID = 'dock-remove'
 const DOCK_APP_DESKTOP_ID = 'dock-app-desktop'
@@ -127,7 +132,7 @@ export type CommitTarget =
   | { kind: 'to-page'; pageIndex: number }
   | { kind: 'pin-to-dock'; index: number }
   | { kind: 'dock-app-to-desktop'; point: Point }
-  | { kind: 'place'; plan: PageReflow }
+  | { kind: 'place'; plan: PageReflow; position?: DesktopPosition }
   | { kind: 'unpin-from-dock' | 'folder-out' | 'none' }
 
 interface GridDrop {
@@ -151,11 +156,20 @@ interface UseDesktopDragOptions {
   /** 已提交的程序坞顺序；预览项不能参与命中索引计算。 */
   dockSlotIds?: () => readonly string[]
   findGridDrop?: (
-    id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect, sourceRect: Rect, previous: GridDrop | null,
+    id: string, pageIndex: number, origin: Rect, point: Point, draggedRect: Rect,
+    sourceRect: Rect | undefined, previous: GridDrop | null,
   ) => GridDrop | null
   /** 仅键盘导航用于前往上一页/下一页。 */
   pageIndex?: () => number
   totalPages?: () => number
+  /** 普通翻页轴；键盘跨页只在分页轴上生效。 */
+  direction?: () => DesktopScrollDirection
+  /** 指针是否停在分页边缘：-1 上一页，1 下一页，0 不在边缘。 */
+  pageEdgeStep?: (point: Point) => -1 | 0 | 1
+  /** 边缘停留达到阈值后切页；shell 负责实际导航。 */
+  onPageEdge?: (step: -1 | 1) => void
+  /** 取消跨页拖拽后回到起始页。 */
+  onPageRestore?: (pageIndex: number) => void
 }
 
 export function useDesktopDrag(options: UseDesktopDragOptions) {
@@ -210,6 +224,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     exitDirection: KeyboardDirection | null
   } | null = null
 
+  // 跨页拖拽：边缘停留、自动滚动与起始页记录。
+  let edgeTimer: ReturnType<typeof setTimeout> | undefined
+  let edgeStep: -1 | 1 | null = null
+  /** 必须离开边缘后重新进入才允许再次切页。 */
+  let edgeArmed = true
+  let edgeCooldownUntil = 0
+  let edgeScrollFrame: number | null = null
+  let originPageIndex: number | null = null
+
   const engine = new DragEngine({
     onPhaseChange: (next) => {
       phase.value = next
@@ -222,6 +245,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       }
     },
     onStart: (subject) => {
+      originPageIndex = options.pageIndex?.() ?? null
       if (pointerId === null) {
         sourceElement = findItem(subject.id)
         sourceArea = sourceElement?.closest<HTMLElement>(DROP_AREA_SELECTOR) ?? null
@@ -309,7 +333,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (!id) return { kind: 'none' }
     if (id === GRID_DROP_ID) {
       const plan = gridDrop.value?.plan
-      return plan?.result.valid ? { kind: 'place', plan } : { kind: 'none' }
+      return plan?.result.valid
+        ? { kind: 'place', plan, position: gridDrop.value?.position }
+        : { kind: 'none' }
     }
     if (id === FOLDER_DROP_OUT_ID) return { kind: 'folder-out' }
     if (id.startsWith(PAGE_DROP_PREFIX)) {
@@ -431,8 +457,100 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     })
   }
 
-  function refreshAfterReflow(subject: DragSubject, releasing: boolean): boolean {
-    const shouldWaitForLayout = previewTargetId !== null || previewPlan !== undefined || (geometryDirty && releasing)
+  // ---------------------------------------------------------------------------
+  // 跨页拖拽：边缘停留切页
+  // ---------------------------------------------------------------------------
+
+  function pageScrollTarget(): HTMLElement | null {
+    if (engine.activeSubject?.container !== 'page') return null
+    return targetArea ?? sourceArea
+  }
+
+  function stopEdgeScroll(): void {
+    if (edgeScrollFrame !== null) {
+      cancelAnimationFrame(edgeScrollFrame)
+      edgeScrollFrame = null
+    }
+  }
+
+  /** 纵向溢出页：边缘先自动滚到边界，滚不动了才排队切页。 */
+  function runEdgeScroll(step: -1 | 1): void {
+    if (edgeScrollFrame !== null) return
+    const tick = (): void => {
+      edgeScrollFrame = null
+      if (!engine.isDragging) return
+      const page = pageScrollTarget()
+      if (!page) return
+      const before = page.scrollTop
+      page.scrollTop = before + (step > 0 ? EDGE_SCROLL_SPEED : -EDGE_SCROLL_SPEED)
+      if (page.scrollTop === before) return
+      if (pointerPoint) performTargetUpdate(pointerPoint)
+      edgeScrollFrame = requestAnimationFrame(tick)
+    }
+    edgeScrollFrame = requestAnimationFrame(tick)
+  }
+
+  function edgePageScrollsFirst(step: -1 | 1): boolean {
+    const page = pageScrollTarget()
+    if (!page) return false
+    const canMove = step > 0
+      ? page.scrollTop < page.scrollHeight - page.clientHeight - 1
+      : page.scrollTop > 1
+    if (!canMove) {
+      stopEdgeScroll()
+      return false
+    }
+    runEdgeScroll(step)
+    return true
+  }
+
+  function clearEdgeHold(): void {
+    if (edgeTimer !== undefined) {
+      clearTimeout(edgeTimer)
+      edgeTimer = undefined
+    }
+    edgeStep = null
+    stopEdgeScroll()
+  }
+
+  function updateEdgeHold(point: Point): void {
+    if (!options.pageEdgeStep || !options.onPageEdge || !engine.isDragging) return
+    const step = options.pageEdgeStep(point)
+    if (step === 0) {
+      clearEdgeHold()
+      edgeArmed = true
+      return
+    }
+    if (!edgeArmed || performance.now() < edgeCooldownUntil) return
+    // 纵向溢出页先把页内滚到边界；此时不排队切页。
+    if (options.direction?.() === 'vertical' && edgePageScrollsFirst(step)) return
+
+    if (edgeStep === step) return
+    if (edgeTimer !== undefined) clearTimeout(edgeTimer)
+    edgeStep = step
+    edgeTimer = setTimeout(() => {
+      edgeTimer = undefined
+      const pending = edgeStep
+      edgeStep = null
+      if (pending === null || !engine.isDragging) return
+      edgeArmed = false
+      edgeCooldownUntil = performance.now() + EDGE_PAGE_COOLDOWN_MS
+      options.onPageEdge?.(pending)
+    }, EDGE_PAGE_HOLD_MS)
+  }
+
+  /** 切页后清掉按旧轨道测量的快照，并在下一帧重新命中当前页。 */
+  function refreshAfterPageChange(): void {
+    if (!engine.isDragging) return
+    slotSnapshots.clear()
+    collision.reset()
+    gridDrop.value = null
+    targetArea = null
+    geometryDirty = false
+    if (pointerPoint) performTargetUpdate(pointerPoint)
+  }
+
+  function refreshAfterReflow(subject: DragSubject, releasing: boolean): boolean {    const shouldWaitForLayout = previewTargetId !== null || previewPlan !== undefined || (geometryDirty && releasing)
     slotSnapshots.clear()
     gridDrop.value = null
     geometryDirty = false
@@ -493,8 +611,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const folder = hit?.closest<HTMLElement>('[data-folder-panel]')
     const page = hit?.closest<HTMLElement>('[data-page-drop]')
     const area = subject.container === 'folder' ? folder : page
-    // 拖动只落在起始页/起始文件夹内：画廊拖出的新项没有起始页，落到当前可见页即可。
-    const validArea = area && root.contains(area) && (externalItem.value || area === sourceArea) ? area : null
+    // 桌面项可以落到任意非 inert 页；inert 页与文件夹外区域不接受。
+    const validArea = area && root.contains(area) && !area.closest('[inert]') ? area : null
 
     if (targetArea !== validArea) {
       collision.reset()
@@ -554,8 +672,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const toViewport = (rect: Rect): Rect => ({
       ...rect, left: rect.left + origin.left, top: rect.top + origin.top,
     })
-    if (options.findGridDrop && page && sourceSlot && subject.container === 'page' && !externalItem.value) {
-      const merge = canMergeFromPage(subject) ? targets.find(({ id, rect }) =>
+    if (options.findGridDrop && page && subject.container === 'page' && !externalItem.value) {
+      const merge = sourceSlot && canMergeFromPage(subject) ? targets.find(({ id, rect }) =>
         containsPoint(rect, localPoint, MERGE_CENTER_INSET) && isMergeTarget(options.lookupType(id)),
       ) : undefined
       if (merge) {
@@ -708,6 +826,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     if (!engine.move({ x: event.clientX, y: event.clientY, time: performance.now() })) return
     event.preventDefault()
     pointerPoint = { x: event.clientX, y: event.clientY }
+    updateEdgeHold(pointerPoint)
     scheduleTargetUpdate()
   }
 
@@ -743,6 +862,10 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     sourceElement = null
     sourceArea = null
     targetArea = null
+    originPageIndex = null
+    clearEdgeHold()
+    edgeArmed = true
+    edgeCooldownUntil = 0
     gridDrop.value = null
     slotSnapshots.clear()
     if (targetFrame !== null) {
@@ -804,6 +927,9 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     suppressClick ||= wasDragging
     const subject = engine.activeSubject
     settlementId = subject?.id ?? null
+    // 取消的跨页拖拽要回到起始页，否则用户会停在空白的目标页。
+    const restorePage = originPageIndex !== null && options.pageIndex?.() !== originPageIndex
+      ? originPageIndex : null
     // 回飞到来源槽位；取消的拖拽不能让残影在屏幕中间突然消失。
     const rect = subject ? sourceRect() : null
     if (subject && wasDragging) snapshotForFlip(subject.id)
@@ -813,6 +939,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     previewTargetId = null
     previewPlan = undefined
     options.onFinish()
+    originPageIndex = null
+    if (restorePage !== null) options.onPageRestore?.(restorePage)
   }
 
   function handleCancel(event: PointerEvent): void {
@@ -1021,7 +1149,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       slots.exitDirection = direction
       return FOLDER_DROP_OUT_ID
     }
-    // 键盘拖动同样停在当前页，不再跨页移动。
+    // 分页轴上越过当前页边缘时跨到相邻页；交叉轴仍只在当前页内导航。
+    const pageAxis = options.direction?.() ?? 'horizontal'
+    const alongPageAxis = pageAxis === 'horizontal' ? horizontal : !horizontal
+    if (alongPageAxis) {
+      const nextPage = slots.pageIndex + step
+      if (nextPage >= 0 && nextPage < totalPages) return PAGE_DROP_PREFIX + nextPage
+    }
     return null
   }
 
@@ -1030,7 +1164,12 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     const subject = engine.activeSubject
     const nextId = findKeyboardTarget(direction)
     if (!subject || !nextId || nextId === targetId.value) return
-    if (keyboardSlots.rects.has(nextId)) keyboardSlots.current = nextId
+    if (keyboardSlots.rects.has(nextId)) {
+      keyboardSlots.current = nextId
+    } else if (nextId.startsWith(PAGE_DROP_PREFIX)) {
+      // 连续按分页轴方向键可以继续翻页；交叉轴停在当前页内。
+      keyboardSlots.pageIndex = Number(nextId.slice(PAGE_DROP_PREFIX.length))
+    }
     engine.setCandidate(nextId, options.lookupType(nextId), false)
     emitPreview(subject, keyboardSlots.rects.has(nextId) && nextId !== subject.id ? nextId : null)
   }
@@ -1093,6 +1232,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     cancelPointerDrag,
     snapshotForFlip,
     playFlip,
+    refreshAfterPageChange,
     startKeyboardDrag,
     moveKeyboardTarget,
     commitKeyboardDrag,

@@ -1,7 +1,7 @@
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DesktopItem, DesktopItemType } from '@/domain/desktop'
+import type { DesktopItem, DesktopItemType, DesktopScrollDirection } from '@/domain/desktop'
 import { APPS_APP_ID } from '@/domain/systemApps'
 import { useDesktopDrag, type KeyboardDirection } from './useDesktopDrag'
 import { PAGE_DROP_PREFIX } from '../engine/collisionEngine'
@@ -84,6 +84,13 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
   dock?: boolean
   dockSlotIds?: readonly string[]
   onPreview?: (id: string | null) => void
+  currentPage?: { value: number }
+  pageEdge?: {
+    step: { value: -1 | 0 | 1 }
+    edges: Array<-1 | 1>
+    restores: number[]
+    direction?: DesktopScrollDirection
+  }
 } = {}): Harness {
   const hit = { value: null as Element | null }
   const reduced = overrides.reduced ?? { value: false }
@@ -100,8 +107,16 @@ function open(overrides: Partial<Pick<Harness, 'reduced'>> & {
           root: rootEl,
           lookupType: (id) => overrides.types?.[id] ?? ITEMS[id]?.type ?? (id.startsWith('app-') ? 'app' : null),
           lookupItem: (id) => ITEMS[id] ?? makeItem(id),
-          pageIndex: () => 0,
+          pageIndex: () => overrides.currentPage?.value ?? 0,
           totalPages: () => 2,
+          direction: overrides.pageEdge?.direction ? () => overrides.pageEdge!.direction! : undefined,
+          pageEdgeStep: overrides.pageEdge ? () => overrides.pageEdge!.step.value : undefined,
+          onPageEdge: overrides.pageEdge
+            ? (step) => { overrides.pageEdge!.edges.push(step) }
+            : undefined,
+          onPageRestore: overrides.pageEdge
+            ? (page) => { overrides.pageEdge!.restores.push(page) }
+            : undefined,
           onPreview: (_subject, targetId) => {
             previews.push(targetId)
             overrides.onPreview?.(targetId)
@@ -651,16 +666,24 @@ describe('keyboard drag boundaries', () => {
     expect(h.handle.targetId.value).toBe('b')
   })
 
-  it('stays on the current page when there is no neighbour in that direction', () => {
+  it('moves to the next page when there is no neighbour along the paging axis', () => {
     const h = open()
     harness = h
-    // 从最右侧磁贴开始，使“向右”在区域内没有邻居；不得落到其它页。
+    // 从最右侧磁贴开始，使“向右”在区域内没有邻居：分页轴上应跨到下一页。
     h.handle.startKeyboardDrag(ITEMS.b, 'page')
     h.handle.moveKeyboardTarget('right' as KeyboardDirection)
-    expect(h.handle.targetId.value).toBe('b')
+    expect(h.handle.targetId.value).toBe(`${PAGE_DROP_PREFIX}1`)
 
     h.handle.commitKeyboardDrag()
-    expect(h.commits).toEqual([{ kind: 'none' }])
+    expect(h.commits).toEqual([{ kind: 'to-page', pageIndex: 1 }])
+  })
+
+  it('keeps cross-axis navigation inside the current page', () => {
+    const h = open()
+    harness = h
+    h.handle.startKeyboardDrag(ITEMS.b, 'page')
+    h.handle.moveKeyboardTarget('down' as KeyboardDirection)
+    expect(h.handle.targetId.value).toBe('b')
   })
 
   it('cancel by keyboard never commits', () => {
@@ -675,5 +698,85 @@ describe('keyboard drag boundaries', () => {
 
   it('exposes page drop ids through the shared prefix', () => {
     expect(`${PAGE_DROP_PREFIX}1`).toBe('__page-drop-1')
+  })
+})
+
+describe('cross-page drag', () => {
+  it('pages after holding the pointer at the edge and needs a re-entry for the next page', () => {
+    vi.useFakeTimers()
+    const pageEdge = { step: { value: 1 as -1 | 0 | 1 }, edges: [] as Array<-1 | 1>, restores: [] as number[] }
+    const h = open({ pageEdge })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+
+    h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
+    dispatch('pointermove', 30, 10)
+    dispatch('pointermove', 900, 10)
+    vi.advanceTimersByTime(500)
+    expect(pageEdge.edges).toEqual([1])
+
+    // 仍停在边缘：同一停留只切一页。
+    dispatch('pointermove', 910, 10)
+    vi.advanceTimersByTime(1000)
+    expect(pageEdge.edges).toEqual([1])
+
+    // 离开后重新进入（冷却结束）才会再切一页。
+    pageEdge.step.value = 0
+    dispatch('pointermove', 500, 10)
+    pageEdge.step.value = 1
+    dispatch('pointermove', 900, 10)
+    vi.advanceTimersByTime(500)
+    expect(pageEdge.edges).toEqual([1, 1])
+
+    dispatch('pointerup', 900, 10)
+  })
+
+  it('restores the origin page when the cross-page drag is cancelled', () => {
+    vi.useFakeTimers()
+    const currentPage = { value: 0 }
+    const pageEdge = { step: { value: 1 as -1 | 0 | 1 }, edges: [] as Array<-1 | 1>, restores: [] as number[] }
+    const h = open({ pageEdge, currentPage })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+
+    h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
+    dispatch('pointermove', 30, 10)
+    dispatch('pointermove', 900, 10)
+    vi.advanceTimersByTime(500)
+    expect(pageEdge.edges).toEqual([1])
+
+    // shell 在切页后更新当前页。
+    currentPage.value = 1
+    h.handle.cancelPointerDrag()
+    expect(pageEdge.restores).toEqual([0])
+  })
+
+  it('scrolls a vertically overflowing page before paging', () => {
+    vi.useFakeTimers()
+    const pageEdge = {
+      step: { value: 1 as -1 | 0 | 1 },
+      edges: [] as Array<-1 | 1>,
+      restores: [] as number[],
+      direction: 'vertical' as DesktopScrollDirection,
+    }
+    const h = open({ pageEdge })
+    harness = h
+    useElementFromPoint(h)
+    h.hit.value = h.pageDrop
+    // 目标页还有滚动距离：边缘停留只滚动，不切页。
+    Object.defineProperty(h.pageDrop, 'scrollHeight', { configurable: true, value: 1800 })
+    Object.defineProperty(h.pageDrop, 'clientHeight', { configurable: true, value: 600 })
+    h.pageDrop.scrollTop = 0
+
+    h.handle.onPointerDown(downOn(h.itemA, 10, 10), ITEMS.a, 'page')
+    dispatch('pointermove', 30, 10)
+    dispatch('pointermove', 900, 10)
+    vi.advanceTimersByTime(500)
+    expect(pageEdge.edges).toEqual([])
+    expect(h.pageDrop.scrollTop).toBeGreaterThan(0)
+
+    dispatch('pointerup', 900, 10)
   })
 })

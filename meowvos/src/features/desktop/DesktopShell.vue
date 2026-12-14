@@ -30,10 +30,10 @@ import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import { effectiveTimeZone } from '@/shared/time/timeZones'
 import type { AppIconName, UiIconName } from '@/shared/icons/types'
 import {
-  getDesktopGridMetrics, getGridColumns, getWidgetPixelSize,
+  getDesktopGridMetrics, getGridColumns, getWidgetPixelSize, itemSpan,
   resolvePageSlots, samePosition, type GridSlot,
 } from './engine/gridMetrics'
-import { applyPageSlots, planPageReflow, type PageReflow } from './engine/freePlacement'
+import { applyPageSlots, planCrossPagePlacement, planPageReflow, type PageReflow } from './engine/freePlacement'
 import { findItem, locateItem, reorderInsideFolderList } from './engine/layoutEngine'
 import { FlipManager, toFlipRect } from './engine/flipAnimation'
 import { DOCK_DROP_PREFIX, dockPreviewPins, useDesktopDrag } from './composables/useDesktopDrag'
@@ -597,9 +597,43 @@ function reflowAtItem(id: string, pageIndex: number, targetId: string): PageRefl
   return position ? reflowAt(id, pageIndex, position) : undefined
 }
 
+/** 一页实际能放下的行数：拖放落点不能超出可视范围，否则用户看不到目标位置。 */
+const visibleGridRows = computed(() => {
+  const { rowHeight, gap } = metrics.value
+  // 网格容器有 `pt-2`（8px）顶部留白。
+  const available = effectivePageViewport.value.height - 8
+  return Math.max(1, Math.floor((available + gap) / (rowHeight + gap)))
+})
+
 /** 越过半格后再多走一小段才切换，避免指针在格线附近来回触发。 */
 function snapGridCoordinate(value: number, previous: number): number {
   return Math.abs(value - previous) <= 0.6 ? previous : Math.round(value)
+}
+
+/** 分页边缘热区：指针停在距有效视口边缘 32px 内即排队切页。 */
+const PAGE_EDGE_ZONE_PX = 32
+
+function pageEdgeStep(point: { x: number; y: number }): -1 | 0 | 1 {
+  const element = pageViewportRef.value
+  if (!element) return 0
+  const rect = element.getBoundingClientRect()
+  if (point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom) return 0
+  // 窗口、浮层、菜单栏与 Dock 上的指针不属于分页边缘。
+  const hit = document.elementFromPoint(point.x, point.y)
+  if (hit?.closest(
+    '[data-window-host], [data-folder-panel], [role="menu"], [data-dock-tray], [data-system-menu-bar]',
+  )) return 0
+
+  const hasPrevious = store.currentPage > 0
+  const hasNext = store.currentPage < store.totalPages - 1
+  if (direction.value === 'horizontal') {
+    if (hasPrevious && point.x <= rect.left + PAGE_EDGE_ZONE_PX) return -1
+    if (hasNext && point.x >= rect.right - PAGE_EDGE_ZONE_PX) return 1
+    return 0
+  }
+  if (hasPrevious && point.y <= rect.top + PAGE_EDGE_ZONE_PX) return -1
+  if (hasNext && point.y >= rect.bottom - PAGE_EDGE_ZONE_PX) return 1
+  return 0
 }
 
 const drag = useDesktopDrag({
@@ -612,17 +646,53 @@ const drag = useDesktopDrag({
   },
   isCurrent: () => dragLayout === store.desktopLayout,
   findGridDrop: (id, pageIndex, origin, point, draggedRect, sourceRect, previous) => {
-    const current = committedPageSlots.value[pageIndex]?.get(id)
-    if (!current || point.x < 0 || point.x >= origin.width) return null
+    const item = itemsById.value.get(id)
+    if (!item || point.x < 0 || point.x >= origin.width) return null
     const { columnWidth, rowHeight, gap } = metrics.value
     const columnPitch = columnWidth + gap
     const rowPitch = rowHeight + gap
-    const last = previous?.plan.columns === columns.value ? previous.position : current
+    const span = itemSpan(item)
+    const source = locateItem(store.layout, id)
+
+    // 跨页：目标页没有源项槽位，用临时布局单独求解落点与让位。
+    if (source && source.pageIndex !== pageIndex && dragLayout) {
+      const col = Math.max(0, Math.min(columns.value - span.cols, Math.round(draggedRect.left / columnPitch)))
+      // 落点限制在本页可见行数内，避免把组件拖到屏幕之外。
+      const maxRow = Math.max(0, visibleGridRows.value - span.rows)
+      const row = Math.max(0, Math.min(maxRow, Math.round(draggedRect.top / rowPitch)))
+      const position = { col, row }
+      const key = `x:${columns.value}:${source.pageIndex}:${pageIndex}:${id}:${col}:${row}`
+      let plan = gridPlans.get(key)
+      if (!plan) {
+        plan = planCrossPagePlacement(
+          dragLayout, item, source.pageIndex, pageIndex, position, columns.value,
+        )
+        if (!plan) return null
+        if (gridPlans.size >= 16) gridPlans.delete(gridPlans.keys().next().value!)
+        gridPlans.set(key, plan)
+      }
+      return {
+        pageIndex,
+        position,
+        plan,
+        rect: {
+          left: col * columnPitch, top: row * rowPitch,
+          width: span.cols * columnPitch - gap, height: span.rows * rowPitch - gap,
+        },
+      }
+    }
+
+    const current = committedPageSlots.value[pageIndex]?.get(id)
+    if (!current || !sourceRect) return null
+    const last = previous?.plan.columns === columns.value && previous.pageIndex === pageIndex
+      ? previous.position : current
     const col = current.col + (draggedRect.left - sourceRect.left) / columnPitch
     const row = current.row + (draggedRect.top - sourceRect.top) / rowPitch
+    // 下界保留原位（历史布局可能已超出可视行数），上界不允许继续往屏幕外拖。
+    const maxRow = Math.max(current.row, visibleGridRows.value - current.rows)
     const position = {
       col: Math.max(0, Math.min(columns.value - current.cols, snapGridCoordinate(col, last.col))),
-      row: Math.max(0, snapGridCoordinate(row, last.row)),
+      row: Math.max(0, Math.min(maxRow, snapGridCoordinate(row, last.row))),
     }
     if (samePosition(current, position)) return null
     const plan = reflowAt(id, pageIndex, position)
@@ -684,6 +754,16 @@ const drag = useDesktopDrag({
   },
   pageIndex: () => store.currentPage,
   totalPages: () => store.totalPages,
+  direction: () => direction.value,
+  pageEdgeStep,
+  onPageEdge: (step) => {
+    const next = store.currentPage + step
+    if (next < 0 || next >= store.totalPages) return
+    goToPage(next)
+    // 轨道动画中也要按新页重新命中：清掉旧页快照后下一帧再算落点。
+    void nextTick(() => drag.refreshAfterPageChange())
+  },
+  onPageRestore: (pageIndex) => goToPage(pageIndex),
   onCommit: (subject, target) => {
     if (subject.id === GALLERY_WIDGET_ID) {
       commitGallery(target)
@@ -706,8 +786,21 @@ const drag = useDesktopDrag({
           store.reorder(subject.id, target.targetId, columns.value)
         }
         break
-      case 'place':
-        return target.plan.columns === columns.value && store.applyReflow(target.plan)
+      case 'place': {
+        if (target.plan.columns !== columns.value) return false
+        // 跨页计划基于临时布局，`applyReflow` 的 identity 校验会拒绝，改用原子落位。
+        if (target.plan.layout !== dragLayout) {
+          if (!target.position) return false
+          if (!store.moveToPageAtPosition(
+            subject.id, target.plan.pageIndex, target.position, columns.value,
+          )) return false
+          const destination = store.layout.pages.findIndex(page => page.some(item => item.id === subject.id))
+          if (destination >= 0 && destination !== store.currentPage) goToPage(destination)
+          void nextTick(() => drag.playFlip())
+          return true
+        }
+        return store.applyReflow(target.plan)
+      }
       case 'into-folder':
         store.moveToFolder(subject.id, target.targetId)
         break
