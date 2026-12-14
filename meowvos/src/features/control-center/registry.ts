@@ -1,5 +1,4 @@
 import type { ControlSize } from '@/domain/controlCenter';
-import { getSystemApp } from '@/domain/systemApps';
 import type { useDeviceStore } from '@/features/device';
 import type { usePreferencesStore } from '@/features/preferences';
 import type { Translate } from '@/i18n';
@@ -40,9 +39,9 @@ interface ControlState {
 
 const compactSizes = ['1x1', '2x1'] as const;
 export const appearanceOptions = [
-  { id: 'light', label: 'settings.appearance.light', icon: 'sun' },
-  { id: 'dark', label: 'settings.appearance.dark', icon: 'moon' },
-  { id: 'system', label: 'menuBar.auto', icon: 'adjustments' },
+  { id: 'light', label: 'settings.appearance.light', icon: 'appearance-light' },
+  { id: 'dark', label: 'settings.appearance.dark', icon: 'appearance-dark' },
+  { id: 'system', label: 'menuBar.auto', icon: 'appearance-auto' },
 ] as const;
 
 type ActionResult = void | Promise<void | boolean>;
@@ -51,7 +50,7 @@ export interface ControlDefinition {
   id: string;
   title: string;
   category: Category;
-  kind: 'toggle' | 'action' | 'app' | 'status' | 'selector' | 'brightness' | 'media';
+  kind: 'toggle' | 'action' | 'status' | 'selector' | 'brightness' | 'media';
   icon: UiIconName;
   appIcon?: AppIconName;
   systemIcon?: SystemIconName;
@@ -92,8 +91,6 @@ function toggle(
     ...options,
   };
 }
-
-const settingsApp = getSystemApp('app-settings')!;
 
 const networkTypes = ['wifi', 'ethernet', 'cellular', 'bluetooth', 'wimax', 'other'];
 const networkQualities = ['slow-2g', '2g', '3g', '4g'];
@@ -174,10 +171,15 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     id: 'appearance',
     title: 'controlCenter.appearance',
     category: 'appearance',
-    icon: 'adjustments',
+    icon: appearanceOptions[2].icon,
     kind: 'selector',
+    run: ({ preferences }) => {
+      const current = appearanceOptions.findIndex(({ id }) => id === preferences.appearance);
+      const next = appearanceOptions[current + 1] ?? appearanceOptions[0];
+      return preferences.setAppearance(next.id);
+    },
     supportsMenuBar: true,
-    sizes: ['4x1'],
+    sizes: ['1x1', '4x1'],
     defaultSize: '4x1',
     keywords: ['主题', '浅色', '深色', '自动', 'light', 'dark', 'auto'],
     state: ({ preferences, t }) => {
@@ -279,25 +281,13 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     },
   ),
   {
-    id: settingsApp.windowId,
-    title: 'menuBar.settings',
-    category: 'system',
-    kind: 'app',
-    icon: 'settings',
-    appIcon: settingsApp.icon,
-    keywords: settingsApp.search,
-    sizes: ['2x1'],
-    defaultSize: '2x1',
-    run: ({ openApp }) => openApp(settingsApp.windowId),
-  },
-  {
     id: 'lock-screen',
     title: 'controlCenter.lock',
     category: 'system',
     icon: 'lock',
     systemIcon: 'lock',
     kind: 'action',
-    sizes: ['2x1'],
+    sizes: compactSizes,
     defaultSize: '2x1',
     supportsMenuBar: true,
     run: ({ lock }) => lock(),

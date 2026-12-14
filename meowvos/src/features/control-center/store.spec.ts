@@ -29,7 +29,7 @@ it('preserves empty layouts and menu pins across scope switches with writes in f
 
   settings.restoreStorage(account, await settings.readStorage(account));
   store.restoreStorage(account, undefined);
-  expect(store.items).toHaveLength(9);
+  expect(store.items).toHaveLength(8);
   expect(store.menuBar).toEqual(['network', 'battery']);
   store.pin('stage-manager', 'network');
   await Promise.all([guestWrite, store.flush()]);
@@ -136,7 +136,7 @@ it('uses a four-row default and only exposes the curated sizes', async () => {
   expect(Object.fromEntries(controlDefinitions.map((d) => [d.id, d.sizes]))).toEqual({
     network: ['1x1', '2x1'],
     battery: ['1x1', '2x1'],
-    appearance: ['4x1'],
+    appearance: ['1x1', '4x1'],
     brightness: ['4x1'],
     'dynamic-wallpaper': ['1x1', '2x1'],
     'next-wallpaper': ['1x1'],
@@ -144,20 +144,28 @@ it('uses a four-row default and only exposes the curated sizes', async () => {
     'dock-auto-hide': ['1x1', '2x1'],
     fullscreen: ['1x1'],
     'wake-lock': ['1x1', '2x1'],
-    settings: ['2x1'],
-    'lock-screen': ['2x1'],
+    'lock-screen': ['1x1', '2x1'],
     'radio-playback': ['2x2'],
     'music-playback': ['2x2', '4x2'],
   });
   const { store } = setup();
   const items = store.items;
-  expect(items.map((item) => item.position.row)).toEqual([0, 0, 1, 2, 2, 2, 2, 3, 3]);
+  expect(items.map((item) => item.position.row)).toEqual([0, 0, 1, 2, 2, 2, 2, 3]);
   const legacy = items.map((item) => ({
     ...item,
     size: item.controlId === 'appearance' ? '4x2' : item.size,
-    position: { ...item.position, row: item.position.row + Number(item.position.row >= 2) },
+    position: {
+      col: item.controlId === 'lock-screen' ? 2 : item.position.col,
+      row: item.position.row + Number(item.position.row >= 2),
+    },
   }));
-  expect(restoreControlLayout({ version: 1, items: legacy, menuBar: ['appearance'] })).toEqual({
+  expect(
+    restoreControlLayout({
+      version: 1,
+      items: [...legacy, controlItem('settings', '2x1', 0, 4)],
+      menuBar: ['appearance'],
+    }),
+  ).toEqual({
     version: 1,
     items,
     menuBar: ['appearance'],
@@ -168,7 +176,7 @@ it('uses a four-row default and only exposes the curated sizes', async () => {
   expect(store.items).toEqual(items);
 });
 
-it.each(['1x1', '2x1', '4x2'] as const)(
+it.each(['2x1', '4x2'] as const)(
   'migrates appearance %s without moving neighbors or resetting pins',
   async (size) => {
     const { guest, store, settings } = setup();
@@ -190,9 +198,9 @@ it.each(['1x1', '2x1', '4x2'] as const)(
     const write = vi.spyOn(settings, 'writeExtra');
     store.restoreStorage(guest, null);
     await store.flush();
-    expect(store.items.map((item) => item.size)).toEqual(['4x1', '2x1', '2x1', '1x1']);
+    expect(store.items.map((item) => item.size)).toEqual(['4x1', '2x1', '1x1']);
     expect(store.items[1]).toEqual(neighbor);
-    expect(store.items[3]?.position.row).toBe(8);
+    expect(store.items[2]?.position.row).toBe(8);
     expect(store.menuBar).toEqual(['appearance', 'fullscreen']);
     expect(validatePageSlots(controlSlots(store.items), CONTROL_COLUMNS)).toBe(true);
     const saved = settings.readExtra('controlCenter');
@@ -246,4 +254,11 @@ it('ignores stale or unsafe dimming and reuses the system artwork for controls',
     expect(restoreControlLayout({ ...layout, brightness }).brightness).toBeUndefined();
   }
   expect(restoreControlLayout({ ...layout, items: [], brightness: 40 }).brightness).toBeUndefined();
+});
+
+it('keeps compact appearance and lock controls while retiring settings', () => {
+  const items = [controlItem('appearance', '1x1', 1, 2), controlItem('lock-screen', '1x1', 2, 2)];
+  expect(
+    restoreControlLayout({ version: 1, items: [...items, controlItem('settings', '2x1')] }).items,
+  ).toEqual(items);
 });

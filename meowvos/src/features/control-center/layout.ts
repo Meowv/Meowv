@@ -38,8 +38,7 @@ function defaultItems() {
     controlItem('dynamic-wallpaper', '1x1', 1, 2),
     controlItem('wake-lock', '1x1', 2, 2),
     controlItem('fullscreen', '1x1', 3, 2),
-    controlItem('settings', '2x1', 0, 3),
-    controlItem('lock-screen', '2x1', 2, 3),
+    controlItem('lock-screen', '2x1', 1, 3),
   ];
 }
 
@@ -111,18 +110,22 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
   if (!('items' in value) || !Array.isArray(value.items))
     return { version: 1, items: defaultItems(), menuBar };
 
-  // 只收起原厂布局中外观缩小后留下的一行，保留自定义布局的留白。
+  // 仅对仍有设置入口的旧默认布局收起空行、居中锁屏按钮。
   const defaults = defaultItems();
-  const saved = value.items;
+  const saved = value.items.filter((item) => item?.controlId !== 'settings');
+  const previousDefault = saved.some(
+    (item) => item?.controlId === 'appearance' && item.size === '4x2',
+  );
   if (
+    value.items.length === defaults.length + 1 &&
     saved.length === defaults.length &&
     defaults.every(({ controlId, size, position }, index) => {
       const item = saved[index];
       return (
         item?.controlId === controlId &&
-        item.size === (controlId === 'appearance' ? '4x2' : size) &&
-        item.position?.col === position.col &&
-        item.position.row === position.row + (position.row >= 2 ? 1 : 0)
+        item.size === (previousDefault && controlId === 'appearance' ? '4x2' : size) &&
+        item.position?.col === (controlId === 'lock-screen' ? 2 : position.col) &&
+        item.position.row === position.row + (previousDefault && position.row >= 2 ? 1 : 0)
       );
     })
   )

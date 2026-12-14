@@ -38,8 +38,10 @@ function openMediaApp() {
     void props.runtime.context.openApp(props.definition.mediaSource);
 }
 
+const hasDetail = computed(() => props.definition.kind === 'status');
+
 function activate(event: MouseEvent) {
-  if (props.definition.kind === 'status') emit('detail', event.currentTarget as HTMLElement);
+  if (hasDetail.value) emit('detail', event.currentTarget as HTMLElement);
   else void props.runtime.execute(props.definition);
 }
 </script>
@@ -58,7 +60,7 @@ function activate(event: MouseEvent) {
     :aria-hidden="preview ? true : undefined"
     :inert="preview || undefined"
   >
-    <div v-if="definition.kind === 'selector'" class="control-appearance">
+    <div v-if="definition.kind === 'selector' && size === '4x1'" class="control-appearance">
       <AppearanceOptions :definition="definition" :runtime="runtime" :preview="preview" />
     </div>
     <DisplayBrightness
@@ -83,8 +85,8 @@ function activate(event: MouseEvent) {
       :title="preview ? undefined : state.subtitle ? title + ' · ' + state.subtitle : title"
       :aria-label="title"
       :aria-description="state.subtitle"
-      :aria-haspopup="definition.kind === 'status' ? 'dialog' : undefined"
-      :aria-expanded="definition.kind === 'status' ? !!expanded : undefined"
+      :aria-haspopup="hasDetail ? 'dialog' : undefined"
+      :aria-expanded="hasDetail ? !!expanded : undefined"
       :aria-pressed="definition.kind === 'toggle' ? !!state.active : undefined"
       :aria-busy="pending || undefined"
       @click="activate"
