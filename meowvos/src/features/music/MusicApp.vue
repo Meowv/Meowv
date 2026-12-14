@@ -31,7 +31,6 @@ const {
   lyrics,
   lyricsLoading,
   lyricsError,
-  access,
   queue,
 } = storeToRefs(store);
 const { phase, durationMs, seekable, canPrevious, canNext, navigationPending } = source;
@@ -225,7 +224,6 @@ onBeforeUnmount(() => {
                 ? 'search'
                 : section
         "
-        :access="access"
         :t="t"
         @select="selectSection"
     /></template>

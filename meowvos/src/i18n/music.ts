@@ -30,8 +30,6 @@ export const music = {
   'music.lyrics.follow': '恢复歌词跟随',
   'music.lyrics.manual': '手动滚动中',
   'music.durationUnknown': '--:--',
-  'music.membership.granted': '已获 VIP 播放授权',
-  'music.membership.none': '当前账号未获播放授权',
   'music.mode': '播放模式',
   'music.order': '播放顺序',
   'music.loop': '循环',

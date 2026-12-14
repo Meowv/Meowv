@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import type { Translate } from '@/i18n';
-import type { MusicAccessState, MusicSection } from '../types';
+import type { MusicSection } from '../types';
 
 defineProps<{
   active: MusicSection | 'search' | 'lyrics';
-  access: MusicAccessState | null;
   t: Translate;
 }>();
 const emit = defineEmits<{ select: [section: MusicSection] }>();
@@ -39,9 +38,6 @@ const sections: Array<{
         <span>{{ t(section.labelKey) }}</span>
       </button>
     </nav>
-    <p v-if="access?.available" class="music-access" :class="{ 'is-granted': access.granted }">
-      {{ t(access.granted ? 'music.membership.granted' : 'music.membership.none') }}
-    </p>
   </aside>
 </template>
 
@@ -56,23 +52,9 @@ const sections: Array<{
   min-height: 0;
 }
 
-.music-access {
-  margin: auto 8px 0;
-  color: var(--text-subtle);
-  font-size: 10px;
-  line-height: 1.4;
-}
-
-.music-access.is-granted {
-  color: var(--meowv-os-success);
-}
-
 @container media-app (max-width:720px) {
   .music-sidebar {
     padding: 0;
-  }
-  .music-access {
-    display: none;
   }
 }
 </style>
