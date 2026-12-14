@@ -191,10 +191,10 @@ internal sealed class IdentityStore(IdentityDatabase database) : IIdentityStore
             ("$cutoff", Ts(now.AddHours(-ChallengeRetentionHours))));
         var removed = await challenges.ExecuteNonQueryAsync(cancellationToken);
         await using var sessions = Command(connection, transaction, """
-                                                                     DELETE FROM identity_sessions
-                                                                     WHERE (revoked_at IS NOT NULL AND revoked_at<$cutoff)
-                                                                        OR (revoked_at IS NULL AND expires_at<$cutoff);
-                                                                     """, ("$cutoff", Ts(now.AddDays(-SessionRetentionDays))));
+                                                                    DELETE FROM identity_sessions
+                                                                    WHERE (revoked_at IS NOT NULL AND revoked_at<$cutoff)
+                                                                       OR (revoked_at IS NULL AND expires_at<$cutoff);
+                                                                    """, ("$cutoff", Ts(now.AddDays(-SessionRetentionDays))));
         removed += await sessions.ExecuteNonQueryAsync(cancellationToken);
         transaction.Commit();
         return removed;

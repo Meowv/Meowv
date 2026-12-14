@@ -90,8 +90,8 @@ internal sealed class XiaomiPlaybackTicketService : IDisposable
     }
 
     /// <summary>
-    /// 释放一次未完成的观看引用：只有该设备已无其他观看者时才停止共享流，
-    /// 不能因为当前请求失败而中断其他用户的播放。
+    ///     释放一次未完成的观看引用：只有该设备已无其他观看者时才停止共享流，
+    ///     不能因为当前请求失败而中断其他用户的播放。
     /// </summary>
     public void ReleaseIfUnused(XiaomiPlaybackTarget target)
     {

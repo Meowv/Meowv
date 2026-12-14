@@ -170,12 +170,12 @@ internal static class LayoutValidator
             result.Error("calendar_variant_invalid", $"{path}.widgetConfig.variant", "Invalid calendar variant.");
 
         // Accept legacy sizes from existing clients and backups. MeowvOS expands it during layout restore.
-        if ((item.WidgetType is WidgetType.Music or WidgetType.Radio) &&
+        if (item.WidgetType is WidgetType.Music or WidgetType.Radio &&
             item.WidgetSize is not (null or WidgetSize.Mini or WidgetSize.Small or WidgetSize.Medium or WidgetSize.Large))
             result.Error("invalid_widget_size", $"{path}.widgetSize", "Invalid media widget size.");
 
         if (item.WidgetConfig is MusicWidgetConfig { Variant: not ("artwork" or "vinyl" or "daily") } or
-            RadioWidgetConfig { Variant: not ("artwork" or "waveform") } ||
+                RadioWidgetConfig { Variant: not ("artwork" or "waveform") } ||
             item is { WidgetConfig: MusicWidgetConfig { Variant: "daily" }, WidgetSize: not (null or WidgetSize.Medium) })
             result.Error("media_variant_invalid", $"{path}.widgetConfig.variant", "Invalid media widget variant.");
 

@@ -1,9 +1,8 @@
-using Microsoft.AspNetCore.Routing;
 using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Camera.Http;
 
-/// <summary>摄像头模块的缓存头与异常边界；写请求来源校验由 <see cref="TrustedOriginMiddleware"/> 负责。</summary>
+/// <summary>摄像头模块的缓存头与异常边界；写请求来源校验由 <see cref="TrustedOriginMiddleware" /> 负责。</summary>
 internal sealed partial class CameraRequestMiddleware(RequestDelegate next, ILogger<CameraRequestMiddleware> logger)
 {
     public async Task InvokeAsync(HttpContext context)
