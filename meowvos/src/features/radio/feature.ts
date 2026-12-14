@@ -16,6 +16,7 @@ export const radioFeature: FeatureApp = {
         minimum: { width: 520, height: 420 },
         aboveDock: true,
         maximizable: true,
+        maximizeToFullscreen: true,
       },
       props: (t) => ({ t }),
     },

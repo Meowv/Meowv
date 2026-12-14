@@ -241,6 +241,31 @@ it('opens note details at their initial size and toggles the green light to true
   }
 });
 
+it.each(['apps', 'music', 'radio'])('maximizes %s with fullscreen appearance', async (id) => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: { t: defaultT },
+  });
+  try {
+    expect(wrapper.vm.openFeatureWindow(id)).toBe(true);
+    await nextTick();
+    const instance = useWindowsStore().get(id)!;
+    expect(instance.placement.maximizeToFullscreen).toBe(true);
+    const frame = wrapper.get(`[data-window-id="${id}"]`);
+    const green = frame.get('[data-window-fullscreen]');
+    expect(green.attributes('aria-label')).toBe(defaultT('window.fullscreen'));
+    await green.trigger('click');
+    expect(instance.fullscreen).toBe(true);
+    expect(instance.flush).toBe(true);
+    expect(frame.attributes('data-app-window-flush')).toBe('');
+    expect(frame.classes()).toContain('rounded-none');
+    expect(green.attributes('aria-label')).toBe(defaultT('window.restore'));
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('opens Settings with its own navigation and restores the same page from the Dock', async () => {
   const wrapper = mount(WindowHost, {
     attachTo: document.body,

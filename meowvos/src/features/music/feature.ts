@@ -16,6 +16,7 @@ export const musicFeature: FeatureApp = {
         minimum: { width: 560, height: 440 },
         aboveDock: true,
         maximizable: true,
+        maximizeToFullscreen: true,
       },
       props: (t) => ({ t }),
     },

@@ -15,6 +15,7 @@ export const appsFeature: FeatureApp = {
         minimum: { width: 290, height: 280 },
         aboveDock: true,
         maximizable: true,
+        maximizeToFullscreen: true,
       },
       context: ({ id, t, windows, appLauncher }) => ({
         props: {
