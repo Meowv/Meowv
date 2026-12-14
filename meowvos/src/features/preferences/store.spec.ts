@@ -400,3 +400,48 @@ it('syncs structured preferences and drops invalid remote values', async () => {
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ appOrder: ['app-weather'] }), 2, expect.any(AbortSignal))
   settings.stopRemote()
 })
+
+it('keeps the desktop scroll direction local and restores it across reloads', async () => {
+  const { settings, target } = setupStorage()
+  expect(settings.desktopScrollDirection).toBe('horizontal')
+  expect(await settings.setDesktopScrollDirection('vertical')).toBe(true)
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.desktopScrollDirection).toBe('vertical')
+
+  settings.restoreStorage(target, { desktopScrollDirection: 'diagonal' as never })
+  expect(settings.desktopScrollDirection).toBe('horizontal')
+  settings.restoreStorage(target, null)
+  expect(settings.desktopScrollDirection).toBe('horizontal')
+})
+
+it('never syncs the desktop scroll direction with remote preferences', async () => {
+  const { settings, target } = setupStorage('account')
+  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
+
+  await settings.setDesktopScrollDirection('vertical')
+  expect(settings.preferencePending).toBe(false)
+
+  expect(await settings.pullRemote()).toBe(true)
+  for (const call of remote.mock.calls) {
+    expect(call[0]).not.toHaveProperty('desktopScrollDirection')
+  }
+  settings.stopRemote()
+
+  // 远端拉取重写本地存储时不能把方向带回默认值。
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.desktopScrollDirection).toBe('vertical')
+})
+
+it('keeps the desktop scroll direction out of other account scopes', async () => {
+  const { settings, adapter, target } = setupStorage('account-a')
+  await settings.setDesktopScrollDirection('vertical')
+  expect(await target.getJson('settings')).toMatchObject({ desktopScrollDirection: 'vertical' })
+
+  const other = new ScopedStorage(adapter, { ...target.scope, userId: 'account-b' })
+  settings.restoreStorage(other, await settings.readStorage(other))
+  expect(settings.desktopScrollDirection).toBe('horizontal')
+
+  settings.restoreStorage(target, await settings.readStorage(target))
+  expect(settings.desktopScrollDirection).toBe('vertical')
+})

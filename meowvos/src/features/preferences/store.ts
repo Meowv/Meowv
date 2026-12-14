@@ -4,6 +4,9 @@ import { ApiError } from '@/core/api'
 import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
 import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
+import {
+  DEFAULT_DESKTOP_SCROLL_DIRECTION, normalizeDesktopScrollDirection, type DesktopScrollDirection,
+} from '@/domain/desktop'
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n'
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme'
 import { supportedTimeZone } from '@/shared/time/timeZones'
@@ -61,6 +64,11 @@ interface PreferenceValues extends Partial<DockPreferences> {
   linkOpenMode?: LinkOpenMode
   stageManager?: boolean
   stageAutoHide?: boolean
+  /**
+   * 桌面分页轴。本地偏好，刻意不进入 `preferenceKeys`：
+   * 同一账号在宽屏与竖屏可以使用不同方向，而桌面布局仍保持同步。
+   */
+  desktopScrollDirection?: DesktopScrollDirection
   dockPins?: unknown
   appOrder?: unknown
   currentPage?: unknown
@@ -160,6 +168,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   const linkOpenMode = ref<LinkOpenMode>('new-tab')
   const stageManager = ref(false)
   const stageAutoHide = ref(false)
+  const desktopScrollDirection = ref<DesktopScrollDirection>(DEFAULT_DESKTOP_SCROLL_DIRECTION)
   const savedDock = ref({ ...DOCK_DEFAULTS })
   const themeColor = ref<ThemeColor>('green')
   const appearance = ref<AppearanceMode>('system')
@@ -250,6 +259,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     linkOpenMode.value = persisted?.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab'
     stageManager.value = persisted?.stageManager === true
     stageAutoHide.value = persisted?.stageAutoHide === true
+    desktopScrollDirection.value = normalizeDesktopScrollDirection(persisted?.desktopScrollDirection)
     savedDock.value = readDock(persisted ?? {})
     structured.value = pickStructured(persisted ?? {})
     const storedPendingKeys = persisted?.pendingPreferenceKeys
@@ -276,6 +286,8 @@ export const usePreferencesStore = defineStore('settings', () => {
         appearance: appearance.value,
         lockScreenAvatar: lockScreenAvatar.value,
         timeZone: timeZone.value,
+        // 本地偏好：随每次写入一起落盘，但不出现在 `syncableValues()` 里。
+        desktopScrollDirection: desktopScrollDirection.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
@@ -507,6 +519,11 @@ export const usePreferencesStore = defineStore('settings', () => {
     return saveChange({ stageAutoHide: enabled })
   }
 
+  /** 只落本地：不进入同步键，也不产生 pending 或远端 revision 变化。 */
+  function setDesktopScrollDirection(value: DesktopScrollDirection): Promise<boolean> {
+    return persist({ desktopScrollDirection: normalizeDesktopScrollDirection(value) })
+  }
+
   function previewDock(draft: Partial<DockPreferences> | null): void {
     draftDock.value = draft ? { ...draftDock.value, ...draft } : {}
   }
@@ -537,6 +554,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     linkOpenMode,
     stageManager,
     stageAutoHide,
+    desktopScrollDirection,
+    setDesktopScrollDirection,
     dock,
     setDock,
     previewingDockMagnification: computed(() => draftDock.value.dockMagnification !== undefined),

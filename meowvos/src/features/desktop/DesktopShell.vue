@@ -2,7 +2,7 @@
 import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
-import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type WidgetSize } from '@/domain/desktop'
+import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type DesktopScrollDirection, type WidgetSize } from '@/domain/desktop'
 import { APPS_APP_ID, appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
 import { useDesktopFolder } from './shell/useDesktopFolder'
 import { useDesktopNotes } from './shell/useDesktopNotes'
@@ -11,6 +11,8 @@ import { useDesktopMenu } from './shell/useDesktopMenu'
 import { useDesktopRename } from './shell/useDesktopRename'
 import { useDesktopKeyboard } from './shell/useDesktopKeyboard'
 import { usePageSwipe } from './shell/usePageSwipe'
+import { usePageWheel } from './shell/usePageWheel'
+import { usePageViewport } from './shell/usePageViewport'
 import { GALLERY_WIDGET_ID, useWidgetGallery } from './shell/useWidgetGallery'
 import { useDesktopStore } from './stores/desktop'
 import { getWidgetDefinition } from '@/features/widgets'
@@ -170,10 +172,32 @@ const gridStyle = computed(() => ({
 
 function measureViewport(): void {
   const { innerWidth: width, innerHeight: height } = window
-  if (width === viewport.value.width && height === viewport.value.height) return
-  viewport.value = { width, height }
-  cancelKeyboardDragAndRestoreFocus()
+  if (width !== viewport.value.width || height !== viewport.value.height) {
+    viewport.value = { width, height }
+    cancelKeyboardDragAndRestoreFocus()
+  }
+  measurePageViewport()
 }
+
+// ---------------------------------------------------------------------------
+// 分页视口与方向
+// ---------------------------------------------------------------------------
+
+/** 分页轴是显示偏好：两种方向共享同一份布局与当前页。 */
+const direction = computed<DesktopScrollDirection>(() => settings.desktopScrollDirection)
+const pageAreaRef = ref<HTMLElement | null>(null)
+const pageViewportRef = ref<HTMLElement | null>(null)
+const { pageViewport, pageOverflow, measure: measurePageViewport } = usePageViewport({
+  area: pageViewportRef,
+  currentPage: () => store.currentPage,
+  layoutVersion: () => store.visiblePages,
+})
+/** 测量前的占位值；真实步长始终来自分页容器自身。 */
+const effectivePageViewport = computed(() =>
+  pageViewport.value.width > 0 && pageViewport.value.height > 0 ? pageViewport.value : viewport.value,
+)
+const currentPageElement = () =>
+  pageViewportRef.value?.querySelector<HTMLElement>(`[data-page-drop="${store.currentPage}"]`) ?? null
 
 // ---------------------------------------------------------------------------
 // 壁纸
@@ -214,11 +238,74 @@ const {
 })
 const { renamingId, canRename, startRename, saveItemName, finishRename } =
   useDesktopRename(store, openedFolderId, itemsById, focusDesktopItem)
+/**
+ * 翻页拦截：锁屏、系统浮层、对话框、文件夹、重命名、菜单与拖拽都优先于分页。
+ * 这些状态在 setup 中晚于本 hook 初始化，因此只在事件回调里读取。
+ */
+const swipeBlocked = () => locked.value || mainPanelOpen.value || !!dialog.value ||
+  !!openedFolderId.value || !!renamingId.value || !!context.value || !!blankMenu.value ||
+  !!windows.activeModal || drag.isDragging.value || drag.isKeyboardDragging.value
 const {
-  trackStyle, pageStyle, goToPage, onPagesPointerDown, onPagesPointerMove,
-  onPagesPointerCancel, onPagesPointerUp, onPagesClickCapture,
+  trackStyle, pageStyle, goToPage, resetSwipe, onPagesPointerDown, onPagesPointerMove,
+  onPagesPointerCancel, onPagesPointerLeave, onPagesPointerUp, onPagesClickCapture,
 } =
-  usePageSwipe(store, viewport, () => !!renamingId.value || drag.isDragging.value)
+  usePageSwipe(store, {
+    direction,
+    viewport: effectivePageViewport,
+    blocked: swipeBlocked,
+    pageScrollable: () => pageOverflow.value,
+  })
+usePageWheel({
+  area: pageAreaRef,
+  direction,
+  viewport: effectivePageViewport,
+  blocked: swipeBlocked,
+  pageElement: currentPageElement,
+  currentPage: () => store.currentPage,
+  totalPages: () => store.totalPages,
+  goToPage,
+})
+
+/**
+ * 纵向溢出页的确定性翻页入口：右侧窄触控带。
+ * 页内滚动交给原生手势，这里只负责「明确想翻页」的滑动。
+ */
+const RAIL_SWIPE_PX = 24
+let railPointer: { pointerId: number; startY: number } | null = null
+
+function onRailPointerDown(event: PointerEvent): void {
+  if (swipeBlocked() || !event.isPrimary || event.button !== 0) return
+  railPointer = { pointerId: event.pointerId, startY: event.clientY }
+  const element = event.currentTarget as HTMLElement
+  if (typeof element.setPointerCapture === 'function') {
+    try {
+      element.setPointerCapture(event.pointerId)
+    } catch {
+      // 合成事件没有活动指针，忽略即可。
+    }
+  }
+  event.stopPropagation()
+}
+
+function onRailPointerUp(event: PointerEvent): void {
+  if (railPointer?.pointerId !== event.pointerId) return
+  const distance = event.clientY - railPointer.startY
+  railPointer = null
+  event.stopPropagation()
+  if (Math.abs(distance) >= RAIL_SWIPE_PX) {
+    goToPage(store.currentPage + (distance < 0 ? 1 : -1))
+  }
+}
+
+function onRailPointerCancel(event: PointerEvent): void {
+  if (railPointer?.pointerId === event.pointerId) railPointer = null
+}
+
+/** 只在实际换页后播报，初始渲染保持静默。 */
+const pageAnnouncement = ref('')
+watch(() => store.currentPage, (page) => {
+  pageAnnouncement.value = t('desktop.pageIndicator', { current: page + 1, total: store.totalPages })
+})
 const {
   galleryWidget, galleryFeedback, onWidgetAdded, chooseGalleryNote, onWidgetGrab, previewGalleryDrop,
   commit: commitGallery, galleryDragging,
@@ -683,6 +770,7 @@ const dragPreviewUsesSample = computed(() => {
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
+    direction: () => direction.value,
     blocked: () => mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
       !!context.value || !!blankMenu.value,
   })
@@ -691,6 +779,7 @@ watch(locked, (isLocked) => {
   if (isLocked) {
     const focused = document.activeElement
     lockTrigger = focused instanceof HTMLElement && rootRef.value?.contains(focused) ? focused : null
+    resetSwipe()
     drag.cancelPointerDrag()
     drag.cancelKeyboardDrag()
     return
@@ -1082,6 +1171,7 @@ onBeforeUnmount(() => {
     ref="rootRef"
     class="relative h-full w-full select-none overflow-hidden"
     data-desktop-root
+    :data-scroll-direction="direction"
     :data-system-editing="systemEditing ? activePanel : undefined"
     :data-boot-performance="wallpaper.active.effects.playback === 'performance' ? '' : undefined"
     :style="{ '--desktop-dock-inset': `${desktopDockInset}px` }"
@@ -1165,24 +1255,27 @@ onBeforeUnmount(() => {
 
     <!-- 页面 -->
     <div
+      ref="pageAreaRef"
       class="desktop-pages-area absolute inset-x-0 bottom-0 top-0 touch-pan-y overflow-hidden pb-14 md:pb-9"
       @pointerdown="onPagesPointerDown"
       @pointermove="onPagesPointerMove"
       @pointerup="onPagesPointerUp"
-      @pointerleave="onPagesPointerCancel"
+      @pointerleave="onPagesPointerLeave"
       @pointercancel="onPagesPointerCancel"
       @lostpointercapture.self="onPagesPointerCancel"
       @click.capture="onPagesClickCapture"
     >
-      <div class="desktop-pages-track flex h-full" :style="trackStyle">
-        <section
-          v-for="(page, pageIndex) in displayedPages"
-          :key="pageIndex"
-          class="flex h-full shrink-0 items-start justify-center overflow-y-auto overflow-x-hidden no-scrollbar"
-          :style="{ ...pageStyle, paddingInline: `${metrics.sideInset}px` }"
-          :data-page-drop="pageIndex"
-          :inert="pageIndex !== store.currentPage ? true : undefined"
-        >
+      <div ref="pageViewportRef" class="desktop-page-viewport">
+        <div class="desktop-pages-track" :style="trackStyle">
+          <section
+            v-for="(page, pageIndex) in displayedPages"
+            :key="pageIndex"
+            class="desktop-page no-scrollbar"
+            :style="{ ...pageStyle, paddingInline: `${metrics.sideInset}px` }"
+            :data-page-drop="pageIndex"
+            :data-page-overflow="pageOverflow && pageIndex === store.currentPage ? 'true' : undefined"
+            :inert="pageIndex !== store.currentPage ? true : undefined"
+          >
           <div class="flex w-full flex-col items-center pt-2">
             <div class="relative grid w-full" :style="gridStyle" data-drag-grid>
               <div
@@ -1244,42 +1337,49 @@ onBeforeUnmount(() => {
               </template>
             </div>
           </div>
-        </section>
+          </section>
+        </div>
       </div>
     </div>
 
-    <!-- 翻页箭头（同原实现，仅桌面端） -->
-    <div class="pointer-events-none absolute inset-y-0 left-0 hidden w-[48px] items-center md:flex">
+    <!-- 翻页箭头：横向左右、纵向上下，仅桌面端显示 -->
+    <div
+      data-page-arrow="prev"
+      class="desktop-page-arrow pointer-events-none absolute inset-y-0 left-0 hidden w-[48px] items-center md:flex"
+    >
       <button
         v-show="store.currentPage > 0"
         type="button"
-        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
-        :aria-label="t('desktop.moveToPage')"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100 focus-visible:opacity-100"
+        :aria-label="t('desktop.previousPage')"
         @click="goToPage(store.currentPage - 1)"
       >
-        <UiIcon name="chevron-left" :size="16" />
+        <UiIcon :name="direction === 'horizontal' ? 'chevron-left' : 'chevron-up'" :size="16" />
       </button>
     </div>
-    <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[48px] items-center md:flex">
+    <div
+      data-page-arrow="next"
+      class="desktop-page-arrow pointer-events-none absolute inset-y-0 right-0 hidden w-[48px] items-center md:flex"
+    >
       <button
         v-show="store.currentPage < store.totalPages - 1"
         type="button"
-        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100"
-        :aria-label="t('desktop.moveToPage')"
+        class="meowv-os-control-glow pointer-events-auto ml-1 flex h-10 w-10 items-center justify-center rounded-full border border-transparent bg-[var(--glass-bg)] text-[var(--text)] opacity-0 backdrop-blur-md transition-opacity hover:bg-[var(--meowv-os-raised)] hover:opacity-100 focus-visible:opacity-100"
+        :aria-label="t('desktop.nextPage')"
         @click="goToPage(store.currentPage + 1)"
       >
-        <UiIcon name="chevron-right" :size="16" />
+        <UiIcon :name="direction === 'horizontal' ? 'chevron-right' : 'chevron-down'" :size="16" />
       </button>
     </div>
 
-    <!-- 分页圆点随 Dock 的出现让出底部空间。 -->
+    <!-- 分页圆点随 Dock 的出现让出底部空间；纵向时改为右侧垂直排列。 -->
     <div data-boot-layer="pagination" class="desktop-page-controls pointer-events-none absolute inset-x-0 bottom-2 z-20 flex items-center justify-center md:bottom-2.5">
       <div class="desktop-page-dots relative flex" :style="{ '--desktop-page-index': store.currentPage }">
         <button
           v-for="(_page, index) in store.visiblePages"
           :key="index"
           type="button"
-          class="desktop-page-dot-button pointer-events-auto flex h-6 items-center justify-center rounded-full"
+          class="desktop-page-dot-button pointer-events-auto flex h-6 w-6 items-center justify-center rounded-full"
           :aria-label="t('desktop.pageIndicator', { current: index + 1, total: store.totalPages })"
           :aria-current="index === store.currentPage"
           :data-page-target="index"
@@ -1290,6 +1390,19 @@ onBeforeUnmount(() => {
         <span class="desktop-page-dot-current absolute rounded-full bg-[var(--meowv-os-accent)]" aria-hidden="true" />
       </div>
     </div>
+
+    <!-- 纵向模式的窄触控带：溢出页也能确定地翻页，不依赖原生滚动接管。 -->
+    <div
+      v-if="direction === 'vertical'"
+      class="desktop-page-touch-rail"
+      aria-hidden="true"
+      @pointerdown="onRailPointerDown"
+      @pointerup="onRailPointerUp"
+      @pointercancel="onRailPointerCancel"
+      @lostpointercapture="onRailPointerCancel"
+      @click.stop
+    />
+    <div class="sr-only" aria-live="polite" data-page-announcement>{{ pageAnnouncement }}</div>
 
     <!-- 使用同一层叠上下文，让主菜单和子菜单都显示在普通窗口上方。 -->
     <div v-if="context || blankMenu" class="pointer-events-none fixed inset-0 z-[260]">

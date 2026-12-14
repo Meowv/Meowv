@@ -52,19 +52,19 @@
 }
 
 .desktop-page-dots {
-  --desktop-page-dot-button-width: 1.5rem;
+  --desktop-page-dot-button-size: 1.5rem;
   --desktop-page-dot-gap: 0.125rem;
   gap: var(--desktop-page-dot-gap);
 }
 
 .desktop-page-dot-button {
-  flex: 0 0 var(--desktop-page-dot-button-width);
+  flex: 0 0 var(--desktop-page-dot-button-size);
 }
 
 .desktop-page-dot-current {
   --desktop-page-dot-position: calc(
-    var(--desktop-page-dot-button-width) / 2 +
-    var(--desktop-page-index) * (var(--desktop-page-dot-button-width) + var(--desktop-page-dot-gap))
+    var(--desktop-page-dot-button-size) / 2 +
+    var(--desktop-page-index) * (var(--desktop-page-dot-button-size) + var(--desktop-page-dot-gap))
   );
   --desktop-page-dot-lead: var(--desktop-page-dot-position);
   --desktop-page-dot-tail: var(--desktop-page-dot-position);
@@ -81,6 +81,26 @@
   transition:
     --desktop-page-dot-lead 270ms cubic-bezier(0.24, 0.7, 0.3, 1),
     --desktop-page-dot-tail 270ms cubic-bezier(0.24, 0.7, 0.3, 1) 65ms;
+}
+
+/* 纵向只互换主轴与尺寸，水滴公式与 270ms + 65ms 延迟保持不变。 */
+[data-scroll-direction='vertical'] .desktop-page-dots {
+  flex-direction: column;
+  /* 页数过多时控件自身收缩，不能越过菜单栏与 Dock 安全区。 */
+  max-height: 60vh;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+[data-scroll-direction='vertical'] .desktop-page-dots::-webkit-scrollbar {
+  display: none;
+}
+
+[data-scroll-direction='vertical'] .desktop-page-dot-current {
+  top: calc((var(--desktop-page-dot-lead) + var(--desktop-page-dot-tail)) / 2);
+  left: 50%;
+  width: 0.4375rem;
+  height: calc(0.4375rem + min(var(--desktop-page-dot-stretch), 0.875rem));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -109,6 +129,96 @@
 .desktop-pages-area,
 .desktop-page-controls {
   margin-bottom: var(--desktop-bottom-inset);
+}
+
+/**
+ * 分页轨道。裁剪容器单独一层，分页步长取它自身的内容盒尺寸；
+ * 网格与组件中心仍使用窗口视口，二者互不替代。
+ */
+.desktop-page-viewport {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.desktop-pages-track {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  will-change: transform;
+}
+
+[data-scroll-direction='vertical'] .desktop-pages-track {
+  flex-direction: column;
+}
+
+.desktop-page {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* 祖先与自身的交集决定原生手势：横向模式保留纵向页内滚动。 */
+  touch-action: pan-y pinch-zoom;
+}
+
+/* 纵向非溢出页把纵向手势交给 pointer 翻页；溢出页保留原生滚动。 */
+[data-scroll-direction='vertical'] .desktop-page {
+  touch-action: pan-x pinch-zoom;
+}
+
+[data-scroll-direction='vertical'] .desktop-page[data-page-overflow='true'] {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* 纵向箭头落在右侧分页列，避开菜单栏、Dock 与网格可操作区域。 */
+[data-scroll-direction='vertical'] .desktop-page-arrow {
+  inset: auto;
+  right: 0.5rem;
+  width: auto;
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  z-index: 25;
+}
+
+[data-scroll-direction='vertical'] .desktop-page-arrow[data-page-arrow='prev'] {
+  top: calc(50% - 6rem);
+}
+
+[data-scroll-direction='vertical'] .desktop-page-arrow[data-page-arrow='next'] {
+  top: calc(50% + 6rem);
+}
+
+[data-scroll-direction='vertical'] .desktop-page-arrow button {
+  margin-left: 0;
+}
+
+/* 纵向分页点：右侧垂直居中，脱离底部 Dock 让位。 */
+[data-scroll-direction='vertical'] .desktop-page-controls {
+  inset-inline: auto 0.75rem;
+  top: 50%;
+  bottom: auto;
+  margin-bottom: 0;
+  transform: translateY(-50%);
+}
+
+/* 溢出页的确定性翻页入口：只在纵向出现，层级低于圆点与箭头。 */
+.desktop-page-touch-rail {
+  position: absolute;
+  top: var(--desktop-top-inset);
+  right: 0;
+  bottom: var(--desktop-bottom-inset);
+  width: 1.75rem;
+  z-index: 15;
+  touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .desktop-grid-drop {

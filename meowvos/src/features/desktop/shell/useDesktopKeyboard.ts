@@ -1,11 +1,12 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, type Ref } from 'vue';
-import type { DesktopItem } from '@/domain/desktop';
+import type { DesktopItem, DesktopScrollDirection } from '@/domain/desktop';
 import type { Translate } from '@/i18n';
 import type { useDesktopStore } from '../stores/desktop';
 import { type useDesktopDrag, type KeyboardDirection } from '../composables/useDesktopDrag';
 import { FOLDER_DROP_OUT_ID, PAGE_DROP_PREFIX } from '../engine/collisionEngine';
 import { locateItem } from '../engine/layoutEngine';
 import { desktopItemTitle } from '../items/itemTitle';
+import { canScrollY } from './pageAxis';
 
 interface DesktopKeyboardOptions {
   store: ReturnType<typeof useDesktopStore>;
@@ -19,6 +20,8 @@ interface DesktopKeyboardOptions {
   startRename: (item: DesktopItem) => void;
   focusDesktopItem: (id: string) => void;
   blocked: () => boolean;
+  /** 普通翻页键跟随桌面分页轴；键盘拖拽仍保留四个方向。 */
+  direction: () => DesktopScrollDirection;
 }
 
 export function useDesktopKeyboard({
@@ -33,6 +36,7 @@ export function useDesktopKeyboard({
   startRename,
   focusDesktopItem,
   blocked,
+  direction,
 }: DesktopKeyboardOptions) {
   const keyboardDropTargetId = computed(() =>
     drag.isKeyboardDragging.value ? drag.targetId.value : null,
@@ -60,6 +64,24 @@ export function useDesktopKeyboard({
     const id = drag.draggingId.value;
     drag.cancelKeyboardDrag();
     if (id) void nextTick(() => focusDesktopItem(id));
+  }
+
+  /**
+   * 小组件内部的可滚动区（笔记列表、消息流）优先消费方向键；
+   * 桌面页 section 自身不算，否则纵向模式下永远翻不了页。
+   */
+  function nestedScrollerConsumes(target: Element, key: string): boolean {
+    let node: Element | null = target;
+    while (node instanceof HTMLElement) {
+      if (node.matches('[data-page-drop]')) return false;
+      if (node.scrollHeight - node.clientHeight > 1) {
+        const { overflowY } = getComputedStyle(node);
+        if ((overflowY === 'auto' || overflowY === 'scroll') &&
+          canScrollY(node, key === 'ArrowUp' ? -1 : 1)) return true;
+      }
+      node = node.parentElement;
+    }
+    return false;
   }
 
   function finishKeyboardDrop(id: string): void {
@@ -115,7 +137,10 @@ export function useDesktopKeyboard({
       return;
     }
 
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    const horizontal = direction() === 'horizontal';
+    const previousKey = horizontal ? 'ArrowLeft' : 'ArrowUp';
+    const nextKey = horizontal ? 'ArrowRight' : 'ArrowDown';
+    if (event.key === previousKey || event.key === nextKey) {
       const root = rootRef.value;
       const target = event.target instanceof Element ? event.target : document.activeElement;
       if (!root || event.shiftKey || drag.isDragging.value || openedFolderId.value) return;
@@ -126,9 +151,10 @@ export function useDesktopKeyboard({
           (target instanceof HTMLElement && target.isContentEditable)
         )
           return;
+        if (!horizontal && nestedScrollerConsumes(target, event.key)) return;
       }
 
-      const page = store.currentPage + (event.key === 'ArrowLeft' ? -1 : 1);
+      const page = store.currentPage + (event.key === previousKey ? -1 : 1);
       if (page < 0 || page >= store.totalPages) return;
       event.preventDefault();
       if (target?.closest('[data-page-drop]')) root.focus({ preventScroll: true });

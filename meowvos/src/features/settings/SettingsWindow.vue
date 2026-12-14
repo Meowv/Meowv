@@ -2,6 +2,7 @@
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
+import { DESKTOP_SCROLL_DIRECTIONS, type DesktopScrollDirection } from '@/domain/desktop'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { appearanceIcons, AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
 import { showToast } from '@/shared/composables/useToast'
@@ -46,6 +47,10 @@ const lockOptions = computed(() => LOCK_IDLE_OPTIONS.map(value => ({
 const linkOptions = (['new-tab', 'same-tab'] as const satisfies readonly LinkOpenMode[])
   .map(value => ({ value, label: t('settings.general.linkOpenMode.' + value) }))
 
+const scrollDirectionOptions = computed(() => DESKTOP_SCROLL_DIRECTIONS.map(value => ({
+  value, label: t('settings.general.desktopScrollDirection.' + value),
+})))
+
 /** 「跟随系统」那一项带上当前系统时区的名字，用户才知道不选是什么效果。 */
 const followSystemLabel = computed(() => t('common.timeZone.followSystem', {
   zone: timeZoneLabel(systemTimeZone(), t),
@@ -70,8 +75,11 @@ function save(operation: () => Promise<unknown>): void {
   }))
 }
 
-function changeAppearance(mode: AppearanceMode, event: Event): void {
-  const group = (event.currentTarget as HTMLInputElement).closest('[role="radiogroup"]')
+function changeDesktopScrollDirection(value: DesktopScrollDirection): void {
+  save(() => settings.setDesktopScrollDirection(value))
+}
+
+function changeAppearance(mode: AppearanceMode, event: Event): void {  const group = (event.currentTarget as HTMLInputElement).closest('[role="radiogroup"]')
   save(async () => {
     try {
       await settings.setAppearance(mode)
@@ -208,6 +216,15 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                   <span>{{ t('settings.general.linkOpenMode') }}</span>
                   <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"
                     :options="linkOptions" @change="value => save(() => settings.setLinkOpenMode(value))" />
+                </div>
+                <div id="setting-general-desktop-scroll-direction" class="settings-row">
+                  <span>{{ t('settings.general.desktopScrollDirection') }}</span>
+                  <SettingsSelect
+                    :label="t('settings.general.desktopScrollDirection')"
+                    :value="settings.desktopScrollDirection"
+                    :options="scrollDirectionOptions"
+                    @change="changeDesktopScrollDirection"
+                  />
                 </div>
               </div>
             </div>

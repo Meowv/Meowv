@@ -54,6 +54,18 @@ export const FOLDER_PREVIEW_GRID: Record<Exclude<WidgetSize, 'mini'>, { cols: nu
   xlarge: { cols: 4, rows: 4 },
 };
 
+/**
+ * 桌面分页轴。属于显示偏好，不是布局数据：两种方向共享同一份 `DesktopLayout`。
+ */
+export const DESKTOP_SCROLL_DIRECTIONS = ['horizontal', 'vertical'] as const;
+export type DesktopScrollDirection = (typeof DESKTOP_SCROLL_DIRECTIONS)[number];
+export const DEFAULT_DESKTOP_SCROLL_DIRECTION: DesktopScrollDirection = 'horizontal';
+
+/** 缺失或非法值一律回落到横向，旧用户升级后无感。 */
+export function normalizeDesktopScrollDirection(value: unknown): DesktopScrollDirection {
+  return value === 'vertical' ? 'vertical' : DEFAULT_DESKTOP_SCROLL_DIRECTION;
+}
+
 /** 以桌面网格左上角为原点，行列均从零开始。 */
 export interface DesktopPosition {
   col: number;

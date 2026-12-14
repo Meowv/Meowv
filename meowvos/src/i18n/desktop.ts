@@ -44,6 +44,8 @@ export const desktop = {
   'desktop.mergeFolderFull': '桌面项目已达上限，无法通过合并新建文件夹',
   'desktop.undo': '撤销上一步',
   'desktop.pageIndicator': '第 {current} / {total} 页',
+  'desktop.previousPage': '上一页',
+  'desktop.nextPage': '下一页',
   'desktop.appPending': '该应用将在后续阶段接入',
   'lockScreen.unlock': '解锁',
 };

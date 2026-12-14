@@ -1500,3 +1500,146 @@ it('isolates system editors, ignores wallpaper clicks and restores the same desk
   expect(wrapper.get('[data-window-host]').attributes('inert')).toBeUndefined()
   expect(tile(wrapper, 'Home')).toBe(original)
 })
+
+// ---------------------------------------------------------------------------
+// 桌面滚动方向
+// ---------------------------------------------------------------------------
+
+function measurePagedViewport(wrapper: VueWrapper, width: number, height: number): void {
+  const viewport = wrapper.get<HTMLElement>('.desktop-page-viewport').element
+  Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: width })
+  Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: height })
+  window.dispatchEvent(new Event('resize'))
+}
+
+it('pages with vertical arrow keys when the desktop scroll direction is vertical', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[link('First')], [link('Second')]])
+  const settings = usePreferencesStore(pinia)
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+  expect(wrapper.get('[data-desktop-root]').attributes('data-scroll-direction')).toBe('vertical')
+
+  await press('ArrowDown')
+  expect(store.currentPage).toBe(1)
+  await press('ArrowUp')
+  expect(store.currentPage).toBe(0)
+
+  // 横向键不再翻页，桌面仍停在第一页。
+  await press('ArrowRight')
+  expect(store.currentPage).toBe(0)
+})
+
+it('keeps the current page and aligns the track on the new axis', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[link('First')], [link('Second')], [link('Third')]])
+  store.setCurrentPage(1)
+  await nextTick()
+  measurePagedViewport(wrapper, 1000, 600)
+  await nextTick()
+
+  const track = wrapper.get<HTMLElement>('.desktop-pages-track').element
+  const count = store.visiblePages.length
+  expect(track.style.width).toBe(`${1000 * count}px`)
+  expect(track.style.height).toBe('600px')
+  expect(track.style.transform).toBe('translate3d(-1000px, 0px, 0px)')
+
+  const settings = usePreferencesStore(pinia)
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+
+  expect(store.currentPage).toBe(1)
+  expect(track.style.width).toBe('1000px')
+  expect(track.style.height).toBe(`${600 * count}px`)
+  expect(track.style.transform).toBe('translate3d(0px, -600px, 0px)')
+  // 切换方向不播放轨道过渡，下一次真实翻页才恢复动画。
+  expect(track.style.transition).toBe('none')
+})
+
+it('pages the overflow page with the right rail instead of native scrolling', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[link('First')], [link('Second')]])
+  const settings = usePreferencesStore(pinia)
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+
+  const rail = wrapper.get('.desktop-page-touch-rail')
+  const element = rail.element as HTMLElement
+  element.setPointerCapture = vi.fn()
+  const navigate = vi.spyOn(store, 'setCurrentPage')
+  await rail.trigger('pointerdown', { pointerId: 3, pointerType: 'touch', isPrimary: true, button: 0, clientX: 980, clientY: 400 })
+  expect(element.isConnected).toBe(true)
+  await rail.trigger('pointerup', { pointerId: 3, pointerType: 'touch', isPrimary: true, button: 0, clientX: 980, clientY: 340 })
+  await nextTick()
+  expect(navigate).toHaveBeenCalledWith(1)
+  expect(store.currentPage).toBe(1)
+
+  await rail.trigger('pointerdown', { pointerId: 4, pointerType: 'touch', isPrimary: true, button: 0, clientX: 980, clientY: 300 })
+  await rail.trigger('pointerup', { pointerId: 4, pointerType: 'touch', isPrimary: true, button: 0, clientX: 980, clientY: 360 })
+  await nextTick()
+  expect(store.currentPage).toBe(0)
+})
+
+it('pages on a vertical pointer drag when the current page does not scroll', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[link('First')], [link('Second')]])
+  const settings = usePreferencesStore(pinia)
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+
+  const area = wrapper.get<HTMLElement>('.desktop-pages-area').element
+  area.setPointerCapture = vi.fn()
+  const dispatch = (name: string, y: number) => area.dispatchEvent(new PointerEvent(name, {
+    bubbles: true, isPrimary: true, pointerId: 5, pointerType: 'mouse', button: 0, clientX: 500, clientY: y,
+  }))
+
+  dispatch('pointerdown', 500)
+  dispatch('pointermove', 380)
+  dispatch('pointerup', 380)
+  await nextTick()
+  expect(store.currentPage).toBe(1)
+
+  dispatch('pointerdown', 300)
+  dispatch('pointermove', 420)
+  dispatch('pointerup', 420)
+  await nextTick()
+  expect(store.currentPage).toBe(0)
+})
+
+it('leaves a vertically overflowing page to native scrolling', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[link('First')], [link('Second')]])
+  const settings = usePreferencesStore(pinia)
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+
+  const section = wrapper.get<HTMLElement>('[data-page-drop="0"]').element
+  Object.defineProperty(section, 'scrollHeight', { configurable: true, value: 1200 })
+  Object.defineProperty(section, 'clientHeight', { configurable: true, value: 600 })
+  window.dispatchEvent(new Event('resize'))
+  await nextTick()
+  expect(section.dataset.pageOverflow).toBe('true')
+
+  const area = wrapper.get<HTMLElement>('.desktop-pages-area').element
+  area.setPointerCapture = vi.fn()
+  const dispatch = (name: string, y: number) => area.dispatchEvent(new PointerEvent(name, {
+    bubbles: true, isPrimary: true, pointerId: 6, pointerType: 'touch', button: 0, clientX: 500, clientY: y,
+  }))
+  dispatch('pointerdown', 500)
+  dispatch('pointermove', 300)
+  dispatch('pointerup', 300)
+  await nextTick()
+  expect(store.currentPage).toBe(0)
+})
+
+it('leaves the layout untouched when the paging axis changes', async () => {
+  const { store, pinia } = mountDesktop([[link('First')], [link('Second')]])
+  const before = JSON.stringify(store.layout)
+  const dockPins = JSON.stringify(store.dockPins)
+  const appOrder = JSON.stringify(store.appOrder)
+  const settings = usePreferencesStore(pinia)
+
+  await settings.setDesktopScrollDirection('vertical')
+  await nextTick()
+
+  expect(JSON.stringify(store.layout)).toBe(before)
+  expect(JSON.stringify(store.dockPins)).toBe(dockPins)
+  expect(JSON.stringify(store.appOrder)).toBe(appOrder)
+  expect(store.canRollback).toBe(false)
+  expect(store.pendingSync).toBe(false)
+})
