@@ -58,7 +58,9 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "titleDoubleClick" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "fill" or "zoom" or "minimize" or "none",
             "themeColor" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "blue" or "purple" or "pink" or "red" or "orange" or "yellow" or "green" or "gray",
             "appearance" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() is "system" or "light" or "dark",
-            "lockScreenAvatar" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "lockScreenAvatar" or "lockScreenName" => pair.Value.ValueKind is JsonValueKind.True or JsonValueKind.False,
+            "displayName" => pair.Value.ValueKind == JsonValueKind.String &&
+                             pair.Value.GetString() is { Length: <= 24 } name && name == name.Trim(),
             "dockPins" or "appOrder" => StringArray(pair.Value, 64, 128),
             "currentPage" => pair.Value.ValueKind == JsonValueKind.Number && pair.Value.TryGetInt32(out var page) && page is >= 0 and <= 100,
             "widgetCenter" => ObjectArray(pair.Value, "items", 5000),
