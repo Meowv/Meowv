@@ -184,17 +184,12 @@ onBeforeUnmount(() => {
   width: var(--media-sidebar-width);
   min-width: 0;
   min-height: 0;
-  border-inline-end: 1px solid var(--meowv-os-divider);
-  background: var(--glass-reflection), var(--surface);
   overflow: hidden auto;
   overscroll-behavior: contain;
-  transition: border-color var(--media-panel-duration) var(--ease-out);
-}
-.media-app-container[data-sidebar='false']:not([data-narrow]) .media-app-sidebar {
-  border-inline-end-color: transparent;
 }
 .media-sidebar-enter-active,
 .media-sidebar-leave-active {
+  background: var(--surface);
   transition:
     opacity var(--media-panel-duration) var(--ease-out),
     transform var(--media-panel-duration) var(--ease-out);
@@ -241,11 +236,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in srgb, var(--surface) 74%, transparent) min(28%, 140px)
-  );
 }
 .media-app-footer {
   position: relative;
@@ -264,8 +254,6 @@ onBeforeUnmount(() => {
   .media-app-sidebar {
     width: min(288px, calc(100% - 38px));
     padding-top: 10px;
-    border-inline-end: 0;
-    border-bottom: 0;
     box-shadow: 10px 0 32px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 36%));
     background: var(--glass-reflection), var(--surface);
     -webkit-backdrop-filter: blur(var(--glass-blur));
@@ -353,7 +341,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 14px;
   padding: 10px var(--media-inset);
-  border-top: 1px solid var(--meowv-os-divider);
 }
 .media-app-footer :deep(.media-player-now) {
   display: flex;
