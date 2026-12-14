@@ -52,6 +52,8 @@ import {
 } from './shell/spaceLock'
 import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets'
 import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue'
+import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue'
+import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar'
 import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
 import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget'
 import { launcherApps } from '@/app/registry'
@@ -324,6 +326,15 @@ function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined 
     desktopApp: true,
     dock: { key: WIDGETS_APP_ID, icon: 'widgets', title, showUnpinned: true },
     hidden: galleryDragging.value,
+    titleAction: {
+      component: SidebarAction,
+      props: {
+        state: windowSidebarState('widgets'),
+        t,
+        controls: 'widgets-app-sidebar',
+      },
+    },
+    titleActionStart: true,
     props: {
       t,
       language: settings.language,
@@ -331,6 +342,8 @@ function resolveGalleryWindow(window: WindowViewSource): WindowView | undefined 
       pixelSize: widgetPreviewPixelSize,
       dragging: galleryDragging.value,
       lastAdded: galleryFeedback.value,
+      collapsible: true,
+      appId: 'widgets',
     },
     listeners: { add: onWidgetAdded, grab: onWidgetGrab, chooseNote: chooseGalleryNote },
   }

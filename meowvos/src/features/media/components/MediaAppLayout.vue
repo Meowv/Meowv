@@ -47,7 +47,7 @@ function measure() {
 function restoreFocus() {
   void nextTick(() =>
     frame.value
-      ?.querySelector<HTMLElement>(`[data-media-sidebar-action="${props.app}"]`)
+      ?.querySelector<HTMLElement>(`[data-sidebar-action="${props.app}"]`)
       ?.focus({ preventScroll: true }),
   );
 }

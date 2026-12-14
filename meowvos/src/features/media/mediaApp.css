@@ -1,7 +1,9 @@
-[data-window-id='music'],
-[data-window-id='radio'] {
+.desktop-app-window[data-window-id='music'],
+.desktop-app-window[data-window-id='radio'] {
   --media-sidebar-width: clamp(202px, 21%, 240px);
   --media-panel-duration: 220ms;
+  --app-sidebar-width: var(--media-sidebar-width);
+  --app-panel-duration: var(--media-panel-duration);
 }
 
 [data-window-id='music'] [data-window-header],
@@ -10,8 +12,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-window-id='music'],
-  [data-window-id='radio'] {
+  .desktop-app-window[data-window-id='music'],
+  .desktop-app-window[data-window-id='radio'] {
     --media-panel-duration: 0ms;
   }
 }

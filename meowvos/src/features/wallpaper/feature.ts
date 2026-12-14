@@ -1,5 +1,7 @@
 import type { FeatureApp } from '@/contracts/feature';
 import { defaultT as t } from '@/i18n';
+import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
+import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
 import { centredRect, clampWindowRect } from '@/shared/windows/geometry';
 import { selectedWallpaper } from './detailSelection';
 
@@ -20,6 +22,17 @@ export const wallpaperFeature: FeatureApp = {
         initialRect: (viewport) =>
           clampWindowRect(centredRect(1080, 700, viewport), viewport, minimum),
       },
+      context: (context) => ({
+        titleAction: {
+          component: SidebarAction,
+          props: {
+            state: windowSidebarState('wallpaper'),
+            t: context.t,
+            controls: 'wallpaper-app-sidebar',
+          },
+        },
+        titleActionStart: true,
+      }),
     },
     {
       id: 'wallpaper-detail',

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { meowvOSApi } from '@/core/api'
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons'
 import { UiIcon, categoryIcon } from '@/shared/icons'
@@ -7,6 +7,7 @@ import ExploreSiteIcon from './ExploreSiteIcon.vue'
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar'
 import { isAllowedLinkUrl } from '@/shared/urlPolicy'
 import { usePreferencesStore } from '@/features/preferences'
 import { useDesktopStore } from '@/features/desktop'
@@ -47,6 +48,9 @@ import type {
 
 const props = defineProps<{ t: ExploreTranslate }>()
 const t = props.t
+const root = useTemplateRef<HTMLElement>('root')
+const { state: sidebarState, sidebarVisible, drawerVisible, sidebarId, closeDrawer } =
+  useCollapsibleSidebar({ app: 'explore', root, narrowWidth: 600 })
 
 const desktop = useDesktopStore()
 const settings = usePreferencesStore()
@@ -226,6 +230,7 @@ async function loadSitesForCategory(categoryId: string): Promise<void> {
 }
 
 function selectCategory(category: PresetCategory): void {
+  closeDrawer()
   if (activeCategoryId.value === category.id && searchResults.value === null && !searchQuery.value.trim()) return
   activeCategoryId.value = category.id
   searchQuery.value = ''
@@ -421,9 +426,27 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="desktop-split">
-    <div class="desktop-split-columns explore-columns">
-      <aside class="desktop-sidebar">
+  <div
+    ref="root"
+    class="desktop-split"
+    :data-sidebar="sidebarVisible"
+    :data-narrow="sidebarState.narrow ? '' : undefined"
+  >
+    <div class="desktop-split-columns explore-columns desktop-split-columns--collapsible">
+      <button
+        v-if="drawerVisible"
+        type="button"
+        class="desktop-sidebar-backdrop"
+        :aria-label="t('common.hideSidebar')"
+        @click="closeDrawer"
+      />
+      <aside
+        v-show="sidebarVisible"
+        :id="sidebarId"
+        class="desktop-sidebar"
+        :aria-label="t('common.sidebar')"
+        :inert="sidebarVisible ? undefined : true"
+      >
         <DesktopSearch v-model="searchQuery" :label="t('explore.searchPlaceholder')" :clear-label="t('common.clearSearch')" />
         <nav v-reveal-scrollbar class="desktop-nav desktop-app-scroll explore-nav" :aria-label="t('explore.title')">
           <DesktopSidebarItem
@@ -440,7 +463,7 @@ onBeforeUnmount(() => {
         </nav>
       </aside>
 
-      <section class="flex min-h-0 min-w-0 flex-col">
+      <section class="desktop-split-main flex min-h-0 min-w-0 flex-col">
         <header class="explore-header">
           <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <h1 class="desktop-content-title min-w-0 truncate">{{ headerTitle }}</h1>

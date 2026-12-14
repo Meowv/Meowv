@@ -3,7 +3,11 @@
   --desktop-window-titlebar: 48px;
   --desktop-window-padding: 16px;
   --desktop-sidebar-width: 220px;
+  --desktop-sidebar-track: var(--desktop-sidebar-width);
+  --desktop-split-inline-padding: var(--desktop-window-padding);
   --desktop-column-gap: 24px;
+  --app-sidebar-width: var(--desktop-sidebar-track);
+  --app-panel-duration: 220ms;
   --desktop-nav-height: 40px;
   --desktop-nav-gap: 4px;
   --desktop-control-radius: 8px;
@@ -49,10 +53,10 @@
 }
 .desktop-split-columns {
   display: grid;
-  grid-template-columns: clamp(144px, 30%, var(--desktop-sidebar-width)) minmax(0, 1fr);
+  grid-template-columns: var(--desktop-sidebar-track) minmax(0, 1fr);
   gap: var(--desktop-column-gap);
   height: 100%;
-  padding: 8px var(--desktop-window-padding) var(--desktop-window-padding);
+  padding: 8px var(--desktop-split-inline-padding) var(--desktop-window-padding);
 }
 .desktop-sidebar {
   display: flex;
@@ -60,6 +64,64 @@
   gap: 8px;
   min-width: 0;
   min-height: 0;
+}
+.desktop-split-columns--collapsible {
+  position: relative;
+  transition:
+    grid-template-columns var(--app-panel-duration) var(--ease-out),
+    column-gap var(--app-panel-duration) var(--ease-out);
+}
+.desktop-split-columns--collapsible > .desktop-sidebar {
+  position: absolute;
+  z-index: 2;
+  inset-block: 8px var(--desktop-window-padding);
+  inset-inline-start: var(--desktop-split-inline-padding);
+  width: var(--desktop-sidebar-track);
+}
+.desktop-split-columns--collapsible > .desktop-split-main {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+}
+.desktop-split[data-sidebar='false'] .desktop-split-columns--collapsible {
+  grid-template-columns: 0 minmax(0, 1fr);
+  column-gap: 0;
+}
+.desktop-split[data-narrow] .desktop-split-columns--collapsible {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 0;
+}
+.desktop-split[data-narrow] .desktop-split-columns--collapsible > .desktop-split-main {
+  grid-column: 1;
+}
+.desktop-split[data-narrow] .desktop-split-columns--collapsible > .desktop-sidebar {
+  width: min(280px, calc(100% - 38px));
+  background: var(--surface);
+  box-shadow: 10px 0 32px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 36%));
+}
+.desktop-sidebar-enter-active,
+.desktop-sidebar-leave-active {
+  background: var(--surface);
+  transition:
+    opacity var(--app-panel-duration) var(--ease-out),
+    transform var(--app-panel-duration) var(--ease-out);
+}
+.desktop-sidebar-leave-active {
+  pointer-events: none;
+}
+.desktop-sidebar-enter-from,
+.desktop-sidebar-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+.desktop-sidebar-backdrop {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: var(--meowv-os-scrim);
 }
 .desktop-nav {
   display: grid;
@@ -152,15 +214,24 @@
   padding: 0;
   border-radius: 50%;
 }
+@media (prefers-reduced-motion: reduce) {
+  .desktop-app-window {
+    --app-panel-duration: 0ms;
+  }
+}
 
 @container (max-width: 560px) {
   .desktop-split-columns {
+    --desktop-split-inline-padding: 12px;
     gap: 12px;
     padding-inline: 12px;
   }
 }
 
 /* Galleries share the desktop split view and the existing reveal-scrollbar directive. */
+.desktop-app-window[data-window-id='widgets'] {
+  --desktop-sidebar-width: 196px;
+}
 .editor-gallery {
   --desktop-sidebar-width: 196px;
   --desktop-search-height: 38px;
@@ -239,6 +310,7 @@
 }
 @container (max-width: 520px) {
   .editor-gallery .desktop-split-columns {
+    --desktop-split-inline-padding: 8px;
     grid-template-columns: minmax(108px, 34%) minmax(0, 1fr);
     gap: 4px;
     padding-inline: 8px;

@@ -11,6 +11,8 @@ defineProps<{
   pixelSize: (size: WidgetSize) => { width: number; height: number }
   dragging: boolean
   lastAdded: WidgetSelection | null
+  collapsible?: boolean
+  appId?: string
 }>()
 
 const emit = defineEmits<{
@@ -26,6 +28,8 @@ const emit = defineEmits<{
     :pixel-size="pixelSize"
     :dragging="dragging"
     :last-added="lastAdded"
+    :collapsible="collapsible"
+    :app-id="appId"
     @choose-note="emit('chooseNote', $event)"
     @add="(selection, event) => emit('add', selection, event)"
     @grab="(selection, event) => emit('grab', selection, event)"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useWindowsStore } from '@/app/windows/windows';
 import type { WindowGateway } from '@/contracts/windows';
 import { WALLPAPER_APP } from '@/domain/systemApps';
@@ -12,6 +12,7 @@ import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import MeowvOSSelect from '@/shared/ui/MeowvOSSelect.vue';
 import MeowvOSMultiSelect from '@/shared/ui/MeowvOSMultiSelect.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 import { confirmToast, showToast } from '@/shared/composables/useToast';
 import { clampWindowRect, type Viewport } from '@/shared/windows/geometry';
@@ -26,6 +27,9 @@ import { useWallpaperPlayback } from './runtime/useWallpaperPlayback';
 
 type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
 const props = defineProps<{ windows?: WindowGateway }>();
+const root = useTemplateRef<HTMLElement>('root');
+const { state: sidebarState, sidebarVisible, drawerVisible, sidebarId, closeDrawer } =
+  useCollapsibleSidebar({ app: 'wallpaper', root, narrowWidth: 600 });
 const wallpaper = useWallpaperStore();
 const systemWindows = useWindowsStore();
 const navGroups: readonly (readonly View[])[] = [
@@ -95,6 +99,7 @@ const randomCategoryOptions = computed(() =>
 );
 
 function setView(next: View) {
+  closeDrawer();
   if (view.value === next) return;
   categoryId.value = null;
   view.value = next;
@@ -300,9 +305,29 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="desktop-split" data-wallpaper-window>
-    <div class="desktop-split-columns wallpaper-app-layout">
-      <aside v-reveal-scrollbar class="desktop-sidebar desktop-app-scroll">
+  <div
+    ref="root"
+    class="desktop-split"
+    data-wallpaper-window
+    :data-sidebar="sidebarVisible"
+    :data-narrow="sidebarState.narrow ? '' : undefined"
+  >
+    <div class="desktop-split-columns wallpaper-app-layout desktop-split-columns--collapsible">
+      <button
+        v-if="drawerVisible"
+        type="button"
+        class="desktop-sidebar-backdrop"
+        :aria-label="t('common.hideSidebar')"
+        @click="closeDrawer"
+      />
+      <aside
+        v-show="sidebarVisible"
+        v-reveal-scrollbar
+        :id="sidebarId"
+        class="desktop-sidebar desktop-app-scroll"
+        :aria-label="t('common.sidebar')"
+        :inert="sidebarVisible ? undefined : true"
+      >
         <nav class="desktop-nav" :aria-label="t('wallpaper.title')">
           <template v-for="(group, groupIndex) in navGroups" :key="groupIndex">
             <div v-if="groupIndex" class="wallpaper-nav-divider" aria-hidden="true" />
@@ -319,7 +344,7 @@ onBeforeUnmount(() => {
         </nav>
       </aside>
 
-      <div class="wallpaper-main flex min-h-0 min-w-0 flex-col gap-3">
+      <div class="desktop-split-main wallpaper-main flex min-h-0 min-w-0 flex-col gap-3">
         <div v-if="browsing" class="wallpaper-toolbar flex flex-wrap items-center gap-2">
           <div class="wallpaper-tabs">
             <button

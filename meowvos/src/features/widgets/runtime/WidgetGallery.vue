@@ -5,6 +5,7 @@ import {
   onBeforeUnmount,
   onMounted,
   ref,
+  useTemplateRef,
   watch,
   type CSSProperties,
 } from 'vue';
@@ -14,6 +15,7 @@ import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import GalleryAdd from '@/shared/ui/desktop-window/GalleryAdd.vue';
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import { AppIcon } from '@/shared/icons';
 import { WIDGET_REGISTRY, widgetSizeLabel } from '../registry';
 import type { WidgetPreset, WidgetSelection } from '../contract';
@@ -23,6 +25,8 @@ const props = defineProps<{
   pixelSize: (size: WidgetSize) => { width: number; height: number };
   dragging: boolean;
   lastAdded: WidgetSelection | null;
+  collapsible?: boolean;
+  appId?: string;
 }>();
 
 const emit = defineEmits<{
@@ -30,6 +34,20 @@ const emit = defineEmits<{
   (event: 'add', selection: WidgetSelection, click: MouseEvent): void;
   (event: 'grab', selection: WidgetSelection, pointer: PointerEvent): void;
 }>();
+
+const root = useTemplateRef<HTMLElement>('root');
+const {
+  state: sidebarState,
+  sidebarVisible,
+  drawerVisible,
+  sidebarId,
+  closeDrawer,
+} = useCollapsibleSidebar({
+  app: props.appId ?? 'widgets',
+  root,
+  narrowWidth: 520,
+  enabled: () => props.collapsible === true,
+});
 
 const definitions = WIDGET_REGISTRY;
 const query = ref('');
@@ -134,6 +152,11 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect();
 });
 
+function selectType(type: WidgetType): void {
+  selectedType.value = type;
+  closeDrawer();
+}
+
 function chooseWithKeyboard(event: KeyboardEvent): void {
   if (event.isComposing || !['ArrowDown', 'ArrowUp'].includes(event.key) || !visible.value.length)
     return;
@@ -189,12 +212,31 @@ function isAdded(selection: WidgetSelection): boolean {
 
 <template>
   <div
+    ref="root"
     class="desktop-split editor-gallery"
     :data-gallery-dragging="dragging || undefined"
+    :data-sidebar="sidebarVisible"
+    :data-narrow="collapsible && sidebarState.narrow ? '' : undefined"
     data-widget-gallery
   >
-    <div class="desktop-split-columns">
-      <aside class="desktop-sidebar">
+    <div
+      class="desktop-split-columns"
+      :class="{ 'desktop-split-columns--collapsible': collapsible }"
+    >
+      <button
+        v-if="drawerVisible"
+        type="button"
+        class="desktop-sidebar-backdrop"
+        :aria-label="t('common.hideSidebar')"
+        @click="closeDrawer"
+      />
+      <aside
+        v-show="sidebarVisible"
+        :id="sidebarId"
+        class="desktop-sidebar"
+        :aria-label="t('common.sidebar')"
+        :inert="sidebarVisible ? undefined : true"
+      >
         <DesktopSearch
           v-model="query"
           :label="t('widget.gallery.search')"
@@ -216,7 +258,7 @@ function isAdded(selection: WidgetSelection): boolean {
             :selected="definition.type === selected?.type"
             :tabindex="definition.type === selected?.type ? 0 : -1"
             :data-widget-option="definition.type"
-            @click="selectedType = definition.type"
+            @click="selectType(definition.type)"
           >
             <AppIcon :name="definition.meta.icon" :size="24" />
             <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
@@ -227,7 +269,7 @@ function isAdded(selection: WidgetSelection): boolean {
       <section
         v-reveal-scrollbar
         ref="previewPane"
-        class="desktop-app-scroll editor-results"
+        class="desktop-split-main desktop-app-scroll editor-results"
         data-gallery-previews
       >
         <div v-if="selected" :key="selected.type" class="desktop-content-enter">
