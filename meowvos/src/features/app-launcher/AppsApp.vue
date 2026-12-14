@@ -6,6 +6,7 @@ import type { Translate } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 
 const props = defineProps<{
   t: Translate;
@@ -271,7 +272,7 @@ onBeforeUnmount(finishDrag);
         <UiIcon name="close" :size="16" />
       </button>
     </div>
-    <div class="apps-scroll">
+    <div v-reveal-scrollbar class="apps-scroll desktop-app-scroll">
       <div ref="grid" class="apps-grid" data-app-grid>
         <TransitionGroup name="apps-tile">
           <button

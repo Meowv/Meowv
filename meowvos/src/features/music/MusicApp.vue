@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia';
 import { MediaAppLayout, useMediaSource, useMediaStore } from '@/features/media';
 import { useAuthStore } from '@/features/account';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
 import MusicSidebar from './components/MusicSidebar.vue';
@@ -240,7 +241,12 @@ onBeforeUnmount(() => {
         :clear-label="t('common.clearSearch')"
       />
     </template>
-    <div ref="body" class="music-body" :class="{ 'is-lyrics': view === 'lyrics' }">
+    <div
+      ref="body"
+      v-reveal-scrollbar
+      class="music-body desktop-app-scroll"
+      :class="{ 'is-lyrics': view === 'lyrics' }"
+    >
       <MusicQueueView
         v-if="view === 'queue'"
         :tracks="queue.tracks"

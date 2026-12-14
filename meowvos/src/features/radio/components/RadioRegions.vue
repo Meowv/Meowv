@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import type { Translate } from '@/i18n';
 import type { RadioCountry } from '../services/directory';
 import { countryName } from '../services/directory';
@@ -62,7 +63,7 @@ const options = computed(() => {
       <button type="button" @click="emit('retry')">{{ t('radio.retry') }}</button>
     </p>
     <p v-else-if="!options.length" class="radio-scope-note">{{ t('radio.scope.empty') }}</p>
-    <ul v-else class="radio-scope-list" :key="query">
+    <ul v-else v-reveal-scrollbar class="radio-scope-list desktop-app-scroll" :key="query">
       <li v-for="country in options" :key="country.code">
         <button
           type="button"

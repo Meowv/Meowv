@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import type { FeatureWindowContext } from '@/contracts/windows';
 import { makeCanvasState, type NoteCanvasState } from '@/domain/note';
 import { showToast } from '@/shared/composables/useToast';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import NoteCard from './components/NoteCard.vue';
 import { createNoteWindow, openNoteWindow } from './feature';
 import { useNoteDeletion } from './runtime/useNoteDeletion';
@@ -79,7 +80,7 @@ onBeforeUnmount(() => {
         {{ t('notes.new') }}
       </button>
     </div>
-    <div v-else class="notes-board">
+    <div v-else v-reveal-scrollbar class="notes-board desktop-app-scroll">
       <div class="notes-board-surface">
         <NoteCard
           v-for="{ note, state } in items"

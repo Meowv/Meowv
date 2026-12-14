@@ -8,6 +8,7 @@ import {
   mediaErrorMessage,
 } from '@/features/media';
 import type { Translate } from '@/i18n';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { activeLineIndex } from '../services/lyrics';
 import type { MediaItem } from '@/domain/media';
 import type { MusicLyrics } from '../types';
@@ -97,7 +98,8 @@ function resumeFollow() {
     <template v-else>
       <div
         ref="scroller"
-        class="music-lyrics-scroll"
+        v-reveal-scrollbar
+        class="music-lyrics-scroll desktop-app-scroll"
         :class="{ 'is-manual': !follow }"
         tabindex="0"
         role="region"

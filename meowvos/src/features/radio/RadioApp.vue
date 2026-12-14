@@ -2,6 +2,7 @@
 import { computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
 import { MediaAppLayout, useMediaSource, useMediaStore } from '@/features/media';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 
 import type { Translate } from '@/i18n';
 import { countryName, type RadioStation } from './services/directory';
@@ -73,7 +74,8 @@ onMounted(() => {
       <strong class="radio-heading">{{ heading }}</strong>
     </template>
     <div
-      class="radio-body"
+      v-reveal-scrollbar
+      class="radio-body desktop-app-scroll"
       :key="resolvedScope.mode === 'country' ? resolvedScope.countryCode : resolvedScope.mode"
     >
       <RadioStationList

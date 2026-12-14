@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, shallowRef, useTemplateRef } from 'vue';
 import MediaArtworkBackground from './MediaArtworkBackground.vue';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: boolean }>();
 // 标题栏由窗口宿主管理，整扇窗口只绘制一层封面底色。
 const container = useTemplateRef<HTMLElement>('container');
@@ -15,7 +16,9 @@ onMounted(() => {
       <MediaArtworkBackground class="media-window-tint" widget :src="artwork" :live="live" />
     </Teleport>
     <div class="media-app-layout">
-      <aside class="media-app-sidebar"><slot name="sidebar" /></aside>
+      <aside v-reveal-scrollbar class="media-app-sidebar desktop-app-scroll">
+        <slot name="sidebar" />
+      </aside>
       <section class="media-app-main">
         <header class="media-app-toolbar"><slot name="toolbar" /></header>
         <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>

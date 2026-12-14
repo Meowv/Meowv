@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { noteSummary, noteText } from '@/domain/note'
 import type { Translate } from '@/i18n'
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue'
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import { paperStyle } from '../runtime/colors'
 import { useNotesStore } from '../store'
 
@@ -24,7 +25,7 @@ onMounted(() => void notes.init())
 <template>
   <section class="note-selector">
     <DesktopSearch v-model="query" :label="props.title" :clear-label="t('common.clearSearch')" />
-    <div class="note-selector-items">
+    <div v-reveal-scrollbar class="note-selector-items desktop-app-scroll">
       <button
         v-for="note in matching"
         :key="note.id"
