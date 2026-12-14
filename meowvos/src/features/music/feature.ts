@@ -1,4 +1,5 @@
 import type { FeatureApp } from '@/contracts/feature';
+import { MediaSidebarAction } from '@/features/media';
 import { centredRect } from '@/shared/windows/geometry';
 
 /** 音乐窗口；播放会话与队列独立于窗口生命周期。 */
@@ -19,6 +20,13 @@ export const musicFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       props: (t) => ({ t }),
+      context: (context) => ({
+        titleAction: {
+          component: MediaSidebarAction,
+          props: { app: 'music', t: context.t },
+        },
+        titleActionStart: true,
+      }),
     },
   ],
 };

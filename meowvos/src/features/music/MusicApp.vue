@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { MediaAppLayout, useMediaSource, useMediaStore } from '@/features/media';
+import { MediaAppLayout, mediaSidebarState, useMediaSource, useMediaStore } from '@/features/media';
 import { useAuthStore } from '@/features/account';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
@@ -21,6 +21,7 @@ const store = useMusicStore();
 const media = useMediaStore();
 const source = useMediaSource('music');
 const auth = useAuthStore();
+const sidebar = mediaSidebarState('music');
 const {
   recommend,
   radio,
@@ -108,6 +109,7 @@ function ensureFeed() {
     void store.loadFeed('radio');
 }
 function selectSection(next: MusicSection) {
+  sidebar.closeDrawer();
   if (next === 'queue') {
     view.value = 'queue';
     return;
@@ -203,7 +205,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <MediaAppLayout :loading="listLoading" :artwork="mediaItem?.artwork" :media-id="mediaItem?.id">
+  <MediaAppLayout
+    app="music"
+    :loading="listLoading"
+    :artwork="mediaItem?.artwork"
+    :media-id="mediaItem?.id"
+    :t="t"
+  >
     <template #sidebar
       ><MusicSidebar
         :active="

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
-import { MediaAppLayout, useMediaSource, useMediaStore } from '@/features/media';
+import { MediaAppLayout, mediaSidebarState, useMediaSource, useMediaStore } from '@/features/media';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 
 import type { Translate } from '@/i18n';
+import type { RadioScope } from './queue';
 import { countryName, type RadioStation } from './services/directory';
 import RadioScopePicker from './components/RadioScopePicker.vue';
 import RadioStationList from './components/RadioStationList.vue';
@@ -17,6 +18,7 @@ const settings = usePreferencesStore();
 const store = useRadioStore();
 const media = useMediaStore();
 const source = useMediaSource('radio');
+const sidebar = mediaSidebarState('radio');
 const {
   scope,
   resolvedScope,
@@ -46,6 +48,10 @@ async function playStation(station: RadioStation) {
   if (station.uuid === currentUuid.value) await source.toggle();
   else await store.playStation(station);
 }
+function selectScope(scope: RadioScope) {
+  store.setScope(scope);
+  sidebar.closeDrawer();
+}
 onMounted(() => {
   void store.loadCountries();
   if (!stations.value.length && !loading.value) void store.load();
@@ -53,10 +59,12 @@ onMounted(() => {
 </script>
 <template>
   <MediaAppLayout
+    app="radio"
     :loading="loading"
     :artwork="currentStation?.iconUrl"
     :media-id="currentStation?.uuid"
     live
+    :t="t"
   >
     <template #sidebar>
       <RadioScopePicker
@@ -66,7 +74,7 @@ onMounted(() => {
         :error="countriesError"
         :language="language"
         :t="t"
-        @select="store.setScope"
+        @select="selectScope"
         @expand="store.loadCountries()"
       />
     </template>

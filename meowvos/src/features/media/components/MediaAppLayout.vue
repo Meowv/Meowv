@@ -1,29 +1,137 @@
 <script setup lang="ts">
-import { onMounted, shallowRef, useTemplateRef } from 'vue';
-import MediaArtworkBackground from './MediaArtworkBackground.vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue';
+import type { Translate } from '@/i18n';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
-defineProps<{ loading?: boolean; artwork?: string; mediaId?: string; live?: boolean }>();
+import {
+  mediaSidebarState,
+  useMediaSidebarPreferences,
+  type MediaSidebarApp,
+} from '../sidebarState';
+import MediaArtworkBackground from './MediaArtworkBackground.vue';
+import '../mediaApp.css';
+
+const props = defineProps<{
+  loading?: boolean;
+  artwork?: string;
+  mediaId?: string;
+  live?: boolean;
+  app: MediaSidebarApp;
+  t: Translate;
+}>();
 // 标题栏由窗口宿主管理，整扇窗口只绘制一层封面底色。
 const container = useTemplateRef<HTMLElement>('container');
 const frame = shallowRef<HTMLElement | null>(null);
+const state = mediaSidebarState(props.app);
+useMediaSidebarPreferences(state);
+const sidebarVisible = computed(() => (state.narrow ? state.drawerOpen : state.sidebarOpen));
+const drawerVisible = computed(() => state.narrow && state.drawerOpen);
+const sidebarId = computed(() => `${props.app}-app-sidebar`);
+let root: HTMLElement | null = null;
+let keyTarget: HTMLElement | null = null;
+let observer: ResizeObserver | undefined;
+
+function measure() {
+  const width = container.value?.clientWidth ?? 0;
+  state.narrow = width > 0 && width <= 720;
+  if (!state.narrow) state.drawerOpen = false;
+}
+
+function restoreFocus() {
+  void nextTick(() =>
+    frame.value
+      ?.querySelector<HTMLElement>(`[data-media-sidebar-action="${props.app}"]`)
+      ?.focus({ preventScroll: true }),
+  );
+}
+
+function closeDrawer() {
+  state.drawerOpen = false;
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || event.defaultPrevented || !drawerVisible.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeDrawer();
+}
+
+watch(
+  () => state.drawerOpen,
+  (open, wasOpen) => {
+    if (open) {
+      void nextTick(() =>
+        root
+          ?.querySelector<HTMLElement>('.media-app-sidebar button')
+          ?.focus({ preventScroll: true }),
+      );
+    } else if (wasOpen) {
+      restoreFocus();
+    }
+  },
+);
+
 onMounted(() => {
-  frame.value = container.value?.closest<HTMLElement>('[data-window-frame]') ?? null;
+  root = container.value ?? null;
+  frame.value = root?.closest<HTMLElement>('[data-window-frame]') ?? null;
+  keyTarget = frame.value ?? root;
+  measure();
+  if (root && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(measure);
+    observer.observe(root);
+  }
+  keyTarget?.addEventListener('keydown', onKeydown);
+});
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  keyTarget?.removeEventListener('keydown', onKeydown);
 });
 </script>
 <template>
-  <div ref="container" class="media-app-container">
+  <div
+    ref="container"
+    class="media-app-container"
+    :data-narrow="state.narrow ? '' : undefined"
+    :data-sidebar="sidebarVisible"
+  >
     <Teleport :to="frame ?? 'body'" :disabled="!frame">
       <MediaArtworkBackground class="media-window-tint" widget :src="artwork" :live="live" />
     </Teleport>
     <div class="media-app-layout">
-      <aside v-reveal-scrollbar class="media-app-sidebar desktop-app-scroll">
-        <slot name="sidebar" />
-      </aside>
-      <section class="media-app-main">
-        <header class="media-app-toolbar"><slot name="toolbar" /></header>
-        <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>
-      </section>
-      <div class="media-app-footer">
+      <div class="media-app-content">
+        <button
+          v-if="drawerVisible"
+          type="button"
+          class="media-drawer-backdrop"
+          :aria-label="t('media.hideSidebar')"
+          @click="closeDrawer"
+        />
+        <Transition name="media-sidebar">
+          <aside
+            v-show="sidebarVisible"
+            v-reveal-scrollbar
+            :id="sidebarId"
+            class="media-app-sidebar desktop-app-scroll"
+            :aria-label="t('media.sidebar')"
+            :inert="sidebarVisible ? undefined : true"
+          >
+            <slot name="sidebar" />
+          </aside>
+        </Transition>
+        <section class="media-app-main" :inert="drawerVisible ? true : undefined">
+          <header class="media-app-toolbar"><slot name="toolbar" /></header>
+          <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>
+        </section>
+      </div>
+      <div class="media-app-footer" :inert="drawerVisible ? true : undefined">
         <slot name="player" />
         <Transition name="media-disperse">
           <span v-if="mediaId" :key="mediaId" class="media-glints" aria-hidden="true">
@@ -45,6 +153,7 @@ onMounted(() => {
 </template>
 <style scoped>
 .media-app-container {
+  position: relative;
   isolation: isolate;
   container: media-app / size;
   width: 100%;
@@ -55,26 +164,70 @@ onMounted(() => {
 .media-app-layout {
   display: grid;
   --media-inset: clamp(16px, 2.4cqw, 32px);
-  grid-template-columns: clamp(202px, 21cqw, 240px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
   color: var(--text);
 }
+.media-app-content {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 .media-app-sidebar {
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--media-sidebar-width);
   min-width: 0;
   min-height: 0;
   border-inline-end: 1px solid var(--meowv-os-divider);
+  background: var(--glass-reflection), var(--surface);
   overflow: hidden auto;
   overscroll-behavior: contain;
+  transition: border-color var(--media-panel-duration) var(--ease-out);
+}
+.media-app-container[data-sidebar='false']:not([data-narrow]) .media-app-sidebar {
+  border-inline-end-color: transparent;
+}
+.media-sidebar-enter-active,
+.media-sidebar-leave-active {
+  transition:
+    opacity var(--media-panel-duration) var(--ease-out),
+    transform var(--media-panel-duration) var(--ease-out);
+}
+.media-sidebar-leave-active {
+  pointer-events: none;
+}
+.media-sidebar-enter-from,
+.media-sidebar-leave-to {
+  opacity: 0;
+  transform: translateX(-14px);
+}
+.media-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  padding: 0;
+  background: var(--meowv-os-scrim);
 }
 .media-app-main {
   position: relative;
   isolation: isolate;
   display: grid;
+  flex: 1 1 auto;
   grid-template-rows: auto minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+  margin-inline-start: 0;
+  transition: margin-inline-start var(--media-panel-duration) var(--ease-out);
+}
+.media-app-container[data-sidebar='true']:not([data-narrow]) .media-app-main {
+  margin-inline-start: var(--media-sidebar-width);
 }
 .media-app-toolbar {
   display: flex;
@@ -106,12 +259,20 @@ onMounted(() => {
 }
 @container media-app (max-width:720px) {
   .media-app-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
   }
   .media-app-sidebar {
+    width: min(288px, calc(100% - 38px));
+    padding-top: 10px;
     border-inline-end: 0;
-    border-bottom: 1px solid var(--meowv-os-divider);
+    border-bottom: 0;
+    box-shadow: 10px 0 32px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 36%));
+    background: var(--glass-reflection), var(--surface);
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
+  }
+  .media-app-container[data-sidebar='true']:not([data-narrow]) .media-app-main {
+    margin-inline-start: 0;
   }
   .media-app-toolbar {
     padding: 6px 12px;

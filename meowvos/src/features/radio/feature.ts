@@ -1,4 +1,5 @@
 import type { FeatureApp } from '@/contracts/feature';
+import { MediaSidebarAction } from '@/features/media';
 import { centredRect } from '@/shared/windows/geometry';
 
 /** 电台窗口；目录与播放状态独立于窗口生命周期。 */
@@ -19,6 +20,13 @@ export const radioFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       props: (t) => ({ t }),
+      context: (context) => ({
+        titleAction: {
+          component: MediaSidebarAction,
+          props: { app: 'radio', t: context.t },
+        },
+        titleActionStart: true,
+      }),
     },
   ],
 };

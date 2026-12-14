@@ -1,0 +1,17 @@
+[data-window-id='music'],
+[data-window-id='radio'] {
+  --media-sidebar-width: clamp(202px, 21%, 240px);
+  --media-panel-duration: 220ms;
+}
+
+[data-window-id='music'] [data-window-header],
+[data-window-id='radio'] [data-window-header] {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-window-id='music'],
+  [data-window-id='radio'] {
+    --media-panel-duration: 0ms;
+  }
+}
