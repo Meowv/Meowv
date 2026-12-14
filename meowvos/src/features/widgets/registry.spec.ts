@@ -122,8 +122,8 @@ describe('WIDGET_REGISTRY', () => {
     expect(getWidgetDefinition('weiboHot')?.detail).toBeUndefined();
   });
 
-  it('does not offer a config editor for the clock', () => {
-    expect(getWidgetDefinition('clock')?.configEditor).toBeUndefined();
+  it('offers a time zone editor for the clock', () => {
+    expect(getWidgetDefinition('clock')?.configEditor).toBeDefined();
   });
 
   it('answers size support consistently with the size list', () => {

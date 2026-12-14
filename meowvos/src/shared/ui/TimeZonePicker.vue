@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Translate } from '@/i18n';
+import { searchCities } from '@/shared/time/timeZoneCities';
 import { supportedTimeZone, timeZoneLabel, timeZones } from '@/shared/time/timeZones';
 
 /**
@@ -21,6 +22,8 @@ const props = defineProps<{
   /** 空值选项的文案，默认「本地时间」。 */
   localLabel?: string;
   compact?: boolean;
+  /** 在内容自适应的配置窗中直接展示搜索和选项，让列表参与窗口测量。 */
+  inline?: boolean;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [zone: string] }>();
@@ -28,12 +31,18 @@ const query = ref('');
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
 
+const list = ref<HTMLElement>();
+watch(query, () => {
+  if (list.value) list.value.scrollTop = 0;
+});
+
 const localText = computed(() => props.localLabel ?? props.t('common.timeZone.local'));
 
 const options = computed(() => {
   const selected = supportedTimeZone(props.modelValue);
   const choices = selected && !timeZones.includes(selected) ? [selected, ...timeZones] : timeZones;
   const search = query.value.trim().replaceAll('_', ' ').toLocaleLowerCase();
+  const matches = search ? new Set(searchCities(search).map((city) => city.timezone)) : undefined;
   const local = { value: '', label: localText.value };
   return [
     local,
@@ -41,8 +50,10 @@ const options = computed(() => {
       value: zone,
       label: timeZoneLabel(zone, props.t),
     })),
-  ].filter(({ label, value }) =>
-    (label + ' ' + value).replaceAll('_', ' ').toLocaleLowerCase().includes(search),
+  ].filter(
+    ({ label, value }) =>
+      matches?.has(value) ||
+      (label + ' ' + value).replaceAll('_', ' ').toLocaleLowerCase().includes(search),
   );
 });
 
@@ -53,8 +64,10 @@ const selectedLabel = computed(() => {
 
 function choose(value: string): void {
   emit('update:modelValue', value);
-  open.value = false;
-  query.value = '';
+  if (!props.inline) {
+    open.value = false;
+    query.value = '';
+  }
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
@@ -62,20 +75,31 @@ function onDocumentPointerDown(event: PointerEvent): void {
 }
 
 function onEscape(event: KeyboardEvent): void {
-  if (!open.value) return;
+  if (props.inline ? !query.value : !open.value) return;
   event.preventDefault();
   event.stopPropagation();
   if (query.value) query.value = '';
   else open.value = false;
 }
 
-onMounted(() => document.addEventListener('pointerdown', onDocumentPointerDown));
+onMounted(() => {
+  if (!props.inline) document.addEventListener('pointerdown', onDocumentPointerDown);
+});
 onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPointerDown));
 </script>
 
 <template>
   <div ref="root" class="relative">
+    <div v-if="inline" class="mb-3 flex items-center justify-between gap-3">
+      <label :for="fieldId" class="meowv-os-section-label">{{
+        t('settings.general.timeZone')
+      }}</label>
+      <span class="truncate text-[13px] text-[var(--text-secondary)]" aria-live="polite">{{
+        selectedLabel
+      }}</span>
+    </div>
     <button
+      v-else
       :id="fieldId"
       type="button"
       class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--meowv-os-selected)] text-left text-[var(--text)] transition-all focus:outline-none"
@@ -94,19 +118,29 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     </button>
 
     <div
-      v-if="open"
-      class="context-menu-glass absolute left-0 top-full z-30 mt-2 w-full min-w-[260px] rounded-2xl border p-2"
-      role="listbox"
+      v-if="inline || open"
+      :class="
+        inline
+          ? 'zone-inline'
+          : 'context-menu-glass absolute left-0 top-full z-30 mt-2 w-full min-w-[260px] rounded-2xl border p-2'
+      "
     >
       <input
         v-model="query"
-        type="text"
+        :id="inline ? fieldId : undefined"
+        type="search"
         class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-[13px] text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
         :aria-label="t('common.timeZone.search')"
         :placeholder="t('common.timeZone.search')"
         @keydown.escape="onEscape"
       />
-      <div class="meowv-os-scrollbar max-h-[240px] overflow-y-auto">
+      <div
+        ref="list"
+        role="listbox"
+        :aria-label="t('common.timeZone.search')"
+        class="meowv-os-scrollbar overflow-y-auto overscroll-contain"
+        :class="inline ? 'zone-options' : 'max-h-[240px]'"
+      >
         <button
           v-for="option in options"
           :key="option.value"
@@ -114,7 +148,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-[13px] transition-colors"
           :class="
             modelValue === option.value
-              ? 'text-[var(--text)]'
+              ? 'bg-[var(--meowv-os-selected)] text-[var(--text)]'
               : 'text-[var(--text-secondary)] hover:bg-[var(--meowv-os-tile)] hover:text-[var(--text)]'
           "
           role="option"
@@ -122,9 +156,11 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           @click="choose(option.value)"
         >
           <span class="min-w-0 truncate">{{ option.label }}</span>
-          <span v-if="option.value" class="shrink-0 text-[11px] text-[var(--text-subtle)]">{{
-            option.value
-          }}</span>
+          <span
+            v-if="option.value"
+            class="zone-code shrink-0 text-[11px] text-[var(--text-subtle)]"
+            >{{ option.value }}</span
+          >
           <UiIcon
             v-if="modelValue === option.value"
             name="confirm"
@@ -144,3 +180,32 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
     </div>
   </div>
 </template>
+
+<style scoped>
+label.meowv-os-section-label {
+  margin-bottom: 0;
+}
+.zone-inline {
+  container-type: inline-size;
+}
+.zone-options {
+  height: clamp(96px, calc(100dvh - 316px), 320px);
+}
+@container (max-width: 420px) {
+  .zone-options [role='option'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    padding: 8px 12px;
+  }
+  .zone-options .zone-code {
+    grid-column: 1;
+    grid-row: 2;
+    overflow-wrap: anywhere;
+  }
+  .zone-options :deep(svg) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+</style>

@@ -83,6 +83,14 @@ it('标题栏绿灯切换最大化后还能还原', async () => {
   await flushPromises()
   expect(panel.dataset.meowvOsModalMaximized).toBe('')
   expect(panel.style.width).toBe('100vw')
+  Object.defineProperties(panel, {
+    offsetWidth: { value: window.innerWidth, configurable: true },
+    offsetHeight: { value: window.innerHeight, configurable: true },
+  })
+  window.dispatchEvent(new Event('resize'))
+  await flushPromises()
+  expect(panel.style.left).toBe('0px')
+  expect(panel.style.top).toBe('0px')
 
   maximize.click()
   await flushPromises()

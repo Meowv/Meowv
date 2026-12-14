@@ -68,7 +68,12 @@ export interface WidgetDetailDefinition {
   flushFullscreen?: boolean;
   createState?: () => object;
   editSource?: boolean;
-  frame?: (item: DesktopItem, detailState?: object) => {
+  /** 明确添加到桌面的操作不跟随打开详情的小组件来源。 */
+  addTarget?: 'desktop' | 'source';
+  frame?: (
+    item: DesktopItem,
+    detailState?: object,
+  ) => {
     headerStyle: CSSProperties;
     titleStyle: CSSProperties;
     tintedHeader: boolean;

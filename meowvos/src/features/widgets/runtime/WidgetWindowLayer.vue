@@ -126,6 +126,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
   const detail = definition.detail;
   const component = detailComponents.get(definition.type);
   if (!detail || !component) return undefined;
+  const addHost = detail.addTarget === 'desktop' ? props.host : host;
   const edit = () => { if (widget) openWidgetConfig(widget); };
   let detailState = detailStates.get(window);
   if (!detailState && detail.createState) {
@@ -140,7 +141,8 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
     component,
     key: host !== props.host ? payloadId : undefined,
     props: {
-      ...context, ...stateProps, minimized, host,
+      ...context, ...stateProps, minimized,
+      host: addHost === host ? host : { ...addHost, updateConfig: host.updateConfig },
       ...(frame?.resizesWithContent
         ? { resizeTo: (width: number, height: number, minimum?: Viewport) => props.windows.resizeTo?.(id, width, height, minimum) }
         : {}),
@@ -149,7 +151,7 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
       edit,
       'update-config': (config: WidgetConfig, snapshot: boolean) =>
         host.updateConfig(item.id, config, snapshot),
-      'add-widget': host.addWidget,
+      'add-widget': addHost.addWidget,
     },
     strongGlass: true,
     desktopApp: !!appDefinition,

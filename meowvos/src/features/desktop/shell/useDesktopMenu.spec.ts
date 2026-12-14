@@ -9,7 +9,7 @@ import { canEditItem } from '../items/canEditItem';
 import { useDesktopStore } from '../stores/desktop';
 import { useDesktopMenu } from './useDesktopMenu';
 
-it('keeps clock and countdown menus layout-only while other items keep their edit entries', async () => {
+it('allows editing clock time zones while keeping countdown layout-only', async () => {
   const clock: DesktopItem = {
     id: 'clock',
     type: 'widget',
@@ -79,13 +79,14 @@ it('keeps clock and countdown menus layout-only while other items keep their edi
   const openMenu = (item: DesktopItem) => menu.onItemContext({ item, x: 0, y: 0 });
   const ids = () => menu.ITEM_MENU.value.map(({ id }) => id);
 
-  expect(canEditItem(clock)).toBe(false);
+  expect(canEditItem(clock)).toBe(true);
   openMenu(clock);
   expect(ids()).toContain('delete');
   expect(ids()).toContain('pages');
-  expect(ids()).not.toContain('edit');
+  expect(ids()).toContain('edit');
   menu.handleItemMenu('edit');
-  expect(openWidgetConfig).not.toHaveBeenCalled();
+  expect(openWidgetConfig).toHaveBeenCalledWith(clock);
+  openWidgetConfig.mockClear();
 
   openMenu(note);
   expect(ids()).toEqual(expect.arrayContaining(['layout', 'delete']));

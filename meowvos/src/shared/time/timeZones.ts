@@ -1,62 +1,11 @@
 import type { Translate } from '@/i18n';
 
-/**
- * 时区数据与解析。
- *
- * 设置页和时钟小组件共用这一份：列表顺序决定下拉里的推荐顺序，
- * 标签优先取 `common.timeZone.zone.*` 的中文名，缺条目时退回城市名。
- */
-
-const commonZones = [
-  'Asia/Shanghai',
-  'Asia/Hong_Kong',
-  'Asia/Taipei',
-  'Asia/Tokyo',
-  'Asia/Seoul',
-  'Asia/Singapore',
-  'Asia/Kolkata',
-  'Asia/Dubai',
-  'Asia/Bangkok',
-  'Asia/Jakarta',
-  'Asia/Kuala_Lumpur',
-  'Asia/Manila',
-  'Asia/Riyadh',
-  'Asia/Ho_Chi_Minh',
-  'Europe/London',
-  'Europe/Paris',
-  'Europe/Berlin',
-  'Europe/Moscow',
-  'Europe/Rome',
-  'Europe/Madrid',
-  'Europe/Amsterdam',
-  'Europe/Zurich',
-  'Europe/Istanbul',
-  'America/New_York',
-  'America/Chicago',
-  'America/Denver',
-  'America/Los_Angeles',
-  'America/Anchorage',
-  'Pacific/Honolulu',
-  'America/Toronto',
-  'America/Vancouver',
-  'America/Mexico_City',
-  'America/Sao_Paulo',
-  'America/Argentina/Buenos_Aires',
-  'Australia/Sydney',
-  'Australia/Melbourne',
-  'Australia/Perth',
-  'Pacific/Auckland',
-  'Africa/Cairo',
-  'Africa/Johannesburg',
-  'Africa/Lagos',
-];
+import { CLOCK_CITIES, cityByZone, timeZoneCity } from './timeZoneCities';
+export { timeZoneCity } from './timeZoneCities';
 
 export const timeZones = [
-  ...new Set([
-    'UTC',
-    ...commonZones,
-    ...(typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []),
-  ]),
+  'UTC',
+  ...CLOCK_CITIES.map((city) => city.timezone).filter((zone) => zone !== 'UTC'),
 ];
 
 /** 校验 IANA 时区名；空值或浏览器不认识的值返回 undefined。 */
@@ -83,18 +32,12 @@ export function effectiveTimeZone(preference?: string | null): string {
   return supportedTimeZone(preference) ?? systemTimeZone();
 }
 
-/** 城市名兜底：`America/New_York` → `New York`。 */
-export function timeZoneCity(zone: string): string {
-  if (zone === 'UTC') return 'UTC';
-  return zone.split('/').at(-1)?.replaceAll('_', ' ') ?? zone;
-}
-
 export function timeZoneLabel(zone: string, t?: Translate): string {
   const fallback = timeZoneCity(zone);
   if (!t) return fallback;
   const key = `common.timeZone.zone.${zone}`;
   const label = t(key);
-  return label === key ? fallback : label;
+  return label === key ? (cityByZone(zone)?.city ?? fallback) : label;
 }
 
 /**

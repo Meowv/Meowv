@@ -160,7 +160,9 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
 
 it('allows unit changes for a saved location without a request and discards it when saving automatic mode', async () => {
   const location = { id: 1, name: '武汉', latitude: 30.58, longitude: 114.27 };
-  const forecast = vi.spyOn(meowvOSApi.weather, 'get').mockRejectedValue(new ApiError('offline', 0));
+  const forecast = vi
+    .spyOn(meowvOSApi.weather, 'get')
+    .mockRejectedValue(new ApiError('offline', 0));
   const wrapper = open('weatherDetails', {
     widgetType: 'weatherDetails',
     locationMode: 'manual',
@@ -180,4 +182,17 @@ it('allows unit changes for a saved location without a request and discards it w
     unit: 'F',
     city: '',
   });
+});
+
+it('saves a clock zone found by its city alias', async () => {
+  const wrapper = open('clock');
+  const trigger = await waitFor(() => wrapper.get('#clock-zone'));
+  expect(wrapper.findAll('[role=option]').length).toBeGreaterThan(5);
+  await trigger.setValue('peking');
+  await wrapper.get('[role="option"]').trigger('click');
+  save();
+  expect(wrapper.emitted('save')?.[0]).toEqual([
+    'test',
+    { widgetType: 'clock', timezone: 'Asia/Shanghai' },
+  ]);
 });

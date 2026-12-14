@@ -13,6 +13,7 @@ export function useClockTime(props: WidgetCardProps, now: Readonly<Ref<Date>>) {
   const zoneLabel = computed(() => {
     const zone = timeZone.value;
     if (!zone) return '';
+    if (overrideZone.value) return timeZoneLabel(zone, props.t);
     const resolvedZone = new Intl.DateTimeFormat(undefined, { timeZone: zone }).resolvedOptions()
       .timeZone;
     return resolvedZone === systemTimeZone() ? '' : timeZoneLabel(zone, props.t);

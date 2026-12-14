@@ -75,7 +75,7 @@ const panelStyle = computed<CSSProperties>(() => ({
   ...geometry.style.value,
   zIndex: 1,
   ...(maximized.value
-    ? { width: '100vw', height: props.desktopApp ? 'calc(100dvh - var(--meowv-os-modal-bottom-inset))' : '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
+    ? { left: '0px', top: '0px', width: '100vw', height: props.desktopApp ? 'calc(100dvh - var(--meowv-os-modal-bottom-inset))' : '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
     : {}),
 }))
 const { onPointerDown } = usePopupDrag({
