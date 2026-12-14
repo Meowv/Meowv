@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { usePreferencesStore } from '@/features/preferences';
 import AboutGithubAction from './AboutGithubAction.vue';
 
-const url = 'https://github.com/Meowv/meowv.com';
+const url = 'https://github.com/Meowv/Meowv';
 
 function mountAction() {
   return mount(AboutGithubAction, {
