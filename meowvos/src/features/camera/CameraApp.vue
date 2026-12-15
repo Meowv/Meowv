@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { ApiError, meowvOSApi } from '@/core/api';
@@ -19,10 +20,10 @@ const notice = ref(''),
   ptz = ref(true),
   collapsed = ref(false);
 const directions: Record<CameraDirection, string> = {
-  left: '左',
-  up: '上',
-  down: '下',
-  right: '右',
+  left: defaultT('camera.left'),
+  up: defaultT('camera.up'),
+  down: defaultT('camera.down'),
+  right: defaultT('camera.right'),
 };
 const page = ref(!document.hidden);
 let request: AbortController | undefined, stream: ReturnType<typeof playback> | undefined;
@@ -66,25 +67,26 @@ async function refresh() {
   if (!active.value || !auth.userId) return;
   const { signal } = (request = new AbortController());
   if (!auth.isVerified) {
-    notice.value = '登录状态尚未验证，请联网后重新检查';
+    notice.value = defaultT('camera.unchecked');
     return;
   }
-  notice.value = '正在检查权限…';
+  notice.value = defaultT('camera.checking');
   try {
     const access = await meowvOSApi.camera.access(signal);
     if (signal.aborted) return;
     if (access.serviceAvailable !== true || access.status === 'unavailable') {
-      notice.value = '摄像头服务暂不可用';
+      notice.value = defaultT('camera.unavailable');
       return;
     }
     if (access.authorized !== true || access.status !== 'authorized') {
-      notice.value = access.status === 'anonymous' ? '登录已失效' : '此账号尚未获得摄像头观看权限';
+      notice.value =
+        access.status === 'anonymous' ? defaultT('camera.expired') : defaultT('camera.denied');
       return;
     }
     const result = await meowvOSApi.camera.devices(signal);
     if (signal.aborted) return;
     devices.value = result;
-    notice.value = result.length ? '' : '暂无可用设备';
+    notice.value = result.length ? '' : defaultT('camera.empty');
     select(result.find((d) => d.isOnline) ?? result[0]);
   } catch (e) {
     if (!signal.aborted) notice.value = message(e);
@@ -140,16 +142,21 @@ onBeforeUnmount(() => {
   <section class="camera">
     <div v-if="!auth.userId || notice" class="gate">
       <UiIcon name="lock" :size="36" /><strong>{{
-        auth.userId ? notice : '登录后查看已授权的摄像头'
+        auth.userId ? notice : defaultT('camera.signInHint')
       }}</strong>
-      <button class="meowv-os-primary-button" v-if="!auth.userId" @click="login">登录</button>
+      <button class="meowv-os-primary-button" v-if="!auth.userId" @click="login">
+        {{ defaultT('camera.signIn') }}
+      </button>
       <button class="meowv-os-secondary-button" v-else-if="!notice.endsWith('…')" @click="recheck">
-        重新检查
+        {{ defaultT('camera.check') }}
       </button>
     </div>
     <template v-else>
       <aside v-if="!collapsed">
-        <header>设备 <button @click="refresh">刷新</button></header>
+        <header>
+          {{ defaultT('camera.devices') }}
+          <button @click="refresh">{{ defaultT('documents.refresh') }}</button>
+        </header>
         <button
           v-for="d in devices"
           :key="d.deviceFingerprint"
@@ -157,37 +164,40 @@ onBeforeUnmount(() => {
           @click="select(d)"
         >
           <strong>{{ d.displayName }}</strong><small
-            >{{ d.model }} · {{ d.isOnline ? '在线' : '离线' }}</small
+            >{{ d.model }} ·
+            {{ d.isOnline ? defaultT('camera.online') : defaultT('camera.offline') }}</small
           >
         </button>
       </aside>
       <main ref="screen">
         <header>
           <button @click="collapsed = !collapsed">
-            {{ collapsed ? '显示设备' : '隐藏设备' }}</button><b>{{ selected?.displayName }}</b
+            {{
+              collapsed ? defaultT('camera.showDevices') : defaultT('camera.hideDevices')
+            }}</button><b>{{ selected?.displayName }}</b
           ><span>{{ labels[phase] }}</span>
         </header>
         <div class="viewport">
           <video ref="video" playsinline muted disablepictureinpicture></video>
           <button v-if="!running" :disabled="!selected?.isOnline" @click="play">
-            {{ selected?.isOnline ? '▶  开始预览' : '设备离线' }}
+            {{ selected?.isOnline ? defaultT('camera.preview') : defaultT('camera.offlineDevice') }}
           </button>
         </div>
         <p role="status" v-if="problem">{{ problem }}</p>
         <footer>
           <button :disabled="!selected?.isOnline" @click="running ? stop() : play()">
-            {{ running ? '停止' : '播放' }}
+            {{ running ? defaultT('camera.stop') : defaultT('camera.play') }}
           </button>
           <button
             :disabled="!audio || phase !== 'playing'"
             @click="video && (video.muted = muted = !muted)"
           >
-            {{ muted ? '开启声音' : '静音' }}
+            {{ muted ? defaultT('camera.unmute') : defaultT('camera.mute') }}
           </button>
           <button
             v-for="(label, key) in directions"
             :key="key"
-            :aria-label="'云台向' + label"
+            :aria-label="defaultT('camera.pan', { direction: label })"
             :disabled="!ptz || phase !== 'playing'"
             @click="move(key)"
           >
@@ -197,10 +207,12 @@ onBeforeUnmount(() => {
             @click="
               screen?.matches(':fullscreen')
                 ? documentExit()
-                : screen?.requestFullscreen?.().catch(() => (problem = '无法进入全屏'))
+                : screen
+                    ?.requestFullscreen?.()
+                    .catch(() => (problem = defaultT('camera.fullscreenError')))
             "
           >
-            全屏
+            {{ defaultT('window.fullscreen') }}
           </button>
         </footer>
       </main>

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import DOMPurify from 'dompurify';
 import hljs from 'highlight.js/lib/common';
 import { load as loadYaml } from 'js-yaml';
@@ -106,9 +107,13 @@ function createMarkdownRenderer(): MarkdownIt {
     const token = tokens[index];
     if (!token.attrGet('src'))
       return (
-        '<span class="missing-image">〔图片未加载 · ' +
-        renderer.utils.escapeHtml(token.content || '本地资源') +
-        '〕</span>'
+        '<span class="missing-image">' +
+        renderer.utils.escapeHtml(
+          defaultT('markdown.missingImage', {
+            name: token.content || defaultT('markdown.localResource'),
+          }),
+        ) +
+        '</span>'
       );
     return image(tokens, index, options, env, self);
   };
@@ -223,14 +228,14 @@ export function parseFrontMatter(source: string): FrontMatterResult {
       bodyStartLine,
       ...(isPlainRecord(loaded) || loaded == null
         ? {}
-        : { error: 'Front Matter 必须是 YAML 对象。' }),
+        : { error: defaultT('markdown.frontMatterType') }),
     };
-  } catch (error) {
+  } catch {
     return {
       attributes: {},
       body,
       bodyStartLine,
-      error: `Front Matter 解析失败：${toErrorMessage(error)}`,
+      error: defaultT('markdown.frontMatterError'),
     };
   }
 }
@@ -495,8 +500,8 @@ function renderMarkdownBody(
       if (replacement?.startsWith('blob:')) {
         token.attrSet('src', replacement);
       }
-    } catch (error) {
-      warnings.push(`图片路径解析失败（${source}）：${toErrorMessage(error)}`);
+    } catch {
+      warnings.push(defaultT('markdown.imagePathError', { source }));
     }
   });
 
@@ -547,7 +552,8 @@ function extractMetadata(
   path?: string,
 ): MarkdownMetadata {
   const frontMatterTitle = toOptionalString(attributes.title);
-  const fallbackTitle = outline[0]?.text || (path ? fileStem(path) : undefined) || '未命名文档';
+  const fallbackTitle =
+    outline[0]?.text || (path ? fileStem(path) : undefined) || defaultT('markdown.untitled');
   const category = toOptionalString(attributes.category) ?? firstStringValue(attributes.categories);
   const date = toDateString(attributes.date);
 
@@ -684,8 +690,4 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
     !Array.isArray(value) &&
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
   );
-}
-
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

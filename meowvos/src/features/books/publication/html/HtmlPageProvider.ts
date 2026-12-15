@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { snapdom } from '@zumer/snapdom';
 import DOMPurify from 'dompurify';
 import { themeColors } from '../../reader-theme';
@@ -509,7 +510,7 @@ export class HtmlPageProvider implements PageProvider {
         options.onProgress?.({
           stage: 'paginating',
           value: 0.76,
-          message: '正在准备固定版式书页…',
+          message: defaultT('books.fixedPages'),
         });
         return;
       }
@@ -527,7 +528,7 @@ export class HtmlPageProvider implements PageProvider {
         options.onProgress?.({
           stage: 'paginating',
           value: 0.76,
-          message: '正在复用分页索引…',
+          message: defaultT('books.reuseIndex'),
         });
         return;
       }
@@ -545,7 +546,7 @@ export class HtmlPageProvider implements PageProvider {
         options.onProgress?.({
           stage: 'paginating',
           value: 0.18 + ((index + 1) / this.#sections.length) * 0.58,
-          message: `正在排版书页… ${index + 1}/${this.#sections.length}`,
+          message: defaultT('books.typesetting', { page: index + 1, count: this.#sections.length }),
         });
         await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0));
       }

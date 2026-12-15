@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia';
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { meowvOSApi } from '@/core/api';
@@ -14,6 +15,7 @@ it.each(WIDGET_REGISTRY)(
     const weather = vi.spyOn(meowvOSApi.weather, 'get');
     const weibo = vi.spyOn(meowvOSApi.weibo, 'hot');
     const view = mount(WidgetRenderer, {
+      global: { plugins: [createPinia()] },
       props: {
         item: {
           type: 'widget',

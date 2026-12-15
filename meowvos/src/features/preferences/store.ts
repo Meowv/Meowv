@@ -129,6 +129,13 @@ function validStructured(key: StructuredKey, value: unknown): boolean {
   }
 }
 
+// 本地程序坞保存带 pins 的对象，v1 线上契约使用字符串数组。
+function fromRemote(remote: PreferencesEnvelope): PreferencesEnvelope {
+  const { dockPins, ...rest } = remote.preferences
+  if (stringArray(dockPins, 64, 128)) rest.dockPins = { pins: dockPins }
+  return { ...remote, preferences: rest }
+}
+
 function pickStructured(source: object): Preferences {
   const result: Preferences = {}
   const values = source as Record<string, unknown>
@@ -349,13 +356,15 @@ export const usePreferencesStore = defineStore('settings', () => {
   function showRemoteError(cause: unknown): void {
     const current = cause instanceof ApiError && cause.status === 409 && cause.code === 'revision_conflict'
       ? (cause.body as { current?: PreferencesEnvelope } | undefined)?.current : undefined
-    if (current) preferenceConflict.value = current
+    if (current) preferenceConflict.value = fromRemote(current)
     else preferenceError.value = true
   }
 
   async function writePreferences(expected: number, signal: AbortSignal): Promise<boolean> {
     const snapshot = syncableValues()
-    const saved = await remoteSetter!(snapshot, expected, signal)
+    const { dockPins, ...payload } = snapshot
+    if (dockPins) payload.dockPins = (dockPins as { pins: string[] }).pins
+    const saved = await remoteSetter!(payload, expected, signal)
     if (signal.aborted) return false
     syncedPreferences = snapshot
     await persist({}, keys => {
@@ -436,7 +445,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   function pullRemote(): Promise<boolean> {
     return queueRemote(async signal => {
       if (preferenceConflict.value) return false
-      const remote = await remoteGetter!(signal)
+      const remote = fromRemote(await remoteGetter!(signal))
       if (signal.aborted) return false
       await localQueue
       if (signal.aborted) return false

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { checkArchive } from '../limits';
 import {
   BlobReader,
@@ -206,7 +207,7 @@ export class FoliatePublication implements Publication {
       paginateOptions: options,
     });
     this.#providers.add(provider);
-    options.onProgress?.({ stage: 'cover', value: 0.82, message: '正在准备封面…' });
+    options.onProgress?.({ stage: 'cover', value: 0.82, message: defaultT('books.cover') });
     return provider;
   }
 

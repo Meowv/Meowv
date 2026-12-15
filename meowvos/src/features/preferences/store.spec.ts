@@ -418,7 +418,10 @@ it('syncs structured preferences and drops invalid remote values', async () => {
 
   await settings.writeExtra('dockPins', { pins: ['first'] })
   expect(await settings.pullRemote()).toBe(true)
-  expect(save).toHaveBeenCalledWith(expect.objectContaining({ dockPins: { pins: ['first'] } }), 0, expect.any(AbortSignal))
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ dockPins: ['first'] }), 0, expect.any(AbortSignal))
+
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.readExtra('dockPins')).toEqual({ pins: ['first'] })
 
   cloud = { revision: 1, preferences: { dockPins: 'bad', appOrder: ['app-calculator'], themeColor: 'purple' } }
   expect(await settings.pullRemote()).toBe(true)

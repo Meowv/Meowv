@@ -67,7 +67,7 @@ export function useDocuments(
     if (!storage) {
       failed.add(tab);
       if (alive && tab.dirty)
-        showToast('本地存储不可用，请另存为或下载文档。', { kind: 'error', key: 'draft' });
+        showToast(defaultT('markdown.storageError'), { kind: 'error', key: 'draft' });
       return;
     }
     const { id, name, text, dirty } = tab;
@@ -80,7 +80,7 @@ export function useDocuments(
       })
       .catch(() => {
         failed.add(tab);
-        if (alive) showToast('本地草稿保存失败，请另存为。', { kind: 'error', key: 'draft' });
+        if (alive) showToast(defaultT('markdown.draftError'), { kind: 'error', key: 'draft' });
       });
     queue.set(tab, write);
     void write.then(() => {
@@ -88,9 +88,12 @@ export function useDocuments(
     });
     return write;
   }
+  function flushDrafts() {
+    for (const tab of timers.keys()) void draft(tab);
+  }
   function create(saved?: Draft) {
     const tab = shallowReactive<Tab>({
-      name: '未命名.md',
+      name: defaultT('markdown.unnamed'),
       text: '',
       id: fileId(),
       ...saved,
@@ -125,7 +128,7 @@ export function useDocuments(
       return;
     }
     if (file.size > 4 * 1024 ** 2) {
-      showToast('文档超过 4 MB，请使用阅读应用打开。', { kind: 'warning' });
+      showToast(defaultT('markdown.fileLimit'), { kind: 'warning' });
       throw new FileFailure('cancelled');
     }
     for (const tab of tabs) {
@@ -179,7 +182,7 @@ export function useDocuments(
   }
   async function reload(tab: Tab) {
     const previous = tab.revision;
-    if (!tab.session || tab.saving || !confirm('重新载入原文件并放弃当前编辑？')) return;
+    if (!tab.session || tab.saving || !confirm(defaultT('markdown.reloadPrompt'))) return;
     tab.saving = true;
     try {
       const file = await files.reload(tab.session);
@@ -199,10 +202,10 @@ export function useDocuments(
   }
   function allow(items: Tab[]) {
     if (items.some((t) => t.saving)) {
-      showToast('正在保存，请稍后再试。');
+      showToast(defaultT('markdown.waitSaving'));
       return false;
     }
-    return !items.some((t) => t.dirty) || confirm('仍有未保存的内容。保留本地草稿并关闭？');
+    return !items.some((t) => t.dirty) || confirm(defaultT('markdown.keepDraft'));
   }
   async function close(tab: Tab) {
     if (!allow([tab])) return;
@@ -211,7 +214,7 @@ export function useDocuments(
       await draft(tab);
       if (tab.revision !== revision || !tabs.includes(tab) || tab.saving) return;
       if (failed.has(tab)) {
-        if (!confirm('草稿保存失败。放弃未保存的修改并关闭这个标签？')) return;
+        if (!confirm(defaultT('markdown.discardTab'))) return;
       } else drafts.value.push({ id: tab.id, name: tab.name, text: tab.text });
     }
     tabs.splice(tabs.indexOf(tab), 1);
@@ -229,7 +232,7 @@ export function useDocuments(
     if (!unchanged) return false;
     const unsaved = tabs.filter((t) => t.dirty && failed.has(t));
     if (!unsaved.length) return true;
-    if (!confirm('有草稿保存失败。放弃这些未保存的修改并关闭窗口？')) return false;
+    if (!confirm(defaultT('markdown.discard'))) return false;
     for (const tab of unsaved) tab.dirty = false;
     return true;
   };
@@ -241,6 +244,7 @@ export function useDocuments(
   });
   return {
     tabs,
+    flushDrafts,
     active,
     drafts,
     create,

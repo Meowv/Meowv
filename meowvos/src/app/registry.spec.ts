@@ -48,3 +48,17 @@ it('redirects unknown routes to the desktop', async () => {
   expect(router.currentRoute.value.path).toBe('/')
   expect(router.currentRoute.value.name).toBe('desktop')
 })
+
+it('routes compound P2 files without claiming Markdown or arbitrary JSON', async () => {
+  const { fileHandlers, launcherApps } = await import('./registry')
+  const { matchFile } = await import('@/core/files/sessions')
+  const handlers = fileHandlers()
+  const apps = (name: string) => matchFile({ name, type: '' }, handlers).handlers.map(h => h.appId)
+  for (const name of ['a.mmd', 'a.mermaid', 'a.MERMAID.JSON']) expect(apps(name)).toEqual(['app-mermaid'])
+  expect(apps('a.mind')).toEqual(['app-mind'])
+  expect(apps('a.excalidraw')).toEqual(['app-whiteboard'])
+  expect(apps('a.md')).toEqual(['app-markdown'])
+  expect(apps('a.json')).toEqual([])
+  expect(apps('a.excalidrawlib')).toEqual([])
+  expect(launcherApps().map(app => app.id)).toEqual(expect.arrayContaining(['app-mermaid', 'app-mind', 'app-whiteboard']))
+})

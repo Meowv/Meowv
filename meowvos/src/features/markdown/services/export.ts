@@ -1,7 +1,7 @@
-import { sanitizeMermaidSvg } from './mermaid-security';
+import { defaultT } from '@/i18n';
+import { renderDiagram } from '@/core/mermaid/render';
 import DOMPurify from 'dompurify';
 import type { Paragraph, ParagraphChild, Table } from 'docx';
-import { enqueueMermaidTask } from '@/core/mermaid/scheduler';
 
 export type ExportExtension = 'md' | 'html' | 'pdf' | 'png' | 'docx';
 
@@ -205,8 +205,6 @@ class WebpConversionError extends Error {
   }
 }
 
-let mermaidPromise: Promise<(typeof import('mermaid'))['default']> | null = null;
-let mermaidExportSequence = 0;
 let pdfRendererPromise: Promise<{
   html2canvas: (typeof import('html2canvas'))['default'];
   jsPDF: (typeof import('jspdf'))['jsPDF'];
@@ -415,7 +413,9 @@ function imagePlaceholder(image: Element, ownerDocument: Document): HTMLElement 
   const placeholder = ownerDocument.createElement('span');
   placeholder.className = 'export-image-placeholder';
   const alt = image.getAttribute('alt')?.trim();
-  placeholder.textContent = alt ? `[图片未导出：${alt}]` : '[图片未导出：资源不可用]';
+  placeholder.textContent = alt
+    ? defaultT('markdown.exportMissingImage', { alt })
+    : defaultT('markdown.exportMissingResource');
   return placeholder;
 }
 
@@ -614,36 +614,6 @@ function mermaidErrorPlaceholder(ownerDocument: Document, message: string): HTML
   return placeholder;
 }
 
-function sanitizeRenderedMermaidSvg(svg: string): string {
-  return DOMPurify.sanitize(svg, {
-    ALLOW_DATA_ATTR: true,
-    ADD_TAGS: ['style'],
-    FORBID_TAGS: ['script', 'foreignObject', 'image', 'iframe'],
-    USE_PROFILES: { svg: true, svgFilters: true },
-  });
-}
-
-// Mermaid 计算的边界可能仍使用布局前的坐标。只测量已清洗的流程图，
-// 同时保留其余图表（如带独立标题的时序图）的原始尺寸。
-function fitFlowchart(svg: SVGSVGElement) {
-  if (!svg.classList.contains('flowchart') || typeof svg.getBBox !== 'function') return;
-  const mount = document.createElement('div');
-  mount.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none';
-  const copy = svg.cloneNode(true) as SVGSVGElement;
-  mount.append(copy);
-  document.body.append(mount);
-  try {
-    const { x, y, width, height } = copy.getBBox();
-    if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) return;
-    const pad = 8;
-    svg.setAttribute('viewBox', [x - pad, y - pad, width + 2 * pad, height + 2 * pad].join(' '));
-    svg.setAttribute('width', String(width + 2 * pad));
-    svg.style.maxWidth = '100%';
-  } finally {
-    mount.remove();
-  }
-}
-
 export async function prepareRenderedExportHtml(
   previewHtml: string,
   imageOptions: ExportImagePreparationOptions = {},
@@ -670,64 +640,37 @@ export async function prepareRenderedExportHtml(
     };
   }
 
-  await enqueueMermaidTask(async () => {
-    let mermaid: (typeof import('mermaid'))['default'];
+  for (const block of blocks) {
+    const encodedSource = block.dataset.mermaidSource;
+    if (!encodedSource) {
+      block.replaceWith(mermaidErrorPlaceholder(parsed, defaultT('markdown.chartMissingSource')));
+      warnings.push('Mermaid 图表缺少源数据，图表未导出。');
+      continue;
+    }
+
     try {
-      mermaidPromise ??= import('mermaid').then((module) => module.default);
-      mermaid = await mermaidPromise;
-      mermaid.initialize({
-        htmlLabels: false,
-        securityLevel: 'strict',
-        startOnLoad: false,
-        suppressErrorRendering: true,
-        theme: 'default',
-      });
+      const source = sanitizeMermaidImageSources(decodeURIComponent(encodedSource), warnings);
+      if (source.length > 30000) throw new Error('图表过大');
+      const sanitizedSvg = await renderDiagram(source);
+      const replacement = parsed.createElement('div');
+      replacement.className = 'mermaid-export';
+      replacement.setAttribute('role', 'img');
+      replacement.setAttribute('aria-label', defaultT('markdown.chart'));
+      replacement.innerHTML = sanitizedSvg;
+      for (const style of Array.from(replacement.querySelectorAll('svg style'))) {
+        style.setAttribute('data-mermaid-export-style', '');
+      }
+      const svg = replacement.querySelector('svg');
+      if (!svg) {
+        throw new ExportError('RENDER_FAILED', 'Mermaid 未生成有效的 SVG 图表。');
+      }
+
+      block.replaceWith(replacement);
     } catch {
-      for (const block of blocks) {
-        block.replaceWith(mermaidErrorPlaceholder(parsed, 'Mermaid 图表渲染器不可用。'));
-      }
-      warnings.push('Mermaid 图表渲染器加载失败，图表未导出。');
-      return;
+      block.replaceWith(mermaidErrorPlaceholder(parsed, defaultT('markdown.chartFailed')));
+      warnings.push('Mermaid 图表渲染失败，图表未导出。');
     }
-
-    for (const block of blocks) {
-      const encodedSource = block.dataset.mermaidSource;
-      if (!encodedSource) {
-        block.replaceWith(mermaidErrorPlaceholder(parsed, 'Mermaid 图表缺少源数据。'));
-        warnings.push('Mermaid 图表缺少源数据，图表未导出。');
-        continue;
-      }
-
-      try {
-        const source = sanitizeMermaidImageSources(decodeURIComponent(encodedSource), warnings);
-        if (source.length > 30000 || /%%\{|^---|https?:|image:|<|@import|url\s*\(/im.test(source))
-          throw new Error('外部资源或配置不可用');
-        mermaidExportSequence += 1;
-        const result = await mermaid.render(
-          `markdown-export-mermaid-${mermaidExportSequence}`,
-          source,
-        );
-        const sanitizedSvg = sanitizeMermaidSvg(sanitizeRenderedMermaidSvg(result.svg));
-        const replacement = parsed.createElement('div');
-        replacement.className = 'mermaid-export';
-        replacement.setAttribute('role', 'img');
-        replacement.setAttribute('aria-label', 'Mermaid 图表');
-        replacement.innerHTML = sanitizedSvg;
-        for (const style of Array.from(replacement.querySelectorAll('svg style'))) {
-          style.setAttribute('data-mermaid-export-style', '');
-        }
-        const svg = replacement.querySelector('svg');
-        if (!svg) {
-          throw new ExportError('RENDER_FAILED', 'Mermaid 未生成有效的 SVG 图表。');
-        }
-        fitFlowchart(svg);
-        block.replaceWith(replacement);
-      } catch {
-        block.replaceWith(mermaidErrorPlaceholder(parsed, 'Mermaid 图表渲染失败。'));
-        warnings.push('Mermaid 图表渲染失败，图表未导出。');
-      }
-    }
-  });
+  }
 
   const prepared = sanitizeExportHtml(root.innerHTML, {
     allowMermaidStyles: true,
@@ -768,7 +711,7 @@ export async function renderHtmlDocument(
 }
 
 function buildHtmlDocument(preparedHtml: string, options: HtmlExportOptions): string {
-  const title = options.title?.trim() || 'Markdown 文档';
+  const title = options.title?.trim() || defaultT('markdown.docTitle');
 
   return `<!doctype html>
 <html lang="${escapeHtml(normalizeLanguage(options.language))}">
@@ -977,7 +920,7 @@ async function waitForPdfImages(container: HTMLElement, warnings: string[]): Pro
   for (const svg of container.querySelectorAll<SVGSVGElement>('.mermaid-export svg')) {
     const raster = await rasterizeSvg(svg);
     const image = document.createElement('img');
-    image.alt = 'Mermaid 图表';
+    image.alt = defaultT('markdown.chart');
     image.width = raster.width;
     image.height = raster.height;
     image.src = await readBlobAsDataUrl(new Blob([raster.data], { type: 'image/png' }));
@@ -1407,14 +1350,14 @@ function imageDimensions(image: Element): { width: number; height: number } {
 
 async function imageRun(image: Element, context: DocxConversionContext): Promise<ParagraphChild> {
   const source = image.getAttribute('src') ?? '';
-  const alt = image.getAttribute('alt')?.trim() || '图片';
+  const alt = image.getAttribute('alt')?.trim() || defaultT('documents.image');
 
   try {
     const imageData = await localImageData(source);
     if (!imageData) {
       context.warnings.push(`Word 导出未嵌入不支持的图片：${alt}`);
       return new context.docx.TextRun({
-        text: `[图片未导出：${alt}]`,
+        text: defaultT('markdown.exportMissingImage', { alt }),
         color: '64748B',
         italics: true,
       });
@@ -1435,7 +1378,7 @@ async function imageRun(image: Element, context: DocxConversionContext): Promise
         : `Word 导出无法读取本地图片：${alt}`,
     );
     return new context.docx.TextRun({
-      text: `[图片未导出：${alt}]`,
+      text: defaultT('markdown.exportMissingImage', { alt }),
       color: '64748B',
       italics: true,
     });
@@ -1452,7 +1395,7 @@ async function mermaidDocxBlock(
     return new context.docx.Paragraph({
       children: [
         new context.docx.TextRun({
-          text: '[Mermaid 图表未导出]',
+          text: defaultT('markdown.exportMissingChart'),
           color: '64748B',
           italics: true,
         }),
@@ -1474,9 +1417,9 @@ async function mermaidDocxBlock(
             width: image.width,
           },
           altText: {
-            description: 'Mermaid 图表',
-            name: 'Mermaid 图表',
-            title: 'Mermaid 图表',
+            description: defaultT('markdown.chart'),
+            name: defaultT('markdown.chart'),
+            title: defaultT('markdown.chart'),
           },
         }),
       ],
@@ -1487,7 +1430,7 @@ async function mermaidDocxBlock(
     return new context.docx.Paragraph({
       children: [
         new context.docx.TextRun({
-          text: '[Mermaid 图表未导出]',
+          text: defaultT('markdown.exportMissingChart'),
           color: '64748B',
           italics: true,
         }),
@@ -1854,10 +1797,10 @@ export async function createDocxExport(
     const docx = await import('docx');
     const context: DocxConversionContext = { docx, warnings };
     const children = await htmlToDocxBlocks(prepared.html, context);
-    const documentTitle = options.title?.trim() || 'Markdown 文档';
+    const documentTitle = options.title?.trim() || defaultT('markdown.docTitle');
     const document = new docx.Document({
-      creator: options.creator?.trim() || 'Meowv Studio',
-      description: '由 Meowv Studio 在浏览器本地生成',
+      creator: options.creator?.trim() || 'MeowvOS',
+      description: defaultT('markdown.generated'),
       sections: [
         {
           children,

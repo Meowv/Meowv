@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type { PDFDocumentProxy } from 'pdfjs-dist/types/src/display/api';
 import type {
   BookLocator,
@@ -100,7 +101,7 @@ export class PdfPublication implements Publication {
     assertNotAborted(options.signal);
     if (this.#disposed) throw new Error('PDF 出版物已释放。');
     if (!this.#provider) this.#provider = new PdfPageProvider(this.#loaded);
-    options.onProgress?.({ stage: 'cover', value: 0.8, message: '正在准备封面…' });
+    options.onProgress?.({ stage: 'cover', value: 0.8, message: defaultT('books.cover') });
     return this.#provider;
   }
 

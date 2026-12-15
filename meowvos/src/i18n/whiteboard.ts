@@ -1,0 +1,16 @@
+export const whiteboard = {
+  'whiteboard.title': '白板',
+  'whiteboard.library': '素材库',
+  'whiteboard.readError': '本地素材库读取失败。',
+  'whiteboard.invalid': '内容包含不支持的外链、图片或过大元素。请撤销该操作。',
+  'whiteboard.libraryError': '素材库未保存，请导出备份。',
+  'whiteboard.loadError': '白板加载失败，请重新打开或检查数据。',
+  'whiteboard.importError': '素材库不可用，请检查文件格式和大小。',
+  'whiteboard.libraryFile': '素材库.excalidrawlib',
+  'whiteboard.exportError': '导出失败，请检查画布尺寸、元素或素材库是否为空。',
+  'whiteboard.untitled': '未命名白板',
+  'whiteboard.loading': '正在加载白板…',
+  'whiteboard.canvas': '白板画布',
+  'whiteboard.intro': '在无限画布上绘图、书写和整理想法。',
+  'whiteboard.importLibrary': '导入素材库',
+};

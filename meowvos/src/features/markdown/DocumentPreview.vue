@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { ref, watch } from 'vue';
 import {
   parseMarkdownDocument,
@@ -52,7 +53,7 @@ watch(
           if (active) html.value = prepared.html;
         }
       } catch {
-        if (active) html.value = '无法渲染此文档。';
+        if (active) html.value = defaultT('markdown.previewError');
       }
     }, 150);
     cleanup(() => {

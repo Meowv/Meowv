@@ -1,3 +1,10 @@
+import { documents } from './documents';
+import { books } from './books';
+import { camera } from './camera';
+import { markdown } from './markdown';
+import { mermaid } from './mermaid';
+import { mind } from './mind';
+import { whiteboard } from './whiteboard';
 import { files } from './files';
 import { common } from './common';
 import { about } from './about';
@@ -22,9 +29,13 @@ type MessageMap = Record<string, string>;
 const zh: MessageMap = {
   ...common,
   ...files,
-  'books.title': '阅读',
-  'markdown.title': 'Markdown',
-  'camera.title': '摄像头',
+  ...documents,
+  ...books,
+  ...camera,
+  ...markdown,
+  ...mermaid,
+  ...mind,
+  ...whiteboard,
   ...about,
   ...desktop,
   ...widgets,

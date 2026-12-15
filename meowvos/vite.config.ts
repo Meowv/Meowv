@@ -2,13 +2,25 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
+import { whiteboardFonts } from './vite-whiteboard.ts';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), wallpaperCatalog()],
+  plugins: [vue(), tailwindcss(), wallpaperCatalog(), whiteboardFonts()],
   // 预先发现按需加载的编辑器和解析依赖，避免开发中首次使用时触发整页重载。
   optimizeDeps: {
     include: [
+      'monaco-editor/editor/editor.api.js',
+      '@visimer/core',
+      '@visimer/dom',
+      '@visimer/monaco',
+      'mind-elixir',
+      'markmap-lib',
+      'markmap-view',
+      'react',
+      'react-dom/client',
+      '@excalidraw/excalidraw',
+      'markdown-it',
       'mermaid',
       'd3',
       'jspdf',
@@ -55,6 +67,7 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
+        whiteboard: fileURLToPath(new URL('./src/features/whiteboard/frame.html', import.meta.url)),
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
       },
     },

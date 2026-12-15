@@ -168,3 +168,52 @@ it('refuses to remove a source file changed during a move', async () => {
   expect(parent.removeEntry).not.toHaveBeenCalled();
   expect(target.removeEntry).not.toHaveBeenCalled();
 });
+
+it('stops before reading directory entries after permission is revoked', async () => {
+  const entries = vi.fn(async function* () {
+    yield ['a.md', { kind: 'file', getFile: vi.fn() }];
+  });
+  const handle = {
+    queryPermission: vi.fn().mockResolvedValueOnce('granted').mockResolvedValue('denied'),
+    requestPermission: vi.fn().mockResolvedValue('denied'),
+    entries,
+  } as unknown as FileSystemDirectoryHandle;
+  await scanWorkspace(handle);
+  await expect(scanWorkspace(handle)).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+  expect(entries).toHaveBeenCalledTimes(1);
+});
+
+it('ignores a late file read after switching accounts', async () => {
+  let receive!: FileReceiver;
+  let docs!: ReturnType<typeof useDocuments>;
+  const files = {
+    receive: (fn: FileReceiver) => {
+      receive = fn;
+      return () => {};
+    },
+  } as unknown as WindowFiles;
+  const view = mount(
+    defineComponent({
+      setup() {
+        docs = useDocuments(files, null, vi.fn());
+        return () => h('div');
+      },
+    }),
+  );
+  let finish!: (text: string) => void;
+  const file = {
+    name: 'first.md',
+    size: 5,
+    text: () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+  };
+  const controller = new AbortController();
+  const opening = receive({ file, signal: controller.signal } as never);
+  controller.abort();
+  view.unmount();
+  finish('first');
+  await expect(opening).rejects.toMatchObject({ code: 'scope' });
+  expect(docs.tabs).toHaveLength(0);
+});

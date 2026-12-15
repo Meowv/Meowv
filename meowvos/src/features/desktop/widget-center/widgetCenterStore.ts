@@ -40,6 +40,13 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     persistError.value = null;
   }
 
+  function applySyncedWidgets(storage: ScopedStorage) {
+    if (!scope || scope.saved !== items.value || noteWrite) return;
+    const restored = restoreCenterWidgets(settings.readExtra('widgetCenter'));
+    if (JSON.stringify(restored.items) !== JSON.stringify(items.value))
+      restoreStorage(storage, undefined);
+  }
+
   function flush(): Promise<void> {
     const target = scope;
     if (!target) return Promise.resolve();
@@ -172,6 +179,7 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     persistError,
     host,
     restoreStorage,
+    applySyncedWidgets,
     flush,
     findItem,
     addWidget,

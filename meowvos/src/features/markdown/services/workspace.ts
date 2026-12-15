@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { workspaceDb } from '@/core/files/localData';
 import { shallowRef, onBeforeUnmount, computed, ref, watch } from 'vue';
 import { withIndexedDbStore } from '@/core/storage/indexedDbStore';
@@ -19,7 +20,7 @@ export function useWorkspace(storage?: ScopedStorage | null) {
     results = shallowRef<MarkdownSearchResult[]>([]);
   const query = ref(''),
     indexing = ref(false);
-  const warn = () => showToast('最近工作区无法保存，请检查浏览器存储权限。', { kind: 'warning' });
+  const warn = () => showToast(defaultT('markdown.historyError'), { kind: 'warning' });
   let historyVersion = 0;
   if (key)
     void withIndexedDbStore<FileSystemDirectoryHandle[]>(
@@ -103,7 +104,7 @@ export function useWorkspace(storage?: ScopedStorage | null) {
         if (!f || f.size > 2 * 1024 ** 2) continue;
         bytes += f.size;
         if (bytes > 32 * 1024 ** 2) {
-          showToast('索引达到 32 MB，部分文档未参与搜索。', { kind: 'warning' });
+          showToast(defaultT('markdown.indexLimit'), { kind: 'warning' });
           break;
         }
         const content = await f.text();
@@ -119,7 +120,7 @@ export function useWorkspace(storage?: ScopedStorage | null) {
       documents.value = [...byPath.values()];
       await search.replaceAll(documents.value);
     } catch {
-      if (!signal.aborted) showToast('建立索引失败，请刷新工作区。', { kind: 'warning' });
+      if (!signal.aborted) showToast(defaultT('markdown.indexError'), { kind: 'warning' });
     } finally {
       if (!signal.aborted) {
         indexing.value = false;

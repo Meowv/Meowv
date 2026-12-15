@@ -1,26 +1,29 @@
+import { defaultT } from '@/i18n';
 import { meowvOSApi, ApiError } from '@/core/api';
 import type { CameraDirection } from '@/core/api/types';
 export type Phase = 'idle' | 'preparing' | 'loading' | 'playing' | 'buffering' | 'error';
 export const labels: Record<Phase, string> = {
-  idle: '已停止',
-  preparing: '正在准备',
-  loading: '正在连接',
-  playing: '正在播放',
-  buffering: '正在缓冲',
-  error: '连接已断开',
+  idle: defaultT('camera.idle'),
+  preparing: defaultT('camera.preparing'),
+  loading: defaultT('camera.loading'),
+  playing: defaultT('camera.playing'),
+  buffering: defaultT('camera.buffering'),
+  error: defaultT('camera.error'),
 };
 export function message(e: unknown) {
   if (e instanceof ApiError) {
-    if (e.status === 401 || e.status === 403) return '观看权限已失效，请重新检查';
-    if (e.code === 'ptz_model_unverified') return '该设备暂不支持云台控制';
-    if ([404, 410].includes(e.status)) return '预览已失效，请重新播放';
+    if (e.status === 401 || e.status === 403) return defaultT('camera.revoked');
+    if (e.code === 'ptz_model_unverified') return defaultT('camera.noPtz');
+    if ([404, 410].includes(e.status)) return defaultT('camera.invalidPreview');
     if (e.status === 409)
-      return e.code === 'xiaomi_session_expired' ? '小米服务登录已过期' : '预览已失效，请重新播放';
-    if (e.status === 429) return '操作过于频繁，请稍后重试';
-    if (e.status === 503) return '摄像头服务暂不可用';
-    if (e.status === 400) return '设备不可用或不支持此操作';
+      return e.code === 'xiaomi_session_expired'
+        ? defaultT('camera.expiredUpstream')
+        : defaultT('camera.invalidPreview');
+    if (e.status === 429) return defaultT('camera.throttled');
+    if (e.status === 503) return defaultT('camera.unavailable');
+    if (e.status === 400) return defaultT('camera.invalidDevice');
   }
-  return '连接失败，请检查网络后重试';
+  return defaultT('camera.network');
 }
 export function playback(
   video: HTMLVideoElement,

@@ -35,3 +35,16 @@ it('translates with the default dictionary and falls back visibly for missing ke
   expect(translate(DEFAULT_LOCALE, 'common.language.zh')).toBe('中文');
   expect(translate(DEFAULT_LOCALE, 'missing.key')).toBe('missing.key');
 });
+
+it('resolves application names, editor modes and panel keys in Chinese', () => {
+  const keys = [
+    ...['books', 'camera', 'markdown', 'mermaid', 'mind', 'whiteboard'].map((id) => id + '.title'),
+    ...['files', 'search', 'tags', 'assets', 'graph'].map((id) => 'markdown.panel.' + id),
+    ...['edit', 'split', 'preview'].map((id) => 'markdown.mode.' + id),
+    'mermaid.config',
+    'mermaid.templates',
+    'mermaid.history',
+  ];
+  for (const key of keys) expect(translate('zh', key), key).toMatch(/[\p{Script=Han}]|^Markdown$/u);
+  expect(translate('zh', 'documents.create', { name: '白板' })).toBe('新建白板');
+});

@@ -1,0 +1,43 @@
+import { expect, it } from 'vitest';
+import { diagramError, readDiagram, writeDiagram } from './documents';
+import { checkDiagram } from '@/core/mermaid/render';
+const info = { id: 'test', title: '图', createdAt: 1, updatedAt: 2, revision: 'r' };
+it('round trips source and safe options through text and structured diagrams', async () => {
+  for (const ext of ['mmd', 'mermaid', 'json']) {
+    const source = 'graph TD\n A-->B';
+    const blob = await writeDiagram(
+      { source, configText: '{"theme":"dark","securityLevel":"loose"}' },
+      info,
+      ext,
+    );
+    const restored = await readDiagram(
+      new File([blob], ext === 'json' ? 'a.mermaid.json' : 'a.' + ext),
+    );
+    expect(restored.source).toBe(source);
+    expect(JSON.parse(restored.configText)).toEqual({ theme: 'dark' });
+  }
+});
+it('rejects embedded directives, active content, oversized source and malformed documents', async () => {
+  for (const code of [
+    '%%{init:{}}%%',
+    'click X call evil()',
+    '<script>',
+    'X@{ img: "https://example.org" }',
+    'A'.repeat(200001),
+  ])
+    expect(() => checkDiagram(code)).toThrow();
+  await expect(readDiagram(new File(['{"schemaVersion":2}'], 'x.mermaid.json'))).rejects.toThrow();
+});
+
+it('localizes parser errors and limits navigation to the current document', () => {
+  expect(diagramError('Parse error on line 3: A[中文', 5)).toEqual({
+    line: 3,
+    message: '第 3 行附近有语法错误',
+  });
+  expect(diagramError('line 6', 4).line).toBe(4);
+  expect(diagramError('invalid input', 1)).toEqual({
+    line: 0,
+    message: '图表无法渲染，请检查源码和配置。',
+  });
+  expect(diagramError('图表过大，请精简后重试。', 1).message).toContain('图表过大');
+});

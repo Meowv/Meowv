@@ -1,0 +1,328 @@
+import { inject, ref, shallowRef, onBeforeUnmount, computed, watch } from 'vue';
+import { BOOT_RESULT_KEY } from '@/contracts/boot';
+import type { WindowFiles } from '@/contracts/files';
+import { FileFailure, fileFailure, type FileSession } from '@/domain/file';
+import { fileId } from '@/core/files/sessions';
+import {
+  documentStore,
+  DocumentConflict,
+  type DocumentInfo,
+  type LocalDocument,
+  type DocumentAssets,
+} from '@/core/files/documentStore';
+import { showToast } from '@/shared/composables/useToast';
+import { defaultT } from '@/i18n';
+
+export interface EditorProps {
+  files: WindowFiles;
+  visible: boolean;
+}
+export function warn(message: string) {
+  showToast(message, { kind: 'warning' });
+}
+export function useDocuments<T>(
+  props: EditorProps,
+  app: string,
+  extension: string,
+  parse: (file: File) => Promise<T>,
+  serialize: (content: T, info: DocumentInfo, ext: string) => Promise<Blob>,
+  historyLimit = 0,
+  codec?: DocumentAssets<T>,
+) {
+  const storage = inject(BOOT_RESULT_KEY, undefined)?.scopeStorage.value;
+  const scope = storage?.keyOf('documents');
+  const store = scope ? documentStore<T>(scope, app, codec) : null;
+  const current = shallowRef<LocalDocument<T>>();
+  const list = shallowRef<DocumentInfo[]>([]);
+  const status = ref(''),
+    busy = ref(false),
+    failed = ref(false),
+    sidebar = ref<boolean>();
+  const sessions = new Map<string, FileSession>();
+  const shown = ref(!document.hidden);
+  const visibility = () => {
+    shown.value = !document.hidden;
+    if (!shown.value) void flush();
+  };
+  document.addEventListener('visibilitychange', visibility);
+  const active = computed(() => props.visible && shown.value && !!current.value);
+  // 编辑器只在切换文档或重新载入其他窗口的版本时重建，自动保存不重置撤销栈。
+  const activation = ref(0);
+  const blocked = ref(false);
+  watch(
+    () => props.visible,
+    (visible) => {
+      if (!visible) void flush();
+    },
+  );
+  let alive = true,
+    timer = 0,
+    version = 0,
+    dirty = false;
+  let pending = Promise.resolve(true);
+  const ready = refresh();
+  async function refresh() {
+    try {
+      const rows = await store?.list();
+      if (alive && rows) list.value = rows.sort((a, b) => b.updatedAt - a.updatedAt);
+    } catch {
+      warn(defaultT('documents.listError'));
+    }
+  }
+  function change(content: T) {
+    const doc = current.value;
+    if (!alive || !doc) return;
+    current.value = { ...doc, content };
+    version++;
+    dirty = true;
+    status.value = defaultT('documents.changed');
+    clearTimeout(timer);
+    timer = window.setTimeout(flush, 550);
+  }
+  function flush() {
+    clearTimeout(timer);
+    pending = pending.then(async () => {
+      const doc = current.value;
+      if (!dirty || !doc) return true;
+      const mark = version;
+      try {
+        if (!store) throw new Error();
+        const info = await store.write(doc);
+        if (current.value?.id !== doc.id) return true;
+        current.value = { ...current.value, revision: info.revision, updatedAt: info.updatedAt };
+        list.value = [info, ...list.value.filter((x) => x.id !== doc.id)];
+        failed.value = false;
+        if (version === mark) {
+          dirty = false;
+          status.value = defaultT('documents.saved');
+        }
+        return true;
+      } catch (e) {
+        failed.value = true;
+        status.value =
+          e instanceof DocumentConflict
+            ? defaultT('documents.conflict')
+            : defaultT('documents.saveError');
+        return false;
+      }
+    });
+    return pending;
+  }
+  async function settle() {
+    if (blocked.value) {
+      warn(defaultT('documents.undoInvalid'));
+      return false;
+    }
+    if (!(await flush()) || dirty) {
+      if (alive) warn(status.value);
+      return false;
+    }
+    return alive;
+  }
+  function activate(doc: LocalDocument<T>, fresh = false) {
+    current.value = doc;
+    activation.value++;
+    version++;
+    dirty = fresh;
+    failed.value = false;
+    status.value = fresh ? defaultT('documents.saving') : defaultT('documents.saved');
+    sidebar.value = false;
+    if (fresh) void flush();
+  }
+  async function run(action: () => Promise<void>) {
+    if (!alive || busy.value) return;
+    busy.value = true;
+    try {
+      await ready;
+      if (alive) await action();
+    } catch {
+      if (alive) warn(defaultT('documents.actionError'));
+    } finally {
+      busy.value = false;
+    }
+  }
+  function create(content: T, title: string, session?: FileSession) {
+    const now = Date.now(),
+      id = fileId();
+    if (session) sessions.set(id, session);
+    activate(
+      {
+        id,
+        createdAt: now,
+        updatedAt: now,
+        title: title.trim().slice(0, 120) || defaultT('common.untitled'),
+        revision: '',
+        content,
+      },
+      true,
+    );
+  }
+  function add(content: T, title: string) {
+    return run(async () => {
+      if (await settle()) create(content, title);
+    });
+  }
+  function select(info: DocumentInfo) {
+    return run(async () => {
+      if (!(await settle())) return;
+      const mark = version;
+      const doc = await store?.read(info.id);
+      if (!alive || mark !== version || blocked.value) return;
+      if (doc && doc.id === current.value?.id && doc.revision === current.value.revision) {
+        sidebar.value = false;
+        return;
+      }
+      if (doc) {
+        activate(doc);
+        const { id, title, revision, createdAt, updatedAt } = doc;
+        list.value = [
+          { id, title, revision, createdAt, updatedAt },
+          ...list.value.filter((item) => item.id !== id),
+        ].sort((a, b) => b.updatedAt - a.updatedAt);
+      } else if (alive) warn(defaultT('documents.removed'));
+    });
+  }
+  function duplicate() {
+    const doc = current.value;
+    if (!doc || blocked.value) return;
+    return run(async () => {
+      await flush();
+      if (alive && current.value?.id === doc.id)
+        create(current.value.content, defaultT('documents.copyTitle', { title: doc.title }));
+    });
+  }
+  function rename() {
+    const doc = current.value;
+    if (!doc) return;
+    const name = prompt(defaultT('documents.name'), doc.title)?.trim();
+    if (name) {
+      current.value = { ...doc, title: name.slice(0, 120) };
+      change(doc.content);
+      void flush();
+    }
+  }
+  function remove() {
+    const doc = current.value;
+    if (!doc || !confirm(defaultT('documents.deletePrompt', { title: doc.title }))) return;
+    return run(async () => {
+      if (!(await settle()) || !current.value) return;
+      await store?.write(current.value, true);
+      sessions.delete(doc.id);
+      current.value = undefined;
+      sidebar.value = undefined;
+      await refresh();
+    });
+  }
+  function checkpoint() {
+    const doc = current.value;
+    if (!doc || !historyLimit) return;
+    current.value = {
+      ...doc,
+      history: [doc.content, ...(doc.history ?? [])].slice(0, historyLimit),
+    };
+    change(doc.content);
+    void flush();
+  }
+  const saved = new WeakMap<File, string>();
+  async function bindResult(file: File, handle: FileSystemFileHandle, id: string) {
+    saved.set(file, id);
+    await props.files.open({ file, handle, source: 'app' });
+  }
+  const stop = props.files.receive(async (session) => {
+    const id = saved.get(session.file);
+    if (id) {
+      saved.delete(session.file);
+      sessions.set(id, session);
+      return;
+    }
+    if (busy.value) throw new FileFailure('cancelled');
+    busy.value = true;
+    try {
+      await ready;
+      const content = await parse(session.file);
+      if (!alive || session.signal.aborted || !(await settle())) throw new FileFailure('cancelled');
+      create(content, session.file.name.replace(/(?:\.mermaid\.json|\.[^.]+)$/i, ''), session);
+    } catch (e) {
+      if (e instanceof FileFailure) throw e;
+      throw new FileFailure('unsupported');
+    } finally {
+      busy.value = false;
+    }
+  });
+  async function save(as = false) {
+    const doc = current.value;
+    if (!doc || busy.value || blocked.value) return;
+    busy.value = true;
+    const mark = version;
+    try {
+      const session = sessions.get(doc.id);
+      const ext = !as && session ? session.file.name.toLowerCase().split('.').at(-1)! : extension;
+      const blob = await serialize(doc.content, doc, ext);
+      if (!alive) return;
+      const result =
+        as || !session
+          ? await props.files.saveAs(blob, doc.title + '.' + extension)
+          : await props.files.save(session, blob);
+      if (!alive) return;
+      if (result.status === 'download') {
+        showToast(defaultT('files.download'));
+        return;
+      }
+      if (as || !session || result.handle !== session.handle) {
+        // 使用新的文件中心会话后，后续保存才可写回新文件。
+        await bindResult(result.file, result.handle, doc.id);
+      }
+      if ((await flush()) && mark === version) status.value = defaultT('documents.fileSaved');
+    } catch (e) {
+      const code = fileFailure(e).code;
+      if (alive && code !== 'cancelled' && code !== 'scope') warn(defaultT('files.' + code));
+    } finally {
+      busy.value = false;
+    }
+  }
+  function keys(e: KeyboardEvent) {
+    if (!props.visible || e.isComposing || e.keyCode === 229) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      e.stopPropagation();
+      void save(e.shiftKey);
+    }
+  }
+  props.files.canClose = async () => {
+    if (busy.value) return false;
+    if (blocked.value) return confirm(defaultT('documents.discardInvalid'));
+    return (await settle()) || confirm(defaultT('documents.discard'));
+  };
+  window.addEventListener('pagehide', flush);
+  onBeforeUnmount(() => {
+    alive = false;
+    document.removeEventListener('visibilitychange', visibility);
+    stop();
+    delete props.files.canClose;
+    window.removeEventListener('pagehide', flush);
+    void flush();
+    sessions.clear();
+  });
+  return {
+    current,
+    activation,
+    blocked,
+    list,
+    sidebar,
+    status,
+    failed,
+    busy,
+    active,
+    scope,
+    add,
+    select,
+    duplicate,
+    rename,
+    remove,
+    change,
+    save,
+    keys,
+    checkpoint,
+    flush,
+  };
+}

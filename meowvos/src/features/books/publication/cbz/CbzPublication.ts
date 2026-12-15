@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { checkArchive } from '../limits';
 import { BlobReader, BlobWriter, ZipReader, type Entry, type FileEntry } from '@zip.js/zip.js';
 import type {
@@ -195,7 +196,7 @@ export class CbzPublication implements Publication {
   ): Promise<PageProvider> {
     assertNotAborted(options.signal);
     if (this.#disposed) throw new Error('CBZ 出版物已释放。');
-    options.onProgress?.({ stage: 'cover', value: 0.82, message: '正在准备封面…' });
+    options.onProgress?.({ stage: 'cover', value: 0.82, message: defaultT('books.cover') });
     if (!this.#provider) {
       this.#provider = new CbzPageProvider(this.#reader, this.#entries, this.cover);
     }

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type { Publication, PublicationProgress } from '../types/reader';
 import { detectBookFormat } from './format-detection';
 
@@ -11,9 +12,9 @@ export interface PublicationLoadOptions {
 
 export class PublicationLoader {
   static async open(file: File, options: PublicationLoadOptions = {}): Promise<Publication> {
-    options.onProgress?.({ stage: 'detecting', value: 0.04, message: '正在识别书籍…' });
+    options.onProgress?.({ stage: 'detecting', value: 0.04, message: defaultT('books.detecting') });
     const format = await detectBookFormat(file, options.signal);
-    options.onProgress?.({ stage: 'parsing', value: 0.12, message: '正在解析章节…' });
+    options.onProgress?.({ stage: 'parsing', value: 0.12, message: defaultT('books.parsing') });
     if (format === 'pdf') {
       const { PdfPublication } = await import('./pdf/PdfPublication');
       return PdfPublication.open(file, { signal: options.signal });

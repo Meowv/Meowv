@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import type {
   PageProvider,
   Publication,
@@ -75,7 +76,7 @@ export class TxtPublication implements Publication {
       paginateOptions: options,
     });
     this.#providers.add(provider);
-    options.onProgress?.({ stage: 'cover', value: 0.82, message: '正在准备封面…' });
+    options.onProgress?.({ stage: 'cover', value: 0.82, message: defaultT('books.cover') });
     return provider;
   }
 

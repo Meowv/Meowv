@@ -4,7 +4,7 @@ import { setApiClient } from '@/core/api'
 import { normalizeServerOrigin } from '@/core/storage/namespace'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
 import { MemoryStorageAdapter } from '@/core/storage/storage'
-import { useDesktopStore } from '@/features/desktop'
+import { useDesktopStore, useWidgetCenterStore } from '@/features/desktop'
 import { useSyncStore } from '@/features/layout-sync'
 import { bootstrap } from './bootstrap'
 
@@ -72,4 +72,29 @@ it('uploads the guest desktop when the cloud has no layout yet', async () => {
   expect(useDesktopStore().layout.pages[0]).toEqual(
     expect.arrayContaining([expect.objectContaining({ id: 'guest' })]),
   )
+})
+
+it('applies cloud app pins and reading widgets after the local desktop is ready', async () => {
+  setActivePinia(createPinia())
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.endsWith('/identity/users/me'))
+      return Response.json({ id: 'reader', email: 'reader@example.test', avatarRevision: 0, hasCustomAvatar: false })
+    if (url.endsWith('/workspace/preferences/current'))
+      return Response.json({ revision: 1, preferences: {
+        dockPins: ['app-books', 'app-mind', 'app-whiteboard'],
+        appOrder: ['app-mermaid', 'app-markdown', 'app-camera'],
+        widgetCenter: { version: 1, items: [{ id: 'widget-center-reading', type: 'widget', widgetType: 'booksContinue', widgetSize: 'medium' }] },
+      } })
+    if (url.endsWith('/workspace/layouts/current'))
+      return Response.json({ revision: 0, layout: null, exists: false, updated_at: null })
+    return new Response(null, { status: 404 })
+  })
+  const boot = await bootstrap({ apiBaseUrl: '/api/v1', storageOverride: new MemoryStorageAdapter() })
+  try {
+    await vi.waitFor(() => expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-books', 'app-mind', 'app-whiteboard']))
+    expect(useDesktopStore().appOrder).toEqual(['app-mermaid', 'app-markdown', 'app-camera'])
+    expect(useWidgetCenterStore().items.map(item => item.widgetType)).toEqual(['booksContinue'])
+  } finally {
+    boot.dispose()
+  }
 })

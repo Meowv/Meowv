@@ -105,6 +105,19 @@ export const APP_REGISTRY = [
     '小米',
     '监控',
   ]),
+  app('app-mermaid', 'mermaid', 'Mermaid', 'mermaid.title', 'mermaid', [
+    'liuchengtu',
+    '时序图',
+    '图表',
+    'mmd',
+  ]),
+  app('app-mind', 'mind', 'Mind', 'mind.title', 'mind', ['siweidaotu', '脑图', '大纲']),
+  app('app-whiteboard', 'whiteboard', 'Whiteboard', 'whiteboard.title', 'whiteboard', [
+    'baiban',
+    'excalidraw',
+    'draw',
+    '画板',
+  ]),
 ] as const;
 
 export type SystemApp = (typeof APP_REGISTRY)[number];

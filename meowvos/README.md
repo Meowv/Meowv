@@ -28,8 +28,10 @@ pnpm test <测试路径>
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
 | `src/features/file-center/`、`src/core/files/` | [文件中心](FILE_CENTER.md) 的选择、交接、最近文件和本地保存 |
 | `src/features/books/`、`widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
-| `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及图表任务调度 |
+| `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及共享的图表渲染、清洗与调度 |
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
+| `src/features/mermaid/`、`src/features/mind/`、`src/features/whiteboard/` | 流程图、思维导图、白板及各自的编辑器适配 |
+| `src/shared/documents/`、`src/core/files/documentStore.ts` | 文档窗口、文件交接、分区保存、版本冲突和附件 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
 | `src/features/menu-bar/`、`control-center/` | 系统菜单栏与控制中心 |
@@ -39,7 +41,7 @@ pnpm test <测试路径>
 | `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
 
-三款应用的使用限制、验证记录和回归步骤见 [P1 应用迁移](P1_APPS.md)。
+应用说明见 [P1 阅读、Markdown 与摄像头](P1_APPS.md) 和 [P2 流程图、思维导图与白板](P2_APPS.md)。构建、浏览器、账号同步与测试边界见 [P0～P2 验收记录](APP_MIGRATION.md)。
 
 ## 数据与构建
 

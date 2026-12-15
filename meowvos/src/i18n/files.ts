@@ -29,7 +29,7 @@ export const files = {
   'files.expired': '文件会话已失效，请重新打开。',
   'files.scope': '账号已切换，请重新打开文件。',
   'files.mismatch': '文件名称或大小与原记录不符，请从“打开文件”单独打开。',
-  'files.directory': '暂不支持拖入文件夹。Markdown 上线后可在应用内选择文件夹。',
+  'files.directory': '暂不支持拖入文件夹。请在 Markdown 应用内打开文件夹。',
   'files.storage': '无法访问本地文件记录，请检查浏览器存储设置。',
   'files.failed': '有 {count} 项未能打开。{message}',
   'files.download': '已发起下载，请在浏览器中查看进度。',

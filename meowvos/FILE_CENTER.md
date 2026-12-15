@@ -1,6 +1,8 @@
 # 文件中心接入指南
 
-阅读与 Markdown 已接入文件中心。阅读接收 PDF、EPUB、TXT、MOBI、AZW3、FB2 和 CBZ，Markdown 接收 MD、MARKDOWN、MDOWN、MKD 和 TXT。桌面首次打开 TXT 时可选择应用并设置默认打开方式。摄像头没有文件关联。详见 [P1 应用迁移](P1_APPS.md)。
+阅读接收 PDF、EPUB、TXT、MOBI、AZW3、FB2 和 CBZ，Markdown 接收 MD、MARKDOWN、MDOWN、MKD 和 TXT。桌面首次打开 TXT 时可选择应用并设置默认打开方式。摄像头没有文件关联。详见 [P1 应用迁移](P1_APPS.md)。
+
+流程图关联 `.mmd`、`.mermaid`、`.mermaid.json`，思维导图关联 `.mind`，白板关联 `.excalidraw`。通过思维导图窗口的「导入」可读取 Markdown、TXT 和受支持的 JSON，通过白板窗口的「导入素材库」读取 `.excalidrawlib`。这些入口不改变普通 JSON、MD 或 TXT 的桌面打开方式。自动保存只更新本地文档，写回磁盘需主动保存。详见 [P2 应用迁移](P2_APPS.md)。
 
 ## 入口和数据流
 
@@ -58,4 +60,4 @@ pnpm lint:architecture
 pnpm test src/core/files src/features/file-center src/features/desktop/DesktopShell.keyboard.spec.ts src/app/windows/WindowHost.spec.ts src/features/menu-bar/systemMenu.spec.ts src/features/layout-sync
 ```
 
-桌面测试用独立的测试后缀覆盖连续投递、关闭重开、锁屏及布局隔离。应用的实际入口请用临时文件复核。重点检查 TXT 处理器选择、最近记录、撤销授权、双标签页保存冲突及关闭未保存的文档。
+桌面测试用独立的测试后缀覆盖连续投递、关闭重开、锁屏及布局隔离。实际窗口、拖放、权限拒绝与冲突回归见 [P0～P2 验收记录](APP_MIGRATION.md)。

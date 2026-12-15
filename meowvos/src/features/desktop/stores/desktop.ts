@@ -210,9 +210,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     const previous = dockPins.value
     if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
     dockPins.value = next
+    const generation = scopeGeneration
     dockWrite = dockWrite.then(async () => {
+      if (generation !== scopeGeneration) return
       if (!await settings.writeExtra('dockPins', { pins: next })) return
-      savedDockPins = next
+      if (generation === scopeGeneration) savedDockPins = next
     }).catch(() => {
       if (dockPins.value !== next) return
       dockPins.value = savedDockPins
@@ -242,9 +244,11 @@ export const useDesktopStore = defineStore('desktop', () => {
     const previous = appOrder.value
     if (next.length === previous.length && next.every((id, index) => id === previous[index])) return
     appOrder.value = next
+    const generation = scopeGeneration
     appOrderWrite = appOrderWrite.then(async () => {
+      if (generation !== scopeGeneration) return
       if (!await settings.writeExtra('appOrder', next)) return
-      savedAppOrder = next
+      if (generation === scopeGeneration) savedAppOrder = next
     }).catch(() => {
       if (appOrder.value !== next) return
       appOrder.value = savedAppOrder
@@ -252,21 +256,27 @@ export const useDesktopStore = defineStore('desktop', () => {
     })
   }
 
+  function restorePinsAndOrder(target: ScopedStorage | null) {
+    const pins = target ? settings.readExtra<{ pins: string[] }>('dockPins')?.pins : undefined
+    const next = [...new Set(pins?.filter(Boolean) ?? DEFAULT_DOCK_IDS)]
+    if (!next.includes(APPS_APP_ID)) next.unshift(APPS_APP_ID)
+    dockPins.value = next
+    savedDockPins = next
+    const order = target ? settings.readExtra<string[]>('appOrder') : undefined
+    appOrder.value = [...new Set(order?.filter(isSystemAppId) ?? [])]
+    savedAppOrder = appOrder.value
+  }
+
+  function applySyncedShortcuts(target: ScopedStorage) {
+    // 用户刚刚拖动的顺序优先于尚未完成的刷新。
+    if (storage !== target || dockPins.value !== savedDockPins || appOrder.value !== savedAppOrder) return
+    restorePinsAndOrder(target)
+  }
+
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     scopeGeneration += 1
     storage = target
-    const pins = target ? settings.readExtra<{ pins?: unknown }>('dockPins')?.pins : undefined
-    const restoredPins = Array.isArray(pins)
-      ? [...new Set(pins.filter((id): id is string => typeof id === 'string' && !!id))]
-      : [...DEFAULT_DOCK_IDS]
-    if (!restoredPins.includes(APPS_APP_ID)) restoredPins.unshift(APPS_APP_ID)
-    dockPins.value = restoredPins
-    const savedOrder = target ? settings.readExtra<unknown>('appOrder') : undefined
-    appOrder.value = Array.isArray(savedOrder)
-      ? [...new Set(savedOrder.filter((id): id is string => typeof id === 'string' && isSystemAppId(id)))]
-      : []
-    savedDockPins = dockPins.value
-    savedAppOrder = appOrder.value
+    restorePinsAndOrder(target)
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
     const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
@@ -752,6 +762,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     // 生命周期
     readStorage,
     restoreStorage,
+    applySyncedShortcuts,
     dockPins,
     appOrder,
     saveAppOrder,

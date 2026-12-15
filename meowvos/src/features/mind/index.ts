@@ -1,0 +1,29 @@
+import type { FeatureApp } from '@/contracts/feature';
+import { centredRect } from '@/shared/windows/geometry';
+export const mindFeature: FeatureApp = {
+  id: 'mind',
+  windows: [
+    {
+      id: 'mind',
+      titleKey: 'mind.title',
+      floating: true,
+      desktopApp: true,
+      files: {
+        extensions: ['mind'],
+        operations: ['read', 'edit'],
+      },
+      placement: {
+        initialRect: (v) => centredRect(1060, 700, v),
+        minimum: { width: 600, height: 420 },
+        aboveDock: true,
+        maximizable: true,
+        maximizeToFullscreen: true,
+      },
+      load: () => import('./MindApp.vue'),
+      context: ({ files, visible }) => ({
+        props: { files, visible },
+        beforeClose: () => files?.canClose?.(),
+      }),
+    },
+  ],
+};

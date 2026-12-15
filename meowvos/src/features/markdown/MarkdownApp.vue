@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import {
   computed,
   ref,
@@ -19,6 +20,7 @@ import { useWorkspace } from './services/workspace';
 import { useDocuments, report, type Tab } from './services/documents';
 import { buildKnowledgeGraph, resolveWikiLink } from './services/knowledge';
 import {
+  extractRelativeImagePaths,
   formatMarkdownImageReference,
   resolveRelativeAssetPath,
   renderMarkdown,
@@ -42,17 +44,14 @@ const {
   tags,
   update,
 } = useWorkspace(storage);
-const { active, tabs, create, close, save, reload, change, openFile, drafts, dirty } = useDocuments(
-  props.files,
-  storage,
-  update,
-);
+const { active, tabs, flushDrafts, create, close, save, reload, change, openFile, drafts, dirty } =
+  useDocuments(props.files, storage, update);
 const tabBar = ref<HTMLElement>(),
   body = ref<HTMLElement>(),
   search = ref<HTMLInputElement>(),
   attachment = ref<HTMLInputElement>();
 const editors = new Map<string, HTMLTextAreaElement>();
-const modes = ['编辑', '分栏', '预览'] as const;
+const modes = ['edit', 'split', 'preview'] as const;
 const main = ref<HTMLElement>();
 const narrow = ref(false);
 watch(main, (element, _, cleanup) => {
@@ -63,31 +62,38 @@ watch(main, (element, _, cleanup) => {
   observer.observe(element);
   cleanup(() => observer.disconnect());
 });
-const mode = ref<(typeof modes)[number]>('分栏'),
+const mode = ref<(typeof modes)[number]>('split'),
   width = ref(48),
-  panel = ref('文件'),
+  panel = ref('files'),
   side = ref(false),
   find = ref(''),
   finding = ref(false),
   tag = ref(''),
   category = ref('');
-const view = computed(() => (narrow.value && mode.value === '分栏' ? '编辑' : mode.value));
-const graphVisible = computed(() => side.value && panel.value === '图谱');
+const view = computed(() => (narrow.value && mode.value === 'split' ? 'edit' : mode.value));
+const background = ref(document.hidden);
+const visible = computed(() => props.visible && !background.value);
+function updateVisibility() {
+  background.value = document.hidden;
+}
+document.addEventListener('visibilitychange', updateVisibility);
+window.addEventListener('pagehide', flushDrafts);
+const graphVisible = computed(() => side.value && panel.value === 'graph');
 const types = {
-  markdown: '文档',
-  image: '图片',
-  audio: '音频',
-  video: '视频',
-  text: '文本',
+  markdown: defaultT('markdown.document'),
+  image: defaultT('documents.image'),
+  audio: defaultT('markdown.audio'),
+  video: defaultT('markdown.video'),
+  text: defaultT('markdown.text'),
   pdf: 'PDF',
-  book: '书籍',
-  draw: '白板',
-  mind: '思维导图',
-  office: '办公文件',
-  sqlite: '数据库',
-  other: '其他',
+  book: defaultT('markdown.book'),
+  draw: defaultT('whiteboard.title'),
+  mind: defaultT('mind.title'),
+  office: defaultT('markdown.office'),
+  sqlite: defaultT('markdown.database'),
+  other: defaultT('markdown.other'),
 };
-const panels = ['文件', '搜索', '标签', '资源', '图谱'];
+const panels = ['files', 'search', 'tags', 'assets', 'graph'];
 const formats: ExportExtension[] = ['md', 'html', 'pdf', 'png', 'docx'];
 const expanded = ref(new Set<string>());
 const menu = shallowRef<{ node: WorkspaceNode; x: number; y: number }>();
@@ -95,13 +101,13 @@ const available = fs.isFileSystemAccessSupported();
 const cursor = ref('1 : 1');
 
 function forgetDraft(id: string) {
-  if (!confirm('删除这份本地草稿？不会删除原文件。')) return;
+  if (!confirm(defaultT('markdown.forgetPrompt'))) return;
   void storage
     ?.remove('markdown-draft:' + id)
     .then(() => {
       drafts.value = drafts.value.filter((d) => d.id !== id);
     })
-    .catch(() => showToast('无法删除草稿。'));
+    .catch(() => showToast(defaultT('markdown.forgetError')));
 }
 const graph = computed(() =>
   buildKnowledgeGraph(documents.value.slice(0, 400), { includeTags: true }),
@@ -109,6 +115,8 @@ const graph = computed(() =>
 let alive = true;
 const lifetime = new AbortController();
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', updateVisibility);
+  window.removeEventListener('pagehide', flushDrafts);
   alive = false;
   lifetime.abort();
 });
@@ -133,7 +141,7 @@ const nodes = computed(() => {
 function choosePanel(name: string) {
   panel.value = name;
   side.value = true;
-  if (name === '搜索') void nextTick(() => search.value?.focus());
+  if (name === 'search') void nextTick(() => search.value?.focus());
 }
 function track(t: Tab) {
   const input = editors.get(t.id);
@@ -141,10 +149,17 @@ function track(t: Tab) {
   const lines = input.value.slice(0, input.selectionStart).split('\n');
   cursor.value = lines.length + ' : ' + (lines.at(-1)!.length + 1);
 }
+watch(visible, (shown) => {
+  if (!shown) {
+    flushDrafts();
+    menu.value = undefined;
+  }
+});
 watch(active, async (t) => {
+  flushDrafts();
   finding.value = false;
   await nextTick();
-  if (!t) return;
+  if (!t || !visible.value) return;
   track(t);
   editors.get(t.id)?.focus();
   tabBar.value
@@ -153,13 +168,13 @@ watch(active, async (t) => {
 });
 async function folder(handle?: FileSystemDirectoryHandle) {
   if (modifying.value || tabs.some((t) => t.saving)) return;
-  if (dirty.value && !confirm('切换工作区？未保存文档会保留为独立标签和本地草稿。')) return;
+  if (dirty.value && !confirm(defaultT('markdown.switchPrompt'))) return;
   try {
     menu.value = undefined;
     if (await load(handle)) {
       for (const tab of tabs) tab.path = undefined;
       expanded.value.clear();
-      choosePanel('文件');
+      choosePanel('files');
       active.value = undefined;
     }
   } catch (e) {
@@ -169,7 +184,7 @@ async function folder(handle?: FileSystemDirectoryHandle) {
 function locate(path: string) {
   const node = tree.value?.files.find((n) => n.path === path);
   if (node) void open(node);
-  else showToast('没有找到对应文档。');
+  else showToast(defaultT('markdown.missing'));
 }
 async function open(node: WorkspaceNode) {
   if (node.kind === 'directory') {
@@ -199,13 +214,13 @@ function link(target: string) {
 const actions = computed(() => [
   ...(menu.value?.node.kind === 'directory'
     ? [
-        { id: 'new', label: '新建文档' },
-        { id: 'folder', label: '新建文件夹' },
+        { id: 'new', label: defaultT('markdown.create') },
+        { id: 'folder', label: defaultT('markdown.createFolder') },
       ]
     : []),
-  { id: 'rename', label: '重命名' },
-  { id: 'move', label: '移动到…' },
-  { id: 'delete', label: '删除', danger: true },
+  { id: 'rename', label: defaultT('documents.rename') },
+  { id: 'move', label: defaultT('markdown.move') },
+  { id: 'delete', label: defaultT('documents.delete'), danger: true },
 ]);
 const modifying = ref(false);
 async function modify(id: string, node = menu.value?.node) {
@@ -222,30 +237,32 @@ async function modify(id: string, node = menu.value?.node) {
     if (!parent || !alive || root !== tree.value?.root) return;
     if (id === 'new' || id === 'folder') {
       if (node.kind !== 'directory') return;
-      const name = prompt(id === 'new' ? '文档名称' : '文件夹名称');
+      const name = prompt(
+        id === 'new' ? defaultT('documents.name') : defaultT('markdown.folderName'),
+      );
       if (!name) return;
       if (id === 'new') await fs.createMarkdownFile(node.handle, name);
       else await fs.createDirectory(node.handle, name);
       expanded.value.add(node.path);
     } else {
       if (related.length) {
-        showToast('请先关闭相关文档标签，再修改磁盘文件。');
+        showToast(defaultT('markdown.closeBeforeEdit'));
         return;
       }
       if (id === 'delete') {
-        if (!confirm('从磁盘删除“' + node.name + '”？仅支持文件或空文件夹，无法撤销。')) return;
+        if (!confirm(defaultT('markdown.confirmDelete', { name: node.name }))) return;
         await fs.deleteEntry(parent, node.name, { recursive: false });
       } else if (id === 'rename') {
-        const name = prompt('新名称', node.name);
+        const name = prompt(defaultT('markdown.newName'), node.name);
         if (!name || name === node.name) return;
         await fs.renameEntry(parent, node.name, name, lifetime.signal);
       } else if (id === 'move') {
-        const to = prompt('目标文件夹相对路径，留空表示根目录');
+        const to = prompt(defaultT('markdown.destination'));
         if (to === null) return;
         const dest = await fs.getDirectoryHandleByRelativePath(root.handle, to);
         if (!alive || root !== tree.value?.root) return;
         if (!dest) {
-          showToast('未找到目标文件夹。');
+          showToast(defaultT('markdown.missingFolder'));
           return;
         }
         await fs.moveEntry(parent, node.name, dest, lifetime.signal);
@@ -262,8 +279,8 @@ async function modify(id: string, node = menu.value?.node) {
 function insert(start: string, end = '') {
   const tab = active.value;
   if (!tab) return;
-  if (view.value === '预览') {
-    mode.value = '编辑';
+  if (view.value === 'preview') {
+    mode.value = 'edit';
     void nextTick(() => {
       if (tab === active.value) insert(start, end);
     });
@@ -301,7 +318,7 @@ async function attach() {
   if (!input || !file || !tab?.path || !root || modifying.value) return;
   input.value = '';
   if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 12 * 1024 ** 2) {
-    showToast('请选择 12 MB 内的 PNG、JPEG、GIF 或 WebP 图片。');
+    showToast(defaultT('markdown.imageLimit'));
     return;
   }
   try {
@@ -318,6 +335,11 @@ async function attach() {
     report(e);
   }
 }
+function findOnEnter(event: KeyboardEvent) {
+  if (!visible.value || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  findNext();
+}
 function findNext() {
   const tab = active.value;
   if (!tab || !find.value) return;
@@ -328,7 +350,7 @@ function findNext() {
   let pos = text.indexOf(term, input.selectionEnd);
   if (pos < 0) pos = text.indexOf(term);
   if (pos < 0) {
-    showToast('未找到匹配内容');
+    showToast(defaultT('markdown.noMatch'));
     return;
   }
   input.focus();
@@ -342,7 +364,7 @@ function findNext() {
 }
 const findBox = ref<HTMLInputElement>();
 function keys(e: KeyboardEvent) {
-  if (!props.visible || e.isComposing) return;
+  if (!visible.value || e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Escape' && finding.value) {
     e.preventDefault();
     finding.value = false;
@@ -356,10 +378,10 @@ function keys(e: KeyboardEvent) {
   }
   if (k === 'f') {
     e.preventDefault();
-    if (e.shiftKey) choosePanel('搜索');
+    if (e.shiftKey) choosePanel('search');
     else if (active.value) {
       finding.value = true;
-      if (mode.value === '预览') mode.value = '编辑';
+      if (mode.value === 'preview') mode.value = 'edit';
       void nextTick(() => findBox.value?.focus());
     }
   }
@@ -389,7 +411,6 @@ async function exportDoc(event: Event) {
   const byPath = new Map<string, string>();
   try {
     const x = await import('./services/export');
-    const { extractRelativeImagePaths } = await import('./services/markdown');
     if (path && assets && format !== 'md') {
       let size = 0;
       for (const src of extractRelativeImagePaths(text).slice(0, 60)) {
@@ -427,9 +448,13 @@ async function exportDoc(event: Event) {
           }[format](html, options);
     if (!alive || !tabs.includes(tab) || workspace !== tree.value) return;
     x.downloadExport(artifact);
-    showToast(artifact.warnings.length ? '已发起下载，部分资源未能导出。' : '已发起下载。');
+    showToast(
+      artifact.warnings.length
+        ? defaultT('markdown.partialDownload')
+        : defaultT('markdown.downloaded'),
+    );
   } catch {
-    if (alive) showToast('导出失败，请检查内容或更换格式。', { kind: 'warning' });
+    if (alive) showToast(defaultT('markdown.exportError'), { kind: 'warning' });
   } finally {
     for (const url of urls.keys()) URL.revokeObjectURL(url);
   }
@@ -438,19 +463,33 @@ async function exportDoc(event: Event) {
 <template>
   <section class="work" @keydown="keys" @dragover="files.drop" @drop="files.drop">
     <header>
-      <button title="侧边栏" aria-label="侧边栏" @click="side = !side">
+      <button
+        :title="defaultT('common.sidebar')"
+        :aria-label="defaultT('common.sidebar')"
+        @click="side = !side"
+      >
         <UiIcon name="layout-sidebar" :size="18" />
       </button>
-      <button @click="create()">＋ 新建</button><button @click="files.pick()">打开文件</button>
-      <button v-if="available" @click="folder()">打开文件夹</button>
-      <button @click="files.recent()">最近文件</button>
+      <button @click="create()">{{ defaultT('documents.new') }}</button><button
+        @click="files.pick()"
+      >
+        {{ defaultT('markdown.open') }}
+      </button>
+      <button v-if="available" @click="folder()">{{ defaultT('markdown.openFolder') }}</button>
+      <button @click="files.recent()">{{ defaultT('files.recent') }}</button>
       <span class="grow"></span>
       <template v-if="active">
-        <button :disabled="active.saving" @click="save(active)">保存</button>
-        <button :disabled="active.saving" @click="save(active, true)">另存为</button>
-        <button v-if="active.session?.handle" @click="reload(active)">重载</button>
-        <select aria-label="导出" value="" @change="exportDoc">
-          <option value="">导出</option>
+        <button :disabled="active.saving" @click="save(active)">
+          {{ defaultT('documents.save') }}
+        </button>
+        <button :disabled="active.saving" @click="save(active, true)">
+          {{ defaultT('documents.saveAs') }}
+        </button>
+        <button v-if="active.session?.handle" @click="reload(active)">
+          {{ defaultT('markdown.reload') }}
+        </button>
+        <select :aria-label="defaultT('documents.export')" value="" @change="exportDoc">
+          <option value="">{{ defaultT('documents.export') }}</option>
           <option v-for="format in formats" :key="format" :value="format">
             {{ format.toUpperCase() }}
           </option>
@@ -461,22 +500,25 @@ async function exportDoc(event: Event) {
       <aside v-if="side">
         <nav>
           <button v-for="p in panels" :key="p" :aria-pressed="panel === p" @click="choosePanel(p)">
-            {{ p }}
+            {{ defaultT('markdown.panel.' + p) }}
           </button>
         </nav>
         <div class="scroll">
-          <template v-if="panel === '文件'">
+          <template v-if="panel === 'files'">
             <template v-if="tree">
               <b>{{ tree.root.name }}</b>
               <div class="tools">
-                <button @click="modify('new', tree.root)">＋文档</button
-                ><button @click="modify('folder', tree.root)">＋目录</button
+                <button @click="modify('new', tree.root)">
+                  {{ defaultT('markdown.addDocument') }}</button><button
+                  @click="modify('folder', tree.root)"
+                >
+                  {{ defaultT('markdown.addDirectory') }}</button
                 ><button :disabled="modifying" @click="load(tree.root.handle).catch(report)">
-                  刷新
+                  {{ defaultT('documents.refresh') }}
                 </button>
               </div>
-              <select v-model="category" aria-label="文件类型">
-                <option value="">全部类型</option>
+              <select v-model="category" :aria-label="defaultT('markdown.fileType')">
+                <option value="">{{ defaultT('markdown.allTypes') }}</option>
                 <option
                   v-for="c in [...new Set(tree.files.map((f) => f.category))]"
                   :key="c"
@@ -506,17 +548,24 @@ async function exportDoc(event: Event) {
                   :size="15"
                 /><span class="truncate">{{ node.name }}</span>
               </button>
-              <small>已跳过隐藏项、依赖目录和构建缓存。</small>
+              <small>{{ defaultT('markdown.skipped') }}</small>
             </template>
-            <button v-else-if="available" @click="folder()">打开文件夹…</button>
+            <button v-else-if="available" @click="folder()">
+              {{ defaultT('markdown.pickFolder') }}
+            </button>
           </template>
-          <template v-if="panel === '搜索'"
-            ><input type="search" ref="search" placeholder="搜索工作区" v-model="query" />
+          <template v-if="panel === 'search'"
+            ><input
+              type="search"
+              ref="search"
+              :placeholder="defaultT('markdown.search')"
+              v-model="query"
+            />
             <button class="result" v-for="r in results" :key="r.path" @click="locate(r.path)">
               <b>{{ r.title }}</b><small>{{ r.snippet }}</small>
             </button></template
           >
-          <template v-if="panel === '标签'"
+          <template v-if="panel === 'tags'"
             ><button
               v-for="t in tags"
               :key="t"
@@ -534,19 +583,19 @@ async function exportDoc(event: Event) {
               {{ d.title }}
             </button></template
           >
-          <template v-if="panel === '资源'"
+          <template v-if="panel === 'assets'"
             ><button
               v-for="asset in tree?.assets"
               :key="asset.path"
               :disabled="!active?.path"
               class="row"
-              title="插入图片"
+              :title="defaultT('markdown.insertImage')"
               @click="insertAsset(asset)"
             >
               {{ asset.path }}
             </button></template
           >
-          <small v-if="panel !== '文件' && !tree">请先打开工作区文件夹。</small>
+          <small v-if="panel !== 'files' && !tree">{{ defaultT('markdown.needsWorkspace') }}</small>
         </div>
       </aside>
       <main ref="main">
@@ -555,52 +604,70 @@ async function exportDoc(event: Event) {
             <button
               @click="
                 active = tab;
-                if (panel === '图谱') panel = '文件';
+                if (panel === 'graph') panel = 'files';
               "
               :title="tab.path ?? tab.name"
             >
               {{ tab.dirty ? '● ' : '' }}{{ tab.name }}</button
-            ><button :aria-label="'关闭 ' + tab.name" @click="close(tab)">×</button>
+            ><button
+              :aria-label="defaultT('markdown.closeTab', { name: tab.name })"
+              @click="close(tab)"
+            >
+              ×
+            </button>
           </div>
         </div>
         <GraphPanel
-          v-if="graphVisible"
+          v-if="visible && graphVisible"
           :knowledge-graph="graph"
           :active-path="active?.path"
           :open-document="
             (p) => {
               locate(p);
-              panel = '文件';
+              panel = 'files';
             }
           "
         />
         <div v-else-if="!active" class="welcome">
           <AppIcon name="markdown" size="74px" />
-          <h2>{{ tree?.root.name ?? 'Markdown 工作区' }}</h2>
-          <p>{{ tree ? '从左侧选择文件，或新建一篇文档。' : '编辑本地文档，实时预览排版。' }}</p>
+          <h2>{{ tree?.root.name ?? defaultT('markdown.workspace') }}</h2>
+          <p>{{ tree ? defaultT('markdown.selectHint') : defaultT('markdown.intro') }}</p>
           <div class="tools">
-            <button class="primary" @click="create()">新建文档</button
-            ><button @click="files.pick()">打开文件…</button
-            ><button v-if="available" @click="folder()">打开文件夹…</button>
+            <button class="primary" @click="create()">
+              {{ defaultT('markdown.create') }}</button><button @click="files.pick()">
+              {{ defaultT('files.pick') }}</button
+            ><button v-if="available" @click="folder()">
+              {{ defaultT('markdown.pickFolder') }}
+            </button>
           </div>
-          <small v-if="!available">当前浏览器支持单文件编辑与下载，不支持目录管理。</small>
+          <small v-if="!available">{{ defaultT('markdown.noDirectory') }}</small>
           <div v-for="(h, index) in history" :key="index">
-            <button @click="folder(h)">最近工作区 · {{ h.name }}</button
-            ><button title="移除记录" @click="remember(h, true)">×</button>
+            <button @click="folder(h)">
+              {{ defaultT('markdown.recent', { name: h.name }) }}</button><button
+              :title="defaultT('markdown.removeHistory')"
+              @click="remember(h, true)"
+            >
+              ×
+            </button>
           </div>
           <div v-for="draft in drafts" :key="draft.id">
-            <button @click="create(draft)">恢复草稿 · {{ draft.name }}</button
-            ><button title="删除草稿" @click="forgetDraft(draft.id)">×</button>
+            <button @click="create(draft)">
+              {{ defaultT('markdown.restore', { name: draft.name }) }}</button><button
+              :title="defaultT('markdown.deleteDraft')"
+              @click="forgetDraft(draft.id)"
+            >
+              ×
+            </button>
           </div>
         </div>
         <div v-if="tabs.length" v-show="active && !graphVisible" class="document">
           <div v-if="active" class="tools bar">
-            <button title="标题" @click="insert('## ')">H₂</button
-            ><button title="粗体" @click="insert('**', '**')"><b>B</b></button
-            ><button title="斜体" @click="insert('*', '*')"><i>I</i></button
-            ><button @click="insert('[', '](https://)')">链接</button>
-            <button v-if="active.path" @click="attachment?.click()">插入图片</button
-            ><input
+            <button :title="defaultT('markdown.heading')" @click="insert('## ')">H₂</button
+            ><button :title="defaultT('markdown.bold')" @click="insert('**', '**')"><b>B</b></button
+            ><button :title="defaultT('markdown.italic')" @click="insert('*', '*')"><i>I</i></button
+            ><button @click="insert('[', '](https://)')">{{ defaultT('markdown.link') }}</button>
+            <button v-if="active.path" @click="attachment?.click()">
+              {{ defaultT('markdown.insertImage') }}</button><input
               hidden
               ref="attachment"
               type="file"
@@ -610,12 +677,12 @@ async function exportDoc(event: Event) {
             <span class="grow"></span
             ><button
               v-for="m in modes"
-              v-show="!narrow || m !== '分栏'"
+              v-show="!narrow || m !== 'split'"
               :key="m"
               :aria-pressed="m === view"
               @click="mode = m"
             >
-              {{ m }}
+              {{ defaultT('markdown.mode.' + m) }}
             </button>
           </div>
           <div v-if="finding" class="tools bar">
@@ -623,10 +690,10 @@ async function exportDoc(event: Event) {
               ref="findBox"
               type="search"
               v-model="find"
-              placeholder="查找文档"
-              @keydown.enter.prevent="findNext"
-            /><button @click="findNext">下一个</button
-            ><button @click="finding = false">关闭</button>
+              :placeholder="defaultT('markdown.find')"
+              @keydown.enter="findOnEnter"
+            /><button @click="findNext">{{ defaultT('markdown.next') }}</button
+            ><button @click="finding = false">{{ defaultT('common.close') }}</button>
           </div>
           <div class="panes" ref="body">
             <textarea
@@ -635,8 +702,8 @@ async function exportDoc(event: Event) {
               :ref="
                 (e) => (e ? editors.set(tab.id, e as HTMLTextAreaElement) : editors.delete(tab.id))
               "
-              v-show="tab === active && view !== '预览'"
-              :style="{ width: view === '分栏' ? width + '%' : '100%' }"
+              v-show="tab === active && view !== 'preview'"
+              :style="{ width: view === 'split' ? width + '%' : '100%' }"
               :value="tab.text"
               :aria-label="tab.name"
               spellcheck="false"
@@ -647,9 +714,9 @@ async function exportDoc(event: Event) {
               @keyup="track(tab)"
               @click="track(tab)"
             ></textarea>
-            <div v-if="view === '分栏'" class="divider" @pointerdown="resize"></div>
+            <div v-if="view === 'split'" class="divider" @pointerdown="resize"></div>
             <DocumentPreview
-              v-if="active && !graphVisible && view !== '编辑'"
+              v-if="visible && active && !graphVisible && view !== 'edit'"
               :key="active.id"
               :text="active.text"
               :path="active.path"
@@ -658,21 +725,25 @@ async function exportDoc(event: Event) {
             />
           </div>
           <footer v-if="active">
-            {{ cursor }}　{{ active.text.length }} 字符<span class="grow"></span
+            {{ cursor }}　{{ defaultT('markdown.charCount', { count: active.text.length })
+            }}<span class="grow"></span
             >{{
               active.saving
-                ? '正在保存'
+                ? defaultT('documents.saving')
                 : active.dirty
-                  ? '未写回原文件'
+                  ? defaultT('markdown.dirty')
                   : active.session
-                    ? '已载入'
-                    : '未命名'
+                    ? defaultT('markdown.loaded')
+                    : defaultT('common.untitled')
             }}
           </footer>
         </div>
       </main>
     </div>
-    <small v-if="indexing">正在索引工作区…<button @click="stopIndex">取消</button></small>
+    <small v-if="indexing"
+      >{{ defaultT('markdown.indexing')
+      }}<button @click="stopIndex">{{ defaultT('common.cancel') }}</button></small
+    >
     <ContextMenu
       v-if="menu"
       :entries="actions"

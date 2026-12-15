@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, inject } from 'vue';
 import { usePreferencesStore } from '@/features/preferences';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
@@ -39,6 +40,8 @@ const page = ref(1),
   count = ref(0),
   kind = ref(''),
   chapters = shallowRef<TocItem[]>([]);
+const library = ref<HTMLElement>();
+const customFontSize = ref(false);
 const profile = ref({ ...DEFAULT_READER_LAYOUT });
 const appearance = ref<'system' | 'warm' | 'paper' | 'night'>('system');
 const preferences = usePreferencesStore();
@@ -61,8 +64,23 @@ applyTheme();
 watch(() => preferences.appearance, refreshTheme);
 media?.addEventListener?.('change', refreshTheme);
 onBeforeUnmount(() => media?.removeEventListener?.('change', refreshTheme));
-const single = ref(false),
-  flat = ref(false),
+const singlePreference = ref<boolean>();
+const compact = ref(false);
+const single = computed(() => singlePreference.value ?? compact.value);
+watch(host, (el, _, cleanup) => {
+  if (!el || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    if (width) compact.value = width < 680;
+  });
+  observer.observe(el);
+  cleanup(() => observer.disconnect());
+});
+watch(single, (value) => {
+  engine?.setDisplayMode(value ? 'focused' : 'spread');
+  if (flat.value) navigate(page.value);
+});
+const flat = ref(false),
   zoom = ref(1),
   hidden = ref(document.hidden);
 const visible = computed(() => props.visible && !hidden.value);
@@ -164,7 +182,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
   const { signal } = (controller = new AbortController());
   current.value = book;
   file = input;
-  busy.value = '正在打开…';
+  busy.value = defaultT('books.opening');
   error.value = '';
   zoom.value = 1;
   const progress = (p: { message: string }) => {
@@ -172,6 +190,9 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
   };
   try {
     applyTheme();
+    const width = library.value?.clientWidth;
+    if (!customFontSize.value)
+      profile.value.fontSize = width && width < 680 ? 28 : DEFAULT_READER_LAYOUT.fontSize;
     profile.value = normalizeReaderLayout({
       ...profile.value,
       fontSize: Number(profile.value.fontSize) || 18,
@@ -236,6 +257,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
     }
     await nextTick();
     if (signal.aborted || !host.value) return false;
+    if (host.value.clientWidth) compact.value = host.value.clientWidth < 680;
     flat.value = forceFlat || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!flat.value) {
       try {
@@ -268,7 +290,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
   } catch {
     if (signal.aborted) return false;
     release();
-    error.value = '无法阅读这本书，请检查文件格式、加密状态或文件是否损坏。';
+    error.value = defaultT('books.openError');
     throw new FileFailure('unsupported');
   } finally {
     if (!signal.aborted) busy.value = '';
@@ -279,7 +301,7 @@ function fingerprint(input: File) {
     input.size > 256 * 1024 ** 2 ||
     (/\.(txt|fb2)$/i.test(input.name) && input.size > 16 * 1024 ** 2)
   ) {
-    showToast('书籍过大，文本上限为 16 MB，其他格式为 256 MB。', { kind: 'warning' });
+    showToast(defaultT('books.sizeLimit'), { kind: 'warning' });
     throw new FileFailure('unsupported');
   }
   return createBookFingerprint({
@@ -326,7 +348,7 @@ async function resumeBook(book: Book) {
     if (id !== book.id) {
       delete book.handle;
       void shelf.put(book);
-      showToast('所选内容与书架记录不符，请重新导入。', { kind: 'warning' });
+      showToast(defaultT('books.mismatch'), { kind: 'warning' });
       return;
     }
     await props.files.open({ ...picked, source: 'recent' });
@@ -340,7 +362,7 @@ async function resumeBook(book: Book) {
       delete book.handle;
       await shelf.put(book);
     }
-    showToast('无法重新打开，请从书架重新选择文件。', { kind: 'warning' });
+    showToast(defaultT('books.reopenError'), { kind: 'warning' });
   }
 }
 watch(
@@ -354,7 +376,7 @@ watch(
       else {
         back();
         recent.value = true;
-        showToast('请点选书架中的书籍并重新选择原文件。');
+        showToast(defaultT('books.reselect'));
       }
     }
   },
@@ -396,7 +418,7 @@ function navigate(n: number, turn = false) {
         : engine.jumpToPage(target)
     : paint(target);
   void op.catch(() => {
-    if (visible.value) showToast('翻页失败，请重试。', { kind: 'warning' });
+    if (visible.value) showToast(defaultT('books.turnError'), { kind: 'warning' });
   });
 }
 function jump(locator: BookLocator) {
@@ -428,7 +450,8 @@ function action(id: string) {
     void resumeBook(book);
     return;
   }
-  if (!confirm(id === 'remove' ? '从书架移除？磁盘文件将保留。' : '清除这本书的阅读进度？')) return;
+  if (!confirm(id === 'remove' ? defaultT('books.removePrompt') : defaultT('books.resetPrompt')))
+    return;
   if (id === 'reset') {
     book.progress = 0;
     delete book.locator;
@@ -437,23 +460,32 @@ function action(id: string) {
 }
 </script>
 <template>
-  <section class="library" tabindex="0" @keydown="keys" @drop="files.drop" @dragover="files.drop">
+  <section
+    ref="library"
+    class="library"
+    tabindex="0"
+    @keydown="keys"
+    @drop="files.drop"
+    @dragover="files.drop"
+  >
     <template v-if="!current">
       <aside>
         <AppIcon name="books" size="42px" />
-        <h2>资料库</h2>
-        <button :aria-pressed="!recent" @click="recent = false">全部书籍</button
-        ><button :aria-pressed="recent" @click="recent = true">最近阅读</button>
+        <h2>{{ defaultT('books.library') }}</h2>
+        <button :aria-pressed="!recent" @click="recent = false">
+          {{ defaultT('books.all') }}</button><button :aria-pressed="recent" @click="recent = true">
+          {{ defaultT('books.recent') }}
+        </button>
       </aside>
       <main>
         <header>
-          <input type="search" v-model="query" placeholder="搜索书名或作者" /><select
+          <input type="search" v-model="query" :placeholder="defaultT('books.search')" /><select
             v-if="!recent"
             v-model="sort"
           >
-            <option value="added">添加时间</option>
-            <option value="name">书名</option></select
-          ><button class="accent" @click="files.pick()">＋ 导入书籍</button>
+            <option value="added">{{ defaultT('books.added') }}</option>
+            <option value="name">{{ defaultT('books.bookTitle') }}</option></select
+          ><button class="accent" @click="files.pick()">{{ defaultT('books.import') }}</button>
         </header>
         <div class="shelf" v-if="rows.length">
           <button
@@ -464,25 +496,28 @@ function action(id: string) {
           >
             <Cover :image="b.cover" :title="b.title" /><b>{{ b.title }}</b
             ><small>{{ b.author || b.format.toUpperCase() }}</small
-            ><small>{{ Math.round(b.progress * 100) }}% {{ b.handle ? '' : ' · 重新选择' }}</small>
+            ><small
+              >{{ Math.round(b.progress * 100) }}%
+              {{ b.handle ? '' : defaultT('books.pickAgain') }}</small
+            >
           </button>
         </div>
         <div class="empty" v-else-if="!query">
           <AppIcon name="books" size="78px" />
-          <h2>把喜爱的书放进书架</h2>
-          <p>拖入本地书籍，或从设备选择文件</p>
-          <button class="accent" @click="files.pick()">选择书籍…</button>
+          <h2>{{ defaultT('books.emptyTitle') }}</h2>
+          <p>{{ defaultT('books.emptyHint') }}</p>
+          <button class="accent" @click="files.pick()">{{ defaultT('books.pick') }}</button>
         </div>
-        <div v-else class="empty">没有匹配的书籍</div>
+        <div v-else class="empty">{{ defaultT('books.empty') }}</div>
       </main>
       <ContextMenu
         v-if="menu"
         :x="menu.x"
         :y="menu.y"
         :entries="[
-          { id: 'read', label: '打开' },
-          { id: 'reset', label: '清除阅读进度' },
-          { id: 'remove', label: '移出书架', danger: true },
+          { id: 'read', label: defaultT('files.open') },
+          { id: 'reset', label: defaultT('books.reset') },
+          { id: 'remove', label: defaultT('books.remove'), danger: true },
         ]"
         @select="action"
         @close="menu = undefined"
@@ -490,74 +525,74 @@ function action(id: string) {
     </template>
     <main v-else class="reader" :class="{ flat, single }">
       <header v-if="!immersive">
-        <button @click="back">‹ 书架</button><b class="truncate flex-1">{{ current.title }}</b>
-        <button v-if="chapters.length" @click="toc = !toc">目录</button>
-        <button
-          @click="
-            single = !single;
-            engine?.setDisplayMode(single ? 'focused' : 'spread');
-            if (flat) navigate(page);
-          "
-        >
-          {{ single ? '双页' : '单页' }}
+        <button @click="back">{{ defaultT('books.shelf') }}</button><b class="truncate flex-1">{{
+          current.title
+        }}</b>
+        <button v-if="chapters.length" @click="toc = !toc">{{ defaultT('books.toc') }}</button>
+        <button @click="singlePreference = !single">
+          {{ single ? defaultT('books.spread') : defaultT('books.single') }}
         </button>
         <button
           v-for="step in [-0.2, 0.2]"
           :key="step"
           @click="engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))"
         >
-          {{ step > 0 ? '放大' : '缩小' }}
+          {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
         </button>
-        <button @click="immersive = true">沉浸</button>
+        <button @click="immersive = true">{{ defaultT('books.immersive') }}</button>
       </header>
       <div class="stage">
         <div ref="host" class="canvas" :style="{ '--zoom': zoom }"></div>
         <div v-if="busy || error" class="loading">
-          {{ error || busy }}<button @click="back">返回书架</button>
+          {{ error || busy }}<button @click="back">{{ defaultT('books.back') }}</button>
         </div>
         <div v-if="toc" class="chapters">
           <button v-for="(c, i) in chapters" :key="i" @click="jump(c.locator)">
             {{ c.label }}
           </button>
         </div>
-        <button class="exit" v-if="immersive" @click="immersive = false">退出沉浸</button>
+        <button class="exit" v-if="immersive" @click="immersive = false">
+          {{ defaultT('books.exitImmersive') }}
+        </button>
       </div>
       <footer v-if="!immersive && !error && !busy">
         <template v-if="kind === 'reflowable'">
-          <select aria-label="主题" v-model="appearance" @change="reload">
-            <option value="system">跟随系统</option>
-            <option value="paper">浅色</option>
-            <option value="night">深色</option>
-            <option value="warm">护眼</option>
+          <select :aria-label="defaultT('books.theme')" v-model="appearance" @change="reload">
+            <option value="system">{{ defaultT('books.system') }}</option>
+            <option value="paper">{{ defaultT('books.light') }}</option>
+            <option value="night">{{ defaultT('books.dark') }}</option>
+            <option value="warm">{{ defaultT('books.warm') }}</option>
           </select>
           <label
-            >字号
+            >{{ defaultT('books.fontSize') }}
             <input
               type="number"
               min="14"
               max="28"
               v-model.number="profile.fontSize"
-              @change="reload"
+              @change="
+                customFontSize = true;
+                reload();
+              "
           /></label>
           <label
-            >行距
+            >{{ defaultT('books.spacing') }}
             <select v-model.number="profile.lineHeight" @change="reload">
               <option v-for="n in [1.4, 1.75, 2]" :key="n">{{ n }}</option>
             </select></label
           ></template
         >
-        <button @click="navigate(page - 1, true)">上一页</button
-        ><input
+        <button @click="navigate(page - 1, true)">{{ defaultT('picker.previous') }}</button><input
           class="flex-1 min-w-12"
           type="range"
-          aria-label="阅读进度"
+          :aria-label="defaultT('books.progress')"
           :min="1"
           :max="count"
           :value="page"
           @change="navigate(Number(($event.target as HTMLInputElement).value))"
         />
         <span>{{ page }} / {{ count }}</span
-        ><button @click="navigate(page + 1, true)">下一页</button>
+        ><button @click="navigate(page + 1, true)">{{ defaultT('picker.next') }}</button>
       </footer>
     </main>
   </section>

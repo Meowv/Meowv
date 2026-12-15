@@ -152,6 +152,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     }
   }
 
+  // 启动时先恢复本地布局，偏好请求完成后再应用服务端的程序坞和侧边栏。
+  const stopPreferencesWatch = watch(() => settings.preferenceSyncing, syncing => {
+    const target = scopeStorage.value
+    if (syncing || !scopeReady.value || !target || !auth.isVerified ||
+      settings.preferenceError || settings.preferenceConflict || settings.preferencePending) return
+    desktop.applySyncedShortcuts(target)
+    widgetCenter.applySyncedWidgets(target)
+  })
   const stopScopeWatch = watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
   const stopSyncWatch = watch(
     () => scopeReady.value && auth.isVerified,
@@ -193,6 +201,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     window.removeEventListener('pagehide', flushLayout)
     window.removeEventListener('online', refreshAccountData)
     document.removeEventListener('visibilitychange', onVisibilityChange)
+    stopPreferencesWatch()
     stopScopeWatch()
     stopSyncWatch()
     sync.stop()

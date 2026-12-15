@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { defaultT } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
 import {
   drag,
@@ -269,8 +270,10 @@ onBeforeUnmount(() => {
 <template>
   <section class="panel" aria-labelledby="graph-panel-title">
     <header class="panel__header">
-      <h2 id="graph-panel-title" class="panel__title">知识图谱</h2>
-      <span class="text-xs text-[var(--text-muted)]"> {{ visibleGraph.nodes.length }} 个节点 </span>
+      <h2 id="graph-panel-title" class="panel__title">{{ defaultT('markdown.graphTitle') }}</h2>
+      <span class="text-xs text-[var(--text-muted)]">
+        {{ defaultT('markdown.nodes', { count: visibleGraph.nodes.length }) }}
+      </span>
     </header>
     <div class="search-panel__form">
       <label class="field">
@@ -278,19 +281,19 @@ onBeforeUnmount(() => {
         <input
           v-model="graphQuery"
           type="search"
-          placeholder="搜索节点并保留相邻关系"
-          aria-label="搜索知识图谱节点"
+          :placeholder="defaultT('markdown.graphFilter')"
+          :aria-label="defaultT('markdown.graphSearch')"
         />
       </label>
     </div>
     <div class="panel__body">
       <div v-if="visibleGraph.nodes.length" class="graph-host">
-        <svg ref="svgElement" aria-label="文档、标签与分类关系图" />
+        <svg ref="svgElement" :aria-label="defaultT('markdown.graphLabel')" />
       </div>
       <div v-else class="panel__empty">
         <div>
           <UiIcon name="apps" :size="28" class="mx-auto mb-3" aria-hidden="true" />
-          <p class="m-0">添加 [[双向链接]] 后会生成知识关系图</p>
+          <p class="m-0">{{ defaultT('markdown.graphHint') }}</p>
         </div>
       </div>
     </div>

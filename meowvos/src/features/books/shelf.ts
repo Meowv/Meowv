@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import { shelfDb, shelfRange } from '@/core/files/localData';
 import { computed, inject, shallowRef, watch, onScopeDispose } from 'vue';
 import { fileId } from '@/core/files/sessions';
@@ -61,7 +62,7 @@ const useLibrary = defineStore('books', () => {
   let pending = Promise.resolve();
   let ready = Promise.resolve();
   const warn = () =>
-    showToast('书架更新失败，请重新打开阅读检查记录。', { kind: 'warning', key: 'books-storage' });
+    showToast(defaultT('books.shelfError'), { kind: 'warning', key: 'books-storage' });
   function bind(key?: string) {
     if (scope === key) return;
     scope = key;
@@ -79,7 +80,7 @@ const useLibrary = defineStore('books', () => {
         if (version !== generation) return;
         rows.value = items.filter(validBook);
         if (rows.value.length !== items.length)
-          showToast('已跳过损坏的书架记录，请重新导入对应书籍。', { kind: 'warning' });
+          showToast(defaultT('books.skipped'), { kind: 'warning' });
       })
       .catch(() => {
         if (version === generation) warn();
@@ -140,7 +141,7 @@ const useLibrary = defineStore('books', () => {
         if (conflict) {
           replace(latest);
           if (version === generation && key === scope)
-            showToast('其他标签页已更新书架。请返回书架重新打开，本次进度未覆盖新记录。', {
+            showToast(defaultT('books.conflict'), {
               kind: 'warning',
               key: 'books-conflict',
             });

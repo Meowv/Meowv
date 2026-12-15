@@ -1,0 +1,29 @@
+import type { FeatureApp } from '@/contracts/feature';
+import { centredRect } from '@/shared/windows/geometry';
+export const whiteboardFeature: FeatureApp = {
+  id: 'whiteboard',
+  windows: [
+    {
+      id: 'whiteboard',
+      titleKey: 'whiteboard.title',
+      floating: true,
+      desktopApp: true,
+      files: {
+        extensions: ['excalidraw'],
+        operations: ['read', 'edit'],
+      },
+      placement: {
+        initialRect: (v) => centredRect(1100, 720, v),
+        minimum: { width: 560, height: 420 },
+        aboveDock: true,
+        maximizable: true,
+        maximizeToFullscreen: true,
+      },
+      load: () => import('./WhiteboardApp.vue'),
+      context: ({ files, visible }) => ({
+        props: { files, visible },
+        beforeClose: () => files?.canClose?.(),
+      }),
+    },
+  ],
+};

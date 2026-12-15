@@ -1,3 +1,4 @@
+import { eraseDocuments } from './documentStore';
 import { withIndexedDbStore } from '@/core/storage/indexedDbStore';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { RecentFiles } from './recent';
@@ -15,6 +16,7 @@ export async function eraseLocalFileData(storage: ScopedStorage) {
   if (typeof indexedDB === 'undefined') return;
   const prefix = storage.keyOf('pagination:');
   await Promise.all([
+    eraseDocuments(storage.keyOf('documents')),
     new RecentFiles(storage.keyOf('files')).remove(),
     withIndexedDbStore(shelfDb, 'shelf', 'readwrite', (store) =>
       store.delete(shelfRange(storage.keyOf('books'))),

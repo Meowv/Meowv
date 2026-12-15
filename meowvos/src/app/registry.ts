@@ -1,3 +1,6 @@
+import { mermaidFeature } from '@/features/mermaid'
+import { mindFeature } from '@/features/mind'
+import { whiteboardFeature } from '@/features/whiteboard'
 import { booksFeature } from '@/features/books'
 import { markdownFeature } from '@/features/markdown'
 import { cameraFeature } from '@/features/camera'
@@ -35,6 +38,9 @@ const featureApps: FeatureApp[] = [
   booksFeature,
   markdownFeature,
   cameraFeature,
+  mermaidFeature,
+  mindFeature,
+  whiteboardFeature,
   appsFeature,
 ]
 

@@ -1,3 +1,4 @@
+import { defaultT } from '@/i18n';
 import {
   AUDIO_EXTENSIONS,
   BOOK_EXTENSIONS,
@@ -63,7 +64,7 @@ export function isFileSystemAccessSupported(target: Window | undefined = getWind
 
 export function toWorkspaceError(
   error: unknown,
-  fallbackMessage = '文件系统操作失败。',
+  fallbackMessage = defaultT('markdown.fsError'),
 ): WorkspaceError {
   if (error instanceof WorkspaceError) {
     return error;
@@ -76,22 +77,22 @@ export function toWorkspaceError(
 
   switch (name) {
     case 'AbortError':
-      return new WorkspaceError('CANCELLED', '操作已取消。', { cause: error });
+      return new WorkspaceError('CANCELLED', defaultT('markdown.fsCancel'), { cause: error });
     case 'NotAllowedError':
     case 'SecurityError':
     case 'NoModificationAllowedError':
-      return new WorkspaceError('PERMISSION_DENIED', '没有访问该文件或文件夹的权限。', {
+      return new WorkspaceError('PERMISSION_DENIED', defaultT('markdown.fsDenied'), {
         cause: error,
       });
     case 'NotFoundError':
-      return new WorkspaceError('NOT_FOUND', '文件或文件夹不存在。', {
+      return new WorkspaceError('NOT_FOUND', defaultT('markdown.fsMissing'), {
         cause: error,
       });
     case 'ConstraintError':
     case 'PathExistsError':
-      return new WorkspaceError('ALREADY_EXISTS', '同名文件或文件夹已存在。', { cause: error });
+      return new WorkspaceError('ALREADY_EXISTS', defaultT('markdown.fsExists'), { cause: error });
     case 'TypeMismatchError':
-      return new WorkspaceError('INVALID_PATH', '路径类型不匹配。', {
+      return new WorkspaceError('INVALID_PATH', defaultT('markdown.fsType'), {
         cause: error,
       });
     default:
@@ -107,10 +108,7 @@ export async function openDirectory(
   const target = getWindow();
   const picker = target?.showDirectoryPicker;
   if (typeof picker !== 'function') {
-    throw new WorkspaceError(
-      'UNSUPPORTED',
-      '当前浏览器不支持 File System Access API，请使用最新版 Chrome 或 Edge。',
-    );
+    throw new WorkspaceError('UNSUPPORTED', defaultT('markdown.fsUnsupported'));
   }
 
   try {
@@ -120,7 +118,7 @@ export async function openDirectory(
       startIn: options.startIn,
     });
   } catch (error) {
-    throw toWorkspaceError(error, '无法打开本地文件夹。');
+    throw toWorkspaceError(error, defaultT('markdown.fsOpen'));
   }
 }
 
@@ -135,7 +133,7 @@ export async function ensurePermission(
     typeof handle.queryPermission !== 'function' ||
     typeof handle.requestPermission !== 'function'
   ) {
-    throw new WorkspaceError('UNSUPPORTED', '当前浏览器无法查询本地文件访问权限。');
+    throw new WorkspaceError('UNSUPPORTED', defaultT('markdown.fsQuery'));
   }
 
   const descriptor: FileSystemHandlePermissionDescriptor = { mode };
@@ -155,14 +153,14 @@ export async function ensurePermission(
       throw new WorkspaceError(
         'PERMISSION_DENIED',
         mode === 'readwrite'
-          ? '需要文件夹读写权限才能保存更改。'
-          : '需要文件夹读取权限才能打开工作空间。',
+          ? defaultT('markdown.fsWritePermission')
+          : defaultT('markdown.fsReadPermission'),
       );
     }
 
     return true;
   } catch (error) {
-    throw toWorkspaceError(error, '无法确认本地文件访问权限。');
+    throw toWorkspaceError(error, defaultT('markdown.fsCheck'));
   }
 }
 
@@ -206,7 +204,7 @@ export function isImageFile(name: string): boolean {
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
-    throw new WorkspaceError('CANCELLED', '目录扫描已取消。', {
+    throw new WorkspaceError('CANCELLED', defaultT('markdown.fsScanCancel'), {
       cause: signal.reason,
     });
   }
@@ -316,7 +314,7 @@ async function scanDirectory(
   for await (const [name, childHandle] of handle.entries()) {
     throwIfAborted(context.signal);
     if (++context.seen > 5000 || path.split('/').length > 48)
-      throw new WorkspaceError('OPERATION_FAILED', '目录过大，请打开较小的子文件夹。');
+      throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsLarge'));
     if (
       name.startsWith('.') ||
       (childHandle.kind === 'directory' &&
@@ -415,7 +413,7 @@ export async function scanWorkspace(
       assets: context.assets,
     };
   } catch (error) {
-    throw toWorkspaceError(error, '无法读取工作空间目录。');
+    throw toWorkspaceError(error, defaultT('markdown.fsRead'));
   }
 }
 
@@ -430,13 +428,13 @@ function assertEntryName(name: string): void {
     name.includes('\\') ||
     name.includes('\0')
   ) {
-    throw new WorkspaceError('INVALID_PATH', '文件或文件夹名称无效。');
+    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsName'));
   }
 }
 
 function splitWorkspacePath(path: string): string[] {
   if (path.includes('\0')) {
-    throw new WorkspaceError('INVALID_PATH', '路径中包含无效字符。');
+    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsPath'));
   }
 
   const normalized = path.replaceAll('\\', '/');
@@ -448,7 +446,7 @@ function splitWorkspacePath(path: string): string[] {
     }
     if (segment === '..') {
       if (segments.length === 0) {
-        throw new WorkspaceError('INVALID_PATH', '路径不能超出工作空间。');
+        throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsEscape'));
       }
       segments.pop();
       continue;
@@ -477,7 +475,7 @@ function decodePath(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
-    throw new WorkspaceError('INVALID_PATH', '资源路径编码无效。');
+    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsEncoding'));
   }
 }
 
@@ -579,7 +577,7 @@ export async function findEntryByPath(
 
     return current;
   } catch (error) {
-    throw toWorkspaceError(error, '无法查找指定路径。');
+    throw toWorkspaceError(error, defaultT('markdown.fsFind'));
   }
 }
 
@@ -607,7 +605,7 @@ export async function readFile(handle: FileSystemFileHandle): Promise<File> {
   try {
     return await handle.getFile();
   } catch (error) {
-    throw toWorkspaceError(error, `无法读取文件“${handle.name}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsReadFile', { name: handle.name }));
   }
 }
 
@@ -616,7 +614,7 @@ export async function readTextFile(handle: FileSystemFileHandle): Promise<string
   try {
     return await file.text();
   } catch (error) {
-    throw toWorkspaceError(error, `无法读取文件“${handle.name}”的文本内容。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsReadText', { name: handle.name }));
   }
 }
 
@@ -642,7 +640,7 @@ async function writeToFile(
         // 原错误更能说明失败原因，忽略回滚流时的附加错误。
       }
     }
-    throw toWorkspaceError(error, `无法写入文件“${handle.name}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsWriteFile', { name: handle.name }));
   }
 }
 
@@ -662,7 +660,7 @@ async function assertEntryDoesNotExist(
     if (error instanceof DOMException && error.name === 'NotFoundError') return;
     if (!(error instanceof DOMException && error.name === 'TypeMismatchError')) throw error;
   }
-  throw new WorkspaceError('ALREADY_EXISTS', `“${name}”已存在，请使用其他名称。`);
+  throw new WorkspaceError('ALREADY_EXISTS', defaultT('markdown.fsNameTaken', { name }));
 }
 
 export async function createFile(
@@ -688,7 +686,7 @@ export async function createFile(
       throw error;
     }
   } catch (error) {
-    throw toWorkspaceError(error, `无法创建文件“${name}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsCreateFile', { name }));
   }
 }
 
@@ -701,7 +699,7 @@ export async function createMarkdownFile(
   const finalName = extension ? name : `${name}.md`;
 
   if (!isMarkdownFile(finalName)) {
-    throw new WorkspaceError('INVALID_FILE_TYPE', '请选择 Markdown 或 TXT 文件。');
+    throw new WorkspaceError('INVALID_FILE_TYPE', defaultT('markdown.fsChoose'));
   }
 
   return createFile(parent, finalName, content);
@@ -718,7 +716,7 @@ export async function createDirectory(
     await assertEntryDoesNotExist(parent, name);
     return await parent.getDirectoryHandle(name, { create: true });
   } catch (error) {
-    throw toWorkspaceError(error, `无法创建文件夹“${name}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsCreateFolder', { name }));
   }
 }
 
@@ -734,11 +732,11 @@ export async function deleteEntry(
 
   try {
     if (!(await findChildByName(parent, name))) {
-      throw new WorkspaceError('NOT_FOUND', `“${name}”不存在。`);
+      throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name }));
     }
     await parent.removeEntry(name, { recursive });
   } catch (error) {
-    throw toWorkspaceError(error, `无法删除“${name}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsDelete', { name }));
   }
 }
 
@@ -758,18 +756,16 @@ async function snapshotEntry(
 ): Promise<FileSnapshot | DirectorySnapshot> {
   throwIfAborted(state.signal);
   if (++state.count > 5000 || depth > 48)
-    throw new WorkspaceError('OPERATION_FAILED', '目录过大，请在系统文件管理器中移动。');
+    throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveFolder'));
   if (isFileHandle(handle)) {
     const file = await handle.getFile();
     state.bytes += file.size;
     if (state.bytes > 512 * 1024 ** 2)
-      throw new WorkspaceError(
-        'OPERATION_FAILED',
-        '移动内容超过 512 MB，请在系统文件管理器中移动。',
-      );
+      throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveSize'));
     return { handle, file };
   }
-  if (!isDirectoryHandle(handle)) throw new WorkspaceError('INVALID_PATH', '不支持的文件类型。');
+  if (!isDirectoryHandle(handle))
+    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsFileType'));
   const children: DirectorySnapshot['children'] = new Map();
   for await (const [name, child] of handle.entries())
     children.set(name, await snapshotEntry(child, state, depth + 1));
@@ -828,25 +824,23 @@ async function relocateEntry(
   await ensurePermission(sourceParent, 'readwrite');
   await ensurePermission(destinationParent, 'readwrite');
   const source = await findChildByName(sourceParent, sourceName);
-  if (!source) throw new WorkspaceError('NOT_FOUND', `“${sourceName}”不存在。`);
+  if (!source)
+    throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name: sourceName }));
   if (isDirectoryHandle(source) && (await source.resolve(destinationParent)) !== null)
-    throw new WorkspaceError('INVALID_PATH', '不能移动到自身或其子目录。');
+    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsMoveSelf'));
   await assertEntryDoesNotExist(destinationParent, destinationName);
   const snapshot = await snapshotEntry(source, { count: 0, bytes: 0, signal });
   try {
     const copy = await copySnapshot(snapshot, destinationParent, destinationName, signal);
     const current = await findChildByName(sourceParent, sourceName);
     if (!current || !(await unchanged(snapshot, current, signal)))
-      throw new WorkspaceError(
-        'OPERATION_FAILED',
-        '原内容已发生变化，已停止移动。请检查目标副本。',
-      );
+      throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsSourceChanged'));
     throwIfAborted(signal);
     await sourceParent.removeEntry(sourceName, { recursive: source.kind === 'directory' });
     return copy;
   } catch (error) {
     // 删除非空目录可能部分成功，不能再递归删除目标副本。
-    throw new WorkspaceError('OPERATION_FAILED', '移动未完成，请刷新并检查原位置和目标副本。', {
+    throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveError'), {
       cause: error,
     });
   }
@@ -867,7 +861,7 @@ export async function renameEntry(
   if (oldName === newName) {
     const unchanged = await findChildByName(parent, oldName);
     if (!unchanged) {
-      throw new WorkspaceError('NOT_FOUND', `“${oldName}”不存在。`);
+      throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name: oldName }));
     }
     return unchanged;
   }
@@ -875,7 +869,7 @@ export async function renameEntry(
   try {
     return await relocateEntry(parent, oldName, parent, newName, signal);
   } catch (error) {
-    throw toWorkspaceError(error, `无法将“${oldName}”重命名为“${newName}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsRename', { oldName, newName }));
   }
 }
 
@@ -891,6 +885,6 @@ export async function moveEntry(
   try {
     return await relocateEntry(sourceParent, sourceName, destinationParent, sourceName, signal);
   } catch (error) {
-    throw toWorkspaceError(error, `无法移动“${sourceName}”。`);
+    throw toWorkspaceError(error, defaultT('markdown.fsMove', { name: sourceName }));
   }
 }
