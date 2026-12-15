@@ -56,7 +56,7 @@ internal static class LayoutValidator
         Type: DesktopItemType.App,
         Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
         "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" or
-        "app-books" or "app-markdown" or "app-camera"
+        "app-books" or "app-markdown" or "app-camera" or "app-mermaid" or "app-mind" or "app-whiteboard"
     };
 
     private static void ValidateCommonFields(DesktopItem item, string path, int depth, Dictionary<string, string> seenIds, LayoutValidationResult result)
