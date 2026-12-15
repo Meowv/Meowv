@@ -55,7 +55,8 @@ internal static class LayoutValidator
     {
         Type: DesktopItemType.App,
         Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
-        "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator"
+        "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" or
+        "app-books" or "app-markdown" or "app-camera"
     };
 
     private static void ValidateCommonFields(DesktopItem item, string path, int depth, Dictionary<string, string> seenIds, LayoutValidationResult result)
@@ -197,6 +198,8 @@ internal static class LayoutValidator
         }
 
         ValidateWidgetBasics(item, path, result);
+        if (item.WidgetType == WidgetType.BooksContinue && item.WidgetSize is not (null or WidgetSize.Medium))
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "Continue reading requires a medium widget.");
         ValidateStickyNote(item, path, result);
         ValidateCalendarWidget(item, path, result);
         ValidateMediaWidget(item, path, result);

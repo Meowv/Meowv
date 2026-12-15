@@ -14,6 +14,7 @@ namespace Meowv.Api.MeowvOS.Workspace.Models;
 [JsonDerivedType(typeof(WeiboHotWidgetConfig), "weiboHot")]
 [JsonDerivedType(typeof(RadioWidgetConfig), "radio")]
 [JsonDerivedType(typeof(MusicWidgetConfig), "music")]
+[JsonDerivedType(typeof(BooksContinueWidgetConfig), "booksContinue")]
 internal abstract class WidgetConfig
 {
     [JsonIgnore] public abstract WidgetType Type { get; }

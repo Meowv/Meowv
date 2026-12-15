@@ -15,5 +15,6 @@ internal enum WidgetType
     WeatherDetails,
     WeatherDaily,
     Radio,
-    Music
+    Music,
+    BooksContinue
 }
