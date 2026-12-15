@@ -3,7 +3,7 @@ import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore, useEmailCode } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
 import { useLayoutBackup, useSyncStore } from '@/features/layout-sync'
-import { usePreferencesStore } from '@/features/preferences'
+import { DISPLAY_NAME_MAX_LENGTH, usePreferencesStore } from '@/features/preferences'
 import type { Translate } from '@/i18n'
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
 import { UiIcon, type UiIconName } from '@/shared/icons'
@@ -11,7 +11,7 @@ import { confirmToast, showToast } from '@/shared/composables/useToast'
 import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 
 const { t } = defineProps<{ t: Translate; avatar?: string | null }>()
-const emit = defineEmits<{ openAuth: [] }>()
+const emit = defineEmits<{ openAuth: []; changeName: [name: string] }>()
 const dissolve = inject(ITEM_DISSOLVE, null)
 const profileAvatar = ref<HTMLElement | null>(null)
 const auth = useAuthStore()
@@ -157,8 +157,8 @@ watch(seconds, (remaining, previous) => {
         </span>
       </button>
       <div class="min-w-0">
-        <h2 class="break-all text-lg font-semibold">{{ auth.profile.email }}</h2>
-        <p class="mt-0.5 text-xs text-[var(--text-secondary)]">{{ t('settings.profile.account') }}</p>
+        <h2 class="break-all text-lg font-semibold">{{ settings.displayName || auth.profile.email }}</h2>
+        <p class="mt-0.5 break-all text-xs text-[var(--text-secondary)]">{{ settings.displayName ? auth.profile.email : t('settings.profile.account') }}</p>
       </div>
       <input ref="avatarInput" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" @change="upload" />
     </div>
@@ -166,18 +166,18 @@ watch(seconds, (remaining, previous) => {
       <span class="mb-2 grid size-[78px] place-items-center rounded-full bg-[var(--meowv-os-tile)] text-[var(--text-secondary)]">
         <UiIcon name="user" :size="39" />
       </span>
-      <h2 class="text-xl font-semibold">{{ t('settings.profile.signInPrompt') }}</h2>
+      <h2 class="max-w-full break-all text-xl font-semibold">{{ settings.displayName || t('settings.profile.signInPrompt') }}</h2>
       <button type="button" class="meowv-os-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
     </div>
 
-    <div v-if="auth.profile" class="space-y-2">
+    <div class="space-y-2">
       <h3 class="settings-group-title">{{ t('profile.title') }}</h3>
       <div class="settings-group">
-        <button type="button" class="settings-row settings-link-row" :disabled="auth.busy || avatarBusy" @click="pickAvatar">
+        <button v-if="auth.profile" type="button" class="settings-row settings-link-row" :disabled="auth.busy || avatarBusy" @click="pickAvatar">
           {{ t('profile.uploadAvatar') }} <UiIcon name="avatar-edit" :size="16" />
         </button>
         <button
-          v-if="auth.profile.hasCustomAvatar"
+          v-if="auth.profile?.hasCustomAvatar"
           type="button"
           class="settings-row settings-link-row settings-destructive"
           :disabled="auth.busy || avatarBusy"
@@ -185,7 +185,19 @@ watch(seconds, (remaining, previous) => {
         >
           {{ t('profile.removeAvatar') }}
         </button>
-        <div class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-[var(--text-secondary)]">{{ auth.profile.email }}</span></div>
+        <label id="setting-profile-name" class="settings-row">
+          <span>{{ t('settings.profile.displayName') }}</span>
+          <input
+            class="meowv-os-input settings-name-input"
+            type="text"
+            :value="settings.displayName"
+            :placeholder="t('settings.profile.displayNamePlaceholder')"
+            :maxlength="DISPLAY_NAME_MAX_LENGTH"
+            autocomplete="nickname"
+            @change="emit('changeName', ($event.target as HTMLInputElement).value)"
+          />
+        </label>
+        <div v-if="auth.profile" class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-[var(--text-secondary)]">{{ auth.profile.email }}</span></div>
       </div>
     </div>
 

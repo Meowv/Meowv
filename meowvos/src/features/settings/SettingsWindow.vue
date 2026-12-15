@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
-import { APPEARANCE_MODES, DISPLAY_NAME_MAX_LENGTH, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
+import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DESKTOP_SCROLL_DIRECTIONS, type DesktopScrollDirection } from '@/domain/desktop'
 import { DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences } from '@/domain/dock'
 import { appearanceIcons, AppIcon, SystemIcon, UiIcon, type AppIconName, type SystemIconName } from '@/shared/icons'
@@ -24,6 +24,11 @@ const settings = usePreferencesStore()
 const t = settings.t
 const auth = useAuthStore()
 const { blobUrl } = useAvatarBlobUrl()
+const profileTitle = computed(() => settings.displayName || auth.profile?.email || t('profile.title'))
+const profileSubtitle = computed(() => {
+  if (!auth.profile) return t('settings.profile.signInMeowvOS')
+  return settings.displayName ? auth.profile.email : t('profile.title')
+})
 const header = inject(WINDOW_HEADER_TITLE, ref(null))
 const content = ref<HTMLElement>()
 const tab = ref<Tab>('profile')
@@ -79,10 +84,6 @@ function changeDesktopScrollDirection(value: DesktopScrollDirection): void {
   save(() => settings.setDesktopScrollDirection(value))
 }
 
-function changeDisplayName(event: Event): void {
-  save(() => settings.setDisplayName((event.target as HTMLInputElement).value))
-}
-
 function changeAppearance(mode: AppearanceMode, event: Event): void {  const group = (event.currentTarget as HTMLInputElement).closest('[role="radiogroup"]')
   save(async () => {
     try {
@@ -135,8 +136,8 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <UiIcon v-else name="user" :size="21" />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block truncate">{{ t(auth.profile ? 'profile.title' : 'settings.profile.signInMeowvOS') }}</span>
-            <small class="desktop-caption block truncate">{{ auth.profile?.email ?? t('settings.profile.syncDesktop') }}</small>
+            <span class="block truncate">{{ profileTitle }}</span>
+            <small class="desktop-caption block truncate">{{ profileSubtitle }}</small>
           </span>
           <UiIcon name="chevron-right" :size="16" class="settings-account-chevron" />
         </DesktopSidebarItem>
@@ -158,26 +159,11 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
 
       <div v-reveal-scrollbar ref="content" class="settings-content desktop-app-scroll" :data-settings-page="tab">
         <div :key="tab" class="settings-page desktop-content-enter">
-          <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl" @open-auth="emit('openAuth')" />
+          <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl"
+            @change-name="name => save(() => settings.setDisplayName(name))"
+            @open-auth="emit('openAuth')" />
           <WallpaperSettings v-else-if="tab === 'wallpaper'" :t="t" @open-wallpaper="emit('openWallpaper')" />
           <section v-else-if="tab === 'general'" class="space-y-6">
-            <div class="space-y-2">
-              <h2 class="settings-group-title">{{ t('settings.general.identity') }}</h2>
-              <div class="settings-group">
-                <label id="setting-general-name" class="settings-row">
-                  <span>{{ t('settings.general.displayName') }}</span>
-                  <input
-                    class="meowv-os-input settings-name-input"
-                    type="text"
-                    :value="settings.displayName"
-                    :placeholder="t('settings.general.displayNamePlaceholder')"
-                    :maxlength="DISPLAY_NAME_MAX_LENGTH"
-                    autocomplete="nickname"
-                    @change="changeDisplayName"
-                  />
-                </label>
-              </div>
-            </div>
             <div class="space-y-2">
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>
               <div class="settings-group">
