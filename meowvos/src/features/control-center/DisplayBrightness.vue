@@ -81,7 +81,7 @@ input {
   );
 }
 input:focus-visible {
-  box-shadow: 0 0 0 2px var(--meowv-os-accent);
+  background: var(--meowv-os-focus);
 }
 input::-webkit-slider-runnable-track {
   height: 5px;

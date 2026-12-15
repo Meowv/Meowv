@@ -110,10 +110,12 @@ function onKeydown(event: KeyboardEvent): void {
   border-radius: inherit;
   cursor: pointer;
 }
-.world-clock-card[data-selected],
-.world-clock-card:has(.city-select:focus-visible) {
+.world-clock-card[data-selected] {
   border-color: var(--meowv-os-accent);
   background: var(--meowv-os-selected);
+}
+.world-clock-card:has(.city-select:focus-visible) {
+  background: var(--meowv-os-focus);
 }
 
 .world-clock-card-head {

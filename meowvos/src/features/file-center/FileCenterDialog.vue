@@ -193,8 +193,8 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
 .file-row:has(:checked) {
   background: var(--meowv-os-hover);
 }
-.file-panel :focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
+.file-panel :focus-visible,
+.file-row:has(input:focus-visible) {
+  background-color: var(--meowv-os-focus);
 }
 </style>

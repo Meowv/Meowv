@@ -165,12 +165,15 @@ const iconSize = computed(() => (props.size === 'compact' ? 16 : 20));
   height: var(--transport-primary-size, 32px);
 }
 
-.media-transport-button:focus-visible {
-  outline: 2px solid var(--transport-focus, var(--meowv-os-accent));
-  outline-offset: 1px;
-}
 .media-transport-primary:hover:not(:disabled) {
   background: var(--transport-primary-hover, var(--media-button-hover, var(--meowv-os-hover)));
+  color: var(--transport-primary-color, inherit);
+}
+.media-transport-button:focus-visible:not(:disabled) {
+  background: var(--meowv-os-focus);
+}
+.media-transport-primary:focus-visible:not(:disabled) {
+  background: var(--transport-primary-focus, var(--meowv-os-focus));
   color: var(--transport-primary-color, inherit);
 }
 

@@ -149,7 +149,7 @@ const options = computed(() => {
   text-overflow: ellipsis;
 }
 .radio-scope-country:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
+  background: var(--meowv-os-focus);
+  color: var(--text);
 }
 </style>

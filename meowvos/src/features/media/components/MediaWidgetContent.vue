@@ -195,7 +195,6 @@ function toggle() {
     color-mix(in srgb, var(--media-artwork-hue, #9ba1a9) 18%, white)
   );
   --media-progress-fill: var(--media-accent);
-  --transport-focus: var(--media-accent);
 }
 .media-widget-layout {
   box-sizing: border-box;
@@ -273,10 +272,11 @@ function toggle() {
   font-size: clamp(11px, 6.9cqh, 16px);
   font-weight: 500;
 }
-.media-widget-text:focus-visible,
+.media-widget-text:focus-visible {
+  background: var(--meowv-os-focus);
+}
 .media-widget-art:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+  scale: 0.92;
 }
 .media-widget-progress,
 .media-widget-wave {
@@ -315,6 +315,11 @@ function toggle() {
   padding: 9cqh 9cqw;
   --transport-primary-background: var(--media-accent);
   --transport-primary-color: light-dark(white, #161a20);
+  --transport-primary-focus: color-mix(
+    in srgb,
+    var(--media-accent) 74%,
+    var(--transport-primary-color)
+  );
   --transport-primary-hover: color-mix(
     in srgb,
     var(--media-accent) 88%,

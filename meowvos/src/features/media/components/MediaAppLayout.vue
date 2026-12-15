@@ -242,10 +242,8 @@ onBeforeUnmount(() => {
   grid-column: 1 / -1;
   min-width: 0;
 }
-.media-app-container :deep(button:focus-visible),
-.media-app-container :deep(input:focus-visible) {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
+.media-app-container :deep(button:focus-visible) {
+  background-color: var(--meowv-os-focus);
 }
 @container media-app (max-width:720px) {
   .media-app-layout {
@@ -316,6 +314,10 @@ onBeforeUnmount(() => {
 }
 .media-app-body :deep(.media-row[aria-current='true']) {
   background: color-mix(in srgb, var(--meowv-os-selected) 55%, transparent);
+}
+.media-app-sidebar :deep(.media-nav-item:focus-visible),
+.media-app-body :deep(.media-row:focus-visible) {
+  background-color: var(--meowv-os-focus);
 }
 .media-app-body :deep(.media-row-copy) {
   display: grid;
@@ -428,7 +430,7 @@ onBeforeUnmount(() => {
     height: 3px;
     border-radius: 50%;
     background: #fff;
-    box-shadow: 0 0 5px #fff;
+    box-shadow: 0 0 5px rgb(255 255 255 / 15%);
     animation: disperse 0.62s ease-out forwards;
   }
   @keyframes disperse {

@@ -33,7 +33,7 @@ defineProps<{ src?: string; active: boolean }>();
     radial-gradient(circle, #18191d 66%, #282a31 76%, #101115 95%, #393b43 100%);
   box-shadow:
     0 3px 8px rgb(9 11 16 / 28%),
-    0 0 0 1px rgb(255 255 255 / 18%);
+    0 0 0 1px rgb(255 255 255 / 15%);
   --artwork-radius: 50%;
   --artwork-background: #24262e;
   --artwork-color: #d5d9e1;
