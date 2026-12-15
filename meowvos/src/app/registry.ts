@@ -1,3 +1,6 @@
+import { booksFeature } from '@/features/books'
+import { markdownFeature } from '@/features/markdown'
+import { cameraFeature } from '@/features/camera'
 import { appsFeature } from '@/features/app-launcher'
 import { APP_REGISTRY } from '@/domain/systemApps'
 import { widgetAppFeature } from '@/features/widgets'
@@ -29,6 +32,9 @@ const featureApps: FeatureApp[] = [
   musicFeature,
   menuBarFeature,
   widgetAppFeature,
+  booksFeature,
+  markdownFeature,
+  cameraFeature,
   appsFeature,
 ]
 

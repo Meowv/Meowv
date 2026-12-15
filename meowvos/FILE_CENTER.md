@@ -1,6 +1,6 @@
 # 文件中心接入指南
 
-P0 已实现文件中心，跨浏览器和真实文件授权仍待验收。P1 从下方接口接入阅读和 Markdown。当前生产注册表没有文件处理器，选择文件会提示没有可用应用，不会上传文件或生成最近记录。
+阅读与 Markdown 已接入文件中心。阅读接收 PDF、EPUB、TXT、MOBI、AZW3、FB2 和 CBZ，Markdown 接收 MD、MARKDOWN、MDOWN、MKD 和 TXT。桌面首次打开 TXT 时可选择应用并设置默认打开方式。摄像头没有文件关联。详见 [P1 应用迁移](P1_APPS.md)。
 
 ## 入口和数据流
 
@@ -36,7 +36,7 @@ import { FileFailure } from '@/domain/file';
 const { files } = defineProps<{ files: WindowFiles }>();
 onUnmounted(files.receive(async (session) => {
   const document = await parseDocument(session.file);
-  if (session.signal.aborted) return;
+  if (session.signal.aborted) throw new FileFailure('cancelled');
   if (!document) throw new FileFailure('unsupported');
   addDocument(session, document);
 }));
@@ -58,4 +58,4 @@ pnpm lint:architecture
 pnpm test src/core/files src/features/file-center src/features/desktop/DesktopShell.keyboard.spec.ts src/app/windows/WindowHost.spec.ts src/features/menu-bar/systemMenu.spec.ts src/features/layout-sync
 ```
 
-桌面测试临时接入测试阅读器，覆盖两份文件连续投递、关闭重开、锁屏及布局隔离。上线首个处理器后，用可丢弃的样本在支持和不支持原生选择器的浏览器中复核多文件、最近记录、切换账号、撤销授权、双标签页保存冲突及关闭脏文档。
+桌面测试用独立的测试后缀覆盖连续投递、关闭重开、锁屏及布局隔离。应用的实际入口请用临时文件复核。重点检查 TXT 处理器选择、最近记录、撤销授权、双标签页保存冲突及关闭未保存的文档。

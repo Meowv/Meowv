@@ -27,6 +27,9 @@ pnpm test <测试路径>
 | `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
 | `src/features/file-center/`、`src/core/files/` | [文件中心](FILE_CENTER.md) 的选择、交接、最近文件和本地保存 |
+| `src/features/books/`、`widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
+| `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及图表任务调度 |
+| `src/features/camera/` | 已授权设备、单路直播和云台控制 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
 | `src/features/menu-bar/`、`control-center/` | 系统菜单栏与控制中心 |
@@ -35,6 +38,8 @@ pnpm test <测试路径>
 | `src/features/account/`、`layout-sync/`、`preferences/`、`settings/` | 账号、同步及设置 |
 | `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
+
+三款应用的使用限制、验证记录和回归步骤见 [P1 应用迁移](P1_APPS.md)。
 
 ## 数据与构建
 

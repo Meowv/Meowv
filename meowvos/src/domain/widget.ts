@@ -46,6 +46,7 @@ export interface WidgetConfigMap {
   clock: ClockConfig;
   stickyNote: StickyNoteConfig;
   calculator: Record<never, never>;
+  booksContinue: Record<never, never>;
   weiboHot: Record<never, never>;
   radio: { variant?: 'artwork' | 'waveform' };
   music: { variant?: 'artwork' | 'vinyl' | 'daily' };

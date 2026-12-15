@@ -23,6 +23,9 @@ export const APP_ICON_NAMES = [
   'folder',
   'radio',
   'music',
+  'books',
+  'markdown',
+  'camera',
   'default',
 ] as const;
 

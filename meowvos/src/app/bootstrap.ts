@@ -1,3 +1,4 @@
+import { eraseLocalFileData } from '@/core/files/localData'
 import { useNotesStore } from '@/features/notes'
 import { ref, shallowRef, watch } from 'vue'
 import { ApiClient, resolveApiBaseUrl, setApiClient, meowvOSApi } from '@/core/api'
@@ -66,9 +67,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     await previousWrite
     const target = new ScopedStorage(storage, { serverOrigin, userId: id })
     await Promise.all([settings.readStorage(target), wallpaper.read(target)])
-    // 便笺正文、附件与画布在独立 IndexedDB 中，必须与键值数据一起清除。
-    await notes.eraseScope(target.keyOf('meowv-os-desktop-notes'))
-    await target.clear()
+    // 删除账号时同步清除独立 IndexedDB 中的便笺、阅读记录和本地文件句柄。
+    await Promise.all([
+      notes.eraseScope(target.keyOf('meowv-os-desktop-notes')),
+      eraseLocalFileData(target),
+      target.clear(),
+    ])
   })
   const profile = new AbortController()
   const profileTimeout = window.setTimeout(() => profile.abort(), STARTUP_PROFILE_TIMEOUT_MS)

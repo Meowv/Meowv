@@ -30,6 +30,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   stickyNote: ['small', 'medium', 'large'],
   calculator: ['small'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
+  booksContinue: ['medium'],
   radio: ['medium'],
   music: ['medium', 'large'],
 };
@@ -95,6 +96,7 @@ describe('WIDGET_REGISTRY', () => {
       'calculator',
       'music',
       'radio',
+      'booksContinue',
       'weiboHot',
     ]);
     expect(widgetDefinitions.weatherDetails.meta.icon).toBe(widgetDefinitions.weather.meta.icon);

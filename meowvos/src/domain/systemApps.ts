@@ -86,6 +86,25 @@ export const APP_REGISTRY = [
   ]),
   app('app-radio', 'radio', 'Radio', 'radio.title', 'radio', ['dianta', 'dt', 'radio', '广播']),
   app('app-music', 'music', 'Music', 'music.title', 'music', ['yinyue', 'yy', 'music', '歌曲']),
+  app('app-books', 'books', 'Books', 'books.title', 'books', [
+    'yuedu',
+    'yd',
+    '书架',
+    '电子书',
+    'PDF',
+    'EPUB',
+  ]),
+  app('app-markdown', 'markdown', 'Markdown', 'markdown.title', 'markdown', [
+    'md',
+    '文档',
+    '编辑器',
+  ]),
+  app('app-camera', 'camera', 'Camera', 'camera.title', 'camera', [
+    'shexiangtou',
+    'sxt',
+    '小米',
+    '监控',
+  ]),
 ] as const;
 
 export type SystemApp = (typeof APP_REGISTRY)[number];

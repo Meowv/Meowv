@@ -1,0 +1,254 @@
+import { computed, shallowReactive, shallowRef, ref, onBeforeUnmount } from 'vue';
+import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import type { WindowFiles } from '@/contracts/files';
+import { fileId } from '@/core/files/sessions';
+import { FileFailure, fileFailure, type FileSession } from '@/domain/file';
+import { defaultT } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
+import { WorkspaceError } from '../types/workspace';
+interface Draft {
+  id: string;
+  name: string;
+  text: string;
+}
+export interface Tab extends Draft {
+  path?: string;
+  session?: FileSession;
+  dirty: boolean;
+  revision: number;
+  saving: boolean;
+}
+export function report(e: unknown) {
+  if (e instanceof WorkspaceError) {
+    if (e.code !== 'CANCELLED') showToast(e.message, { kind: 'warning' });
+    return;
+  }
+  const { code } = fileFailure(e);
+  if (code !== 'cancelled' && code !== 'scope')
+    showToast(defaultT('files.' + code), { kind: 'warning' });
+}
+export function useDocuments(
+  files: WindowFiles,
+  storage: ScopedStorage | null | undefined,
+  onSave: (path: string, text: string) => void,
+) {
+  const tabs = shallowReactive<Tab[]>([]),
+    active = shallowRef<Tab>(),
+    drafts = ref<Draft[]>([]);
+  const opened = new WeakMap<File, { path?: string; tab?: Tab }>();
+  const timers = new Map<Tab, ReturnType<typeof setTimeout>>();
+  const queue = new Map<Tab, Promise<void>>();
+  const failed = new WeakSet<Tab>();
+  const draftKey = 'markdown-draft:';
+  let alive = true;
+  if (storage)
+    void storage
+      .keys()
+      .then(async (keys) => {
+        const items = await Promise.all(
+          keys
+            .filter((k) => k.startsWith(storage.keyOf(draftKey)))
+            .map((k) => storage.getJson<Draft>(k.slice(storage.keyOf('').length))),
+        );
+        if (alive)
+          drafts.value = items.filter(
+            (d): d is Draft =>
+              !!d &&
+              typeof d.id === 'string' &&
+              typeof d.name === 'string' &&
+              typeof d.text === 'string' &&
+              !tabs.some((t) => t.id === d.id),
+          );
+      })
+      .catch(() => {});
+  function draft(tab: Tab) {
+    clearTimeout(timers.get(tab));
+    timers.delete(tab);
+    if (!storage) {
+      failed.add(tab);
+      if (alive && tab.dirty)
+        showToast('本地存储不可用，请另存为或下载文档。', { kind: 'error', key: 'draft' });
+      return;
+    }
+    const { id, name, text, dirty } = tab;
+    const write = (queue.get(tab) ?? Promise.resolve())
+      .then(() =>
+        dirty ? storage.setJson(draftKey + id, { id, name, text }) : storage.remove(draftKey + id),
+      )
+      .then(() => {
+        failed.delete(tab);
+      })
+      .catch(() => {
+        failed.add(tab);
+        if (alive) showToast('本地草稿保存失败，请另存为。', { kind: 'error', key: 'draft' });
+      });
+    queue.set(tab, write);
+    void write.then(() => {
+      if (queue.get(tab) === write) queue.delete(tab);
+    });
+    return write;
+  }
+  function create(saved?: Draft) {
+    const tab = shallowReactive<Tab>({
+      name: '未命名.md',
+      text: '',
+      id: fileId(),
+      ...saved,
+      dirty: !!saved,
+      saving: false,
+      revision: 0,
+    });
+    if (saved) drafts.value = drafts.value.filter((d) => d.id !== saved.id);
+    tabs.push(tab);
+    active.value = tab;
+    return tab;
+  }
+  function change(tab: Tab, text: string) {
+    tab.text = text;
+    tab.revision++;
+    tab.dirty = true;
+    clearTimeout(timers.get(tab));
+    timers.set(
+      tab,
+      setTimeout(() => draft(tab), 450),
+    );
+  }
+  async function receive(session: FileSession) {
+    const { file } = session;
+    const origin = opened.get(file);
+    opened.delete(file);
+    if (!alive || session.signal.aborted) throw new FileFailure('scope');
+    if (origin?.tab) {
+      origin.tab.session = session;
+      origin.tab.name = file.name;
+      origin.tab.path = undefined;
+      return;
+    }
+    if (file.size > 4 * 1024 ** 2) {
+      showToast('文档超过 4 MB，请使用阅读应用打开。', { kind: 'warning' });
+      throw new FileFailure('cancelled');
+    }
+    for (const tab of tabs) {
+      const same =
+        session.handle &&
+        (await tab.session?.handle?.isSameEntry?.(session.handle).catch(() => false));
+      if (!alive || session.signal.aborted) throw new FileFailure('scope');
+      if (same && tabs.includes(tab)) {
+        if (origin?.path) tab.path = origin.path;
+        active.value = tab;
+        return;
+      }
+    }
+    const text = await file.text();
+    if (!alive || session.signal.aborted) throw new FileFailure('scope');
+    if (text.includes('\0')) throw new FileFailure('unsupported');
+    const tab = create();
+    Object.assign(tab, { text, session, path: origin?.path, name: file.name });
+  }
+  const stop = files.receive(receive);
+  async function openFile(file: File, handle: FileSystemFileHandle, path?: string, tab?: Tab) {
+    opened.set(file, { path, tab });
+    await files.open({ file, handle, source: 'app' });
+  }
+  async function save(tab: Tab, as = false) {
+    if (tab.saving) return;
+    tab.saving = true;
+    const { text, revision, session } = tab;
+    const data = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    try {
+      const result =
+        as || !session ? await files.saveAs(data, tab.name) : await files.save(session, data);
+      if (!alive) return;
+      if (result.status === 'download') {
+        showToast(defaultT('files.download'));
+        return;
+      }
+      if (as || !session || session.handle !== result.handle)
+        await openFile(result.file, result.handle, undefined, tab);
+      if (!alive || !tabs.includes(tab)) return;
+      if (tab.path) onSave(tab.path, text);
+      if (revision === tab.revision) {
+        tab.dirty = false;
+        await draft(tab);
+      }
+    } catch (e) {
+      report(e);
+    } finally {
+      tab.saving = false;
+    }
+  }
+  async function reload(tab: Tab) {
+    const previous = tab.revision;
+    if (!tab.session || tab.saving || !confirm('重新载入原文件并放弃当前编辑？')) return;
+    tab.saving = true;
+    try {
+      const file = await files.reload(tab.session);
+      if (file.size > 4 * 1024 ** 2) throw new FileFailure('unsupported');
+      const text = await file.text();
+      if (!alive || tab.revision !== previous) return;
+      if (text.includes('\0')) throw new FileFailure('unsupported');
+      tab.text = text;
+      tab.dirty = false;
+      tab.revision++;
+      await draft(tab);
+    } catch (e) {
+      report(e);
+    } finally {
+      tab.saving = false;
+    }
+  }
+  function allow(items: Tab[]) {
+    if (items.some((t) => t.saving)) {
+      showToast('正在保存，请稍后再试。');
+      return false;
+    }
+    return !items.some((t) => t.dirty) || confirm('仍有未保存的内容。保留本地草稿并关闭？');
+  }
+  async function close(tab: Tab) {
+    if (!allow([tab])) return;
+    if (tab.dirty) {
+      const revision = tab.revision;
+      await draft(tab);
+      if (tab.revision !== revision || !tabs.includes(tab) || tab.saving) return;
+      if (failed.has(tab)) {
+        if (!confirm('草稿保存失败。放弃未保存的修改并关闭这个标签？')) return;
+      } else drafts.value.push({ id: tab.id, name: tab.name, text: tab.text });
+    }
+    tabs.splice(tabs.indexOf(tab), 1);
+    if (active.value === tab) active.value = tabs.at(-1);
+  }
+  files.canClose = async () => {
+    if (!allow(tabs)) return false;
+    const snapshot = tabs.map((tab) => ({ tab, revision: tab.revision }));
+    await Promise.all(tabs.filter((t) => t.dirty).map(draft));
+    const unchanged =
+      snapshot.length === tabs.length &&
+      snapshot.every(
+        ({ tab, revision }) => tabs.includes(tab) && !tab.saving && revision === tab.revision,
+      );
+    if (!unchanged) return false;
+    const unsaved = tabs.filter((t) => t.dirty && failed.has(t));
+    if (!unsaved.length) return true;
+    if (!confirm('有草稿保存失败。放弃这些未保存的修改并关闭窗口？')) return false;
+    for (const tab of unsaved) tab.dirty = false;
+    return true;
+  };
+  onBeforeUnmount(() => {
+    alive = false;
+    stop();
+    delete files.canClose;
+    for (const tab of tabs) if (tab.dirty) void draft(tab);
+  });
+  return {
+    tabs,
+    active,
+    drafts,
+    create,
+    change,
+    close,
+    openFile,
+    save,
+    reload,
+    dirty: computed(() => tabs.some((t) => t.dirty)),
+  };
+}

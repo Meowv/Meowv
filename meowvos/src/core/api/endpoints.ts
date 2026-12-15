@@ -7,6 +7,11 @@
 import { getApiClient, originOfBase } from './client'
 import type {
   BingDailyWallpaperPayload,
+  CameraAccess,
+  CameraDevice,
+  CameraDirection,
+  CameraPreparation,
+  CameraSession,
   MusicAccess,
   MusicDailyPage,
   MusicLyricsDto,
@@ -30,9 +35,110 @@ import type { WeatherLocationOption } from '@/domain/widget'
 import type { DesktopLayout } from '@/domain/desktop'
 import type { RemoteLayout } from './types'
 
+function cameraPath(fingerprint: string) {
+  if (typeof fingerprint !== 'string' || !/^[a-f0-9]{12}$/.test(fingerprint))
+    throw new Error('Invalid device')
+  return '/camera/devices/' + fingerprint
+}
+
+function preparation(value: CameraPreparation) {
+  if (
+    !value ||
+    !['ready', 'preparing', 'failed', 'stopped'].includes(value.status) ||
+    typeof value.audioAvailable !== 'boolean'
+  )
+    throw new Error('Invalid status')
+  return value
+}
+
+export function cameraTicket(dto: CameraSession, base: string) {
+  const api = new URL(base, location.origin)
+  const prefix = api.pathname + '/camera/playback-sessions/'
+  if (
+    !['https:', 'http:'].includes(api.protocol) ||
+    api.origin !== location.origin ||
+    typeof dto?.playlistUrl !== 'string' ||
+    typeof dto.statusUrl !== 'string'
+  )
+    throw new Error('Invalid media origin')
+  const ticket = dto.playlistUrl.split('/').at(-2)
+  if (!ticket || !/^pt_[\w-]{43}$/.test(ticket)) throw new Error('Invalid ticket')
+  const path = prefix + ticket
+  for (const [url, end] of [
+    [dto.playlistUrl, '/master.m3u8'],
+    [dto.statusUrl, '/status'],
+  ]) {
+    if (url !== path + end && url !== api.origin + path + end) throw new Error('Invalid media path')
+  }
+  const relative = '/camera/playback-sessions/' + ticket
+  return {
+    playlist: api.origin + path + '/master.m3u8',
+    initial: preparation({ status: dto.status, audioAvailable: dto.audioAvailable }),
+    async status(signal: AbortSignal) {
+      return preparation(
+        (
+          await getApiClient().get<CameraPreparation>(relative + '/status', {
+            signal,
+            mode: 'anonymous',
+          })
+        ).data,
+      )
+    },
+    async release() {
+      await getApiClient().delete(relative, { mode: 'anonymous' })
+    },
+  }
+}
+
+const camera = {
+  async access(signal: AbortSignal) {
+    const access = (
+      await getApiClient().get<CameraAccess>('/camera/access', { signal, mode: 'optional' })
+    ).data
+    if (
+      !access ||
+      typeof access.serviceAvailable !== 'boolean' ||
+      typeof access.authorized !== 'boolean' ||
+      !['anonymous', 'forbidden', 'authorized', 'unavailable'].includes(access.status) ||
+      access.authorized !== (access.status === 'authorized')
+    )
+      throw new Error('Invalid camera access')
+    return access
+  },
+  async devices(signal: AbortSignal) {
+    const devices = (await getApiClient().get<CameraDevice[]>('/camera/devices', { signal })).data
+    if (
+      !Array.isArray(devices) ||
+      devices.some(
+        (d) =>
+          !d ||
+          typeof d.deviceFingerprint !== 'string' ||
+          !/^[a-f0-9]{12}$/.test(d.deviceFingerprint) ||
+          typeof d.displayName !== 'string' ||
+          typeof d.model !== 'string' ||
+          typeof d.isOnline !== 'boolean',
+      )
+    )
+      throw new Error('Invalid devices')
+    return devices
+  },
+  async start(deviceFingerprint: string) {
+    cameraPath(deviceFingerprint)
+    const client = getApiClient()
+    const dto = (
+      await client.post<CameraSession>('/camera/playback-sessions', { deviceFingerprint })
+    ).data
+    return cameraTicket(dto, client.base)
+  },
+  async move(fingerprint: string, direction: CameraDirection, signal: AbortSignal) {
+    await getApiClient().post(cameraPath(fingerprint) + '/ptz', { direction }, { signal })
+  },
+}
+
 const HEALTH_PATH = '/api/v1/system/health/live'
 
 export const meowvOSApi = {
+  camera,
   // -------------------------------------------------------------------------
   // 健康检查
   // -------------------------------------------------------------------------

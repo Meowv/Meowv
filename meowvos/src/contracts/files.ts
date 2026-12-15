@@ -9,6 +9,7 @@ export interface FileActions {
 }
 /** 由窗口宿主绑定到当前实例。receive 返回取消订阅函数。 */
 export interface WindowFiles extends FileActions {
+  canClose?: () => boolean | Promise<boolean>;
   receive: (receiver: FileReceiver) => () => void;
   open: (input: LocalFile) => Promise<void>;
   openWith: (input: LocalFile) => Promise<void>;

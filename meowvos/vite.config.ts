@@ -6,6 +6,27 @@ import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
   plugins: [vue(), tailwindcss(), wallpaperCatalog()],
+  // 预先发现按需加载的编辑器和解析依赖，避免开发中首次使用时触发整页重载。
+  optimizeDeps: {
+    include: [
+      'mermaid',
+      'd3',
+      'jspdf',
+      'html2canvas',
+      'docx',
+      'highlight.js/lib/common',
+      'js-yaml',
+      'minisearch',
+      'hls.js',
+      'pdfjs-dist',
+      'three',
+      '@zumer/snapdom',
+      'fflate',
+      'foliate-js/epub.js',
+      'foliate-js/fb2.js',
+      'foliate-js/mobi.js',
+    ],
+  },
   resolve: {
     alias: [
       {

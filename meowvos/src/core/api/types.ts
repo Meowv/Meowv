@@ -304,3 +304,24 @@ export interface MusicResolveRequest {
   quality?: string
   excludedProviderId?: string
 }
+
+export interface CameraDevice {
+  deviceFingerprint: string
+  displayName: string
+  model: string
+  isOnline: boolean
+}
+export type CameraDirection = 'left' | 'right' | 'up' | 'down'
+export interface CameraPreparation {
+  status: 'ready' | 'preparing' | 'failed' | 'stopped'
+  audioAvailable: boolean
+}
+export interface CameraSession extends CameraPreparation {
+  playlistUrl: string
+  statusUrl: string
+}
+export interface CameraAccess {
+  status: 'anonymous' | 'forbidden' | 'authorized' | 'unavailable'
+  authorized: boolean
+  serviceAvailable: boolean
+}

@@ -22,6 +22,9 @@ type MessageMap = Record<string, string>;
 const zh: MessageMap = {
   ...common,
   ...files,
+  'books.title': '阅读',
+  'markdown.title': 'Markdown',
+  'camera.title': '摄像头',
   ...about,
   ...desktop,
   ...widgets,

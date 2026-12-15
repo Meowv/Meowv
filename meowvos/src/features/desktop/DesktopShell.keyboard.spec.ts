@@ -1126,7 +1126,7 @@ it('delivers OS files to a mounted feature through the registry without persisti
     },
   })
   Object.assign(entry, {
-    files: { extensions: ['txt'], operations: ['read'] },
+    files: { extensions: ['fixture'], operations: ['read'] },
     context: ({ files }: {files: WindowFiles}) => ({ props: { files } }),
     load: async () => component,
     component,
@@ -1138,14 +1138,14 @@ it('delivers OS files to a mounted feature through the registry without persisti
     const drop = (...names: string[]) => root.trigger('drop', {
       dataTransfer: { types: ['Files'], files: names.map(name => new File(['draft'], name)) },
     })
-    await drop('one.txt', 'two.txt')
+    await drop('one.fixture', 'two.fixture')
     await waitFor(() => expect(sessions).toHaveLength(2))
     expect(sessions.map(s => s.appId)).toEqual(['app-explore', 'app-explore'])
     expect(windows.instances).toHaveLength(1)
-    expect(JSON.stringify([windows.instances, store.layout])).not.toContain('one.txt')
+    expect(JSON.stringify([windows.instances, store.layout])).not.toContain('one.fixture')
     await wrapper.get('[data-window-close]').trigger('click')
     expect(sessions[0].signal.aborted).toBe(true)
-    await drop('three.txt')
+    await drop('three.fixture')
     await waitFor(() => expect(sessions).toHaveLength(3))
     expect(sessions[2].signal.aborted).toBe(false)
     await root.trigger('contextmenu')
@@ -1153,7 +1153,7 @@ it('delivers OS files to a mounted feature through the registry without persisti
       .find(item => item.textContent?.trim() === defaultT('desktop.lock'))
     lock!.click()
     await nextTick()
-    await drop('four.txt')
+    await drop('four.fixture')
     await flushPromises()
     expect(sessions).toHaveLength(3)
   } finally {
