@@ -8,7 +8,7 @@ export function whiteboardFonts(): Plugin {
   const fonts = new Map(
     readdirSync(fileURLToPath(root), { recursive: true, encoding: 'utf8' })
       .filter((f) => f.endsWith('.woff2'))
-      .map((f) => ['whiteboard-assets/fonts/' + f, new URL(f, root)]),
+      .map((f) => ['assets/whiteboard/fonts/' + f, new URL(f, root)]),
   );
   return {
     name: 'meowv-whiteboard-fonts',

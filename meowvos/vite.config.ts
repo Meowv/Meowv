@@ -67,7 +67,7 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
-        whiteboard: fileURLToPath(new URL('./src/features/whiteboard/frame.html', import.meta.url)),
+        whiteboard: fileURLToPath(new URL('./assets/whiteboard/frame.html', import.meta.url)),
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
       },
     },

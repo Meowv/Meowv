@@ -9,7 +9,7 @@ import '@excalidraw/excalidraw/index.css';
 import { parseScene, validateElements, type BoardWindow } from './scene';
 import { checkPixels } from '@/shared/documents/export';
 
-Object.assign(window, { EXCALIDRAW_ASSET_PATH: location.origin + '/whiteboard-assets/' });
+Object.assign(window, { EXCALIDRAW_ASSET_PATH: location.origin + '/assets/whiteboard/' });
 (window as BoardWindow).mountBoard = async (options) => {
   const lib = await import('@excalidraw/excalidraw');
   async function parseLibrary(blob: Blob) {

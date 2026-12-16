@@ -181,7 +181,7 @@ async function output(e: Event) {
       v-if="mounted"
       :key="docs.activation.value"
       :title="defaultT('whiteboard.canvas')"
-      src="/src/features/whiteboard/frame.html"
+      src="/assets/whiteboard/frame.html"
       @load="load"
     />
   </DocumentWindow>

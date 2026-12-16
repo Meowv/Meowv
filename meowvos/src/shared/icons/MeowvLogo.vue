@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const mark = `${import.meta.env.BASE_URL}branding/logo.svg#meowv-mark`;
+const mark = `${import.meta.env.BASE_URL}assets/branding/logo.svg#meowv-mark`;
 </script>
 
 <template>

@@ -1,8 +1,8 @@
 <div align="center">
   <a href="https://meowv.com">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/branding/logo-white.svg">
-      <img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/branding/logo-black.svg" width="88" alt="Meowv">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/assets/branding/logo-white.svg">
+      <img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/assets/branding/logo-black.svg" width="88" alt="Meowv">
     </picture>
   </a>
   <h1>Meowv</h1>

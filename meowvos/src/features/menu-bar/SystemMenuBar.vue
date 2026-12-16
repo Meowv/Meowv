@@ -85,7 +85,7 @@ function rememberPin(id: string, element: unknown) {
 }
 const contrastMask = useMenuBarMask(bar, () => props.foreground === 'adaptive');
 const contrastFilterId = useId();
-const logoMask = `${import.meta.env.BASE_URL}branding/logo.svg`;
+const logoMask = `${import.meta.env.BASE_URL}assets/branding/logo.svg`;
 const unavailable = computed(() => props.locked || props.hidden || props.blocked);
 let observer: ResizeObserver | undefined;
 
