@@ -1,0 +1,26 @@
+import type { FeatureApp } from '@/contracts/feature';
+import { centredRect } from '@/shared/windows/geometry';
+export { useChatHost } from './host';
+
+export const chatFeature: FeatureApp = {
+  id: 'chat',
+  windows: [
+    {
+      id: 'chat',
+      floating: true,
+      desktopApp: true,
+      titleKey: 'chat.title',
+      placement: {
+        initialRect: (v) => centredRect(900, 640, v),
+        minimum: { width: 480, height: 360 },
+        aboveDock: true,
+        maximizable: true,
+        maximizeToFullscreen: true,
+      },
+      load: () => import('./ChatApp.vue'),
+      context: ({ visible, isForeground, windows }) => ({
+        props: { visible, isForeground, login: () => windows.openFeature?.('auth') },
+      }),
+    },
+  ],
+};

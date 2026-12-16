@@ -6,6 +6,7 @@
  */
 import { getApiClient, originOfBase } from './client'
 import type {
+  ChatParticipant, ChatMessagePage, ChatMessageContext, ChatStatus,
   BingDailyWallpaperPayload,
   CameraAccess,
   CameraDevice,
@@ -138,6 +139,30 @@ const camera = {
 const HEALTH_PATH = '/api/v1/system/health/live'
 
 export const meowvOSApi = {
+  chat: {
+    hub(userId: string) {
+      const url = new URL(getApiClient().base + '/chat/hub', location.origin)
+      if (url.origin !== location.origin) throw new Error('Chat requires a same-origin API')
+      url.searchParams.set('userId', userId)
+      return url.href
+    },
+    async messages(signal: AbortSignal, cursor?: { beforeId: string } | { afterId: string }) {
+      const query = cursor ? '?' + new URLSearchParams(cursor) : ''
+      return (await getApiClient().get<ChatMessagePage>('/chat/messages' + query, { signal })).data
+    },
+    async context(id: string, signal: AbortSignal) {
+      return (await getApiClient().get<ChatMessageContext>('/chat/messages/' + encodeURIComponent(id) + '/context', { signal })).data
+    },
+    async avatar(id: string, signal: AbortSignal) {
+      return (await getApiClient().getBlob('/chat/participants/' + encodeURIComponent(id) + '/avatar', { signal })).data
+    },
+    async participants(signal: AbortSignal) {
+      return (await getApiClient().get<ChatParticipant[]>('/chat/participants', { signal })).data
+    },
+    async status(signal: AbortSignal) {
+      return (await getApiClient().get<ChatStatus>('/chat/status', { signal })).data
+    },
+  },
   camera,
   // -------------------------------------------------------------------------
   // 健康检查

@@ -32,6 +32,7 @@ pnpm test <测试路径>
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
 | `src/features/mermaid/`、`src/features/mind/`、`src/features/whiteboard/` | 流程图、思维导图、白板及各自的编辑器适配 |
 | `src/shared/documents/`、`src/core/files/documentStore.ts` | 文档窗口、文件交接、分区保存、版本冲突和附件 |
+| `src/features/chat/` | 公共聊天室、实时连接、消息历史和本机未读状态 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
 | `src/features/menu-bar/`、`control-center/` | 系统菜单栏与控制中心 |
@@ -41,7 +42,13 @@ pnpm test <测试路径>
 | `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
 
-应用说明见 [P1 阅读、Markdown 与摄像头](P1_APPS.md) 和 [P2 流程图、思维导图与白板](P2_APPS.md)。构建、浏览器、账号同步与测试边界见 [P0～P2 验收记录](APP_MIGRATION.md)。
+应用说明见 [P1 阅读、Markdown 与摄像头](P1_APPS.md) 和 [P2 流程图、思维导图与白板](P2_APPS.md)。构建、浏览器、账号同步与测试边界见 [应用迁移验收记录](APP_MIGRATION.md)。
+
+## 公共聊天室
+
+登录后从应用中心打开「聊天」才会连接。名字和自定义头像在「设置」的账户页修改，保存并同步后在线成员可见。未设置名字时使用平台公开称呼，未上传头像时显示称呼首字。输入 `@` 选择在线成员。Enter 发送，Shift + Enter 换行，列表、引用和代码块中可用 Ctrl 或 ⌘ + Enter 发送。
+
+最小化或关闭窗口后，页面仍在运行时可继续接收消息。菜单栏显示未读数，点击通知可定位消息。锁屏时隐藏提醒。点击「断开连接」可停止接收。已读位置按服务来源和账号保存在本机，草稿只在当前会话内保留。刷新、关闭或挂起页面后不保证接收通知。服务端配置和接口见 [Chat 运维说明](../api/OPERATIONS.md#chat)。
 
 ## 数据与构建
 

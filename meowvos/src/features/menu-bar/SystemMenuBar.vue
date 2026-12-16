@@ -23,6 +23,7 @@ const props = defineProps<{
   appName?: string;
   files: FileActions;
   filesDisabled: boolean;
+  chatUnread?: number;
   foreground?: 'light' | 'dark' | 'adaptive';
   timeZone?: string;
   locked: boolean;
@@ -39,6 +40,7 @@ const emit = defineEmits<{
   open: [feature: string];
   lock: [];
   login: [];
+  chat: [];
   logout: [];
   pinPointer: [event: PointerEvent, id: string];
   focusWidgets: [];
@@ -299,6 +301,11 @@ function unpin(id: string) {
         </button>
       </div>
       <div class="system-menu-end">
+        <button v-if="chatUnread && !locked" class="system-status-button system-chat" type="button"
+          :aria-label="t('chat.unread', { count: chatUnread })" @click="close(); emit('chat')">
+          <UiIcon name="messages" :size="16" data-menu-glyph />
+          <span data-menu-glyph>{{ chatUnread > 99 ? '99+' : chatUnread }}</span>
+        </button>
         <div
           ref="pinZone"
           class="system-menu-pins" :class="{ 'system-menu-pins-editing': editingControls }"

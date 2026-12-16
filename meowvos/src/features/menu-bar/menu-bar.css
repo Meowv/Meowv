@@ -157,6 +157,11 @@
   height: 16px;
 }
 
+.system-chat {
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
 .system-menu-clock {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

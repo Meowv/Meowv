@@ -81,8 +81,8 @@ it('applies cloud app pins and reading widgets after the local desktop is ready'
       return Response.json({ id: 'reader', email: 'reader@example.test', avatarRevision: 0, hasCustomAvatar: false })
     if (url.endsWith('/workspace/preferences/current'))
       return Response.json({ revision: 1, preferences: {
-        dockPins: ['app-books', 'app-mind', 'app-whiteboard'],
-        appOrder: ['app-mermaid', 'app-markdown', 'app-camera'],
+        dockPins: ['app-books', 'app-mind', 'app-whiteboard', 'app-chat'],
+        appOrder: ['app-mermaid', 'app-markdown', 'app-camera', 'app-chat'],
         widgetCenter: { version: 1, items: [{ id: 'widget-center-reading', type: 'widget', widgetType: 'booksContinue', widgetSize: 'medium' }] },
       } })
     if (url.endsWith('/workspace/layouts/current'))
@@ -91,8 +91,8 @@ it('applies cloud app pins and reading widgets after the local desktop is ready'
   })
   const boot = await bootstrap({ apiBaseUrl: '/api/v1', storageOverride: new MemoryStorageAdapter() })
   try {
-    await vi.waitFor(() => expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-books', 'app-mind', 'app-whiteboard']))
-    expect(useDesktopStore().appOrder).toEqual(['app-mermaid', 'app-markdown', 'app-camera'])
+    await vi.waitFor(() => expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-books', 'app-mind', 'app-whiteboard', 'app-chat']))
+    expect(useDesktopStore().appOrder).toEqual(['app-mermaid', 'app-markdown', 'app-camera', 'app-chat'])
     expect(useWidgetCenterStore().items.map(item => item.widgetType)).toEqual(['booksContinue'])
   } finally {
     boot.dispose()

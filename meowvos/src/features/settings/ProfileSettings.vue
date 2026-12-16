@@ -202,6 +202,7 @@ watch(seconds, (remaining, previous) => {
         </label>
         <div v-if="auth.profile" class="settings-row"><span>{{ t('auth.email') }}</span><span class="break-all text-[var(--text-secondary)]">{{ auth.profile.email }}</span></div>
       </div>
+      <p v-if="auth.profile" class="px-3 text-xs text-[var(--text-secondary)]">{{ t('settings.profile.chatVisibility') }}</p>
     </div>
 
     <div id="setting-profile-sync" class="space-y-2">

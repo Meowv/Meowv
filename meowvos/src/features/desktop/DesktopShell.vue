@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useChatHost } from '@/features/chat'
 import { UiIcon } from '@/shared/icons';
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/desktop.css'
@@ -362,6 +363,9 @@ const stopPersistFailure = store.onPersistFailure(() => {
 })
 
 const locked = ref(false)
+const chat = useChatHost()
+watch(locked, value => chat.setLocked(value), { immediate: true, flush: 'sync' })
+chat.open = () => { void openAppFromWidget('chat') }
 const signingOut = ref(false)
 const syncing = ref(false)
 const pending = computed(() => store.pendingSync || settings.preferencePending)
@@ -1280,6 +1284,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  chat.reset()
   fullscreenMenuBar.stop()
   window.removeEventListener('resize', measureViewport)
   window.removeEventListener('keydown', onSpaceLockKeydown)
@@ -1331,6 +1336,8 @@ onBeforeUnmount(() => {
       v-model="activePanel"
       :files="files.actions"
       :files-disabled="fileEditing"
+      :chat-unread="chat.unread"
+      @chat="chat.open()"
       :handle-widget-escape="() => widgetCenter?.escape() ?? false"
       @focus-widgets="widgetCenter?.focus()"
       :foreground="wallpaperSurface?.menuBarForeground"

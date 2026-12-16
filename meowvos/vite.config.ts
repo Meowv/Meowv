@@ -20,6 +20,7 @@ export default defineConfig({
       'react',
       'react-dom/client',
       '@excalidraw/excalidraw',
+      '@microsoft/signalr',
       'markdown-it',
       'mermaid',
       'd3',
@@ -55,6 +56,7 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:5000',
         changeOrigin: false,
+        ws: true,
       },
     },
   },

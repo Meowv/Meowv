@@ -29,6 +29,7 @@ export const APP_ICON_NAMES = [
   'mermaid',
   'mind',
   'whiteboard',
+  'chat',
   'default',
 ] as const;
 

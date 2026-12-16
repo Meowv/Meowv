@@ -14,6 +14,8 @@ it('loads feature window definitions and keeps only the desktop navigation', asy
   expect(featureWindow('auth')?.placement.compact).toBe(true)
   expect(featureWindow('settings')?.load).toBeTypeOf('function')
   expect(featureWindow('explore')?.load).toBeTypeOf('function')
+  expect(featureWindow('chat')?.stage).toEqual({ key: 'app-chat', icon: 'chat' })
+  expect(featureWindow('chat')?.placement.minimum).toEqual({ width: 480, height: 360 })
   expect(featureWindow('apps')?.stage?.key).toBe('app-apps')
   expect(launcherApps().map(app => app.windowId)).not.toContain('apps')
   for (const app of launcherApps()) {

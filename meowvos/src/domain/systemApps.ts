@@ -118,6 +118,7 @@ export const APP_REGISTRY = [
     'draw',
     '画板',
   ]),
+  app('app-chat', 'chat', 'Chat', 'chat.title', 'chat', ['liaotian', 'lt', '聊天室', '消息']),
 ] as const;
 
 export type SystemApp = (typeof APP_REGISTRY)[number];
