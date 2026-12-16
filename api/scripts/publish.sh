@@ -3,8 +3,8 @@ set -euo pipefail
 
 # 发布为框架依赖单文件主程序（目标机需 .NET 10 运行时），FFmpeg 与主程序放在同一 RID 目录并复用校验结果。
 default_ffmpeg_release='v9.0.2'
-# Windows 使用包含 libx264 的 GPL 构建；该 tag 是 BtbN 发布的不可变快照。
-default_windows_ffmpeg_release='autobuild-2026-10-11-13-04'
+# Windows 使用包含 libx264 的 GPL 构建；选用 BtbN 保留的月末快照，日构建会被上游清理。
+default_windows_ffmpeg_release='autobuild-2026-11-30-12-45'
 
 usage() {
   cat <<'EOF'
@@ -41,7 +41,7 @@ done
 
 case "$release" in
   latest|YOUR_*|*PINNED_RELEASE*)
-    echo '必须传入实际且不可变的 FFmpeg Release tag，例如 v9.0.2 或 autobuild-2026-10-11-13-04。' >&2
+    echo '必须传入实际且不可变的 FFmpeg Release tag，例如 v9.0.2 或 autobuild-2026-11-30-12-45。' >&2
     usage >&2
     exit 2
     ;;

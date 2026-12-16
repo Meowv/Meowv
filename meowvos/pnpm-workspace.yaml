@@ -9,3 +9,6 @@ overrides:
   # 转换器仅使用 ESM 的 nanoid()；4.x 没有对应的修复版。
   '@excalidraw/mermaid-to-excalidraw@2.2.2>nanoid': 5.1.16
   'lodash-es@4.17.21': 4.18.1
+
+allowBuilds:
+  core-js: false

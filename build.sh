@@ -166,6 +166,25 @@ install_hint() {
   esac
 }
 
+# 优先用 PATH 中的 pnpm；未加载 nvm 等场景下回退到 corepack，
+# 由 package.json 的 packageManager 字段提供项目指定的 pnpm 版本。
+# 回退时临时生成 pnpm shim 并加入 PATH，供脚本内再次调用 pnpm（如 build → pnpm typecheck）。
+run_pnpm() {
+  if command -v pnpm >/dev/null 2>&1; then
+    pnpm "$@"
+    return
+  fi
+
+  local shim_dir="$ROOT_DIR/.pnpm-shim.$$"
+  local status=0
+
+  mkdir -p "$shim_dir"
+  corepack enable pnpm --install-directory "$shim_dir" >/dev/null
+  PATH="$shim_dir:$PATH" pnpm "$@" || status=$?
+  rm -rf "$shim_dir"
+  return "$status"
+}
+
 check_project() {
   local project="$1"
   local binary
@@ -221,8 +240,9 @@ check_project() {
       ;;
   esac
 
-  if [ "$project" = "meowvos" ] && ! command -v pnpm >/dev/null 2>&1; then
+  if [ "$project" = "meowvos" ] && ! command -v pnpm >/dev/null 2>&1 && ! command -v corepack >/dev/null 2>&1; then
     echo "错误：未找到 pnpm，无法构建 meowvos。" >&2
+    echo "请安装 pnpm，或执行 corepack enable 启用 package.json 指定的版本。" >&2
     exit 1
   fi
 
@@ -255,7 +275,7 @@ build_project() {
       fi
       (
         cd "$ROOT_DIR/meowvos"
-        pnpm build
+        run_pnpm build
       )
       ;;
     livewall)
@@ -362,6 +382,8 @@ cleanup() {
   fi
 
   if [ -d "$LIVEWALL_STAGE_DIR" ]; then rm -rf "$LIVEWALL_STAGE_DIR"; fi
+
+  if [ -d "$ROOT_DIR/.pnpm-shim.$$" ]; then rm -rf "$ROOT_DIR/.pnpm-shim.$$"; fi
 
   exit "$exit_code"
 }

@@ -31,7 +31,7 @@ done
 
 case "$release" in
   ''|latest|YOUR_*|*PINNED_RELEASE*)
-    echo '必须传入实际且不可变的 FFmpeg Release tag，例如 v9.0.2 或 autobuild-2026-10-11-13-04。' >&2
+    echo '必须传入实际且不可变的 FFmpeg Release tag，例如 v9.0.2 或 autobuild-2026-11-30-12-45。' >&2
     usage >&2
     exit 2
     ;;
@@ -46,7 +46,7 @@ case "$rid" in
   win-x64)
     source_base=${source_base:-'https://github.com/BtbN/FFmpeg-Builds/releases/download'}
     checksum_name='checksums.sha256'
-    asset_pattern='-win64-gpl-9\.0\.zip$'
+    asset_pattern='-win64-gpl-9\.1\.zip$'
     executable='ffmpeg.exe'
     archive_type='zip'
     provider='BtbN GPL'
@@ -54,7 +54,7 @@ case "$rid" in
   win-arm64)
     source_base=${source_base:-'https://github.com/BtbN/FFmpeg-Builds/releases/download'}
     checksum_name='checksums.sha256'
-    asset_pattern='-winarm64-gpl-9\.0\.zip$'
+    asset_pattern='-winarm64-gpl-9\.1\.zip$'
     executable='ffmpeg.exe'
     archive_type='zip'
     provider='BtbN GPL'
@@ -98,8 +98,36 @@ work_dir=$(mktemp -d "${TMPDIR:-/tmp}/xiaomi-camera-ffmpeg.XXXXXX")
 cleanup() { rm -rf "$work_dir"; }
 trap cleanup EXIT
 
+# 不用 curl 自带的 --retry：部分 curl 版本（如 macOS 26 自带的 8.14.1）在重试耗尽后
+# 会错误地返回 0，set -e 拦不住，后续只能拿到缺失文件再报 awk 错误。
+# 这里显式循环重试并校验退出码与输出文件；强制 HTTP/1.1 规避代理环境下常见的
+# HTTP/2 framing layer 错误。
+download_file() {
+  local url="$1"
+  local destination="$2"
+  local attempt=1
+  local max_attempts=4
+
+  while [ "$attempt" -le "$max_attempts" ]; do
+    rm -f "$destination"
+    if curl --fail --location --http1.1 --connect-timeout 20 --output "$destination" "$url" &&
+      [ -s "$destination" ]; then
+      return 0
+    fi
+    if [ "$attempt" -lt "$max_attempts" ]; then
+      echo "下载失败，准备第 $((attempt + 1)) 次尝试：${url}" >&2
+      sleep $((attempt * 2))
+    fi
+    attempt=$((attempt + 1))
+  done
+
+  rm -f "$destination"
+  echo "下载失败：${url}" >&2
+  exit 1
+}
+
 checksums="$work_dir/$checksum_name"
-curl --fail --location --retry 3 --output "$checksums" "$source_base/$release/$checksum_name"
+download_file "$source_base/$release/$checksum_name" "$checksums"
 
 if [ -n "${asset_pattern:-}" ]; then
   asset=$(awk -v pattern="$asset_pattern" '
@@ -118,7 +146,7 @@ if [ -n "${asset_pattern:-}" ]; then
 fi
 
 archive="$work_dir/$asset"
-curl --fail --location --retry 3 --output "$archive" "$source_base/$release/$asset"
+download_file "$source_base/$release/$asset" "$archive"
 
 expected=$(awk -v asset="$asset" '$2 == asset || $2 == "*" asset { print $1; exit }' "$checksums")
 if [ -z "$expected" ]; then
