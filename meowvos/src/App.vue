@@ -14,6 +14,8 @@ import { SyncConflictModal, useSyncStore } from '@/features/layout-sync'
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve'
 import { dismissToastKey, showToast } from '@/shared/composables/useToast'
 
+const APP_TITLE = '【预览版】Meowv OS'
+
 const dissolveLayer = ref<HTMLElement | null>(null)
 provide(ITEM_DISSOLVE, useItemDissolve(dissolveLayer))
 const globalOverlays = document.getElementById('meowv-os-global-overlays') ?? 'body'
@@ -72,7 +74,7 @@ watch(
     document.documentElement.lang = LOCALE_META[settings.language].htmlLang
     const key = route.meta.titleKey
     const title = typeof key === 'string' ? settings.t(key) : route.meta.title
-    document.title = title ? `${title} · Meowv OS` : 'Meowv OS'
+    document.title = title ? `${title} · ${APP_TITLE}` : APP_TITLE
   },
   { immediate: true },
 )
