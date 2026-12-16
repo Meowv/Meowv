@@ -374,10 +374,11 @@ async function syncNow(): Promise<boolean> {
   if (syncing.value) return false
   syncing.value = true
   try {
-    const [layout, preferences, profile] = await Promise.all([
-      sync.pull(), settings.pullRemote(), auth.refreshProfile(),
-    ])
-    return layout && preferences && profile
+    const userId = auth.userId
+    const profile = await auth.refreshProfile()
+    if (!profile || auth.userId !== userId) return false
+    const [layout, preferences] = await Promise.all([sync.pull(), settings.pullRemote()])
+    return layout && preferences
   } finally {
     syncing.value = false
   }
@@ -497,6 +498,12 @@ function dockItem(id: string): DesktopItem | undefined {
   return app ? appShortcut(app) : itemsById.value.get(id)
 }
 
+function pinDockItem(id: string, index?: number): boolean {
+  const result = store.pinToDock(id, index)
+  if (result === 'full') showToast(t('desktop.dockFull'), { kind: 'warning' })
+  return result === 'pinned'
+}
+
 const launcherHost: AppLauncherHost = {
   apps: launcherApps,
   get files() { return fileEditing.value ? undefined : files.actions },
@@ -515,7 +522,7 @@ const launcherHost: AppLauncherHost = {
   isPinned: (id) => store.dockPins.includes(id),
   togglePin(id) {
     if (store.dockPins.includes(id)) unpinDockItem(id)
-    else store.pinToDock(id)
+    else pinDockItem(id)
   },
   dragging(active) {
     launcherDragging.value = active
@@ -553,7 +560,7 @@ function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'de
         return x < rect.left + rect.width / 2
       })
       const nextIndex = next?.dataset.dockItem ? store.dockPins.indexOf(next.dataset.dockItem) : -1
-      store.pinToDock(id, nextIndex < 0 ? undefined : nextIndex)
+      if (!pinDockItem(id, nextIndex < 0 ? undefined : nextIndex)) return
     }
     return 'dock'
   }
@@ -834,8 +841,7 @@ const drag = useDesktopDrag({
         break
       }
       case 'pin-to-dock':
-        store.pinToDock(subject.id, target.index)
-        return
+        return pinDockItem(subject.id, target.index)
       case 'dock-app-to-desktop':
         if (dropAppShortcut(subject.id, target.point.x, target.point.y, true) !== 'desktop') return false
         if (subject.id !== APPS_APP_ID) unpinDockItem(subject.id)

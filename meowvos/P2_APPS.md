@@ -44,7 +44,17 @@ Markdown 与流程图通过 `src/core/mermaid/` 串行渲染，限制内嵌配�
 
 场景限制为 24 MiB、10000 个元素、64 个附件。拒绝外部嵌入、元素链接和 SVG 图片附件。素材库通过独立入口导入导出，限制为 5 MiB 和 300 项。白板不提供云端协作。
 
-P2 新增的编辑器依赖、类型和白板字体补丁已获批准。具体版本见 `package.json` 和锁文件。`pnpm-workspace.yaml` 只登记 Excalidraw 的字体回退补丁，配置本地字体后不再追加外部字体地址。`vite-whiteboard.ts` 从已安装的包提供同源字体，`vite.config.ts` 登记白板 HTML 入口。白板中文包的缺项由 `src/i18n/excalidraw.ts` 补齐，升级依赖时需复查语言包的默认导出及字体路径。
+`vite-whiteboard.ts` 从已安装的包提供同源字体，`vite.config.ts` 登记白板 HTML 入口。Excalidraw 补丁在配置本地字体后不再追加外部字体地址。白板中文包的缺项由 `src/i18n/excalidraw.ts` 补齐，升级依赖时需复查语言包的默认导出及字体路径。
+
+### 编辑器依赖复查
+
+`pnpm-workspace.yaml` 限定了白板和转换器各自的 nanoid、旧版解析器固定的 lodash-es，以及 Monaco 的 DOMPurify。Monaco 的 ESM 入口直接引用包内清洗器，仅修改锁文件无法替换它。补丁改为创建独立的 DOMPurify 实例，避免 Monaco 清理自身钩子时影响 Markdown 或流程图。升级时检查 Vite 实际产物，确认不再包含旧清洗器，再按需移除覆盖和补丁。
+
+在下次升级相关父包时或 **2027-01-15 前**（取较早者），运行 `pnpm audit --json`、`pnpm audit --prod --json`，复查下列需要跨不兼容版本的依赖，不忽略公告：
+
+- **css-what**：Markmap 的 HTML 解析器内嵌 Cheerio 选择器代码。当前 `MarkmapAdapter` 使用 `Transformer([])` 和默认选择器，用户输入是文档内容，不接收自定义选择器；节点渲染前仍须清洗。需核对新解析器的打包内容，不仅是依赖树。
+- **KaTeX**：Mermaid 数学标注可调用公式渲染器；共享预览强制严格模式并清洗 SVG。Markmap 未启用额外插件，白板转换位于独立页面。升级时复测公式、图表和导出。
+- **glob / minimatch**：来自 `@vue/test-utils` 的格式化工具链，仅用于开发测试。保持测试路径和配置受控，不传入外部文档指定的匹配表达式。
 
 ## 回归记录与复查步骤
 

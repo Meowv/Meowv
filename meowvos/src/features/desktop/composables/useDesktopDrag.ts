@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, type Ref } from 'vue'
 import type { DesktopItem, DesktopItemType, DesktopPosition, DesktopScrollDirection } from '@/domain/desktop'
+import { DOCK_PIN_LIMIT } from '@/domain/dock'
 import { APPS_APP_ID, isSystemAppId } from '@/domain/systemApps'
 import {
   COLLISION_DISTANCE_COEFFICIENT,
@@ -70,6 +71,7 @@ export function dockPreviewPins(
   if (!Number.isFinite(requested)) return null
 
   const next = pins.filter((id) => id !== draggedId)
+  if (next.length >= DOCK_PIN_LIMIT) return null
   const oldIndex = fromDock ? pins.indexOf(draggedId) : -1
   const insertAt = oldIndex >= 0 && oldIndex < requested ? requested - 1 : requested
   next.splice(Math.max(0, Math.min(insertAt, next.length)), 0, draggedId)

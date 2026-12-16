@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import type { DesktopItem, DesktopLayout, DesktopPosition, WidgetSize } from '@/domain/desktop'
 import type { WidgetConfig, WidgetType } from '@/domain/widget'
+import { DOCK_PIN_LIMIT, normalizeDockPins } from '@/domain/dock'
 import { DESKTOP_LIMITS } from '@/domain/desktop'
 import { getWidgetDefinition, normalizeWidgetConfig, normalizeWidgetSize } from '@/features/widgets'
 import { usePreferencesStore } from '@/features/preferences'
@@ -222,16 +223,18 @@ export const useDesktopStore = defineStore('desktop', () => {
     })
   }
 
-  function pinToDock(id: string, index = dockPins.value.length): void {
+  function pinToDock(id: string, index = dockPins.value.length): 'full' | 'invalid' | 'pinned' {
     const known = new Set(flatItems.value.map((item) => item.id))
     const canPin = (key: string) => isSystemAppId(key) || known.has(key)
-    if (!canPin(id)) return
+    if (!canPin(id) || !id || id.length > 128) return 'invalid'
     const pins = dockPins.value.filter(canPin)
     const oldIndex = pins.indexOf(id)
+    if (oldIndex === -1 && pins.length >= DOCK_PIN_LIMIT) return 'full'
     const next = pins.filter((pin) => pin !== id)
     const position = oldIndex >= 0 && oldIndex < index ? index - 1 : index
     next.splice(Math.max(0, position), 0, id)
     updateDockPins(next)
+    return 'pinned'
   }
 
   function unpinFromDock(id: string): void {
@@ -258,8 +261,7 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function restorePinsAndOrder(target: ScopedStorage | null) {
     const pins = target ? settings.readExtra<{ pins: string[] }>('dockPins')?.pins : undefined
-    const next = [...new Set(pins?.filter(Boolean) ?? DEFAULT_DOCK_IDS)]
-    if (!next.includes(APPS_APP_ID)) next.unshift(APPS_APP_ID)
+    const next = normalizeDockPins(pins ?? DEFAULT_DOCK_IDS)
     dockPins.value = next
     savedDockPins = next
     const order = target ? settings.readExtra<string[]>('appOrder') : undefined

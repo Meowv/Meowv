@@ -12,6 +12,7 @@ export const desktop = {
   'desktop.addAppShortcut': '添加到桌面',
   'desktop.removeAppShortcut': '从桌面移除',
   'desktop.pinApp': '添加到程序坞',
+  'desktop.dockFull': '程序坞已满，请先移除一个固定项目',
   'desktop.widgets': '小组件',
   'desktop.editItem': '编辑',
   'desktop.deleteLink': '删除链接',

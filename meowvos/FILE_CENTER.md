@@ -46,7 +46,7 @@ onUnmounted(files.receive(async (session) => {
 
 - `files.pick()` 和 `files.recent()` 限定当前应用。`files.open({ file, handle, source: 'app' })` 向当前应用投递，`files.openWith(input)` 允许另选处理器。
 - 保留原会话对象，勿复制或序列化。未接收的投递在 60 秒后过期。窗口关闭和账号切换会中止会话。异步解析结束后先检查 `signal.aborted`，组件卸载时释放自有资源。
-- 从用户点击事件调用 `files.save(session, blob)`。仅编辑处理器可写回。使用 Web Locks 时在锁内比较文件大小和修改时间，检测到外部更改可取消、另存或明确覆盖。`files.reload(session)` 重新读取并更新版本基准，应用应先确认是否放弃草稿。
+- 从用户点击事件调用 `files.save(session, blob)`。仅编辑处理器可写回。使用 Web Locks 时在锁内比较文件大小和修改时间，检测到外部更改可取消、另存或明确覆盖。重新读取前先确认是否放弃草稿。`const { file, acceptRevision } = await files.readRevision(session)` 只返回候选快照。解析成功且会话、编辑版本仍有效时，调用 `acceptRevision(() => { tab.text = text; })` 同步替换文档。只有替换成功才更新写入基准，取消或解析失败时直接丢弃快照。
 - `files.saveAs(blob, name)` 可独立导出。结果为 `saved` 才表示写入并关闭成功，返回新的文件和句柄。结果为 `download` 只表示已发起下载。失败和取消保留草稿，`beforeClose` 返回 `false` 阻止关闭。错误码见 [文件模型](src/domain/file.ts)，提示文案使用 `files.<code>`。
 - 不支持原生选择器时使用普通文件输入框。无法恢复句柄时用户需重新选择，名称或大小不一致时从「打开文件…」单独打开。权限申请只在用户明确操作后触发。
 

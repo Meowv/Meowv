@@ -1,4 +1,5 @@
 import { computed, ref, type Ref } from 'vue';
+import { showToast } from '@/shared/composables/useToast';
 import type { Translate } from '@/i18n';
 import type { DesktopItem } from '@/domain/desktop';
 import { isSystemApp } from '@/domain/systemApps';
@@ -303,7 +304,8 @@ export function useDesktopMenu({
     const item = state.item;
 
     if (id === 'pin-to-dock') {
-      if (isSystemApp(item)) store.pinToDock(item.id);
+      if (isSystemApp(item) && store.pinToDock(item.id) === 'full')
+        showToast(t('desktop.dockFull'), { kind: 'warning' });
       return;
     }
     if (id === 'rename') {

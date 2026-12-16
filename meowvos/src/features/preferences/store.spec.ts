@@ -51,9 +51,9 @@ it('defaults to green and restores the selected theme from local storage', async
 })
 
 it('syncs appearance and theme color with remote preferences', async () => {
-  const { settings, target } = setupStorage()
+  const { settings, target } = setupStorage('account')
   expect(settings.appearance).toBe('system')
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>) => ({ revision: 1, preferences }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await Promise.all([settings.setAppearance('dark'), settings.setThemeColor('yellow')])
@@ -96,7 +96,7 @@ it('starts without automatic locking and preserves an existing chosen interval',
 
 it('syncs holdSpaceToLock with remote preferences', async () => {
   const { settings } = setupStorage('account')
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>) => ({ revision: 1, preferences }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
   await settings.setHoldSpaceToLock(true)
   expect(await settings.pullRemote()).toBe(true)
@@ -105,10 +105,10 @@ it('syncs holdSpaceToLock with remote preferences', async () => {
 })
 
 it('syncs the lock-screen avatar switch with remote preferences', async () => {
-  const { settings, target } = setupStorage()
+  const { settings, target } = setupStorage('account')
   expect(settings.lockScreenAvatar).toBe(false)
 
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>) => ({ revision: 1, preferences }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await settings.setLockScreenAvatar(true)
@@ -128,11 +128,11 @@ it('syncs the lock-screen avatar switch with remote preferences', async () => {
 })
 
 it('persists and syncs the display name and lock-screen name switch', async () => {
-  const { settings, target } = setupStorage()
+  const { settings, target } = setupStorage('account')
   expect(settings.displayName).toBe('')
   expect(settings.lockScreenName).toBe(false)
 
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>) => ({ revision: 1, preferences }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
   await settings.setDisplayName('  星哥  ')
   await settings.setLockScreenName(true)
@@ -160,7 +160,7 @@ it('persists and syncs the display name and lock-screen name switch', async () =
 })
 
 it('synchronizes the time zone and falls back to following the system', async () => {
-  const { settings, target } = setupStorage()
+  const { settings, target } = setupStorage('account')
   expect(settings.timeZone).toBe('')
 
   const remote = vi.fn(async (preferences: Record<string, unknown>, revision: number) => ({
@@ -451,7 +451,7 @@ it('keeps the desktop scroll direction local and restores it across reloads', as
 
 it('never syncs the desktop scroll direction with remote preferences', async () => {
   const { settings, target } = setupStorage('account')
-  const remote = vi.fn(async (_preferences: unknown) => ({ revision: 1, preferences: {} }))
+  const remote = vi.fn(async (preferences: Record<string, unknown>) => ({ revision: 1, preferences }))
   settings.bindRemote(async () => ({ revision: 0, preferences: {} }), remote, () => true)
 
   await settings.setDesktopScrollDirection('vertical')
@@ -479,4 +479,54 @@ it('keeps the desktop scroll direction out of other account scopes', async () =>
 
   settings.restoreStorage(target, await settings.readStorage(target))
   expect(settings.desktopScrollDirection).toBe('vertical')
+})
+
+it('treats a partial 200 response as the baseline without confirming a rejected edit', async () => {
+  const { settings, target } = setupStorage('account')
+  let cloud = { revision: 5, preferences: { appOrder: ['app-books'], stageManager: true, futureField: true } as Record<string, unknown> }
+  const save = vi.fn(async (_preferences: Record<string, unknown>) => {
+    cloud = { revision: 6, preferences: { appearance: 'dark', futureField: true } }
+    return cloud
+  })
+  settings.bindRemote(async () => cloud, save, () => true)
+  await settings.pullRemote()
+  await settings.setAppearance('dark')
+  await settings.setThemeColor('purple')
+  expect(await settings.pullRemote()).toBe(false)
+  expect(save.mock.calls[0]?.[0]).toMatchObject({ futureField: true })
+  expect(settings.preferenceError).toBe(true)
+  expect(settings.themeColor).toBe('purple')
+  expect(settings.readExtra('appOrder')).toBeUndefined()
+  expect(settings.stageManager).toBe(false)
+  const persisted = await settings.readStorage(target)
+  expect(persisted?.syncedPreferences).toEqual(cloud.preferences)
+  expect(persisted?.pendingPreferenceKeys).toEqual(['themeColor'])
+  expect(persisted?.revision).toBe(6)
+  settings.stopRemote()
+  settings.restoreStorage(target, persisted)
+  settings.bindRemote(async () => cloud, async (preferences, revision) => {
+    expect(preferences).not.toHaveProperty('appOrder')
+    expect(revision).toBe(6)
+    return cloud = { revision: 7, preferences }
+  }, () => true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(await settings.pullRemote()).toBe(true)
+  expect(settings.themeColor).toBe('purple')
+  expect(settings.preferencePending).toBe(false)
+  settings.stopRemote()
+})
+
+it('never queues guest edits or uploads them on a later login', async () => {
+  const { settings, adapter, target } = setupStorage()
+  const save = vi.fn()
+  settings.bindRemote(async () => ({ revision: 1, preferences: {} }), save, () => false)
+  await settings.setThemeColor('orange')
+  expect((await settings.readStorage(target))?.pendingPreferenceKeys).toEqual([])
+  const account = new ScopedStorage(adapter, { ...target.scope, userId: 'account' })
+  settings.restoreStorage(account, await settings.readStorage(account))
+  settings.bindRemote(async () => ({ revision: 1, preferences: {} }), save, () => true)
+  await settings.pullRemote()
+  expect(settings.themeColor).toBe('green')
+  expect(save).not.toHaveBeenCalled()
+  settings.stopRemote()
 })

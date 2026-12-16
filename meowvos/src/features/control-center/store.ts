@@ -47,7 +47,8 @@ export const useControlCenterStore = defineStore('control-center', () => {
       return;
     const level = Math.min(100, Math.max(MIN_PAGE_BRIGHTNESS, Math.round(value)));
     brightnessPreview.value = preview ? level : undefined;
-    if (preview || level === (layout.value.brightness ?? 100)) return;
+    if (preview) return;
+    if (level === (layout.value.brightness ?? 100)) return applyDeferred();
     const next = { ...layout.value };
     if (level === 100) delete next.brightness;
     else next.brightness = level;
@@ -57,16 +58,41 @@ export const useControlCenterStore = defineStore('control-center', () => {
   const persistError = ref(false);
   const canUndo = ref(false);
   let history: ControlCenterLayout[] = [];
-  let scope: { saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
+  let scope: { storage: ScopedStorage; saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
+  let editing = false;
+  let deferred = false;
+
+  function applySyncedControls(storage: ScopedStorage) {
+    if (!scope || scope.storage !== storage || scope.saved !== layout.value) return;
+    deferred = editing || brightnessPreview.value !== undefined;
+    if (deferred || settings.preferencePending || settings.preferenceConflict) return;
+    const next = restoreControlLayout(settings.readExtra('controlCenter'));
+    if (!needsMigration(layout.value, next)) return;
+    scope.saved = next;
+    layout.value = next;
+    history = [];
+    canUndo.value = false;
+    persistError.value = false;
+  }
+
+  function applyDeferred() {
+    if (deferred && scope) applySyncedControls(scope.storage);
+  }
+
+  function setEditing(value: boolean) {
+    editing = value;
+    if (!value) applyDeferred();
+  }
 
   function restoreStorage(storage: ScopedStorage | null, value: unknown) {
+    deferred = false;
     const raw = storage ? settings.readExtra<ControlCenterLayout>('controlCenter') : undefined;
     brightnessPreview.value = undefined;
     layout.value = restoreControlLayout(raw);
     const migrated =
       raw?.version === 1 && Array.isArray(raw.items) && needsMigration(raw, layout.value);
     scope = storage
-      ? { saved: migrated ? undefined : layout.value, queue: Promise.resolve() }
+      ? { storage, saved: migrated ? undefined : layout.value, queue: Promise.resolve() }
       : undefined;
     if (migrated) void flush().catch(() => {});
     history = [];
@@ -79,6 +105,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
     if (!target) return Promise.resolve();
     const next = layout.value;
     const write = target.queue.then(async () => {
+      if (scope !== target) return;
       if (target.saved !== next) {
         if (!(await settings.writeExtra('controlCenter', next))) throw new Error('control-center');
         target.saved = next;
@@ -93,6 +120,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
 
   function commit(next: ControlCenterLayout, snapshot = true) {
     brightnessPreview.value = undefined;
+    deferred = false;
     if (snapshot) history = [...history, layout.value].slice(-20);
     canUndo.value = history.length > 0;
     layout.value = next;
@@ -181,7 +209,10 @@ export const useControlCenterStore = defineStore('control-center', () => {
     setBrightness,
     clearBrightnessPreview: () => {
       brightnessPreview.value = undefined;
+      applyDeferred();
     },
+    setEditing,
+    applySyncedControls,
     persistError,
     canUndo,
     restoreStorage,

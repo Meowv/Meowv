@@ -210,12 +210,19 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
         check(signal);
         return saveAs(data, name, signal);
       },
-      async reload(session) {
+      async readRevision(session) {
         const input = current(session);
         if (!input.handle) throw new FileFailure('missing');
         const file = await readHandle(input.handle, signal);
-        versions.set(session, { ...input, file });
-        return file;
+        return Object.freeze({
+          file,
+          acceptRevision(replace: () => undefined) {
+            // 解析期间若已保存、另存或采纳其他版本，不能回退当前会话的写入基准。
+            if (current(session) !== input) throw new FileFailure('conflict');
+            replace();
+            versions.set(session, { ...input, file });
+          },
+        });
       },
     };
     const port = { files, inbox };

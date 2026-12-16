@@ -201,8 +201,26 @@ it('keeps the draft when cancelling a conflict, reloads explicitly and tracks th
   center.close();
   await expect(conflict).rejects.toMatchObject({ code: 'cancelled' });
   expect(write).not.toHaveBeenCalled();
-  expect(await port.reload(seen[0])).toBe(disk);
+  const candidate = await port.readRevision(seen[0]);
+  expect(candidate.file).toBe(disk);
+  expect(() =>
+    candidate.acceptRevision(() => {
+      throw new Error('replacement failed');
+    }),
+  ).toThrow('replacement failed');
+  const retry = save();
+  await flushPromises();
+  expect(center.dialog.value?.kind).toBe('conflict');
+  center.close();
+  await expect(retry).rejects.toMatchObject({ code: 'cancelled' });
+  expect(write).not.toHaveBeenCalled();
+
+  const fresh = await port.readRevision(seen[0]);
+  fresh.acceptRevision(() => {});
   await save();
+  const replace = vi.fn(() => undefined);
+  expect(() => candidate.acceptRevision(replace)).toThrow('conflict');
+  expect(replace).not.toHaveBeenCalled();
   await save();
   expect(write).toHaveBeenCalledTimes(2);
 });

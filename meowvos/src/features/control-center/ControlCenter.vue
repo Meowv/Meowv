@@ -308,8 +308,10 @@ watch(
   },
 );
 
+watch(() => props.editing, (value) => store.setEditing(value), { immediate: true, flush: 'sync' });
 onMounted(focus);
 onBeforeUnmount(() => {
+  store.setEditing(false);
   flip.clear();
   locateAnimation?.cancel();
 });

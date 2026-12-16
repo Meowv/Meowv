@@ -1,3 +1,16 @@
+import { APPS_APP_ID } from './systemApps'
+
+export const DOCK_PIN_LIMIT = 64
+
+/** 保留原顺序和应用中心；旧数据溢出时只舍弃尾部多余的固定项。 */
+export function normalizeDockPins(pins: readonly string[]): string[] {
+  const unique = [...new Set(pins.filter(Boolean))]
+  if (!unique.includes(APPS_APP_ID)) unique.unshift(APPS_APP_ID)
+  const next = unique.slice(0, DOCK_PIN_LIMIT)
+  if (!next.includes(APPS_APP_ID)) next[DOCK_PIN_LIMIT - 1] = APPS_APP_ID
+  return next
+}
+
 export const MINIMIZE_EFFECTS = ['off', 'genie', 'scale'] as const
 export type MinimizeEffect = (typeof MINIMIZE_EFFECTS)[number]
 export const TITLE_DOUBLE_CLICK_ACTIONS = ['fill', 'zoom', 'minimize', 'none'] as const

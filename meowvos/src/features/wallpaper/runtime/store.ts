@@ -154,6 +154,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   let queue = Promise.resolve();
   let currentRequest: AbortController | null = null;
   let scopeRequest = new AbortController();
+  let appliedPreference: string | undefined;
+  let automaticRequest: AbortController | null = null;
 
   async function read(target: ScopedStorage): Promise<State | null> {
     await queue;
@@ -178,6 +180,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   function restore(scope: ScopedStorage | null, data: State | null): void {
     storage.value = scope;
     const synced = settings.readExtra<{ config?: unknown; favorites?: unknown[] }>('wallpaper');
+    appliedPreference = JSON.stringify(synced);
     const config = restoreWallpaper(((synced?.config ?? data?.config) as WallpaperConfig | undefined) ?? null);
     const history = Array.isArray(data?.history)
       ? data.history
@@ -211,12 +214,28 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     };
   }
 
-  function persist(update: (previous: State) => Changes, signal: AbortSignal): Promise<boolean> {
+  function applySyncedWallpaper(scope: ScopedStorage): void {
+    if (scope !== storage.value || settings.preferencePending || settings.preferenceConflict) return;
+    const synced = JSON.stringify(settings.readExtra('wallpaper'));
+    if (appliedPreference === synced) return;
+    automaticRequest?.abort();
+    // 云端删除时恢复默认配置；最近使用和每日缓存始终留在本机。
+    restore(scope, { ...state.value, config: defaultWallpaperConfig(), favorites: [] });
+    if (!dailyRequests.value && state.value.daily && !state.value.daily.url)
+      void refreshDailyDefault((signal) => meowvOSApi.wallpaper.bingDaily(signal));
+  }
+
+  function persist(
+    update: (previous: State) => Changes,
+    signal: AbortSignal,
+    localOnly = false,
+  ): Promise<boolean> {
     const scope = storage.value;
     const version = scopeVersion.value;
     const task = queue.then(async () => {
       if (signal.aborted || version !== scopeVersion.value) return false;
-      const result = { ...state.value, ...update(state.value) };
+      const changes = update(state.value);
+      const result = { ...state.value, ...changes };
       if (scope) {
         try {
           await scope.setJson(KEY, {
@@ -224,13 +243,19 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
             historyIndex: result.historyIndex,
             daily: result.daily,
           });
-          if (!await settings.writeExtra('wallpaper', { config: result.config, favorites: result.favorites })) throw new Error('save');
+          if (version !== scopeVersion.value || signal.aborted) return false;
+          if (!localOnly && (changes.config || changes.favorites)) {
+            const preference = { config: result.config, favorites: result.favorites };
+            if (!(await settings.writeExtra('wallpaper', preference))) throw new Error('save');
+            if (version === scopeVersion.value) appliedPreference = JSON.stringify(preference);
+          }
         } catch {
           throw new Error('save');
         }
       }
       if (version !== scopeVersion.value) return false;
-      state.value = result;
+      // 缓存落盘期间可能已经收到云端配置；只提交本次实际更新的字段。
+      state.value = { ...state.value, ...changes };
       return true;
     });
     queue = task.then(
@@ -246,6 +271,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     signal: AbortSignal,
     fixed = false,
     historyIndex?: number,
+    automatic = false,
   ): Promise<boolean> {
     source = { ...source };
     const prepared = await prepareWallpaper(source, signal);
@@ -274,7 +300,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
           }
         }
         return { config, daily: null };
-      }, signal);
+      }, signal, automatic);
       return saved;
     } finally {
       prepared.release();
@@ -289,6 +315,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     currentRequest?.abort();
     const request = new AbortController();
     currentRequest = request;
+    automaticRequest = automatic ? request : null;
     loading.value = true;
     try {
       return await operation(request.signal);
@@ -298,6 +325,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     } finally {
       if (currentRequest === request) {
         currentRequest = null;
+        automaticRequest = null;
         loading.value = false;
       }
     }
@@ -454,7 +482,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
         )
           continue;
         try {
-          if (await saveSource('app', candidate, signal)) return true;
+          if (await saveSource('app', candidate, signal, false, undefined, automatic)) return true;
         } catch (error) {
           if (signal.aborted) throw error;
         }
@@ -501,6 +529,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     restore,
     resetScope,
     refreshDailyDefault,
+    applySyncedWallpaper,
     resetToDaily,
     setWallpaper,
     applyCatalog,

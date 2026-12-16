@@ -86,7 +86,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   settings.bindRemote(
     meowvOSApi.user.preferences,
     meowvOSApi.user.putPreferences,
-    () => scopeStorageAvailable && scopeReady.value && auth.isVerified,
+    () => scopeStorageAvailable && scopeReady.value && auth.isVerified &&
+      !!auth.userId && scopeStorage.value?.scope.userId === auth.userId,
   )
 
   async function restoreScope(userId: string | null): Promise<void> {
@@ -152,13 +153,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     }
   }
 
-  // 启动时先恢复本地布局，偏好请求完成后再应用服务端的程序坞和侧边栏。
+  // 本地恢复后，仅在同一账号的云偏好提交完成时刷新各功能的运行态。
   const stopPreferencesWatch = watch(() => settings.preferenceSyncing, syncing => {
     const target = scopeStorage.value
     if (syncing || !scopeReady.value || !target || !auth.isVerified ||
       settings.preferenceError || settings.preferenceConflict || settings.preferencePending) return
     desktop.applySyncedShortcuts(target)
     widgetCenter.applySyncedWidgets(target)
+    controlCenter.applySyncedControls(target)
+    wallpaper.applySyncedWallpaper(target)
   })
   const stopScopeWatch = watch(() => auth.userId, (userId) => void restoreScope(userId), { flush: 'sync' })
   const stopSyncWatch = watch(
@@ -180,10 +183,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
   }
 
   window.addEventListener('pagehide', flushLayout)
-  function refreshAccountData(): void {
-    if (!auth.isAuthenticated || !scopeReady.value) return
-    void settings.pullRemote()
-    void auth.refreshProfile()
+  async function refreshAccountData(): Promise<void> {
+    const target = scopeStorage.value
+    if (!target || !auth.isAuthenticated || !scopeReady.value) return
+    if (await auth.refreshProfile() && !disposed && target === scopeStorage.value &&
+      auth.userId === target.scope.userId) await settings.pullRemote()
   }
 
   window.addEventListener('online', refreshAccountData)
@@ -202,6 +206,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     window.removeEventListener('online', refreshAccountData)
     document.removeEventListener('visibilitychange', onVisibilityChange)
     stopPreferencesWatch()
+    settings.stopRemote()
     stopScopeWatch()
     stopSyncWatch()
     sync.stop()

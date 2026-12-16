@@ -68,9 +68,12 @@ async function syncNow(): Promise<boolean> {
   if (syncing.value) return false
   syncing.value = true
   try {
-    const [layout, preferences, profile] = await Promise.all([sync.pull(), settings.pullRemote(), auth.refreshProfile()])
+    const userId = auth.userId
+    const profile = await auth.refreshProfile()
     profileSyncFailed.value = !profile
-    return layout && preferences && profile
+    if (!profile || auth.userId !== userId) return false
+    const [layout, preferences] = await Promise.all([sync.pull(), settings.pullRemote()])
+    return layout && preferences
   } finally {
     syncing.value = false
   }

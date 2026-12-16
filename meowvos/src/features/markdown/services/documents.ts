@@ -181,18 +181,21 @@ export function useDocuments(
     }
   }
   async function reload(tab: Tab) {
-    const previous = tab.revision;
-    if (!tab.session || tab.saving || !confirm(defaultT('markdown.reloadPrompt'))) return;
+    const { session, revision } = tab;
+    if (!session || tab.saving || !confirm(defaultT('markdown.reloadPrompt'))) return;
     tab.saving = true;
     try {
-      const file = await files.reload(tab.session);
+      const { file, acceptRevision } = await files.readRevision(session);
       if (file.size > 4 * 1024 ** 2) throw new FileFailure('unsupported');
       const text = await file.text();
-      if (!alive || tab.revision !== previous) return;
+      if (!alive || !tabs.includes(tab) || tab.session !== session || tab.revision !== revision)
+        return;
       if (text.includes('\0')) throw new FileFailure('unsupported');
-      tab.text = text;
-      tab.dirty = false;
-      tab.revision++;
+      acceptRevision(() => {
+        tab.text = text;
+        tab.dirty = false;
+        tab.revision++;
+      });
       await draft(tab);
     } catch (e) {
       report(e);

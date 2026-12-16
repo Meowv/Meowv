@@ -6,7 +6,7 @@ import type { FileSession } from '@/domain/file'
 import { defineComponent, h, nextTick, onUnmounted, type PropType } from 'vue'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { defaultT } from '@/i18n'
-import { toastItems } from '@/shared/composables/useToast'
+import { dismissToast, toastItems } from '@/shared/composables/useToast'
 import { ApiClient, setApiClient } from '@/core/api/client'
 import type { DesktopItem } from '@/domain/desktop'
 import type { Note, NoteAttachment, NoteCanvasState, NotesPreferences } from '@/domain/note'
@@ -817,6 +817,21 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
     expect(windows.get(id)?.minimized).toBe(false)
     await frame.get('[data-window-close]').trigger('click')
   }
+})
+
+it('warns instead of displacing an existing pin when the Dock is full', async () => {
+  const links = Array.from({ length: 63 }, (_, index) => link('pinned-' + index))
+  const { store, wrapper } = mountDesktop([[SETTINGS_APP, ...links]])
+  for (const item of links) store.pinToDock(item.id)
+  await store.flush()
+  const full = store.dockPins
+  expect(full).toHaveLength(64)
+  await wrapper.get(`[data-item-id="${SETTINGS_APP_ID}"]`).trigger('contextmenu')
+  await wrapper.findAll('[role="menuitem"]').find(item => item.text() === defaultT('desktop.pinApp'))!.trigger('click')
+  expect(store.dockPins).toBe(full)
+  const toast = toastItems.value.find(item => item.message === defaultT('desktop.dockFull'))
+  expect(toast?.kind).toBe('warning')
+  if (toast) dismissToast(toast.id)
 })
 
 it('keeps built-in desktop shortcuts independent of Dock pins and uses one running window', async () => {

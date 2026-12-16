@@ -3,7 +3,10 @@ import { computed, ref } from 'vue'
 import { ApiError } from '@/core/api'
 import type { Preferences, PreferencesEnvelope } from '@/core/api/types'
 import type { ScopedStorage } from '@/core/storage/scopedStorage'
-import { DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS, type DockPreferences, type MinimizeEffect, type TitleDoubleClick } from '@/domain/dock'
+import {
+  DOCK_DEFAULTS, DOCK_MAGNIFICATION, DOCK_PIN_LIMIT, DOCK_SIZE, MINIMIZE_EFFECTS, TITLE_DOUBLE_CLICK_ACTIONS,
+  normalizeDockPins, type DockPreferences, type MinimizeEffect, type TitleDoubleClick,
+} from '@/domain/dock'
 import {
   DEFAULT_DESKTOP_SCROLL_DIRECTION, normalizeDesktopScrollDirection, type DesktopScrollDirection,
 } from '@/domain/desktop'
@@ -113,7 +116,7 @@ function objectArray(value: unknown, property: string, maxCount: number): value 
 function validStructured(key: StructuredKey, value: unknown): boolean {
   switch (key) {
     case 'dockPins':
-      return !!value && typeof value === 'object' && stringArray((value as { pins?: unknown }).pins, 64, 128)
+      return !!value && typeof value === 'object' && stringArray((value as { pins?: unknown }).pins, DOCK_PIN_LIMIT, 128)
     case 'appOrder':
       return stringArray(value, 64, 128)
     case 'currentPage':
@@ -129,10 +132,17 @@ function validStructured(key: StructuredKey, value: unknown): boolean {
   }
 }
 
+// 旧版本可能保存过多项目；修复长度，不放宽元素的类型和长度约束。
+function restoreDockPins(pins: unknown): string[] | undefined {
+  if (!stringArray(pins, Infinity, 128)) return undefined
+  return pins.length >= DOCK_PIN_LIMIT ? normalizeDockPins(pins) : pins
+}
+
 // 本地程序坞保存带 pins 的对象，v1 线上契约使用字符串数组。
 function fromRemote(remote: PreferencesEnvelope): PreferencesEnvelope {
   const { dockPins, ...rest } = remote.preferences
-  if (stringArray(dockPins, 64, 128)) rest.dockPins = { pins: dockPins }
+  const pins = restoreDockPins(dockPins)
+  if (pins) rest.dockPins = { pins }
   return { ...remote, preferences: rest }
 }
 
@@ -140,7 +150,10 @@ function pickStructured(source: object): Preferences {
   const result: Preferences = {}
   const values = source as Record<string, unknown>
   for (const key of structuredKeys) {
-    if (key in values && validStructured(key, values[key])) result[key] = values[key]
+    if (key === 'dockPins') {
+      const pins = restoreDockPins((values.dockPins as { pins?: unknown } | undefined)?.pins)
+      if (pins) result.dockPins = { pins }
+    } else if (key in values && validStructured(key, values[key])) result[key] = values[key]
   }
   return result
 }
@@ -306,7 +319,8 @@ export const usePreferencesStore = defineStore('settings', () => {
     const task = localQueue.then(async () => {
       if (signal.aborted) return false
       const payload: PersistedSettings = {
-        ...syncableValues(),
+        // 远端是完整快照；不能把此前本地的结构化字段混回已删除的键。
+        ...(remote ? {} : syncableValues()),
         themeColor: themeColor.value,
         appearance: appearance.value,
         lockScreenAvatar: lockScreenAvatar.value,
@@ -316,7 +330,7 @@ export const usePreferencesStore = defineStore('settings', () => {
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
-        syncedPreferences: syncedPreferences ?? undefined,
+        syncedPreferences: remote ? remote.preferences : syncedPreferences ?? undefined,
       }
       await target?.setJson(LOGICAL_KEY, payload)
       if (!signal.aborted) restoreStorage(target, payload)
@@ -360,21 +374,37 @@ export const usePreferencesStore = defineStore('settings', () => {
     else preferenceError.value = true
   }
 
-  async function writePreferences(expected: number, signal: AbortSignal): Promise<boolean> {
+  async function writePreferences(remote: PreferencesEnvelope, signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted || !canUseRemote()) return false
     const snapshot = syncableValues()
     const { dockPins, ...payload } = snapshot
     if (dockPins) payload.dockPins = (dockPins as { pins: string[] }).pins
-    const saved = await remoteSetter!(payload, expected, signal)
+    // PUT 替换整份文档。保留较新服务端认识、当前客户端尚不认识的字段。
+    const extra = Object.fromEntries(Object.entries(remote.preferences)
+      .filter(([key]) => !preferenceKeys.includes(key as PreferenceKey)))
+    const saved = fromRemote(await remoteSetter!({ ...extra, ...payload }, remote.revision, signal))
+    // 等待 PUT 期间已经发起的本地持久化，不能用回执覆盖新输入。
+    let pendingWrite
+    do {
+      pendingWrite = localQueue
+      await pendingWrite
+    } while (pendingWrite !== localQueue)
     if (signal.aborted) return false
-    syncedPreferences = snapshot
-    await persist({}, keys => {
-      const latest = syncableValues()
-      return keys.filter(key => !equal(snapshot[key], latest[key]))
-    }, saved)
+    const latest = syncableValues()
+    const keepLocal: PreferenceValues = {}
+    let rejected = false
+    for (const key of pendingKeys.value) {
+      const edited = !equal(snapshot[key], latest[key])
+      if (!edited && equal(snapshot[key], saved.preferences[key])) continue
+      if (!edited) rejected = true
+      Object.assign(keepLocal, { [key]: latest[key] })
+    }
+    await syncFromRemote(saved, keepLocal)
     if (signal.aborted) return false
     preferenceConflict.value = null
-    preferenceError.value = false
-    return true
+    // 旧服务端可能只保存部分字段却返回 200。使用现有失败提示和手动重试入口。
+    preferenceError.value = rejected
+    return !rejected
   }
 
   function queueRemote(operation: (signal: AbortSignal) => Promise<boolean>): Promise<boolean> {
@@ -398,9 +428,10 @@ export const usePreferencesStore = defineStore('settings', () => {
 
   async function saveChange(change: PreferenceValues): Promise<boolean> {
     const signal = controller.signal
-    const changes = canUseRemote() ? preferenceKeys.filter(key => key in change) : []
+    // 离线时仍在已知账号的分区记录待同步项，游客和纯本地选项除外。
+    const changes = storage?.scope.userId ? preferenceKeys.filter(key => key in change) : []
     const saved = await persist(change, keys => [...new Set([...keys, ...changes])])
-    if (!signal.aborted && pendingKeys.value.length > 0) {
+    if (!signal.aborted && canUseRemote() && pendingKeys.value.length > 0) {
       clearTimeout(timer)
       timer = setTimeout(() => void pullRemote(), 250)
     }
@@ -412,7 +443,7 @@ export const usePreferencesStore = defineStore('settings', () => {
    * 未知键和格式错误的值会被丢弃。值直接赋给 ref，不经过 setter，
    * 从而避免“远端 → 本地 → 远端”的循环。
    */
-  async function syncFromRemote(remote: PreferencesEnvelope): Promise<void> {
+  async function syncFromRemote(remote: PreferencesEnvelope, keepLocal: PreferenceValues = {}): Promise<void> {
     const { preferences } = remote
     const change: PreferenceValues = {
       language: isLocale(preferences.language) ? preferences.language : DEFAULT_LOCALE,
@@ -420,26 +451,22 @@ export const usePreferencesStore = defineStore('settings', () => {
       lockIdleTimeout: typeof preferences.lockIdleTimeout === 'number' &&
         Number.isInteger(preferences.lockIdleTimeout) && preferences.lockIdleTimeout >= 0
         ? preferences.lockIdleTimeout : 0,
-      holdSpaceToLock: typeof preferences.holdSpaceToLock === 'boolean'
-        ? preferences.holdSpaceToLock : holdSpaceToLock.value,
+      holdSpaceToLock: preferences.holdSpaceToLock === true,
       linkOpenMode: preferences.linkOpenMode === 'same-tab' ? 'same-tab' : 'new-tab',
-      stageManager: typeof preferences.stageManager === 'boolean' ? preferences.stageManager : stageManager.value,
-      stageAutoHide: typeof preferences.stageAutoHide === 'boolean' ? preferences.stageAutoHide : stageAutoHide.value,
-      themeColor: isThemeColor(preferences.themeColor) ? preferences.themeColor : themeColor.value,
-      appearance: isAppearanceMode(preferences.appearance) ? preferences.appearance : appearance.value,
-      lockScreenAvatar: typeof preferences.lockScreenAvatar === 'boolean'
-        ? preferences.lockScreenAvatar : lockScreenAvatar.value,
+      stageManager: preferences.stageManager === true,
+      stageAutoHide: preferences.stageAutoHide === true,
+      themeColor: isThemeColor(preferences.themeColor) ? preferences.themeColor : 'green',
+      appearance: isAppearanceMode(preferences.appearance) ? preferences.appearance : 'system',
+      lockScreenAvatar: preferences.lockScreenAvatar === true,
       displayName: readDisplayName(preferences.displayName),
-      lockScreenName: typeof preferences.lockScreenName === 'boolean'
-        ? preferences.lockScreenName : lockScreenName.value,
-      ...readDock({ ...savedDock.value, ...preferences }),
+      lockScreenName: preferences.lockScreenName === true,
+      ...readDock(preferences),
     }
     const cleanStructured = pickStructured(preferences)
-    structured.value = cleanStructured
     const synced = { ...preferences }
     for (const key of structuredKeys) if (!(key in cleanStructured)) delete synced[key]
-    syncedPreferences = synced
-    await persist(change, () => [], remote)
+    const keepKeys = Object.keys(keepLocal) as PreferenceKey[]
+    await persist({ ...change, ...cleanStructured, ...keepLocal }, () => keepKeys, { ...remote, preferences: synced })
   }
 
   function pullRemote(): Promise<boolean> {
@@ -447,8 +474,12 @@ export const usePreferencesStore = defineStore('settings', () => {
       if (preferenceConflict.value) return false
       const remote = fromRemote(await remoteGetter!(signal))
       if (signal.aborted) return false
-      await localQueue
-      if (signal.aborted) return false
+      let pendingWrite
+      do {
+        pendingWrite = localQueue
+        await pendingWrite
+      } while (pendingWrite !== localQueue)
+      if (signal.aborted || !canUseRemote()) return false
       if (pendingKeys.value.length === 0) {
         await syncFromRemote(remote)
         if (signal.aborted) return false
@@ -473,19 +504,15 @@ export const usePreferencesStore = defineStore('settings', () => {
           preferenceConflict.value = remote
           return false
         }
-        await syncFromRemote(remote)
+        // 合并与基线在一次本地写入中提交，避免中途刷新或后续输入被覆盖。
+        await syncFromRemote(remote, merge.keepLocal)
         if (signal.aborted) return false
-        const keepLocal = Object.keys(merge.keepLocal) as PreferenceKey[]
-        if (keepLocal.length === 0) {
+        if (Object.keys(merge.keepLocal).length === 0) {
           preferenceError.value = false
           return true
         }
-        // 先采用远端，再把本地独占的字段合并回来并写回服务端。
-        await persist(merge.keepLocal, keys => [...new Set([...keys, ...keepLocal])])
-        if (signal.aborted) return false
-        return writePreferences(remote.revision, signal)
       }
-      return writePreferences(remote.revision, signal)
+      return writePreferences(remote, signal)
     })
   }
 
@@ -497,7 +524,7 @@ export const usePreferencesStore = defineStore('settings', () => {
       return await queueRemote(async currentSignal => {
         const remote = preferenceConflict.value
         if (!remote) return false
-        if (useLocal) return writePreferences(remote.revision, currentSignal)
+        if (useLocal) return writePreferences(remote, currentSignal)
         await syncFromRemote(remote)
         preferenceConflict.value = null
         preferenceError.value = false
@@ -542,6 +569,7 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   function writeExtra<T>(key: StructuredKey, value: T): Promise<boolean> {
+    if (key === 'dockPins' && !validStructured(key, value)) return Promise.resolve(false)
     return saveChange({ [key]: value } as PreferenceValues)
   }
 
