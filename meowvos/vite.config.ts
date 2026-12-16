@@ -2,11 +2,11 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
-import { whiteboardFonts } from './vite-whiteboard.ts';
+import { whiteboardAssets, whiteboardEntry } from './vite-whiteboard.ts';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), wallpaperCatalog(), whiteboardFonts()],
+  plugins: [vue(), tailwindcss(), wallpaperCatalog(), whiteboardAssets()],
   // 预先发现按需加载的编辑器和解析依赖，避免开发中首次使用时触发整页重载。
   optimizeDeps: {
     include: [
@@ -67,7 +67,7 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       input: {
-        whiteboard: fileURLToPath(new URL('./assets/whiteboard/frame.html', import.meta.url)),
+        whiteboard: fileURLToPath(new URL(whiteboardEntry, import.meta.url)),
         index: fileURLToPath(new URL('./index.html', import.meta.url)),
       },
     },
