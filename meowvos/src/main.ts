@@ -1,6 +1,7 @@
 import { createApp, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
+import { initAnalytics } from '@/app/analytics'
 import { bootstrap } from '@/app/bootstrap'
 import { createStartupScreen } from '@/app/startupScreen'
 import { createAppRouter } from '@/router'
@@ -20,6 +21,8 @@ const startup = createStartupScreen(root, document.getElementById('meowv-boot')!
  */
 async function start(): Promise<void> {
   if (!startup.pending()) return
+  initAnalytics()
+
   const app = createApp(App)
   const pinia = createPinia()
   app.use(pinia)
