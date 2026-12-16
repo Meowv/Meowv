@@ -25,9 +25,12 @@ describe('widget center', () => {
   it('keeps empty and populated layouts in their own storage scopes', async () => {
     const { adapter, storage, store, settings } = setup();
     expect(store.items.map(({ widgetType }) => widgetType)).toEqual([
+      'weiboHot',
       'calendar',
       'clock',
-      'weather',
+      'calculator',
+      'music',
+      'radio',
     ]);
     for (const { id } of store.items) store.removeWidget(id);
     const pending = store.flush();
@@ -37,7 +40,7 @@ describe('widget center', () => {
     const second = new ScopedStorage(adapter, { ...storage.scope, userId: 'two' });
     settings.restoreStorage(second, await settings.readStorage(second));
     store.restoreStorage(second, undefined);
-    expect(store.items).toHaveLength(3);
+    expect(store.items).toHaveLength(6);
     settings.restoreStorage(storage, await settings.readStorage(storage));
     store.restoreStorage(storage, undefined);
     expect(store.items).toEqual([]);
@@ -45,11 +48,20 @@ describe('widget center', () => {
 
   it('moves multiple widgets, resizes at the right edge and undoes a removal', () => {
     const { store } = setup();
-    const [calendar, clock, weather] = store.items;
-    expect(store.moveWidget(weather!.id, { col: 0, row: 0 })).toBe(true);
-    expect(store.findItem(weather!.id)?.position).toEqual({ col: 0, row: 0 });
-    expect(store.findItem(calendar!.id)?.position?.row).toBeGreaterThanOrEqual(2);
-    expect(store.findItem(clock!.id)?.position?.row).toBeGreaterThanOrEqual(2);
+    const [weiboHot, calendar, clock, calculator] = store.items;
+    expect(weiboHot?.position).toEqual({ col: 0, row: 0 });
+    expect(store.moveWidget(calculator!.id, { col: 0, row: 0 })).toBe(true);
+    expect(store.findItem(calculator!.id)?.position).toEqual({ col: 0, row: 0 });
+    expect(store.findItem(weiboHot!.id)?.position).not.toEqual({ col: 0, row: 0 });
+    expect(validatePageSlots(store.slots, CENTER_COLUMNS)).toBe(true);
+    expect(store.items.map((item) => item.widgetType)).toEqual([
+      'weiboHot',
+      'calendar',
+      'clock',
+      'calculator',
+      'music',
+      'radio',
+    ]);
     const added = store.addWidget('weather', 'medium', undefined, { col: 2, row: 0 });
     expect(added).toBeTruthy();
     expect(store.resizeWidget(added!, 'large')).toBe(true);
@@ -58,6 +70,52 @@ describe('widget center', () => {
     store.removeWidget(added!);
     expect(store.rollback()).toBe(true);
     expect(store.findItem(added!)?.widgetSize).toBe('large');
+  });
+
+  it('upgrades the previous default widgets to the new default layout', async () => {
+    const { store, storage, settings } = setup();
+    const previous = {
+      version: 1,
+      items: [
+        {
+          id: 'widget-center-default-calendar',
+          type: 'widget',
+          title: 'Calendar',
+          widgetType: 'calendar',
+          widgetSize: 'medium',
+          widgetConfig: { widgetType: 'calendar', variant: 'date' },
+          position: { col: 0, row: 0 },
+        },
+        {
+          id: 'widget-center-default-clock',
+          type: 'widget',
+          title: 'Clock',
+          widgetType: 'clock',
+          widgetSize: 'medium',
+          widgetConfig: { widgetType: 'clock', timezone: '' },
+          position: { col: 2, row: 0 },
+        },
+        {
+          id: 'widget-center-default-weather',
+          type: 'widget',
+          title: 'Weather',
+          widgetType: 'weather',
+          widgetSize: 'large',
+          widgetConfig: { widgetType: 'weather', city: '', unit: 'C' },
+          position: { col: 0, row: 2 },
+        },
+      ],
+    };
+    await settings.writeExtra('widgetCenter', previous);
+    store.restoreStorage(storage, undefined);
+    expect(store.items.map(({ widgetType }) => widgetType)).toEqual([
+      'weiboHot',
+      'calendar',
+      'clock',
+      'calculator',
+      'music',
+      'radio',
+    ]);
   });
 
   it('restores the entire layout when a new note cannot be persisted', async () => {

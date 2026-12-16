@@ -110,25 +110,56 @@ export function applyCenterSlots(
   });
 }
 
-function defaultWidgets(): CenterWidget[] {
-  const widgets = [
-    { type: 'calendar', size: 'medium', config: { widgetType: 'calendar', variant: 'date' } },
-    { type: 'clock', size: 'medium' },
-    { type: 'weather', size: 'large' },
-  ] as const;
-  const items = widgets.flatMap(({ type, size, ...options }) =>
+interface CenterWidgetSpec {
+  type: WidgetType;
+  size: WidgetSize;
+  config?: WidgetConfig;
+}
+
+function buildCenterWidgets(widgets: readonly CenterWidgetSpec[]): CenterWidget[] {
+  const items = widgets.flatMap(({ type, size, config }) =>
     supportsSize(type, size)
-      ? [
-          createCenterWidget(
-            `widget-center-default-${type}`,
-            type,
-            size,
-            'config' in options ? options.config : undefined,
-          ),
-        ]
+      ? [createCenterWidget(`widget-center-default-${type}`, type, size, config)]
       : [],
   );
   return applyCenterSlots(items, centerSlots(items));
+}
+
+const PREVIOUS_DEFAULT_WIDGETS: readonly CenterWidgetSpec[] = [
+  { type: 'calendar', size: 'medium', config: { widgetType: 'calendar', variant: 'date' } },
+  { type: 'clock', size: 'medium' },
+  { type: 'weather', size: 'large' },
+];
+
+const DEFAULT_WIDGETS: readonly CenterWidgetSpec[] = [
+  { type: 'weiboHot', size: 'large' },
+  { type: 'calendar', size: 'medium', config: { widgetType: 'calendar', variant: 'month' } },
+  { type: 'clock', size: 'small' },
+  { type: 'calculator', size: 'small' },
+  { type: 'music', size: 'medium', config: { widgetType: 'music', variant: 'daily' } },
+  { type: 'radio', size: 'medium' },
+];
+
+function defaultWidgets(): CenterWidget[] {
+  return buildCenterWidgets(DEFAULT_WIDGETS);
+}
+
+function isPreviousDefaultWidgets(items: readonly CenterWidget[]): boolean {
+  const previous = buildCenterWidgets(PREVIOUS_DEFAULT_WIDGETS);
+  return (
+    items.length === previous.length &&
+    previous.every((expected, index) => {
+      const item = items[index];
+      return (
+        item?.id === expected.id &&
+        item.widgetType === expected.widgetType &&
+        item.widgetSize === expected.widgetSize &&
+        JSON.stringify(item.widgetConfig) === JSON.stringify(expected.widgetConfig) &&
+        item.position?.col === expected.position?.col &&
+        item.position?.row === expected.position?.row
+      );
+    })
+  );
 }
 
 export function restoreCenterWidgets(value: unknown) {
@@ -169,6 +200,7 @@ export function restoreCenterWidgets(value: unknown) {
     }
     items.push(item);
   }
+  if (isPreviousDefaultWidgets(items)) return { items: defaultWidgets(), migrated: true };
   const validSlots = new Map(
     [...restoreWidgetSlots(items, CENTER_COLUMNS, migrated)].filter(([, slot]) =>
       isSlotWithinBounds(slot, CENTER_COLUMNS),

@@ -1,27 +1,66 @@
-import { SETTINGS_APP } from '@/domain/systemApps';
+import { APPS_APP_ID, SETTINGS_APP } from '@/domain/systemApps';
 import { createPinia, setActivePinia } from 'pinia';
 import { expect, it } from 'vitest';
 import type { DesktopLayout } from '@/domain/desktop';
 import { useDesktopStore } from '../stores/desktop';
 import { createDefaultLayout } from './defaultLayout';
 
-it('uses a wide weather card, two squares, and stocked folders on a new desktop', () => {
+it('lays out four widgets above a mini clock, blog and GitHub links and the AI tools folder on one page', () => {
   const { pages } = createDefaultLayout();
+  expect(pages).toHaveLength(1);
+  const page = pages[0]!;
   expect(
-    pages[0]?.slice(0, 3).map(({ widgetType, widgetSize }) => [widgetType, widgetSize]),
+    page.slice(0, 4).map(({ widgetType, widgetSize, position }) => [
+      widgetType,
+      widgetSize,
+      position?.col,
+      position?.row,
+    ]),
   ).toEqual([
-    ['weather', 'large'],
-    ['calendar', 'medium'],
-    ['clock', 'medium'],
+    ['weiboHot', 'large', 0, 0],
+    ['music', 'medium', 4, 0],
+    ['weather', 'medium', 6, 0],
+    ['calendar', 'medium', 8, 0],
   ]);
-  expect(
-    pages[0]?.filter((item) => item.type === 'folder').every((item) => !!item.children?.length),
-  ).toBe(true);
-  expect(pages[1]?.filter((item) => item.type === 'widget').map((item) => item.widgetType)).toEqual(
-    ['weiboHot'],
-  );
-  expect(pages[1]?.find((item) => item.widgetType === 'weiboHot')?.title).toBe('微博热搜');
-  expect(pages.flat().some((item) => item.widgetType === 'stickyNote')).toBe(false);
+  expect(page.find((item) => item.widgetType === 'calendar')?.widgetConfig).toEqual({
+    widgetType: 'calendar',
+    variant: 'date',
+  });
+  expect(page[4]).toMatchObject({
+    widgetType: 'clock',
+    widgetSize: 'mini',
+    position: { col: 0, row: 2 },
+  });
+  expect(page[5]).toMatchObject({
+    type: 'link',
+    title: '阿星𝑷𝒍𝒖𝒔',
+    url: 'https://blog.meowv.com',
+    position: { col: 1, row: 2 },
+  });
+  expect(page[6]).toMatchObject({
+    type: 'link',
+    title: 'GitHub',
+    url: 'https://github.com',
+    position: { col: 2, row: 2 },
+  });
+  const folders = page.filter((item) => item.type === 'folder');
+  expect(folders.map((item) => item.title)).toEqual(['AI 工具']);
+  expect(folders[0]?.children?.length).toBe(4);
+  expect(folders.map((item) => item.position)).toEqual([{ col: 3, row: 2 }]);
+  expect(page.filter((item) => item.type === 'link')).toHaveLength(2);
+  expect(page.some((item) => item.type === 'app')).toBe(false);
+});
+
+it('pins the system apps in the dock without repeating desktop widgets', () => {
+  setActivePinia(createPinia());
+  const desktop = useDesktopStore();
+  expect(desktop.dockPins).toEqual([
+    APPS_APP_ID,
+    'app-settings',
+    'app-explore',
+    'app-wallpaper',
+    'app-widgets',
+  ]);
 });
 
 it('restores saved positions and dimensions with the new default available', () => {

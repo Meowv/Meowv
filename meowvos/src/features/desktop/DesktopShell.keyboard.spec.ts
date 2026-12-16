@@ -821,12 +821,12 @@ it.each([false, true])('uses the same maximize and title-bar preferences for bui
 
 it('warns instead of displacing an existing pin when the Dock is full', async () => {
   const links = Array.from({ length: 63 }, (_, index) => link('pinned-' + index))
-  const { store, wrapper } = mountDesktop([[SETTINGS_APP, ...links]])
+  const { store, wrapper } = mountDesktop([[NOTES_APP, ...links]])
   for (const item of links) store.pinToDock(item.id)
   await store.flush()
   const full = store.dockPins
   expect(full).toHaveLength(64)
-  await wrapper.get(`[data-item-id="${SETTINGS_APP_ID}"]`).trigger('contextmenu')
+  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('contextmenu')
   await wrapper.findAll('[role="menuitem"]').find(item => item.text() === defaultT('desktop.pinApp'))!.trigger('click')
   expect(store.dockPins).toBe(full)
   const toast = toastItems.value.find(item => item.message === defaultT('desktop.dockFull'))
@@ -835,8 +835,10 @@ it('warns instead of displacing an existing pin when the Dock is full', async ()
 })
 
 it('keeps built-in desktop shortcuts independent of Dock pins and uses one running window', async () => {
-  const { wrapper, pinia } = mountDesktop([[link('Home'), ...SYSTEM_APPS]])
+  const { store, wrapper, pinia } = mountDesktop([[link('Home'), ...SYSTEM_APPS]])
   const windows = useWindowsStore(pinia)
+  for (const id of [...store.dockPins]) if (id !== APPS_APP_ID) store.unpinFromDock(id)
+  await nextTick()
   const menuItem = (name: string) => wrapper.findAll('[role="menuitem"]')
     .find(item => item.text() === name)
 
@@ -1382,7 +1384,7 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   await nextTick()
   expect(wrapper.find('[data-window-id="widget-config:countdown"]').exists()).toBe(false)
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID])
+  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets'])
 })
 
 it('opens countdown settings by keyboard and dismisses its date picker before discarding the draft', async () => {
@@ -1508,7 +1510,7 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   await dockItem.trigger('contextmenu')
   await wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]')[1]!.trigger('click')
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true)
-  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID])
+  expect(wrapper.findAll('[data-dock-item]').map(item => item.attributes('data-dock-item'))).toEqual([APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets'])
   expect(wrapper.find('.desktop-page-controls').exists()).toBe(true)
 })
 

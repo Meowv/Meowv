@@ -29,7 +29,7 @@ it('preserves empty layouts and menu pins across scope switches with writes in f
 
   settings.restoreStorage(account, await settings.readStorage(account));
   store.restoreStorage(account, undefined);
-  expect(store.items).toHaveLength(8);
+  expect(store.items).toHaveLength(12);
   expect(store.menuBar).toEqual(['network', 'battery']);
   store.pin('stage-manager', 'network');
   await Promise.all([guestWrite, store.flush()]);
@@ -130,7 +130,7 @@ it('retries the latest layout after a failed write', async () => {
   });
 });
 
-it('uses a four-row default and only exposes the curated sizes', async () => {
+it('uses the expanded default and only exposes the curated sizes', async () => {
   const { controlDefinitions, controlCategories } = await import('./registry');
   expect(controlCategories).toEqual(['connection', 'appearance', 'desktop', 'media', 'system']);
   expect(Object.fromEntries(controlDefinitions.map((d) => [d.id, d.sizes]))).toEqual({
@@ -151,26 +151,53 @@ it('uses a four-row default and only exposes the curated sizes', async () => {
   });
   const { store } = setup();
   const items = store.items;
-  expect(items.map((item) => item.position.row)).toEqual([0, 0, 1, 2, 2, 2, 2, 3]);
-  const legacy = items.map((item) => ({
-    ...item,
-    size: item.controlId === 'appearance' ? '4x2' : item.size,
-    position: {
-      col: item.controlId === 'lock-screen' ? 2 : item.position.col,
-      row: item.position.row + Number(item.position.row >= 2),
-    },
-  }));
-  expect(
-    restoreControlLayout({
-      version: 1,
-      items: [...legacy, controlItem('settings', '2x1', 0, 4)],
-      menuBar: ['appearance'],
-    }),
-  ).toEqual({
+  expect(items.map((item) => item.position.row)).toEqual([0, 0, 1, 2, 2, 2, 2, 3, 4, 5, 5, 6]);
+  expect(items.map((item) => item.controlId)).toEqual([
+    'network',
+    'battery',
+    'appearance',
+    'stage-manager',
+    'lock-screen',
+    'wake-lock',
+    'fullscreen',
+    'brightness',
+    'sound',
+    'music-playback',
+    'dock-auto-hide',
+    'dynamic-wallpaper',
+  ]);
+  const previous = [
+    controlItem('network', '2x1', 0, 0),
+    controlItem('battery', '2x1', 2, 0),
+    controlItem('appearance', '4x1', 0, 1),
+    controlItem('stage-manager', '1x1', 0, 2),
+    controlItem('dynamic-wallpaper', '1x1', 1, 2),
+    controlItem('wake-lock', '1x1', 2, 2),
+    controlItem('fullscreen', '1x1', 3, 2),
+    controlItem('lock-screen', '2x1', 1, 3),
+  ];
+  expect(restoreControlLayout({ version: 1, items: previous, menuBar: ['appearance'] })).toEqual({
     version: 1,
     items,
     menuBar: ['appearance'],
   });
+  const older = [
+    controlItem('network', '2x1', 0, 0),
+    controlItem('battery', '2x1', 2, 0),
+    controlItem('appearance', '4x2', 0, 1),
+    controlItem('stage-manager', '1x1', 0, 3),
+    controlItem('dynamic-wallpaper', '1x1', 1, 3),
+    controlItem('wake-lock', '1x1', 2, 3),
+    controlItem('fullscreen', '1x1', 3, 3),
+    controlItem('lock-screen', '2x1', 2, 4),
+  ];
+  expect(
+    restoreControlLayout({
+      version: 1,
+      items: [...older, controlItem('settings', '2x1', 0, 5)],
+      menuBar: [],
+    }),
+  ).toEqual({ version: 1, items, menuBar: [] });
   store.add('network', '1x1');
   store.add('fullscreen', '2x1');
   store.add('clock', '1x1');

@@ -44,7 +44,7 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
  */
 
 const LOGICAL_KEY = 'layout'
-const DEFAULT_DOCK_IDS = [APPS_APP_ID, 'widget-weather-default', 'widget-calendar-default', 'widget-clock-default']
+const DEFAULT_DOCK_IDS = [APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets']
 const PERSIST_DEBOUNCE_MS = 250
 
 interface PersistedLayout {

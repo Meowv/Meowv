@@ -35,11 +35,49 @@ function defaultItems() {
     controlItem('battery', '2x1', 2, 0),
     controlItem('appearance', '4x1', 0, 1),
     controlItem('stage-manager', '1x1', 0, 2),
+    controlItem('lock-screen', '1x1', 1, 2),
+    controlItem('wake-lock', '1x1', 2, 2),
+    controlItem('fullscreen', '1x1', 3, 2),
+    controlItem('brightness', '4x1', 0, 3),
+    controlItem('sound', '4x1', 0, 4),
+    controlItem('music-playback', '2x2', 0, 5),
+    controlItem('dock-auto-hide', '2x1', 2, 5),
+    controlItem('dynamic-wallpaper', '2x1', 2, 6),
+  ];
+}
+
+function previousDefaultItems() {
+  return [
+    controlItem('network', '2x1', 0, 0),
+    controlItem('battery', '2x1', 2, 0),
+    controlItem('appearance', '4x1', 0, 1),
+    controlItem('stage-manager', '1x1', 0, 2),
     controlItem('dynamic-wallpaper', '1x1', 1, 2),
     controlItem('wake-lock', '1x1', 2, 2),
     controlItem('fullscreen', '1x1', 3, 2),
     controlItem('lock-screen', '2x1', 1, 3),
   ];
+}
+
+/** 未改动的旧默认布局（含更早带设置入口和 4×2 外观卡片的版本）升级到新默认。 */
+function isPreviousDefault(items: readonly Partial<ControlCenterItem>[]): boolean {
+  const saved = items.filter((item) => item?.controlId !== 'settings');
+  const previous = previousDefaultItems();
+  if (saved.length !== previous.length) return false;
+  const legacyAppearance = saved.some(
+    (item) => item?.controlId === 'appearance' && item.size === '4x2',
+  );
+  return previous.every((expected, index) => {
+    const item = saved[index];
+    return (
+      item?.controlId === expected.controlId &&
+      item.size ===
+        (legacyAppearance && expected.controlId === 'appearance' ? '4x2' : expected.size) &&
+      item.position?.col ===
+        (legacyAppearance && expected.controlId === 'lock-screen' ? 2 : expected.position.col) &&
+      item.position.row === expected.position.row + (legacyAppearance && expected.position.row >= 2 ? 1 : 0)
+    );
+  });
 }
 
 export function controlSlots(items: readonly ControlCenterItem[]) {
@@ -110,26 +148,9 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
   if (!('items' in value) || !Array.isArray(value.items))
     return { version: 1, items: defaultItems(), menuBar };
 
-  // 仅对仍有设置入口的旧默认布局收起空行、居中锁屏按钮。
-  const defaults = defaultItems();
-  const saved = value.items.filter((item) => item?.controlId !== 'settings');
-  const previousDefault = saved.some(
-    (item) => item?.controlId === 'appearance' && item.size === '4x2',
-  );
-  if (
-    value.items.length === defaults.length + 1 &&
-    saved.length === defaults.length &&
-    defaults.every(({ controlId, size, position }, index) => {
-      const item = saved[index];
-      return (
-        item?.controlId === controlId &&
-        item.size === (previousDefault && controlId === 'appearance' ? '4x2' : size) &&
-        item.position?.col === (controlId === 'lock-screen' ? 2 : position.col) &&
-        item.position.row === position.row + (previousDefault && position.row >= 2 ? 1 : 0)
-      );
-    })
-  )
-    return { version: 1, items: defaults, menuBar };
+  // 仅对未改动的旧默认布局升级，保留用户自定义的排列和尺寸。
+  if (isPreviousDefault(value.items as Partial<ControlCenterItem>[]))
+    return { version: 1, items: defaultItems(), menuBar };
 
   const placed = new Map<string, GridSlot>();
   const placement = createGridPlacement(CONTROL_COLUMNS);
