@@ -1,5 +1,4 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication;
 
 namespace Meowv.Api.Chat;
 
@@ -19,8 +18,6 @@ internal static class ChatRegistration
 
         services.AddSingleton(options);
         services.AddSingleton<MessageStore>();
-        services.AddSingleton<GuestStore>();
-        services.AddSingleton<ChatSessionService>();
         services.AddSingleton<ChatPresenceService>();
         services.AddSingleton<ChatSendLimiter>();
         services.AddSingleton<ChatBroadcastQueue>();
@@ -29,14 +26,14 @@ internal static class ChatRegistration
         services.AddSingleton<ChatRuntime>();
         if (options is { Enabled: true, BindingFailed: false })
         {
+            services.AddSingleton<IUserSessionObserver>(provider => provider.GetRequiredService<ChatPresenceService>());
+            services.AddSingleton<IUserProfileObserver>(provider => provider.GetRequiredService<ChatPresenceService>());
             services.AddHostedService<ChatInitializer>();
             services.AddHostedService<ChatMaintenanceWorker>();
             services.AddHostedService<ChatBroadcastWorker>();
         }
 
         services.ConfigureHttpJsonOptions(json => json.SerializerOptions.TypeInfoResolverChain.Add(ChatJsonContext.Default));
-        services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, ChatGuestAuthenticationHandler>(ChatGuestAuthenticationHandler.SchemeName, _ => { });
-        services.AddAuthorization(auth => auth.AddPolicy(ChatGuestAuthenticationHandler.SchemeName, policy => policy.AddAuthenticationSchemes(ChatGuestAuthenticationHandler.SchemeName).RequireAuthenticatedUser()));
         services.AddSignalR(hub =>
         {
             hub.MaximumReceiveMessageSize = 16 * 1024;
@@ -46,10 +43,6 @@ internal static class ChatRegistration
 
         services.AddRateLimiter(limits =>
         {
-            limits.AddPolicy("chat-session", context => RateLimitPartition.GetFixedWindowLimiter(Ip(context), _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = Math.Clamp(options.SessionsPerWindow, 1, 1000), Window = TimeSpan.FromMinutes(Math.Clamp(options.SessionWindowMinutes, 1, 1440)), QueueLimit = 0
-            }));
             limits.AddPolicy("chat-http", context => RateLimitPartition.GetFixedWindowLimiter(Ip(context), _ => new FixedWindowRateLimiterOptions
                 { PermitLimit = 180, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             limits.AddPolicy("chat-admin-auth", context => RateLimitPartition.GetFixedWindowLimiter(Ip(context), _ => new FixedWindowRateLimiterOptions

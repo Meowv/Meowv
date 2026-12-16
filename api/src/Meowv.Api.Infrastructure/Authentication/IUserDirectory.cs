@@ -8,5 +8,8 @@ public interface IUserDirectory
 {
     Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    /// <summary>仅读取用户主动上传、已重新编码的头像，不触发第三方查询。</summary>
+    Task<byte[]?> ReadCustomAvatarAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<UserPublicProfile?> FindAsync(Guid userId, CancellationToken cancellationToken = default);
 }

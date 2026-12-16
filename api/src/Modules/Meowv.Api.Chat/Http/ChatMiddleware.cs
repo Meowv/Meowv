@@ -17,10 +17,12 @@ internal sealed class ChatMiddleware(RequestDelegate next)
 
         var hub = context.Request.Path.StartsWithSegments("/api/v1/chat/hub");
         var write = !HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) && !HttpMethods.IsOptions(context.Request.Method);
-        if (hub || write)
+        if (hub || write || context.Request.Headers.ContainsKey("Origin"))
         {
             var origin = context.Request.Headers.Origin.ToString();
-            if (!cors.Value.AllowedOrigins.Contains(origin, StringComparer.Ordinal) || (!hub && context.Request.Headers["X-Chat-Request"] != "1"))
+            if (!cors.Value.AllowedOrigins.Contains(origin, StringComparer.Ordinal) ||
+                !string.Equals(origin, $"{context.Request.Scheme}://{context.Request.Host}", StringComparison.OrdinalIgnoreCase) ||
+                (write && !hub && context.Request.Headers["X-Chat-Request"] != "1"))
             {
                 await ApiProblems.Create(context, 403, "untrusted_origin", "请求来源不受信任。").ExecuteAsync(context);
                 return;

@@ -3,8 +3,6 @@ using System.Text.Json.Serialization;
 namespace Meowv.Api.Chat.Serialization;
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
-[JsonSerializable(typeof(ChatSessionRequest))]
-[JsonSerializable(typeof(ChatSessionResponse))]
 [JsonSerializable(typeof(ChatMessage))]
 [JsonSerializable(typeof(ChatMentionRequest[]))]
 [JsonSerializable(typeof(ChatMention[]))]

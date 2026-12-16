@@ -4,8 +4,17 @@ using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.MeowvOS.Workspace;
 
-internal sealed class WorkspaceStore(MeowvOSDatabase database) : IWorkspaceStore
+internal sealed class WorkspaceStore(MeowvOSDatabase database, MeowvOSInitialization runtime) : IWorkspaceStore, IUserDisplayNameSource
 {
+    public async Task<string?> GetDisplayNameAsync(Guid userId, CancellationToken token)
+    {
+        if (!runtime.State.CanServe()) return null;
+        await using var connection = database.OpenConnection();
+        await using var command = Command(connection, null,
+            "SELECT json_extract(json,'$.displayName') FROM meowvos_preferences WHERE user_id=$id;", ("$id", userId.ToString("D")));
+        return await command.ExecuteScalarAsync(token) as string;
+    }
+
     public async Task<PreferenceDocument?> GetPreferencesAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var connection = database.OpenConnection();

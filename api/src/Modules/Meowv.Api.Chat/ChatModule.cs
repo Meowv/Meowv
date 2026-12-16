@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Http.Connections;
+
 namespace Meowv.Api.Chat;
 
 public static class ChatModule
@@ -6,7 +8,7 @@ public static class ChatModule
     {
         builder.Services.AddChatModule(builder.Configuration);
         builder.Services.AddSingleton(new ModuleRegistration(
-            "chat", "匿名公共聊天室、历史消息与内容管理。",
+            "chat", "平台用户公共聊天室、历史消息与内容管理。",
             services => services.GetRequiredService<ChatRuntime>().State,
             app => app.UseMiddleware<ChatMiddleware>()));
     }
@@ -15,14 +17,13 @@ public static class ChatModule
     {
         var endpoints = api.MapGroup("").WithMetadata(new EndpointModuleMetadata("chat"), ModuleEndpointAvailability.Ready);
         endpoints.MapChatHealthEndpoints();
-        endpoints.MapGuestEndpoints();
         endpoints.MapMessageEndpoints();
         endpoints.MapPresenceEndpoints();
         endpoints.MapModerationEndpoints();
-        endpoints.MapHub<ChatHub>("/chat/hub", transport => transport.CloseOnAuthenticationExpiration = true)
+        endpoints.MapHub<ChatHub>("/chat/hub", transport => { transport.Transports = HttpTransportType.WebSockets; })
             .WithSummary("SignalR 实时消息通道。")
-            .RequireAuthorization(ChatGuestAuthenticationHandler.SchemeName)
-            .WithMetadata(new EndpointAccessMetadata("ChatGuest 匿名会话 Cookie + 可信 Origin"))
+            .RequireAuthorization(UserAuthorization.Policy)
+            .WithMetadata(new EndpointAccessMetadata("可信 Origin"))
             .RequireRateLimiting("chat-http");
     }
 }

@@ -68,6 +68,7 @@ internal static class UserEndpoints
         HttpContext http,
         [FromServices] IIdentityStore store,
         [FromServices] IUserAssetStore assets,
+        [FromServices] IEnumerable<IUserProfileObserver> observers,
         [FromServices] AvatarEncoder encoder,
         [FromServices] IdentityOptions options,
         CancellationToken cancellationToken)
@@ -105,6 +106,8 @@ internal static class UserEndpoints
         }
 
         if (updated.Value.PreviousPath is { } old) await assets.DeleteAsync(old, CancellationToken.None);
+        foreach (var observer in observers)
+            await observer.ProfileChangedAsync(UserClaims.UserId(http.User)!.Value);
         return Results.NoContent();
     }
 
@@ -112,11 +115,14 @@ internal static class UserEndpoints
         HttpContext http,
         [FromServices] IIdentityStore store,
         [FromServices] IUserAssetStore assets,
+        [FromServices] IEnumerable<IUserProfileObserver> observers,
         CancellationToken cancellationToken)
     {
         var updated = await store.SetAvatarAsync(UserClaims.UserId(http.User)!.Value, null, cancellationToken);
         if (updated is null) return IdentityResults.SessionExpired(http);
         if (updated.Value.PreviousPath is { } path) await assets.DeleteAsync(path, CancellationToken.None);
+        foreach (var observer in observers)
+            await observer.ProfileChangedAsync(UserClaims.UserId(http.User)!.Value);
         return Results.NoContent();
     }
 

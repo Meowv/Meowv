@@ -12,7 +12,6 @@
     </ItemGroup>
     <ItemGroup>
         <Using Include="Meowv.Api.Chat"/>
-        <Using Include="Meowv.Api.Chat.Guests"/>
         <Using Include="Meowv.Api.Chat.Http"/>
         <Using Include="Meowv.Api.Chat.Messages"/>
         <Using Include="Meowv.Api.Chat.Moderation"/>

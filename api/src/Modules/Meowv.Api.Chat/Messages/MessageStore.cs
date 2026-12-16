@@ -7,7 +7,7 @@ namespace Meowv.Api.Chat.Messages;
 
 internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions options)
 {
-    private const string MessageColumns = "m.id,m.client_message_id,m.guest_id,m.nickname_snapshot,m.avatar_seed_snapshot,m.content,m.created_at,m.deleted_at,m.revision,r.reply_to_id,q.nickname_snapshot,q.content,q.deleted_at,q.created_at,q.revision,COALESCE((SELECT json_group_array(json_object('guestId',t.guest_id,'nickname',t.nickname_snapshot,'start',t.start,'length',t.length)) FROM chat_message_mentions t WHERE t.message_id=m.id),'[]')";
+    private const string MessageColumns = "m.id,m.client_message_id,m.user_id,m.nickname_snapshot,m.avatar_revision_snapshot,m.content,m.created_at,m.deleted_at,m.revision,r.reply_to_id,q.nickname_snapshot,q.content,q.deleted_at,q.created_at,q.revision,COALESCE((SELECT json_group_array(json_object('userId',t.user_id,'nickname',t.nickname_snapshot,'start',t.start,'length',t.length)) FROM chat_message_mentions t WHERE t.message_id=m.id),'[]')";
     private const string MessageTables = "chat_messages m LEFT JOIN chat_message_replies r ON r.message_id=m.id LEFT JOIN chat_messages q ON q.id=r.reply_to_id";
 
     public void Initialize()
@@ -18,7 +18,7 @@ internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions
     private ChatMessage ReadMessage(SqliteDataReader reader)
     {
         return new ChatMessage(
-            reader.GetInt64(0).ToString(CultureInfo.InvariantCulture), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
+            reader.GetInt64(0).ToString(CultureInfo.InvariantCulture), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetInt64(4),
             reader.IsDBNull(7) ? reader.GetString(5) : "", Parse(reader.GetString(6)), !reader.IsDBNull(7), reader.GetInt32(8), reader.IsDBNull(7) ? ReadReply(reader) : null, reader.IsDBNull(7) ? JsonSerializer.Deserialize(reader.GetString(15), ChatJsonContext.Default.ChatMentionArray) ?? [] : []);
     }
 
@@ -33,23 +33,30 @@ internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions
         return new ChatReply(id, reader.GetString(10), content, deleted, false, reader.GetInt32(14));
     }
 
-    internal ChatMessage? FindDuplicate(string guestId, string clientId)
+    internal bool HasAuthor(string userId)
     {
         using var connection = database.OpenConnection();
-        using var command = Command(connection, $"SELECT {MessageColumns} FROM {MessageTables} WHERE m.guest_id=$guest AND m.client_message_id=$client", ("$guest", guestId), ("$client", clientId));
+        using var command = Command(connection, "SELECT 1 FROM chat_messages WHERE user_id=$user LIMIT 1", ("$user", userId));
+        return command.ExecuteScalar() is not null;
+    }
+
+    internal ChatMessage? FindDuplicate(string userId, string clientId)
+    {
+        using var connection = database.OpenConnection();
+        using var command = Command(connection, $"SELECT {MessageColumns} FROM {MessageTables} WHERE m.user_id=$user AND m.client_message_id=$client", ("$user", userId), ("$client", clientId));
         using var reader = command.ExecuteReader();
         return reader.Read() ? ReadMessage(reader) : null;
     }
 
-    internal ChatMessage Insert(ChatSession session, string clientId, string content, string? replyToId = null, ChatMention[]? mentions = null)
+    internal ChatMessage Insert(ChatParticipant author, string clientId, string content, string? replyToId = null, ChatMention[]? mentions = null)
     {
         var now = DateTimeOffset.UtcNow;
         using var connection = database.OpenConnection();
         using var transaction = connection.BeginTransaction();
         using var command = Command(connection, """
-                                                INSERT INTO chat_messages(guest_id,client_message_id,nickname_snapshot,avatar_seed_snapshot,content,created_at)
-                                                VALUES($guest,$client,$name,$avatar,$content,$now) RETURNING id;
-                                                """, ("$guest", session.Guest.Id), ("$client", clientId), ("$name", session.Guest.Nickname), ("$avatar", session.Guest.AvatarSeed), ("$content", content), ("$now", Time(now)));
+                                                INSERT INTO chat_messages(user_id,client_message_id,nickname_snapshot,avatar_revision_snapshot,content,created_at)
+                                                VALUES($user,$client,$name,$avatar,$content,$now) RETURNING id;
+                                                """, ("$user", author.Id), ("$client", clientId), ("$name", author.Nickname), ("$avatar", author.AvatarRevision), ("$content", content), ("$now", Time(now)));
         command.Transaction = transaction;
         var id = (long)command.ExecuteScalar()!;
         if (replyToId is not null)
@@ -63,10 +70,10 @@ internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions
 
         foreach (var mention in mentions ?? [])
         {
-            command.CommandText = "INSERT INTO chat_message_mentions(message_id,guest_id,nickname_snapshot,start,length) VALUES($message,$guest,$name,$start,$length)";
+            command.CommandText = "INSERT INTO chat_message_mentions(message_id,user_id,nickname_snapshot,start,length) VALUES($message,$user,$name,$start,$length)";
             command.Parameters.Clear();
             command.Parameters.AddWithValue("$message", id);
-            command.Parameters.AddWithValue("$guest", mention.GuestId);
+            command.Parameters.AddWithValue("$user", mention.UserId);
             command.Parameters.AddWithValue("$name", mention.Nickname);
             command.Parameters.AddWithValue("$start", mention.Start);
             command.Parameters.AddWithValue("$length", mention.Length);
@@ -74,7 +81,7 @@ internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions
         }
 
         transaction.Commit();
-        return new ChatMessage(id.ToString(CultureInfo.InvariantCulture), clientId, session.Guest.Id, session.Guest.Nickname, session.Guest.AvatarSeed, content, now, false, 0, replyToId is null ? null : Message(id.ToString(CultureInfo.InvariantCulture))!.Reply, mentions ?? []);
+        return new ChatMessage(id.ToString(CultureInfo.InvariantCulture), clientId, author.Id, author.Nickname, author.AvatarRevision, content, now, false, 0, replyToId is null ? null : Message(id.ToString(CultureInfo.InvariantCulture))!.Reply, mentions ?? []);
     }
 
     public ChatMessagePage History(long? before, long? after, int limit)
@@ -198,7 +205,7 @@ internal sealed class MessageStore(SqliteConnectionFactory database, ChatOptions
         var total = 0;
         foreach (var (table, date, days) in new[]
                  {
-                     ("chat_messages", "created_at", options.RetentionDays), ("chat_guest_sessions", "expires_at", 0),
+                     ("chat_messages", "created_at", options.RetentionDays),
                      ("chat_moderation_logs", "created_at", options.AuditRetentionDays)
                  })
         {

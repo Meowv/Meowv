@@ -18,7 +18,7 @@ internal sealed class ChatMaintenanceWorker(
             var messages = services.GetRequiredService<MessageStore>();
             do
             {
-                presence.Expire();
+                await presence.ExpireAsync(stoppingToken);
                 if (clock.GetUtcNow() < nextCleanup) continue;
                 try
                 {

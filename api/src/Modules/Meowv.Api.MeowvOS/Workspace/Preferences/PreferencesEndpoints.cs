@@ -32,6 +32,7 @@ internal static class PreferencesEndpoints
     private static async Task<IResult> Put(
         HttpContext http,
         [FromServices] PreferencesService preferences,
+        [FromServices] IEnumerable<IUserProfileObserver> observers,
         [FromBody] UpdatePreferencesRequest? request,
         CancellationToken cancellationToken)
     {
@@ -54,6 +55,9 @@ internal static class PreferencesEndpoints
         if (!result.Ok) return MeowvOSResults.From(result, http);
 
         var (saved, current) = result.Value;
+        if (saved)
+            foreach (var observer in observers)
+                await observer.ProfileChangedAsync(UserClaims.UserId(http.User)!.Value);
         http.Response.Headers.ETag = Revision.Format("preferences", current.Revision);
         return saved
             ? Results.Json(current, WorkspaceJson.Options)

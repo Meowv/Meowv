@@ -5,26 +5,6 @@ namespace Meowv.Api.Chat.Moderation;
 
 internal static class ChatValidation
 {
-    public static string Nickname(string? value, ChatOptions options)
-    {
-        if (value is null || value.Any(c => char.IsControl(c) || IsSpoofingFormat(c)))
-            throw new ChatException("invalid_nickname", "昵称不能包含换行或控制字符。");
-        string normalized;
-        try
-        {
-            normalized = value.Normalize(NormalizationForm.FormC).Trim();
-        }
-        catch (ArgumentException)
-        {
-            throw new ChatException("invalid_nickname", "昵称包含无效字符。");
-        }
-
-        var length = StringInfo.ParseCombiningCharacters(normalized).Length;
-        if (length is < 2 or > 20 || Encoding.UTF8.GetByteCount(normalized) > 64 || string.IsNullOrWhiteSpace(normalized) || options.BlockedNicknameTerms.Any(term => !string.IsNullOrEmpty(term) && normalized.Contains(term, StringComparison.OrdinalIgnoreCase)))
-            throw new ChatException("invalid_nickname", "昵称须为 2–20 个字符，最多 64 字节，且不含受限内容。");
-        return normalized;
-    }
-
     public static string Content(string? value, ChatOptions options)
     {
         if (value is null) throw new ChatException("invalid_message", "请输入消息。");
@@ -40,10 +20,12 @@ internal static class ChatValidation
 
         if (string.IsNullOrWhiteSpace(content) || StringInfo.ParseCombiningCharacters(content).Length > options.MaxMessageChars || Encoding.UTF8.GetByteCount(content) > options.MaxMessageBytes || content.Any(c => (char.IsControl(c) && c is not '\n' and not '\t') || IsSpoofingFormat(c)))
             throw new ChatException("invalid_message", $"消息须为 1–{options.MaxMessageChars} 个字符，最多 {options.MaxMessageBytes} 字节。");
+        if (options.BlockedContentTerms.Any(term => !string.IsNullOrWhiteSpace(term) && content.Contains(term, StringComparison.OrdinalIgnoreCase)))
+            throw new ChatException("blocked_content", "消息包含受限内容。");
         return content;
     }
 
-    private static bool IsSpoofingFormat(char value)
+    internal static bool IsSpoofingFormat(char value)
     {
         return char.GetUnicodeCategory(value) is UnicodeCategory.Format && value is not ('\u200C' or '\u200D');
     }

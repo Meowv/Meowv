@@ -17,12 +17,13 @@ internal sealed class ChatBroadcastWorker(
             await foreach (var item in queue.ReadAllAsync(stoppingToken))
                 try
                 {
-                    var connections = presence.Connections;
+                    var connections = presence.ConnectionIds;
                     var sends = connections.Select(async connection =>
                     {
                         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
                         timeout.CancelAfter(SendTimeout);
-                        var sending = hub.Clients.Client(connection.Id).SendCoreAsync(item.Event, [item.Payload], timeout.Token);
+                        if (!await presence.IsActiveAsync(connection, timeout.Token)) return;
+                        var sending = hub.Clients.Client(connection).SendCoreAsync(item.Event, [item.Payload], timeout.Token);
                         try
                         {
                             await sending.WaitAsync(timeout.Token);
@@ -32,7 +33,7 @@ internal sealed class ChatBroadcastWorker(
                             _ = sending.ContinueWith(task => { _ = task.Exception; }, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
                             if (stoppingToken.IsCancellationRequested) return;
                             ChatDiagnostics.Failure(logger, error, item.Event, item.CorrelationId);
-                            presence.AbortConnection(connection.Id);
+                            presence.AbortConnection(connection);
                         }
                     });
                     await Task.WhenAll(sends);

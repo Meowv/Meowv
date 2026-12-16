@@ -8,12 +8,12 @@ internal static class MessageEndpoints
     internal static void MapMessageEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapGet("/chat/messages", Messages)
-            .RequireAuthorization(ChatGuestAuthenticationHandler.SchemeName)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("chat-http")
             .WithSummary("按游标分页读取历史消息。");
 
         endpoints.MapGet("/chat/messages/{id}/context", Context)
-            .RequireAuthorization(ChatGuestAuthenticationHandler.SchemeName)
+            .RequireAuthorization(UserAuthorization.Policy)
             .RequireRateLimiting("chat-http")
             .WithSummary("读取指定消息前后的上下文。");
     }

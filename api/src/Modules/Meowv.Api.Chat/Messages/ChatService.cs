@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Meowv.Api.Chat.Messages;
 
-internal sealed class ChatService(ChatSessionService sessions, MessageStore repository, GuestStore guests, ChatOptions options, ChatSendLimiter limiter, ChatPresenceService presence, ChatBroadcastQueue broadcasts, ILogger<ChatService> logger)
+internal sealed class ChatService(MessageStore repository, ChatOptions options, ChatSendLimiter limiter, ChatPresenceService presence, ChatBroadcastQueue broadcasts, ILogger<ChatService> logger)
 {
     internal SemaphoreSlim Gate { get; } = new(1, 1);
 
@@ -10,35 +10,35 @@ internal sealed class ChatService(ChatSessionService sessions, MessageStore repo
     {
         if (requests is null || requests.Length == 0) return [];
         if (requests.Length > 10) throw new ChatException("invalid_mention", "每条消息最多提及 10 次。");
-        var online = presence.OnlineGuests.ToDictionary(guest => guest.Id);
+        var online = presence.Participants.ToDictionary(user => user.Id);
         var mentions = new List<ChatMention>();
         var end = 0;
         foreach (var request in requests.OrderBy(request => request.Start))
         {
-            if (!Guid.TryParseExact(request.GuestId, "D", out var parsed)) throw new ChatException("invalid_mention", "提及的访客无效。");
-            var guestId = parsed.ToString();
-            if (guestId == senderId) throw new ChatException("invalid_mention", "不能提及自己。");
-            var guest = online.GetValueOrDefault(guestId) ?? guests.PublicGuest(guestId);
-            if (guest is null) throw new ChatException("invalid_mention", "提及的访客已不可用，请重新选择。");
-            var token = "@" + guest.Nickname;
+            if (!Guid.TryParseExact(request.UserId, "D", out var parsed)) throw new ChatException("invalid_mention", "提及的用户无效。");
+            var userId = parsed.ToString();
+            if (userId == senderId) throw new ChatException("invalid_mention", "不能提及自己。");
+            var user = online.GetValueOrDefault(userId);
+            if (user is null) throw new ChatException("invalid_mention", "提及的用户已不可用，请重新选择。");
+            var token = "@" + user.Nickname;
             if (request.Start < end || request.Start < 0 || request.Length != token.Length || request.Start > content.Length - request.Length || !content.AsSpan(request.Start, request.Length).SequenceEqual(token.AsSpan()))
-                throw new ChatException("invalid_mention", "提及内容已改变，请重新选择访客。");
-            mentions.Add(new ChatMention(guest.Id, guest.Nickname, request.Start, request.Length));
+                throw new ChatException("invalid_mention", "提及内容已改变，请重新选择用户。");
+            mentions.Add(new ChatMention(user.Id, user.Nickname, request.Start, request.Length));
             end = request.Start + request.Length;
         }
 
         return [.. mentions];
     }
 
-    internal async Task<ChatAck> SendAsync(CallerContext caller, string clientMessageId, string content, string? replyToId = null, ChatMentionRequest[]? mentions = null, CancellationToken cancellationToken = default)
+    internal async Task<ChatAck> SendAsync(string connectionId, string ip, string clientMessageId, string content, string? replyToId = null, ChatMentionRequest[]? mentions = null, CancellationToken cancellationToken = default)
     {
         await Gate.WaitAsync(cancellationToken);
         try
         {
-            var session = sessions.Require(caller);
+            var author = await presence.RequireAsync(connectionId, cancellationToken);
             if (!Guid.TryParseExact(clientMessageId, "D", out var parsed)) throw new ChatException("invalid_message_id", "消息标识无效。");
             var id = parsed.ToString();
-            var duplicate = repository.FindDuplicate(session.Guest.Id, id);
+            var duplicate = repository.FindDuplicate(author.Id, id);
             if (duplicate is not null) return new ChatAck(duplicate.Id, duplicate.ClientMessageId, duplicate.CreatedAt, duplicate.Reply, duplicate.Mentions ?? []);
             var validated = ChatValidation.Content(content, options);
             if (replyToId is not null)
@@ -51,11 +51,11 @@ internal sealed class ChatService(ChatSessionService sessions, MessageStore repo
                     throw new ChatException("invalid_reply", "原消息已被移除或不可用，请取消引用后重试。");
             }
 
-            var resolvedMentions = ResolveMentions(session.Guest.Id, validated, mentions);
+            var resolvedMentions = ResolveMentions(author.Id, validated, mentions);
             using var reservation = broadcasts.Reserve();
             cancellationToken.ThrowIfCancellationRequested();
-            limiter.Check(session.Guest.Id, caller.Ip);
-            var message = repository.Insert(session, id, validated, replyToId, resolvedMentions);
+            limiter.Check(author.Id, ip);
+            var message = repository.Insert(author, id, validated, replyToId, resolvedMentions);
             reservation.Publish("message.created", message);
 
             return new ChatAck(message.Id, message.ClientMessageId, message.CreatedAt, message.Reply, message.Mentions ?? []);

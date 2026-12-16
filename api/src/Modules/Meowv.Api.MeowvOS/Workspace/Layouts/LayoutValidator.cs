@@ -59,7 +59,7 @@ internal static class LayoutValidator
             Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
             "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" or
             "app-radio" or "app-music" or
-            "app-books" or "app-markdown" or "app-camera" or "app-mermaid" or "app-mind" or "app-whiteboard"
+            "app-books" or "app-markdown" or "app-camera" or "app-mermaid" or "app-mind" or "app-whiteboard" or "app-chat"
         };
     }
 
