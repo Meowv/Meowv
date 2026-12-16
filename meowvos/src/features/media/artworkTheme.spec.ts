@@ -66,6 +66,22 @@ describe('artwork themes', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('skips cross-origin artwork without requesting it in CORS mode', async () => {
+    const images: unknown[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        constructor() {
+          images.push(this);
+        }
+      },
+    );
+    await expect(
+      artworkTheme('https://y.gtimg.cn/music/photo_new/T002R500x500M000002mHNSC3AMxG0.jpg', false),
+    ).resolves.toBe('unreadable');
+    expect(images).toHaveLength(0);
+  });
+
   it('falls back safely when the browser prevents canvas reads', async () => {
     class LoadedImage {
       onload: (() => void) | null = null;

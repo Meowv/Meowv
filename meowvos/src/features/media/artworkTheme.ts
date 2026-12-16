@@ -13,6 +13,15 @@ const FAILURE_TTL = 60_000;
 const cache = new Map<string, { theme: ArtworkThemeResult; expires: number }>();
 const pending = new Map<string, Promise<ArtworkThemeResult>>();
 
+function isSamplableSource(src: string): boolean {
+  try {
+    const url = new URL(src, window.location.href);
+    return url.origin === window.location.origin || url.protocol === 'data:' || url.protocol === 'blob:';
+  } catch {
+    return false;
+  }
+}
+
 function loadImage(src: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
@@ -22,7 +31,6 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
       resolve(result);
     };
     const timeout = setTimeout(() => finish(null), 5000);
-    image.crossOrigin = 'anonymous';
     image.onload = () => finish(image);
     image.onerror = () => finish(null);
     image.src = src;
@@ -79,6 +87,8 @@ export function sampleArtworkColors(data: Uint8ClampedArray): [string, string] |
 }
 
 async function readArtworkTheme(src: string, live: boolean): Promise<ArtworkThemeResult> {
+  // 跨域封面大多未开放 CORS，强制以 CORS 模式加载只会产生控制台报错；直接走 tints 兜底。
+  if (!isSamplableSource(src)) return 'unreadable';
   try {
     const image = await loadImage(src);
     if (!image) return 'unreadable';
