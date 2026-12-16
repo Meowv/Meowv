@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { defaultT } from '@/i18n';
 import { featureWindow } from '@/app/registry';
+import { deepActiveElement } from '@/shared/windows/popupFocus';
 import { useWindowsStore } from './windows';
 import WindowHost from './WindowHost.vue';
 import { createGenieRenderer, type GenieMotion } from './genieMotion';
@@ -53,6 +54,118 @@ it('关闭窗口后把焦点还给打开它的元素', async () => {
   } finally {
     wrapper.unmount();
     trigger.remove();
+  }
+});
+
+it('restores the exact nested shadow control after switching windows and dismissing a modal', async () => {
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: { t: defaultT, resolveWindow: (window) => ({ title: window.title, component: content }) },
+  });
+  try {
+    wrapper.vm.openWindow('board', 'Board', placement, undefined, { modal: false });
+    await nextTick();
+    const canvas = document.createElement('div');
+    const editor = document.createElement('div');
+    const first = document.createElement('button');
+    const second = document.createElement('input');
+    canvas.attachShadow({ mode: 'open' }).append(editor);
+    editor.attachShadow({ mode: 'open' }).append(first, second);
+    wrapper.get('[data-window-id="board"]').element.append(canvas);
+    first.focus();
+    second.focus();
+    expect(deepActiveElement()).toBe(second);
+
+    wrapper.vm.openWindow('inspector', 'Inspector', placement, undefined, { modal: false });
+    await nextTick();
+    expect(deepActiveElement()).toBe(wrapper.get('[data-window-id="inspector"]').element);
+    wrapper.vm.activateWindow('board');
+    await nextTick();
+    expect(deepActiveElement()).toBe(second);
+
+    wrapper.vm.openWindow('modal', 'Modal', placement);
+    await nextTick();
+    expect(wrapper.get('[data-window-id="board"]').attributes()).toHaveProperty('inert');
+    wrapper.vm.closeWindow('modal');
+    await nextTick();
+    expect(deepActiveElement()).toBe(second);
+
+    wrapper.vm.openWindow('modal', 'Modal', placement);
+    await nextTick();
+    editor.inert = true;
+    editor.setAttribute('inert', '');
+    wrapper.vm.closeWindow('modal');
+    await nextTick();
+    expect(deepActiveElement()).toBe(wrapper.get('[data-window-id="board"]').element);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('only gives the board foreground while it is the interactive, active window', async () => {
+  const entry = featureWindow('whiteboard')!;
+  const context = vi.spyOn(entry, 'context');
+  const component = entry.component;
+  entry.component = content as typeof entry.component;
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false },
+      resolveWindow: (instance) => instance.id === 'whiteboard' ? undefined : ({
+        title: 'Inspector',
+        component: content,
+        dock: { key: 'inspector', title: 'Inspector', icon: 'notes' },
+      }),
+    },
+  });
+  try {
+    wrapper.vm.openFeatureWindow('whiteboard');
+    await nextTick();
+    const isForeground = context.mock.lastCall?.[0].isForeground;
+    expect(isForeground?.()).toBe(true);
+    expect(context.mock.results.at(-1)?.value.props.isForeground).toBe(isForeground);
+
+    wrapper.vm.openWindow('inspector', 'Inspector', placement, undefined, { modal: false });
+    await nextTick();
+    expect(isForeground?.()).toBe(false);
+    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('inert')).toBeUndefined();
+
+    wrapper.vm.activateWindow('whiteboard');
+    await nextTick();
+    expect(isForeground?.()).toBe(true);
+
+    wrapper.vm.openWindow('modal', 'Modal', placement);
+    await nextTick();
+    expect(isForeground?.()).toBe(false);
+    wrapper.vm.closeWindow('modal');
+    await nextTick();
+    expect(isForeground?.()).toBe(true);
+
+    for (const prop of ['inert', 'suspended', 'dockDisabled'] as const) {
+      await wrapper.setProps({ [prop]: true });
+      expect(isForeground?.()).toBe(false);
+      await wrapper.setProps({ [prop]: false });
+      expect(isForeground?.()).toBe(true);
+    }
+
+    await wrapper.setProps({ stageEnabled: true });
+    wrapper.vm.activateWindow('inspector');
+    await nextTick();
+    expect(isForeground?.()).toBe(false);
+    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('data-stage-view')).toBe('thumbnail');
+    wrapper.vm.activateWindow('whiteboard');
+    await nextTick();
+    expect(isForeground?.()).toBe(true);
+
+    wrapper.vm.minimizeDesktopWindows();
+    await nextTick();
+    expect(isForeground?.()).toBe(false);
+  } finally {
+    wrapper.unmount();
+    entry.component = component;
   }
 });
 

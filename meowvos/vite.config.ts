@@ -2,7 +2,7 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
-import { whiteboardAssets, whiteboardEntry } from './vite-whiteboard.ts';
+import { whiteboardAssets } from './vite-whiteboard.ts';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
@@ -65,12 +65,6 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    rollupOptions: {
-      input: {
-        whiteboard: fileURLToPath(new URL(whiteboardEntry, import.meta.url)),
-        index: fileURLToPath(new URL('./index.html', import.meta.url)),
-      },
-    },
   },
   test: {
     environment: 'jsdom',

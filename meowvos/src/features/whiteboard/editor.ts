@@ -1,0 +1,340 @@
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import type {
+  ExcalidrawImperativeAPI,
+  ExcalidrawProps,
+  LibraryItems,
+} from '@excalidraw/excalidraw/types';
+import boardCss from '@excalidraw/excalidraw/index.css?raw';
+import editorCss from './editor.css?inline';
+import {
+  parseScene,
+  parseLibrary as validateLibrary,
+  readLibrary,
+  validateElements,
+  validateRasterBlob,
+  validateSceneClipboard,
+} from './scene';
+import { checkPixels } from '@/shared/documents/export';
+import { checkDiagram } from '@/core/mermaid/render';
+
+export interface BoardMount {
+  scene: string;
+  library: string;
+  theme: 'light' | 'dark';
+  active: () => boolean;
+  isForeground: () => boolean;
+  change: (scene: string) => void;
+  updateLibrary: (json: string) => void;
+  ready: () => void;
+  warning: () => void;
+  libraryWarning: () => void;
+}
+
+export interface BoardRuntime {
+  dispose(): void;
+  focus(): void;
+  containsFocus(): boolean;
+  refresh(): void;
+  releaseInput(): void;
+  theme(value: 'light' | 'dark'): void;
+  image(format: string): Promise<Blob>;
+  importLibrary(file: File): Promise<void>;
+  importImage(file: File): Promise<void>;
+}
+
+// Use one app-distinct family. Chromium does not register @font-face from shadow CSS.
+const uiFont = 'Meowv Whiteboard UI';
+let fontUsers = 0;
+let uiFonts: FontFace[] = [];
+function useUiFonts(assets: URL) {
+  if (fontUsers++ === 0 && typeof FontFace !== 'undefined') {
+    uiFonts = ['Regular', 'Medium', 'SemiBold', 'Bold'].map((name, index) => {
+      const face = new FontFace(
+        uiFont,
+        `url("${new URL('fonts/Assistant/Assistant-' + name + '.woff2', assets).href}")`,
+        {
+          weight: String(400 + 100 * index),
+          display: 'swap',
+        },
+      );
+      document.fonts.add(face);
+      return face;
+    });
+  }
+  return () => {
+    if (--fontUsers === 0) {
+      uiFonts.forEach((face) => document.fonts.delete(face));
+      uiFonts = [];
+    }
+  };
+}
+
+const assets = new URL(
+  import.meta.env.BASE_URL + 'assets/whiteboard/',
+  window.location.origin + '/',
+);
+
+export async function mountWhiteboard(
+  host: HTMLElement,
+  options: BoardMount,
+): Promise<BoardRuntime | undefined> {
+  Object.assign(window, { EXCALIDRAW_ASSET_PATH: assets.href });
+  const lib = await import('@excalidraw/excalidraw');
+  async function parseLibrary(blob: Blob) {
+    return lib.loadLibraryFromBlob(
+      new Blob([await readLibrary(blob)], { type: 'application/json' }),
+    );
+  }
+  const scene = parseScene(options.scene);
+  if (!options.active() || !host.isConnected) return;
+  const loaded = await lib.loadFromBlob(
+    new Blob([JSON.stringify(scene)], { type: 'application/vnd.excalidraw+json' }),
+    null,
+    null,
+  );
+  let library: LibraryItems = [];
+  if (options.library)
+    library = await parseLibrary(new Blob([options.library], { type: 'application/json' }));
+  if (!options.active() || !host.isConnected) return;
+  const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+  const style = document.createElement('style');
+  style.textContent =
+    boardCss
+      .replace(/@font-face\s*\{[^}]*\}/g, '')
+      .replace(/"?\bAssistant\b"?/g, '"' + uiFont + '"')
+      .replaceAll(':root[dir=ltr]', ':host([dir=ltr])')
+      .replaceAll(':root[dir=rtl]', ':host([dir=rtl])')
+      .replaceAll(':root', ':host') + editorCss;
+  const mount = document.createElement('div');
+  mount.className = 'meowv-whiteboard-editor';
+  host.dir = 'ltr';
+  host.lang = 'zh-CN';
+  shadow.append(style, mount);
+  const releaseFonts = useUiFonts(assets);
+  const root = createRoot(mount);
+  type BoardApi = ExcalidrawImperativeAPI & {
+    insertLocalImage(file: File): Promise<void>;
+    releaseInput(): void;
+  };
+  let api: BoardApi | undefined;
+  const serializeLibrary = (items: LibraryItems) =>
+    JSON.stringify(validateLibrary(lib.serializeLibraryAsJSON(items)));
+  let dead = false,
+    previous = '',
+    initialized = false;
+  const props: ExcalidrawProps & {
+    validateLocalImage: typeof validateRasterBlob;
+    validateDiagram: typeof checkDiagram;
+    validateLibraryDrop: (json: string) => string;
+    validateLibrary: (items: LibraryItems) => void;
+  } = {
+    initialData: {
+      ...loaded,
+      appState: {
+        ...loaded.appState,
+        ...scene.appState,
+        gridSize: scene.appState.gridSize ?? loaded.appState?.gridSize,
+        zoom: scene.appState.zoom as NonNullable<typeof loaded.appState>['zoom'],
+      },
+      libraryItems: library,
+      scrollToContent: false,
+    },
+    theme: options.theme,
+    langCode: 'zh-CN',
+    handleKeyboardGlobally: false,
+    autoFocus: false,
+    aiEnabled: false,
+    validateLocalImage: validateRasterBlob,
+    validateDiagram: checkDiagram,
+    validateLibrary: serializeLibrary,
+    validateLibraryDrop: (json) => JSON.stringify(validateLibrary(json)),
+    async onPaste(data, event) {
+      if (!options.active() || !options.isForeground() || !shadow.activeElement) return false;
+      try {
+        validateSceneClipboard(data);
+        if (event?.clipboardData?.files.length) {
+          if (event.clipboardData.files.length !== 1) return false;
+          await validateRasterBlob(event.clipboardData.files[0]!);
+        }
+        return options.active() && options.isForeground() && !!shadow.activeElement;
+      } catch {
+        return false;
+      }
+    },
+    validateEmbeddable: false,
+    onLinkOpen: (_, event) => event.preventDefault(),
+    UIOptions: {
+      canvasActions: {
+        export: false,
+        loadScene: false,
+        saveToActiveFile: false,
+        saveAsImage: false,
+        toggleTheme: false,
+      },
+    },
+    excalidrawAPI(instance) {
+      api = instance as typeof api;
+    },
+    onChange(elements, state, files) {
+      if (dead || state.isLoading) return;
+      const stamp = [
+        lib.getSceneVersion(elements),
+        state.scrollX,
+        state.scrollY,
+        state.zoom.value,
+        state.viewBackgroundColor,
+        state.gridSize,
+        Object.keys(files).length,
+      ].join(':');
+      if (stamp === previous) return;
+      previous = stamp;
+      if (!initialized) {
+        initialized = true;
+        options.ready();
+        return;
+      }
+      try {
+        const json = JSON.parse(lib.serializeAsJSON(elements, state, files, 'local'));
+        json.appState = {
+          viewBackgroundColor: state.viewBackgroundColor,
+          scrollX: state.scrollX,
+          scrollY: state.scrollY,
+          zoom: state.zoom,
+          gridSize: state.gridSize,
+        };
+        options.change(JSON.stringify(parseScene(JSON.stringify(json))));
+      } catch {
+        options.warning();
+      }
+    },
+    onLibraryChange(items) {
+      if (dead || !initialized) return;
+      try {
+        options.updateLibrary(serializeLibrary(items));
+      } catch {
+        options.libraryWarning();
+      }
+    },
+  };
+  let frame: number | undefined;
+  function refresh() {
+    if (dead || frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      if (options.active()) api?.refresh();
+    });
+  }
+  // ResizeObserver in Excalidraw covers size, not moving a window via transform.
+  const stop = new AbortController();
+  for (const type of ['pointerenter', 'pointerdown']) {
+    mount.addEventListener(type, () => api?.refresh(), { capture: true, signal: stop.signal });
+  }
+  // Keep OS text/IME and other applications' shortcuts separate from this editor.
+  const onlyForeground = (event: Event) => {
+    if (!options.active() || !options.isForeground()) event.stopPropagation();
+  };
+  for (const event of [
+    'keydown',
+    'copy',
+    'cut',
+    'paste',
+    'gesturestart',
+    'gesturechange',
+    'gestureend',
+    'touchmove',
+  ]) {
+    mount.addEventListener(event, onlyForeground, { capture: true, signal: stop.signal });
+  }
+  const releaseInput = () => api?.releaseInput();
+  mount.addEventListener(
+    'focusout',
+    (event) => {
+      if (!(event.relatedTarget instanceof Node && mount.contains(event.relatedTarget)))
+        releaseInput();
+    },
+    { signal: stop.signal },
+  );
+  mount.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Escape') event.stopPropagation();
+    },
+    { signal: stop.signal },
+  );
+  function draw() {
+    root.render(
+      createElement(
+        lib.Excalidraw,
+        props,
+        createElement(
+          lib.MainMenu,
+          null,
+          createElement(lib.MainMenu.DefaultItems.ChangeCanvasBackground),
+          createElement(lib.MainMenu.DefaultItems.ClearCanvas),
+        ),
+      ),
+    );
+  }
+  draw();
+  return {
+    dispose() {
+      if (dead) return;
+      dead = true;
+      stop.abort();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      root.unmount();
+      mount.remove();
+      style.remove();
+      releaseFonts();
+      api = undefined;
+    },
+    focus() {
+      if (!dead && options.active() && options.isForeground() && !shadow.activeElement)
+        mount.querySelector<HTMLElement>('.excalidraw[tabindex]')?.focus({ preventScroll: true });
+    },
+    containsFocus: () => !dead && !!shadow.activeElement,
+    refresh,
+    releaseInput,
+    theme(value) {
+      props.theme = value;
+      if (!dead) draw();
+    },
+    async importLibrary(file) {
+      const items = await parseLibrary(file);
+      if (api && !dead && options.active())
+        await api.updateLibrary({ libraryItems: items, merge: true, openLibraryMenu: true });
+    },
+    async importImage(file) {
+      if (!api || dead || !options.active()) throw new Error();
+      await validateRasterBlob(file);
+      if (!api || dead || !options.active()) throw new Error();
+      await api.insertLocalImage(file);
+    },
+    async image(format) {
+      if (!api || dead) throw new Error();
+      if (format !== 'png' && format !== 'svg') throw new Error();
+      const elements = lib.getNonDeletedElements(api.getSceneElements());
+      validateElements(elements);
+      if (!elements.length) throw new Error();
+      const [x, y, x2, y2] = lib.getCommonBounds(elements);
+      checkPixels(x2 - x + 24, y2 - y + 24);
+      const args = {
+        elements,
+        files: api.getFiles(),
+        appState: { ...api.getAppState(), exportEmbedScene: false, exportScale: 1 },
+      };
+      if (format === 'png')
+        return lib.exportToBlob({
+          ...args,
+          mimeType: 'image/png',
+          getDimensions(width: number, height: number) {
+            checkPixels(width, height);
+            return { width, height, scale: 1 };
+          },
+        });
+      const svg = await lib.exportToSvg({ ...args, renderEmbeddables: false });
+      return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
+    },
+  };
+}

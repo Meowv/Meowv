@@ -26,3 +26,1128 @@ index fd073bcc762a7ead793b3fb371f5235c95ccb053..84ccf911d9511cc484097eab15b5835b
  `).split(`
  `),d=e.textAlign==="center"?e.width/2:e.textAlign==="right"?e.width:0,c=Zn(e.fontSize,e.lineHeight),l=Go(e.fontFamily,e.fontSize,c);for(let U=0;U<s.length;U++)n.fillText(s[U],d,U*c+l);n.restore(),a&&n.canvas.remove()}else throw new Error(`Unimplemented type ${e.type}`)}},Jo=new WeakMap,F1=(e,t,n,r)=>{let o=n?r.zoom:$m.zoom,i=Jo.get(e),a=i&&i.zoomValue!==o.value&&!r?.shouldCacheIgnoreZoom,s=oe(e,t),d=s?.version||null,c=Ye(e)?e.crop:null,l=We(e,t)?.opacity||100;if(!i||a||i.theme!==r.theme||i.boundTextElementVersion!==d||i.imageCrop!==c||i.containingFrameOpacity!==l||ee(e)&&s&&e.angle!==i.angle){let U=K1(e,t,o,n,r);return U?(Jo.set(e,U),U):null}return i},ya=(e,t,n,r,o)=>{let i=e.element,a=ri(i),s=e.scale,[d,c,l,U]=C(i,o),p=((d+l)/2+r.scrollX)*window.devicePixelRatio,m=((c+U)/2+r.scrollY)*window.devicePixelRatio;t.save(),t.scale(1/window.devicePixelRatio,1/window.devicePixelRatio);let b=oe(i,o);if(ee(i)&&b){let E=(e.boundTextCanvas.width-e.canvas.width)/2,g=(e.boundTextCanvas.height-e.canvas.height)/2;t.translate(p,m),t.drawImage(e.boundTextCanvas,-(l-d)/2*window.devicePixelRatio-E/s-a,-(U-c)/2*window.devicePixelRatio-g/s-a,e.boundTextCanvas.width/s,e.boundTextCanvas.height/s)}else if(t.translate(p,m),t.rotate(i.angle),"scale"in e.element&&!O1(i,n)&&t.scale(e.element.scale[0],e.element.scale[1]),t.translate(-p,-m),t.drawImage(e.canvas,(d+r.scrollX)*window.devicePixelRatio-a*e.scale/e.scale,(c+r.scrollY)*window.devicePixelRatio-a*e.scale/e.scale,e.canvas.width/e.scale,e.canvas.height/e.scale),M.VITE_APP_DEBUG_ENABLE_TEXT_CONTAINER_BOUNDING_BOX==="true"&&bn(i)){let E=oe(i,o),g=Ra(i);t.strokeStyle="#c92a2a",t.lineWidth=3,t.strokeRect((g.x+r.scrollX)*window.devicePixelRatio,(g.y+r.scrollY)*window.devicePixelRatio,Tt(i,E)*window.devicePixelRatio,Ar(i,E)*window.devicePixelRatio)}t.restore()},vP=(e,t,n,r)=>{t.save(),t.translate(e.x+n.scrollX,e.y+n.scrollY),t.fillStyle="rgba(0, 0, 200, 0.04)";let o=.5/n.zoom.value;t.fillRect(o,o,e.width,e.height),t.lineWidth=1/n.zoom.value,t.strokeStyle=r,t.strokeRect(o,o,e.width,e.height),t.restore()},Fn=(e,t,n,r,o,i,a)=>{let s=a.openDialog?.name==="elementLinkSelector"&&!a.selectedElementIds[e.id]&&!a.hoveredElementIds[e.id];switch(o.globalAlpha=Pm(e,We(e,t),i.elementsPendingErasure,i.pendingFlowchartNodes,s?zs:1),e.type){case"magicframe":case"frame":{a.frameRendering.enabled&&a.frameRendering.outline&&(o.save(),o.translate(e.x+a.scrollX,e.y+a.scrollY),o.fillStyle="rgba(0, 0, 200, 0.04)",o.lineWidth=Pe.strokeWidth/a.zoom.value,o.strokeStyle=Pe.strokeColor,yd(e)&&(o.strokeStyle=a.theme===ke.LIGHT?"#7affd7":"#1d8264"),Pe.radius&&o.roundRect?(o.beginPath(),o.roundRect(0,0,e.width,e.height,Pe.radius/a.zoom.value),o.stroke(),o.closePath()):o.strokeRect(0,0,e.width,e.height),o.restore());break}case"freedraw":{if(he.generateElementShape(e,null),i.isExporting){let[d,c,l,U]=C(e,t),p=(d+l)/2+a.scrollX,m=(c+U)/2+a.scrollY,b=(l-d)/2-(e.x-d),E=(U-c)/2-(e.y-c);o.save(),o.translate(p,m),o.rotate(e.angle),o.translate(-b,-E),ni(e,r,o,i,a),o.restore()}else{let d=F1(e,n,i,a);if(!d)return;ya(d,o,i,a,n)}break}case"rectangle":case"diamond":case"ellipse":case"line":case"arrow":case"image":case"text":case"iframe":case"embeddable":{if(he.generateElementShape(e,i),i.isExporting){let[d,c,l,U]=C(e,t),p=(d+l)/2+a.scrollX,m=(c+U)/2+a.scrollY,b=(l-d)/2-(e.x-d),E=(U-c)/2-(e.y-c);if(k(e)){let h=qe(e,t);if(ee(h)){let x=z.getBoundTextElementPosition(h,e,t);b=(l-d)/2-(x.x-d),E=(U-c)/2-(x.y-c)}}o.save(),o.translate(p,m),A1(e,i,a)&&(o.filter="none");let g=oe(e,t);if(ee(e)&&g){let h=document.createElement("canvas"),x=h.getContext("2d"),y=Math.max(dt(d,l),dt(c,U)),w=ri(e);h.width=y*a.exportScale+w*10*a.exportScale,h.height=y*a.exportScale+w*10*a.exportScale,x.translate(h.width/2,h.height/2),x.scale(a.exportScale,a.exportScale),b=e.width/2-(e.x-d),E=e.height/2-(e.y-c),x.rotate(e.angle);let I=_1.canvas(h);x.translate(-b,-E),ni(e,I,x,i,a),x.translate(b,E),x.rotate(-e.angle);let[,,,,S,v]=C(g,t),D=(d+l)/2-S,$=(c+U)/2-v;x.translate(-D,-$),x.clearRect(-g.width/2,-g.height/2,g.width,g.height),o.scale(1/a.exportScale,1/a.exportScale),o.drawImage(h,-h.width/2,-h.height/2,h.width,h.height)}else o.rotate(e.angle),e.type==="image"&&o.scale(e.scale[0],e.scale[1]),o.translate(-b,-E),ni(e,r,o,i,a);o.restore()}else{let d=F1(e,n,i,a);if(!d)return;let c=o.imageSmoothingEnabled;if(!a?.shouldCacheIgnoreZoom&&(!e.angle||od(e.angle))&&(o.imageSmoothingEnabled=!1),e.id===a.croppingElementId&&Ye(d.element)&&d.element.crop!==null){o.save(),o.globalAlpha=.1;let l=K1(N1(d.element,t),n,a.zoom,i,a);l&&ya(l,o,i,a,n),o.restore()}ya(d,o,i,a,n),o.imageSmoothingEnabled=c}break}default:throw new Error(`Unimplemented type ${e.type}`)}o.globalAlpha=1},C1=new WeakMap([]);function V1(e){let t=wa(e),n=new Path2D(t);return C1.set(e,n),n}function Bm(e){return C1.get(e)}function wa(e){let t=e.simulatePressure?e.points:e.points.length?e.points.map(([r,o],i)=>[r,o,e.pressures[i]]):[[0,0,.5]],n={simulatePressure:e.simulatePressure,size:e.strokeWidth*4.25,thinning:.6,smoothing:.5,streamline:.5,easing:r=>Math.sin(r*Math.PI/2),last:!!e.lastCommittedPoint};return Om(vm(t,n))}function B1(e,t){return[(e[0]+t[0])/2,(e[1]+t[1])/2]}var _m=/(\s?[A-Z]?,?-?[0-9]*\.[0-9]{0,2})(([0-9]|e|-)*)/g;function Om(e){if(!e.length)return"";let t=e.length-1;return e.reduce((n,r,o,i)=>(o===t?n.push(r,B1(r,i[0]),"L",i[0],"Z"):n.push(r,B1(r,i[o+1])),n),["M",e[0],"Q"]).join(" ").replace(_m,"$1")}import{simplify as Ym}from"points-on-curve";var Am=e=>e==="rectangle"||e==="iframe"||e==="embeddable"||e==="ellipse"||e==="diamond"||e==="line"||e==="freedraw",NP=e=>e!=="image"&&e!=="frame"&&e!=="magicframe",Km=e=>e==="rectangle"||e==="iframe"||e==="embeddable"||e==="ellipse"||e==="diamond"||e==="freedraw"||e==="arrow"||e==="line",Hm=e=>e==="rectangle"||e==="iframe"||e==="embeddable"||e==="ellipse"||e==="diamond"||e==="arrow"||e==="line",Ta=e=>e==="rectangle"||e==="iframe"||e==="embeddable"||e==="line"||e==="diamond"||e==="image",FP=e=>e==="arrow",Jm=e=>e==="arrow";var Re=[1,0],Fe=[0,1],nt=[-1,0],ze=[0,-1],oi=(e,t)=>{let n=rd(Math.atan2(t[1]-e[1],t[0]-e[0]));return n>=315||n<45?ze:n>=45&&n<135?Re:n>=135&&n<225?Fe:nt},Ht=e=>{let[t,n]=e,r=Math.abs(t),o=Math.abs(n);return t>o?Re:t<=-o?nt:n>r?Fe:ze},tr=(e,t)=>Ht(O(e,t)),Mt=(e,t)=>Lt(tr(e,t)),ve=(e,t)=>e[0]===t[0]&&e[1]===t[1],Lt=e=>ve(e,Re)||ve(e,nt);var q1=(e,t,n)=>{let o=Kr(t);if(e.type==="diamond"){if(n[0]<e.x)return nt;if(n[1]<e.y)return ze;if(n[0]>e.x+e.width)return Re;if(n[1]>e.y+e.height)return Fe;let c=T(bt(u(e.x+e.width/2,e.y),o,2),o,e.angle),l=T(bt(u(e.x+e.width,e.y+e.height/2),o,2),o,e.angle),U=T(bt(u(e.x+e.width/2,e.y+e.height),o,2),o,e.angle),p=T(bt(u(e.x,e.y+e.height/2),o,2),o,e.angle);return Ln([c,l,o],n)?oi(c,l):Ln([l,U,o],n)?oi(l,U):Ln([U,p,o],n)?oi(U,p):oi(p,c)}let i=bt(u(t[0],t[1]),o,2),a=bt(u(t[2],t[1]),o,2),s=bt(u(t[0],t[3]),o,2),d=bt(u(t[2],t[3]),o,2);return Ln([i,a,o],n)?ze:Ln([a,d,o],n)?Re:Ln([d,s,o],n)?Fe:nt},Ma=e=>[e[0]===0?0:e[0]>0?-1:1,e[1]===0?0:e[1]>0?-1:1];var Cm=e=>[8,8+e],k1=e=>[1.5,6+e];function Vm(e){let t=e.roughness,n=Math.max(e.width,e.height),r=Math.min(e.width,e.height);return r>=20&&n>=50||r>=15&&e.roundness&&Ta(e.type)||ae(e)&&n>=50?t:Math.min(t/(n<10?3:2),2.5)}var rt=(e,t=!1)=>{let n={seed:e.seed,strokeLineDash:e.strokeStyle==="dashed"?Cm(e.strokeWidth):e.strokeStyle==="dotted"?k1(e.strokeWidth):void 0,disableMultiStroke:e.strokeStyle!=="solid",strokeWidth:e.strokeStyle!=="solid"?e.strokeWidth+.5:e.strokeWidth,fillWeight:e.strokeWidth/2,hachureGap:e.strokeWidth*4,roughness:Vm(e),stroke:e.strokeColor,preserveVertices:t||e.roughness<Gi.cartoonist};switch(e.type){case"rectangle":case"iframe":case"embeddable":case"diamond":case"ellipse":return n.fillStyle=e.fillStyle,n.fill=Wt(e.backgroundColor)?void 0:e.backgroundColor,e.type==="ellipse"&&(n.curveFitting=1),n;case"line":case"freedraw":return Kt(e.points)&&(n.fillStyle=e.fillStyle,n.fill=e.backgroundColor==="transparent"?void 0:e.backgroundColor),n;case"arrow":return n;default:throw new Error(`Unimplemented type ${e.type}`)}},X1=(e,t,n)=>gt(e)&&(t||Bo(e)&&n?.get(e.id)!==!0)&&Wt(e.backgroundColor)&&Wt(e.strokeColor)?{...e,roughness:0,backgroundColor:"#d3d3d3",fillStyle:"solid"}:_o(e)?{...e,strokeColor:Wt(e.strokeColor)?"#000000":e.strokeColor,backgroundColor:Wt(e.backgroundColor)?"#f4f4f6":e.backgroundColor}:e,G1=(e,t,n,r,o,i,a)=>{let s=ii(e,t,n,r);if(s===null)return[];let d=(c,l)=>{if(c===null)return[];let[,,U,p,m,b]=c;return[o.line(U,p,m,b,l)]};switch(r){case"dot":case"circle":case"circle_outline":{let[c,l,U]=s;return delete i.strokeLineDash,[o.circle(c,l,U,{...i,fill:r==="circle_outline"?a:e.strokeColor,fillStyle:"solid",stroke:e.strokeColor,roughness:Math.min(.5,i.roughness||0)})]}case"triangle":case"triangle_outline":{let[c,l,U,p,m,b]=s;return delete i.strokeLineDash,[o.polygon([[c,l],[U,p],[m,b],[c,l]],{...i,fill:r==="triangle_outline"?a:e.strokeColor,fillStyle:"solid",roughness:Math.min(1,i.roughness||0)})]}case"diamond":case"diamond_outline":{let[c,l,U,p,m,b,E,g]=s;return delete i.strokeLineDash,[o.polygon([[c,l],[U,p],[m,b],[E,g],[c,l]],{...i,fill:r==="diamond_outline"?a:e.strokeColor,fillStyle:"solid",roughness:Math.min(1,i.roughness||0)})]}case"crowfoot_one":return d(s,i);case"bar":case"arrow":case"crowfoot_many":case"crowfoot_one_or_many":default:{let[c,l,U,p,m,b]=s;if(e.strokeStyle==="dotted"){let E=k1(e.strokeWidth-1);i.strokeLineDash=[E[0],E[1]-1]}else delete i.strokeLineDash;return i.roughness=Math.min(1,i.roughness||0),[o.line(U,p,c,l,i),o.line(m,b,c,l,i),...r==="crowfoot_one_or_many"?d(ii(e,t,n,"crowfoot_one"),i):[]]}}},vd=(e,t,{isExporting:n,canvasBackgroundColor:r,embedsValidationStatus:o})=>{switch(e.type){case"rectangle":case"iframe":case"embeddable":{let i;if(e.roundness){let a=e.width,s=e.height,d=it(Math.min(a,s),e);i=t.path(`M ${d} 0 L ${a-d} 0 Q ${a} 0, ${a} ${d} L ${a} ${s-d} Q ${a} ${s}, ${a-d} ${s} L ${d} ${s} Q 0 ${s}, 0 ${s-d} L 0 ${d} Q 0 0, ${d} 0`,rt(X1(e,n,o),!0))}else i=t.rectangle(0,0,e.width,e.height,rt(X1(e,n,o),!1));return i}case"diamond":{let i,[a,s,d,c,l,U,p,m]=Or(e);if(e.roundness){let b=it(Math.abs(a-p),e),E=it(Math.abs(c-s),e);i=t.path(`M ${a+b} ${s+E} L ${d-b} ${c-E}
              C ${d} ${c}, ${d} ${c}, ${d-b} ${c+E}
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -3,8 +3,8 @@
+   "version": "0.18.1",
+   "type": "module",
+   "types": "./dist/types/excalidraw/index.d.ts",
+-  "main": "./dist/prod/index.js",
+-  "module": "./dist/prod/index.js",
++  "main": "./dist/dev/index.js",
++  "module": "./dist/dev/index.js",
+   "exports": {
+     "./*": {
+       "types": "./dist/types/excalidraw/*.d.ts"
+@@ -16,8 +16,8 @@
+     ".": {
+       "types": "./dist/types/excalidraw/index.d.ts",
+       "development": "./dist/dev/index.js",
+-      "production": "./dist/prod/index.js",
+-      "default": "./dist/prod/index.js"
++      "production": "./dist/dev/index.js",
++      "default": "./dist/dev/index.js"
+     }
+   },
+   "files": [
+diff --git a/dist/dev/chunk-AWQI2HM3.js b/dist/dev/chunk-AWQI2HM3.js
+--- a/dist/dev/chunk-AWQI2HM3.js
++++ b/dist/dev/chunk-AWQI2HM3.js
+@@ -3,0 +4,3 @@
++// Vite re-minifies this shared readable release. Disable the baked development hooks.
++Object.assign(define_import_meta_env_default, { DEV: false, PROD: true, MODE: "production", VITE_APP_ENABLE_TRACKING: "false" });
++
+diff --git a/dist/dev/index.js b/dist/dev/index.js
+--- a/dist/dev/index.js
++++ b/dist/dev/index.js
+@@ -646,7 +646,7 @@
+ var jotai = createIsolation();
+ var { useAtom, useSetAtom, useAtomValue, useStore } = jotai;
+ var EditorJotaiProvider = jotai.Provider;
+-var editorJotaiStore = createStore();
++
+
+ // import("./locales/**/*.json") in i18n.ts
+ var globImport_locales_json = __glob({
+@@ -774,10 +774,8 @@
+ }
+ var currentLang = defaultLang;
+ var currentLangData = {};
+-var setLanguage = async (lang) => {
++var setLanguage = async (lang, editorJotaiStore) => {
+   currentLang = lang;
+-  document.documentElement.dir = currentLang.rtl ? "rtl" : "ltr";
+-  document.documentElement.lang = currentLang.code;
+   if (lang.code.startsWith(TEST_LANG_CODE)) {
+     currentLangData = {};
+   } else {
+@@ -909,10 +907,11 @@
+ // components/InitializeApp.tsx
+ import { jsx as jsx3 } from "react/jsx-runtime";
+ var InitializeApp = (props) => {
++  const editorJotaiStore = useStore();
+   const [loading, setLoading] = useState2(true);
+   useEffect2(() => {
+     const updateLang = async () => {
+-      await setLanguage(currentLang2);
++      await setLanguage(currentLang2, editorJotaiStore);
+       setLoading(false);
+     };
+     const currentLang2 = languages.find((lang) => lang.code === props.langCode) || defaultLang;
+@@ -2868,6 +2867,13 @@
+ import React5 from "react";
+ var UIAppStateContext = React5.createContext(null);
+ var useUIAppState = () => React5.useContext(UIAppStateContext);
++
++// MeowvOS hosts this build in an open ShadowRoot, never in document.body.
++const editorRoot = (node) => node?.getRootNode() || document;
++const editorActive = (node) => editorRoot(node).activeElement;
++const insideEditor = (container, event) =>
++  !!container && !container.closest("[inert]") && event.composedPath().includes(container);
++const isComposingKey = (event) => event.isComposing || event.keyCode === 229;
+
+ // hooks/useCreatePortalContainer.ts
+ import { useState as useState5, useLayoutEffect } from "react";
+@@ -2885,7 +2891,7 @@
+     }
+   }, [div, theme, device.editor.isMobile, opts?.className]);
+   useLayoutEffect(() => {
+-    const container = opts?.parentSelector ? excalidrawContainer?.querySelector(opts.parentSelector) : document.body;
++    const container = opts?.parentSelector ? excalidrawContainer?.querySelector(opts.parentSelector) : excalidrawContainer;
+     if (!container) {
+       return;
+     }
+@@ -2904,7 +2910,9 @@
+ function useOutsideClick(ref, callback, isInside) {
+   useEffect8(() => {
+     function onOutsideClick(event) {
+-      const _event = event;
++      const target = event.composedPath()[0];
++      if (!(target instanceof Element)) return;
++      const _event = { target };
+       if (!ref.current) {
+         return;
+       }
+@@ -2917,7 +2925,7 @@
+       if (ref.current.contains(_event.target) || // target is detached from DOM (happens when the element is removed
+       // on a pointerup event fired *before* this handler's pointerup is
+       // dispatched)
+-      !document.documentElement.contains(_event.target)) {
++      !target.isConnected) {
+         return;
+       }
+       const isClickOnRadixPortal = _event.target.closest("[data-radix-portal]") || // when radix popup is in "modal" mode, it disables pointer events on
+@@ -3256,7 +3264,7 @@
+         onCloseAutoFocus: (e) => {
+           e.stopPropagation();
+           e.preventDefault();
+-          if (container && !isInteractive(document.activeElement)) {
++          if (container && !isInteractive(editorActive(container))) {
+             container.focus();
+           }
+           onClose();
+@@ -5670,15 +5678,16 @@
+ // components/Tooltip.tsx
+ import { useEffect as useEffect16 } from "react";
+ import { jsx as jsx35 } from "react/jsx-runtime";
+-var getTooltipDiv = () => {
+-  const existingDiv = document.querySelector(
++var getTooltipDiv = (container) => {
++  if (!container?.isConnected) return null;
++  const existingDiv = container.querySelector(
+     ".excalidraw-tooltip"
+   );
+   if (existingDiv) {
+     return existingDiv;
+   }
+   const div = document.createElement("div");
+-  document.body.appendChild(div);
++  container.appendChild(div);
+   div.classList.add("excalidraw-tooltip");
+   return div;
+ };
+@@ -5725,9 +5734,10 @@
+   style,
+   disabled
+ }) => {
++  const { container } = useExcalidrawContainer();
+   useEffect16(() => {
+-    return () => getTooltipDiv().classList.remove("excalidraw-tooltip--visible");
+-  }, []);
++    return () => container?.querySelector(".excalidraw-tooltip")?.classList.remove("excalidraw-tooltip--visible");
++  }, [container]);
+   if (disabled) {
+     return null;
+   }
+@@ -5735,13 +5745,15 @@
+     "div",
+     {
+       className: "excalidraw-tooltip-wrapper",
+-      onPointerEnter: (event) => updateTooltip(
+-        event.currentTarget,
+-        getTooltipDiv(),
+-        label,
+-        long
+-      ),
+-      onPointerLeave: () => getTooltipDiv().classList.remove("excalidraw-tooltip--visible"),
++      onPointerEnter: (event) => {
++        const tooltip = getTooltipDiv(container);
++        if (!tooltip) return;
++        updateTooltip(event.currentTarget, tooltip, label, long);
++        const bounds = container.getBoundingClientRect();
++        tooltip.style.left = `${Math.min(Math.max(0, parseFloat(tooltip.style.left) - bounds.left), Math.max(0, bounds.width - tooltip.offsetWidth))}px`;
++        tooltip.style.top = `${Math.min(Math.max(0, parseFloat(tooltip.style.top) - bounds.top), Math.max(0, bounds.height - tooltip.offsetHeight))}px`;
++      },
++      onPointerLeave: () => container?.querySelector(".excalidraw-tooltip")?.classList.remove("excalidraw-tooltip--visible"),
+       style,
+       children
+     }
+@@ -9028,6 +9040,7 @@
+     return;
+   }
+   const tooltipDiv = getTooltipDiv();
++  if (!tooltipDiv) return;
+   tooltipDiv.classList.add("excalidraw-tooltip--visible");
+   tooltipDiv.style.maxWidth = "20rem";
+   tooltipDiv.textContent = isElementLink(element.link) ? t("labels.link.goToElement") : element.link;
+@@ -9060,7 +9073,7 @@
+   }
+   if (IS_HYPERLINK_TOOLTIP_VISIBLE) {
+     IS_HYPERLINK_TOOLTIP_VISIBLE = false;
+-    getTooltipDiv().classList.remove("excalidraw-tooltip--visible");
++    getTooltipDiv()?.classList.remove("excalidraw-tooltip--visible");
+   }
+ };
+ var shouldHideLinkPopup = (element, elementsMap, appState, [clientX, clientY]) => {
+@@ -9109,12 +9122,10 @@
+   },
+   trackEvent: { category: "hyperlink", action: "click" },
+   keyTest: (event) => event[KEYS.CTRL_OR_CMD] && event.key === KEYS.K,
+-  predicate: (elements, appState) => {
+-    const selectedElements = getSelectedElements(elements, appState);
+-    return selectedElements.length === 1;
+-  },
++  predicate: () => false,
+   PanelComponent: ({ elements, appState, updateData }) => {
+     const selectedElements = getSelectedElements(elements, appState);
++    return null;
+     return /* @__PURE__ */ jsx49(
+       ToolButton,
+       {
+@@ -9241,7 +9252,7 @@
+     className: "excalidraw-modal-container"
+   });
+   const animationsDisabledRef = useRef13(
+-    document.body.classList.contains("excalidraw-animations-disabled")
++    modalRoot?.parentElement?.classList.contains("excalidraw-animations-disabled")
+   );
+   if (!modalRoot) {
+     return null;
+@@ -9449,13 +9460,13 @@
+     });
+     __publicField(this, "notifyListeners", () => {
+       if (this.updateQueue.length > 0) {
+-        editorJotaiStore.set(libraryItemsAtom, (s) => ({
++        this.app.props.editorJotaiStore.set(libraryItemsAtom, (s) => ({
+           status: "loading",
+           libraryItems: this.currLibraryItems,
+           isInitialized: s.isInitialized
+         }));
+       } else {
+-        editorJotaiStore.set(libraryItemsAtom, {
++        this.app.props.editorJotaiStore.set(libraryItemsAtom, {
+           status: "loaded",
+           libraryItems: this.currLibraryItems,
+           isInitialized: true
+@@ -9478,7 +9489,7 @@
+     __publicField(this, "destroy", () => {
+       this.updateQueue = [];
+       this.currLibraryItems = [];
+-      editorJotaiStore.set(libraryItemSvgsCache, /* @__PURE__ */ new Map());
++      this.app.props.editorJotaiStore.set(libraryItemSvgsCache, /* @__PURE__ */ new Map());
+     });
+     __publicField(this, "resetLibrary", () => {
+       return this.setLibrary([]);
+@@ -9554,7 +9565,10 @@
+           if (typeof libraryItems === "function") {
+             libraryItems = libraryItems(this.currLibraryItems);
+           }
+-          this.currLibraryItems = cloneLibraryItems(await libraryItems);
++          const nextItems = await libraryItems;
++          // Validate the final (merged, deduplicated) list before committing it.
++          this.app.props.validateLibrary?.(nextItems);
++          this.currLibraryItems = cloneLibraryItems(nextItems);
+           resolve(this.currLibraryItems);
+         } catch (error) {
+           reject(error);
+@@ -10011,16 +10025,7 @@
+   id,
+   libraryReturnUrl
+ }) => {
+-  const referrer = libraryReturnUrl || window.location.origin + window.location.pathname;
+-  return /* @__PURE__ */ jsx52(
+-    "a",
+-    {
+-      className: "library-menu-browse-button",
+-      href: `${define_import_meta_env_default.VITE_APP_LIBRARY_URL}?target=${window.name || "_blank"}&referrer=${referrer}&useHash=true&token=${id}&theme=${theme}&version=${VERSIONS.excalidrawLibrary}`,
+-      target: "_excalidraw_libraries",
+-      children: t("labels.libraries")
+-    }
+-  );
++  return null;
+ };
+ var LibraryMenuBrowseButton_default = LibraryMenuBrowseButton;
+
+@@ -10790,12 +10795,13 @@
+   const device = useDevice();
+   const menuRef = useRef16(null);
+   const callbacksRef = useStable({ onClickOutside });
++  const { container } = useExcalidrawContainer();
+   useOutsideClick(menuRef, () => {
+     callbacksRef.onClickOutside?.();
+   });
+   useEffect21(() => {
+     const onKeyDown = (event) => {
+-      if (event.key === KEYS.ESCAPE) {
++      if (!isComposingKey(event) && insideEditor(container, event) && event.key === KEYS.ESCAPE) {
+         event.stopImmediatePropagation();
+         callbacksRef.onClickOutside?.();
+       }
+@@ -10805,11 +10811,11 @@
+       // event handlers that were bound before this one
+       capture: true
+     };
+-    document.addEventListener("keydown" /* KEYDOWN */, onKeyDown, option);
++    container?.addEventListener("keydown" /* KEYDOWN */, onKeyDown, option);
+     return () => {
+-      document.removeEventListener("keydown" /* KEYDOWN */, onKeyDown, option);
++      container?.removeEventListener("keydown" /* KEYDOWN */, onKeyDown, option);
+     };
+-  }, [callbacksRef]);
++  }, [callbacksRef, container]);
+   const classNames = clsx25(`dropdown-menu ${className}`, {
+     "dropdown-menu--mobile": device.editor.isMobile
+   }).trim();
+@@ -11796,8 +11802,8 @@
+ }
+ var Dialog = (props) => {
+   const [islandNode, setIslandNode] = useCallbackRefState();
+-  const [lastActiveElement] = useState20(document.activeElement);
+-  const { id } = useExcalidrawContainer();
++  const { id, container } = useExcalidrawContainer();
++  const [lastActiveElement] = useState20(editorActive(container));
+   const isFullscreen = useDevice().viewport.isMobile;
+   useEffect27(() => {
+     if (!islandNode) {
+@@ -11812,7 +11818,7 @@
+     const handleKeyDown = (event) => {
+       if (event.key === KEYS.TAB) {
+         const focusableElements2 = queryFocusableElements(islandNode);
+-        const { activeElement } = document;
++        const activeElement = editorActive(islandNode);
+         const currentIndex = focusableElements2.findIndex(
+           (element) => element === activeElement
+         );
+@@ -11833,7 +11839,7 @@
+   const onClose = () => {
+     setAppState({ openMenu: null });
+     setIsLibraryMenuOpen(false);
+-    lastActiveElement.focus();
++    lastActiveElement?.focus();
+     props.onCloseRequest();
+   };
+   return /* @__PURE__ */ jsx67(
+@@ -12317,7 +12323,7 @@
+     appState.editingTextElement || appState.newElement
+   );
+   const device = useDevice();
+-  const isRTL = document.documentElement.getAttribute("dir") === "rtl";
++  const isRTL = !!currentLang.rtl;
+   const showFillIcons = hasBackground(appState.activeTool.type) && !isTransparent(appState.currentItemBackgroundColor) || targetElements.some(
+     (element) => hasBackground(element.type) && !isTransparent(element.backgroundColor)
+   );
+@@ -12489,7 +12495,7 @@
+                 children: t("toolBar.frame")
+               }
+             ),
+-            /* @__PURE__ */ jsx70(
++            app.isToolSupported("embeddable") && /* @__PURE__ */ jsx70(
+               DropdownMenu_default.Item,
+               {
+                 onSelect: () => app.setActiveTool({ type: "embeddable" }),
+@@ -12707,10 +12713,7 @@
+       captureUpdate: CaptureUpdateAction.IMMEDIATELY
+     };
+   },
+-  predicate: (elements, appState, appProps, app) => {
+-    const selectedElements = getSelectedElements(elements, appState);
+-    return appState.openDialog?.name !== "elementLinkSelector" && selectedElements.length === 1 && canCreateLinkFromElements(selectedElements);
+-  },
++  predicate: () => false,
+   trackEvent: false
+ });
+
+@@ -12763,9 +12766,10 @@
+   (props) => {
+     const uiAppState = useUIAppState();
+     const setAppState = useExcalidrawSetAppState();
++    const { container } = useExcalidrawContainer();
+     useEffect28(() => {
+       const commandPaletteShortcut = (event) => {
+-        if (isCommandPaletteToggleShortcut(event)) {
++        if (insideEditor(container, event) && !isComposingKey(event) && !isWritableElement(event.composedPath()[0]) && isCommandPaletteToggleShortcut(event)) {
+           event.preventDefault();
+           event.stopPropagation();
+           setAppState((appState) => {
+@@ -12779,13 +12783,13 @@
+           });
+         }
+       };
+-      window.addEventListener("keydown" /* KEYDOWN */, commandPaletteShortcut, {
++      container?.addEventListener("keydown" /* KEYDOWN */, commandPaletteShortcut, {
+         capture: true
+       });
+-      return () => window.removeEventListener("keydown" /* KEYDOWN */, commandPaletteShortcut, {
++      return () => container?.removeEventListener("keydown" /* KEYDOWN */, commandPaletteShortcut, {
+         capture: true
+       });
+-    }, [setAppState]);
++    }, [setAppState, container]);
+     if (uiAppState.openDialog?.name !== "commandPalette") {
+       return null;
+     }
+@@ -12940,7 +12944,7 @@
+           keywords: ["delete", "destroy"],
+           viewMode: false,
+           perform: () => {
+-            editorJotaiStore.set(activeConfirmDialogAtom, "clearCanvas");
++            app.props.editorJotaiStore.set(activeConfirmDialogAtom, "clearCanvas");
+           }
+         },
+         {
+@@ -13164,12 +13168,12 @@
+     if (uiAppState.openDialog?.name === "commandPalette") {
+       event.stopPropagation();
+       event.preventDefault();
+-      document.body.classList.add("excalidraw-animations-disabled");
++      container?.classList.add("excalidraw-animations-disabled");
+       closeCommandPalette(() => {
+         command.perform({ actionManager, event });
+         setLastUsed(command);
+         requestAnimationFrame(() => {
+-          document.body.classList.remove("excalidraw-animations-disabled");
++          container?.classList.remove("excalidraw-animations-disabled");
+         });
+       });
+     }
+@@ -13266,14 +13270,14 @@
+     }
+     event.preventDefault();
+   });
++  const { container } = useExcalidrawContainer();
+   useEffect28(() => {
+-    window.addEventListener("keydown" /* KEYDOWN */, handleKeyDown, {
+-      capture: true
+-    });
+-    return () => window.removeEventListener("keydown" /* KEYDOWN */, handleKeyDown, {
+-      capture: true
+-    });
+-  }, [handleKeyDown]);
++    const scopedKeyDown = (event) => {
++      if (!isComposingKey(event) && insideEditor(container, event)) handleKeyDown(event);
++    };
++    container?.addEventListener("keydown", scopedKeyDown, true);
++    return () => container?.removeEventListener("keydown", scopedKeyDown, true);
++  }, [container, handleKeyDown]);
+   useEffect28(() => {
+     if (!allCommands) {
+       return;
+@@ -13981,13 +13985,13 @@
+     if (!container) {
+       return;
+     }
+-    if (!container.contains(document.activeElement)) {
++    if (!container.contains(editorActive(container))) {
+       container.focus();
+     }
+     const handleKeyDown = (event) => {
+       if (event.key === KEYS.TAB) {
+         const focusableElements = queryFocusableElements(container);
+-        const { activeElement } = document;
++        const activeElement = editorActive(container);
+         const currentIndex = focusableElements.findIndex(
+           (element) => element === activeElement
+         );
+@@ -17028,7 +17032,7 @@
+     });
+     const device = useDevice();
+     const closeLibrary = useCallback12(() => {
+-      const isDialogOpen = !!document.querySelector(".Dialog");
++      const isDialogOpen = !!editorRoot(islandRef.current).querySelector(".Dialog");
+       if (isDialogOpen) {
+         return;
+       }
+@@ -17050,14 +17054,11 @@
+     );
+     useEffect32(() => {
+       const handleKeyDown = (event) => {
+-        if (event.key === KEYS.ESCAPE && (!docked || !device.editor.canFitSidebar)) {
++        if (!isComposingKey(event) && insideEditor(islandRef.current?.closest(".excalidraw"), event) && event.key === KEYS.ESCAPE && (!docked || !device.editor.canFitSidebar)) {
+           closeLibrary();
+         }
+       };
+-      document.addEventListener("keydown" /* KEYDOWN */, handleKeyDown);
+-      return () => {
+-        document.removeEventListener("keydown" /* KEYDOWN */, handleKeyDown);
+-      };
++      return addEventListener(islandRef.current?.closest(".excalidraw"), "keydown", handleKeyDown);
+     }, [closeLibrary, docked, device.editor.canFitSidebar]);
+     return /* @__PURE__ */ jsx104(
+       Island,
+@@ -17133,7 +17134,7 @@
+ var overwriteConfirmStateAtom = atom({
+   active: false
+ });
+-async function openConfirmModal({
++async function openConfirmModal(editorJotaiStore, {
+   title,
+   description,
+   actionLabel,
+@@ -17186,6 +17187,7 @@
+ // components/main-menu/DefaultItems.tsx
+ import { Fragment as Fragment17, jsx as jsx106, jsxs as jsxs58 } from "react/jsx-runtime";
+ var LoadScene = () => {
++  const editorJotaiStore = useStore();
+   const { t: t2 } = useI18n();
+   const actionManager = useExcalidrawActionManager();
+   const elements = useExcalidrawElements();
+@@ -17193,7 +17195,7 @@
+     return null;
+   }
+   const handleSelect = async () => {
+-    if (!elements.length || await openConfirmModal({
++    if (!elements.length || await openConfirmModal(editorJotaiStore, {
+       title: t2("overwriteConfirm.modal.loadFromFile.title"),
+       actionLabel: t2("overwriteConfirm.modal.loadFromFile.button"),
+       color: "warning",
+@@ -17879,7 +17881,9 @@
+     searchMatches
+   });
+   useEffect33(() => {
++    const container = app.excalidrawContainerRef.current;
+     const eventHandler = (event) => {
++      if (isComposingKey(event) || !insideEditor(container, event)) return;
+       if (event.key === KEYS.ESCAPE && !app.state.openDialog && !app.state.openPopup) {
+         event.preventDefault();
+         event.stopPropagation();
+@@ -17905,7 +17909,8 @@
+           });
+         }
+       }
+-      if (event.target instanceof HTMLElement && event.target.closest(".layer-ui__search")) {
++      const target = event.composedPath()[0];
++      if (target instanceof HTMLElement && target.closest(".layer-ui__search")) {
+         if (stableState.searchMatches.items.length) {
+           if (event.key === KEYS.ENTER) {
+             event.stopPropagation();
+@@ -17921,7 +17926,7 @@
+         }
+       }
+     };
+-    return addEventListener(window, "keydown" /* KEYDOWN */, eventHandler, {
++    return addEventListener(container, "keydown" /* KEYDOWN */, eventHandler, {
+       capture: true,
+       passive: false
+     });
+@@ -18349,6 +18354,7 @@
+   canvasRef,
+   mermaidToExcalidrawLib,
+   mermaidDefinition,
++  validateDiagram,
+   setError,
+   data
+ }) => {
+@@ -18362,6 +18368,7 @@
+     return;
+   }
+   try {
++    validateDiagram?.(mermaidDefinition);
+     const api = await mermaidToExcalidrawLib.api;
+     let ret;
+     try {
+@@ -18397,6 +18404,8 @@
+     canvasNode.replaceChildren(canvas);
+   } catch (err) {
+     parent.style.background = "var(--default-bg-color)";
++    data.current = { elements: [], files: null };
++    canvasNode.replaceChildren();
+     if (mermaidDefinition) {
+       setError(err);
+     }
+@@ -18594,6 +18603,7 @@
+       data,
+       mermaidToExcalidrawLib,
+       setError,
++      validateDiagram: app.props.validateDiagram,
+       mermaidDefinition: deferredText
+     }).catch((err) => {
+       if (isDevEnv()) {
+@@ -19257,7 +19267,8 @@
+             ref: labelRef,
+             onPointerDown: (event) => {
+               if (inputRef.current && editable) {
+-                document.body.classList.add("excalidraw-cursor-resize");
++                const editor = labelRef.current?.closest(".excalidraw");
++                editor?.classList.add("excalidraw-cursor-resize");
+                 let startValue = Number(inputRef.current.value);
+                 if (isNaN(startValue)) {
+                   startValue = 0;
+@@ -19316,7 +19327,7 @@
+                   stepChange = 0;
+                   originalElements = null;
+                   originalElementsMap = null;
+-                  document.body.classList.remove("excalidraw-cursor-resize");
++                  editor?.classList.remove("excalidraw-cursor-resize");
+                   window.removeEventListener("pointerup" /* POINTER_UP */, onPointerUp, false);
+                 };
+                 callbacksRef.current.onPointerMove = onPointerMove;
+@@ -24232,6 +24243,7 @@
+     };
+   }
+   editable.onkeydown = (event) => {
++    if (isComposingKey(event)) return;
+     if (!event.shiftKey && actionZoomIn.keyTest(event)) {
+       event.preventDefault();
+       app.actionManager.executeAction(actionZoomIn);
+@@ -24400,7 +24412,7 @@
+     }
+     window.removeEventListener("resize", updateWysiwygStyle);
+     window.removeEventListener("wheel", stopEvent, true);
+-    window.removeEventListener("pointerdown", onPointerDown);
++    window.removeEventListener("pointerdown", onPointerDown, true);
+     window.removeEventListener("pointerup", bindBlurEvent);
+     window.removeEventListener("blur", handleSubmit);
+     window.removeEventListener("beforeunload", handleSubmit);
+@@ -24410,9 +24422,10 @@
+   };
+   const bindBlurEvent = (event) => {
+     window.removeEventListener("pointerup", bindBlurEvent);
+-    const target = event?.target;
++    const target = event?.composedPath()[0];
+     const isPropertiesTrigger = target instanceof HTMLElement && target.classList.contains("properties-trigger");
+     setTimeout(() => {
++      if (isDestroyed || !editable.isConnected) return;
+       editable.onblur = handleSubmit;
+       if (!isPropertiesTrigger) {
+         editable.focus();
+@@ -24425,7 +24438,8 @@
+     window.addEventListener("blur", handleSubmit);
+   };
+   const onPointerDown = (event) => {
+-    const target = event?.target;
++    if (!insideEditor(excalidrawContainer, event)) return;
++    const target = event.composedPath()[0];
+     if (event.button === POINTER_BUTTON.WHEEL) {
+       if (target instanceof HTMLTextAreaElement) {
+         event.preventDefault();
+@@ -24435,11 +24449,11 @@
+       return;
+     }
+     const isPropertiesTrigger = target instanceof HTMLElement && target.classList.contains("properties-trigger");
+-    if ((event.target instanceof HTMLElement || event.target instanceof SVGElement) && event.target.closest(
++    if ((target instanceof HTMLElement || target instanceof SVGElement) && target.closest(
+       `.${CLASSES.SHAPE_ACTIONS_MENU}, .${CLASSES.ZOOM_ACTIONS}`
+-    ) && !isWritableElement(event.target) || isPropertiesTrigger) {
++    ) && !isWritableElement(target) || isPropertiesTrigger) {
+       temporarilyDisableSubmit();
+-    } else if (event.target instanceof HTMLCanvasElement && // Vitest simply ignores stopPropagation, capture-mode, or rAF
++    } else if (target instanceof HTMLCanvasElement && // Vitest simply ignores stopPropagation, capture-mode, or rAF
+     // so without introducing crazier hacks, nothing we can do
+     !isTestEnv()) {
+       requestAnimationFrame(() => {
+@@ -24449,7 +24463,7 @@
+   };
+   const unbindUpdate = app.scene.onUpdate(() => {
+     updateWysiwygStyle();
+-    const isPopupOpened = !!document.activeElement?.closest(
++    const isPopupOpened = !!editorActive(excalidrawContainer)?.closest(
+       ".properties-content"
+     );
+     if (!isPopupOpened) {
+@@ -24475,10 +24489,15 @@
+   }
+   editable.onpointerdown = (event) => event.stopPropagation();
+   requestAnimationFrame(() => {
+-    window.addEventListener("pointerdown", onPointerDown, { capture: true });
++    if (!isDestroyed) window.addEventListener("pointerdown", onPointerDown, { capture: true });
+   });
+   window.addEventListener("beforeunload", handleSubmit);
+   excalidrawContainer?.querySelector(".excalidraw-textEditorContainer").appendChild(editable);
++  return () => {
++    if (isDestroyed) return;
++    isDestroyed = true;
++    cleanup();
++  };
+ };
+
+ // actions/actionTextAutoResize.ts
+@@ -24685,6 +24704,8 @@
+ var useExcalidrawAppState = () => useContext3(ExcalidrawAppStateContext);
+ var useExcalidrawSetAppState = () => useContext3(ExcalidrawSetAppStateContext);
+ var useExcalidrawActionManager = () => useContext3(ExcalidrawActionManagerContext);
++// Scope the upstream pointer state, timers and direct atom writes to one React root.
++function createEditorApp(editorJotaiStore) {
+ var didTapTwice = false;
+ var tappedTwiceTimer = 0;
+ var isHoldingSpace = false;
+@@ -25183,8 +25204,13 @@
+     }));
+     // Lifecycle
+     __publicField(this, "onBlur", withBatchedUpdates(() => {
++      const held = isHoldingSpace;
+       isHoldingSpace = false;
+-      this.setState({ isBindingEnabled: true });
++      if (isPanning || isDraggingScrollBar) lastPointerUp?.();
++      if (held && this.interactiveCanvas) setCursorForShape(this.interactiveCanvas, this.state);
++      gesture.initialScale = gesture.initialDistance = gesture.lastCenter = null;
++      gesture.pointers.clear();
++      if (!this.state.isBindingEnabled) this.setState({ isBindingEnabled: true });
+     }));
+     __publicField(this, "onUnload", () => {
+       this.onBlur();
+@@ -25215,21 +25241,6 @@
+       }
+     ));
+     __publicField(this, "initializeScene", async () => {
+-      if ("launchQueue" in window && "LaunchParams" in window) {
+-        window.launchQueue.setConsumer(
+-          async (launchParams) => {
+-            if (!launchParams.files.length) {
+-              return;
+-            }
+-            const fileHandle = launchParams.files[0];
+-            const blob = await fileHandle.getFile();
+-            this.loadFileToCanvas(
+-              new File([blob], blob.name || "", { type: blob.type }),
+-              fileHandle
+-            );
+-          }
+-        );
+-      }
+       if (this.props.theme) {
+         this.setState({ theme: this.props.theme });
+       }
+@@ -25294,9 +25305,7 @@
+       this.fonts.loadSceneFonts().then((fontFaces) => {
+         this.fonts.onLoaded(fontFaces);
+       });
+-      if (isElementLink(window.location.href)) {
+-        this.scrollToContent(window.location.href, { animate: false });
+-      }
++
+     });
+     __publicField(this, "isMobileBreakpoint", (width, height) => {
+       return width < MQ_MAX_WIDTH_PORTRAIT || height < MQ_MAX_HEIGHT_LANDSCAPE && width < MQ_MAX_WIDTH_LANDSCAPE;
+@@ -25306,7 +25315,7 @@
+       if (!container) {
+         return;
+       }
+-      const { clientWidth: viewportWidth, clientHeight: viewportHeight } = document.body;
++      const { clientWidth: viewportWidth, clientHeight: viewportHeight } = container;
+       const prevViewportState = this.device.viewport;
+       const nextViewportState = updateObject(prevViewportState, {
+         isLandscape: viewportWidth > viewportHeight,
+@@ -25385,9 +25394,9 @@
+     // Copy/paste
+     __publicField(this, "onCut", withBatchedUpdates((event) => {
+       const isExcalidrawActive = this.excalidrawContainerRef.current?.contains(
+-        document.activeElement
++        editorActive(this.excalidrawContainerRef.current)
+       );
+-      if (!isExcalidrawActive || isWritableElement(event.target)) {
++      if (!isExcalidrawActive || isWritableElement(event.composedPath()[0])) {
+         return;
+       }
+       this.actionManager.executeAction(actionCut, "keyboard", event);
+@@ -25396,9 +25405,9 @@
+     }));
+     __publicField(this, "onCopy", withBatchedUpdates((event) => {
+       const isExcalidrawActive = this.excalidrawContainerRef.current?.contains(
+-        document.activeElement
++        editorActive(this.excalidrawContainerRef.current)
+       );
+-      if (!isExcalidrawActive || isWritableElement(event.target)) {
++      if (!isExcalidrawActive || isWritableElement(event.composedPath()[0])) {
+         return;
+       }
+       this.actionManager.executeAction(actionCopy, "keyboard", event);
+@@ -25451,27 +25460,36 @@
+     __publicField(this, "pasteFromClipboard", withBatchedUpdates(
+       async (event) => {
+         const isPlainPaste = !!IS_PLAIN_PASTE;
+-        const target = document.activeElement;
+-        const isExcalidrawActive = this.excalidrawContainerRef.current?.contains(target);
++        const container = this.excalidrawContainerRef.current;
++        const target = editorActive(container);
++        const isExcalidrawActive = container?.contains(target);
++        if (event && !insideEditor(container, event)) return;
+         if (event && !isExcalidrawActive) {
+-          return;
+-        }
+-        const elementUnderCursor = document.elementFromPoint(
+-          this.lastViewportPosition.x,
+-          this.lastViewportPosition.y
+-        );
+-        if (event && (!(elementUnderCursor instanceof HTMLCanvasElement) || isWritableElement(target))) {
+           return;
+         }
++        if (event && isWritableElement(target)) return;
++        if (event) event.preventDefault();
++        const bounds = container?.getBoundingClientRect();
++        const insideBounds = bounds &&
++          this.lastViewportPosition.x >= bounds.left && this.lastViewportPosition.x < bounds.right &&
++          this.lastViewportPosition.y >= bounds.top && this.lastViewportPosition.y < bounds.bottom;
++        const position = insideBounds || !bounds ? this.lastViewportPosition :
++          { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+         const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
+           {
+-            clientX: this.lastViewportPosition.x,
+-            clientY: this.lastViewportPosition.y
++            clientX: position.x,
++            clientY: position.y
+           },
+           this.state
+         );
+         let file = event?.clipboardData?.files[0];
+         const data = await parseClipboard(event, isPlainPaste);
++        // Policy must precede HTML image conversion and local raster decode.
++        try {
++          if (await this.props.onPaste?.(data, event) === false || this.unmounted) return;
++        } catch {
++          return;
++        }
+         if (!file && !isPlainPaste) {
+           if (data.mixedContent) {
+             return this.addElementsFromMixedContentPaste(data.mixedContent, {
+@@ -25504,15 +25522,6 @@
+           });
+           return;
+         }
+-        if (this.props.onPaste) {
+-          try {
+-            if (await this.props.onPaste(data, event) === false) {
+-              return;
+-            }
+-          } catch (error) {
+-            console.error(error);
+-          }
+-        }
+         if (data.errorMessage) {
+           this.setState({ errorMessage: data.errorMessage });
+         } else if (data.spreadsheet && !isPlainPaste) {
+@@ -25533,7 +25542,7 @@
+             retainSeed: isPlainPaste
+           });
+         } else if (data.text) {
+-          if (data.text && isMaybeMermaidDefinition(data.text)) {
++          if (!this.props.onPaste && data.text && isMaybeMermaidDefinition(data.text)) {
+             const api = await import("@excalidraw/mermaid-to-excalidraw");
+             try {
+               const { elements: skeletonElements, files = {} } = await api.parseMermaidToExcalidraw(data.text);
+@@ -26471,7 +26480,7 @@
+     // We purposely widen the `tool` type so this helper can be called with
+     // any tool without having to type check it
+     __publicField(this, "isToolSupported", (tool) => {
+-      return this.props.UIOptions.tools?.[tool] !== false;
++      return tool !== "embeddable" && this.props.UIOptions.tools?.[tool] !== false;
+     });
+     __publicField(this, "setActiveTool", (tool) => {
+       if (!this.isToolSupported(tool.type)) {
+@@ -26489,7 +26498,7 @@
+           activeTool: nextActiveTool
+         });
+       }
+-      if (isToolIcon(document.activeElement)) {
++      if (isToolIcon(editorActive(this.excalidrawContainerRef.current))) {
+         this.focusContainer();
+       }
+       if (!isLinearElementType(nextActiveTool.type)) {
+@@ -28383,6 +28392,10 @@
+       if (!isSupportedImageFile(imageFile)) {
+         throw new Error(t("errors.unsupportedFileType"));
+       }
++      await this.props.validateLocalImage?.(imageFile);
++      const fileId = await (this.props.generateIdForFile?.(
++        imageFile
++      ) || generateIdFromFile(imageFile));
+       const mimeType = imageFile.type;
+       setCursor(this.interactiveCanvas, "wait");
+       if (mimeType === MIME_TYPES.svg) {
+@@ -28396,9 +28409,6 @@
+           throw new Error(t("errors.svgImageInsertError"));
+         }
+       }
+-      const fileId = await (this.props.generateIdForFile?.(
+-        imageFile
+-      ) || generateIdFromFile(imageFile));
+       if (!fileId) {
+         console.warn(
+           "Couldn't generate file id or the supplied `generateIdForFile` didn't resolve to one."
+@@ -28754,6 +28764,7 @@
+       }
+     });
+     __publicField(this, "handleAppOnDrop", async (event) => {
++      if (event.dataTransfer.types.includes("Files")) return;
+       const { file, fileHandle } = await getFileFromEvent(event);
+       const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords(
+         event,
+@@ -28805,7 +28816,8 @@
+       const libraryJSON = event.dataTransfer.getData(MIME_TYPES.excalidrawlib);
+       if (libraryJSON && typeof libraryJSON === "string") {
+         try {
+-          const libraryItems = parseLibraryJSON(libraryJSON);
++          const checkedLibrary = this.props.validateLibraryDrop?.(libraryJSON) ?? libraryJSON;
++          const libraryItems = parseLibraryJSON(checkedLibrary);
+           this.addElementsFromPasteOrLibrary({
+             elements: distributeLibraryItemsOnSquareGrid(libraryItems),
+             position: event,
+@@ -29421,6 +29433,22 @@
+     if (excalidrawAPI) {
+       const api = {
+         updateScene: this.updateScene,
++        releaseInput: this.onBlur,
++        insertLocalImage: async (file) => {
++          if (this.unmounted || this.state.isLoading) throw new Error(t("errors.imageInsertError"));
++          // Reuse the native validated insert/resize/history path; no global clipboard event.
++          const { x: sceneX, y: sceneY } = viewportCoordsToSceneCoords({
++            clientX: this.state.offsetLeft + this.state.width / 2,
++            clientY: this.state.offsetTop + this.state.height / 2
++          }, this.state);
++          const img = this.createImageElement({ sceneX, sceneY });
++          const inserted = await this.insertImageElement(img, file);
++          if (!inserted || this.unmounted) throw new Error(t("errors.imageInsertError"));
++          this.initializeImageDimensions(img);
++          this.setState({
++            selectedElementIds: makeNextSelectedElementIds({[img.id]: true}, this.state)
++          });
++        },
+         updateLibrary: this.library.updateLibrary,
+         addFiles: this.addFiles,
+         resetScene: this.resetScene,
+@@ -29823,9 +29851,7 @@
+       );
+     }) });
+   }
+-  toggleOverscrollBehavior(event) {
+-    document.documentElement.style.overscrollBehaviorX = event.type === "pointerenter" ? "none" : "auto";
+-  }
++  toggleOverscrollBehavior() {}
+   render() {
+     const selectedElements = this.scene.getSelectedElements(this.state);
+     const { renderTopRightUI, renderCustomStats } = this.props;
+@@ -29866,7 +29892,9 @@
+         ref: this.excalidrawContainerRef,
+         onDrop: this.handleAppOnDrop,
+         tabIndex: 0,
+-        onKeyDown: this.props.handleKeyboardGlobally ? void 0 : this.onKeyDown,
++        onKeyDown: this.props.handleKeyboardGlobally ? void 0 : (event) => {
++          if (!isComposingKey(event.nativeEvent)) this.onKeyDown(event);
++        },
+         onPointerEnter: this.toggleOverscrollBehavior,
+         onPointerLeave: this.toggleOverscrollBehavior,
+         children: /* @__PURE__ */ jsx147(AppContext.Provider, { value: this, children: /* @__PURE__ */ jsx147(AppPropsContext.Provider, { value: this.props, children: /* @__PURE__ */ jsx147(
+@@ -30270,12 +30298,7 @@
+       });
+       this.resizeObserver?.observe(this.excalidrawContainerRef.current);
+     }
+-    const searchParams = new URLSearchParams(window.location.search.slice(1));
+-    if (searchParams.has("web-share-target")) {
+-      this.restoreFileFromShare();
+-    } else {
+-      this.updateDOMRect(this.initializeScene);
+-    }
++    this.updateDOMRect(this.initializeScene);
+     if (isBrave() && !isMeasureTextSupported()) {
+       this.setState({
+         errorMessage: /* @__PURE__ */ jsx147(BraveMeasureTextError_default, {})
+@@ -30283,8 +30306,11 @@
+     }
+   }
+   componentWillUnmount() {
+-    window.launchQueue?.setConsumer(() => {
+-    });
++    this.disposeTextEditor?.();
++    clearTimeout(tappedTwiceTimer);
++    clearTimeout(IS_PLAIN_PASTE_TIMER);
++    isHoldingSpace = false;
++    this.maybeCleanupAfterMissingPointerUp(null);
+     this.renderer.destroy();
+     this.scene.destroy();
+     this.scene = new Scene_default();
+@@ -30306,7 +30332,6 @@
+     isSomeElementSelected.clearCache();
+     selectGroupsForSelectedElements.clearCache();
+     touchTimeout = 0;
+-    document.documentElement.style.overscrollBehaviorX = "";
+   }
+   removeEventListeners() {
+     this.onRemoveEventListenersEmitter.trigger();
+@@ -30325,13 +30350,12 @@
+         this.handleWheel,
+         { passive: false }
+       ),
+-      addEventListener(window, "message" /* MESSAGE */, this.onWindowMessage, false),
+       addEventListener(document, "pointerup" /* POINTER_UP */, this.removePointer, {
+         passive: false
+       }),
+       // #3553
+-      addEventListener(document, "copy" /* COPY */, this.onCopy, { passive: false }),
+-      addEventListener(document, "keyup" /* KEYUP */, this.onKeyUp, { passive: true }),
++      addEventListener(this.excalidrawContainerRef.current, "copy" /* COPY */, this.onCopy, { passive: false }),
++      addEventListener(this.excalidrawContainerRef.current, "keyup" /* KEYUP */, this.onKeyUp, { passive: true }),
+       addEventListener(
+         document,
+         "pointermove" /* POINTER_MOVE */,
+@@ -30348,21 +30372,24 @@
+         },
+         { passive: false }
+       ),
++      addEventListener(this.excalidrawContainerRef.current, "touchmove", (event) => {
++        if (typeof event.scale === "number" && event.scale !== 1) event.preventDefault();
++      }, { passive: false }),
+       // Safari-only desktop pinch zoom
+       addEventListener(
+-        document,
++        this.excalidrawContainerRef.current,
+         "gesturestart" /* GESTURE_START */,
+         this.onGestureStart,
+         false
+       ),
+       addEventListener(
+-        document,
++        this.excalidrawContainerRef.current,
+         "gesturechange" /* GESTURE_CHANGE */,
+         this.onGestureChange,
+         false
+       ),
+       addEventListener(
+-        document,
++        this.excalidrawContainerRef.current,
+         "gestureend" /* GESTURE_END */,
+         this.onGestureEnd,
+         false
+@@ -30387,12 +30414,11 @@
+         this.onFullscreenChange,
+         { passive: false }
+       ),
+-      addEventListener(document, "paste" /* PASTE */, this.pasteFromClipboard, {
++      addEventListener(this.excalidrawContainerRef.current, "paste" /* PASTE */, this.pasteFromClipboard, {
+         passive: false
+       }),
+-      addEventListener(document, "cut" /* CUT */, this.onCut, { passive: false }),
++      addEventListener(this.excalidrawContainerRef.current, "cut" /* CUT */, this.onCut, { passive: false }),
+       addEventListener(window, "resize" /* RESIZE */, this.onResize, false),
+-      addEventListener(window, "unload" /* UNLOAD */, this.onUnload, false),
+       addEventListener(window, "blur" /* BLUR */, this.onBlur, false),
+       addEventListener(
+         this.excalidrawContainerRef.current,
+@@ -30403,12 +30429,6 @@
+       addEventListener(
+         this.excalidrawContainerRef.current,
+         "dragover" /* DRAG_OVER */,
+-        this.disableEvent,
+-        false
+-      ),
+-      addEventListener(
+-        this.excalidrawContainerRef.current,
+-        "drop" /* DROP */,
+         this.disableEvent,
+         false
+       )
+@@ -30727,7 +30747,8 @@
+         })
+       ]);
+     };
+-    textWysiwyg({
++    this.disposeTextEditor?.();
++    this.disposeTextEditor = textWysiwyg({
+       id: element.id,
+       canvas: this.canvas,
+       getViewportCoords: (x, y) => {
+@@ -32479,10 +32500,12 @@
+   }
+   async updateLanguage() {
+     const currentLang2 = languages.find((lang) => lang.code === this.props.langCode) || defaultLang;
+-    await setLanguage(currentLang2);
++    await setLanguage(currentLang2, editorJotaiStore);
+     this.setAppState({});
+   }
+ };
++return App;
++}
+ var createTestHook = () => {
+   if (define_import_meta_env_default.MODE === ENV.TEST || define_import_meta_env_default.DEV) {
+     window.h = window.h || {};
+@@ -32508,7 +32531,7 @@
+   }
+ };
+ createTestHook();
+-var App_default = App;
++
+
+ // polyfill.ts
+ var polyfill = () => {
+@@ -32930,6 +32953,8 @@
+ import { jsx as jsx155 } from "react/jsx-runtime";
+ polyfill_default();
+ var ExcalidrawBase = (props) => {
++  const [editorJotaiStore] = React44.useState(createStore);
++  const [App_default] = React44.useState(() => createEditorApp(editorJotaiStore));
+   const {
+     onChange,
+     initialData,
+@@ -32951,6 +32976,9 @@
+     onLibraryChange,
+     autoFocus = false,
+     generateIdForFile,
++    validateLocalImage,
++    validateDiagram,
++    validateLibraryDrop,
+     onLinkOpen,
+     generateLinkForSelection,
+     onPointerDown,
+@@ -32985,21 +33013,11 @@
+       await import("canvas-roundrect-polyfill");
+     };
+     importPolyfill();
+-    const handleTouchMove = (event) => {
+-      if (typeof event.scale === "number" && event.scale !== 1) {
+-        event.preventDefault();
+-      }
+-    };
+-    document.addEventListener("touchmove", handleTouchMove, {
+-      passive: false
+-    });
+-    return () => {
+-      document.removeEventListener("touchmove", handleTouchMove);
+-    };
+   }, []);
+   return /* @__PURE__ */ jsx155(EditorJotaiProvider, { store: editorJotaiStore, children: /* @__PURE__ */ jsx155(InitializeApp, { langCode, theme, children: /* @__PURE__ */ jsx155(
+     App_default,
+     {
++      editorJotaiStore,
+       onChange,
+       initialData,
+       excalidrawAPI,
+@@ -33021,6 +33039,10 @@
+       onLibraryChange,
+       autoFocus,
+       generateIdForFile,
++      validateLocalImage,
++      validateDiagram,
++      validateLibraryDrop,
++      validateLibrary: props.validateLibrary,
+       onLinkOpen,
+       generateLinkForSelection,
+       onPointerDown,

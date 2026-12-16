@@ -6,8 +6,10 @@ import { documentStore, type LocalDocument } from '@/core/files/documentStore';
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download } from '@/shared/documents/export';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
-import { emptyScene, readScene, type BoardWindow, type BoardRuntime } from './scene';
-const props = defineProps<EditorProps>();
+import { emptyScene, normalizeLocalImage, readScene } from './scene';
+import type { BoardRuntime } from './editor';
+
+const props = defineProps<EditorProps & { isForeground?: () => boolean }>();
 const asBlob = async (scene: string) =>
   new Blob([scene], { type: 'application/vnd.excalidraw+json' });
 const docs = useDocuments(props, 'whiteboard', 'excalidraw', readScene, asBlob);
@@ -28,7 +30,9 @@ let writes = Promise.resolve(libraryStore?.read('library'))
   .catch(() => warn(defaultT('whiteboard.readError')));
 const theme = useAppearance(),
   runtime = shallowRef<BoardRuntime>(),
-  picker = ref<HTMLInputElement>();
+  libraryPicker = ref<HTMLInputElement>(),
+  imagePicker = ref<HTMLInputElement>(),
+  canvas = ref<HTMLElement>();
 const loading = ref(true),
   problem = ref(''),
   invalid = docs.blocked;
@@ -36,60 +40,131 @@ let generation = 0;
 function dispose() {
   generation++;
   invalid.value = false;
-  runtime.value?.dispose();
+  const board = runtime.value;
   runtime.value = undefined;
+  if (board) queueMicrotask(() => board.dispose());
   loading.value = true;
   problem.value = '';
 }
 // 无法保存的操作需要留在画布中供用户撤销，最小化时不可丢弃。
-const mounted = computed(() => active.value || invalid.value);
+const mounted = computed(() => !!current.value && (active.value || invalid.value));
+const isForeground = () =>
+  props.visible &&
+  !document.hidden &&
+  (props.isForeground?.() ?? true) &&
+  !canvas.value?.closest('[inert]');
 watch([mounted, docs.activation], dispose, { flush: 'sync' });
+watch(
+  canvas,
+  (host) => {
+    if (host && mounted.value) void load(host);
+  },
+  { flush: 'post' },
+);
 onBeforeUnmount(dispose);
+watch(isForeground, (foreground) => {
+  if (!foreground) runtime.value?.releaseInput();
+});
 watch(theme, (t) => runtime.value?.theme(t));
+watch(
+  runtime,
+  (board, _, cleanup) => {
+    const host = canvas.value;
+    if (!board || !host) return;
+    const frame = host.closest('[data-window-frame]');
+    let requested = 0;
+    const refresh = () => {
+      if (!requested)
+        requested = requestAnimationFrame(() => {
+          requested = 0;
+          if (runtime.value === board && host.isConnected) board.refresh();
+        });
+    };
+    const size = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(refresh);
+    size?.observe(host);
+    // 单纯移动窗口不会触发 ResizeObserver，但绘图和菜单仍需要更新画布坐标。
+    const placement = frame ? new MutationObserver(refresh) : undefined;
+    if (frame) {
+      placement?.observe(frame, { attributes: true, attributeFilter: ['style', 'class'] });
+      frame.addEventListener('transitionend', refresh);
+      frame.addEventListener('animationend', refresh);
+    }
+    cleanup(() => {
+      size?.disconnect();
+      placement?.disconnect();
+      frame?.removeEventListener('transitionend', refresh);
+      frame?.removeEventListener('animationend', refresh);
+      cancelAnimationFrame(requested);
+    });
+  },
+  { flush: 'sync' },
+);
+
+const saveKeys = docs.keys;
+docs.keys = (event) => {
+  if (!isForeground() || event.isComposing || event.keyCode === 229) return;
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!docs.busy.value) void props.files.pick();
+  } else saveKeys(event);
+};
+function routeCanvasFiles(event: DragEvent) {
+  if (!event.dataTransfer?.types.includes('Files')) return;
+  if (active.value) props.files.drop(event);
+  // 本地文件只经文件中心进入，不让第三方画布直接导入未经检查的文件。
+  event.preventDefault();
+  event.stopPropagation();
+}
 const close = props.files.canClose!;
 props.files.canClose = async () => {
   await writes;
   return await close();
 };
-async function load(event: Event) {
-  const win = (event.target as HTMLIFrameElement).contentWindow as BoardWindow;
+async function load(host: HTMLElement) {
   const mark = generation;
+  const live = () =>
+    mark === generation && canvas.value === host && host.isConnected && mounted.value;
+  const focusIfSuitable = () => {
+    if (!live() || !isForeground() || !runtime.value || runtime.value.containsFocus()) return;
+    const focused = host.ownerDocument.activeElement;
+    if (focused === host.ownerDocument.body || focused === host.closest('[data-window-frame]'))
+      runtime.value.focus();
+  };
+  let ready = false;
   try {
-    await writes;
-    if (mark !== generation || !current.value) return;
-    if (!win.mountBoard) throw new Error();
-    const board = await win.mountBoard({
-      active: () => mark === generation,
-      open: () => {
-        if (mark === generation) void props.files.pick();
-      },
-      drop: (event) => {
-        if (mark === generation) props.files.drop(event);
-      },
+    const [{ mountWhiteboard }] = await Promise.all([import('./editor'), writes]);
+    if (!live() || !current.value) return;
+    const board = await mountWhiteboard(host, {
+      active: live,
+      isForeground: () => live() && isForeground(),
       scene: current.value.content,
       theme: theme.value,
       library: library.content,
       change(scene) {
-        if (mark === generation) {
-          invalid.value = false;
-          problem.value = '';
+        if (live()) {
           docs.change(scene);
+          problem.value = '';
+          invalid.value = false;
         }
       },
-      save(as) {
-        if (mark === generation) void docs.save(as);
-      },
       ready() {
-        if (mark === generation) loading.value = false;
+        if (!live()) return;
+        ready = true;
+        loading.value = false;
+        focusIfSuitable();
       },
       warning() {
-        if (mark === generation) {
+        if (live()) {
           invalid.value = true;
           problem.value = defaultT('whiteboard.invalid');
         }
       },
+      libraryWarning() {
+        if (live()) warn(defaultT('whiteboard.libraryError'));
+      },
       updateLibrary(json) {
-        if (mark !== generation || !libraryStore || library.content === json) return;
+        if (!live() || !libraryStore || library.content === json) return;
         library.content = json;
         writes = writes
           .then(async () => {
@@ -99,36 +174,45 @@ async function load(event: Event) {
           .catch(() => warn(defaultT('whiteboard.libraryError')));
       },
     });
-    if (mark !== generation) board.dispose();
+    if (!live()) board?.dispose();
     else {
+      if (!board) throw new Error();
       runtime.value = board;
       board.theme(theme.value);
+      if (ready) focusIfSuitable();
     }
   } catch {
-    if (mark === generation) {
+    if (live()) {
       problem.value = defaultT('whiteboard.loadError');
       loading.value = false;
     }
   }
 }
-async function importLibrary() {
-  const el = picker.value,
-    file = el?.files?.[0];
-  if (!el || !file) return;
-  el.value = '';
+async function importSelection(kind: 'library' | 'image') {
+  const field = kind === 'library' ? libraryPicker.value : imagePicker.value;
+  const file = field?.files?.[0];
+  if (!field || !file) return;
+  field.value = '';
+  const board = runtime.value;
+  if (!board || loading.value || (kind === 'image' && invalid.value)) return;
   try {
-    await runtime.value?.importLibrary(file);
+    if (kind === 'library') await board.importLibrary(file);
+    else {
+      const image = await normalizeLocalImage(file);
+      if (runtime.value === board && !invalid.value) await board.importImage(image);
+    }
   } catch {
-    warn(defaultT('whiteboard.importError'));
+    if (runtime.value === board)
+      warn(defaultT(kind === 'library' ? 'whiteboard.importError' : 'whiteboard.imageImportError'));
   }
 }
 async function output(e: Event) {
   const el = e.target as HTMLSelectElement,
     format = el.value,
     doc = current.value,
-    mark = generation;
+    board = runtime.value;
   el.value = '';
-  if (!doc || !format || !runtime.value) return;
+  if (!doc || !format || !board || invalid.value || loading.value) return;
   try {
     if (format === 'excalidrawlib') {
       if (!library.content) throw new Error();
@@ -140,10 +224,10 @@ async function output(e: Event) {
     }
     const blob = ['excalidraw', 'json'].includes(format)
       ? await asBlob(doc.content)
-      : await runtime.value.image(format);
-    if (mark === generation) download(blob, doc.title + '.' + format);
+      : await board.image(format);
+    if (runtime.value === board) download(blob, doc.title + '.' + format);
   } catch {
-    warn(defaultT('whiteboard.exportError'));
+    if (runtime.value === board) warn(defaultT('whiteboard.exportError'));
   }
 }
 </script>
@@ -156,15 +240,31 @@ async function output(e: Event) {
     @create="docs.add(emptyScene, defaultT('whiteboard.untitled'))"
   >
     <template #intro>{{ defaultT('whiteboard.intro') }}</template>
-    <template #export
-      ><input hidden ref="picker" type="file" accept=".excalidrawlib" @change="importLibrary" />
-      <button :disabled="!runtime" @click="picker?.click()">
+    <template #export>
+      <input
+        hidden
+        ref="libraryPicker"
+        type="file"
+        accept=".excalidrawlib"
+        @change="importSelection('library')"
+      />
+      <input
+        hidden
+        ref="imagePicker"
+        type="file"
+        accept=".png,.svg,image/png,image/svg+xml"
+        @change="importSelection('image')"
+      />
+      <button :disabled="!runtime || loading" @click="libraryPicker?.click()">
         {{ defaultT('whiteboard.importLibrary') }}
+      </button>
+      <button :disabled="!runtime || loading || invalid" @click="imagePicker?.click()">
+        {{ defaultT('whiteboard.importImage') }}
       </button>
       <select
         :aria-label="defaultT('documents.export')"
         @change="output"
-        :disabled="!runtime || invalid"
+        :disabled="!runtime || loading || invalid"
       >
         <option value="">{{ defaultT('documents.export') }}</option>
         <option
@@ -174,24 +274,32 @@ async function output(e: Event) {
         >
           {{ f === 'excalidrawlib' ? defaultT('whiteboard.library') : f.toUpperCase() }}
         </option>
-      </select></template
-    >
-    <p v-if="problem || loading">{{ problem || defaultT('whiteboard.loading') }}</p>
-    <iframe
+      </select>
+    </template>
+    <p v-if="problem || (mounted && loading)" role="status">
+      {{ problem || defaultT('whiteboard.loading') }}
+    </p>
+    <div
       v-if="mounted"
       :key="docs.activation.value"
-      :title="defaultT('whiteboard.canvas')"
-      src="/assets/whiteboard/frame.html"
-      @load="load"
+      ref="canvas"
+      class="whiteboard-canvas"
+      role="group"
+      :aria-label="defaultT('whiteboard.canvas')"
+      :aria-busy="loading || undefined"
+      @dragover.capture="routeCanvasFiles"
+      @drop.capture="routeCanvasFiles"
     />
   </DocumentWindow>
 </template>
 <style scoped>
-iframe {
+.whiteboard-canvas {
   flex: 1;
   min-height: 0;
   width: 100%;
-  border: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
 }
 p {
   padding: 8px 12px;

@@ -3,15 +3,15 @@ import { fileURLToPath } from 'node:url';
 import { excalidrawZh } from './src/i18n/excalidraw.ts';
 import type { Plugin } from 'vite';
 
-export const whiteboardEntry = 'src/features/whiteboard/frame.html';
-const framePath = 'assets/whiteboard/frame.html';
+const fontsPath = 'assets/whiteboard/fonts/';
 
 export function whiteboardAssets(): Plugin {
   const root = new URL('./node_modules/@excalidraw/excalidraw/dist/prod/fonts/', import.meta.url);
   const fonts = new Map(
     readdirSync(fileURLToPath(root), { recursive: true, encoding: 'utf8' })
       .filter((f) => f.endsWith('.woff2'))
-      .map((f) => ['assets/whiteboard/fonts/' + f, new URL(f, root)]),
+      .map((f) => f.replace(/\\/g, '/'))
+      .map((f) => [fontsPath + f, new URL(f, root)] as const),
   );
   return {
     name: 'meowv-whiteboard-assets',
@@ -36,29 +36,22 @@ export function whiteboardAssets(): Plugin {
       return { code: code + '\n' + additions.join('\n'), map: null };
     },
     configureServer(server) {
+      // configureServer runs before Vite's middleware strips the configured base URL.
+      const base = server.config.base;
       server.middlewares.use((req, res, next) => {
-        const path = req.url?.split('?')[0].slice(1);
-        if (path === framePath) {
-          req.url = req.url?.replace(framePath, whiteboardEntry);
-          return next();
-        }
-        const font = path && fonts.get(path);
+        if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+        const path = req.url?.split('?')[0];
+        const font = path?.startsWith(base) ? fonts.get(path.slice(base.length)) : undefined;
         if (!font) return next();
         res.setHeader('Content-Type', 'font/woff2');
+        if (req.method === 'HEAD') return res.end();
         res.end(readFileSync(font));
       });
     },
-    generateBundle: {
-      // 等 Vite 处理完 HTML 中的脚本和样式，再调整入口的发布路径。
-      order: 'post',
-      handler(_, bundle) {
-        const frame = bundle[whiteboardEntry];
-        if (frame?.type !== 'asset') this.error('未找到白板 HTML 构建产物');
-        delete bundle[whiteboardEntry];
-        this.emitFile({ type: 'asset', fileName: framePath, source: frame.source });
-        for (const [fileName, file] of Array.from(fonts))
-          this.emitFile({ type: 'asset', fileName, source: readFileSync(file) });
-      },
+    generateBundle() {
+      fonts.forEach((file, fileName) =>
+        this.emitFile({ type: 'asset', fileName, source: readFileSync(file) }),
+      );
     },
   };
 }

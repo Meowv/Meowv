@@ -8,7 +8,7 @@ import type { WindowFiles } from '@/contracts/files'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { showToast } from '@/shared/composables/useToast'
-import { restorePopupFocus } from '@/shared/windows/popupFocus'
+import { composedClosest, deepActiveElement, restorePopupFocus } from '@/shared/windows/popupFocus'
 import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
@@ -26,6 +26,7 @@ const props = defineProps<{
   windowFiles?: (instance: WindowViewSource) => WindowFiles | undefined
   resolveWindow?: (window: WindowViewSource) => WindowView | undefined
   suspended?: boolean
+  inert?: boolean
   dockDisabled?: boolean
   dockPreferences?: DockPreferences
   dockMagnificationPreview?: boolean
@@ -134,12 +135,13 @@ function desktopLauncherRect(key: string): DOMRect | undefined {
 
 function focusFrame(id: string, restoreContent = false): void {
   void nextTick(() => {
-    if (props.suspended || windows.visible.at(-1)?.id !== id) return
+    if (props.suspended || props.inert || windows.visible.at(-1)?.id !== id) return
     const frame = frameFor(id)
-    if (!frame || frame.contains(document.activeElement)) return
+    if (!frame || frame.closest('[inert]') || frame.contains(document.activeElement)) return
     const previous = restoreContent ? contentFocus.get(id) : undefined
     const initial = frame.querySelector<HTMLElement>('[data-window-initial-focus]')
-    const target = initial ?? (previous?.isConnected && frame.contains(previous) && !previous.closest('[inert]')
+    const target = initial ?? (previous?.isConnected && composedClosest(previous, '[data-window-frame]') === frame &&
+      !composedClosest(previous, '[inert]')
       ? previous
       : frame)
     target.focus({ preventScroll: true })
@@ -156,9 +158,9 @@ function openWindow(
   const launchKey = options?.stageKey ?? payloadId
   if (opening) {
     const previousTrigger = sourceId ? returnFocus.get(sourceId) : undefined
-    const trigger = previousTrigger ?? document.activeElement
+    const trigger = previousTrigger ?? deepActiveElement()
     if (trigger instanceof HTMLElement && trigger !== document.body &&
-        (!sourceId || !frameFor(sourceId)?.contains(trigger))) {
+        (!sourceId || composedClosest(trigger, '[data-window-frame]') !== frameFor(sourceId))) {
       returnFocus.set(id, trigger)
     }
   }
@@ -187,13 +189,15 @@ function openWindow(
 function restoreAfterHide(trigger?: HTMLElement, dockId?: string): void {
   const nextTop = windows.visible.at(-1)
   void nextTick(() => {
-    if (props.suspended || windows.visible.at(-1)?.id !== nextTop?.id) return
+    if (props.suspended || props.inert || windows.visible.at(-1)?.id !== nextTop?.id) return
     const dockButton = dockId
       ? host.value?.querySelector<HTMLElement>(`[data-dock-window="${CSS.escape(dockId)}"]`)
       : undefined
     const fallback = nextTop ? frameFor(nextTop.id) : host.value?.closest<HTMLElement>('[data-desktop-root]')
-    const target = [nextTop && windows.isModal(nextTop) ? fallback : undefined, trigger, dockButton, fallback]
-      .find((candidate) => candidate?.isConnected && !candidate.closest('[inert], [data-window-minimized]'))
+    const preferred = nextTop && windows.isModal(nextTop) &&
+      composedClosest(trigger, '[data-window-frame]') !== fallback ? fallback : undefined
+    const target = [preferred, trigger, dockButton, fallback]
+      .find((candidate) => candidate?.isConnected && !composedClosest(candidate, '[inert], [data-window-minimized]'))
     // 目标可能是图标、Dock 按钮或桌面根，统一走安静焦点逻辑，避免误触发键盘焦点高亮。
     restorePopupFocus(target)
   })
@@ -295,11 +299,14 @@ function dismissNoStageRail(event: PointerEvent): void {
     railRevealed.value = false
 }
 
+function noteContentFocus(id: string, event: FocusEvent): void {
+  const target = event.composedPath()[0]
+  if (target instanceof HTMLElement && target !== event.currentTarget &&
+      !composedClosest(target, '[data-window-header]')) contentFocus.set(id, target)
+}
+
 function rememberContentFocus(id: string, event: FocusEvent): void {
-  if (event.target instanceof HTMLElement && !event.target.closest('[data-window-header]') &&
-      event.target !== event.currentTarget) {
-    contentFocus.set(id, event.target)
-  }
+  noteContentFocus(id, event)
   if (windows.stageMode || windows.visible.at(-1)?.id !== id) activateWindow(id, true)
   else windows.setActiveWindow(id)
 }
@@ -559,6 +566,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
     visible: !props.suspended && !instance.minimized && !stage.desktopShown.value &&
       (!windows.stageMode || !stage.canManage(instance) ||
         !!stage.activeGroup.value?.windows.some(window => window.id === id)),
+    isForeground: () => windows.get(id) === instance && isForegroundWindow(id),
     addNoteWidget: instance.widgetSourceId ? props.addCenterNoteWidget : props.addNoteWidget,
     addNoteWidgetLabel: instance.widgetSourceId ? props.t('menuBar.addNoteWidget') : undefined,
     appLauncher: props.appLauncher,
@@ -677,7 +685,7 @@ function onTitleDoubleClick(instance: WindowInstance): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (props.suspended || (props.dockDisabled && !windows.activeModal) || event.key !== 'Escape' ||
+  if (props.suspended || props.inert || (props.dockDisabled && !windows.activeModal) || event.key !== 'Escape' ||
       event.defaultPrevented || event.isComposing) return
   const topmost = windows.visible.at(-1)
   if (topmost && (windows.isModal(topmost) || frameFor(topmost.id)?.contains(document.activeElement))) {
@@ -718,6 +726,16 @@ const activeWindow = computed(() => {
   return foregroundWindows.value.find(({ instance }) => instance.id === windows.activeWindowId) ??
     foregroundWindows.value.at(-1)
 })
+// 可见但不在最前台的窗口可以保留内容，不能接管键盘。保留回调以避免与
+// renderedWindows / stageEntries 的计算形成循环；功能窗口在处理事件时查询。
+function isForegroundWindow(id: string): boolean {
+  if (props.suspended || props.inert || exiting.has(id) || motion.locked.value.has(id)) return false
+  const modal = windows.activeModal
+  if (!modal && (props.dockDisabled || stage.desktopShown.value)) return false
+  return (modal?.id ?? activeWindow.value?.instance.id) === id &&
+    foregroundWindows.value.some(({ instance }) => instance.id === id)
+}
+
 watch(() => activeWindow.value?.instance.id, (id) => {
   if (id) windows.setActiveWindow(id)
   else windows.activateDesktop()
@@ -755,7 +773,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
 </script>
 
 <template>
-  <div ref="host" v-show="!suspended" class="pointer-events-none fixed inset-0 z-[250]" data-window-host>
+  <div ref="host" v-show="!suspended" :inert="inert || undefined" class="pointer-events-none fixed inset-0 z-[250]" data-window-host>
     <button
       v-if="windows.activeModal && modalZ !== undefined"
       type="button"
@@ -810,6 +828,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       @resize="motion.cancelLayout(instance.id); windows.setRect(instance.id, $event)"
       @focus="activateWindow(instance.id, true)"
       @focusin="rememberContentFocus(instance.id, $event)"
+      @focusout="noteContentFocus(instance.id, $event)"
       @close="requestClose(instance.id)"
       @minimize="minimizeWindow(instance.id)"
       @title-double-click="onTitleDoubleClick(instance)"

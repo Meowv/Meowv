@@ -40,11 +40,13 @@ Markdown 与流程图通过 `src/core/mermaid/` 串行渲染，限制内嵌配�
 
 ## 白板
 
-`src/features/whiteboard/WhiteboardApp.vue` 负责文档、素材库与窗口生命周期。同目录下的 `frame.html` 是白板的独立页面入口，`frame.ts` 用 React 和 ReactDOM 挂载 Excalidraw，将样式、弹层与快捷键限制在白板内部。正常最小化时销毁画布，恢复时重新加载场景。若存在无法保存的操作，暂时保留画布以便撤销。
+`src/features/whiteboard/WhiteboardApp.vue` 负责文档、素材库与窗口生命周期。白板在当前 MeowvOS 窗口内按需挂载 Excalidraw，不再使用白板专用的 iframe。白板用 Shadow DOM 隔离编辑器样式，弹层与快捷键也限制在白板窗口内；Shadow DOM 不是安全沙箱，白板与桌面共用页面的 CSP。正常最小化时销毁画布，恢复时重新加载场景。若存在无法保存的操作，暂时保留画布以便撤销。
 
-场景限制为 24 MiB、10000 个元素、64 个附件。拒绝外部嵌入、元素链接和 SVG 图片附件。素材库通过独立入口导入导出，限制为 5 MiB 和 300 项。白板不提供云端协作。
+- 场景限制为 24 MiB、10000 个元素、64 个附件。场景不接受外部嵌入、元素链接或原始 SVG 附件。旧场景中的 `magicframe` 导入为普通画框，仅保留容器，不保留生成能力或额外元数据。
+- 工具栏的「导入图片」支持本地 PNG 及受限的 SVG。SVG 仅接受可离线绘制的安全子集，拒绝脚本与外部引用；导入时转换为 PNG 位图，不产生可编辑的矢量元素。剪贴板中的位图也须通过格式、尺寸和内容校验。
+- 素材库通过独立入口导入导出，单个文件和去重合并后的素材库均限制为 5 MiB 和 300 项。合并超限时保留原素材库，画布仍可保存。白板不提供云端协作。
 
-`vite-whiteboard.ts` 从已安装的包提供同源字体，`vite.config.ts` 登记白板 HTML 入口。Excalidraw 补丁在配置本地字体后不再追加外部字体地址。白板中文包的缺项由 `src/i18n/excalidraw.ts` 补齐，升级依赖时需复查语言包的默认导出及字体路径。
+`vite-whiteboard.ts` 从已安装的包提供同源字体，开发与生产均使用 Vite 的 base 路径下的 `assets/whiteboard/fonts/`。生产只保留 MeowvOS 的 `index.html`，无需单独部署白板页面。Excalidraw 补丁在配置本地字体后不再追加外部字体地址。白板中文包的缺项由 `src/i18n/excalidraw.ts` 补齐，升级依赖时需复查语言包的默认导出及字体路径。
 
 ### 编辑器依赖复查
 
@@ -53,16 +55,18 @@ Markdown 与流程图通过 `src/core/mermaid/` 串行渲染，限制内嵌配�
 在下次升级相关父包时或 **2027-01-15 前**（取较早者），运行 `pnpm audit --json`、`pnpm audit --prod --json`，复查下列需要跨不兼容版本的依赖，不忽略公告：
 
 - **css-what**：Markmap 的 HTML 解析器内嵌 Cheerio 选择器代码。当前 `MarkmapAdapter` 使用 `Transformer([])` 和默认选择器，用户输入是文档内容，不接收自定义选择器；节点渲染前仍须清洗。需核对新解析器的打包内容，不仅是依赖树。
-- **KaTeX**：Mermaid 数学标注可调用公式渲染器；共享预览强制严格模式并清洗 SVG。Markmap 未启用额外插件，白板转换位于独立页面。升级时复测公式、图表和导出。
+- **KaTeX**：Mermaid 数学标注可调用公式渲染器；共享预览强制严格模式并清洗 SVG。Markmap 未启用额外插件。升级时复测公式、图表和导出。
 - **glob / minimatch**：来自 `@vue/test-utils` 的格式化工具链，仅用于开发测试。保持测试路径和配置受控，不传入外部文档指定的匹配表达式。
 
 ## 回归记录与复查步骤
 
-使用本地 Vite、独立 Edge 临时会话和合成文件，限制页面访问外部网络。以下步骤已在本地执行。
+白板补丁变更后先执行 `pnpm install --frozen-lockfile` 同步本地依赖。在能从 Node 解析 `playwright` 的测试环境中，执行 `node scripts/check-whiteboard.mjs`（Edge）或 `node scripts/check-whiteboard.mjs --webkit`（Playwright WebKit）。脚本用独立的 Vite 服务挂载真实编辑器，验证跨文档状态、搜索、空格平移、合成手势和素材库超限。触控板与触屏的原生手势仍需实机复查。
+
+使用本地 Vite、独立 Edge 临时会话和合成文件，限制页面访问外部网络。以下步骤用于回归；[迁移验收记录](APP_MIGRATION.md)保存了旧版的实测结果。
 
 1. 从应用中心打开三个应用，添加到桌面和程序坞。打开 MMD，快速修改源码、输入错误再修复，同时打开含 Mermaid 的 Markdown。检查历史副本、复制、删除、重开以及 SVG、PNG、JPG、WebP、PDF、MMD、Markdown、JSON 下载。用浏览器私有文件系统模拟首次保存、再次写入和外部修改，取消冲突时保留外部内容。另测 Markdown 的 MD、HTML、DOCX、PNG、PDF 导出。
 2. 编辑导图节点、撤销重做、切换布局和主题，插入本地图片后关闭重开。验证大纲转换和 `.mind` 文档导出后重新导入。检查 MIND、JSON、Markdown、SVG、PNG、JPG、WebP 下载和窄窗口大纲预览。
-3. 在白板绘制矩形、文字并插入图片，重新打开带附件的场景，导入导出素材库。检查 Excalidraw、JSON、PNG、SVG 下载、最小化恢复、窄屏深色界面和连续 10 次关闭重开。
+3. 在白板绘制矩形和文字，通过工具栏导入本地 PNG 及受支持的 SVG，粘贴位图并重新打开带附件的场景。检查含外部引用的 SVG 被拒绝，并验证素材库导入导出。检查 Excalidraw、JSON、PNG、SVG 下载、最小化恢复、窄屏深色界面和连续 10 次关闭重开。
 4. 定向测试覆盖文件关联、格式及安全限制、分区、过期版本、窗口和布局。下载验证覆盖样本文件，未逐格式验证第三方软件兼容性。
 
 生产包、字体、内存抽样、跨端布局和兼容性结果见 [P0～P2 验收记录](APP_MIGRATION.md)。
