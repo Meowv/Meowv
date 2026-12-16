@@ -2,6 +2,7 @@
 import { computed, watchEffect } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
 import DisplayBrightness from './DisplayBrightness.vue';
+import SoundVolume from './SoundVolume.vue';
 import AppearanceOptions from './AppearanceOptions.vue';
 import ControlGlyph from './ControlGlyph.vue';
 import { MediaControlCard } from '@/features/media';
@@ -68,6 +69,7 @@ function activate(event: MouseEvent) {
       :t="runtime.t"
       :preview="preview"
     />
+    <SoundVolume v-else-if="definition.kind === 'volume'" :t="runtime.t" :preview="preview" />
     <MediaControlCard
       v-else-if="definition.kind === 'media' && definition.mediaSource"
       :source="definition.mediaSource"

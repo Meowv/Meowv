@@ -1,6 +1,8 @@
 export const controlCenter = {
   'controlCenter.display': '显示器',
   'controlCenter.brightness': 'MeowvOS 页面亮度',
+  'controlCenter.sound': '声音',
+  'controlCenter.volume': '媒体音量',
   'controlCenter.appearance': '外观模式',
   'controlCenter.radio': '电台播放',
   'controlCenter.music': '音乐播放',

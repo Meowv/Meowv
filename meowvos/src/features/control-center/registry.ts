@@ -51,7 +51,7 @@ export interface ControlDefinition {
   id: string;
   title: string;
   category: Category;
-  kind: 'toggle' | 'action' | 'status' | 'selector' | 'brightness' | 'media';
+  kind: 'toggle' | 'action' | 'status' | 'selector' | 'brightness' | 'volume' | 'media';
   icon: UiIconName;
   appIcon?: AppIconName;
   systemIcon?: SystemIconName;
@@ -292,6 +292,16 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     defaultSize: '2x1',
     supportsMenuBar: true,
     run: ({ lock }) => lock(),
+  },
+  {
+    id: 'sound',
+    title: 'controlCenter.sound',
+    category: 'media',
+    icon: 'volume',
+    kind: 'volume',
+    sizes: ['4x1'],
+    defaultSize: '4x1',
+    keywords: ['声音', '音量', '静音', 'volume', 'sound', 'audio'],
   },
   {
     id: 'radio-playback',

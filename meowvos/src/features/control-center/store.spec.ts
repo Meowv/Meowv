@@ -145,6 +145,7 @@ it('uses a four-row default and only exposes the curated sizes', async () => {
     fullscreen: ['1x1'],
     'wake-lock': ['1x1', '2x1'],
     'lock-screen': ['1x1', '2x1'],
+    sound: ['4x1'],
     'radio-playback': ['2x2'],
     'music-playback': ['2x2', '4x2'],
   });
