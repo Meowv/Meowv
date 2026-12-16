@@ -27,6 +27,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Modules__MeowvOS__Enabled` | OS 模块开关 |
 | `Modules__Chat__Enabled` | Chat 模块开关 |
 | `Modules__Camera__Enabled`、`Modules__Camera__FFmpeg__Path` | 摄像头与 FFmpeg |
+| `Modules__Camera__SessionKey` | 启用摄像头时必填；独立的 32 字节随机密钥（Base64） |
 | `Modules__Music__Enabled` | 音乐模块开关 |
 | `Modules__Music__Providers__*` | QQ 音乐相关能力 |
 
@@ -78,7 +79,13 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 摄像头模块需有效云会话与包含所需编码能力的 FFmpeg。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。默认拒绝：设备目录、播放会话与云台指令都要求有效用户会话，且该用户在 `camera_user_grants` 中；授权在 `/setup` 的「用户账户」中授予或撤销。
 
-媒体流依赖短期播放票据。票据绑定用户、会话、授权版本与上游会话版本，空闲 10 分钟或签发满 60 分钟失效；注销、撤销授权、切换小米账号都会使旧票据失效，不应复用旧地址。云台指令额外要求本人当前持有该设备的观看票据。
+媒体流依赖短期播放票据。票据绑定用户、会话、授权版本与上游会话版本，空闲 10 分钟或签发满 60 分钟失效；注销、撤销授权、切换小米账号都会使旧票据失效，不应复用旧地址。云台指令额外要求当前浏览器会话持有该设备、当前授权版本和当前流实例的有效观看票据。
+
+#### 小米云会话加密
+
+仅启用 Camera 时需要 `Modules__Camera__SessionKey`。由部署密钥管理系统生成和保管，重启沿用，不复用管理密钥或 QQ 密钥，不与数据库、数据库备份同存。会话使用 AES-256-GCM，封包版本为 1；缺少密钥或无法解密时 Camera 初始化失败，不清空原会话。仅切换配置不能恢复已丢失的密钥。
+
+更换密钥前先在 `/setup` 退出小米账号清除会话，再替换 `SessionKey` 并重启，然后重新登录；否则旧密文无法解密，模块会初始化失败。停止服务、替换程序和备份/恢复数据库时保持停机，不混跑新旧实例；恢复密文备份需匹配其密钥。共享库整库回退可能丢失其他模块的新写入；若已恢复业务写入，先完成差异核对和恢复计划，勿直接覆盖。不要输出会话内容，按受保护数据的保留策略处置备份与磁盘快照并核查代理及日志脱敏。
 
 ## 发布与运行数据
 

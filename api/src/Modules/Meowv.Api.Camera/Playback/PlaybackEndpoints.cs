@@ -66,33 +66,23 @@ internal static class PlaybackEndpoints
             if (!camera.Probe.IsCs2Compatible)
                 return ApiProblems.Create(http, StatusCodes.Status400BadRequest, "camera_unsupported", "目标摄像机不支持 CS2 视频播放。");
 
-            var target = hls.Start(input.DeviceFingerprint, sessionVersion);
-            if (target is null) return CameraErrors.XiaomiSessionExpired(http);
+            using var reservation = tickets.Prepare(input.DeviceFingerprint, sessionVersion, identity, grant.GrantId);
+            if (reservation is null) return CameraErrors.XiaomiSessionExpired(http);
 
             // 签发前再次确认授权与上游会话，避免等待期间撤销或切换账号后仍得到票据。
             var recheck = await access.EvaluateAsync(identity, cancellationToken);
             if (recheck.Grant is not { } current || recheck.Status != CameraAccessStatus.Authorized ||
                 !string.Equals(current.GrantId, grant.GrantId, StringComparison.Ordinal))
-            {
-                tickets.ReleaseIfUnused(target.Value);
                 return ApiProblems.Create(http, StatusCodes.Status403Forbidden, "camera_forbidden", "当前账户没有摄像头使用权限。");
-            }
 
-            if (target.Value.SessionVersion != cache.GetSessionVersion())
-            {
-                tickets.ReleaseIfUnused(target.Value);
-                return CameraErrors.XiaomiSessionExpired(http);
-            }
-
-            var ticket = tickets.Create(target.Value, identity, current.GrantId);
+            var preparation = hls.GetPreparation(reservation.Target);
+            var ticket = reservation.Activate(cancellationToken);
             if (ticket is null)
-            {
-                tickets.ReleaseIfUnused(target.Value);
-                return CameraErrors.XiaomiSessionExpired(http);
-            }
+                return sessionVersion != cache.GetSessionVersion()
+                    ? CameraErrors.XiaomiSessionExpired(http)
+                    : ApiProblems.Create(http, StatusCodes.Status409Conflict, "camera_session_unavailable", "观看会话已结束，请重新打开预览。");
 
             var sessionUrl = $"{http.Request.PathBase}{http.Request.Path.Value?.TrimEnd('/')}/{ticket}";
-            var preparation = hls.GetPreparation(target.Value);
             return Results.Ok(new XiaomiPlaybackSessionResponse(
                 $"{sessionUrl}/master.m3u8", preparation.Status, $"{sessionUrl}/status", preparation.AudioAvailable));
         }

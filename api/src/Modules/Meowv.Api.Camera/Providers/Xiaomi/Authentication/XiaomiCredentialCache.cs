@@ -1,27 +1,32 @@
 using System.Security.Cryptography;
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace Meowv.Api.Camera.Providers.Xiaomi.Authentication;
 
-internal sealed class XiaomiCredentialCache
+internal sealed class XiaomiCredentialCache(CameraDatabase database, IOptions<XiaomiModuleOptions> module)
 {
-    private readonly CameraDatabase _database;
     private readonly Lock _sessionGate = new();
-
+    private bool _initialized;
     private long _sessionVersion;
-
-    public XiaomiCredentialCache(CameraDatabase database)
-    {
-        _database = database;
-        Initialize();
-    }
 
     public event Action<long>? SessionChanged;
 
     public long GetSessionVersion()
     {
         return Volatile.Read(ref _sessionVersion);
+    }
+
+    public void Initialize()
+    {
+        lock (_sessionGate)
+        {
+            if (_initialized) return;
+            using var cipher = XiaomiSessionEnvelope.CreateCipher(module.Value.SessionKey);
+            using var connection = database.OpenConnection();
+            using var command = connection.CreateCommand();
+            _ = Read(command, cipher);
+            _initialized = true;
+        }
     }
 
     public XiaomiCloudCredentials? TryLoad()
@@ -31,36 +36,26 @@ internal sealed class XiaomiCredentialCache
 
     public XiaomiCloudCredentials? TryLoad(out long version)
     {
-        string json;
         lock (_sessionGate)
         {
             version = _sessionVersion;
             using var connection = OpenConnection();
             using var command = connection.CreateCommand();
-            command.CommandText = """
-                                  SELECT credentials_json
-                                  FROM xiaomi_camera_state
-                                  WHERE id = 1;
-                                  """;
-            using var reader = command.ExecuteReader();
-            if (!reader.Read() || reader.IsDBNull(0)) return null;
-
-            json = reader.GetString(0);
+            using var cipher = XiaomiSessionEnvelope.CreateCipher(module.Value.SessionKey);
+            return Read(command, cipher);
         }
+    }
 
-        // 读取连接已释放，清理无效会话时不会与自身的 SQLite 读锁互相等待。
-        try
-        {
-            var credentials = JsonSerializer.Deserialize(json, XiaomiStorageJsonContext.Default.XiaomiCloudCredentials);
-            if (IsValid(credentials)) return credentials;
-        }
-        catch (Exception exception) when (exception is JsonException or InvalidOperationException or FormatException)
-        {
-            // 损坏的会话按未登录处理，不向客户端暴露存储内容。
-        }
+    private static XiaomiCloudCredentials? Read(SqliteCommand command, AesGcm cipher)
+    {
+        command.CommandText = "SELECT sealed_credential FROM xiaomi_camera_state WHERE id = 1;";
+        using var reader = command.ExecuteReader();
+        if (!reader.Read() || reader.IsDBNull(0)) return null;
+        if (reader.GetValue(0) is not byte[] envelope) throw new CryptographicException();
 
-        Clear(version);
-        return null;
+        // 未知版本、损坏密文或字段无效都拒绝读取，绝不降级或自动清空。
+        var credentials = XiaomiSessionEnvelope.Open(cipher, envelope);
+        return IsValid(credentials) ? credentials : throw new CryptographicException();
     }
 
     public void Save(XiaomiCloudCredentials credentials)
@@ -68,7 +63,8 @@ internal sealed class XiaomiCredentialCache
         ArgumentNullException.ThrowIfNull(credentials);
         if (!IsValid(credentials)) throw new InvalidOperationException("小米云会话字段无效。");
 
-        var json = JsonSerializer.Serialize(credentials, XiaomiStorageJsonContext.Default.XiaomiCloudCredentials);
+        using var cipher = XiaomiSessionEnvelope.CreateCipher(module.Value.SessionKey);
+        var envelope = XiaomiSessionEnvelope.Seal(cipher, credentials);
         long changedVersion;
         lock (_sessionGate)
         {
@@ -76,15 +72,15 @@ internal sealed class XiaomiCredentialCache
             using var command = connection.CreateCommand();
             command.CommandText = """
                                   INSERT INTO xiaomi_camera_state (
-                                      id, credentials_json, created_at, updated_at
+                                      id, sealed_credential, created_at, updated_at
                                   ) VALUES (
-                                      1, $json, $now, $now
+                                      1, $value, $now, $now
                                   )
                                   ON CONFLICT(id) DO UPDATE SET
-                                      credentials_json = excluded.credentials_json,
+                                      sealed_credential = excluded.sealed_credential,
                                       updated_at = excluded.updated_at;
                                   """;
-            command.Parameters.AddWithValue("$json", json);
+            command.Parameters.AddWithValue("$value", envelope);
             command.Parameters.AddWithValue("$now", DateTimeOffset.UtcNow.ToString("O"));
             _ = command.ExecuteNonQuery();
             changedVersion = Interlocked.Increment(ref _sessionVersion);
@@ -104,7 +100,7 @@ internal sealed class XiaomiCredentialCache
             using var command = connection.CreateCommand();
             command.CommandText = """
                                   UPDATE xiaomi_camera_state
-                                  SET credentials_json = NULL,
+                                  SET sealed_credential = NULL,
                                       updated_at = $now
                                   WHERE id = 1;
                                   """;
@@ -117,14 +113,10 @@ internal sealed class XiaomiCredentialCache
         return true;
     }
 
-    private void Initialize()
-    {
-        _database.Initialize();
-    }
-
     private SqliteConnection OpenConnection()
     {
-        return _database.OpenConnection();
+        if (!_initialized) throw new InvalidOperationException("摄像头会话存储未就绪。");
+        return database.OpenConnection();
     }
 
     private static bool IsValid(XiaomiCloudCredentials? credentials)
@@ -133,6 +125,7 @@ internal sealed class XiaomiCredentialCache
             string.IsNullOrWhiteSpace(credentials.UserId) ||
             string.IsNullOrWhiteSpace(credentials.CUserId) ||
             string.IsNullOrWhiteSpace(credentials.ServiceToken) ||
+            string.IsNullOrWhiteSpace(credentials.Ssecurity) ||
             string.IsNullOrWhiteSpace(credentials.Region))
             return false;
 

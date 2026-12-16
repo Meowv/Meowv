@@ -19,14 +19,20 @@ internal static class XiaomiCameraServiceCollectionExtensions
         services.AddSingleton<XiaomiCameraDirectoryService>();
         services.AddSingleton<CameraGrantStore>();
         services.AddSingleton<CameraAccessService>();
-        services.AddSingleton<IUserSessionObserver, CameraSessionObserver>();
         services.AddSingleton<XiaomiPlaybackTicketService>();
         services.AddSingleton<XiaomiLiveStreamService>();
         services.AddSingleton<XiaomiFfmpegResolver>();
         services.AddSingleton<XiaomiHlsService>();
         services.AddSingleton<XiaomiModuleRuntime>();
         if (!XiaomiModuleOptions.IsDisabled(configuration))
+        {
+            services.AddSingleton<IUserSessionObserver>(provider => new CameraSessionObserver(() =>
+                provider.GetRequiredService<XiaomiModuleRuntime>().IsReady
+                    ? provider.GetRequiredService<XiaomiPlaybackTicketService>()
+                    : null));
             services.AddHostedService(provider => provider.GetRequiredService<XiaomiModuleRuntime>());
+        }
+
         services.AddHttpClient("xiaomi-cloud", client => client.Timeout = TimeSpan.FromSeconds(20)).RemoveAllLoggers();
         services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolverChain.Add(XiaomiHttpJsonContext.Default));
         services.AddRateLimiter(options =>

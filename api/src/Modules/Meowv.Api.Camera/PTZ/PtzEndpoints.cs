@@ -18,7 +18,6 @@ internal static class PtzEndpoints
         HttpContext context,
         [FromRoute] string fingerprint,
         [FromBody] XiaomiMotorStepRequest input,
-        [FromServices] XiaomiHlsService hls,
         [FromServices] XiaomiPlaybackTicketService tickets,
         CancellationToken cancellationToken)
     {
@@ -30,12 +29,14 @@ internal static class PtzEndpoints
             return ApiProblems.Create(context, StatusCodes.Status400BadRequest, "invalid_direction", "方向仅支持 left、right、up、down。");
 
         // 云台只允许作用于本人当前持有的观看会话，避免仅有授权就盲控设备。
-        if (UserClaims.UserId(context.User) is not { } userId || !tickets.HasActiveFor(userId, fingerprint))
+        if (UserClaims.Identity(context.User) is not { } identity ||
+            CameraAccessFilter.Decision(context) is not { Status: CameraAccessStatus.Authorized, Grant: { } grant } ||
+            grant.UserId != identity.UserId)
             return ApiProblems.Create(context, StatusCodes.Status409Conflict, "camera_session_unavailable", "请先启动该摄像头的预览。");
 
         try
         {
-            return await hls.MotorStepAsync(fingerprint, operation, cancellationToken) switch
+            return await tickets.MotorStepAsync(identity, grant.GrantId, fingerprint, operation, cancellationToken) switch
             {
                 XiaomiMotorStepResult.Sent => Results.Ok(new XiaomiMotorStepResponse("sent")),
                 XiaomiMotorStepResult.NoSession => ApiProblems.Create(context, StatusCodes.Status409Conflict, "camera_session_unavailable", "请先启动该摄像头的预览。"),

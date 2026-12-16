@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Meowv.Api.Camera.Streaming;
 
-internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
+internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IAsyncDisposable
 {
     private const double InitialPlaylistBufferSeconds = 6;
     private const int MinimumInitialSegments = 3;
@@ -58,7 +58,7 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (sessionVersion != _credentialCache.GetSessionVersion()) return null;
             if (!_states.TryGetValue(fingerprint, out var state) ||
-                state.Target.SessionVersion != sessionVersion || !state.CanAcceptRequests)
+                state.Target.SessionVersion != sessionVersion || !state.TryAcquire())
             {
                 state?.Stop();
                 if (_activeStates.Count >= _limits.MaxConcurrentStreams) throw new XiaomiPlaybackCapacityException();
@@ -67,7 +67,6 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
                 _activeStates.Add(state);
             }
 
-            state.Touch();
             var startedState = state;
             try
             {
@@ -90,6 +89,11 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
         return FindState(target) is not null;
     }
 
+    public bool CanAcceptRequests(XiaomiPlaybackTarget target)
+    {
+        return FindState(target)?.CanAcceptRequests == true;
+    }
+
     public void Stop(XiaomiPlaybackTarget target)
     {
         lock (_lifecycleGate)
@@ -99,6 +103,14 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
             state.Stop();
             _states.TryRemove(new KeyValuePair<string, HlsState>(state.Target.DeviceFingerprint, state));
         }
+    }
+
+    public async Task<XiaomiMotorStepResult> MotorStepAsync(XiaomiPlaybackTarget target, int operation, CancellationToken cancellationToken)
+    {
+        if (FindState(target) is not { CanAcceptRequests: true } state)
+            return XiaomiMotorStepResult.NoSession;
+
+        return await state.MotorStepAsync(operation, cancellationToken);
     }
 
     private HlsState? FindState(XiaomiPlaybackTarget target)
@@ -129,15 +141,6 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
         if (state is null) return XiaomiPlaybackPreparation.Stopped;
         state.Touch();
         return state.GetPreparation();
-    }
-
-    public async Task<XiaomiMotorStepResult> MotorStepAsync(string fingerprint, int operation, CancellationToken cancellationToken)
-    {
-        if (!_states.TryGetValue(fingerprint, out var state) ||
-            state.Target.SessionVersion != _credentialCache.GetSessionVersion())
-            return XiaomiMotorStepResult.NoSession;
-
-        return await state.MotorStepAsync(operation, cancellationToken);
     }
 
     private void StopOlderSessions(long version)
@@ -255,8 +258,19 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
             {
                 lock (_gate)
                 {
-                    return !_finished && !Stopping.IsCancellationRequested;
+                    return !_finished && _status is "preparing" or "ready" && !Stopping.IsCancellationRequested;
                 }
+            }
+        }
+
+        // 与空闲回收使用同一个状态锁；不能复用已经判定为过期、正在取消的实例。
+        public bool TryAcquire()
+        {
+            lock (_gate)
+            {
+                if (!CanAcceptRequests) return false;
+                LastAccess = DateTimeOffset.UtcNow;
+                return true;
             }
         }
 
@@ -871,6 +885,7 @@ internal sealed class XiaomiHlsService : IDisposable, IAsyncDisposable
                     lock (_gate)
                     {
                         if (DateTimeOffset.UtcNow - LastAccess <= IdleTimeout) continue;
+                        if (_status is "preparing" or "ready") _status = "stopped";
                     }
 
                     await Stopping.CancelAsync();

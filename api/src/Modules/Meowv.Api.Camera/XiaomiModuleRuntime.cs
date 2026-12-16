@@ -20,8 +20,8 @@ internal sealed class XiaomiModuleRuntime(IServiceProvider services, ILogger<Xia
         try
         {
             var options = services.GetRequiredService<XiaomiCameraOptions>();
-            stage = "数据库初始化";
-            _ = services.GetRequiredService<XiaomiCredentialCache>();
+            stage = "云会话密钥与数据库初始化";
+            services.GetRequiredService<XiaomiCredentialCache>().Initialize();
             stage = "FFmpeg 预检";
             var ffmpeg = services.GetRequiredService<XiaomiFfmpegResolver>();
             stage = "媒体服务初始化";

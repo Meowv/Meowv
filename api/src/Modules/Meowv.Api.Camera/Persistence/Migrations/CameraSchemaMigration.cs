@@ -11,7 +11,7 @@ internal static class CameraSchemaMigration
         database.Migrate("xiaomi-camera", new DatabaseMigration(1, """
                                                                    CREATE TABLE xiaomi_camera_state (
                                                                        id INTEGER PRIMARY KEY CHECK(id = 1),
-                                                                       credentials_json TEXT NULL,
+                                                                       sealed_credential BLOB NULL,
                                                                        created_at TEXT NOT NULL,
                                                                        updated_at TEXT NOT NULL
                                                                    );
