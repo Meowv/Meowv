@@ -13,8 +13,11 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
     public async Task<OperationResult<(bool Saved, PreferencesResponse Current)>> PutAsync(
         Guid userId, Dictionary<string, JsonElement> input, long expectedRevision, CancellationToken cancellationToken)
     {
-        var clean = KeepValidPreferences(input);
-        var json = JsonSerializer.Serialize(clean, WorkspaceJsonContext.Default.DictionaryStringJsonElement);
+        // PUT 替换整个文档；部分接受会删除未通过校验的旧值并错误推进版本。
+        if (RejectedFields(input).Any())
+            return OperationResult<(bool Saved, PreferencesResponse Current)>.Failure(
+                ErrorCodes.Validation, "偏好包含未知或无效字段，未保存任何更改。");
+        var json = JsonSerializer.Serialize(input, WorkspaceJsonContext.Default.DictionaryStringJsonElement);
         if (Encoding.UTF8.GetByteCount(json) > DesktopLimits.MaxLayoutJsonBytes)
             return OperationResult<(bool Saved, PreferencesResponse Current)>.Failure(ErrorCodes.PayloadTooLarge, "偏好超过 2 MiB 上限。");
 
@@ -40,9 +43,9 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             };
     }
 
-    private static Dictionary<string, JsonElement> KeepValidPreferences(Dictionary<string, JsonElement> values)
+    internal static IEnumerable<string> RejectedFields(Dictionary<string, JsonElement> values)
     {
-        return values.Where(pair => pair.Key switch
+        return values.Where(pair => !(pair.Key switch
         {
             "language" => pair.Value.ValueKind == JsonValueKind.String && pair.Value.GetString() == "zh",
             "timeZone" => pair.Value.ValueKind == JsonValueKind.String &&
@@ -67,7 +70,7 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "controlCenter" => ObjectArray(pair.Value, "items", 64) && ObjectArray(pair.Value, "menuBar", 64),
             "wallpaper" => Wallpaper(pair.Value),
             _ => false
-        }).ToDictionary();
+        })).Select(pair => pair.Key);
     }
 
     private static bool StringArray(JsonElement value, int maxCount, int maxLength)

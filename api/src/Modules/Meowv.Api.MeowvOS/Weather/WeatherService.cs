@@ -138,17 +138,25 @@ internal sealed class WeatherService(OpenMeteoProvider provider, TimeProvider cl
                     ? await provider.FetchForecastAsync(selected, key.Language, deadline.Token)
                     : null;
 
-                cache.Set(key, new CacheEntry(reading, clock.GetUtcNow() + FreshFor), new MemoryCacheEntryOptions
-                {
-                    Size = 1,
-                    AbsoluteExpirationRelativeToNow = reading is null ? FreshFor : KeepFor
-                });
+                var now = clock.GetUtcNow();
+                var lifetime = reading is null ? FreshFor : KeepFor;
+                cache.Set(key, new CacheEntry(reading, now + FreshFor, now + lifetime),
+                    new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = lifetime });
                 return reading;
             }
             catch (Exception exception) when (previous?.Reading is not null &&
                                               exception is HttpRequestException or IOException or JsonException or OperationCanceledException)
             {
-                return previous.Reading with { Stale = true };
+                // A failed refresh can itself cross the original expiry; never renew stale data.
+                var now = clock.GetUtcNow();
+                var remaining = previous.ExpiresAt - now;
+                if (remaining <= TimeSpan.Zero) throw;
+
+                var stale = previous.Reading with { Stale = true };
+                var retryAt = now.AddSeconds(Random.Shared.Next(45, 76));
+                cache.Set(key, new CacheEntry(stale, retryAt < previous.ExpiresAt ? retryAt : previous.ExpiresAt, previous.ExpiresAt),
+                    new MemoryCacheEntryOptions { Size = 1, AbsoluteExpirationRelativeToNow = remaining });
+                return stale;
             }
         }
         finally
@@ -157,7 +165,7 @@ internal sealed class WeatherService(OpenMeteoProvider provider, TimeProvider cl
         }
     }
 
-    private sealed record CacheEntry(WeatherResponse? Reading, DateTimeOffset FreshUntil);
+    private sealed record CacheEntry(WeatherResponse? Reading, DateTimeOffset FreshUntil, DateTimeOffset ExpiresAt);
 
     private sealed record AirCacheEntry(WeatherAirQualityResponse? Reading, DateTimeOffset FreshUntil, DateTimeOffset ExpiresAt);
 }

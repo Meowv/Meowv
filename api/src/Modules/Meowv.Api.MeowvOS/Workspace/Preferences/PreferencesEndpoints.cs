@@ -42,6 +42,15 @@ internal static class PreferencesEndpoints
             return MeowvOSResults.Error(400, "需要有效的 If-Match 偏好版本。", ErrorCodes.RevisionRequired, http);
 
         var result = await preferences.PutAsync(UserClaims.UserId(http.User)!.Value, request.Preferences, expected.Value, cancellationToken);
+        if (result.ErrorCode == ErrorCodes.Validation)
+        {
+            var details = PreferencesService.RejectedFields(request.Preferences)
+                .Take(32)
+                .Select(field => new ApiProblemDetail($"preferences.{field}", "不支持该字段或字段值无效。"))
+                .ToArray();
+            return MeowvOSResults.Error(400, result.ErrorMessage!, result.ErrorCode, http, details);
+        }
+
         if (!result.Ok) return MeowvOSResults.From(result, http);
 
         var (saved, current) = result.Value;

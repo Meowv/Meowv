@@ -51,13 +51,17 @@ internal static class LayoutValidator
         ValidateItemType(item, path, depth, seenIds, result, ref itemCount);
     }
 
-    private static bool IsBuiltInApp(DesktopItem item) => item is
+    private static bool IsBuiltInApp(DesktopItem item)
     {
-        Type: DesktopItemType.App,
-        Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
-        "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" or
-        "app-books" or "app-markdown" or "app-camera" or "app-mermaid" or "app-mind" or "app-whiteboard"
-    };
+        return item is
+        {
+            Type: DesktopItemType.App,
+            Id: "app-settings" or "app-explore" or "app-wallpaper" or "app-widgets" or "app-notes" or
+            "app-apps" or "app-clock" or "app-weather" or "app-calendar" or "app-calculator" or
+            "app-radio" or "app-music" or
+            "app-books" or "app-markdown" or "app-camera" or "app-mermaid" or "app-mind" or "app-whiteboard"
+        };
+    }
 
     private static void ValidateCommonFields(DesktopItem item, string path, int depth, Dictionary<string, string> seenIds, LayoutValidationResult result)
     {
@@ -198,7 +202,7 @@ internal static class LayoutValidator
         }
 
         ValidateWidgetBasics(item, path, result);
-        if (item.WidgetType == WidgetType.BooksContinue && item.WidgetSize is not (null or WidgetSize.Medium))
+        if (item is { WidgetType: WidgetType.BooksContinue, WidgetSize: not (null or WidgetSize.Medium) })
             result.Error("invalid_widget_size", $"{path}.widgetSize", "Continue reading requires a medium widget.");
         ValidateStickyNote(item, path, result);
         ValidateCalendarWidget(item, path, result);
@@ -212,10 +216,8 @@ internal static class LayoutValidator
         if (item.WidgetSize is null)
             result.Warn("widget_without_size", path, "Widget has no size; 'medium' will be assumed.");
 
-        if (item.WidgetOpacity is { } opacity &&
-            (opacity < DesktopLimits.MinWidgetOpacity || opacity > DesktopLimits.MaxWidgetOpacity))
-            result.Error("opacity_out_of_range", $"{path}.widgetOpacity",
-                $"Opacity {opacity} is outside {DesktopLimits.MinWidgetOpacity}–{DesktopLimits.MaxWidgetOpacity}.");
+        if (item.WidgetOpacity is { } opacity and (< DesktopLimits.MinWidgetOpacity or > DesktopLimits.MaxWidgetOpacity))
+            result.Error("opacity_out_of_range", $"{path}.widgetOpacity", $"Opacity {opacity} is outside {DesktopLimits.MinWidgetOpacity}–{DesktopLimits.MaxWidgetOpacity}.");
 
         if (item.Url is not null)
             result.Warn("url_on_widget", path, "Widgets do not navigate; the url will be ignored.");
