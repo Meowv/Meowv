@@ -26,12 +26,13 @@ dotnet build api/Meowv.Api.slnx
 ```
 
 - 服务：`http://localhost:5000`
-- `/setup`：系统与模块初始化、管理
-- `/docs`：由运行时端点元数据生成的接口目录
+- `/setup`：系统与模块初始化、管理（浏览器页面）
+- `/docs`：接口目录页面；机器可读清单为 `/api/v1/system/docs`（JSON，含路径、方法与认证要求）
+- `/api/v1/system/modules`：已加载模块与接口清单（JSON）
 - `/api/v1/system/health/live`：宿主存活
 - `/api/v1/system/health/ready`：就绪及模块状态
 
-配置基准为 [appsettings.json](src/Meowv.Api.Host/appsettings.json)，认证和数据契约以源码及运行时接口为准。不要使用真实凭据作为示例。
+配置基准为 [appsettings.json](src/Meowv.Api.Host/appsettings.json)，认证和数据契约以源码及运行时 `/api/v1/system/docs` 为准。不要使用真实凭据作为示例。
 
 ## 发布
 

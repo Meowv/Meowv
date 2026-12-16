@@ -26,7 +26,7 @@ pnpm test <测试路径>
 | `src/domain/`、`src/contracts/` | 领域类型、持久化结构与跨层协议 |
 | `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
-| `src/features/file-center/`、`src/core/files/` | [文件中心](FILE_CENTER.md) 的选择、交接、最近文件和本地保存 |
+| `src/features/file-center/`、`src/core/files/` | 文件中心的选择、交接、最近文件和本地保存 |
 | `src/features/books/`、`widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
 | `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及共享的图表渲染、清洗与调度 |
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
@@ -42,13 +42,18 @@ pnpm test <测试路径>
 | `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
 
-应用说明见 [P1 阅读、Markdown 与摄像头](P1_APPS.md) 和 [P2 流程图、思维导图与白板](P2_APPS.md)。构建、浏览器、账号同步与测试边界见 [应用迁移验收记录](APP_MIGRATION.md)。
+构建、浏览器、账号同步与测试边界见 [应用迁移验收记录](APP_MIGRATION.md)。
 
 ## 公共聊天室
 
-登录后从应用中心打开「聊天」才会连接。名字和自定义头像在「设置」的账户页修改，保存并同步后在线成员可见。未设置名字时使用平台公开称呼，未上传头像时显示称呼首字。输入 `@` 选择在线成员。Enter 发送，Shift + Enter 换行，列表、引用和代码块中可用 Ctrl 或 ⌘ + Enter 发送。
+登录后从应用中心打开「聊天」才会连接。
 
-最小化或关闭窗口后，页面仍在运行时可继续接收消息。菜单栏显示未读数，点击通知可定位消息。锁屏时隐藏提醒。点击「断开连接」可停止接收。已读位置按服务来源和账号保存在本机，草稿只在当前会话内保留。刷新、关闭或挂起页面后不保证接收通知。服务端配置和接口见 [Chat 运维说明](../api/OPERATIONS.md#chat)。
+- **身份**：名字和自定义头像在「设置」的账户页修改，保存并同步后在线成员可见。未设置名字时使用平台公开称呼，未上传头像时显示称呼首字。
+- **输入**：`@` 选择在线成员；Enter 发送，Shift + Enter 换行；列表、引用和代码块中可用 Ctrl 或 ⌘ + Enter 发送。
+- **消息**：最小化或关闭窗口后，页面仍在运行时可继续接收。菜单栏显示未读数，点击通知可定位消息，锁屏时隐藏提醒。
+- **边界**：点击「断开连接」停止接收。已读位置按服务来源和账号保存在本机，草稿只在当前会话内保留。刷新、关闭或挂起页面后不保证接收通知。
+
+服务端配置和接口见 [Chat 运维说明](../api/OPERATIONS.md#chat)。
 
 ## 数据与构建
 

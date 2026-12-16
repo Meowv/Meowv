@@ -1,6 +1,6 @@
 # API 运维指南
 
-适用于本地运行和生产部署。接口详情以运行时 `/docs`、各模块端点元数据及源码为准，配置以 [appsettings.json](src/Meowv.Api.Host/appsettings.json) 为准。
+适用于本地运行和生产部署。接口详情以运行时 `/api/v1/system/docs`（JSON，含路径、方法与认证要求）、`/docs` 页面及源码为准，配置以 [appsettings.json](src/Meowv.Api.Host/appsettings.json) 为准。
 
 ## 配置与初始化
 
@@ -33,7 +33,12 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥；按模块需要初始化云会话、完成用户授权或检查运行状态。已有用户授权和云会话不应在升级时重置。
 
-平台管理使用 `X-Api-Bootstrap-Token`。平台用户使用 Identity 的浏览器会话（`__Secure-meowv_session`），聊天也使用此会话。没有通用授权码，业务授权一律通过用户身份加模块自有白名单表达。音乐目录等公开数据匿名可读，仅 VIP 播放按有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且被列入摄像头授权名单；Chat 管理使用平台管理密钥。实际要求查看 `/docs`。用户注销、账户删除与授权撤销由会话失效通知即时清理相关播放票据并断开对应聊天连接。
+- **平台管理**：`X-Api-Bootstrap-Token`，Chat 管理也使用此密钥。
+- **平台用户**：Identity 浏览器会话（`__Secure-meowv_session`），聊天复用此会话。没有通用授权码；业务授权一律为用户身份加模块自有白名单。
+- **匿名可读**：音乐目录等公开数据；VIP 播放需有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且在摄像头授权名单内。
+- **会话失效**：注销、账户删除与授权撤销经会话失效通知即时清理相关播放票据并断开对应聊天连接。
+
+实际要求以运行时 `/api/v1/system/docs` 为准。
 
 ## 模块维护
 
@@ -130,5 +135,5 @@ nssm edit Meowv.Api
 
 - 编译检查：`dotnet build api/Meowv.Api.slnx`（仓库根目录）。
 - `/api/v1/system/health/live` 检查宿主存活；`/api/v1/system/health/ready` 和 `/api/v1/system/modules` 检查模块状态。
-- `/docs` 核对端点路径、认证和摘要；`/setup` 核对配置及初始化状态。
+- `/api/v1/system/docs` 核对实际注册的端点路径、方法与认证要求；`/setup` 核对配置及初始化状态。
 - 实际验证当前启用模块的关键操作；检查日志时脱敏，不将宿主存活等同于业务就绪。
