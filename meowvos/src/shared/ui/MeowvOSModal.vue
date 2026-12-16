@@ -172,8 +172,8 @@ onBeforeUnmount(() => {
       :class="[
         { 'desktop-app-window': desktopApp },
         fullscreenOnMobile
-          ? 'h-full w-full rounded-none border-0 max-sm:after:hidden sm:h-auto sm:max-h-[var(--meowv-os-modal-height)] sm:w-[min(100%,var(--meowv-os-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border md:rounded-[var(--radius-dialog-md)]'
-          : 'max-h-[var(--meowv-os-modal-height)] w-[min(calc(100vw-2rem),var(--meowv-os-modal-width))] rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]',
+          ? 'h-full w-full rounded-none border-0 max-sm:after:hidden sm:h-auto sm:max-h-[var(--meowv-os-modal-height)] sm:w-[min(100%,var(--meowv-os-modal-width))] sm:rounded-[var(--radius-dialog)] sm:border'
+          : 'max-h-[var(--meowv-os-modal-height)] w-[min(calc(100vw-2rem),var(--meowv-os-modal-width))] rounded-[var(--radius-dialog)] border',
       ]"
       :data-app-window-flush="maximized ? '' : undefined"
       :style="panelStyle"
@@ -271,8 +271,6 @@ onBeforeUnmount(() => {
 <style scoped>
 .meowv-os-modal-backdrop {
   background: var(--meowv-os-scrim);
-  -webkit-backdrop-filter: blur(2px);
-  backdrop-filter: blur(2px);
 }
 
 .desktop-app-window .meowv-os-modal-content { background: transparent; }

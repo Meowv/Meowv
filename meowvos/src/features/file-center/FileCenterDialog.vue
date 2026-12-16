@@ -72,7 +72,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
           >
             <li v-for="row in rows" :key="row.id" class="flex items-center gap-1">
               <button
-                class="file-row flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left"
+                class="file-row meowv-os-list-row flex min-w-0 flex-1 items-center gap-2 p-2 text-left"
                 @click="$emit('open', row)"
               >
                 <AppIcon
@@ -93,7 +93,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
                 }}</span>
               </button>
               <button
-                class="file-row rounded-lg p-2"
+                class="file-row file-row-action meowv-os-list-row p-2"
                 :aria-label="t('files.choose')"
                 :title="t('files.choose')"
                 @click="$emit('open', row, false, true)"
@@ -101,7 +101,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
                 <UiIcon name="apps" :size="16" />
               </button>
               <button
-                class="file-row rounded-lg p-2"
+                class="file-row file-row-action meowv-os-list-row p-2"
                 :aria-label="t('files.remove', { name: row.name })"
                 :title="t('files.remove', { name: row.name })"
                 @click="$emit('remove', row.id)"
@@ -148,7 +148,7 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
             <label
               v-for="{ appId } in state.handlers"
               :key="appId"
-              class="file-row flex items-center gap-3 rounded-lg p-2"
+              class="file-row meowv-os-list-row flex items-center gap-3 p-2"
             >
               <input v-model="selected" type="radio" name="handler" :value="appId" />
               <AppIcon v-if="getSystemApp(appId)" :name="getSystemApp(appId)!.icon" size="32px" />
@@ -189,12 +189,17 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
   overflow: auto;
   color: var(--text);
 }
-.file-row:hover,
 .file-row:has(:checked) {
-  background: var(--meowv-os-hover);
+  background: var(--meowv-os-selected);
 }
-.file-panel :focus-visible,
+.file-row:focus-visible,
 .file-row:has(input:focus-visible) {
   background-color: var(--meowv-os-focus);
+}
+@media (pointer: coarse) {
+  .file-row-action {
+    min-width: var(--control-size-touch);
+    min-height: var(--control-size-touch);
+  }
 }
 </style>

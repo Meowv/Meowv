@@ -20,7 +20,7 @@
 .settings-content { min-width: 0; padding: 8px 4px 8px 0; }
 .settings-page { max-width: 620px; margin-inline: auto; }
 .settings-group-title { padding-inline: 3px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
-.settings-group { border-radius: 10px; background: var(--meowv-os-tile); }
+.settings-group { border-radius: var(--radius-card); background: var(--meowv-os-tile); }
 /* 时区下拉和 `settings-select` 一样贴右侧，但要放得下「跟随系统：中国（北京／上海）」。 */
 .settings-timezone { width: min(280px, 60%); }
 .settings-row .settings-name-input {
@@ -31,7 +31,7 @@
 .settings-row, .settings-group > [role='switch'] {
   display: flex;
   width: 100%;
-  min-height: 44px;
+  min-height: var(--control-size-touch);
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -41,11 +41,11 @@
 }
 .settings-group > :is(.settings-row, [role='switch']) + :is(.settings-row, [role='switch']) { border-top: 1px solid var(--meowv-os-divider); }
 .settings-group > :is(.settings-row, [role='switch']) { border-radius: 0; }
-.settings-group > :is(.settings-row, [role='switch']):first-child { border-start-start-radius: 10px; border-start-end-radius: 10px; }
-.settings-group > :is(.settings-row, [role='switch']):last-child { border-end-start-radius: 10px; border-end-end-radius: 10px; }
-.settings-link-row:hover, .settings-action:hover { background: var(--meowv-os-accent-hover); }
+.settings-group > :is(.settings-row, [role='switch']):first-child { border-start-start-radius: var(--radius-card); border-start-end-radius: var(--radius-card); }
+.settings-group > :is(.settings-row, [role='switch']):last-child { border-end-start-radius: var(--radius-card); border-end-end-radius: var(--radius-card); }
+.settings-link-row:is(:hover, :focus-visible):not(:disabled), .settings-action:is(:hover, :focus-visible):not(:disabled) { background: var(--meowv-os-accent-hover); }
 .settings-link-row:disabled, .settings-action:disabled { opacity: 0.45; }
-.settings-action { border-radius: 7px; padding: 7px 10px; text-align: left; font-size: 13px; }
+.settings-action { border-radius: var(--radius-control-compact); padding: 7px 10px; text-align: left; font-size: 13px; }
 .settings-destructive { color: var(--meowv-os-danger); }
 .settings-row input[type='range'] {
   --settings-range-thumb: 10px;
@@ -152,7 +152,7 @@
   gap: 2px;
   margin-inline-start: auto;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   background: var(--meowv-os-hover);
 }
 .settings-appearance-option {
@@ -171,6 +171,7 @@
   white-space: nowrap;
 }
 .settings-appearance-option:hover span { background: var(--meowv-os-hover); }
+.settings-appearance-option input:focus-visible + span { background: var(--meowv-os-focus); }
 .settings-appearance-option input:checked + span {
   background: var(--meowv-os-selected);
   color: var(--text);
@@ -184,7 +185,7 @@
   place-items: center;
   border-radius: 50%;
 }
-.settings-theme-color:hover { background: var(--meowv-os-hover); }
+.settings-theme-color:is(:hover, :focus-visible) { background: var(--meowv-os-focus); }
 .settings-theme-color::before {
   content: '';
   width: 20px;
@@ -194,4 +195,11 @@
 }
 .settings-theme-color[aria-pressed='true']::before {
   box-shadow: 0 0 0 2px var(--glass-bg), 0 0 0 4px var(--meowv-os-accent);
+}
+
+@media (pointer: coarse) {
+  .settings-theme-color {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
+  }
 }

@@ -1,4 +1,5 @@
 :root {
+  --system-menu-bar-height: 28px;
   --system-overlay-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --system-layer-backdrop: 590;
   --system-layer-panel: 600;
@@ -17,7 +18,7 @@
   --text-subtle: light-dark(#59667a, #aab1c0);
   --accent: #62b644;
   --meowv-os-accent: light-dark(
-    color-mix(in srgb, var(--accent) 58%, #111827),
+    color-mix(in srgb, var(--accent) 49%, #111827),
     color-mix(in srgb, var(--accent) 68%, #f4f6fb)
   );
   --meowv-os-accent-ink: light-dark(#fff, #111827);
@@ -50,6 +51,22 @@
   --radius-dialog-md: 2rem;
   --radius-folder: 2.5rem;
   --radius-control: 0.75rem;
+  --radius-control-compact: 8px;
+  --radius-card: 12px;
+  --radius-window: 22px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --text-caption-size: 12px;
+  --text-control-size: 13px;
+  --text-body-size: 14px;
+  --text-title-size: 20px;
+  --control-size-compact: 32px;
+  --control-size-touch: 44px;
 
   /* 玻璃表面：面板与对话框共用一份模糊/边框/阴影定义。 */
   --glass-bg: light-dark(rgb(235 240 248 / 88%), rgb(14 19 29 / 78%));
@@ -59,22 +76,27 @@
   --meowv-os-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
   --meowv-os-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
   --glass-reflection: linear-gradient(155deg, rgb(220 235 255 / 8%), transparent 45%);
-  --glass-saturation: 145%;
-  --glass-blur: 24px;
-  --glass-border: transparent;
-  --glass-shadow: 0 8px 32px 0 rgb(0 0 0 / 50%);
-  --panel-shadow: 0 24px 72px light-dark(rgb(22 39 64 / 28%), rgb(0 0 0 / 50%));
+  --glass-saturation: 135%;
+  --glass-blur: 22px;
+  --glass-border: var(--meowv-os-divider);
+  --glass-shadow: 0 8px 24px light-dark(rgb(22 39 64 / 17%), rgb(0 0 0 / 32%));
+  --panel-shadow: 0 16px 48px light-dark(rgb(22 39 64 / 20%), rgb(0 0 0 / 42%));
+  --tile-shadow: 0 4px 14px light-dark(rgb(22 39 64 / 12%), rgb(0 0 0 / 24%));
+  --glass-tile-blur: 10px;
+  --glass-overlay-feather: 14px;
+  --glass-control-tile: light-dark(rgb(244 248 255 / 84%), rgb(25 32 46 / 84%));
+  --glass-control-rim: light-dark(rgb(32 53 79 / 20%), rgb(200 219 247 / 17%));;
 
   /* 通知独立于窗口玻璃，并随 MeowvOS 的深浅外观切换。 */
   --notification-width: 340px;
   --notification-min-height: 64px;
-  --notification-radius: 24px;
+  --notification-radius: var(--radius-dialog);
   --notification-gap: 12px;
   --notification-inset: 16px;
-  --notification-bg: light-dark(rgb(245 247 250 / 52%), rgb(27 29 34 / 69%));
+  --notification-bg: light-dark(rgb(245 247 250 / 88%), rgb(27 29 34 / 88%));
   --notification-opaque: light-dark(#edf0f4, #272a30);
-  --notification-blur: 36px;
-  --notification-saturation: 165%;
+  --notification-blur: 24px;
+  --notification-saturation: 140%;
   --notification-brightness: 1.05;
   --notification-reflection: linear-gradient(
     155deg,
@@ -87,16 +109,23 @@
     inset 0 1px 0 light-dark(rgb(242 247 252 / 62%), rgb(227 234 245 / 18%)),
     inset 0 -1px 0 rgb(223 230 241 / 12%),
     0 2px 8px rgb(18 26 42 / 12%),
-    0 12px 32px light-dark(rgb(22 35 55 / 18%), rgb(0 0 0 / 28%));
+    var(--glass-shadow);
   --notification-text: light-dark(#15191f, #f5f7fa);
   --notification-control: light-dark(rgb(248 250 252 / 48%), rgb(22 25 32 / 78%));
   --notification-control-hover: light-dark(rgb(248 250 252 / 78%), rgb(48 53 64 / 90%));
 
-  /* 动效：名称与既有时间参数一致，使重构在视觉上保持中立。 */
+  /* 几何交互保留原有特效；普通视觉反馈使用两档时长。 */
   --duration-fast: 120ms;
-  --duration-normal: 150ms;
+  --duration-normal: 180ms;
+  --duration-panel: 220ms;
   --duration-slow: 250ms;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --system-menu-bar-height: 36px;
+  }
 }
 
 @media (prefers-color-scheme: dark) {

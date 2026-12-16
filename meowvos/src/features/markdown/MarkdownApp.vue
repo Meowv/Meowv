@@ -817,11 +817,11 @@ main,
 button,
 select,
 input[type='search'] {
-  border-radius: 7px;
+  border-radius: var(--radius-control-compact);
   padding: 6px 9px;
 }
-button:hover,
-select:hover {
+button:hover:not(:disabled),
+select:hover:not(:disabled) {
   background: var(--meowv-os-hover);
 }
 button:disabled {
@@ -860,7 +860,7 @@ input[type='search'] {
   overflow-x: auto;
   flex: none;
   background: var(--meowv-os-tile);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--meowv-os-divider);
 }
 .tabs > div {
   display: flex;
@@ -883,7 +883,7 @@ input[type='search'] {
   padding: 24px;
 }
 .welcome h2 {
-  font-size: 20px;
+  font-size: var(--text-title-size);
   font-weight: 650;
 }
 .welcome p,
@@ -937,5 +937,11 @@ footer {
   header select {
     padding: 4px 6px;
   }
+}
+:is(button, select, input[type='search']):focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+}
+button.primary:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
 }
 </style>

@@ -134,7 +134,11 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 
-:global(body:has(.shell__header)) .toast-stack {
+:global(body:has([data-system-menu-bar])) .toast-stack {
+  --notification-top-offset: var(--system-menu-bar-height);
+}
+
+:global(body:has(.shell__header):not(:has([data-system-menu-bar]))) .toast-stack {
   --notification-top-offset: 3.5rem;
 }
 
@@ -144,9 +148,9 @@ onBeforeUnmount(() => {
   width: 100%;
   min-height: var(--notification-min-height);
   align-items: center;
-  gap: 12px;
-  padding: 16px 20px;
-  font-size: 14px;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  font-size: var(--text-body-size);
   font-weight: 500;
   line-height: 1.5;
   pointer-events: auto;
@@ -176,6 +180,12 @@ onBeforeUnmount(() => {
 }
 
 
+.toast__action:focus-visible,
+.toast__close:focus-visible {
+  background: var(--notification-control-hover);
+  color: var(--meowv-os-accent);
+}
+
 .toast__action:active,
 .toast__close:active {
   scale: 0.94;
@@ -185,8 +195,8 @@ onBeforeUnmount(() => {
   flex: none;
   max-inline-size: 45%;
   min-height: 28px;
-  border-radius: 999px;
-  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
   font-size: 12px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -224,6 +234,18 @@ onBeforeUnmount(() => {
   scale: 0.94;
 }
 
+@media (pointer: coarse) {
+  .toast__action {
+    min-height: var(--control-size-touch);
+  }
+
+  .toast__close::after {
+    position: absolute;
+    inset: -11px;
+    content: '';
+  }
+}
+
 @media (any-hover: none) {
   .toast__close {
     opacity: 1;
@@ -233,14 +255,14 @@ onBeforeUnmount(() => {
 }
 
 .toast-enter-active {
-  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease-out;
+  transition: transform var(--duration-panel) var(--system-overlay-ease), opacity var(--duration-normal) ease-out;
 }
 
 .toast-leave-active {
   position: absolute;
   inset-inline-end: 0;
   pointer-events: none;
-  transition: transform 240ms cubic-bezier(0.4, 0, 1, 1), opacity 180ms ease-in;
+  transition: transform var(--duration-panel) cubic-bezier(0.4, 0, 1, 1), opacity var(--duration-normal) ease-in;
 }
 
 .toast-enter-from {

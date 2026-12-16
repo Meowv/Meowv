@@ -4,8 +4,8 @@
   --control-cell: clamp(36px, calc((100vw - 62px) / 4), 64px);
   --control-gap: 10px;
   --control-width: calc(4 * var(--control-cell) + 3 * var(--control-gap));
-  --control-rim: light-dark(rgb(255 255 255 / 58%), rgb(235 244 255 / 24%));
-  --control-tint: light-dark(rgb(244 248 255 / 64%), rgb(21 28 42 / 66%));
+  --control-rim: var(--glass-control-rim);
+  --control-tint: var(--glass-control-tile);
 }
 
 .control-center-backdrop {
@@ -46,7 +46,8 @@
   position: absolute;
   z-index: -1;
   inset: -26px calc(-1 * var(--control-edge)) -30px -30px;
-  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(var(--glass-overlay-feather));
+  backdrop-filter: blur(var(--glass-overlay-feather));
   mask-image:
     linear-gradient(to right, transparent, #000 52px),
     linear-gradient(transparent, #000 30px, #000 calc(100% - 38px), transparent);
@@ -85,21 +86,21 @@
   min-width: 0;
   display: grid;
   border: 1px solid var(--control-rim);
-  border-radius: 22px;
+  border-radius: var(--radius-window);
   color: var(--text);
   background: var(--control-tint);
   box-shadow:
     inset 0 1px 0 light-dark(rgb(255 255 255 / 25%), rgb(255 255 255 / 11%)),
-    0 4px 14px rgb(0 0 0 / 13%);
+    var(--tile-shadow);
   transition:
-    background 150ms,
-    scale 150ms;
+    background var(--duration-normal),
+    scale var(--duration-fast);
 }
 
 .control-size-1x1,
 .control-size-2x1,
 .control-edit-button {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .control-tile:has(button:hover:not(:disabled)):not([data-preview]) {
@@ -234,8 +235,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 3px;
   padding: 3px;
-  border-radius: 12px;
-  background: light-dark(rgb(23 36 56 / 8%), rgb(240 245 255 / 10%));
+  border-radius: var(--radius-card);
+  background: var(--meowv-os-hover);
 }
 
 .control-appearance-options button {
@@ -285,7 +286,7 @@
 .control-vacant,
 .control-drag-source,
 .control-drop-slot {
-  border-radius: 22px;
+  border-radius: var(--radius-window);
   pointer-events: none;
 }
 
@@ -380,7 +381,7 @@
   border-radius: var(--radius-widget);
 }
 .control-gallery-preview:has(.control-size-1x1, .control-size-2x1) {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .control-gallery-preview .control-tile {
   border-color: transparent;
@@ -393,7 +394,7 @@
   gap: 4px;
 }
 .control-grid-item:has(.control-size-1x1, .control-size-2x1) .control-edit-hit {
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .control-gallery-preview .control-tile-text strong {
   white-space: normal;
@@ -450,9 +451,7 @@
   width: 100%;
   padding: 14px;
   border: 1px solid var(--control-rim);
-  border-radius: 18px;
-  --meowv-os-glass-surface: var(--meowv-os-dock-surface);
-  --glass-blur: 24px;
+  border-radius: var(--radius-widget);
   outline: none;
 }
 
@@ -640,5 +639,27 @@
   .control-grid-item[data-pending] :is(.control-icon-base, .control-appearance-options, input) {
     transition-duration: 0ms !important;
     animation: none;
+  }
+}
+
+/* 详情自己的玻璃不再与底下的整个控制板叠加模糊。 */
+.control-board:has(.control-detail)::before {
+  display: none;
+}
+
+.control-tile-button:focus-visible,
+.control-edit-button:focus-visible,
+.control-detail-back:focus-visible,
+.control-appearance-options button:focus-visible {
+  background-color: var(--meowv-os-focus);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .control-board::before {
+    display: none;
+  }
+
+  .control-tile {
+    --control-tint: var(--surface);
   }
 }

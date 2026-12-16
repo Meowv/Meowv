@@ -1,16 +1,16 @@
 .desktop-app-window {
-  --desktop-window-radius: 22px;
+  --desktop-window-radius: var(--radius-window);
   --desktop-window-titlebar: 48px;
-  --desktop-window-padding: 16px;
+  --desktop-window-padding: var(--space-4);
   --desktop-sidebar-width: 220px;
   --desktop-sidebar-track: var(--desktop-sidebar-width);
   --desktop-split-inline-padding: var(--desktop-window-padding);
-  --desktop-column-gap: 24px;
+  --desktop-column-gap: var(--space-6);
   --app-sidebar-width: var(--desktop-sidebar-track);
-  --app-panel-duration: 220ms;
+  --app-panel-duration: var(--duration-panel);
   --desktop-nav-height: 40px;
-  --desktop-nav-gap: 4px;
-  --desktop-control-radius: 8px;
+  --desktop-nav-gap: var(--space-1);
+  --desktop-control-radius: var(--radius-control-compact);
   --desktop-search-height: 40px;
   color: var(--text);
 }
@@ -20,7 +20,7 @@
   border: 0;
   box-shadow:
     var(--panel-shadow),
-    inset 0 0 0 1px rgb(15 22 34 / 16%);
+    inset 0 0 0 1px var(--glass-border);
 }
 .desktop-app-window .desktop-app-titlebar {
   height: var(--desktop-window-titlebar);
@@ -31,7 +31,7 @@
 }
 .desktop-app-window .desktop-app-titlebar .desktop-app-title {
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-body-size);
   line-height: 1.4;
 }
 .desktop-app-window .desktop-app-titlebar .desktop-app-traffic {
@@ -98,7 +98,7 @@
 .desktop-split[data-narrow] .desktop-split-columns--collapsible > .desktop-sidebar {
   width: min(280px, calc(100% - 38px));
   background: var(--surface);
-  box-shadow: 10px 0 32px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 36%));
+  box-shadow: var(--glass-shadow);
 }
 .desktop-sidebar-enter-active,
 .desktop-sidebar-leave-active {
@@ -138,7 +138,7 @@
   padding: 4px 8px;
   border-radius: var(--desktop-control-radius);
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 500;
   text-align: left;
   transition:
@@ -159,13 +159,13 @@
 }
 .desktop-content-title {
   color: var(--text);
-  font-size: 20px;
+  font-size: var(--text-title-size);
   font-weight: 600;
   line-height: 1.3;
 }
 .desktop-caption {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .desktop-content-enter {
   animation: meowv-os-fade-in var(--duration-normal) var(--ease-out);
@@ -189,17 +189,17 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: var(--control-size-compact);
   padding-inline: 8px;
   border-radius: var(--desktop-control-radius);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   transition:
     background-color var(--duration-fast),
     color var(--duration-fast),
     scale 100ms;
 }
-.desktop-app-button:hover {
+.desktop-app-button:hover:not(:disabled) {
   background: var(--meowv-os-accent-hover);
   color: var(--text);
 }
@@ -210,7 +210,7 @@
   opacity: 0.55;
 }
 .desktop-app-button--icon {
-  width: 32px;
+  width: var(--control-size-compact);
   padding: 0;
   border-radius: 50%;
 }
@@ -267,7 +267,7 @@
 }
 .editor-panel.context-menu-glass {
   --meowv-os-glass-surface: var(--glass-bg);
-  --glass-blur: 36px;
+  box-shadow: var(--panel-shadow);
   border-radius: var(--desktop-window-radius);
 }
 .editor-panel .desktop-split-columns {
@@ -316,7 +316,7 @@
     padding-inline: 8px;
   }
   .editor-gallery .desktop-nav-item {
-    font-size: 12px;
+    font-size: var(--text-caption-size);
     padding-inline: 4px;
     gap: 4px;
   }
@@ -358,10 +358,22 @@
 .editor-done:focus-visible,
 .control-edit-hit:focus-visible,
 .widget-center-editing [data-item-id]:focus-visible {
-  box-shadow:
-    0 0 0 2px var(--surface),
-    0 0 0 4px var(--meowv-os-accent);
+  background-color: var(--meowv-os-focus);
 }
-.editor-gallery .desktop-nav-item:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
+.desktop-nav-item:focus-visible,
+.desktop-app-button:focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+  color: var(--text);
+}
+
+.editor-done:focus-visible {
+  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent-ink);
+}
+
+@media (pointer: coarse) {
+  .desktop-app-window {
+    --desktop-nav-height: var(--control-size-touch);
+    --desktop-search-height: var(--control-size-touch);
+  }
 }

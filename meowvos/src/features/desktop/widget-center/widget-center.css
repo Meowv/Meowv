@@ -32,8 +32,8 @@
   z-index: -1;
   inset: -20px calc(-1 * var(--center-edge)) -36px -36px;
   /* Feather the blur into the desktop without tinting the wallpaper. */
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(var(--glass-overlay-feather));
+  backdrop-filter: blur(var(--glass-overlay-feather));
   mask-image:
     linear-gradient(to right, transparent, #000 64px),
     linear-gradient(to bottom, transparent, #000 40px, #000 calc(100% - 64px), transparent);
@@ -84,7 +84,7 @@
 }
 .widget-center-action.context-menu-glass {
   --meowv-os-glass-surface: var(--glass-bg);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   min-height: 34px;
   padding: 5px 15px;
   font-size: 13px;
@@ -220,5 +220,18 @@
   .widget-center-panel-leave-active .widget-center {
     transition-duration: 0s;
     animation-duration: 0s;
+  }
+}
+
+/* 卡片自带材质，用户要求低透明时不再给外围墙纸加模糊。 */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .widget-center::before {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .widget-center-action.context-menu-glass {
+    min-height: var(--control-size-touch);
   }
 }

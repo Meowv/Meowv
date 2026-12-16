@@ -10,7 +10,7 @@ const emit = defineEmits<{ change: [checked: boolean] }>();
     :aria-checked="checked"
     :aria-label="label"
     :disabled="disabled"
-    class="meowv-os-control-glow flex w-full items-center justify-between gap-4 rounded-xl px-3 py-2.5 text-left text-sm text-[var(--text)] hover:bg-[var(--meowv-os-hover)] disabled:opacity-45"
+    class="meowv-os-control-glow flex w-full items-center justify-between gap-4 min-h-[var(--control-size-touch)] rounded-[var(--radius-control)] px-3 py-2.5 text-left text-sm text-[var(--text)] hover:bg-[var(--meowv-os-hover)] disabled:opacity-45"
     @click="emit('change', !checked)"
   >
     <span>{{ label }}</span>

@@ -76,14 +76,17 @@ function choose(id: string): void {
   align-items: center;
   gap: 6px;
   max-width: 56%;
-  min-height: 30px;
+  min-height: var(--control-size-compact);
   padding: 3px 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   background: var(--meowv-os-selected);
   color: var(--text);
 }
-.meowv-os-select:is(:hover, [aria-expanded='true']) {
+.meowv-os-select:hover {
   background: var(--meowv-os-hover);
+}
+.meowv-os-select:is(:focus-visible, [aria-expanded='true']) {
+  background: var(--meowv-os-focus);
 }
 .meowv-os-select > span {
   min-width: 0;
@@ -96,11 +99,16 @@ function choose(id: string): void {
   transform: rotate(90deg);
   color: var(--meowv-os-accent);
 }
+@media (pointer: coarse) {
+  .meowv-os-select {
+    min-height: var(--control-size-touch);
+  }
+}
 </style>
 <style>
 .meowv-os-select-menu.context-menu-glass {
   z-index: 1000;
-  animation: meowv-os-select-in 160ms var(--ease-out);
+  animation: meowv-os-select-in var(--duration-normal) var(--ease-out);
 }
 @keyframes meowv-os-select-in {
   from {

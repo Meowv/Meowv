@@ -270,7 +270,7 @@ onBeforeUnmount(() => {
     ref="menuRef"
     v-bind="$attrs"
     class="pointer-events-auto context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto no-scrollbar"
-    :class="density === 'compact' ? 'context-menu-compact p-1' : 'rounded-[14px] py-1.5'"
+    :class="density === 'compact' ? 'context-menu-compact p-1' : 'py-1.5'"
     :style="{
       left: `${position.left}px`,
       top: `${position.top}px`,
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
     v-if="parentEntry?.children"
     ref="submenuRef"
     class="pointer-events-auto context-menu-glass desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] overflow-y-auto no-scrollbar"
-    :class="density === 'compact' ? 'context-menu-compact p-1' : 'rounded-[14px] py-1.5'"
+    :class="density === 'compact' ? 'context-menu-compact p-1' : 'py-1.5'"
     :style="
       submenuPosition
         ? { left: `${submenuPosition.left}px`, top: `${submenuPosition.top}px` }
@@ -319,7 +319,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .context-menu-compact {
-  --meowv-os-glass-surface: light-dark(rgb(250 250 251 / 96%), rgb(45 45 48 / 96%));
-  border-radius: 10px;
+  border-radius: var(--radius-control);
 }
 </style>

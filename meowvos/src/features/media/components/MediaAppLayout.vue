@@ -252,10 +252,8 @@ onBeforeUnmount(() => {
   .media-app-sidebar {
     width: min(288px, calc(100% - 38px));
     padding-top: 10px;
-    box-shadow: 10px 0 32px light-dark(rgb(22 39 64 / 18%), rgb(0 0 0 / 36%));
-    background: var(--glass-reflection), var(--surface);
-    -webkit-backdrop-filter: blur(var(--glass-blur));
-    backdrop-filter: blur(var(--glass-blur));
+    box-shadow: var(--glass-shadow);
+    background: var(--surface);
   }
   .media-app-container[data-sidebar='true']:not([data-narrow]) .media-app-main {
     margin-inline-start: 0;
@@ -269,7 +267,7 @@ onBeforeUnmount(() => {
 .media-app-sidebar :deep(.media-nav) {
   display: grid;
   gap: 3px;
-  padding: 18px 10px;
+  padding: var(--space-4) 10px;
   grid-template-columns: minmax(0, 1fr);
 }
 .media-app-sidebar :deep(.media-nav-heading) {
@@ -286,7 +284,7 @@ onBeforeUnmount(() => {
   min-height: 38px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-control-compact);
   background: transparent;
   color: var(--text-secondary);
   font-size: 13px;
@@ -305,9 +303,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 .media-app-body :deep(.media-row) {
-  border-radius: 10px;
+  border-radius: var(--radius-control-compact);
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color var(--duration-normal) var(--ease-out);
 }
 .media-app-body :deep(.media-row:hover) {
   background: var(--meowv-os-hover);

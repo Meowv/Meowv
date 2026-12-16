@@ -44,7 +44,7 @@ function clear(): void {
   gap: 6px;
   height: var(--desktop-search-height);
   padding-inline: 9px 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   background: var(--meowv-os-input-bg);
   color: var(--text-secondary);
   transition: background-color var(--duration-normal);
@@ -59,7 +59,7 @@ function clear(): void {
   height: 100%;
   background: transparent;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-body-size);
 }
 .desktop-search input::placeholder {
   color: var(--text-muted);

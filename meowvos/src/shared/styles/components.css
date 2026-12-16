@@ -99,8 +99,9 @@ body.popup-dragging * {
 
 .context-menu-glass {
   --meowv-os-glass-surface: var(--meowv-os-raised);
-  border: 1px solid var(--meowv-os-divider);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-menu);
+  box-shadow: var(--glass-shadow);
 }
 
 .meowv-os-glass-surface {
@@ -109,8 +110,8 @@ body.popup-dragging * {
 
 .meowv-os-widget-glass {
   --widget-background: linear-gradient(155deg, var(--meowv-os-widget-top), var(--meowv-os-widget-bottom));
-  box-shadow: 0 6px 18px rgb(8 13 25 / 20%);
-  backdrop-filter: blur(10px);
+  box-shadow: var(--tile-shadow);
+  backdrop-filter: blur(var(--glass-tile-blur));
 }
 
 .meowv-os-widget-glass::before {
@@ -135,8 +136,40 @@ body.popup-dragging * {
     brightness(var(--notification-brightness));
 }
 
+/* Backdrop effects enhance a readable surface; they are not required to read it. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .meowv-os-notification-glass { background: var(--notification-opaque); }
+  :is(.meowv-os-modal-panel, .meowv-os-window-frame, .meowv-os-glass-surface, .context-menu-glass) {
+    background: var(--surface);
+  }
+
+  .meowv-os-notification-glass {
+    background: var(--notification-opaque);
+  }
+
+  .meowv-os-widget-glass::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :is(.meowv-os-modal-panel, .meowv-os-window-frame, .meowv-os-glass-surface, .context-menu-glass) {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+
+  .meowv-os-notification-glass {
+    background: var(--notification-opaque);
+    backdrop-filter: none;
+  }
+
+  .meowv-os-widget-glass {
+    backdrop-filter: none;
+  }
+
+  .meowv-os-widget-glass::before {
+    background: var(--surface);
+    opacity: 1;
+  }
 }
 
 @media (forced-colors: active) {
@@ -157,7 +190,7 @@ body.popup-dragging * {
   overflow: hidden;
 }
 
-:where(.meowv-os-control-glow, .meowv-os-primary-button, .meowv-os-secondary-button, .meowv-os-danger-button):not(:disabled):hover {
+:where(.meowv-os-control-glow):not(:disabled):hover {
   background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--meowv-os-accent) 22%, transparent), transparent 72%);
 }
 
@@ -233,13 +266,12 @@ body.popup-dragging * {
 .meowv-os-input {
   width: 100%;
   border: 1px solid transparent;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   background: var(--meowv-os-input-bg);
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
   color: var(--text);
   caret-color: var(--meowv-os-accent);
-  font-size: 14px;
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 18%);
+  font-size: var(--text-body-size);
   transition:
     border-color 0.15s ease,
     background-color 0.15s ease,
@@ -253,7 +285,7 @@ body.popup-dragging * {
 .meowv-os-input:focus {
   border-color: transparent;
   background: var(--meowv-os-focus);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 22%);
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
   outline: none;
 }
 
@@ -263,14 +295,14 @@ body.popup-dragging * {
 .meowv-os-secondary-button,
 .meowv-os-danger-button {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: var(--control-size-touch);
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  border-radius: 0.75rem;
+  gap: var(--space-2);
+  border-radius: var(--radius-control);
   padding: 0.7rem 1rem;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--text-control-size);
+  font-weight: 650;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
@@ -283,18 +315,16 @@ body.popup-dragging * {
   border: 1px solid transparent;
   background-color: var(--meowv-os-accent);
   color: var(--meowv-os-accent-ink);
-  box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .meowv-os-primary-button:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--meowv-os-accent) 92%, var(--text));
   color: var(--meowv-os-accent-ink);
-  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
-.meowv-os-primary-button:active,
-.meowv-os-secondary-button:active,
-.meowv-os-danger-button:active {
+.meowv-os-primary-button:active:not(:disabled),
+.meowv-os-secondary-button:active:not(:disabled),
+.meowv-os-danger-button:active:not(:disabled) {
   transform: scale(0.98);
 }
 
@@ -304,7 +334,7 @@ body.popup-dragging * {
   color: var(--text-secondary);
 }
 
-.meowv-os-secondary-button:hover {
+.meowv-os-secondary-button:hover:not(:disabled) {
   background-color: var(--meowv-os-selected);
   color: var(--text);
 }
@@ -315,7 +345,7 @@ body.popup-dragging * {
   color: var(--meowv-os-danger);
 }
 
-.meowv-os-danger-button:hover {
+.meowv-os-danger-button:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--meowv-os-danger) 18%, transparent);
 }
 
@@ -328,14 +358,14 @@ body.popup-dragging * {
 
 .meowv-os-list-row {
   border: 1px solid transparent;
-  border-radius: 0.75rem;
+  border-radius: var(--radius-control);
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
     transform 0.15s ease;
 }
 
-.meowv-os-list-row:hover {
+.meowv-os-list-row:hover:not(:disabled) {
   background: var(--meowv-os-accent-hover);
 }
 
@@ -345,11 +375,29 @@ body.popup-dragging * {
   color: var(--text);
 }
 
-@media (min-resolution: 2dppx) {
-  .context-menu-glass,
-  .meowv-os-modal-panel,
-  .meowv-os-window-frame {
-    box-shadow: var(--panel-shadow);
+/* 现有系统的键盘反馈使用填充，不添加外描边。 */
+:where(.meowv-os-control-glow, .meowv-os-title-confirm, .meowv-os-list-row):focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+}
+
+.meowv-os-primary-button:focus-visible:not(:disabled) {
+  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent-ink);
+}
+
+.meowv-os-secondary-button:focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+}
+
+.meowv-os-danger-button:focus-visible:not(:disabled) {
+  background-color: color-mix(in srgb, var(--meowv-os-danger) 22%, var(--surface));
+}
+
+@media (forced-colors: active) {
+  :where(.meowv-os-control-glow, .meowv-os-title-confirm, .meowv-os-list-row, .meowv-os-primary-button, .meowv-os-secondary-button, .meowv-os-danger-button):focus-visible:not(:disabled) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background-color: Highlight;
   }
 }
 

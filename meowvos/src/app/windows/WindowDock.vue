@@ -539,10 +539,9 @@ watch(
     inset 0 -1px 0 rgb(8 14 26 / 14%),
     0 0 0 0.5px rgb(148 163 184 / 22%),
     0 2px 4px rgb(8 14 26 / 10%),
-    0 14px 32px rgb(8 14 26 / 20%),
-    0 30px 64px rgb(8 14 26 / 10%);
-  backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%)) brightness(1.04);
-  -webkit-backdrop-filter: blur(var(--glass-blur, 24px)) saturate(var(--glass-saturation, 145%)) brightness(1.04);
+    var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
   scrollbar-width: none;
   pointer-events: auto;
   translate: var(--dock-track-shift, 0px) 0;
@@ -570,8 +569,7 @@ watch(
     inset 0 -1px 0 rgb(8 14 26 / 14%),
     0 0 0 0.5px rgb(148 163 184 / 22%),
     0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
-    0 14px 32px rgb(8 14 26 / 20%),
-    0 30px 64px rgb(8 14 26 / 10%);
+    var(--glass-shadow);
 }
 .window-dock-entry {
   position: relative;
@@ -641,7 +639,7 @@ watch(
   transform: translate(-50%, -100%);
   padding: 5px 12px 6px;
   border: 1px solid var(--hint-edge);
-  border-radius: 10px;
+  border-radius: var(--radius-control-compact);
   background: var(--hint-sheen), var(--hint-fill);
   color: var(--hint-ink);
   font-size: 13px;
@@ -652,8 +650,8 @@ watch(
     inset 0 1px 0 rgb(255 255 255 / 45%),
     0 1px 2px rgb(8 14 26 / 14%),
     0 8px 20px rgb(8 14 26 / 16%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
 }
 .window-dock-hint::before {
   /* 尖角与药丸同色，向上多探 2px 盖住底边框，避免接缝出现横线。 */
@@ -675,4 +673,17 @@ watch(
     transition: none;
   }
 }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .window-dock-tray,
+  .window-dock-hint {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .window-dock-hint::before {
+    background: var(--surface);
+  }
+}
+
 </style>

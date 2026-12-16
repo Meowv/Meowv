@@ -28,7 +28,12 @@ onBeforeUnmount(() => clearTimeout(timer));
     <div v-if="kind === 'loading' && showSkeleton" class="media-skeleton" aria-hidden="true">
       <div v-for="row in 6" :key="row"><i /><span /></div>
     </div>
-    <button v-if="actionLabel && kind !== 'loading'" type="button" @click="emit('action')">
+    <button
+      v-if="actionLabel && kind !== 'loading'"
+      type="button"
+      class="meowv-os-secondary-button"
+      @click="emit('action')"
+    >
       {{ actionLabel }}
     </button>
   </div>
@@ -38,20 +43,12 @@ onBeforeUnmount(() => clearTimeout(timer));
   display: grid;
   justify-items: center;
   align-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 180px;
-  padding: 16px;
+  padding: var(--space-4);
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   text-align: center;
-}
-.media-content-state button {
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 999px;
-  padding: 6px 16px;
-  color: var(--text);
-  background: var(--meowv-os-control);
-  cursor: pointer;
 }
 .media-skeleton {
   display: grid;

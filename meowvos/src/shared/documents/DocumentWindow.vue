@@ -136,7 +136,7 @@ const filtered = computed(() =>
   height: 100%;
   display: flex;
   flex-direction: column;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   color: var(--text);
   container-type: inline-size;
   overflow: hidden;
@@ -200,10 +200,10 @@ main {
 }
 small {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .failed {
-  color: light-dark(#b42318, #ffad91);
+  color: var(--meowv-os-danger);
 }
 .doc-title,
 .spacer {
@@ -217,7 +217,7 @@ header :deep(select),
 header :deep(button),
 :deep(.doc-tools :is(button, select)) {
   padding: 6px 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-control-compact);
 }
 input,
 header :deep(select),
@@ -285,5 +285,10 @@ header :deep(button:disabled),
   button {
     padding: 5px;
   }
+}
+:is(button, input):focus-visible:not(:disabled),
+header :deep(:is(button, select):focus-visible:not(:disabled)),
+:deep(.doc-tools :is(button, select):focus-visible:not(:disabled)) {
+  background-color: var(--meowv-os-focus);
 }
 </style>

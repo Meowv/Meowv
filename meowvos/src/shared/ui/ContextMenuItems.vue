@@ -86,7 +86,14 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry] }>();
 <style scoped>
 .meowv-os-menu-item:disabled { opacity: 0.5; cursor: not-allowed; }
 .meowv-os-menu-item:hover:not(:disabled) { background: var(--meowv-os-accent-hover); }
+.meowv-os-menu-item:focus-visible:not(:disabled),
 .meowv-os-menu-item[aria-expanded='true'] { background: var(--meowv-os-selected); }
 .meowv-os-menu-item--danger { color: var(--meowv-os-danger); }
-.meowv-os-menu-item--danger:hover:not(:disabled) { background: var(--meowv-os-danger-bg); }
+.meowv-os-menu-item--danger:is(:hover, :focus-visible):not(:disabled) { background: var(--meowv-os-danger-bg); }
+@media (pointer: coarse) {
+  .meowv-os-menu-item {
+    min-height: var(--control-size-touch);
+  }
+}
+
 </style>

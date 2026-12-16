@@ -349,7 +349,7 @@ onBeforeUnmount(finishDrag);
 .apps-window {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
   height: 100%;
   padding-block: 12px;
 }
@@ -365,10 +365,10 @@ onBeforeUnmount(finishDrag);
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
 }
-.apps-file:hover {
+.apps-file:is(:hover, :focus-visible) {
   background: var(--meowv-os-hover);
 }
 .apps-search {
@@ -377,10 +377,10 @@ onBeforeUnmount(finishDrag);
   min-width: 0;
   align-items: center;
   gap: 9px;
-  height: 37px;
+  min-height: var(--desktop-search-height, 40px);
   margin-inline: auto;
   padding-inline: 12px 5px;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   color: var(--text-secondary);
   background: var(--meowv-os-input-bg);
 }
@@ -424,7 +424,7 @@ onBeforeUnmount(finishDrag);
   gap: 6px;
   min-width: 0;
   height: 91px;
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   color: var(--text);
   font-size: 12px;
   text-align: center;
@@ -462,6 +462,12 @@ onBeforeUnmount(finishDrag);
 @media (prefers-reduced-motion: reduce) {
   .apps-tile-move {
     transition: none;
+  }
+}
+@media (pointer: coarse) {
+  .apps-file {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
   }
 }
 </style>

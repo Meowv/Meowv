@@ -625,18 +625,18 @@ h2 {
 button,
 select,
 input:not([type='range']) {
-  border-radius: 8px;
+  border-radius: var(--radius-control-compact);
   padding: 7px 10px;
   background: var(--meowv-os-input-bg);
   color: inherit;
 }
-button:hover,
+button:hover:not(:disabled),
 button[aria-pressed='true'] {
   background: var(--meowv-os-selected);
 }
 button.accent {
-  background: #c3511b;
-  color: white;
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
 }
 aside button,
 .chapters button {
@@ -672,7 +672,8 @@ input[type='number'] {
   color: var(--text-muted);
 }
 .empty button {
-  margin-top: 12px;
+  min-height: var(--control-size-touch);
+  margin-top: var(--space-3);
 }
 .shelf {
   display: grid;
@@ -755,5 +756,11 @@ input[type='number'] {
 .loading {
   color: white;
   background: #24252a;
+}
+:is(button, select, input):focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+}
+button.accent:is(:hover, :focus-visible):not(:disabled) {
+  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
 }
 </style>
