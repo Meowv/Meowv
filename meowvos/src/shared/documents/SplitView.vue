@@ -1,53 +1,72 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import EditorSeparator from './EditorSeparator.vue';
+
+type Pane = 'first' | 'split' | 'second';
+defineProps<{ hideTabs?: boolean }>();
+const model = defineModel<Pane>('mode', { default: 'split' });
 const root = ref<HTMLElement>(),
   width = ref(39),
-  small = ref(false),
-  preview = ref(false);
+  compact = ref(false),
+  compactMode = ref<'first' | 'second'>('first');
+const mode = computed(() => (compact.value ? compactMode.value : model.value));
+watch(model, (pane) => {
+  if (compact.value && pane !== 'split') compactMode.value = pane;
+});
 watch(root, (el, _, cleanup) => {
   if (!el || typeof ResizeObserver === 'undefined') return;
   const observer = new ResizeObserver(([item]) => {
-    if (item.contentRect.width) small.value = item.contentRect.width < 670;
+    if (!item.contentRect.width) return;
+    const next = item.contentRect.width < 670;
+    if (next && !compact.value) compactMode.value = model.value === 'second' ? 'second' : 'first';
+    compact.value = next;
   });
   observer.observe(el);
   cleanup(() => observer.disconnect());
 });
+function setMode(pane: Pane): void {
+  if (compact.value) compactMode.value = pane === 'second' ? 'second' : 'first';
+  else model.value = pane;
+}
 function showSource(): void {
-  preview.value = false;
+  if (mode.value === 'second') setMode('first');
 }
-defineExpose({ showSource });
-
-function resize(e: PointerEvent) {
-  const el = e.currentTarget as HTMLElement;
-  el.setPointerCapture(e.pointerId);
-  el.onpointermove = (ev) => {
-    const box = root.value!.getBoundingClientRect();
-    width.value = Math.min(72, Math.max(25, ((ev.clientX - box.left) * 100) / box.width));
-  };
-  el.onlostpointercapture = () => (el.onpointermove = null);
-}
+defineExpose({ showSource, setMode, mode, compact });
 </script>
+
 <template>
-  <div v-if="small" class="doc-tools">
-    <button :aria-pressed="!preview" @click="preview = false">
-      {{ defaultT('documents.source') }}</button><button
-      :aria-pressed="preview"
-      @click="preview = true"
+  <div
+    v-if="compact && !hideTabs"
+    class="doc-tools pane-tabs"
+    role="group"
+    :aria-label="defaultT('documents.view')"
+  >
+    <button
+      class="meowv-os-control-glow"
+      :aria-pressed="mode === 'first'"
+      @click="setMode('first')"
+    >
+      {{ defaultT('documents.source') }}
+    </button>
+    <button
+      class="meowv-os-control-glow"
+      :aria-pressed="mode === 'second'"
+      @click="setMode('second')"
     >
       {{ defaultT('documents.canvas') }}
     </button>
   </div>
   <div ref="root" class="panes">
     <div
-      v-show="!small || !preview"
+      v-show="mode !== 'second'"
       class="source"
-      :style="{ width: small ? '100%' : width + '%' }"
+      :style="{ width: mode === 'split' ? width + '%' : '100%' }"
     >
       <slot name="source" />
     </div>
-    <div v-show="!small" class="divider" @pointerdown="resize" />
-    <div v-show="!small || preview" class="preview"><slot /></div>
+    <EditorSeparator v-if="mode === 'split'" v-model="width" />
+    <div v-show="mode !== 'first'" class="preview"><slot /></div>
   </div>
 </template>
 <style scoped>
@@ -65,13 +84,26 @@ function resize(e: PointerEvent) {
 .preview {
   flex: 1;
 }
-.divider {
-  width: 5px;
-  cursor: col-resize;
-  touch-action: none;
-  background: var(--meowv-os-divider);
+.pane-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 12px;
+  min-height: 36px;
 }
-.divider:hover {
-  background: var(--meowv-os-accent);
+.pane-tabs button {
+  min-height: var(--control-size-compact);
+  border-radius: var(--radius-control-compact);
+  padding: 0 8px;
+  font-size: 13px;
+}
+.pane-tabs button[aria-pressed='true'] {
+  background: var(--meowv-os-selected);
+  font-weight: 600;
+}
+@media (any-pointer: coarse) {
+  .pane-tabs button {
+    min-height: var(--control-size-touch);
+  }
 }
 </style>

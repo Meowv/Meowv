@@ -224,3 +224,47 @@ describe('提及和回复', () => {
     expect(document.activeElement).toBe(input.element);
   });
 });
+
+describe('写作轨道和排版', () => {
+  it('常态用一行输入，列表语境才给续行提示；发送错误保留原稿和说明关联', async () => {
+    const { wrapper, room } = renderRoom(480);
+    const input = wrapper.get('textarea');
+    input.element.focus();
+    expect(input.attributes('rows')).toBe('1');
+    expect(wrapper.find('.help').exists()).toBe(false);
+    await input.setValue('- 第一项');
+    expect(wrapper.get('.help').text()).toContain('Enter 续行');
+    expect(input.attributes('aria-describedby')).toBe(wrapper.get('.help').attributes('id'));
+    Object.assign(room, { failure: '发送失败，草稿已保留' });
+    await flushPromises();
+    expect(wrapper.get('.help[role="alert"]').text()).toBe('发送失败，草稿已保留');
+    expect(room.draft.content).toBe('- 第一项');
+  });
+  it('只在同一作者短时间连续消息中合并视觉头像，引用、已撤回及动作语义不合并', () => {
+    const sample: ChatMessage = {
+      id: '1',
+      clientMessageId: 'foo',
+      userId: '1234',
+      nickname: '青禾',
+      avatarRevision: 0,
+      content: '测试文字',
+      createdAt: '2026-12-17T08:00:00Z',
+      deleted: false,
+      revision: 1,
+      reply: null,
+      mentions: [],
+    };
+    const { wrapper } = renderRoom(900, [
+      sample,
+      { ...sample, id: '2', createdAt: '2026-12-17T08:01:00Z' },
+      { ...sample, id: '3', createdAt: '2026-12-17T08:08:00Z' },
+      { ...sample, id: '4', createdAt: '2026-12-17T08:09:00Z', deleted: true },
+      { ...sample, id: '5', createdAt: '2026-12-17T08:10:00Z' },
+    ]);
+    expect(
+      wrapper.findAll('article.grouped').map((item) => item.attributes('data-message')),
+    ).toEqual(['2']);
+    expect(wrapper.findAll('article button[aria-label="回复 青禾"]')).toHaveLength(4);
+    expect(wrapper.findAll('article time[datetime]')).toHaveLength(5);
+  });
+});

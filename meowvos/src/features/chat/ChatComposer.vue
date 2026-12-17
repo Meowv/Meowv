@@ -21,6 +21,7 @@ const emit = defineEmits<{ 'mention-open': [open: boolean] }>();
 const field = ref<HTMLTextAreaElement>();
 const choiceList = ref<HTMLElement>();
 const choiceListId = useId();
+const helpId = useId();
 const optionId = (index: number) => choiceListId + '-' + index;
 const caret = ref(-1),
   choice = ref(0),
@@ -69,6 +70,16 @@ const invalid = computed(
     new TextEncoder().encode(room.draft.content).length > bytes.value ||
     room.draft.mentions.length > 10,
 );
+const help = computed(() => {
+  if (invalid.value) return t('chat.limit', { chars: max.value, bytes: bytes.value });
+  if (room.failure) return room.failure;
+  return !choicesOpen.value &&
+    !composing.value &&
+    caret.value >= 0 &&
+    markdownEnter({ ...room.draft, start: caret.value, end: caret.value }, false)
+    ? t('chat.markdownHint')
+    : '';
+});
 function focus() {
   field.value?.focus();
 }
@@ -104,6 +115,7 @@ async function change(value: MarkdownSelection) {
   await nextTick();
   focus();
   field.value?.setSelectionRange(value.start, value.end);
+  caret.value = value.start;
 }
 function mention(person: ChatParticipant) {
   const current = selection(),
@@ -157,7 +169,7 @@ defineExpose({ focus, mention });
   <footer>
     <div v-if="room.reply" class="reply">
       <span class="truncate"
-        >{{ t('chat.reply') }} {{ room.reply.nickname }} · {{ room.reply.content }}</span
+        ><b>{{ t('chat.reply') }} {{ room.reply.nickname }}</b> · {{ room.reply.content }}</span
       ><button
         class="meowv-os-control-glow"
         type="button"
@@ -197,33 +209,34 @@ defineExpose({ focus, mention });
         </button>
       </div>
     </Teleport>
-    <textarea
-      ref="field"
-      rows="2"
-      :value="room.draft.content"
-      :placeholder="t('chat.draft')"
-      :aria-label="t('chat.draft')"
-      aria-autocomplete="list"
-      :aria-controls="choicesOpen ? choiceListId : undefined"
-      :aria-activedescendant="choicesOpen ? optionId(activeChoice) : undefined"
-      @input="input"
-      @blur="closeChoices"
-      @click="sync"
-      @keyup.left="sync"
-      @keyup.right="sync"
-      @keydown="keys"
-      @compositionstart="composing = true"
-      @compositionend="
-        composing = false;
-        input();
-      "
-    />
-    <div class="actions">
-      <small v-if="invalid || room.failure" role="alert">{{
-        invalid ? t('chat.limit', { chars: max, bytes }) : room.failure
-      }}</small>
-      <small v-else class="hint">{{ t('chat.hint') }}</small>
-      <small class="count">{{ count }} / {{ max }}</small>
+    <div class="entry">
+      <textarea
+        ref="field"
+        rows="1"
+        :value="room.draft.content"
+        :placeholder="t('chat.draft')"
+        :aria-label="t('chat.draft')"
+        :aria-describedby="help ? helpId : undefined"
+        :aria-invalid="invalid || undefined"
+        aria-autocomplete="list"
+        :aria-controls="choicesOpen ? choiceListId : undefined"
+        :aria-activedescendant="choicesOpen ? optionId(activeChoice) : undefined"
+        @focus="sync"
+        @input="input"
+        @blur="closeChoices"
+        @click="sync"
+        @keyup.left="sync"
+        @keyup.right="sync"
+        @keydown="keys"
+        @compositionstart="composing = true"
+        @compositionend="
+          composing = false;
+          input();
+        "
+      />
+      <small v-if="count && !invalid" class="count" :class="{ near: count >= max * 0.8 }">
+        {{ count }} / {{ max }}
+      </small>
       <button
         class="meowv-os-primary-button"
         :disabled="
@@ -234,123 +247,161 @@ defineExpose({ focus, mention });
         {{ t(room.sending ? 'chat.sending' : room.failure ? 'chat.resend' : 'chat.send') }}
       </button>
     </div>
+    <small
+      v-if="help"
+      :id="helpId"
+      class="help"
+      :role="invalid || room.failure ? 'alert' : undefined"
+    >
+      {{ help }}
+    </small>
   </footer>
 </template>
 <style scoped>
 footer {
   position: relative;
   flex: none;
-  margin: 0 14px 14px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  align-self: center;
+  width: min(calc(100% - var(--chat-gutter) * 2), var(--chat-track));
+  margin-bottom: var(--chat-gutter);
+  padding: var(--space-1);
   border: 1px solid var(--meowv-os-divider);
+  border-radius: var(--radius-card);
   background: var(--meowv-os-input-bg);
 }
 footer:focus-within {
-  background: color-mix(in srgb, var(--meowv-os-accent) 10%, var(--meowv-os-input-bg));
+  border-color: var(--meowv-os-accent);
+}
+.entry {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
 }
 textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--control-size-compact);
+  max-height: 72px;
+  align-self: center;
+  field-sizing: content;
   resize: none;
-  display: block;
-  width: 100%;
+  padding: 5px var(--space-2);
   outline: none;
-  font-size: 14px;
-  line-height: 1.6;
   background: transparent;
+  color: var(--text);
+  font-size: var(--text-body-size);
+  line-height: 22px;
+  overscroll-behavior: contain;
+}
+@supports not (field-sizing: content) {
+  textarea {
+    min-height: 44px;
+  }
+}
+textarea::placeholder {
+  color: var(--text-muted);
 }
 small {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-caption-size);
+  line-height: 18px;
 }
 [role='alert'] {
-  color: light-dark(#b42318, #ffafa1);
-}
-.reply,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  color: var(--meowv-os-danger);
 }
 .reply {
+  display: flex;
+  min-width: 0;
+  align-items: center;
   justify-content: space-between;
-  font-size: 12px;
-  margin-bottom: 7px;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-2);
+  margin-bottom: var(--space-1);
+  border-inline-start: 2px solid var(--meowv-os-accent);
+  background: var(--meowv-os-hover);
+  border-radius: var(--space-1);
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
+}
+.reply b {
+  color: var(--text);
+  font-weight: 600;
 }
 .reply button {
   display: grid;
   flex: none;
   place-items: center;
-  min-width: var(--control-size-compact);
-  min-height: var(--control-size-compact);
+  width: var(--chat-target);
+  height: var(--chat-target);
   border-radius: var(--radius-control-compact);
 }
-@media (pointer: coarse) {
-  .reply button {
-    min-width: var(--control-size-touch);
-    min-height: var(--control-size-touch);
-  }
-}
-.actions {
-  margin-top: 6px;
-}
 .count {
-  margin-left: auto;
+  flex: none;
+  margin-bottom: 13px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-.actions button {
-  padding: 5px 16px;
-  font-size: 13px;
-  border-radius: 8px;
+.count.near {
+  color: var(--meowv-os-warning);
+}
+.entry button {
+  min-width: 64px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control-compact);
   flex: none;
 }
-.actions button:disabled {
-  opacity: 0.5;
+.help {
+  display: block;
+  padding: var(--space-1) var(--space-2) 0;
+  overflow-wrap: anywhere;
 }
 .choices {
   position: absolute;
-  bottom: 4px;
-  left: 14px;
+  inset-inline-start: max(var(--chat-gutter), (100% - var(--chat-track)) / 2);
+  bottom: var(--space-1);
   z-index: 1;
-  width: 200px;
-  max-width: calc(100% - 28px);
-  max-height: min(150px, calc(100% - 8px));
+  width: min(240px, calc(100% - var(--chat-gutter) * 2));
+  max-height: min(150px, calc(100% - var(--space-2)));
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 6px;
+  padding: var(--space-1);
   border: 1px solid var(--meowv-os-divider);
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   background: var(--surface);
-  box-shadow: 0 6px 20px #0002;
+  box-shadow: var(--tile-shadow);
 }
 .choices button {
   display: flex;
   align-items: center;
   width: 100%;
-  gap: 10px;
+  min-height: var(--chat-target);
+  gap: var(--space-2);
   overflow-wrap: anywhere;
-  padding: 7px;
-  border-radius: 6px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control-compact);
 }
 .choices small {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .choices button:hover:not([aria-selected='true']) {
   background: var(--meowv-os-hover);
 }
 .choices [aria-selected='true'] {
   background: var(--meowv-os-selected);
+  box-shadow: inset 2px 0 var(--meowv-os-accent);
 }
-@container (max-width:480px) {
-  .hint {
-    display: none;
+@media (forced-colors: active) {
+  footer:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
-  footer {
-    margin: 0 8px 8px;
+  .choices [aria-selected='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
-  .choices {
-    left: 8px;
-    max-width: calc(100% - 16px);
+  .choices [aria-selected='true'] small {
+    color: inherit;
   }
 }
 </style>

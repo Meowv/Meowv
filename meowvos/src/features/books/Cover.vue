@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watch, ref } from 'vue';
-const props = defineProps<{ image?: Blob; title: string }>();
+const props = defineProps<{ image?: Blob; title: string; format?: string }>();
 const url = ref('');
 watch(
   () => props.image,
@@ -12,40 +12,52 @@ watch(
   { immediate: true },
 );
 </script>
+
 <template>
-  <span class="book-cover"
-    ><img v-if="url" :src="url" alt="" /><b v-else>{{ title }}</b></span
-  >
+  <span class="book-cover" :class="{ 'text-cover': !url }" aria-hidden="true">
+    <img v-if="url" :src="url" alt="" />
+    <template v-else>
+      <b>{{ title }}</b>
+      <small v-if="format">{{ format.toUpperCase() }}</small>
+    </template>
+  </span>
 </template>
+
 <style scoped>
 .book-cover {
   display: grid;
   place-items: center;
   position: relative;
-  aspect-ratio: 5/7;
+  aspect-ratio: 5 / 7;
   overflow: hidden;
   border-radius: 3px 7px 7px 3px;
-  background: linear-gradient(145deg, #8d442f, #cc8451);
-  color: #fff1dc;
-  box-shadow: 0 7px 14px #28170d2e;
-}
-.book-cover:after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  box-shadow:
-    inset 2px 0 2px #fff5,
-    inset 6px 0 5px #0002;
-  pointer-events: none;
+  background: var(--meowv-os-tile);
+  border: 1px solid var(--meowv-os-divider);
 }
 img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-b {
-  font: 600 15px serif;
-  padding: 12%;
+.text-cover {
+  grid-template-rows: 1fr auto;
+  padding: 9%;
+  padding-inline-start: 12%;
+  border-inline-start: 4px solid light-dark(#d8c7aa, #554c40);
+  color: light-dark(#453a29, #e9dfd2);
+  background: light-dark(#f3ead9, #302b25);
+}
+.text-cover b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: 600 15px / 1.45 serif;
   overflow-wrap: anywhere;
+  text-align: center;
+}
+.text-cover small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }
 </style>

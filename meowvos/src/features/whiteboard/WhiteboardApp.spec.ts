@@ -387,19 +387,25 @@ it('reports runtime startup status and retries in the same local document', asyn
   await openFile('keep.excalidraw');
   await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledOnce());
   expect(view.get('.app-content-state').attributes('data-kind')).toBe('loading');
+  const file = view.get('[aria-label="文件"]');
   const imageButton = () =>
-    view.findAll('button').find((b) => b.text() === defaultT('whiteboard.importImage'))!;
-  expect(imageButton().attributes('disabled')).toBeDefined();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((button) =>
+      button.textContent?.includes(defaultT('whiteboard.importImage')),
+    )!;
+  await file.trigger('click');
+  expect(imageButton().disabled).toBe(true);
   fail(new Error('checker: load failed'));
   await flushPromises();
   expect(view.get('.app-content-state').attributes('data-kind')).toBe('error');
-  expect(imageButton().attributes('disabled')).toBeDefined();
+  expect(imageButton().disabled).toBe(true);
   expect(view.get('.doc-title').text()).toBe('keep');
+  await file.trigger('click');
   await click('documents.retryEditor');
   await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledTimes(2));
   expect(mountWhiteboard.mock.calls[0][0]).not.toBe(mountWhiteboard.mock.calls[1][0]);
   expect(mountWhiteboard.mock.calls[1][1].scene).toBe(mountWhiteboard.mock.calls[0][1].scene);
   expect(view.find('.app-content-state').exists()).toBe(false);
-  expect(imageButton().attributes('disabled')).toBeUndefined();
+  await file.trigger('click');
+  expect(imageButton().disabled).toBe(false);
   expect(view.get('.doc-title').text()).toBe('keep');
 });

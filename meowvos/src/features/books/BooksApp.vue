@@ -45,6 +45,7 @@ const ownsMenu = () => props.visible && (props.isForeground?.() ?? true);
 watch(ownsMenu, (on) => {
   if (on) return;
   menu.value = undefined;
+  layout.value = false;
   toc.value = false;
 });
 function openBookMenu(book: Book, event: MouseEvent) {
@@ -54,7 +55,8 @@ function openBookMenu(book: Book, event: MouseEvent) {
 const current = shallowRef<Book>(),
   host = ref<HTMLElement>(),
   immersive = ref(false),
-  toc = ref(false);
+  toc = ref(false),
+  layout = ref(false);
 const page = ref(1),
   count = ref(0),
   kind = ref(''),
@@ -63,9 +65,12 @@ const library = ref<HTMLElement>();
 const immersiveTrigger = ref<HTMLButtonElement>();
 const tocTrigger = ref<HTMLButtonElement>();
 const tocPanel = ref<HTMLElement>();
+const layoutTrigger = ref<HTMLButtonElement>();
+const layoutPanel = ref<HTMLElement>();
 const previousTrigger = ref<HTMLButtonElement>();
 const nextTrigger = ref<HTMLButtonElement>();
 const tocId = useId();
+const layoutId = useId();
 const currentRange = shallowRef<{ first: number; last: number }>();
 const ready = computed(() => !!currentRange.value && !busy.value && !error.value);
 const canPrevious = computed(() => ready.value && currentRange.value!.first > 1);
@@ -139,10 +144,17 @@ const flat = ref(false),
   zoom = ref(1),
   hidden = ref(document.hidden);
 const visible = computed(() => props.visible && !hidden.value);
+const continuation = computed(() =>
+  !query.value.trim()
+    ? shelf.recent.find((b) => b.locator && b.progress > 0 && b.progress < 1)
+    : undefined,
+);
 const rows = computed(() =>
   shelf.recent
-    .filter((b) =>
-      (b.title + ' ' + b.author).toLowerCase().includes(query.value.trim().toLowerCase()),
+    .filter(
+      (b) =>
+        (!recent.value || (b.locator && b.progress > 0)) &&
+        (b.title + ' ' + b.author).toLowerCase().includes(query.value.trim().toLowerCase()),
     )
     .sort((a, b) =>
       recent.value
@@ -176,7 +188,17 @@ function record(n: number) {
   clearTimeout(timer);
   timer = window.setTimeout(flush, 400);
 }
-function release() {
+const chapterPages = computed(() =>
+  chapters.value.map((chapter) => provider?.pageForLocator(chapter.locator) ?? 1),
+);
+const currentChapter = computed(() => {
+  const starts = chapterPages.value;
+  for (let i = starts.length - 1; i >= 0; i--) {
+    if (starts[i]! <= page.value) return i;
+  }
+  return -1;
+});
+function release(keepLayout = false) {
   selection++;
   flush();
   controller.abort();
@@ -197,8 +219,11 @@ function release() {
   host.value?.replaceChildren();
   chapters.value = [];
   toc.value = false;
+  if (!keepLayout) {
+    layout.value = false;
+    kind.value = '';
+  }
   currentRange.value = undefined;
-  kind.value = '';
   count.value = 0;
   page.value = 1;
   flat.value = false;
@@ -244,7 +269,8 @@ async function paint(n: number) {
   }
 }
 async function read(book: Book, input: File, forceFlat = false): Promise<boolean> {
-  release();
+  // 同一本书重排时保留排版面板及其焦点；切书和错误仍清理旧控件。
+  release(layout.value && current.value === book);
   const { signal } = (controller = new AbortController());
   current.value = book;
   file = input;
@@ -509,20 +535,40 @@ function closeToc(refocus = false) {
 }
 function toggleToc() {
   if (toc.value) closeToc(true);
-  else if (ready.value && chapters.value.length) toc.value = true;
+  else if (ready.value && chapters.value.length) {
+    closeLayout();
+    toc.value = true;
+  }
+}
+function closeLayout(refocus = false) {
+  layout.value = false;
+  if (refocus)
+    void nextTick(() => {
+      if (mounted && ownsMenu()) restorePopupFocus(layoutTrigger.value);
+    });
+}
+function toggleLayout() {
+  if (layout.value) closeLayout(true);
+  else if (ready.value) {
+    closeToc();
+    layout.value = true;
+  }
 }
 watch(
-  toc,
-  (open, _, cleanup) => {
-    if (!open) return;
+  [toc, layout],
+  ([outline, settings], _, cleanup) => {
+    if (!outline && !settings) return;
+    const trigger = outline ? tocTrigger : layoutTrigger;
+    const panel = outline ? tocPanel : layoutPanel;
+    const close = outline ? closeToc : closeLayout;
     const outside = (event: Event) => {
       const target = event.target;
       if (
         target instanceof Node &&
-        !tocTrigger.value?.contains(target) &&
-        !tocPanel.value?.contains(target)
+        !trigger.value?.contains(target) &&
+        !panel.value?.contains(target)
       )
-        closeToc();
+        close();
     };
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside);
@@ -530,7 +576,18 @@ watch(
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('focusin', outside);
     });
-    restorePopupFocus(tocPanel.value?.querySelector('button'));
+    // 焦点回到当前章节，必要时只滚动目录本身，不移动书页和工具栏。
+    const root = panel.value;
+    const initial =
+      root?.querySelector<HTMLElement>(outline ? '[aria-current="location"]' : 'select, button') ??
+      root?.querySelector<HTMLButtonElement>('button');
+    restorePopupFocus(initial);
+    if (outline && root && initial) {
+      const row = initial.getBoundingClientRect();
+      const bounds = root.getBoundingClientRect();
+      if (row.top < bounds.top || row.bottom > bounds.bottom)
+        root.scrollTop += row.top - bounds.top;
+    }
   },
   { flush: 'post' },
 );
@@ -540,6 +597,7 @@ function jump(locator: BookLocator) {
 }
 async function setImmersive(active: boolean) {
   toc.value = false;
+  layout.value = false;
   immersive.value = active;
   await nextTick();
   if (!mounted || !visible.value || active !== immersive.value) return;
@@ -577,19 +635,13 @@ function endTurn(event: PointerEvent) {
   }
 }
 function keys(e: KeyboardEvent) {
-  if (
-    e.isComposing ||
-    e.keyCode === 229 ||
-    e.defaultPrevented ||
-    !visible.value ||
-    !current.value ||
-    (e.target instanceof Element && e.target.closest('input,select,textarea'))
-  )
+  if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || !visible.value || !current.value)
     return;
-  if (isPopupEscape(e) && (immersive.value || toc.value)) {
+  if (isPopupEscape(e) && (immersive.value || toc.value || layout.value)) {
     e.preventDefault();
     e.stopPropagation();
-    if (toc.value) closeToc(true);
+    if (layout.value) closeLayout(true);
+    else if (toc.value) closeToc(true);
     else void setImmersive(false);
     return;
   }
@@ -598,7 +650,8 @@ function keys(e: KeyboardEvent) {
     e.ctrlKey ||
     e.metaKey ||
     e.shiftKey ||
-    (e.target instanceof Element && e.target.closest('button, [contenteditable]'))
+    (e.target instanceof Element &&
+      e.target.closest('input, select, textarea, button, [contenteditable]'))
   )
     return;
   if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -633,52 +686,92 @@ function action(id: string) {
     @dragover="files.drop"
   >
     <template v-if="!current">
-      <aside>
-        <AppIcon name="books" size="42px" />
-        <h2>{{ defaultT('books.library') }}</h2>
-        <button :aria-pressed="!recent" @click="recent = false">
-          {{ defaultT('books.all') }}</button><button :aria-pressed="recent" @click="recent = true">
-          {{ defaultT('books.recent') }}
-        </button>
-      </aside>
-      <main>
-        <header>
-          <input type="search" v-model="query" :placeholder="defaultT('books.search')" /><select
-            v-if="!recent"
-            v-model="sort"
-          >
-            <option value="added">{{ defaultT('books.added') }}</option>
-            <option value="name">{{ defaultT('books.bookTitle') }}</option></select
-          ><button class="meowv-os-primary-button" @click="files.pick()">
-            {{ defaultT('books.import') }}
+      <div class="collection-workspace">
+        <aside class="shelf-nav" :aria-label="defaultT('books.library')">
+          <div class="shelf-identity">
+            <AppIcon name="books" size="26px" />
+            <h2>{{ defaultT('books.library') }}</h2>
+          </div>
+          <button class="meowv-os-control-glow" :aria-pressed="!recent" @click="recent = false">
+            {{ defaultT('books.all') }}
           </button>
-        </header>
-        <div class="shelf" v-if="rows.length">
-          <button
-            v-for="b in rows"
-            :key="b.id"
-            @click="resumeBook(b)"
-            @contextmenu.prevent.stop="openBookMenu(b, $event)"
-          >
-            <Cover :image="b.cover" :title="b.title" /><b>{{ b.title }}</b
-            ><small>{{ b.author || b.format.toUpperCase() }}</small
-            ><small
-              >{{ Math.round(b.progress * 100) }}%
-              {{ b.handle ? '' : defaultT('books.pickAgain') }}</small
+          <button class="meowv-os-control-glow" :aria-pressed="recent" @click="recent = true">
+            {{ defaultT('books.recent') }}
+          </button>
+        </aside>
+        <main class="collection">
+          <header class="shelf-tools">
+            <input
+              type="search"
+              v-model="query"
+              :aria-label="defaultT('books.search')"
+              :placeholder="defaultT('books.search')"
+            /><select v-if="!recent" v-model="sort" :aria-label="defaultT('books.sort')">
+              <option value="added">{{ defaultT('books.added') }}</option>
+              <option value="name">{{ defaultT('books.bookTitle') }}</option></select
+            ><button class="meowv-os-primary-button" @click="files.pick()">
+              {{ defaultT('books.import') }}
+            </button>
+          </header>
+          <div v-if="rows.length" class="shelf-scroll">
+            <button
+              v-if="continuation"
+              class="continue-book meowv-os-control-glow"
+              @click="resumeBook(continuation)"
             >
-          </button>
-        </div>
-        <AppContentState
-          v-else
-          class="shelf-state"
-          kind="empty"
-          :icon="query ? 'search' : 'book-open'"
-          :label="defaultT(query ? 'books.empty' : 'books.emptyTitle')"
-          :detail="query ? undefined : defaultT('books.emptyHint')"
-          :action-label="query ? undefined : defaultT('books.pick')"
-          @action="files.pick()"
-        />
-      </main>
+              <Cover
+                :image="continuation.format === 'txt' ? undefined : continuation.cover"
+                :title="continuation.title"
+                :format="continuation.format"
+              />
+              <span>
+                <small>{{ defaultT('books.continue') }}</small>
+                <b :title="continuation.title">{{ continuation.title }}</b>
+                <small
+                  >{{
+                    defaultT('books.resumeProgress', {
+                      progress: Math.round(continuation.progress * 100),
+                    })
+                  }}{{ continuation.handle ? '' : defaultT('books.pickAgain') }}</small
+                >
+              </span>
+              <UiIcon name="chevron-right" :size="18" />
+            </button>
+            <div class="shelf">
+              <button
+                v-for="b in rows"
+                :key="b.id"
+                @click="resumeBook(b)"
+                @contextmenu.prevent.stop="openBookMenu(b, $event)"
+              >
+                <Cover
+                  :image="b.format === 'txt' ? undefined : b.cover"
+                  :title="b.title"
+                  :format="b.format"
+                /><b :title="b.title">{{ b.title }}</b
+                ><small>{{ b.author || b.format.toUpperCase() }}</small
+                ><small
+                  >{{ Math.round(b.progress * 100) }}%
+                  {{ b.handle ? '' : defaultT('books.pickAgain') }}</small
+                >
+              </button>
+            </div>
+          </div>
+          <AppContentState
+            v-else
+            class="shelf-state"
+            kind="empty"
+            :icon="query ? 'search' : 'book-open'"
+            :label="
+              defaultT(query ? 'books.empty' : recent ? 'books.noRecent' : 'books.emptyTitle')
+            "
+            :detail="query || recent ? undefined : defaultT('books.emptyHint')"
+            :action-label="query || recent ? undefined : defaultT('books.pick')"
+            @action="files.pick()"
+          />
+          "
+        </main>
+      </div>
       <Teleport v-if="menu" :to="menu.portal">
         <ContextMenu
           :key="menu.book.id"
@@ -699,34 +792,39 @@ function action(id: string) {
       </Teleport>
     </template>
     <main v-else class="reader" :class="{ flat, single }">
-      <header v-if="!immersive">
-        <button @click="back">{{ defaultT('books.shelf') }}</button><b class="truncate flex-1">{{
-          current.title
-        }}</b>
-        <template v-if="ready">
-          <button
-            v-if="chapters.length"
-            ref="tocTrigger"
-            :aria-expanded="toc"
-            :aria-controls="toc ? tocId : undefined"
-            @click="toggleToc"
-          >
-            {{ defaultT('books.toc') }}
-          </button>
-          <button @click="singlePreference = !single">
-            {{ single ? defaultT('books.spread') : defaultT('books.single') }}
-          </button>
-          <button
-            v-for="step in [-0.2, 0.2]"
-            :key="step"
-            @click="engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))"
-          >
-            {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
-          </button>
-          <button ref="immersiveTrigger" @click="setImmersive(true)">
-            {{ defaultT('books.immersive') }}
-          </button>
-        </template>
+      <header v-if="!immersive" class="reader-tools">
+        <button class="meowv-os-control-glow" @click="back">{{ defaultT('books.shelf') }}</button>
+        <b class="reader-title" :title="current.title">{{ current.title }}</b>
+        <button
+          v-if="(ready && chapters.length) || layout"
+          ref="tocTrigger"
+          :disabled="!ready || !chapters.length"
+          class="meowv-os-control-glow"
+          :aria-expanded="toc"
+          :aria-controls="toc ? tocId : undefined"
+          @click="toggleToc"
+        >
+          {{ defaultT('books.toc') }}
+        </button>
+        <button
+          v-if="ready || layout"
+          ref="layoutTrigger"
+          class="meowv-os-control-glow"
+          :aria-expanded="layout"
+          :aria-controls="layout ? layoutId : undefined"
+          @click="toggleLayout"
+        >
+          {{ defaultT('books.layout') }}
+        </button>
+        <button
+          v-if="ready || layout"
+          ref="immersiveTrigger"
+          :disabled="!ready"
+          class="meowv-os-control-glow"
+          @click="setImmersive(true)"
+        >
+          {{ defaultT('books.immersive') }}
+        </button>
       </header>
       <div v-else class="immersive-tools">
         <template v-if="ready">
@@ -785,45 +883,97 @@ function action(id: string) {
           v-if="toc && ready"
           :id="tocId"
           ref="tocPanel"
-          class="chapters"
+          class="reader-panel chapters meowv-os-scrollbar"
           role="region"
           :aria-label="defaultT('books.toc')"
         >
-          <button v-for="(c, i) in chapters" :key="i" @click="jump(c.locator)">
-            {{ c.label }}
+          <h3>{{ defaultT('books.toc') }}</h3>
+          <button
+            v-for="(c, i) in chapters"
+            :key="i"
+            :aria-current="currentChapter === i ? 'location' : undefined"
+            :title="c.label"
+            class="meowv-os-control-glow"
+            @click="jump(c.locator)"
+          >
+            <span>{{ c.label }}</span>
           </button>
         </div>
-      </div>
-      <footer v-if="!immersive && ready">
-        <template v-if="kind === 'reflowable'">
-          <select :aria-label="defaultT('books.theme')" v-model="appearance" @change="reload">
-            <option value="system">{{ defaultT('books.system') }}</option>
-            <option value="paper">{{ defaultT('books.light') }}</option>
-            <option value="night">{{ defaultT('books.dark') }}</option>
-            <option value="warm">{{ defaultT('books.warm') }}</option>
-          </select>
-          <label
-            >{{ defaultT('books.fontSize') }}
-            <input
-              type="number"
-              min="14"
-              max="28"
-              v-model.number="profile.fontSize"
-              @change="
-                customFontSize = true;
-                reload();
-              "
-          /></label>
-          <label
-            >{{ defaultT('books.spacing') }}
-            <select v-model.number="profile.lineHeight" @change="reload">
-              <option v-for="n in [1.4, 1.75, 2]" :key="n">{{ n }}</option>
-            </select></label
-          ></template
+        <section
+          v-if="layout && !immersive"
+          :id="layoutId"
+          ref="layoutPanel"
+          class="reader-panel layout-panel meowv-os-scrollbar"
+          data-ignore-space-lock
+          role="region"
+          :aria-label="defaultT('books.layout')"
         >
-        <button ref="previousTrigger" :disabled="!canPrevious" @click="turnPage(false)">
+          <h3>{{ defaultT('books.layout') }}</h3>
+          <fieldset v-if="kind === 'reflowable'">
+            <legend>{{ defaultT('books.textLayout') }}</legend>
+            <label
+              >{{ defaultT('books.theme') }}
+              <select v-model="appearance" @change="reload">
+                <option value="system">{{ defaultT('books.system') }}</option>
+                <option value="paper">{{ defaultT('books.light') }}</option>
+                <option value="night">{{ defaultT('books.dark') }}</option>
+                <option value="warm">{{ defaultT('books.warm') }}</option>
+              </select>
+            </label>
+            <label
+              >{{ defaultT('books.fontSize') }}
+              <input
+                type="number"
+                min="14"
+                max="28"
+                v-model.number="profile.fontSize"
+                @change="
+                  customFontSize = true;
+                  reload();
+                "
+              />
+            </label>
+            <label
+              >{{ defaultT('books.spacing') }}
+              <select v-model.number="profile.lineHeight" @change="reload">
+                <option v-for="n in [1.4, 1.75, 2]" :key="n">{{ n }}</option>
+              </select>
+            </label>
+          </fieldset>
+          <fieldset>
+            <legend>{{ defaultT('books.pageLayout') }}</legend>
+            <div class="view-actions">
+              <button
+                class="meowv-os-control-glow"
+                :disabled="!ready"
+                @click="singlePreference = !single"
+              >
+                {{ single ? defaultT('books.spread') : defaultT('books.single') }}
+              </button>
+              <button
+                v-for="step in [-0.2, 0.2]"
+                :key="step"
+                class="meowv-os-control-glow"
+                :disabled="!ready"
+                @click="
+                  engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))
+                "
+              >
+                {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
+              </button>
+            </div>
+          </fieldset>
+        </section>
+      </div>
+      <footer v-if="!immersive && ready" class="paging">
+        <button
+          class="meowv-os-control-glow"
+          ref="previousTrigger"
+          :disabled="!canPrevious"
+          @click="turnPage(false)"
+        >
           {{ defaultT('picker.previous') }}</button><input
-          class="flex-1 min-w-12"
+          class="paging-progress"
           type="range"
           :aria-label="defaultT('books.progress')"
           :aria-valuetext="position.label"
@@ -834,6 +984,7 @@ function action(id: string) {
         />
         <span role="status" :aria-label="position.label">{{ position.text }}</span><button
           ref="nextTrigger"
+          class="meowv-os-control-glow"
           :disabled="!canNext"
           @click="turnPage(true)"
         >
@@ -853,90 +1004,246 @@ main {
   color: var(--text);
   outline: none;
 }
+.library {
+  container: book-window / inline-size;
+}
 main {
   flex: 1;
   flex-direction: column;
   background: var(--surface);
 }
-aside {
-  width: 18%;
-  padding: 20px 12px;
+.collection-workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.shelf-nav {
+  display: flex;
+  flex: 0 0 180px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
   background: var(--meowv-os-tile);
+  border-inline-end: 1px solid var(--meowv-os-divider);
 }
-aside h2 {
-  font-size: 17px;
+.shelf-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding-inline: 8px;
+}
+.shelf-identity h2 {
+  font-size: 13px;
   font-weight: 650;
-  margin: 12px 0;
 }
-button:not(.meowv-os-primary-button, .immersive-tools button),
-select,
-input:not([type='range']) {
+.shelf-nav button {
+  min-height: 40px;
+  text-align: start;
+  padding: 0 10px;
+}
+.shelf-nav button[aria-pressed='true'] {
+  background: var(--meowv-os-selected);
+  font-weight: 600;
+}
+:where(.shelf-nav, .reader-tools, .reader-panel, .paging) button {
   border-radius: var(--radius-control-compact);
-  padding: 7px 10px;
+}
+.shelf-tools,
+.reader-tools,
+.paging {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  min-height: 48px;
+  flex: none;
+}
+.shelf-tools,
+.reader-tools {
+  border-block-end: 1px solid var(--meowv-os-divider);
+}
+.shelf-tools :is(input, select),
+.reader-panel :is(input, select) {
+  border-radius: var(--radius-control-compact);
+  padding: 0 8px;
+  min-height: 32px;
   background: var(--meowv-os-input-bg);
   color: inherit;
 }
-button:not(.meowv-os-primary-button, .immersive-tools button):hover:not(:disabled),
-button[aria-pressed='true'] {
-  background: var(--meowv-os-selected);
-}
-aside button,
-.chapters button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  margin-bottom: 6px;
-  background: transparent;
-}
-header,
-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 16px;
-}
-input[type='search'] {
+.shelf-tools input {
   flex: 1;
-  min-width: 60px;
+  min-width: 64px;
 }
-input[type='number'] {
-  width: 62px;
+.shelf-tools button,
+.reader-tools button,
+.paging button,
+.view-actions button {
+  min-height: var(--control-size-compact);
+  padding-inline: 8px;
+  white-space: nowrap;
 }
+.reader-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 600;
+}
+.paging {
+  border-block-start: 1px solid var(--meowv-os-divider);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.paging-progress {
+  flex: 1;
+  min-width: 2rem;
+  min-height: 24px;
+}
+.paging button:focus-visible {
+  background: var(--meowv-os-focus);
+}
+.shelf-scroll,
 .shelf-state {
   flex: 1;
   min-height: 0;
   overflow: auto;
 }
-.shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
-  gap: 20px;
-  overflow: auto;
-  padding: 14px;
+.shelf-scroll {
+  padding: 12px 16px 16px;
+  scrollbar-gutter: stable;
 }
-.shelf button {
+.continue-book {
   display: grid;
-  text-align: left;
-  gap: 5px;
+  width: 100%;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  text-align: start;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 10px;
+}
+.continue-book > span:nth-child(2) {
+  display: grid;
+  gap: 2px;
   min-width: 0;
-  background: transparent;
 }
-.shelf button:hover {
-  background: var(--meowv-os-hover);
+.continue-book :deep(.book-cover) {
+  width: 42px;
 }
+.continue-book :deep(.book-cover > b) {
+  display: none;
+}
+.continue-book small,
+.shelf small {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.continue-book b,
+.shelf b {
+  font-size: 14px;
+  font-weight: 600;
+}
+.continue-book b,
 .shelf b,
 .shelf small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.shelf small {
-  color: var(--text-muted);
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(142px, calc((100% - 36px) / 4))), 1fr)
+  );
+  gap: 12px;
+  max-inline-size: 900px;
+}
+.shelf button {
+  display: grid;
+  align-content: start;
+  text-align: start;
+  min-width: 0;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 10px;
+  background: transparent;
+}
+.shelf button:hover {
+  background: var(--meowv-os-hover);
+}
+.shelf button:focus-visible {
+  background: var(--meowv-os-focus);
 }
 .shelf :deep(.book-cover) {
   width: 100%;
-  margin-bottom: 8px;
+  max-height: 260px;
+  margin-bottom: 4px;
+}
+@container book-window (max-width: 580px) {
+  .shelf-nav {
+    flex-basis: 124px;
+    padding: 6px;
+  }
+  .shelf-scroll {
+    padding-inline: 10px;
+  }
+  .shelf-tools,
+  .reader-tools,
+  .paging {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+}
+@container book-window (max-width: 475px) {
+  .shelf-nav {
+    position: relative;
+    flex-basis: 110px;
+  }
+  .shelf-identity :deep(svg),
+  .shelf-identity :deep(img) {
+    display: none;
+  }
+  .shelf-tools {
+    flex-wrap: wrap;
+  }
+  .shelf-tools input {
+    flex-basis: 100%;
+  }
+}
+@container book-window (max-width: 420px) {
+  .collection-workspace {
+    flex-direction: column;
+  }
+  .shelf-nav {
+    flex: none;
+    flex-direction: row;
+    padding: 4px 8px;
+    border-inline-end: 0;
+  }
+  .shelf-identity {
+    margin-inline-end: auto;
+  }
+  .shelf-nav button {
+    min-width: 78px;
+  }
+  .shelf-tools {
+    flex-wrap: nowrap;
+  }
+  .shelf-tools input {
+    flex-basis: auto;
+  }
+  .reader-tools button,
+  .paging button {
+    padding-inline: 7px;
+  }
 }
 .stage {
   flex: 1;
@@ -984,21 +1291,100 @@ input[type='number'] {
 .flat .canvas.flat-gestures :deep(canvas) {
   touch-action: pan-y pinch-zoom;
 }
-.chapters {
+.reader-panel {
   position: absolute;
+  z-index: 1;
   top: 8px;
-  right: 10px;
-  background: var(--surface);
-  max-height: 90%;
+  right: 8px;
+  max-height: calc(100% - 16px);
   overflow: auto;
-  border-radius: 10px;
+  overscroll-behavior: contain;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 12px;
   padding: 10px;
-  max-width: 65%;
+  background: var(--surface);
 }
-:is(button:not(.meowv-os-primary-button, .immersive-tools button), select, input):focus-visible:not(
-    :disabled
-  ) {
-  background-color: var(--meowv-os-focus);
+.chapters {
+  width: min(238px, 72%);
+}
+.reader-panel h3 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  padding-inline: 4px;
+}
+.chapters button {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  text-align: start;
+}
+.chapters button span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.chapters button[aria-current='location'] {
+  background: var(--meowv-os-selected);
+  font-weight: 600;
+}
+.chapters button[aria-current='location']:focus-visible {
+  background: var(--meowv-os-focus);
+  box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
+}
+.layout-panel {
+  width: min(264px, calc(100% - 16px));
+}
+.layout-panel fieldset {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding-block: 4px;
+}
+.layout-panel fieldset + fieldset {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--meowv-os-divider);
+}
+.layout-panel legend {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.layout-panel label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.layout-panel :is(select, input):focus-visible,
+.shelf-tools :is(select, input):focus-visible {
+  background: var(--meowv-os-focus);
+}
+@media (any-pointer: coarse) {
+  .reader-tools,
+  .paging {
+    padding-block: 3px;
+  }
+  .shelf-nav button,
+  .shelf-tools :is(button, select, input),
+  .reader-tools button,
+  .paging button,
+  .chapters button,
+  .layout-panel :is(button, select, input) {
+    min-height: var(--control-size-touch);
+  }
 }
 /* 独立于书页的窄控制区：不遮挡目录、首行，前景和背景不依赖纸色。 */
 .immersive-tools {

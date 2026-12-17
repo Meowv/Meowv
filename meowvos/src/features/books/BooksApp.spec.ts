@@ -74,7 +74,9 @@ async function openReader(name = 'test.txt') {
 it('hands focus to the reader on entry, turns a single page and consumes Esc before closing the window', async () => {
   const { view, click } = await openReader();
   try {
+    await click('排版');
     await click('单页');
+    await click('排版');
     await click('下一页');
     await click('目录');
     expect(view.find('.chapters').exists()).toBe(true);
@@ -133,7 +135,9 @@ it('keeps paging available on a flat spread without hijacking zoom or the system
     await click('上一页');
     expect(position()).toBe('3–4 / 8');
     await click('退出沉浸');
+    await click('排版');
     await click('放大');
+    await click('排版');
     await click('沉浸');
     await gesture(310, 90);
     expect(position()).toBe('3–4 / 8');
@@ -223,6 +227,39 @@ it('clears previous-book controls when parsing fails, and restores only the new 
     await click('目录');
     expect(view.get('.chapters').text()).toContain('新书章节');
     expect(view.get('.chapters').text()).not.toContain('第一章');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps page navigation outside typography, preserves typography focus during a reflow and closes on Escape', async () => {
+  const { view, click, load } = await openReader();
+  try {
+    expect(view.find('footer select').exists()).toBe(false);
+    const trigger = view
+      .findAll<HTMLButtonElement>('.reader-tools button')
+      .find((item) => item.text() === '排版')!;
+    await click('排版');
+    const panel = view.get('.layout-panel');
+    const theme = panel.get<HTMLSelectElement>('select');
+    expect(document.activeElement).toBe(theme.element);
+    await theme.setValue('warm');
+    await flushPromises();
+    expect(view.find('.layout-panel').exists()).toBe(true);
+    expect(document.activeElement).toBe(theme.element);
+    await theme.trigger('keydown', { key: 'Escape' });
+    await flushPromises();
+    expect(view.find('.layout-panel').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger.element);
+    await click('目录');
+    expect(view.get('.chapters [aria-current="location"]').text()).toBe('第一章');
+    await click('下一章');
+    await click('目录');
+    expect(view.get('.chapters [aria-current="location"]').text()).toBe('下一章');
+    await click('排版');
+    await expect(load('bad.epub')).rejects.toMatchObject({ code: 'read', presented: true });
+    await flushPromises();
+    expect(view.find('.layout-panel').exists()).toBe(false);
   } finally {
     view.unmount();
   }

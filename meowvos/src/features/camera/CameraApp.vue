@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
-import { ref, computed, nextTick, watch, onBeforeUnmount, useId } from 'vue';
+import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, useId } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { ApiError, meowvOSApi } from '@/core/api';
 import type { CameraDevice, CameraDirection } from '@/core/api/types';
 import { labels, message, playback, type Phase } from './playback';
 import { UiIcon } from '@/shared/icons';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 const props = defineProps<{
   visible: boolean;
   isForeground?: () => boolean;
@@ -17,29 +18,59 @@ const auth = useAuthStore(),
 const fullscreenButton = ref<HTMLButtonElement>();
 const deviceToggle = ref<HTMLButtonElement>();
 const drawerClose = ref<HTMLButtonElement>();
+const devicePanel = ref<HTMLElement>();
+const ptzToggle = ref<HTMLButtonElement>();
+const ptzPanel = ref<HTMLElement>();
+let resize: ResizeObserver | undefined;
+let frame: HTMLElement | null | undefined;
+const ptzId = useId();
 const devicesId = useId();
 const nativeFullscreen = ref(false);
 const fullDevicesOpen = ref(false);
+const compactDevicesOpen = ref(false);
+const narrow = ref(false);
+const ptzOpened = ref(false);
+const hasPlayed = ref(false);
+const drawer = computed(() => nativeFullscreen.value || narrow.value);
+const drawerOpen = computed(() =>
+  nativeFullscreen.value ? fullDevicesOpen.value : narrow.value && compactDevicesOpen.value,
+);
 let fullscreenPending = false;
 const devices = ref<CameraDevice[]>([]),
   selected = ref<CameraDevice>(),
   phase = ref<Phase>('idle');
-const notice = ref(''),
+type Notice = { kind: 'checking' | 'locked' | 'empty' | 'error'; text: string };
+const notice = ref<Notice>(),
   problem = ref(''),
   fullscreenProblem = ref(''),
   muted = ref(true),
   audio = ref(false),
   ptz = ref(true),
   collapsed = ref(false);
-const devicesVisible = computed(() =>
-  nativeFullscreen.value ? fullDevicesOpen.value : !collapsed.value,
-);
+const devicesVisible = computed(() => (drawer.value ? drawerOpen.value : !collapsed.value));
 const directions: Record<CameraDirection, string> = {
   left: defaultT('camera.left'),
   up: defaultT('camera.up'),
   down: defaultT('camera.down'),
   right: defaultT('camera.right'),
 };
+const directionIcons = {
+  left: 'chevron-left',
+  up: 'chevron-up',
+  down: 'chevron-down',
+  right: 'chevron-right',
+} as const;
+const deviceLabel = computed(() =>
+  defaultT(devicesVisible.value ? 'camera.hideDevices' : 'camera.showDevices'),
+);
+const fullLabel = computed(() =>
+  defaultT(nativeFullscreen.value ? 'camera.exitFullscreen' : 'camera.fullscreen'),
+);
+const statusLabel = computed(() =>
+  phase.value === 'error' && !hasPlayed.value
+    ? defaultT('camera.previewFailed')
+    : labels[phase.value],
+);
 const page = ref(!document.hidden);
 let request: AbortController | undefined, stream: ReturnType<typeof playback> | undefined;
 const active = computed(() => props.visible && page.value);
@@ -50,6 +81,8 @@ function stop() {
   stream = undefined;
   audio.value = false;
   muted.value = true;
+  ptzOpened.value = false;
+  hasPlayed.value = false;
   phase.value = 'idle';
   problem.value = '';
   fullscreenProblem.value = '';
@@ -57,11 +90,12 @@ function stop() {
 function clear() {
   request?.abort();
   fullDevicesOpen.value = false;
+  compactDevicesOpen.value = false;
   if (screen.value) leaveOwnedFullscreen(screen.value);
   stop();
   devices.value = [];
   selected.value = undefined;
-  notice.value = '';
+  notice.value = undefined;
 }
 function denied(e: unknown) {
   if (
@@ -69,7 +103,7 @@ function denied(e: unknown) {
     ([401, 403].includes(e.status) || e.code === 'xiaomi_session_expired')
   ) {
     clear();
-    notice.value = message(e);
+    notice.value = { kind: 'locked', text: message(e) };
     return true;
   }
   return false;
@@ -83,14 +117,31 @@ async function recheck() {
 }
 function refreshList() {
   // 列表刷新仍先停止预览、复查权限；只带上本次要恢复的选择。
-  if (!notice.value) void refresh(selected.value?.deviceFingerprint ?? null);
+  if (notice.value) return;
+  const outcome = refresh(selected.value?.deviceFingerprint ?? null);
+  const attempt = request;
+  void outcome.then(async () => {
+    await nextTick();
+    if (
+      !attempt ||
+      request !== attempt ||
+      attempt.signal.aborted ||
+      !canRestoreFocus() ||
+      document.activeElement !== document.body
+    )
+      return;
+    const action = notice.value
+      ? screen.value?.querySelector<HTMLButtonElement>('.gate button')
+      : deviceToggle.value;
+    action?.focus({ preventScroll: true });
+  });
 }
 async function refresh(preferred?: string | null) {
   clear();
   const { userId, sessionGeneration } = auth;
   if (!active.value || !userId) return;
   if (!auth.isVerified) {
-    notice.value = defaultT('camera.unchecked');
+    notice.value = { kind: 'locked', text: defaultT('camera.unchecked') };
     return;
   }
   const { signal } = (request = new AbortController());
@@ -100,23 +151,25 @@ async function refresh(preferred?: string | null) {
     auth.isVerified &&
     auth.userId === userId &&
     auth.sessionGeneration === sessionGeneration;
-  notice.value = defaultT('camera.checking');
+  notice.value = { kind: 'checking', text: defaultT('camera.checking') };
   try {
     const access = await meowvOSApi.camera.access(signal);
     if (!isCurrent()) return;
     if (access.serviceAvailable !== true || access.status === 'unavailable') {
-      notice.value = defaultT('camera.unavailable');
+      notice.value = { kind: 'error', text: defaultT('camera.unavailable') };
       return;
     }
     if (access.authorized !== true || access.status !== 'authorized') {
-      notice.value =
-        access.status === 'anonymous' ? defaultT('camera.expired') : defaultT('camera.denied');
+      notice.value = {
+        kind: 'locked',
+        text: defaultT(access.status === 'anonymous' ? 'camera.expired' : 'camera.denied'),
+      };
       return;
     }
     const result = await meowvOSApi.camera.devices(signal);
     if (!isCurrent()) return;
     devices.value = result;
-    notice.value = result.length ? '' : defaultT('camera.empty');
+    notice.value = result.length ? undefined : { kind: 'empty', text: defaultT('camera.empty') };
     if (!result.length) return;
     if (preferred === undefined) {
       select(result.find((d) => d.isOnline) ?? result[0]);
@@ -127,7 +180,12 @@ async function refresh(preferred?: string | null) {
     if (device?.isOnline) problem.value = defaultT('camera.previewRefreshed');
     else if (!device && preferred) problem.value = defaultT('camera.refreshSelectionMissing');
   } catch (e) {
-    if (isCurrent()) notice.value = message(e);
+    if (isCurrent()) {
+      notice.value = {
+        kind: e instanceof ApiError && [401, 403].includes(e.status) ? 'locked' : 'error',
+        text: message(e),
+      };
+    }
   }
 }
 function select(d?: CameraDevice) {
@@ -140,7 +198,9 @@ function play() {
   stop();
   stream = playback(video.value, selected.value.deviceFingerprint, (state, sound, error) => {
     if (error && denied(error)) return;
+    if (state === 'playing') hasPlayed.value = true;
     phase.value = state;
+    if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
     audio.value = sound;
     problem.value = error ? message(error) : '';
   });
@@ -154,7 +214,10 @@ async function move(direction: CameraDirection) {
     if (current !== stream) return;
     if (denied(e)) return;
     if (e instanceof ApiError && e.status === 409) stop();
-    if (e instanceof ApiError && e.code === 'ptz_model_unverified') ptz.value = false;
+    if (e instanceof ApiError && e.code === 'ptz_model_unverified') {
+      ptz.value = false;
+      closePtz(!!ptzPanel.value?.contains(document.activeElement));
+    }
     problem.value = message(e);
   }
 }
@@ -166,31 +229,68 @@ function canEnterFullscreen(element: HTMLElement) {
 function canRestoreFocus() {
   return active.value && (props.isForeground?.() ?? true);
 }
-function closeFullDevices() {
+function closeDevices(restoreFocus = true) {
   fullDevicesOpen.value = false;
-  void nextTick(() => {
-    if (nativeFullscreen.value && !fullDevicesOpen.value && canRestoreFocus())
-      deviceToggle.value?.focus({ preventScroll: true });
-  });
+  compactDevicesOpen.value = false;
+  if (restoreFocus)
+    void nextTick(() => {
+      if (!drawerOpen.value && canRestoreFocus())
+        deviceToggle.value?.focus({ preventScroll: true });
+    });
 }
 function toggleDevices() {
-  if (!nativeFullscreen.value) {
+  if (!drawer.value) {
     collapsed.value = !collapsed.value;
-  } else if (fullDevicesOpen.value) {
-    closeFullDevices();
-  } else {
-    fullDevicesOpen.value = true;
-    void nextTick(() => {
-      if (nativeFullscreen.value && fullDevicesOpen.value && canRestoreFocus())
-        drawerClose.value?.focus({ preventScroll: true });
-    });
+    return;
   }
+  if (drawerOpen.value) {
+    closeDevices();
+    return;
+  }
+  closePtz(false);
+  if (nativeFullscreen.value) fullDevicesOpen.value = true;
+  else compactDevicesOpen.value = true;
+  void nextTick(() => {
+    if (drawerOpen.value && canRestoreFocus()) drawerClose.value?.focus({ preventScroll: true });
+  });
+}
+function measure() {
+  const width = screen.value?.clientWidth ?? 0;
+  if (!width) return;
+  const next = width <= 690;
+  if (narrow.value === next) return;
+  const hadPanelFocus = devicePanel.value?.contains(document.activeElement);
+  narrow.value = next;
+  if (!nativeFullscreen.value) closeDevices(!!hadPanelFocus);
 }
 function chooseDevice(device: CameraDevice) {
-  if (nativeFullscreen.value) closeFullDevices();
+  if (drawerOpen.value) closeDevices();
   // 重选当前设备（包括从全屏抽屉返回）不释放本次播放会话。
   if (selected.value?.deviceFingerprint === device.deviceFingerprint) return;
   select(device);
+}
+function closePtz(restoreFocus = true) {
+  if (!ptzOpened.value) return;
+  ptzOpened.value = false;
+  if (restoreFocus)
+    void nextTick(() => {
+      if (!ptzOpened.value && canRestoreFocus())
+        (phase.value === 'playing' && ptz.value ? ptzToggle.value : fullscreenButton.value)?.focus({
+          preventScroll: true,
+        });
+    });
+}
+function togglePtz() {
+  if (ptzOpened.value) {
+    closePtz();
+    return;
+  }
+  if (!ptz.value || phase.value !== 'playing') return;
+  ptzOpened.value = true;
+  void nextTick(() => {
+    if (ptzOpened.value && canRestoreFocus())
+      ptzPanel.value?.querySelector('button')?.focus({ preventScroll: true });
+  });
 }
 function leaveOwnedFullscreen(element: HTMLElement) {
   if (document.fullscreenElement === element && typeof document.exitFullscreen === 'function')
@@ -202,7 +302,9 @@ function syncFullscreen() {
   const entered = document.fullscreenElement === element;
   if (entered === nativeFullscreen.value) return;
   nativeFullscreen.value = entered;
-  fullDevicesOpen.value = false;
+  closeDevices(false);
+  closePtz(false);
+  measure();
   if (entered && !canEnterFullscreen(element)) {
     leaveOwnedFullscreen(element);
     return;
@@ -244,20 +346,41 @@ async function toggleFullscreen() {
     fullscreenPending = false;
   }
 }
-function fullscreenEscape(event: KeyboardEvent) {
+function dismissLayer(event: KeyboardEvent) {
   if (
-    !nativeFullscreen.value ||
+    event.key !== 'Escape' ||
     event.defaultPrevented ||
     event.isComposing ||
     event.keyCode === 229 ||
-    event.repeat
+    event.repeat ||
+    !canRestoreFocus() ||
+    !(drawerOpen.value || ptzOpened.value || nativeFullscreen.value)
   )
     return;
   event.preventDefault();
   event.stopPropagation();
-  if (fullDevicesOpen.value) closeFullDevices();
+  if (drawerOpen.value) closeDevices();
+  else if (ptzOpened.value) closePtz();
   else void toggleFullscreen();
 }
+onMounted(() => {
+  measure();
+  if (screen.value && typeof ResizeObserver !== 'undefined') {
+    resize = new ResizeObserver(measure);
+    resize.observe(screen.value);
+  }
+  frame = screen.value?.closest('[data-window-frame]');
+  frame?.addEventListener('keydown', dismissLayer);
+});
+watch(
+  () => props.isForeground?.(),
+  (foreground) => {
+    if (foreground === false && !nativeFullscreen.value) {
+      closeDevices(false);
+      closePtz(false);
+    }
+  },
+);
 function visibility() {
   page.value = !document.hidden;
 }
@@ -270,6 +393,8 @@ document.addEventListener('visibilitychange', visibility);
 document.addEventListener('fullscreenchange', syncFullscreen);
 window.addEventListener('pagehide', clear);
 onBeforeUnmount(() => {
+  resize?.disconnect();
+  frame?.removeEventListener('keydown', dismissLayer);
   clear();
   document.removeEventListener('visibilitychange', visibility);
   document.removeEventListener('fullscreenchange', syncFullscreen);
@@ -277,112 +402,207 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section ref="screen" class="camera" @keydown.esc="fullscreenEscape">
+  <section ref="screen" class="camera" @keydown.esc="dismissLayer">
     <div v-if="!auth.userId || notice" class="gate">
-      <UiIcon name="lock" :size="36" /><strong>{{
-        auth.userId ? notice : defaultT('camera.signInHint')
-      }}</strong>
-      <button class="meowv-os-primary-button" v-if="!auth.userId" @click="login">
-        {{ defaultT('auth.loginTab') }}
-      </button>
-      <button class="meowv-os-secondary-button" v-else-if="!notice.endsWith('…')" @click="recheck">
-        {{ defaultT('camera.check') }}
-      </button>
+      <AppContentState
+        v-if="!auth.userId"
+        kind="empty"
+        icon="lock"
+        :label="defaultT('camera.signInHint')"
+        :action-label="defaultT('auth.loginTab')"
+        @action="login"
+      />
+      <AppContentState
+        v-else-if="notice"
+        :kind="notice.kind === 'checking' ? 'loading' : notice.kind === 'empty' ? 'empty' : 'error'"
+        :icon="notice.kind === 'locked' ? 'lock' : notice.kind === 'empty' ? 'camera' : undefined"
+        :label="notice.text"
+        :action-label="notice.kind === 'checking' ? undefined : defaultT('camera.check')"
+        @action="recheck"
+      />
     </div>
     <template v-else>
       <div
-        v-if="nativeFullscreen && fullDevicesOpen"
+        v-if="drawerOpen"
         class="device-scrim"
         aria-hidden="true"
         @pointerdown.prevent
-        @click.stop="closeFullDevices"
+        @click.stop="closeDevices()"
       />
       <aside
         v-if="devicesVisible"
         :id="devicesId"
-        :class="{ 'device-drawer': nativeFullscreen }"
+        ref="devicePanel"
+        :class="{ 'device-drawer': drawer }"
         :aria-label="defaultT('camera.devices')"
       >
-        <header>
-          {{ defaultT('camera.devices') }}
-          <button @click="refreshList">{{ defaultT('documents.refresh') }}</button>
+        <header class="device-heading">
+          <strong>{{ defaultT('camera.devices') }}</strong>
           <button
-            v-if="nativeFullscreen"
+            type="button"
+            class="device-icon meowv-os-control-glow"
+            :aria-label="defaultT('camera.refreshDevices')"
+            :title="defaultT('camera.refreshDevices')"
+            @click="refreshList"
+          >
+            <UiIcon name="refresh" :size="18" />
+          </button>
+          <button
+            v-if="drawer"
             ref="drawerClose"
             type="button"
-            class="meowv-os-control-glow drawer-close"
+            class="device-icon meowv-os-control-glow drawer-close"
             :aria-label="defaultT('camera.hideDevices')"
-            @click="closeFullDevices"
+            :title="defaultT('camera.hideDevices')"
+            @click="closeDevices()"
           >
-            <UiIcon name="close" :size="16" />
+            <UiIcon name="close" :size="18" />
           </button>
         </header>
         <button
           v-for="d in devices"
           :key="d.deviceFingerprint"
+          type="button"
+          class="device-item meowv-os-list-row"
           :aria-pressed="selected === d"
+          :title="d.model ? d.displayName + ' · ' + d.model : d.displayName"
           @click="chooseDevice(d)"
         >
-          <strong>{{ d.displayName }}</strong><small
-            >{{ d.model }} ·
-            {{ d.isOnline ? defaultT('camera.online') : defaultT('camera.offline') }}</small
-          >
+          <UiIcon name="camera" :size="16" />
+          <span class="device-copy">
+            <strong>{{ d.displayName }}</strong>
+            <span class="device-meta">
+              <small :data-online="d.isOnline">{{
+                d.isOnline ? defaultT('camera.online') : defaultT('camera.offline')
+              }}</small>
+              <small v-if="d.model" class="device-model">· {{ d.model }}</small>
+            </span>
+          </span>
+          <UiIcon v-if="selected === d" name="confirm" :size="16" class="selected-device" />
         </button>
       </aside>
-      <main :inert="(nativeFullscreen && fullDevicesOpen) || undefined">
-        <header>
+      <main :inert="drawerOpen || undefined">
+        <header class="video-heading">
           <button
             ref="deviceToggle"
             type="button"
+            class="video-action"
+            :aria-label="deviceLabel"
+            :title="deviceLabel"
             :aria-expanded="devicesVisible"
             :aria-controls="devicesVisible ? devicesId : undefined"
             @click="toggleDevices"
           >
-            {{
-              defaultT(devicesVisible ? 'camera.hideDevices' : 'camera.showDevices')
-            }}</button><b>{{ selected?.displayName }}</b
-          ><span>{{ labels[phase] }}</span>
+            <UiIcon name="layout-sidebar" :size="18" />
+            <span class="visual-label" aria-hidden="true">{{ defaultT('camera.devices') }}</span>
+          </button>
+          <b :title="selected?.displayName">{{ selected?.displayName }}</b>
+          <span class="video-status" :data-phase="phase">{{ statusLabel }}</span>
         </header>
         <div class="viewport">
           <video ref="video" playsinline muted disablepictureinpicture></video>
-          <button v-if="!running" :disabled="!selected?.isOnline" @click="play">
-            {{
-              defaultT(
-                !selected
-                  ? 'camera.chooseDevice'
-                  : selected.isOnline
-                    ? 'camera.preview'
-                    : 'camera.offlineDevice',
-              )
-            }}
-          </button>
+          <div v-if="!running || connecting" class="preview-state">
+            <UiIcon
+              :name="connecting ? 'loader' : phase === 'error' ? 'warning' : 'camera'"
+              :size="24"
+              :class="{ loading: connecting }"
+            />
+            <p v-if="!running && problem" role="status">{{ problem }}</p>
+            <p v-else-if="connecting" role="status">{{ statusLabel }}</p>
+            <button
+              v-if="!running"
+              type="button"
+              class="preview-action meowv-os-primary-button"
+              :disabled="!selected?.isOnline"
+              @click="play"
+            >
+              <UiIcon v-if="selected?.isOnline" name="player-play-filled" :size="16" />
+              {{
+                defaultT(
+                  !selected
+                    ? 'camera.chooseDevice'
+                    : !selected.isOnline
+                      ? 'camera.offlineDevice'
+                      : phase === 'error'
+                        ? 'camera.retryPreview'
+                        : 'camera.preview',
+                )
+              }}
+            </button>
+          </div>
         </div>
-        <p role="status" v-if="problem || fullscreenProblem">{{ problem || fullscreenProblem }}</p>
-        <footer>
-          <button :disabled="!selected?.isOnline" @click="running ? stop() : play()">
-            {{
-              defaultT(
-                running ? (connecting ? 'camera.cancelConnection' : 'camera.stop') : 'camera.play',
-              )
-            }}
-          </button>
+        <p
+          v-if="fullscreenProblem || (running && !connecting && problem)"
+          class="video-notice"
+          role="status"
+        >
+          {{ fullscreenProblem || problem }}
+        </p>
+        <footer class="video-controls">
+          <div class="transport">
+            <button v-if="running" type="button" class="video-action stop-action" @click="stop">
+              <UiIcon :name="connecting ? 'close' : 'player-stop'" :size="18" />
+              {{ defaultT(connecting ? 'camera.cancelConnection' : 'camera.stop') }}
+            </button>
+          </div>
           <button
+            type="button"
+            class="video-action"
+            :aria-label="defaultT(muted ? 'camera.unmute' : 'camera.mute')"
+            :title="defaultT(!audio ? 'camera.noAudio' : muted ? 'camera.unmute' : 'camera.mute')"
             :disabled="!audio || phase !== 'playing'"
             @click="video && (video.muted = muted = !muted)"
           >
-            {{ muted ? defaultT('camera.unmute') : defaultT('camera.mute') }}
+            <UiIcon :name="muted ? 'volume-off' : 'volume'" :size="18" />
           </button>
           <button
-            v-for="(label, key) in directions"
-            :key="key"
-            :aria-label="defaultT('camera.pan', { direction: label })"
+            ref="ptzToggle"
+            type="button"
+            class="video-action"
+            :aria-label="defaultT('camera.ptz')"
+            :title="
+              defaultT(
+                !ptz ? 'camera.noPtz' : phase === 'playing' ? 'camera.ptz' : 'camera.ptzIdle',
+              )
+            "
+            :aria-expanded="ptzOpened"
+            :aria-controls="ptzOpened ? ptzId : undefined"
             :disabled="!ptz || phase !== 'playing'"
-            @click="move(key)"
+            @click="togglePtz"
           >
-            {{ label }}
+            <UiIcon name="move" :size="18" />
           </button>
-          <button ref="fullscreenButton" type="button" @click="toggleFullscreen">
-            {{ defaultT(nativeFullscreen ? 'camera.exitFullscreen' : 'camera.fullscreen') }}
+          <div
+            v-if="ptzOpened"
+            :id="ptzId"
+            ref="ptzPanel"
+            class="ptz-panel"
+            role="group"
+            :aria-label="defaultT('camera.ptz')"
+          >
+            <button
+              v-for="(label, key) in directions"
+              :key="key"
+              type="button"
+              class="video-action"
+              :aria-label="defaultT('camera.pan', { direction: label })"
+              :title="defaultT('camera.pan', { direction: label })"
+              :disabled="!ptz || phase !== 'playing'"
+              @click="move(key)"
+            >
+              <UiIcon :name="directionIcons[key]" :size="18" />
+            </button>
+          </div>
+          <button
+            ref="fullscreenButton"
+            type="button"
+            class="video-action"
+            :aria-label="fullLabel"
+            :title="fullLabel"
+            @click="toggleFullscreen"
+          >
+            <UiIcon :name="nativeFullscreen ? 'fullscreen-exit' : 'fullscreen'" :size="18" />
+            <span class="sr-only">{{ fullLabel }}</span>
           </button>
         </footer>
       </main>
@@ -396,27 +616,31 @@ main {
   display: flex;
   min-width: 0;
   color: var(--text);
-  container-type: inline-size;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .camera {
+  --camera-target: var(--control-size-compact);
   position: relative;
+  container-type: inline-size;
 }
 .camera:fullscreen {
   background: #101216;
 }
 .gate {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 18px;
+  place-items: center;
   width: 100%;
+  min-width: 0;
+  overflow: auto;
 }
 aside {
   width: 210px;
+  flex: none;
   overflow: auto;
-  padding: 12px;
-  background: var(--meowv-os-tile);
+  overscroll-behavior: contain;
+  padding: var(--space-2);
+  background: var(--surface);
+  border-inline-end: 1px solid var(--meowv-os-divider);
 }
 .device-scrim {
   position: absolute;
@@ -428,127 +652,271 @@ aside {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 3;
-  max-width: calc(100% - var(--control-size-touch));
-  background: var(--surface);
+  width: min(240px, calc(100% - var(--control-size-touch)));
   box-shadow: var(--panel-shadow);
 }
-.device-drawer header {
-  padding: 0 0 var(--space-2);
-}
-header,
-footer {
+.device-heading,
+.device-item,
+.video-heading,
+.video-controls,
+.transport,
+.ptz-panel {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 10px;
-  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.device-heading {
+  margin-bottom: var(--space-1);
+  padding-inline-start: var(--space-1);
+}
+.device-heading strong {
+  flex: 1;
+  font-size: var(--text-body-size);
+  font-weight: 600;
+}
+.device-icon,
+.video-action {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: var(--camera-target);
+  min-height: var(--camera-target);
+  border-radius: var(--radius-control-compact);
+}
+.device-item {
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-1) var(--space-2);
+  text-align: start;
+}
+.device-item > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.device-item[aria-pressed='true'] {
+  background: var(--meowv-os-selected);
+}
+.device-item .selected-device {
+  color: var(--meowv-os-accent);
+}
+.device-copy {
+  flex: 1;
+  min-width: 0;
+}
+.device-copy strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body-size);
+  font-weight: 600;
+  line-height: 18px;
+}
+.device-meta {
+  display: flex;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  line-height: 16px;
+}
+.device-meta small {
+  font-size: var(--text-caption-size);
+  white-space: nowrap;
+}
+.device-model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.device-meta small[data-online='true'] {
+  color: var(--meowv-os-success);
+}
+aside button:focus-visible:not(:disabled) {
+  background: var(--meowv-os-focus);
 }
 main {
   flex: 1;
   flex-direction: column;
   background: #101216;
-  color: white;
+  color: var(--meowv-os-on-image);
 }
-main header b {
+.video-heading,
+.video-controls {
+  flex: none;
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+.video-heading {
+  min-height: 40px;
+  border-bottom: 1px solid rgb(248 250 252 / 12%);
+}
+.video-heading b {
+  flex: 1;
+  min-width: 0;
+  margin-inline-start: var(--space-1);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  flex: 1;
-  text-align: center;
+  font-size: var(--text-body-size);
+  font-weight: 600;
 }
-main button,
-aside button {
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--meowv-os-hover);
+.video-heading button,
+.stop-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: var(--space-2);
+  white-space: nowrap;
 }
-.gate .meowv-os-primary-button {
-  background: var(--meowv-os-accent);
+.video-status {
+  flex: none;
+  color: rgb(248 250 252 / 77%);
+  font-size: var(--text-caption-size);
+  font-weight: 500;
+  line-height: 18px;
+}
+.video-status::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: var(--space-1);
+  vertical-align: 1px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.video-status[data-phase='playing'] {
+  color: #8fdc85;
+}
+.video-status[data-phase='error'] {
+  color: #ffabb3;
+}
+.video-action {
+  border: 1px solid transparent;
+  background: rgb(248 250 252 / 10%);
+}
+.video-action:disabled {
+  color: rgb(248 250 252 / 45%);
+  background: transparent;
+}
+.video-action:hover:not(:disabled) {
+  color: var(--meowv-os-on-image);
+  background: rgb(248 250 252 / 21%);
+}
+.video-action[aria-expanded='true'],
+.video-action:focus-visible:not(:disabled) {
   color: var(--meowv-os-accent-ink);
+  background: var(--meowv-os-accent);
 }
-aside > button {
-  display: grid;
-  gap: 5px;
-  text-align: left;
-  width: 100%;
-  margin: 5px 0;
+.video-action:focus-visible:not(:disabled) {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent-ink);
 }
-small {
-  opacity: 0.75;
-}
-aside > button[aria-pressed='true'] {
-  background: var(--meowv-os-selected);
-}
-main button {
-  background: #ffffff16;
-}
-.drawer-close {
+.viewport {
+  flex: 1;
+  min-height: 0;
+  position: relative;
   display: grid;
   place-items: center;
-  min-width: var(--control-size-compact);
-  min-height: var(--control-size-compact);
-  padding: 0;
+  overflow: hidden;
+  background: black;
 }
-@media (pointer: coarse) {
-  .drawer-close {
-    min-width: var(--control-size-touch);
-    min-height: var(--control-size-touch);
+video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.preview-state {
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  max-width: min(100%, 440px);
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-2);
+  text-align: center;
+}
+.preview-state > svg,
+.preview-state p {
+  color: rgb(248 250 252 / 77%);
+}
+.preview-action {
+  padding-block: 0;
+}
+.preview-action:disabled {
+  opacity: 1;
+  color: var(--meowv-os-on-image);
+  background: #242831;
+}
+.video-notice {
+  padding: var(--space-1) var(--space-3) 0;
+  color: #ffc480;
+  overflow-wrap: anywhere;
+  font-size: var(--text-caption-size);
+  line-height: 18px;
+}
+.video-controls {
+  position: relative;
+  min-height: 48px;
+  justify-content: flex-end;
+  border-top: 1px solid rgb(248 250 252 / 12%);
+}
+.transport {
+  margin-inline-end: auto;
+}
+.ptz-panel {
+  position: absolute;
+  inset: auto var(--space-3) calc(100% + var(--space-1)) auto;
+  z-index: 1;
+  padding: var(--space-1);
+  border: 1px solid rgb(248 250 252 / 21%);
+  border-radius: var(--radius-card);
+  background: #191d24;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loading {
+    animation: camera-loading 1s linear infinite;
   }
 }
-button:disabled {
-  opacity: 0.35;
-}
-button:enabled:hover {
-  background: var(--meowv-os-accent);
-  color: white;
-}
-aside .drawer-close:hover {
-  background: var(--meowv-os-selected);
-  color: var(--text);
-}
-/* 键盘位置应可辨。普通悬停配色留给统一主题精修。 */
-:where(aside, main) button:focus-visible:not(:disabled) {
-  background-color: var(--meowv-os-accent);
-  color: var(--meowv-os-accent-ink);
+@keyframes camera-loading {
+  to {
+    transform: rotate(1turn);
+  }
 }
 @media (forced-colors: active) {
   :where(aside, main) button:focus-visible:not(:disabled) {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
+    outline: 2px solid HighlightText;
+    outline-offset: -4px;
   }
 }
-.viewport {
-  flex: 1;
-  position: relative;
-  display: grid;
-  place-items: center;
-  background: black;
-}
-video {
-  position: absolute;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.viewport button {
-  z-index: 1;
-  padding: 12px 20px;
-}
-p {
-  text-align: center;
-  color: #ffc480;
-}
-footer {
-  justify-content: center;
-}
-@container (max-width:690px) {
-  aside {
-    width: 150px;
+@media (pointer: coarse) {
+  .camera {
+    --camera-target: var(--control-size-touch);
   }
-  main button {
-    padding: 6px;
+  .video-heading {
+    min-height: 44px;
+  }
+  .video-controls {
+    min-height: 52px;
+  }
+}
+@container (max-width: 690px) {
+  .video-heading,
+  .video-controls {
+    padding-inline: var(--space-2);
+  }
+}
+@container (max-width: 360px) {
+  .visual-label {
+    display: none;
   }
 }
 </style>

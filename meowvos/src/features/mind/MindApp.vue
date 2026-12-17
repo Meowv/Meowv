@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { defaultT } from '@/i18n';
-import { computed, ref, watch, shallowRef, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, shallowRef, onBeforeUnmount, nextTick, useId } from 'vue';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download, canvasFile, checkPixels } from '@/shared/documents/export';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
+import EditorMenu from '@/shared/documents/EditorMenu.vue';
+import type { EditorFileAction } from '@/shared/documents/editorMenu';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
+import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
+import { UiIcon } from '@/shared/icons';
 import SplitView from '@/shared/documents/SplitView.vue';
 import {
   mapAssets,
@@ -21,9 +26,14 @@ import { DEFAULT_MIND_SETTINGS, type MindDirection, type MindThemeId } from './t
 import { MIND_THEME_OPTIONS, getTheme, getMindAccent } from './theme';
 import type { VisualMindEditorAdapter } from './adapters/VisualMindEditorAdapter';
 import { MarkmapAdapter } from './adapters/MarkmapAdapter';
-const props = defineProps<EditorProps>();
+const props = defineProps<EditorProps & { isForeground?: () => boolean }>();
 const docs = useDocuments(props, 'mind', 'mind', readMind, writeMind, 0, mapAssets);
 const { current, active } = docs;
+const split = ref<InstanceType<typeof SplitView>>();
+const nodeMenu = ref<InstanceType<typeof EditorMenu>>();
+const conversion = ref<{ id: string; type: MapContent['type'] }>();
+const conversionDescription = useId();
+const conversionPortal = () => document.fullscreenElement ?? 'body';
 const picture = ref<HTMLInputElement>();
 const host = ref<HTMLElement>(),
   svg = ref<SVGSVGElement>(),
@@ -180,16 +190,24 @@ watch(
 function update(settings: Partial<{ themeId: MindThemeId; direction: MindDirection }>) {
   if (data.value) docs.change({ ...data.value, settings: { ...options.value, ...settings } });
 }
-function convert() {
+const conversionLabel = (type?: MapContent['type']) =>
+  defaultT(type === 'visual' ? 'mind.toOutline' : 'mind.toVisual');
+function requestConversion() {
   const doc = current.value;
   if (!doc || docs.blocked.value) return;
-  const map = doc.content;
-  if (
-    !confirm(
-      map.type === 'visual' ? defaultT('mind.confirmOutline') : defaultT('mind.confirmVisual'),
-    )
-  )
+  void nextTick(() => {
+    if (current.value?.id === doc.id && (props.isForeground?.() ?? true))
+      conversion.value = { id: doc.id, type: doc.content.type };
+  });
+}
+watch([docs.activation, () => props.visible], () => (conversion.value = undefined));
+function convert() {
+  const job = conversion.value;
+  conversion.value = undefined;
+  const doc = current.value;
+  if (!job || !doc || job.id !== doc.id || job.type !== doc.content.type || docs.blocked.value)
     return;
+  const map = doc.content;
   try {
     const settings = { ...map.settings };
     const next: MapContent =
@@ -273,11 +291,103 @@ async function importDocument(file: File) {
 }
 const exporting = ref(false);
 const needsCanvas = (format: string) => ['svg', 'png', 'jpg', 'webp'].includes(format);
-async function output(event: Event) {
-  const el = event.target as HTMLSelectElement,
-    format = el.value,
-    doc = current.value;
+const FORMATS = ['mind', 'json', 'md', 'svg', 'png', 'jpg', 'webp'] as const;
+const fileActions = computed<EditorFileAction[]>(() => [
+  {
+    id: 'new-outline',
+    label: defaultT('mind.createOutline'),
+    icon: 'file-text',
+    disabled: docs.busy.value,
+    run: () => create(true),
+  },
+  {
+    id: 'import',
+    label: defaultT('mind.import'),
+    icon: 'import',
+    disabled: docs.busy.value,
+    run: () => picker.value?.click(),
+  },
+]);
+const exportActions = computed<EditorFileAction[]>(() =>
+  FORMATS.map((format) => ({
+    id: 'export-' + format,
+    label: defaultT('documents.exportFormat', { format: format.toUpperCase() }),
+    icon: 'download',
+    disabled: exporting.value || docs.blocked.value || (needsCanvas(format) && !ready.value),
+    run: () => void output(format),
+  })),
+);
+function selectOutput(event: Event) {
+  const el = event.target as HTMLSelectElement;
+  const format = FORMATS.find((item) => item === el.value);
   el.value = '';
+  if (format) void output(format);
+}
+const DIRECTIONS: MindDirection[] = ['both', 'left', 'right', 'down'];
+const viewEntries = computed<MenuEntry[]>(() => [
+  ...(data.value?.type === 'visual'
+    ? DIRECTIONS.map((direction) => ({
+        id: 'direction-' + direction,
+        label: defaultT('mind.' + direction),
+        checked: options.value.direction === direction,
+      }))
+    : []),
+  ...MIND_THEME_OPTIONS.map((theme, i) => ({
+    id: 'theme-' + theme.id,
+    label: theme.label,
+    checked: options.value.themeId === theme.id,
+    divider: i === 0 && data.value?.type === 'visual',
+  })),
+]);
+function chooseView(id: string) {
+  const direction = DIRECTIONS.find((value) => id === 'direction-' + value);
+  const themeId = MIND_THEME_OPTIONS.find((item) => id === 'theme-' + item.id)?.id;
+  if (direction) update({ direction });
+  else if (themeId) update({ themeId });
+}
+const nodeEntries = computed<MenuEntry[]>(() => [
+  {
+    id: 'image',
+    label: defaultT('mind.nodeImage'),
+    icon: 'image',
+    disabled: !ready.value || !selected.value,
+  },
+  {
+    id: 'delete',
+    label: defaultT('mind.deleteNode'),
+    icon: 'delete',
+    danger: true,
+    disabled: !ready.value || !selected.value || rootSelected.value,
+  },
+]);
+function nodeAction(id: string) {
+  if (!ready.value || !selected.value) return;
+  if (id === 'image') picture.value?.click();
+  else if (id === 'delete' && !rootSelected.value) void visual.value?.removeNode(selected.value);
+}
+function nodeMenuKeyboard(event: KeyboardEvent) {
+  if (
+    event.key !== 'F10' ||
+    !event.shiftKey ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    (event.target instanceof Element &&
+      event.target.closest('input,textarea,[contenteditable],#input-box'))
+  )
+    return;
+  if (nodeMenu.value?.openAnchored()) event.preventDefault();
+}
+function nodeMenuPointer(event: MouseEvent) {
+  if (
+    !(event.target instanceof Element) ||
+    !event.target.closest('me-tpc') ||
+    event.target.closest('#input-box')
+  )
+    return;
+  void nextTick(() => nodeMenu.value?.openAnchored());
+}
+async function output(format: (typeof FORMATS)[number]) {
+  const doc = current.value;
   if (
     !doc ||
     !format ||
@@ -304,23 +414,52 @@ async function output(event: Event) {
       const { snapdom } = await import('@zumer/snapdom');
       if (disposed || docs.activation.value !== activation || !current.value || !active.value)
         return;
-      await control.value?.fit();
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-      if (
-        disposed ||
-        docs.activation.value !== activation ||
-        !current.value ||
-        !active.value ||
-        !ready.value
-      )
-        return;
-      target.classList.add('mind-exporting');
-      const shot = await snapdom(target, {
-        scale: 2,
-        backgroundColor: theme.value === 'dark' ? '#171b22' : '#f8fafc',
-      }).finally(() => target.classList.remove('mind-exporting'));
+      const copy = document.createElement('div');
+      copy.className = 'mind-export-snapshot';
+      copy.setAttribute('aria-hidden', 'true');
+      copy.style.cssText = 'position:fixed;left:-200vw;top:0;pointer-events:none;overflow:hidden;';
+      copy.style.width = target.clientWidth + 'px';
+      copy.style.height = target.clientHeight + 'px';
+      target.parentElement!.append(copy);
+      let dispose = () => {};
+      let shot: Awaited<ReturnType<typeof snapdom>>;
+      try {
+        if (map.type === 'visual') {
+          const { mountVisualSnapshot } = await import('./adapters/VisualMindEditorAdapter');
+          dispose = mountVisualSnapshot(
+            copy,
+            structuredClone(validateTree(map.visualData)),
+            map.settings.direction,
+            getTheme(map.settings.themeId, theme.value),
+          );
+        } else {
+          const canvas = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          canvas.classList.add('markmap');
+          canvas.style.cssText = 'display:block;width:100%;height:100%';
+          copy.append(canvas);
+          const snapshot = new MarkmapAdapter();
+          dispose = () => snapshot.dispose();
+          checkOutline(map.markdown);
+          await snapshot.mount(
+            canvas,
+            map.markdown,
+            getMindAccent(map.settings.themeId, theme.value),
+          );
+          await snapshot.fit();
+        }
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+        if (disposed || docs.activation.value !== activation || !current.value || !active.value)
+          return;
+        shot = await snapdom(copy, {
+          scale: 2,
+          backgroundColor: theme.value === 'dark' ? '#171b22' : '#f8fafc',
+        });
+      } finally {
+        dispose();
+        copy.remove();
+      }
       blob =
         format === 'svg'
           ? await shot.toBlob({ type: 'svg' })
@@ -341,91 +480,124 @@ async function output(event: Event) {
     icon="mind"
     :docs="docs"
     :files="files"
+    :visible="visible"
+    :is-foreground="isForeground"
+    :file-actions="fileActions"
+    :export-actions="exportActions"
     @create="create()"
     @drop.capture="dropJson"
   >
-    <template #open
-      ><button @click="create(true)">{{ defaultT('mind.createOutline') }}</button
-      ><button @click="picker?.click()">{{ defaultT('mind.import') }}</button
-      ><input hidden ref="picker" type="file" accept=".md,.txt,.json,.mind" @change="importFile"
-    /></template>
+    <template #quick-open>
+      <button :disabled="docs.busy.value" @click="create(true)">
+        {{ defaultT('mind.createOutline') }}
+      </button>
+      <button :disabled="docs.busy.value" @click="picker?.click()">
+        {{ defaultT('mind.import') }}
+      </button>
+    </template>
+    <template #auxiliary>
+      <input hidden ref="picker" type="file" accept=".md,.txt,.json,.mind" @change="importFile" />
+      <input
+        hidden
+        ref="picture"
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        @change="addPicture"
+      />
+    </template>
     <template #intro>{{ defaultT('mind.intro') }}</template>
     <template #export
       ><select
         :aria-label="defaultT('documents.export')"
         :disabled="exporting || docs.blocked.value"
-        @change="output"
+        @change="selectOutput"
       >
         <option value="">{{ defaultT('documents.export') }}</option>
-        <option
-          v-for="f of ['mind', 'json', 'md', 'svg', 'png', 'jpg', 'webp']"
-          :key="f"
-          :value="f"
-          :disabled="needsCanvas(f) && !ready"
-        >
+        <option v-for="f of FORMATS" :key="f" :value="f" :disabled="needsCanvas(f) && !ready">
           {{ f.toUpperCase() }}
         </option>
       </select></template
     >
     <template #default v-if="data">
-      <div class="doc-tools">
+      <div class="doc-tools mind-toolbar">
         <template v-if="data.type === 'visual'">
-          <button
-            :disabled="!ready"
-            :title="rootSelected ? defaultT('mind.rootAddHint') : undefined"
-            @click="visual?.addChild()"
-          >
-            {{ defaultT(rootSelected ? 'mind.branch' : 'mind.child') }}
-          </button>
-          <button :disabled="!ready || !selected || rootSelected" @click="visual?.addSibling()">
-            {{ defaultT('mind.sibling') }}
-          </button>
-          <button
-            :disabled="!ready || !selected || rootSelected"
-            @click="visual?.removeNode(selected)"
-          >
-            {{ defaultT('mind.deleteNode') }}
-          </button>
-          <button :disabled="!ready || !selected" @click="picture?.click()">
-            {{ defaultT('documents.image') }}</button><input
-            hidden
-            ref="picture"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            @change="addPicture"
-          /><button :disabled="!ready" @click="visual?.undo()">
-            {{ defaultT('documents.undo') }}</button
-          ><button :disabled="!ready" @click="visual?.redo()">
-            {{ defaultT('documents.redo') }}
-          </button>
-          <select
-            :aria-label="defaultT('mind.layout')"
-            :value="options.direction"
-            @change="
-              update({ direction: ($event.target as HTMLSelectElement).value as MindDirection })
-            "
-          >
-            <option value="both">{{ defaultT('mind.both') }}</option>
-            <option value="left">{{ defaultT('mind.left') }}</option>
-            <option value="right">{{ defaultT('mind.right') }}</option>
-            <option value="down">{{ defaultT('mind.down') }}</option>
-          </select>
+          <div class="editor-group" role="group" :aria-label="defaultT('common.edit')">
+            <button
+              :disabled="!ready"
+              :aria-label="defaultT('documents.undo')"
+              :title="defaultT('documents.undo')"
+              @click="visual?.undo()"
+            >
+              <UiIcon name="undo" :size="18" />
+            </button>
+            <button
+              :disabled="!ready"
+              :aria-label="defaultT('documents.redo')"
+              :title="defaultT('documents.redo')"
+              @click="visual?.redo()"
+            >
+              <UiIcon name="redo" :size="18" />
+            </button>
+          </div>
+          <div class="editor-group" role="group" :aria-label="defaultT('mind.nodeActions')">
+            <button
+              class="tree-action"
+              :disabled="!ready"
+              :title="rootSelected ? defaultT('mind.rootAddHint') : defaultT('mind.child')"
+              @click="visual?.addChild()"
+            >
+              {{ defaultT(rootSelected ? 'mind.branch' : 'mind.child') }}
+            </button>
+            <button
+              class="tree-action"
+              :disabled="!ready || !selected || rootSelected"
+              @click="visual?.addSibling()"
+            >
+              {{ defaultT('mind.sibling') }}
+            </button>
+          </div>
         </template>
-        <select
-          :aria-label="defaultT('mind.theme')"
-          :value="options.themeId"
-          @change="update({ themeId: ($event.target as HTMLSelectElement).value as MindThemeId })"
-        >
-          <option v-for="t of MIND_THEME_OPTIONS" :key="t.id" :value="t.id">{{ t.label }}</option>
-        </select>
-        <button @click="convert">
-          {{ data.type === 'visual' ? defaultT('mind.toOutline') : defaultT('mind.toVisual') }}
-        </button>
-        <span style="flex: 1" /><button :disabled="!ready" @click="control?.zoomOut()">
-          {{ defaultT('documents.zoomOut') }}</button
-        ><button :disabled="!ready" @click="control?.zoomIn()">
-          {{ defaultT('documents.zoomIn') }}</button
-        ><button :disabled="!ready" @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
+        <div v-else class="editor-group" role="group" :aria-label="defaultT('mind.paneModes')">
+          <button :aria-pressed="split?.mode === 'first'" @click="split?.setMode('first')">
+            {{ defaultT('documents.source') }}
+          </button>
+          <button
+            v-if="!split?.compact"
+            :aria-pressed="split?.mode === 'split'"
+            @click="split?.setMode('split')"
+          >
+            {{ defaultT('mind.split') }}
+          </button>
+          <button :aria-pressed="split?.mode === 'second'" @click="split?.setMode('second')">
+            {{ defaultT('documents.canvas') }}
+          </button>
+        </div>
+        <div class="editor-group mind-view">
+          <EditorMenu
+            :label="defaultT('documents.view')"
+            icon="layout"
+            :entries="viewEntries"
+            :visible="visible"
+            :is-foreground="isForeground"
+            @select="chooseView"
+          />
+          <EditorMenu
+            :label="defaultT('documents.more')"
+            icon="more"
+            icon-only
+            :entries="[
+              {
+                id: 'convert',
+                label: conversionLabel(data.type),
+                icon: 'copy',
+                disabled: docs.blocked.value,
+              },
+            ]"
+            :visible="visible"
+            :is-foreground="isForeground"
+            @select="requestConversion"
+          />
+        </div>
       </div>
       <AppContentState
         v-if="loading"
@@ -442,15 +614,45 @@ async function output(event: Event) {
         :action-label="loadFailed ? defaultT('documents.retryEditor') : undefined"
         @action="loadAttempt++"
       />
-      <div
-        v-if="data.type === 'visual'"
-        class="mind-host"
-        ref="host"
-        @keydown.stop
-        @paste.stop
-        @drop.stop.prevent
-      />
-      <SplitView v-else>
+      <div v-if="data.type === 'visual'" class="mind-workspace">
+        <div
+          class="mind-host"
+          ref="host"
+          @keydown.stop="nodeMenuKeyboard"
+          @contextmenu.prevent.stop="nodeMenuPointer"
+          @paste.stop
+          @drop.stop.prevent
+        />
+        <div v-if="ready && selected" class="node-actions">
+          <EditorMenu
+            ref="nodeMenu"
+            :label="defaultT('mind.nodeActions')"
+            icon="more"
+            :entries="nodeEntries"
+            :visible="visible"
+            :is-foreground="isForeground"
+            @select="nodeAction"
+          />
+        </div>
+        <div v-if="ready" class="editor-zoom" role="group" :aria-label="defaultT('documents.zoom')">
+          <button
+            :aria-label="defaultT('documents.zoomOut')"
+            :title="defaultT('documents.zoomOut')"
+            @click="control?.zoomOut()"
+          >
+            −
+          </button>
+          <button
+            :aria-label="defaultT('documents.zoomIn')"
+            :title="defaultT('documents.zoomIn')"
+            @click="control?.zoomIn()"
+          >
+            ＋
+          </button>
+          <button @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
+        </div>
+      </div>
+      <SplitView v-else ref="split" hide-tabs>
         <template #source>
           <textarea
             :aria-label="defaultT('mind.outline')"
@@ -461,30 +663,127 @@ async function output(event: Event) {
             "
           />
         </template>
-        <svg
-          ref="svg"
-          class="markmap"
-          :aria-busy="(!ready && !error) || undefined"
-          @click.capture="($event.target as Element).closest('a') && $event.preventDefault()"
-        />
+        <div class="outline-preview">
+          <svg
+            ref="svg"
+            class="markmap"
+            :aria-busy="(!ready && !error) || undefined"
+            @click.capture="($event.target as Element).closest('a') && $event.preventDefault()"
+          />
+          <div
+            v-if="ready"
+            class="editor-zoom"
+            role="group"
+            :aria-label="defaultT('documents.zoom')"
+          >
+            <button
+              :aria-label="defaultT('documents.zoomOut')"
+              :title="defaultT('documents.zoomOut')"
+              @click="control?.zoomOut()"
+            >
+              −
+            </button>
+            <button
+              :aria-label="defaultT('documents.zoomIn')"
+              :title="defaultT('documents.zoomIn')"
+              @click="control?.zoomIn()"
+            >
+              ＋
+            </button>
+            <button @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
+          </div>
+        </div>
       </SplitView>
     </template>
   </DocumentWindow>
+  <Teleport v-if="conversion" :to="conversionPortal()">
+    <MeowvOSModal
+      :title="conversionLabel(conversion.type)"
+      :close-label="defaultT('common.cancel')"
+      :confirm-label="defaultT('mind.createCopy')"
+      :description-id="conversionDescription"
+      :max-width="440"
+      :draggable="false"
+      :maximizable="false"
+      :z-index="630"
+      @close="conversion = undefined"
+      @confirm="convert"
+    >
+      <p :id="conversionDescription" class="conversion-description">
+        {{ defaultT(conversion.type === 'visual' ? 'mind.confirmOutline' : 'mind.confirmVisual') }}
+      </p>
+    </MeowvOSModal>
+  </Teleport>
 </template>
 <style scoped>
-.mind-host {
+.mind-toolbar {
+  container-type: inline-size;
+  flex: none;
+  background: var(--surface);
+}
+.mind-toolbar .editor-group.mind-view {
+  margin-inline-start: auto;
+}
+.mind-toolbar button[aria-pressed='true'] {
+  font-weight: 650;
+}
+.mind-workspace,
+.mind-host,
+.outline-preview {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+.mind-workspace {
   flex: 1;
+  min-height: 0;
+}
+.mind-host {
   min-height: 0;
   position: relative;
   overflow: hidden;
   isolation: isolate;
 }
 .mind-host :deep(.mind-node-selected) {
-  outline: 2px solid var(--accent-color);
-  outline-offset: 3px;
+  box-shadow: inset 0 -2px 0 var(--accent-color, var(--meowv-os-accent));
 }
-.mind-host.mind-exporting :deep(:is(.mind-node-selected, .selected)) {
-  outline: none;
+.node-actions {
+  position: absolute;
+  inset-inline-start: var(--space-3);
+  inset-block-end: var(--space-3);
+  z-index: 2;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--tile-shadow);
+}
+.node-actions :deep(button) {
+  min-height: var(--control-size-compact);
+  padding-inline: var(--space-2);
+}
+.node-actions :deep(button:hover),
+.node-actions :deep(button[aria-expanded='true']) {
+  background-color: var(--meowv-os-selected);
+}
+.node-actions :deep(button:focus-visible) {
+  background-color: var(--meowv-os-focus);
+}
+.conversion-description {
+  padding: 16px 20px 24px;
+  color: var(--text);
+  font-size: var(--text-body-size);
+  line-height: 1.6;
+}
+@container (max-width: 440px) {
+  .mind-view :deep(.editor-menu-trigger > span),
+  .mind-view :deep(.editor-menu-trigger > svg:not(:first-child)) {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .node-actions :deep(button) {
+    min-height: var(--control-size-touch);
+  }
 }
 .markmap,
 textarea {

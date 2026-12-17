@@ -5,17 +5,24 @@ import type { useDocuments } from './useDocuments';
 import type { WindowFiles } from '@/contracts/files';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import type { AppIconName } from '@/shared/icons/types';
+import EditorMenu from './EditorMenu.vue';
+import type { EditorFileAction } from './editorMenu';
 import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 const props = defineProps<{
   docs: ReturnType<typeof useDocuments<T>>;
   files: WindowFiles;
   icon: AppIconName;
   name: string;
+  visible?: boolean;
+  isForeground?: () => boolean;
+  fileActions?: readonly EditorFileAction[];
+  exportActions?: readonly EditorFileAction[];
 }>();
-defineEmits<{ create: [] }>();
+const emit = defineEmits<{ create: [] }>();
 const { current, list, sidebar, busy, status, failed, blocked, saveActions } = props.docs;
 const root = ref<HTMLElement>();
 const compact = ref(true);
+const menuCompact = ref(false);
 const showSidebar = computed(() => sidebar.value ?? !compact.value);
 const drawerOpen = computed(() => compact.value && showSidebar.value);
 const sidebarId = useId();
@@ -54,6 +61,7 @@ watch(root, (el, _, cleanup) => {
   const observer = new ResizeObserver(([entry]) => {
     const width = entry.contentRect.width;
     if (!width) return;
+    menuCompact.value = width <= 820;
     const next = width <= 820;
     if (next !== compact.value && sidebar.value) sidebar.value = undefined;
     compact.value = next;
@@ -61,6 +69,63 @@ watch(root, (el, _, cleanup) => {
   observer.observe(el);
   cleanup(() => observer.disconnect());
 });
+const menuActions = computed<EditorFileAction[]>(() => {
+  const shared: EditorFileAction[] = [
+    {
+      id: 'new',
+      label: defaultT('documents.newFile'),
+      icon: 'file-text',
+      disabled: busy.value,
+      run: () => emit('create'),
+    },
+    {
+      id: 'open',
+      label: defaultT('files.pick'),
+      icon: 'folder',
+      disabled: busy.value,
+      run: () => void props.files.pick(),
+    },
+    {
+      id: 'recent',
+      label: defaultT('files.recent'),
+      icon: 'clock',
+      disabled: busy.value,
+      run: () => void props.files.recent(),
+    },
+  ];
+  if (props.fileActions?.length)
+    shared.push(
+      ...props.fileActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),
+    );
+  if (!current.value) return shared;
+  if (failed.value)
+    shared.push({
+      id: 'duplicate',
+      label: defaultT('documents.saveCopy'),
+      icon: 'copy',
+      divider: true,
+      run: () => void props.docs.duplicate(),
+    });
+  shared.push(
+    ...saveActions.value.map((action, index): EditorFileAction => ({
+      id: 'save-' + action.label,
+      label: defaultT(action.label),
+      icon: 'backup',
+      disabled: busy.value || blocked.value,
+      divider: !failed.value && index === 0,
+      run: () => void props.docs.save(action.as),
+    })),
+  );
+  if (menuCompact.value && props.exportActions?.length)
+    shared.push(
+      ...props.exportActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),
+    );
+  return shared;
+});
+function chooseFile(id: string, trigger: HTMLElement) {
+  const action = menuActions.value.find((row) => row.id === id);
+  if (action && !action.disabled) action.run(trigger);
+}
 const query = ref('');
 const filtered = computed(() =>
   list.value.filter((d) => d.title.toLowerCase().includes(query.value.trim().toLowerCase())),
@@ -77,7 +142,7 @@ const filtered = computed(() =>
     @drop="files.drop"
     @wheel.stop
   >
-    <header>
+    <header class="file-toolbar">
       <button
         ref="toggle"
         :aria-label="defaultT('documents.list')"
@@ -85,10 +150,20 @@ const filtered = computed(() =>
         :aria-controls="showSidebar ? sidebarId : undefined"
         @click="showSidebar ? closeSidebar() : (sidebar = true)"
       >
-        <UiIcon name="layout-sidebar" :size="17" />
+        <UiIcon name="layout-sidebar" :size="18" />
       </button>
-      <button :disabled="busy" @click="$emit('create')">{{ defaultT('documents.new') }}</button>
-      <button :disabled="busy" @click="files.pick()">{{ defaultT('files.open') }}</button>
+      <EditorMenu
+        :label="defaultT('files.menu')"
+        :entries="menuActions"
+        :visible="visible"
+        :is-foreground="isForeground"
+        @select="chooseFile"
+      />
+      <template v-if="!menuCompact">
+        <button :disabled="busy" @click="emit('create')">{{ defaultT('documents.new') }}</button>
+        <button :disabled="busy" @click="files.pick()">{{ defaultT('files.open') }}</button>
+        <slot name="quick-open" />
+      </template>
       <slot name="open" />
       <button
         v-if="current"
@@ -100,12 +175,21 @@ const filtered = computed(() =>
       </button>
       <span v-else class="spacer" />
       <small
+        v-if="status || blocked"
+        class="file-status"
         :class="{ failed: failed || blocked }"
-        :title="defaultT('documents.browserOnly')"
+        :title="
+          [
+            blocked ? defaultT('documents.blocked') : status,
+            defaultT('documents.browserOnly'),
+          ].join(' ')
+        "
         role="status"
-        >{{ blocked ? defaultT('documents.blocked') : status }}</small
       >
-      <template v-if="current">
+        <UiIcon v-if="failed || blocked" name="info" :size="15" />
+        <span class="truncate">{{ blocked ? defaultT('documents.blocked') : status }}</span>
+      </small>
+      <template v-if="current && !menuCompact">
         <button v-if="failed" @click="docs.duplicate">{{ defaultT('documents.saveCopy') }}</button>
         <button
           v-for="action in saveActions"
@@ -117,6 +201,7 @@ const filtered = computed(() =>
         </button>
         <slot name="export" />
       </template>
+      <slot name="auxiliary" />
     </header>
     <div class="doc-row">
       <button
@@ -200,10 +285,81 @@ header,
 :deep(.doc-tools) {
   display: flex;
   align-items: center;
-  padding: 7px 10px;
-  gap: 4px;
-  flex-wrap: wrap;
+  padding: 4px var(--space-3);
+  gap: var(--space-1);
   border-bottom: 1px solid var(--meowv-os-divider);
+}
+.file-toolbar {
+  flex: none;
+  min-width: 0;
+  min-height: 41px;
+  white-space: nowrap;
+}
+.file-toolbar > :not(.doc-title, .spacer, .file-status, [hidden]) {
+  flex: none;
+}
+.file-toolbar > :is(button, select),
+.file-toolbar :deep(.editor-menu-trigger),
+:deep(.doc-tools :is(button, select)) {
+  min-inline-size: var(--control-size-compact);
+  min-block-size: var(--control-size-compact);
+}
+:deep(.editor-group) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+:deep(.editor-group + .editor-group) {
+  border-inline-start: 1px solid var(--meowv-os-divider);
+  margin-inline-start: var(--space-1);
+  padding-inline-start: var(--space-2);
+}
+:deep(.editor-zoom) {
+  position: absolute;
+  inset-inline-end: var(--space-3);
+  inset-block-end: var(--space-3);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--tile-shadow);
+  font-size: var(--text-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+:deep(.editor-zoom button) {
+  min-inline-size: var(--control-size-compact);
+  min-block-size: var(--control-size-compact);
+  padding: 0 6px;
+  border-radius: var(--radius-control-compact);
+}
+:deep(.editor-zoom button:hover:not(:disabled)) {
+  background-color: var(--meowv-os-hover);
+}
+:deep(.editor-zoom button:focus-visible) {
+  background-color: var(--meowv-os-focus);
+}
+:deep(.editor-zoom button:disabled) {
+  opacity: 0.45;
+}
+:deep(.editor-zoom span) {
+  min-inline-size: 4ch;
+  text-align: center;
+}
+.file-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-inline-size: min(27%, 214px);
+  min-inline-size: 0;
+  flex: 0 1 auto;
+}
+.file-status svg {
+  flex: none;
 }
 .doc-row {
   align-items: stretch;
@@ -256,7 +412,7 @@ small {
 .doc-title,
 .spacer {
   flex: 1;
-  min-width: 55px;
+  min-width: 0;
   font-weight: 600;
 }
 button,
@@ -273,11 +429,11 @@ header :deep(select),
   background: var(--meowv-os-input-bg);
   max-width: 100%;
 }
-button:hover,
-header :deep(button:hover),
+button:hover:not(:disabled),
+header :deep(button:hover:not(:disabled)),
 button[aria-current='true'],
 button[aria-expanded='true'],
-:deep(.doc-tools button:hover),
+:deep(.doc-tools button:hover:not(:disabled)),
 :deep(.doc-tools button[aria-pressed='true']) {
   background: var(--meowv-os-selected);
 }
@@ -323,15 +479,21 @@ header :deep(button:disabled),
     z-index: 2;
     box-shadow: 4px 0 20px #0001;
   }
-  header {
-    gap: 1px;
-    padding: 4px;
+  .file-toolbar,
+  :deep(.doc-tools) {
+    padding-inline: var(--space-2);
   }
-  header small {
-    max-width: 115px;
+}
+@media (pointer: coarse) {
+  .file-toolbar {
+    padding-block: 1px;
   }
-  button {
-    padding: 5px;
+  .file-toolbar > :is(button, select),
+  .file-toolbar :deep(.editor-menu-trigger),
+  :deep(.doc-tools :is(button, select)),
+  :deep(.editor-zoom button) {
+    min-inline-size: var(--control-size-touch);
+    min-block-size: var(--control-size-touch);
   }
 }
 :is(button, input):focus-visible:not(:disabled),

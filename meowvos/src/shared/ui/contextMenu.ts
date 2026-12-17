@@ -36,7 +36,7 @@ export interface WindowContextMenuPosition {
 
 /** 浮窗的毛玻璃会重定位并裁剪 fixed 元素；将视口菜单移出该窗口，仍在系统浮层之下。 */
 export function windowContextMenuPosition(
-  event: MouseEvent,
+  event: Pick<MouseEvent, 'currentTarget' | 'clientX' | 'clientY'>,
 ): WindowContextMenuPosition | undefined {
   const trigger = event.currentTarget;
   if (!(trigger instanceof HTMLElement)) return;

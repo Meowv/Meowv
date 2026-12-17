@@ -54,7 +54,10 @@ function setup() {
       },
     },
   });
-  const button = (label: string) => wrapper.findAll('button').find((x) => x.text() === label)!;
+  const button = (label: string) =>
+    wrapper
+      .findAll('button')
+      .find((x) => x.text() === label || x.attributes('aria-label') === label)!;
   return { wrapper, button, drop };
 }
 afterEach(() => {

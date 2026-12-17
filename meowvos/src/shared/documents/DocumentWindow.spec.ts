@@ -111,3 +111,85 @@ it('peels only the compact document drawer and restores focus even if the trigge
     view.unmount();
   }
 });
+
+it('keeps narrow file actions in one keyboard menu and opens the selected command once', async () => {
+  const pick = vi.fn();
+  const extra = vi.fn();
+  const sendCopy = vi.fn();
+  const files = { receive: () => () => {}, pick } as unknown as WindowFiles;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly update: (entries: unknown[]) => void) {}
+      observe() {
+        this.update([{ contentRect: { width: 560 } }]);
+      }
+      disconnect() {}
+    },
+  );
+  const view = mount(
+    defineComponent({
+      setup() {
+        const docs = useDocuments(
+          { files, visible: true },
+          'whiteboard',
+          'excalidraw',
+          async () => '',
+          async () => new Blob(),
+        );
+        docs.current.value = {
+          id: 'example',
+          title: '很长'.repeat(30),
+          content: '',
+          createdAt: 1,
+          updatedAt: 1,
+          revision: 'a',
+        };
+        docs.status.value = '已保存到此浏览器';
+        return () =>
+          h(
+            DocumentWindow<string>,
+            {
+              docs,
+              files,
+              name: '白板',
+              icon: 'whiteboard',
+              fileActions: [{ id: 'upload-test', label: '导入图片', run: extra }],
+              exportActions: [{ id: 'export-test', label: '导出 PNG', run: sendCopy }],
+            },
+            { export: () => h('span', '宽窗导出') },
+          );
+      },
+    }),
+    { attachTo: document.body },
+  );
+  try {
+    await nextTick();
+    const trigger = view.get<HTMLButtonElement>('header [aria-label="文件"]');
+    expect(view.get('header').text()).not.toContain('宽窗导出');
+    expect(view.get('[role="status"]').text()).toContain('已保存到此浏览器');
+    trigger.element.focus();
+    await trigger.trigger('keydown', { key: 'ArrowDown' });
+    expect(trigger.attributes('aria-expanded')).toBe('true');
+    const menu = document.querySelector('[role="menu"][aria-label="文件"]')!;
+    expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(6);
+    expect(document.activeElement?.textContent).toContain('新建文档');
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    await nextTick();
+    expect(document.activeElement).toBe(trigger.element);
+    await trigger.trigger('click');
+    const action = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+      (button) => button.textContent?.includes('导出 PNG'),
+    )!;
+    action.click();
+    await nextTick();
+    expect(sendCopy).toHaveBeenCalledExactlyOnceWith(trigger.element);
+    expect(pick).not.toHaveBeenCalled();
+    expect(extra).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+  }
+});

@@ -118,7 +118,11 @@ it.each([
       finish = resolve;
     });
     const read = vi.spyOn(disk, 'text').mockReturnValue(parsed);
-    await click('markdown.reload');
+    await view.get('header [aria-label="更多文件操作"]').trigger('click');
+    [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+      .find((button) => button.textContent?.trim() === defaultT('markdown.reload'))!
+      .click();
+    await flushPromises();
     expect(read).toHaveBeenCalledOnce();
     if (scenario === 'edited') await editor.setValue('late edit');
     finish(scenario === 'invalid' ? 'x\0y' : 'new');
@@ -239,15 +243,12 @@ it('does not format preview selections and requires an explicit source target in
     source.element.setSelectionRange(0, 3, 'backward');
     const clickMode = async (mode: string) => {
       await view
-        .findAll('.document .tools button')
+        .findAll('.document .editor-toolbar button')
         .find((button) => button.text() === mode)!
         .trigger('click');
       await flushPromises();
     };
-    const tools = () =>
-      view
-        .findAll<HTMLButtonElement>('.document .tools button')
-        .filter((button) => ['H₂', 'B', 'I', '链接'].includes(button.text()));
+    const tools = () => view.findAll<HTMLButtonElement>('.document .format-tools button');
     const verifySource = () => {
       expect(source.element.value).toBe(text);
       expect(source.element.selectionStart).toBe(0);
@@ -298,7 +299,7 @@ it('does not format preview selections and requires an explicit source target in
     }
     source.element.setSelectionRange(second, second + '重复标题'.length, 'backward');
     await tools()
-      .find((button) => button.text() === 'B')!
+      .find((button) => button.attributes('aria-label') === '粗体')!
       .trigger('click');
     expect(source.element.value).toBe(text.slice(0, second) + '**重复标题**\n');
     expect(source.element.selectionDirection).toBe('backward');

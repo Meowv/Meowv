@@ -282,6 +282,26 @@ const date = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit',
   minute: '2-digit',
 });
+const messageRows = computed(() =>
+  (chat.value?.items ?? []).map((item, i, items) => {
+    const previous = items[i - 1];
+    const currentDate = new Date(item.createdAt);
+    const previousDate = previous ? new Date(previous.createdAt) : currentDate;
+    const elapsed = +currentDate - +previousDate;
+    return {
+      item,
+      grouped:
+        !!previous &&
+        previous.userId === item.userId &&
+        !previous.deleted &&
+        !item.deleted &&
+        !item.reply &&
+        elapsed >= 0 &&
+        elapsed < 5 * 60000 &&
+        currentDate.toDateString() === previousDate.toDateString(),
+    };
+  }),
+);
 function tint(seed: string) {
   return 'hsl(' + (parseInt(seed.slice(-4), 16) % 360) + ' 48% 45%)';
 }
@@ -289,7 +309,7 @@ function tint(seed: string) {
 <template>
   <section ref="root" class="chat" @wheel.stop>
     <div v-if="!auth.isVerified || !chat" class="empty">
-      <AppIcon name="chat" size="76px" /><strong>{{ t('chat.room') }}</strong>
+      <AppIcon name="chat" size="56px" /><strong>{{ t('chat.room') }}</strong>
       <p>{{ t(auth.userId ? 'chat.offline' : 'chat.login') }}</p>
       <button
         class="meowv-os-primary-button"
@@ -299,13 +319,12 @@ function tint(seed: string) {
       </button>
     </div>
     <template v-else>
-      <header>
-        <AppIcon name="chat" size="36px" />
-        <div class="flex-1">
-          <strong>{{ t('chat.room') }}</strong><small
-            :class="{ online: chat.phase === 'connected' }"
-            >{{ t('chat.' + chat.phase) }}</small
-          >
+      <header class="room-bar">
+        <AppIcon name="chat" size="24px" />
+        <div class="room-identity">
+          <strong>{{ t('chat.room') }}</strong><small :class="chat.phase">{{
+            t('chat.' + chat.phase)
+          }}</small>
         </div>
         <button
           v-if="chat.phase === 'connected'"
@@ -320,12 +339,19 @@ function tint(seed: string) {
         </button>
         <button
           v-if="['disconnected', 'unavailable', 'stopped'].includes(chat.phase)"
-          class="retry"
+          class="retry meowv-os-control-glow"
           @click="chat.connect"
         >
           {{ t('chat.retry') }}
         </button>
-        <button v-else :title="t('chat.live')" @click="chat.stop">{{ t('chat.stop') }}</button>
+        <button
+          v-else
+          class="disconnect meowv-os-control-glow"
+          :title="t('chat.live')"
+          @click="chat.stop"
+        >
+          {{ t('chat.stop') }}
+        </button>
       </header>
       <div class="body">
         <main :inert="memberDrawer || undefined">
@@ -339,7 +365,7 @@ function tint(seed: string) {
             >
               <button
                 v-if="chat.before && chat.phase === 'connected'"
-                class="more"
+                class="more meowv-os-control-glow"
                 :disabled="chat.loading"
                 @click="page('before')"
               >
@@ -353,10 +379,14 @@ function tint(seed: string) {
                 <p v-if="chat.phase === 'connected'">{{ t('chat.first') }}</p>
               </div>
               <article
-                v-for="item in chat.items"
+                v-for="{ item, grouped } in messageRows"
                 :key="item.id"
                 :data-message="item.id"
-                :class="{ self: item.userId === auth.userId, highlight: highlighted === item.id }"
+                :class="{
+                  grouped,
+                  self: item.userId === auth.userId,
+                  highlight: highlighted === item.id,
+                }"
               >
                 <img
                   v-if="avatars.has(item.userId)"
@@ -369,42 +399,45 @@ function tint(seed: string) {
                 }}</span>
                 <div class="message">
                   <div class="byline">
-                    <b>{{ author(item) }}</b><time>{{
-                      date.format(new Date(item.createdAt))
-                    }}</time>
-                    <button
-                      v-if="!item.deleted"
-                      type="button"
-                      class="meowv-os-control-glow"
-                      :aria-label="t('chat.replyTo', { name: author(item) })"
-                      @click="reply(item)"
+                    <b :title="author(item)">{{ author(item) }}</b><time
+                      :datetime="item.createdAt"
+                      >{{ date.format(new Date(item.createdAt)) }}</time
                     >
-                      {{ t('chat.reply') }}
-                    </button>
                   </div>
                   <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
-                  <div v-else class="bubble">
+                  <div v-else class="message-content">
                     <button
-                      v-if="item.reply"
-                      class="quote meowv-os-control-glow"
-                      :disabled="item.reply.unavailable"
-                      @click="locate(item.reply.id)"
+                      type="button"
+                      class="reply-action meowv-os-control-glow"
+                      :aria-label="t('chat.replyTo', { name: author(item) })"
+                      :title="t('chat.reply')"
+                      @click="reply(item)"
                     >
-                      {{
-                        item.reply.unavailable
-                          ? t('chat.missing')
-                          : item.reply.deleted
-                            ? t('chat.deleted')
-                            : item.reply.nickname + ' · ' + item.reply.content
-                      }}
+                      <UiIcon name="message-reply" :size="16" />
                     </button>
-                    <div class="text" v-html="html(item)" />
+                    <div class="bubble">
+                      <button
+                        v-if="item.reply"
+                        class="quote meowv-os-control-glow"
+                        :disabled="item.reply.unavailable"
+                        @click="locate(item.reply.id)"
+                      >
+                        {{
+                          item.reply.unavailable
+                            ? t('chat.missing')
+                            : item.reply.deleted
+                              ? t('chat.deleted')
+                              : item.reply.nickname + ' · ' + item.reply.content
+                        }}
+                      </button>
+                      <div class="text" v-html="html(item)" />
+                    </div>
                   </div>
                 </div>
               </article>
               <button
                 v-if="chat.after && chat.phase === 'connected'"
-                class="more"
+                class="more meowv-os-control-glow"
                 :disabled="chat.loading"
                 @click="page('after')"
               >
@@ -422,7 +455,7 @@ function tint(seed: string) {
               </button>
             </div>
           </div>
-          <button v-if="chat.error" class="error" @click="chat.error = ''">
+          <button v-if="chat.error" class="error meowv-os-control-glow" @click="chat.error = ''">
             {{ chat.error }} ×
           </button>
           <ChatComposer
@@ -463,6 +496,7 @@ function tint(seed: string) {
             :key="person.id"
             :disabled="person.id === auth.userId"
             :title="t('chat.at', { name: person.nickname })"
+            class="meowv-os-list-row"
             @click="mention(person)"
           >
             <img
@@ -493,8 +527,11 @@ main,
   min-width: 0;
 }
 .chat {
+  --chat-track: 960px;
+  --chat-gutter: var(--space-4);
+  --chat-target: var(--control-size-compact);
   height: 100%;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   color: var(--text);
   container-type: inline-size;
   overflow: hidden;
@@ -503,60 +540,99 @@ main,
   flex: 1;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  min-height: min(140px, 100%);
+  padding: var(--space-3);
+  gap: var(--space-2);
   color: var(--text-muted);
-  min-height: 140px;
+  text-align: center;
 }
 .empty strong {
   font-size: 16px;
+  font-weight: 650;
   color: var(--text);
 }
-header,
+.empty .meowv-os-primary-button {
+  margin-top: var(--space-1);
+}
+.room-bar,
 .body,
 article,
-button,
 .byline {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
-header {
-  padding: 10px 15px;
+.room-bar {
+  flex: none;
+  min-height: 44px;
+  padding: var(--space-1) var(--chat-gutter);
   border-bottom: 1px solid var(--meowv-os-divider);
 }
-header strong {
-  font-size: 14px;
+.room-identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.room-identity strong {
+  min-width: 0;
+  font-size: var(--text-body-size);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 small,
-time,
-.byline button {
-  font-size: 11px;
+time {
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
 }
-header small {
-  display: block;
-  margin-top: 2px;
+.room-identity small {
+  flex: none;
+  font-weight: 500;
+  line-height: 16px;
 }
-header small:before {
+.room-identity small::before {
   content: '';
   display: inline-block;
   width: 6px;
   height: 6px;
+  margin-inline-end: 5px;
+  vertical-align: 1px;
   background: currentColor;
   border-radius: 50%;
-  margin-right: 5px;
 }
-header .online:before {
-  background: #26b674;
+.room-identity .connected {
+  color: var(--meowv-os-success);
 }
-button {
-  padding: 6px 8px;
-  border-radius: 8px;
-  gap: 5px;
+.room-identity :is(.disconnected, .unavailable) {
+  color: var(--meowv-os-danger);
 }
-button:enabled:hover,
-button[aria-expanded='true'] {
+.room-bar button,
+.more,
+.latest,
+.error {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: var(--space-1);
+  min-height: var(--chat-target);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control-compact);
+  white-space: nowrap;
+}
+.room-bar .disconnect {
+  color: var(--text-muted);
+}
+.room-bar button[aria-expanded='true'] {
   background: var(--meowv-os-selected);
+  color: var(--text);
+}
+.room-bar button:focus-visible:not(:disabled) {
+  background: var(--meowv-os-focus);
+  color: var(--text);
 }
 .retry,
 .more,
@@ -588,24 +664,36 @@ main {
 aside {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 12px 18px;
   overflow-anchor: none;
+}
+.feed {
+  padding: var(--space-2) var(--chat-gutter);
+}
+.feed:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--meowv-os-focus);
 }
 .feed > .empty {
   height: 100%;
 }
 .more {
-  margin: auto;
+  display: flex;
+  margin-inline: auto;
 }
 article {
+  width: min(100%, var(--chat-track));
   align-items: flex-start;
-  margin: 0 -6px;
-  padding: 7px 6px;
-  gap: 10px;
-  border-radius: 12px;
+  margin-inline: auto;
+  padding-block: 6px;
+  border-radius: var(--radius-card);
+}
+article.grouped {
+  padding-top: 0;
+}
+article.grouped > .avatar {
+  visibility: hidden;
 }
 .highlight {
-  background: color-mix(in srgb, var(--meowv-os-accent) 9%, var(--surface));
+  background: color-mix(in srgb, var(--meowv-os-accent) 11%, var(--surface));
 }
 .self,
 .self .byline {
@@ -616,19 +704,19 @@ article {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   color: white;
   font-weight: 650;
 }
 .message {
-  min-width: 0;
-  max-width: 78%;
   display: flex;
-  align-items: flex-start;
+  min-width: 0;
+  max-width: min(88%, calc(640px + var(--chat-target) + var(--space-1)));
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 2px;
 }
 .self .message {
   align-items: flex-end;
@@ -636,28 +724,45 @@ article {
 .byline {
   max-width: 100%;
   min-height: 18px;
+  line-height: 18px;
 }
 .byline b {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.byline time,
-.byline button {
+.byline time {
   white-space: nowrap;
   flex: none;
 }
-.byline button {
-  justify-content: center;
-  min-width: var(--control-size-compact);
-  min-height: var(--control-size-compact);
-  padding: 2px 4px;
+.message-content {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
 }
-@media (pointer: coarse) {
-  .byline button {
-    min-width: var(--control-size-touch);
-    min-height: var(--control-size-touch);
+.self .message-content {
+  flex-direction: row;
+}
+.reply-action {
+  display: grid;
+  place-items: center;
+  width: var(--chat-target);
+  height: var(--chat-target);
+  flex: none;
+  color: var(--text-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reply-action {
+    opacity: 0.72;
+  }
+  article:hover .reply-action,
+  article:focus-within .reply-action {
+    opacity: 1;
   }
 }
 .message button:focus-visible:not(:disabled) {
@@ -665,38 +770,51 @@ article {
   color: var(--text);
 }
 @media (forced-colors: active) {
-  .message button:focus-visible:not(:disabled) {
+  .reply-action {
+    opacity: 1;
+  }
+  .chat button:focus-visible:not(:disabled) {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
+  .feed:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .bubble {
-  border-radius: 4px 15px 15px;
-  padding: 9px 13px;
+  min-width: 0;
+  max-width: min(78cqi, 640px);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px var(--radius-card) var(--radius-card);
   background: color-mix(in srgb, var(--text) 6%, var(--surface));
-  max-width: 100%;
   user-select: text;
   overflow-wrap: anywhere;
-  line-height: 1.6;
-  font-size: 14px;
+  line-height: 22px;
+  font-size: var(--text-body-size);
 }
 .self .bubble {
-  border-radius: 15px 4px 15px 15px;
-  background: color-mix(in srgb, var(--meowv-os-accent) 17%, var(--surface));
+  border-radius: var(--radius-card) 4px var(--radius-card) var(--radius-card);
+  background: color-mix(in srgb, var(--meowv-os-accent) 13%, var(--surface));
 }
 .quote {
   display: block;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   max-width: 100%;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  padding: 4px 8px;
-  margin-bottom: 6px;
+  padding: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
   background: var(--meowv-os-input-bg);
-  border-left: 2px solid var(--meowv-os-accent);
-  border-radius: 3px;
+  border-inline-start: 2px solid var(--meowv-os-accent);
+  border-radius: 4px;
+}
+.quote:hover:not(:disabled) {
+  background: var(--meowv-os-hover);
+  color: var(--text);
 }
 .text :deep(a) {
   color: var(--meowv-os-accent);
@@ -708,23 +826,24 @@ article {
 }
 .text :deep(pre),
 .text :deep(code) {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   background: var(--meowv-os-input-bg);
   border-radius: 5px;
-  padding: 2px 4px;
+  padding: 2px var(--space-1);
 }
 .text :deep(pre) {
   overflow: auto;
-  padding: 9px;
+  margin-block: var(--space-1);
+  padding: var(--space-2);
 }
 .text :deep(ol),
 .text :deep(ul) {
-  padding-left: 20px;
+  padding-inline-start: 20px;
   list-style: revert;
 }
 .text :deep(blockquote) {
-  border-left: 3px solid var(--text-muted);
-  padding-left: 10px;
+  border-inline-start: 3px solid var(--text-muted);
+  padding-inline-start: var(--space-2);
 }
 .text :deep(:is(h1, h2, h3)) {
   font-weight: 700;
@@ -737,44 +856,60 @@ article {
 }
 .latest {
   position: absolute;
-  bottom: 8px;
+  bottom: var(--space-2);
   z-index: 1;
   left: 50%;
   transform: translateX(-50%);
-  white-space: nowrap;
   background: var(--surface);
-  box-shadow: 0 2px 12px #0002;
+  box-shadow: var(--tile-shadow);
+}
+.latest:hover:not(:disabled),
+.latest:focus-visible:not(:disabled) {
+  background: var(--surface);
+  box-shadow:
+    inset 0 0 0 2px var(--meowv-os-focus),
+    var(--tile-shadow);
 }
 .error {
   align-self: center;
-  color: light-dark(#b42318, #ffafa1);
+  max-width: 100%;
+  white-space: normal;
+  color: var(--meowv-os-danger);
 }
 aside {
   width: 212px;
   flex: none;
-  padding: 16px 10px;
-  border-left: 1px solid var(--meowv-os-divider);
+  padding: var(--space-2);
+  border-inline-start: 1px solid var(--meowv-os-divider);
 }
 .members-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-inline-start: 8px;
-  margin-bottom: var(--space-2);
+  padding-inline-start: var(--space-2);
+  margin-bottom: var(--space-1);
 }
 .members-heading button {
   display: grid;
   place-items: center;
-  width: var(--control-size-compact);
-  height: var(--control-size-compact);
-  padding: 0;
+  width: var(--chat-target);
+  height: var(--chat-target);
 }
 aside > button {
+  display: flex;
+  align-items: center;
   width: 100%;
-  gap: 9px;
+  min-height: max(40px, var(--chat-target));
+  padding: 0 var(--space-2);
+  gap: var(--space-2);
+  text-align: start;
+}
+aside .avatar {
+  width: 24px;
+  height: 24px;
 }
 aside small {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .member-scrim {
   position: absolute;
@@ -785,27 +920,35 @@ aside small {
 .member-drawer {
   position: absolute;
   inset: 0 0 0 auto;
-  max-width: calc(100% - var(--control-size-touch));
+  width: min(240px, calc(100% - var(--control-size-touch)));
   background: var(--surface);
   z-index: 3;
   box-shadow: var(--panel-shadow);
 }
 @media (pointer: coarse) {
-  .members-heading button {
-    width: var(--control-size-touch);
-    height: var(--control-size-touch);
+  .chat {
+    --chat-target: var(--control-size-touch);
   }
 }
-@container (max-width:630px) {
-  header {
-    gap: 4px;
-    padding: 9px;
+@container (max-width: 630px) {
+  .room-bar,
+  .body {
+    --chat-gutter: var(--space-2);
   }
-  header button {
-    padding: 5px;
+  .room-bar,
+  .room-identity {
+    gap: var(--space-1);
   }
-  .feed {
-    padding: 9px;
+  .room-bar {
+    padding-block: 0;
+  }
+  .room-identity {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .room-identity strong {
+    max-width: 100%;
   }
 }
 </style>

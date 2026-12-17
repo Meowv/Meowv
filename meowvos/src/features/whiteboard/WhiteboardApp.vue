@@ -8,6 +8,7 @@ import { documentStore, type LocalDocument } from '@/core/files/documentStore';
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download } from '@/shared/documents/export';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
+import type { EditorFileAction } from '@/shared/documents/editorMenu';
 import { emptyScene, normalizeLocalImage, readScene } from './scene';
 import type { BoardRuntime } from './editor';
 
@@ -212,12 +213,47 @@ async function importSelection(kind: 'library' | 'image') {
       warn(defaultT(kind === 'library' ? 'whiteboard.importError' : 'whiteboard.imageImportError'));
   }
 }
-async function output(e: Event) {
-  const el = e.target as HTMLSelectElement,
-    format = el.value,
-    doc = current.value,
-    board = runtime.value;
+const FORMATS = ['excalidraw', 'json', 'png', 'svg', 'excalidrawlib'] as const;
+const formatLabel = (format: string) =>
+  format === 'excalidrawlib' ? defaultT('whiteboard.library') : format.toUpperCase();
+const fileActions = computed<EditorFileAction[]>(() =>
+  !current.value
+    ? []
+    : [
+        {
+          id: 'import-image',
+          label: defaultT('whiteboard.importImage'),
+          icon: 'image',
+          disabled: !runtime.value || loading.value || invalid.value,
+          run: () => imagePicker.value?.click(),
+        },
+        {
+          id: 'import-library',
+          label: defaultT('whiteboard.importLibrary'),
+          icon: 'upload',
+          disabled: !runtime.value || loading.value,
+          run: () => libraryPicker.value?.click(),
+        },
+      ],
+);
+const exportActions = computed<EditorFileAction[]>(() =>
+  FORMATS.map((format) => ({
+    id: 'export-' + format,
+    label: defaultT('documents.exportFormat', { format: formatLabel(format) }),
+    icon: 'download',
+    disabled: !runtime.value || loading.value || invalid.value,
+    run: () => void output(format),
+  })),
+);
+function selectOutput(e: Event) {
+  const el = e.target as HTMLSelectElement;
+  const format = FORMATS.find((item) => item === el.value);
   el.value = '';
+  if (format) void output(format);
+}
+async function output(format: (typeof FORMATS)[number]) {
+  const doc = current.value;
+  const board = runtime.value;
   if (!doc || !format || !board || invalid.value || loading.value) return;
   try {
     if (format === 'excalidrawlib') {
@@ -245,10 +281,14 @@ async function output(e: Event) {
     icon="whiteboard"
     :docs="docs"
     :files="files"
+    :visible="visible"
+    :is-foreground="isForeground"
+    :file-actions="fileActions"
+    :export-actions="exportActions"
     @create="docs.add(emptyScene, defaultT('whiteboard.untitled'))"
   >
     <template #intro>{{ defaultT('whiteboard.intro') }}</template>
-    <template #export>
+    <template #auxiliary>
       <input
         hidden
         ref="libraryPicker"
@@ -263,24 +303,16 @@ async function output(e: Event) {
         accept=".png,.svg,image/png,image/svg+xml"
         @change="importSelection('image')"
       />
-      <button :disabled="!runtime || loading" @click="libraryPicker?.click()">
-        {{ defaultT('whiteboard.importLibrary') }}
-      </button>
-      <button :disabled="!runtime || loading || invalid" @click="imagePicker?.click()">
-        {{ defaultT('whiteboard.importImage') }}
-      </button>
+    </template>
+    <template #export>
       <select
         :aria-label="defaultT('documents.export')"
-        @change="output"
+        @change="selectOutput"
         :disabled="!runtime || loading || invalid"
       >
         <option value="">{{ defaultT('documents.export') }}</option>
-        <option
-          v-for="f in ['excalidraw', 'json', 'png', 'svg', 'excalidrawlib']"
-          :key="f"
-          :value="f"
-        >
-          {{ f === 'excalidrawlib' ? defaultT('whiteboard.library') : f.toUpperCase() }}
+        <option v-for="f in FORMATS" :key="f" :value="f">
+          {{ formatLabel(f) }}
         </option>
       </select>
     </template>

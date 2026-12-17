@@ -29,7 +29,9 @@ function shadow(name: string, descriptor: PropertyDescriptor) {
     else Reflect.deleteProperty(document, name);
   });
 }
-async function mountCamera() {
+async function mountCamera(width?: number) {
+  if (width !== undefined)
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   const auth = reactive({
     userId: 'test' as string | null,
@@ -70,7 +72,7 @@ async function mountCamera() {
   cleanup.push(() => wrapper.unmount());
   await flushPromises();
   const toggle = wrapper.get('main header button');
-  const full = () => wrapper.get('footer button:last-child');
+  const full = () => wrapper.get('footer button[title*="视频全屏"]');
   return { wrapper, toggle, full, request, exit, updateFullscreen, player, auth, access, list };
 }
 afterEach(() => {
@@ -197,7 +199,7 @@ it('普通窗口重选相同设备不终止或重新创建播放', async () => {
   await wrapper.get('.viewport button').trigger('click');
   const video = wrapper.get('video').element;
   await wrapper.get('aside [aria-pressed="true"]').trigger('click');
-  expect(wrapper.get('main header span').text()).toBe('正在播放');
+  expect(wrapper.get('.video-status').text()).toBe('正在播放');
   expect(player.stop).not.toHaveBeenCalled();
   expect(player.start).toHaveBeenCalledOnce();
   expect(wrapper.get('video').element).toBe(video);
@@ -237,7 +239,7 @@ it('刷新前停流，重新鉴权后按指纹恢复设备及新名称，但不�
   expect(list).toHaveBeenCalledTimes(2);
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('改名后的楼道');
   expect(wrapper.get('main [role="status"]').text()).toBe('设备已刷新，请手动开始预览');
-  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(wrapper.get('.video-status').text()).toBe('已停止');
   expect(player.start).toHaveBeenCalledOnce();
   await wrapper.get('.viewport button').trigger('click');
   expect(player.start).toHaveBeenCalledTimes(2);
@@ -321,7 +323,7 @@ it('旧账号的迟到列表不能覆盖新会话或恢复上一个账号的设�
   oldResult(devices);
   await flushPromises();
   expect(wrapper.get('aside > button').text()).toContain('新会话的设备');
-  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(wrapper.get('.video-status').text()).toBe('已停止');
   expect(player.start).toHaveBeenCalledOnce();
 });
 
@@ -333,6 +335,82 @@ it('同账号授权代次变化也立即释放当前预览，不能沿用旧选�
   await flushPromises();
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('入口');
-  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(wrapper.get('.video-status').text()).toBe('已停止');
   expect(player.start).toHaveBeenCalledOnce();
+});
+
+it.each([390, 690])('在 %ipx 中全宽保留同一 video，设备抽屉可退回而不停止预览', async (width) => {
+  const { wrapper, toggle, player, request, exit } = await mountCamera(width);
+  expect(wrapper.find('aside').exists()).toBe(false);
+  expect(toggle.attributes('aria-label')).toBe('显示设备');
+  expect(wrapper.get('main').element.hasAttribute('inert')).toBe(false);
+  const video = wrapper.get('video').element;
+  const start = wrapper.get('.preview-action');
+  expect(start.text()).toBe('开始预览');
+  expect(
+    wrapper.findAll('button').filter((button) => button.text().includes('开始预览')),
+  ).toHaveLength(1);
+  await start.trigger('click');
+  await toggle.trigger('click');
+  expect(wrapper.get('aside').classes()).toContain('device-drawer');
+  expect(document.activeElement).toBe(wrapper.get('.drawer-close').element);
+  expect(wrapper.get('main').element.hasAttribute('inert')).toBe(true);
+  const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  wrapper.get('.drawer-close').element.dispatchEvent(key);
+  await flushPromises();
+  expect(key.defaultPrevented).toBe(true);
+  expect(wrapper.find('aside').exists()).toBe(false);
+  expect(document.activeElement).toBe(toggle.element);
+  expect(wrapper.get('main').element.hasAttribute('inert')).toBe(false);
+  expect(wrapper.get('video').element).toBe(video);
+  expect(player.start).toHaveBeenCalledOnce();
+  expect(player.stop).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  expect(exit).not.toHaveBeenCalled();
+});
+it('只有播放时可展开云台：方向键继续调用原操作，Esc 只收控制层', async () => {
+  const { wrapper, player, exit } = await mountCamera(691);
+  expect(wrapper.find('aside').exists()).toBe(true);
+  const toggle = wrapper.get('button[aria-label="云台控制"]');
+  expect(toggle.attributes('disabled')).toBeDefined();
+  await wrapper.get('.preview-action').trigger('click');
+  await toggle.trigger('click');
+  const panel = wrapper.get('.ptz-panel');
+  expect(toggle.attributes('aria-controls')).toBe(panel.attributes('id'));
+  const left = panel.get('button[aria-label="云台向左"]');
+  expect(document.activeElement).toBe(left.element);
+  await left.trigger('click');
+  expect(player.move).toHaveBeenCalledWith('left');
+  const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  left.element.dispatchEvent(key);
+  await flushPromises();
+  expect(key.defaultPrevented).toBe(true);
+  expect(wrapper.find('.ptz-panel').exists()).toBe(false);
+  expect(document.activeElement).toBe(toggle.element);
+  expect(player.stop).not.toHaveBeenCalled();
+  expect(exit).not.toHaveBeenCalled();
+});
+it('无授权用锁、设备为空不是权限失败，无须匹配翻译结尾决定重试', async () => {
+  const { wrapper, access, list } = await mountCamera();
+  list.mockResolvedValueOnce([]);
+  await wrapper.get('button[aria-label="刷新设备"]').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.gate [data-kind="empty"]').text()).toContain('暂无可用设备');
+  expect(wrapper.get('.gate button').text()).toBe('重新检查');
+  access.mockResolvedValueOnce({ authorized: false, serviceAvailable: true, status: 'forbidden' });
+  await wrapper.get('.gate button').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.gate [data-kind="error"]').text()).toContain('尚未获得摄像头观看权限');
+  expect(wrapper.find('video').exists()).toBe(false);
+});
+
+it('键盘刷新设备后有明确焦点位置，不恢复已销毁的抽屉按钮', async () => {
+  const { wrapper, toggle } = await mountCamera(480);
+  await toggle.trigger('click');
+  const refresh = wrapper.get('button[aria-label="刷新设备"]');
+  (refresh.element as HTMLButtonElement).focus();
+  await refresh.trigger('click');
+  await flushPromises();
+  expect(wrapper.find('aside').exists()).toBe(false);
+  expect(document.activeElement).toBe(wrapper.get('main header button').element);
 });

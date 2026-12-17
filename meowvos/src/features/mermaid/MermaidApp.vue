@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import { ref, computed, watch, shallowRef, nextTick, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, shallowRef, nextTick, onBeforeUnmount, useId } from 'vue';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import SplitView from '@/shared/documents/SplitView.vue';
+import EditorMenu from '@/shared/documents/EditorMenu.vue';
+import type { EditorFileAction } from '@/shared/documents/editorMenu';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import { UiIcon } from '@/shared/icons';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download, exportSvg } from '@/shared/documents/export';
@@ -20,14 +25,19 @@ import { renderConfigForTheme, MERMAID_THEME_OPTIONS } from './services/config';
 import { MERMAID_EXAMPLES } from './examples';
 import { MermaidEditingSession } from './visual/MermaidEditingSession';
 defineOptions({ inheritAttrs: false });
-const props = defineProps<EditorProps>();
+const props = defineProps<EditorProps & { isForeground?: () => boolean }>();
 const docs = useDocuments(props, 'mermaid', 'mmd', readDiagram, writeDiagram, 10);
 const { current, active } = docs;
 const theme = useAppearance();
 const splitView = ref<InstanceType<typeof SplitView>>();
 const src = ref<HTMLElement>(),
   canvas = ref<HTMLElement>();
-type Panel = 'templates' | 'config' | 'history';
+type Panel = 'templates' | 'config' | 'history' | 'export';
+const FORMATS = ['svg', 'png', 'jpg', 'webp', 'pdf', 'mmd', 'md', 'json'] as const;
+type Output = (typeof FORMATS)[number];
+const sourceOutput = (format: Output) => format === 'mmd' || format === 'md' || format === 'json';
+const exportFormat = ref<Output>('png');
+const configFieldId = useId();
 const panel = ref<Panel | ''>(''),
   grid = ref(true),
   scale = ref(1),
@@ -54,24 +64,44 @@ const config = computed(() => {
     return null;
   }
 });
-const choice = ref(0),
-  sample = ref(''),
-  example = computed(() => MERMAID_EXAMPLES[choice.value]);
+const choice = ref(0);
+const sample = ref('');
+const templateQuery = ref('');
+const templateSelect = ref<HTMLSelectElement>();
+const templateOptions = computed(() => {
+  const query = templateQuery.value.trim().toLocaleLowerCase();
+  return MERMAID_EXAMPLES.map((item, index) => ({ item, index })).filter(({ item }) =>
+    [item.category, item.title, item.id].some((value) => value.toLocaleLowerCase().includes(query)),
+  );
+});
+watch(templateOptions, (items) => {
+  if (!items.some(({ index }) => index === choice.value)) choice.value = items[0]?.index ?? -1;
+});
+const example = computed(() => MERMAID_EXAMPLES[choice.value]);
+function focusTemplates(event: KeyboardEvent) {
+  if (
+    event.key === 'ArrowDown' &&
+    !event.isComposing &&
+    event.keyCode !== 229 &&
+    templateSelect.value
+  ) {
+    event.preventDefault();
+    templateSelect.value.focus();
+  }
+}
 const line = ref(0);
 const flowWindow = ref<HTMLElement>();
 const sheet = ref<HTMLElement>();
-const configTrigger = ref<HTMLButtonElement>();
 let trigger: HTMLElement | undefined;
 let returnTarget: HTMLElement | undefined;
 
-function openPanel(next: Panel, event?: MouseEvent) {
-  const candidate = event?.currentTarget ?? document.activeElement;
+function openPanel(next: Panel, source?: MouseEvent | HTMLElement) {
+  const candidate =
+    source instanceof HTMLElement ? source : (source?.currentTarget ?? document.activeElement);
   trigger =
     candidate instanceof HTMLElement && flowWindow.value?.contains(candidate)
       ? candidate
-      : next === 'config'
-        ? configTrigger.value
-        : undefined;
+      : undefined;
   panel.value = next;
 }
 function closePanel() {
@@ -89,7 +119,7 @@ watch(
   panel,
   (open) => {
     const focus = open
-      ? sheet.value?.querySelector<HTMLElement>('[data-panel-focus]')
+      ? sheet.value?.querySelector<HTMLElement>('[data-panel-focus], .desktop-search input')
       : returnTarget;
     returnTarget = undefined;
     if (props.visible && focus && !focus.closest('[inert]')) restorePopupFocus(focus);
@@ -103,6 +133,7 @@ watch([choice, panel, theme, () => props.visible], async (_, __, cleanup) => {
   let stale = false;
   cleanup(() => (stale = true));
   const item = example.value;
+  if (!item) return;
   try {
     const svg = await renderDiagram(
       item.source,
@@ -117,17 +148,13 @@ function create(source = '', configText = '{}', title = defaultT('mermaid.untitl
   if (panel.value) closePanel();
   void docs.add({ source, configText }, title);
 }
-function chooseTheme(event: Event) {
+function chooseTheme(value: string) {
   const doc = current.value;
   if (!doc) return;
   try {
     docs.change({
       ...doc.content,
-      configText: JSON.stringify(
-        { ...safeConfig(configText.value), theme: (event.target as HTMLSelectElement).value },
-        null,
-        2,
-      ),
+      configText: JSON.stringify({ ...safeConfig(configText.value), theme: value }, null, 2),
     });
   } catch {
     warn(defaultT('mermaid.fixConfig'));
@@ -284,16 +311,56 @@ function cancel() {
 }
 onBeforeUnmount(cancel);
 watch([active, docs.activation], cancel);
-async function output(e: Event) {
-  const el = e.target as HTMLSelectElement,
-    format = el.value,
-    doc = current.value;
-  el.value = '';
-  if (!format || !doc || !config.value || !valid.value) return;
+function beginOutput(format: Output, anchor?: HTMLElement) {
+  if (!valid.value || exporting.value) return;
+  if (sourceOutput(format)) void output(format);
+  else {
+    exportFormat.value = format;
+    openPanel('export', anchor);
+  }
+}
+function selectOutput(event: Event) {
+  const select = event.target as HTMLSelectElement;
+  const format = FORMATS.find((item) => item === select.value);
+  select.value = '';
+  if (format) beginOutput(format, select);
+}
+const exportActions = computed<EditorFileAction[]>(() =>
+  exporting.value
+    ? [{ id: 'cancel-export', label: defaultT('mermaid.cancelExport'), run: cancel }]
+    : FORMATS.map((format) => ({
+        id: 'export-' + format,
+        label: defaultT('documents.exportFormat', { format: format.toUpperCase() }),
+        icon: 'download',
+        disabled: !valid.value,
+        run: (anchor) => beginOutput(format, anchor),
+      })),
+);
+const viewEntries = computed<MenuEntry[]>(() => [
+  { id: 'grid', label: defaultT('mermaid.grid'), checked: grid.value, checkbox: true },
+  ...MERMAID_THEME_OPTIONS.map(({ label, value }, i) => ({
+    id: 'theme:' + value,
+    label,
+    checked: value === config.value?.theme,
+    divider: i === 0,
+    disabled: !config.value,
+  })),
+]);
+function setView(id: string) {
+  if (id === 'grid') grid.value = !grid.value;
+  else chooseTheme(id.slice('theme:'.length));
+}
+const moreEntries: MenuEntry[] = [
+  { id: 'config', label: defaultT('mermaid.config'), icon: 'settings' },
+  { id: 'history', label: defaultT('mermaid.history'), icon: 'clock' },
+];
+async function output(format: Output) {
+  const doc = current.value;
+  if (!doc || !config.value || !valid.value || exporting.value) return;
   const mark = ++job;
   exporting.value = true;
   try {
-    const blob = ['md', 'mmd', 'json'].includes(format)
+    const blob = sourceOutput(format)
       ? await writeDiagram(doc.content, doc, format)
       : await exportSvg(
           await renderDiagram(doc.content.source, config.value),
@@ -317,6 +384,9 @@ async function output(e: Event) {
       icon="mermaid"
       :docs="docs"
       :files="files"
+      :visible="visible"
+      :is-foreground="isForeground"
+      :export-actions="exportActions"
       @create="create()"
     >
       <template #open
@@ -335,81 +405,150 @@ async function output(e: Event) {
           v-else
           :aria-label="defaultT('documents.export')"
           :disabled="!valid"
-          @change="output"
+          @change="selectOutput"
         >
           <option value="">{{ defaultT('documents.export') }}</option>
-          <option
-            v-for="f of ['svg', 'png', 'jpg', 'webp', 'pdf', 'mmd', 'md', 'json']"
-            :key="f"
-            :value="f"
-          >
+          <option v-for="f of FORMATS" :key="f" :value="f">
             {{ f.toUpperCase() }}
           </option>
         </select>
       </template>
       <template v-if="current" #default>
         <div class="doc-tools mermaid-toolbar">
-          <button :disabled="loading || loadFailed" @click="session?.undo()">
-            {{ defaultT('documents.undo') }}</button><button
-            :disabled="loading || loadFailed"
-            @click="session?.redo()"
-          >
-            {{ defaultT('documents.redo') }}
-          </button>
-          <button v-if="action" :disabled="!editable || !valid" @click="session?.addEntity()">
-            {{ action }}
-          </button>
-          <button
-            v-if="connectable"
-            :aria-pressed="connecting"
-            :disabled="!valid"
-            @click="
-              connecting = !connecting;
-              session?.setTool(connecting ? 'connect' : 'select');
-            "
-          >
-            {{ defaultT('mermaid.connect') }}
-          </button>
-          <small v-if="valid && !editable">{{ defaultT('mermaid.sourceOnly') }}</small>
-          <select
-            :aria-label="defaultT('mermaid.theme')"
-            :value="config?.theme"
-            @change="chooseTheme"
-          >
-            <option v-for="t in MERMAID_THEME_OPTIONS" :value="t.value" :key="t.value">
-              {{ t.label }}
-            </option>
-          </select>
-          <button
-            ref="configTrigger"
-            :aria-expanded="panel === 'config'"
-            @click="openPanel('config', $event)"
-          >
-            {{ defaultT('mermaid.config') }}</button><button
-            :aria-expanded="panel === 'history'"
-            @click="openPanel('history', $event)"
-          >
-            {{ defaultT('mermaid.history') }}
-          </button>
-          <span style="flex: 1" /><button :aria-pressed="grid" @click="grid = !grid">
-            {{ defaultT('mermaid.grid') }}
-          </button>
-          <button :disabled="!valid" @click="session?.zoomBy(0.85)">−</button
-          >{{ Math.round(scale * 100) }}%<button :disabled="!valid" @click="session?.zoomBy(1.18)">
-            ＋</button
-          ><button :disabled="!valid" @click="session?.fitView()">
-            {{ defaultT('documents.fit') }}
-          </button>
-        </div>
-        <SplitView ref="splitView"
-          ><template #source><div class="host" ref="src" /></template>
+          <div class="editor-group" role="group" :aria-label="defaultT('common.edit')">
+            <button
+              :aria-label="defaultT('documents.undo')"
+              :title="defaultT('documents.undo')"
+              :disabled="loading || loadFailed"
+              @click="session?.undo()"
+            >
+              <UiIcon name="undo" :size="18" />
+            </button>
+            <button
+              :aria-label="defaultT('documents.redo')"
+              :title="defaultT('documents.redo')"
+              :disabled="loading || loadFailed"
+              @click="session?.redo()"
+            >
+              <UiIcon name="redo" :size="18" />
+            </button>
+          </div>
           <div
-            class="host diagram"
-            :class="{ grid, 'diagram-no-preview': !hasPreview }"
-            ref="canvas"
-            :inert="loading || loadFailed || !hasPreview || !!error || emptyPreview || !config"
-            :aria-busy="loading || waiting || undefined"
-          />
+            v-if="action || connectable"
+            class="editor-group flow-actions"
+            role="group"
+            :aria-label="defaultT('documents.canvas')"
+          >
+            <button
+              v-if="action"
+              :disabled="!editable || !valid"
+              :aria-label="action"
+              :title="action"
+              @click="session?.addEntity()"
+            >
+              <UiIcon name="add" :size="18" /><span>{{ action }}</span>
+            </button>
+            <button
+              v-if="connectable"
+              :aria-pressed="connecting"
+              :disabled="!valid"
+              :aria-label="defaultT('mermaid.connect')"
+              :title="defaultT('mermaid.connect')"
+              @click="
+                connecting = !connecting;
+                session?.setTool(connecting ? 'connect' : 'select');
+              "
+            >
+              <UiIcon name="link-add" :size="18" /><span>{{ defaultT('mermaid.connect') }}</span>
+            </button>
+          </div>
+          <div
+            class="editor-group flow-modes"
+            role="group"
+            :aria-label="defaultT('mermaid.viewModes')"
+          >
+            <button
+              :aria-pressed="splitView?.mode === 'first'"
+              @click="splitView?.setMode('first')"
+            >
+              {{ defaultT('documents.source') }}
+            </button>
+            <button
+              v-if="!splitView?.compact"
+              :aria-pressed="splitView?.mode === 'split'"
+              @click="splitView?.setMode('split')"
+            >
+              {{ defaultT('mermaid.split') }}
+            </button>
+            <button
+              :aria-pressed="splitView?.mode === 'second'"
+              @click="splitView?.setMode('second')"
+            >
+              {{ defaultT('documents.canvas') }}
+            </button>
+          </div>
+          <div class="editor-group">
+            <EditorMenu
+              icon="layout"
+              icon-only
+              :label="defaultT('documents.view')"
+              :entries="viewEntries"
+              :visible="visible"
+              :is-foreground="isForeground"
+              @select="setView"
+            />
+            <EditorMenu
+              icon="more"
+              icon-only
+              :label="defaultT('documents.more')"
+              :entries="moreEntries"
+              :visible="visible"
+              :is-foreground="isForeground"
+              @select="(id, anchor) => openPanel(id === 'config' ? 'config' : 'history', anchor)"
+            />
+          </div>
+        </div>
+        <SplitView ref="splitView" hide-tabs>
+          <template #source><div class="host" ref="src" /></template>
+          <div class="flow-preview">
+            <div
+              class="host diagram"
+              :class="{ grid, 'diagram-no-preview': !hasPreview }"
+              ref="canvas"
+              :inert="loading || loadFailed || !hasPreview || !!error || emptyPreview || !config"
+              :aria-busy="loading || waiting || undefined"
+            />
+            <small v-if="valid && !editable" class="read-only-diagram">{{
+              defaultT('mermaid.sourceOnly')
+            }}</small>
+            <div
+              v-if="hasPreview"
+              class="editor-zoom"
+              role="group"
+              :aria-label="defaultT('documents.zoom')"
+            >
+              <button
+                :disabled="!valid"
+                :aria-label="defaultT('documents.zoomOut')"
+                :title="defaultT('documents.zoomOut')"
+                @click="session?.zoomBy(0.85)"
+              >
+                −
+              </button>
+              <span>{{ Math.round(scale * 100) }}%</span>
+              <button
+                :disabled="!valid"
+                :aria-label="defaultT('documents.zoomIn')"
+                :title="defaultT('documents.zoomIn')"
+                @click="session?.zoomBy(1.18)"
+              >
+                ＋
+              </button>
+              <button :disabled="!valid" @click="session?.fitView()">
+                {{ defaultT('documents.fit') }}
+              </button>
+            </div>
+          </div>
         </SplitView>
         <AppContentState
           v-if="loading"
@@ -466,15 +605,34 @@ async function output(e: Event) {
         </button>
       </div>
       <template v-if="panel === 'templates'">
-        <select v-model="choice" :aria-label="defaultT('mermaid.pickTemplate')" data-panel-focus>
-          <option v-for="(ex, i) in MERMAID_EXAMPLES" :key="ex.id" :value="i">
-            {{ ex.category }} · {{ ex.title }}
+        <DesktopSearch
+          v-model="templateQuery"
+          :label="defaultT('mermaid.searchTemplates')"
+          :clear-label="defaultT('common.clearSearch')"
+          @keydown="focusTemplates"
+        />
+        <select
+          v-if="templateOptions.length"
+          v-model="choice"
+          ref="templateSelect"
+          size="4"
+          :aria-label="defaultT('mermaid.pickTemplate')"
+        >
+          <option v-for="{ item, index } in templateOptions" :key="item.id" :value="index">
+            {{ item.category }} · {{ item.title }}
           </option>
         </select>
-        <div class="sample" v-html="sample || defaultT('mermaid.rendering')" />
+        <AppContentState
+          v-else
+          kind="empty"
+          layout="inline"
+          :label="defaultT('mermaid.noTemplates')"
+        />
+        <div v-if="example" class="sample" v-html="sample || defaultT('mermaid.rendering')" />
         <button
-          :disabled="!sample.startsWith('<svg')"
+          :disabled="!example || !sample.startsWith('<svg')"
           @click="
+            example &&
             create(
               example.source,
               example.configText ?? JSON.stringify(example.config ?? {}, null, 2),
@@ -485,14 +643,26 @@ async function output(e: Event) {
           {{ defaultT('mermaid.fromTemplate') }}
         </button>
       </template>
-      <template v-else-if="current && panel === 'config'">
-        <label
+      <template v-else-if="current && panel === 'export'">
+        <label class="export-field">
+          {{ defaultT('mermaid.format') }}
+          <select v-model="exportFormat" data-panel-focus>
+            <option
+              v-for="format in FORMATS.filter((item) => !sourceOutput(item))"
+              :key="format"
+              :value="format"
+            >
+              {{ format.toUpperCase() }}
+            </option>
+          </select>
+        </label>
+        <label class="export-field"
           >{{ defaultT('mermaid.scale') }}
           <select v-model="ratio">
             <option v-for="n in [1, 2, 3]" :key="n" :value="n">{{ n }}×</option>
           </select></label
         >
-        <label
+        <label class="export-field"
           >{{ defaultT('mermaid.background') }}
           <select v-model="background">
             <option value="">{{ defaultT('mermaid.transparent') }}</option>
@@ -500,7 +670,21 @@ async function output(e: Event) {
             <option value="#1b202b">{{ defaultT('documents.dark') }}</option>
           </select></label
         >
-        <label>{{ defaultT('mermaid.configLabel') }}</label><textarea
+        <button
+          class="export-confirm"
+          :disabled="!valid || exporting"
+          @click="
+            closePanel();
+            output(exportFormat);
+          "
+        >
+          {{ defaultT('documents.export') }}
+        </button>
+      </template>
+      <template v-else-if="current && panel === 'config'">
+        <label :for="configFieldId">{{ defaultT('mermaid.configLabel') }}</label>
+        <textarea
+          :id="configFieldId"
           :value="configText"
           data-panel-focus
           maxlength="120000"
@@ -527,6 +711,50 @@ async function output(e: Event) {
 .flow-window {
   position: relative;
   height: 100%;
+}
+.flow-preview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.mermaid-toolbar {
+  container-type: inline-size;
+  background: var(--surface);
+}
+.mermaid-toolbar .editor-group.flow-modes {
+  margin-inline-start: auto;
+}
+.flow-modes button[aria-pressed='true'] {
+  font-weight: 650;
+}
+.flow-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.read-only-diagram {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-end: 12px;
+  background: var(--surface);
+  padding: 4px 8px;
+  border-radius: var(--radius-control-compact);
+  pointer-events: none;
+}
+@container (max-width: 575px) {
+  .flow-actions button span {
+    display: none;
+  }
+}
+@container (max-width: 413px) {
+  .mermaid-toolbar .editor-group {
+    gap: 0;
+    margin-inline-start: 0;
+    padding-inline-start: 3px;
+  }
+  .mermaid-toolbar button {
+    padding-inline: 5px;
+  }
 }
 .host {
   height: 100%;
@@ -561,32 +789,54 @@ async function output(e: Event) {
 .sheet {
   position: absolute;
   right: 12px;
-  top: 52px;
+  top: 45px;
   bottom: 12px;
-  width: min(380px, 95%);
+  width: min(364px, calc(100% - 24px));
   background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 10px 36px #0002;
+  border: 1px solid var(--meowv-os-divider);
+  box-shadow: var(--glass-shadow);
   display: flex;
   flex-direction: column;
   padding: 15px;
   gap: 12px;
   overflow: auto;
   z-index: 4;
-  border-radius: 14px;
-  font-size: 13px;
+  border-radius: var(--radius-menu);
+  font-size: var(--text-control-size);
 }
 .sheet > div:first-child {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.sheet :is(button, select, textarea),
-.template {
+.sheet :is(button, select, textarea) {
+  min-height: var(--control-size-compact);
   background: var(--meowv-os-input-bg);
   border-radius: 7px;
   padding: 7px;
   max-width: 100%;
+}
+.sheet :is(button, select, textarea):focus-visible {
+  background-color: var(--meowv-os-focus);
+}
+.sheet select[size] {
+  overflow: auto;
+  min-height: 78px;
+}
+.sheet .export-confirm {
+  align-self: end;
+  padding-inline: 12px;
+  background: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
+}
+.sheet button:disabled {
+  opacity: 0.45;
+}
+.export-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 .sample,
 textarea {

@@ -9,14 +9,24 @@ import {
   inject,
   nextTick,
   onBeforeUnmount,
+  useId,
+  type Ref,
 } from 'vue';
 import type { WindowFiles } from '@/contracts/files';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { documentSaveActions } from '@/shared/documents/fileActions';
+import EditorSeparator from '@/shared/documents/EditorSeparator.vue';
+import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
+import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
+import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
-import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
+import {
+  windowContextMenuPosition,
+  type MenuEntry,
+  type WindowContextMenuPosition,
+} from '@/shared/ui/contextMenu';
 import DocumentPreview from './DocumentPreview.vue';
 import { nextMatch, revealMatch, type FindHit } from './services/find';
 import { useWorkspace } from './services/workspace';
@@ -73,30 +83,64 @@ const documentStatus = computed(() => {
   }
   return defaultT(tab.session ? 'markdown.loaded' : 'common.untitled');
 });
-const tabBar = ref<HTMLElement>(),
-  body = ref<HTMLElement>(),
-  search = ref<HTMLInputElement>(),
+const root = ref<HTMLElement>(),
+  main = ref<HTMLElement>(),
+  sidebar = ref<HTMLElement>(),
+  sidebarButton = ref<HTMLButtonElement>(),
+  tabBar = ref<HTMLElement>(),
   attachment = ref<HTMLInputElement>();
+const sidebarId = useId();
 const editors = new Map<string, HTMLTextAreaElement>();
 const modes = ['edit', 'split', 'preview'] as const;
-const main = ref<HTMLElement>();
-const narrow = ref(false);
-watch(main, (element, _, cleanup) => {
-  if (!element || typeof ResizeObserver === 'undefined') return;
-  const observer = new ResizeObserver(([entry]) => {
-    if (entry.contentRect.width > 0) narrow.value = entry.contentRect.width < 620;
+const formatButtons = [
+  { label: 'markdown.heading', icon: null, before: '## ', after: '' },
+  { label: 'markdown.bold', icon: 'bold', before: '**', after: '**' },
+  { label: 'markdown.italic', icon: 'italic', before: '*', after: '*' },
+  { label: 'markdown.link', icon: 'link', before: '[', after: '](https://)' },
+] as const;
+const compact = ref(window.innerWidth < 700);
+const narrow = ref(window.innerWidth < 670);
+function observeWidth(
+  element: Ref<HTMLElement | undefined>,
+  breakpoint: number,
+  small: Ref<boolean>,
+) {
+  watch(element, (el, _, cleanup) => {
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width > 0) small.value = entry.contentRect.width < breakpoint;
+    });
+    observer.observe(el);
+    cleanup(() => observer.disconnect());
   });
-  observer.observe(element);
-  cleanup(() => observer.disconnect());
-});
+}
+observeWidth(root, 700, compact);
+observeWidth(main, 670, narrow);
+
 const mode = ref<(typeof modes)[number]>('split'),
   width = ref(48),
   panel = ref('files'),
-  side = ref(false),
+  inlineSidebar = ref(false),
+  narrowSidebar = ref(false),
   find = ref(''),
   finding = ref(false),
   tag = ref(''),
   category = ref('');
+const side = computed({
+  get: () => (compact.value ? narrowSidebar.value : inlineSidebar.value),
+  set(open: boolean) {
+    if (compact.value) narrowSidebar.value = open;
+    else inlineSidebar.value = open;
+  },
+});
+const drawer = computed(() => compact.value && narrowSidebar.value);
+let drawerOrigin: HTMLElement | undefined;
+watch(compact, (small) => {
+  if (!small) {
+    narrowSidebar.value = false;
+    drawerOrigin = undefined;
+  }
+});
 const view = computed(() => (narrow.value && mode.value === 'split' ? 'edit' : mode.value));
 const background = ref(document.hidden);
 const visible = computed(() => props.visible && !background.value);
@@ -105,11 +149,11 @@ function updateVisibility() {
 }
 document.addEventListener('visibilitychange', updateVisibility);
 window.addEventListener('pagehide', flushDrafts);
-const graphVisible = computed(() => side.value && panel.value === 'graph');
+const graphVisible = computed(() => panel.value === 'graph' && (side.value || compact.value));
 const preview = ref<InstanceType<typeof DocumentPreview>>();
 const previewTarget = ref(false);
 const sourceVisible = computed(() => view.value !== 'preview' && !graphVisible.value);
-const canInsert = computed(() => sourceVisible.value && !previewTarget.value);
+const canInsert = computed(() => sourceVisible.value && !drawer.value && !previewTarget.value);
 
 function previewSelection() {
   const article = preview.value?.article;
@@ -184,13 +228,78 @@ const panels = ['files', 'search', 'tags', 'assets', 'graph'];
 const formats: ExportExtension[] = ['md', 'html', 'pdf', 'png', 'docx'];
 const expanded = ref(new Set<string>());
 const menu = shallowRef<WindowContextMenuPosition & { node: WorkspaceNode }>();
+const fileMenu = shallowRef<WindowContextMenuPosition & { tab?: Tab }>();
 const ownsMenu = () => props.visible && (props.isForeground?.() ?? true);
 watch(ownsMenu, (on) => {
-  if (!on) menu.value = undefined;
+  if (!on) {
+    menu.value = undefined;
+    fileMenu.value = undefined;
+    narrowSidebar.value = false;
+    drawerOrigin = undefined;
+  }
 });
 function openWorkspaceMenu(node: WorkspaceNode, event: MouseEvent) {
   const position = windowContextMenuPosition(event);
   if (position && ownsMenu()) menu.value = { ...position, node };
+}
+const fileMenuEntries = computed<MenuEntry[]>(() => {
+  const tab = active.value;
+  return [
+    ...(available
+      ? [{ id: 'folder', label: defaultT('markdown.openFolder'), icon: 'folder' } as const]
+      : []),
+    { id: 'recent', label: defaultT('files.recent'), icon: 'clock' },
+    ...(tab
+      ? [
+          ...saveActions.value.slice(1).map((action) => ({
+            id: action.as ? 'save-as' : 'save',
+            label: defaultT(action.label),
+            icon: 'download' as const,
+            disabled: tab.saving,
+            divider: true,
+          })),
+          ...(tab.session?.handle
+            ? [{ id: 'reload', label: defaultT('markdown.reload'), icon: 'refresh' } as const]
+            : []),
+          { id: 'find', label: defaultT('markdown.find'), icon: 'search' as const },
+          {
+            id: 'export',
+            label: defaultT('documents.export'),
+            icon: 'share' as const,
+            divider: true,
+            children: formats.map((format) => ({
+              id: 'export:' + format,
+              label: format.toUpperCase(),
+            })),
+          },
+        ]
+      : []),
+  ];
+});
+function openFileMenu(event: MouseEvent) {
+  if (fileMenu.value) {
+    fileMenu.value = undefined;
+    return;
+  }
+  const position = windowContextMenuPosition(event);
+  if (position && ownsMenu()) fileMenu.value = { ...position, tab: active.value };
+}
+function chooseFileAction(id: string) {
+  const context = fileMenu.value;
+  fileMenu.value = undefined;
+  if (!context || !ownsMenu()) return;
+  if (id === 'folder') void folder();
+  else if (id === 'recent') void props.files.recent();
+  else if (context.tab && context.tab === active.value) {
+    const tab = context.tab;
+    if (id === 'save' || id === 'save-as') void save(tab, id === 'save-as');
+    else if (id === 'reload') void reload(tab);
+    else if (id === 'find') showFind();
+    else {
+      const format = formats.find((value) => id === 'export:' + value);
+      if (format) void exportDoc(format);
+    }
+  }
 }
 const available = fs.isFileSystemAccessSupported();
 const cursor = ref('1 : 1');
@@ -215,11 +324,30 @@ onBeforeUnmount(() => {
   alive = false;
   lifetime.abort();
 });
+let splitChanged = false;
+let splitTimer: ReturnType<typeof setTimeout> | undefined;
+function persistSplit() {
+  clearTimeout(splitTimer);
+  splitTimer = undefined;
+  if (splitChanged) void storage?.setJson('markdown-split', width.value).catch(() => {});
+}
+const splitWidth = computed({
+  get: () => width.value,
+  set(value: number) {
+    width.value = value;
+    splitChanged = true;
+    clearTimeout(splitTimer);
+    splitTimer = setTimeout(persistSplit, 220);
+  },
+});
+onBeforeUnmount(() => {
+  if (splitTimer) persistSplit();
+});
 void storage
   ?.getJson<number>('markdown-split')
   .catch(() => null)
   .then((n) => {
-    if (n && n >= 25 && n <= 75) width.value = n;
+    if (alive && !splitChanged && n && n >= 25 && n <= 75) width.value = n;
   });
 const nodes = computed(() => {
   const list: { node: WorkspaceNode; depth: number }[] = [];
@@ -233,10 +361,61 @@ const nodes = computed(() => {
   if (tree.value) visit(tree.value.root, 0);
   return list;
 });
+function focusDocument() {
+  if (!visible.value || !ownsMenu() || drawer.value || !active.value) return;
+  if (view.value === 'preview') restorePopupFocus(preview.value?.article);
+  else restorePopupFocus(editors.get(active.value.id));
+}
+function rememberDrawerOrigin() {
+  if (!compact.value || drawer.value) return;
+  const current = root.value?.ownerDocument.activeElement;
+  drawerOrigin =
+    current instanceof HTMLElement && main.value?.contains(current) ? current : undefined;
+}
+function closeDrawer(returnToDocument = false) {
+  const origin = drawerOrigin;
+  drawerOrigin = undefined;
+  narrowSidebar.value = false;
+  void nextTick(() => {
+    if (!visible.value || !ownsMenu() || drawer.value) return;
+    if (returnToDocument) focusDocument();
+    else restorePopupFocus(origin?.getClientRects().length ? origin : sidebarButton.value);
+  });
+}
+function toggleSidebar() {
+  if (drawer.value) closeDrawer();
+  else side.value = !side.value;
+}
+function newDocument() {
+  create();
+  if (drawer.value) closeDrawer(true);
+}
+function pickDocument() {
+  if (drawer.value) closeDrawer();
+  void props.files.pick();
+}
+function focusSidebar() {
+  const target = sidebar.value?.querySelector<HTMLElement>(
+    panel.value === 'search' ? 'input[type="search"]' : 'nav [aria-pressed="true"]',
+  );
+  restorePopupFocus(target);
+}
+watch(
+  drawer,
+  (open) => {
+    if (open) focusSidebar();
+  },
+  { flush: 'post' },
+);
 function choosePanel(name: string) {
   panel.value = name;
+  if (name === 'graph' && compact.value) {
+    closeDrawer();
+    return;
+  }
+  if (!side.value) rememberDrawerOrigin();
   side.value = true;
-  if (name === 'search') void nextTick(() => search.value?.focus());
+  if (name === 'search') void nextTick(focusSidebar);
 }
 function track(t: Tab) {
   const input = editors.get(t.id);
@@ -248,16 +427,19 @@ watch(visible, (shown) => {
   if (!shown) {
     flushDrafts();
     menu.value = undefined;
+    fileMenu.value = undefined;
+    narrowSidebar.value = false;
   }
 });
 watch(active, async (t) => {
   flushDrafts();
+  fileMenu.value = undefined;
   finding.value = false;
   previewTarget.value = false;
   await nextTick();
   if (!t || !visible.value) return;
   track(t);
-  editors.get(t.id)?.focus();
+  focusDocument();
   tabBar.value
     ?.querySelector('[aria-current=true]')
     ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -288,12 +470,17 @@ async function open(node: WorkspaceNode) {
     return;
   }
   if (modifying.value) return;
-  const root = tree.value;
+  const workspace = tree.value;
+  const inDrawer = drawer.value;
   try {
     const file = await node.handle.getFile();
-    if (!alive || root !== tree.value) return;
-    if (node.category === 'markdown') await openFile(file, node.handle, node.path);
-    else await props.files.openWith({ file, handle: node.handle, source: 'app' });
+    if (!alive || workspace !== tree.value) return;
+    if (node.category === 'markdown') {
+      await openFile(file, node.handle, node.path);
+      if (inDrawer && drawer.value && active.value?.path === node.path) closeDrawer(true);
+    } else {
+      await props.files.openWith({ file, handle: node.handle, source: 'app' });
+    }
   } catch (e) {
     report(e);
   }
@@ -482,12 +669,30 @@ function closeFind() {
     editors.get(active.value.id)?.focus({ preventScroll: true });
 }
 const findBox = ref<HTMLInputElement>();
+function showFind() {
+  if (!active.value) return;
+  if (drawer.value) {
+    narrowSidebar.value = false;
+    drawerOrigin = undefined;
+  }
+  if (panel.value === 'graph') panel.value = 'files';
+  finding.value = true;
+  if (mode.value === 'preview') mode.value = 'edit';
+  void nextTick(() => findBox.value?.focus());
+}
 function keys(e: KeyboardEvent) {
-  if (!visible.value || e.isComposing || e.keyCode === 229) return;
-  if (e.key === 'Escape' && finding.value) {
-    e.preventDefault();
-    closeFind();
-    return;
+  if (!visible.value || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+  if (isPopupEscape(e)) {
+    if (drawer.value) {
+      e.preventDefault();
+      closeDrawer();
+      return;
+    }
+    if (finding.value) {
+      e.preventDefault();
+      closeFind();
+      return;
+    }
   }
   if (!e.metaKey && !e.ctrlKey) return;
   const k = e.key.toLowerCase();
@@ -498,31 +703,12 @@ function keys(e: KeyboardEvent) {
   if (k === 'f') {
     e.preventDefault();
     if (e.shiftKey) choosePanel('search');
-    else if (active.value) {
-      finding.value = true;
-      if (mode.value === 'preview') mode.value = 'edit';
-      void nextTick(() => findBox.value?.focus());
-    }
+    else showFind();
   }
 }
-function resize(event: PointerEvent) {
-  const handle = event.currentTarget as HTMLElement;
-  handle.setPointerCapture(event.pointerId);
-  handle.onpointermove = (e) => {
-    const box = body.value!.getBoundingClientRect();
-    width.value = Math.max(25, Math.min(75, ((e.clientX - box.left) * 100) / box.width));
-  };
-  handle.onlostpointercapture = () => {
-    handle.onpointermove = null;
-    void storage?.setJson('markdown-split', width.value).catch(() => {});
-  };
-}
-async function exportDoc(event: Event) {
-  const select = event.target as HTMLSelectElement,
-    format = select.value as ExportExtension,
-    tab = active.value;
-  select.value = '';
-  if (!tab || !format) return;
+async function exportDoc(format: ExportExtension) {
+  const tab = active.value;
+  if (!tab) return;
   const { path, name, text } = tab,
     workspace = tree.value,
     assets = workspace?.assets;
@@ -580,55 +766,105 @@ async function exportDoc(event: Event) {
 }
 </script>
 <template>
-  <section class="work" @keydown="keys" @dragover="files.drop" @drop="files.drop">
-    <header>
-      <button
-        :title="defaultT('common.sidebar')"
-        :aria-label="defaultT('common.sidebar')"
-        @click="side = !side"
-      >
-        <UiIcon name="layout-sidebar" :size="18" />
-      </button>
-      <button @click="create()">{{ defaultT('documents.new') }}</button><button
-        @click="files.pick()"
-      >
-        {{ defaultT('markdown.open') }}
-      </button>
-      <button v-if="available" @click="folder()">{{ defaultT('markdown.openFolder') }}</button>
-      <button @click="files.recent()">{{ defaultT('files.recent') }}</button>
-      <span class="grow"></span>
-      <template v-if="active">
+  <section
+    ref="root"
+    class="work"
+    @keydown="keys"
+    @dragover="files.drop"
+    @drop="files.drop"
+    @wheel.stop
+  >
+    <header class="file-toolbar">
+      <div class="file-buttons">
         <button
-          v-for="action in saveActions"
-          :key="action.label"
-          :disabled="active.saving"
-          @click="save(active, action.as)"
+          ref="sidebarButton"
+          class="icon-button"
+          :title="defaultT('common.sidebar')"
+          :aria-label="defaultT('common.sidebar')"
+          :aria-expanded="side"
+          :aria-controls="side ? sidebarId : undefined"
+          @pointerdown="rememberDrawerOrigin"
+          @click="toggleSidebar"
         >
-          {{ defaultT(action.label) }}
+          <UiIcon name="layout-sidebar" :size="18" />
         </button>
-        <button v-if="active.session?.handle" @click="reload(active)">
-          {{ defaultT('markdown.reload') }}
+        <button
+          :title="defaultT('markdown.create')"
+          :aria-label="defaultT('markdown.create')"
+          @click="newDocument"
+        >
+          <UiIcon name="add" :size="18" />
+          <span class="toolbar-text">{{ defaultT('markdown.newShort') }}</span>
         </button>
-        <select :aria-label="defaultT('documents.export')" value="" @change="exportDoc">
-          <option value="">{{ defaultT('documents.export') }}</option>
-          <option v-for="format in formats" :key="format" :value="format">
-            {{ format.toUpperCase() }}
-          </option>
-        </select>
-      </template>
+        <button
+          :title="defaultT('markdown.open')"
+          :aria-label="defaultT('markdown.open')"
+          @click="pickDocument"
+        >
+          <UiIcon name="folder" :size="18" />
+          <span class="toolbar-text">{{ defaultT('markdown.open') }}</span>
+        </button>
+      </div>
+      <div class="file-buttons">
+        <button
+          v-if="active && saveActions[0]"
+          class="primary"
+          :disabled="active.saving"
+          :title="defaultT(saveActions[0].label)"
+          :aria-label="defaultT(saveActions[0].label)"
+          @click="save(active, saveActions[0].as)"
+        >
+          <UiIcon
+            :name="
+              active.saving
+                ? 'loader'
+                : saveActions[0].label === 'documents.save'
+                  ? 'confirm'
+                  : 'download'
+            "
+            :size="18"
+          />
+          <span class="save-label">{{
+            defaultT(active.saving ? 'documents.saving' : saveActions[0].label)
+          }}</span>
+        </button>
+        <button
+          class="icon-button"
+          :title="defaultT('markdown.fileActions')"
+          :aria-label="defaultT('markdown.fileActions')"
+          aria-haspopup="menu"
+          :aria-expanded="!!fileMenu"
+          @click="openFileMenu"
+        >
+          <UiIcon name="more" :size="18" />
+        </button>
+      </div>
     </header>
     <div class="layout">
-      <aside v-if="side">
-        <nav>
+      <button
+        v-if="drawer"
+        class="dismiss desktop-sidebar-backdrop"
+        :aria-label="defaultT('common.hideSidebar')"
+        tabindex="-1"
+        @click="closeDrawer()"
+      />
+      <aside
+        v-if="side"
+        :id="sidebarId"
+        ref="sidebar"
+        :class="{ 'drawer-panel': drawer }"
+        :aria-label="defaultT('markdown.navigation')"
+      >
+        <nav :aria-label="defaultT('markdown.navigation')">
           <button v-for="p in panels" :key="p" :aria-pressed="panel === p" @click="choosePanel(p)">
             {{ defaultT('markdown.panel.' + p) }}
           </button>
         </nav>
-        <div class="scroll">
+        <div class="scroll desktop-app-scroll">
           <template v-if="panel === 'files'">
             <template v-if="tree">
-              <b>{{ tree.root.name }}</b>
-              <div class="tools">
+              <b class="workspace-name" :title="tree.root.name">{{ tree.root.name }}</b>
+              <div class="tools workspace-actions">
                 <button @click="modify('new', tree.root)">
                   {{ defaultT('markdown.addDocument') }}</button><button
                   @click="modify('folder', tree.root)"
@@ -648,13 +884,14 @@ async function exportDoc(event: Event) {
                   {{ types[c] }}
                 </option>
               </select>
-              <button
+              <DesktopSidebarItem
                 class="row"
                 v-for="{ node, depth } in nodes"
                 :key="node.path"
                 :title="node.path"
-                :style="{ paddingLeft: depth * 14 + 6 + 'px' }"
-                :aria-pressed="active?.path === node.path"
+                :style="{ paddingInlineStart: Math.min(depth, 6) * 12 + 8 + 'px' }"
+                :selected="active?.path === node.path"
+                :aria-expanded="node.kind === 'directory' ? expanded.has(node.path) : undefined"
                 @click="open(node)"
                 @contextmenu.prevent.stop="openWorkspaceMenu(node, $event)"
               >
@@ -668,19 +905,18 @@ async function exportDoc(event: Event) {
                   "
                   :size="15"
                 /><span class="truncate">{{ node.name }}</span>
-              </button>
-              <small>{{ defaultT('markdown.skipped') }}</small>
+              </DesktopSidebarItem>
+              <small class="workspace-note">{{ defaultT('markdown.skipped') }}</small>
             </template>
             <button v-else-if="available" @click="folder()">
               {{ defaultT('markdown.pickFolder') }}
             </button>
           </template>
-          <template v-if="panel === 'search'"
-            ><input
-              type="search"
-              ref="search"
-              :placeholder="defaultT('markdown.search')"
+          <template v-if="panel === 'search'">
+            <DesktopSearch
               v-model="query"
+              :label="defaultT('markdown.search')"
+              :clear-label="defaultT('common.clearSearch')"
             />
             <button class="result" v-for="r in results" :key="r.path" @click="locate(r.path)">
               <b>{{ r.title }}</b><small>{{ r.snippet }}</small>
@@ -719,22 +955,28 @@ async function exportDoc(event: Event) {
           <small v-if="panel !== 'files' && !tree">{{ defaultT('markdown.needsWorkspace') }}</small>
         </div>
       </aside>
-      <main ref="main">
+      <main ref="main" :inert="drawer || undefined">
         <div class="tabs" ref="tabBar" v-if="tabs.length">
           <div v-for="tab in tabs" :key="tab.id" :aria-current="active === tab">
             <button
+              class="tab-name"
               @click="
                 active = tab;
                 if (panel === 'graph') panel = 'files';
               "
               :title="tab.path ?? tab.name"
+              :aria-label="tab.dirty ? defaultT('markdown.tabDraft', { name: tab.name }) : tab.name"
             >
-              {{ tab.dirty ? '● ' : '' }}{{ tab.name }}</button
-            ><button
+              <span v-if="tab.dirty" class="draft-dot" aria-hidden="true"></span>
+              <span class="truncate">{{ tab.name }}</span>
+            </button>
+            <button
+              class="icon-button close-tab"
+              :title="defaultT('markdown.closeTab', { name: tab.name })"
               :aria-label="defaultT('markdown.closeTab', { name: tab.name })"
               @click="close(tab)"
             >
-              ×
+              <UiIcon name="close" :size="16" />
             </button>
           </div>
         </div>
@@ -783,41 +1025,36 @@ async function exportDoc(event: Event) {
           </div>
         </div>
         <div v-if="tabs.length" v-show="active && !graphVisible" class="document">
-          <div v-if="active" class="tools bar">
-            <template v-if="sourceVisible">
+          <div v-if="active" class="bar editor-toolbar">
+            <div
+              v-if="sourceVisible"
+              class="format-tools"
+              role="group"
+              :aria-label="defaultT('markdown.formatTools')"
+            >
               <button
-                :title="defaultT('markdown.heading')"
+                v-for="action in formatButtons"
+                :key="action.label"
+                class="icon-button"
+                :title="defaultT(action.label)"
+                :aria-label="defaultT(action.label)"
                 :disabled="!canInsert"
-                @click="insert('## ')"
+                @click="insert(action.before, action.after)"
               >
-                H₂
-              </button>
-              <button
-                :title="defaultT('markdown.bold')"
-                :disabled="!canInsert"
-                @click="insert('**', '**')"
-              >
-                <b>B</b>
-              </button>
-              <button
-                :title="defaultT('markdown.italic')"
-                :disabled="!canInsert"
-                @click="insert('*', '*')"
-              >
-                <i>I</i>
-              </button>
-              <button :disabled="!canInsert" @click="insert('[', '](https://)')">
-                {{ defaultT('markdown.link') }}
+                <UiIcon v-if="action.icon" :name="action.icon" :size="18" />
+                <span v-else aria-hidden="true" class="heading-mark">H₂</span>
               </button>
               <button
                 v-if="active.path"
+                class="icon-button"
+                :title="defaultT('markdown.insertImage')"
+                :aria-label="defaultT('markdown.insertImage')"
                 :disabled="!canInsert"
                 @click="sourceFor() && attachment?.click()"
               >
-                {{ defaultT('markdown.insertImage') }}
+                <UiIcon name="image" :size="18" />
               </button>
-              <small v-if="!canInsert" role="status">{{ defaultT('markdown.targetSource') }}</small>
-            </template>
+            </div>
             <input
               hidden
               ref="attachment"
@@ -825,30 +1062,64 @@ async function exportDoc(event: Event) {
               accept="image/png,image/jpeg,image/webp,image/gif"
               @change="attach"
             />
-            <span class="grow"></span
-            ><button
-              v-for="m in modes"
-              v-show="!narrow || m !== 'split'"
-              :key="m"
-              :aria-pressed="m === view"
-              @click="chooseMode(m)"
-            >
-              {{ defaultT('markdown.mode.' + m) }}
-            </button>
+            <small v-if="sourceVisible && previewTarget" class="target-hint" role="status">{{
+              defaultT('markdown.targetSource')
+            }}</small>
+            <span class="grow"></span>
+            <div class="view-controls" role="group" :aria-label="defaultT('markdown.viewMode')">
+              <button
+                type="button"
+                class="icon-button find-trigger"
+                :title="defaultT('markdown.find')"
+                :aria-label="defaultT('markdown.find')"
+                :aria-expanded="finding"
+                @click="showFind"
+              >
+                <UiIcon name="search" :size="18" />
+              </button>
+              <div class="view-modes">
+                <button
+                  v-for="m in modes"
+                  v-show="!narrow || m !== 'split'"
+                  :key="m"
+                  :aria-pressed="m === view"
+                  @click="chooseMode(m)"
+                >
+                  {{ defaultT('markdown.mode.' + m) }}
+                </button>
+              </div>
+            </div>
           </div>
-          <div v-if="finding" class="tools bar">
+          <div
+            v-if="finding"
+            class="bar find-bar"
+            role="search"
+            :aria-label="defaultT('markdown.find')"
+          >
             <input
               ref="findBox"
               type="search"
               v-model="find"
+              :aria-label="defaultT('markdown.find')"
               :placeholder="defaultT('markdown.find')"
               @keydown.enter="findOnEnter"
             />
-            <span v-if="match" role="status">{{ match.index }} / {{ match.total }}</span>
-            <button @click="findNext">{{ defaultT('markdown.next') }}</button>
-            <button @click="closeFind">{{ defaultT('common.close') }}</button>
+            <span v-if="match" class="match-count" role="status"
+              >{{ match.index }} / {{ match.total }}</span
+            >
+            <button class="find-next" :disabled="!find" @click="findNext">
+              {{ defaultT('markdown.next') }}
+            </button>
+            <button
+              class="icon-button"
+              :title="defaultT('common.close')"
+              :aria-label="defaultT('common.close')"
+              @click="closeFind"
+            >
+              <UiIcon name="close" :size="18" />
+            </button>
           </div>
-          <div class="panes" ref="body">
+          <div class="panes">
             <div v-if="finding" class="find-mirror" ref="findMirror" aria-hidden="true"></div>
             <textarea
               v-for="tab in tabs"
@@ -870,7 +1141,13 @@ async function exportDoc(event: Event) {
               @keyup="track(tab)"
               @click="track(tab)"
             ></textarea>
-            <div v-if="view === 'split'" class="divider" @pointerdown.prevent="resize"></div>
+            <EditorSeparator
+              v-if="view === 'split'"
+              v-model="splitWidth"
+              :min="25"
+              :max="75"
+              :initial="48"
+            />
             <DocumentPreview
               v-if="visible && active && !graphVisible && view !== 'edit'"
               ref="preview"
@@ -878,25 +1155,51 @@ async function exportDoc(event: Event) {
               :text="active.text"
               :path="active.path"
               :assets="tree?.assets"
+              :reading="view === 'preview'"
               @pointerdown.left="targetPreview"
               @focusin="targetPreview"
               @link="link"
             />
           </div>
           <footer v-if="active">
-            {{ cursor }}　{{ defaultT('markdown.charCount', { count: active.text.length }) }}
-            <span class="grow"></span>
-            <span role="status" :title="defaultT('documents.browserOnly')">{{
-              documentStatus
-            }}</span>
+            <span
+              class="position"
+              :title="defaultT('markdown.charCount', { count: active.text.length })"
+            >
+              {{ cursor
+              }}<span class="char-count">
+                · {{ defaultT('markdown.charCount', { count: active.text.length }) }}</span
+              >
+            </span>
+            <span
+              class="save-state"
+              role="status"
+              :title="documentStatus"
+              :data-unsaved="active.dirty || undefined"
+              >{{ documentStatus }}</span
+            >
           </footer>
         </div>
       </main>
     </div>
-    <small v-if="indexing"
+    <small v-if="indexing" class="index-status"
       >{{ defaultT('markdown.indexing')
       }}<button @click="stopIndex">{{ defaultT('common.cancel') }}</button></small
     >
+    <Teleport v-if="fileMenu" :to="fileMenu.portal">
+      <ContextMenu
+        :anchor="fileMenu.trigger"
+        placement="left-start"
+        :entries="fileMenuEntries"
+        :layer="fileMenu.layer"
+        :return-target="fileMenu.trigger"
+        :owner-active="ownsMenu"
+        :draggable="false"
+        :aria-label="defaultT('markdown.fileActions')"
+        @select="chooseFileAction"
+        @close="fileMenu = undefined"
+      />
+    </Teleport>
     <Teleport v-if="menu" :to="menu.portal">
       <ContextMenu
         :key="menu.node.path"
@@ -914,137 +1217,322 @@ async function exportDoc(event: Event) {
   </section>
 </template>
 <style scoped>
-.work,
-.document,
-main {
+.work {
+  --md-action-size: 32px;
+  --md-sidebar-width: 218px;
+  --desktop-nav-height: 38px;
+  --desktop-search-height: 36px;
+  --desktop-control-radius: var(--radius-control-compact);
   display: flex;
   flex-direction: column;
   height: 100%;
-  color: var(--text);
-  font-size: 13px;
   min-width: 0;
   min-height: 0;
-}
-.work {
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  font-size: var(--text-control-size);
   container-type: inline-size;
 }
-header,
+.file-toolbar,
+.file-buttons,
 .tools,
-nav,
+.bar,
+.format-tools,
+.view-controls,
+.view-modes,
 .tabs,
+.tabs > div,
 footer,
-.row {
+.index-status {
   display: flex;
   align-items: center;
+  min-width: 0;
+}
+.file-toolbar {
+  justify-content: space-between;
+  min-height: 46px;
+  gap: 8px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+  background: var(--surface);
+}
+.file-toolbar .file-buttons {
+  flex: none;
   gap: 4px;
 }
-header,
-.tools {
-  flex-wrap: wrap;
+.file-toolbar button,
+.bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
 }
-header,
-.bar,
-footer,
-nav {
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--meowv-os-divider);
+.file-toolbar button:not(.icon-button) {
+  min-width: var(--md-action-size);
 }
-.layout {
-  display: flex;
-  flex: 1;
-  min-height: 0;
+.file-toolbar button[aria-expanded='true'] {
+  background: var(--meowv-os-selected);
+  color: var(--text);
 }
-aside {
-  width: 238px;
-  display: flex;
-  flex-direction: column;
-  background: var(--meowv-os-tile);
-  border-right: 1px solid var(--meowv-os-divider);
-}
-.scroll {
-  overflow: auto;
-  padding: 12px;
-  min-height: 0;
-}
-main,
-.document,
-.panes {
-  flex: 1;
-  background: var(--surface);
-  min-width: 0;
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--md-action-size);
+  padding: 0;
 }
 button,
 select,
 input[type='search'] {
+  min-height: var(--md-action-size);
+  padding: 4px 8px;
   border-radius: var(--radius-control-compact);
-  padding: 6px 9px;
+}
+button > svg {
+  flex: none;
 }
 button:hover:not(:disabled),
 select:hover:not(:disabled) {
   background: var(--meowv-os-hover);
 }
 button:disabled {
-  opacity: 0.4;
-}
-button[aria-pressed='true'],
-.tabs > div[aria-current='true'] {
-  background: var(--meowv-os-selected);
+  opacity: 0.45;
 }
 button.primary {
   background: var(--meowv-os-accent);
   color: var(--meowv-os-accent-ink);
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: var(--meowv-os-accent);
+  text-decoration: underline;
+}
+.layout,
+main,
+.document,
+.panes {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.layout {
+  position: relative;
+  display: flex;
+}
+main,
+.document {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+main {
+  overflow: hidden;
+}
+aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--md-sidebar-width);
+  min-height: 0;
+  background: color-mix(in srgb, var(--surface), var(--bg) 68%);
+  border-inline-end: 1px solid var(--meowv-os-divider);
+}
+aside.drawer-panel {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(260px, calc(100% - 36px));
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+.dismiss.desktop-sidebar-backdrop {
+  z-index: 2;
+}
+.dismiss.desktop-sidebar-backdrop:hover {
+  background: var(--meowv-os-scrim);
+}
+nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--meowv-os-divider);
 }
 nav button {
-  padding: 6px 5px;
+  justify-content: center;
+  min-width: 0;
+  min-height: var(--md-action-size);
+  padding: 4px 1px;
+  color: var(--text-muted);
   white-space: nowrap;
 }
-input[type='search'] {
-  background: var(--meowv-os-input-bg);
-  width: 100%;
+nav button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--meowv-os-selected);
+  font-weight: 600;
 }
-.bar input[type='search'] {
+.scroll {
   flex: 1;
-  min-width: 72px;
+  padding: 8px 9px 12px;
 }
-.row,
-.result {
+.workspace-name {
+  display: block;
+  overflow: hidden;
+  padding: 3px 6px 8px;
+  font-size: var(--text-body-size);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-actions {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.scroll > select {
   width: 100%;
-  text-align: left;
-  overflow-wrap: anywhere;
+  margin: 3px 0;
+  background: var(--meowv-os-input-bg);
+}
+.workspace-note {
+  display: block;
+  margin: 6px;
+}
+.scroll > :is(.row, .result) {
+  width: 100%;
+  text-align: start;
+}
+.scroll > .row {
+  gap: 7px;
+  font-size: var(--text-body-size);
+}
+.scroll > .row[aria-current='page'] {
+  font-weight: 600;
 }
 .result {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+  overflow-wrap: anywhere;
 }
 .tabs {
-  overflow-x: auto;
   flex: none;
-  background: var(--meowv-os-tile);
+  gap: 4px;
+  overflow: auto hidden;
+  padding-inline: 8px;
+  min-height: 36px;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  background: color-mix(in srgb, var(--surface), var(--bg) 42%);
   border-bottom: 1px solid var(--meowv-os-divider);
 }
 .tabs > div {
+  flex: none;
+  border-radius: var(--radius-control-compact);
+}
+.tabs > div[aria-current='true'] {
+  background: var(--meowv-os-selected);
+}
+.tabs > div[aria-current='true'] .tab-name {
+  font-weight: 600;
+}
+.tab-name {
+  max-width: min(210px, 48cqi);
   display: flex;
   align-items: center;
-  white-space: nowrap;
+  gap: 6px;
+  font-size: var(--text-control-size);
 }
-.tabs button {
-  max-width: 200px;
+.draft-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.tabs .close-tab {
+  padding: 0;
+}
+.bar {
+  flex: none;
+  gap: 6px;
+  min-height: 40px;
+  padding: 3px 9px;
+  border-bottom: 1px solid var(--meowv-os-divider);
+}
+.format-tools {
+  gap: 2px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.heading-mark {
+  font-size: var(--text-body-size);
+  font-weight: 650;
+}
+.target-hint {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.view-controls {
+  flex: none;
+  gap: 6px;
+}
+.view-modes {
+  flex: none;
+  gap: 2px;
+  padding: 1px;
+  border-radius: var(--radius-control-compact);
+  background: var(--meowv-os-input-bg);
+}
+.view-modes button {
+  padding-inline: 9px;
+}
+.view-modes button[aria-pressed='true'] {
+  color: var(--text);
+  background: var(--meowv-os-selected);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--meowv-os-accent);
+}
+.find-bar {
+  gap: 6px;
+}
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 10px;
+  background: var(--meowv-os-input-bg);
+}
+.match-count {
+  flex: none;
+  min-width: 4ch;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.find-next:not(:disabled) {
+  background: var(--meowv-os-hover);
 }
 .welcome {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: safe center;
-  gap: 14px;
+  gap: 12px;
   height: 100%;
   overflow: auto;
-  padding: 24px;
+  padding: 20px;
+  text-align: center;
 }
 .welcome h2 {
+  color: var(--text);
   font-size: var(--text-title-size);
   font-weight: 650;
+}
+.welcome .tools {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
 }
 .welcome p,
 small,
@@ -1055,9 +1543,10 @@ footer {
   background: var(--meowv-os-input-bg);
 }
 .panes {
-  min-height: 0;
-  display: flex;
   position: relative;
+  display: flex;
+  overflow: hidden;
+  --editor-gutter: clamp(15px, 2cqi, 24px);
 }
 .find-mirror {
   position: absolute;
@@ -1072,10 +1561,9 @@ footer {
 }
 .panes textarea,
 .find-mirror {
-  outline: none;
-  padding: 20px;
-  line-height: 1.8;
+  padding: 16px var(--editor-gutter);
   resize: none;
+  outline: none;
   user-select: text;
   font:
     14px/1.8 ui-monospace,
@@ -1083,39 +1571,100 @@ footer {
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
-.divider {
-  cursor: col-resize;
-  width: 5px;
-  background: var(--meowv-os-input-bg);
-  touch-action: none;
-}
-.divider:hover {
-  background: var(--meowv-os-accent);
+.panes textarea {
+  flex: none;
+  min-width: 0;
+  background: var(--surface);
 }
 article {
   flex: 1;
   min-width: 0;
 }
-footer {
-  border-top: 1px solid var(--border);
-  font-size: 12px;
+footer,
+.index-status {
+  flex: none;
+  min-height: 30px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 10px;
+  border-top: 1px solid var(--meowv-os-divider);
+  font-size: var(--text-caption-size);
 }
-@container (max-width:760px) {
-  aside {
-    width: 190px;
+.position {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.save-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.save-state[data-unsaved] {
+  font-weight: 550;
+}
+@container (max-width: 520px) {
+  .toolbar-text,
+  .editor-toolbar .find-trigger,
+  .char-count {
+    display: none;
   }
-  nav {
-    flex-wrap: wrap;
+  .file-toolbar,
+  .bar {
+    padding-inline: 8px;
   }
-  header button,
-  header select {
-    padding: 4px 6px;
+}
+@container (max-width: 335px) {
+  .file-toolbar .save-label {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .work {
+    --md-action-size: 44px;
+    --desktop-search-height: 44px;
+    --desktop-nav-height: 44px;
+  }
+  .editor-toolbar {
+    gap: 4px;
+  }
+  .view-modes button {
+    min-width: 44px;
+    padding-inline: 6px;
   }
 }
 :is(button, select, input[type='search']):focus-visible:not(:disabled) {
-  background-color: var(--meowv-os-focus);
+  background: var(--meowv-os-focus);
 }
-button.primary:is(:hover, :focus-visible):not(:disabled) {
-  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
+button.primary:focus-visible:not(:disabled) {
+  background: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
+  box-shadow: inset 0 -2px var(--meowv-os-accent-ink);
+}
+@media (forced-colors: active) {
+  button.primary,
+  .tabs > div[aria-current='true'] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  .tabs > div[aria-current='true'] button:focus-visible {
+    box-shadow: inset 0 -2px HighlightText;
+  }
+  :is(button, select, input[type='search']):focus-visible:not(:disabled),
+  button.primary:focus-visible:not(:disabled) {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background: Highlight;
+  }
+  :is(.view-modes button[aria-pressed='true'], nav button[aria-pressed='true']):not(
+    :focus-visible
+  ) {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    box-shadow: inset 0 -2px Highlight;
+  }
+  .draft-dot {
+    background: ButtonText;
+  }
 }
 </style>

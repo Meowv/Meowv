@@ -33,7 +33,7 @@ export const chat = {
   'chat.missing': '原消息已不可用',
   'chat.loadError': '消息加载失败，请重试。',
   'chat.draft': '输入消息，使用 @ 提及成员',
-  'chat.hint': '支持 Markdown，Shift + Enter 换行',
+  'chat.markdownHint': 'Enter 续行，Ctrl / ⌘ + Enter 发送',
   'chat.limit': '最多 {chars} 个字符、{bytes} 字节，最多提及 10 次',
   'chat.send': '发送',
   'chat.sending': '发送中…',

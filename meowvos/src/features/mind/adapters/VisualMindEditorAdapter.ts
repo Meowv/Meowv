@@ -22,6 +22,36 @@ function directionValue(direction: MindDirection): 0 | 1 | 2 | 3 {
   }
 }
 
+const localImage = (url: string) => (/^data:image\/(png|jpeg|webp);base64,/i.test(url) ? url : '');
+
+/** Separately render the full graph; export must not pan, zoom or deselect the live canvas. */
+export function mountVisualSnapshot(
+  container: HTMLElement,
+  data: MindElixirData,
+  direction: MindDirection,
+  theme: Theme,
+): () => void {
+  const snapshot = new MindElixir({
+    el: container,
+    direction: directionValue(direction),
+    editable: false,
+    toolBar: false,
+    contextMenu: false,
+    imageProxy: localImage,
+    keypress: false,
+    overflowHidden: true,
+    theme,
+  });
+  try {
+    snapshot.init(data);
+    snapshot.scaleFit();
+    return () => snapshot.destroy();
+  } catch (error) {
+    snapshot.destroy();
+    throw error;
+  }
+}
+
 export class VisualMindEditorAdapter {
   private instance: MindElixir | null = null;
   private selectedNode: Topic | null = null;
@@ -252,7 +282,7 @@ export class VisualMindEditorAdapter {
       editable: true,
       toolBar: false,
       contextMenu: false,
-      imageProxy: (url) => (/^data:image\/(png|jpeg|webp);base64,/i.test(url) ? url : ''),
+      imageProxy: localImage,
       keypress: true,
       overflowHidden: true,
       newTopicName: defaultT('mind.newNode'),

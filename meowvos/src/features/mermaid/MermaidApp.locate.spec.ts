@@ -103,7 +103,7 @@ async function open(width: number, expectedAction = '定位到源码') {
 it('opens the hidden source pane, lays it out, and returns focus to the error line', async () => {
   const wrapper = await open(669);
   try {
-    await wrapper.findAll('.doc-tools').at(-1)!.get('button:last-child').trigger('click');
+    await wrapper.get('.flow-modes button:last-child').trigger('click');
     expect(wrapper.get('.source').isVisible()).toBe(false);
 
     mono.layout.mockImplementationOnce(() => expect(wrapper.get('.source').isVisible()).toBe(true));
@@ -139,7 +139,7 @@ it('keeps both panes displayed at the split breakpoint', async () => {
 it('does not return focus to an editor hidden while the source pane updates', async () => {
   const wrapper = await open(600);
   try {
-    await wrapper.findAll('.doc-tools').at(-1)!.get('button:last-child').trigger('click');
+    await wrapper.get('.flow-modes button:last-child').trigger('click');
     const locating = wrapper.get('.app-content-state button').trigger('click');
     await wrapper.setProps({ visible: false });
     await locating;
@@ -154,7 +154,7 @@ it('disables runtime commands after startup failure and retries the same documen
   mono.mountFailure.mockReturnValueOnce(true);
   const wrapper = await open(600, '重新加载编辑器');
   try {
-    const undo = () => wrapper.findAll('.mermaid-toolbar button').find((b) => b.text() === '撤销')!;
+    const undo = () => wrapper.get('.mermaid-toolbar [aria-label="撤销"]');
     expect(undo().attributes('disabled')).toBeDefined();
     expect(wrapper.get('.doc-title').text()).toBe('未命名流程图');
     expect(wrapper.find('.source textarea').exists()).toBe(false);
