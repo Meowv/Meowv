@@ -168,7 +168,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     () => scopeReady.value && auth.isVerified,
     (ready) => {
       if (ready && scopeStorageAvailable) void sync.start()
-      else sync.stop()
+      else sync.stop(scopeReady.value && auth.isAuthenticated)
     },
     { flush: 'sync' },
   )

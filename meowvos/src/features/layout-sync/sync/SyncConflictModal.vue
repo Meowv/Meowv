@@ -1,46 +1,35 @@
 <script setup lang="ts">
+import { computed, useId } from 'vue';
+import type { Translate } from '@/i18n';
 import { UiIcon, type UiIconName } from '@/shared/icons';
-import { computed, ref } from 'vue'
-import type { SyncConflict, SyncStrategy } from './types'
-import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
-import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
+import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
+import { layoutDifferences } from './layoutDifferences';
+import type { SyncConflict, SyncStrategy } from './types';
 
-/**
- * 三方冲突对话框：合并、保留云端、保留本地。
- *
- * 两侧条目数始终显示，且不替用户选择赢家。按下按钮前布局不变，
- * 因此关闭标签页不会丢失任何一方的数据。
- */
 const props = defineProps<{
-  t: (key: string, params?: Record<string, string | number>) => string
-  conflict: SyncConflict
-  busy: boolean
-}>()
+  t: Translate;
+  conflict: SyncConflict | null;
+  busy: boolean;
+  reviewing?: boolean;
+  reviewFailed?: boolean;
+  changedInOtherTab?: boolean;
+  reviewUpdated?: boolean;
+}>();
 
-const emit = defineEmits<{ (event: 'resolve', strategy: SyncStrategy): void }>()
+const emit = defineEmits<{
+  resolve: [strategy: SyncStrategy];
+  later: [];
+  retry: [];
+}>();
 
-const panel = ref<HTMLElement | null>(null)
-const header = ref<HTMLElement | null>(null)
-const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
-const geometry = usePopupGeometry(panel)
-const panelStyle = computed(() => ({
-  ...geometry.style.value,
-  width: 'clamp(1px, calc(100dvw - 32px), 448px)',
-  height: `${Math.min(620, Math.max(420, geometry.viewport.value.height - 96), Math.max(1, geometry.viewport.value.height - 32))}px`,
-  zIndex: 1,
-}))
-const { onPointerDown } = usePopupDrag({
-  handle: header,
-  getRect: () => ({ ...geometry.rect.value }),
-  setRect: (rect) => { geometry.rect.value = rect },
-  viewport: geometry.viewport,
-})
+const descriptionId = useId();
+const differences = computed(() => props.conflict && layoutDifferences(props.conflict, props.t));
 
 const choices: Array<{
-  key: SyncStrategy
-  icon: UiIconName
-  colour: string
-  background: string
+  key: SyncStrategy;
+  icon: UiIconName;
+  colour: string;
+  background: string;
 }> = [
   {
     key: 'cloudOverwriteLocal',
@@ -54,83 +43,132 @@ const choices: Array<{
     colour: 'text-[var(--meowv-os-warning)]',
     background: 'bg-[var(--meowv-os-selected)]',
   },
-]
-
+];
 </script>
 
 <template>
-  <div class="pointer-events-auto fixed inset-0 z-[260] flex items-center justify-center p-4" data-sync-conflict>
-    <div class="absolute inset-0 animate-fadeIn bg-[var(--meowv-os-scrim)] backdrop-blur-sm" />
+  <MeowvOSModal
+    data-sync-conflict
+    :title="t('sync.conflictTitle')"
+    :description-id="descriptionId"
+    :close-label="t('sync.later')"
+    :close-on-backdrop="false"
+    :dirty="busy"
+    :max-width="448"
+    max-height="calc(100dvh - 32px)"
+    :maximizable="false"
+    z-index="var(--system-layer-dialog)"
+    @close="emit('later')"
+  >
+    <div class="flex max-h-[calc(100dvh-80px)] min-h-0 flex-col md:max-h-[calc(100dvh-88px)]">
+      <div class="desktop-scrollbar min-h-0 space-y-4 overflow-y-auto px-5 pt-2 pb-3 md:px-6">
+        <p
+          :id="descriptionId"
+          class="text-center text-sm leading-relaxed text-[var(--text-secondary)]"
+        >
+          {{ t('sync.conflictDesc') }}
+        </p>
 
-    <div
-      ref="panel"
-      class="meowv-os-modal-panel animate-scaleIn relative flex max-h-full w-full flex-col overflow-hidden rounded-[var(--radius-dialog)] border md:rounded-[var(--radius-dialog-md)]"
-      :style="panelStyle"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="props.t('sync.conflictTitle')"
-    >
-      <div
-        ref="header"
-        class="relative isolate flex h-12 shrink-0 items-center justify-center overflow-hidden border-b border-transparent bg-[var(--meowv-os-tile)] px-3 md:h-14"
-        data-popup-drag-handle
-        @pointerdown.capture="clearGlow"
-        @pointerdown="onPointerDown"
-        @pointermove="moveGlow"
-        @pointerleave="clearGlow"
-      >
-        <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-        <span class="text-[13px] font-semibold text-[var(--text-secondary)]">{{ props.t('sync.conflictTitle') }}</span>
-      </div>
-
-      <div class="desktop-scrollbar min-h-0 flex-1 overflow-y-auto p-6 md:p-8">
-        <div class="mb-6 text-center">
-          <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-transparent bg-[var(--meowv-os-tile)]">
-            <UiIcon name="warning" :size="28" class="text-[var(--meowv-os-warning)]" />
-          </div>
-          <p class="text-[13px] leading-relaxed text-[var(--text-secondary)]">{{ props.t('sync.conflictDesc') }}</p>
-        </div>
-
-        <div class="mb-6 flex gap-3">
-          <div class="flex-1 rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-3 text-center">
-            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.localData') }}</p>
-            <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.localCount }}</p>
-            <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
-          </div>
-          <div class="flex-1 rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-3 text-center">
-            <p class="mb-1 text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">{{ props.t('sync.cloudData') }}</p>
-            <p class="text-xl font-bold text-[var(--text)]">{{ props.conflict.remoteCount }}</p>
-            <p class="text-[11px] text-[var(--text-muted)]">{{ props.t('sync.items') }}</p>
-          </div>
-        </div>
-
-        <div class="space-y-3" :data-sync-strategies="choices.length">
-          <button
-            v-for="choice in choices"
-            :key="choice.key"
-            type="button"
-            :disabled="props.busy"
-            :data-sync-strategy="choice.key"
-            class="w-full rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-4 text-left transition-all hover:bg-[var(--meowv-os-hover)] active:scale-[0.98] disabled:opacity-50"
-            @click="emit('resolve', choice.key)"
-          >
-            <span class="flex items-center gap-3">
-              <span
-                class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                :class="[choice.background, choice.colour]"
-              >
-                <UiIcon :name="choice.icon" :size="24" />
-              </span>
-              <span class="min-w-0">
-                <span class="block text-[13px] font-semibold text-[var(--text)]">{{ props.t(`sync.${choice.key}`) }}</span>
-                <span class="block text-[11px] leading-relaxed text-[var(--text-muted)]">
-                  {{ props.t(`sync.${choice.key}Desc`) }}
-                </span>
-              </span>
-            </span>
+        <p v-if="reviewing" role="status" class="text-center text-sm text-[var(--text-secondary)]">
+          {{ t('sync.reviewing') }}
+        </p>
+        <div v-else-if="reviewFailed" class="space-y-2 text-center">
+          <p role="alert" class="text-sm text-[var(--text-secondary)]">
+            {{ t(changedInOtherTab ? 'sync.reviewChangedInOtherTab' : 'sync.reviewFailed') }}
+          </p>
+          <button class="meowv-os-secondary-button" type="button" @click="emit('retry')">
+            {{ t('common.retry') }}
           </button>
         </div>
+        <p
+          v-else-if="reviewUpdated"
+          role="status"
+          class="text-center text-sm text-[var(--text-secondary)]"
+        >
+          {{ t('sync.reviewUpdated') }}
+        </p>
+
+        <div v-if="differences && !reviewing">
+          <div class="grid grid-cols-2 gap-3">
+            <div
+              v-for="(side, index) in differences"
+              :key="side.title"
+              class="min-w-0 rounded-xl bg-[var(--meowv-os-tile)] p-3 text-center [overflow-wrap:anywhere]"
+            >
+              <p class="text-xs font-semibold text-[var(--text-secondary)]">{{ side.title }}</p>
+              <p class="my-1 text-lg font-bold text-[var(--text)]">
+                {{
+                  index === 1 && conflict && !conflict.remote.exists
+                    ? t('sync.emptyCloudLayout')
+                    : `${side.count} ${t('sync.items')}`
+                }}
+              </p>
+              <p v-if="side.extra" class="text-xs leading-relaxed text-[var(--text)]">
+                {{ t('sync.extraItems', { items: side.extra }) }}
+              </p>
+            </div>
+          </div>
+          <p class="mt-2 text-center text-xs leading-relaxed text-[var(--text-secondary)]">
+            {{ t(reviewFailed ? 'sync.stalePreview' : 'sync.previewScope') }}
+          </p>
+        </div>
+
+        <div v-if="conflict && !reviewing && !reviewFailed" class="space-y-3">
+          <template v-for="choice in choices" :key="choice.key">
+            <button
+              v-if="conflict.remote.exists || choice.key === 'localOverwriteCloud'"
+              type="button"
+              :disabled="busy"
+              :data-sync-strategy="choice.key"
+              class="w-full rounded-xl border border-transparent bg-[var(--meowv-os-tile)] p-3 text-left transition-colors hover:bg-[var(--meowv-os-hover)] disabled:opacity-50"
+              @click="emit('resolve', choice.key)"
+            >
+              <span class="flex items-center gap-3">
+                <span
+                  class="flex size-9 shrink-0 items-center justify-center rounded-full"
+                  :class="[choice.background, choice.colour]"
+                >
+                  <UiIcon :name="choice.icon" :size="22" />
+                </span>
+                <span class="min-w-0">
+                  <span class="block text-[13px] font-semibold text-[var(--text)]">
+                    {{
+                      t(
+                        conflict.remote.exists
+                          ? `sync.${choice.key}`
+                          : 'sync.saveLocalToEmptyCloud',
+                      )
+                    }}
+                  </span>
+                  <span class="block text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {{
+                      t(
+                        conflict.remote.exists
+                          ? `sync.${choice.key}Desc`
+                          : 'sync.saveLocalToEmptyCloudDesc',
+                      )
+                    }}
+                  </span>
+                </span>
+              </span>
+            </button>
+          </template>
+        </div>
+      </div>
+      <div class="shrink-0 space-y-2 border-t border-[var(--border)] px-5 pt-3 pb-4 text-center">
+        <button
+          class="meowv-os-secondary-button"
+          type="button"
+          :disabled="busy"
+          data-sync-conflict-later
+          @click="emit('later')"
+        >
+          {{ t('sync.later') }}
+        </button>
+        <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+          {{ t('sync.laterDescription') }}
+        </p>
       </div>
     </div>
-  </div>
+  </MeowvOSModal>
 </template>

@@ -30,6 +30,7 @@ const online = ref(navigator.onLine)
 const pending = computed(() => desktop.pendingSync || settings.preferencePending)
 const syncStatus = computed(() => {
   if (!auth.isAuthenticated) return 'local'
+  if (sync.deferred) return 'deferred'
   if (!online.value || sync.status === 'offline') return 'offline'
   if (sync.conflict || settings.preferenceConflict) return 'conflict'
   if (syncing.value || sync.status === 'syncing' || settings.preferenceSyncing) return 'syncing'
@@ -40,6 +41,7 @@ const syncStatus = computed(() => {
 
 const syncIcons: Record<typeof syncStatus.value, UiIconName> = {
   local: 'system',
+  deferred: 'warning',
   offline: 'cloud-off',
   conflict: 'warning',
   syncing: 'refresh',
@@ -72,6 +74,7 @@ async function syncNow(): Promise<boolean> {
     const profile = await auth.refreshProfile()
     profileSyncFailed.value = !profile
     if (!profile || auth.userId !== userId) return false
+    if (sync.deferred) return settings.pullRemote()
     const [layout, preferences] = await Promise.all([sync.pull(), settings.pullRemote()])
     return layout && preferences
   } finally {
@@ -193,8 +196,15 @@ watch(seconds, (remaining, previous) => {
             {{ t(`settings.sync.${syncStatus}`) }}
           </span>
         </div>
+        <button
+          v-if="sync.deferred"
+          type="button"
+          class="settings-row settings-link-row"
+          aria-haspopup="dialog"
+          @click="sync.review()"
+        >{{ t('sync.reviewAction') }} <UiIcon name="warning" :size="16" /></button>
         <button v-if="auth.profile" type="button" class="settings-row settings-link-row" :disabled="syncing || !online || auth.busy" @click="syncNow">
-          {{ t('sync.now') }} <UiIcon name="refresh" :size="16" />
+          {{ t(sync.deferred ? 'sync.settingsNow' : 'sync.now') }} <UiIcon name="refresh" :size="16" />
         </button>
       </div>
     </div>

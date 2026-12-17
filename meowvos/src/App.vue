@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, onMounted, provide, ref, watch } from 'vue'
+import { inject, nextTick, onMounted, provide, ref, watch } from 'vue'
 import { meowvOSApi } from '@/core/api'
 import { RouterView, useRoute } from 'vue-router'
 import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue'
@@ -55,6 +55,20 @@ function reportSyncFailure(): void {
       }),
     },
   })
+}
+
+async function deferLayoutConflict(): Promise<void> {
+  const generation = auth.sessionGeneration
+  const result = sync.defer()
+  void nextTick(() => {
+    if (sync.deferred && generation === auth.sessionGeneration) {
+      document.querySelector<HTMLButtonElement>('[data-layout-conflict-reopen]')?.focus({ preventScroll: true })
+    }
+  })
+  const saved = await result
+  if ((!saved || boot?.storageError.value) && sync.deferred && generation === auth.sessionGeneration) {
+    showToast(settings.t('sync.deferNotSaved'), { kind: 'warning', key: 'sync-defer-storage' })
+  }
 }
 
 async function checkHealth(): Promise<void> {
@@ -122,7 +136,7 @@ watch(
 )
 
 watch(
-  () => sync.conflict ? sync.error : null,
+  () => sync.conflict && !sync.deferred ? sync.error : null,
   (message) => {
     if (message) showToast(message, { kind: 'error', key: 'sync-conflict-error' })
     else dismissToastKey('sync-conflict-error')
@@ -148,14 +162,20 @@ onMounted(() => void checkHealth())
       </AppErrorBoundary>
     </div>
     <SyncConflictModal
-      v-if="sync.conflict"
+      v-if="sync.dialogOpen && (!boot || boot.scopeReady.value)"
       :conflict="sync.conflict"
       :busy="sync.resolving"
+      :reviewing="sync.reviewing"
+      :review-failed="sync.reviewFailed"
+      :changed-in-other-tab="sync.changedInOtherTab"
+      :review-updated="sync.reviewUpdated"
       :t="settings.t"
-      @resolve="(strategy) => void sync.resolve(strategy)"
+      @later="deferLayoutConflict"
+      @retry="sync.review()"
+      @resolve="sync.resolve"
     />
   </MeowvOSShell>
-  <div v-if="settings.preferenceConflict && !sync.conflict" role="alert"
+  <div v-if="settings.preferenceConflict && !sync.dialogOpen" role="alert"
     class="meowv-os-modal-panel fixed bottom-16 right-4 z-[500] max-w-sm rounded-xl p-4 text-sm text-[var(--text)]">
     <p>{{ settings.t('sync.preferenceConflict') }}</p>
     <div class="mt-3 flex gap-2">

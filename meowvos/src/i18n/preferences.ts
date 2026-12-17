@@ -11,6 +11,7 @@ export const preferences = {
   'settings.profile.signOutPending':
     '部分改动还未同步，仍保存在此浏览器。退出后可登录此账户继续同步。',
   'settings.sync.local': '仅保存在本地',
+  'settings.sync.deferred': '桌面布局同步已暂停',
   'settings.sync.offline': '离线，改动已保存在本地',
   'settings.sync.conflict': '存在同步冲突',
   'settings.sync.syncing': '正在同步…',

@@ -44,6 +44,8 @@ import type { ScopedStorage } from '@/core/storage/scopedStorage'
  */
 
 const LOGICAL_KEY = 'layout'
+/** 普通标签页仍使用 layout，不能抹掉另一标签页暂缓处理的布局。 */
+const DEFERRED_LAYOUT_KEY = 'layout-deferred'
 const DEFAULT_DOCK_IDS = [APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets']
 const PERSIST_DEBOUNCE_MS = 250
 
@@ -51,6 +53,9 @@ interface PersistedLayout {
   layout: DesktopLayout
   syncedRevision?: number | null
   pendingSync?: boolean
+  /** 暂缓记录中的布局与代号一并保存，不上传到云端。 */
+  layoutSyncDeferred?: true
+  deferredLayoutId?: string
 }
 
 type MutationReason =
@@ -81,6 +86,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   const hasRestoredLayout = ref(false)
   const syncedRevision = ref<number | null>(null)
   const pendingSync = ref(false)
+  const layoutSyncDeferred = ref(false)
   const currentPage = ref(0)
   const dockPins = shallowRef([...DEFAULT_DOCK_IDS])
   const appOrder = shallowRef<string[]>([])
@@ -105,6 +111,11 @@ export const useDesktopStore = defineStore('desktop', () => {
   let commitVersion = 0
   /** 分区代数：切换账户时递增，用于丢弃属于旧分区的持久化结果。 */
   let scopeGeneration = 0
+  let deferredLayoutId: string | null = null
+  let deferredSavedLayout: DesktopLayout | null = null
+  let deferredWrites = Promise.resolve()
+  /** 已确认处理的暂停副本，普通布局写入成功后才释放。 */
+  let releaseDeferredId: string | null = null
 
   // -------------------------------------------------------------------------
   // 派生状态
@@ -203,9 +214,18 @@ export const useDesktopStore = defineStore('desktop', () => {
     for (const listener of listeners) listener(event)
   }
 
+  async function readDeferredLayout(target: ScopedStorage): Promise<PersistedLayout | null> {
+    const record = await target.getJson<PersistedLayout>(DEFERRED_LAYOUT_KEY)
+    return record?.layoutSyncDeferred === true && record.pendingSync === true &&
+      typeof record.deferredLayoutId === 'string' && record.deferredLayoutId !== '' &&
+      Array.isArray(record.layout?.pages) && record.layout.pages.every(Array.isArray)
+      ? record : null
+  }
+
   async function readStorage(target: ScopedStorage | null): Promise<PersistedLayout | null> {
     if (!target) return null
-    return target.getJson<PersistedLayout>(LOGICAL_KEY)
+    const deferred = target.scope.userId ? await readDeferredLayout(target) : null
+    return deferred ?? target.getJson<PersistedLayout>(LOGICAL_KEY)
   }
 
   function updateDockPins(next: string[]): void {
@@ -288,11 +308,19 @@ export const useDesktopStore = defineStore('desktop', () => {
       : fallback
     const normalized = normalizeLayout(restored)
     layout.value = withSystemApps(normalized)
-    const storedRevision = persisted?.syncedRevision
+    // 有暂停标记却读不到对应桌面时，不允许把内置默认桌面当成待上传草稿。
+    const lostDeferredLayout = persisted?.layoutSyncDeferred === true && !hasRestoredLayout.value
+    const storedRevision = lostDeferredLayout ? null : persisted?.syncedRevision
     syncedRevision.value = typeof storedRevision === 'number' && Number.isSafeInteger(storedRevision) && storedRevision >= 0
       ? storedRevision
       : null
-    pendingSync.value = persisted?.pendingSync === true
+    pendingSync.value = !lostDeferredLayout && persisted?.pendingSync === true
+    layoutSyncDeferred.value = !!target?.scope.userId && hasRestoredLayout.value &&
+      pendingSync.value && persisted?.layoutSyncDeferred === true
+    deferredLayoutId = layoutSyncDeferred.value && typeof persisted?.deferredLayoutId === 'string'
+      ? persisted.deferredLayoutId : null
+    deferredSavedLayout = deferredLayoutId && normalized === restored ? layout.value : null
+    releaseDeferredId = null
     if (persistTimer !== null) {
       clearTimeout(persistTimer)
       persistTimer = null
@@ -304,6 +332,30 @@ export const useDesktopStore = defineStore('desktop', () => {
     persistError.value = null
     hydrated.value = true
     if (target && saved && normalized !== restored) schedulePersist()
+  }
+
+  function setLayoutSyncDeferred(deferred: boolean): void {
+    if (deferred === layoutSyncDeferred.value) return
+    layoutSyncDeferred.value = deferred
+    if (deferred) {
+      releaseDeferredId = null
+    } else {
+      releaseDeferredId = deferredLayoutId
+      deferredLayoutId = null
+      deferredSavedLayout = null
+    }
+    commitVersion++
+    schedulePersist()
+  }
+
+  /** 当前标签页比较的是自己保存或加载过的草稿，不覆盖其他页更新过的草稿。 */
+  async function deferredDraftChanged(): Promise<boolean> {
+    const target = storage
+    const scope = scopeGeneration
+    if (!target || !layoutSyncDeferred.value) return false
+    await deferredWrites
+    const existing = await readDeferredLayout(target)
+    return scope !== scopeGeneration || (existing?.deferredLayoutId ?? null) !== deferredLayoutId
   }
 
   function acknowledgeSync(revision: number, saved: DesktopLayout): void {
@@ -344,14 +396,46 @@ export const useDesktopStore = defineStore('desktop', () => {
 
     const scope = scopeGeneration
     const version = commitVersion
+    const pending = layoutSyncDeferred.value
+    const release = releaseDeferredId
+    const current = () => scope === scopeGeneration && version === commitVersion
     const payload: PersistedLayout = {
       layout: layout.value,
       syncedRevision: syncedRevision.value,
       pendingSync: pendingSync.value,
     }
-    await Promise.all([target.setJson(LOGICAL_KEY, payload), dockWrite, appOrderWrite])
+
+    async function writeDeferred(target: ScopedStorage): Promise<void> {
+      const existing = await readDeferredLayout(target)
+      if (!current()) return
+      const persistedId = existing?.deferredLayoutId ?? null
+      if (persistedId !== deferredLayoutId) {
+        throw new Error('Another tab changed the deferred layout.')
+      }
+      if (existing && deferredSavedLayout === payload.layout) return
+      const id = nextId('defer')
+      await target.setJson(DEFERRED_LAYOUT_KEY, { ...payload, layoutSyncDeferred: true, deferredLayoutId: id })
+      if (scope !== scopeGeneration) return
+      if (layoutSyncDeferred.value) {
+        deferredLayoutId = id
+        deferredSavedLayout = payload.layout
+      } else if (releaseDeferredId === persistedId) releaseDeferredId = id
+    }
+
+    const layoutWrite = pending
+      ? deferredWrites.then(() => writeDeferred(target))
+      : target.setJson(LOGICAL_KEY, payload)
+    if (pending) deferredWrites = layoutWrite.catch(() => {})
+    await Promise.all([layoutWrite, dockWrite, appOrderWrite])
     // 写入期间切换分区或产生了新提交时，这些标记属于新状态，不能被本次写入清理。
-    if (scope !== scopeGeneration || version !== commitVersion) return
+    if (!current()) return
+    if (!pending && release) {
+      const existing = await target.getJson<PersistedLayout>(DEFERRED_LAYOUT_KEY)
+      if (!current()) return
+      if (existing?.deferredLayoutId === release) await target.remove(DEFERRED_LAYOUT_KEY)
+      if (!current()) return
+      releaseDeferredId = null
+    }
     previousLayout = null
     persistError.value = null
   }
@@ -756,6 +840,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     persistError,
     syncedRevision,
     pendingSync,
+    layoutSyncDeferred,
     currentPage,
     // 派生
     visiblePages,
@@ -774,6 +859,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     pinToDock,
     unpinFromDock,
     acknowledgeSync,
+    setLayoutSyncDeferred,
+    deferredDraftChanged,
     flush,
     onMutation,
     onPersistFailure,

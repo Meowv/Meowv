@@ -5,6 +5,8 @@ import { ApiClient, setApiClient } from '@/core/api'
 import { useAuthStore } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
 import type { DesktopLayout } from '@/domain/desktop'
+import { ScopedStorage } from '@/core/storage/scopedStorage'
+import { MemoryStorageAdapter } from '@/core/storage/storage'
 import { useSyncStore } from './sync'
 
 const layoutWith = (id: string): DesktopLayout => ({
@@ -233,4 +235,220 @@ it('keeps the local layout only after saving against the conflicting cloud revis
   expect(writes).toEqual(['"layout-1"', '"layout-2"'])
   expect(desktop.layout).toEqual(withSystemApps(local))
   expect(desktop.pendingSync).toBe(false)
+})
+
+function setupDeferredConflict() {
+  const desktop = useDesktopStore()
+  const auth = useAuthStore()
+  const sync = useSyncStore()
+  const storage = new MemoryStorageAdapter()
+  const serverOrigin = 'https://test.invalid'
+  const account = new ScopedStorage(storage, { serverOrigin, userId: auth.userId })
+  const local = layoutWith('unsynced')
+  desktop.restoreStorage(account, { layout: local, syncedRevision: 1, pendingSync: true })
+  return { auth, desktop, sync, account, storage, serverOrigin }
+}
+
+it('persists the pause with local edits, skips all automatic layout requests and rereads only on request', async () => {
+  const { desktop, sync, account } = setupDeferredConflict()
+  let remote = envelope(layoutWith('cloud'), 2)
+  const fetchImpl = vi.fn(async (_url, req) => {
+    expect(req.method).toBe('GET')
+    return Response.json(remote)
+  })
+  useApi(fetchImpl)
+  await sync.start()
+  expect(sync.dialogOpen).toBe(true)
+  expect(await sync.defer()).toBe(true)
+  expect(sync.dialogOpen).toBe(false)
+  expect(await sync.resolve('localOverwriteCloud')).toBe(false)
+  desktop.replaceLayout(layoutWith('while-paused'))
+  window.dispatchEvent(new Event('online'))
+  window.dispatchEvent(new Event('pagehide'))
+  await desktop.flush()
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  expect(await account.getJson('layout-deferred')).toMatchObject({
+    layout: withSystemApps(layoutWith('while-paused')),
+    syncedRevision: 1,
+    pendingSync: true,
+    layoutSyncDeferred: true,
+  })
+
+  sync.stop()
+  expect(sync.conflict).toBeNull()
+  // 同一浏览器中已打开的旧标签页可能更新普通布局；暂缓草稿不可被覆盖。
+  await account.setJson('layout', { layout: layoutWith('old-tab-rewrite'), syncedRevision: 3 })
+  desktop.restoreStorage(account, await desktop.readStorage(account))
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('while-paused')))
+  remote = envelope(layoutWith('new-cloud'), 3)
+  await sync.start()
+  expect(sync.deferred).toBe(true)
+  expect(sync.dialogOpen).toBe(false)
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+  expect(await sync.review()).toBe(true)
+  expect(fetchImpl).toHaveBeenCalledTimes(2)
+  expect(sync.conflict?.remote).toEqual(remote)
+  expect(sync.conflict?.local).toEqual(withSystemApps(layoutWith('while-paused')))
+  expect(desktop.syncedRevision).toBe(1)
+})
+
+it('does not expose a stale snapshot after a failed review; retries without changing data', async () => {
+  const { desktop, sync } = setupDeferredConflict()
+  const remote = envelope(layoutWith('cloud'), 2)
+  let bad = false
+  useApi(async () => bad ? Response.json({ ...remote, layout: null }) : Response.json(remote))
+  await sync.start()
+  await sync.defer()
+  bad = true
+  expect(await sync.review()).toBe(false)
+  expect(sync.reviewFailed).toBe(true)
+  expect(sync.conflict?.remote).toEqual(remote)
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(false)
+  expect(await sync.resolve('localOverwriteCloud')).toBe(false)
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('unsynced')))
+  bad = false
+  expect(await sync.review()).toBe(true)
+  expect(sync.reviewFailed).toBe(false)
+  expect(sync.deferred).toBe(true)
+})
+
+it('preserves both snapshots if cloud changes again before confirmation', async () => {
+  const { desktop, sync, account } = setupDeferredConflict()
+  let remote = envelope(layoutWith('cloud'), 2)
+  useApi(async () => Response.json(remote))
+  await sync.start()
+  await sync.defer()
+  await sync.review()
+  remote = envelope(layoutWith('changed-before-click'), 3)
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(false)
+  expect(sync.reviewUpdated).toBe(true)
+  expect(sync.conflict?.remote).toEqual(remote)
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('unsynced')))
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(true)
+  expect(sync.dialogOpen).toBe(false)
+  expect(sync.deferred).toBe(false)
+  expect(desktop.layout).toEqual(withSystemApps(remote.layout))
+  await desktop.flush()
+  expect(await account.getJson('layout')).not.toHaveProperty('layoutSyncDeferred')
+  expect(await account.getJson('layout-deferred')).toBeNull()
+})
+
+it('ignores a late review after deferring again or switching to another account', async () => {
+  const { auth, desktop, sync, storage, serverOrigin } = setupDeferredConflict()
+  const remote = envelope(layoutWith('cloud'), 2)
+  let finish: ((value: Response) => void) | undefined
+  let requestSignal: AbortSignal | null | undefined
+  let hold = false
+  useApi(async (_url, options) => {
+    if (!hold) return Response.json(remote)
+    requestSignal = options?.signal
+    return new Promise((resolve) => { finish = resolve })
+  })
+  await sync.start()
+  await sync.defer()
+  hold = true
+  const first = sync.review()
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'))
+  const finishFirst = finish!
+  await sync.defer()
+  const second = sync.review()
+  await vi.waitFor(() => expect(finish).not.toBe(finishFirst))
+  finishFirst(Response.json(envelope(layoutWith('late'), 8)))
+  expect(await first).toBe(false)
+  expect(sync.reviewing).toBe(true)
+  expect(sync.conflict?.remote).toEqual(remote)
+
+  sync.stop()
+  auth.$patch({ profile: { ...auth.profile!, id: 'other' } })
+  const otherScope = new ScopedStorage(storage, { serverOrigin, userId: auth.userId })
+  desktop.restoreStorage(otherScope, { layout: layoutWith('other') })
+  expect(sync.deferred).toBe(false)
+  finish!(Response.json(envelope(layoutWith('old-account'), 12)))
+  expect(await second).toBe(false)
+  expect(requestSignal?.aborted).toBe(true)
+  expect(sync.conflict).toBeNull()
+  expect(sync.dialogOpen).toBe(false)
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('other')))
+})
+
+it('can save the local layout explicitly if the remote layout is gone', async () => {
+  const { desktop, sync } = setupDeferredConflict()
+  let remote: ReturnType<typeof envelope> | typeof emptyEnvelope = envelope(layoutWith('cloud'), 2)
+  const writes: string[] = []
+  useApi(async (_url, options) => {
+    if (options?.method === 'GET') return Response.json(remote)
+    writes.push((options?.headers as Record<string, string>)['If-Match']!)
+    return Response.json(envelope(desktop.layout, 1))
+  })
+  await sync.start()
+  await sync.defer()
+  remote = emptyEnvelope
+  expect(await sync.review()).toBe(true)
+  expect(sync.conflict?.remote.exists).toBe(false)
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(false)
+  expect(await sync.resolve('localOverwriteCloud')).toBe(true)
+  expect(writes).toEqual(['"layout-0"'])
+  expect(sync.deferred).toBe(false)
+})
+
+
+it('does not replace a cloud layout with defaults if the paused local record is missing or malformed', async () => {
+  const { desktop, sync, account } = setupDeferredConflict()
+  const remote = envelope(layoutWith('only-good-copy'), 1)
+  await account.setJson('layout', { layout: null, syncedRevision: 1, pendingSync: true, layoutSyncDeferred: true })
+  desktop.restoreStorage(account, await desktop.readStorage(account))
+  expect(desktop.pendingSync).toBe(false)
+  expect(sync.deferred).toBe(false)
+  const fetchImpl = vi.fn(async (_url, req) => {
+    expect(req.method).toBe('GET')
+    return Response.json(remote)
+  })
+  useApi(fetchImpl)
+  await sync.start()
+  expect(desktop.layout).toEqual(withSystemApps(remote.layout))
+  expect(fetchImpl).toHaveBeenCalledTimes(1)
+})
+
+
+it('does not clear another paused draft if the main-layout save fails or a new draft has appeared', async () => {
+  const { desktop, sync, account } = setupDeferredConflict()
+  const remote = envelope(layoutWith('cloud'), 2)
+  useApi(async () => Response.json(remote))
+  await sync.start()
+  await sync.defer()
+  await sync.review()
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(true)
+  const write = vi.spyOn(account, 'setJson').mockRejectedValueOnce(new Error('storage unavailable'))
+  await expect(desktop.flush()).rejects.toThrow('storage unavailable')
+  expect(await account.getJson('layout-deferred')).toHaveProperty('layoutSyncDeferred', true)
+  write.mockRestore()
+
+  await account.setJson('layout-deferred', {
+    layout: layoutWith('another-draft'),
+    layoutSyncDeferred: true,
+    pendingSync: true,
+    deferredLayoutId: 'new-marker',
+  })
+  await desktop.flush()
+  expect(await account.getJson('layout-deferred')).toHaveProperty('deferredLayoutId', 'new-marker')
+})
+
+
+it('does not use a local snapshot which a second tab has changed in the meantime', async () => {
+  const { desktop, sync, account } = setupDeferredConflict()
+  const remote = envelope(layoutWith('cloud'), 2)
+  useApi(async () => Response.json(remote))
+  await sync.start()
+  await sync.defer()
+  expect(await sync.review()).toBe(true)
+
+  await account.setJson('layout-deferred', {
+    layout: layoutWith('other-tab-edited'),
+    layoutSyncDeferred: true, pendingSync: true, deferredLayoutId: 'newer',
+  })
+  expect(await sync.resolve('cloudOverwriteLocal')).toBe(false)
+  expect(sync.changedInOtherTab).toBe(true)
+  expect(sync.reviewFailed).toBe(true)
+  expect(desktop.layout).toEqual(withSystemApps(layoutWith('unsynced')))
+  expect(await account.getJson('layout-deferred')).toHaveProperty('deferredLayoutId', 'newer')
 })

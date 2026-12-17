@@ -24,6 +24,7 @@ const props = defineProps<{
   files: FileActions;
   filesDisabled: boolean;
   chatUnread?: number;
+  layoutSyncDeferred?: boolean;
   foreground?: 'light' | 'dark' | 'adaptive';
   timeZone?: string;
   locked: boolean;
@@ -45,6 +46,7 @@ const emit = defineEmits<{
   logout: [trigger?: HTMLButtonElement];
   pinPointer: [event: PointerEvent, id: string];
   focusWidgets: [];
+  reviewLayout: [];
 }>();
 
 const settings = usePreferencesStore();
@@ -307,6 +309,19 @@ function unpin(id: string) {
         </button>
       </div>
       <div class="system-menu-end">
+        <button
+          v-if="layoutSyncDeferred"
+          class="system-status-button"
+          type="button"
+          :aria-label="t('sync.reviewAction')"
+          :title="t('sync.reopen')"
+          aria-haspopup="dialog"
+          data-layout-conflict-reopen
+          @click="close(); emit('reviewLayout')"
+        >
+          <UiIcon name="warning" :size="16" data-menu-glyph />
+          <span class="hidden whitespace-nowrap sm:inline" data-menu-glyph>{{ t('sync.reopen') }}</span>
+        </button>
         <button v-if="chatUnread && !locked" class="system-status-button system-chat" type="button"
           :aria-label="t('chat.unread', { count: chatUnread })" @click="close(); emit('chat')">
           <UiIcon name="messages" :size="16" data-menu-glyph />

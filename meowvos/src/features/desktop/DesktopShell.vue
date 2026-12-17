@@ -909,7 +909,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
     direction: () => direction.value,
-    blocked: () => fileBusy.value || mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!signOutRequest.value || !!windows.activeModal ||
+    blocked: () => sync.dialogOpen || fileBusy.value || mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!signOutRequest.value || !!windows.activeModal ||
       !!context.value || !!blankMenu.value,
   })
 
@@ -1383,6 +1383,8 @@ onBeforeUnmount(() => {
       :files="files.actions"
       :files-disabled="fileEditing"
       :chat-unread="chat.unread"
+      :layout-sync-deferred="sync.deferred"
+      @review-layout="sync.review()"
       @chat="chat.open()"
       :handle-widget-escape="() => widgetCenter?.escape() ?? false"
       @focus-widgets="widgetCenter?.focus()"
@@ -1391,7 +1393,7 @@ onBeforeUnmount(() => {
       :time-zone="appTimeZone"
       :locked="locked"
       :hidden="menuBarHidden"
-      :blocked="!canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
+      :blocked="sync.dialogOpen || !canUseLauncher() || signingOut || syncing || drag.isDragging.value || drag.isKeyboardDragging.value ||
         launcherDragging || !!windowHost?.stageDragging"
       :control-runtime="controlRuntime"
       :editing-controls="systemEditing && activePanel === 'control-center'"
