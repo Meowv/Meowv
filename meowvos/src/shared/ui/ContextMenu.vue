@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { usePopupDrag } from '@/shared/composables/usePopupDrag';
-import { restorePopupFocus } from '@/shared/windows/popupFocus';
+import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 import ContextMenuItems from './ContextMenuItems.vue';
 import type { MenuEntry } from './contextMenu';
 
@@ -13,6 +13,8 @@ const props = withDefaults(defineProps<{
   y?: number;
   entries: readonly MenuEntry[];
   returnTarget?: HTMLElement;
+  layer?: number;
+  ownerActive?: () => boolean;
   anchor?: HTMLElement;
   /** 默认按视口边界自动收敛；`left-start` 固定贴 anchor 左下方，不左右翻转。 */
   placement?: 'auto' | 'left-start';
@@ -153,14 +155,18 @@ function isInside(node: Node | null): boolean {
 
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node;
-  if (!isInside(target) && !props.anchor?.contains(target)) emit('close');
+  if (!isInside(target) && !props.anchor?.contains(target)) {
+    // 点到另一个窗口时不能把焦点拖回菜单的原窗口。
+    if (props.ownerActive) returnFocus = null;
+    emit('close');
+  }
 }
 
 function onKeydown(event: KeyboardEvent): void {
   const current = document.activeElement as HTMLElement;
-  if (!isInside(current) || event.isComposing) return;
+  if (!isInside(current) || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
   const inSubmenu = submenuRef.value?.contains(current);
-  if (event.key === 'Escape' || (event.key === 'ArrowLeft' && inSubmenu)) {
+  if (isPopupEscape(event) || (event.key === 'ArrowLeft' && inSubmenu)) {
     event.preventDefault();
     if (inSubmenu) leaveSubmenu(true);
     else emit('close');
@@ -261,7 +267,9 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', resize);
   window.removeEventListener('scroll', resize, true);
-  if (returnFocus?.isConnected && !returnFocus.closest('[inert]')) restorePopupFocus(returnFocus);
+  if (returnFocus?.isConnected && !returnFocus.closest('[inert]') && (props.ownerActive?.() ?? true)) {
+    restorePopupFocus(returnFocus);
+  }
 });
 </script>
 
@@ -275,6 +283,7 @@ onBeforeUnmount(() => {
       left: `${position.left}px`,
       top: `${position.top}px`,
       minWidth: `${minWidth ?? 190}px`,
+      zIndex: layer,
     }"
     role="menu"
     tabindex="-1"
@@ -299,7 +308,7 @@ onBeforeUnmount(() => {
     :class="density === 'compact' ? 'context-menu-compact p-1' : 'py-1.5'"
     :style="
       submenuPosition
-        ? { left: `${submenuPosition.left}px`, top: `${submenuPosition.top}px` }
+        ? { left: `${submenuPosition.left}px`, top: `${submenuPosition.top}px`, zIndex: layer }
         : { visibility: 'hidden' }
     "
     :aria-label="parentEntry.label"

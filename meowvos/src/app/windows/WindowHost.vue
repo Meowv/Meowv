@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type CSSProperties } from 'vue'
-import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock'
+import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, dockMetrics, type DockPreferences } from '@/domain/dock'
 import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
 import type { AppLauncherHost, DockEntry, DockPin, WindowGateway, WindowOpenOptions, WindowView, WindowViewSource } from '@/contracts/windows'
@@ -8,7 +8,7 @@ import type { WindowFiles } from '@/contracts/files'
 import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { showToast } from '@/shared/composables/useToast'
-import { composedClosest, deepActiveElement, restorePopupFocus } from '@/shared/windows/popupFocus'
+import { composedClosest, deepActiveElement, isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus'
 import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
@@ -56,10 +56,15 @@ const stageFilled = ref(new Set<string>())
 const stageZoomed = ref(new Set<string>())
 const dockRef = ref<InstanceType<typeof WindowDock> | null>(null)
 const motion = useDockMotion(host, () => dock.value.dockMinimizeEffect, (key, restoring) => dockRef.value?.motionTarget(key, restoring))
+const hasDock = computed(() => !!props.dockPins || dockEntries.value.length > 0)
 const bottomInset = computed(() => {
-  if (dock.value.dockAutoHide || (!props.dockPins && !dockEntries.value.length)) return 0
+  if (!hasDock.value || dock.value.dockAutoHide) return 0
   return dockRef.value?.inset ?? dockMetrics(dock.value.dockSize).inset
 })
+// 贴边全屏仍保留 Dock；自动隐藏时只避开边缘唤出区，不随动画跳动。
+const fullscreenContentInset = computed(() => hasDock.value && dock.value.dockAutoHide
+  ? DOCK_REVEAL_EDGE_PX
+  : bottomInset.value)
 const returnFocus = new Map<string, HTMLElement>()
 const contentFocus = new Map<string, HTMLElement>()
 const closing = new Set<string>()
@@ -685,8 +690,7 @@ function onTitleDoubleClick(instance: WindowInstance): void {
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (props.suspended || props.inert || (props.dockDisabled && !windows.activeModal) || event.key !== 'Escape' ||
-      event.defaultPrevented || event.isComposing) return
+  if (props.suspended || props.inert || (props.dockDisabled && !windows.activeModal) || !isPopupEscape(event)) return
   const topmost = windows.visible.at(-1)
   if (topmost && (windows.isModal(topmost) || frameFor(topmost.id)?.contains(document.activeElement))) {
     event.preventDefault()
@@ -798,6 +802,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       :desktop-app="view?.desktopApp"
       :minimum="instance.placement.minimum"
       :bottom-inset="bottomInset"
+      :fullscreen-content-inset="fullscreenContentInset"
       :rect="presentation?.rect ?? instance.rect"
       :stage-style="presentation?.style"
       :data-stage-view="presentation ? presentation.preview ? 'thumbnail' : 'workspace' : undefined"
@@ -874,7 +879,7 @@ defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen
       @group="groupFromKeyboard"
     />
     <WindowDock ref="dockRef"
-      v-if="dockPins || dockEntries.length"
+      v-if="hasDock"
       :entries="dockEntries"
       :preferences="dock"
       :preview-magnification="dockMagnificationPreview"

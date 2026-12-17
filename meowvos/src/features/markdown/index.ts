@@ -21,8 +21,8 @@ export const markdownFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       load: () => import('./MarkdownApp.vue'),
-      context: ({ files, visible }) => ({
-        props: { files, visible },
+      context: ({ files, visible, isForeground }) => ({
+        props: { files, visible, isForeground },
         beforeClose: () => files?.canClose?.(),
       }),
     },

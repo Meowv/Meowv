@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { DOCK_DEFAULTS, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
+import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
 import { APPS_APP_ID } from '@/domain/systemApps';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
@@ -109,7 +109,6 @@ function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
   return new DOMRect(center - size / 2, y, size, size);
 }
 
-const DOCK_REVEAL_EDGE_PX = 24;
 let edgeHovered = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pointerFrame = 0;

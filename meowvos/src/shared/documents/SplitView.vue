@@ -13,6 +13,11 @@ watch(root, (el, _, cleanup) => {
   observer.observe(el);
   cleanup(() => observer.disconnect());
 });
+function showSource(): void {
+  preview.value = false;
+}
+defineExpose({ showSource });
+
 function resize(e: PointerEvent) {
   const el = e.currentTarget as HTMLElement;
   el.setPointerCapture(e.pointerId);

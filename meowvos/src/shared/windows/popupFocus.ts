@@ -22,3 +22,9 @@ export function composedClosest(element: Element | null | undefined, selector: s
   }
   return null
 }
+
+/** 只允许一次真实 Escape 消费一层，保留输入法及内层已处理的按键。 */
+export function isPopupEscape(event: KeyboardEvent): boolean {
+  return event.key === 'Escape' && !event.defaultPrevented && !event.isComposing &&
+    event.keyCode !== 229 && !event.repeat
+}

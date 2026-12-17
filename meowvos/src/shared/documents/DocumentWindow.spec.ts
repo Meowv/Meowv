@@ -67,3 +67,47 @@ it('keeps the narrow welcome page accessible, even after deleting the last docum
   }
   expect(disconnect).toHaveBeenCalled();
 });
+
+it('peels only the compact document drawer and restores focus even if the trigger is focused', async () => {
+  const files = { receive: () => () => {} } as unknown as WindowFiles;
+  const view = mount(
+    defineComponent({
+      setup() {
+        const docs = useDocuments(
+          { files, visible: true },
+          'whiteboard',
+          'excalidraw',
+          async () => '',
+          async () => new Blob(),
+        );
+        return () => h(DocumentWindow<string>, { docs, files, name: '白板', icon: 'whiteboard' });
+      },
+    }),
+    { attachTo: document.body },
+  );
+  const unhandled = vi.fn();
+  window.addEventListener('keydown', unhandled);
+  try {
+    const button = view.get<HTMLButtonElement>('[aria-label="文档列表"]');
+    await button.trigger('click');
+    const search = view.get('aside input');
+    expect(document.activeElement).toBe(search.element);
+    expect(view.get('main').attributes()).toHaveProperty('inert');
+    for (const flags of [{ isComposing: true }, { keyCode: 229 }, { repeat: true }]) {
+      await search.trigger('keydown', { key: 'Escape', ...flags });
+      expect(view.find('aside').exists()).toBe(true);
+    }
+    unhandled.mockClear();
+    button.element.focus();
+    await button.trigger('keydown', { key: 'Escape' });
+    expect(view.find('aside').exists()).toBe(false);
+    expect(view.get('main').attributes()).not.toHaveProperty('inert');
+    expect(document.activeElement).toBe(button.element);
+    expect(unhandled).not.toHaveBeenCalled();
+    await button.trigger('keydown', { key: 'Escape' });
+    expect(unhandled).toHaveBeenCalledOnce();
+  } finally {
+    window.removeEventListener('keydown', unhandled);
+    view.unmount();
+  }
+});

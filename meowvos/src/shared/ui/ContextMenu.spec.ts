@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import ContextMenu from './ContextMenu.vue';
+import { windowContextMenuPosition, type WindowContextMenuPosition } from './contextMenu';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -339,4 +340,42 @@ it('opens a side submenu on hover without replacing the parent or adding a back 
   } finally {
     wrapper.unmount();
   }
+});
+
+it('uses the window host and viewport coordinates below the next system layer', () => {
+  document.body.innerHTML =
+    '<div data-window-host><div data-window-frame style="z-index: 12"><button>Entry</button></div></div>';
+  const trigger = document.querySelector('button')!;
+  vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(new DOMRect(315, 240, 80, 32));
+  const positions: (WindowContextMenuPosition | undefined)[] = [];
+  trigger.oncontextmenu = (event) => positions.push(windowContextMenuPosition(event));
+  trigger.dispatchEvent(new MouseEvent('contextmenu', { clientX: 354, clientY: 258 }));
+  trigger.dispatchEvent(new MouseEvent('contextmenu'));
+  expect(positions).toEqual([
+    { x: 354, y: 258, trigger, portal: document.querySelector('[data-window-host]'), layer: 13 },
+    { x: 315, y: 272, trigger, portal: document.querySelector('[data-window-host]'), layer: 13 },
+  ]);
+});
+
+it.each(['outside', 'inactive'])('does not pull focus back across windows: %s', (reason) => {
+  const trigger = document.createElement('button');
+  const outside = document.createElement('button');
+  document.body.append(trigger, outside);
+  const refocus = vi.spyOn(trigger, 'focus');
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      entries: [{ id: 'edit', label: 'Edit' }],
+      returnTarget: trigger,
+      layer: 13,
+      ownerActive: () => reason !== 'inactive',
+    },
+  });
+  expect((wrapper.get('[role="menu"]').element as HTMLElement).style.zIndex).toBe('13');
+  if (reason === 'outside') {
+    outside.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  }
+  wrapper.unmount();
+  expect(refocus).not.toHaveBeenCalled();
 });

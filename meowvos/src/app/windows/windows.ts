@@ -28,7 +28,7 @@ export interface WindowInstance extends WindowViewSource {
   placement: WindowPlacement
   rect: WindowRect
   fullscreen: boolean
-  /** 真全屏：覆盖桌面顶部与 Dock 安全区。 */
+  /** 贴边全屏：外框铺满视口，内容仍避让 Dock 与系统安全区。 */
   flush?: boolean
   /** 退出全屏时恢复的几何。 */
   restored: WindowRect | null

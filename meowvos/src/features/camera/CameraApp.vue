@@ -1,24 +1,39 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { ref, computed, nextTick, watch, onBeforeUnmount, useId } from 'vue';
 import { useAuthStore } from '@/features/account';
 import { ApiError, meowvOSApi } from '@/core/api';
 import type { CameraDevice, CameraDirection } from '@/core/api/types';
 import { labels, message, playback, type Phase } from './playback';
 import { UiIcon } from '@/shared/icons';
-const props = defineProps<{ visible: boolean; login: () => void }>();
+const props = defineProps<{
+  visible: boolean;
+  isForeground?: () => boolean;
+  login: () => void;
+}>();
 const auth = useAuthStore(),
   video = ref<HTMLVideoElement>(),
   screen = ref<HTMLElement>();
+const fullscreenButton = ref<HTMLButtonElement>();
+const deviceToggle = ref<HTMLButtonElement>();
+const drawerClose = ref<HTMLButtonElement>();
+const devicesId = useId();
+const nativeFullscreen = ref(false);
+const fullDevicesOpen = ref(false);
+let fullscreenPending = false;
 const devices = ref<CameraDevice[]>([]),
   selected = ref<CameraDevice>(),
   phase = ref<Phase>('idle');
 const notice = ref(''),
   problem = ref(''),
+  fullscreenProblem = ref(''),
   muted = ref(true),
   audio = ref(false),
   ptz = ref(true),
   collapsed = ref(false);
+const devicesVisible = computed(() =>
+  nativeFullscreen.value ? fullDevicesOpen.value : !collapsed.value,
+);
 const directions: Record<CameraDirection, string> = {
   left: defaultT('camera.left'),
   up: defaultT('camera.up'),
@@ -36,9 +51,12 @@ function stop() {
   muted.value = true;
   phase.value = 'idle';
   problem.value = '';
+  fullscreenProblem.value = '';
 }
 function clear() {
   request?.abort();
+  fullDevicesOpen.value = false;
+  if (screen.value) leaveOwnedFullscreen(screen.value);
   stop();
   devices.value = [];
   selected.value = undefined;
@@ -120,8 +138,107 @@ async function move(direction: CameraDirection) {
     problem.value = message(e);
   }
 }
-function documentExit() {
-  void document.exitFullscreen().catch(() => {});
+function canEnterFullscreen(element: HTMLElement) {
+  return (
+    screen.value === element && active.value && auth.isVerified && !!auth.userId && !notice.value
+  );
+}
+function canRestoreFocus() {
+  return active.value && (props.isForeground?.() ?? true);
+}
+function closeFullDevices() {
+  fullDevicesOpen.value = false;
+  void nextTick(() => {
+    if (nativeFullscreen.value && !fullDevicesOpen.value && canRestoreFocus())
+      deviceToggle.value?.focus({ preventScroll: true });
+  });
+}
+function toggleDevices() {
+  if (!nativeFullscreen.value) {
+    collapsed.value = !collapsed.value;
+  } else if (fullDevicesOpen.value) {
+    closeFullDevices();
+  } else {
+    fullDevicesOpen.value = true;
+    void nextTick(() => {
+      if (nativeFullscreen.value && fullDevicesOpen.value && canRestoreFocus())
+        drawerClose.value?.focus({ preventScroll: true });
+    });
+  }
+}
+function chooseDevice(device: CameraDevice) {
+  if (nativeFullscreen.value) {
+    closeFullDevices();
+    // 从全屏抽屉返回当前画面不应释放正在播放的会话。
+    if (selected.value?.deviceFingerprint === device.deviceFingerprint) return;
+  }
+  select(device);
+}
+function leaveOwnedFullscreen(element: HTMLElement) {
+  if (document.fullscreenElement === element && typeof document.exitFullscreen === 'function')
+    void document.exitFullscreen().catch(() => {});
+}
+function syncFullscreen() {
+  const element = screen.value;
+  if (!element) return;
+  const entered = document.fullscreenElement === element;
+  if (entered === nativeFullscreen.value) return;
+  nativeFullscreen.value = entered;
+  fullDevicesOpen.value = false;
+  if (entered && !canEnterFullscreen(element)) {
+    leaveOwnedFullscreen(element);
+    return;
+  }
+  const focused = document.activeElement;
+  if (element.contains(focused) || focused === document.body)
+    void nextTick(() => {
+      if (canRestoreFocus()) fullscreenButton.value?.focus({ preventScroll: true });
+    });
+}
+async function toggleFullscreen() {
+  const element = screen.value;
+  if (!element || !active.value || fullscreenPending) return;
+  const leaving = document.fullscreenElement === element;
+  if (!leaving && !canEnterFullscreen(element)) return;
+  fullscreenPending = true;
+  fullscreenProblem.value = '';
+  try {
+    if (leaving) {
+      await document.exitFullscreen();
+    } else {
+      if (
+        document.fullscreenEnabled === false ||
+        typeof element.requestFullscreen !== 'function' ||
+        typeof document.exitFullscreen !== 'function'
+      ) {
+        fullscreenProblem.value = defaultT('camera.fullscreenUnsupported');
+        return;
+      }
+      await element.requestFullscreen();
+      if (!canEnterFullscreen(element)) leaveOwnedFullscreen(element);
+    }
+  } catch {
+    if (screen.value === element && active.value)
+      fullscreenProblem.value = defaultT(
+        leaving ? 'camera.fullscreenExitError' : 'camera.fullscreenError',
+      );
+  } finally {
+    fullscreenPending = false;
+  }
+}
+function fullscreenEscape(event: KeyboardEvent) {
+  if (
+    !nativeFullscreen.value ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.repeat
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (fullDevicesOpen.value) closeFullDevices();
+  else void toggleFullscreen();
 }
 function visibility() {
   page.value = !document.hidden;
@@ -131,15 +248,17 @@ watch([active, () => auth.userId, () => auth.isVerified, () => auth.sessionGener
   flush: 'sync',
 });
 document.addEventListener('visibilitychange', visibility);
+document.addEventListener('fullscreenchange', syncFullscreen);
 window.addEventListener('pagehide', clear);
 onBeforeUnmount(() => {
   clear();
   document.removeEventListener('visibilitychange', visibility);
+  document.removeEventListener('fullscreenchange', syncFullscreen);
   window.removeEventListener('pagehide', clear);
 });
 </script>
 <template>
-  <section class="camera">
+  <section ref="screen" class="camera" @keydown.esc="fullscreenEscape">
     <div v-if="!auth.userId || notice" class="gate">
       <UiIcon name="lock" :size="36" /><strong>{{
         auth.userId ? notice : defaultT('camera.signInHint')
@@ -152,16 +271,38 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <template v-else>
-      <aside v-if="!collapsed">
+      <div
+        v-if="nativeFullscreen && fullDevicesOpen"
+        class="device-scrim"
+        aria-hidden="true"
+        @pointerdown.prevent
+        @click.stop="closeFullDevices"
+      />
+      <aside
+        v-if="devicesVisible"
+        :id="devicesId"
+        :class="{ 'device-drawer': nativeFullscreen }"
+        :aria-label="defaultT('camera.devices')"
+      >
         <header>
           {{ defaultT('camera.devices') }}
           <button @click="refresh">{{ defaultT('documents.refresh') }}</button>
+          <button
+            v-if="nativeFullscreen"
+            ref="drawerClose"
+            type="button"
+            class="meowv-os-control-glow drawer-close"
+            :aria-label="defaultT('camera.hideDevices')"
+            @click="closeFullDevices"
+          >
+            <UiIcon name="close" :size="16" />
+          </button>
         </header>
         <button
           v-for="d in devices"
           :key="d.deviceFingerprint"
           :aria-pressed="selected === d"
-          @click="select(d)"
+          @click="chooseDevice(d)"
         >
           <strong>{{ d.displayName }}</strong><small
             >{{ d.model }} ·
@@ -169,11 +310,17 @@ onBeforeUnmount(() => {
           >
         </button>
       </aside>
-      <main ref="screen">
+      <main :inert="(nativeFullscreen && fullDevicesOpen) || undefined">
         <header>
-          <button @click="collapsed = !collapsed">
+          <button
+            ref="deviceToggle"
+            type="button"
+            :aria-expanded="devicesVisible"
+            :aria-controls="devicesVisible ? devicesId : undefined"
+            @click="toggleDevices"
+          >
             {{
-              collapsed ? defaultT('camera.showDevices') : defaultT('camera.hideDevices')
+              defaultT(devicesVisible ? 'camera.hideDevices' : 'camera.showDevices')
             }}</button><b>{{ selected?.displayName }}</b
           ><span>{{ labels[phase] }}</span>
         </header>
@@ -183,7 +330,7 @@ onBeforeUnmount(() => {
             {{ selected?.isOnline ? defaultT('camera.preview') : defaultT('camera.offlineDevice') }}
           </button>
         </div>
-        <p role="status" v-if="problem">{{ problem }}</p>
+        <p role="status" v-if="problem || fullscreenProblem">{{ problem || fullscreenProblem }}</p>
         <footer>
           <button :disabled="!selected?.isOnline" @click="running ? stop() : play()">
             {{ running ? defaultT('camera.stop') : defaultT('camera.play') }}
@@ -203,16 +350,8 @@ onBeforeUnmount(() => {
           >
             {{ label }}
           </button>
-          <button
-            @click="
-              screen?.matches(':fullscreen')
-                ? documentExit()
-                : screen
-                    ?.requestFullscreen?.()
-                    .catch(() => (problem = defaultT('camera.fullscreenError')))
-            "
-          >
-            {{ defaultT('window.fullscreen') }}
+          <button ref="fullscreenButton" type="button" @click="toggleFullscreen">
+            {{ defaultT(nativeFullscreen ? 'camera.exitFullscreen' : 'camera.fullscreen') }}
           </button>
         </footer>
       </main>
@@ -229,6 +368,12 @@ main {
   container-type: inline-size;
   font-size: 13px;
 }
+.camera {
+  position: relative;
+}
+.camera:fullscreen {
+  background: #101216;
+}
 .gate {
   display: grid;
   justify-items: center;
@@ -241,6 +386,23 @@ aside {
   overflow: auto;
   padding: 12px;
   background: var(--meowv-os-tile);
+}
+.device-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--meowv-os-scrim);
+}
+.device-drawer {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 3;
+  max-width: calc(100% - var(--control-size-touch));
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+.device-drawer header {
+  padding: 0 0 var(--space-2);
 }
 header,
 footer {
@@ -290,12 +452,29 @@ aside > button[aria-pressed='true'] {
 main button {
   background: #ffffff16;
 }
+.drawer-close {
+  display: grid;
+  place-items: center;
+  min-width: var(--control-size-compact);
+  min-height: var(--control-size-compact);
+  padding: 0;
+}
+@media (pointer: coarse) {
+  .drawer-close {
+    min-width: var(--control-size-touch);
+    min-height: var(--control-size-touch);
+  }
+}
 button:disabled {
   opacity: 0.35;
 }
 button:enabled:hover {
   background: var(--meowv-os-accent);
   color: white;
+}
+aside .drawer-close:hover {
+  background: var(--meowv-os-selected);
+  color: var(--text);
 }
 .viewport {
   flex: 1;

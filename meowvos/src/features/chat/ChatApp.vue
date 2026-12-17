@@ -1,5 +1,15 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
+import {
+  computed,
+  inject,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  watch,
+  watchEffect,
+} from 'vue';
 import { useAuthStore } from '@/features/account';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
@@ -18,7 +28,16 @@ const boot = inject(BOOT_RESULT_KEY);
 const chat = computed(() => host.session);
 const list = ref<HTMLElement>();
 const composer = ref<InstanceType<typeof ChatComposer>>();
+const root = ref<HTMLElement>();
+const memberToggle = ref<HTMLButtonElement>();
+const memberClose = ref<HTMLButtonElement>();
+const membersId = useId();
+const membersTitleId = useId();
 const members = ref(false);
+const narrow = ref(false);
+const memberDrawer = computed(() => members.value && narrow.value);
+let memberResize: ResizeObserver | undefined;
+let memberKeyTarget: HTMLElement | undefined;
 const highlighted = ref('');
 let highlightTimer: number | undefined;
 const shown = ref(!document.hidden && document.hasFocus());
@@ -29,6 +48,8 @@ document.addEventListener('visibilitychange', updateVisibility);
 window.addEventListener('focus', updateVisibility);
 window.addEventListener('blur', updateVisibility);
 onBeforeUnmount(() => {
+  memberResize?.disconnect();
+  memberKeyTarget?.removeEventListener('keydown', dismissMembersOnEscape);
   clearTimeout(highlightTimer);
   document.removeEventListener('visibilitychange', updateVisibility);
   window.removeEventListener('focus', updateVisibility);
@@ -46,6 +67,61 @@ watch(
 );
 const foreground = computed(
   () => props.visible && !host.locked && shown.value && (props.isForeground?.() ?? true),
+);
+function measureMembers() {
+  const width = root.value?.clientWidth ?? 0;
+  narrow.value = width > 0 && width <= 630;
+}
+function closeMembers(restoreFocus = true) {
+  if (!members.value) return;
+  members.value = false;
+  if (restoreFocus)
+    void nextTick(() => {
+      if (!members.value && foreground.value) memberToggle.value?.focus({ preventScroll: true });
+    });
+}
+function toggleMembers() {
+  if (members.value) {
+    closeMembers();
+    return;
+  }
+  members.value = true;
+  void nextTick(() => {
+    if (members.value && foreground.value) memberClose.value?.focus({ preventScroll: true });
+  });
+}
+function dismissMembersOnEscape(event: KeyboardEvent) {
+  if (
+    event.key !== 'Escape' ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.repeat ||
+    !members.value ||
+    !foreground.value
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeMembers();
+}
+onMounted(() => {
+  const element = root.value;
+  if (!element) return;
+  measureMembers();
+  if (typeof ResizeObserver !== 'undefined') {
+    memberResize = new ResizeObserver(measureMembers);
+    memberResize.observe(element);
+  }
+  // 不监听整个页面；窗口内最深处先处理按键，如输入区 @ 候选。
+  memberKeyTarget = element.closest<HTMLElement>('[data-window-frame]') ?? element;
+  memberKeyTarget.addEventListener('keydown', dismissMembersOnEscape);
+});
+watch(
+  [foreground, () => chat.value?.phase, () => auth.userId],
+  ([active, phase, userId], previous) => {
+    if (!active || phase !== 'connected' || userId !== previous[2]) closeMembers(false);
+  },
 );
 watchEffect(() => {
   const room = chat.value;
@@ -155,7 +231,8 @@ function reply(item: ChatMessage) {
   composer.value?.focus();
 }
 function mention(person: ChatParticipant) {
-  members.value = false;
+  closeMembers(false);
+  // Composer 在 DOM 更新后才聚焦，此时窄窗抽屉已解除输入区的 inert。
   composer.value?.mention(person);
 }
 const profiles = computed(() => {
@@ -208,7 +285,7 @@ function tint(seed: string) {
 }
 </script>
 <template>
-  <section class="chat" @wheel.stop>
+  <section ref="root" class="chat" @wheel.stop>
     <div v-if="!auth.isVerified || !chat" class="empty">
       <AppIcon name="chat" size="76px" /><strong>{{ t('chat.room') }}</strong>
       <p>{{ t(auth.userId ? 'chat.offline' : 'chat.login') }}</p>
@@ -230,8 +307,12 @@ function tint(seed: string) {
         </div>
         <button
           v-if="chat.phase === 'connected'"
+          ref="memberToggle"
+          type="button"
+          class="meowv-os-control-glow"
           :aria-expanded="members"
-          @click="members = !members"
+          :aria-controls="members ? membersId : undefined"
+          @click="toggleMembers"
         >
           <UiIcon name="user" :size="17" />{{ t('chat.online', { count: chat.people.length }) }}
         </button>
@@ -245,7 +326,7 @@ function tint(seed: string) {
         <button v-else :title="t('chat.live')" @click="chat.stop">{{ t('chat.stop') }}</button>
       </header>
       <div class="body">
-        <main>
+        <main :inert="memberDrawer || undefined">
           <div
             class="feed"
             ref="list"
@@ -329,8 +410,31 @@ function tint(seed: string) {
           </button>
           <ChatComposer ref="composer" :room="chat" :avatars="avatars" />
         </main>
-        <aside v-if="members && chat.phase === 'connected'" @keydown.esc.stop="members = false">
-          <strong>{{ t('chat.members') }}</strong>
+        <div
+          v-if="memberDrawer"
+          class="member-scrim"
+          aria-hidden="true"
+          @pointerdown.prevent
+          @click.stop="closeMembers()"
+        />
+        <aside
+          v-if="members && chat.phase === 'connected'"
+          :id="membersId"
+          :aria-labelledby="membersTitleId"
+          :class="{ 'member-drawer': memberDrawer }"
+        >
+          <div class="members-heading">
+            <strong :id="membersTitleId">{{ t('chat.members') }}</strong>
+            <button
+              ref="memberClose"
+              type="button"
+              class="meowv-os-control-glow"
+              :aria-label="t('chat.closeMembers')"
+              @click="closeMembers()"
+            >
+              <UiIcon name="close" :size="16" />
+            </button>
+          </div>
           <button
             v-for="person in chat.people"
             :key="person.id"
@@ -601,16 +705,46 @@ aside {
   padding: 16px 10px;
   border-left: 1px solid var(--meowv-os-divider);
 }
-aside strong {
-  display: block;
-  margin: 0 8px 12px;
+.members-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline-start: 8px;
+  margin-bottom: var(--space-2);
 }
-aside button {
+.members-heading button {
+  display: grid;
+  place-items: center;
+  width: var(--control-size-compact);
+  height: var(--control-size-compact);
+  padding: 0;
+}
+aside > button {
   width: 100%;
   gap: 9px;
 }
 aside small {
   margin-left: auto;
+}
+.member-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--meowv-os-scrim);
+}
+.member-drawer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  max-width: calc(100% - var(--control-size-touch));
+  background: var(--surface);
+  z-index: 3;
+  box-shadow: var(--panel-shadow);
+}
+@media (pointer: coarse) {
+  .members-heading button {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
+  }
 }
 @container (max-width:630px) {
   header {
@@ -622,13 +756,6 @@ aside small {
   }
   .feed {
     padding: 9px;
-  }
-  aside {
-    position: absolute;
-    inset: 0 0 0 auto;
-    background: var(--surface);
-    z-index: 2;
-    box-shadow: -6px 0 22px #0002;
   }
 }
 </style>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import { ref, computed, watch, shallowRef, onBeforeUnmount } from 'vue';
+import { ref, computed, watch, shallowRef, nextTick, onBeforeUnmount } from 'vue';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import SplitView from '@/shared/documents/SplitView.vue';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download, exportSvg } from '@/shared/documents/export';
+import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 import { renderDiagram } from '@/core/mermaid/render';
 import {
   diagramError,
@@ -23,9 +24,11 @@ const props = defineProps<EditorProps>();
 const docs = useDocuments(props, 'mermaid', 'mmd', readDiagram, writeDiagram, 10);
 const { current, active } = docs;
 const theme = useAppearance();
+const splitView = ref<InstanceType<typeof SplitView>>();
 const src = ref<HTMLElement>(),
   canvas = ref<HTMLElement>();
-const panel = ref(''),
+type Panel = 'templates' | 'config' | 'history';
+const panel = ref<Panel | ''>(''),
   grid = ref(true),
   scale = ref(1),
   background = ref(''),
@@ -51,6 +54,45 @@ const choice = ref(0),
   sample = ref(''),
   example = computed(() => MERMAID_EXAMPLES[choice.value]);
 const line = ref(0);
+const flowWindow = ref<HTMLElement>();
+const sheet = ref<HTMLElement>();
+const configTrigger = ref<HTMLButtonElement>();
+let trigger: HTMLElement | undefined;
+let returnTarget: HTMLElement | undefined;
+
+function openPanel(next: Panel, event?: MouseEvent) {
+  const candidate = event?.currentTarget ?? document.activeElement;
+  trigger =
+    candidate instanceof HTMLElement && flowWindow.value?.contains(candidate)
+      ? candidate
+      : next === 'config'
+        ? configTrigger.value
+        : undefined;
+  panel.value = next;
+}
+function closePanel() {
+  returnTarget = trigger;
+  trigger = undefined;
+  panel.value = '';
+}
+function onPanelEscape(event: KeyboardEvent) {
+  if (!panel.value || !isPopupEscape(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closePanel();
+}
+watch(
+  panel,
+  (open) => {
+    const focus = open
+      ? sheet.value?.querySelector<HTMLElement>('[data-panel-focus]')
+      : returnTarget;
+    returnTarget = undefined;
+    if (props.visible && focus && !focus.closest('[inert]')) restorePopupFocus(focus);
+  },
+  { flush: 'post' },
+);
+
 watch([choice, panel, theme, () => props.visible], async (_, __, cleanup) => {
   sample.value = '';
   if (panel.value !== 'templates' || !props.visible) return;
@@ -68,7 +110,7 @@ watch([choice, panel, theme, () => props.visible], async (_, __, cleanup) => {
   }
 });
 function create(source = '', configText = '{}', title = defaultT('mermaid.untitled')) {
-  panel.value = '';
+  if (panel.value) closePanel();
   void docs.add({ source, configText }, title);
 }
 function chooseTheme(event: Event) {
@@ -87,12 +129,26 @@ function chooseTheme(event: Event) {
     warn(defaultT('mermaid.fixConfig'));
   }
 }
-function locate() {
-  if (editor && line.value) {
-    editor.revealLineInCenter(line.value);
-    editor.setPosition({ lineNumber: line.value, column: 1 });
-    editor.focus();
-  }
+async function locate() {
+  const target = editor;
+  const targetLine = line.value;
+  if (!target || !targetLine || !active.value) return;
+
+  splitView.value?.showSource();
+  await nextTick();
+  if (
+    target !== editor ||
+    !active.value ||
+    targetLine !== line.value ||
+    !src.value?.clientWidth ||
+    !src.value.clientHeight
+  )
+    return;
+
+  target.layout();
+  target.setPosition({ lineNumber: targetLine, column: 1 });
+  target.revealLineInCenter(targetLine);
+  target.focus();
 }
 function restore(entry: Diagram) {
   if (!current.value) return;
@@ -238,7 +294,7 @@ async function output(e: Event) {
 }
 </script>
 <template>
-  <div class="flow-window">
+  <div ref="flowWindow" class="flow-window" @keydown.esc="onPanelEscape">
     <DocumentWindow
       :name="defaultT('mermaid.title')"
       icon="mermaid"
@@ -247,7 +303,11 @@ async function output(e: Event) {
       @create="create()"
     >
       <template #open
-        ><button class="template" @click="panel = panel === 'templates' ? '' : 'templates'">
+        ><button
+          class="template"
+          :aria-expanded="panel === 'templates'"
+          @click="panel === 'templates' ? closePanel() : openPanel('templates', $event)"
+        >
           {{ defaultT('mermaid.templates') }}
         </button></template
       >
@@ -301,8 +361,14 @@ async function output(e: Event) {
               {{ t.label }}
             </option>
           </select>
-          <button @click="panel = 'config'">{{ defaultT('mermaid.config') }}</button><button
-            @click="panel = 'history'"
+          <button
+            ref="configTrigger"
+            :aria-expanded="panel === 'config'"
+            @click="openPanel('config', $event)"
+          >
+            {{ defaultT('mermaid.config') }}</button><button
+            :aria-expanded="panel === 'history'"
+            @click="openPanel('history', $event)"
           >
             {{ defaultT('mermaid.history') }}
           </button>
@@ -315,7 +381,7 @@ async function output(e: Event) {
             ＋</button
           ><button @click="session?.fitView()">{{ defaultT('documents.fit') }}</button>
         </div>
-        <SplitView
+        <SplitView ref="splitView"
           ><template #source><div class="host" ref="src" /></template>
           <div
             class="host diagram"
@@ -337,7 +403,7 @@ async function output(e: Event) {
           :action-label="
             !config ? defaultT('mermaid.config') : line ? defaultT('mermaid.locate') : undefined
           "
-          @action="!config ? (panel = 'config') : locate()"
+          @action="!config ? openPanel('config') : locate()"
         />
         <AppContentState
           v-else-if="emptyPreview"
@@ -348,14 +414,20 @@ async function output(e: Event) {
         />
       </template>
     </DocumentWindow>
-    <div v-if="panel" class="sheet" @keydown.esc.stop="!$event.isComposing && (panel = '')">
+    <div
+      v-if="panel"
+      ref="sheet"
+      class="sheet"
+      role="region"
+      :aria-label="defaultT('mermaid.' + panel)"
+    >
       <div>
-        <b>{{ defaultT('mermaid.' + panel) }}</b><button @click="panel = ''">
+        <b>{{ defaultT('mermaid.' + panel) }}</b><button @click="closePanel">
           {{ defaultT('common.close') }}
         </button>
       </div>
       <template v-if="panel === 'templates'">
-        <select v-model="choice" :aria-label="defaultT('mermaid.pickTemplate')">
+        <select v-model="choice" :aria-label="defaultT('mermaid.pickTemplate')" data-panel-focus>
           <option v-for="(ex, i) in MERMAID_EXAMPLES" :key="ex.id" :value="i">
             {{ ex.category }} · {{ ex.title }}
           </option>
@@ -391,6 +463,7 @@ async function output(e: Event) {
         >
         <label>{{ defaultT('mermaid.configLabel') }}</label><textarea
           :value="configText"
+          data-panel-focus
           maxlength="120000"
           @input="
             docs.change({
@@ -401,7 +474,9 @@ async function output(e: Event) {
         />
       </template>
       <template v-else-if="current"
-        ><button @click="docs.checkpoint">{{ defaultT('mermaid.checkpoint') }}</button>
+        ><button data-panel-focus @click="docs.checkpoint">
+          {{ defaultT('mermaid.checkpoint') }}
+        </button>
         <button v-for="(point, i) of current.history" :key="i" @click="restore(point)">
           {{ defaultT('mermaid.restore', { source: point.source.slice(0, 38) }) }}
         </button></template

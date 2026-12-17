@@ -2,6 +2,7 @@ import { defaultT } from '@/i18n';
 import MindElixir, { type MindElixirData, type NodeObj, type Theme, type Topic } from 'mind-elixir';
 import 'mind-elixir/style.css';
 import type { MindDirection } from '../types';
+import { resizeTranslation, type ViewportAnchor, type ViewportSize } from './viewport';
 
 export interface VisualMindEditorCallbacks {
   onChange: () => void;
@@ -25,6 +26,7 @@ export class VisualMindEditorAdapter {
   private instance: MindElixir | null = null;
   private selectedNode: Topic | null = null;
   private container: HTMLElement | null = null;
+  private stopViewportObserver: (() => void) | undefined;
   private panPointerId: number | null = null;
   private panX = 0;
   private panY = 0;
@@ -187,6 +189,51 @@ export class VisualMindEditorAdapter {
     this.select(node.nodeObj, this.onSelect);
   }
 
+  private watchViewport(instance: MindElixir): void {
+    if (typeof ResizeObserver === 'undefined') return;
+    const canvas = instance.container;
+    const size = (): ViewportSize => ({ width: canvas.clientWidth, height: canvas.clientHeight });
+    let previous = size();
+    let frame: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (this.instance !== instance || frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        if (this.instance !== instance || !canvas.isConnected) return;
+        const next = size();
+        if (!next.width || !next.height) return;
+        if (previous.width === next.width && previous.height === next.height) return;
+
+        // 优先保留正在编辑的输入框，再看所选节点。仅移动视口，不重建节点或修改缩放。
+        const selectedId = this.selectedNode?.nodeObj.id;
+        const target = (
+          canvas.querySelector('#input-box') ?? (selectedId ? this.findNode(selectedId) : null)
+        )?.getBoundingClientRect();
+        const viewport = canvas.getBoundingClientRect();
+        let anchor: ViewportAnchor | undefined;
+        if (target?.width && target.height && viewport.width && viewport.height) {
+          // 窗口可能被动效缩放；move 接受的是画布的 CSS 坐标。
+          const xRatio = next.width / viewport.width;
+          const yRatio = next.height / viewport.height;
+          anchor = {
+            left: (target.left - viewport.left) * xRatio,
+            top: (target.top - viewport.top) * yRatio,
+            width: target.width * xRatio,
+            height: target.height * yRatio,
+          };
+        }
+        const { dx, dy } = resizeTranslation(previous, next, anchor);
+        previous = next;
+        if (dx || dy) instance.move(dx, dy);
+      });
+    });
+    observer.observe(canvas);
+    this.stopViewportObserver = () => {
+      observer.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+  }
+
   mount(
     container: HTMLElement,
     data: MindElixirData,
@@ -230,6 +277,7 @@ export class VisualMindEditorAdapter {
       this.instance.selectNode(root);
       this.select(root.nodeObj, callbacks.onSelect);
     }
+    this.watchViewport(this.instance);
   }
 
   getData(): MindElixirData | null {
@@ -309,6 +357,8 @@ export class VisualMindEditorAdapter {
       await this.instance.reshapeNode(this.selectedNode, update);
   }
   dispose(): void {
+    this.stopViewportObserver?.();
+    this.stopViewportObserver = undefined;
     this.container?.removeEventListener('dblclick', this.handleDoubleClick);
     this.container?.removeEventListener('click', this.handleExpandClick);
     this.container?.removeEventListener('pointerdown', this.handleNodePointerDown, true);

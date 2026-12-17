@@ -90,3 +90,38 @@ it('fills the whole viewport when fullscreen is flushed', async () => {
   expect(frame.attributes('style')).toContain('top: 0px');
   expect(frame.attributes('style')).not.toContain('calc(');
 });
+
+it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
+  'keeps focus when resizing and cleans up on %s',
+  async (ending) => {
+    const frame = open();
+    await frame.setProps({ resizable: true });
+    const start = new PointerEvent('pointerdown', {
+      button: 0,
+      isPrimary: true,
+      pointerId: 1,
+      clientX: 824,
+      clientY: 617,
+      bubbles: true,
+      cancelable: true,
+    });
+    const handle = frame.get('[data-window-resize="se"]').element;
+    handle.dispatchEvent(start);
+    try {
+      expect(start.defaultPrevented).toBe(true);
+      window.dispatchEvent(
+        new PointerEvent('pointermove', { pointerId: 1, clientX: 884, clientY: 647 }),
+      );
+      expect(frame.emitted('resize')).toEqual([[{ x: 448, y: 225, width: 444, height: 430 }]]);
+    } finally {
+      (ending === 'lostpointercapture' ? handle : window).dispatchEvent(
+        new PointerEvent(ending, { pointerId: 1, bubbles: true }),
+      );
+    }
+    expect(document.body.classList.contains('window-resizing')).toBe(false);
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { pointerId: 1, clientX: 898, clientY: 657 }),
+    );
+    expect(frame.emitted('resize')).toHaveLength(1);
+  },
+);

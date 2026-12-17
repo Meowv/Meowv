@@ -1,6 +1,7 @@
 import { APPS_APP_ID } from './systemApps'
 
 export const DOCK_PIN_LIMIT = 64
+export const DOCK_REVEAL_EDGE_PX = 24
 
 /** 保留原顺序和应用中心；旧数据溢出时只舍弃尾部多余的固定项。 */
 export function normalizeDockPins(pins: readonly string[]): string[] {

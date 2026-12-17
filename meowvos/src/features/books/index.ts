@@ -22,8 +22,8 @@ export const booksFeature: FeatureApp = {
         maximizable: true,
         maximizeToFullscreen: true,
       },
-      context: ({ files, visible, payloadId }) => ({
-        props: { files, visible, resume: payloadId },
+      context: ({ files, visible, isForeground, payloadId }) => ({
+        props: { files, visible, isForeground, resume: payloadId },
       }),
     },
   ],

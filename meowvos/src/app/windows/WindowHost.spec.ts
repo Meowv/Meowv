@@ -1,4 +1,4 @@
-import { DOCK_DEFAULTS } from '@/domain/dock';
+import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, dockMetrics } from '@/domain/dock';
 import { SETTINGS_APP_ID } from '@/domain/systemApps';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -507,6 +507,45 @@ it('checks beforeClose before exit animation and preserves a cancelled window', 
     beforeClose.mockResolvedValueOnce(true);
     await wrapper.get('[data-window-close]').trigger('click');
     await vi.waitFor(() => expect(useWindowsStore().isOpen('draft')).toBe(false));
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('reserves the Dock inside flush fullscreen only and keeps a stable reveal edge when auto-hidden', async () => {
+  const id = 'fullscreen-example';
+  const preferences = { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off' as const };
+  const wrapper = mount(WindowHost, {
+    attachTo: document.body,
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      dockPreferences: preferences,
+      dockPins: [{ key: SETTINGS_APP_ID, title: '设置', icon: 'settings' }],
+      resolveWindow: () => ({ title: 'Example', component: content }),
+    },
+  });
+  try {
+    wrapper.vm.openWindow(
+      id,
+      'Example',
+      { ...placement, maximizable: true, maximizeToFullscreen: true },
+      undefined,
+      { modal: false },
+    );
+    await nextTick();
+    const frame = wrapper.get(`[data-window-id="${id}"]`);
+    const slot = frame.get('textarea').element.parentElement!;
+    const toggle = frame.get('[data-window-fullscreen]');
+    expect(slot.style.paddingBottom).toBe('');
+    await toggle.trigger('click');
+    expect((frame.element as HTMLElement).style.height).toBe('100vh');
+    expect(slot.style.paddingBottom).toContain(`${dockMetrics(preferences.dockSize).inset}px`);
+    await wrapper.setProps({ dockPreferences: { ...preferences, dockAutoHide: true } });
+    expect(slot.style.paddingBottom).toContain(`${DOCK_REVEAL_EDGE_PX}px`);
+    expect(wrapper.vm.dockInset).toBe(0);
+    await toggle.trigger('click');
+    expect(slot.style.paddingBottom).toBe('');
   } finally {
     wrapper.unmount();
   }

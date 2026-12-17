@@ -30,6 +30,7 @@ const props = defineProps<{
   stageStyle?: CSSProperties
   minimum?: Viewport
   bottomInset?: number
+  fullscreenContentInset?: number
   customTitle?: boolean
   desktopApp?: boolean
   rect: WindowRect
@@ -73,6 +74,9 @@ const emit = defineEmits<{
 const contentSized = computed(() => props.contentSized && !props.fullscreen)
 const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle)
 const fillsEntireScreen = computed(() => props.flushFullscreen && props.fullscreen && !props.stageStyle)
+const contentStyle = computed(() => fillsEntireScreen.value
+  ? { paddingBottom: `calc(${props.fullscreenContentInset ?? 0}px + var(--desktop-safe-bottom, 0px))` }
+  : undefined)
 const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: fillsEntireScreen.value
@@ -106,7 +110,14 @@ function onTitleDoubleClick(event: MouseEvent): void {
 
 const headerRef = ref<HTMLElement | null>(null)
 const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(headerRef)
-let resize: { pointerId: number; handle: ResizeHandle; startX: number; startY: number; origin: WindowRect } | null = null
+let resize: {
+  pointerId: number
+  handle: ResizeHandle
+  startX: number
+  startY: number
+  origin: WindowRect
+  capture?: HTMLElement
+} | null = null
 
 // 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
 const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopupDrag({
@@ -137,9 +148,14 @@ function focusFrame(event: PointerEvent): void {
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
   if (props.minimized || props.stageStyle || props.fullscreen || props.resizable === false || isDragging.value || resize) return
   if (event.button !== 0 || !event.isPrimary) return
+  // 不让缩放手柄夺走编辑器焦点，避免提前结束输入。
+  event.preventDefault()
   event.stopPropagation()
 
-  resize = { pointerId: event.pointerId, handle, startX: event.clientX, startY: event.clientY, origin: { ...props.rect } }
+  const capture = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  // 快速拖出旧窗口边界时，确保松手仍落在缩放手柄上，不触发桌面点击。
+  if (event.isTrusted) capture?.setPointerCapture?.(event.pointerId)
+  resize = { pointerId: event.pointerId, handle, startX: event.clientX, startY: event.clientY, origin: { ...props.rect }, capture }
   document.body.classList.add('window-resizing')
   window.addEventListener('pointermove', onResizeMove)
   window.addEventListener('pointerup', endResize)
@@ -162,7 +178,9 @@ function onResizeMove(event: PointerEvent): void {
 
 function endResize(event?: PointerEvent): void {
   if (!resize || (event && event.pointerId !== resize.pointerId)) return
+  const { capture, pointerId } = resize
   resize = null
+  if (!event && capture?.hasPointerCapture?.(pointerId)) capture.releasePointerCapture(pointerId)
   document.body.classList.remove('window-resizing')
   window.removeEventListener('pointermove', onResizeMove)
   window.removeEventListener('pointerup', endResize)
@@ -331,7 +349,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="min-h-0 flex-1" :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'">
+    <div class="min-h-0 flex-1" :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'" :style="contentStyle">
       <slot />
     </div>
 
@@ -344,6 +362,7 @@ onBeforeUnmount(() => {
         :data-window-resize="entry.handle"
         :class="entry.class"
         @pointerdown="beginResize($event, entry.handle)"
+        @lostpointercapture="endResize"
       />
     </template>
   </div>

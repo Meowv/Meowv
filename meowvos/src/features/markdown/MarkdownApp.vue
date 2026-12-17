@@ -16,7 +16,9 @@ import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { documentSaveActions } from '@/shared/documents/fileActions';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
 import DocumentPreview from './DocumentPreview.vue';
+import { nextMatch, revealMatch, type FindHit } from './services/find';
 import { useWorkspace } from './services/workspace';
 import { useDocuments, report, type Tab } from './services/documents';
 import { buildKnowledgeGraph, resolveWikiLink } from './services/knowledge';
@@ -30,7 +32,7 @@ import * as fs from './services/file-system';
 import type { WorkspaceNode, WorkspaceDirectoryNode, WorkspaceFileNode } from './types/workspace';
 import type { ExportExtension } from './services/export';
 const GraphPanel = defineAsyncComponent(() => import('./GraphPanel.vue'));
-const props = defineProps<{ files: WindowFiles; visible: boolean }>();
+const props = defineProps<{ files: WindowFiles; visible: boolean; isForeground?: () => boolean }>();
 const storage = inject(BOOT_RESULT_KEY, undefined)?.scopeStorage.value;
 const {
   load,
@@ -121,7 +123,15 @@ const types = {
 const panels = ['files', 'search', 'tags', 'assets', 'graph'];
 const formats: ExportExtension[] = ['md', 'html', 'pdf', 'png', 'docx'];
 const expanded = ref(new Set<string>());
-const menu = shallowRef<{ node: WorkspaceNode; x: number; y: number }>();
+const menu = shallowRef<WindowContextMenuPosition & { node: WorkspaceNode }>();
+const ownsMenu = () => props.visible && (props.isForeground?.() ?? true);
+watch(ownsMenu, (on) => {
+  if (!on) menu.value = undefined;
+});
+function openWorkspaceMenu(node: WorkspaceNode, event: MouseEvent) {
+  const position = windowContextMenuPosition(event);
+  if (position && ownsMenu()) menu.value = { ...position, node };
+}
 const available = fs.isFileSystemAccessSupported();
 const cursor = ref('1 : 1');
 
@@ -365,34 +375,50 @@ function findOnEnter(event: KeyboardEvent) {
   event.preventDefault();
   findNext();
 }
+const findMirror = ref<HTMLElement>();
+const match = shallowRef<FindHit>();
+watch([find, finding, () => active.value?.text], () => {
+  match.value = undefined;
+});
+watch(
+  [findMirror, active],
+  ([mirror, tab], _, cleanup) => {
+    const input = tab && editors.get(tab.id);
+    if (!input || !mirror || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (match.value && visible.value) revealMatch(input, mirror, match.value);
+    });
+    observer.observe(input);
+    cleanup(() => observer.disconnect());
+  },
+  { flush: 'post' },
+);
 function findNext() {
   const tab = active.value;
   if (!tab || !find.value) return;
   const input = editors.get(tab.id);
   if (!input) return;
-  const text = tab.text.toLowerCase(),
-    term = find.value.toLowerCase();
-  let pos = text.indexOf(term, input.selectionEnd);
-  if (pos < 0) pos = text.indexOf(term);
-  if (pos < 0) {
+  const hit = nextMatch(input.value, find.value, input.selectionEnd);
+  match.value = hit;
+  if (!hit) {
     showToast(defaultT('markdown.noMatch'));
     return;
   }
-  input.focus();
-  input.setSelectionRange(pos, pos + term.length);
+  input.focus({ preventScroll: true });
+  input.setSelectionRange(hit.start, hit.end, input.selectionDirection);
   track(tab);
-  input.scrollTop = Math.max(
-    0,
-    (tab.text.slice(0, pos).split('\n').length - 4) *
-      parseFloat(getComputedStyle(input).lineHeight),
-  );
+  if (findMirror.value) revealMatch(input, findMirror.value, hit);
+}
+function closeFind() {
+  finding.value = false;
+  if (active.value) editors.get(active.value.id)?.focus({ preventScroll: true });
 }
 const findBox = ref<HTMLInputElement>();
 function keys(e: KeyboardEvent) {
   if (!visible.value || e.isComposing || e.keyCode === 229) return;
   if (e.key === 'Escape' && finding.value) {
     e.preventDefault();
-    finding.value = false;
+    closeFind();
     return;
   }
   if (!e.metaKey && !e.ctrlKey) return;
@@ -562,7 +588,7 @@ async function exportDoc(event: Event) {
                 :style="{ paddingLeft: depth * 14 + 6 + 'px' }"
                 :aria-pressed="active?.path === node.path"
                 @click="open(node)"
-                @contextmenu.prevent.stop="menu = { x: $event.clientX, y: $event.clientY, node }"
+                @contextmenu.prevent.stop="openWorkspaceMenu(node, $event)"
               >
                 <UiIcon
                   :name="
@@ -720,10 +746,13 @@ async function exportDoc(event: Event) {
               v-model="find"
               :placeholder="defaultT('markdown.find')"
               @keydown.enter="findOnEnter"
-            /><button @click="findNext">{{ defaultT('markdown.next') }}</button
-            ><button @click="finding = false">{{ defaultT('common.close') }}</button>
+            />
+            <span v-if="match" role="status">{{ match.index }} / {{ match.total }}</span>
+            <button @click="findNext">{{ defaultT('markdown.next') }}</button>
+            <button @click="closeFind">{{ defaultT('common.close') }}</button>
           </div>
           <div class="panes" ref="body">
+            <div v-if="finding" class="find-mirror" ref="findMirror" aria-hidden="true"></div>
             <textarea
               v-for="tab in tabs"
               :key="tab.id"
@@ -742,7 +771,7 @@ async function exportDoc(event: Event) {
               @keyup="track(tab)"
               @click="track(tab)"
             ></textarea>
-            <div v-if="view === 'split'" class="divider" @pointerdown="resize"></div>
+            <div v-if="view === 'split'" class="divider" @pointerdown.prevent="resize"></div>
             <DocumentPreview
               v-if="visible && active && !graphVisible && view !== 'edit'"
               :key="active.id"
@@ -766,14 +795,20 @@ async function exportDoc(event: Event) {
       >{{ defaultT('markdown.indexing')
       }}<button @click="stopIndex">{{ defaultT('common.cancel') }}</button></small
     >
-    <ContextMenu
-      v-if="menu"
-      :entries="actions"
-      :x="menu.x"
-      :y="menu.y"
-      @close="menu = undefined"
-      @select="modify"
-    />
+    <Teleport v-if="menu" :to="menu.portal">
+      <ContextMenu
+        :key="menu.node.path"
+        :entries="actions"
+        :x="menu.x"
+        :y="menu.y"
+        :return-target="menu.trigger"
+        :layer="menu.layer"
+        :owner-active="ownsMenu"
+        data-ignore-space-lock
+        @close="menu = undefined"
+        @select="modify"
+      />
+    </Teleport>
   </section>
 </template>
 <style scoped>
@@ -866,7 +901,8 @@ input[type='search'] {
   width: 100%;
 }
 .bar input[type='search'] {
-  width: 55%;
+  flex: 1;
+  min-width: 72px;
 }
 .row,
 .result {
@@ -919,8 +955,21 @@ footer {
 .panes {
   min-height: 0;
   display: flex;
+  position: relative;
 }
-.panes textarea {
+.find-mirror {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  transition-property: none;
+}
+.panes textarea,
+.find-mirror {
   outline: none;
   padding: 20px;
   line-height: 1.8;
@@ -930,6 +979,7 @@ footer {
     14px/1.8 ui-monospace,
     monospace;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 .divider {
   cursor: col-resize;

@@ -25,3 +25,37 @@ export interface MenuEntry {
   appIcon?: AppIconName;
   children?: readonly MenuEntry[];
 }
+
+export interface WindowContextMenuPosition {
+  x: number;
+  y: number;
+  trigger: HTMLElement;
+  portal: HTMLElement;
+  layer?: number;
+}
+
+/** 浮窗的毛玻璃会重定位并裁剪 fixed 元素；将视口菜单移出该窗口，仍在系统浮层之下。 */
+export function windowContextMenuPosition(
+  event: MouseEvent,
+): WindowContextMenuPosition | undefined {
+  const trigger = event.currentTarget;
+  if (!(trigger instanceof HTMLElement)) return;
+  const document = trigger.ownerDocument;
+  const host = trigger.closest<HTMLElement>('[data-window-host]');
+  const frame = host && trigger.closest<HTMLElement>('[data-window-frame]');
+  const fullscreen = document.fullscreenElement;
+  const portal =
+    fullscreen instanceof HTMLElement && fullscreen.contains(trigger)
+      ? fullscreen
+      : (host ?? document.body);
+  const z = frame ? Number.parseInt(frame.style.zIndex, 10) : Number.NaN;
+  // 某些浏览器的键盘菜单事件没有指针坐标。
+  const rect = !event.clientX && !event.clientY ? trigger.getBoundingClientRect() : undefined;
+  return {
+    x: rect?.left ?? event.clientX,
+    y: rect?.bottom ?? event.clientY,
+    trigger,
+    portal,
+    layer: Number.isFinite(z) ? z + 1 : undefined,
+  };
+}

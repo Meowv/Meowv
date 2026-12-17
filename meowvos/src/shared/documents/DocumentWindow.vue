@@ -1,10 +1,11 @@
 <script setup lang="ts" generic="T">
 import { defaultT } from '@/i18n';
-import { computed, ref, watch } from 'vue';
+import { computed, ref, useId, watch } from 'vue';
 import type { useDocuments } from './useDocuments';
 import type { WindowFiles } from '@/contracts/files';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import type { AppIconName } from '@/shared/icons/types';
+import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 const props = defineProps<{
   docs: ReturnType<typeof useDocuments<T>>;
   files: WindowFiles;
@@ -16,6 +17,38 @@ const { current, list, sidebar, busy, status, failed, blocked, saveActions } = p
 const root = ref<HTMLElement>();
 const compact = ref(true);
 const showSidebar = computed(() => sidebar.value ?? !compact.value);
+const drawerOpen = computed(() => compact.value && showSidebar.value);
+const sidebarId = useId();
+const toggle = ref<HTMLButtonElement>();
+const listPanel = ref<HTMLElement>();
+const search = ref<HTMLInputElement>();
+let returnToToggle = false;
+function closeSidebar() {
+  returnToToggle = true;
+  sidebar.value = false;
+}
+function onSidebarEscape(event: KeyboardEvent) {
+  if (!isPopupEscape(event) || !showSidebar.value) return;
+  // 窄窗抽屉覆盖内容，从工具栏按键也能退出；宽窗保留侧栏本身的 Escape。
+  if (
+    !drawerOpen.value &&
+    !(event.target instanceof Node && listPanel.value?.contains(event.target))
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeSidebar();
+}
+watch(
+  showSidebar,
+  (open) => {
+    const target =
+      open && drawerOpen.value ? search.value : !open && returnToToggle ? toggle.value : undefined;
+    returnToToggle = false;
+    if (target && !target.closest('[inert]')) restorePopupFocus(target);
+  },
+  { flush: 'post' },
+);
 watch(root, (el, _, cleanup) => {
   if (!el || typeof ResizeObserver === 'undefined') return;
   const observer = new ResizeObserver(([entry]) => {
@@ -39,15 +72,18 @@ const filtered = computed(() =>
     class="doc-window"
     :data-editor="icon"
     @keydown.capture="docs.keys"
+    @keydown.esc="onSidebarEscape"
     @dragover="files.drop"
     @drop="files.drop"
     @wheel.stop
   >
     <header>
       <button
+        ref="toggle"
         :aria-label="defaultT('documents.list')"
         :aria-expanded="showSidebar"
-        @click="sidebar = !showSidebar"
+        :aria-controls="showSidebar ? sidebarId : undefined"
+        @click="showSidebar ? closeSidebar() : (sidebar = true)"
       >
         <UiIcon name="layout-sidebar" :size="17" />
       </button>
@@ -84,13 +120,19 @@ const filtered = computed(() =>
     </header>
     <div class="doc-row">
       <button
-        v-if="compact && showSidebar"
+        v-if="drawerOpen"
         class="dismiss"
         :aria-label="defaultT('common.hideSidebar')"
-        @click="sidebar = false"
+        tabindex="-1"
+        @click="closeSidebar"
       />
-      <aside v-if="showSidebar" @keydown.esc.stop="sidebar = false">
-        <input v-model="query" type="search" :placeholder="defaultT('documents.search')" />
+      <aside v-if="showSidebar" :id="sidebarId" ref="listPanel">
+        <input
+          ref="search"
+          v-model="query"
+          type="search"
+          :placeholder="defaultT('documents.search')"
+        />
         <div class="doc-list">
           <button
             v-for="item in filtered"
@@ -115,7 +157,7 @@ const filtered = computed(() =>
           ><button @click="docs.remove">{{ defaultT('documents.delete') }}</button>
         </div>
       </aside>
-      <main>
+      <main :inert="drawerOpen || undefined">
         <div v-if="!current" class="welcome">
           <AppIcon :name="icon" size="80px" />
           <h2>{{ name }}</h2>

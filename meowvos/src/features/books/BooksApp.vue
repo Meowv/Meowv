@@ -7,9 +7,10 @@ import type { WindowFiles } from '@/contracts/files';
 import { FileFailure, type FileSession } from '@/domain/file';
 import { pickFiles, readHandle } from '@/core/files/browser';
 import { showToast } from '@/shared/composables/useToast';
-import { AppIcon } from '@/shared/icons';
+import { AppIcon, UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { useShelf, type Book } from './shelf';
 import Cover from './Cover.vue';
 import { PublicationLoader } from './publication/PublicationLoader';
@@ -22,7 +23,12 @@ import {
 } from './publication/defaults';
 import type { Publication, BookLocator, PageProvider, RenderedPage, TocItem } from './types/reader';
 import type { BookEngine } from './engine/BookEngine';
-const props = defineProps<{ files: WindowFiles; visible: boolean; resume?: string }>();
+const props = defineProps<{
+  files: WindowFiles;
+  visible: boolean;
+  resume?: string;
+  isForeground?: () => boolean;
+}>();
 const shelf = useShelf(),
   storage = inject(BOOT_RESULT_KEY, undefined)?.scopeStorage.value;
 let mounted = true;
@@ -32,7 +38,15 @@ const query = ref(''),
   sort = ref('added'),
   busy = ref(''),
   error = ref('');
-const menu = shallowRef<{ x: number; y: number; book: Book }>();
+const menu = shallowRef<WindowContextMenuPosition & { book: Book }>();
+const ownsMenu = () => props.visible && (props.isForeground?.() ?? true);
+watch(ownsMenu, (on) => {
+  if (!on) menu.value = undefined;
+});
+function openBookMenu(book: Book, event: MouseEvent) {
+  const position = windowContextMenuPosition(event);
+  if (position && ownsMenu()) menu.value = { ...position, book };
+}
 const current = shallowRef<Book>(),
   host = ref<HTMLElement>(),
   immersive = ref(false),
@@ -42,6 +56,7 @@ const page = ref(1),
   kind = ref(''),
   chapters = shallowRef<TocItem[]>([]);
 const library = ref<HTMLElement>();
+const immersiveTrigger = ref<HTMLButtonElement>();
 const customFontSize = ref(false);
 const profile = ref({ ...DEFAULT_READER_LAYOUT });
 const appearance = ref<'system' | 'warm' | 'paper' | 'night'>('system');
@@ -426,18 +441,68 @@ function jump(locator: BookLocator) {
   if (provider) navigate(provider.pageForLocator(locator));
   toc.value = false;
 }
+async function setImmersive(active: boolean) {
+  toc.value = false;
+  immersive.value = active;
+  await nextTick();
+  if (!mounted || !visible.value || active !== immersive.value) return;
+  const target = active ? library.value : immersiveTrigger.value;
+  target?.focus({ preventScroll: true });
+}
+
+const flatGestures = computed(
+  () => immersive.value && flat.value && zoom.value === 1 && !busy.value && !error.value,
+);
+let touchStart: PointerEvent | undefined;
+function startTurn(event: PointerEvent) {
+  touchStart = undefined;
+  if (!flatGestures.value || !event.isPrimary || event.button !== 0) return;
+  // 保留系统边缘手势。放大后的平移、多指缩放和 3D 交互均交还原有引擎。
+  if (
+    event.pointerType === 'touch' &&
+    Math.min(event.clientX, window.innerWidth - event.clientX) < 20
+  )
+    return;
+  touchStart = event;
+}
+function endTurn(event: PointerEvent) {
+  const start = touchStart;
+  touchStart = undefined;
+  if (!start || start.pointerId !== event.pointerId || !flatGestures.value || !host.value) return;
+  const dx = event.clientX - start.clientX;
+  const dy = event.clientY - start.clientY;
+  if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    navigate(page.value + (dx < 0 ? 1 : -1), true);
+  } else if (Math.hypot(dx, dy) < 10 && event.timeStamp - start.timeStamp < 500) {
+    const rect = host.value.getBoundingClientRect();
+    const fraction = (event.clientX - rect.left) / rect.width;
+    if (fraction < 0.2 || fraction > 0.8) navigate(page.value + (fraction > 0.8 ? 1 : -1), true);
+  }
+}
 function keys(e: KeyboardEvent) {
   if (
     e.isComposing ||
+    e.keyCode === 229 ||
+    e.defaultPrevented ||
+    !visible.value ||
     !current.value ||
     (e.target instanceof Element && e.target.closest('input,select,textarea'))
   )
     return;
   if (e.key === 'Escape' && (immersive.value || toc.value)) {
-    immersive.value = false;
-    toc.value = false;
     e.preventDefault();
+    if (toc.value) toc.value = false;
+    else void setImmersive(false);
+    return;
   }
+  if (
+    e.altKey ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.shiftKey ||
+    (e.target instanceof Element && e.target.closest('button, [contenteditable]'))
+  )
+    return;
   if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
     navigate(page.value + (e.key === 'ArrowRight' ? 1 : -1), true);
@@ -495,7 +560,7 @@ function action(id: string) {
             v-for="b in rows"
             :key="b.id"
             @click="resumeBook(b)"
-            @contextmenu.prevent.stop="menu = { book: b, x: $event.clientX, y: $event.clientY }"
+            @contextmenu.prevent.stop="openBookMenu(b, $event)"
           >
             <Cover :image="b.cover" :title="b.title" /><b>{{ b.title }}</b
             ><small>{{ b.author || b.format.toUpperCase() }}</small
@@ -516,18 +581,24 @@ function action(id: string) {
           @action="files.pick()"
         />
       </main>
-      <ContextMenu
-        v-if="menu"
-        :x="menu.x"
-        :y="menu.y"
-        :entries="[
-          { id: 'read', label: defaultT('files.open') },
-          { id: 'reset', label: defaultT('books.reset') },
-          { id: 'remove', label: defaultT('books.remove'), danger: true },
-        ]"
-        @select="action"
-        @close="menu = undefined"
-      />
+      <Teleport v-if="menu" :to="menu.portal">
+        <ContextMenu
+          :key="menu.book.id"
+          :x="menu.x"
+          :y="menu.y"
+          :return-target="menu.trigger"
+          :layer="menu.layer"
+          :owner-active="ownsMenu"
+          :entries="[
+            { id: 'read', label: defaultT('files.open') },
+            { id: 'reset', label: defaultT('books.reset') },
+            { id: 'remove', label: defaultT('books.remove'), danger: true },
+          ]"
+          data-ignore-space-lock
+          @select="action"
+          @close="menu = undefined"
+        />
+      </Teleport>
     </template>
     <main v-else class="reader" :class="{ flat, single }">
       <header v-if="!immersive">
@@ -545,10 +616,34 @@ function action(id: string) {
         >
           {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
         </button>
-        <button @click="immersive = true">{{ defaultT('books.immersive') }}</button>
+        <button ref="immersiveTrigger" @click="setImmersive(true)">
+          {{ defaultT('books.immersive') }}
+        </button>
       </header>
+      <div v-else class="immersive-tools">
+        <template v-if="!busy && !error">
+          <button :aria-label="defaultT('picker.previous')" @click="navigate(page - 1, true)">
+            <UiIcon name="chevron-left" :size="18" />
+          </button>
+          <span aria-live="polite">{{ page }} / {{ count }}</span>
+          <button :aria-label="defaultT('picker.next')" @click="navigate(page + 1, true)">
+            <UiIcon name="chevron-right" :size="18" />
+          </button>
+        </template>
+        <button class="exit" @click="setImmersive(false)">
+          {{ defaultT('books.exitImmersive') }}
+        </button>
+      </div>
       <div class="stage">
-        <div ref="host" class="canvas" :style="{ '--zoom': zoom }"></div>
+        <div
+          ref="host"
+          class="canvas"
+          :class="{ 'flat-gestures': flatGestures }"
+          :style="{ '--zoom': zoom }"
+          @pointerdown="startTurn"
+          @pointerup="endTurn"
+          @pointercancel="touchStart = undefined"
+        ></div>
         <AppContentState
           v-if="busy || error"
           class="reader-state"
@@ -562,9 +657,6 @@ function action(id: string) {
             {{ c.label }}
           </button>
         </div>
-        <button class="exit" v-if="immersive" @click="immersive = false">
-          {{ defaultT('books.exitImmersive') }}
-        </button>
       </div>
       <footer v-if="!immersive && !error && !busy">
         <template v-if="kind === 'reflowable'">
@@ -633,7 +725,7 @@ aside h2 {
   font-weight: 650;
   margin: 12px 0;
 }
-button:not(.meowv-os-primary-button),
+button:not(.meowv-os-primary-button, .immersive-tools button),
 select,
 input:not([type='range']) {
   border-radius: var(--radius-control-compact);
@@ -641,7 +733,7 @@ input:not([type='range']) {
   background: var(--meowv-os-input-bg);
   color: inherit;
 }
-button:not(.meowv-os-primary-button):hover:not(:disabled),
+button:not(.meowv-os-primary-button, .immersive-tools button):hover:not(:disabled),
 button[aria-pressed='true'] {
   background: var(--meowv-os-selected);
 }
@@ -745,8 +837,11 @@ input[type='number'] {
 .flat .canvas :deep(canvas:only-child) {
   max-width: calc(100% * var(--zoom));
 }
-.chapters,
-.exit {
+.flat .canvas.flat-gestures,
+.flat .canvas.flat-gestures :deep(canvas) {
+  touch-action: pan-y pinch-zoom;
+}
+.chapters {
   position: absolute;
   top: 8px;
   right: 10px;
@@ -757,7 +852,44 @@ input[type='number'] {
   padding: 10px;
   max-width: 65%;
 }
-:is(button:not(.meowv-os-primary-button), select, input):focus-visible:not(:disabled) {
+:is(button:not(.meowv-os-primary-button, .immersive-tools button), select, input):focus-visible:not(
+    :disabled
+  ) {
   background-color: var(--meowv-os-focus);
+}
+/* 独立于书页的窄控制区：不遮挡目录、首行，前景和背景不依赖纸色。 */
+.immersive-tools {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  gap: 4px;
+  color: var(--meowv-os-on-image);
+  background: #24252a;
+  font-variant-numeric: tabular-nums;
+}
+.immersive-tools button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius-control-compact);
+  color: var(--meowv-os-on-image);
+  background: var(--meowv-os-image-badge);
+}
+.immersive-tools .exit {
+  margin-left: auto;
+}
+.immersive-tools button:hover {
+  background: color-mix(in srgb, var(--meowv-os-image-badge), var(--meowv-os-on-image) 12%);
+}
+.immersive-tools button:focus-visible {
+  color: var(--meowv-os-image-badge);
+  background: var(--meowv-os-on-image);
+}
+@media (any-pointer: coarse) {
+  .immersive-tools button {
+    min-height: 44px;
+  }
 }
 </style>
