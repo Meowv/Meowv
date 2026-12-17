@@ -106,6 +106,66 @@ function updateVisibility() {
 document.addEventListener('visibilitychange', updateVisibility);
 window.addEventListener('pagehide', flushDrafts);
 const graphVisible = computed(() => side.value && panel.value === 'graph');
+const preview = ref<InstanceType<typeof DocumentPreview>>();
+const previewTarget = ref(false);
+const sourceVisible = computed(() => view.value !== 'preview' && !graphVisible.value);
+const canInsert = computed(() => sourceVisible.value && !previewTarget.value);
+
+function previewSelection() {
+  const article = preview.value?.article;
+  const selection = article?.ownerDocument.getSelection();
+  if (
+    article &&
+    selection &&
+    !selection.isCollapsed &&
+    selection.rangeCount &&
+    selection.getRangeAt(0).intersectsNode(article)
+  )
+    return selection;
+}
+function targetPreview() {
+  previewTarget.value = true;
+}
+function targetSource(tab: Tab) {
+  if (tab !== active.value) return;
+  // 只有显式回到源码，才放弃预览选区；工具栏本身不改变操作目标。
+  previewSelection()?.removeAllRanges();
+  previewTarget.value = false;
+}
+watch(
+  () => preview.value?.article,
+  (article, _, cleanup) => {
+    if (!article) return;
+    const doc = article.ownerDocument;
+    const selected = () => {
+      if (visible.value && previewSelection()) targetPreview();
+    };
+    doc.addEventListener('selectionchange', selected);
+    cleanup(() => doc.removeEventListener('selectionchange', selected));
+  },
+);
+function chooseMode(next: (typeof modes)[number]) {
+  if (mode.value === next && next !== 'edit') return;
+  mode.value = next;
+  if (next === 'preview') {
+    finding.value = false;
+    return;
+  }
+  const tab = active.value;
+  void nextTick(() => {
+    if (
+      !tab ||
+      tab !== active.value ||
+      mode.value !== next ||
+      !visible.value ||
+      !sourceVisible.value
+    )
+      return;
+    targetSource(tab);
+    editors.get(tab.id)?.focus({ preventScroll: true });
+  });
+}
+
 const types = {
   markdown: defaultT('markdown.document'),
   image: defaultT('documents.image'),
@@ -193,6 +253,7 @@ watch(visible, (shown) => {
 watch(active, async (t) => {
   flushDrafts();
   finding.value = false;
+  previewTarget.value = false;
   await nextTick();
   if (!t || !visible.value) return;
   track(t);
@@ -311,27 +372,33 @@ async function modify(id: string, node = menu.value?.node) {
     modifying.value = false;
   }
 }
+function sourceFor(tab = active.value) {
+  if (
+    !tab ||
+    tab !== active.value ||
+    !visible.value ||
+    !canInsert.value ||
+    props.isForeground?.() === false ||
+    previewSelection()
+  )
+    return;
+  return editors.get(tab.id);
+}
 function insert(start: string, end = '') {
   const tab = active.value;
-  if (!tab) return;
-  if (view.value === 'preview') {
-    mode.value = 'edit';
-    void nextTick(() => {
-      if (tab === active.value) insert(start, end);
-    });
-    return;
-  }
-  const input = editors.get(tab.id);
-  if (!input) return;
+  const input = sourceFor(tab);
+  if (!tab || !input) return;
   const a = input.selectionStart,
-    b = input.selectionEnd;
-  input.focus();
-  const text = start + tab.text.slice(a, b) + end;
-  if (!document.execCommand?.('insertText', false, text)) {
+    b = input.selectionEnd,
+    direction = input.selectionDirection;
+  // textarea 将 CRLF 归一为 LF，选区下标必须对应 textarea 自己的内容。
+  const text = start + input.value.slice(a, b) + end;
+  input.focus({ preventScroll: true });
+  if (!input.ownerDocument.execCommand?.('insertText', false, text)) {
     input.setRangeText(text, a, b, 'end');
     change(tab, input.value);
   }
-  input.setSelectionRange(a + start.length, b + start.length);
+  input.setSelectionRange(a + start.length, b + start.length, direction);
   track(tab);
 }
 function insertAsset(asset: WorkspaceFileNode) {
@@ -350,8 +417,8 @@ async function attach() {
     file = input?.files?.[0],
     tab = active.value,
     root = tree.value?.root;
-  if (!input || !file || !tab?.path || !root || modifying.value) return;
-  input.value = '';
+  if (input) input.value = '';
+  if (!file || !tab?.path || !root || modifying.value || !sourceFor(tab)) return;
   if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type) || file.size > 12 * 1024 ** 2) {
     showToast(defaultT('markdown.imageLimit'));
     return;
@@ -361,7 +428,7 @@ async function attach() {
       root.handle,
       tab.path.split('/').slice(0, -1).join('/'),
     );
-    if (!parent || !alive || tab !== active.value || root !== tree.value?.root) return;
+    if (!parent || !alive || !sourceFor(tab) || root !== tree.value?.root) return;
     await fs.createFile(parent, file.name, file);
     if (!alive || tab !== active.value || root !== tree.value?.root) return;
     insert(formatMarkdownImageReference(file.name, file.name));
@@ -395,7 +462,7 @@ watch(
 );
 function findNext() {
   const tab = active.value;
-  if (!tab || !find.value) return;
+  if (!tab || !find.value || !sourceVisible.value) return;
   const input = editors.get(tab.id);
   if (!input) return;
   const hit = nextMatch(input.value, find.value, input.selectionEnd);
@@ -411,7 +478,8 @@ function findNext() {
 }
 function closeFind() {
   finding.value = false;
-  if (active.value) editors.get(active.value.id)?.focus({ preventScroll: true });
+  if (active.value && sourceVisible.value)
+    editors.get(active.value.id)?.focus({ preventScroll: true });
 }
 const findBox = ref<HTMLInputElement>();
 function keys(e: KeyboardEvent) {
@@ -640,9 +708,9 @@ async function exportDoc(event: Event) {
             ><button
               v-for="asset in tree?.assets"
               :key="asset.path"
-              :disabled="!active?.path"
+              :disabled="!active?.path || !canInsert"
               class="row"
-              :title="defaultT('markdown.insertImage')"
+              :title="defaultT(canInsert ? 'markdown.insertImage' : 'markdown.targetSource')"
               @click="insertAsset(asset)"
             >
               {{ asset.path }}
@@ -716,12 +784,41 @@ async function exportDoc(event: Event) {
         </div>
         <div v-if="tabs.length" v-show="active && !graphVisible" class="document">
           <div v-if="active" class="tools bar">
-            <button :title="defaultT('markdown.heading')" @click="insert('## ')">H₂</button
-            ><button :title="defaultT('markdown.bold')" @click="insert('**', '**')"><b>B</b></button
-            ><button :title="defaultT('markdown.italic')" @click="insert('*', '*')"><i>I</i></button
-            ><button @click="insert('[', '](https://)')">{{ defaultT('markdown.link') }}</button>
-            <button v-if="active.path" @click="attachment?.click()">
-              {{ defaultT('markdown.insertImage') }}</button><input
+            <template v-if="sourceVisible">
+              <button
+                :title="defaultT('markdown.heading')"
+                :disabled="!canInsert"
+                @click="insert('## ')"
+              >
+                H₂
+              </button>
+              <button
+                :title="defaultT('markdown.bold')"
+                :disabled="!canInsert"
+                @click="insert('**', '**')"
+              >
+                <b>B</b>
+              </button>
+              <button
+                :title="defaultT('markdown.italic')"
+                :disabled="!canInsert"
+                @click="insert('*', '*')"
+              >
+                <i>I</i>
+              </button>
+              <button :disabled="!canInsert" @click="insert('[', '](https://)')">
+                {{ defaultT('markdown.link') }}
+              </button>
+              <button
+                v-if="active.path"
+                :disabled="!canInsert"
+                @click="sourceFor() && attachment?.click()"
+              >
+                {{ defaultT('markdown.insertImage') }}
+              </button>
+              <small v-if="!canInsert" role="status">{{ defaultT('markdown.targetSource') }}</small>
+            </template>
+            <input
               hidden
               ref="attachment"
               type="file"
@@ -734,7 +831,7 @@ async function exportDoc(event: Event) {
               v-show="!narrow || m !== 'split'"
               :key="m"
               :aria-pressed="m === view"
-              @click="mode = m"
+              @click="chooseMode(m)"
             >
               {{ defaultT('markdown.mode.' + m) }}
             </button>
@@ -768,16 +865,21 @@ async function exportDoc(event: Event) {
                 change(tab, ($event.target as HTMLTextAreaElement).value);
                 track(tab);
               "
+              @focus="targetSource(tab)"
+              @pointerdown="targetSource(tab)"
               @keyup="track(tab)"
               @click="track(tab)"
             ></textarea>
             <div v-if="view === 'split'" class="divider" @pointerdown.prevent="resize"></div>
             <DocumentPreview
               v-if="visible && active && !graphVisible && view !== 'edit'"
+              ref="preview"
               :key="active.id"
               :text="active.text"
               :path="active.path"
               :assets="tree?.assets"
+              @pointerdown.left="targetPreview"
+              @focusin="targetPreview"
               @link="link"
             />
           </div>

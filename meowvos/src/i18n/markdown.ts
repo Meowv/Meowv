@@ -52,6 +52,7 @@ export const markdown = {
   'markdown.heading': '标题',
   'markdown.bold': '粗体',
   'markdown.italic': '斜体',
+  'markdown.targetSource': '请先在源码中选择文字或放置光标。',
   'markdown.find': '查找文档',
   'markdown.open': '打开文件',
   'markdown.openFolder': '打开文件夹',

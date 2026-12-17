@@ -39,6 +39,10 @@ export const documents = {
   'documents.zoomIn': '放大',
   'documents.zoomOut': '缩小',
   'documents.refresh': '刷新',
+  'documents.loadingEditor': '正在准备编辑器…',
+  'documents.retryEditor': '重新加载编辑器',
+  'documents.retryEditorHint':
+    '如果仍无法加载，请保存其他窗口的更改，刷新网页后从文档列表重新打开。',
   'documents.image': '图片',
   'documents.export': '导出副本',
   'documents.undo': '撤销',

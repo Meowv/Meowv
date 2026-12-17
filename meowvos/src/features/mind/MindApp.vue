@@ -36,8 +36,15 @@ const options = computed(() => data.value?.settings ?? DEFAULT_MIND_SETTINGS);
 const control = computed(() => (data.value?.type === 'visual' ? visual.value : outline));
 const selected = ref(''),
   error = ref(''),
-  ready = ref(false);
+  ready = ref(false),
+  loading = ref(false),
+  loadFailed = ref(false),
+  loadAttempt = ref(0);
+const rootSelected = computed(
+  () => data.value?.type === 'visual' && selected.value === data.value.visualData.nodeData.id,
+);
 let disposed = false;
+let preparedOutline = '';
 onBeforeUnmount(() => (disposed = true));
 function create(md = false) {
   const settings = { ...DEFAULT_MIND_SETTINGS };
@@ -50,7 +57,7 @@ function create(md = false) {
 }
 const keepVisual = computed(() => active.value || docs.blocked.value);
 watch(
-  [keepVisual, host, docs.activation],
+  [keepVisual, host, docs.activation, loadAttempt],
   async (_, __, cleanup) => {
     const el = host.value,
       doc = data.value;
@@ -63,6 +70,9 @@ watch(
       selected.value = '';
       ready.value = false;
     });
+    ready.value = false;
+    loading.value = true;
+    loadFailed.value = false;
     error.value = '';
     try {
       const { VisualMindEditorAdapter } = await import('./adapters/VisualMindEditorAdapter');
@@ -97,7 +107,15 @@ watch(
       runtime.center();
       ready.value = true;
     } catch {
-      if (!stale) error.value = defaultT('mind.loadError');
+      if (!stale) {
+        visual.value?.dispose();
+        visual.value = undefined;
+        selected.value = '';
+        loadFailed.value = true;
+        error.value = defaultT('mind.loadError');
+      }
+    } finally {
+      if (!stale) loading.value = false;
     }
   },
   { flush: 'post' },
@@ -111,6 +129,7 @@ watch(
     active,
     svg,
     docs.activation,
+    loadAttempt,
     () => (data.value?.type === 'markdown' ? data.value.markdown : null),
     theme,
     options,
@@ -120,15 +139,32 @@ watch(
       doc = data.value;
     if (!el || doc?.type !== 'markdown' || !active.value) return;
     let stale = false;
+    const attempt = `${docs.activation.value}:${loadAttempt.value}`;
     ready.value = false;
+    // 已初始化的大纲只更新预览，不因逐字重新渲染挤动源码区域。
+    loading.value = preparedOutline !== attempt;
+    loadFailed.value = false;
     error.value = '';
     const timer = setTimeout(async () => {
       try {
-        checkOutline(doc.markdown);
+        try {
+          checkOutline(doc.markdown);
+        } catch {
+          if (!stale) error.value = defaultT('mind.invalidOutline');
+          return;
+        }
         await outline.mount(el, doc.markdown, getMindAccent(doc.settings.themeId, theme.value));
-        if (!stale) ready.value = true;
+        if (!stale) {
+          preparedOutline = attempt;
+          ready.value = true;
+        }
       } catch {
-        if (!stale) error.value = defaultT('mind.invalidOutline');
+        if (!stale) {
+          loadFailed.value = true;
+          error.value = defaultT('mind.previewLoadError');
+        }
+      } finally {
+        if (!stale) loading.value = false;
       }
     }, 200);
     cleanup(() => {
@@ -207,6 +243,19 @@ async function importFile() {
     file = el?.files?.[0];
   if (!el || !file) return;
   el.value = '';
+  await importDocument(file);
+}
+function dropJson(event: DragEvent) {
+  if (event.defaultPrevented || !props.visible) return;
+  const files = event.dataTransfer?.files;
+  const file = files?.[0];
+  if (files?.length !== 1 || !file || !/\.json$/i.test(file.name)) return;
+  // 只处理导图窗口收到的一个 JSON，沿用专用导入，不改变全局文件关联或写回源文件。
+  event.preventDefault();
+  event.stopPropagation();
+  void importDocument(file);
+}
+async function importDocument(file: File) {
   try {
     if (file.size > MAX_MIND_BYTES) throw new Error();
     const title = file.name.replace(/\.[^.]+$/, '');
@@ -223,12 +272,20 @@ async function importFile() {
   }
 }
 const exporting = ref(false);
+const needsCanvas = (format: string) => ['svg', 'png', 'jpg', 'webp'].includes(format);
 async function output(event: Event) {
   const el = event.target as HTMLSelectElement,
     format = el.value,
     doc = current.value;
   el.value = '';
-  if (!doc || !format || docs.blocked.value || exporting.value) return;
+  if (
+    !doc ||
+    !format ||
+    docs.blocked.value ||
+    exporting.value ||
+    (needsCanvas(format) && !ready.value)
+  )
+    return;
   const activation = docs.activation.value;
   exporting.value = true;
   const map = doc.content;
@@ -285,6 +342,7 @@ async function output(event: Event) {
     :docs="docs"
     :files="files"
     @create="create()"
+    @drop.capture="dropJson"
   >
     <template #open
       ><button @click="create(true)">{{ defaultT('mind.createOutline') }}</button
@@ -303,6 +361,7 @@ async function output(event: Event) {
           v-for="f of ['mind', 'json', 'md', 'svg', 'png', 'jpg', 'webp']"
           :key="f"
           :value="f"
+          :disabled="needsCanvas(f) && !ready"
         >
           {{ f.toUpperCase() }}
         </option>
@@ -311,26 +370,34 @@ async function output(event: Event) {
     <template #default v-if="data">
       <div class="doc-tools">
         <template v-if="data.type === 'visual'">
-          <button @click="visual?.addChild()">{{ defaultT('mind.child') }}</button><button
-            @click="visual?.addSibling()"
+          <button
+            :disabled="!ready"
+            :title="rootSelected ? defaultT('mind.rootAddHint') : undefined"
+            @click="visual?.addChild()"
           >
+            {{ defaultT(rootSelected ? 'mind.branch' : 'mind.child') }}
+          </button>
+          <button :disabled="!ready || !selected || rootSelected" @click="visual?.addSibling()">
             {{ defaultT('mind.sibling') }}
           </button>
           <button
-            :disabled="!selected || selected === data.visualData.nodeData.id"
+            :disabled="!ready || !selected || rootSelected"
             @click="visual?.removeNode(selected)"
           >
             {{ defaultT('mind.deleteNode') }}
           </button>
-          <button :disabled="!selected" @click="picture?.click()">
+          <button :disabled="!ready || !selected" @click="picture?.click()">
             {{ defaultT('documents.image') }}</button><input
             hidden
             ref="picture"
             type="file"
             accept="image/png,image/jpeg,image/webp"
             @change="addPicture"
-          /><button @click="visual?.undo()">{{ defaultT('documents.undo') }}</button
-          ><button @click="visual?.redo()">{{ defaultT('documents.redo') }}</button>
+          /><button :disabled="!ready" @click="visual?.undo()">
+            {{ defaultT('documents.undo') }}</button
+          ><button :disabled="!ready" @click="visual?.redo()">
+            {{ defaultT('documents.redo') }}
+          </button>
           <select
             :aria-label="defaultT('mind.layout')"
             :value="options.direction"
@@ -354,12 +421,27 @@ async function output(event: Event) {
         <button @click="convert">
           {{ data.type === 'visual' ? defaultT('mind.toOutline') : defaultT('mind.toVisual') }}
         </button>
-        <span style="flex: 1" /><button @click="control?.zoomOut()">
+        <span style="flex: 1" /><button :disabled="!ready" @click="control?.zoomOut()">
           {{ defaultT('documents.zoomOut') }}</button
-        ><button @click="control?.zoomIn()">{{ defaultT('documents.zoomIn') }}</button
-        ><button @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
+        ><button :disabled="!ready" @click="control?.zoomIn()">
+          {{ defaultT('documents.zoomIn') }}</button
+        ><button :disabled="!ready" @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
       </div>
-      <AppContentState v-if="error" kind="error" layout="inline" :label="error" />
+      <AppContentState
+        v-if="loading"
+        kind="loading"
+        layout="inline"
+        :label="defaultT('documents.loadingEditor')"
+      />
+      <AppContentState
+        v-else-if="error"
+        kind="error"
+        layout="inline"
+        :label="error"
+        :detail="loadFailed ? defaultT('documents.retryEditorHint') : undefined"
+        :action-label="loadFailed ? defaultT('documents.retryEditor') : undefined"
+        @action="loadAttempt++"
+      />
       <div
         v-if="data.type === 'visual'"
         class="mind-host"
@@ -382,6 +464,7 @@ async function output(event: Event) {
         <svg
           ref="svg"
           class="markmap"
+          :aria-busy="(!ready && !error) || undefined"
           @click.capture="($event.target as Element).closest('a') && $event.preventDefault()"
         />
       </SplitView>

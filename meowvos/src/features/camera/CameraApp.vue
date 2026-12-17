@@ -44,6 +44,7 @@ const page = ref(!document.hidden);
 let request: AbortController | undefined, stream: ReturnType<typeof playback> | undefined;
 const active = computed(() => props.visible && page.value);
 const running = computed(() => !['idle', 'error'].includes(phase.value));
+const connecting = computed(() => phase.value === 'preparing' || phase.value === 'loading');
 function stop() {
   stream?.stop();
   stream = undefined;
@@ -80,18 +81,29 @@ async function recheck() {
   }
   await refresh();
 }
-async function refresh() {
+function refreshList() {
+  // 列表刷新仍先停止预览、复查权限；只带上本次要恢复的选择。
+  if (!notice.value) void refresh(selected.value?.deviceFingerprint ?? null);
+}
+async function refresh(preferred?: string | null) {
   clear();
-  if (!active.value || !auth.userId) return;
-  const { signal } = (request = new AbortController());
+  const { userId, sessionGeneration } = auth;
+  if (!active.value || !userId) return;
   if (!auth.isVerified) {
     notice.value = defaultT('camera.unchecked');
     return;
   }
+  const { signal } = (request = new AbortController());
+  const isCurrent = () =>
+    !signal.aborted &&
+    active.value &&
+    auth.isVerified &&
+    auth.userId === userId &&
+    auth.sessionGeneration === sessionGeneration;
   notice.value = defaultT('camera.checking');
   try {
     const access = await meowvOSApi.camera.access(signal);
-    if (signal.aborted) return;
+    if (!isCurrent()) return;
     if (access.serviceAvailable !== true || access.status === 'unavailable') {
       notice.value = defaultT('camera.unavailable');
       return;
@@ -102,12 +114,20 @@ async function refresh() {
       return;
     }
     const result = await meowvOSApi.camera.devices(signal);
-    if (signal.aborted) return;
+    if (!isCurrent()) return;
     devices.value = result;
     notice.value = result.length ? '' : defaultT('camera.empty');
-    select(result.find((d) => d.isOnline) ?? result[0]);
+    if (!result.length) return;
+    if (preferred === undefined) {
+      select(result.find((d) => d.isOnline) ?? result[0]);
+      return;
+    }
+    const device = result.find((d) => d.deviceFingerprint === preferred);
+    select(device);
+    if (device?.isOnline) problem.value = defaultT('camera.previewRefreshed');
+    else if (!device && preferred) problem.value = defaultT('camera.refreshSelectionMissing');
   } catch (e) {
-    if (!signal.aborted) notice.value = message(e);
+    if (isCurrent()) notice.value = message(e);
   }
 }
 function select(d?: CameraDevice) {
@@ -167,11 +187,9 @@ function toggleDevices() {
   }
 }
 function chooseDevice(device: CameraDevice) {
-  if (nativeFullscreen.value) {
-    closeFullDevices();
-    // 从全屏抽屉返回当前画面不应释放正在播放的会话。
-    if (selected.value?.deviceFingerprint === device.deviceFingerprint) return;
-  }
+  if (nativeFullscreen.value) closeFullDevices();
+  // 重选当前设备（包括从全屏抽屉返回）不释放本次播放会话。
+  if (selected.value?.deviceFingerprint === device.deviceFingerprint) return;
   select(device);
 }
 function leaveOwnedFullscreen(element: HTMLElement) {
@@ -243,10 +261,11 @@ function fullscreenEscape(event: KeyboardEvent) {
 function visibility() {
   page.value = !document.hidden;
 }
-watch([active, () => auth.userId, () => auth.isVerified, () => auth.sessionGeneration], refresh, {
-  immediate: true,
-  flush: 'sync',
-});
+watch(
+  [active, () => auth.userId, () => auth.isVerified, () => auth.sessionGeneration],
+  () => void refresh(),
+  { immediate: true, flush: 'sync' },
+);
 document.addEventListener('visibilitychange', visibility);
 document.addEventListener('fullscreenchange', syncFullscreen);
 window.addEventListener('pagehide', clear);
@@ -286,7 +305,7 @@ onBeforeUnmount(() => {
       >
         <header>
           {{ defaultT('camera.devices') }}
-          <button @click="refresh">{{ defaultT('documents.refresh') }}</button>
+          <button @click="refreshList">{{ defaultT('documents.refresh') }}</button>
           <button
             v-if="nativeFullscreen"
             ref="drawerClose"
@@ -327,13 +346,25 @@ onBeforeUnmount(() => {
         <div class="viewport">
           <video ref="video" playsinline muted disablepictureinpicture></video>
           <button v-if="!running" :disabled="!selected?.isOnline" @click="play">
-            {{ selected?.isOnline ? defaultT('camera.preview') : defaultT('camera.offlineDevice') }}
+            {{
+              defaultT(
+                !selected
+                  ? 'camera.chooseDevice'
+                  : selected.isOnline
+                    ? 'camera.preview'
+                    : 'camera.offlineDevice',
+              )
+            }}
           </button>
         </div>
         <p role="status" v-if="problem || fullscreenProblem">{{ problem || fullscreenProblem }}</p>
         <footer>
           <button :disabled="!selected?.isOnline" @click="running ? stop() : play()">
-            {{ running ? defaultT('camera.stop') : defaultT('camera.play') }}
+            {{
+              defaultT(
+                running ? (connecting ? 'camera.cancelConnection' : 'camera.stop') : 'camera.play',
+              )
+            }}
           </button>
           <button
             :disabled="!audio || phase !== 'playing'"
@@ -475,6 +506,18 @@ button:enabled:hover {
 aside .drawer-close:hover {
   background: var(--meowv-os-selected);
   color: var(--text);
+}
+/* 键盘位置应可辨。普通悬停配色留给统一主题精修。 */
+:where(aside, main) button:focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-accent);
+  color: var(--meowv-os-accent-ink);
+}
+@media (forced-colors: active) {
+  :where(aside, main) button:focus-visible:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 .viewport {
   flex: 1;

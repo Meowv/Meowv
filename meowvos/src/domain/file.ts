@@ -49,7 +49,11 @@ export type FileErrorCode =
   | 'load'
   | 'mismatch';
 export class FileFailure extends Error {
-  constructor(readonly code: FileErrorCode) {
+  constructor(
+    readonly code: FileErrorCode,
+    /** 接收应用已就地展示内容相关的失败；批量操作仍需汇总。 */
+    readonly presented = false,
+  ) {
     super(code);
   }
 }

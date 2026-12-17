@@ -2,7 +2,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, shallowRef, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import type { WindowViewSource } from '@/contracts/windows';
-import type { FileSession } from '@/domain/file';
+import { FileFailure, type FileSession } from '@/domain/file';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { RecentFiles, recentRecord } from '@/core/files/recent';
@@ -27,7 +28,11 @@ const editor: RegisteredHandler = {
 const source = { file: new File(['abc'], 'one.txt'), source: 'app' as const };
 const scopes: ReturnType<typeof effectScope>[] = [];
 const storage = new MemoryStorageAdapter();
-function setup(handlers = [reader, editor], userId: string | null = null) {
+function setup(
+  handlers = [reader, editor],
+  userId: string | null = null,
+  rejectFile?: (file: File) => FileFailure | undefined,
+) {
   const scope = effectScope();
   scopes.push(scope);
   const enabled = ref(true);
@@ -41,6 +46,8 @@ function setup(handlers = [reader, editor], userId: string | null = null) {
     instances.value = [...instances.value, instance];
     center.forWindow(instance)?.receive((session) => {
       seen.push(session);
+      const failure = rejectFile?.(session.file);
+      if (failure) throw failure;
     });
     return true;
   });
@@ -60,6 +67,7 @@ function setup(handlers = [reader, editor], userId: string | null = null) {
 }
 afterEach(() => {
   scopes.splice(0).forEach((scope) => scope.stop());
+  clearToasts();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -276,4 +284,28 @@ it('applies the remembered default on the next desktop drop and discards late re
   await flushPromises();
   expect(center.dialog.value).toBeUndefined();
   expect(seen[0].signal.aborted).toBe(true);
+});
+
+it('suppresses only already presented single-file errors and keeps batch summaries', async () => {
+  const { center } = setup([reader], null, () => new FileFailure('read', true));
+  function drop(files: File[]) {
+    center.drop({
+      target: document.createElement('div'),
+      type: 'drop',
+      dataTransfer: { types: ['Files'], files },
+      preventDefault: vi.fn(),
+    } as unknown as DragEvent);
+  }
+  drop([source.file]);
+  await flushPromises();
+  expect(toastItems.value).toHaveLength(0);
+  drop([source.file, new File(['new'], 'two.txt')]);
+  await flushPromises();
+  expect(toastItems.value.map((t) => t.message)).toEqual([
+    defaultT('files.failed', { count: 2, message: defaultT('files.read') }),
+  ]);
+  clearToasts();
+  drop([new File(['missing'], 'unknown.abc')]);
+  await flushPromises();
+  expect(toastItems.value.map((t) => t.message)).toEqual([defaultT('files.unsupported')]);
 });

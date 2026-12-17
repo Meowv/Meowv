@@ -80,7 +80,9 @@ export class VisualMindEditorAdapter {
     event.preventDefault();
     event.stopImmediatePropagation();
     this.finishEditing();
-    if (event.key === 'Tab') void this.addChild(selectedId);
+    // 中心主题没有同级。保留 Enter 快速添加分支，并在按钮提示中说明。
+    if (event.key === 'Tab' || selectedId === this.instance.nodeData.id)
+      void this.addChild(selectedId);
     else void this.addSibling(selectedId);
   };
 
@@ -296,7 +298,6 @@ export class VisualMindEditorAdapter {
     const target = this.getTargetNode(nodeId);
     if (!this.instance || !target) return;
     if (target.nodeObj.parent) await this.instance.insertSibling('after', target);
-    else await this.instance.addChild(target);
   }
   async addParent(): Promise<void> {
     await this.instance?.insertParent(this.selectedNode ?? undefined);

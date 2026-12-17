@@ -27,6 +27,8 @@ const host = useChatHost();
 const boot = inject(BOOT_RESULT_KEY);
 const chat = computed(() => host.session);
 const list = ref<HTMLElement>();
+const timeline = ref<HTMLElement>();
+const mentionOpen = ref(false);
 const composer = ref<InstanceType<typeof ChatComposer>>();
 const root = ref<HTMLElement>();
 const memberToggle = ref<HTMLButtonElement>();
@@ -327,88 +329,109 @@ function tint(seed: string) {
       </header>
       <div class="body">
         <main :inert="memberDrawer || undefined">
-          <div
-            class="feed"
-            ref="list"
-            @scroll.passive="scroll"
-            tabindex="0"
-            :aria-label="t('chat.room')"
-          >
-            <button
-              v-if="chat.before && chat.phase === 'connected'"
-              class="more"
-              :disabled="chat.loading"
-              @click="page('before')"
+          <div ref="timeline" class="timeline">
+            <div
+              class="feed"
+              ref="list"
+              @scroll.passive="scroll"
+              tabindex="0"
+              :aria-label="t('chat.room')"
             >
-              {{ t('chat.older') }}
-            </button>
-            <div v-if="!chat.items.length" class="empty">
-              <UiIcon name="messages" :size="42" />
-              <strong>{{
-                t(chat.phase === 'connected' ? 'chat.empty' : 'chat.' + chat.phase)
-              }}</strong>
-              <p v-if="chat.phase === 'connected'">{{ t('chat.first') }}</p>
-            </div>
-            <article
-              v-for="item in chat.items"
-              :key="item.id"
-              :data-message="item.id"
-              :class="{ self: item.userId === auth.userId, highlight: highlighted === item.id }"
-            >
-              <img
-                v-if="avatars.has(item.userId)"
-                class="avatar"
-                :src="avatars.get(item.userId)"
-                alt=""
-              />
-              <span v-else class="avatar" :style="{ background: tint(item.userId) }">{{
-                Array.from(nameFor(item))[0]
-              }}</span>
-              <div class="message">
-                <div class="byline">
-                  <b>{{ author(item) }}</b><time>{{ date.format(new Date(item.createdAt)) }}</time>
-                  <button v-if="!item.deleted" @click="reply(item)">{{ t('chat.reply') }}</button>
-                </div>
-                <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
-                <div v-else class="bubble">
-                  <button
-                    v-if="item.reply"
-                    class="quote"
-                    :disabled="item.reply.unavailable"
-                    @click="locate(item.reply.id)"
-                  >
-                    {{
-                      item.reply.unavailable
-                        ? t('chat.missing')
-                        : item.reply.deleted
-                          ? t('chat.deleted')
-                          : item.reply.nickname + ' · ' + item.reply.content
-                    }}
-                  </button>
-                  <div class="text" v-html="html(item)" />
-                </div>
+              <button
+                v-if="chat.before && chat.phase === 'connected'"
+                class="more"
+                :disabled="chat.loading"
+                @click="page('before')"
+              >
+                {{ t('chat.older') }}
+              </button>
+              <div v-if="!chat.items.length" class="empty">
+                <UiIcon name="messages" :size="42" />
+                <strong>{{
+                  t(chat.phase === 'connected' ? 'chat.empty' : 'chat.' + chat.phase)
+                }}</strong>
+                <p v-if="chat.phase === 'connected'">{{ t('chat.first') }}</p>
               </div>
-            </article>
-            <button
-              v-if="chat.after && chat.phase === 'connected'"
-              class="more"
-              :disabled="chat.loading"
-              @click="page('after')"
+              <article
+                v-for="item in chat.items"
+                :key="item.id"
+                :data-message="item.id"
+                :class="{ self: item.userId === auth.userId, highlight: highlighted === item.id }"
+              >
+                <img
+                  v-if="avatars.has(item.userId)"
+                  class="avatar"
+                  :src="avatars.get(item.userId)"
+                  alt=""
+                />
+                <span v-else class="avatar" :style="{ background: tint(item.userId) }">{{
+                  Array.from(nameFor(item))[0]
+                }}</span>
+                <div class="message">
+                  <div class="byline">
+                    <b>{{ author(item) }}</b><time>{{
+                      date.format(new Date(item.createdAt))
+                    }}</time>
+                    <button
+                      v-if="!item.deleted"
+                      type="button"
+                      class="meowv-os-control-glow"
+                      :aria-label="t('chat.replyTo', { name: author(item) })"
+                      @click="reply(item)"
+                    >
+                      {{ t('chat.reply') }}
+                    </button>
+                  </div>
+                  <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
+                  <div v-else class="bubble">
+                    <button
+                      v-if="item.reply"
+                      class="quote meowv-os-control-glow"
+                      :disabled="item.reply.unavailable"
+                      @click="locate(item.reply.id)"
+                    >
+                      {{
+                        item.reply.unavailable
+                          ? t('chat.missing')
+                          : item.reply.deleted
+                            ? t('chat.deleted')
+                            : item.reply.nickname + ' · ' + item.reply.content
+                      }}
+                    </button>
+                    <div class="text" v-html="html(item)" />
+                  </div>
+                </div>
+              </article>
+              <button
+                v-if="chat.after && chat.phase === 'connected'"
+                class="more"
+                :disabled="chat.loading"
+                @click="page('after')"
+              >
+                {{ t('chat.newer') }}
+              </button>
+            </div>
+            <div
+              v-if="!mentionOpen && chat.phase === 'connected' && (chat.after || !chat.atBottom)"
+              class="jump"
             >
-              {{ t('chat.newer') }}
-            </button>
-          </div>
-          <div v-if="chat.phase === 'connected' && (chat.after || !chat.atBottom)" class="jump">
-            <button class="latest" :disabled="chat.loading" @click="page('latest')">
-              <UiIcon name="chevron-down" :size="15" />{{
-                t(chat.hasNew || chat.unread.size ? 'chat.new' : 'chat.latest')
-              }}
-            </button>
+              <button class="latest" :disabled="chat.loading" @click="page('latest')">
+                <UiIcon name="chevron-down" :size="15" />{{
+                  t(chat.hasNew || chat.unread.size ? 'chat.new' : 'chat.latest')
+                }}
+              </button>
+            </div>
           </div>
           <button v-if="chat.error" class="error" @click="chat.error = ''">
             {{ chat.error }} ×
           </button>
-          <ChatComposer ref="composer" :room="chat" :avatars="avatars" />
+          <ChatComposer
+            ref="composer"
+            :room="chat"
+            :avatars="avatars"
+            :choice-target="timeline"
+            @mention-open="mentionOpen = $event"
+          />
         </main>
         <div
           v-if="memberDrawer"
@@ -542,6 +565,7 @@ button[aria-expanded='true'] {
 }
 .body,
 main,
+.timeline,
 .feed {
   flex: 1;
   min-height: 0;
@@ -553,6 +577,12 @@ main,
 }
 main {
   background: var(--surface);
+}
+.timeline {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
 }
 .feed,
 aside {
@@ -605,7 +635,7 @@ article {
 }
 .byline {
   max-width: 100%;
-  height: 18px;
+  min-height: 18px;
 }
 .byline b {
   font-size: 12px;
@@ -619,7 +649,27 @@ article {
   flex: none;
 }
 .byline button {
+  justify-content: center;
+  min-width: var(--control-size-compact);
+  min-height: var(--control-size-compact);
   padding: 2px 4px;
+}
+@media (pointer: coarse) {
+  .byline button {
+    min-width: var(--control-size-touch);
+    min-height: var(--control-size-touch);
+  }
+}
+.message button:focus-visible:not(:disabled) {
+  background-color: var(--meowv-os-focus);
+  color: var(--text);
+}
+@media (forced-colors: active) {
+  .message button:focus-visible:not(:disabled) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 .bubble {
   border-radius: 4px 15px 15px;

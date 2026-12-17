@@ -35,7 +35,11 @@ const panel = ref<Panel | ''>(''),
   ratio = ref(2);
 const error = ref(''),
   emptyPreview = ref(false),
+  hasPreview = ref(false),
   waiting = ref(false),
+  loading = ref(false),
+  loadFailed = ref(false),
+  loadAttempt = ref(0),
   editable = ref(false),
   action = ref(''),
   connectable = ref(false),
@@ -159,7 +163,7 @@ function restore(entry: Diagram) {
   );
 }
 watch(
-  [docs.activation, active, src, canvas, theme],
+  [docs.activation, active, src, canvas, theme, loadAttempt],
   async (_, __, cleanup) => {
     const doc = current.value,
       host = src.value,
@@ -167,15 +171,18 @@ watch(
     if (!doc || !active.value || !host || !target) return;
     let stale = false;
     const id = doc.id;
+    loading.value = true;
+    loadFailed.value = false;
     waiting.value = true;
     error.value = '';
     emptyPreview.value = false;
+    hasPreview.value = false;
     line.value = 0;
     editable.value = false;
     action.value = '';
     connectable.value = false;
     connecting.value = false;
-    cleanup(() => {
+    const discard = () => {
       stale = true;
       session.value?.dispose();
       session.value = undefined;
@@ -183,7 +190,8 @@ watch(
       editor = undefined;
       host.replaceChildren();
       target.replaceChildren();
-    });
+    };
+    cleanup(discard);
     try {
       const { createEditor } = await import('./monaco');
       if (stale) return;
@@ -216,6 +224,8 @@ watch(
           }
           action.value = runtime.addAction?.label ?? '';
           emptyPreview.value = result.empty;
+          if (result.empty) hasPreview.value = false;
+          else if (result.ok && config.value) hasPreview.value = true;
           if (result.ok || result.empty) {
             error.value = '';
             line.value = 0;
@@ -233,10 +243,14 @@ watch(
       await runtime.mount();
       if (!stale) editor?.updateOptions({ readOnly: false });
       if (!stale && !doc.content.source.trim()) await runtime.render();
+      if (!stale) loading.value = false;
     } catch {
       if (!stale) {
+        discard();
+        hasPreview.value = false;
         waiting.value = false;
-        error.value = defaultT('mermaid.loadError');
+        loading.value = false;
+        loadFailed.value = true;
       }
     }
   },
@@ -254,6 +268,9 @@ watch(config, (value, _, cleanup) => {
 const valid = computed(
   () =>
     !!config.value &&
+    !loading.value &&
+    !loadFailed.value &&
+    hasPreview.value &&
     !error.value &&
     !emptyPreview.value &&
     !waiting.value &&
@@ -332,7 +349,9 @@ async function output(e: Event) {
       </template>
       <template v-if="current" #default>
         <div class="doc-tools mermaid-toolbar">
-          <button @click="session?.undo()">{{ defaultT('documents.undo') }}</button><button
+          <button :disabled="loading || loadFailed" @click="session?.undo()">
+            {{ defaultT('documents.undo') }}</button><button
+            :disabled="loading || loadFailed"
             @click="session?.redo()"
           >
             {{ defaultT('documents.redo') }}
@@ -375,23 +394,42 @@ async function output(e: Event) {
           <span style="flex: 1" /><button :aria-pressed="grid" @click="grid = !grid">
             {{ defaultT('mermaid.grid') }}
           </button>
-          <button @click="session?.zoomBy(0.85)">−</button>{{ Math.round(scale * 100) }}%<button
-            @click="session?.zoomBy(1.18)"
-          >
+          <button :disabled="!valid" @click="session?.zoomBy(0.85)">−</button
+          >{{ Math.round(scale * 100) }}%<button :disabled="!valid" @click="session?.zoomBy(1.18)">
             ＋</button
-          ><button @click="session?.fitView()">{{ defaultT('documents.fit') }}</button>
+          ><button :disabled="!valid" @click="session?.fitView()">
+            {{ defaultT('documents.fit') }}
+          </button>
         </div>
         <SplitView ref="splitView"
           ><template #source><div class="host" ref="src" /></template>
           <div
             class="host diagram"
-            :class="{ grid }"
+            :class="{ grid, 'diagram-no-preview': !hasPreview }"
             ref="canvas"
-            :inert="!!error || emptyPreview || !config"
+            :inert="loading || loadFailed || !hasPreview || !!error || emptyPreview || !config"
+            :aria-busy="loading || waiting || undefined"
           />
         </SplitView>
         <AppContentState
-          v-if="!config || error"
+          v-if="loading"
+          class="flow-state"
+          kind="loading"
+          layout="inline"
+          :label="defaultT('documents.loadingEditor')"
+        />
+        <AppContentState
+          v-else-if="loadFailed"
+          class="flow-state"
+          kind="error"
+          layout="inline"
+          :label="defaultT('mermaid.loadError')"
+          :detail="defaultT('documents.retryEditorHint')"
+          :action-label="defaultT('documents.retryEditor')"
+          @action="loadAttempt++"
+        />
+        <AppContentState
+          v-else-if="!config || error"
           class="flow-state"
           kind="error"
           layout="inline"
@@ -400,6 +438,7 @@ async function output(e: Event) {
               reason: config ? error : defaultT('mermaid.invalidConfig'),
             })
           "
+          :detail="hasPreview ? defaultT('mermaid.lastValidPreview') : undefined"
           :action-label="
             !config ? defaultT('mermaid.config') : line ? defaultT('mermaid.locate') : undefined
           "
@@ -502,6 +541,10 @@ async function output(e: Event) {
   --mw-chrome-fg: var(--text);
   --mw-chrome-border: var(--border);
   touch-action: none;
+}
+/* 隐藏过期图形，但保留编辑运行时测量容器的尺寸。 */
+.diagram-no-preview :deep(*) {
+  visibility: hidden;
 }
 .diagram.grid {
   background-image: radial-gradient(var(--border) 1px, transparent 1px);

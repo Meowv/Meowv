@@ -22,6 +22,8 @@ export const books = {
   'books.search': '搜索书名或作者',
   'books.theme': '主题',
   'books.progress': '阅读进度',
+  'books.visiblePage': '第 {page} 页，共 {count} 页',
+  'books.visibleSpread': '第 {first} 至 {last} 页，共 {count} 页',
   'books.library': '资料库',
   'books.all': '全部书籍',
   'books.recent': '最近阅读',

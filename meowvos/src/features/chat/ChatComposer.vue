@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import type { ChatParticipant } from '@/core/api/types';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -12,13 +12,21 @@ import {
   type MarkdownSelection,
 } from './chat-markdown-input';
 
-const { room } = defineProps<{ room: ChatSession; avatars: Map<string, string> }>();
+const { room, choiceTarget } = defineProps<{
+  room: ChatSession;
+  avatars: Map<string, string>;
+  choiceTarget?: HTMLElement;
+}>();
+const emit = defineEmits<{ 'mention-open': [open: boolean] }>();
 const field = ref<HTMLTextAreaElement>();
+const choiceList = ref<HTMLElement>();
+const choiceListId = useId();
+const optionId = (index: number) => choiceListId + '-' + index;
 const caret = ref(-1),
   choice = ref(0),
   composing = ref(false);
 const query = computed(() =>
-  composing.value || markdownCodeAt(room.draft.content, caret.value)
+  composing.value || caret.value < 0 || markdownCodeAt(room.draft.content, caret.value)
     ? null
     : mentionQuery(room.draft.content, caret.value, room.draft.mentions),
 );
@@ -29,6 +37,22 @@ const options = computed(() => {
     .filter((p) => p.id !== room.userId && p.nickname.toLowerCase().includes(q.query.toLowerCase()))
     .slice(0, 6);
 });
+const choicesOpen = computed(() => !!choiceTarget && options.value.length > 0);
+const activeChoice = computed(() => Math.min(choice.value, options.value.length - 1));
+watch(choicesOpen, (open) => emit('mention-open', open), { immediate: true });
+watch(
+  [choiceList, activeChoice, options],
+  ([list, index]) => {
+    const option = list?.children.item(index);
+    if (!list || !option) return;
+    const bounds = list.getBoundingClientRect();
+    const item = option.getBoundingClientRect();
+    // 只滚候选列表，不移动窗口或消息时间线。
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  },
+  { flush: 'post' },
+);
 const segmenter = new Intl.Segmenter('zh', { granularity: 'grapheme' });
 const count = computed(() => {
   let total = 0;
@@ -51,6 +75,14 @@ function focus() {
 function selection() {
   const input = field.value!;
   return { ...room.draft, start: input.selectionStart, end: input.selectionEnd };
+}
+function closeChoices() {
+  caret.value = -1;
+  choice.value = 0;
+}
+function cancelReply() {
+  room.reply = null;
+  void nextTick(focus);
 }
 function sync() {
   caret.value = field.value!.selectionStart;
@@ -97,21 +129,19 @@ function submit() {
 }
 function keys(e: KeyboardEvent) {
   if (e.isComposing || composing.value || e.keyCode === 229) return;
-  if (options.value.length && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+  if (choicesOpen.value && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) {
+    if (e.key === 'Tab' && e.shiftKey) {
+      closeChoices();
+      return;
+    }
     e.stopPropagation();
     e.preventDefault();
-    if (e.key === 'Escape') caret.value = -1;
-    else if (e.key === 'Enter' || e.key === 'Tab')
-      mention(options.value[choice.value] ?? options.value[0]);
+    if (e.key === 'Escape') closeChoices();
+    else if (e.key === 'Enter' || e.key === 'Tab') mention(options.value[activeChoice.value]!);
     else {
       choice.value =
-        (choice.value + (e.key === 'ArrowDown' ? 1 : -1) + options.value.length) %
+        (activeChoice.value + (e.key === 'ArrowDown' ? 1 : -1) + options.value.length) %
         options.value.length;
-      void nextTick(() =>
-        field.value?.parentElement
-          ?.querySelector('.choices [aria-selected="true"]')
-          ?.scrollIntoView({ block: 'nearest' }),
-      );
     }
     return;
   }
@@ -128,35 +158,56 @@ defineExpose({ focus, mention });
     <div v-if="room.reply" class="reply">
       <span class="truncate"
         >{{ t('chat.reply') }} {{ room.reply.nickname }} · {{ room.reply.content }}</span
-      ><button :aria-label="t('chat.cancelReply')" @click="room.reply = null">
+      ><button
+        class="meowv-os-control-glow"
+        type="button"
+        :aria-label="t('chat.cancelReply')"
+        @click="cancelReply"
+      >
         <UiIcon name="close" :size="14" />
       </button>
     </div>
-    <div v-if="options.length" class="choices">
-      <button
-        v-for="(person, i) in options"
-        :key="person.id"
-        :aria-selected="i === choice"
-        @mousedown.prevent
-        @click="mention(person)"
+    <Teleport v-if="choiceTarget && choicesOpen" :to="choiceTarget">
+      <div
+        :id="choiceListId"
+        ref="choiceList"
+        class="choices"
+        role="listbox"
+        :aria-label="t('chat.mentionChoices')"
       >
-        <img
-          v-if="avatars.has(person.id)"
-          :src="avatars.get(person.id)"
-          class="size-6 rounded-full object-cover"
-          alt=""
-        />
-        <span class="truncate">{{ person.nickname }}</span>
-        <small>#{{ person.id.slice(-6) }}</small>
-      </button>
-    </div>
+        <button
+          v-for="(person, i) in options"
+          :id="optionId(i)"
+          :key="person.id"
+          type="button"
+          role="option"
+          tabindex="-1"
+          :aria-selected="i === activeChoice"
+          @pointerdown.prevent
+          @click="mention(person)"
+        >
+          <img
+            v-if="avatars.has(person.id)"
+            :src="avatars.get(person.id)"
+            class="size-6 rounded-full object-cover"
+            alt=""
+          />
+          <span class="truncate">{{ person.nickname }}</span>
+          <small>#{{ person.id.slice(-6) }}</small>
+        </button>
+      </div>
+    </Teleport>
     <textarea
       ref="field"
       rows="2"
       :value="room.draft.content"
       :placeholder="t('chat.draft')"
       :aria-label="t('chat.draft')"
+      aria-autocomplete="list"
+      :aria-controls="choicesOpen ? choiceListId : undefined"
+      :aria-activedescendant="choicesOpen ? optionId(activeChoice) : undefined"
       @input="input"
+      @blur="closeChoices"
       @click="sync"
       @keyup.left="sync"
       @keyup.right="sync"
@@ -226,6 +277,20 @@ small {
   margin-bottom: 7px;
   color: var(--text-muted);
 }
+.reply button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--control-size-compact);
+  min-height: var(--control-size-compact);
+  border-radius: var(--radius-control-compact);
+}
+@media (pointer: coarse) {
+  .reply button {
+    min-width: var(--control-size-touch);
+    min-height: var(--control-size-touch);
+  }
+}
 .actions {
   margin-top: 6px;
 }
@@ -244,12 +309,14 @@ small {
 }
 .choices {
   position: absolute;
-  bottom: 100%;
-  left: 0;
-  min-width: 200px;
-  max-width: 100%;
-  max-height: min(150px, 30vh);
+  bottom: 4px;
+  left: 14px;
+  z-index: 1;
+  width: 200px;
+  max-width: calc(100% - 28px);
+  max-height: min(150px, calc(100% - 8px));
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border: 1px solid var(--meowv-os-divider);
   border-radius: 12px;
@@ -268,7 +335,9 @@ small {
 .choices small {
   margin-left: auto;
 }
-.choices button:hover,
+.choices button:hover:not([aria-selected='true']) {
+  background: var(--meowv-os-hover);
+}
 .choices [aria-selected='true'] {
   background: var(--meowv-os-selected);
 }
@@ -278,6 +347,10 @@ small {
   }
   footer {
     margin: 0 8px 8px;
+  }
+  .choices {
+    left: 8px;
+    max-width: calc(100% - 16px);
   }
 }
 </style>

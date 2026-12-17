@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import { computed, ref, watch, shallowRef, onBeforeUnmount } from 'vue';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
 import { documentStore, type LocalDocument } from '@/core/files/documentStore';
@@ -35,6 +36,8 @@ const theme = useAppearance(),
   imagePicker = ref<HTMLInputElement>(),
   canvas = ref<HTMLElement>();
 const loading = ref(true),
+  loadFailed = ref(false),
+  loadAttempt = ref(0),
   problem = ref(''),
   invalid = docs.blocked;
 let generation = 0;
@@ -45,6 +48,7 @@ function dispose() {
   runtime.value = undefined;
   if (board) queueMicrotask(() => board.dispose());
   loading.value = true;
+  loadFailed.value = false;
   problem.value = '';
 }
 // 无法保存的操作需要留在画布中供用户撤销，最小化时不可丢弃。
@@ -54,7 +58,7 @@ const isForeground = () =>
   !document.hidden &&
   (props.isForeground?.() ?? true) &&
   !canvas.value?.closest('[inert]');
-watch([mounted, docs.activation], dispose, { flush: 'sync' });
+watch([mounted, docs.activation, loadAttempt], dispose, { flush: 'sync' });
 watch(
   canvas,
   (host) => {
@@ -184,6 +188,7 @@ async function load(host: HTMLElement) {
     }
   } catch {
     if (live()) {
+      loadFailed.value = true;
       problem.value = defaultT('whiteboard.loadError');
       loading.value = false;
     }
@@ -279,12 +284,24 @@ async function output(e: Event) {
         </option>
       </select>
     </template>
-    <p v-if="problem || (mounted && loading)" role="status">
-      {{ problem || defaultT('whiteboard.loading') }}
-    </p>
+    <AppContentState
+      v-if="problem"
+      kind="error"
+      layout="inline"
+      :label="problem"
+      :detail="loadFailed ? defaultT('documents.retryEditorHint') : undefined"
+      :action-label="loadFailed ? defaultT('documents.retryEditor') : undefined"
+      @action="loadAttempt++"
+    />
+    <AppContentState
+      v-else-if="mounted && loading"
+      kind="loading"
+      layout="inline"
+      :label="defaultT('whiteboard.loading')"
+    />
     <div
       v-if="mounted"
-      :key="docs.activation.value"
+      :key="`${docs.activation.value}:${loadAttempt}`"
       ref="canvas"
       class="whiteboard-canvas"
       role="group"

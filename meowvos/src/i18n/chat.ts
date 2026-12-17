@@ -26,6 +26,8 @@ export const chat = {
   'chat.mention': '有人在聊天室提到了你',
   'chat.view': '查看',
   'chat.reply': '回复',
+  'chat.replyTo': '回复 {name}',
+  'chat.mentionChoices': '提及成员候选',
   'chat.cancelReply': '取消回复',
   'chat.deleted': '消息已删除',
   'chat.missing': '原消息已不可用',

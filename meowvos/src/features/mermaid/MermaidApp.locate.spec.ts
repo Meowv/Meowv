@@ -6,6 +6,7 @@ import type { WindowFiles } from '@/contracts/files';
 import MermaidApp from './MermaidApp.vue';
 
 const mono = vi.hoisted(() => ({
+  mountFailure: vi.fn<() => boolean>(),
   layout: vi.fn(),
   setPosition: vi.fn(),
   revealLineInCenter: vi.fn(),
@@ -14,6 +15,7 @@ const mono = vi.hoisted(() => ({
 
 vi.mock('./monaco', () => ({
   createEditor(host: HTMLElement) {
+    if (mono.mountFailure()) throw new Error('checker: temporary startup failure');
     const textarea = host.appendChild(document.createElement('textarea'));
     Object.defineProperties(host, {
       clientWidth: { get: () => (host.parentElement?.style.display === 'none' ? 0 : 600) },
@@ -62,7 +64,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-async function open(width: number) {
+async function open(width: number, expectedAction = '定位到源码') {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -89,7 +91,7 @@ async function open(width: number) {
     await wrapper.get('.welcome .primary').trigger('click');
     await flushPromises();
     await vi.waitFor(() =>
-      expect(wrapper.get('.app-content-state button').text()).toBe('定位到源码'),
+      expect(wrapper.get('.app-content-state button').text()).toBe(expectedAction),
     );
     return wrapper;
   } catch (error) {
@@ -143,6 +145,26 @@ it('does not return focus to an editor hidden while the source pane updates', as
     await locating;
     expect(mono.focus).not.toHaveBeenCalled();
     expect(mono.setPosition).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('disables runtime commands after startup failure and retries the same document', async () => {
+  mono.mountFailure.mockReturnValueOnce(true);
+  const wrapper = await open(600, '重新加载编辑器');
+  try {
+    const undo = () => wrapper.findAll('.mermaid-toolbar button').find((b) => b.text() === '撤销')!;
+    expect(undo().attributes('disabled')).toBeDefined();
+    expect(wrapper.get('.doc-title').text()).toBe('未命名流程图');
+    expect(wrapper.find('.source textarea').exists()).toBe(false);
+    await wrapper.get('.app-content-state button').trigger('click');
+    await vi.waitFor(() =>
+      expect(wrapper.get('.app-content-state button').text()).toBe('定位到源码'),
+    );
+    expect(undo().attributes('disabled')).toBeUndefined();
+    expect(wrapper.get('.doc-title').text()).toBe('未命名流程图');
+    expect(wrapper.find('.source textarea').exists()).toBe(true);
   } finally {
     wrapper.unmount();
   }

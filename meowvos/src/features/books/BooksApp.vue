@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
-import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, inject } from 'vue';
+import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, inject, useId } from 'vue';
 import { usePreferencesStore } from '@/features/preferences';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { WindowFiles } from '@/contracts/files';
@@ -9,6 +9,7 @@ import { pickFiles, readHandle } from '@/core/files/browser';
 import { showToast } from '@/shared/composables/useToast';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
+import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { useShelf, type Book } from './shelf';
@@ -23,6 +24,7 @@ import {
 } from './publication/defaults';
 import type { Publication, BookLocator, PageProvider, RenderedPage, TocItem } from './types/reader';
 import type { BookEngine } from './engine/BookEngine';
+import { getSpread } from './engine/spreads';
 const props = defineProps<{
   files: WindowFiles;
   visible: boolean;
@@ -41,7 +43,9 @@ const query = ref(''),
 const menu = shallowRef<WindowContextMenuPosition & { book: Book }>();
 const ownsMenu = () => props.visible && (props.isForeground?.() ?? true);
 watch(ownsMenu, (on) => {
-  if (!on) menu.value = undefined;
+  if (on) return;
+  menu.value = undefined;
+  toc.value = false;
 });
 function openBookMenu(book: Book, event: MouseEvent) {
   const position = windowContextMenuPosition(event);
@@ -57,6 +61,41 @@ const page = ref(1),
   chapters = shallowRef<TocItem[]>([]);
 const library = ref<HTMLElement>();
 const immersiveTrigger = ref<HTMLButtonElement>();
+const tocTrigger = ref<HTMLButtonElement>();
+const tocPanel = ref<HTMLElement>();
+const previousTrigger = ref<HTMLButtonElement>();
+const nextTrigger = ref<HTMLButtonElement>();
+const tocId = useId();
+const currentRange = shallowRef<{ first: number; last: number }>();
+const ready = computed(() => !!currentRange.value && !busy.value && !error.value);
+const canPrevious = computed(() => ready.value && currentRange.value!.first > 1);
+const canNext = computed(() => ready.value && currentRange.value!.last < count.value);
+watch([canPrevious, canNext], ([previous, next], [wasPrevious, wasNext]) => {
+  const active = document.activeElement;
+  if (
+    ownsMenu() &&
+    ((!previous && wasPrevious && active === previousTrigger.value) ||
+      (!next && wasNext && active === nextTrigger.value))
+  ) {
+    // 浏览器会移走已禁用按钮的焦点；保持方向键还在阅读窗口内。
+    restorePopupFocus(library.value);
+  }
+});
+const position = computed(() => {
+  const range = currentRange.value;
+  if (!range) return { text: '', label: '' };
+  const countValue = count.value;
+  const { first, last } = range;
+  return first === last
+    ? {
+        text: `${first} / ${countValue}`,
+        label: defaultT('books.visiblePage', { page: first, count: countValue }),
+      }
+    : {
+        text: `${first}–${last} / ${countValue}`,
+        label: defaultT('books.visibleSpread', { first, last, count: countValue }),
+      };
+});
 const customFontSize = ref(false);
 const profile = ref({ ...DEFAULT_READER_LAYOUT });
 const appearance = ref<'system' | 'warm' | 'paper' | 'night'>('system');
@@ -156,6 +195,14 @@ function release() {
     }
   })().catch(() => {});
   host.value?.replaceChildren();
+  chapters.value = [];
+  toc.value = false;
+  currentRange.value = undefined;
+  kind.value = '';
+  count.value = 0;
+  page.value = 1;
+  flat.value = false;
+  zoom.value = 1;
   busy.value = '';
 }
 function back() {
@@ -173,14 +220,16 @@ async function paint(n: number) {
   const source = provider,
     canvas = host.value;
   if (!source || !canvas) return;
+  const { signal } = controller;
   const generation = ++render;
+  const last = Math.min(n + (single.value ? 0 : 1), source.pageCount);
   const next: RenderedPage[] = [];
   try {
-    for (let i = n; i <= Math.min(n + (single.value ? 0 : 1), source.pageCount); i++) {
+    for (let i = n; i <= last; i++) {
       const result = await source.renderPage(i, {
         targetWidth: Math.min(1800, Math.max(800, canvas.clientWidth * 1.5)),
         quality: 'reading',
-        signal: controller.signal,
+        signal,
       });
       next.push(result);
       if (render !== generation) return;
@@ -188,6 +237,7 @@ async function paint(n: number) {
     pages.splice(0).forEach((p) => p.dispose());
     pages.push(...next.splice(0));
     canvas.replaceChildren(...pages.map((p) => p.canvas));
+    currentRange.value = { first: n, last };
     record(n);
   } finally {
     next.forEach((p) => p.dispose());
@@ -219,8 +269,6 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
       return false;
     }
     publication = pub;
-    kind.value = pub.layout;
-    chapters.value = flatten(pub.toc);
     book.title = pub.metadata.title;
     book.author = pub.metadata.authors.join('、');
     book.format = pub.format;
@@ -287,7 +335,15 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
         }));
         runtime.setDisplayMode(single.value ? 'focused' : 'spread');
         runtime.subscribe((s) => {
-          if (!signal.aborted && s.state === 'OPEN') record(s.currentPage);
+          if (signal.aborted || s.state !== 'OPEN') return;
+          if (s.displayMode === 'spread') {
+            const spread = getSpread(s.spreadIndex, s.pageCount);
+            const first = spread.leftPage ?? spread.rightPage ?? s.currentPage;
+            currentRange.value = { first, last: spread.rightPage ?? first };
+          } else {
+            currentRange.value = { first: s.currentPage, last: s.currentPage };
+          }
+          record(s.currentPage);
         });
         await runtime.load(source, { initialPage: start });
         if (signal.aborted) return false;
@@ -300,14 +356,15 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
     }
     if (flat.value) await paint(start);
     if (signal.aborted) return false;
-    record(start);
+    kind.value = pub.layout;
+    chapters.value = flatten(pub.toc);
     flush();
     return true;
   } catch {
     if (signal.aborted) return false;
     release();
     error.value = defaultT('books.openError');
-    throw new FileFailure('unsupported');
+    throw new FileFailure('read', true);
   } finally {
     if (!signal.aborted) busy.value = '';
   }
@@ -318,7 +375,7 @@ function fingerprint(input: File) {
     (/\.(txt|fb2)$/i.test(input.name) && input.size > 16 * 1024 ** 2)
   ) {
     showToast(defaultT('books.sizeLimit'), { kind: 'warning' });
-    throw new FileFailure('unsupported');
+    throw new FileFailure('read', true);
   }
   return createBookFingerprint({
     size: input.size,
@@ -369,7 +426,12 @@ async function resumeBook(book: Book) {
     }
     await props.files.open({ ...picked, source: 'recent' });
   } catch (e) {
-    if (!mounted || !visible.value || (e instanceof FileFailure && e.code === 'cancelled')) return;
+    if (
+      !mounted ||
+      !visible.value ||
+      (e instanceof FileFailure && (e.code === 'cancelled' || e.presented))
+    )
+      return;
     if (
       book.handle &&
       e instanceof FileFailure &&
@@ -419,10 +481,7 @@ onBeforeUnmount(() => {
 });
 function navigate(n: number, turn = false) {
   if (!provider || busy.value || !mounted) return;
-  if (turn && flat.value && !single.value) {
-    if (n > page.value && page.value + 1 >= count.value) return;
-    n += n > page.value ? 1 : -1;
-  }
+  if (turn && flat.value && !single.value) n += n > page.value ? 1 : -1;
   const target = Math.min(count.value, Math.max(1, n));
   const op = engine
     ? engine.snapshot.state === 'CLOSED'
@@ -437,9 +496,47 @@ function navigate(n: number, turn = false) {
     if (visible.value) showToast(defaultT('books.turnError'), { kind: 'warning' });
   });
 }
-function jump(locator: BookLocator) {
-  if (provider) navigate(provider.pageForLocator(locator));
+function turnPage(forward: boolean) {
+  if (!(forward ? canNext.value : canPrevious.value)) return;
+  navigate(page.value + (forward ? 1 : -1), true);
+}
+function closeToc(refocus = false) {
   toc.value = false;
+  if (refocus)
+    void nextTick(() => {
+      if (mounted && ownsMenu() && ready.value) restorePopupFocus(tocTrigger.value);
+    });
+}
+function toggleToc() {
+  if (toc.value) closeToc(true);
+  else if (ready.value && chapters.value.length) toc.value = true;
+}
+watch(
+  toc,
+  (open, _, cleanup) => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !tocTrigger.value?.contains(target) &&
+        !tocPanel.value?.contains(target)
+      )
+        closeToc();
+    };
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('focusin', outside);
+    cleanup(() => {
+      document.removeEventListener('pointerdown', outside, true);
+      document.removeEventListener('focusin', outside);
+    });
+    restorePopupFocus(tocPanel.value?.querySelector('button'));
+  },
+  { flush: 'post' },
+);
+function jump(locator: BookLocator) {
+  if (provider && ready.value) navigate(provider.pageForLocator(locator));
+  closeToc(true);
 }
 async function setImmersive(active: boolean) {
   toc.value = false;
@@ -451,7 +548,7 @@ async function setImmersive(active: boolean) {
 }
 
 const flatGestures = computed(
-  () => immersive.value && flat.value && zoom.value === 1 && !busy.value && !error.value,
+  () => immersive.value && flat.value && zoom.value === 1 && ready.value && !toc.value,
 );
 let touchStart: PointerEvent | undefined;
 function startTurn(event: PointerEvent) {
@@ -472,11 +569,11 @@ function endTurn(event: PointerEvent) {
   const dx = event.clientX - start.clientX;
   const dy = event.clientY - start.clientY;
   if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-    navigate(page.value + (dx < 0 ? 1 : -1), true);
+    turnPage(dx < 0);
   } else if (Math.hypot(dx, dy) < 10 && event.timeStamp - start.timeStamp < 500) {
     const rect = host.value.getBoundingClientRect();
     const fraction = (event.clientX - rect.left) / rect.width;
-    if (fraction < 0.2 || fraction > 0.8) navigate(page.value + (fraction > 0.8 ? 1 : -1), true);
+    if (fraction < 0.2 || fraction > 0.8) turnPage(fraction > 0.8);
   }
 }
 function keys(e: KeyboardEvent) {
@@ -489,9 +586,10 @@ function keys(e: KeyboardEvent) {
     (e.target instanceof Element && e.target.closest('input,select,textarea'))
   )
     return;
-  if (e.key === 'Escape' && (immersive.value || toc.value)) {
+  if (isPopupEscape(e) && (immersive.value || toc.value)) {
     e.preventDefault();
-    if (toc.value) toc.value = false;
+    e.stopPropagation();
+    if (toc.value) closeToc(true);
     else void setImmersive(false);
     return;
   }
@@ -505,7 +603,7 @@ function keys(e: KeyboardEvent) {
     return;
   if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
-    navigate(page.value + (e.key === 'ArrowRight' ? 1 : -1), true);
+    turnPage(e.key === 'ArrowRight');
   }
 }
 function action(id: string) {
@@ -605,29 +703,60 @@ function action(id: string) {
         <button @click="back">{{ defaultT('books.shelf') }}</button><b class="truncate flex-1">{{
           current.title
         }}</b>
-        <button v-if="chapters.length" @click="toc = !toc">{{ defaultT('books.toc') }}</button>
-        <button @click="singlePreference = !single">
-          {{ single ? defaultT('books.spread') : defaultT('books.single') }}
-        </button>
-        <button
-          v-for="step in [-0.2, 0.2]"
-          :key="step"
-          @click="engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))"
-        >
-          {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
-        </button>
-        <button ref="immersiveTrigger" @click="setImmersive(true)">
-          {{ defaultT('books.immersive') }}
-        </button>
+        <template v-if="ready">
+          <button
+            v-if="chapters.length"
+            ref="tocTrigger"
+            :aria-expanded="toc"
+            :aria-controls="toc ? tocId : undefined"
+            @click="toggleToc"
+          >
+            {{ defaultT('books.toc') }}
+          </button>
+          <button @click="singlePreference = !single">
+            {{ single ? defaultT('books.spread') : defaultT('books.single') }}
+          </button>
+          <button
+            v-for="step in [-0.2, 0.2]"
+            :key="step"
+            @click="engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))"
+          >
+            {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
+          </button>
+          <button ref="immersiveTrigger" @click="setImmersive(true)">
+            {{ defaultT('books.immersive') }}
+          </button>
+        </template>
       </header>
       <div v-else class="immersive-tools">
-        <template v-if="!busy && !error">
-          <button :aria-label="defaultT('picker.previous')" @click="navigate(page - 1, true)">
+        <template v-if="ready">
+          <button
+            ref="previousTrigger"
+            :aria-label="defaultT('picker.previous')"
+            :disabled="!canPrevious"
+            @click="turnPage(false)"
+          >
             <UiIcon name="chevron-left" :size="18" />
           </button>
-          <span aria-live="polite">{{ page }} / {{ count }}</span>
-          <button :aria-label="defaultT('picker.next')" @click="navigate(page + 1, true)">
+          <span role="status" aria-live="polite" :aria-label="position.label">{{
+            position.text
+          }}</span>
+          <button
+            ref="nextTrigger"
+            :aria-label="defaultT('picker.next')"
+            :disabled="!canNext"
+            @click="turnPage(true)"
+          >
             <UiIcon name="chevron-right" :size="18" />
+          </button>
+          <button
+            v-if="chapters.length"
+            ref="tocTrigger"
+            :aria-expanded="toc"
+            :aria-controls="toc ? tocId : undefined"
+            @click="toggleToc"
+          >
+            {{ defaultT('books.toc') }}
           </button>
         </template>
         <button class="exit" @click="setImmersive(false)">
@@ -652,13 +781,20 @@ function action(id: string) {
           :action-label="defaultT('books.back')"
           @action="back"
         />
-        <div v-if="toc" class="chapters">
+        <div
+          v-if="toc && ready"
+          :id="tocId"
+          ref="tocPanel"
+          class="chapters"
+          role="region"
+          :aria-label="defaultT('books.toc')"
+        >
           <button v-for="(c, i) in chapters" :key="i" @click="jump(c.locator)">
             {{ c.label }}
           </button>
         </div>
       </div>
-      <footer v-if="!immersive && !error && !busy">
+      <footer v-if="!immersive && ready">
         <template v-if="kind === 'reflowable'">
           <select :aria-label="defaultT('books.theme')" v-model="appearance" @change="reload">
             <option value="system">{{ defaultT('books.system') }}</option>
@@ -685,17 +821,24 @@ function action(id: string) {
             </select></label
           ></template
         >
-        <button @click="navigate(page - 1, true)">{{ defaultT('picker.previous') }}</button><input
+        <button ref="previousTrigger" :disabled="!canPrevious" @click="turnPage(false)">
+          {{ defaultT('picker.previous') }}</button><input
           class="flex-1 min-w-12"
           type="range"
           :aria-label="defaultT('books.progress')"
+          :aria-valuetext="position.label"
           :min="1"
           :max="count"
           :value="page"
           @change="navigate(Number(($event.target as HTMLInputElement).value))"
         />
-        <span>{{ page }} / {{ count }}</span
-        ><button @click="navigate(page + 1, true)">{{ defaultT('picker.next') }}</button>
+        <span role="status" :aria-label="position.label">{{ position.text }}</span><button
+          ref="nextTrigger"
+          :disabled="!canNext"
+          @click="turnPage(true)"
+        >
+          {{ defaultT('picker.next') }}
+        </button>
       </footer>
     </main>
   </section>
@@ -880,7 +1023,11 @@ input[type='number'] {
 .immersive-tools .exit {
   margin-left: auto;
 }
-.immersive-tools button:hover {
+.reader :is(footer, .immersive-tools) button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.immersive-tools button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--meowv-os-image-badge), var(--meowv-os-on-image) 12%);
 }
 .immersive-tools button:focus-visible {

@@ -1,15 +1,19 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
-import { meowvOSApi } from '@/core/api';
+import { reactive } from 'vue';
+import { ApiError, meowvOSApi } from '@/core/api';
 import CameraApp from './CameraApp.vue';
 
-const makePlayer = vi.hoisted(() => vi.fn());
+const { makePlayer, useAuth } = vi.hoisted(() => ({
+  makePlayer: vi.fn(),
+  useAuth: vi.fn(),
+}));
 vi.mock('./playback', async (load) => ({
   ...(await load<typeof import('./playback')>()),
   playback: makePlayer,
 }));
 vi.mock('@/features/account', () => ({
-  useAuthStore: () => ({ userId: 'test', isVerified: true, sessionGeneration: 1 }),
+  useAuthStore: useAuth,
 }));
 
 const cleanup: (() => void)[] = [];
@@ -27,12 +31,18 @@ function shadow(name: string, descriptor: PropertyDescriptor) {
 }
 async function mountCamera() {
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-  vi.spyOn(meowvOSApi.camera, 'access').mockResolvedValue({
+  const auth = reactive({
+    userId: 'test' as string | null,
+    isVerified: true,
+    sessionGeneration: 1,
+  });
+  useAuth.mockReturnValue(auth);
+  const access = vi.spyOn(meowvOSApi.camera, 'access').mockResolvedValue({
     authorized: true,
     serviceAvailable: true,
     status: 'authorized',
   });
-  vi.spyOn(meowvOSApi.camera, 'devices').mockResolvedValue(devices);
+  const list = vi.spyOn(meowvOSApi.camera, 'devices').mockResolvedValue(devices);
   const player = { start: vi.fn(), stop: vi.fn(), move: vi.fn() };
   makePlayer.mockImplementation((_, __, update) => {
     player.start.mockImplementation(async () => update('playing', true));
@@ -61,7 +71,7 @@ async function mountCamera() {
   await flushPromises();
   const toggle = wrapper.get('main header button');
   const full = () => wrapper.get('footer button:last-child');
-  return { wrapper, toggle, full, request, exit, updateFullscreen, player };
+  return { wrapper, toggle, full, request, exit, updateFullscreen, player, auth, access, list };
 }
 afterEach(() => {
   cleanup
@@ -180,4 +190,149 @@ it('入口失效后只退出自己的全屏，迟到的进入请求不留下全�
   expect(wrapper.find('aside > button').exists()).toBe(false);
   expect(wrapper.get('video').attributes('src')).toBeUndefined();
   expect(player.start).not.toHaveBeenCalled();
+});
+
+it('普通窗口重选相同设备不终止或重新创建播放', async () => {
+  const { wrapper, player } = await mountCamera();
+  await wrapper.get('.viewport button').trigger('click');
+  const video = wrapper.get('video').element;
+  await wrapper.get('aside [aria-pressed="true"]').trigger('click');
+  expect(wrapper.get('main header span').text()).toBe('正在播放');
+  expect(player.stop).not.toHaveBeenCalled();
+  expect(player.start).toHaveBeenCalledOnce();
+  expect(wrapper.get('video').element).toBe(video);
+
+  await wrapper.get('aside > button:last-child').trigger('click');
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(player.start).toHaveBeenCalledOnce();
+  expect(wrapper.get('main header b').text()).toBe('楼道');
+});
+
+it('刷新前停流，重新鉴权后按指纹恢复设备及新名称，但不自动开播', async () => {
+  const { wrapper, player, access, list } = await mountCamera();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  await wrapper.get('.viewport button').trigger('click');
+  let giveAccess!: (value: Awaited<ReturnType<typeof meowvOSApi.camera.access>>) => void;
+  access.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        giveAccess = resolve;
+      }),
+  );
+  list.mockResolvedValueOnce([devices[0], { ...devices[1], displayName: '改名后的楼道' }]);
+  const refresh = wrapper.get('aside header button').element as HTMLButtonElement;
+  // 即使 DOM 尚未更新，重复点击也不能把待恢复的指纹盖掉。
+  refresh.click();
+  refresh.click();
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(player.start).toHaveBeenCalledOnce();
+  expect(access).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenCalledOnce();
+  expect(wrapper.find('video').exists()).toBe(false);
+  expect(wrapper.text()).toContain('正在检查权限');
+
+  giveAccess({ authorized: true, serviceAvailable: true, status: 'authorized' });
+  await flushPromises();
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('改名后的楼道');
+  expect(wrapper.get('main [role="status"]').text()).toBe('设备已刷新，请手动开始预览');
+  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(player.start).toHaveBeenCalledOnce();
+  await wrapper.get('.viewport button').trigger('click');
+  expect(player.start).toHaveBeenCalledTimes(2);
+  expect(makePlayer.mock.calls.map((c) => c[1])).toEqual([
+    devices[1].deviceFingerprint,
+    devices[1].deviceFingerprint,
+  ]);
+});
+
+it('刷新后不再有原设备时保留列表并要求另选，不默认跳到首台', async () => {
+  const { wrapper, player, list } = await mountCamera();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  await wrapper.get('.viewport button').trigger('click');
+  list.mockResolvedValueOnce([devices[0]]);
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.find('aside [aria-pressed="true"]').exists()).toBe(false);
+  expect(wrapper.get('main [role="status"]').text()).toContain('原设备已不在列表');
+  expect(wrapper.get('.viewport button').text()).toBe('请选择设备');
+  expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
+  await wrapper.get('aside > button').trigger('click');
+  expect(wrapper.find('main [role="status"]').exists()).toBe(false);
+  expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(false);
+  expect(player.start).toHaveBeenCalledOnce();
+});
+
+it('仍存在但离线的设备继续选中，不能手动播放', async () => {
+  const { wrapper, player, list } = await mountCamera();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  await wrapper.get('.viewport button').trigger('click');
+  list.mockResolvedValueOnce([devices[0], { ...devices[1], isOnline: false }]);
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('楼道');
+  expect(wrapper.get('.viewport button').text()).toBe('设备离线');
+  expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
+  expect(player.start).toHaveBeenCalledOnce();
+});
+
+it('刷新鉴权被拒绝或目录读取失败时不恢复上一次选择', async () => {
+  const { wrapper, player, access, list } = await mountCamera();
+  await wrapper.get('.viewport button').trigger('click');
+  access.mockResolvedValueOnce({ authorized: false, serviceAvailable: true, status: 'forbidden' });
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.find('aside > button').exists()).toBe(false);
+  expect(wrapper.text()).toContain('尚未获得摄像头观看权限');
+  expect(list).toHaveBeenCalledOnce();
+
+  list.mockRejectedValueOnce(new ApiError('unavailable', 503));
+  await wrapper.get('.gate button').trigger('click');
+  await flushPromises();
+  expect(wrapper.text()).toContain('摄像头服务暂不可用');
+  expect(wrapper.find('aside > button').exists()).toBe(false);
+  expect(player.start).toHaveBeenCalledOnce();
+});
+
+it('旧账号的迟到列表不能覆盖新会话或恢复上一个账号的设备', async () => {
+  const { wrapper, player, auth, list } = await mountCamera();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  await wrapper.get('.viewport button').trigger('click');
+  let oldResult!: (value: typeof devices) => void;
+  list.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        oldResult = resolve;
+      }),
+  );
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+
+  list.mockResolvedValueOnce([{ ...devices[0], displayName: '新会话的设备' }]);
+  auth.userId = 'other-test-user';
+  await flushPromises();
+  expect(list.mock.calls[1][0].aborted).toBe(true);
+  expect(wrapper.get('aside > button').text()).toContain('新会话的设备');
+  oldResult(devices);
+  await flushPromises();
+  expect(wrapper.get('aside > button').text()).toContain('新会话的设备');
+  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(player.start).toHaveBeenCalledOnce();
+});
+
+it('同账号授权代次变化也立即释放当前预览，不能沿用旧选择', async () => {
+  const { wrapper, player, auth } = await mountCamera();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  await wrapper.get('.viewport button').trigger('click');
+  auth.sessionGeneration++;
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('入口');
+  expect(wrapper.get('main header span').text()).toBe('已停止');
+  expect(player.start).toHaveBeenCalledOnce();
 });

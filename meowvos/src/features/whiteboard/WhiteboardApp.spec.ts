@@ -374,3 +374,32 @@ it('only offers downloading a browser draft when the native picker is unavailabl
   expect(showToast).toHaveBeenLastCalledWith('已发起副本下载，不会改写原文件。');
   expect(view.get('header [role="status"]').text()).toBe('已保存到此浏览器');
 });
+
+it('reports runtime startup status and retries in the same local document', async () => {
+  let fail!: (reason?: unknown) => void;
+  mountWhiteboard.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+  );
+  const { view, openFile, click } = setup();
+  await openFile('keep.excalidraw');
+  await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledOnce());
+  expect(view.get('.app-content-state').attributes('data-kind')).toBe('loading');
+  const imageButton = () =>
+    view.findAll('button').find((b) => b.text() === defaultT('whiteboard.importImage'))!;
+  expect(imageButton().attributes('disabled')).toBeDefined();
+  fail(new Error('checker: load failed'));
+  await flushPromises();
+  expect(view.get('.app-content-state').attributes('data-kind')).toBe('error');
+  expect(imageButton().attributes('disabled')).toBeDefined();
+  expect(view.get('.doc-title').text()).toBe('keep');
+  await click('documents.retryEditor');
+  await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledTimes(2));
+  expect(mountWhiteboard.mock.calls[0][0]).not.toBe(mountWhiteboard.mock.calls[1][0]);
+  expect(mountWhiteboard.mock.calls[1][1].scene).toBe(mountWhiteboard.mock.calls[0][1].scene);
+  expect(view.find('.app-content-state').exists()).toBe(false);
+  expect(imageButton().attributes('disabled')).toBeUndefined();
+  expect(view.get('.doc-title').text()).toBe('keep');
+});

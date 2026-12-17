@@ -225,3 +225,87 @@ it('distinguishes browser drafts, fallback downloads, Save As, and writes back',
     vi.unstubAllGlobals();
   }
 });
+
+it('does not format preview selections and requires an explicit source target in split view', async () => {
+  const files = { receive: () => () => {}, saveAs: vi.fn() } as unknown as WindowFiles;
+  const view = mount(MarkdownApp, { attachTo: document.body, props: { files, visible: true } });
+  try {
+    await view.get('.welcome .primary').trigger('click');
+    const source = view.get('textarea');
+    const text = '# 日志\n\n## 重复标题\n\n## 重复标题\n';
+    const second = text.lastIndexOf('重复标题');
+    await source.setValue(text);
+    source.element.focus();
+    source.element.setSelectionRange(0, 3, 'backward');
+    const clickMode = async (mode: string) => {
+      await view
+        .findAll('.document .tools button')
+        .find((button) => button.text() === mode)!
+        .trigger('click');
+      await flushPromises();
+    };
+    const tools = () =>
+      view
+        .findAll<HTMLButtonElement>('.document .tools button')
+        .filter((button) => ['H₂', 'B', 'I', '链接'].includes(button.text()));
+    const verifySource = () => {
+      expect(source.element.value).toBe(text);
+      expect(source.element.selectionStart).toBe(0);
+      expect(source.element.selectionEnd).toBe(3);
+      expect(source.element.selectionDirection).toBe('backward');
+      expect(files.saveAs).not.toHaveBeenCalled();
+    };
+    const selectPreview = async (i: number) => {
+      await vi.waitFor(() => expect(view.findAll('article h2')).toHaveLength(2));
+      const headings = view.findAll('article h2');
+      const article = view.get('article').element;
+      const selection = article.ownerDocument.getSelection()!;
+      const range = article.ownerDocument.createRange();
+      range.selectNodeContents(headings[i]!.element);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      expect(selection.toString()).toBe('重复标题');
+      return { selection, article };
+    };
+
+    await clickMode('预览');
+    expect(tools()).toHaveLength(0);
+    const { article } = await selectPreview(1);
+    article.focus();
+    await view.get('article').trigger('keydown', { key: 'b', ctrlKey: true });
+    verifySource();
+
+    await clickMode('分栏');
+    expect(document.activeElement).toBe(source.element);
+    verifySource();
+    for (const index of [0, 1]) {
+      const { selection } = await selectPreview(index);
+      // selectionchange 尚未送达时，命令本身也必须拒绝预览选区。
+      for (const button of tools()) await button.trigger('click');
+      verifySource();
+      document.dispatchEvent(new Event('selectionchange'));
+      await flushPromises();
+      expect(tools()).toHaveLength(4);
+      expect(tools().every((button) => button.element.disabled)).toBe(true);
+      expect(view.get('.bar [role="status"]').text()).toContain('源码');
+
+      selection.removeAllRanges();
+      document.dispatchEvent(new Event('selectionchange'));
+      await flushPromises();
+      expect(tools().every((button) => button.element.disabled)).toBe(true);
+      await source.trigger('pointerdown');
+      expect(tools().every((button) => !button.element.disabled)).toBe(true);
+    }
+    source.element.setSelectionRange(second, second + '重复标题'.length, 'backward');
+    await tools()
+      .find((button) => button.text() === 'B')!
+      .trigger('click');
+    expect(source.element.value).toBe(text.slice(0, second) + '**重复标题**\n');
+    expect(source.element.selectionDirection).toBe('backward');
+    expect(source.element.selectionStart).toBe(second + 2);
+    expect(document.activeElement).toBe(source.element);
+  } finally {
+    document.getSelection()?.removeAllRanges();
+    view.unmount();
+  }
+});

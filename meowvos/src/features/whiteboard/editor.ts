@@ -17,6 +17,7 @@ import {
 } from './scene';
 import { checkPixels } from '@/shared/documents/export';
 import { checkDiagram } from '@/core/mermaid/render';
+import { closeCompactPanel } from './panels';
 
 export interface BoardMount {
   scene: string;
@@ -218,6 +219,7 @@ export async function mountWhiteboard(
     },
   };
   let frame: number | undefined;
+  let panelFocusFrame: number | undefined;
   function refresh() {
     if (dead || frame !== undefined) return;
     frame = requestAnimationFrame(() => {
@@ -246,6 +248,33 @@ export async function mountWhiteboard(
   ]) {
     mount.addEventListener(event, onlyForeground, { capture: true, signal: stop.signal });
   }
+  mount.addEventListener(
+    'keydown',
+    (event) => {
+      const board = api;
+      if (!board || dead || !options.active() || !options.isForeground()) return;
+      closeCompactPanel(event, mount, board.getAppState(), (panel, trigger) => {
+        if (panel === 'library') board.toggleSidebar({ name: 'default', force: false });
+        else
+          board.updateScene({
+            appState: { openMenu: null },
+            captureUpdate: lib.CaptureUpdateAction.NEVER,
+          });
+
+        if (panelFocusFrame !== undefined) cancelAnimationFrame(panelFocusFrame);
+        panelFocusFrame = requestAnimationFrame(() => {
+          panelFocusFrame = undefined;
+          if (dead || !options.active() || !options.isForeground()) return;
+          const target =
+            trigger?.isConnected && trigger.getClientRects().length
+              ? trigger
+              : mount.querySelector<HTMLElement>('.excalidraw[tabindex]');
+          target?.focus({ preventScroll: true });
+        });
+      });
+    },
+    { capture: true, signal: stop.signal },
+  );
   const releaseInput = () => api?.releaseInput();
   mount.addEventListener(
     'focusout',
@@ -283,6 +312,7 @@ export async function mountWhiteboard(
       dead = true;
       stop.abort();
       if (frame !== undefined) cancelAnimationFrame(frame);
+      if (panelFocusFrame !== undefined) cancelAnimationFrame(panelFocusFrame);
       root.unmount();
       mount.remove();
       style.remove();

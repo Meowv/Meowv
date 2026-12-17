@@ -259,23 +259,28 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
   }
 
   async function batch(selection: Promise<FileSelection>, appId?: string, signal = scope.signal) {
-    const failures: string[] = [];
+    const failures: FileFailure[] = [];
+    let total = 0;
     try {
-      for (const item of await selection) {
+      const items = await selection;
+      total = items.length;
+      for (const item of items) {
         if (!enabled() || signal.aborted) return;
         try {
           if (item instanceof FileFailure) throw item;
           await open(item, appId, false, signal);
         } catch (reason) {
-          const { code } = fileFailure(reason);
-          if (code !== 'cancelled' && code !== 'scope') failures.push(code);
+          const failure = fileFailure(reason);
+          if (failure.code !== 'cancelled' && failure.code !== 'scope') failures.push(failure);
         }
       }
     } catch (reason) {
-      failures.push(fileFailure(reason).code);
+      failures.push(fileFailure(reason));
     }
     if (enabled() && failures.length) {
-      const message = [...new Set(failures)].map((code) => t('files.' + code)).join(' ');
+      if (total === 1 && failures[0]?.presented) return;
+      const codes = new Set(failures.map((failure) => failure.code));
+      const message = [...codes].map((code) => t('files.' + code)).join(' ');
       showToast(
         failures.length === 1 ? message : t('files.failed', { count: failures.length, message }),
         { kind: 'warning' },
@@ -354,7 +359,8 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
       close();
       await open(input, force ? undefined : row.appId, force, scope.signal, row.id);
     } catch (reason) {
-      const { code } = fileFailure(reason);
+      const { code, presented } = fileFailure(reason);
+      if (presented) return;
       if (code === 'permission' || code === 'missing' || code === 'read') {
         if (dialog.value === state)
           dialog.value = {

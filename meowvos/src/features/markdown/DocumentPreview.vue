@@ -10,6 +10,7 @@ import type { WorkspaceFileNode } from './types/workspace';
 const props = defineProps<{ text: string; path?: string; assets?: WorkspaceFileNode[] }>();
 const emit = defineEmits<{ link: [target: string] }>();
 const html = ref('');
+const article = ref<HTMLElement>();
 watch(
   () => [props.text, props.path, props.assets],
   (_, __, cleanup) => {
@@ -72,9 +73,17 @@ function follow(e: MouseEvent) {
   e.preventDefault();
   emit('link', anchor.dataset.wikiLink ?? href);
 }
-defineExpose({ html });
+defineExpose({ html, article });
 </script>
-<template><article @click="follow" v-html="html"></article></template>
+<template>
+  <article
+    ref="article"
+    tabindex="0"
+    :aria-label="defaultT('markdown.mode.preview')"
+    @click="follow"
+    v-html="html"
+  ></article>
+</template>
 <style scoped>
 article {
   padding: 20px 26px;
