@@ -124,9 +124,34 @@ func preferencesCompatibilityTests() {
             expectEqual(preferences.sanitized().selectedCategoryID, 4001, "合法 id 应保留")
         }
 
-        test("清单地址原样读回，不被改写") {
-            // `remoteCatalogURL` 是用户配置项：**改默认值只影响「配置里没这个键」的情况**，
-            // 已经写在文件里的地址一律按原样用（包括清空 = 只用副本缓存）。
+        test("旧官方内容源和更新源分别迁移，写回后再次加载保持一致") {
+            let legacy = "https://studio.meowv.com/data/livewall/"
+            let current = "https://meowv.com/data/livewall/"
+            let catalog = legacy + "catalog.json"
+            let update = legacy + "version.json"
+            let custom = catalog + "?preview=1"
+            let local = "http://127.0.0.1:8000/version.json"
+            for (source, feed, expectedSource, expectedFeed) in [
+                (catalog, update, current + "catalog.json", current + "version.json"),
+                (catalog, local, current + "catalog.json", local),
+                (custom, update, custom, current + "version.json"),
+                ("", "", "", ""),
+            ] {
+                let original = Preferences(remoteCatalogURL: source, remoteUpdateURL: feed)
+                let migrated = original.sanitized()
+                expectEqual(migrated.remoteCatalogURL, expectedSource, "内容源")
+                expectEqual(migrated.remoteUpdateURL, expectedFeed, "更新源")
+                guard let data = try? JSONEncoder().encode(migrated),
+                      let saved = try? JSONDecoder().decode(Preferences.self, from: data) else {
+                    expect(false, "迁移后的配置应可往返")
+                    return
+                }
+                expectEqual(saved, migrated, "写回后保留迁移结果")
+                expectEqual(saved.sanitized(), saved, "再次启动无需重复迁移")
+            }
+        }
+
+        test("自定义清单地址原样读回，不被改写") {
             var preferences = Preferences()
             preferences.remoteCatalogURL = "https://example.com/my/catalog.json"
             expectEqual(

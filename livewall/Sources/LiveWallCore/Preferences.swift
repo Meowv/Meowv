@@ -37,6 +37,14 @@ public struct Preferences: Codable, Sendable, Equatable {
         0xF6, 0x4B, 0x05, 0xFE, 0x52, 0xD6, 0x23, 0x89,
     ])
 
+    // 仅用于识别旧配置中保存的官方默认值，不参与网络请求。
+    private static let legacyRemoteDirectory = Folded.open([
+        0x32, 0xB7, 0x65, 0x0E, 0xEC, 0x1E, 0x44, 0xFF, 0x4B, 0xD1, 0x39, 0x83,
+        0x6B, 0xD6, 0x79, 0x9C, 0x3F, 0xAC, 0x66, 0x08, 0xB1, 0x47, 0x04, 0xBD,
+        0x17, 0xC1, 0x2D, 0x93, 0x63, 0x96, 0x3B, 0x98, 0x2C, 0xA6, 0x66, 0x1F,
+        0xF3, 0x48, 0x44,
+    ])
+
     // 内容源
     /// 远程清单地址。清空则只能用远程副本缓存与内置兜底条目。
     public var remoteCatalogURL: String?
@@ -440,6 +448,13 @@ public struct Preferences: Codable, Sendable, Equatable {
     /// 修正非法值。配置可能被手工编辑过，不能假定它自洽。
     public func sanitized() -> Preferences {
         var copy = self
+        // 在清洗阶段迁移，让启动时的配置差异检查触发写回。
+        if remoteCatalogURL?.trimmingCharacters(in: .whitespacesAndNewlines) == Self.legacyRemoteDirectory + "catalog.json" {
+            copy.remoteCatalogURL = Self.defaultRemoteCatalogURL
+        }
+        if remoteUpdateURL?.trimmingCharacters(in: .whitespacesAndNewlines) == Self.legacyRemoteDirectory + "version.json" {
+            copy.remoteUpdateURL = Self.defaultRemoteUpdateURL
+        }
         copy.favoriteItems = FavoriteCollection.sanitized(copy.favoriteItems)
         copy.disabledItems = DisabledCollection.sanitized(copy.disabledItems)
         let disabledIDs = Set(copy.disabledItems.map(\.id))

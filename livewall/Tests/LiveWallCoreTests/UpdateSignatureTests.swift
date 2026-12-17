@@ -16,7 +16,8 @@ import LiveWallCore
 ///
 /// 私钥不在仓库里（`~/.livewall-signing/version-key.txt`），所以**换密钥时这条向量
 /// 必须重新生成**，命令见 `livewall/README.md`。
-private let fixturePayload = #"{"version":"9.9.9","build":999,"sha256":"0000000000000000000000000000000000000000000000000000000000000000","fileURL":"https://meowv.com/data/livewall/LiveWall-9.9.9.dmg"}"#
+/// 历史签名覆盖原始 URL 字节。此样本仅离线验签，不访问其中的地址。
+private let fixturePayload = #"{"version":"9.9.9","build":999,"sha256":"0000000000000000000000000000000000000000000000000000000000000000","fileURL":"https://studio.meowv.com/data/livewall/LiveWall-9.9.9.dmg"}"#
 
 /// 上面那份字节由**发布私钥**签出的签名（Ed25519，64 字节的 base64）。
 private let fixtureSignature = "0ddx0XZXXGhobdgwCYKCjS2NFBfiU53FWuT5PvbU+lwwym5HGcugJ0i1so1OQjigHjNCctzdW3IsQ0UbxeTGDg=="
