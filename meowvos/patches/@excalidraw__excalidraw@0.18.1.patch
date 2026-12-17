@@ -299,10 +299,18 @@ diff --git a/dist/dev/index.js b/dist/dev/index.js
  };
  var LibraryMenuBrowseButton_default = LibraryMenuBrowseButton;
 
-@@ -10790,12 +10795,13 @@
+@@ -10784,18 +10789,19 @@
+   children,
+-  onClickOutside,
++  onClickOutside, onEscape = onClickOutside,
+   className = "",
+   onSelect,
+   style
+ }) => {
    const device = useDevice();
    const menuRef = useRef16(null);
-   const callbacksRef = useStable({ onClickOutside });
+-  const callbacksRef = useStable({ onClickOutside });
++  const callbacksRef = useStable({ onClickOutside, onEscape });
 +  const { container } = useExcalidrawContainer();
    useOutsideClick(menuRef, () => {
      callbacksRef.onClickOutside?.();
@@ -312,7 +320,8 @@ diff --git a/dist/dev/index.js b/dist/dev/index.js
 -      if (event.key === KEYS.ESCAPE) {
 +      if (!isComposingKey(event) && insideEditor(container, event) && event.key === KEYS.ESCAPE) {
          event.stopImmediatePropagation();
-         callbacksRef.onClickOutside?.();
+-        callbacksRef.onClickOutside?.();
++        callbacksRef.onEscape?.(container);
        }
 @@ -10805,11 +10811,11 @@
        // event handlers that were bound before this one
@@ -531,6 +540,58 @@ diff --git a/dist/dev/index.js b/dist/dev/index.js
        title: t2("overwriteConfirm.modal.loadFromFile.title"),
        actionLabel: t2("overwriteConfirm.modal.loadFromFile.button"),
        color: "warning",
+@@ -17546,28 +17548,28 @@
+       const device = useDevice();
+       const appState = useUIAppState();
+       const setAppState = useExcalidrawSetAppState();
+-      const onClickOutside = device.editor.isMobile ? void 0 : () => setAppState({ openMenu: null });
+-      return /* @__PURE__ */ jsx108(MainMenuTunnel.In, { children: /* @__PURE__ */ jsxs59(DropdownMenu_default, { open: appState.openMenu === "canvas", children: [
+-        /* @__PURE__ */ jsx108(
+-          DropdownMenu_default.Trigger,
+-          {
+-            onToggle: () => {
+-              setAppState({
+-                openMenu: appState.openMenu === "canvas" ? null : "canvas"
+-              });
+-            },
+-            "data-testid": "main-menu-trigger",
+-            className: "main-menu-trigger",
+-            children: HamburgerMenuIcon
+-          }
+-        ),
+-        /* @__PURE__ */ jsxs59(
+-          DropdownMenu_default.Content,
+-          {
+-            onClickOutside,
+-            onSelect: composeEventHandlers(onSelect, () => {
+-              setAppState({ openMenu: null });
+-            }),
+-            children: [
++      const open = appState.openMenu === "canvas";
++      const label = t("buttons.whiteboardMenu", void 0, t("buttons.menu"));
++      const close = () => setAppState({ openMenu: null });
++      return /* @__PURE__ */ jsx108(MainMenuTunnel.In, { children: /* @__PURE__ */ jsxs59(DropdownMenu_default, { open, children: [
++        /* @__PURE__ */ jsx108(DropdownMenu_default.Trigger, {
++          onToggle: () => setAppState({ openMenu: open ? null : "canvas" }),
++          "data-testid": "main-menu-trigger",
++          className: "main-menu-trigger",
++          title: label, "aria-label": label,
++          "aria-expanded": open,
++          onKeyDown: (event) => {
++            if (event.key === KEYS.ENTER || event.key === KEYS.SPACE) event.stopPropagation();
++          },
++          children: HamburgerMenuIcon
++        }),
++        /* @__PURE__ */ jsxs59(DropdownMenu_default.Content, {
++            onClickOutside: device.editor.isMobile ? void 0 : close,
++            onEscape: (container) => {
++              close();
++              container?.querySelector(".main-menu-trigger")?.focus({ preventScroll: true });
++            },
++            onSelect: composeEventHandlers(onSelect, close),
++            children: [
+               children,
+               device.editor.isMobile && appState.collaborators.size > 0 && /* @__PURE__ */ jsxs59("fieldset", { className: "UserList-Wrapper", children: [
 @@ -17879,7 +17881,9 @@
      searchMatches
    });

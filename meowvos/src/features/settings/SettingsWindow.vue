@@ -26,7 +26,7 @@ const auth = useAuthStore()
 const { blobUrl } = useAvatarBlobUrl()
 const profileTitle = computed(() => settings.displayName || auth.profile?.email || t('profile.title'))
 const profileSubtitle = computed(() => {
-  if (!auth.profile) return t('settings.profile.signInMeowvOS')
+  if (!auth.profile) return t('auth.loginTab')
   return settings.displayName ? auth.profile.email : t('profile.title')
 })
 const header = inject(WINDOW_HEADER_TITLE, ref(null))

@@ -141,6 +141,8 @@ interface GridDrop {
   pageIndex: number
   position: DesktopPosition
   plan: PageReflow
+  /** 指针经过多个格子时，复杂让位等到同一候选稳定后再播放。 */
+  deferPreview?: boolean
   /** 相对网格原点的落点矩形。 */
   rect: Rect
 }
@@ -183,6 +185,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
   const grabSize = ref({ width: 0, height: 0 })
   const settling = ref(false)
   const externalItem = shallowRef<DesktopItem | null>(null)
+  const widgetSnapshot = shallowRef<HTMLElement | null>(null)
   const collision = new CollisionEngine()
   const flip = new FlipManager({ durationMs: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
 
@@ -254,6 +257,15 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
         targetArea = null
       } else if (sourceArea) {
         captureSlots(sourceArea)
+      }
+      // 在 Vue 重排或换页前冻结当前已有的卡片，不再创建一份有请求、计时器的实例。
+      if (pointerId !== null && subject.type === 'widget' && !externalItem.value) {
+        const body = sourceElement?.querySelector<HTMLElement>('[data-widget-body]')
+        if (body) {
+          const snapshot = body.cloneNode(true) as HTMLElement
+          snapshot.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'))
+          widgetSnapshot.value = snapshot
+        }
       }
       draggingId.value = subject.id
       options.onStart?.(subject)
@@ -421,6 +433,13 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
         ],
         { duration: PREVIEW_ENTER_MS, easing: PREVIEW_ENTER_EASING },
       )
+    }
+  }
+
+  function bindWidgetSnapshot(element: unknown): void {
+    const snapshot = widgetSnapshot.value
+    if (element instanceof HTMLElement && snapshot && snapshot.parentNode !== element) {
+      element.replaceChildren(snapshot)
     }
   }
 
@@ -690,10 +709,24 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       const drop = options.findGridDrop(
         subject.id, Number(page.dataset.pageDrop), origin, localPoint, draggedRect, sourceSlot, gridDrop.value,
       )
-      if (gridDrop.value?.plan !== drop?.plan) gridDrop.value = drop
+      const changed = gridDrop.value?.plan !== drop?.plan
+      if (changed) {
+        clearTimeout(widgetPreviewTimer)
+        widgetPreviewTimer = undefined
+        gridDrop.value = drop
+      }
       const validDrop = drop?.plan.result.valid ? drop : null
       engine.setCandidate(validDrop ? GRID_DROP_ID : null, null, false)
-      if (!releasing) emitPreview(subject, null, validDrop?.plan)
+      if (!releasing && validDrop?.deferPreview) {
+        // 落点框即时跟随。只延迟挤开其它卡片，不延迟松手，也不重新求解。
+        if (changed) {
+          emitPreview(subject, null)
+          widgetPreviewTimer = setTimeout(() => {
+            widgetPreviewTimer = undefined
+            if (gridDrop.value === validDrop) emitPreview(subject, null, validDrop.plan)
+          }, WIDGET_REORDER_INTERVAL_MS)
+        }
+      } else if (!releasing) emitPreview(subject, null, validDrop?.plan)
       return validDrop ? toViewport({
         left: validDrop.rect.left + (validDrop.rect.width - grabSize.value.width) / 2,
         top: validDrop.rect.top,
@@ -1078,6 +1111,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     animatedPreviewId = null
     settling.value = false
     draggingId.value = null
+    widgetSnapshot.value = null
     externalItem.value = null
   }
 
@@ -1228,6 +1262,8 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
     gridDrop,
     mergeTargetId,
     previewStyle,
+    widgetSnapshot,
+    bindWidgetSnapshot,
     settling,
     bindPreviewElement,
     onPointerDown,

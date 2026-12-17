@@ -10,6 +10,6 @@ export function systemMenuEntries(t: Translate, authenticated: boolean): MenuEnt
     { id: 'lock', label: t('menuBar.lock'), icon: 'lock', divider: true },
     authenticated
       ? { id: 'logout', label: t('menuBar.logout'), icon: 'logout' }
-      : { id: 'login', label: t('menuBar.login'), icon: 'login' },
+      : { id: 'login', label: t('auth.loginTab'), icon: 'login' },
   ];
 }

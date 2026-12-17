@@ -188,7 +188,7 @@ overrides:
   lodash-es@4.17.21: 4.18.1
 
 patchedDependencies:
-  '@excalidraw/excalidraw@0.18.1': f4c68fdc14717979c3bd46fa7449048a3dc22f08c6d4942b2a035190539177c4
+  '@excalidraw/excalidraw@0.18.1': fb1a12e2fb71c49f14f706978c20f66d898913d1a8ee428049c48db75c59085a
   monaco-editor@0.56.0: d062a87031cb7fe140394bb89da7f312f0af81e6c223350856f99c931aa0e253
 
 importers:
@@ -197,7 +197,7 @@ importers:
     dependencies:
       '@excalidraw/excalidraw':
         specifier: 0.18.1
-        version: 0.18.1(patch_hash=f4c68fdc14717979c3bd46fa7449048a3dc22f08c6d4942b2a035190539177c4)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 0.18.1(patch_hash=fb1a12e2fb71c49f14f706978c20f66d898913d1a8ee428049c48db75c59085a)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@microsoft/signalr':
         specifier: 10.0.11
         version: 10.0.11
@@ -3394,7 +3394,7 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
-  '@excalidraw/excalidraw@0.18.1(patch_hash=f4c68fdc14717979c3bd46fa7449048a3dc22f08c6d4942b2a035190539177c4)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@excalidraw/excalidraw@0.18.1(patch_hash=fb1a12e2fb71c49f14f706978c20f66d898913d1a8ee428049c48db75c59085a)(@types/react-dom@18.3.1)(@types/react@18.3.12)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@braintree/sanitize-url': 6.0.2
       '@excalidraw/laser-pointer': 1.3.1

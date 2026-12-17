@@ -708,8 +708,9 @@ const drag = useDesktopDrag({
       }
     }
 
-    const current = committedPageSlots.value[pageIndex]?.get(id)
-    if (!current || !sourceRect) return null
+    const slots = committedPageSlots.value[pageIndex]
+    const current = slots?.get(id)
+    if (!slots || !current || !sourceRect) return null
     const last = previous?.plan.columns === columns.value && previous.pageIndex === pageIndex
       ? previous.position : current
     const col = current.col + (draggedRect.left - sourceRect.left) / columnPitch
@@ -723,10 +724,16 @@ const drag = useDesktopDrag({
     if (samePosition(current, position)) return null
     const plan = reflowAt(id, pageIndex, position)
     if (!plan) return null
+    // 完全对齐的同尺寸交换和空位直接预演；跨过半个卡片时先不触发连锁让位。
+    const moved = plan.result.valid ? plan.result.movedIds : []
+    const peerId = moved.length === 2 ? moved.find(other => other !== id) : undefined
+    const peer = peerId && slots.get(peerId)
+    const swap = peer && peer.cols === current.cols && peer.rows === current.rows && samePosition(peer, position)
     return {
       pageIndex,
       position,
       plan,
+      deferPreview: item.type === 'widget' && moved.length > 1 && !swap,
       rect: {
         left: position.col * columnPitch, top: position.row * rowPitch,
         width: current.cols * columnPitch - gap, height: current.rows * rowPitch - gap,
@@ -867,22 +874,6 @@ const drag = useDesktopDrag({
 const gridDropStyle = computed(() => {
   const rect = drag.gridDrop.value?.rect
   return rect ? { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` } : undefined
-})
-
-/**
- * 拖动残影与组件中心一致：渲染真实卡片，不再退化成图标占位。
- *
- * 只有依赖网络数据的卡片改用预览数据——残影是每次按下新挂载、落位即卸载的临时实例，
- * 真实挂载会重复发请求并注册定时器；其余卡片（便签、倒计时、日历、计算器、时钟）
- * 读本地数据或配置，按真实内容渲染。画廊拖出的新组件没有配置，同样走预览数据。
- */
-const DRAG_PREVIEW_SAMPLE_WIDGETS: ReadonlySet<string> = new Set([
-  'weather', 'weatherDetails', 'weatherDaily', 'weiboHot',
-])
-const dragPreviewUsesSample = computed(() => {
-  const item = drag.draggingItem.value
-  if (!item || item.type !== 'widget') return false
-  return item.id === GALLERY_WIDGET_ID || DRAG_PREVIEW_SAMPLE_WIDGETS.has(item.widgetType ?? '')
 })
 
 const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreFocus } =
@@ -1696,12 +1687,14 @@ onBeforeUnmount(() => {
           class="!h-full !w-full"
           :class="galleryDragging ? 'outline-2 -outline-offset-2 outline-[var(--meowv-os-accent)]' : ''"
         >
+          <div v-if="drag.widgetSnapshot.value" :ref="drag.bindWidgetSnapshot" class="contents" />
           <WidgetRenderer
+            v-else
             :item="drag.draggingItem.value"
             :language="settings.language"
             :time-zone="appTimeZone"
             :t="t"
-            :preview="dragPreviewUsesSample"
+            :preview="drag.draggingItem.value.id === GALLERY_WIDGET_ID"
           />
         </DesktopWidgetTile>
         <DesktopIcon

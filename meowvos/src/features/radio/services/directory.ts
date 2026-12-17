@@ -114,6 +114,12 @@ interface RawStation {
   bitrate?: unknown;
 }
 
+export function stationBitrate(value: unknown): number | undefined {
+  if (typeof value !== 'number') return undefined;
+  const rounded = Math.round(value);
+  return Number.isSafeInteger(rounded) && rounded > 0 ? rounded : undefined;
+}
+
 export function mapStation(raw: RawStation): RadioStation | undefined {
   if (!isRadioUuid(raw.stationuuid)) return undefined;
 
@@ -125,9 +131,6 @@ export function mapStation(raw: RawStation): RadioStation | undefined {
 
   const codec =
     typeof raw.codec === 'string' && raw.codec.trim() ? raw.codec.trim().slice(0, 24) : undefined;
-
-  const bitrate =
-    typeof raw.bitrate === 'number' && raw.bitrate > 0 ? Math.round(raw.bitrate) : undefined;
 
   const countryCode =
     typeof raw.countrycode === 'string' && /^[A-Za-z]{2}$/.test(raw.countrycode)
@@ -142,7 +145,7 @@ export function mapStation(raw: RawStation): RadioStation | undefined {
     streamUrl: stream,
     resolvedStreamUrl: resolved,
     codec,
-    bitrate,
+    bitrate: stationBitrate(raw.bitrate),
     isHls: /hls/i.test(codec ?? '') || /\.m3u8(\?|$)/i.test(stream),
   };
 }

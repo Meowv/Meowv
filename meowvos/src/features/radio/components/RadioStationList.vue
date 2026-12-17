@@ -1,21 +1,20 @@
 <script setup lang="ts">
 import { useTemplateRef, watch } from 'vue';
 import { MediaArtwork, MediaContentState, mediaErrorMessage } from '@/features/media';
-import { stationSubtitle } from '../format';
+import type { StationRow } from '../format';
 import { UiIcon } from '@/shared/icons';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
 import type { RadioStation } from '../services/directory';
 
 const props = defineProps<{
-  stations: readonly RadioStation[];
+  rows: readonly StationRow[];
   currentUuid: string | null;
   phase: MediaPhase;
   loading: boolean;
   error?: string;
   hasMore: boolean;
   t: Translate;
-  language: string;
 }>();
 const emit = defineEmits<{ play: [station: RadioStation]; retry: []; more: [] }>();
 const sentinel = useTemplateRef<HTMLElement>('sentinel');
@@ -57,7 +56,7 @@ function statusFor(station: RadioStation): string | undefined {
 <template>
   <div class="radio-list-wrap">
     <MediaContentState
-      v-if="!stations.length"
+      v-if="!rows.length"
       :kind="error ? 'error' : loading ? 'loading' : 'empty'"
       :title="
         error
@@ -70,14 +69,15 @@ function statusFor(station: RadioStation): string | undefined {
       @action="emit('retry')"
     />
     <ul v-else class="radio-list">
-      <li v-for="station in stations" :key="station.uuid">
+      <li v-for="{ station, subtitle, label } in rows" :key="station.uuid">
         <button
           type="button"
           class="radio-row media-row"
           :class="{ 'is-current': station.uuid === currentUuid }"
           :aria-current="station.uuid === currentUuid ? 'true' : undefined"
+          :title="label"
           :aria-label="
-            station.name +
+            label +
             ' · ' +
             t(
               station.uuid === currentUuid && ['resolving', 'buffering', 'retrying'].includes(phase)
@@ -94,7 +94,7 @@ function statusFor(station: RadioStation): string | undefined {
           <MediaArtwork :src="station.iconUrl" icon="radio" :size="42" fit="contain" />
           <span class="media-row-copy">
             <strong>{{ station.name }}</strong>
-            <small>{{ stationSubtitle(station, language) }}</small>
+            <small>{{ subtitle }}</small>
           </span>
           <span class="radio-row-status">{{ statusFor(station) }}</span>
           <UiIcon
@@ -113,7 +113,7 @@ function statusFor(station: RadioStation): string | undefined {
         </button>
       </li>
     </ul>
-    <p v-if="error && stations.length" class="radio-inline-error" role="status">
+    <p v-if="error && rows.length" class="radio-inline-error" role="status">
       {{ mediaErrorMessage('radio', error, t) }}
       <button type="button" @click="emit('more')">{{ t('radio.retry') }}</button>
     </p>
@@ -123,7 +123,7 @@ function statusFor(station: RadioStation): string | undefined {
       class="radio-sentinel"
       aria-hidden="true"
     />
-    <div v-if="loading && stations.length" role="status" class="radio-loading">
+    <div v-if="loading && rows.length" role="status" class="radio-loading">
       {{ t('radio.loading') }}
     </div>
   </div>

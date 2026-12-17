@@ -6,6 +6,7 @@ import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 
 import type { Translate } from '@/i18n';
 import type { RadioScope } from './queue';
+import { stationRows, stationSubtitle } from './format';
 import { countryName, type RadioStation } from './services/directory';
 import RadioScopePicker from './components/RadioScopePicker.vue';
 import RadioStationList from './components/RadioStationList.vue';
@@ -35,6 +36,15 @@ const { phase, canPrevious, canNext, navigationError, navigationPending, navigat
   source;
 const { volume, muted } = storeToRefs(media);
 const language = computed(() => settings.language);
+const rows = computed(() => stationRows(stations.value, language.value, props.t));
+const currentSubtitle = computed(() => {
+  const station = currentStation.value;
+  if (!station) return '';
+  return (
+    rows.value.find((row) => row.station.uuid === station.uuid)?.subtitle ??
+    stationSubtitle(station, language.value)
+  );
+});
 const hasMore = computed(() => store.nextOffset !== null);
 const currentUuid = computed(() => source.item.value?.id ?? null);
 const heading = computed(() =>
@@ -87,13 +97,12 @@ onMounted(() => {
       :key="resolvedScope.mode === 'country' ? resolvedScope.countryCode : resolvedScope.mode"
     >
       <RadioStationList
-        :stations="stations"
+        :rows="rows"
         :current-uuid="currentUuid"
         :phase="phase"
         :loading="loading"
         :error="error"
         :has-more="hasMore"
-        :language="language"
         :t="t"
         @play="playStation"
         @retry="store.load()"
@@ -113,6 +122,7 @@ onMounted(() => {
       <RadioPlayerBar
         :navigation-pending="navigationPending"
         :station="currentStation"
+        :subtitle="currentSubtitle"
         :error-code="source.errorCode.value"
         :phase="phase"
         :can-previous="canPrevious"

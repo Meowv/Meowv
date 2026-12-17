@@ -83,3 +83,77 @@ it('closes the month picker outside without taking focus and restores focus on E
   expect(trigger.text()).toContain('2024年2月');
   expect(calendar.findAll('.month-day:not(.outside-month)')).toHaveLength(29);
 });
+
+function expectDateFocus(calendar: ReturnType<typeof renderCalendar>, key: string) {
+  const stops = calendar
+    .findAll<HTMLButtonElement>('.year-day, .month-day')
+    .filter(({ element }) => !element.disabled && element.tabIndex >= 0);
+  expect(stops).toHaveLength(1);
+  expect(stops[0].attributes('data-calendar-day')).toBe(key);
+  expect(document.activeElement).toBe(stops[0].element);
+  return stops[0];
+}
+
+it('keeps a single date stop with native Tab and activation in year and month views', async () => {
+  const calendar = renderCalendar();
+  await calendar.get('.calendar-segments button:first-child').trigger('click');
+  expect(calendar.findAll('.year-day')).toHaveLength(365);
+  const headings = calendar.findAll<HTMLButtonElement>('.year-month-title');
+  expect(headings).toHaveLength(12);
+  expect(headings.every(({ element }) => element.tabIndex === 0)).toBe(true);
+  const today = expectDateFocus(calendar, '2026-12-08');
+  expect(today.attributes('aria-current')).toBe('date');
+  for (const init of [
+    { key: 'Tab' },
+    { key: 'Tab', shiftKey: true },
+    { key: 'Enter' },
+    { key: ' ' },
+    { key: 'ArrowLeft', altKey: true },
+  ]) {
+    const event = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+    expect(today.element.dispatchEvent(event)).toBe(true);
+  }
+  await today.trigger('keydown', { key: 'ArrowRight' });
+  const next = expectDateFocus(calendar, '2026-12-09');
+  expect(today.attributes('aria-current')).toBe('date');
+  await next.trigger('click');
+  const selected = expectDateFocus(calendar, '2026-12-09');
+  expect(selected.attributes('aria-pressed')).toBe('true');
+  await selected.trigger('keydown', { key: 'Home' });
+  await expectDateFocus(calendar, '2026-12-07').trigger('keydown', { key: 'End' });
+  await expectDateFocus(calendar, '2026-12-13').trigger('keydown', { key: 'ArrowUp' });
+  expectDateFocus(calendar, '2026-12-06');
+  expect(selected.attributes('aria-pressed')).toBe('true');
+  expect(calendar.get('.calendar-selected h2').text()).toBe('12月9日');
+  await calendar.get('.calendar-segments button:first-child').trigger('click');
+  await calendar.get('.year-month:nth-child(2) .year-month-title').trigger('click');
+  expect(expectDateFocus(calendar, '2026-02-09').attributes('aria-pressed')).toBe('true');
+});
+
+it('moves the date stop across leap days, year boundaries and picker jumps', async () => {
+  vi.setSystemTime(new Date('2024-02-29T04:00:00Z'));
+  const calendar = renderCalendar();
+  await calendar.get('.calendar-segments button:first-child').trigger('click');
+  expect(calendar.findAll('.year-day')).toHaveLength(366);
+  await expectDateFocus(calendar, '2024-02-29').trigger('keydown', { key: 'ArrowRight' });
+  await expectDateFocus(calendar, '2024-03-01').trigger('keydown', { key: 'ArrowLeft' });
+  await expectDateFocus(calendar, '2024-02-29').trigger('click');
+  await calendar.get('.calendar-arrows button:last-child').trigger('click');
+  expect(calendar.get('.month-day[tabindex="0"]').attributes('data-calendar-day')).toBe(
+    '2024-03-29',
+  );
+  await calendar.get('.calendar-title-button').trigger('click');
+  await calendar.get('.calendar-picker-months button:last-child').trigger('click');
+  await expectDateFocus(calendar, '2024-12-29').trigger('keydown', { key: 'ArrowDown' });
+  expectDateFocus(calendar, '2025-01-05');
+  await calendar.get('.calendar-segments button:first-child').trigger('click');
+  await expectDateFocus(calendar, '2025-01-05').trigger('keydown', { key: 'ArrowUp' });
+  expectDateFocus(calendar, '2024-12-29');
+  expect(calendar.get('.calendar-title-button').text()).toContain('2024年');
+  await calendar.get('.calendar-title-button').trigger('click');
+  const input = calendar.get('.calendar-picker input');
+  await input.setValue('2100');
+  await input.trigger('keydown', { key: 'Enter' });
+  await expectDateFocus(calendar, '2100-12-29').trigger('keydown', { key: 'ArrowDown' });
+  expectDateFocus(calendar, '2100-12-29');
+});

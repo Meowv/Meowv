@@ -170,7 +170,7 @@ watch(seconds, (remaining, previous) => {
         <UiIcon name="user" :size="39" />
       </span>
       <h2 class="max-w-full break-all text-xl font-semibold">{{ settings.displayName || t('settings.profile.signInPrompt') }}</h2>
-      <button type="button" class="meowv-os-primary-button mt-2" @click="emit('openAuth')">{{ t('settings.profile.signIn') }}</button>
+      <button type="button" class="meowv-os-primary-button mt-2" @click="emit('openAuth')">{{ t('auth.loginTab') }}</button>
     </div>
 
     <div class="space-y-2">

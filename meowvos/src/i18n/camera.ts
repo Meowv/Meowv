@@ -23,7 +23,6 @@ export const camera = {
   'camera.unmute': '开启声音',
   'camera.mute': '静音',
   'camera.fullscreenError': '无法进入全屏',
-  'camera.signIn': '登录',
   'camera.check': '重新检查',
   'camera.idle': '已停止',
   'camera.preparing': '正在准备',

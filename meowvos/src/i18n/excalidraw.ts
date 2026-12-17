@@ -43,7 +43,7 @@ export const excalidrawZh = {
     multipleResults: '个结果',
     placeholder: '查找画布文字…',
   },
-  buttons: { copyLink: '复制链接', systemMode: '跟随系统' },
+  buttons: { copyLink: '复制链接', systemMode: '跟随系统', whiteboardMenu: '白板菜单' },
   errors: { saveLibraryError: '素材库保存失败，请导出本地文件以免丢失更改。' },
   element: {
     rectangle: '矩形',

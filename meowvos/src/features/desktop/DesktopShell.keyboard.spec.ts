@@ -286,11 +286,93 @@ it('renders the real widget card in the pointer drag preview', async () => {
     position: { col: 0, row: 0 },
   }
   const { wrapper, dispatch } = mountReflowDesktop([calculator])
+  await waitFor(() => expect(wrapper.find('[data-item-id="Calculator"] .calculator-widget').exists()).toBe(true))
   dispatch('pointerdown', 0, tile(wrapper, 'Calculator'))
   dispatch('pointermove', 2)
   await waitFor(() =>
     expect(wrapper.find('[data-drag-preview] [data-widget-body="calculator"] .calculator-widget').exists()).toBe(true))
   expect(wrapper.find('[data-drag-preview] [data-item-id]').exists()).toBe(false)
+})
+
+it('freezes live weather and swaps only the two aligned cards without staging a cascade', async () => {
+  const reading = {
+    city: '武汉', temperature: 0, unit: 'C' as const, condition: '晴', icon: '☀️',
+    humidity: 64, windSpeed: 2.4, feelsLike: -2, low: -3, high: 5, updatedAt: Date.now(), stale: false,
+  }
+  const weather = vi.spyOn(meowvOSApi.weather, 'get')
+    .mockResolvedValueOnce(reading).mockResolvedValue({ ...reading, temperature: 2 })
+  const fetchMock = vi.fn(async () => Response.json({ items: [] }))
+  vi.stubGlobal('fetch', fetchMock)
+  setApiClient(new ApiClient({ baseUrl: '/api/v1/os', fetchImpl: fetchMock }))
+  const cards = ['calendar', 'music', 'weather'] as const
+  const { store, wrapper, dispatch } = mountReflowDesktop(cards.map((widgetType, index) => ({
+    id: widgetType, title: widgetType, type: 'widget', widgetType, widgetSize: 'medium',
+    position: { col: index * 2, row: 0 },
+  })))
+  const source = tile(wrapper, 'weather')
+  const slots = () => cards.map(id => {
+    const { gridColumn, gridRow } = tileSlot(tile(wrapper, id))
+    return [gridColumn, gridRow]
+  })
+  const original = slots()
+  const previous = store.layout
+  await waitFor(() => expect(source.textContent).toContain('0°C'))
+  const text = source.textContent
+  expect(text).toContain('武汉')
+  dispatch('pointerdown', 4, source)
+  dispatch('pointermove', 3)
+  await new Promise(requestAnimationFrame)
+  await nextTick()
+  expect(wrapper.find('[data-grid-drop]').exists()).toBe(true)
+  expect(slots()).toEqual(original)
+  const ghost = wrapper.get('[data-drag-preview] [data-widget-body="weather"]')
+  expect(ghost.element.textContent).toBe(text)
+  expect(weather).toHaveBeenCalledTimes(1)
+
+  dispatch('pointermove', 2)
+  await waitFor(() => expect(slots()).toEqual([original[0], original[2], original[1]]))
+  window.dispatchEvent(new Event('online'))
+  await waitFor(() => expect(source.textContent).toContain('2°C'))
+  expect(ghost.element.textContent).toBe(text)
+  expect(weather).toHaveBeenCalledTimes(2)
+  const preview = slots()
+  expect(store.layout).toBe(previous)
+  dispatch('pointerup', 2)
+  await nextTick()
+  expect(slots()).toEqual(preview)
+  expect(wrapper.find('[data-drag-preview]').exists()).toBe(false)
+  expect(store.rollback()).toBe(true)
+  expect(store.layout).toEqual(previous)
+})
+
+it('cancels a pending widget reflow and commits the same mixed-size geometry after a stable hover', async () => {
+  const { store, wrapper, dispatch } = mountReflowDesktop()
+  const previous = store.layout
+  const slots = () => ['Clock', 'A', 'B', 'C', 'D'].map(id => {
+    const { gridColumn, gridRow } = tileSlot(tile(wrapper, id))
+    return [gridColumn, gridRow]
+  })
+  const original = slots()
+  dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
+  dispatch('pointermove', 3)
+  await new Promise(requestAnimationFrame)
+  await nextTick()
+  expect(wrapper.find('[data-grid-drop]').exists()).toBe(true)
+  expect(slots()).toEqual(original)
+  dispatch('pointercancel', 3)
+  await new Promise(resolve => setTimeout(resolve, 200))
+  expect(slots()).toEqual(original)
+  expect(store.layout).toBe(previous)
+  expect(store.canRollback).toBe(false)
+
+  dispatch('pointerdown', 0, tile(wrapper, 'Clock'))
+  dispatch('pointermove', 3)
+  await waitFor(() => expect(tileSlot(tile(wrapper, 'A')).gridColumn).toBe('1 / span 1'))
+  const preview = slots()
+  dispatch('pointerup', 3)
+  await nextTick()
+  expect(slots()).toEqual(preview)
+  expect(store.canRollback).toBe(true)
 })
 
 it('restores the preview on Escape and rejects a drop after an external update', async () => {
@@ -1407,6 +1489,32 @@ it('opens countdown settings by keyboard and dismisses its date picker before di
   expect(store.flatItems[0]?.widgetConfig).toBeUndefined()
 })
 
+it('opens the same sign-in or registration dialog from the guest menu and settings', async () => {
+  const { wrapper } = mountDesktop([[SETTINGS_APP]])
+  const label = '登录 / 注册'
+  async function checkDialog() {
+    const modal = await waitFor(() => wrapper.get('[data-window-id="auth"]'))
+    expect(modal.attributes('aria-label')).toBe(label)
+    await waitFor(() => modal.get('input[type="email"]'))
+    expect(modal.text()).toContain('自动创建账号')
+  }
+
+  await wrapper.get('[data-system-menu-bar] [aria-label="Meowv OS 系统菜单"]').trigger('click')
+  const login = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === label)
+  expect(login).toBeDefined()
+  login!.click()
+  await checkDialog()
+  await wrapper.get('[data-window-backdrop]').trigger('click')
+  expect(wrapper.find('[data-window-id="auth"]').exists()).toBe(false)
+
+  tile(wrapper, SETTINGS_APP.id).click()
+  const button = await waitFor(() => wrapper.get('#setting-profile-avatar button'))
+  expect(button.text()).toBe(label)
+  await button.trigger('click')
+  await checkDialog()
+})
+
 it('blocks the desktop and Dock while a login modal is open', async () => {
   const { wrapper, pinia } = mountDesktop([[
     { id: 'calendar', type: 'widget', title: 'Calendar', widgetType: 'calendar' },
@@ -1425,7 +1533,7 @@ it('blocks the desktop and Dock while a login modal is open', async () => {
   // 头像入口已移除，登录窗口由窗口宿主直接打开。
   const authDefinition = featureWindow('auth')
   expect(authDefinition).toBeDefined()
-  useWindowsStore(pinia).open('auth', '登录', authDefinition!.placement, undefined, { modal: true })
+  useWindowsStore(pinia).open('auth', defaultT('auth.loginTab'), authDefinition!.placement, undefined, { modal: true })
   await nextTick()
   expect(wrapper.get('[data-window-id="auth"]').attributes('aria-modal')).toBe('true')
   expect(wrapper.find('[data-window-backdrop]').exists()).toBe(true)

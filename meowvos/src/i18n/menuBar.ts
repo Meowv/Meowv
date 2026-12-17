@@ -5,7 +5,6 @@ export const menuBar = {
   'menuBar.settings': '系统设置',
   'menuBar.apps': '应用程序',
   'menuBar.lock': '锁定',
-  'menuBar.login': '登录',
   'menuBar.logout': '退出',
   'menuBar.network': '网络',
   'menuBar.online': '已连接',

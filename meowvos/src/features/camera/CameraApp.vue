@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
         auth.userId ? notice : defaultT('camera.signInHint')
       }}</strong>
       <button class="meowv-os-primary-button" v-if="!auth.userId" @click="login">
-        {{ defaultT('camera.signIn') }}
+        {{ defaultT('auth.loginTab') }}
       </button>
       <button class="meowv-os-secondary-button" v-else-if="!notice.endsWith('…')" @click="recheck">
         {{ defaultT('camera.check') }}

@@ -1,12 +1,10 @@
 export const preferences = {
   'settings.tab.dock': '程序坞',
-  'settings.profile.signInMeowvOS': '登录 MeowvOS',
   'settings.profile.displayName': '名字',
   'settings.profile.displayNamePlaceholder': '输入名字',
   'settings.profile.chatVisibility': '进入公共聊天室后，其他成员可以看到你设置的名字和头像。',
   'settings.profile.account': 'Meowv OS 账户',
-  'settings.profile.signInPrompt': '登录以同步您的数据',
-  'settings.profile.signIn': '登录 / 注册',
+  'settings.profile.signInPrompt': '登录以同步桌面布局和偏好',
   'settings.profile.sync': '数据同步',
   'settings.profile.syncStatus': '同步状态',
   'settings.profile.signOutConfirm': '退出后将切换到访客桌面。',

@@ -8,6 +8,7 @@ const props = defineProps<{
   year: number;
   today: Date;
   todayKey: string;
+  cursorKey: string;
   weekdays: readonly string[];
   months: readonly string[];
   dateLabel: (date: Date) => string;
@@ -17,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   month: [month: number];
   day: [date: Date];
+  navigate: [date: Date, event: KeyboardEvent];
 }>();
 
 const yearMonths = computed(() =>
@@ -65,6 +67,9 @@ const yearMonths = computed(() =>
             }"
             :aria-current="day.key === todayKey ? 'date' : undefined"
             :aria-label="dateLabel(day.date)"
+            :data-calendar-day="day.key"
+            :tabindex="day.key === cursorKey ? 0 : -1"
+            @keydown="emit('navigate', day.date, $event)"
             @click="emit('day', day.date)"
           >
             <span class="calendar-day-number">{{ day.number }}</span>

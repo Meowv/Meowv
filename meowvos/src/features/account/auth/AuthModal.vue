@@ -19,7 +19,13 @@ const { challengeId, code, wait, seconds, canVerify, send } = useEmailCode(() =>
   auth.requestCode(email.value),
 );
 const inputDisabled = computed(() => auth.busy || verifying.value || seconds.value === 0);
-const status = computed(() => verifying.value ? props.t('auth.verifying') : seconds.value ? props.t('auth.codeHint') : '');
+const status = computed(() => {
+  if (verifying.value) return props.t('auth.verifying');
+  return seconds.value ? props.t('auth.codeHint') : '';
+});
+const remainingTime = computed(
+  () => `${Math.floor(seconds.value / 60)}:${String(seconds.value % 60).padStart(2, '0')}`,
+);
 const inputToastKey = 'auth-input';
 
 watch(challengeId, () => {
@@ -29,7 +35,8 @@ watch(challengeId, () => {
 });
 
 watch(seconds, (remaining, previous) => {
-  if (challengeId.value && remaining === 0 && previous > 0) {
+  // 已提交的验证码由服务端判定，避免请求仍在途中时提前提示过期。
+  if (challengeId.value && remaining === 0 && previous > 0 && !verifying.value && !auth.busy) {
     showToast(props.t('auth.codeExpired'), { kind: 'warning', key: inputToastKey });
   }
 });
@@ -47,7 +54,12 @@ async function verify(): Promise<void> {
   codeInputVersion.value++;
   code.value = '';
   verificationFailed.value = true;
-  if (!auth.lastError) showToast(props.t('auth.codeRetry'), { kind: 'warning', key: inputToastKey });
+  if (!auth.lastError) {
+    showToast(props.t(seconds.value ? 'auth.codeRetry' : 'auth.codeExpired'), {
+      kind: 'warning',
+      key: inputToastKey,
+    });
+  }
 }
 
 async function submit(): Promise<void> {
@@ -68,19 +80,32 @@ onBeforeUnmount(() => {
 
 <template>
   <form class="auth-form" :aria-busy="auth.busy || verifying" @submit.prevent="submit">
-    <label v-if="!challengeId" class="flex flex-col gap-2 text-sm font-medium text-[var(--text-secondary)]">
-      {{ props.t('auth.email') }}
-      <input
-        v-model="email"
-        type="email"
-        autocomplete="email"
-        class="meowv-os-input"
-        required
-        :disabled="auth.busy"
-        @input="dismissToastKey(inputToastKey)"
-        @invalid.prevent="reportInvalidEmail"
-      />
-    </label>
+    <template v-if="!challengeId">
+      <div
+        id="auth-email-hint"
+        class="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]"
+      >
+        <p>{{ props.t('auth.accountHint') }}</p>
+        <p>{{ props.t('auth.syncHint') }}</p>
+      </div>
+      <label class="flex flex-col gap-2 text-sm font-medium text-[var(--text-secondary)]">
+        {{ props.t('auth.email') }}
+        <input
+          v-model="email"
+          type="email"
+          autocomplete="email"
+          aria-describedby="auth-email-hint"
+          class="meowv-os-input"
+          required
+          :disabled="auth.busy"
+          @input="dismissToastKey(inputToastKey)"
+          @invalid.prevent="reportInvalidEmail"
+        />
+      </label>
+      <button type="submit" class="meowv-os-primary-button" :disabled="auth.busy">
+        {{ props.t(auth.busy ? 'auth.sendingCode' : 'auth.sendCode') }}
+      </button>
+    </template>
     <template v-else>
       <div class="min-w-0">
         <p class="text-xs text-[var(--text-muted)]">{{ props.t('auth.codeSentTo') }}</p>
@@ -88,7 +113,9 @@ onBeforeUnmount(() => {
       </div>
       <div class="auth-verification">
         <div role="group" :aria-label="props.t('auth.code')" aria-describedby="auth-code-status">
-          <p class="mb-3 text-sm font-medium text-[var(--text-secondary)]">{{ props.t('auth.code') }}</p>
+          <p class="mb-3 text-sm font-medium text-[var(--text-secondary)]">
+            {{ props.t('auth.code') }}
+          </p>
           <VerificationCodeInput
             :key="codeInputVersion"
             v-model="code"
@@ -100,13 +127,12 @@ onBeforeUnmount(() => {
             @update:model-value="verificationFailed = false"
           />
         </div>
-        <p
-          id="auth-code-status"
-          class="auth-code-status"
-          role="status"
-        >
-          {{ status }}
-        </p>
+        <div class="auth-code-status">
+          <p id="auth-code-status" role="status">{{ status }}</p>
+          <p v-if="seconds > 0 && !verifying" role="timer" class="tabular-nums">
+            {{ props.t('auth.expiresIn', { time: remainingTime }) }}
+          </p>
+        </div>
         <div class="auth-resend-row">
           <button
             type="button"
@@ -128,9 +154,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <button v-if="!challengeId" type="submit" class="meowv-os-primary-button" :disabled="auth.busy">
-      {{ props.t(auth.busy ? 'auth.sendingCode' : 'auth.sendCode') }}
-    </button>
   </form>
 </template>
 
@@ -186,5 +209,4 @@ onBeforeUnmount(() => {
   color: var(--text-muted);
   cursor: default;
 }
-
 </style>

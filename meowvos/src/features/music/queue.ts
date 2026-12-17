@@ -20,7 +20,29 @@ export class MusicQueue {
   get hasNext(): boolean {
     if (!this.tracks.length) return false;
     if (this.shuffle) return this.tracks.length > 1 || this.repeat === 'all';
-    return this.index + 1 < this.tracks.length || this.repeat === 'all';
+    return this.nextSequential(this.index) !== -1;
+  }
+
+  private nextSequential(index: number): number {
+    if (index + 1 < this.tracks.length) return index + 1;
+    return this.repeat === 'all' ? 0 : -1;
+  }
+
+  /** 只读预览：保留原索引供点播和删除，随机模式不提前抽取下一首。 */
+  preview(currentId: string | null) {
+    const rows = this.tracks.map((track, index) => ({ track, index }));
+    const now = rows.find(({ track }) => track.id === currentId);
+    if (!now) return { now, items: rows, earlier: [] };
+    if (this.shuffle) return { now, items: rows.filter((row) => row !== now), earlier: [] };
+
+    // 最多展示一轮；单曲循环时这里描述手动切歌，非自然播完的去向。
+    const items: typeof rows = [];
+    let next = this.nextSequential(now.index);
+    while (next !== -1 && next !== now.index) {
+      items.push(rows[next]);
+      next = this.nextSequential(next);
+    }
+    return { now, items, earlier: next === -1 ? rows.slice(0, now.index) : [] };
   }
 
   get hasPrevious(): boolean {
@@ -103,12 +125,8 @@ export class MusicQueue {
       return this.current;
     }
 
-    const next = this.index + 1;
-    if (next >= this.tracks.length) {
-      if (this.repeat !== 'all') return null;
-      this.index = 0;
-      return this.current;
-    }
+    const next = this.nextSequential(this.index);
+    if (next === -1) return null;
     this.index = next;
     return this.current;
   }

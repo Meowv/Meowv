@@ -246,7 +246,7 @@ onBeforeUnmount(() => {
     >
       <MusicQueueView
         v-if="view === 'queue'"
-        :tracks="queue.tracks"
+        :queue="queue"
         :current-id="currentId"
         :t="t"
         @play="playQueueIndex"

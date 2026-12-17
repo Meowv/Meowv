@@ -29,7 +29,9 @@ type CalendarView = 'year' | 'month';
 const today = useCalendarToday(() => props.timeZone);
 const view = ref<CalendarView>('month');
 const selected = ref(today.value);
-const displayed = ref(monthOf(today.value));
+// Browsing with the keyboard must not change the sidebar until a date is activated.
+const cursor = ref(today.value);
+const displayed = computed(() => monthOf(cursor.value));
 const pickerOpen = ref(false);
 const pickerYear = ref(displayed.value.getFullYear());
 const pickerAnchor = ref<HTMLElement | null>(null);
@@ -62,6 +64,7 @@ const relativeFormat = computed(
   () => new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }),
 );
 const todayKey = computed(() => calendarDateKey(today.value));
+const cursorKey = computed(() => calendarDateKey(cursor.value));
 const selectedKey = computed(() => calendarDateKey(selected.value));
 const displayedYear = computed(() => displayed.value.getFullYear());
 const selectedYear = computed(() => selected.value.getFullYear());
@@ -146,7 +149,11 @@ const upcoming = computed(() => {
 
 watch(today, (next, previous) => {
   if (selectedKey.value !== calendarDateKey(previous)) return;
-  if (displayed.value.getTime() === monthOf(previous).getTime()) displayed.value = monthOf(next);
+  if (cursorKey.value === selectedKey.value) {
+    const focused = calendarViewport.value?.querySelector('[data-calendar-day]:focus');
+    cursor.value = next;
+    if (focused) focusDate();
+  }
   selected.value = next;
   addedKey.value = null;
 });
@@ -217,15 +224,53 @@ function adjacentPage(amount: number): Date {
 
 function move(amount: number): void {
   const next = adjacentPage(amount);
-  if (inRange(next)) displayed.value = next;
+  if (inRange(next)) {
+    cursor.value = selectCalendarMonth(selected.value, next.getFullYear(), next.getMonth());
+  }
   pickerOpen.value = false;
+}
+
+function focusDate(): void {
+  void nextTick(() => {
+    calendarViewport.value
+      ?.querySelector<HTMLButtonElement>(`[data-calendar-day="${cursorKey.value}"]`)
+      ?.focus({ preventScroll: true });
+  });
+}
+
+function navigateDate(date: Date, event: KeyboardEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
+  const weekday = (date.getDay() + 6) % 7;
+  const offsets: Record<string, number> = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: -7,
+    ArrowDown: 7,
+    Home: -weekday,
+    End: 6 - weekday,
+  };
+  if (!Object.hasOwn(offsets, event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const next = addCalendarDays(date, offsets[event.key]);
+  if (!inRange(next)) return;
+  cursor.value = next;
+  focusDate();
 }
 
 function select(date: Date): void {
   if (!inRange(date)) return;
   if (selectedKey.value !== calendarDateKey(date)) addedKey.value = null;
+  cursor.value = date;
   selected.value = date;
-  displayed.value = monthOf(date);
   pickerOpen.value = false;
   dayMenu.value = undefined;
 }
@@ -237,12 +282,13 @@ function openYearMonth(month: number): void {
 function openYearDay(date: Date): void {
   select(date);
   view.value = 'month';
-  void nextTick(() => pickerTrigger.value?.focus());
+  focusDate();
 }
 
 function setView(next: CalendarView): void {
   view.value = next;
   pickerOpen.value = false;
+  focusDate();
 }
 
 function togglePicker(): void {
@@ -278,7 +324,7 @@ function jump(month: number, nextView: CalendarView = view.value): void {
   }
   select(selectCalendarMonth(selected.value, pickerYear.value, month));
   view.value = nextView;
-  closePicker();
+  focusDate();
 }
 
 function openDayMenu(date: Date, event: MouseEvent): void {
@@ -400,12 +446,14 @@ function handleDayMenu(id: string): void {
         :year="displayedYear"
         :today="today"
         :today-key="todayKey"
+        :cursor-key="cursorKey"
         :weekdays="weekdays"
         :months="months"
         :date-label="dateLabel"
         :holidays="schedule.days"
         @month="openYearMonth"
         @day="openYearDay"
+        @navigate="navigateDate"
       />
 
       <div v-else class="calendar-month-body" data-calendar-month>
@@ -425,6 +473,8 @@ function handleDayMenu(id: string): void {
                 class="month-day"
                 :class="{ weekend: day.weekend, 'outside-month': !day.inMonth }"
                 :disabled="!day.inRange"
+                :data-calendar-day="day.key"
+                :tabindex="day.key === cursorKey ? 0 : -1"
                 :aria-current="day.key === todayKey ? 'date' : undefined"
                 :aria-pressed="day.key === selectedKey"
                 :aria-label="
@@ -436,6 +486,7 @@ function handleDayMenu(id: string): void {
                     .filter(Boolean)
                     .join('，')
                 "
+                @keydown="navigateDate(day.date, $event)"
                 @click="select(day.date)"
                 @contextmenu.prevent.stop="openDayMenu(day.date, $event)"
               >

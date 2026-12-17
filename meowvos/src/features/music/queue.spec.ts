@@ -75,6 +75,31 @@ describe('music queue', () => {
 });
 
 describe('music queue candidates', () => {
+  it('previews one pass of manual navigation without moving the cursor', () => {
+    const queue = new MusicQueue();
+    queue.load(
+      Array.from({ length: 8 }, (_, i) => track(String(i + 1))),
+      '8',
+    );
+    expect(queue.preview('8').items).toEqual([]);
+    expect(queue.preview('8').earlier).toHaveLength(7);
+    expect(queue.preview(null).items).toHaveLength(8);
+    queue.repeat = 'all';
+    expect(queue.preview('8').items.map(({ index }) => index)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(queue.peekNext('manual')?.id).toBe('1');
+    queue.load(tracks, 'b');
+    queue.repeat = 'one';
+    expect(queue.preview('b').items[0]?.track).toBe(queue.peekNext('manual'));
+    expect(queue.peekNext('ended')).toBe(queue.current);
+    queue.shuffle = true;
+    expect(queue.preview('b').items.map(({ index }) => index)).toEqual([0, 2]);
+    expect(queue.current?.id).toBe('b');
+    queue.load([track('a')]);
+    queue.shuffle = false;
+    queue.repeat = 'all';
+    expect(queue.preview('a').items).toEqual([]);
+  });
+
   it('does not move until a candidate is committed and deduplicates snapshots', () => {
     const queue = new MusicQueue();
     queue.load([...tracks, track('b')]);

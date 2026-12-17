@@ -5,11 +5,11 @@ import type { RadioOrder } from '../queue';
 import { MediaArtwork, mediaErrorMessage, MediaTransport, MediaVolume } from '@/features/media';
 import type { MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
-import { stationSubtitle } from '../format';
 import type { RadioStation } from '../services/directory';
 
 const props = defineProps<{
   station: RadioStation | null;
+  subtitle: string;
   phase: MediaPhase;
   order: RadioOrder;
   errorCode?: string;
@@ -32,13 +32,9 @@ const status = computed(() => {
   if (props.errorCode) return mediaErrorMessage('radio', props.errorCode, props.t);
   switch (props.phase) {
     case 'playing':
-      return [props.station && stationSubtitle(props.station), props.t('media.live')]
-        .filter(Boolean)
-        .join(' · ');
+      return [props.subtitle, props.t('media.live')].filter(Boolean).join(' · ');
     case 'paused':
-      return [props.station && stationSubtitle(props.station), props.t('radio.paused')]
-        .filter(Boolean)
-        .join(' · ');
+      return [props.subtitle, props.t('radio.paused')].filter(Boolean).join(' · ');
     case 'buffering':
       return props.t('radio.buffering');
     case 'resolving':
@@ -67,7 +63,7 @@ const status = computed(() => {
       />
       <span class="media-player-copy">
         <strong :title="station?.name">{{ station?.name ?? t('radio.choose') }}</strong>
-        <small role="status">{{ status }}</small>
+        <small role="status" :title="status">{{ status }}</small>
       </span>
     </div>
     <MediaTransport

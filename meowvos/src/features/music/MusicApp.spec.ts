@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia, defineStore } from 'pinia';
 import { ref } from 'vue';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { setMediaEngineFactory, useMediaStore } from '@/features/media';
 import { defaultT } from '@/i18n';
 import { musicRepository } from './services/musicRepository';
 import MusicApp from './MusicApp.vue';
@@ -16,6 +17,8 @@ vi.mock('./services/musicRepository', () => ({
     chart: vi.fn(),
     search: vi.fn(),
     access: vi.fn(),
+    resolve: vi.fn(),
+    lyrics: vi.fn(),
   },
 }));
 let wrapper: VueWrapper;
@@ -45,6 +48,8 @@ describe('music window navigation', () => {
   });
   afterEach(() => {
     wrapper.unmount();
+    useMediaStore().stop();
+    setMediaEngineFactory(null);
     vi.useRealTimers();
   });
   it('uses the same queue view for the sidebar and player and caches loaded feeds', async () => {
@@ -61,6 +66,83 @@ describe('music window navigation', () => {
     await wrapper.findAll('.music-nav-item')[0]!.trigger('click');
     await flushPromises();
     expect(musicRepository.recommendations).toHaveBeenCalledTimes(1);
+  });
+  it('keeps the next button, queue groups and original row actions in sync', async () => {
+    await flushPromises();
+    vi.mocked(musicRepository.resolve).mockResolvedValue({
+      url: 'https://media.test/music',
+      seekable: true,
+      providerId: 'p',
+    });
+    vi.mocked(musicRepository.lyrics).mockResolvedValue({ lrc: null, providerId: null });
+    let generation = 0;
+    setMediaEngineFactory((events) => ({
+      element: null,
+      hasSource: true,
+      load: (_, token) => {
+        generation = token;
+      },
+      play: async () => events.onPlaying(generation),
+      pause() {},
+      stop() {},
+      seek() {},
+      setVolume() {},
+      setMuted() {},
+      dispose() {},
+    }));
+    const store = useMusicStore();
+    const titles = ['尘埃', '嗯', '成全'];
+    await store.playAll(
+      titles.map((title) => ({
+        id: title,
+        title,
+        artists: [],
+        album: null,
+        durationMs: null,
+        coverUrl: null,
+        isrc: null,
+        availability: 'candidate',
+      })),
+    );
+    const next = wrapper.get<HTMLButtonElement>('button[aria-label="下一首"]');
+    await next.trigger('click');
+    await flushPromises();
+    await wrapper.get('.music-player-side button[aria-label="播放队列"]').trigger('click');
+    const labels = () => wrapper.findAll('.music-queue-head > span').map((el) => el.text());
+    const rows = () => wrapper.findAll('[data-queue-play] strong').map((el) => el.text());
+    expect(wrapper.get('.music-queue-now strong').text()).toBe('嗯');
+    expect(labels()).toEqual(['待播 · 1 首', '当前歌曲之前 · 1 首']);
+    expect(rows()).toEqual(['成全', '尘埃']);
+    await next.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.music-queue-now strong').text()).toBe('成全');
+    expect(next.element.disabled).toBe(true);
+    expect(labels()).toEqual(['待播 · 0 首', '当前歌曲之前 · 2 首']);
+    await wrapper.get('[data-queue-play]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('.music-queue-now strong').text()).toBe('尘埃');
+    expect(next.element.disabled).toBe(false);
+    await next.trigger('click');
+    await flushPromises();
+    store.setRepeat('all');
+    await flushPromises();
+    expect(labels()).toEqual(['待播 · 2 首']);
+    expect(rows()).toEqual(['成全', '尘埃']);
+    await wrapper.get('button[aria-label="移除《尘埃》"]').trigger('click');
+    expect(store.queue.current?.title).toBe('嗯');
+    expect(rows()).toEqual(['成全']);
+    store.setRepeat('one');
+    await flushPromises();
+    expect(labels()).toEqual(['手动切歌 · 1 首']);
+    store.toggleShuffle();
+    await flushPromises();
+    expect(labels()).toEqual(['手动随机切歌 · 1 首']);
+    store.setRepeat('off');
+    await flushPromises();
+    expect(labels()).toEqual(['随机候选 · 1 首']);
+    await wrapper.get('.music-queue-clear button').trigger('click');
+    expect(rows()).toEqual([]);
+    expect(next.element.disabled).toBe(true);
   });
   it('opens daily discovery from a widget over an existing search, without reloading', async () => {
     await flushPromises();

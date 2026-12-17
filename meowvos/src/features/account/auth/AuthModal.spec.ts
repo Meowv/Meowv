@@ -51,6 +51,34 @@ async function paste(index: number, text: string) {
   await flushPromises();
 }
 
+it('explains registration and local-only data before requesting a code', () => {
+  wrapper = mount(AuthModal, { attachTo: document.body, props: { t: defaultT } });
+  const email = wrapper.get('input[type="email"]');
+  const hint = wrapper.get('#' + email.attributes('aria-describedby')).text();
+  expect(hint).toContain('邮箱验证通过后，已有账号直接登录，未注册的邮箱会自动创建账号并登录');
+  expect(hint).toContain('桌面布局和部分偏好可跨设备同步');
+  expect(hint).toContain('书架、文档草稿和最近文件记录仅保存在此浏览器');
+  expect(auth.requestCode).not.toHaveBeenCalled();
+  expect(auth.signIn).not.toHaveBeenCalled();
+  expect(wrapper.find('[role="timer"]').exists()).toBe(false);
+});
+
+it('uses server expiry independently of the resend deadline and renews it on resend', async () => {
+  vi.mocked(auth.requestCode)
+    .mockResolvedValueOnce({ challengeId: 'one', expiresIn: 297, resendAfter: 57 })
+    .mockResolvedValueOnce({ challengeId: 'two', expiresIn: 298, resendAfter: 58 });
+  await open();
+  const timer = () => wrapper!.get('[role="timer"]').text();
+  expect(wrapper!.find('#auth-email-hint').exists()).toBe(false);
+  expect(timer()).toContain('4:57');
+  await vi.advanceTimersByTimeAsync(57_000);
+  expect(timer()).toContain('4:00');
+  await wrapper!.get('.auth-resend').trigger('click');
+  await flushPromises();
+  expect(timer()).toContain('4:58');
+  expect(wrapper!.get('.auth-resend').text()).toContain('58 秒');
+});
+
 it('shows six labelled fields, focuses the first and removes both former action buttons', async () => {
   await open();
   expect(auth.requestCode).toHaveBeenCalledWith('person@example.test');
@@ -94,6 +122,39 @@ it('advances and selects each field, preserves leading zeroes and submits only o
   await flushPromises();
   expect(wrapper!.emitted('close')).toHaveLength(1);
 });
+
+it.each([true, false])(
+  'waits for a pending verification across expiry (success: %s)',
+  async (success) => {
+    vi.mocked(auth.requestCode).mockResolvedValueOnce({
+      challengeId: 'pending',
+      expiresIn: 2,
+      resendAfter: 0,
+    });
+    await open();
+    let finish!: (ok: boolean) => void;
+    vi.mocked(auth.signIn).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await paste(0, '012345');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(wrapper!.get('[role="status"]').text()).toBe('正在验证并登录…');
+    expect(wrapper!.get<HTMLButtonElement>('.auth-resend').element.disabled).toBe(true);
+    expect(toastItems.value).toHaveLength(0);
+    finish(success);
+    await flushPromises();
+    if (success) {
+      expect(wrapper!.emitted('close')).toHaveLength(1);
+      expect(toastItems.value).toHaveLength(0);
+    } else {
+      expect(wrapper!.emitted('close')).toBeUndefined();
+      expect(toastItems.value[0]?.message).toBe('验证码已过期，请重新发送。');
+      expect(wrapper!.get<HTMLButtonElement>('.auth-resend').element.disabled).toBe(false);
+    }
+  },
+);
 
 it('filters non-ASCII digits without leaving invalid DOM values', async () => {
   await open();
@@ -234,6 +295,7 @@ it('enables resend at the deadline and clears the old code only after a successf
 it('blocks expired codes and permits a new challenge', async () => {
   await open();
   await vi.advanceTimersByTimeAsync(300_000);
+  expect(wrapper!.find('[role="timer"]').exists()).toBe(false);
   expect(wrapper!.text()).not.toContain('验证码已过期，请重新发送。');
   expect(toastItems.value[0]?.message).toBe('验证码已过期，请重新发送。');
   expect(fields().every((field) => field.element.disabled)).toBe(true);

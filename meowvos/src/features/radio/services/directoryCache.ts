@@ -1,5 +1,11 @@
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
-import { isRadioUuid, safeIconUrl, type RadioCountry, type RadioStation } from './directory';
+import {
+  isRadioUuid,
+  safeIconUrl,
+  stationBitrate,
+  type RadioCountry,
+  type RadioStation,
+} from './directory';
 import { scopeKey, type RadioScope } from '../queue';
 import { canStartStation } from './streamResolver';
 
@@ -32,6 +38,7 @@ function metadata(station: RadioStation): RadioStation {
     countryCode: station.countryCode,
     iconUrl: safeIconUrl(station.iconUrl),
     codec: station.codec,
+    bitrate: stationBitrate(station.bitrate),
     isHls: !!station.isHls,
     cachedPlayable: station.cachedPlayable ?? canStartStation(station),
   };

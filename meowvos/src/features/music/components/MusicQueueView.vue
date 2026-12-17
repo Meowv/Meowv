@@ -5,9 +5,9 @@ import { UiIcon } from '@/shared/icons';
 import type { Translate } from '@/i18n';
 import type { MediaPhase } from '@/domain/media';
 import { formatDuration } from '../format';
-import type { MusicTrack } from '../types';
+import type { MusicQueue } from '../queue';
 const props = defineProps<{
-  tracks: readonly MusicTrack[];
+  queue: Pick<MusicQueue, 'preview' | 'repeat' | 'shuffle'>;
   currentId: string | null;
   phase: MediaPhase;
   t: Translate;
@@ -20,13 +20,21 @@ const emit = defineEmits<{
 }>();
 const root = ref<HTMLElement>();
 
-const nowIndex = computed(() => props.tracks.findIndex((track) => track.id === props.currentId));
-const now = computed(() => props.tracks[nowIndex.value]);
-const remaining = computed(() =>
-  props.tracks
-    .map((track, index) => ({ track, index }))
-    .filter(({ track }) => track.id !== props.currentId),
-);
+const preview = computed(() => props.queue.preview(props.currentId));
+const now = computed(() => preview.value.now);
+const groups = computed(() => {
+  const { items, earlier } = preview.value;
+  const { repeat, shuffle } = props.queue;
+  let label = 'music.queueUpcoming';
+  if (!now.value) label = 'music.queueList';
+  else if (shuffle) label = repeat === 'one' ? 'music.queueManualShuffle' : 'music.queueShuffle';
+  else if (repeat === 'one') label = 'music.queueManual';
+  // 保持列表挂载，清空或移除最后一行时仍能执行离场动画。
+  return [
+    { label, rows: items, visible: !!(items.length || earlier.length) },
+    { label: 'music.queueEarlier', rows: earlier, visible: !!earlier.length },
+  ];
+});
 // 清空前一次性测量，避免边移除边测量导致屏幕外的行也参与动画。
 const visibleRows = new WeakSet<Element>();
 function markVisibleRows() {
@@ -48,7 +56,7 @@ function leaving(row: Element) {
 async function remove(index: number, event: MouseEvent) {
   const row = (event.currentTarget as HTMLElement).closest('.music-queue-item');
   if (row) visibleRows.add(row);
-  const position = remaining.value.findIndex((row) => row.index === index);
+  const position = groups.value.flatMap(({ rows }) => rows).findIndex((row) => row.index === index);
   emit('remove', index);
   await nextTick();
   const buttons = root.value?.querySelectorAll<HTMLButtonElement>(
@@ -62,84 +70,87 @@ async function remove(index: number, event: MouseEvent) {
 <template>
   <div ref="root" class="music-queue">
     <section v-if="now" class="music-queue-now media-themed" :aria-label="t('music.nowPlaying')">
-      <MediaArtworkBackground widget :src="now.coverUrl ?? undefined" />
+      <MediaArtworkBackground widget :src="now.track.coverUrl ?? undefined" />
       <button
         type="button"
         class="music-queue-play"
         aria-current="true"
-        @click="emit('play', nowIndex)"
+        @click="emit('play', now.index)"
       >
-        <MediaArtwork :src="now.coverUrl ?? undefined" icon="music" :size="52" eager />
+        <MediaArtwork :src="now.track.coverUrl ?? undefined" icon="music" :size="52" eager />
         <span class="media-row-copy"
-          ><strong>{{ now.title }}</strong
-          ><small>{{ now.artists.join(' / ') || t('music.artistUnknown') }}</small></span
+          ><strong>{{ now.track.title }}</strong
+          ><small>{{ now.track.artists.join(' / ') || t('music.artistUnknown') }}</small></span
         >
         <small>{{ t('media.status.' + phase) }}</small>
       </button>
     </section>
-    <header v-if="remaining.length" class="music-queue-head">
-      <span>{{ t('music.queueOther', { count: remaining.length }) }}</span>
-      <div class="music-queue-clear">
-        <span>{{ t('music.queueClear') }}</span>
-        <button
-          type="button"
-          :title="t('music.queueClear')"
-          :aria-label="t('music.queueClear')"
-          @click="clear"
-        >
-          <UiIcon name="queue-clear" :size="18" />
-        </button>
-      </div>
-    </header>
     <MediaContentState
-      v-if="!tracks.length"
+      v-if="!now && !preview.items.length"
       kind="empty"
       :title="t('music.queueEmpty')"
       :action-label="t('music.browse')"
       @action="emit('browse')"
     />
-    <TransitionGroup
-      tag="ul"
-      name="queue"
-      @before-leave="leaving"
-      @leave-cancelled="
-        (row) => {
-          row.removeAttribute('inert');
-          row.classList.remove('dissolving');
-        }
-      "
-    >
-      <li v-for="{ track, index } in remaining" :key="track.id" class="music-queue-item">
-        <button
-          type="button"
-          class="music-queue-play media-row"
-          data-queue-play
-          @click="emit('play', index)"
-        >
-          <span class="music-queue-index">{{ index + 1 }}</span><MediaArtwork
-            :src="track.coverUrl ?? undefined"
-            icon="music"
-            :size="36"
-          />
-          <span class="media-row-copy"
-            ><strong>{{ track.title }}</strong
-            ><small>{{ track.artists.join(' / ') || t('music.artistUnknown') }}</small></span
+    <template v-for="({ label, rows, visible }, groupIndex) in groups" :key="groupIndex">
+      <header v-if="visible" class="music-queue-head">
+        <span>{{ t(label, { count: rows.length }) }}</span>
+        <div v-if="groupIndex === 0" class="music-queue-clear">
+          <span>{{ t('music.queueClear') }}</span>
+          <button
+            type="button"
+            :title="t('music.queueClear')"
+            :aria-label="t('music.queueClear')"
+            @click="clear"
           >
-          <span class="music-queue-time">{{
-            formatDuration(track.durationMs, t('music.durationUnknown'))
-          }}</span>
-        </button>
-        <button
-          type="button"
-          class="music-queue-remove"
-          :aria-label="t('music.removeNamedTrack', { title: track.title })"
-          :title="t('music.removeNamedTrack', { title: track.title })"
-          @click="remove(index, $event)"
-        >
-          <UiIcon name="delete" :size="16" />
-        </button>
-      </li>
-    </TransitionGroup>
+            <UiIcon name="queue-clear" :size="18" />
+          </button>
+        </div>
+      </header>
+      <TransitionGroup
+        tag="ul"
+        :aria-label="t(label, { count: rows.length })"
+        name="queue"
+        @before-leave="leaving"
+        @leave-cancelled="
+          (row) => {
+            row.removeAttribute('inert');
+            row.classList.remove('dissolving');
+          }
+        "
+      >
+        <li v-for="{ track, index } in rows" :key="track.id" class="music-queue-item">
+          <button
+            type="button"
+            class="music-queue-play media-row"
+            data-queue-play
+            @click="emit('play', index)"
+          >
+            <span class="music-queue-index">{{ index + 1 }}</span><MediaArtwork
+              :src="track.coverUrl ?? undefined"
+              icon="music"
+              :size="36"
+            />
+            <span class="media-row-copy"
+              ><strong>{{ track.title }}</strong
+              ><small>{{ track.artists.join(' / ') || t('music.artistUnknown') }}</small></span
+            >
+            <span class="music-queue-time">{{
+              formatDuration(track.durationMs, t('music.durationUnknown'))
+            }}</span>
+          </button>
+          <button
+            type="button"
+            class="music-queue-remove"
+            :aria-label="t('music.removeNamedTrack', { title: track.title })"
+            :title="t('music.removeNamedTrack', { title: track.title })"
+            @click="remove(index, $event)"
+          >
+            <UiIcon name="delete" :size="16" />
+          </button>
+        </li>
+      </TransitionGroup>
+    </template>
   </div>
 </template>
 <style scoped>
@@ -197,6 +208,9 @@ async function remove(index: number, event: MouseEvent) {
   font-weight: 600;
   font-size: 12px;
   padding: 2px 0 0 8px;
+}
+.music-queue ul:empty {
+  display: none;
 }
 .music-queue ul {
   display: grid;
