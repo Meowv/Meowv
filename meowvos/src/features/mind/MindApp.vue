@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import { defaultT } from '@/i18n';
 import { computed, ref, watch, shallowRef, onBeforeUnmount } from 'vue';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
@@ -358,7 +359,7 @@ async function output(event: Event) {
         ><button @click="control?.zoomIn()">{{ defaultT('documents.zoomIn') }}</button
         ><button @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
       </div>
-      <p v-if="error">{{ error }}</p>
+      <AppContentState v-if="error" kind="error" layout="inline" :label="error" />
       <div
         v-if="data.type === 'visual'"
         class="mind-host"
@@ -417,9 +418,5 @@ textarea {
   font:
     14px/1.8 ui-monospace,
     monospace;
-}
-p {
-  color: var(--text-muted);
-  padding: 12px;
 }
 </style>

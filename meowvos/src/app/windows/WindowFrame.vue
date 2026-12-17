@@ -243,10 +243,15 @@ onBeforeUnmount(() => {
     >
       <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
       <div class="col-start-1 flex items-center justify-self-start gap-3">
-        <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex" data-no-drag>
+        <!-- 命中区避开 16px 高的角缩放手柄，灯的位置不变。 -->
+        <div
+          class="desktop-app-traffic hidden items-center gap-2.5 md:flex"
+          :class="!fullscreen && resizable !== false && !stageStyle ? '[--window-light-hit-offset:5px]' : undefined"
+          data-no-drag
+        >
         <button
           type="button"
-          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+          class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
           :aria-label="closeLabel"
           data-window-close
           @click.stop="emit('close')"
@@ -256,7 +261,7 @@ onBeforeUnmount(() => {
         <button
           v-if="minimizeLabel"
           type="button"
-          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ffbd2e] transition-opacity hover:opacity-80"
+          class="meowv-os-window-light group [--window-light-color:#ffbd2e] transition-opacity hover:opacity-80"
           :aria-label="minimizeLabel"
           data-window-minimize
           @click.stop="emit('minimize')"
@@ -267,7 +272,7 @@ onBeforeUnmount(() => {
         <button
           v-if="resizable !== false"
           type="button"
-          class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
+          class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
           :aria-label="fullscreenLabel"
           :disabled="maximizable === false"
           data-window-fullscreen

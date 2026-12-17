@@ -1308,7 +1308,7 @@ it('shows the shortened blank desktop menu and uses the widgets app icon', async
   expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件')
 })
 
-it('tidies the current layout from the context menu and undoes it from the menu without a toast', async () => {
+it('reports whether tidying moved tiles and keeps the existing undo entry', async () => {
   const big: DesktopItem = {
     id: 'Big', title: 'Big', type: 'widget', widgetType: 'clock', widgetSize: 'medium', position: { col: 0, row: 0 },
   }
@@ -1324,7 +1324,15 @@ it('tidies the current layout from the context menu and undoes it from the menu 
 
   expect(store.layout.pages[1]?.find(item => item.id === 'A')?.position).toEqual({ col: 2, row: 0 })
   expect(store.canRollback).toBe(true)
-  expect(toastItems.value.some(item => item.key === 'desktop-tidy-layout')).toBe(false)
+  const feedback = () => toastItems.value.find(item => item.key === 'desktop-tidy-layout')
+  expect(feedback()).toMatchObject({ message: defaultT('desktop.tidyChanged'), kind: 'success' })
+  const organized = store.layout
+  await wrapper.get('[data-desktop-root]').trigger('contextmenu')
+  ;[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === '整理')!.click()
+  expect(store.layout).toBe(organized)
+  expect(feedback()).toMatchObject({ message: defaultT('desktop.tidyUnchanged'), kind: 'info' })
+  await nextTick()
   await wrapper.get('[data-desktop-root]').trigger('contextmenu')
   const undo = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     .find(item => item.textContent?.trim() === defaultT('desktop.undo'))
@@ -1333,6 +1341,79 @@ it('tidies the current layout from the context menu and undoes it from the menu 
   await nextTick()
   expect(store.layout.pages[1]?.find(item => item.id === 'A')?.position).toEqual({ col: 3, row: 0 })
   expect(store.canRollback).toBe(false)
+})
+
+it('opens the existing countdown editor directly from its desktop context menu', async () => {
+  const { store, wrapper } = mountDesktop([[
+    { id: 'countdown', type: 'widget', title: '倒计时', widgetType: 'countdown' },
+  ]])
+  const before = store.layout
+  await wrapper.get('[data-item-id="countdown"]').trigger('contextmenu')
+  const action = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+    .find(item => item.textContent?.trim() === defaultT('widget.countdown.edit'))
+  expect(action).toBeDefined()
+  action!.click()
+  const editor = await waitFor(() => wrapper.get('[data-window-id="widget-config:countdown"]'))
+  await waitFor(() => expect(editor.text()).toContain(defaultT('widget.countdown.eventName')))
+  expect(store.layout).toBe(before)
+})
+
+it('opens logout confirmation, focuses Cancel, and restores focus when Escape cancels', async () => {
+  const { pinia, wrapper } = mountDesktop([[]])
+  const auth = useAuthStore(pinia)
+  auth.profile = { id: 'u1', email: 'a@example.test', avatarRevision: 0, hasCustomAvatar: false }
+  const signOut = vi.spyOn(auth, 'signOut').mockResolvedValue(true)
+  await nextTick()
+  const systemMenu = wrapper.get<HTMLButtonElement>(`[aria-label="${defaultT('menuBar.system')}"]`)
+  const openConfirmation = async () => {
+    systemMenu.element.focus()
+    await press('ArrowDown')
+    const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find(item => item.textContent?.trim() === defaultT('menuBar.logout'))
+    expect(option).toBeDefined()
+    option!.click()
+    await nextTick()
+    const dialog = wrapper.get(`[role="dialog"][aria-label="${defaultT('profile.signOut')}"]`)
+    expect(dialog.attributes('aria-modal')).toBe('true')
+    expect(dialog.text()).toContain(defaultT('settings.profile.signOutConfirm'))
+    expect(document.activeElement).toBe(dialog.get('.meowv-os-secondary-button').element)
+    return dialog
+  }
+  await openConfirmation()
+  expect(wrapper.get('[data-window-host]').attributes('inert')).toBeDefined()
+  await press('Escape')
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  expect(document.activeElement).toBe(systemMenu.element)
+  expect(signOut).not.toHaveBeenCalled()
+  expect(auth.userId).toBe('u1')
+
+  const dialog = await openConfirmation()
+  await dialog.get('.meowv-os-danger-button').trigger('click')
+  await nextTick()
+  expect(signOut).toHaveBeenCalledTimes(1)
+  expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+})
+
+it('uses the same logout dialog in Settings and returns focus on Cancel', async () => {
+  const { pinia, wrapper } = mountDesktop([[SETTINGS_APP]])
+  const auth = useAuthStore(pinia)
+  auth.profile = { id: 'u1', email: 'a@example.test', avatarRevision: 0, hasCustomAvatar: false }
+  const signOut = vi.spyOn(auth, 'signOut').mockResolvedValue(true)
+  tile(wrapper, SETTINGS_APP.id).click()
+  const label = defaultT('profile.signOut')
+  const trigger = await waitFor(() => {
+    const button = wrapper.findAll<HTMLButtonElement>('[data-window-id="settings"] button')
+      .find(item => item.text().trim() === label)
+    expect(button).toBeDefined()
+    return button!
+  })
+  await trigger.trigger('click')
+  const dialog = wrapper.get(`[role="dialog"][aria-label="${label}"]`)
+  await dialog.get('.meowv-os-secondary-button').trigger('click')
+  await nextTick()
+  expect(wrapper.find(`[role="dialog"][aria-label="${label}"]`).exists()).toBe(false)
+  expect(document.activeElement).toBe(trigger.element)
+  expect(signOut).not.toHaveBeenCalled()
 })
 
 it('switches to the next page on a horizontal swipe', async () => {

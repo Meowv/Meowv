@@ -8,6 +8,7 @@ import { FileFailure, type FileSession } from '@/domain/file';
 import { pickFiles, readHandle } from '@/core/files/browser';
 import { showToast } from '@/shared/composables/useToast';
 import { AppIcon } from '@/shared/icons';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { useShelf, type Book } from './shelf';
 import Cover from './Cover.vue';
@@ -485,7 +486,9 @@ function action(id: string) {
           >
             <option value="added">{{ defaultT('books.added') }}</option>
             <option value="name">{{ defaultT('books.bookTitle') }}</option></select
-          ><button class="accent" @click="files.pick()">{{ defaultT('books.import') }}</button>
+          ><button class="meowv-os-primary-button" @click="files.pick()">
+            {{ defaultT('books.import') }}
+          </button>
         </header>
         <div class="shelf" v-if="rows.length">
           <button
@@ -502,13 +505,16 @@ function action(id: string) {
             >
           </button>
         </div>
-        <div class="empty" v-else-if="!query">
-          <AppIcon name="books" size="78px" />
-          <h2>{{ defaultT('books.emptyTitle') }}</h2>
-          <p>{{ defaultT('books.emptyHint') }}</p>
-          <button class="accent" @click="files.pick()">{{ defaultT('books.pick') }}</button>
-        </div>
-        <div v-else class="empty">{{ defaultT('books.empty') }}</div>
+        <AppContentState
+          v-else
+          class="shelf-state"
+          kind="empty"
+          :icon="query ? 'search' : 'book-open'"
+          :label="defaultT(query ? 'books.empty' : 'books.emptyTitle')"
+          :detail="query ? undefined : defaultT('books.emptyHint')"
+          :action-label="query ? undefined : defaultT('books.pick')"
+          @action="files.pick()"
+        />
       </main>
       <ContextMenu
         v-if="menu"
@@ -543,9 +549,14 @@ function action(id: string) {
       </header>
       <div class="stage">
         <div ref="host" class="canvas" :style="{ '--zoom': zoom }"></div>
-        <div v-if="busy || error" class="loading">
-          {{ error || busy }}<button @click="back">{{ defaultT('books.back') }}</button>
-        </div>
+        <AppContentState
+          v-if="busy || error"
+          class="reader-state"
+          :kind="error ? 'error' : 'loading'"
+          :label="error || busy"
+          :action-label="defaultT('books.back')"
+          @action="back"
+        />
         <div v-if="toc" class="chapters">
           <button v-for="(c, i) in chapters" :key="i" @click="jump(c.locator)">
             {{ c.label }}
@@ -617,12 +628,12 @@ aside {
   padding: 20px 12px;
   background: var(--meowv-os-tile);
 }
-h2 {
+aside h2 {
   font-size: 17px;
   font-weight: 650;
   margin: 12px 0;
 }
-button,
+button:not(.meowv-os-primary-button),
 select,
 input:not([type='range']) {
   border-radius: var(--radius-control-compact);
@@ -630,13 +641,9 @@ input:not([type='range']) {
   background: var(--meowv-os-input-bg);
   color: inherit;
 }
-button:hover:not(:disabled),
+button:not(.meowv-os-primary-button):hover:not(:disabled),
 button[aria-pressed='true'] {
   background: var(--meowv-os-selected);
-}
-button.accent {
-  background: var(--meowv-os-accent);
-  color: var(--meowv-os-accent-ink);
 }
 aside button,
 .chapters button {
@@ -661,19 +668,10 @@ input[type='search'] {
 input[type='number'] {
   width: 62px;
 }
-.empty,
-.loading {
+.shelf-state {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: var(--text-muted);
-}
-.empty button {
-  min-height: var(--control-size-touch);
-  margin-top: var(--space-3);
+  min-height: 0;
+  overflow: auto;
 }
 .shelf {
   display: grid;
@@ -712,10 +710,16 @@ input[type='number'] {
   min-height: 0;
 }
 .canvas,
-.loading {
+.reader-state {
   position: absolute;
   inset: 0;
+}
+.canvas {
   overflow: hidden;
+}
+.reader-state {
+  background: var(--surface);
+  overflow: auto;
 }
 .canvas :deep(canvas) {
   width: 100%;
@@ -753,14 +757,7 @@ input[type='number'] {
   padding: 10px;
   max-width: 65%;
 }
-.loading {
-  color: white;
-  background: #24252a;
-}
-:is(button, select, input):focus-visible:not(:disabled) {
+:is(button:not(.meowv-os-primary-button), select, input):focus-visible:not(:disabled) {
   background-color: var(--meowv-os-focus);
-}
-button.accent:is(:hover, :focus-visible):not(:disabled) {
-  background-color: color-mix(in srgb, var(--meowv-os-accent) 82%, var(--text));
 }
 </style>

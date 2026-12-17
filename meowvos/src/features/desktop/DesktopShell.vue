@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useChatHost } from '@/features/chat'
 import { UiIcon } from '@/shared/icons';
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useId, watch } from 'vue'
 import './styles/desktop.css'
 import { DESKTOP_LIMITS, type DesktopItem, type DesktopLayout, type DesktopPosition, type DesktopScrollDirection, type WidgetSize } from '@/domain/desktop'
 import { APPS_APP_ID, appShortcut, getSystemApp, WIDGETS_APP_ID } from '@/domain/systemApps'
@@ -25,7 +25,7 @@ import WidgetCenter from './widget-center/WidgetCenter.vue'
 import { useWidgetCenterStore } from './widget-center/widgetCenterStore'
 import { isCenterWidgetId } from './widget-center/widgetCenterLayout'
 import { usePreferencesStore } from '@/features/preferences'
-import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
+import { SIGN_OUT_REQUEST, useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { useSyncStore } from '@/features/layout-sync'
 import { getFaviconBaseUrl, resolveIcon } from '@/shared/site-icons/icons'
 import { effectiveTimeZone } from '@/shared/time/timeZones'
@@ -48,6 +48,8 @@ import DesktopLinkDialog from './items/DesktopLinkDialog.vue'
 import DesktopFolderModal from './items/DesktopFolderModal.vue'
 import LockScreen from './items/LockScreen.vue'
 import SpaceLockHint from './shell/SpaceLockHint.vue'
+import DesktopStarterGuide from './shell/DesktopStarterGuide.vue'
+import { useDesktopStarterGuide } from './shell/useDesktopStarterGuide'
 import {
   SPACE_LOCK_CONFIRM_MS, SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS, type SpaceLockPhase,
 } from './shell/spaceLock'
@@ -65,7 +67,9 @@ import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
 import { WallpaperSurface, useWallpaperStore, useWallpaperScheduler, wallpaperError } from '@/features/wallpaper'
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut'
 import { useFullscreenMenuBar } from './shell/useFullscreenMenuBar'
-import { showToast, confirmToast } from '@/shared/composables/useToast'
+import { dismissToast, showToast } from '@/shared/composables/useToast'
+import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue'
+import { restorePopupFocus } from '@/shared/windows/popupFocus'
 import { dockMetrics } from '@/domain/dock'
 
 /**
@@ -248,7 +252,7 @@ const { renamingId, canRename, startRename, saveItemName, finishRename } =
  */
 const swipeBlocked = () => fileBusy.value || locked.value || mainPanelOpen.value || !!dialog.value ||
   !!openedFolderId.value || !!renamingId.value || !!context.value || !!blankMenu.value ||
-  !!windows.activeModal || drag.isDragging.value || drag.isKeyboardDragging.value
+  !!signOutRequest.value || !!windows.activeModal || drag.isDragging.value || drag.isKeyboardDragging.value
 const {
   trackStyle, pageStyle, goToPage, resetSwipe, onPagesPointerDown, onPagesPointerMove,
   onPagesPointerCancel, onPagesPointerLeave, onPagesPointerUp, onPagesClickCapture,
@@ -356,7 +360,14 @@ function widgetPreviewPixelSize(size: WidgetSize) {
 }
 
 // 布局写入失败时 store 已回滚；此处把失败显示出来。
+let tidyToastId: number | undefined
+function dismissTidyToast(): void {
+  if (tidyToastId !== undefined) dismissToast(tidyToastId)
+  tidyToastId = undefined
+}
+
 const stopPersistFailure = store.onPersistFailure(() => {
+  dismissTidyToast()
   dissolve.clear('desktop:')
   dissolve.clear('dock:')
   showToast(t('desktop.saveFailed'), { kind: 'error' })
@@ -388,25 +399,43 @@ async function syncNow(): Promise<boolean> {
   }
 }
 
-async function signOut(): Promise<void> {
-  if (signingOut.value || auth.busy || syncing.value) return
+const signOutRequest = shallowRef<{ userId: string; trigger?: HTMLElement }>()
+const cancelSignOutButton = ref<HTMLButtonElement | null>(null)
+const signOutDescriptionId = useId()
+
+function requestSignOut(trigger?: HTMLElement): void {
+  if (!auth.userId || auth.busy || syncing.value || signOutRequest.value) return
+  signOutRequest.value = { userId: auth.userId, trigger }
+  void nextTick(() => restorePopupFocus(cancelSignOutButton.value))
+}
+provide(SIGN_OUT_REQUEST, requestSignOut)
+
+function closeSignOut(): void {
+  if (!signOutRequest.value || signingOut.value) return
+  const { trigger } = signOutRequest.value
+  signOutRequest.value = undefined
+  void nextTick(() => {
+    if (locked.value || signOutRequest.value) return
+    restorePopupFocus(trigger?.isConnected && !trigger.closest('[inert]') ? trigger : rootRef.value)
+  })
+}
+
+watch([() => auth.userId, locked], ([userId, isLocked]) => {
+  if (isLocked || userId !== signOutRequest.value?.userId) closeSignOut()
+})
+
+async function confirmSignOut(): Promise<void> {
+  const request = signOutRequest.value
+  if (!request || signingOut.value || auth.busy || request.userId !== auth.userId) return
   signingOut.value = true
-  const user = auth.userId
   try {
-    const safe = !pending.value || (await syncNow() && !pending.value)
-    if (auth.userId !== user) return
-    // 等待用户点确认期间不占用 signingOut，否则菜单栏与程序坞会整段时间不可用。
-    signingOut.value = false
-    if (!await confirmToast({
-      message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
-      confirmLabel: t('profile.signOut'),
-    })) return
-    signingOut.value = true
-    if (auth.userId === user && !await auth.signOut() && auth.lastError) {
+    if (pending.value) await syncNow()
+    if (auth.userId === request.userId && !await auth.signOut() && auth.lastError) {
       showToast(auth.lastError, { kind: 'error' })
     }
   } finally {
     signingOut.value = false
+    closeSignOut()
   }
 }
 let lockTrigger: HTMLElement | null = null
@@ -548,7 +577,7 @@ function preventLauncherDragClick(event: MouseEvent): void {
 }
 
 function canUseLauncher(): boolean {
-  return !fileBusy.value && !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value
+  return !fileBusy.value && !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value && !signOutRequest.value
 }
 
 function dropAppShortcut(id: string, x: number, y: number, commit: boolean): 'desktop' | 'dock' | undefined {
@@ -880,7 +909,7 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
   useDesktopKeyboard({
     store, drag, rootRef, itemsById, openedFolderId, t, goToPage, canRename, startRename, focusDesktopItem,
     direction: () => direction.value,
-    blocked: () => fileBusy.value || mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!windows.activeModal ||
+    blocked: () => fileBusy.value || mainPanelOpen.value || locked.value || !!dialog.value || !!renamingId.value || !!signOutRequest.value || !!windows.activeModal ||
       !!context.value || !!blankMenu.value,
   })
 
@@ -1083,14 +1112,17 @@ function withLayoutMotion(pageIndex: number, update: () => boolean): boolean {
 
 function undoLayout(): void {
   if (drag.isDragging.value) return
-  withLayoutMotion(store.currentPage, () => store.rollback())
+  if (withLayoutMotion(store.currentPage, () => store.rollback())) dismissTidyToast()
 }
 
 function tidyLayout(): void {
   if (drag.isDragging.value) return
   const pageIndex = store.currentPage
   try {
-    withLayoutMotion(pageIndex, () => store.tidyLayout(pageIndex, columns.value))
+    const changed = withLayoutMotion(pageIndex, () => store.tidyLayout(pageIndex, columns.value))
+    tidyToastId = showToast(t(changed ? 'desktop.tidyChanged' : 'desktop.tidyUnchanged'), {
+      key: 'desktop-tidy-layout', kind: changed ? 'success' : 'info',
+    })
   } catch {
     layoutFlip.clear()
   }
@@ -1110,7 +1142,7 @@ function openCreationDialog(mode: 'add-link' | 'add-widget', pageIndex: number):
 const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydown, onRootContextMenu, handleItemMenu, handleBlankMenu } =
   useDesktopMenu({
     store, rootRef, itemsById, openedFolderId, locked, t, dissolve,
-    blocked: () => mainPanelOpen.value || drag.isDragging.value || !!dialog.value || !!windows.activeModal,
+    blocked: () => mainPanelOpen.value || drag.isDragging.value || !!dialog.value || !!signOutRequest.value || !!windows.activeModal,
     canRename, startRename, openFolderLinkDialog, createDesktopFolder,
     tidyLayout, undoLayout,
     openWidgetConfig: (item) => widgetWindows.value?.openWidgetConfig(item),
@@ -1128,7 +1160,7 @@ const files = useFileCenter({
   handlers: fileHandlers(), storage: boot?.scopeStorage.value ?? null, windows: windowGateway,
   instances: () => windows.instances, t,
   interactive: () => !locked.value && !signingOut.value && !syncing.value && !activePanel.value &&
-    !windows.activeModal && !dialog.value && !openedFolderId.value && !fileEditing.value &&
+    !windows.activeModal && !dialog.value && !openedFolderId.value && !signOutRequest.value && !fileEditing.value &&
     !systemEditing.value && !launcherDragging.value && !windowHost.value?.stageDragging &&
     !drag.isDragging.value && !drag.isKeyboardDragging.value && !context.value && !blankMenu.value,
 })
@@ -1171,6 +1203,20 @@ watch(() => windows.activeModal, (modal) => {
   context.value = null
   blankMenu.value = null
 })
+
+const starterGuide = useDesktopStarterGuide(() => {
+  if (!boot?.scopeReady.value || boot.storageError.value || auth.userId || store.hasRestoredLayout) return null
+  return boot.scopeStorage.value
+})
+const showStarterGuide = computed(() => starterGuide.visible.value &&
+  !locked.value && store.currentPage === 0 && !activePanel.value && !windows.visible.length &&
+  !windows.activeModal && !dialog.value && !openedFolderId.value && !fileBusy.value && !fileDialog.value &&
+  !drag.isDragging.value && !drag.isKeyboardDragging.value && !context.value && !blankMenu.value)
+
+function dismissStarterGuide(): void {
+  starterGuide.dismiss()
+  rootRef.value?.focus({ preventScroll: true })
+}
 
 function canCloseFolder(): boolean {
   return !dialog.value && !context.value && !blankMenu.value &&
@@ -1226,7 +1272,7 @@ function onSpaceLockKeydown(event: KeyboardEvent): void {
       event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (!settings.holdSpaceToLock || settings.lockIdleTimeout <= 0 || locked.value ||
       spaceLockPhase.value === 'complete' ||
-      dialog.value || context.value || blankMenu.value || windows.activeModal) return
+      dialog.value || signOutRequest.value || context.value || blankMenu.value || windows.activeModal) return
   const target = event.target
   if (target instanceof Element &&
       target.closest('input, textarea, select, [contenteditable], [role="textbox"], [data-ignore-space-lock]')) return
@@ -1347,7 +1393,7 @@ onBeforeUnmount(() => {
       @open="windowGateway.openFeature?.($event)"
       @lock="locked = true"
       @login="openAuth"
-      @logout="signOut"
+      @logout="requestSignOut"
     />
     <Teleport defer to="#meowv-os-system-overlays">
       <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
@@ -1379,7 +1425,7 @@ onBeforeUnmount(() => {
         />
       </Transition>
     </Teleport>
-    <div v-show="!locked" class="absolute inset-0" :inert="locked || windows.activeModal || mainPanelOpen || fileBusy ? true : undefined" data-desktop-content>
+    <div v-show="!locked" class="absolute inset-0" :inert="locked || windows.activeModal || mainPanelOpen || fileBusy || signOutRequest ? true : undefined" data-desktop-content>
     <div v-if="!sharedDissolve" ref="dissolveLayer" class="pointer-events-none absolute inset-0 z-[220] overflow-hidden" aria-hidden="true" />
 
     <!-- 页面 -->
@@ -1470,6 +1516,15 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+
+    <DesktopStarterGuide
+      v-if="showStarterGuide"
+      :t="t"
+      @open-apps="windowGateway.openFeature?.('apps')"
+      @open-whiteboard="windowGateway.openFeature?.('whiteboard')"
+      @open-widgets="openCreationDialog('add-widget', store.currentPage)"
+      @dismiss="dismissStarterGuide"
+    />
 
     <!-- 翻页箭头：横向左右、纵向上下，仅桌面端显示 -->
     <div
@@ -1627,7 +1682,7 @@ onBeforeUnmount(() => {
         :resolve-window="window => desktopNotes.resolve(window) ?? resolveGalleryWindow(window) ?? resolveWindow(window)"
         :add-note-widget="desktopNotes.add"
         :add-center-note-widget="addCenterNoteWidget"
-        :inert="mainPanelOpen || fileBusy || undefined"
+        :inert="mainPanelOpen || fileBusy || !!signOutRequest || undefined"
         :window-files="files.forWindow"
         :app-launcher="launcherHost"
         :dock-pins="dockPins"
@@ -1645,9 +1700,35 @@ onBeforeUnmount(() => {
         :dock-magnification-preview="settings.previewingDockMagnification"
         :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
         :stage-auto-hide="settings.stageAutoHide"
-        :dock-disabled="fileBusy || !!dialog || !!openedFolder"
+        :dock-disabled="fileBusy || !!dialog || !!openedFolder || !!signOutRequest"
       />
     </WidgetWindowLayer>
+
+    <MeowvOSModal
+      v-if="signOutRequest"
+      :title="t('profile.signOut')"
+      :close-label="t('common.cancel')"
+      :max-width="420"
+      :maximizable="false"
+      :dirty="signingOut"
+      :description-id="signOutDescriptionId"
+      @close="closeSignOut"
+    >
+      <div class="space-y-5 px-5 pb-5 pt-4">
+        <div :id="signOutDescriptionId" class="space-y-2 text-sm leading-relaxed">
+          <p>{{ t('settings.profile.signOutConfirm') }}</p>
+          <p v-if="pending" class="text-[var(--text-secondary)]">{{ t('settings.profile.signOutPending') }}</p>
+        </div>
+        <div class="flex flex-wrap justify-end gap-2">
+          <button ref="cancelSignOutButton" type="button" class="meowv-os-secondary-button" :disabled="signingOut" @click="closeSignOut">
+            {{ t('common.cancel') }}
+          </button>
+          <button type="button" class="meowv-os-danger-button" :disabled="signingOut || auth.busy" @click="confirmSignOut">
+            {{ t(signingOut ? 'common.loading' : 'profile.signOut') }}
+          </button>
+        </div>
+      </div>
+    </MeowvOSModal>
 
     <Teleport to="body">
       <div v-if="!locked && controls.brightness < 100" class="page-dimmer" aria-hidden="true"

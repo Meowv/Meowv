@@ -7,7 +7,7 @@ import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
-import { calendarConfigFromMenuId, calendarMenu, canEditWidgetFromMenu } from '../items/widgetItemMenu';
+import { calendarConfigFromMenuId, calendarMenu, canEditWidgetFromMenu, widgetEditMenuLabel } from '../items/widgetItemMenu';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import type { UiIconName } from '@/shared/icons/types';
 
@@ -99,7 +99,7 @@ export function useDesktopMenu({
     if (canEditFromMenu(item)) {
       entries.push({
         id: 'edit',
-        label: t(item.type === 'widget' ? 'widget.editWidget' : 'desktop.editLink'),
+        label: item.type === 'widget' ? widgetEditMenuLabel(item, t) : t('desktop.editLink'),
         icon: 'edit',
       });
     }

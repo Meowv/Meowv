@@ -10,12 +10,13 @@ import { UiIcon } from '@/shared/icons';
 import { MEDIA_PHASE_LABELS, type MediaPhase } from '@/domain/media';
 import type { Translate } from '@/i18n';
 import { formatDuration } from '../format';
-import type { MusicTrack } from '../types';
+import { isTrackSelectable, type MusicTrack } from '../types';
 
 const props = defineProps<{
   tracks: readonly MusicTrack[];
   daily?: MusicTrack;
   chart?: boolean;
+  searchResults?: boolean;
   currentId: string | null;
   phase: MediaPhase;
   loading: boolean;
@@ -33,6 +34,8 @@ const emit = defineEmits<{
 const busy = computed(
   () => props.phase === 'resolving' || props.phase === 'buffering' || props.phase === 'retrying',
 );
+
+const selectableCount = computed(() => props.tracks.filter(isTrackSelectable).length);
 
 function isPlaying(track: MusicTrack): boolean {
   return track.id === props.currentId && props.phase === 'playing';
@@ -56,7 +59,10 @@ function statusOf(track: MusicTrack): string | undefined {
       @action="emit('retry')"
     />
     <template v-else>
-      <div class="music-tracks-head" :class="{ 'daily-head media-themed': daily }">
+      <div
+        class="music-tracks-head"
+        :class="{ 'daily-head media-themed': daily, 'is-search': searchResults }"
+      >
         <template v-if="daily">
           <MediaArtworkBackground widget :src="daily.coverUrl ?? undefined" />
           <MediaArtwork
@@ -67,18 +73,22 @@ function statusOf(track: MusicTrack): string | undefined {
           />
           <strong>{{ daily.title }}</strong>
         </template>
-        <span class="music-summary"
+        <span class="music-summary" :aria-live="searchResults ? 'polite' : undefined"
           ><template v-if="daily?.artists.length">{{ daily.artists.join(' / ') }} · </template
-          >{{ t('music.trackCount', { count: tracks.length }) }}</span
+          >{{
+            searchResults
+              ? t('music.searchCount', { total: tracks.length, count: selectableCount })
+              : t('music.trackCount', { count: tracks.length })
+          }}</span
         >
         <button
           type="button"
           class="music-play-all"
-          :disabled="!tracks.some((track) => track.availability !== 'unavailable')"
+          :disabled="!selectableCount"
           @click="emit('playAll')"
         >
           <UiIcon name="player-play-filled" :size="14" />
-          {{ t('music.playAll') }}
+          {{ t(searchResults ? 'music.playSearchResults' : 'music.playAll') }}
         </button>
       </div>
       <ul class="music-track-list">
@@ -88,19 +98,19 @@ function statusOf(track: MusicTrack): string | undefined {
             class="music-track media-row"
             :class="{ 'is-current': track.id === currentId }"
             :aria-current="track.id === currentId ? 'true' : undefined"
-            :disabled="track.availability === 'unavailable' || undefined"
+            :disabled="!isTrackSelectable(track) || undefined"
             :aria-label="
               track.title +
               ' · ' +
-              (track.availability === 'unavailable'
-                ? t('music.unavailable')
+              (!isTrackSelectable(track)
+                ? t(searchResults ? 'music.catalogUnavailable' : 'music.unavailable')
                 : track.id === currentId && busy
                   ? t('media.cancel')
                   : isPlaying(track)
                     ? t('media.pause')
                     : t(track.id === currentId && phase === 'error' ? 'media.retry' : 'media.play'))
             "
-            @click="track.availability !== 'unavailable' && emit('play', track)"
+            @click="isTrackSelectable(track) && emit('play', track)"
           >
             <span
               class="music-track-index"
@@ -126,7 +136,15 @@ function statusOf(track: MusicTrack): string | undefined {
             />
             <span class="media-row-copy">
               <strong>{{ track.title }}</strong>
-              <small>{{ track.artists.join(' / ') || t('music.artistUnknown') }}</small>
+              <small>
+                <span
+                  v-if="searchResults && !isTrackSelectable(track)"
+                  :title="t('music.catalogUnavailable')"
+                >
+                  {{ t('music.unavailable') }} ·
+                </span>
+                {{ track.artists.join(' / ') || t('music.artistUnknown') }}
+              </small>
             </span>
             <span class="music-track-album" :title="track.album ?? undefined">{{
               track.album
@@ -186,6 +204,10 @@ function statusOf(track: MusicTrack): string | undefined {
   font-size: 11px;
 }
 
+.music-tracks-head.is-search {
+  flex-wrap: wrap;
+}
+
 .music-tracks-head small {
   margin-inline-start: auto;
   color: var(--media-secondary, var(--text-muted));
@@ -215,6 +237,9 @@ function statusOf(track: MusicTrack): string | undefined {
   color: var(--media-secondary);
   font-size: 12px;
 }
+.is-search .music-summary {
+  white-space: normal;
+}
 .daily-head :deep(.media-artwork) {
   grid-row: 1/3;
 }
@@ -240,6 +265,9 @@ function statusOf(track: MusicTrack): string | undefined {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.is-search .music-summary {
+  white-space: normal;
 }
 .daily-head :deep(.media-artwork) {
   box-shadow: 0 6px 16px #10132920;

@@ -1,3 +1,4 @@
+import type { InjectionKey } from 'vue'
 import type { FeatureApp } from '@/contracts/feature'
 import { useAuthStore } from './stores/auth'
 import { authWindowRect } from '@/shared/windows/geometry'
@@ -24,3 +25,5 @@ export const accountFeature: FeatureApp = {
 export { useAuthStore }
 export { useAvatarBlobUrl } from './auth/useAvatarBlobUrl'
 export { useEmailCode } from './auth/useEmailCode'
+
+export const SIGN_OUT_REQUEST = Symbol('sign-out-request') as InjectionKey<(trigger?: HTMLElement) => void>

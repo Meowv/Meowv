@@ -58,6 +58,7 @@ const pageVisible = ref(!document.hidden);
 const language = computed(() => (props.language === 'zh' ? 'zh' : 'en'));
 const unit = computed(() => preferences.value.unit);
 const searching = ref(false);
+const validationTarget = shallowRef<WeatherLocationOption>();
 const transient = shallowRef<WeatherLocationOption | string>();
 const knownIds = computed(() => new Set(preferences.value.locations.map(({ id }) => id)));
 const sidebar = computed(() => (frame.narrow ? frame.drawerOpen : frame.sidebarOpen));
@@ -129,6 +130,9 @@ watch(
   },
   { immediate: true },
 );
+watch(ready, (value) => {
+  if (!value) searching.value = false;
+});
 watch(query, () => {
   if (main.value) main.value.scrollTop = 0;
 });
@@ -147,6 +151,10 @@ frame.setSidebar = (open) => {
   if (frame.narrow) frame.drawerOpen = open;
   else update({ sidebarOpen: open });
 };
+
+function setValidationTarget(validating: boolean, location?: WeatherLocationOption) {
+  validationTarget.value = validating ? location : undefined;
+}
 
 function closeDrawer() {
   frame.drawerOpen = false;
@@ -480,6 +488,7 @@ onBeforeUnmount(() => {
         :inert="!sidebar"
       >
         <WeatherLocationPicker
+          v-if="ready"
           ref="picker"
           mode="app"
           initial-query=""
@@ -488,6 +497,7 @@ onBeforeUnmount(() => {
           :limit-reached="preferences.locations.length >= MAX_WEATHER_LOCATIONS"
           :t="t"
           @select="addLocation"
+          @validating="setValidationTarget"
           @search-active="searching = $event"
         />
         <TransitionGroup
@@ -583,7 +593,7 @@ onBeforeUnmount(() => {
     >
       <div class="weather-app-shell">
         <section class="weather-app-hero" aria-live="polite">
-          <p class="weather-hero-location">
+          <p v-if="reading" class="weather-hero-location">
             <UiIcon v-if="query === ''" name="current-location" :size="15" />
             {{
               query === ''
@@ -593,7 +603,10 @@ onBeforeUnmount(() => {
                   : ''
             }}
           </p>
-          <h2>{{ reading?.city || selectedName }}</h2>
+          <h2>{{ reading ? reading.city || selectedName : t('weatherApp.forecast') }}</h2>
+          <p v-if="reading && validationTarget" class="weather-app-status">
+            {{ t('weatherApp.showingWhileChecking', { city: validationTarget.name }) }}
+          </p>
           <template v-if="reading">
             <div class="weather-hero-temperature">{{ degrees(reading.temperature, unit) }}</div>
             <p class="weather-hero-condition">
@@ -622,7 +635,13 @@ onBeforeUnmount(() => {
           </template>
           <template v-else>
             <p class="weather-app-status">
-              {{ t(state.status === 'error' ? state.message : 'common.loading') }}
+              {{
+                state.status === 'error'
+                  ? t('weatherApp.forecastError', { city: selectedName, reason: t(state.message) })
+                  : ready
+                    ? t('weatherApp.loadingForecast', { city: selectedName })
+                    : t('common.loading')
+              }}
             </p>
             <button
               v-if="state.status === 'error'"

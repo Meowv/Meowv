@@ -23,4 +23,6 @@ export interface ControlCenterLayout {
   items: ControlCenterItem[];
   menuBar: string[];
   brightness?: number;
+  /** 后续用户保存的布局不再按旧版默认布局推断媒体卡片类型。 */
+  mediaLayoutExplicit?: true;
 }

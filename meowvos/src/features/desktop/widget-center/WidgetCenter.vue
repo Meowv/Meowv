@@ -33,6 +33,7 @@ import {
   calendarConfigFromMenuId,
   calendarMenu,
   canEditWidgetFromMenu,
+  widgetEditMenuLabel,
 } from '../items/widgetItemMenu';
 import {
   CENTER_COLUMNS,
@@ -336,7 +337,7 @@ const contextEntries = computed<MenuEntry[]>(() => {
   if (!item) return [];
   return [
     ...(canEditWidgetFromMenu(item)
-      ? [{ id: 'edit', label: props.t('widget.editWidget'), icon: 'edit' as const }]
+      ? [{ id: 'edit', label: widgetEditMenuLabel(item, props.t), icon: 'edit' as const }]
       : []),
     ...buildWidgetSizeMenu(item, props.t),
     ...calendarMenu(item, props.t),

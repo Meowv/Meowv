@@ -6,6 +6,7 @@ import type { FileReceiver, WindowFiles } from '@/contracts/files';
 import type { LocalDocument } from '@/core/files/documentStore';
 import type { FileSession } from '@/domain/file';
 import { defaultT } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
 import * as scene from './scene';
 import WhiteboardApp from './WhiteboardApp.vue';
 
@@ -17,6 +18,7 @@ const { mountWhiteboard, download, stores } = vi.hoisted(() => ({
   stores: new Map<string, Map<string, LocalDocument<string>>>(),
 }));
 
+vi.mock('@/shared/composables/useToast', () => ({ showToast: vi.fn() }));
 vi.mock('./editor', () => ({ mountWhiteboard }));
 vi.mock('@/shared/documents/export', () => ({ download }));
 vi.mock('@/core/files/documentStore', () => ({
@@ -69,7 +71,7 @@ const views: { unmount(): void }[] = [];
 function setup({ foreground = () => true }: { foreground?: () => boolean } = {}) {
   const account = 'account-' + ++scopeId;
   let receive!: FileReceiver;
-  const handle = {} as FileSystemFileHandle;
+  const handle = { createWritable: vi.fn() } as unknown as FileSystemFileHandle;
   const session = (file: File): FileSession => ({
     file,
     handle,
@@ -128,6 +130,8 @@ function setup({ foreground = () => true }: { foreground?: () => boolean } = {})
 }
 
 beforeEach(() => {
+  vi.stubGlobal('showSaveFilePicker', vi.fn());
+  vi.mocked(showToast).mockClear();
   mountWhiteboard.mockReset().mockImplementation(async (host, options) => {
     const runtime = board(host);
     boards.push(runtime);
@@ -143,6 +147,7 @@ afterEach(async () => {
   stores.clear();
   download.mockReset();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it('lazily mounts the canvas, persists edits, responds to theme and releases on minimize', async () => {
@@ -285,7 +290,10 @@ it('keeps file sessions, library and exports connected to the document window', 
   expect(mountWhiteboard).not.toHaveBeenCalled();
   await openFile('from-disk.excalidraw');
   await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledOnce());
+  expect(view.get('header [role="status"]').text()).toBe('已保存到此浏览器');
   await click('documents.saveAs');
+  expect(showToast).toHaveBeenLastCalledWith('已另存为文件「renamed.excalidraw」。');
+  expect(view.get('header [role="status"]').text()).toBe('已保存到此浏览器');
   expect(files.saveAs).toHaveBeenCalledWith(expect.any(Blob), 'from-disk.excalidraw');
   expect(files.open).toHaveBeenCalledOnce();
   await click('documents.save');
@@ -293,6 +301,7 @@ it('keeps file sessions, library and exports connected to the document window', 
     expect.objectContaining({ file: expect.objectContaining({ name: 'renamed.excalidraw' }) }),
     expect.any(Blob),
   );
+  expect(showToast).toHaveBeenLastCalledWith('已写入原文件「from-disk.excalidraw」。');
 
   let reachedCanvas = false;
   const [runtime] = boards;
@@ -332,6 +341,9 @@ it('keeps file sessions, library and exports connected to the document window', 
     await flushPromises();
   }
   expect(runtime.image.mock.calls).toEqual([['png'], ['svg']]);
+  expect(showToast).toHaveBeenLastCalledWith('已发起副本下载，不会改写原文件。');
+  expect(files.save).toHaveBeenCalledOnce();
+  expect(files.saveAs).toHaveBeenCalledOnce();
   expect(download.mock.calls.map(([, name]) => name)).toEqual([
     'from-disk.png',
     'from-disk.svg',
@@ -343,4 +355,22 @@ it('keeps file sessions, library and exports connected to the document window', 
   await view.setProps({ visible: true });
   await vi.waitFor(() => expect(mountWhiteboard).toHaveBeenCalledTimes(2));
   expect(mountWhiteboard.mock.calls[1][1].library).toBe('library fixture');
+});
+
+it('only offers downloading a browser draft when the native picker is unavailable', async () => {
+  vi.stubGlobal('showSaveFilePicker', undefined);
+  const { files, view, click } = setup();
+  vi.mocked(files.saveAs).mockResolvedValueOnce({ status: 'download' });
+  await view.get('.welcome .primary').trigger('click');
+  await flushPromises();
+  const actions = view.findAll('header button').map((b) => b.text());
+  expect(actions).toContain('下载副本');
+  expect(actions).not.toContain('另存为…');
+  expect(actions).not.toContain('保存到原文件');
+  await click('documents.downloadCopy');
+  expect(files.save).not.toHaveBeenCalled();
+  expect(files.open).not.toHaveBeenCalled();
+  expect(files.saveAs).toHaveBeenCalledOnce();
+  expect(showToast).toHaveBeenLastCalledWith('已发起副本下载，不会改写原文件。');
+  expect(view.get('header [role="status"]').text()).toBe('已保存到此浏览器');
 });

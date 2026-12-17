@@ -16,6 +16,7 @@ const props = withDefaults(
   defineProps<{
     title: string
     closeLabel: string
+    descriptionId?: string
     maxWidth?: number | string
     maxHeight?: string
     zIndex?: number | string
@@ -180,6 +181,7 @@ onBeforeUnmount(() => {
       role="dialog"
       aria-modal="true"
       :aria-label="title"
+      :aria-describedby="descriptionId"
       :data-meowv-os-modal-maximized="maximized ? '' : undefined"
       tabindex="-1"
       @keydown="keepTabInPanel"
@@ -198,7 +200,7 @@ onBeforeUnmount(() => {
         <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex">
           <button
             type="button"
-            class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#ff5f56] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
             :aria-label="closeLabel"
             data-no-drag
             data-meowv-os-modal-close
@@ -210,7 +212,7 @@ onBeforeUnmount(() => {
           <button
             v-if="maximizable"
             type="button"
-            class="meowv-os-window-light meowv-os-control-glow group flex h-3.5 w-3.5 items-center justify-center rounded-full border border-black/20 bg-[#27c93f] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80"
             :aria-label="maximized ? defaultT('window.restore') : defaultT('window.fullscreen')"
             :aria-pressed="maximized"
             data-no-drag

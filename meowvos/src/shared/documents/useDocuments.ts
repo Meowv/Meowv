@@ -1,4 +1,4 @@
-import { inject, ref, shallowRef, onBeforeUnmount, computed, watch } from 'vue';
+import { inject, ref, shallowRef, shallowReactive, onBeforeUnmount, computed, watch } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { WindowFiles } from '@/contracts/files';
 import { FileFailure, fileFailure, type FileSession } from '@/domain/file';
@@ -12,6 +12,7 @@ import {
 } from '@/core/files/documentStore';
 import { showToast } from '@/shared/composables/useToast';
 import { defaultT } from '@/i18n';
+import { documentSaveActions } from './fileActions';
 
 export interface EditorProps {
   files: WindowFiles;
@@ -38,7 +39,10 @@ export function useDocuments<T>(
     busy = ref(false),
     failed = ref(false),
     sidebar = ref<boolean>();
-  const sessions = new Map<string, FileSession>();
+  const sessions = shallowReactive(new Map<string, FileSession>());
+  const saveActions = computed(() =>
+    documentSaveActions(current.value ? sessions.get(current.value.id) : undefined),
+  );
   const shown = ref(!document.hidden);
   const visibility = () => {
     shown.value = !document.hidden;
@@ -125,7 +129,7 @@ export function useDocuments<T>(
     version++;
     dirty = fresh;
     failed.value = false;
-    status.value = fresh ? defaultT('documents.saving') : defaultT('documents.saved');
+    status.value = fresh ? defaultT('documents.savingBrowser') : defaultT('documents.saved');
     sidebar.value = false;
     if (fresh) void flush();
   }
@@ -253,7 +257,6 @@ export function useDocuments<T>(
     const doc = current.value;
     if (!doc || busy.value || blocked.value) return;
     busy.value = true;
-    const mark = version;
     try {
       const session = sessions.get(doc.id);
       const ext = !as && session ? session.file.name.toLowerCase().split('.').at(-1)! : extension;
@@ -265,14 +268,21 @@ export function useDocuments<T>(
           : await props.files.save(session, blob);
       if (!alive) return;
       if (result.status === 'download') {
-        showToast(defaultT('files.download'));
+        showToast(defaultT('documents.copyDownloadStarted'));
         return;
       }
-      if (as || !session || result.handle !== session.handle) {
+      const savedAs = as || !session || result.handle !== session.handle;
+      if (savedAs) {
         // 使用新的文件中心会话后，后续保存才可写回新文件。
         await bindResult(result.file, result.handle, doc.id);
       }
-      if ((await flush()) && mark === version) status.value = defaultT('documents.fileSaved');
+      if (!alive) return;
+      showToast(
+        defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {
+          name: result.file.name,
+        }),
+      );
+      await flush();
     } catch (e) {
       const code = fileFailure(e).code;
       if (alive && code !== 'cancelled' && code !== 'scope') warn(defaultT('files.' + code));
@@ -321,6 +331,7 @@ export function useDocuments<T>(
     remove,
     change,
     save,
+    saveActions,
     keys,
     checkpoint,
     flush,

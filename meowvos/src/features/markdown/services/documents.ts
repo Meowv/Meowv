@@ -17,6 +17,8 @@ export interface Tab extends Draft {
   dirty: boolean;
   revision: number;
   saving: boolean;
+  draftState?: 'saved' | 'failed';
+  fileState?: 'written' | 'created';
 }
 export function report(e: unknown) {
   if (e instanceof WorkspaceError) {
@@ -66,20 +68,23 @@ export function useDocuments(
     timers.delete(tab);
     if (!storage) {
       failed.add(tab);
+      if (tab.dirty) tab.draftState = 'failed';
       if (alive && tab.dirty)
         showToast(defaultT('markdown.storageError'), { kind: 'error', key: 'draft' });
       return;
     }
-    const { id, name, text, dirty } = tab;
+    const { id, name, text, dirty, revision } = tab;
     const write = (queue.get(tab) ?? Promise.resolve())
       .then(() =>
         dirty ? storage.setJson(draftKey + id, { id, name, text }) : storage.remove(draftKey + id),
       )
       .then(() => {
         failed.delete(tab);
+        if (dirty && tab.dirty && tab.revision === revision) tab.draftState = 'saved';
       })
       .catch(() => {
         failed.add(tab);
+        if (dirty && tab.dirty && tab.revision === revision) tab.draftState = 'failed';
         if (alive) showToast(defaultT('markdown.draftError'), { kind: 'error', key: 'draft' });
       });
     queue.set(tab, write);
@@ -98,6 +103,7 @@ export function useDocuments(
       id: fileId(),
       ...saved,
       dirty: !!saved,
+      draftState: saved ? 'saved' : undefined,
       saving: false,
       revision: 0,
     });
@@ -110,6 +116,8 @@ export function useDocuments(
     tab.text = text;
     tab.revision++;
     tab.dirty = true;
+    tab.draftState = undefined;
+    tab.fileState = undefined;
     clearTimeout(timers.get(tab));
     timers.set(
       tab,
@@ -163,15 +171,22 @@ export function useDocuments(
         as || !session ? await files.saveAs(data, tab.name) : await files.save(session, data);
       if (!alive) return;
       if (result.status === 'download') {
-        showToast(defaultT('files.download'));
+        showToast(defaultT('documents.copyDownloadStarted'));
         return;
       }
-      if (as || !session || session.handle !== result.handle)
-        await openFile(result.file, result.handle, undefined, tab);
+      const savedAs = as || !session || session.handle !== result.handle;
+      if (savedAs) await openFile(result.file, result.handle, undefined, tab);
       if (!alive || !tabs.includes(tab)) return;
+      showToast(
+        defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {
+          name: result.file.name,
+        }),
+      );
       if (tab.path) onSave(tab.path, text);
       if (revision === tab.revision) {
         tab.dirty = false;
+        tab.draftState = undefined;
+        tab.fileState = savedAs ? 'created' : 'written';
         await draft(tab);
       }
     } catch (e) {
@@ -194,6 +209,8 @@ export function useDocuments(
       acceptRevision(() => {
         tab.text = text;
         tab.dirty = false;
+        tab.draftState = undefined;
+        tab.fileState = undefined;
         tab.revision++;
       });
       await draft(tab);

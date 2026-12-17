@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import { ref, computed, watch, shallowRef, onBeforeUnmount } from 'vue';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import SplitView from '@/shared/documents/SplitView.vue';
@@ -30,6 +31,7 @@ const panel = ref(''),
   background = ref(''),
   ratio = ref(2);
 const error = ref(''),
+  emptyPreview = ref(false),
   waiting = ref(false),
   editable = ref(false),
   action = ref(''),
@@ -111,6 +113,7 @@ watch(
     const id = doc.id;
     waiting.value = true;
     error.value = '';
+    emptyPreview.value = false;
     line.value = 0;
     editable.value = false;
     action.value = '';
@@ -156,8 +159,9 @@ watch(
             runtime.setTool('select');
           }
           action.value = runtime.addAction?.label ?? '';
+          emptyPreview.value = result.empty;
           if (result.ok || result.empty) {
-            error.value = result.ok ? '' : defaultT('mermaid.input');
+            error.value = '';
             line.value = 0;
           } else {
             const problem = diagramError(result.error, editor?.getModel()?.getLineCount() ?? 1);
@@ -192,7 +196,12 @@ watch(config, (value, _, cleanup) => {
   cleanup(() => clearTimeout(timer));
 });
 const valid = computed(
-  () => !!config.value && !error.value && !waiting.value && !!current.value?.content.source.trim(),
+  () =>
+    !!config.value &&
+    !error.value &&
+    !emptyPreview.value &&
+    !waiting.value &&
+    !!current.value?.content.source.trim(),
 );
 let job = 0;
 const exporting = ref(false);
@@ -308,15 +317,35 @@ async function output(e: Event) {
         </div>
         <SplitView
           ><template #source><div class="host" ref="src" /></template>
-          <div class="host diagram" :class="{ grid }" ref="canvas" :inert="!!error || !config" />
+          <div
+            class="host diagram"
+            :class="{ grid }"
+            ref="canvas"
+            :inert="!!error || emptyPreview || !config"
+          />
         </SplitView>
-        <button v-if="!config || error" class="error" @click="locate">
-          {{
+        <AppContentState
+          v-if="!config || error"
+          class="flow-state"
+          kind="error"
+          layout="inline"
+          :label="
             defaultT('mermaid.paused', {
-              reason: !config ? defaultT('mermaid.invalidConfig') : error,
+              reason: config ? error : defaultT('mermaid.invalidConfig'),
             })
-          }}
-        </button>
+          "
+          :action-label="
+            !config ? defaultT('mermaid.config') : line ? defaultT('mermaid.locate') : undefined
+          "
+          @action="!config ? (panel = 'config') : locate()"
+        />
+        <AppContentState
+          v-else-if="emptyPreview"
+          class="flow-state"
+          kind="empty"
+          layout="inline"
+          :label="defaultT('mermaid.input')"
+        />
       </template>
     </DocumentWindow>
     <div v-if="panel" class="sheet" @keydown.esc.stop="!$event.isComposing && (panel = '')">
@@ -407,11 +436,8 @@ async function output(e: Event) {
 .diagram :deep(.mw-zoom-controls) {
   display: none !important;
 }
-.error {
-  padding: 10px;
-  color: light-dark(#a42c29, #ffb3aa);
-  background: var(--meowv-os-tile);
-  max-height: 80px;
+.flow-state {
+  max-height: 40%;
   overflow: auto;
 }
 .sheet {

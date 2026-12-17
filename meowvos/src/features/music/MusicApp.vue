@@ -14,7 +14,7 @@ import MusicQueueView from './components/MusicQueueView.vue';
 import MusicLyricsView from './components/MusicLyricsView.vue';
 import MusicPlayerBar from './components/MusicPlayerBar.vue';
 import { useMusicStore } from './store';
-import type { MusicSection, MusicTrack } from './types';
+import { isTrackSelectable, type MusicSection, type MusicTrack } from './types';
 
 const props = defineProps<{ t: Translate }>();
 const store = useMusicStore();
@@ -173,7 +173,7 @@ function playQueueIndex(index: number) {
 }
 
 function togglePlay() {
-  const playable = tracks.value.some((track) => track.availability !== 'unavailable');
+  const playable = tracks.value.some(isTrackSelectable);
   if (source.phase.value === 'idle' && !queue.value.current && playable) {
     void store.playAll(tracks.value);
   } else void source.toggleSource();
@@ -276,6 +276,7 @@ onBeforeUnmount(() => {
             section === 'daily' && !search.query ? (store.dailyTrack ?? tracks[0]) : undefined
           "
           :chart="section === 'chart' && !search.query"
+          :search-results="!!search.query"
           :current-id="currentId"
           :phase="phase"
           :loading="listLoading"

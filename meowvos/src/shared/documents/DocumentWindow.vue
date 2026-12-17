@@ -12,7 +12,7 @@ const props = defineProps<{
   name: string;
 }>();
 defineEmits<{ create: [] }>();
-const { current, list, sidebar, busy, status, failed, blocked } = props.docs;
+const { current, list, sidebar, busy, status, failed, blocked, saveActions } = props.docs;
 const root = ref<HTMLElement>();
 const compact = ref(true);
 const showSidebar = computed(() => sidebar.value ?? !compact.value);
@@ -63,16 +63,21 @@ const filtered = computed(() =>
         {{ current.title }}
       </button>
       <span v-else class="spacer" />
-      <small :class="{ failed: failed || blocked }" role="status">{{
-        blocked ? defaultT('documents.blocked') : status
-      }}</small>
+      <small
+        :class="{ failed: failed || blocked }"
+        :title="defaultT('documents.browserOnly')"
+        role="status"
+        >{{ blocked ? defaultT('documents.blocked') : status }}</small
+      >
       <template v-if="current">
         <button v-if="failed" @click="docs.duplicate">{{ defaultT('documents.saveCopy') }}</button>
-        <button :disabled="busy || blocked" @click="docs.save()">
-          {{ defaultT('documents.save') }}
-        </button>
-        <button :disabled="busy || blocked" @click="docs.save(true)">
-          {{ defaultT('documents.saveAs') }}
+        <button
+          v-for="action in saveActions"
+          :key="action.label"
+          :disabled="busy || blocked"
+          @click="docs.save(action.as)"
+        >
+          {{ defaultT(action.label) }}
         </button>
         <slot name="export" />
       </template>
@@ -115,6 +120,7 @@ const filtered = computed(() =>
           <AppIcon :name="icon" size="80px" />
           <h2>{{ name }}</h2>
           <slot name="intro" />
+          <small>{{ defaultT('documents.browserOnly') }}</small>
           <div>
             <button class="primary" :disabled="busy" @click="$emit('create')">
               {{ defaultT('documents.create', { name }) }}

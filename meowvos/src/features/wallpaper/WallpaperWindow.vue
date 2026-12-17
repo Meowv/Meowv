@@ -23,6 +23,7 @@ import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
 import WallpaperEffects from './components/WallpaperEffects.vue';
 import { useWallpaperStore, wallpaperError } from './runtime/store';
 import { selectedWallpaper } from './detailSelection';
+import { wallpaperMetadata, wallpaperTitle as title } from './labels';
 import { useWallpaperPlayback } from './runtime/useWallpaperPlayback';
 
 type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
@@ -107,9 +108,6 @@ function setView(next: View) {
 function setType(next: WallpaperContent) {
   categoryId.value = null;
   type.value = next;
-}
-function title(item: WallpaperItem) {
-  return item.title || t('wallpaper.unnamed', { id: item.id });
 }
 async function loadPage(append: boolean, signal = queryController.signal) {
   if (view.value !== 'desktop' && view.value !== 'mobile') return;
@@ -296,7 +294,8 @@ async function clearHistory() {
 }
 
 function isCurrent(item: WallpaperItem): boolean {
-  return managing.value && app.value.current?.kind === 'catalog' && app.value.current.wallpaperId === item.id;
+  const source = wallpaper.active.source;
+  return source.kind === 'catalog' && source.wallpaperId === item.id;
 }
 onBeforeUnmount(() => {
   wallpaper.previewEffects('app');
@@ -602,7 +601,7 @@ onBeforeUnmount(() => {
                 type="button"
                 class="wallpaper-card-main"
                 :aria-current="isCurrent(item) ? 'true' : undefined"
-                :aria-label="title(item)"
+                :aria-label="`${title(item)} · ${wallpaperMetadata(item)}`"
                 @click="showDetail(item)"
               >
                 <WallpaperThumbnail
@@ -613,7 +612,8 @@ onBeforeUnmount(() => {
                   :title="title(item)"
                 />
                 <span class="wallpaper-card-title truncate">{{ title(item) }}</span>
-                <span v-if="view === 'history' && isCurrent(item)" class="wallpaper-current">
+                <span class="wallpaper-card-meta">{{ wallpaperMetadata(item) }}</span>
+                <span v-if="isCurrent(item)" class="wallpaper-current">
                   {{ t('wallpaper.current') }}
                 </span>
               </button>
@@ -622,7 +622,9 @@ onBeforeUnmount(() => {
                 class="wallpaper-favorite"
                 :aria-pressed="favoriteIds.has(item.id)"
                 :aria-label="
-                  t(favoriteIds.has(item.id) ? 'wallpaper.unfavoriteNamed' : 'wallpaper.favoriteNamed', { title: title(item) })
+                  t(favoriteIds.has(item.id) ? 'wallpaper.unfavoriteNamed' : 'wallpaper.favoriteNamed', {
+                    title: `${title(item)} · ${wallpaperMetadata(item)}`,
+                  })
                 "
                 @click.stop="perform(wallpaper.toggleFavorite(item))"
               >
@@ -706,8 +708,14 @@ onBeforeUnmount(() => {
   background: var(--meowv-os-selected);
 }
 .wallpaper-card-title {
-  padding: 8px;
+  padding: 8px 8px 0;
   font-size: 13px;
+}
+.wallpaper-card-meta {
+  padding: 2px 8px 8px;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 11px;
 }
 .wallpaper-current {
   padding: 0 8px 8px;

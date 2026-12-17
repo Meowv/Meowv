@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue';
+import { computed, watch } from 'vue';
 import type { ControlSize } from '@/domain/controlCenter';
 import DisplayBrightness from './DisplayBrightness.vue';
 import SoundVolume from './SoundVolume.vue';
 import AppearanceOptions from './AppearanceOptions.vue';
 import ControlGlyph from './ControlGlyph.vue';
-import { MediaControlCard } from '@/features/media';
+import { MediaControlCard, useMediaStore } from '@/features/media';
 import { useMusicStore } from '@/features/music';
 import { useRadioStore } from '@/features/radio';
 import type { ControlDefinition } from './registry';
@@ -28,15 +28,24 @@ const state = computed(() => {
 });
 const title = computed(() => props.runtime.t(props.definition.title));
 const pending = computed(() => props.runtime.busy(props.definition));
-watchEffect(() => {
-  if (props.preview) return;
-  if (props.definition.mediaSource === 'music') useMusicStore();
-  if (props.definition.mediaSource === 'radio') useRadioStore();
+const media = useMediaStore();
+const mediaSource = computed(() => {
+  const source = props.definition.mediaSource;
+  return source === 'active' ? (media.item?.source ?? 'music') : source;
 });
+watch(
+  [mediaSource, () => props.preview],
+  ([source, preview]) => {
+    if (preview) return;
+    if (source === 'music') useMusicStore();
+    if (source === 'radio') useRadioStore();
+  },
+  { immediate: true },
+);
 
 function openMediaApp() {
-  if (props.definition.mediaSource)
-    void props.runtime.context.openApp(props.definition.mediaSource);
+  const source = mediaSource.value;
+  if (source) void props.runtime.context.openApp(source);
 }
 
 const hasDetail = computed(() => props.definition.kind === 'status');
@@ -71,8 +80,8 @@ function activate(event: MouseEvent) {
     />
     <SoundVolume v-else-if="definition.kind === 'volume'" :t="runtime.t" :preview="preview" />
     <MediaControlCard
-      v-else-if="definition.kind === 'media' && definition.mediaSource"
-      :source="definition.mediaSource"
+      v-else-if="definition.kind === 'media' && mediaSource"
+      :source="mediaSource"
       :size="size"
       :t="runtime.t"
       :preview="preview"

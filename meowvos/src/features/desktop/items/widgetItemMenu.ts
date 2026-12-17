@@ -19,6 +19,10 @@ export function canEditWidgetFromMenu(item: DesktopItem) {
   );
 }
 
+export function widgetEditMenuLabel(item: DesktopItem, t: Translate): string {
+  return t(item.widgetType === 'countdown' ? 'widget.countdown.edit' : 'widget.editWidget');
+}
+
 function isMediumCalendar(item: DesktopItem) {
   return (
     item.type === 'widget' &&

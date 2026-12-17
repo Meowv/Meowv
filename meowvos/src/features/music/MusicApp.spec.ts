@@ -7,6 +7,7 @@ import { defaultT } from '@/i18n';
 import { musicRepository } from './services/musicRepository';
 import MusicApp from './MusicApp.vue';
 import { useMusicStore } from './store';
+import type { MusicTrack } from './types';
 vi.mock('@/features/account', () => ({
   useAuthStore: defineStore('test-auth', () => ({ sessionGeneration: ref(0) })),
 }));
@@ -21,6 +22,41 @@ vi.mock('./services/musicRepository', () => ({
     lyrics: vi.fn(),
   },
 }));
+const track = (title: string, availability = 'candidate'): MusicTrack => ({
+  id: title,
+  title,
+  artists: [],
+  album: null,
+  durationMs: null,
+  coverUrl: null,
+  isrc: null,
+  availability,
+});
+
+function mockPlayback() {
+  vi.mocked(musicRepository.resolve).mockResolvedValue({
+    url: 'https://media.test/music',
+    seekable: true,
+    providerId: 'p',
+  });
+  vi.mocked(musicRepository.lyrics).mockResolvedValue({ lrc: null, providerId: null });
+  let generation = 0;
+  setMediaEngineFactory((events) => ({
+    element: null,
+    hasSource: true,
+    load: (_, token) => {
+      generation = token;
+    },
+    play: async () => events.onPlaying(generation),
+    pause() {},
+    stop() {},
+    seek() {},
+    setVolume() {},
+    setMuted() {},
+    dispose() {},
+  }));
+}
+
 let wrapper: VueWrapper;
 describe('music window navigation', () => {
   beforeEach(() => {
@@ -69,41 +105,9 @@ describe('music window navigation', () => {
   });
   it('keeps the next button, queue groups and original row actions in sync', async () => {
     await flushPromises();
-    vi.mocked(musicRepository.resolve).mockResolvedValue({
-      url: 'https://media.test/music',
-      seekable: true,
-      providerId: 'p',
-    });
-    vi.mocked(musicRepository.lyrics).mockResolvedValue({ lrc: null, providerId: null });
-    let generation = 0;
-    setMediaEngineFactory((events) => ({
-      element: null,
-      hasSource: true,
-      load: (_, token) => {
-        generation = token;
-      },
-      play: async () => events.onPlaying(generation),
-      pause() {},
-      stop() {},
-      seek() {},
-      setVolume() {},
-      setMuted() {},
-      dispose() {},
-    }));
+    mockPlayback();
     const store = useMusicStore();
-    const titles = ['尘埃', '嗯', '成全'];
-    await store.playAll(
-      titles.map((title) => ({
-        id: title,
-        title,
-        artists: [],
-        album: null,
-        durationMs: null,
-        coverUrl: null,
-        isrc: null,
-        availability: 'candidate',
-      })),
-    );
+    await store.playAll(['尘埃', '嗯', '成全'].map((title) => track(title)));
     const next = wrapper.get<HTMLButtonElement>('button[aria-label="下一首"]');
     await next.trigger('click');
     await flushPromises();
@@ -143,6 +147,47 @@ describe('music window navigation', () => {
     await wrapper.get('.music-queue-clear button').trigger('click');
     expect(rows()).toEqual([]);
     expect(next.element.disabled).toBe(true);
+  });
+  it('counts loaded search candidates across pages and only queues eligible tracks', async () => {
+    await flushPromises();
+    mockPlayback();
+    vi.useFakeTimers();
+    vi.mocked(musicRepository.search)
+      .mockResolvedValueOnce({
+        items: [track('暂缺来源', 'unavailable'), track('未知状态', 'unknown')],
+        nextCursor: 'page2',
+        partial: false,
+        warnings: [],
+      })
+      .mockResolvedValueOnce({
+        items: [track('可尝试'), track('试听', 'preview')],
+        nextCursor: null,
+        partial: false,
+        warnings: [],
+      });
+    await wrapper.get('input[type="search"]').setValue('王菲');
+    await vi.advanceTimersByTimeAsync(300);
+    await flushPromises();
+    const summary = wrapper.get('.music-summary');
+    const playResults = wrapper.get<HTMLButtonElement>('.music-play-all');
+    expect(summary.text()).toBe('已加载 2 首 · 0 首可尝试播放');
+    expect(playResults.element.disabled).toBe(true);
+    expect(playResults.text()).toBe('播放可用歌曲');
+    expect(
+      wrapper.get<HTMLButtonElement>('button[aria-label="暂缺来源 · 目录标记为暂不可播"]').element
+        .disabled,
+    ).toBe(true);
+    expect(wrapper.get('.music-track-list').text()).toContain('暂不可播');
+    await wrapper.get('.music-more').trigger('click');
+    await flushPromises();
+    expect(summary.text()).toBe('已加载 4 首 · 2 首可尝试播放');
+    expect(playResults.element.disabled).toBe(false);
+    expect(musicRepository.resolve).not.toHaveBeenCalled();
+    await playResults.trigger('click');
+    await flushPromises();
+    expect(useMusicStore().queue.tracks.map(({ title }) => title)).toEqual(['可尝试', '试听']);
+    expect(musicRepository.resolve).toHaveBeenCalledOnce();
+    expect(musicRepository.resolve).toHaveBeenCalledWith('可尝试', expect.any(AbortSignal));
   });
   it('opens daily discovery from a widget over an existing search, without reloading', async () => {
     await flushPromises();

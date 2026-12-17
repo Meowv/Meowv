@@ -40,10 +40,29 @@ function defaultItems() {
     controlItem('fullscreen', '1x1', 3, 2),
     controlItem('brightness', '4x1', 0, 3),
     controlItem('sound', '4x1', 0, 4),
-    controlItem('music-playback', '2x2', 0, 5),
+    controlItem('now-playing', '2x2', 0, 5),
     controlItem('dock-auto-hide', '2x1', 2, 5),
     controlItem('dynamic-wallpaper', '2x1', 2, 6),
   ];
+}
+
+function hasOldDefaultPlayback(items: readonly Partial<ControlCenterItem>[]): boolean {
+  const defaults = defaultItems();
+  return (
+    items.length === defaults.length &&
+    defaults.every((expected, index) => {
+      const saved = items[index];
+      const controlId =
+        expected.controlId === 'now-playing' ? 'music-playback' : expected.controlId;
+      return (
+        saved?.id === `control-${controlId}` &&
+        saved.controlId === controlId &&
+        saved.size === expected.size &&
+        saved.position?.col === expected.position.col &&
+        saved.position.row === expected.position.row
+      );
+    })
+  );
 }
 
 function previousDefaultItems() {
@@ -75,7 +94,8 @@ function isPreviousDefault(items: readonly Partial<ControlCenterItem>[]): boolea
         (legacyAppearance && expected.controlId === 'appearance' ? '4x2' : expected.size) &&
       item.position?.col ===
         (legacyAppearance && expected.controlId === 'lock-screen' ? 2 : expected.position.col) &&
-      item.position.row === expected.position.row + (legacyAppearance && expected.position.row >= 2 ? 1 : 0)
+      item.position.row ===
+        expected.position.row + (legacyAppearance && expected.position.row >= 2 ? 1 : 0)
     );
   });
 }
@@ -149,9 +169,11 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
     return { version: 1, items: defaultItems(), menuBar };
 
   // 仅对未改动的旧默认布局升级，保留用户自定义的排列和尺寸。
-  if (isPreviousDefault(value.items as Partial<ControlCenterItem>[]))
+  const mediaLayoutExplicit = 'mediaLayoutExplicit' in value && value.mediaLayoutExplicit === true;
+  if (!mediaLayoutExplicit && isPreviousDefault(value.items as Partial<ControlCenterItem>[]))
     return { version: 1, items: defaultItems(), menuBar };
 
+  const upgradeDefaultPlayback = !mediaLayoutExplicit && hasOldDefaultPlayback(value.items);
   const placed = new Map<string, GridSlot>();
   const placement = createGridPlacement(CONTROL_COLUMNS);
   const seen = new Set<string>();
@@ -160,7 +182,9 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
   const pending: { item: ControlCenterItem; position: ControlPosition }[] = [];
   for (const raw of value.items) {
     if (!raw || typeof raw.controlId !== 'string' || seen.has(raw.controlId)) continue;
-    const definition = getControlDefinition(raw.controlId);
+    const definition = getControlDefinition(
+      upgradeDefaultPlayback && raw.controlId === 'music-playback' ? 'now-playing' : raw.controlId,
+    );
     if (!definition) continue;
     const size = definition.sizes.includes(raw.size)
       ? (raw.size as ControlSize)
@@ -197,6 +221,7 @@ export function restoreControlLayout(value: unknown): ControlCenterLayout {
         positionAtCell(placement.place(CONTROL_SPANS[item.size]), CONTROL_COLUMNS);
       return { ...item, position: { col: position.col, row: position.row } };
     }),
+    ...(mediaLayoutExplicit ? { mediaLayoutExplicit: true as const } : {}),
     ...('brightness' in value &&
     typeof value.brightness === 'number' &&
     Number.isInteger(value.brightness) &&

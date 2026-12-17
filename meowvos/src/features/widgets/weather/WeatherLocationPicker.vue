@@ -20,7 +20,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [location?: WeatherLocationOption, verified?: WeatherPayload];
   searchActive: [active: boolean];
-  validating: [active: boolean];
+  validating: [active: boolean, location?: WeatherLocationOption];
 }>();
 
 const query = ref(props.initialQuery);
@@ -30,6 +30,7 @@ const state = ref<
   'idle' | 'searching' | 'results' | 'noResults' | 'searchError' | 'validating' | 'validationError'
 >('idle');
 const input = ref<HTMLInputElement>();
+const validatingLocation = ref<WeatherLocationOption>();
 const resultId = useId();
 const highlighted = ref(-1);
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,6 +42,7 @@ function cancel() {
   clearTimeout(timer);
   request?.abort();
   request = undefined;
+  validatingLocation.value = undefined;
   emit('validating', false);
 }
 
@@ -107,7 +109,8 @@ async function select(location: WeatherLocationOption) {
   const pending = new AbortController();
   request = pending;
   state.value = 'validating';
-  emit('validating', true);
+  validatingLocation.value = location;
+  emit('validating', true, location);
   try {
     const reading = await loadWeather(location, props.language, pending.signal);
     if (pending.signal.aborted) return;
@@ -124,7 +127,10 @@ async function select(location: WeatherLocationOption) {
     failedLocation = location;
     state.value = 'validationError';
   } finally {
-    if (!pending.signal.aborted) emit('validating', false);
+    if (!pending.signal.aborted) {
+      validatingLocation.value = undefined;
+      emit('validating', false);
+    }
   }
 }
 
@@ -267,7 +273,9 @@ onBeforeUnmount(cancel);
       role="status"
     >
       {{
-        t(state === 'validating' ? 'widget.weather.validatingLocation' : 'widget.weather.searching')
+        state === 'validating'
+          ? t('widget.weather.validatingLocation', { city: validatingLocation?.name ?? '' })
+          : t('widget.weather.searching')
       }}
     </p>
     <p v-else-if="state === 'noResults'" class="weather-picker-status" role="status">
@@ -279,7 +287,12 @@ onBeforeUnmount(cancel);
       role="status"
     >
       {{
-        t(state === 'searchError' ? 'widget.weather.searchFailed' : 'widget.weather.unavailable')
+        state === 'searchError'
+          ? t('widget.weather.searchFailed')
+          : t('weatherApp.forecastError', {
+              city: failedLocation?.name ?? '',
+              reason: t('widget.weather.unavailable'),
+            })
       }}
       <button v-if="state === 'searchError'" type="button" @click="scheduleSearch(0)">
         {{ t('common.retry') }}

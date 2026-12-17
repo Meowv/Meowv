@@ -146,6 +146,7 @@ it('uses the expanded default and only exposes the curated sizes', async () => {
     'wake-lock': ['1x1', '2x1'],
     'lock-screen': ['1x1', '2x1'],
     sound: ['4x1'],
+    'now-playing': ['2x2'],
     'radio-playback': ['2x2'],
     'music-playback': ['2x2', '4x2'],
   });
@@ -162,7 +163,7 @@ it('uses the expanded default and only exposes the curated sizes', async () => {
     'fullscreen',
     'brightness',
     'sound',
-    'music-playback',
+    'now-playing',
     'dock-auto-hide',
     'dynamic-wallpaper',
   ]);
@@ -202,6 +203,44 @@ it('uses the expanded default and only exposes the curated sizes', async () => {
   store.add('fullscreen', '2x1');
   store.add('clock', '1x1');
   expect(store.items).toEqual(items);
+});
+
+it('upgrades the old default in memory without saving or overriding dedicated custom cards', async () => {
+  const { guest, store, settings } = setup();
+  const expected = store.items;
+  const oldItems = expected.map((item) =>
+    item.controlId === 'now-playing' ? controlItem('music-playback', '2x2', 0, 5) : item,
+  );
+  const previous = { version: 1, items: oldItems, menuBar: ['appearance'], brightness: 66 };
+  await settings.writeExtra('controlCenter', previous);
+  const write = vi.spyOn(settings, 'writeExtra');
+  store.restoreStorage(guest, undefined);
+  await store.flush();
+  expect(store.items).toEqual(expected);
+  expect(store.menuBar).toEqual(['appearance']);
+  expect(store.brightness).toBe(66);
+  expect(write).not.toHaveBeenCalled();
+  expect(settings.readExtra('controlCenter')).toEqual(previous);
+  expect(restoreControlLayout({ ...previous, mediaLayoutExplicit: true }).items).toEqual(oldItems);
+  store.pin('network');
+  await store.flush();
+  expect(settings.readExtra('controlCenter')).toMatchObject({
+    mediaLayoutExplicit: true,
+    items: expected,
+  });
+
+  const custom = {
+    version: 1,
+    items: [...oldItems, controlItem('radio-playback', '2x2', 2, 7)],
+    menuBar: [],
+  };
+  await settings.writeExtra('controlCenter', custom);
+  write.mockClear();
+  store.restoreStorage(guest, undefined);
+  await store.flush();
+  expect(store.items).toEqual(custom.items);
+  expect(write).not.toHaveBeenCalled();
+  write.mockRestore();
 });
 
 it.each(['2x1', '4x2'] as const)(

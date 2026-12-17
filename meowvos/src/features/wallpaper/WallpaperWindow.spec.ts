@@ -42,7 +42,7 @@ it('keeps results visible during debounce and supports loading the next page wit
   try {
     await flushPromises();
     expect(wrapper.get('[data-wallpaper-id="1"]').text()).toContain('First');
-    expect(wrapper.find('[aria-label="收藏「First」"]').exists()).toBe(true);
+    expect(wrapper.get('.wallpaper-favorite').attributes('aria-label')).toContain('收藏「First · ');
     await wrapper.findAll('button').find(button => button.text() === defaultT('wallpaper.loadMore'))!.trigger('click');
     await flushPromises();
     expect(wrapper.findAll('[data-wallpaper-id]')).toHaveLength(2);
@@ -57,7 +57,7 @@ it('keeps results visible during debounce and supports loading the next page wit
     await vi.advanceTimersByTimeAsync(180);
     complete({ items: [item(3, 'Third')], nextCursor: null, hasMore: false });
     await flushPromises();
-    expect(wrapper.findAll('[data-wallpaper-id]').map(card => card.text())).toEqual(['Third']);
+    expect(wrapper.findAll('.wallpaper-card-title').map(card => card.text())).toEqual(['Third']);
   } finally {
     wrapper.unmount();
   }
@@ -120,5 +120,55 @@ it('plays the detail preview, falls back to its cover, and offers the original t
     expect(actions[1]!.attributes('aria-pressed')).toBe('true');
   } finally {
     wrapper.unmount();
+  }
+});
+
+it('distinguishes same-title wallpapers and marks the rendered desktop source, not the preview', async () => {
+  const first = item(1, '重复标题');
+  const second = { ...item(2, '重复标题'), width: null, height: null };
+  vi.mocked(wallpaperRepository.query).mockResolvedValue({
+    items: [first, second], nextCursor: null, hasMore: false,
+  });
+  const pinia = createPinia();
+  const wallpaper = useWallpaperStore(pinia);
+  const config = structuredClone(wallpaper.state.config);
+  config.desktop.manager = 'app';
+  config.desktop.app.current = catalogSource(first);
+  wallpaper.restore(null, { ...wallpaper.state, config, favorites: [second] });
+  const gallery = mount(WallpaperWindow, { global: { plugins: [pinia] } });
+  selectedWallpaper.value = second;
+  const detail = mount(WallpaperDetailWindow, {
+    props: { itemId: '2' }, global: { plugins: [pinia] },
+  });
+  try {
+    await flushPromises();
+    const firstCard = gallery.get('[data-wallpaper-id="1"]');
+    const secondCard = gallery.get('[data-wallpaper-id="2"]');
+    expect(firstCard.get('.wallpaper-card-main').attributes('aria-label')).toContain('编号 1');
+    expect(firstCard.text()).toContain('1920 × 1080');
+    expect(firstCard.get('.wallpaper-current').text()).toBe(defaultT('wallpaper.current'));
+    expect(secondCard.get('.wallpaper-card-main').attributes('aria-label')).toContain('编号 2');
+    expect(secondCard.text()).not.toContain('×');
+    expect(secondCard.find('.wallpaper-current').exists()).toBe(false);
+    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.previewOnly'));
+    expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
+
+    const nextConfig = structuredClone(config);
+    nextConfig.desktop.app.current = catalogSource(second);
+    wallpaper.restore(null, { ...wallpaper.state, config: nextConfig });
+    await flushPromises();
+    expect(firstCard.find('.wallpaper-current').exists()).toBe(false);
+    expect(secondCard.find('.wallpaper-current').exists()).toBe(true);
+    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.current'));
+    expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
+
+    await wallpaper.setManager(false);
+    await flushPromises();
+    expect(gallery.findAll('.wallpaper-current')).toHaveLength(0);
+    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.previewOnly'));
+    expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
+  } finally {
+    gallery.unmount();
+    detail.unmount();
   }
 });

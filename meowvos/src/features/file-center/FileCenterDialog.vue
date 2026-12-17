@@ -5,6 +5,7 @@ import type { RecentFile } from '@/domain/file';
 import { getSystemApp } from '@/domain/systemApps';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
 import type { FileDialog } from './center';
 
@@ -110,20 +111,20 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeSt
               </button>
             </li>
           </ul>
-          <div v-else class="flex flex-col items-center gap-3 py-6 text-[var(--text-secondary)]">
-            <UiIcon name="files" :size="38" class="text-[var(--meowv-os-accent)]" />
-            <p role="status">
-              {{
-                t(
-                  state.loading
-                    ? 'common.loading'
-                    : state.rows.length
-                      ? 'files.noMatch'
-                      : 'files.empty',
-                )
-              }}
-            </p>
-          </div>
+          <AppContentState
+            v-else
+            :kind="state.loading ? 'loading' : 'empty'"
+            :icon="!state.loading && state.rows.length ? 'search' : undefined"
+            :label="
+              t(
+                state.loading
+                  ? 'common.loading'
+                  : state.rows.length
+                    ? 'files.noMatch'
+                    : 'files.empty',
+              )
+            "
+          />
           <footer
             class="flex flex-wrap items-center gap-2 border-t border-[var(--meowv-os-divider)] pt-3"
           >

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
 import { computed, ref, watch, shallowRef, onBeforeUnmount } from 'vue';
 import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocuments';
 import { documentStore, type LocalDocument } from '@/core/files/documentStore';
@@ -220,12 +221,14 @@ async function output(e: Event) {
         new Blob([library.content], { type: 'application/json' }),
         defaultT('whiteboard.libraryFile'),
       );
-      return;
+    } else {
+      const blob = ['excalidraw', 'json'].includes(format)
+        ? await asBlob(doc.content)
+        : await board.image(format);
+      if (runtime.value !== board) return;
+      download(blob, doc.title + '.' + format);
     }
-    const blob = ['excalidraw', 'json'].includes(format)
-      ? await asBlob(doc.content)
-      : await board.image(format);
-    if (runtime.value === board) download(blob, doc.title + '.' + format);
+    showToast(defaultT('documents.copyDownloadStarted'));
   } catch {
     if (runtime.value === board) warn(defaultT('whiteboard.exportError'));
   }

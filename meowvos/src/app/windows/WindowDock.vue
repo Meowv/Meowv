@@ -109,6 +109,8 @@ function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
   return new DOMRect(center - size / 2, y, size, size);
 }
 
+const DOCK_REVEAL_EDGE_PX = 24;
+let edgeHovered = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let pointerFrame = 0;
 let pointerX: number | undefined;
@@ -126,8 +128,40 @@ function reveal(delay = 0): void {
 
 function leave(): void {
   clearTimeout(timer);
-  timer = setTimeout(() => { revealed.value = false; }, 350);
+  timer = setTimeout(() => {
+    if (!edgeHovered) revealed.value = false;
+  }, 350);
 }
+
+function leaveRevealEdge(): void {
+  if (!edgeHovered) return;
+  edgeHovered = false;
+  leave();
+}
+
+function followRevealEdge(event: PointerEvent): void {
+  // 只监听，不用透明层覆盖贴近屏幕底部的窗口内容或拖拽目标。
+  if (!dock.value.dockAutoHide || props.disabled || event.pointerType === 'touch') return;
+  const inEdge = event.buttons === 0 && event.clientY >= window.innerHeight - DOCK_REVEAL_EDGE_PX
+    && event.clientY < window.innerHeight && event.clientX >= 0 && event.clientX < window.innerWidth
+    && !tray.value?.parentElement?.closest('[inert]');
+  if (inEdge) {
+    if (edgeHovered) return;
+    edgeHovered = true;
+    reveal(100);
+  } else if (edgeHovered) {
+    leaveRevealEdge();
+    if (event.target instanceof Node && tray.value?.contains(event.target)) reveal();
+  }
+}
+
+function leaveViewport(event: PointerEvent): void {
+  if (event.relatedTarget === null) leaveRevealEdge();
+}
+
+watch([() => dock.value.dockAutoHide, () => props.disabled], ([autoHide, disabled]) => {
+  if (!autoHide || disabled) leaveRevealEdge();
+});
 
 function onFocusOut(event: FocusEvent): void {
   focused.value = event.relatedTarget instanceof Node && !!tray.value?.contains(event.relatedTarget);
@@ -290,11 +324,17 @@ onMounted(() => {
   hoverPreference?.addEventListener?.('change', syncHoverPreference);
   syncHoverPreference();
   reducePreference?.addEventListener?.('change', clearMotion);
+  window.addEventListener('pointermove', followRevealEdge, { capture: true, passive: true });
+  window.addEventListener('pointerout', leaveViewport, { capture: true, passive: true });
+  window.addEventListener('blur', leaveRevealEdge);
 });
 
 onBeforeUnmount(() => {
   hoverPreference?.removeEventListener?.('change', syncHoverPreference);
   reducePreference?.removeEventListener?.('change', clearMotion);
+  window.removeEventListener('pointermove', followRevealEdge, true);
+  window.removeEventListener('pointerout', leaveViewport, true);
+  window.removeEventListener('blur', leaveRevealEdge);
   clearTimeout(timer);
   clearMotion();
 });
@@ -409,7 +449,7 @@ watch(
   >
     <button v-if="dock.dockAutoHide" type="button" class="dock-reveal" :tabindex="visible ? -1 : 0"
       :aria-hidden="visible || undefined" :aria-label="t('settings.dock.reveal')"
-      @pointerenter="reveal(100)" @pointerleave="leave" @click="focusDock" />
+      @click="focusDock" />
     <ul
       ref="tray"
       class="window-dock-tray flex min-w-0 max-w-full items-center"

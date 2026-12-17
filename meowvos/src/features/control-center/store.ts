@@ -15,18 +15,27 @@ import { getControlDefinition } from './registry';
 import { samePosition } from '@/shared/grid/placement';
 
 // 不依赖 JSON 键的排列顺序，正常刷新不写回偏好。
-function needsMigration(raw: ControlCenterLayout, restored: ControlCenterLayout) {
+function needsMigration(
+  raw: ControlCenterLayout,
+  restored: ControlCenterLayout,
+  ignoreDefaultPlaybackUpgrade = false,
+) {
   return (
     raw.brightness !== restored.brightness ||
+    raw.mediaLayoutExplicit !== restored.mediaLayoutExplicit ||
     !Array.isArray(raw.menuBar) ||
     raw.menuBar.length !== restored.menuBar.length ||
     restored.menuBar.some((id, index) => raw.menuBar[index] !== id) ||
     raw.items.length !== restored.items.length ||
     restored.items.some((item, index) => {
       const saved = raw.items[index];
+      const upgradedDefault =
+        ignoreDefaultPlaybackUpgrade &&
+        saved?.controlId === 'music-playback' &&
+        saved.id === 'control-music-playback' &&
+        item.controlId === 'now-playing';
       return (
-        saved?.controlId !== item.controlId ||
-        saved.id !== item.id ||
+        (!upgradedDefault && (saved?.controlId !== item.controlId || saved.id !== item.id)) ||
         saved.size !== item.size ||
         !samePosition(saved.position, item.position)
       );
@@ -58,7 +67,8 @@ export const useControlCenterStore = defineStore('control-center', () => {
   const persistError = ref(false);
   const canUndo = ref(false);
   let history: ControlCenterLayout[] = [];
-  let scope: { storage: ScopedStorage; saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
+  let scope:
+    { storage: ScopedStorage; saved?: ControlCenterLayout; queue: Promise<void> } | undefined;
   let editing = false;
   let deferred = false;
 
@@ -90,7 +100,8 @@ export const useControlCenterStore = defineStore('control-center', () => {
     brightnessPreview.value = undefined;
     layout.value = restoreControlLayout(raw);
     const migrated =
-      raw?.version === 1 && Array.isArray(raw.items) && needsMigration(raw, layout.value);
+      // 默认播放卡片的替换只在读取时生效，不为此自动写回云端布局。
+      raw?.version === 1 && Array.isArray(raw.items) && needsMigration(raw, layout.value, true);
     scope = storage
       ? { storage, saved: migrated ? undefined : layout.value, queue: Promise.resolve() }
       : undefined;
@@ -123,7 +134,7 @@ export const useControlCenterStore = defineStore('control-center', () => {
     deferred = false;
     if (snapshot) history = [...history, layout.value].slice(-20);
     canUndo.value = history.length > 0;
-    layout.value = next;
+    layout.value = { ...next, mediaLayoutExplicit: true };
     void flush().catch(() => {});
   }
 

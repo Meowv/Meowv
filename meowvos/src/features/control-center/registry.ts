@@ -55,8 +55,8 @@ export interface ControlDefinition {
   icon: UiIconName;
   appIcon?: AppIconName;
   systemIcon?: SystemIconName;
-  /** 复合媒体控件的数据源；kind 为 media 时必填。 */
-  mediaSource?: MediaSource;
+  /** active 跟随全局会话；固定音源仅控制对应的 App。 */
+  mediaSource?: MediaSource | 'active';
   sizes: readonly ControlSize[];
   defaultSize: ControlSize;
   supportsMenuBar?: boolean;
@@ -302,6 +302,17 @@ export const controlDefinitions: readonly ControlDefinition[] = [
     sizes: ['4x1'],
     defaultSize: '4x1',
     keywords: ['声音', '音量', '静音', 'volume', 'sound', 'audio'],
+  },
+  {
+    id: 'now-playing',
+    title: 'controlCenter.nowPlaying',
+    category: 'media',
+    icon: 'player-play-filled',
+    kind: 'media',
+    mediaSource: 'active',
+    sizes: ['2x2'],
+    defaultSize: '2x2',
+    keywords: ['now playing', '当前播放', '音乐', '电台', '播放'],
   },
   {
     id: 'radio-playback',

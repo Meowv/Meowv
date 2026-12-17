@@ -14,6 +14,7 @@ import type { WindowFiles } from '@/contracts/files';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
+import { documentSaveActions } from '@/shared/documents/fileActions';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import DocumentPreview from './DocumentPreview.vue';
 import { useWorkspace } from './services/workspace';
@@ -46,6 +47,30 @@ const {
 } = useWorkspace(storage);
 const { active, tabs, flushDrafts, create, close, save, reload, change, openFile, drafts, dirty } =
   useDocuments(props.files, storage, update);
+const saveActions = computed(() => documentSaveActions(active.value?.session));
+const documentStatus = computed(() => {
+  const tab = active.value;
+  if (!tab) return '';
+  if (tab.saving) return defaultT('documents.saving');
+  if (tab.dirty) {
+    return defaultT(
+      tab.draftState === 'saved'
+        ? 'markdown.draftSaved'
+        : tab.draftState === 'failed'
+          ? 'markdown.draftNotSaved'
+          : 'markdown.dirty',
+    );
+  }
+  if (tab.fileState) {
+    return defaultT(
+      tab.fileState === 'created' ? 'documents.newFileSaved' : 'documents.fileSaved',
+      {
+        name: tab.name,
+      },
+    );
+  }
+  return defaultT(tab.session ? 'markdown.loaded' : 'common.untitled');
+});
 const tabBar = ref<HTMLElement>(),
   body = ref<HTMLElement>(),
   search = ref<HTMLInputElement>(),
@@ -451,7 +476,7 @@ async function exportDoc(event: Event) {
     showToast(
       artifact.warnings.length
         ? defaultT('markdown.partialDownload')
-        : defaultT('markdown.downloaded'),
+        : defaultT('documents.copyDownloadStarted'),
     );
   } catch {
     if (alive) showToast(defaultT('markdown.exportError'), { kind: 'warning' });
@@ -479,11 +504,13 @@ async function exportDoc(event: Event) {
       <button @click="files.recent()">{{ defaultT('files.recent') }}</button>
       <span class="grow"></span>
       <template v-if="active">
-        <button :disabled="active.saving" @click="save(active)">
-          {{ defaultT('documents.save') }}
-        </button>
-        <button :disabled="active.saving" @click="save(active, true)">
-          {{ defaultT('documents.saveAs') }}
+        <button
+          v-for="action in saveActions"
+          :key="action.label"
+          :disabled="active.saving"
+          @click="save(active, action.as)"
+        >
+          {{ defaultT(action.label) }}
         </button>
         <button v-if="active.session?.handle" @click="reload(active)">
           {{ defaultT('markdown.reload') }}
@@ -632,6 +659,7 @@ async function exportDoc(event: Event) {
           <AppIcon name="markdown" size="74px" />
           <h2>{{ tree?.root.name ?? defaultT('markdown.workspace') }}</h2>
           <p>{{ tree ? defaultT('markdown.selectHint') : defaultT('markdown.intro') }}</p>
+          <small>{{ defaultT('documents.browserOnly') }}</small>
           <div class="tools">
             <button class="primary" @click="create()">
               {{ defaultT('markdown.create') }}</button><button @click="files.pick()">
@@ -725,17 +753,11 @@ async function exportDoc(event: Event) {
             />
           </div>
           <footer v-if="active">
-            {{ cursor }}　{{ defaultT('markdown.charCount', { count: active.text.length })
-            }}<span class="grow"></span
-            >{{
-              active.saving
-                ? defaultT('documents.saving')
-                : active.dirty
-                  ? defaultT('markdown.dirty')
-                  : active.session
-                    ? defaultT('markdown.loaded')
-                    : defaultT('common.untitled')
-            }}
+            {{ cursor }}　{{ defaultT('markdown.charCount', { count: active.text.length }) }}
+            <span class="grow"></span>
+            <span role="status" :title="defaultT('documents.browserOnly')">{{
+              documentStatus
+            }}</span>
           </footer>
         </div>
       </main>

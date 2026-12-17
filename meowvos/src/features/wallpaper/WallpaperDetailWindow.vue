@@ -5,6 +5,7 @@ import { showToast } from '@/shared/composables/useToast';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { wallpaperUrlIsAllowed } from '@/domain/wallpaper';
 import { selectedWallpaper } from './detailSelection';
+import { wallpaperMetadata, wallpaperTitle } from './labels';
 import type { WallpaperItem } from './catalog/types';
 import { catalogSource, useWallpaperStore, wallpaperError } from './runtime/store';
 
@@ -31,13 +32,10 @@ const coverUrl = computed(() => {
   const url = item.value?.coverUrl;
   return url && wallpaperUrlIsAllowed(url) && !failedImage.value ? url : undefined;
 });
-const title = computed(() => item.value?.title || t('wallpaper.unnamed', { id: item.value?.id ?? 0 }));
-/** 当前桌面正在使用这张壁纸时，应用按钮需要标记为当前项。 */
+const title = computed(() => (item.value ? wallpaperTitle(item.value) : ''));
 const isCurrent = computed(() => {
-  const desktop = wallpaper.state.config.desktop;
-  if (desktop.manager !== 'app') return false;
-  const current = desktop.app.current;
-  return current?.kind === 'catalog' && current.wallpaperId === item.value?.id;
+  const { source } = wallpaper.active;
+  return source.kind === 'catalog' && source.wallpaperId === item.value?.id;
 });
 
 async function perform(operation: Promise<boolean>, notify = false): Promise<void> {
@@ -76,24 +74,32 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
           @error="failedImage = true"
         />
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <button
-          type="button"
-          class="desktop-app-button"
-          :aria-current="isCurrent ? 'true' : undefined"
-          :disabled="wallpaper.loading || !catalogSource(item)"
-          @click="perform(wallpaper.applyCatalog(item, true), true)"
-        >
-          {{ t('wallpaper.apply') }}
-        </button>
-        <button
-          type="button"
-          class="desktop-app-button"
-          :aria-pressed="favoriteIds.has(item.id)"
-          @click="perform(wallpaper.toggleFavorite(item))"
-        >
-          {{ t(favoriteIds.has(item.id) ? 'wallpaper.unfavorite' : 'wallpaper.favorite') }}
-        </button>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="desktop-caption break-words">{{ wallpaperMetadata(item) }}</p>
+          <p class="desktop-caption" role="status">
+            {{ t(isCurrent ? 'wallpaper.current' : 'wallpaper.previewOnly') }}
+          </p>
+        </div>
+        <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            class="desktop-app-button"
+            :aria-current="isCurrent ? 'true' : undefined"
+            :disabled="wallpaper.loading || !catalogSource(item)"
+            @click="perform(wallpaper.applyCatalog(item, true), true)"
+          >
+            {{ t('wallpaper.apply') }}
+          </button>
+          <button
+            type="button"
+            class="desktop-app-button"
+            :aria-pressed="favoriteIds.has(item.id)"
+            @click="perform(wallpaper.toggleFavorite(item))"
+          >
+            {{ t(favoriteIds.has(item.id) ? 'wallpaper.unfavorite' : 'wallpaper.favorite') }}
+          </button>
+        </div>
       </div>
     </div>
     <p v-else class="desktop-caption">{{ t('wallpaper.empty') }}</p>

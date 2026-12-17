@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useAuthStore, useEmailCode } from '@/features/account'
+import { SIGN_OUT_REQUEST, useAuthStore, useEmailCode } from '@/features/account'
 import { useDesktopStore } from '@/features/desktop'
 import { useLayoutBackup, useSyncStore } from '@/features/layout-sync'
 import { DISPLAY_NAME_MAX_LENGTH, usePreferencesStore } from '@/features/preferences'
 import type { Translate } from '@/i18n'
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue'
 import { UiIcon, type UiIconName } from '@/shared/icons'
-import { confirmToast, showToast } from '@/shared/composables/useToast'
+import { showToast } from '@/shared/composables/useToast'
 import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 
 const { t } = defineProps<{ t: Translate; avatar?: string | null }>()
@@ -23,7 +23,7 @@ const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCod
 const avatarInput = ref<HTMLInputElement>()
 const avatarBusy = ref(false)
 const deleting = ref(false)
-const signingOut = ref(false)
+const requestSignOut = inject(SIGN_OUT_REQUEST, undefined)
 const syncing = ref(false)
 const profileSyncFailed = ref(false)
 const online = ref(navigator.onLine)
@@ -99,28 +99,6 @@ function upload(event: Event): void {
   const file = input.files?.item(0)
   input.value = ''
   if (file) void changeAvatar(file)
-}
-
-async function signOut(): Promise<void> {
-  if (signingOut.value || auth.busy || syncing.value) return
-  signingOut.value = true
-  const user = auth.userId
-  try {
-    const safe = !pending.value || (await syncNow() && !pending.value)
-    if (auth.userId !== user) return
-    // 等待用户点确认期间不占用 signingOut，否则菜单栏与按钮会整段时间不可用。
-    signingOut.value = false
-    if (!await confirmToast({
-      message: t(safe ? 'settings.profile.signOutConfirm' : 'settings.profile.signOutPending'),
-      confirmLabel: t('profile.signOut'),
-    })) return
-    signingOut.value = true
-    if (auth.userId === user && !await auth.signOut() && auth.lastError) {
-      showToast(auth.lastError, { kind: 'error' })
-    }
-  } finally {
-    signingOut.value = false
-  }
 }
 
 async function deleteAccount(event: SubmitEvent): Promise<void> {
@@ -215,7 +193,7 @@ watch(seconds, (remaining, previous) => {
             {{ t(`settings.sync.${syncStatus}`) }}
           </span>
         </div>
-        <button v-if="auth.profile" type="button" class="settings-row settings-link-row" :disabled="syncing || !online || auth.busy || signingOut" @click="syncNow">
+        <button v-if="auth.profile" type="button" class="settings-row settings-link-row" :disabled="syncing || !online || auth.busy" @click="syncNow">
           {{ t('sync.now') }} <UiIcon name="refresh" :size="16" />
         </button>
       </div>
@@ -243,7 +221,7 @@ watch(seconds, (remaining, previous) => {
     </div>
 
     <div v-if="auth.profile" class="space-y-4 pb-1">
-      <button type="button" class="settings-row settings-link-row settings-group settings-destructive" :disabled="auth.busy || signingOut || syncing" @click="signOut">
+      <button type="button" class="settings-row settings-link-row settings-group settings-destructive" :disabled="auth.busy || syncing" @click="requestSignOut?.($event.currentTarget as HTMLElement)">
         {{ t('profile.signOut') }} <UiIcon name="logout" :size="16" />
       </button>
       <button v-if="!deleting" type="button" class="settings-action settings-destructive" @click="deleting = true">{{ t('profile.deleteAccount') }}</button>

@@ -168,13 +168,16 @@ async function commit(
     : write();
 }
 
+export function hasSaveFilePicker(browser = window as PickerWindow) {
+  return browser.isSecureContext !== false && typeof browser.showSaveFilePicker === 'function';
+}
+
 export async function saveAs(data: Blob, name: string, signal?: AbortSignal): Promise<SaveResult> {
   check(signal);
   const browser = window as PickerWindow;
   try {
-    if (browser.isSecureContext === false || !browser.showSaveFilePicker)
-      return download(data, name);
-    const handle = await browser.showSaveFilePicker({ suggestedName: safeName(name) });
+    if (!hasSaveFilePicker(browser)) return download(data, name);
+    const handle = await browser.showSaveFilePicker!({ suggestedName: safeName(name) });
     check(signal);
     return await commit(handle, data, signal);
   } catch (error) {

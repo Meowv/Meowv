@@ -78,6 +78,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   const settings = usePreferencesStore()
   const layout = ref<DesktopLayout>(createDefaultLayout())
   const hydrated = ref(false)
+  const hasRestoredLayout = ref(false)
   const syncedRevision = ref<number | null>(null)
   const pendingSync = ref(false)
   const currentPage = ref(0)
@@ -281,7 +282,8 @@ export const useDesktopStore = defineStore('desktop', () => {
     restorePinsAndOrder(target)
     const fallback = createDefaultLayout()
     const saved = persisted?.layout
-    const restored = saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
+    hasRestoredLayout.value = !!saved && Array.isArray(saved.pages) && saved.pages.every(Array.isArray)
+    const restored = saved && hasRestoredLayout.value
       ? { pages: saved.pages.length > 0 ? saved.pages : [[]] }
       : fallback
     const normalized = normalizeLayout(restored)
@@ -750,6 +752,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     layout,
     desktopLayout,
     hydrated,
+    hasRestoredLayout,
     persistError,
     syncedRevision,
     pendingSync,

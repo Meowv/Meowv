@@ -6,7 +6,14 @@ import type { MediaItem } from '@/domain/media';
 import { musicRepository } from './services/musicRepository';
 import { parseLyrics } from './services/lyrics';
 import { MusicQueue, type RepeatMode } from './queue';
-import type { MusicAccessState, MusicChart, MusicLyrics, MusicPage, MusicTrack } from './types';
+import {
+  isTrackSelectable,
+  type MusicAccessState,
+  type MusicChart,
+  type MusicLyrics,
+  type MusicPage,
+  type MusicTrack,
+} from './types';
 
 interface FeedState {
   day?: number;
@@ -94,14 +101,11 @@ export const useMusicStore = defineStore('music', () => {
     const bookmark = media.dailyBookmark;
     const last =
       bookmark && bookmark.day === feed.day
-        ? feed.items.find((track) => track.id === bookmark.id && playableTrack(track))
+        ? feed.items.find((track) => track.id === bookmark.id && isTrackSelectable(track))
         : undefined;
-    return last ?? feed.items.find(playableTrack);
+    return last ?? feed.items.find(isTrackSelectable);
   });
 
-  function playableTrack(track: MusicTrack) {
-    return !!track.id && !!track.title.trim() && track.availability !== 'unavailable';
-  }
   function ensureDaily() {
     const state = feeds.recommend.value;
     if (state.loaded && state.day === day()) return;
@@ -315,7 +319,7 @@ export const useMusicStore = defineStore('music', () => {
     }
   }
   async function playTrack(track: MusicTrack, context?: readonly MusicTrack[]) {
-    if (track.availability === 'unavailable') return;
+    if (!isTrackSelectable(track)) return;
     if (media.item?.source === 'music' && media.item.id === track.id) {
       await media.toggle();
       return;
@@ -324,16 +328,13 @@ export const useMusicStore = defineStore('music', () => {
     if (context?.length) {
       dailyQueueDay.value =
         context === feeds.recommend.value.items ? feeds.recommend.value.day : undefined;
-      queue.value.load(
-        context.filter((entry) => entry.availability !== 'unavailable'),
-        track.id,
-      );
+      queue.value.load(context.filter(isTrackSelectable), track.id);
     } else if (!queue.value.tracks.some((entry) => entry.id === track.id))
       queue.value.append([track]);
     await media.play(toItem(track));
   }
   async function playAll(tracks: readonly MusicTrack[], startId?: string) {
-    const playable = tracks.filter(playableTrack);
+    const playable = tracks.filter(isTrackSelectable);
     if (!playable.length) return;
     stopAfterCurrent.value = false;
     dailyQueueDay.value =
@@ -480,18 +481,18 @@ export const useMusicStore = defineStore('music', () => {
     async prepareStart(signal, remembered) {
       const account = auth.sessionGeneration;
       const current = queue.value.current;
-      if (current && current.availability !== 'unavailable') {
+      if (current && isTrackSelectable(current)) {
         stopAfterCurrent.value = false;
         return toItem(current);
       }
       if (
         feeds.recommend.value.day !== day() ||
         !feeds.recommend.value.loaded ||
-        !feeds.recommend.value.items.some(playableTrack)
+        !feeds.recommend.value.items.some(isTrackSelectable)
       )
         await loadFeed('recommend', signal);
       if (signal.aborted || account !== auth.sessionGeneration) return null;
-      const playable = feeds.recommend.value.items.filter(playableTrack);
+      const playable = feeds.recommend.value.items.filter(isTrackSelectable);
       let restored = remembered && playable.find((track) => track.id === remembered.id);
       if (remembered && !restored) {
         // 搜索只取目录元数据；实际授权和播放地址仍由 resolve 处理。
@@ -500,7 +501,9 @@ export const useMusicStore = defineStore('music', () => {
           .join(' ');
         const page = await musicRepository.search(query, null, signal).catch(() => null);
         if (signal.aborted || account !== auth.sessionGeneration) return null;
-        restored = page?.items.find((track) => track.id === remembered.id && playableTrack(track));
+        restored = page?.items.find(
+          (track) => track.id === remembered.id && isTrackSelectable(track),
+        );
         if (restored) playable.unshift(restored);
       }
       if (feeds.recommend.value.error && !playable.length)

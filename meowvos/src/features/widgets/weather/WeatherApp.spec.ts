@@ -1,0 +1,135 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ref, shallowRef } from 'vue';
+import { BOOT_RESULT_KEY } from '@/contracts/boot';
+import { ApiError, meowvOSApi } from '@/core/api';
+import type { WeatherPayload } from '@/core/api/types';
+import { ScopedStorage } from '@/core/storage/scopedStorage';
+import { MemoryStorageAdapter } from '@/core/storage/storage';
+import { defaultT } from '@/i18n';
+import WeatherApp from './WeatherApp.vue';
+import { previewWeather } from './preview';
+
+const shanghai = { id: 1, name: '上海', latitude: 31.23, longitude: 121.47 };
+const beijing = { id: 2, name: '北京', latitude: 39.9, longitude: 116.4 };
+
+function forecast(location: typeof shanghai, temp: number): WeatherPayload {
+  const sample = previewWeather(defaultT);
+  return {
+    ...sample,
+    city: location.name,
+    temperature: temp,
+    updatedAt: Date.now(),
+    location: { ...sample.location!, ...location, source: 'manual' },
+  };
+}
+
+async function open(locations = [shanghai, beijing]) {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), {
+    serverOrigin: 'https://meowv-os.example',
+    userId: 'test',
+  });
+  await storage.setJson('weather-app', {
+    version: 1,
+    locations,
+    selectedLocationId: shanghai.id,
+    sidebarOpen: true,
+    unit: 'C',
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(960);
+  const wrapper = mount(WeatherApp, {
+    props: {
+      item: { id: 'weather', type: 'widget', title: '天气', widgetType: 'weather' },
+      language: 'zh',
+      t: defaultT,
+      host: { canAddWidget: () => true, addWidget: vi.fn(), updateConfig: vi.fn() },
+    },
+    global: {
+      provide: {
+        [BOOT_RESULT_KEY as symbol]: {
+          scopeReady: ref(true),
+          scopeStorage: shallowRef(storage),
+        },
+      },
+      stubs: { WeatherScene: true, WeatherCityCard: { template: '<button></button>' } },
+    },
+  });
+  await flushPromises();
+  return wrapper;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+it('names the pending city without showing the previous reading under its name', async () => {
+  let reject!: (error: ApiError) => void;
+  const api = vi
+    .spyOn(meowvOSApi.weather, 'get')
+    .mockResolvedValueOnce(forecast(shanghai, 24))
+    .mockImplementationOnce(
+      () =>
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+    )
+    .mockResolvedValueOnce(forecast(beijing, 9));
+  const view = await open();
+  try {
+    const heading = () => view.get('.weather-app-hero h2').text();
+    expect(heading()).toBe('上海');
+    await view.get('[data-weather-location="2"] button').trigger('click');
+    await flushPromises();
+    expect(heading()).toBe('天气预报');
+    expect(view.get('.weather-app-status').text()).toContain('正在加载「北京」');
+    expect(view.find('.weather-hero-temperature').exists()).toBe(false);
+
+    reject(new ApiError('not found', 404, 'weather_city_not_found'));
+    await flushPromises();
+    expect(view.get('.weather-app-status').text()).toContain('「北京」');
+    expect(view.find('.weather-hero-temperature').exists()).toBe(false);
+
+    await view.get('.weather-retry').trigger('click');
+    await flushPromises();
+    expect(api).toHaveBeenLastCalledWith(beijing, 'zh', 'C', expect.any(AbortSignal));
+    expect(heading()).toBe('北京');
+    expect(view.get('.weather-hero-temperature').text()).toContain('9');
+  } finally {
+    view.unmount();
+  }
+});
+
+it('keeps the original forecast explicitly labeled during city validation and after rejection', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+  let reject!: (error: ApiError) => void;
+  vi.spyOn(meowvOSApi.weather, 'searchLocations').mockResolvedValue({ items: [beijing] });
+  vi.spyOn(meowvOSApi.weather, 'get')
+    .mockResolvedValueOnce(forecast(shanghai, 24))
+    .mockImplementationOnce(
+      () =>
+        new Promise((_, fail) => {
+          reject = fail;
+        }),
+    );
+  const view = await open([shanghai]);
+  try {
+    await view.get('input[type="search"]').setValue('北京');
+    await vi.advanceTimersByTimeAsync(350);
+    await view.get('[role="option"]').trigger('click');
+    expect(view.get('.weather-app-hero h2').text()).toBe('上海');
+    expect(view.get('.weather-hero-temperature').text()).toContain('24');
+    expect(view.get('.weather-app-hero .weather-app-status').text()).toContain('正在验证「北京」');
+
+    reject(new ApiError('offline', 0));
+    await flushPromises();
+    expect(view.get('.weather-picker-status').text()).toContain('「北京」');
+    expect(view.get('.weather-app-hero h2').text()).toBe('上海');
+    expect(view.get('.weather-hero-temperature').text()).toContain('24');
+    expect(view.find('.weather-app-hero .weather-app-status').exists()).toBe(false);
+    expect(view.find('[data-weather-location="2"]').exists()).toBe(false);
+  } finally {
+    view.unmount();
+  }
+});

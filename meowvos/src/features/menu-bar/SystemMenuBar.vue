@@ -41,7 +41,7 @@ const emit = defineEmits<{
   lock: [];
   login: [];
   chat: [];
-  logout: [];
+  logout: [trigger?: HTMLButtonElement];
   pinPointer: [event: PointerEvent, id: string];
   focusWidgets: [];
 }>();
@@ -155,7 +155,7 @@ function selectSystem(id: string) {
     close(id === 'lock');
     if (id === 'lock') emit('lock');
     else if (id === 'login') emit('login');
-    else emit('logout');
+    else emit('logout', systemButton.value);
   } else void openFeature(id);
 }
 

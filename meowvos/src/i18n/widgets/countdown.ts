@@ -1,5 +1,6 @@
 export const countdown = {
   'widget.countdown': '倒计时',
+  'widget.countdown.edit': '编辑倒计时',
   'widget.countdown.eventName': '事件名称',
   'widget.countdown.targetDate': '目标日期',
   'widget.countdown.targetTime': '目标时间',

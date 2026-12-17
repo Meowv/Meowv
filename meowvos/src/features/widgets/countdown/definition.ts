@@ -17,7 +17,6 @@ export const countdownDefinition: WidgetDefinition<'countdown'> = {
   },
   card: () => import('./CountdownWidget.vue'),
   layout: { defaultSize: 'medium', sizes: ['mini', 'small', 'medium'] },
-  interaction: { contextMenuEdit: false },
   config: {
     compact: true,
     default: createCountdownConfig,

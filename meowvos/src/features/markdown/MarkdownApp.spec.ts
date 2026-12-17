@@ -3,11 +3,18 @@ import { expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { useFileCenter } from '@/features/file-center';
 import { defaultT } from '@/i18n';
-import type { WindowFiles } from '@/contracts/files';
+import type { WindowFiles, FileReceiver } from '@/contracts/files';
+import { FileFailure, type FileSession } from '@/domain/file';
+import { showToast } from '@/shared/composables/useToast';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import MarkdownApp from './MarkdownApp.vue';
+
+vi.mock('@/shared/composables/useToast', async (original) => ({
+  ...(await original<typeof import('@/shared/composables/useToast')>()),
+  showToast: vi.fn(),
+}));
 
 it('keeps composition Enter and Save inside the IME and flushes a draft on hide', async () => {
   const files = { receive: () => () => {}, saveAs: vi.fn() } as unknown as WindowFiles;
@@ -49,6 +56,7 @@ it('keeps composition Enter and Save inside the IME and flushes a draft on hide'
     await view.setProps({ visible: true });
     expect(view.get('textarea').element).toBe(editor.element);
     expect(view.find('article').exists()).toBe(true);
+    expect(view.get('footer [role="status"]').text()).toBe('草稿已保存到此浏览器，未写入文件');
   } finally {
     view.unmount();
   }
@@ -130,5 +138,90 @@ it.each([
     confirm.mockRestore();
     view.unmount();
     scope.stop();
+  }
+});
+
+it('distinguishes browser drafts, fallback downloads, Save As, and writes back', async () => {
+  vi.stubGlobal('showSaveFilePicker', undefined);
+  vi.mocked(showToast).mockClear();
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), {
+    serverOrigin: 'https://example.test',
+    userId: 'test',
+  });
+  let receive!: FileReceiver;
+  const file = new File(['version 1'], 'written.md');
+  const handle = { createWritable: vi.fn() } as unknown as FileSystemFileHandle;
+  const files: WindowFiles = {
+    receive(callback) {
+      receive = callback;
+      return () => {};
+    },
+    pick: vi.fn(),
+    recent: vi.fn(),
+    drop: vi.fn(),
+    openWith: vi.fn(),
+    open: vi.fn(async (input) =>
+      receive({
+        ...input,
+        id: 'new-session',
+        createdAt: 0,
+        scopeKey: 'test',
+        appId: 'markdown',
+        instanceId: 'markdown',
+        signal: new AbortController().signal,
+      } satisfies FileSession),
+    ),
+    save: vi.fn().mockResolvedValue({ status: 'saved', file, handle }),
+    saveAs: vi
+      .fn()
+      .mockResolvedValueOnce({ status: 'download' })
+      .mockResolvedValueOnce({ status: 'saved', file, handle }),
+    readRevision: vi.fn(),
+  };
+  const view = mount(MarkdownApp, {
+    props: { files, visible: true },
+    global: { provide: { [BOOT_RESULT_KEY as symbol]: { scopeStorage: { value: storage } } } },
+  });
+  try {
+    const status = () => view.get('footer [role="status"]').text();
+    const click = async (label: string) => {
+      await view
+        .findAll('header button')
+        .find((button) => button.text() === label)!
+        .trigger('click');
+      await flushPromises();
+    };
+    await view.get('.welcome .primary').trigger('click');
+    const editor = view.get('textarea');
+    await editor.setValue('version 1');
+    expect(status()).toBe('有更改尚未写入文件');
+    await click('下载副本');
+    expect(files.open).not.toHaveBeenCalled();
+    expect(files.save).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenLastCalledWith('已发起副本下载，不会改写原文件。');
+    await view.setProps({ visible: false });
+    await flushPromises();
+    expect(status()).toBe('草稿已保存到此浏览器，未写入文件');
+
+    vi.stubGlobal('showSaveFilePicker', vi.fn());
+    await view.setProps({ visible: true });
+    await editor.trigger('keydown', { key: 's', ctrlKey: true, shiftKey: true });
+    await flushPromises();
+    expect(files.open).toHaveBeenCalledOnce();
+    expect(status()).toBe('已另存为文件「written.md」。');
+    await editor.setValue('version 2');
+    vi.mocked(files.save).mockRejectedValueOnce(new FileFailure('permission'));
+    await click('保存到原文件');
+    expect(status()).toBe('有更改尚未写入文件');
+    expect(showToast).toHaveBeenLastCalledWith('文件访问未获授权，请重新选择文件。', {
+      kind: 'warning',
+    });
+    await click('保存到原文件');
+    expect(files.save).toHaveBeenCalledWith(expect.objectContaining({ handle }), expect.any(Blob));
+    expect(status()).toBe('已写入原文件「written.md」。');
+    expect((await storage.keys()).some((key) => key.includes('markdown-draft:'))).toBe(false);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
   }
 });

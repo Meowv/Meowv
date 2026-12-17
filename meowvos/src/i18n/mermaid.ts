@@ -2,6 +2,7 @@ export const mermaid = {
   'mermaid.paused': '{reason} · 画布未更新，已暂停导出',
   'mermaid.restore': '恢复为副本 · {source}',
   'mermaid.historyCopy': '{title} 历史副本',
+  'mermaid.locate': '定位到源码',
   'mermaid.parseLine': '第 {line} 行附近有语法错误',
   'mermaid.renderError': '图表无法渲染，请检查源码和配置。',
   'mermaid.unsafe': '此示例无法安全预览',

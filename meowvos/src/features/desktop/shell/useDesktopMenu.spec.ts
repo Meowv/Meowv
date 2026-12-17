@@ -9,7 +9,7 @@ import { canEditItem } from '../items/canEditItem';
 import { useDesktopStore } from '../stores/desktop';
 import { useDesktopMenu } from './useDesktopMenu';
 
-it('allows editing clock time zones while keeping countdown layout-only', async () => {
+it('routes clock and countdown editing and preserves their layout menus', async () => {
   const clock: DesktopItem = {
     id: 'clock',
     type: 'widget',
@@ -112,7 +112,10 @@ it('allows editing clock time zones while keeping countdown layout-only', async 
   expect(store.flatItems.find(({ id }) => id === clock.id)?.widgetSize).toBe('medium');
 
   openMenu(countdown);
-  expect(ids()).not.toContain('edit');
+  expect(menu.ITEM_MENU.value.find(({ id }) => id === 'edit')?.label).toBe('编辑倒计时');
+  menu.handleItemMenu('edit');
+  expect(openWidgetConfig).toHaveBeenCalledWith(countdown);
+  openMenu(countdown);
   expect(ids()).toContain('delete');
   expect(menu.ITEM_MENU.value.find(({ id }) => id === 'layout')?.grid?.map(({ id }) => id))
     .toEqual(['size:mini', 'size:small', 'size:medium']);

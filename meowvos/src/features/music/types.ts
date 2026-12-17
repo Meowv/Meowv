@@ -12,6 +12,15 @@ export interface MusicTrack {
   availability: string;
 }
 
+/** 目录只给出候选状态；是否能起播仍由选中后服务端解析决定。 */
+export function isTrackSelectable(track: MusicTrack): boolean {
+  return (
+    !!track.id &&
+    !!track.title.trim() &&
+    (track.availability === 'candidate' || track.availability === 'preview')
+  );
+}
+
 export interface MusicPage {
   items: MusicTrack[];
   nextCursor: string | null;

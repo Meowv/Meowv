@@ -35,12 +35,46 @@
   line-height: 1.4;
 }
 .desktop-app-window .desktop-app-titlebar .desktop-app-traffic {
+  --window-light-size: 12px;
   gap: 8px;
 }
-.desktop-app-window .desktop-app-titlebar .desktop-app-traffic > * {
-  width: 12px;
-  height: 12px;
+.desktop-app-window .desktop-app-titlebar .desktop-app-traffic > span {
+  width: var(--window-light-size);
+  height: var(--window-light-size);
 }
+/* 按钮盒子是真实命中区，居中的灯尺寸与灯间距保持不变。 */
+.desktop-app-titlebar .desktop-app-traffic > .meowv-os-window-light {
+  --_light-size: var(--window-light-size, 14px);
+  display: grid;
+  flex: none;
+  place-items: center;
+  position: relative;
+  top: var(--window-light-hit-offset, 0px);
+  isolation: isolate;
+  width: calc(var(--_light-size) + 8px);
+  height: 26px;
+  margin-inline: -4px;
+  border-radius: 999px;
+}
+.desktop-app-traffic > .meowv-os-window-light::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: var(--_light-size);
+  height: var(--_light-size);
+  border: 1px solid rgb(0 0 0 / 20%);
+  border-radius: inherit;
+  background: var(--window-light-color);
+}
+.desktop-app-traffic > .meowv-os-window-light svg,
+.desktop-app-traffic > .meowv-os-window-light::before {
+  translate: 0 calc(-1 * var(--window-light-hit-offset, 0px));
+}
+.desktop-app-traffic > .meowv-os-window-light:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .desktop-app-window .desktop-app-titlebar .desktop-app-mobile-control {
   background: var(--meowv-os-tile);
   color: var(--text);

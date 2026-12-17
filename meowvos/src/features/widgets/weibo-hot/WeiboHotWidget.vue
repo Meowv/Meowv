@@ -29,20 +29,17 @@ const MIN_SPIN_MS = 600;
 let lastFeed: WeiboHotPayload | undefined;
 
 const { state, refresh } = props.previewData
-  ? { state: shallowRef({ status: 'ready' as const, data: props.previewData }), refresh: () => {} }
+  ? { state: shallowRef({ status: 'ready' as const, data: { feed: props.previewData } }), refresh: () => {} }
   : useRemoteData(async (signal) => {
       try {
         const result = await loadWeiboHot(signal);
         if (!signal.aborted) lastFeed = result;
-        return result;
+        return { feed: result };
       } catch (error) {
         if (signal.aborted) throw error;
-        if (
-          lastFeed &&
-          lastFeed.items.length > 0 &&
-          Date.now() - lastFeed.updatedAt < MAX_STALE_MS
-        ) {
-          return { ...lastFeed, stale: true };
+        if (lastFeed && Date.now() - lastFeed.updatedAt < MAX_STALE_MS) {
+          lastFeed = { ...lastFeed, stale: true };
+          return { feed: lastFeed };
         }
         throw new Error(props.t('widget.weiboHot.unavailable'));
       }
@@ -63,9 +60,9 @@ onUnmounted(() => {
 
 const feed = computed(() => {
   const current = state.value;
-  if (current.status === 'ready') return current.data;
+  if (current.status === 'ready') return current.data.feed;
   if (
-    (current.status === 'loading' || current.status === 'empty') &&
+    current.status === 'loading' &&
     lastFeed &&
     Date.now() - lastFeed.updatedAt < MAX_STALE_MS
   ) {
@@ -74,6 +71,17 @@ const feed = computed(() => {
   return null;
 });
 const items = computed(() => feed.value?.items ?? []);
+const updatedAt = computed(() =>
+  !props.previewData && feed.value ? new Date(feed.value.updatedAt) : undefined,
+);
+const timestampFormat = computed(
+  () => new Intl.DateTimeFormat(intlLocale(props.language), { dateStyle: 'short', timeStyle: 'short' }),
+);
+const updateLabel = computed(() =>
+  updatedAt.value
+    ? props.t('widget.weiboHot.updatedAt', { time: timestampFormat.value.format(updatedAt.value) })
+    : undefined,
+);
 
 /**
  * 不用 `<a href>`：浏览器会在左下角预告目标 URL，网页无法关闭该 UI。
@@ -124,13 +132,12 @@ let spinTimer: ReturnType<typeof setTimeout>;
 const spinning = computed(() => manualSpin.value || state.value.status === 'loading');
 
 function onRefreshClick(): void {
-  if (!props.previewData) {
-    manualSpin.value = true;
-    clearTimeout(spinTimer);
-    spinTimer = setTimeout(() => {
-      manualSpin.value = false;
-    }, MIN_SPIN_MS);
-  }
+  if (props.previewData) return;
+  manualSpin.value = true;
+  clearTimeout(spinTimer);
+  spinTimer = setTimeout(() => {
+    manualSpin.value = false;
+  }, MIN_SPIN_MS);
   refreshFromControl();
 }
 
@@ -180,12 +187,22 @@ const {
           />
           <span v-else class="text-[11px] font-semibold text-[var(--text-secondary)]">{{ weiboIcon.text }}</span>
         </span>
-        <span class="min-w-0 truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]">
-          {{ label }}
-        </span>
+        <div class="min-w-0">
+          <div class="truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]">
+            {{ label }}
+          </div>
+          <p v-if="updatedAt" class="text-[10px] leading-3 text-[var(--text-secondary)]">
+            <time :datetime="updatedAt.toISOString()">{{ updateLabel }}</time>
+            <span v-if="feed?.stale"> · {{ t('widget.weiboHot.stale') }}</span>
+          </p>
+          <p v-else-if="previewData" class="text-[10px] leading-3 text-[var(--text-secondary)]">
+            {{ t('widget.weiboHot.preview') }}
+          </p>
+        </div>
       </div>
 
       <button
+        v-if="!previewData"
         type="button"
         class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 disabled:cursor-default disabled:opacity-100"
         :aria-label="t('widget.weiboHot.refresh')"
