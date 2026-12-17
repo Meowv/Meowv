@@ -162,7 +162,6 @@ it('distinguishes browser drafts, fallback downloads, Save As, and writes back',
       return () => {};
     },
     pick: vi.fn(),
-    recent: vi.fn(),
     drop: vi.fn(),
     openWith: vi.fn(),
     open: vi.fn(async (input) =>

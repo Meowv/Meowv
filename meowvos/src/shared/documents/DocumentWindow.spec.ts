@@ -182,7 +182,8 @@ it('keeps narrow file actions in one keyboard menu and opens the selected comman
     await trigger.trigger('keydown', { key: 'ArrowDown' });
     expect(trigger.attributes('aria-expanded')).toBe('true');
     const menu = document.querySelector('[role="menu"][aria-label="文件"]')!;
-    expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(6);
+    expect(menu.querySelectorAll('[role="menuitem"]')).toHaveLength(5);
+    expect(menu.textContent).not.toContain('最近打开的文件');
     expect(document.activeElement?.textContent).toContain('新建文档');
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),

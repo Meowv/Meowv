@@ -715,17 +715,16 @@ function action(id: string) {
 }
 const inWindow = useWindowCommands(
   (): WindowCommand[] => {
-    if (!current.value)
-      return [
-        {
-          id: 'file.open',
-          section: 'file',
-          label: defaultT('books.pick'),
-          icon: 'folder',
-          invoke: () => props.files.pick(),
-        },
-      ];
+    const openBook: WindowCommand = {
+      id: 'file.open',
+      section: 'file',
+      label: defaultT('books.pick'),
+      icon: 'folder',
+      invoke: () => props.files.pick(),
+    };
+    if (!current.value) return [openBook];
     return [
+      openBook,
       ...(!immersive.value
         ? [
             {

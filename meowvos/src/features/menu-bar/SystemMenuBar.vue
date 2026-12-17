@@ -13,6 +13,7 @@ import {
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { WindowCommandTarget } from '@/shared/windows/commands';
 import AppCommandMenus from './AppCommandMenus.vue';
+import { useRecentFileMenu } from './recentFileMenu';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
@@ -65,6 +66,9 @@ const bar = ref<HTMLElement>();
 const panel = ref<HTMLElement>();
 const systemButton = ref<HTMLButtonElement>();
 const fileButton = ref<HTMLButtonElement>();
+const filePopup = ref<InstanceType<typeof ContextMenu>>();
+let fileMenuEpoch = 0;
+const recent = useRecentFileMenu(() => props.files.recentFiles, t, false);
 const pinButtons = new Map<string, HTMLButtonElement>();
 const controlButton = ref<HTMLButtonElement>();
 const clockButton = ref<HTMLButtonElement>();
@@ -101,7 +105,7 @@ let observer: ResizeObserver | undefined;
 const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
 const fileEntries = computed<MenuEntry[]>(() => [
   { id: 'pick', label: t('files.pick'), icon: 'files' },
-  { id: 'recent', label: t('files.recent'), icon: 'clock' },
+  recent.entry.value,
 ]);
 const leftMenu = computed(() => active.value === 'system' || active.value === 'files');
 
@@ -153,9 +157,16 @@ async function openFeature(id: string) {
 
 function selectSystem(id: string) {
   if (active.value === 'files') {
+    if (recent.handles(id)) {
+      const epoch = fileMenuEpoch;
+      const current = () => epoch === fileMenuEpoch && active.value === 'files' && !props.appName && !unavailable.value;
+      void recent.choose(id, current, (key) => {
+        void nextTick(() => { if (current()) filePopup.value?.focusItem(key); });
+      }, () => close(true));
+      return;
+    }
     close(true);
     if (id === 'pick') void props.files.pick();
-    if (id === 'recent') props.files.recent();
     return;
   }
   if (id === 'starter-guide') {
@@ -177,7 +188,13 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.isComposing || !active.value) return;
+  if (event.isComposing || event.keyCode === 229 || !active.value) return;
+  const fileLayer = active.value === 'files' && filePopup.value?.focusLayer();
+  if (
+    fileLayer &&
+    (event.key === 'Escape' || event.key === 'ArrowRight' ||
+      (event.key === 'ArrowLeft' && fileLayer === 'submenu'))
+  ) return;
   if (!props.appName && leftMenu.value && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -192,6 +209,10 @@ function onKeydown(event: KeyboardEvent) {
   close(true);
 }
 
+watch(active, (value) => {
+  fileMenuEpoch++;
+  if (value === 'files') void recent.refresh();
+}, { flush: 'sync' });
 watch(() => props.appName, (name) => {
   if (name && active.value === 'files') close();
 }, { flush: 'sync' });
@@ -420,6 +441,7 @@ function unpin(id: string) {
 
     <ContextMenu
       v-if="leftMenu"
+      ref="filePopup"
       :key="active"
       :entries="active === 'files' ? fileEntries : systemEntries"
       :anchor="active === 'files' ? fileButton : systemButton"
@@ -433,6 +455,7 @@ function unpin(id: string) {
       data-no-drag
       :aria-label="t(active === 'files' ? 'files.menu' : 'menuBar.system')"
       @select="selectSystem"
+      @action="selectSystem"
       @close="close()"
     />
 

@@ -253,7 +253,6 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
     ...(available
       ? [{ id: 'folder', label: defaultT('markdown.openFolder'), icon: 'folder' } as const]
       : []),
-    { id: 'recent', label: defaultT('files.recent'), icon: 'clock' },
     ...(tab
       ? [
           ...saveActions.value.slice(1).map((action) => ({
@@ -294,7 +293,6 @@ function chooseFileAction(id: string) {
   fileMenu.value = undefined;
   if (!context || !ownsMenu()) return;
   if (id === 'folder') void folder();
-  else if (id === 'recent') void props.files.recent();
   else if (context.tab && context.tab === active.value) {
     const tab = context.tab;
     if (id === 'save' || id === 'save-as') void save(tab, id === 'save-as');
@@ -797,13 +795,6 @@ const inWindow = useWindowCommands(
         label: defaultT('markdown.open'),
         icon: 'folder',
         invoke: pickDocument,
-      },
-      {
-        id: 'file.recent',
-        section: 'file',
-        label: defaultT('files.recent'),
-        icon: 'clock',
-        invoke: () => props.files.recent(),
       },
       ...(tab
         ? saveActions.value.map((action): WindowCommand => ({

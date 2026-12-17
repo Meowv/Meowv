@@ -17,7 +17,7 @@ export async function eraseLocalFileData(storage: ScopedStorage) {
   const prefix = storage.keyOf('pagination:');
   await Promise.all([
     eraseDocuments(storage.keyOf('documents')),
-    new RecentFiles(storage.keyOf('files')).remove(),
+    new RecentFiles(storage.keyOf('files')).remove(() => true),
     withIndexedDbStore(shelfDb, 'shelf', 'readwrite', (store) =>
       store.delete(shelfRange(storage.keyOf('books'))),
     ),

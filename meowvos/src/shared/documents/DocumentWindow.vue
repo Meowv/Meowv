@@ -115,13 +115,6 @@ function fileActions(includeExports: boolean, includeRename = false): EditorFile
       disabled: busy.value,
       run: () => void props.files.pick(),
     },
-    {
-      id: 'recent',
-      label: defaultT('files.recent'),
-      icon: 'clock',
-      disabled: busy.value,
-      run: () => void props.files.recent(),
-    },
   ];
   if (props.fileActions?.length)
     shared.push(
@@ -339,11 +332,7 @@ const filtered = computed(() =>
             <button class="primary" :disabled="busy" @click="$emit('create')">
               {{ defaultT('documents.create', { name }) }}
             </button>
-            <button @click="files.pick()">{{ defaultT('files.pick') }}</button><button
-              @click="files.recent()"
-            >
-              {{ defaultT('files.recent') }}
-            </button>
+            <button @click="files.pick()">{{ defaultT('files.pick') }}</button>
           </div>
         </div>
         <slot v-else />

@@ -130,7 +130,10 @@ it('键盘导航后关闭菜单恢复可见焦点', async () => {
     props: {
       x: 100,
       y: 100,
-      entries: [{ id: 'edit', label: 'Edit' }, { id: 'delete', label: 'Delete' }],
+      entries: [
+        { id: 'edit', label: 'Edit' },
+        { id: 'delete', label: 'Delete' },
+      ],
       returnTarget: target,
     },
   });
@@ -185,15 +188,26 @@ it('moves through the inline layout grid with arrow keys and selects the focused
     return 1;
   });
   const grid = ['1x1', '1x2', '2x1', '2x2', '2x3', '2x4'].map((label, index) => ({
-    id: label, label, checked: index === 0,
+    id: label,
+    label,
+    checked: index === 0,
   }));
   const wrapper = mount(ContextMenu, {
     attachTo: document.body,
-    props: { x: 100, y: 100, entries: [{ id: 'layout', label: '布局', grid }, { id: 'edit', label: '编辑' }] },
+    props: {
+      x: 100,
+      y: 100,
+      entries: [
+        { id: 'layout', label: '布局', grid },
+        { id: 'edit', label: '编辑' },
+      ],
+    },
   });
   await wrapper.vm.$nextTick();
   const group = wrapper.get('[role="group"][aria-label="布局"]');
-  expect(group.findAll('button').map((button) => button.text())).toEqual(grid.map(({ label }) => label));
+  expect(group.findAll('button').map((button) => button.text())).toEqual(
+    grid.map(({ label }) => label),
+  );
   expect(document.activeElement?.textContent?.trim()).toBe('1x1');
   for (const key of ['ArrowRight', 'ArrowDown']) {
     document.dispatchEvent(new KeyboardEvent('keydown', { key }));
@@ -289,7 +303,15 @@ it('left-start 定位禁用拖拽后保持锚点位置', async () => {
   const trigger = document.createElement('button');
   document.body.append(trigger);
   vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({
-    left: 18, right: 46, top: 4, bottom: 28, width: 28, height: 24, x: 18, y: 4, toJSON: () => ({}),
+    left: 18,
+    right: 46,
+    top: 4,
+    bottom: 28,
+    width: 28,
+    height: 24,
+    x: 18,
+    y: 4,
+    toJSON: () => ({}),
   } as DOMRect);
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(160);
@@ -378,4 +400,102 @@ it.each(['outside', 'inactive'])('does not pull focus back across windows: %s', 
   }
   wrapper.unmount();
   expect(refocus).not.toHaveBeenCalled();
+});
+
+it('keeps a live submenu with separate keyboard-accessible row actions', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  const entries = [
+    { id: 'pick', label: '打开文件' },
+    {
+      id: 'recent',
+      label: '最近打开的文件',
+      children: [
+        {
+          id: 'one',
+          label: '第一份文档',
+          sideAction: { id: 'remove:one', label: '移除第一份', icon: 'close' as const },
+        },
+        { id: 'two', label: '第二份文档' },
+      ],
+    },
+  ];
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: { entries, x: 100, y: 100 },
+  });
+  try {
+    await wrapper.get('[data-menu-id="recent"]').trigger('click');
+    await wrapper.vm.$nextTick();
+    const opener = wrapper.get('[data-menu-id="one"]');
+    const action = wrapper.get('[data-menu-side-action="remove:one"]');
+    expect(document.activeElement).toBe(opener.element);
+    expect(action.element.closest('button button')).toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
+    expect(document.activeElement).toBe(action.element);
+    const repeat = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, cancelable: true });
+    expect(document.dispatchEvent(repeat)).toBe(false);
+    expect(wrapper.emitted('action')).toBeUndefined();
+    await action.trigger('click');
+    expect(wrapper.emitted('action')).toEqual([['remove:one']]);
+    expect(wrapper.emitted('select')).toBeUndefined();
+    expect(wrapper.emitted('close')).toBeUndefined();
+    await wrapper.setProps({
+      entries: [entries[0]!, { ...entries[1]!, children: [{ id: 'two', label: '第二份文档' }] }],
+    });
+    expect(wrapper.find('[data-menu-id="one"]').exists()).toBe(false);
+    expect(wrapper.find('[data-context-submenu]').exists()).toBe(true);
+    await wrapper.setProps({
+      entries: [entries[0]!, { id: 'recent', label: '最近打开的文件', disabled: true }],
+    });
+    expect(wrapper.find('[data-context-submenu]').exists()).toBe(false);
+    expect(wrapper.find('[role="menu"]').exists()).toBe(true);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
+it('puts the footer outside the scrolling entries and reveals keyboard targets inside only that list', async () => {
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    callback(0);
+    return 1;
+  });
+  const wrapper = mount(ContextMenu, {
+    attachTo: document.body,
+    props: {
+      x: 100,
+      y: 100,
+      entries: [
+        {
+          id: 'recent',
+          label: '最近打开的文件',
+          children: [
+            ...Array.from({ length: 9 }, (_, i) => ({ id: 'record-' + i, label: '记录 ' + i })),
+            { id: 'clear', label: '清除最近记录', footer: true },
+          ],
+        },
+      ],
+    },
+  });
+  try {
+    await wrapper.get('[data-menu-id="recent"]').trigger('click');
+    const list = wrapper.get<HTMLElement>('[data-context-submenu-list]').element;
+    const footer = wrapper.get('[data-context-submenu-footer]').element;
+    const last = wrapper.get<HTMLElement>('[data-menu-id="record-8"]').element;
+    expect(list.querySelectorAll('button')).toHaveLength(9);
+    expect(footer.querySelector('[data-menu-id="clear"]')).not.toBeNull();
+    expect(list.querySelector('[data-menu-id="clear"]')).toBeNull();
+    vi.spyOn(list, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 45 } as DOMRect);
+    vi.spyOn(last, 'getBoundingClientRect').mockReturnValue({ top: 80, bottom: 100 } as DOMRect);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', cancelable: true }));
+    expect(document.activeElement).toBe(footer.querySelector('button'));
+    expect(list.scrollTop).toBe(0);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }));
+    expect(document.activeElement).toBe(last);
+    expect(list.scrollTop).toBe(55);
+  } finally {
+    wrapper.unmount();
+  }
 });

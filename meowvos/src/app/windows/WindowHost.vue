@@ -829,8 +829,10 @@ watch([menuOwner, nativeFullscreen, () => activeWindow.value?.instance], () => {
 const activeCommands = computed<WindowCommandTarget | undefined>(() => {
   const id = menuOwner.value
   if (!id) return undefined
+  const instance = windows.get(id)
   return {
     id,
+    recentFiles: instance ? props.windowFiles?.(instance)?.recentFiles : undefined,
     entries: () => commandRegistry.entries(id),
     open: () => menuOwner.value === id ? commandRegistry.open(id) : undefined,
   }

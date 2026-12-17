@@ -1,6 +1,13 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { Translate } from '@/i18n';
-import type { FileActions, WindowFiles, SaveResult } from '@/contracts/files';
+import type {
+  FileActions,
+  RecentFileActions,
+  RecentFileChange,
+  RecentFileOpenResult,
+  SaveResult,
+  WindowFiles,
+} from '@/contracts/files';
 import type { WindowGateway, WindowViewSource } from '@/contracts/windows';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
@@ -8,7 +15,6 @@ import {
   fileFailure,
   type FileHandler,
   type LocalFile,
-  type RecentFile,
   type FileSession,
 } from '@/domain/file';
 import { FILE_TIMEOUT_MS, FileInbox, fileId, matchFile } from '@/core/files/sessions';
@@ -20,14 +26,13 @@ import {
   readDrop,
   type FileSelection,
 } from '@/core/files/browser';
-import { RecentFiles } from '@/core/files/recent';
+import { RecentFiles, sameRecentEntry, type RecentEntry } from '@/core/files/recent';
 import { showToast } from '@/shared/composables/useToast';
 
 export interface RegisteredHandler extends FileHandler {
   prepare: () => Promise<unknown>;
 }
 export type FileDialog =
-  | { kind: 'recent'; rows: RecentFile[]; loading: boolean; appId?: string }
   | {
       kind: 'choose';
       name: string;
@@ -80,7 +85,7 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
   function close() {
     const current = dialog.value;
     dialog.value = undefined;
-    if (current && current.kind !== 'recent') current.finish();
+    current?.finish();
   }
   function dispose() {
     scope.abort();
@@ -199,9 +204,7 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
     const files: WindowFiles = {
       receive: (receiver) => inbox.receive(receiver),
       pick: () => pick(appId, signal),
-      recent: () => {
-        if (!signal.aborted) void recent(appId);
-      },
+      recentFiles: recentActions(appId, signal),
       open: (input) => open(input, appId, false, signal),
       openWith: (input) => open(input, undefined, true, signal),
       drop: (event) => drop(event, appId, signal),
@@ -236,16 +239,17 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
     force = false,
     signal = scope.signal,
     recentId?: string,
+    isCurrent?: () => boolean,
   ) {
-    check(signal);
+    checkContext(signal, isCurrent);
     const handler = await choose(input.file, appId, force, signal);
-    check(signal);
+    checkContext(signal, isCurrent);
     const { windowId, instanceId } = handler;
     const documentId = instanceId ? fileId() : undefined;
     const id = instanceId ? instanceId(documentId) : windowId;
     if (!id) throw new FileFailure('load');
     await prepare(handler, signal);
-    check(signal);
+    checkContext(signal, isCurrent);
     const existing = instances().find((instance) => instance.id === id);
     if (existing && (existing.featureId ?? existing.id) !== windowId) throw new FileFailure('load');
     if (!windows.openFeature?.(windowId, documentId)) throw new FileFailure('load');
@@ -307,85 +311,169 @@ export function useFileCenter({ handlers, storage, windows, instances, interacti
     if (event.type === 'drop' && allowed) void batch(readDrop(event.dataTransfer), appId, signal);
   }
 
-  async function recent(appId?: string) {
-    if (!enabled() || dialog.value) return;
-    const state: FileDialog = { kind: 'recent', rows: [], loading: true, appId };
-    dialog.value = state;
-    try {
-      const rows = storage ? await history.list() : [];
-      if (dialog.value === state)
-        dialog.value = {
-          ...state,
-          loading: false,
-          rows: rows.filter((row) => !appId || row.appId === appId),
-        };
-    } catch {
-      if (dialog.value === state) {
-        close();
+  function checkContext(signal: AbortSignal, isCurrent?: () => boolean) {
+    check(signal);
+    if (isCurrent && !isCurrent()) throw new FileFailure('cancelled');
+  }
+  function recentActions(appId?: string, signal = scope.signal): RecentFileActions {
+    const matches = (row: RecentEntry) =>
+      !appId ||
+      ((!row.appId || row.appId === appId) &&
+        matchFile(row, handlers).handlers.some((handler) => handler.appId === appId));
+
+    // 保留当前完整可操作列表和各条记录的版本。
+    let known: Map<string, RecentEntry> | undefined;
+    let listVersion = 0;
+    async function read() {
+      try {
+        return storage ? await history.list() : [];
+      } catch (error) {
         warn('files.storage');
+        throw error;
       }
     }
-  }
-  async function remove(id?: string) {
-    const state = dialog.value;
-    if (state?.kind !== 'recent' || !enabled()) return;
-    try {
-      await history.remove(id);
-      if (dialog.value === state)
-        dialog.value = { ...state, rows: state.rows.filter((row) => id && row.id !== id) };
-    } catch {
-      warn('files.storage');
+    async function readScope() {
+      return (await read()).filter(matches);
     }
-  }
-  async function reopen(row: RecentFile, reselect = false, force = false) {
-    const state = dialog.value;
-    if (state?.kind !== 'recent' || !state.rows.includes(row) || !enabled()) return;
-    try {
-      let input: LocalFile;
-      if (!row.handle || reselect) {
-        const [item] = await pickFiles(false, scope.signal);
-        if (!item) return;
-        if (item instanceof FileFailure) throw item;
-        if (item.file.name !== row.name || item.file.size !== row.size)
-          throw new FileFailure('mismatch');
-        input = item;
-      } else
-        input = {
-          file: await readHandle(row.handle, scope.signal),
-          handle: row.handle,
-          source: 'recent',
-        };
-      if (dialog.value !== state) return;
-      close();
-      await open(input, force ? undefined : row.appId, force, scope.signal, row.id);
-    } catch (reason) {
-      const { code, presented } = fileFailure(reason);
-      if (presented) return;
-      if (code === 'permission' || code === 'missing' || code === 'read') {
-        if (dialog.value === state)
-          dialog.value = {
-            ...state,
-            rows: state.rows.map((item) => (item === row ? { ...row, handle: undefined } : item)),
-          };
+    async function list() {
+      check(signal);
+      const version = ++listVersion;
+      const rows = await readScope();
+      check(signal);
+      if (version === listVersion) known = new Map(rows.map((row) => [row.id, row]));
+      return rows.map(({ id, name, appId, lastOpenedAt, size, handle }) => ({
+        id,
+        name,
+        appId,
+        lastOpenedAt,
+        size,
+        canReopen: !!handle,
+      }));
+    }
+    async function openRecent(
+      id: string,
+      isCurrent?: () => boolean,
+    ): Promise<RecentFileOpenResult> {
+      try {
+        checkContext(signal, isCurrent);
+        const row = known?.get(id);
+        if (!row) return 'cancelled';
+        if (!row.handle) {
+          warn('files.reselectRequired');
+          return 'reselect';
+        }
+
+        let file: File;
+        try {
+          // 在真实用户点击的同步链先开始，保留浏览器对句柄授权的用户激活。
+          file = await readHandle(row.handle, signal);
+        } catch (reason) {
+          checkContext(signal, isCurrent);
+          const { code } = fileFailure(reason);
+          if (code === 'permission' || code === 'missing') {
+            await history.discardHandle(row, () => checkContext(signal, isCurrent)).catch(() => {});
+            checkContext(signal, isCurrent);
+            warn('files.' + code);
+            return 'reselect';
+          }
+          if (code === 'read') {
+            warn('files.reselectRequired');
+            return 'reselect';
+          }
+          throw reason;
+        }
+
+        const latest = await readScope().catch(() => undefined);
+        checkContext(signal, isCurrent);
+        if (!latest) return 'failed';
+        if (!latest.some((entry) => sameRecentEntry(entry, row))) return 'cancelled';
+        // 只有读出原授权句柄才沿用原条目 ID；重新选择始终走普通“打开文件”。
+        await open(
+          { file, handle: row.handle, source: 'recent' },
+          appId || row.appId || undefined,
+          false,
+          signal,
+          id,
+          isCurrent,
+        );
+        return 'opened';
+      } catch (reason) {
+        const { code, presented } = fileFailure(reason);
+        if (code === 'cancelled' || code === 'scope') return 'cancelled';
+        if (!presented) warn('files.' + code);
+        return 'failed';
       }
-      if (code !== 'cancelled') warn('files.' + code);
     }
+    async function forget(id?: string, isCurrent?: () => boolean): Promise<RecentFileChange> {
+      const ensure = () => checkContext(signal, isCurrent);
+      ensure();
+      if (!storage) return { count: 0, undo: async () => 0 };
+      // 清除时读取当前完整作用域。事务只删除这一刻读到的版本，之后打开的文件保留。
+      const snapshot =
+        id === undefined || !known
+          ? new Map((await readScope()).map((row) => [row.id, row]))
+          : known;
+      ensure();
+      let removed: RecentEntry[];
+      try {
+        removed = await history.remove((row) => {
+          const expected = snapshot.get(row.id);
+          return (
+            (id === undefined || id === row.id) &&
+            !!expected &&
+            sameRecentEntry(expected, row) &&
+            matches(row)
+          );
+        }, ensure);
+      } catch (error) {
+        if (isStorageError(error)) warn('files.storage');
+        throw error;
+      }
+      let restored = false;
+      let pending: Promise<number> | undefined;
+      return {
+        count: removed.length,
+        undo() {
+          if (restored || removed.length === 0) return Promise.resolve(0);
+          // 撤销绑定原账号，不绑定旧窗口/旧菜单。一个动作不能并行恢复两次。
+          return (pending ??= history
+            .restore(removed, () => check(scope.signal))
+            .then(
+              (count) => {
+                restored = true;
+                removed = [];
+                return count;
+              },
+              (error: unknown) => {
+                if (isStorageError(error)) warn('files.storage');
+                throw error;
+              },
+            )
+            .finally(() => {
+              pending = undefined;
+            }));
+        },
+      };
+    }
+    return {
+      list,
+      open: openRecent,
+      remove: (id, isCurrent) => forget(id, isCurrent),
+      clear: (isCurrent) => forget(undefined, isCurrent),
+    };
   }
-  function pickFromRecent() {
-    const state = dialog.value;
-    if (state?.kind !== 'recent') return;
-    close();
-    void pick(state.appId);
+  function isStorageError(error: unknown) {
+    return !(
+      error instanceof FileFailure &&
+      (error.code === 'cancelled' || error.code === 'scope')
+    );
   }
-  const actions: FileActions = { pick: () => pick(), recent: () => void recent() };
+  const actions: FileActions = { pick: () => pick(), recentFiles: recentActions() };
   return {
     actions,
-    pickFromRecent,
     dialog,
     busy,
     close,
-    remove,
-    reopen,
     drop,
     dispose,
     forWindow: (instance: WindowViewSource) => connect(instance)?.files,

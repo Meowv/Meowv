@@ -1159,7 +1159,7 @@ const fileEditing = computed(() => !!renamingId.value || galleryDragging.value |
 const files = useFileCenter({
   handlers: fileHandlers(), storage: boot?.scopeStorage.value ?? null, windows: windowGateway,
   instances: () => windows.instances, t,
-  interactive: () => !locked.value && !signingOut.value && !syncing.value && !activePanel.value &&
+  interactive: () => !locked.value && !signingOut.value && !syncing.value && (!activePanel.value || activePanel.value === 'files') &&
     !windows.activeModal && !dialog.value && !openedFolderId.value && !signOutRequest.value && !fileEditing.value &&
     !systemEditing.value && !launcherDragging.value && !windowHost.value?.stageDragging &&
     !drag.isDragging.value && !drag.isKeyboardDragging.value && !context.value && !blankMenu.value,
@@ -1668,9 +1668,6 @@ onBeforeUnmount(() => {
       :state="fileDialog"
       :t="t"
       @close="files.close"
-      @open="files.reopen"
-      @remove="files.remove"
-      @pick="files.pickFromRecent"
     />
 
     <!-- 浮动窗口 -->

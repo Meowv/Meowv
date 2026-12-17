@@ -1,15 +1,14 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, shallowRef, ref } from 'vue';
-import { flushPromises, mount } from '@vue/test-utils';
+import { flushPromises } from '@vue/test-utils';
 import type { WindowViewSource } from '@/contracts/windows';
 import { FileFailure, type FileSession } from '@/domain/file';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
-import { RecentFiles, recentRecord } from '@/core/files/recent';
+import { RecentFiles, mergeRecent, recentRecord, type RecentEntry } from '@/core/files/recent';
 import { defaultT } from '@/i18n';
 import { useFileCenter, type RegisteredHandler } from './center';
-import FileCenterDialog from './FileCenterDialog.vue';
 
 const reader: RegisteredHandler = {
   appId: 'reader',
@@ -161,32 +160,49 @@ it('does not intercept internal drags, app drop zones or blocked file opens', as
   await flushPromises();
   expect(seen[0].source).toBe('drop');
 });
-it('offers re-selection after a missing handle and refuses a different file', async () => {
-  const row = recentRecord(
-    {
-      ...source,
-      handle: {
-        getFile: async () => {
-          throw new DOMException('', 'NotFoundError');
-        },
-      } as unknown as FileSystemFileHandle,
-    },
-    'reader',
-  );
-  vi.spyOn(RecentFiles.prototype, 'list').mockResolvedValue([row]);
-  const { center, seen } = setup();
-  center.actions.recent();
-  await flushPromises();
-  await center.reopen(row);
-  const state = center.dialog.value;
-  if (state?.kind !== 'recent') throw new Error('missing recent list');
-  expect(state.rows[0].handle).toBeUndefined();
-  vi.stubGlobal('showOpenFilePicker', async () => [
-    { getFile: async () => new File([], 'one.txt') },
-  ]);
-  await center.reopen(state.rows[0]);
-  expect(seen).toHaveLength(0);
-});
+it.each(['NotFoundError', 'NotAllowedError'])(
+  'keeps a failed handle out of automatic opening (%s) and treats the next pick as a new file',
+  async (errorName) => {
+    const row = recentRecord(
+      {
+        ...source,
+        handle: {
+          getFile: async () => {
+            throw new DOMException('', errorName);
+          },
+        } as unknown as FileSystemFileHandle,
+      },
+      'reader',
+    );
+    const list = vi.spyOn(RecentFiles.prototype, 'list').mockResolvedValue([row]);
+    const dropHandle = vi
+      .spyOn(RecentFiles.prototype, 'discardHandle')
+      .mockImplementation(async () => {
+        list.mockResolvedValue([{ ...row, handle: undefined }]);
+      });
+    const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+    const replacement = new File(['new'], row.name, { lastModified: row.lastModified });
+    const picker = vi.fn(async () => [{ getFile: async () => replacement }]);
+    vi.stubGlobal('showOpenFilePicker', picker);
+    const { port, seen } = setup();
+    const actions = port.recentFiles!;
+    expect(await actions.list()).toMatchObject([{ id: row.id, canReopen: true }]);
+    await expect(actions.open(row.id)).resolves.toBe('reselect');
+    expect(dropHandle).toHaveBeenCalledOnce();
+    expect(await actions.list()).toMatchObject([{ id: row.id, canReopen: false }]);
+    await expect(actions.open(row.id)).resolves.toBe('reselect');
+    expect(picker).not.toHaveBeenCalled();
+    expect(seen).toHaveLength(0);
+    expect(toastItems.value[0]?.message).toContain('重新选择');
+    await port.pick();
+    expect(seen[0]?.file).toBe(replacement);
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ file: replacement }),
+      'reader',
+      undefined,
+    );
+  },
+);
 it('keeps the draft when cancelling a conflict, reloads explicitly and tracks the saved version', async () => {
   vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
   const { port, center, seen } = setup([editor]);
@@ -233,31 +249,162 @@ it('keeps the draft when cancelling a conflict, reloads explicitly and tracks th
   expect(write).toHaveBeenCalledTimes(2);
 });
 
-it('filters recent rows and requires a second click to clear', async () => {
-  const rows = [
-    recentRecord(source, 'reader'),
-    recentRecord({ ...source, file: new File([], 'two.txt') }, 'reader'),
-  ];
-  const wrapper = mount(FileCenterDialog, {
-    props: { t: defaultT, state: { kind: 'recent', loading: false, rows } },
+function memoryRecent(initial: RecentEntry[]) {
+  let rows = initial;
+  const list = vi.spyOn(RecentFiles.prototype, 'list').mockImplementation(async () => [...rows]);
+  const remove = vi
+    .spyOn(RecentFiles.prototype, 'remove')
+    .mockImplementation(async (match, check) => {
+      check?.();
+      const removed = rows.filter(match);
+      rows = rows.filter((row) => !match(row));
+      return removed;
+    });
+  const restore = vi
+    .spyOn(RecentFiles.prototype, 'restore')
+    .mockImplementation(async (removed, check) => {
+      check?.();
+      const merged = mergeRecent(rows, removed);
+      rows = merged.rows;
+      return merged.result;
+    });
+  return {
+    list,
+    remove,
+    restore,
+    rows: () => rows,
+    set: (next: RecentEntry[]) => {
+      rows = next;
+    },
+  };
+}
+
+it('shows the whole App history and uses the same filter for clear', async () => {
+  const all = Array.from({ length: 9 }, (_, n) =>
+    recentRecord({ ...source, file: new File(['a'], `read-${n}.txt`) }, 'reader'),
+  );
+  const other = recentRecord(source, 'editor');
+  const notSupported = recentRecord({ ...source, file: new File(['a'], 'wrong.pdf') }, 'reader');
+  const legacy = recentRecord({ ...source, file: new File(['a'], 'legacy.txt') }, '');
+  const db = memoryRecent([...all, other, notSupported, legacy]);
+  const { port, center, instances, seen } = setup();
+  const global = center.actions.recentFiles!;
+  const app = port.recentFiles!;
+  const first = await app.list();
+  expect(first.map(({ id }) => id)).toEqual([...all.map(({ id }) => id), legacy.id]);
+  expect(first.every((item) => item.appId === 'reader' || item.appId === '')).toBe(true);
+  expect(first[0]).not.toHaveProperty('handle');
+  // 菜单打开后、点击清除前新增的记录也属于清除范围。
+  const beforeClick = recentRecord(
+    { ...source, file: new File(['b'], 'before-clear.txt') },
+    'reader',
+  );
+  db.set([...db.rows(), beforeClick]);
+  const snapshot = db.rows();
+  // 模拟另一标签页在清除读到快照后重新打开一条记录并打开新文件。
+  const refreshed = { ...all[0]!, stamp: 'fresh', lastOpenedAt: Date.now() + 1 };
+  const fresh = recentRecord({ ...source, file: new File(['x'], 'new.txt') }, 'reader');
+  db.list.mockImplementationOnce(async () => {
+    db.set([refreshed, fresh, ...snapshot.slice(1)]);
+    return snapshot;
   });
-  try {
-    await wrapper.get('input').setValue('TWO');
-    expect(wrapper.findAll('li')).toHaveLength(1);
-    const clear = () =>
-      wrapper
-        .findAll('button')
-        .find((b) => b.text() === defaultT('files.clear'))!
-        .trigger('click');
-    await clear();
-    expect(wrapper.emitted('remove')).toBeUndefined();
-    await clear();
-    expect(wrapper.emitted('remove')).toHaveLength(1);
-    await wrapper.setProps({ state: { kind: 'recent', loading: false, rows: [] } });
-    expect(wrapper.text()).toContain(defaultT('files.empty'));
-  } finally {
-    wrapper.unmount();
-  }
+  const change = await app.clear();
+  expect(change.count).toBe(10);
+  expect(db.rows()).toEqual([refreshed, fresh, other, notSupported]);
+  expect(await app.list()).toMatchObject([{ id: refreshed.id }, { id: fresh.id }]);
+  expect(seen).toEqual([]);
+  instances.value = [];
+  // 同帐号下能撤销，原窗口已关闭也不恢复或替换正在打开的文档。
+  expect(await change.undo()).toBe(10);
+  expect(db.rows()).toContain(refreshed);
+  expect(db.rows()).toContain(fresh);
+  expect(db.rows().filter(({ id }) => id === refreshed.id)).toHaveLength(1);
+  expect(await change.undo()).toBe(0);
+  const globalChange = await global.clear();
+  expect(globalChange.count).toBe(14);
+  expect(await global.list()).toEqual([]);
+});
+
+it('makes no mutation from a closed menu or a stale entry, and allows retrying an unsuccessful undo', async () => {
+  const row = recentRecord(source, 'reader');
+  const db = memoryRecent([row]);
+  const { center } = setup();
+  const global = center.actions.recentFiles!;
+  await global.list();
+  db.set([{ ...row, stamp: 'newer' }]);
+  expect((await global.remove(row.id)).count).toBe(0);
+  expect(db.rows()).toHaveLength(1);
+  await global.list();
+  let beforeTransaction!: () => void;
+  let release!: () => void;
+  const reachedTransaction = new Promise<void>((resolve) => {
+    beforeTransaction = resolve;
+  });
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  db.remove.mockImplementationOnce(async (_, check) => {
+    beforeTransaction();
+    await wait;
+    check?.();
+    throw new Error('must not reach after guard');
+  });
+  let current = true;
+  const pending = global.clear(() => current);
+  await reachedTransaction;
+  current = false;
+  release();
+  await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
+  expect(db.rows()).toHaveLength(1);
+  db.remove.mockRejectedValueOnce(new Error('DB write rejected'));
+  await expect(global.clear()).rejects.toThrow('DB write rejected');
+  expect(db.rows()).toHaveLength(1);
+  const change = await global.clear();
+  expect(change.count).toBe(1);
+  db.restore.mockRejectedValueOnce(new Error('DB restore rejected'));
+  await expect(change.undo()).rejects.toThrow('DB restore rejected');
+  expect(db.rows()).toEqual([]);
+  await expect(change.undo()).resolves.toBe(1);
+
+  await global.list();
+  const obsolete = await global.clear();
+  center.dispose();
+  await expect(obsolete.undo()).rejects.toMatchObject({ code: 'scope' });
+  expect(db.rows()).toEqual([]);
+});
+
+it('does not dispatch a delayed recent open after a menu change or a record refresh', async () => {
+  let resolve!: (file: File) => void;
+  const row = recentRecord(
+    {
+      ...source,
+      handle: {
+        getFile: () =>
+          new Promise<File>((done) => {
+            resolve = done;
+          }),
+      } as unknown as FileSystemFileHandle,
+    },
+    'reader',
+  );
+  const db = memoryRecent([row]);
+  const { center, seen } = setup();
+  const global = center.actions.recentFiles!;
+  await global.list();
+  let current = true;
+  const first = global.open(row.id, () => current);
+  await flushPromises();
+  current = false;
+  resolve(source.file);
+  expect(await first).toBe('cancelled');
+  expect(seen).toHaveLength(0);
+  current = true;
+  const next = global.open(row.id, () => current);
+  await flushPromises();
+  db.set([{ ...row, stamp: 'from-other-tab' }]);
+  resolve(source.file);
+  expect(await next).toBe('cancelled');
+  expect(seen).toHaveLength(0);
 });
 
 it('applies the remembered default on the next desktop drop and discards late recent reads', async () => {
@@ -278,10 +425,10 @@ it('applies the remembered default on the next desktop drop and discards late re
         resolve = done;
       }),
   );
-  center.actions.recent();
+  const pending = center.actions.recentFiles!.list();
   center.dispose();
   resolve([recentRecord(source, 'reader')]);
-  await flushPromises();
+  await expect(pending).rejects.toMatchObject({ code: 'scope' });
   expect(center.dialog.value).toBeUndefined();
   expect(seen[0].signal.aborted).toBe(true);
 });

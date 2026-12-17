@@ -1,3 +1,4 @@
+import type { RecentFileActions } from '@/contracts/files';
 import type { UiIconName } from '@/shared/icons/types';
 import { inject, onScopeDispose, shallowReactive, type InjectionKey } from 'vue';
 import { composedClosest } from './popupFocus';
@@ -77,6 +78,7 @@ export interface WindowCommandSnapshot {
 
 export interface WindowCommandTarget {
   id: string;
+  recentFiles?: RecentFileActions;
   entries: () => readonly WindowCommand[];
   open: () => WindowCommandSnapshot | undefined;
 }

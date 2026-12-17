@@ -24,6 +24,10 @@ export interface MenuEntry {
   icon?: UiIconName;
   appIcon?: AppIconName;
   children?: readonly MenuEntry[];
+  /** 子菜单内固定到滚动列表下方的操作。 */
+  footer?: boolean;
+  /** 行的独立末尾动作，和打开主项使用不同按钮及事件。 */
+  sideAction?: { id: string; label: string; icon: UiIconName };
 }
 
 export interface WindowContextMenuPosition {

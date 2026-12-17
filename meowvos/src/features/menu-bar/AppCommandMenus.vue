@@ -10,6 +10,7 @@ import {
   type WindowCommandTarget,
 } from '@/shared/windows/commands';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
+import { useRecentFileMenu } from './recentFileMenu';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 
 const props = defineProps<{
@@ -28,12 +29,16 @@ type OpenMenu = {
   snapshot: WindowCommandSnapshot;
 };
 const root = ref<HTMLElement>();
+const popup = ref<InstanceType<typeof ContextMenu>>();
+const recent = useRecentFileMenu(() => props.target.recentFiles, props.t, true);
 const width = ref(0);
 const open = shallowRef<OpenMenu>();
 const groups = computed(() => {
   const entries = props.target.entries();
-  return WINDOW_COMMAND_SECTIONS.filter((section) =>
-    entries.some((entry) => entry.section === section),
+  return WINDOW_COMMAND_SECTIONS.filter(
+    (section) =>
+      entries.some((entry) => entry.section === section) ||
+      (section === 'file' && props.target.recentFiles),
   );
 });
 // 只使用顶栏实际剩余空间；右侧固定控件变多时自动缩为一项，而不是压着系统状态。
@@ -48,8 +53,8 @@ const visibleEntries = computed<MenuEntry[]>(() => {
   if (!menu || !menu.snapshot.current()) return [];
   const entries = menu.snapshot.entries();
   const sections = menu.group === 'all' ? groups.value : [menu.group];
-  return sections.flatMap((section, index) =>
-    entries
+  return sections.flatMap((section, index) => {
+    const group: MenuEntry[] = entries
       .filter((entry) => entry.section === section)
       .map((entry, i) => ({
         id: entry.id,
@@ -59,8 +64,18 @@ const visibleEntries = computed<MenuEntry[]>(() => {
         checkbox: entry.checked !== undefined && !entry.radio,
         disabled: entry.enabled === false,
         divider: index > 0 && i === 0,
-      })),
-  );
+      }));
+    if (section === 'file' && props.target.recentFiles) {
+      const openIndex = group.findIndex(
+        ({ id }) => id === 'file.open' || id === 'file.document-open' || id === 'file.books-open',
+      );
+      group.splice(openIndex === -1 ? group.length : openIndex + 1, 0, {
+        ...recent.entry.value,
+        divider: index > 0 && group.length === 0,
+      });
+    }
+    return group;
+  });
 });
 
 function close(restore = false, afterLayout = false) {
@@ -97,12 +112,28 @@ function toggle(group: Group, event: Event) {
   if (!snapshot) return;
   emit('opening');
   open.value = { windowId: props.target.id, group, trigger: event.currentTarget, snapshot };
+  if (group === 'file' || group === 'all') void recent.refresh();
   emit('openChange', true);
 }
 
 function choose(id: string) {
   const menu = open.value;
   if (!menu) return;
+  if (recent.handles(id)) {
+    const current = () =>
+      open.value === menu && !props.blocked && !props.dismiss && menu.snapshot.current();
+    void recent.choose(
+      id,
+      current,
+      (key) => {
+        void nextTick(() => {
+          if (current()) popup.value?.focusItem(key);
+        });
+      },
+      () => close(true),
+    );
+    return;
+  }
   // 在同步用户激活里执行；正在打开的应用内面板可以接手后续归焦。
   close(true);
   menu.snapshot.run(id, 'menu');
@@ -186,6 +217,7 @@ onBeforeUnmount(() => {
     </template>
     <ContextMenu
       v-if="open && visibleEntries.length"
+      ref="popup"
       :key="open.group"
       :anchor="open.trigger"
       :restore-focus="false"
@@ -198,6 +230,7 @@ onBeforeUnmount(() => {
       :aria-label="label(open.group)"
       @dismiss="(reason) => close(reason !== 'outside')"
       @select="choose"
+      @action="choose"
     />
   </div>
 </template>

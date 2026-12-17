@@ -310,14 +310,6 @@ onBeforeUnmount(() => {
         >
           <UiIcon name="files" :size="18" />
         </button>
-        <button
-          class="apps-file"
-          :title="t('files.recent')"
-          :aria-label="t('files.recent')"
-          @click="host.files.recent()"
-        >
-          <UiIcon name="clock" :size="18" />
-        </button>
       </template>
     </div>
     <div v-reveal-scrollbar class="apps-scroll desktop-app-scroll">
