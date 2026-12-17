@@ -2,21 +2,37 @@
 import { computed } from 'vue';
 import type { Translate } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
+import { useWindowCommands } from '@/shared/windows/commands';
 import type { ClockAppState } from './clockAppState';
 
 const props = defineProps<{ t: Translate; detailState: ClockAppState }>();
 const open = computed(() => props.detailState.sidebarOpen);
+const label = computed(() => props.t(open.value ? 'clockApp.hideCities' : 'clockApp.showCities'));
+function toggleCities() {
+  props.detailState.sidebarOpen = !open.value;
+}
+useWindowCommands(() => [
+  {
+    id: 'view.toggle-sidebar',
+    section: 'view',
+    label: label.value,
+    expanded: open.value,
+    enabled: !props.detailState.pickerOpen,
+    invoke: toggleCities,
+  },
+]);
 </script>
 
 <template>
   <button
     type="button"
     class="clock-sidebar-action"
-    :aria-label="t(open ? 'clockApp.hideCities' : 'clockApp.showCities')"
-    :title="t(open ? 'clockApp.hideCities' : 'clockApp.showCities')"
+    :aria-label="label"
+    :title="label"
+    :disabled="detailState.pickerOpen"
     :aria-expanded="open"
     aria-controls="clock-app-cities"
-    @click="detailState.sidebarOpen = !open"
+    @click="toggleCities"
   >
     <UiIcon name="layout-sidebar" :size="17" />
   </button>

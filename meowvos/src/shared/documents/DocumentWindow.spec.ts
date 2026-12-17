@@ -2,6 +2,16 @@ import { mount } from '@vue/test-utils';
 import { defineComponent, h, nextTick } from 'vue';
 import { expect, it, vi } from 'vitest';
 import type { WindowFiles } from '@/contracts/files';
+import type { WindowCommand } from '@/shared/windows/commands';
+
+const windowCommands = vi.hoisted(() => ({ register: vi.fn(), hosted: false }));
+vi.mock('@/shared/windows/commands', async (original) => ({
+  ...(await original<typeof import('@/shared/windows/commands')>()),
+  useWindowCommands(...args: unknown[]) {
+    windowCommands.register(...args);
+    return windowCommands.hosted;
+  },
+}));
 import { useDocuments } from './useDocuments';
 import DocumentWindow from './DocumentWindow.vue';
 
@@ -191,5 +201,110 @@ it('keeps narrow file actions in one keyboard menu and opens the selected comman
   } finally {
     view.unmount();
     vi.unstubAllGlobals();
+  }
+});
+
+it('shares a window title command, view menu and retained drawer, without losing local file actions', async () => {
+  const pick = vi.fn();
+  const write = vi.fn();
+  const create = vi.fn();
+  const files = { receive: () => () => {}, pick } as unknown as WindowFiles;
+  const frame = document.createElement('div');
+  frame.dataset.windowFrame = '';
+  const button = document.createElement('button');
+  button.dataset.windowCommand = 'view.toggle-sidebar';
+  frame.append(button);
+  document.body.append(frame);
+  windowCommands.hosted = true;
+  windowCommands.register.mockClear();
+  const view = mount(
+    defineComponent({
+      setup() {
+        const docs = useDocuments(
+          { files, visible: true },
+          'whiteboard',
+          'excalidraw',
+          async () => '',
+          async () => new Blob(),
+        );
+        docs.current.value = {
+          id: 'diagram',
+          title: '非常长的样例文档 😀 with a title that must remain available',
+          content: '',
+          createdAt: 1,
+          updatedAt: 1,
+          revision: 'a',
+        };
+        return () =>
+          h(DocumentWindow<string>, {
+            docs,
+            files,
+            name: '白板',
+            icon: 'whiteboard',
+            onCreate: create,
+            exportActions: [{ id: 'json', label: '导出 JSON', run: write }],
+          });
+      },
+    }),
+    { attachTo: frame },
+  );
+
+  const commands = windowCommands.register.mock.calls[0]?.[0] as () => WindowCommand[];
+  const key = windowCommands.register.mock.calls[0]?.[1] as () => string;
+  const title = windowCommands.register.mock.calls[0]?.[2] as () => string;
+  const sidebar = () => commands().find(({ id }) => id === 'view.toggle-sidebar')!;
+  try {
+    expect(windowCommands.register).toHaveBeenCalledOnce();
+    expect(sidebar()).toMatchObject({
+      section: 'view',
+      placement: 'leading',
+      label: '显示文档列表',
+      expanded: false,
+    });
+    expect(view.find('header [aria-label="文档列表"]').exists()).toBe(false);
+    expect(view.find('header [aria-label="重命名"]').exists()).toBe(true);
+    expect(title()).toContain('非常长的样例文档');
+    expect(key()).toMatch(/diagram:\d+/);
+    expect(sidebar().controls).toBeUndefined();
+    expect(view.find('aside').exists()).toBe(false);
+
+    sidebar().invoke('menu');
+    await nextTick();
+    expect(document.activeElement).toBe(view.get('aside input').element);
+    expect(sidebar()).toMatchObject({ label: '隐藏文档列表', expanded: true });
+    expect(view.get('aside').attributes('id')).toBe(sidebar().controls);
+    expect(view.get('main').attributes()).toHaveProperty('inert');
+    await view.get('aside input').setValue('保留筛选');
+    view.get<HTMLElement>('aside .doc-list').element.scrollTop = 35;
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await nextTick();
+    expect(document.activeElement).toBe(button);
+    expect(sidebar().expanded).toBe(false);
+    expect(view.find('aside').exists()).toBe(false);
+
+    sidebar().invoke('title');
+    await nextTick();
+    expect(view.get<HTMLInputElement>('aside input').element.value).toBe('保留筛选');
+    expect(view.get<HTMLElement>('aside .doc-list').element.scrollTop).toBe(35);
+    expect(document.activeElement).toBe(view.get('aside input').element);
+
+    commands()
+      .find(({ id }) => id === 'file.document-new')!
+      .invoke('menu');
+    commands()
+      .find(({ id }) => id === 'file.document-open')!
+      .invoke('menu');
+    commands()
+      .find(({ id }) => id === 'file.document-json')!
+      .invoke('menu');
+    expect(create).toHaveBeenCalledOnce();
+    expect(pick).toHaveBeenCalledOnce();
+    expect(write).toHaveBeenCalledExactlyOnceWith(view.get('header [aria-label="文件"]').element);
+  } finally {
+    view.unmount();
+    frame.remove();
+    windowCommands.hosted = false;
+    windowCommands.register.mockClear();
   }
 });

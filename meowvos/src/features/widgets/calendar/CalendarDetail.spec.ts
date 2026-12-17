@@ -1,5 +1,11 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import {
+  createWindowCommandRegistry,
+  WINDOW_COMMAND_BIND,
+  type WindowCommandProvider,
+} from '@/shared/windows/commands';
 import { defaultT } from '@/i18n';
 import CalendarDetail from './CalendarDetail.vue';
 
@@ -17,9 +23,16 @@ enableAutoUnmount(afterEach);
 beforeEach(() => vi.setSystemTime(new Date('2026-12-08T04:00:00Z')));
 afterEach(() => vi.useRealTimers());
 
+const commands = createWindowCommandRegistry(() => true, () => 0);
 function renderCalendar() {
   return mount(CalendarDetail, {
     attachTo: document.body,
+    global: {
+      provide: {
+        [WINDOW_COMMAND_BIND as symbol]: (provider: WindowCommandProvider) =>
+          commands.register('calendar', provider),
+      },
+    },
     props: {
       item: { id: 'calendar', type: 'widget', title: '日历', widgetType: 'calendar' },
       language: 'zh',
@@ -29,6 +42,30 @@ function renderCalendar() {
     },
   });
 }
+
+it('mirrors the view and picker, preserving the selection when the date focus moves', async () => {
+  const calendar = renderCalendar();
+  const run = (id: string) => commands.open('calendar')?.run('view.calendar.' + id, 'menu');
+  expect(run('year')).toBe(true);
+  await nextTick();
+  const today = expectDateFocus(calendar, '2026-12-08');
+  await today.trigger('keydown', { key: 'ArrowRight' });
+  expect(run('month')).toBe(true);
+  await nextTick();
+  expectDateFocus(calendar, '2026-12-09');
+  expect(calendar.get('.calendar-selected h2').text()).toBe('12月8日');
+  expect(commands.entries('calendar').find((entry) => entry.checked)?.id).toBe(
+    'view.calendar.month',
+  );
+  expect(run('jump')).toBe(true);
+  await nextTick();
+  expect(document.activeElement).toBe(calendar.get('.calendar-picker input').element);
+  await calendar.get('.calendar-picker-months button:nth-child(2)').trigger('click');
+  expectDateFocus(calendar, '2026-02-08');
+  expect(run('today')).toBe(true);
+  await nextTick();
+  expectDateFocus(calendar, '2026-12-08');
+});
 
 it('keeps today separate from the selected date and opens the dated upcoming event', async () => {
   const calendar = renderCalendar();

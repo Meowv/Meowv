@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
 import { storeToRefs } from 'pinia';
-import { MediaAppLayout, mediaSidebarState, useMediaSource, useMediaStore } from '@/features/media';
+import {
+  MediaAppLayout,
+  mediaSidebarState,
+  mediaSidebarViewCommand,
+  useMediaSource,
+  useMediaStore,
+} from '@/features/media';
+import { useWindowCommands } from '@/shared/windows/commands';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 
 import type { Translate } from '@/i18n';
@@ -14,7 +21,7 @@ import RadioStationList from './components/RadioStationList.vue';
 import RadioPlayerBar from './components/RadioPlayerBar.vue';
 import { useRadioStore } from './store';
 import { usePreferencesStore } from '@/features/preferences';
-const props = defineProps<{ t: Translate }>();
+const props = defineProps<{ t: Translate; isForeground?: () => boolean }>();
 const settings = usePreferencesStore();
 const store = useRadioStore();
 const media = useMediaStore();
@@ -54,6 +61,13 @@ const heading = computed(() =>
       })
     : props.t('radio.scope.global'),
 );
+useWindowCommands(
+  () => [mediaSidebarViewCommand('radio', props.t)],
+  () => {
+    const current = resolvedScope.value;
+    return current.mode === 'country' ? current.mode + ':' + current.countryCode : current.mode;
+  },
+);
 async function playStation(station: RadioStation) {
   if (station.uuid === currentUuid.value) await source.toggle();
   else await store.playStation(station);
@@ -70,6 +84,7 @@ onMounted(() => {
 <template>
   <MediaAppLayout
     app="radio"
+    :is-foreground="isForeground"
     :loading="loading"
     :artwork="currentStation?.iconUrl"
     :media-id="currentStation?.uuid"

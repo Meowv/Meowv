@@ -138,10 +138,15 @@
 }
 
 @container (max-width: 560px) {
-  .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .settings-layout:not(.desktop-split-columns--collapsible) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .settings-sidebar { gap: 4px; }
-  .settings-nav-items { display: flex; padding-bottom: 4px; }
-  .settings-nav-items .settings-nav-item { width: auto; flex: none; white-space: nowrap; }
+  .settings-layout:not(.desktop-split-columns--collapsible) .settings-nav-items { display: flex; padding-bottom: 4px; }
+  .settings-layout:not(.desktop-split-columns--collapsible) .settings-nav-item { width: auto; flex: none; white-space: nowrap; }
+  .settings-layout.desktop-split-columns--collapsible .settings-sidebar {
+    padding: 10px;
+    border-radius: var(--radius-control);
+  }
+  .settings-layout.desktop-split-columns--collapsible .settings-content { padding-inline: 0; }
   .settings-account-nav { min-height: 44px; margin: 0; }
   .settings-account-icon { flex-basis: 34px; height: 34px; }
 }

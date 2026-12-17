@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { MediaAppLayout, mediaSidebarState, useMediaSource, useMediaStore } from '@/features/media';
+import {
+  MediaAppLayout,
+  mediaSidebarState,
+  mediaSidebarViewCommand,
+  useMediaSource,
+  useMediaStore,
+} from '@/features/media';
+import { useWindowCommands } from '@/shared/windows/commands';
+import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { useAuthStore } from '@/features/account';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
@@ -16,7 +24,7 @@ import MusicPlayerBar from './components/MusicPlayerBar.vue';
 import { useMusicStore } from './store';
 import { isTrackSelectable, type MusicSection, type MusicTrack } from './types';
 
-const props = defineProps<{ t: Translate }>();
+const props = defineProps<{ t: Translate; isForeground?: () => boolean }>();
 const store = useMusicStore();
 const media = useMediaStore();
 const source = useMediaSource('music');
@@ -41,6 +49,46 @@ const section = ref<Exclude<MusicSection, 'queue'>>('recommend');
 const daily = computed(() => section.value === 'recommend' || section.value === 'daily');
 const view = ref<'feed' | 'queue' | 'lyrics'>('feed');
 const query = ref(search.value.query);
+function dismissSearch(event: KeyboardEvent) {
+  if (!query.value || !isPopupEscape(event) || !(props.isForeground?.() ?? true)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  query.value = '';
+}
+function setView(next: typeof view.value) {
+  view.value = next;
+}
+function toggleView(next: 'queue' | 'lyrics') {
+  setView(view.value === next ? 'feed' : next);
+}
+useWindowCommands(
+  () => [
+    mediaSidebarViewCommand('music', props.t),
+    {
+      id: 'view.playback-queue',
+      section: 'view',
+      label: props.t('music.queue'),
+      icon: 'playlist',
+      checked: view.value === 'queue',
+      invoke: () => toggleView('queue'),
+    },
+    {
+      id: 'view.lyrics',
+      section: 'view',
+      label: props.t('music.lyrics'),
+      icon: 'lyrics',
+      checked: view.value === 'lyrics',
+      invoke: () => toggleView('lyrics'),
+    },
+  ],
+  () =>
+    JSON.stringify([
+      auth.sessionGeneration,
+      section.value,
+      view.value,
+      source.displayItem.value?.id,
+    ]),
+);
 const body = ref<HTMLElement>();
 const scrollPositions = new Map<string, number>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -111,7 +159,7 @@ function ensureFeed() {
 function selectSection(next: MusicSection) {
   sidebar.closeDrawer();
   if (next === 'queue') {
-    view.value = 'queue';
+    setView('queue');
     return;
   }
   clearTimeout(searchTimer);
@@ -207,6 +255,7 @@ onBeforeUnmount(() => {
 <template>
   <MediaAppLayout
     app="music"
+    :is-foreground="isForeground"
     :loading="listLoading"
     :artwork="mediaItem?.artwork"
     :media-id="mediaItem?.id"
@@ -236,6 +285,7 @@ onBeforeUnmount(() => {
         v-model="query"
         :label="t('music.search')"
         :clear-label="t('common.clearSearch')"
+        @keydown="dismissSearch"
       />
     </template>
     <div
@@ -253,7 +303,7 @@ onBeforeUnmount(() => {
         @remove="store.removeAt"
         @clear="clearQueue"
         :phase="phase"
-        @browse="view = 'feed'"
+        @browse="setView('feed')"
       />
       <MusicLyricsView
         v-else-if="view === 'lyrics'"
@@ -316,7 +366,7 @@ onBeforeUnmount(() => {
         @toggle-mute="media.toggleMute()"
         @repeat="store.setRepeat"
         @toggle-shuffle="store.toggleShuffle()"
-        @view="view = $event"
+        @view="setView"
     /></template>
   </MediaAppLayout>
 </template>

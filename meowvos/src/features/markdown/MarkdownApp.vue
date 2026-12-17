@@ -21,6 +21,11 @@ import EditorSeparator from '@/shared/documents/EditorSeparator.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
 import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
+import {
+  useWindowCommands,
+  windowCommandButton,
+  type WindowCommand,
+} from '@/shared/windows/commands';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import {
   windowContextMenuPosition,
@@ -379,7 +384,12 @@ function closeDrawer(returnToDocument = false) {
   void nextTick(() => {
     if (!visible.value || !ownsMenu() || drawer.value) return;
     if (returnToDocument) focusDocument();
-    else restorePopupFocus(origin?.getClientRects().length ? origin : sidebarButton.value);
+    else
+      restorePopupFocus(
+        origin?.getClientRects().length
+          ? origin
+          : (windowCommandButton(root.value, 'view.toggle-sidebar') ?? sidebarButton.value),
+      );
   });
 }
 function toggleSidebar() {
@@ -680,20 +690,26 @@ function showFind() {
   if (mode.value === 'preview') mode.value = 'edit';
   void nextTick(() => findBox.value?.focus());
 }
+function escapeLayer(event: KeyboardEvent) {
+  if (!visible.value || !ownsMenu() || !isPopupEscape(event)) return false;
+  if (drawer.value) closeDrawer();
+  else if (finding.value) closeFind();
+  else return false;
+  event.preventDefault();
+  event.stopPropagation();
+  return true;
+}
+watch(root, (element, _, cleanup) => {
+  // 标题操作是内容节点的同窗兄弟；Esc 仍先由当前 Markdown 处理。
+  const frame = element?.closest<HTMLElement>('[data-window-frame]');
+  if (!frame) return;
+  frame.addEventListener('keydown', escapeLayer);
+  cleanup(() => frame.removeEventListener('keydown', escapeLayer));
+});
 function keys(e: KeyboardEvent) {
-  if (!visible.value || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
-  if (isPopupEscape(e)) {
-    if (drawer.value) {
-      e.preventDefault();
-      closeDrawer();
-      return;
-    }
-    if (finding.value) {
-      e.preventDefault();
-      closeFind();
-      return;
-    }
-  }
+  if (!visible.value || !ownsMenu() || e.defaultPrevented || e.isComposing || e.keyCode === 229)
+    return;
+  if (escapeLayer(e)) return;
   if (!e.metaKey && !e.ctrlKey) return;
   const k = e.key.toLowerCase();
   if (k === 's' && active.value) {
@@ -764,6 +780,76 @@ async function exportDoc(format: ExportExtension) {
     for (const url of urls.keys()) URL.revokeObjectURL(url);
   }
 }
+const inWindow = useWindowCommands(
+  (): WindowCommand[] => {
+    const tab = active.value;
+    return [
+      {
+        id: 'file.new',
+        section: 'file',
+        label: defaultT('markdown.create'),
+        icon: 'add',
+        invoke: newDocument,
+      },
+      {
+        id: 'file.open',
+        section: 'file',
+        label: defaultT('markdown.open'),
+        icon: 'folder',
+        invoke: pickDocument,
+      },
+      {
+        id: 'file.recent',
+        section: 'file',
+        label: defaultT('files.recent'),
+        icon: 'clock',
+        invoke: () => props.files.recent(),
+      },
+      ...(tab
+        ? saveActions.value.map((action): WindowCommand => ({
+            id: 'file.' + action.label,
+            section: 'file',
+            label: defaultT(action.label),
+            enabled: !tab.saving,
+            icon: action.label === 'documents.save' ? 'confirm' : 'download',
+            invoke: () => save(tab, action.as),
+          }))
+        : []),
+      {
+        id: 'view.toggle-sidebar',
+        section: 'view',
+        label: defaultT(side.value ? 'markdown.hideFileArea' : 'markdown.showFileArea'),
+        icon: 'layout-sidebar',
+        checked: side.value,
+        expanded: side.value,
+        controls: side.value ? sidebarId : undefined,
+        placement: 'leading',
+        invoke: toggleSidebar,
+      },
+      ...modes.map((item): WindowCommand => ({
+        id: 'view.mode-' + item,
+        section: 'view',
+        label: defaultT('markdown.mode.' + item),
+        enabled: !!tab && (item !== 'split' || !narrow.value),
+        checked: !!tab && view.value === item,
+        invoke: () => chooseMode(item),
+      })),
+      {
+        id: 'edit.find',
+        section: 'edit',
+        label: defaultT('markdown.find'),
+        icon: 'search',
+        enabled: !!tab,
+        invoke: showFind,
+      },
+    ];
+  },
+  () => {
+    const tab = active.value;
+    return tab && JSON.stringify([tab.id, tab.revision, tab.session?.id, tab.name]);
+  },
+  () => active.value?.name,
+);
 </script>
 <template>
   <section
@@ -777,6 +863,7 @@ async function exportDoc(format: ExportExtension) {
     <header class="file-toolbar">
       <div class="file-buttons">
         <button
+          v-if="!inWindow"
           ref="sidebarButton"
           class="icon-button"
           :title="defaultT('common.sidebar')"

@@ -2,10 +2,12 @@
 import { SystemIcon, UiIcon } from '@/shared/icons';
 import type { CSSProperties } from 'vue'
 import { defaultT } from '@/i18n'
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
 import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
+import { WINDOW_COMMAND_BIND, WINDOW_COMMAND_REGISTRY } from '@/shared/windows/commands'
+import WindowTitleCommand from './WindowTitleCommand.vue'
 import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
 import '@/shared/ui/desktop-window/desktop-window.css'
 
@@ -70,6 +72,21 @@ const emit = defineEmits<{
   (event: 'title-double-click'): void
   (event: 'stage-grab', pointer: PointerEvent): void
 }>()
+
+const registry = inject(WINDOW_COMMAND_REGISTRY, undefined)
+if (registry && props.windowId) {
+  const id = props.windowId
+  provide(WINDOW_COMMAND_BIND, provider => registry.register(id, provider))
+}
+const titleCommands = computed(() => props.windowId ? (registry?.entries(props.windowId) ?? []) : [])
+const leadingCommands = computed(() => titleCommands.value.filter(entry => entry.placement === 'leading'))
+const trailingCommands = computed(() => titleCommands.value.filter(entry => entry.placement === 'trailing'))
+const displayedTitle = computed(() => props.customTitle || !props.windowId
+  ? props.title
+  : (registry?.title(props.windowId) ?? props.title))
+function runTitleCommand(id: string) {
+  if (props.windowId) registry?.open(props.windowId)?.run(id, 'title')
+}
 
 const contentSized = computed(() => props.contentSized && !props.fullscreen)
 const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle)
@@ -242,7 +259,7 @@ onBeforeUnmount(() => {
     role="dialog"
     :aria-modal="modal !== false ? true : undefined"
     :data-window-minimized="minimized ? '' : undefined"
-    :aria-label="title"
+    :aria-label="displayedTitle"
     @pointerdown.capture="focusFrame"
   >
     <!-- 标题栏：拖动区 + 红黄绿灯 -->
@@ -251,7 +268,7 @@ onBeforeUnmount(() => {
       class="desktop-app-titlebar relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="[customTitle && 'has-custom-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--meowv-os-tile)]']"
+      :class="[customTitle && 'has-custom-title', (leadingCommands.length || trailingCommands.length) && 'has-command-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--meowv-os-tile)]']"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
@@ -301,6 +318,12 @@ onBeforeUnmount(() => {
           <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
         </div>
         <slot name="title-actions-start" />
+        <WindowTitleCommand
+          v-for="entry in leadingCommands"
+          :key="entry.id"
+          :entry="entry"
+          @run="runTitleCommand"
+        />
       </div>
 
       <span
@@ -308,8 +331,9 @@ onBeforeUnmount(() => {
         class="desktop-app-title col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
         :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
         :style="titleStyle"
+        :title="displayedTitle"
       >
-        <slot name="title">{{ title }}</slot>
+        <slot name="title">{{ displayedTitle }}</slot>
       </span>
 
       <div v-else ref="customTitleRef" data-custom-window-title class="desktop-app-title col-start-2 min-w-0 text-center text-[13px] font-semibold text-[var(--text)]" />
@@ -327,6 +351,12 @@ onBeforeUnmount(() => {
           <span class="hidden sm:inline">{{ editLabel ?? defaultT('common.edit') }}</span>
         </button>
         <slot name="title-actions" />
+        <WindowTitleCommand
+          v-for="entry in trailingCommands"
+          :key="entry.id"
+          :entry="entry"
+          @run="runTitleCommand"
+        />
         <button
           v-if="minimizeLabel"
           type="button"
@@ -370,6 +400,14 @@ onBeforeUnmount(() => {
 
 
 <style scoped>
+.has-command-title {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+}
+.has-command-title > .col-start-1,
+.has-command-title > .col-start-3 {
+  gap: 4px;
+}
+
 .stage-window-arranged {
   transition: transform 310ms cubic-bezier(.2,.75,.24,1), opacity 220ms ease;
   will-change: transform, opacity;

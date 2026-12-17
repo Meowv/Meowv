@@ -4,6 +4,7 @@ import type { Translate } from '@/i18n'
 import { UiIcon } from '@/shared/icons'
 import ContextMenu from '@/shared/ui/ContextMenu.vue'
 import type { MenuEntry } from '@/shared/ui/contextMenu'
+import { useWindowCommands } from '@/shared/windows/commands'
 import { CALCULATOR_MODES, type CalculatorMode, type CalculatorWindowState } from './calculatorState'
 
 const { detailState, t } = defineProps<{ detailState: CalculatorWindowState; t: Translate }>()
@@ -12,6 +13,27 @@ const icons = { basic: 'math-symbols', scientific: 'math-function', programmer: 
 const modes = computed<MenuEntry[]>(() => CALCULATOR_MODES.map(mode => ({
   id: mode, label: t('widget.calculator.mode.' + mode), icon: icons[mode], checked: detailState.mode === mode,
 })))
+
+function toggleHistory(): void {
+  detailState.historyOpen = !detailState.historyOpen
+}
+useWindowCommands(() => [
+  ...modes.value.map(mode => ({
+    id: 'view.mode.' + mode.id,
+    section: 'view' as const,
+    label: mode.label,
+    checked: mode.checked,
+    radio: true,
+    invoke: () => select(mode.id),
+  })),
+  {
+    id: 'view.history',
+    section: 'view',
+    label: t('widget.calculator.history'),
+    checked: detailState.historyOpen,
+    invoke: toggleHistory,
+  },
+])
 
 function openModes(event: MouseEvent): void {
   if (menu.value) {
@@ -49,7 +71,7 @@ function select(mode: string): void {
         :aria-pressed="detailState.historyOpen"
         :title="t('widget.calculator.history')"
         data-calculator-history-toggle
-        @click="detailState.historyOpen = !detailState.historyOpen"
+        @click="toggleHistory"
       ><UiIcon name="layout-sidebar" :size="17" /></button>
     </div>
     <button

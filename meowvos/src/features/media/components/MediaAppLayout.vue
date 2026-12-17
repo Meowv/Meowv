@@ -10,6 +10,7 @@ import {
 } from 'vue';
 import type { Translate } from '@/i18n';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
+import { isPopupEscape } from '@/shared/windows/popupFocus';
 import {
   mediaSidebarState,
   useMediaSidebarPreferences,
@@ -20,6 +21,7 @@ import '../mediaApp.css';
 
 const props = defineProps<{
   loading?: boolean;
+  isForeground?: () => boolean;
   artwork?: string;
   mediaId?: string;
   live?: boolean;
@@ -57,7 +59,7 @@ function closeDrawer() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.defaultPrevented || !drawerVisible.value) return;
+  if (!isPopupEscape(event) || !(props.isForeground?.() ?? true) || !drawerVisible.value) return;
   event.preventDefault();
   event.stopPropagation();
   closeDrawer();
@@ -67,14 +69,24 @@ watch(
   () => state.drawerOpen,
   (open, wasOpen) => {
     if (open) {
-      void nextTick(() =>
-        root
-          ?.querySelector<HTMLElement>('.media-app-sidebar button')
-          ?.focus({ preventScroll: true }),
+      void nextTick(
+        () =>
+          drawerVisible.value &&
+          (props.isForeground?.() ?? true) &&
+          root
+            ?.querySelector<HTMLElement>('.media-app-sidebar button')
+            ?.focus({ preventScroll: true }),
       );
-    } else if (wasOpen) {
+    } else if (wasOpen && (props.isForeground?.() ?? true)) {
       restoreFocus();
     }
+  },
+);
+
+watch(
+  () => props.isForeground?.(),
+  (active) => {
+    if (active === false) closeDrawer();
   },
 );
 

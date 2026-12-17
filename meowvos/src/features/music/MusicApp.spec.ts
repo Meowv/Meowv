@@ -8,6 +8,9 @@ import { musicRepository } from './services/musicRepository';
 import MusicApp from './MusicApp.vue';
 import { useMusicStore } from './store';
 import type { MusicTrack } from './types';
+import type { WindowCommand } from '@/shared/windows/commands';
+const commands = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/windows/commands', () => ({ useWindowCommands: commands }));
 vi.mock('@/features/account', () => ({
   useAuthStore: defineStore('test-auth', () => ({ sessionGeneration: ref(0) })),
 }));
@@ -102,6 +105,46 @@ describe('music window navigation', () => {
     await wrapper.findAll('.music-nav-item')[0]!.trigger('click');
     await flushPromises();
     expect(musicRepository.recommendations).toHaveBeenCalledTimes(1);
+  });
+  it('mirrors queue and lyrics without changing the playback instance or navigation search', async () => {
+    await flushPromises();
+    mockPlayback();
+    const store = useMusicStore();
+    await store.playAll([track('正在播放')]);
+    const player = useMediaStore();
+    const item = player.item;
+    const input = wrapper.get<HTMLInputElement>('input[type="search"]');
+    await input.setValue('保留关键词');
+    const read = commands.mock.calls[0]?.[0] as () => WindowCommand[];
+    function get(id: string) {
+      return read().find((entry) => entry.id === id)!;
+    }
+    await get('view.playback-queue').invoke('menu');
+    await flushPromises();
+    expect(get('view.playback-queue').checked).toBe(true);
+    expect(
+      wrapper.get('.music-player-side [aria-label="播放队列"]').attributes('aria-pressed'),
+    ).toBe('true');
+    await get('view.lyrics').invoke('menu');
+    await flushPromises();
+    expect(wrapper.get('.music-player-side [aria-label="歌词"]').attributes('aria-pressed')).toBe(
+      'true',
+    );
+    expect(get('view.playback-queue').checked).toBe(false);
+    expect(get('view.lyrics').checked).toBe(true);
+    await get('view.lyrics').invoke('menu');
+    await flushPromises();
+    expect(input.element.value).toBe('保留关键词');
+    expect(player.item).toBe(item);
+    expect(player.phase).toBe('playing');
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input.element.dispatchEvent(escape);
+    await flushPromises();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(input.element.value).toBe('');
+    expect(player.item).toBe(item);
+    expect(player.phase).toBe('playing');
+    expect(musicRepository.resolve).toHaveBeenCalledOnce();
   });
   it('keeps the next button, queue groups and original row actions in sync', async () => {
     await flushPromises();

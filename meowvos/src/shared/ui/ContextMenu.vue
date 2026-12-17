@@ -7,29 +7,39 @@ import type { MenuEntry } from './contextMenu';
 
 defineOptions({ inheritAttrs: false });
 
-const props = withDefaults(defineProps<{
-  /** 指针或视口坐标；`placement: 'left-start'` 时由 anchor 推导，可省略。 */
-  x?: number;
-  y?: number;
-  entries: readonly MenuEntry[];
-  returnTarget?: HTMLElement;
-  layer?: number;
-  ownerActive?: () => boolean;
-  anchor?: HTMLElement;
-  /** 默认按视口边界自动收敛；`left-start` 固定贴 anchor 左下方，不左右翻转。 */
-  placement?: 'auto' | 'left-start';
-  /** `left-start` 下相对 anchor 底边的额外间距。 */
-  offset?: number;
-  draggable?: boolean;
-  upward?: boolean;
-  minWidth?: number;
-  density?: 'default' | 'compact';
-}>(), {
-  placement: 'auto',
-  offset: 6,
-  draggable: true,
-});
-const emit = defineEmits<{ select: [id: string]; close: [] }>();
+const props = withDefaults(
+  defineProps<{
+    /** 指针或视口坐标；`placement: 'left-start'` 时由 anchor 推导，可省略。 */
+    x?: number;
+    y?: number;
+    entries: readonly MenuEntry[];
+    returnTarget?: HTMLElement;
+    /** 命令菜单可按退层、外点或执行分别决定归焦。 */
+    restoreFocus?: boolean;
+    layer?: number;
+    ownerActive?: () => boolean;
+    anchor?: HTMLElement;
+    /** 默认按视口边界自动收敛；`left-start` 固定贴 anchor 左下方，不左右翻转。 */
+    placement?: 'auto' | 'left-start';
+    /** `left-start` 下相对 anchor 底边的额外间距。 */
+    offset?: number;
+    draggable?: boolean;
+    upward?: boolean;
+    minWidth?: number;
+    density?: 'default' | 'compact';
+  }>(),
+  {
+    placement: 'auto',
+    offset: 6,
+    draggable: true,
+    restoreFocus: true,
+  },
+);
+const emit = defineEmits<{
+  select: [id: string];
+  close: [];
+  dismiss: [reason: 'outside' | 'escape' | 'tab'];
+}>();
 
 const menuRef = ref<HTMLElement | null>(null);
 const submenuRef = ref<HTMLElement | null>(null);
@@ -153,30 +163,43 @@ function isInside(node: Node | null): boolean {
   return !!node && (!!menuRef.value?.contains(node) || !!submenuRef.value?.contains(node));
 }
 
+function dismiss(reason: 'outside' | 'escape' | 'tab'): void {
+  emit('dismiss', reason);
+  emit('close');
+}
+
 function onDocumentPointerDown(event: PointerEvent): void {
   const target = event.target as Node;
   if (!isInside(target) && !props.anchor?.contains(target)) {
     // 点到另一个窗口时不能把焦点拖回菜单的原窗口。
     if (props.ownerActive) returnFocus = null;
-    emit('close');
+    dismiss('outside');
   }
 }
 
 function onKeydown(event: KeyboardEvent): void {
   const current = document.activeElement as HTMLElement;
-  if (!isInside(current) || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+  if (!isInside(current) || event.defaultPrevented || event.isComposing || event.keyCode === 229)
+    return;
   const inSubmenu = submenuRef.value?.contains(current);
   if (isPopupEscape(event) || (event.key === 'ArrowLeft' && inSubmenu)) {
     event.preventDefault();
     if (inSubmenu) leaveSubmenu(true);
-    else emit('close');
+    else dismiss('escape');
     return;
   }
   const entries = inSubmenu ? (parentEntry.value?.children ?? []) : props.entries;
-  const grid = entries.find((entry) => entry.grid?.some(({ id }) => itemRefs.get(id) === current))?.grid;
+  const grid = entries.find((entry) =>
+    entry.grid?.some(({ id }) => itemRefs.get(id) === current),
+  )?.grid;
   if (grid) {
     const index = grid.findIndex(({ id }) => itemRefs.get(id) === current);
-    const shifts: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
+    const shifts: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -3,
+      ArrowDown: 3,
+    };
     const shift = shifts[event.key];
     if (shift !== undefined) {
       const next = index + shift;
@@ -184,7 +207,11 @@ function onKeydown(event: KeyboardEvent): void {
       const option = grid[next];
       if (horizontal || option) {
         event.preventDefault();
-        if (option && !option.disabled && (!horizontal || Math.floor(index / 3) === Math.floor(next / 3))) {
+        if (
+          option &&
+          !option.disabled &&
+          (!horizontal || Math.floor(index / 3) === Math.floor(next / 3))
+        ) {
           itemRefs.get(option.id)?.focus();
         }
         return;
@@ -200,17 +227,19 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
   if (event.key === 'Tab') {
-    emit('close');
+    dismiss('tab');
     return;
   }
-  const enabled = entries.flatMap((entry) => entry.grid ?? [entry])
+  const enabled = entries
+    .flatMap((entry) => entry.grid ?? [entry])
     .filter((entry) => !entry.disabled)
     .flatMap((entry) => {
       const element = itemRefs.get(entry.id);
       return element ? [element] : [];
     });
   if (!enabled.length) return;
-  const gridEdge = event.key === 'ArrowUp' ? grid?.[0] : event.key === 'ArrowDown' ? grid?.at(-1) : undefined;
+  const gridEdge =
+    event.key === 'ArrowUp' ? grid?.[0] : event.key === 'ArrowDown' ? grid?.at(-1) : undefined;
   const index = enabled.indexOf(gridEdge ? (itemRefs.get(gridEdge.id) ?? current) : current);
   let next: number | undefined;
   if (event.key === 'ArrowDown') next = (index + 1) % enabled.length;
@@ -232,16 +261,20 @@ function resize(): void {
 
 function observeAnchor(): void {
   anchorObserver?.disconnect();
-  if (props.placement !== 'left-start' || !props.anchor || typeof ResizeObserver === 'undefined') return;
+  if (props.placement !== 'left-start' || !props.anchor || typeof ResizeObserver === 'undefined')
+    return;
   anchorObserver = new ResizeObserver(positionMain);
   anchorObserver.observe(props.anchor);
 }
 
 watch(() => [props.x, props.y], positionMain);
-watch(() => [props.anchor, props.placement, props.offset], () => {
-  observeAnchor();
-  positionMain();
-});
+watch(
+  () => [props.anchor, props.placement, props.offset],
+  () => {
+    observeAnchor();
+    positionMain();
+  },
+);
 watch(position, positionSubmenu);
 onMounted(() => {
   returnFocus =
@@ -267,7 +300,12 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onKeydown);
   window.removeEventListener('resize', resize);
   window.removeEventListener('scroll', resize, true);
-  if (returnFocus?.isConnected && !returnFocus.closest('[inert]') && (props.ownerActive?.() ?? true)) {
+  if (
+    props.restoreFocus &&
+    returnFocus?.isConnected &&
+    !returnFocus.closest('[inert]') &&
+    (props.ownerActive?.() ?? true)
+  ) {
     restorePopupFocus(returnFocus);
   }
 });

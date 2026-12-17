@@ -1,6 +1,8 @@
 export const radio = {
   'radio.title': '电台',
   'radio.scope': '范围',
+  'radio.showRegions': '显示地区列表',
+  'radio.hideRegions': '隐藏地区列表',
   'radio.scope.auto': '自动定位',
   'radio.scope.global': '全球电台',
   'radio.scope.country': '国家或地区',

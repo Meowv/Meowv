@@ -50,7 +50,7 @@ const props = defineProps<{ t: ExploreTranslate }>()
 const t = props.t
 const root = useTemplateRef<HTMLElement>('root')
 const { state: sidebarState, sidebarVisible, drawerVisible, sidebarId, closeDrawer } =
-  useCollapsibleSidebar({ app: 'explore', root, narrowWidth: 600 })
+  useCollapsibleSidebar({ app: 'explore', root, narrowWidth: 600, menu: t })
 
 const desktop = useDesktopStore()
 const settings = usePreferencesStore()

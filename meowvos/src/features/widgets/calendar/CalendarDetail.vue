@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { useWindowCommands } from '@/shared/windows/commands';
 import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
@@ -291,11 +292,44 @@ function setView(next: CalendarView): void {
   focusDate();
 }
 
+useWindowCommands(
+  () => [
+    ...(['year', 'month'] as const).map((mode) => ({
+      id: 'view.calendar.' + mode,
+      section: 'view' as const,
+      label: props.t(mode === 'year' ? 'widget.calendar.yearView' : 'widget.calendar.monthView'),
+      checked: view.value === mode,
+      radio: true,
+      invoke: () => setView(mode),
+    })),
+    {
+      id: 'view.calendar.jump',
+      section: 'view',
+      label: props.t('widget.calendar.chooseMonth'),
+      invoke: openPicker,
+    },
+    {
+      id: 'view.calendar.today',
+      section: 'view',
+      label: props.t('widget.calendar.today'),
+      invoke: () => {
+        select(today.value);
+        focusDate();
+      },
+    },
+  ],
+  () => selectedKey.value,
+);
+
 function togglePicker(): void {
   if (pickerOpen.value) {
     closePicker();
     return;
   }
+  openPicker();
+}
+
+function openPicker(): void {
   pickerYear.value = displayedYear.value;
   pickerOpen.value = true;
   void nextTick(() => pickerYearInput.value?.focus());
@@ -400,15 +434,6 @@ function handleDayMenu(id: string): void {
         </div>
       </div>
 
-      <div class="calendar-segments" role="group" :aria-label="t('widget.calendar.view')">
-        <button type="button" :aria-pressed="view === 'year'" @click="setView('year')">
-          {{ t('widget.calendar.yearView') }}
-        </button>
-        <button type="button" :aria-pressed="view === 'month'" @click="setView('month')">
-          {{ t('widget.calendar.monthView') }}
-        </button>
-      </div>
-
       <div class="calendar-nav">
         <button type="button" class="calendar-control" @click="select(today)">
           {{ t('widget.calendar.today') }}
@@ -437,6 +462,15 @@ function handleDayMenu(id: string): void {
             <UiIcon name="chevron-right" :size="16" />
           </button>
         </div>
+      </div>
+
+      <div class="calendar-segments" role="group" :aria-label="t('widget.calendar.view')">
+        <button type="button" :aria-pressed="view === 'year'" @click="setView('year')">
+          {{ t('widget.calendar.yearView') }}
+        </button>
+        <button type="button" :aria-pressed="view === 'month'" @click="setView('month')">
+          {{ t('widget.calendar.monthView') }}
+        </button>
       </div>
     </header>
 
@@ -608,8 +642,7 @@ function handleDayMenu(id: string): void {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
+  gap: 6px 12px;
   padding: 2px 16px 7px;
 }
 .calendar-title {
@@ -644,6 +677,7 @@ function handleDayMenu(id: string): void {
 }
 .calendar-segments {
   gap: 2px;
+  margin-inline-start: auto;
 }
 .calendar-segments button,
 .calendar-control {
@@ -997,13 +1031,15 @@ function handleDayMenu(id: string): void {
     width: 24px;
   }
 }
-@container calendar-detail (min-width: 480px) {
-  .calendar-toolbar {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-  }
-  .calendar-nav {
-    justify-content: flex-end;
+@media (pointer: coarse) {
+  @container calendar-detail (min-width: 320px) {
+    .calendar-title-button,
+    .calendar-segments button,
+    .calendar-control,
+    .calendar-arrows .calendar-control {
+      min-width: min(var(--control-size-touch), 11cqw);
+      min-height: min(var(--control-size-touch), 11cqw);
+    }
   }
 }
 @container calendar-viewport (min-width: 570px) or ((min-width: 490px) and (max-height: 355px)) {

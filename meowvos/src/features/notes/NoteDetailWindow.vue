@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import type { FeatureWindowContext } from '@/contracts/windows'
 import NoteBody from './components/NoteBody.vue'
-import { createNoteWindow } from './feature'
+import { createNoteWindow, useNewNoteCommand } from './feature'
 import { paperStyle } from './runtime/colors'
 import { detailEditing } from './runtime/detailEditing'
 import { useNotesStore } from './store'
@@ -10,6 +10,7 @@ import './notes.css'
 
 const props = defineProps<{ context: FeatureWindowContext }>()
 const notes = useNotesStore()
+useNewNoteCommand(() => props.context)
 const id = computed(() => props.context.payloadId ?? '')
 const note = computed(() => notes.find(id.value))
 const paper = computed(() => {

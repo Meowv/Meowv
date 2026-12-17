@@ -14,6 +14,7 @@ import { useAuthStore } from '@/features/account';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
+import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 import { useChatHost } from './host';
 import { createChat } from './session';
 import { parseChatMarkdown } from './chat-markdown';
@@ -36,7 +37,7 @@ const memberClose = ref<HTMLButtonElement>();
 const membersId = useId();
 const membersTitleId = useId();
 const members = ref(false);
-const narrow = ref(false);
+const narrow = ref(window.innerWidth <= 630);
 const memberDrawer = computed(() => members.value && narrow.value);
 let memberResize: ResizeObserver | undefined;
 let memberKeyTarget: HTMLElement | undefined;
@@ -70,19 +71,54 @@ watch(
 const foreground = computed(
   () => props.visible && !host.locked && shown.value && (props.isForeground?.() ?? true),
 );
+const MEMBER_COMMAND = 'view.toggle-members';
+const hasCommandHost = useWindowCommands(
+  () =>
+    auth.isVerified && chat.value?.phase === 'connected'
+      ? [
+          {
+            id: MEMBER_COMMAND,
+            section: 'view',
+            label: t(members.value ? 'chat.closeMembers' : 'chat.showMembers'),
+            icon: 'user',
+            expanded: members.value,
+            controls: members.value ? membersId : undefined,
+            placement: narrow.value ? undefined : 'trailing',
+            invoke: toggleMembers,
+          },
+        ]
+      : [],
+  () => JSON.stringify([auth.userId, auth.sessionGeneration, chat.value?.phase]),
+);
+const membersInTitle = computed(() => hasCommandHost && !narrow.value);
+function membersTrigger() {
+  return membersInTitle.value
+    ? windowCommandButton(memberKeyTarget, MEMBER_COMMAND)
+    : memberToggle.value;
+}
 function measureMembers() {
   const width = root.value?.clientWidth ?? 0;
-  narrow.value = width > 0 && width <= 630;
+  if (!width) return;
+  const hadTriggerFocus = membersTrigger() === document.activeElement;
+  const next = width <= 630;
+  if (narrow.value === next) return;
+  narrow.value = next;
+  if (hadTriggerFocus && foreground.value)
+    void nextTick(() => {
+      if (foreground.value && document.activeElement === document.body)
+        membersTrigger()?.focus({ preventScroll: true });
+    });
 }
 function closeMembers(restoreFocus = true) {
   if (!members.value) return;
   members.value = false;
   if (restoreFocus)
     void nextTick(() => {
-      if (!members.value && foreground.value) memberToggle.value?.focus({ preventScroll: true });
+      if (!members.value && foreground.value) membersTrigger()?.focus({ preventScroll: true });
     });
 }
 function toggleMembers() {
+  if (!foreground.value || chat.value?.phase !== 'connected') return;
   if (members.value) {
     closeMembers();
     return;
@@ -326,8 +362,11 @@ function tint(seed: string) {
             t('chat.' + chat.phase)
           }}</small>
         </div>
+        <span v-if="chat.phase === 'connected' && membersInTitle" class="room-online">
+          {{ t('chat.online', { count: chat.people.length }) }}
+        </span>
         <button
-          v-if="chat.phase === 'connected'"
+          v-if="chat.phase === 'connected' && !membersInTitle"
           ref="memberToggle"
           type="button"
           class="meowv-os-control-glow"
@@ -623,6 +662,12 @@ time {
   border-radius: var(--radius-control-compact);
   white-space: nowrap;
 }
+.room-online {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--text-caption-size);
+  white-space: nowrap;
+}
 .room-bar .disconnect {
   color: var(--text-muted);
 }
@@ -779,8 +824,13 @@ article.grouped > .avatar {
     color: HighlightText;
   }
   .feed:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
+    forced-color-adjust: none;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: inset 0 0 0 2px Highlight;
+  }
+  .feed:focus-visible > * {
+    forced-color-adjust: auto;
   }
 }
 .bubble {

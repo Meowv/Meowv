@@ -11,6 +11,8 @@ import {
   type ControlDefinition, type ControlRuntime,
 } from '@/features/control-center';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import type { WindowCommandTarget } from '@/shared/windows/commands';
+import AppCommandMenus from './AppCommandMenus.vue';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { systemMenuEntries } from './systemMenu';
 import { useMenuBarClock } from './useMenuBarClock';
@@ -21,6 +23,7 @@ import './menu-bar.css';
 import type { SystemPanel } from './systemPanel';
 const props = defineProps<{
   appName?: string;
+  appCommands?: WindowCommandTarget;
   files: FileActions;
   filesDisabled: boolean;
   chatUnread?: number;
@@ -66,6 +69,7 @@ const pinButtons = new Map<string, HTMLButtonElement>();
 const controlButton = ref<HTMLButtonElement>();
 const clockButton = ref<HTMLButtonElement>();
 const active = defineModel<SystemPanel | undefined>();
+const appMenuOpen = ref(false);
 const anchor = ref({ left: 0, top: 0, right: 0 });
 const buttons = {
   system: systemButton,
@@ -262,7 +266,7 @@ function unpin(id: string) {
   <div
     ref="root"
     class="system-menu-layer"
-    :class="{ 'system-menu-layer-hidden': locked || hidden, 'system-menu-layer-raised': active === 'widget-center' || active === 'control-center' }"
+    :class="{ 'system-menu-layer-hidden': locked || hidden, 'system-menu-layer-raised': active === 'widget-center' || active === 'control-center' || appMenuOpen }"
     :inert="unavailable ? true : undefined"
     data-system-menu-bar
     data-no-stage
@@ -292,8 +296,18 @@ function unpin(id: string) {
           <MeowvLogo class="system-menu-mark" data-menu-glyph :data-menu-glyph-source="logoMask" />
         </button>
         <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{ appName }}</span>
+        <AppCommandMenus
+          v-if="appName && appCommands"
+          :name="appName"
+          :target="appCommands"
+          :t="t"
+          :blocked="unavailable"
+          :dismiss="!!active"
+          @opening="close()"
+          @open-change="appMenuOpen = $event"
+        />
         <button
-          v-else
+          v-if="!appName"
           ref="fileButton"
           class="system-status-button system-file-button"
           type="button"

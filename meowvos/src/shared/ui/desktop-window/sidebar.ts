@@ -10,6 +10,8 @@ import {
   type MaybeRefOrGetter,
 } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
+import type { Translate } from '@/i18n';
+import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 
 export interface SidebarState {
@@ -112,23 +114,44 @@ export interface CollapsibleSidebarOptions {
   app: string;
   root: MaybeRefOrGetter<HTMLElement | null | undefined>;
   narrowWidth?: number;
+  /** 仅应用窗口显式接入；嵌入式目录不向父窗口注册动作。 */
+  menu?: Translate;
+  /** 宽窗始终显示分类，折叠只在窄窗内临时生效。 */
+  drawerOnly?: boolean;
   enabled?: () => boolean;
 }
 
 /** 桌面双栏窗口共用的侧栏折叠、窄窗抽屉和焦点恢复。 */
 export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
   const state = windowSidebarState(options.app);
-  useWindowSidebarPreferences(state);
+  if (!options.drawerOnly) useWindowSidebarPreferences(state);
   const enabled = options.enabled ?? (() => true);
   const root = () => toValue(options.root) ?? null;
-  const sidebarVisible = computed(() =>
-    enabled() ? (state.narrow ? state.drawerOpen : state.sidebarOpen) : true,
-  );
+  const sidebarVisible = computed(() => {
+    if (!enabled()) return true;
+    return state.narrow ? state.drawerOpen : !!options.drawerOnly || state.sidebarOpen;
+  });
   const drawerVisible = computed(() => enabled() && state.narrow && state.drawerOpen);
   const sidebarId = computed(() => `${options.app}-app-sidebar`);
   let observer: ResizeObserver | undefined;
   let keyTarget: HTMLElement | null = null;
   let frame: HTMLElement | null = null;
+
+  const t = options.menu;
+  if (t) {
+    useWindowCommands(() => {
+      if (!enabled()) return [];
+      return [
+        {
+          id: 'view.toggle-sidebar',
+          section: 'view',
+          label: t(sidebarVisible.value ? 'common.hideSidebar' : 'common.showSidebar'),
+          expanded: sidebarVisible.value,
+          invoke: () => state.setSidebar(!sidebarVisible.value),
+        },
+      ];
+    });
+  }
 
   function measure() {
     if (!enabled()) {
@@ -146,13 +169,15 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
   }
 
   function restoreFocus() {
-    frame
-      ?.querySelector<HTMLElement>(`[data-sidebar-action="${options.app}"]`)
-      ?.focus({ preventScroll: true });
+    const button =
+      frame?.querySelector<HTMLElement>(`[data-sidebar-action="${options.app}"]`) ??
+      windowCommandButton(frame, 'view.toggle-sidebar');
+    button?.focus({ preventScroll: true });
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || !drawerVisible.value) return;
+    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !drawerVisible.value)
+      return;
     event.preventDefault();
     event.stopPropagation();
     closeDrawer();
@@ -163,13 +188,27 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
     (open, wasOpen) => {
       if (open) {
         void nextTick(() => {
-          root()
-            ?.querySelector<HTMLElement>('.desktop-sidebar :is(input, button)')
-            ?.focus({ preventScroll: true });
+          const panel = root()?.querySelector<HTMLElement>('.desktop-sidebar');
+          const target =
+            (options.drawerOnly && panel?.querySelector<HTMLElement>('[aria-current="page"]')) ||
+            panel?.querySelector<HTMLElement>('input, button');
+          target?.focus({ preventScroll: true });
         });
       } else if (wasOpen) {
         restoreFocus();
       }
+    },
+  );
+
+  // v-show 会在补丁末尾才移除 display:none；不要比它更早恢复原搜索焦点。
+  watch(
+    () => state.sidebarOpen,
+    async (open) => {
+      if (!t || !enabled() || state.narrow || !open || !state.userChanged) return;
+      await nextTick();
+      if (!sidebarVisible.value) return;
+      const search = root()?.querySelector<HTMLInputElement>('.desktop-sidebar input[type="search"]');
+      if (search?.value) search.focus({ preventScroll: true });
     },
   );
 
@@ -195,6 +234,7 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
   });
 
   onBeforeUnmount(() => {
+    if (enabled()) closeDrawer();
     observer?.disconnect();
     keyTarget?.removeEventListener('keydown', onKeydown);
   });

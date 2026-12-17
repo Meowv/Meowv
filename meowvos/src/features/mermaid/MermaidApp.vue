@@ -6,6 +6,7 @@ import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import SplitView from '@/shared/documents/SplitView.vue';
 import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import type { EditorFileAction } from '@/shared/documents/editorMenu';
+import type { WindowCommand } from '@/shared/windows/commands';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import { UiIcon } from '@/shared/icons';
@@ -336,6 +337,39 @@ const exportActions = computed<EditorFileAction[]>(() =>
         run: (anchor) => beginOutput(format, anchor),
       })),
 );
+const fileActions = computed<EditorFileAction[]>(() => [
+  {
+    id: 'templates',
+    label: defaultT('mermaid.templates'),
+    icon: 'layout-grid',
+    disabled: docs.busy.value,
+    run: (anchor) => openPanel('templates', anchor),
+  },
+]);
+const MODES = [
+  ['first', 'documents.source'],
+  ['split', 'mermaid.split'],
+  ['second', 'documents.canvas'],
+] as const;
+const windowView = computed<WindowCommand[]>(() => [
+  ...MODES.map(([mode, label]): WindowCommand => ({
+    id: 'view.mermaid-' + mode,
+    section: 'view',
+    label: defaultT(label),
+    checked: splitView.value?.mode === mode,
+    radio: true,
+    enabled: !!current.value && !!splitView.value && (mode !== 'split' || !splitView.value.compact),
+    invoke: () => splitView.value?.setMode(mode),
+  })),
+  {
+    id: 'view.mermaid-grid',
+    section: 'view',
+    label: defaultT('mermaid.grid'),
+    checked: grid.value,
+    enabled: !!current.value,
+    invoke: () => setView('grid'),
+  },
+]);
 const viewEntries = computed<MenuEntry[]>(() => [
   { id: 'grid', label: defaultT('mermaid.grid'), checked: grid.value, checkbox: true },
   ...MERMAID_THEME_OPTIONS.map(({ label, value }, i) => ({
@@ -386,7 +420,9 @@ async function output(format: Output) {
       :files="files"
       :visible="visible"
       :is-foreground="isForeground"
+      :file-actions="fileActions"
       :export-actions="exportActions"
+      :view-commands="windowView"
       @create="create()"
     >
       <template #open

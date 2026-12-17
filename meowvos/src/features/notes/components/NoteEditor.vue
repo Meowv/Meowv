@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { isWindowCommandMenuTarget } from '@/shared/windows/commands'
 import { NOTE_LIMITS } from '@/domain/note'
 import type { Translate } from '@/i18n'
 import { useNotesStore } from '../store'
@@ -64,6 +65,7 @@ function outside(event: PointerEvent) {
     !composing.value &&
     !processing.value &&
     event.target instanceof Node &&
+    !isWindowCommandMenuTarget(event.target, root.value) &&
     !root.value?.contains(event.target)
   )
     emit('preview')

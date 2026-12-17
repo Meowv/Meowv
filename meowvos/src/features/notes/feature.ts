@@ -4,6 +4,7 @@ import type { FeatureWindowContext, WindowGateway } from '@/contracts/windows'
 import { noteSummary } from '@/domain/note'
 import { NOTES_APP } from '@/domain/systemApps'
 import { showToast } from '@/shared/composables/useToast'
+import { useWindowCommands } from '@/shared/windows/commands'
 import { centredRect } from '@/shared/windows/geometry'
 import { paperStyle } from './runtime/colors'
 import { detailEditing } from './runtime/detailEditing'
@@ -82,6 +83,20 @@ export function openNoteWindow(windows: WindowGateway, id: string, widgetSourceI
   detailEditing.set(`note-detail:${id}`, true)
   if (widgetSourceId) windows.openFeature?.('note-detail', id, widgetSourceId)
   else windows.openFeature?.('note-detail', id)
+}
+
+export function useNewNoteCommand(context: () => FeatureWindowContext) {
+  const notes = useNotesStore()
+  useWindowCommands(
+    () => [{
+      id: 'app.new-note',
+      section: 'app',
+      label: context().t('notes.new'),
+      enabled: notes.ready && !notes.failed,
+      invoke: () => createNoteWindow(context()),
+    }],
+    () => context().payloadId,
+  )
 }
 
 export async function createNoteWindow({ id, t, windows }: FeatureWindowContext) {

@@ -1,6 +1,7 @@
 import { computed, inject, reactive, watch } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
+import type { Translate } from '@/i18n';
 
 export type MediaSidebarApp = 'music' | 'radio';
 
@@ -13,6 +14,24 @@ export interface MediaSidebarState {
   setSidebar: (open: boolean) => void;
   closeDrawer: () => void;
   hydrate: (open: boolean) => void;
+}
+
+/** 顶部“显示”只提供现有导航的另一个入口，不接管状态或播放器。 */
+export function mediaSidebarViewCommand(app: MediaSidebarApp, t: Translate) {
+  const state = mediaSidebarState(app);
+  const expanded = state.narrow ? state.drawerOpen : state.sidebarOpen;
+  return {
+    id: 'view.toggle-sidebar',
+    section: 'view',
+    label:
+      app === 'radio'
+        ? t(expanded ? 'radio.hideRegions' : 'radio.showRegions')
+        : t(expanded ? 'common.hideSidebar' : 'common.showSidebar'),
+    icon: 'layout-sidebar',
+    expanded,
+    controls: `${app}-app-sidebar`,
+    invoke: () => state.setSidebar(!(state.narrow ? state.drawerOpen : state.sidebarOpen)),
+  } as const;
 }
 
 const STORAGE_KEY = 'media-sidebar';

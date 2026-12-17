@@ -8,6 +8,7 @@ import { download, canvasFile, checkPixels } from '@/shared/documents/export';
 import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import type { EditorFileAction } from '@/shared/documents/editorMenu';
+import type { WindowCommand } from '@/shared/windows/commands';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
 import { UiIcon } from '@/shared/icons';
@@ -324,6 +325,44 @@ function selectOutput(event: Event) {
   if (format) void output(format);
 }
 const DIRECTIONS: MindDirection[] = ['both', 'left', 'right', 'down'];
+const OUTLINE_PANES = [
+  ['first', 'mind.outlineSource'],
+  ['split', 'mind.outlineSplit'],
+  ['second', 'mind.outlinePreview'],
+] as const;
+const windowView = computed<WindowCommand[]>(() => [
+  {
+    id: 'view.mind-fit',
+    section: 'view',
+    label: defaultT('documents.fit'),
+    icon: 'maximize',
+    enabled:
+      ready.value &&
+      (data.value?.type === 'visual' || (!!split.value && split.value.mode !== 'first')),
+    invoke: () => control.value?.fit(),
+  },
+  ...DIRECTIONS.map((direction): WindowCommand => ({
+    id: 'view.mind-direction-' + direction,
+    section: 'view',
+    label: defaultT('mind.viewLayout', { direction: defaultT('mind.' + direction) }),
+    enabled: data.value?.type === 'visual',
+    checked: data.value?.type === 'visual' && options.value.direction === direction,
+    radio: true,
+    invoke: () => chooseView('direction-' + direction),
+  })),
+  ...OUTLINE_PANES.map(([mode, label]): WindowCommand => ({
+    id: 'view.mind-outline-' + mode,
+    section: 'view',
+    label: defaultT(label),
+    enabled:
+      data.value?.type === 'markdown' &&
+      !!split.value &&
+      (mode !== 'split' || !split.value.compact),
+    checked: split.value?.mode === mode,
+    radio: true,
+    invoke: () => split.value?.setMode(mode),
+  })),
+]);
 const viewEntries = computed<MenuEntry[]>(() => [
   ...(data.value?.type === 'visual'
     ? DIRECTIONS.map((direction) => ({
@@ -484,6 +523,7 @@ async function output(format: (typeof FORMATS)[number]) {
     :is-foreground="isForeground"
     :file-actions="fileActions"
     :export-actions="exportActions"
+    :view-commands="windowView"
     @create="create()"
     @drop.capture="dropJson"
   >

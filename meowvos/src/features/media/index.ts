@@ -23,7 +23,7 @@ export { useMediaSource } from './useMediaSource';
 export { mediaErrorMessage } from './format';
 export { default as MediaAppLayout } from './components/MediaAppLayout.vue';
 export { default as MediaSidebarAction } from './components/MediaSidebarAction.vue';
-export { mediaSidebarState } from './sidebarState';
+export { mediaSidebarState, mediaSidebarViewCommand } from './sidebarState';
 export type { MediaSidebarApp } from './sidebarState';
 export { default as MediaProgress } from './components/MediaProgress.vue';
 export { default as MediaContentState } from './components/MediaContentState.vue';

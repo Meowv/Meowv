@@ -1,4 +1,6 @@
 export const preferences = {
+  'settings.showCategories': '显示设置分类',
+  'settings.hideCategories': '收起设置分类',
   'settings.tab.dock': '程序坞',
   'settings.profile.displayName': '名字',
   'settings.profile.displayNamePlaceholder': '输入名字',

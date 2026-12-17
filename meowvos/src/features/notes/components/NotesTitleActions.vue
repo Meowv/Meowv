@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { FeatureWindowContext } from '@/contracts/windows'
 import { showToast } from '@/shared/composables/useToast'
+import { useWindowCommands } from '@/shared/windows/commands'
 import { UiIcon } from '@/shared/icons'
 import { createNoteWindow } from '../feature'
 import { useNotesStore } from '../store'
@@ -17,6 +18,17 @@ const allCollapsed = computed(
 const toggleLabel = computed(() =>
   allCollapsed.value ? t('notes.expandAll') : t('notes.collapseAll'),
 )
+
+const canToggle = computed(() => notes.ready && !notes.failed && notes.recent.length > 0)
+useWindowCommands(() => [
+  {
+    id: 'view.toggle-all',
+    section: 'view',
+    label: toggleLabel.value,
+    enabled: canToggle.value,
+    invoke: toggleAll,
+  },
+])
 
 function fail() {
   showToast(t('notes.saveFailed'), { kind: 'error' })
@@ -46,7 +58,7 @@ async function toggleAll() {
       data-notes-toggle-all
       :aria-label="toggleLabel"
       :title="toggleLabel"
-      :disabled="!notes.ready"
+      :disabled="!canToggle"
       @pointerdown.stop
       @click.stop="toggleAll"
     >
@@ -59,7 +71,7 @@ async function toggleAll() {
       data-notes-create
       :aria-label="t('notes.new')"
       :title="t('notes.new')"
-      :disabled="!notes.ready"
+      :disabled="!notes.ready || notes.failed"
       @pointerdown.stop
       @click.stop="createNoteWindow(context)"
     >

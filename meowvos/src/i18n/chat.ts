@@ -3,6 +3,7 @@ export const chat = {
   'chat.room': '公共聊天室',
   'chat.online': '{count} 人在线',
   'chat.members': '在线成员',
+  'chat.showMembers': '显示在线成员',
   'chat.closeMembers': '关闭成员列表',
   'chat.self': '（我）',
   'chat.me': '我',

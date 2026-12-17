@@ -282,7 +282,7 @@ async function output(format: (typeof FORMATS)[number]) {
     :docs="docs"
     :files="files"
     :visible="visible"
-    :is-foreground="isForeground"
+    :is-foreground="props.isForeground"
     :file-actions="fileActions"
     :export-actions="exportActions"
     @create="docs.add(emptyScene, defaultT('whiteboard.untitled'))"

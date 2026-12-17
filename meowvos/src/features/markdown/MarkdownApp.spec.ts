@@ -9,6 +9,7 @@ import { showToast } from '@/shared/composables/useToast';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
+import { WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands';
 import MarkdownApp from './MarkdownApp.vue';
 
 vi.mock('@/shared/composables/useToast', async (original) => ({
@@ -308,5 +309,60 @@ it('does not format preview selections and requires an explicit source target in
   } finally {
     document.getSelection()?.removeAllRanges();
     view.unmount();
+  }
+});
+
+it('registers the same file-area toggle with the frame and closes its narrow drawer before the window', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  const frame = document.createElement('div');
+  frame.dataset.windowFrame = '';
+  const trigger = document.createElement('button');
+  trigger.dataset.windowCommand = 'view.toggle-sidebar';
+  frame.append(trigger);
+  document.body.append(frame);
+  const files = { receive: () => () => {}, saveAs: vi.fn() } as unknown as WindowFiles;
+  let bindings!: WindowCommandProvider;
+  const view = mount(MarkdownApp, {
+    attachTo: frame,
+    props: { files, visible: true },
+    global: {
+      provide: {
+        [WINDOW_COMMAND_BIND as symbol]: (provider: WindowCommandProvider) => {
+          bindings = provider;
+          return () => {};
+        },
+      },
+    },
+  });
+  try {
+    await view.get('.welcome .primary').trigger('click');
+    const source = view.get('textarea').element;
+    await view.get('textarea').setValue('保持原源码选区');
+    source.setSelectionRange(1, 4, 'backward');
+    expect(bindings.title?.()).toBe('未命名.md');
+    expect(view.find('.file-toolbar [aria-expanded][aria-label="侧边栏"]').exists()).toBe(false);
+    const toggle = () => bindings.entries().find((entry) => entry.id === 'view.toggle-sidebar')!;
+    expect(toggle()).toMatchObject({ label: '显示文件区', placement: 'leading', expanded: false });
+    toggle().invoke('menu');
+    await flushPromises();
+    const aside = view.get('.drawer-panel');
+    expect(toggle()).toMatchObject({ label: '隐藏文件区', controls: aside.attributes('id') });
+    expect(view.get('main').attributes('inert')).toBeDefined();
+    trigger.focus();
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    trigger.dispatchEvent(escape);
+    await flushPromises();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(view.find('.drawer-panel').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect([source.selectionStart, source.selectionEnd, source.selectionDirection]).toEqual([
+      1,
+      4,
+      'backward',
+    ]);
+  } finally {
+    view.unmount();
+    frame.remove();
+    vi.unstubAllGlobals();
   }
 });

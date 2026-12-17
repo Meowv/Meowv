@@ -1390,6 +1390,7 @@ onBeforeUnmount(() => {
       @focus-widgets="widgetCenter?.focus()"
       :foreground="wallpaperSurface?.menuBarForeground"
       :app-name="windowHost?.activeApp && t(windowHost.activeApp.titleKey)"
+      :app-commands="windowHost?.activeCommands"
       :time-zone="appTimeZone"
       :locked="locked"
       :hidden="menuBarHidden"

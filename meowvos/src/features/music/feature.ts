@@ -19,13 +19,13 @@ export const musicFeature: FeatureApp = {
         maximizable: true,
         maximizeToFullscreen: true,
       },
-      props: (t) => ({ t }),
       context: (context) => ({
         titleAction: {
           component: MediaSidebarAction,
           props: { app: 'music', t: context.t },
         },
         titleActionStart: true,
+        props: { t: context.t, isForeground: context.isForeground },
       }),
     },
   ],

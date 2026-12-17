@@ -10,6 +10,12 @@ import { showToast } from '@/shared/composables/useToast';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
+import {
+  isWindowCommandMenuTarget,
+  useWindowCommands,
+  windowCommandButton,
+  type WindowCommand,
+} from '@/shared/windows/commands';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import { windowContextMenuPosition, type WindowContextMenuPosition } from '@/shared/ui/contextMenu';
 import { useShelf, type Book } from './shelf';
@@ -62,6 +68,7 @@ const page = ref(1),
   kind = ref(''),
   chapters = shallowRef<TocItem[]>([]);
 const library = ref<HTMLElement>();
+const bookTitle = ref('');
 const immersiveTrigger = ref<HTMLButtonElement>();
 const tocTrigger = ref<HTMLButtonElement>();
 const tocPanel = ref<HTMLElement>();
@@ -238,6 +245,12 @@ function back() {
   immersive.value = false;
   error.value = '';
 }
+function returnToShelf() {
+  back();
+  void nextTick(() => {
+    if (mounted && ownsMenu() && !current.value) restorePopupFocus(library.value);
+  });
+}
 function flatten(items: TocItem[]): TocItem[] {
   return items.flatMap((item) => [item, ...flatten(item.children ?? [])]);
 }
@@ -273,6 +286,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
   release(layout.value && current.value === book);
   const { signal } = (controller = new AbortController());
   current.value = book;
+  bookTitle.value = book.title;
   file = input;
   busy.value = defaultT('books.opening');
   error.value = '';
@@ -296,6 +310,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
     }
     publication = pub;
     book.title = pub.metadata.title;
+    bookTitle.value = book.title;
     book.author = pub.metadata.authors.join('、');
     book.format = pub.format;
     const source = await pub.paginate(
@@ -526,11 +541,16 @@ function turnPage(forward: boolean) {
   if (!(forward ? canNext.value : canPrevious.value)) return;
   navigate(page.value + (forward ? 1 : -1), true);
 }
+function tocButton() {
+  return immersive.value
+    ? tocTrigger.value
+    : (windowCommandButton(library.value, 'view.toggle-directory') ?? tocTrigger.value);
+}
 function closeToc(refocus = false) {
   toc.value = false;
   if (refocus)
     void nextTick(() => {
-      if (mounted && ownsMenu() && ready.value) restorePopupFocus(tocTrigger.value);
+      if (mounted && ownsMenu() && ready.value) restorePopupFocus(tocButton());
     });
 }
 function toggleToc() {
@@ -558,14 +578,15 @@ watch(
   [toc, layout],
   ([outline, settings], _, cleanup) => {
     if (!outline && !settings) return;
-    const trigger = outline ? tocTrigger : layoutTrigger;
+    const trigger = () => (outline ? tocButton() : layoutTrigger.value);
     const panel = outline ? tocPanel : layoutPanel;
     const close = outline ? closeToc : closeLayout;
     const outside = (event: Event) => {
       const target = event.target;
       if (
         target instanceof Node &&
-        !trigger.value?.contains(target) &&
+        !isWindowCommandMenuTarget(target, library.value) &&
+        !trigger()?.contains(target) &&
         !panel.value?.contains(target)
       )
         close();
@@ -634,17 +655,34 @@ function endTurn(event: PointerEvent) {
     if (fraction < 0.2 || fraction > 0.8) turnPage(fraction > 0.8);
   }
 }
+function escapeLayer(event: KeyboardEvent) {
+  if (!visible.value || !ownsMenu() || !current.value || !isPopupEscape(event)) return false;
+  if (layout.value) closeLayout(true);
+  else if (toc.value) closeToc(true);
+  else if (immersive.value) void setImmersive(false);
+  else return false;
+  event.preventDefault();
+  event.stopPropagation();
+  return true;
+}
+watch(library, (element, _, cleanup) => {
+  // 标题目录键与正文共享这一层 Esc，标题获焦时不落到关窗。
+  const frame = element?.closest<HTMLElement>('[data-window-frame]');
+  if (!frame) return;
+  frame.addEventListener('keydown', escapeLayer);
+  cleanup(() => frame.removeEventListener('keydown', escapeLayer));
+});
 function keys(e: KeyboardEvent) {
-  if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || !visible.value || !current.value)
+  if (
+    e.isComposing ||
+    e.keyCode === 229 ||
+    e.defaultPrevented ||
+    !visible.value ||
+    !ownsMenu() ||
+    !current.value
+  )
     return;
-  if (isPopupEscape(e) && (immersive.value || toc.value || layout.value)) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (layout.value) closeLayout(true);
-    else if (toc.value) closeToc(true);
-    else void setImmersive(false);
-    return;
-  }
+  if (escapeLayer(e)) return;
   if (
     e.altKey ||
     e.ctrlKey ||
@@ -675,6 +713,69 @@ function action(id: string) {
   }
   void shelf.put(book, id === 'remove');
 }
+const inWindow = useWindowCommands(
+  (): WindowCommand[] => {
+    if (!current.value)
+      return [
+        {
+          id: 'file.open',
+          section: 'file',
+          label: defaultT('books.pick'),
+          icon: 'folder',
+          invoke: () => props.files.pick(),
+        },
+      ];
+    return [
+      ...(!immersive.value
+        ? [
+            {
+              id: 'view.return-shelf',
+              section: 'view',
+              label: defaultT('books.back'),
+              icon: 'chevron-left',
+              placement: 'leading',
+              invoke: returnToShelf,
+            } satisfies WindowCommand,
+          ]
+        : []),
+      {
+        id: 'view.toggle-directory',
+        section: 'view',
+        label: defaultT(toc.value ? 'books.hideToc' : 'books.showToc'),
+        icon: 'list',
+        enabled: ready.value && !!chapters.value.length,
+        checked: toc.value,
+        expanded: toc.value,
+        controls: toc.value ? tocId : undefined,
+        placement:
+          !immersive.value && ready.value && chapters.value.length ? 'trailing' : undefined,
+        invoke: toggleToc,
+      },
+      ...(!immersive.value
+        ? [
+            {
+              id: 'view.layout',
+              section: 'view',
+              label: defaultT('books.layout'),
+              enabled: ready.value,
+              checked: layout.value,
+              invoke: toggleLayout,
+            } satisfies WindowCommand,
+          ]
+        : []),
+      {
+        id: 'view.immersive',
+        section: 'view',
+        label: defaultT(immersive.value ? 'books.exitImmersive' : 'books.immersive'),
+        enabled: immersive.value || ready.value,
+        checked: immersive.value,
+        invoke: () => setImmersive(!immersive.value),
+      },
+    ];
+  },
+  () => current.value?.id,
+  () => (current.value ? bookTitle.value : undefined),
+);
 </script>
 <template>
   <section
@@ -792,11 +893,13 @@ function action(id: string) {
       </Teleport>
     </template>
     <main v-else class="reader" :class="{ flat, single }">
-      <header v-if="!immersive" class="reader-tools">
-        <button class="meowv-os-control-glow" @click="back">{{ defaultT('books.shelf') }}</button>
-        <b class="reader-title" :title="current.title">{{ current.title }}</b>
+      <header v-if="!immersive && (!inWindow || ready || layout)" class="reader-tools">
+        <button v-if="!inWindow" class="meowv-os-control-glow" @click="returnToShelf">
+          {{ defaultT('books.shelf') }}
+        </button>
+        <b v-if="!inWindow" class="reader-title" :title="current.title">{{ current.title }}</b>
         <button
-          v-if="(ready && chapters.length) || layout"
+          v-if="!inWindow && ((ready && chapters.length) || layout)"
           ref="tocTrigger"
           :disabled="!ready || !chapters.length"
           class="meowv-os-control-glow"
@@ -826,7 +929,7 @@ function action(id: string) {
           {{ defaultT('books.immersive') }}
         </button>
       </header>
-      <div v-else class="immersive-tools">
+      <div v-if="immersive" class="immersive-tools">
         <template v-if="ready">
           <button
             ref="previousTrigger"
@@ -877,7 +980,7 @@ function action(id: string) {
           :kind="error ? 'error' : 'loading'"
           :label="error || busy"
           :action-label="defaultT('books.back')"
-          @action="back"
+          @action="returnToShelf"
         />
         <div
           v-if="toc && ready"

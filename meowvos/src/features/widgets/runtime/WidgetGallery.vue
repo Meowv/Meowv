@@ -46,6 +46,7 @@ const {
   app: props.appId ?? 'widgets',
   root,
   narrowWidth: 520,
+  menu: props.t,
   enabled: () => props.collapsible === true,
 });
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { AppLauncherHost } from '@/contracts/windows';
+import { useWindowCommands } from '@/shared/windows/commands';
 import type { SystemApp } from '@/domain/systemApps';
 import type { Translate } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
@@ -15,6 +16,9 @@ const props = defineProps<{
   closeLauncher: () => void;
 }>();
 
+const root = ref<HTMLElement>();
+const compact = ref(false);
+let observer: ResizeObserver | undefined;
 const query = ref('');
 const input = ref<HTMLInputElement>();
 const grid = ref<HTMLElement>();
@@ -239,20 +243,44 @@ function finishDrag(): void {
   window.removeEventListener('blur', finishDrag);
 }
 
+const hosted = useWindowCommands(() => [
+  {
+    id: 'view.search-apps',
+    section: 'view',
+    label: props.t('desktop.searchApps'),
+    icon: 'search',
+    placement: compact.value ? 'trailing' : undefined,
+    enabled: !!input.value && !ghost.value,
+    invoke: () => input.value?.focus({ preventScroll: true }),
+  },
+]);
+
 onMounted(() => {
+  function measure() {
+    const width = root.value?.clientWidth ?? 0;
+    compact.value = hosted && width > 0 && width <= 480;
+  }
+  measure();
+  if (root.value && typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(measure);
+    observer.observe(root.value);
+  }
   void nextTick(() => {
     const frame = input.value?.closest('[data-window-frame]');
     if (frame && frame === document.activeElement) input.value?.focus({ preventScroll: true });
   });
 });
-onBeforeUnmount(finishDrag);
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  finishDrag();
+});
 </script>
 
 <template>
-  <section class="apps-window" @keydown="onKeydown">
+  <section ref="root" class="apps-window" @keydown="onKeydown">
     <div class="apps-toolbar">
       <div class="apps-search">
-        <UiIcon name="search" :size="17" aria-hidden="true" />
+        <UiIcon v-if="!compact" name="search" :size="17" aria-hidden="true" />
         <input
           ref="input"
           v-model="query"

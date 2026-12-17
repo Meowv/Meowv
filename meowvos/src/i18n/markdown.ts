@@ -7,6 +7,8 @@ export const markdown = {
   'markdown.nodes': '{count} 个节点',
   'markdown.newShort': '新建',
   'markdown.fileActions': '更多文件操作',
+  'markdown.showFileArea': '显示文件区',
+  'markdown.hideFileArea': '隐藏文件区',
   'markdown.navigation': '文档导航',
   'markdown.viewMode': '显示模式',
   'markdown.formatTools': '源码格式',

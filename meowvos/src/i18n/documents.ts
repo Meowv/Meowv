@@ -6,6 +6,8 @@ export const documents = {
   'documents.noMatches': '没有匹配的文档',
   'documents.empty': '暂无本地文档',
   'documents.list': '文档列表',
+  'documents.showList': '显示文档列表',
+  'documents.hideList': '隐藏文档列表',
   'documents.rename': '重命名',
   'documents.search': '搜索本地文档',
   'documents.new': '＋ 新建',

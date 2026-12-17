@@ -43,6 +43,8 @@ export const books = {
   'books.empty': '没有匹配的书籍',
   'books.shelf': '‹ 书架',
   'books.toc': '目录',
+  'books.showToc': '显示目录',
+  'books.hideToc': '隐藏目录',
   'books.immersive': '沉浸',
   'books.back': '返回书架',
   'books.exitImmersive': '退出沉浸',

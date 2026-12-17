@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FileReceiver, WindowFiles } from '@/contracts/files';
+import { WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands';
 import BooksApp from './BooksApp.vue';
 
 vi.mock('@/features/preferences', () => ({ usePreferencesStore: () => ({ appearance: 'light' }) }));
@@ -38,7 +39,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openReader(name = 'test.txt') {
+async function openReader(
+  name = 'test.txt',
+  host = document.body,
+  bind?: (provider: WindowCommandProvider) => () => void,
+) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduced-motion') }));
   let receive!: FileReceiver;
   const files = {
@@ -47,7 +52,11 @@ async function openReader(name = 'test.txt') {
       return () => {};
     },
   } as WindowFiles;
-  const view = mount(BooksApp, { attachTo: document.body, props: { files, visible: true } });
+  const view = mount(BooksApp, {
+    attachTo: host,
+    props: { files, visible: true },
+    global: bind ? { provide: { [WINDOW_COMMAND_BIND as symbol]: bind } } : undefined,
+  });
   const load = async (filename: string) =>
     receive({
       file: new File(['sample'], filename),
@@ -262,5 +271,70 @@ it('keeps page navigation outside typography, preserves typography focus during 
     expect(view.find('.layout-panel').exists()).toBe(false);
   } finally {
     view.unmount();
+  }
+});
+
+it('separates the title Back action from the directory and consumes title-bar Escape locally', async () => {
+  const frame = document.createElement('div');
+  frame.dataset.windowFrame = '';
+  frame.dataset.windowId = 'book-1';
+  const directoryButton = document.createElement('button');
+  directoryButton.dataset.windowCommand = 'view.toggle-directory';
+  frame.append(directoryButton);
+  const menuButton = document.createElement('button');
+  menuButton.dataset.windowCommandMenuTrigger = 'book-1';
+  document.body.append(frame, menuButton);
+  let bindings!: WindowCommandProvider;
+  const { view, click } = await openReader('test.txt', frame, (provider) => {
+    bindings = provider;
+    return () => {};
+  });
+  try {
+    const entry = (id: string) => bindings.entries().find((command) => command.id === id)!;
+    expect(bindings.title?.()).toBe('test.txt');
+    expect(entry('view.return-shelf').placement).toBe('leading');
+    expect(entry('view.toggle-directory').placement).toBe('trailing');
+    expect(view.findAll('.reader-tools button').map((button) => button.text())).toEqual([
+      '排版',
+      '沉浸',
+    ]);
+    entry('view.toggle-directory').invoke('title');
+    await flushPromises();
+    // 打开自己窗口的菜单不是“点到另一窗”；菜单可对当前打开的层执行隐藏。
+    menuButton.focus();
+    expect(entry('view.toggle-directory').expanded).toBe(true);
+    entry('view.toggle-directory').invoke('menu');
+    await flushPromises();
+    expect(document.activeElement).toBe(directoryButton);
+    expect(view.find('.chapters').exists()).toBe(false);
+
+    entry('view.toggle-directory').invoke('title');
+    await flushPromises();
+    directoryButton.focus();
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    directoryButton.dispatchEvent(escape);
+    await flushPromises();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(view.find('.chapters').exists()).toBe(false);
+    expect(document.activeElement).toBe(directoryButton);
+    expect(view.get('footer span').text()).toBe('1–2 / 8');
+
+    await click('沉浸');
+    expect(entry('view.toggle-directory').placement).toBeUndefined();
+    await click('目录');
+    expect(view.get('.immersive-tools button[aria-controls]').attributes('aria-expanded')).toBe(
+      'true',
+    );
+    await click('退出沉浸');
+    entry('view.return-shelf').invoke('title');
+    await flushPromises();
+    expect(frame.isConnected).toBe(true);
+    expect(view.find('.reader').exists()).toBe(false);
+    expect(bindings.title?.()).toBeUndefined();
+    expect(document.activeElement).toBe(view.get('.library').element);
+  } finally {
+    view.unmount();
+    frame.remove();
+    menuButton.remove();
   }
 });

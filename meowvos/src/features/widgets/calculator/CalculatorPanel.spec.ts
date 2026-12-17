@@ -1,6 +1,7 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, shallowRef } from 'vue'
 import { afterEach, expect, it, vi } from 'vitest'
+import { createWindowCommandRegistry, WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands'
 import { defaultT } from '@/i18n'
 import { BOOT_RESULT_KEY } from '@/contracts/boot'
 import { ScopedStorage } from '@/core/storage/scopedStorage'
@@ -17,6 +18,7 @@ afterEach(() => {
 
 function openCalculator(scope?: ScopedStorage) {
   const detailState = createCalculatorWindowState()
+  const commands = createWindowCommandRegistry(() => true, () => 0)
   const resizeTo = vi.fn()
   const props = { detailState, t: defaultT }
   const wrapper = mount(defineComponent({
@@ -30,12 +32,15 @@ function openCalculator(scope?: ScopedStorage) {
     ])]),
   }), {
     attachTo: document.body,
-    global: { provide: { [BOOT_RESULT_KEY as symbol]: { scopeStorage: shallowRef(scope ?? null) } } },
+    global: { provide: {
+      [BOOT_RESULT_KEY as symbol]: { scopeStorage: shallowRef(scope ?? null) },
+      [WINDOW_COMMAND_BIND as symbol]: (provider: WindowCommandProvider) => commands.register('calculator', provider),
+    } },
   })
   mounted.push(wrapper)
   const key = (action: string) => wrapper.get('[data-calculator-key="' + action + '"]')
   return {
-    wrapper, detailState, resizeTo, key,
+    wrapper, detailState, resizeTo, key, commands,
     type: async (...actions: string[]) => {
       for (const action of actions) await key(action).trigger('click')
     },
@@ -85,6 +90,24 @@ it('keeps successful calculations in shared, account-scoped history and restores
   expect(remove.attributes()).toHaveProperty('disabled')
   expect((await account.getJson<{ history: Array<{ result: string }> }>('calculator'))?.history.map(entry => entry.result))
     .toEqual(['240'])
+})
+
+it('shares mode, result, window sizing and history between the app menu and title', async () => {
+  const calc = openCalculator()
+  const run = (id: string) => calc.commands.open('calculator')?.run(id, 'menu')
+  expect(run('view.mode.scientific')).toBe(true)
+  await flushPromises()
+  expect(calc.detailState.mode).toBe('scientific')
+  await calc.type('7', '+', '8', '=')
+  expect(run('view.history')).toBe(true)
+  await flushPromises()
+  expect(calc.resizeTo).toHaveBeenLastCalledWith(1060, 560, { width: 600, height: 440 })
+  expect(calc.readout()).toBe('15')
+  const toggle = calc.wrapper.get('[data-calculator-history-toggle]')
+  expect(toggle.attributes('aria-pressed')).toBe('true')
+  await toggle.trigger('click')
+  const checks = calc.commands.entries('calculator').filter(command => command.checked)
+  expect(checks.map(command => command.id)).toEqual(['view.mode.scientific'])
 })
 
 it('uses the mode menu and focused keyboard, with live bit editing and radix conversion', async () => {

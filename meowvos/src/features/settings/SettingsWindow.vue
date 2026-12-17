@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useAuthStore, useAvatarBlobUrl } from '@/features/account'
 import { APPEARANCE_MODES, LOCK_IDLE_OPTIONS, THEME_COLORS, usePreferencesStore, type AppearanceMode, type LinkOpenMode } from '@/features/preferences'
 import { DESKTOP_SCROLL_DIRECTIONS, type DesktopScrollDirection } from '@/domain/desktop'
@@ -11,6 +11,8 @@ import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import TimeZonePicker from '@/shared/ui/TimeZonePicker.vue'
 import { systemTimeZone, timeZoneLabel } from '@/shared/time/timeZones'
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar'
+import { useWindowCommands } from '@/shared/windows/commands'
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
 import SettingsSelect from '@/shared/ui/MeowvOSSelect.vue'
 import ProfileSettings from './ProfileSettings.vue'
@@ -32,6 +34,24 @@ const profileSubtitle = computed(() => {
 const header = inject(WINDOW_HEADER_TITLE, ref(null))
 const content = ref<HTMLElement>()
 const tab = ref<Tab>('profile')
+const root = ref<HTMLElement>()
+const { state: sidebar, drawerVisible, sidebarId, closeDrawer } =
+  useCollapsibleSidebar({ app: 'settings', root, narrowWidth: 560, drawerOnly: true })
+const hosted = useWindowCommands(
+  () => sidebar.narrow ? [{
+    id: 'view.toggle-sidebar',
+    section: 'view',
+    label: t(drawerVisible.value ? 'settings.hideCategories' : 'settings.showCategories'),
+    icon: 'layout-sidebar',
+    placement: 'leading',
+    expanded: drawerVisible.value,
+    controls: sidebarId.value,
+    invoke: () => sidebar.setSidebar(!drawerVisible.value),
+  }] : [],
+  () => tab.value,
+)
+const narrow = computed(() => hosted && sidebar.narrow)
+const scrollPositions = new Map<Tab, number>()
 
 type NavIcon =
   | { kind: 'system'; name: SystemIconName }
@@ -65,9 +85,20 @@ function pageLabel(page: Tab): string {
   return t(NAV.find(item => item.id === page)?.label ?? 'profile.title')
 }
 
-function navigate(page: Tab): void { tab.value = page }
+function navigate(page: Tab): void {
+  tab.value = page
+  if (drawerVisible.value) {
+    closeDrawer()
+    void nextTick(() => content.value?.focus({ preventScroll: true }))
+  }
+}
 
-watch(tab, () => { if (content.value) content.value.scrollTop = 0 })
+watch(tab, (page, previous) => {
+  scrollPositions.set(previous, content.value?.scrollTop ?? 0)
+  void nextTick(() => {
+    if (content.value && page === tab.value) content.value.scrollTop = scrollPositions.get(page) ?? 0
+  })
+})
 watch(() => props.destination, value => { if (value?.startsWith('profile:')) navigate('profile') })
 onBeforeUnmount(() => {
   cancelAnimationFrame(dockPreviewFrame)
@@ -126,9 +157,12 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
       <span class="truncate">{{ pageLabel(tab) }}</span>
     </div>
   </Teleport>
-  <div class="desktop-split">
-    <div class="desktop-split-columns settings-layout">
-      <aside class="desktop-sidebar settings-sidebar">
+  <div ref="root" class="desktop-split" :data-narrow="narrow ? '' : undefined">
+    <div class="desktop-split-columns settings-layout" :class="{ 'desktop-split-columns--collapsible': narrow }">
+      <button v-if="drawerVisible" type="button" class="desktop-sidebar-backdrop" tabindex="-1"
+        :aria-label="t('settings.hideCategories')" @click="closeDrawer" />
+      <aside v-show="!narrow || drawerVisible" :id="sidebarId" class="desktop-sidebar settings-sidebar"
+        :aria-label="t('desktop.settings')">
         <DesktopSidebarItem class="settings-nav-item settings-account-nav" :selected="tab === 'profile'" @click="navigate('profile')">
           <span class="settings-account-icon">
             <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
@@ -157,7 +191,8 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
         </nav>
       </aside>
 
-      <div v-reveal-scrollbar ref="content" class="settings-content desktop-app-scroll" :data-settings-page="tab">
+      <div v-reveal-scrollbar ref="content" class="desktop-split-main settings-content desktop-app-scroll"
+        :data-settings-page="tab" :inert="drawerVisible || undefined" tabindex="-1" role="region" :aria-label="pageLabel(tab)">
         <div :key="tab" class="settings-page desktop-content-enter">
           <ProfileSettings v-if="tab === 'profile'" :t="t" :avatar="blobUrl"
             @change-name="name => save(() => settings.setDisplayName(name))"

@@ -5,13 +5,14 @@ import { makeCanvasState, type NoteCanvasState } from '@/domain/note';
 import { showToast } from '@/shared/composables/useToast';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import NoteCard from './components/NoteCard.vue';
-import { createNoteWindow, openNoteWindow } from './feature';
+import { createNoteWindow, openNoteWindow, useNewNoteCommand } from './feature';
 import { useNoteDeletion } from './runtime/useNoteDeletion';
 import { useNotesStore } from './store';
 import './notes.css';
 
 const props = defineProps<{ context: FeatureWindowContext }>();
 const notes = useNotesStore();
+useNewNoteCommand(() => props.context);
 const deleteNote = useNoteDeletion();
 const t = (key: string) => props.context.t(key);
 

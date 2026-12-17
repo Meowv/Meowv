@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import { ApiError, meowvOSApi } from '@/core/api';
 import CameraApp from './CameraApp.vue';
+import { WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands';
 
 const { makePlayer, useAuth } = vi.hoisted(() => ({
   makePlayer: vi.fn(),
@@ -29,7 +30,10 @@ function shadow(name: string, descriptor: PropertyDescriptor) {
     else Reflect.deleteProperty(document, name);
   });
 }
-async function mountCamera(width?: number) {
+async function mountCamera(
+  width?: number,
+  commandHost?: { frame: HTMLElement; bind: (provider: WindowCommandProvider) => () => void },
+) {
   if (width !== undefined)
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
@@ -51,8 +55,9 @@ async function mountCamera(width?: number) {
     return player;
   });
   const wrapper = mount(CameraApp, {
-    attachTo: document.body,
+    attachTo: commandHost?.frame ?? document.body,
     props: { visible: true, login: vi.fn() },
+    global: { provide: commandHost ? { [WINDOW_COMMAND_BIND]: commandHost.bind } : {} },
   });
   let fullscreen: Element | null = null;
   function updateFullscreen(element: Element | null) {
@@ -71,7 +76,7 @@ async function mountCamera(width?: number) {
   // 先卸载页面，再恢复文档的原始 Fullscreen 属性。
   cleanup.push(() => wrapper.unmount());
   await flushPromises();
-  const toggle = wrapper.get('main header button');
+  const toggle = wrapper.find('main header button');
   const full = () => wrapper.get('footer button[title*="视频全屏"]');
   return { wrapper, toggle, full, request, exit, updateFullscreen, player, auth, access, list };
 }
@@ -413,4 +418,36 @@ it('键盘刷新设备后有明确焦点位置，不恢复已销毁的抽屉按�
   await flushPromises();
   expect(wrapper.find('aside').exists()).toBe(false);
   expect(document.activeElement).toBe(wrapper.get('main header button').element);
+});
+
+it('从顶栏命令打开窄窗抽屉后，Esc 回到真实标题按钮而非不存在的局部视频按钮', async () => {
+  const frame = document.createElement('div');
+  frame.dataset.windowFrame = '';
+  const title = document.createElement('button');
+  title.dataset.windowCommand = 'view.toggle-devices';
+  frame.append(title);
+  document.body.append(frame);
+  cleanup.push(() => frame.remove());
+  let provider!: WindowCommandProvider;
+  const { wrapper } = await mountCamera(390, {
+    frame,
+    bind(state) {
+      provider = state;
+      return () => {};
+    },
+  });
+  expect(wrapper.find('main header button').exists()).toBe(false);
+  expect(provider.title?.()).toBe('入口');
+  const entry = provider.entries().find((command) => command.id === title.dataset.windowCommand)!;
+  expect(entry.placement).toBe('leading');
+  await entry.invoke('menu');
+  await flushPromises();
+  const close = wrapper.get('.drawer-close');
+  expect(document.activeElement).toBe(close.element);
+  const key = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  close.element.dispatchEvent(key);
+  await flushPromises();
+  expect(key.defaultPrevented).toBe(true);
+  expect(wrapper.find('aside').exists()).toBe(false);
+  expect(document.activeElement).toBe(title);
 });

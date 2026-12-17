@@ -15,6 +15,7 @@ import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue';
 import { confirmToast, showToast } from '@/shared/composables/useToast';
+import { useWindowCommands } from '@/shared/windows/commands';
 import { clampWindowRect, type Viewport } from '@/shared/windows/geometry';
 import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperCategory, WallpaperCursor, WallpaperItem } from './catalog/types';
@@ -30,7 +31,7 @@ type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
 const props = defineProps<{ windows?: WindowGateway }>();
 const root = useTemplateRef<HTMLElement>('root');
 const { state: sidebarState, sidebarVisible, drawerVisible, sidebarId, closeDrawer } =
-  useCollapsibleSidebar({ app: 'wallpaper', root, narrowWidth: 600 });
+  useCollapsibleSidebar({ app: 'wallpaper', root, narrowWidth: 600, menu: t });
 const wallpaper = useWallpaperStore();
 const systemWindows = useWindowsStore();
 const navGroups: readonly (readonly View[])[] = [
@@ -105,6 +106,17 @@ function setView(next: View) {
   categoryId.value = null;
   view.value = next;
 }
+useWindowCommands(() =>
+  navGroups.flat().map((option) => ({
+    id: 'view.wallpaper.' + option,
+    section: 'view' as const,
+    label: t('wallpaper.' + option),
+    checked: view.value === option,
+    radio: true,
+    invoke: () => setView(option),
+  })),
+);
+
 function setType(next: WallpaperContent) {
   categoryId.value = null;
   type.value = next;

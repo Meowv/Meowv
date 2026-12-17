@@ -22,6 +22,7 @@ import { intlLocale } from '@/i18n';
 import { UiIcon, WeatherIcon, type WeatherIconName } from '@/shared/icons';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
+import { useWindowCommands } from '@/shared/windows/commands';
 import type { WidgetDetailProps } from '../contract';
 import { degrees, forecastDays, localDate, localTime, weatherTrend } from './forecastDisplay';
 import {
@@ -151,6 +152,37 @@ frame.setSidebar = (open) => {
   if (frame.narrow) frame.drawerOpen = open;
   else update({ sidebarOpen: open });
 };
+
+const units = ['C', 'F'] as const;
+type TemperatureUnit = (typeof units)[number];
+function unitLabel(value: TemperatureUnit) {
+  return props.t(value === 'C' ? 'widget.weather.celsius' : 'widget.weather.fahrenheit');
+}
+function setUnit(value: TemperatureUnit) {
+  if (ready.value && unit.value !== value) update({ unit: value });
+}
+useWindowCommands(
+  () => [
+    {
+      id: 'view.toggle-sidebar',
+      section: 'view',
+      label: props.t(sidebar.value ? 'weatherApp.hideLocations' : 'weatherApp.showLocations'),
+      expanded: sidebar.value,
+      enabled: ready.value,
+      invoke: () => frame.setSidebar(!sidebar.value),
+    },
+    ...units.map((value) => ({
+      id: 'view.unit.' + value,
+      section: 'view' as const,
+      label: unitLabel(value),
+      checked: unit.value === value,
+      radio: true,
+      enabled: ready.value,
+      invoke: () => setUnit(value),
+    })),
+  ],
+  () => weatherQueryKey([query.value, language.value]),
+);
 
 function setValidationTarget(validating: boolean, location?: WeatherLocationOption) {
   validationTarget.value = validating ? location : undefined;
@@ -572,12 +604,13 @@ onBeforeUnmount(() => {
           :aria-label="t('widget.weather.unit')"
         >
           <button
-            v-for="value in ['C', 'F'] as const"
+            v-for="value in units"
             :key="value"
             type="button"
             :aria-pressed="unit === value"
-            :aria-label="t(value === 'C' ? 'widget.weather.celsius' : 'widget.weather.fahrenheit')"
-            @click="update({ unit: value })"
+            :aria-label="unitLabel(value)"
+            :disabled="!ready"
+            @click="setUnit(value)"
           >
             °{{ value }}
           </button>

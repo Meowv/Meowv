@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, type CSSProperties } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, watch, type CSSProperties } from 'vue'
 import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, dockMetrics, type DockPreferences } from '@/domain/dock'
 import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps'
 import { featureWindow } from '@/app/registry'
@@ -9,6 +9,7 @@ import type { Translate } from '@/i18n'
 import type { WindowPlacement, WindowRect } from '@/shared/windows/geometry'
 import { showToast } from '@/shared/composables/useToast'
 import { composedClosest, deepActiveElement, isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus'
+import { createWindowCommandRegistry, WINDOW_COMMAND_REGISTRY, type WindowCommand, type WindowCommandTarget } from '@/shared/windows/commands'
 import { useWindowsStore, type WindowInstance } from './windows'
 import WindowDock from './WindowDock.vue'
 import WindowFrame from './WindowFrame.vue'
@@ -71,6 +72,24 @@ const closing = new Set<string>()
 /** 正在播放退场动画的窗口；动画结束后才真正关闭。 */
 const exiting = reactive(new Set<string>())
 const exitTimers = new Map<string, number>()
+const nativeFullscreen = ref(false)
+const commandEpoch = ref(0)
+const commandRegistry = createWindowCommandRegistry(
+  id => !nativeFullscreenObscuresDesktop() && !closing.has(id) && isForegroundWindow(id),
+  () => commandEpoch.value,
+  windowControlCommands,
+  () => showToast(props.t('menuBar.commandFailed'), { kind: 'warning' }),
+)
+provide(WINDOW_COMMAND_REGISTRY, commandRegistry)
+function nativeFullscreenObscuresDesktop(): boolean {
+  const element = document.fullscreenElement
+  if (!element) return false
+  // 浏览器把整张桌面全屏时顶栏仍在；视频等局部进入顶层时则不能派发。
+  const desktop = host.value?.closest('[data-desktop-root]')
+  return !desktop || !element.contains(desktop)
+}
+function syncNativeFullscreen() { nativeFullscreen.value = nativeFullscreenObscuresDesktop() }
+
 const windowGateway: WindowGateway = { isOpen: windows.isOpen, openWindow, closeWindow: requestClose, activateWindow, openFeature: openFeatureWindow, minimizeWindow: (id) => minimizeWindow(id, false) }
 
 function prefersReducedMotion(): boolean {
@@ -703,12 +722,15 @@ onMounted(() => {
   measure()
   window.addEventListener('resize', measure)
   window.addEventListener('keydown', onKeydown)
+  syncNativeFullscreen()
+  document.addEventListener('fullscreenchange', syncNativeFullscreen)
   document.addEventListener('pointerdown', dismissNoStageRail, true)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', measure)
   window.removeEventListener('keydown', onKeydown)
+  document.removeEventListener('fullscreenchange', syncNativeFullscreen)
   document.removeEventListener('pointerdown', dismissNoStageRail, true)
   for (const timer of exitTimers.values()) window.clearTimeout(timer)
   exitTimers.clear()
@@ -762,6 +784,58 @@ const activeApp = computed(() => {
   return undefined
 })
 
+function windowControlCommands(id: string): WindowCommand[] {
+  const match = stageEntries.value.find(({ instance }) => instance.id === id)
+  if (!match) return []
+  const { instance, view, presentation } = match
+  const controls: WindowCommand[] = [{
+    id: 'window.close', section: 'window', label: props.t('window.close'), icon: 'close',
+    invoke: () => requestClose(id),
+  }]
+  if (view?.dock) controls.push({
+    id: 'window.minimize', section: 'window', label: props.t('window.minimize'), icon: 'minimize',
+    invoke: () => { minimizeWindow(id) },
+  })
+  if (!instance.placement.compact && canFill(instance)) controls.push({
+    id: 'window.fill', section: 'window', label: fullscreenLabel(instance, presentation?.filled),
+    icon: 'maximize', invoke: () => toggleFill(instance),
+  })
+  const app = owningApp(instance)
+  if (!app) return controls
+  const peers = renderedWindows.value.filter(({ instance: peer, view: peerView }) =>
+    peer.id !== id && owningApp(peer)?.id === app.id && !windows.isModal(peer) &&
+    !peerView?.hidden && !exiting.has(peer.id),
+  )
+  for (const peer of peers) {
+    const sibling = peer.instance
+    controls.push({
+      id: 'window.activate:' + sibling.id, section: 'window',
+      label: commandRegistry.title(sibling.id) ?? peer.view?.title ?? sibling.title,
+      invoke: () => { if (windows.get(sibling.id) === sibling) activateWindow(sibling.id) },
+    })
+  }
+  return controls
+}
+
+const menuOwner = computed(() => {
+  const id = activeWindow.value?.instance.id
+  return id && activeApp.value && !nativeFullscreen.value && !windows.activeModal &&
+    isForegroundWindow(id) ? id : undefined
+})
+// 即便在同一个事件循环中切走再切回，也不能重新激活先前打开的菜单。
+watch([menuOwner, nativeFullscreen, () => activeWindow.value?.instance], () => {
+  commandEpoch.value++
+}, { flush: 'sync' })
+const activeCommands = computed<WindowCommandTarget | undefined>(() => {
+  const id = menuOwner.value
+  if (!id) return undefined
+  return {
+    id,
+    entries: () => commandRegistry.entries(id),
+    open: () => menuOwner.value === id ? commandRegistry.open(id) : undefined,
+  }
+})
+
 function flushWindow(instance: WindowInstance, view: WindowView | undefined): boolean {
   return !!(view?.flushFullscreen || instance.flush || instance.stageKey === WALLPAPER_APP.id)
 }
@@ -773,7 +847,7 @@ const trueFullscreenWindowId = computed(() => {
 })
 const trueFullscreen = computed(() => !!trueFullscreenWindowId.value)
 
-defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, trueFullscreen, trueFullscreenWindowId, stageDragging: stageDrag.preview, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
+defineExpose({ dockInset: bottomInset, desktopCovered, activeApp, activeCommands, trueFullscreen, trueFullscreenWindowId, stageDragging: stageDrag.preview, openFeatureWindow, openWindow, closeWindow, activateWindow, minimizeDesktopWindows, resizeTo })
 </script>
 
 <template>

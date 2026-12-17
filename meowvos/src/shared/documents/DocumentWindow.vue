@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T">
 import { defaultT } from '@/i18n';
-import { computed, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { useDocuments } from './useDocuments';
 import type { WindowFiles } from '@/contracts/files';
 import { AppIcon, UiIcon } from '@/shared/icons';
@@ -8,6 +8,13 @@ import type { AppIconName } from '@/shared/icons/types';
 import EditorMenu from './EditorMenu.vue';
 import type { EditorFileAction } from './editorMenu';
 import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
+import {
+  useWindowCommands,
+  windowCommandButton,
+  type WindowCommand,
+} from '@/shared/windows/commands';
+
+const SIDEBAR_COMMAND = 'view.toggle-sidebar';
 const props = defineProps<{
   docs: ReturnType<typeof useDocuments<T>>;
   files: WindowFiles;
@@ -17,6 +24,7 @@ const props = defineProps<{
   isForeground?: () => boolean;
   fileActions?: readonly EditorFileAction[];
   exportActions?: readonly EditorFileAction[];
+  viewCommands?: readonly WindowCommand[];
 }>();
 const emit = defineEmits<{ create: [] }>();
 const { current, list, sidebar, busy, status, failed, blocked, saveActions } = props.docs;
@@ -28,14 +36,22 @@ const drawerOpen = computed(() => compact.value && showSidebar.value);
 const sidebarId = useId();
 const toggle = ref<HTMLButtonElement>();
 const listPanel = ref<HTMLElement>();
+const listScroll = ref<HTMLElement>();
+let savedScroll = 0;
+const fileBar = ref<HTMLElement>();
+let frame: HTMLElement | null = null;
 const search = ref<HTMLInputElement>();
 let returnToToggle = false;
 function closeSidebar() {
   returnToToggle = true;
   sidebar.value = false;
 }
+function toggleSidebar() {
+  if (showSidebar.value) closeSidebar();
+  else sidebar.value = true;
+}
 function onSidebarEscape(event: KeyboardEvent) {
-  if (!isPopupEscape(event) || !showSidebar.value) return;
+  if (!isPopupEscape(event) || !showSidebar.value || props.isForeground?.() === false) return;
   // 窄窗抽屉覆盖内容，从工具栏按键也能退出；宽窗保留侧栏本身的 Escape。
   if (
     !drawerOpen.value &&
@@ -46,13 +62,22 @@ function onSidebarEscape(event: KeyboardEvent) {
   event.stopPropagation();
   closeSidebar();
 }
+watch(showSidebar, (open) => {
+  if (!open && listScroll.value) savedScroll = listScroll.value.scrollTop;
+});
 watch(
   showSidebar,
   (open) => {
+    if (open && listScroll.value) listScroll.value.scrollTop = savedScroll;
     const target =
-      open && drawerOpen.value ? search.value : !open && returnToToggle ? toggle.value : undefined;
+      open && drawerOpen.value
+        ? search.value
+        : !open && returnToToggle
+          ? (windowCommandButton(frame, SIDEBAR_COMMAND) ?? toggle.value)
+          : undefined;
     returnToToggle = false;
-    if (target && !target.closest('[inert]')) restorePopupFocus(target);
+    if (target && props.isForeground?.() !== false && !target.closest('[inert]'))
+      restorePopupFocus(target);
   },
   { flush: 'post' },
 );
@@ -63,13 +88,18 @@ watch(root, (el, _, cleanup) => {
     if (!width) return;
     menuCompact.value = width <= 820;
     const next = width <= 820;
-    if (next !== compact.value && sidebar.value) sidebar.value = undefined;
+    if (next !== compact.value) {
+      // 只在折叠真的让当前焦点消失时主动归焦，缩放不打断其它编辑域。
+      if (next && showSidebar.value && listPanel.value?.contains(document.activeElement))
+        returnToToggle = true;
+      if (sidebar.value) sidebar.value = undefined;
+    }
     compact.value = next;
   });
   observer.observe(el);
   cleanup(() => observer.disconnect());
 });
-const menuActions = computed<EditorFileAction[]>(() => {
+function fileActions(includeExports: boolean, includeRename = false): EditorFileAction[] {
   const shared: EditorFileAction[] = [
     {
       id: 'new',
@@ -98,6 +128,14 @@ const menuActions = computed<EditorFileAction[]>(() => {
       ...props.fileActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),
     );
   if (!current.value) return shared;
+  if (includeRename)
+    shared.push({
+      id: 'rename',
+      label: defaultT('documents.rename'),
+      icon: 'rename',
+      disabled: busy.value,
+      run: () => void props.docs.rename(),
+    });
   if (failed.value)
     shared.push({
       id: 'duplicate',
@@ -116,12 +154,49 @@ const menuActions = computed<EditorFileAction[]>(() => {
       run: () => void props.docs.save(action.as),
     })),
   );
-  if (menuCompact.value && props.exportActions?.length)
+  if (includeExports && props.exportActions?.length)
     shared.push(
       ...props.exportActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),
     );
   return shared;
+}
+const menuActions = computed(() => fileActions(menuCompact.value));
+function openFileAction(action: EditorFileAction) {
+  // 本窗口的文件按钮是配置/导出面板的就地回焦点；外层菜单正在退出。
+  const anchor = fileBar.value?.querySelector<HTMLElement>('button[aria-haspopup="menu"]');
+  if (anchor && !action.disabled) action.run(anchor);
+}
+const inWindow = useWindowCommands(
+  () => [
+    ...fileActions(true, true).map((action): WindowCommand => ({
+      id: 'file.document-' + action.id,
+      section: 'file',
+      label:
+        action.id === 'new' ? defaultT('documents.create', { name: props.name }) : action.label,
+      icon: action.icon,
+      enabled: !action.disabled,
+      invoke: () => openFileAction(action),
+    })),
+    {
+      id: SIDEBAR_COMMAND,
+      section: 'view',
+      label: defaultT(showSidebar.value ? 'documents.hideList' : 'documents.showList'),
+      icon: 'layout-sidebar',
+      placement: 'leading',
+      expanded: showSidebar.value,
+      controls: showSidebar.value ? sidebarId : undefined,
+      invoke: toggleSidebar,
+    },
+    ...(props.viewCommands ?? []),
+  ],
+  () => `${current.value?.id ?? ''}:${props.docs.activation.value}`,
+  () => current.value?.title,
+);
+onMounted(() => {
+  frame = inWindow ? (root.value?.closest<HTMLElement>('[data-window-frame]') ?? null) : null;
+  frame?.addEventListener('keydown', onSidebarEscape);
 });
+onBeforeUnmount(() => frame?.removeEventListener('keydown', onSidebarEscape));
 function chooseFile(id: string, trigger: HTMLElement) {
   const action = menuActions.value.find((row) => row.id === id);
   if (action && !action.disabled) action.run(trigger);
@@ -142,13 +217,15 @@ const filtered = computed(() =>
     @drop="files.drop"
     @wheel.stop
   >
-    <header class="file-toolbar">
+    <header ref="fileBar" class="file-toolbar">
       <button
+        v-if="!inWindow"
         ref="toggle"
+        type="button"
         :aria-label="defaultT('documents.list')"
         :aria-expanded="showSidebar"
         :aria-controls="showSidebar ? sidebarId : undefined"
-        @click="showSidebar ? closeSidebar() : (sidebar = true)"
+        @click="toggleSidebar"
       >
         <UiIcon name="layout-sidebar" :size="18" />
       </button>
@@ -166,7 +243,7 @@ const filtered = computed(() =>
       </template>
       <slot name="open" />
       <button
-        v-if="current"
+        v-if="current && !inWindow"
         class="doc-title truncate"
         :title="defaultT('documents.rename')"
         @click="docs.rename"
@@ -174,6 +251,16 @@ const filtered = computed(() =>
         {{ current.title }}
       </button>
       <span v-else class="spacer" />
+      <button
+        v-if="current && inWindow"
+        type="button"
+        :disabled="busy"
+        :aria-label="defaultT('documents.rename')"
+        :title="defaultT('documents.rename')"
+        @click="docs.rename"
+      >
+        <UiIcon name="rename" :size="18" />
+      </button>
       <small
         v-if="status || blocked"
         class="file-status"
@@ -218,7 +305,7 @@ const filtered = computed(() =>
           type="search"
           :placeholder="defaultT('documents.search')"
         />
-        <div class="doc-list">
+        <div ref="listScroll" class="doc-list">
           <button
             v-for="item in filtered"
             :key="item.id"

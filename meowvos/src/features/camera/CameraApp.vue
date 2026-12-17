@@ -7,6 +7,7 @@ import type { CameraDevice, CameraDirection } from '@/core/api/types';
 import { labels, message, playback, type Phase } from './playback';
 import { UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
+import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 const props = defineProps<{
   visible: boolean;
   isForeground?: () => boolean;
@@ -75,6 +76,43 @@ const page = ref(!document.hidden);
 let request: AbortController | undefined, stream: ReturnType<typeof playback> | undefined;
 const active = computed(() => props.visible && page.value);
 const running = computed(() => !['idle', 'error'].includes(phase.value));
+const DEVICE_COMMAND = 'view.toggle-devices';
+const deviceTitle = computed(() => selected.value?.displayName || defaultT('camera.title'));
+const hasCommandHost = useWindowCommands(
+  () =>
+    active.value &&
+    auth.isVerified &&
+    !!auth.userId &&
+    !notice.value &&
+    devices.value.length > 0 &&
+    !nativeFullscreen.value
+      ? [
+          {
+            id: DEVICE_COMMAND,
+            section: 'view',
+            label: deviceLabel.value,
+            icon: 'layout-sidebar',
+            expanded: devicesVisible.value,
+            controls: devicesVisible.value ? devicesId : undefined,
+            placement: 'leading',
+            invoke: toggleDevices,
+          },
+        ]
+      : [],
+  () =>
+    JSON.stringify([
+      auth.userId,
+      auth.sessionGeneration,
+      selected.value?.deviceFingerprint,
+      notice.value?.kind,
+      nativeFullscreen.value,
+    ]),
+  () => deviceTitle.value,
+);
+const localChrome = computed(() => nativeFullscreen.value || !hasCommandHost);
+function deviceTrigger() {
+  return localChrome.value ? deviceToggle.value : windowCommandButton(frame, DEVICE_COMMAND);
+}
 const connecting = computed(() => phase.value === 'preparing' || phase.value === 'loading');
 function stop() {
   stream?.stop();
@@ -132,7 +170,7 @@ function refreshList() {
       return;
     const action = notice.value
       ? screen.value?.querySelector<HTMLButtonElement>('.gate button')
-      : deviceToggle.value;
+      : deviceTrigger();
     action?.focus({ preventScroll: true });
   });
 }
@@ -234,11 +272,11 @@ function closeDevices(restoreFocus = true) {
   compactDevicesOpen.value = false;
   if (restoreFocus)
     void nextTick(() => {
-      if (!drawerOpen.value && canRestoreFocus())
-        deviceToggle.value?.focus({ preventScroll: true });
+      if (!drawerOpen.value && canRestoreFocus()) deviceTrigger()?.focus({ preventScroll: true });
     });
 }
 function toggleDevices() {
+  if (!canRestoreFocus() || notice.value || !auth.isVerified || !auth.userId) return;
   if (!drawer.value) {
     collapsed.value = !collapsed.value;
     return;
@@ -482,7 +520,7 @@ onBeforeUnmount(() => {
         </button>
       </aside>
       <main :inert="drawerOpen || undefined">
-        <header class="video-heading">
+        <header v-if="localChrome" class="video-heading">
           <button
             ref="deviceToggle"
             type="button"
@@ -496,7 +534,7 @@ onBeforeUnmount(() => {
             <UiIcon name="layout-sidebar" :size="18" />
             <span class="visual-label" aria-hidden="true">{{ defaultT('camera.devices') }}</span>
           </button>
-          <b :title="selected?.displayName">{{ selected?.displayName }}</b>
+          <b :title="deviceTitle">{{ deviceTitle }}</b>
           <span class="video-status" :data-phase="phase">{{ statusLabel }}</span>
         </header>
         <div class="viewport">
@@ -544,6 +582,14 @@ onBeforeUnmount(() => {
               <UiIcon :name="connecting ? 'close' : 'player-stop'" :size="18" />
               {{ defaultT(connecting ? 'camera.cancelConnection' : 'camera.stop') }}
             </button>
+            <span
+              v-if="!localChrome"
+              class="video-status footer-status"
+              :data-phase="phase"
+              :title="statusLabel"
+            >
+              {{ statusLabel }}
+            </span>
           </div>
           <button
             type="button"
@@ -867,7 +913,15 @@ video {
   border-top: 1px solid rgb(248 250 252 / 12%);
 }
 .transport {
-  margin-inline-end: auto;
+  flex: 1;
+  min-width: 0;
+}
+.transport .footer-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .ptz-panel {
   position: absolute;
@@ -893,8 +947,7 @@ video {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
-    outline: 2px solid HighlightText;
-    outline-offset: -4px;
+    box-shadow: inset 0 0 0 2px HighlightText;
   }
 }
 @media (pointer: coarse) {

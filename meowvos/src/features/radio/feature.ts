@@ -19,13 +19,13 @@ export const radioFeature: FeatureApp = {
         maximizable: true,
         maximizeToFullscreen: true,
       },
-      props: (t) => ({ t }),
       context: (context) => ({
         titleAction: {
           component: MediaSidebarAction,
           props: { app: 'radio', t: context.t },
         },
         titleActionStart: true,
+        props: { t: context.t, isForeground: context.isForeground },
       }),
     },
   ],

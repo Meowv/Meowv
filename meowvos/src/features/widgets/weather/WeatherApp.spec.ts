@@ -7,6 +7,11 @@ import type { WeatherPayload } from '@/core/api/types';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { defaultT } from '@/i18n';
+import {
+  createWindowCommandRegistry,
+  WINDOW_COMMAND_BIND,
+  type WindowCommandProvider,
+} from '@/shared/windows/commands';
 import WeatherApp from './WeatherApp.vue';
 import { previewWeather } from './preview';
 
@@ -24,6 +29,7 @@ function forecast(location: typeof shanghai, temp: number): WeatherPayload {
   };
 }
 
+const commands = createWindowCommandRegistry(() => true, () => 0);
 async function open(locations = [shanghai, beijing]) {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), {
     serverOrigin: 'https://meowv-os.example',
@@ -46,6 +52,8 @@ async function open(locations = [shanghai, beijing]) {
     },
     global: {
       provide: {
+        [WINDOW_COMMAND_BIND as symbol]: (provider: WindowCommandProvider) =>
+          commands.register('weather', provider),
         [BOOT_RESULT_KEY as symbol]: {
           scopeReady: ref(true),
           scopeStorage: shallowRef(storage),
@@ -61,6 +69,26 @@ async function open(locations = [shanghai, beijing]) {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it('uses the same units in the menu and sidebar without changing city or refetching', async () => {
+  const api = vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue(forecast(shanghai, 20));
+  const view = await open();
+  try {
+    const selected = () => commands.entries('weather').find((entry) => entry.checked)?.id;
+    expect(selected()).toBe('view.unit.C');
+    expect(commands.open('weather')?.run('view.unit.F', 'menu')).toBe(true);
+    await flushPromises();
+    expect(view.get('.weather-hero-temperature').text()).toContain('68');
+    expect(view.get('.weather-unit-choice [aria-pressed="true"]').text()).toBe('°F');
+    await view.get('.weather-unit-choice button:first-child').trigger('click');
+    expect(selected()).toBe('view.unit.C');
+    expect(view.get('.weather-hero-temperature').text()).toContain('20');
+    expect(view.get('.weather-app-hero h2').text()).toBe('上海');
+    expect(api).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+  }
 });
 
 it('names the pending city without showing the previous reading under its name', async () => {
