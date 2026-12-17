@@ -9,6 +9,7 @@ it('builds a system menu with semantic icons and grouped dividers', () => {
     { id: 'about-system', label: '关于 Meowv OS', icon: 'info' },
     { id: 'settings', label: '系统设置', icon: 'settings', divider: true },
     { id: 'apps', label: '应用程序', icon: 'apps' },
+    { id: 'starter-guide', label: '新手引导', icon: 'book-open' },
     { id: 'lock', label: '锁定', icon: 'lock', divider: true },
     { id: 'login', label: '登录 / 注册', icon: 'login' },
   ]);

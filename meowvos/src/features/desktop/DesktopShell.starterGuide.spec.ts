@@ -8,14 +8,28 @@ import { ApiClient, setApiClient } from '@/core/api/client';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { useAuthStore } from '@/features/account';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import DesktopShell from './DesktopShell.vue';
 import { useDesktopStore } from './stores/desktop';
 
 const guide = '[data-desktop-starter-guide]';
+const apps = '[data-dock-item="app-apps"]';
+const calculator = '[data-app-id="app-calculator"]';
+const minimize = '[data-window-id="calculator"] [data-window-minimize]';
+const restore = '[data-dock-window="calculator"]';
+const guideKey = 'desktop-starter-guide-v1';
 const serverOrigin = 'https://meowv.example.test';
 let wrapper: VueWrapper | undefined;
 
 beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    // JSDOM 没有布局；只模拟引导需要定位的真实按钮。
+    const rect = new DOMRect(150, 320, 48, 48);
+    const boxes = this.matches([apps, calculator, minimize, restore].join(',')) ? [rect] : [];
+    return Object.assign(boxes, { item: (index: number) => boxes[index] ?? null });
+  });
   setApiClient(new ApiClient({ baseUrl: '/api/v1/os' }));
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('prefers-reduced-motion'),
@@ -27,6 +41,8 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount();
   wrapper = undefined;
+  clearToasts();
+  vi.restoreAllMocks();
   setApiClient(null);
   vi.unstubAllGlobals();
 });
@@ -69,37 +85,110 @@ it('shows an optional guide without stealing focus, and skipping survives a new 
   expect(desktop.get(guide).attributes('aria-labelledby')).toBe('desktop-starter-guide-title');
   expect(document.activeElement).toBe(document.body);
   expect(desktop.get('[data-desktop-content]').attributes('inert')).toBeUndefined();
-  expect(desktop.get(guide).text()).toContain('右键桌面空白处');
+  expect(desktop.get(guide).text()).toContain('从程序坞开始');
+  expect(desktop.get(apps).attributes('aria-describedby')).toBe(
+    desktop.get(guide + ' [aria-live]').attributes('id'),
+  );
   const skip = desktop.get<HTMLButtonElement>(`${guide} header button`);
   skip.element.focus();
   expect(document.activeElement).toBe(skip.element);
   await skip.trigger('click');
   expect(desktop.find(guide).exists()).toBe(false);
   expect(document.activeElement).toBe(desktop.get('[data-desktop-root]').element);
+  expect(desktop.get(apps).attributes('aria-describedby')).toBeUndefined();
+  expect(await scope.get(guideKey)).toBe('dismissed');
   desktop.unmount();
   const reloaded = await mountDesktop(scope);
   expect(reloaded.desktop.find(guide).exists()).toBe(false);
 });
 
-it('opens each actual system app from the guide without blocking the desktop once closed', async () => {
+it('follows the actual launch, minimize and restore controls, then remembers completion', async () => {
   const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
   const { desktop, windows } = await mountDesktop(scope);
-  for (const [label, id] of [
-    ['打开应用程序', 'apps'],
-    ['试试白板', 'whiteboard'],
-    ['添加小组件', 'widgets'],
-  ] as const) {
-    const button = desktop
-      .get(guide)
-      .findAll('button')
-      .find((candidate) => candidate.text() === label);
-    expect(button).toBeDefined();
-    await button!.trigger('click');
-    expect(windows.isOpen(id)).toBe(true);
+  const step = () => desktop.get(guide).attributes('data-desktop-starter-guide');
+  expect(step()).toBe('apps');
+  await desktop.get(apps).trigger('click');
+  expect(step()).toBe('calculator');
+  const tile = await vi.waitFor(() => desktop.get(calculator));
+  await vi.waitFor(() => expect(tile.attributes('aria-describedby')).toBeDefined());
+  await tile.trigger('click');
+  expect(step()).toBe('minimize');
+  expect(windows.get('calculator')?.minimized).toBe(false);
+  await desktop.get(minimize).trigger('click');
+  expect(windows.get('calculator')?.minimized).toBe(true);
+  expect(step()).toBe('restore');
+  expect(await scope.get(guideKey)).toBeNull();
+  await desktop.get(restore).trigger('click');
+  expect(windows.get('calculator')?.minimized).toBe(false);
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(toastItems.value.some((item) => item.key === 'starter-guide')).toBe(true);
+  expect(await scope.get(guideKey)).toBe('completed');
+  desktop.unmount();
+  const again = await mountDesktop(scope);
+  expect(again.desktop.find(guide).exists()).toBe(false);
+});
+
+it('follows filtered search and leaves search and composition keys to the launcher', async () => {
+  const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
+  const { desktop, windows } = await mountDesktop(scope);
+  await desktop.get(apps).trigger('click');
+  const input = await vi.waitFor(() =>
+    desktop.get<HTMLInputElement>('[data-window-id="apps"] input[type=search]'),
+  );
+  await input.setValue('nonmatching');
+  await vi.waitFor(() => expect(desktop.get(guide).text()).toContain('搜索框'));
+  await input.trigger('keydown', { key: 'Escape', isComposing: true });
+  expect(input.element.value).toBe('nonmatching');
+  await input.trigger('keydown', { key: 'Escape' });
+  expect(input.element.value).toBe('');
+  expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('calculator');
+  await input.setValue('计算器');
+  await input.trigger('keydown', { key: 'Enter' });
+  expect(windows.isOpen('calculator')).toBe(true);
+  expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('minimize');
+  await desktop.get(guide + ' header button').trigger('keydown', { key: 'Escape' });
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(windows.isOpen('calculator')).toBe(true);
+  expect(await scope.get(guideKey)).toBe('dismissed');
+});
+
+it('pauses for another app or a menu, and closing a window does not finish the tour', async () => {
+  const scope = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin, userId: null });
+  const { desktop, windows } = await mountDesktop(scope);
+  await desktop.get('[data-dock-item="app-settings"]').trigger('click');
+  expect(desktop.find(guide).exists()).toBe(false);
+  windows.close('settings');
+  await flushPromises();
+  await desktop.get(apps).trigger('click');
+  const tile = await vi.waitFor(() => desktop.get(calculator));
+  await tile.trigger('click');
+  windows.close('calculator');
+  await flushPromises();
+  expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('apps');
+  await desktop.get('[data-desktop-root]').trigger('contextmenu');
+  expect(desktop.find(guide).exists()).toBe(false);
+  expect(await scope.get(guideKey)).toBeNull();
+});
+
+it('respects legacy skip markers and lets an account explicitly replay without writing its scope', async () => {
+  const driver = new MemoryStorageAdapter();
+  for (const userId of [null, 'known-user']) {
+    const scope = new ScopedStorage(driver, { serverOrigin, userId });
+    if (!userId) await scope.set(guideKey, 'dismissed');
+    const { desktop } = await mountDesktop(scope);
     expect(desktop.find(guide).exists()).toBe(false);
-    windows.close(id);
+    await desktop.get('[data-system-menu-bar] [aria-label="Meowv OS 系统菜单"]').trigger('click');
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (el) => el.textContent?.trim() === '新手引导',
+    );
+    expect(item).toBeDefined();
+    item!.click();
     await flushPromises();
-    expect(desktop.find(guide).exists()).toBe(true);
+    expect(desktop.get(guide).attributes('data-desktop-starter-guide')).toBe('apps');
+    await desktop.get(guide + ' header button').trigger('click');
+    expect(await scope.get(guideKey)).toBe(userId ? null : 'dismissed');
+    desktop.unmount();
+    wrapper = undefined;
   }
 });
 

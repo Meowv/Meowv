@@ -39,6 +39,7 @@ const emit = defineEmits<{
   inset: [height: number];
   open: [feature: string];
   lock: [];
+  guide: [];
   login: [];
   chat: [];
   logout: [trigger?: HTMLButtonElement];
@@ -149,6 +150,11 @@ function selectSystem(id: string) {
     close(true);
     if (id === 'pick') void props.files.pick();
     if (id === 'recent') props.files.recent();
+    return;
+  }
+  if (id === 'starter-guide') {
+    close(true);
+    emit('guide');
     return;
   }
   if (id === 'lock' || id === 'login' || id === 'logout') {

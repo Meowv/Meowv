@@ -1207,15 +1207,24 @@ watch(() => windows.activeModal, (modal) => {
 const starterGuide = useDesktopStarterGuide(() => {
   if (!boot?.scopeReady.value || boot.storageError.value || auth.userId || store.hasRestoredLayout) return null
   return boot.scopeStorage.value
+}, windows, () => showToast(t('desktop.starter.complete'), { kind: 'success', key: 'starter-guide', duration: 5000 }))
+
+const guideStep = computed(() => {
+  if (locked.value || (!starterGuide.replaying.value && store.currentPage !== 0) ||
+      activePanel.value || windows.activeModal || dialog.value || signOutRequest.value ||
+      openedFolderId.value || fileBusy.value || fileDialog.value || renamingId.value ||
+      drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging.value ||
+      windowHost.value?.stageDragging || context.value || blankMenu.value) return
+  return starterGuide.visibleStep.value
 })
-const showStarterGuide = computed(() => starterGuide.visible.value &&
-  !locked.value && store.currentPage === 0 && !activePanel.value && !windows.visible.length &&
-  !windows.activeModal && !dialog.value && !openedFolderId.value && !fileBusy.value && !fileDialog.value &&
-  !drag.isDragging.value && !drag.isKeyboardDragging.value && !context.value && !blankMenu.value)
 
 function dismissStarterGuide(): void {
   starterGuide.dismiss()
-  rootRef.value?.focus({ preventScroll: true })
+  const active = rootRef.value?.querySelector<HTMLElement>('[data-desktop-starter-guide]')
+  if (!active?.contains(document.activeElement)) return
+  const frame = windows.visible.at(-1)
+  const target = frame && rootRef.value?.querySelector<HTMLElement>(`[data-window-id="${CSS.escape(frame.id)}"]:not([inert])`)
+  restorePopupFocus(target ?? rootRef.value)
 }
 
 function canCloseFolder(): boolean {
@@ -1394,6 +1403,7 @@ onBeforeUnmount(() => {
       @lock="locked = true"
       @login="openAuth"
       @logout="requestSignOut"
+      @guide="starterGuide.replay"
     />
     <Teleport defer to="#meowv-os-system-overlays">
       <Transition name="control-center-panel" :duration="{ enter: 220, leave: 160 }">
@@ -1518,11 +1528,9 @@ onBeforeUnmount(() => {
     </div>
 
     <DesktopStarterGuide
-      v-if="showStarterGuide"
+      v-if="guideStep"
       :t="t"
-      @open-apps="windowGateway.openFeature?.('apps')"
-      @open-whiteboard="windowGateway.openFeature?.('whiteboard')"
-      @open-widgets="openCreationDialog('add-widget', store.currentPage)"
+      :step="guideStep"
       @dismiss="dismissStarterGuide"
     />
 
@@ -1698,7 +1706,8 @@ onBeforeUnmount(() => {
         :menu-bar-inset="menuBarInset"
         :dock-preferences="settings.dock"
         :dock-magnification-preview="settings.previewingDockMagnification"
-        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging"
+        :dock-interaction="drag.isDragging.value || drag.isKeyboardDragging.value || launcherDragging ||
+          guideStep === 'apps' || guideStep === 'restore'"
         :stage-auto-hide="settings.stageAutoHide"
         :dock-disabled="fileBusy || !!dialog || !!openedFolder || !!signOutRequest"
       />
