@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { SystemIcon, UiIcon } from '@/shared/icons';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
-import { defaultT } from '@/i18n'
-import { restorePopupFocus } from '@/shared/windows/popupFocus'
-import type { WindowRect } from '@/shared/windows/geometry'
-import { clampPopupRect, usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
-import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
-import './desktop-window/desktop-window.css'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+  type CSSProperties,
+} from 'vue';
+import { defaultT } from '@/i18n';
+import { restorePopupFocus } from '@/shared/windows/popupFocus';
+import type { WindowRect } from '@/shared/windows/geometry';
+import { clampPopupRect, usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag';
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow';
+import './desktop-window/desktop-window.css';
 
 /**
  * 共享的 macOS 风格模态框，供不属于功能窗口的桌面对话框使用。
@@ -14,25 +22,25 @@ import './desktop-window/desktop-window.css'
  */
 const props = withDefaults(
   defineProps<{
-    title: string
-    closeLabel: string
-    descriptionId?: string
-    maxWidth?: number | string
-    maxHeight?: string
-    zIndex?: number | string
-    fullscreenOnMobile?: boolean
-    desktopApp?: boolean
-    bottomInset?: number
+    title: string;
+    closeLabel: string;
+    descriptionId?: string;
+    maxWidth?: number | string;
+    maxHeight?: string;
+    zIndex?: number | string;
+    fullscreenOnMobile?: boolean;
+    desktopApp?: boolean;
+    bottomInset?: number;
     /** 表单有未保存内容时忽略 Esc、遮罩与标题栏关闭，直到用户显式取消。 */
-    dirty?: boolean
-    closeOnBackdrop?: boolean
+    dirty?: boolean;
+    closeOnBackdrop?: boolean;
     /** 标题栏拖动默认开启；少数需要固定在原位的弹框可显式关闭。 */
-    draggable?: boolean
+    draggable?: boolean;
     /** 标题栏绿灯是否切换最大化。 */
-    maximizable?: boolean
+    maximizable?: boolean;
     /** 提供后在标题右侧显示主题色打勾确认按钮。 */
-    confirmLabel?: string
-    confirmDisabled?: boolean
+    confirmLabel?: string;
+    confirmDisabled?: boolean;
   }>(),
   {
     maxWidth: 560,
@@ -45,108 +53,127 @@ const props = withDefaults(
     maximizable: true,
     confirmDisabled: false,
   },
-)
+);
 
 const emit = defineEmits<{
-  (event: 'close'): void
-  (event: 'confirm'): void
-}>()
+  (event: 'close'): void;
+  (event: 'confirm'): void;
+}>();
 
-const panel = ref<HTMLElement | null>(null)
-const header = ref<HTMLElement | null>(null)
-const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
-let returnFocus: HTMLElement | null = null
-const maximized = ref(false)
-let restoreRect: WindowRect | undefined
+const panel = ref<HTMLElement | null>(null);
+const header = ref<HTMLElement | null>(null);
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header);
+let returnFocus: HTMLElement | null = null;
+const maximized = ref(false);
+let restoreRect: WindowRect | undefined;
 
 const rootStyle = computed<CSSProperties>(() => ({
   zIndex: props.zIndex,
-  '--meowv-os-modal-width': typeof props.maxWidth === 'number' ? `${props.maxWidth}px` : props.maxWidth,
+  '--meowv-os-modal-width':
+    typeof props.maxWidth === 'number' ? `${props.maxWidth}px` : props.maxWidth,
   '--meowv-os-modal-height': props.maxHeight,
   '--meowv-os-modal-bottom-inset': `${props.bottomInset ?? 0}px`,
-}))
+}));
 
 // 共享几何与拖拽：面板默认居中，拖动后只改 fixed 定位，不动入场动画使用的 transform。
 const geometry = usePopupGeometry(panel, {
   margin: props.desktopApp ? 0 : undefined,
   bottomInset: () => props.bottomInset ?? 0,
-})
-watch(() => props.bottomInset, () => void nextTick(() => geometry.measure(false)))
+});
+watch(
+  () => props.bottomInset,
+  () => void nextTick(() => geometry.measure(false)),
+);
 const panelStyle = computed<CSSProperties>(() => ({
   ...geometry.style.value,
   zIndex: 1,
   ...(maximized.value
-    ? { left: '0px', top: '0px', width: '100vw', height: props.desktopApp ? 'calc(100dvh - var(--meowv-os-modal-bottom-inset))' : '100vh', maxWidth: 'none', maxHeight: 'none', borderRadius: '0' }
+    ? {
+        left: '0px',
+        top: '0px',
+        width: '100vw',
+        height: props.desktopApp ? 'calc(100dvh - var(--meowv-os-modal-bottom-inset))' : '100vh',
+        maxWidth: 'none',
+        maxHeight: 'none',
+        borderRadius: '0',
+      }
     : {}),
-}))
+}));
 const { onPointerDown } = usePopupDrag({
   handle: header,
   getRect: () => ({ ...geometry.rect.value }),
-  setRect: (rect) => { geometry.rect.value = rect },
+  setRect: (rect) => {
+    geometry.rect.value = rect;
+  },
   viewport: geometry.viewport,
   disabled: computed(() => !props.draggable || maximized.value),
   clamp: props.desktopApp ? (rect, viewport) => clampPopupRect(rect, viewport, 0) : undefined,
-})
+});
 
 function close(): void {
-  if (props.dirty) return
-  emit('close')
+  if (props.dirty) return;
+  emit('close');
 }
 
 function toggleMaximize(): void {
-  if (!props.maximizable) return
+  if (!props.maximizable) return;
   if (maximized.value) {
-    maximized.value = false
-    if (restoreRect) geometry.rect.value = restoreRect
-    restoreRect = undefined
+    maximized.value = false;
+    if (restoreRect) geometry.rect.value = restoreRect;
+    restoreRect = undefined;
   } else {
-    restoreRect = { ...geometry.rect.value }
-    maximized.value = true
+    restoreRect = { ...geometry.rect.value };
+    maximized.value = true;
     geometry.rect.value = {
       x: 0,
       y: 0,
       width: geometry.viewport.value.width,
       height: geometry.viewport.value.height,
-    }
+    };
   }
-  void nextTick(() => geometry.measure(false))
+  void nextTick(() => geometry.measure(false));
 }
 
 function keepTabInPanel(event: KeyboardEvent): void {
-  if (event.key !== 'Tab' || event.defaultPrevented || !panel.value) return
-  const controls = [...panel.value.querySelectorAll<HTMLElement>(
-    'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]',
-  )].filter((element) => element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0)
-  const edge = event.shiftKey ? controls[0] : controls.at(-1)
-  if (document.activeElement !== edge && document.activeElement !== panel.value) return
-  event.preventDefault()
-  const next = event.shiftKey ? controls.at(-1) : controls[0]
-  next?.focus()
+  if (event.key !== 'Tab' || event.defaultPrevented || !panel.value) return;
+  const controls = [
+    ...panel.value.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]',
+    ),
+  ].filter(
+    (element) =>
+      element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0,
+  );
+  const edge = event.shiftKey ? controls[0] : controls.at(-1);
+  if (document.activeElement !== edge && document.activeElement !== panel.value) return;
+  event.preventDefault();
+  const next = event.shiftKey ? controls.at(-1) : controls[0];
+  next?.focus();
 }
 
 function onContextMenu(event: MouseEvent): void {
   // 全局处理器已覆盖整个文档；这里只补上模态框内的阻止冒泡边界。
-  event.preventDefault()
+  event.preventDefault();
 }
 
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
-  event.preventDefault()
-  close()
+  if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+  event.preventDefault();
+  close();
 }
 
 onMounted(() => {
-  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  document.addEventListener('keydown', onKeydown)
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  document.addEventListener('keydown', onKeydown);
   void nextTick(() => {
-    if (!panel.value?.contains(document.activeElement)) panel.value?.focus({ preventScroll: true })
-  })
-})
+    if (!panel.value?.contains(document.activeElement)) panel.value?.focus({ preventScroll: true });
+  });
+});
 
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', onKeydown)
-  restorePopupFocus(returnFocus)
-})
+  document.removeEventListener('keydown', onKeydown);
+  restorePopupFocus(returnFocus);
+});
 </script>
 
 <template>
@@ -206,9 +233,16 @@ onBeforeUnmount(() => {
             data-meowv-os-modal-close
             @click="close"
           >
-            <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <SystemIcon
+              name="window-close"
+              :size="8"
+              class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
           </button>
-          <span class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80" aria-hidden="true" />
+          <span
+            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80"
+            aria-hidden="true"
+          />
           <button
             v-if="maximizable"
             type="button"
@@ -232,7 +266,9 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <span class="desktop-app-title col-start-2 truncate px-3 text-center text-[13px] font-semibold text-[var(--text-secondary)]">
+        <span
+          class="desktop-app-title col-start-2 truncate px-3 text-center text-[13px] font-semibold text-[var(--text-secondary)]"
+        >
           {{ title }}
         </span>
 
@@ -275,10 +311,14 @@ onBeforeUnmount(() => {
   background: var(--meowv-os-scrim);
 }
 
-.desktop-app-window .meowv-os-modal-content { background: transparent; }
+.desktop-app-window .meowv-os-modal-content {
+  background: transparent;
+}
 
 @media (min-width: 640px) {
-  .meowv-os-app-modal { padding: 16px; }
+  .meowv-os-app-modal {
+    padding: 16px;
+  }
 }
 
 @media (max-width: 639px) {

@@ -176,7 +176,12 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !drawerVisible.value)
+    if (
+      event.key !== 'Escape' ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      !drawerVisible.value
+    )
       return;
     event.preventDefault();
     event.stopPropagation();
@@ -207,7 +212,9 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
       if (!t || !enabled() || state.narrow || !open || !state.userChanged) return;
       await nextTick();
       if (!sidebarVisible.value) return;
-      const search = root()?.querySelector<HTMLInputElement>('.desktop-sidebar input[type="search"]');
+      const search = root()?.querySelector<HTMLInputElement>(
+        '.desktop-sidebar input[type="search"]',
+      );
       if (search?.value) search.focus({ preventScroll: true });
     },
   );

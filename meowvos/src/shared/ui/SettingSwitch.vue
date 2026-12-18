@@ -21,7 +21,9 @@ const emit = defineEmits<{ change: [checked: boolean] }>();
     >
       <span
         class="absolute top-0.5 left-0.5 size-4 rounded-full shadow-sm transition-transform motion-reduce:transition-none"
-        :class="checked ? 'translate-x-4 bg-[var(--meowv-os-accent-ink)]' : 'bg-[var(--text-muted)]'"
+        :class="
+          checked ? 'translate-x-4 bg-[var(--meowv-os-accent-ink)]' : 'bg-[var(--text-muted)]'
+        "
       />
     </span>
   </button>

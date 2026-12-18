@@ -1,85 +1,85 @@
 <script setup lang="ts">
-import { UiIcon } from '@/shared/icons'
-import { defaultT } from '@/i18n'
-import { onBeforeUnmount, onBeforeUpdate, ref } from 'vue'
+import { UiIcon } from '@/shared/icons';
+import { defaultT } from '@/i18n';
+import { onBeforeUnmount, onBeforeUpdate, ref } from 'vue';
 import {
   dismissToast,
   pauseToast,
   resumeToast,
   toastItems,
   type ToastItem,
-} from '@/shared/composables/useToast'
-import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag'
+} from '@/shared/composables/useToast';
+import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag';
 
 withDefaults(
   defineProps<{
-    regionLabel?: string
-    closeLabel?: string
-    target?: HTMLElement | string
+    regionLabel?: string;
+    closeLabel?: string;
+    target?: HTMLElement | string;
   }>(),
   {
     regionLabel: defaultT('common.toastRegion'),
     closeLabel: defaultT('common.toastClose'),
     target: 'body',
   },
-)
+);
 
-const stackRef = ref<HTMLElement | null>(null)
-const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' })
-const hasMoved = ref(false)
+const stackRef = ref<HTMLElement | null>(null);
+const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' });
+const hasMoved = ref(false);
 const { onPointerDown } = usePopupDrag({
   handle: stackRef,
   getRect: () => {
-    const bounds = stackRef.value?.getBoundingClientRect()
-    if (!bounds) return { ...geometry.rect.value }
-    const { x, y, width, height } = bounds
-    return { x, y, width, height }
+    const bounds = stackRef.value?.getBoundingClientRect();
+    if (!bounds) return { ...geometry.rect.value };
+    const { x, y, width, height } = bounds;
+    return { x, y, width, height };
   },
   setRect: (rect) => {
-    geometry.rect.value = rect
-    hasMoved.value = true
+    geometry.rect.value = rect;
+    hasMoved.value = true;
   },
   viewport: geometry.viewport,
   ignoreSelector: 'button, [data-no-drag]',
-})
+});
 
 function runAction(item: ToastItem): void {
-  const action = item.action
-  dismissToast(item.id, 'action')
-  action?.run()
+  const action = item.action;
+  dismissToast(item.id, 'action');
+  action?.run();
 }
 
 function onPointerEnter(event: PointerEvent, id: number): void {
-  if (event.pointerType !== 'touch') pauseToast(id, 'hover')
+  if (event.pointerType !== 'touch') pauseToast(id, 'hover');
 }
 
 function onFocusOut(event: FocusEvent, id: number): void {
-  const toast = event.currentTarget as HTMLElement
+  const toast = event.currentTarget as HTMLElement;
   if (!(event.relatedTarget instanceof Node) || !toast.contains(event.relatedTarget)) {
-    resumeToast(id, 'focus')
+    resumeToast(id, 'focus');
   }
 }
 
-const previousTops = new WeakMap<HTMLElement, number>()
+const previousTops = new WeakMap<HTMLElement, number>();
 onBeforeUpdate(() => {
   // Record the queue positions before multiple leaving cards can change the layout.
   for (const child of stackRef.value?.children ?? []) {
-    if (child instanceof HTMLElement) previousTops.set(child, child.offsetTop)
+    if (child instanceof HTMLElement) previousTops.set(child, child.offsetTop);
   }
-})
+});
 
 function pinLeavingToast(element: Element): void {
-  if (!(element instanceof HTMLElement)) return
-  element.style.top = `${previousTops.get(element) ?? element.offsetTop}px`
-  element.inert = true
+  if (!(element instanceof HTMLElement)) return;
+  element.style.top = `${previousTops.get(element) ?? element.offsetTop}px`;
+  element.inert = true;
 }
 
 onBeforeUnmount(() => {
   for (const { id } of toastItems.value) {
-    resumeToast(id, 'hover')
-    resumeToast(id, 'focus')
+    resumeToast(id, 'hover');
+    resumeToast(id, 'focus');
   }
-})
+});
 </script>
 
 <template>
@@ -109,7 +109,12 @@ onBeforeUnmount(() => {
           <button v-if="item.action" type="button" class="toast__action" @click="runAction(item)">
             {{ item.action.label }}
           </button>
-          <button type="button" class="toast__close" :aria-label="closeLabel" @click="dismissToast(item.id)">
+          <button
+            type="button"
+            class="toast__close"
+            :aria-label="closeLabel"
+            @click="dismissToast(item.id)"
+          >
             <UiIcon name="close" :size="12" />
           </button>
         </div>
@@ -121,14 +126,19 @@ onBeforeUnmount(() => {
 <style scoped>
 .toast-stack {
   position: fixed;
-  top: calc(var(--notification-inset) + var(--notification-top-offset, 0px) + env(safe-area-inset-top, 0px));
+  top: calc(
+    var(--notification-inset) + var(--notification-top-offset, 0px) + env(safe-area-inset-top, 0px)
+  );
   right: calc(var(--notification-inset) + env(safe-area-inset-right, 0px));
   z-index: 700;
   display: flex;
   flex-direction: column;
   width: min(
     var(--notification-width),
-    calc(100dvw - 2 * var(--notification-inset) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+    calc(
+      100dvw - 2 * var(--notification-inset) - env(safe-area-inset-left, 0px) -
+        env(safe-area-inset-right, 0px)
+    )
   );
   gap: var(--notification-gap);
   pointer-events: none;
@@ -171,14 +181,15 @@ onBeforeUnmount(() => {
   background: var(--notification-control);
   color: inherit;
   cursor: pointer;
-  transition: background-color var(--duration-fast) ease, scale 100ms ease;
+  transition:
+    background-color var(--duration-fast) ease,
+    scale 100ms ease;
 }
 
 .toast__action:hover,
 .toast__close:hover {
   background: var(--notification-control-hover);
 }
-
 
 .toast__action:focus-visible,
 .toast__close:focus-visible {
@@ -255,14 +266,18 @@ onBeforeUnmount(() => {
 }
 
 .toast-enter-active {
-  transition: transform var(--duration-panel) var(--system-overlay-ease), opacity var(--duration-normal) ease-out;
+  transition:
+    transform var(--duration-panel) var(--system-overlay-ease),
+    opacity var(--duration-normal) ease-out;
 }
 
 .toast-leave-active {
   position: absolute;
   inset-inline-end: 0;
   pointer-events: none;
-  transition: transform var(--duration-panel) cubic-bezier(0.4, 0, 1, 1), opacity var(--duration-normal) ease-in;
+  transition:
+    transform var(--duration-panel) cubic-bezier(0.4, 0, 1, 1),
+    opacity var(--duration-normal) ease-in;
 }
 
 .toast-enter-from {
@@ -307,6 +322,5 @@ onBeforeUnmount(() => {
     background: ButtonFace;
     color: ButtonText;
   }
-
 }
 </style>
