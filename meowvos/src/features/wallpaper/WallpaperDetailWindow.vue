@@ -40,7 +40,7 @@ const isCurrent = computed(() => {
 
 async function perform(operation: Promise<boolean>, notify = false): Promise<void> {
   try {
-    if (await operation && notify)
+    if ((await operation) && notify)
       showToast(t('wallpaper.applied'), { kind: 'success', key: 'wallpaper' });
   } catch (error) {
     showToast(wallpaperError(error), { kind: 'error', key: 'wallpaper' });
@@ -51,7 +51,10 @@ async function perform(operation: Promise<boolean>, notify = false): Promise<voi
 <template>
   <div v-reveal-scrollbar class="wallpaper-detail-window desktop-app-scroll" data-wallpaper-detail>
     <div v-if="item" class="wallpaper-detail-content">
-      <div class="wallpaper-detail-preview relative overflow-hidden rounded-xl" :data-device="item.deviceType">
+      <div
+        class="wallpaper-detail-preview relative overflow-hidden rounded-xl"
+        :data-device="item.deviceType"
+      >
         <video
           v-if="videoUrl"
           :src="videoUrl"

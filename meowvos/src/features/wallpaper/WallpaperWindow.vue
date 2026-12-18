@@ -30,8 +30,13 @@ import { useWallpaperPlayback } from './runtime/useWallpaperPlayback';
 type View = WallpaperDevice | 'favorites' | 'history' | 'preferences';
 const props = defineProps<{ windows?: WindowGateway }>();
 const root = useTemplateRef<HTMLElement>('root');
-const { state: sidebarState, sidebarVisible, drawerVisible, sidebarId, closeDrawer } =
-  useCollapsibleSidebar({ app: 'wallpaper', root, narrowWidth: 600, menu: t });
+const {
+  state: sidebarState,
+  sidebarVisible,
+  drawerVisible,
+  sidebarId,
+  closeDrawer,
+} = useCollapsibleSidebar({ app: 'wallpaper', root, narrowWidth: 600, menu: t });
 const wallpaper = useWallpaperStore();
 const systemWindows = useWindowsStore();
 const navGroups: readonly (readonly View[])[] = [
@@ -65,8 +70,11 @@ const browsing = computed(() => view.value === 'desktop' || view.value === 'mobi
 const app = computed(() => wallpaper.state.config.desktop.app);
 const managing = computed(() => wallpaper.state.config.desktop.manager === 'app');
 const videoPreview = useWallpaperPlayback(() => 'visible').canPlay;
-const previewsPaused = computed(() => !videoPreview.value ||
-  (systemWindows.visible.length > 0 && systemWindows.visible.at(-1)?.id !== 'wallpaper'));
+const previewsPaused = computed(
+  () =>
+    !videoPreview.value ||
+    (systemWindows.visible.length > 0 && systemWindows.visible.at(-1)?.id !== 'wallpaper'),
+);
 const items = computed<WallpaperItem[]>(() => {
   if (view.value === 'favorites') return wallpaper.state.favorites;
   if (view.value === 'history')
@@ -87,7 +95,7 @@ const items = computed<WallpaperItem[]>(() => {
   return results.value;
 });
 const favoriteIds = computed(() => new Set(wallpaper.state.favorites.map((item) => item.id)));
-const mediaById = computed(() => new Map(items.value.map(item => [item.id, catalogMedia(item)])));
+const mediaById = computed(() => new Map(items.value.map((item) => [item.id, catalogMedia(item)])));
 const randomCategoryOptions = computed(() =>
   randomCategories.value.map((category) => ({
     value: category.id,
@@ -171,7 +179,8 @@ watch(
     queryError.value = false;
     if (!browsing.value) return;
     if (nextView !== previous?.[0] || nextType !== previous?.[1]) categories.value = [];
-    const sameFilters = nextView === previous?.[0] && nextType === previous?.[1] && nextCategory === previous?.[2];
+    const sameFilters =
+      nextView === previous?.[0] && nextType === previous?.[1] && nextCategory === previous?.[2];
     if (!sameFilters) {
       results.value = [];
       if (scrollList.value) scrollList.value.scrollTop = 0;
@@ -237,8 +246,18 @@ function detailRect(viewport: Viewport, maximized: boolean) {
   const minimum = { width: 480, height: 360 };
   return clampWindowRect(
     maximized
-      ? { x: viewport.width * 0.18, y: viewport.height * 0.08, width: viewport.width * 0.64, height: viewport.height * 0.84 }
-      : { x: viewport.width * 0.3, y: viewport.height * 0.18, width: Math.min(760, viewport.width * 0.7), height: Math.min(620, viewport.height * 0.72) },
+      ? {
+          x: viewport.width * 0.18,
+          y: viewport.height * 0.08,
+          width: viewport.width * 0.64,
+          height: viewport.height * 0.84,
+        }
+      : {
+          x: viewport.width * 0.3,
+          y: viewport.height * 0.18,
+          width: Math.min(760, viewport.width * 0.7),
+          height: Math.min(620, viewport.height * 0.72),
+        },
     viewport,
     minimum,
   );
@@ -282,14 +301,22 @@ watch(
 function loadMore() {
   if (browsing.value && cursor.value && !queryBusy.value) void loadPage(true);
 }
-watch([scrollList, pageEnd, cursor, queryBusy, queryError], ([root, marker, next, busy, error], _, onCleanup) => {
-  if (!root || !marker || !next || busy || error || typeof IntersectionObserver === 'undefined') return;
-  const observer = new IntersectionObserver(([entry]) => {
-    if (entry?.isIntersecting && cursor.value === next) loadMore();
-  }, { root, rootMargin: '0px 0px 120px' });
-  observer.observe(marker);
-  onCleanup(() => observer.disconnect());
-}, { flush: 'post' });
+watch(
+  [scrollList, pageEnd, cursor, queryBusy, queryError],
+  ([root, marker, next, busy, error], _, onCleanup) => {
+    if (!root || !marker || !next || busy || error || typeof IntersectionObserver === 'undefined')
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting && cursor.value === next) loadMore();
+      },
+      { root, rootMargin: '0px 0px 120px' },
+    );
+    observer.observe(marker);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: 'post' },
+);
 
 function retryQuery() {
   if (failedAppend.value) loadMore();
@@ -298,10 +325,13 @@ function retryQuery() {
 
 async function clearHistory() {
   const scope = wallpaper.scopeVersion;
-  if (!await confirmToast({
-    message: t('wallpaper.clearHistoryConfirm'),
-    confirmLabel: t('wallpaper.clearHistory'),
-  })) return;
+  if (
+    !(await confirmToast({
+      message: t('wallpaper.clearHistoryConfirm'),
+      confirmLabel: t('wallpaper.clearHistory'),
+    }))
+  )
+    return;
   if (wallpaper.scopeVersion === scope) void perform(wallpaper.clearHistory());
 }
 
@@ -397,158 +427,160 @@ onBeforeUnmount(() => {
           <section class="wallpaper-preference-group">
             <h3 class="wallpaper-group-title">{{ t('wallpaper.management') }}</h3>
             <div class="wallpaper-settings-group wallpaper-group-panel">
-            <SettingSwitch
-              :label="t('wallpaper.takeOver')"
-              :checked="managing"
-              :disabled="wallpaper.loading"
-              @change="(value) => perform(wallpaper.setManager(value))"
-            />
-            <div class="wallpaper-setting-row">
-              {{ t('wallpaper.mode') }}
-              <MeowvOSSelect
-                :label="t('wallpaper.mode')"
-                :value="app.preferences.mode"
-                :options="
-                  (['fixed', 'random'] as const).map((value) => ({
-                    value,
-                    label: t('wallpaper.' + value),
-                  }))
-                "
-                @change="selectMode"
+              <SettingSwitch
+                :label="t('wallpaper.takeOver')"
+                :checked="managing"
+                :disabled="wallpaper.loading"
+                @change="(value) => perform(wallpaper.setManager(value))"
               />
-            </div>
+              <div class="wallpaper-setting-row">
+                {{ t('wallpaper.mode') }}
+                <MeowvOSSelect
+                  :label="t('wallpaper.mode')"
+                  :value="app.preferences.mode"
+                  :options="
+                    (['fixed', 'random'] as const).map((value) => ({
+                      value,
+                      label: t('wallpaper.' + value),
+                    }))
+                  "
+                  @change="selectMode"
+                />
+              </div>
             </div>
           </section>
 
           <section v-if="app.preferences.mode === 'random'" class="wallpaper-preference-group">
             <h3 class="wallpaper-group-title">{{ t('wallpaper.random') }}</h3>
             <div class="wallpaper-settings-group wallpaper-group-panel">
-            <div class="wallpaper-setting-row">
-              {{ t('wallpaper.scope') }}
-              <MeowvOSSelect
-                :label="t('wallpaper.scope')"
-                :value="app.preferences.random.scope"
-                :options="
-                  (['all', 'categories', 'favorites'] as const).map((value) => ({
-                    value,
-                    label: t('wallpaper.' + value),
-                  }))
-                "
+              <div class="wallpaper-setting-row">
+                {{ t('wallpaper.scope') }}
+                <MeowvOSSelect
+                  :label="t('wallpaper.scope')"
+                  :value="app.preferences.random.scope"
+                  :options="
+                    (['all', 'categories', 'favorites'] as const).map((value) => ({
+                      value,
+                      label: t('wallpaper.' + value),
+                    }))
+                  "
+                  @change="
+                    (value) =>
+                      perform(
+                        wallpaper.updateAppPreferences((options) => {
+                          options.random.scope = value;
+                        }),
+                      )
+                  "
+                />
+              </div>
+              <div class="wallpaper-setting-row">
+                {{ t('wallpaper.content') }}
+                <MeowvOSSelect
+                  :label="t('wallpaper.content')"
+                  :value="app.preferences.random.content"
+                  :options="
+                    (['all', 'static', 'dynamic'] as const).map((value) => ({
+                      value,
+                      label: t('wallpaper.' + value),
+                    }))
+                  "
+                  @change="
+                    (value) =>
+                      perform(
+                        wallpaper.updateAppPreferences((options) => {
+                          options.random.content = value;
+                        }),
+                      )
+                  "
+                />
+              </div>
+              <SettingSwitch
+                :label="t('wallpaper.includeMobile')"
+                :checked="app.preferences.random.devices.includes('mobile')"
                 @change="
                   (value) =>
                     perform(
                       wallpaper.updateAppPreferences((options) => {
-                        options.random.scope = value;
+                        options.random.devices = value ? ['desktop', 'mobile'] : ['desktop'];
                       }),
                     )
                 "
               />
-            </div>
-            <div class="wallpaper-setting-row">
-              {{ t('wallpaper.content') }}
-              <MeowvOSSelect
-                :label="t('wallpaper.content')"
-                :value="app.preferences.random.content"
-                :options="
-                  (['all', 'static', 'dynamic'] as const).map((value) => ({
-                    value,
-                    label: t('wallpaper.' + value),
-                  }))
-                "
+              <div
+                v-if="app.preferences.random.scope === 'categories'"
+                class="wallpaper-setting-row"
+              >
+                {{ t('wallpaper.categories') }}
+                <MeowvOSMultiSelect
+                  :label="t('wallpaper.categories')"
+                  :values="app.preferences.random.categoryIds"
+                  :options="randomCategoryOptions"
+                  :summary="
+                    app.preferences.random.categoryIds.length
+                      ? t('wallpaper.selectedCount', {
+                          count: app.preferences.random.categoryIds.length,
+                        })
+                      : undefined
+                  "
+                  @change="
+                    (value) =>
+                      perform(
+                        wallpaper.updateAppPreferences((options) => {
+                          options.random.categoryIds = value;
+                        }),
+                      )
+                  "
+                />
+              </div>
+              <SettingSwitch
+                :label="t('wallpaper.avoidRepeat')"
+                :checked="app.preferences.random.avoidRepeat"
                 @change="
                   (value) =>
                     perform(
                       wallpaper.updateAppPreferences((options) => {
-                        options.random.content = value;
+                        options.random.avoidRepeat = value;
                       }),
                     )
                 "
               />
-            </div>
-            <SettingSwitch
-              :label="t('wallpaper.includeMobile')"
-              :checked="app.preferences.random.devices.includes('mobile')"
-              @change="
-                (value) =>
-                  perform(
-                    wallpaper.updateAppPreferences((options) => {
-                      options.random.devices = value ? ['desktop', 'mobile'] : ['desktop'];
-                    }),
-                  )
-              "
-            />
-            <div
-              v-if="app.preferences.random.scope === 'categories'"
-              class="wallpaper-setting-row"
-            >
-              {{ t('wallpaper.categories') }}
-              <MeowvOSMultiSelect
-                :label="t('wallpaper.categories')"
-                :values="app.preferences.random.categoryIds"
-                :options="randomCategoryOptions"
-                :summary="
-                  app.preferences.random.categoryIds.length
-                    ? t('wallpaper.selectedCount', { count: app.preferences.random.categoryIds.length })
-                    : undefined
-                "
+              <SettingSwitch
+                :label="t('wallpaper.schedule')"
+                :checked="app.preferences.schedule.enabled"
                 @change="
                   (value) =>
                     perform(
                       wallpaper.updateAppPreferences((options) => {
-                        options.random.categoryIds = value;
+                        options.schedule.enabled = value;
                       }),
                     )
                 "
               />
-            </div>
-            <SettingSwitch
-              :label="t('wallpaper.avoidRepeat')"
-              :checked="app.preferences.random.avoidRepeat"
-              @change="
-                (value) =>
-                  perform(
-                    wallpaper.updateAppPreferences((options) => {
-                      options.random.avoidRepeat = value;
-                    }),
-                  )
-              "
-            />
-            <SettingSwitch
-              :label="t('wallpaper.schedule')"
-              :checked="app.preferences.schedule.enabled"
-              @change="
-                (value) =>
-                  perform(
-                    wallpaper.updateAppPreferences((options) => {
-                      options.schedule.enabled = value;
-                    }),
-                  )
-              "
-            />
-            <div v-if="app.preferences.schedule.enabled" class="wallpaper-setting-row">
-              {{ t('wallpaper.interval') }}
-              <MeowvOSSelect
-                :label="t('wallpaper.interval')"
-                :value="app.preferences.schedule.intervalMinutes"
-                :options="
-                  WALLPAPER_INTERVALS.map((value) => ({
-                    value,
-                    label:
-                      value >= 60
-                        ? t('wallpaper.hours', { count: value / 60 })
-                        : t('wallpaper.minutes', { count: value }),
-                  }))
-                "
-                @change="
-                  (value) =>
-                    perform(
-                      wallpaper.updateAppPreferences((options) => {
-                        options.schedule.intervalMinutes = value;
-                      }),
-                    )
-                "
-              />
-            </div>
+              <div v-if="app.preferences.schedule.enabled" class="wallpaper-setting-row">
+                {{ t('wallpaper.interval') }}
+                <MeowvOSSelect
+                  :label="t('wallpaper.interval')"
+                  :value="app.preferences.schedule.intervalMinutes"
+                  :options="
+                    WALLPAPER_INTERVALS.map((value) => ({
+                      value,
+                      label:
+                        value >= 60
+                          ? t('wallpaper.hours', { count: value / 60 })
+                          : t('wallpaper.minutes', { count: value }),
+                    }))
+                  "
+                  @change="
+                    (value) =>
+                      perform(
+                        wallpaper.updateAppPreferences((options) => {
+                          options.schedule.intervalMinutes = value;
+                        }),
+                      )
+                  "
+                />
+              </div>
             </div>
           </section>
 
@@ -561,43 +593,34 @@ onBeforeUnmount(() => {
           <section class="wallpaper-preference-group">
             <h3 class="wallpaper-group-title">{{ t('wallpaper.desktopShortcut') }}</h3>
             <div class="wallpaper-settings-group wallpaper-group-panel">
-            <div class="wallpaper-setting-row">
-              {{ t('wallpaper.shortcut') }}
-              <MeowvOSSelect
-                :label="t('wallpaper.shortcut')"
-                :value="app.preferences.shortcut.clickCount"
-                :options="
-                  ([0, 2, 3] as const).map((value) => ({
-                    value,
-                    label: t('wallpaper.shortcut.' + value),
-                  }))
-                "
-                @change="
-                  (value) =>
-                    perform(
-                      wallpaper.updateAppPreferences((options) => {
-                        options.shortcut.clickCount = value;
-                      }),
-                    )
-                "
-              />
-            </div>
+              <div class="wallpaper-setting-row">
+                {{ t('wallpaper.shortcut') }}
+                <MeowvOSSelect
+                  :label="t('wallpaper.shortcut')"
+                  :value="app.preferences.shortcut.clickCount"
+                  :options="
+                    ([0, 2, 3] as const).map((value) => ({
+                      value,
+                      label: t('wallpaper.shortcut.' + value),
+                    }))
+                  "
+                  @change="
+                    (value) =>
+                      perform(
+                        wallpaper.updateAppPreferences((options) => {
+                          options.shortcut.clickCount = value;
+                        }),
+                      )
+                  "
+                />
+              </div>
             </div>
           </section>
         </div>
 
-        <div
-          v-else
-          ref="scrollList"
-          v-reveal-scrollbar
-          class="desktop-app-scroll min-h-0 flex-1"
-        >
+        <div v-else ref="scrollList" v-reveal-scrollbar class="desktop-app-scroll min-h-0 flex-1">
           <div v-if="view === 'history' && items.length" class="mb-2 flex justify-end">
-            <button
-              type="button"
-              class="desktop-app-button"
-              @click="clearHistory"
-            >
+            <button type="button" class="desktop-app-button" @click="clearHistory">
               {{ t('wallpaper.clearHistory') }}
             </button>
           </div>
@@ -619,7 +642,9 @@ onBeforeUnmount(() => {
                 <WallpaperThumbnail
                   :url="mediaById.get(item.id)?.thumbnail"
                   :device="item.deviceType"
-                  :video-url="item.contentType === 'dynamic' ? mediaById.get(item.id)?.preview : null"
+                  :video-url="
+                    item.contentType === 'dynamic' ? mediaById.get(item.id)?.preview : null
+                  "
                   :paused="previewsPaused"
                   :title="title(item)"
                 />
@@ -634,9 +659,14 @@ onBeforeUnmount(() => {
                 class="wallpaper-favorite"
                 :aria-pressed="favoriteIds.has(item.id)"
                 :aria-label="
-                  t(favoriteIds.has(item.id) ? 'wallpaper.unfavoriteNamed' : 'wallpaper.favoriteNamed', {
-                    title: `${title(item)} · ${wallpaperMetadata(item)}`,
-                  })
+                  t(
+                    favoriteIds.has(item.id)
+                      ? 'wallpaper.unfavoriteNamed'
+                      : 'wallpaper.favoriteNamed',
+                    {
+                      title: `${title(item)} · ${wallpaperMetadata(item)}`,
+                    },
+                  )
                 "
                 @click.stop="perform(wallpaper.toggleFavorite(item))"
               >
@@ -663,8 +693,17 @@ onBeforeUnmount(() => {
           <p v-else-if="!items.length" class="desktop-caption my-3 text-center">
             {{ t('wallpaper.empty') }}
           </p>
-          <div v-if="browsing && cursor && !queryError" ref="pageEnd" class="my-3 flex justify-center">
-            <button type="button" class="desktop-app-button" :disabled="queryBusy" @click="loadMore">
+          <div
+            v-if="browsing && cursor && !queryError"
+            ref="pageEnd"
+            class="my-3 flex justify-center"
+          >
+            <button
+              type="button"
+              class="desktop-app-button"
+              :disabled="queryBusy"
+              @click="loadMore"
+            >
               {{ t('wallpaper.loadMore') }}
             </button>
           </div>
@@ -776,10 +815,17 @@ onBeforeUnmount(() => {
   color: color-mix(in srgb, var(--accent) 70%, #f4f6fb);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .wallpaper-favorite:hover { scale: 1.06; }
+  .wallpaper-favorite:hover {
+    scale: 1.06;
+  }
 }
 @media (pointer: coarse) {
-  .wallpaper-favorite { width: 44px; height: 44px; top: 0; right: 0; }
+  .wallpaper-favorite {
+    width: 44px;
+    height: 44px;
+    top: 0;
+    right: 0;
+  }
 }
 .wallpaper-preferences {
   max-width: 680px;
@@ -832,6 +878,8 @@ onBeforeUnmount(() => {
 }
 @media (forced-colors: active) {
   .wallpaper-card-main:focus-visible,
-  .wallpaper-favorite:focus-visible { outline-color: Highlight; }
+  .wallpaper-favorite:focus-visible {
+    outline-color: Highlight;
+  }
 }
 </style>

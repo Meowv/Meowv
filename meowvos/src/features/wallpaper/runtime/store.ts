@@ -47,7 +47,9 @@ function initialState(config = defaultWallpaperConfig(), daily: DailyDefault | n
 }
 
 function defaultColor(source: WallpaperSource): boolean {
-  return source.kind === 'color' && source.color.toLowerCase() === DEFAULT_WALLPAPER_COLOR.toLowerCase();
+  return (
+    source.kind === 'color' && source.color.toLowerCase() === DEFAULT_WALLPAPER_COLOR.toLowerCase()
+  );
 }
 
 function localDate(): string {
@@ -127,16 +129,27 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   });
   const waitingForDailyDefault = computed(() => {
     const { desktop } = state.value.config;
-    return dailyRequests.value > 0 && !dailySource.value && desktop.manager === 'manual' &&
-      !desktop.app.current && defaultColor(desktop.manual.source);
+    return (
+      dailyRequests.value > 0 &&
+      !dailySource.value &&
+      desktop.manager === 'manual' &&
+      !desktop.app.current &&
+      defaultColor(desktop.manual.source)
+    );
   });
   const randomSelectionIssue = computed(() => {
     const random = state.value.config.desktop.app.preferences.random;
     if (random.scope === 'categories' && !random.categoryIds.length) return 'categories';
-    if (random.scope === 'favorites' && !state.value.favorites.some(item =>
-      random.devices.includes(item.deviceType) &&
-      (random.content === 'all' || random.content === item.contentType) && catalogMedia(item).apply,
-    )) return 'favorites';
+    if (
+      random.scope === 'favorites' &&
+      !state.value.favorites.some(
+        (item) =>
+          random.devices.includes(item.deviceType) &&
+          (random.content === 'all' || random.content === item.contentType) &&
+          catalogMedia(item).apply,
+      )
+    )
+      return 'favorites';
     return null;
   });
   const lockScreen = computed(() => {
@@ -146,7 +159,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       : {
           ...lockScreen.independent,
           source: defaultColor(lockScreen.independent.source)
-            ? dailySource.value ?? lockScreen.independent.source
+            ? (dailySource.value ?? lockScreen.independent.source)
             : lockScreen.independent.source,
           effects: { ...lockScreen.independent.effects, ...previews.value.lockScreen },
         };
@@ -181,7 +194,9 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     storage.value = scope;
     const synced = settings.readExtra<{ config?: unknown; favorites?: unknown[] }>('wallpaper');
     appliedPreference = JSON.stringify(synced);
-    const config = restoreWallpaper(((synced?.config ?? data?.config) as WallpaperConfig | undefined) ?? null);
+    const config = restoreWallpaper(
+      ((synced?.config ?? data?.config) as WallpaperConfig | undefined) ?? null,
+    );
     const history = Array.isArray(data?.history)
       ? data.history
           .filter(
@@ -208,14 +223,17 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       history,
       historyIndex: Math.min(history.length - 1, Math.max(-1, index)),
       favorites: Array.isArray(synced?.favorites ?? data?.favorites)
-        ? ((synced?.favorites ?? data?.favorites) as WallpaperItem[]).filter((item) => item && catalogSource(item))
+        ? ((synced?.favorites ?? data?.favorites) as WallpaperItem[]).filter(
+            (item) => item && catalogSource(item),
+          )
         : [],
       daily,
     };
   }
 
   function applySyncedWallpaper(scope: ScopedStorage): void {
-    if (scope !== storage.value || settings.preferencePending || settings.preferenceConflict) return;
+    if (scope !== storage.value || settings.preferencePending || settings.preferenceConflict)
+      return;
     const synced = JSON.stringify(settings.readExtra('wallpaper'));
     if (appliedPreference === synced) return;
     automaticRequest?.abort();
@@ -276,31 +294,35 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     source = { ...source };
     const prepared = await prepareWallpaper(source, signal);
     try {
-      const saved = await persist((previous) => {
-        const config = copyConfig(previous.config);
-        if (target === 'manual') {
-          config.desktop.manual.source = source;
-          config.desktop.manager = 'manual';
-        } else if (target === 'lockScreen') {
-          config.lockScreen.independent.source = source;
-          config.lockScreen.followDesktop = false;
-        } else {
-          config.desktop.app.current = source;
-          config.desktop.manager = 'app';
-          if (fixed) config.desktop.app.preferences.mode = 'fixed';
-          if (source.kind === 'catalog') {
-            if (historyIndex !== undefined) return { config, historyIndex };
-            const history = [
-              ...previous.history
-                .slice(0, previous.historyIndex + 1)
-                .filter((entry) => entry.wallpaperId !== source.wallpaperId),
-              source,
-            ].slice(-HISTORY_LIMIT);
-            return { config, daily: null, history, historyIndex: history.length - 1 };
+      const saved = await persist(
+        (previous) => {
+          const config = copyConfig(previous.config);
+          if (target === 'manual') {
+            config.desktop.manual.source = source;
+            config.desktop.manager = 'manual';
+          } else if (target === 'lockScreen') {
+            config.lockScreen.independent.source = source;
+            config.lockScreen.followDesktop = false;
+          } else {
+            config.desktop.app.current = source;
+            config.desktop.manager = 'app';
+            if (fixed) config.desktop.app.preferences.mode = 'fixed';
+            if (source.kind === 'catalog') {
+              if (historyIndex !== undefined) return { config, historyIndex };
+              const history = [
+                ...previous.history
+                  .slice(0, previous.historyIndex + 1)
+                  .filter((entry) => entry.wallpaperId !== source.wallpaperId),
+                source,
+              ].slice(-HISTORY_LIMIT);
+              return { config, daily: null, history, historyIndex: history.length - 1 };
+            }
           }
-        }
-        return { config, daily: null };
-      }, signal, automatic);
+          return { config, daily: null };
+        },
+        signal,
+        automatic,
+      );
       return saved;
     } finally {
       prepared.release();
@@ -365,7 +387,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
         }),
         scopeRequest.signal,
       );
-      if (saved) await refreshDailyDefault(signal => meowvOSApi.wallpaper.bingDaily(signal));
+      if (saved) await refreshDailyDefault((signal) => meowvOSApi.wallpaper.bingDaily(signal));
       return saved;
     } catch {
       return false;
@@ -549,7 +571,9 @@ export function useWallpaperScheduler(wallpaper: ReturnType<typeof useWallpaperS
   const schedule = computed(() => {
     const { desktop } = wallpaper.state.config;
     const options = desktop.app.preferences;
-    return desktop.manager === 'app' && options.mode === 'random' && options.schedule.enabled &&
+    return desktop.manager === 'app' &&
+      options.mode === 'random' &&
+      options.schedule.enabled &&
       !wallpaper.randomSelectionIssue
       ? options.schedule.intervalMinutes * 60_000
       : 0;

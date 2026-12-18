@@ -16,9 +16,18 @@ vi.mock('./catalog/repository', () => ({
 
 function item(id: number, title: string): WallpaperItem {
   return {
-    id, title, tags: [], author: null, deviceType: 'desktop', contentType: 'dynamic',
-    width: 1920, height: 1080, durationSeconds: 10, remoteCreatedAt: null,
-    coverUrl: `https://example.com/${id}.webp`, previewVideoUrl: `https://example.com/${id}.mp4`,
+    id,
+    title,
+    tags: [],
+    author: null,
+    deviceType: 'desktop',
+    contentType: 'dynamic',
+    width: 1920,
+    height: 1080,
+    durationSeconds: 10,
+    remoteCreatedAt: null,
+    coverUrl: `https://example.com/${id}.webp`,
+    previewVideoUrl: `https://example.com/${id}.mp4`,
   };
 }
 
@@ -43,21 +52,28 @@ it('keeps results visible during debounce and supports loading the next page wit
     await flushPromises();
     expect(wrapper.get('[data-wallpaper-id="1"]').text()).toContain('First');
     expect(wrapper.get('.wallpaper-favorite').attributes('aria-label')).toContain('收藏「First · ');
-    await wrapper.findAll('button').find(button => button.text() === defaultT('wallpaper.loadMore'))!.trigger('click');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === defaultT('wallpaper.loadMore'))!
+      .trigger('click');
     await flushPromises();
     expect(wrapper.findAll('[data-wallpaper-id]')).toHaveLength(2);
     expect(vi.mocked(wallpaperRepository.query).mock.calls[1]?.[0].cursor).toEqual(cursor);
 
     vi.useFakeTimers();
     let complete!: (page: WallpaperPageResult) => void;
-    vi.mocked(wallpaperRepository.query).mockReturnValueOnce(new Promise(resolve => { complete = resolve; }));
+    vi.mocked(wallpaperRepository.query).mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
     await wrapper.get('input[type="search"]').setValue('third');
     expect(wrapper.findAll('[data-wallpaper-id]')).toHaveLength(2);
     expect(wrapper.text()).not.toContain(defaultT('wallpaper.empty'));
     await vi.advanceTimersByTimeAsync(180);
     complete({ items: [item(3, 'Third')], nextCursor: null, hasMore: false });
     await flushPromises();
-    expect(wrapper.findAll('.wallpaper-card-title').map(card => card.text())).toEqual(['Third']);
+    expect(wrapper.findAll('.wallpaper-card-title').map((card) => card.text())).toEqual(['Third']);
   } finally {
     wrapper.unmount();
   }
@@ -65,7 +81,9 @@ it('keeps results visible during debounce and supports loading the next page wit
 
 it('keeps the thumbnail poster after a video fails while the pointer stays over the card', async () => {
   const selected = item(1, 'First');
-  const wrapper = mount(WallpaperThumbnail, { props: { url: selected.coverUrl, videoUrl: selected.previewVideoUrl } });
+  const wrapper = mount(WallpaperThumbnail, {
+    props: { url: selected.coverUrl, videoUrl: selected.previewVideoUrl },
+  });
   try {
     await wrapper.trigger('mouseenter');
     await wrapper.get('video').trigger('error');
@@ -92,12 +110,17 @@ it('plays the detail preview, falls back to its cover, and offers the original t
     global: { plugins: [pinia] },
   });
   try {
-    expect(wrapper.get('.wallpaper-detail-preview').classes()).toEqual(expect.arrayContaining(['overflow-hidden', 'rounded-xl']));
+    expect(wrapper.get('.wallpaper-detail-preview').classes()).toEqual(
+      expect.arrayContaining(['overflow-hidden', 'rounded-xl']),
+    );
     expect(wrapper.get('video').attributes('src')).toBe(selected.previewVideoUrl);
     await wrapper.get('video').trigger('error');
     expect(wrapper.get('img').attributes('src')).toBe(selected.coverUrl);
     const actions = wrapper.findAll('button');
-    expect(actions.map(button => button.text())).toEqual([defaultT('wallpaper.apply'), defaultT('wallpaper.favorite')]);
+    expect(actions.map((button) => button.text())).toEqual([
+      defaultT('wallpaper.apply'),
+      defaultT('wallpaper.favorite'),
+    ]);
     await actions[0]!.trigger('click');
     expect(apply).toHaveBeenCalledWith(selected, true);
     expect(actions[0]!.attributes('aria-current')).toBeUndefined();
@@ -105,7 +128,7 @@ it('plays the detail preview, falls back to its cover, and offers the original t
     await flushPromises();
     expect(actions[1]!.text()).toBe(defaultT('wallpaper.unfavorite'));
     expect(actions[1]!.attributes('aria-pressed')).toBe('true');
-    expect(actions.every(button => button.classes().includes('desktop-app-button'))).toBe(true);
+    expect(actions.every((button) => button.classes().includes('desktop-app-button'))).toBe(true);
 
     const config = structuredClone(wallpaper.state.config);
     config.desktop.manager = 'app';
@@ -127,7 +150,9 @@ it('distinguishes same-title wallpapers and marks the rendered desktop source, n
   const first = item(1, '重复标题');
   const second = { ...item(2, '重复标题'), width: null, height: null };
   vi.mocked(wallpaperRepository.query).mockResolvedValue({
-    items: [first, second], nextCursor: null, hasMore: false,
+    items: [first, second],
+    nextCursor: null,
+    hasMore: false,
   });
   const pinia = createPinia();
   const wallpaper = useWallpaperStore(pinia);
@@ -138,7 +163,8 @@ it('distinguishes same-title wallpapers and marks the rendered desktop source, n
   const gallery = mount(WallpaperWindow, { global: { plugins: [pinia] } });
   selectedWallpaper.value = second;
   const detail = mount(WallpaperDetailWindow, {
-    props: { itemId: '2' }, global: { plugins: [pinia] },
+    props: { itemId: '2' },
+    global: { plugins: [pinia] },
   });
   try {
     await flushPromises();
