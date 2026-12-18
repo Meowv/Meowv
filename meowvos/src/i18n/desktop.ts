@@ -38,7 +38,7 @@ export const desktop = {
   'desktop.lock': '锁定',
   'desktop.tidyLayout': '整理',
   'desktop.tidyChanged': '已整理当前页。可在桌面菜单撤销。',
-  'desktop.tidyUnchanged': '当前页已整齐，无需移动项目。',
+  'desktop.tidyUnchanged': '当前页已整齐。',
   'desktop.itemTitle': '名称',
   'desktop.itemUrl': '网址',
   'desktop.editIcon': '编辑图标',
