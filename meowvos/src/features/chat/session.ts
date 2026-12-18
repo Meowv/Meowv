@@ -141,7 +141,7 @@ export function createChat(
       state.after = true;
       state.hasNew = true;
     }
-    if (!state.reading) count(item, true);
+    if (!state.reading || state.after || !state.atBottom) count(item, !state.reading);
   }
   function receive(event: Event) {
     if (!pending) apply(event);

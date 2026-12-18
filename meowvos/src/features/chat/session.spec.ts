@@ -132,7 +132,8 @@ it('tracks only unread messages for this account, including same-name mentions a
   expect(room.hasNew).toBe(true);
   expect(room.items.at(-1)?.id).toBe('5');
   room.markRead();
-  expect(host.unread).toBe(3);
+  expect(host.unread).toBe(4);
+  expect(toastItems.value).toHaveLength(0);
   vi.mocked(api.messages).mockResolvedValue(page(item('6')));
   await room.load('latest');
   room.markRead();
