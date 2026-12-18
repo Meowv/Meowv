@@ -539,6 +539,7 @@ async function requestSignOut(): Promise<void> {
   const confirmed = await confirmToast({
     message,
     confirmLabel: t('profile.signOut'),
+    key: 'confirm:sign-out',
   });
   if (!confirmed || locked.value || auth.busy || auth.userId !== userId) return;
   signingOut.value = true;
@@ -553,7 +554,7 @@ async function requestSignOut(): Promise<void> {
 }
 provide(SIGN_OUT_REQUEST, requestSignOut);
 
-watch([() => auth.userId, locked], () => dismissToastKey('confirm'));
+watch([() => auth.userId, locked], () => dismissToastKey('confirm:sign-out'));
 let lockTrigger: HTMLElement | null = null;
 
 useIdleTimer(

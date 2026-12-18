@@ -39,7 +39,7 @@ it('confirms the backup in a global toast and applies it with the 应用 action'
   const pending = onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
   await flushPromises();
 
-  const toast = toastItems.value.find((item) => item.key === 'confirm');
+  const toast = toastItems.value.find((item) => item.key === 'confirm:import');
   expect(toast?.message).toBe(defaultT('import.summary.total', { count: 1, pages: 1 }));
   expect(toast?.action?.label).toBe('应用');
   expect(replaceLayout).not.toHaveBeenCalled();
@@ -66,7 +66,7 @@ it('keeps the current layout when the import confirmation is cancelled', async (
   const pending = onImportFile(fileEvent(JSON.stringify({ layout: legacyLayout })));
   await flushPromises();
 
-  const toast = toastItems.value.find((item) => item.key === 'confirm');
+  const toast = toastItems.value.find((item) => item.key === 'confirm:import');
   dismissToast(toast!.id);
   await pending;
   expect(replaceLayout).not.toHaveBeenCalled();
@@ -79,7 +79,7 @@ it('reports an invalid backup in the error toast without asking to apply', async
     fileEvent(JSON.stringify({ layout: { pages: [[{ id: 'bad', type: 'link' }]] } })),
   );
 
-  expect(toastItems.value.some((item) => item.key === 'confirm')).toBe(false);
+  expect(toastItems.value.some((item) => item.key === 'confirm:import')).toBe(false);
   expect(toastItems.value.find((item) => item.key === 'import-error')).toMatchObject({
     kind: 'error',
     message: defaultT('import.issueAtPath', {

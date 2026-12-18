@@ -329,6 +329,7 @@ async function clearHistory() {
     !(await confirmToast({
       message: t('wallpaper.clearHistoryConfirm'),
       confirmLabel: t('wallpaper.clearHistory'),
+      key: 'confirm:wallpaper-clear',
     }))
   )
     return;

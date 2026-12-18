@@ -127,10 +127,10 @@ it('reports why a toast ended and lets a replacement cancel the previous one', (
 })
 
 it('confirm toast resolves true only through its action', async () => {
-  const result = confirmToast({ message: '确定删除？', confirmLabel: '删除' })
+  const result = confirmToast({ message: '确定删除？', confirmLabel: '删除', key: 'confirm:test' })
   const item = toastItems.value[0]!
   expect(item.message).toBe('确定删除？')
-  expect(item.key).toBe('confirm')
+  expect(item.key).toBe('confirm:test')
   expect(item.action?.label).toBe('删除')
 
   // 与 GlobalToast 的执行顺序一致：先按 action 结束提示，再执行动作。
@@ -140,17 +140,34 @@ it('confirm toast resolves true only through its action', async () => {
 })
 
 it('confirm toast resolves false on timeout, close, and replacement', async () => {
-  const timedOut = confirmToast({ message: '确定删除？', confirmLabel: '删除', duration: 100 })
+  const timedOut = confirmToast({ message: '确定删除？', confirmLabel: '删除', key: 'confirm:a', duration: 100 })
   vi.advanceTimersByTime(100)
   await expect(timedOut).resolves.toBe(false)
 
-  const closed = confirmToast({ message: '确定删除？', confirmLabel: '删除' })
+  const closed = confirmToast({ message: '确定删除？', confirmLabel: '删除', key: 'confirm:b' })
   dismissToast(toastItems.value[0]!.id)
   await expect(closed).resolves.toBe(false)
 
-  const replaced = confirmToast({ message: '第一条', confirmLabel: '删除' })
-  const next = confirmToast({ message: '第二条', confirmLabel: '删除' })
+  const replaced = confirmToast({ message: '第一条', confirmLabel: '删除', key: 'confirm:c' })
+  const next = confirmToast({ message: '第二条', confirmLabel: '删除', key: 'confirm:c' })
   await expect(replaced).resolves.toBe(false)
   clearToasts()
   await expect(next).resolves.toBe(false)
+})
+
+it('keeps confirmations with different keys side by side', async () => {
+  const importLayout = confirmToast({ message: '共 29 项，分布在 2 页', confirmLabel: '应用', key: 'confirm:import' })
+  const signOut = confirmToast({ message: '退出后将切换到访客桌面。', confirmLabel: '退出登录', key: 'confirm:sign-out' })
+  expect(toastItems.value.map((item) => item.key)).toEqual(['confirm:sign-out', 'confirm:import'])
+
+  const signOutItem = toastItems.value[0]!
+  dismissToast(signOutItem.id, 'action')
+  signOutItem.action?.run()
+  await expect(signOut).resolves.toBe(true)
+  expect(toastItems.value.map((item) => item.key)).toEqual(['confirm:import'])
+
+  const importItem = toastItems.value[0]!
+  dismissToast(importItem.id, 'action')
+  importItem.action?.run()
+  await expect(importLayout).resolves.toBe(true)
 })

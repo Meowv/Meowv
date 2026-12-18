@@ -1646,7 +1646,7 @@ it('confirms logout from the global toast and cancels without signing out', asyn
     expect(option).toBeDefined();
     option!.click();
     await nextTick();
-    const toast = toastItems.value.find((item) => item.key === 'confirm');
+    const toast = toastItems.value.find((item) => item.key === 'confirm:sign-out');
     expect(toast).toBeDefined();
     expect(toast!.message).toContain(defaultT('settings.profile.signOutConfirm'));
     expect(toast!.action?.label).toBe(defaultT('profile.signOut'));
@@ -1683,7 +1683,7 @@ it('uses the same logout confirmation toast in Settings', async () => {
   });
   await trigger.trigger('click');
   await nextTick();
-  const toast = toastItems.value.find((item) => item.key === 'confirm');
+  const toast = toastItems.value.find((item) => item.key === 'confirm:sign-out');
   expect(toast?.message).toContain(defaultT('settings.profile.signOutConfirm'));
   expect(toast?.action?.label).toBe(label);
   dismissToast(toast!.id);

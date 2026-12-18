@@ -53,6 +53,7 @@ export function useLayoutBackup(
           pages: result.layout.pages.length,
         }),
         confirmLabel: t('import.apply'),
+        key: 'confirm:import',
       });
       if (!confirmed || read !== importRead) return;
       desktop.replaceLayout(result.layout);

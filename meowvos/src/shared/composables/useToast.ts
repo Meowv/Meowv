@@ -152,6 +152,11 @@ export interface ConfirmToastOptions {
   message: string
   /** 动作按钮文案；点它才代表确认。 */
   confirmLabel: string
+  /**
+   * 操作标识。同一个操作重复触发传相同 key，后到的会替换先前的确认提示；
+   * 不同操作使用不同 key 才能同时保留。
+   */
+  key: string
   kind?: ToastKind
   /** 超时视为取消；默认 8000ms。 */
   duration?: number
@@ -160,12 +165,13 @@ export interface ConfirmToastOptions {
 /**
  * 用右上角提示代替模态确认。
  *
- * 动作按钮返回 true；自动消失、手动关闭、被新的确认提示替换都返回 false。
- * 同一时刻只保留一条确认提示，后到的请求让先前的 Promise 以 false 结束。
+ * 动作按钮返回 true；自动消失、手动关闭、被同一 key 的新确认替换都返回 false。
+ * 不同 key 的确认提示可以同时存在，互不取消。
  */
 export function confirmToast({
   message,
   confirmLabel,
+  key,
   kind = 'warning',
   duration = CONFIRM_DURATION,
 }: ConfirmToastOptions): Promise<boolean> {
@@ -178,7 +184,7 @@ export function confirmToast({
     }
     showToast(message, {
       kind,
-      key: 'confirm',
+      key,
       duration,
       priority: true,
       action: { label: confirmLabel, run: () => settle(true) },

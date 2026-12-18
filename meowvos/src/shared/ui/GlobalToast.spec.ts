@@ -134,7 +134,11 @@ it('plays item dissolve on the toast card when closed with the close button', as
 
 it('确认提示只有点动作按钮才返回 true，并排在已有提示之前', async () => {
   showToast('同步失败', { kind: 'error' })
-  const result = confirmToast({ message: '退出后将切换到访客桌面。', confirmLabel: '退出登录' })
+  const result = confirmToast({
+    message: '退出后将切换到访客桌面。',
+    confirmLabel: '退出登录',
+    key: 'confirm:sign-out',
+  })
   const wrapper = mount(GlobalToast, { attachTo: document.body })
   await flushPromises()
 
@@ -151,8 +155,8 @@ it('确认提示只有点动作按钮才返回 true，并排在已有提示之�
 })
 
 it('新的确认提示替换旧的，旧请求按取消处理', async () => {
-  const first = confirmToast({ message: '第一条', confirmLabel: '删除' })
-  const second = confirmToast({ message: '第二条', confirmLabel: '删除' })
+  const first = confirmToast({ message: '第一条', confirmLabel: '删除', key: 'confirm:test' })
+  const second = confirmToast({ message: '第二条', confirmLabel: '删除', key: 'confirm:test' })
   const wrapper = mount(GlobalToast, { attachTo: document.body })
   await flushPromises()
 
@@ -162,5 +166,36 @@ it('新的确认提示替换旧的，旧请求按取消处理', async () => {
 
   clearToasts()
   await expect(second).resolves.toBe(false)
+  wrapper.unmount()
+})
+
+it('不同操作的确认提示同时保留，各自独立确认', async () => {
+  const importResult = confirmToast({
+    message: '共 29 项，分布在 2 页',
+    confirmLabel: '应用',
+    key: 'confirm:import',
+  })
+  const signOut = confirmToast({
+    message: '退出后将切换到访客桌面。',
+    confirmLabel: '退出登录',
+    key: 'confirm:sign-out',
+  })
+  const wrapper = mount(GlobalToast, { attachTo: document.body })
+  await flushPromises()
+
+  expect(document.querySelectorAll('.toast')).toHaveLength(2)
+  expect(document.body.textContent).toContain('共 29 项，分布在 2 页')
+  expect(document.body.textContent).toContain('退出后将切换到访客桌面。')
+  const actions = [...document.querySelectorAll<HTMLButtonElement>('.toast__action')]
+  expect(actions.map((button) => button.textContent?.trim())).toEqual(['退出登录', '应用'])
+
+  actions[1]?.click()
+  await expect(importResult).resolves.toBe(true)
+  await flushPromises()
+  expect(document.querySelectorAll('.toast')).toHaveLength(1)
+  expect(document.body.textContent).toContain('退出后将切换到访客桌面。')
+
+  clearToasts()
+  await expect(signOut).resolves.toBe(false)
   wrapper.unmount()
 })
