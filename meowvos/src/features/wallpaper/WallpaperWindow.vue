@@ -119,6 +119,7 @@ useWindowCommands(() =>
     id: 'view.wallpaper.' + option,
     section: 'view' as const,
     label: t('wallpaper.' + option),
+    icon: navIcons[option],
     checked: view.value === option,
     radio: true,
     invoke: () => setView(option),
