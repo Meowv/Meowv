@@ -610,3 +610,20 @@ it('discards a delayed preview when a newer selection has already opened', async
   await expect(first).rejects.toMatchObject({ code: 'cancelled' });
   expect(previewed.map((item) => item.file.name)).toEqual(['next.png']);
 });
+
+it('serializes for the chosen suffix and rejects unrelated targets before writing', async () => {
+  const { port } = setup([{ ...editor, extensions: ['mmd', 'mermaid.json'] }]);
+  const write = vi.fn();
+  const target = {
+    name: 'chart.mermaid.json',
+    createWritable: async () => ({ write, close: vi.fn() }),
+    getFile: async () => new File([], target.name),
+  };
+  vi.stubGlobal('showSaveFilePicker', async () => target);
+  const serialize = vi.fn(async (name: string) => new Blob([name]));
+  await port.saveAs(serialize, 'chart.mmd');
+  expect(serialize).toHaveBeenCalledWith('chart.mermaid.json');
+  target.name = 'chart.json';
+  await expect(port.saveAs(serialize, 'chart.mmd')).rejects.toMatchObject({ code: 'unsupported' });
+  expect(write).toHaveBeenCalledOnce();
+});

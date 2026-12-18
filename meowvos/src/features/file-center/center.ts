@@ -2,6 +2,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import type {
   FileActions,
+  SaveData,
   PreviewSource,
   RecentFileActions,
   RecentFileChange,
@@ -234,13 +235,28 @@ export function useFileCenter({
       if (!inbox.owns(session)) throw new FileFailure('expired');
       return versions.get(session) ?? session;
     }
-    async function save(session: FileSession, data: Blob): Promise<SaveResult> {
+    function saveCopy(data: SaveData, name: string) {
+      check(signal);
+      if (isPreview || !operations.includes('edit')) throw new FileFailure('permission');
+      return saveAs(
+        async (selected) => {
+          check(signal);
+          if (!matching({ name: selected, type: '' }).dedicated.includes(handler!))
+            throw new FileFailure('unsupported');
+          return typeof data === 'function' ? data(selected) : data;
+        },
+        name,
+        signal,
+      );
+    }
+    async function save(session: FileSession, data: SaveData): Promise<SaveResult> {
       if (isPreview) throw new FileFailure('permission');
       const input = current(session);
       if (!operations.includes('edit')) throw new FileFailure('permission');
+      const blob = typeof data === 'function' ? await data(input.file.name) : data;
       let result: SaveResult;
       try {
-        result = await saveFile(input, data, { signal });
+        result = await saveFile(input, blob, { signal });
       } catch (reason) {
         if (fileFailure(reason).code !== 'conflict' || dialog.value) throw reason;
         check(signal);
@@ -260,8 +276,8 @@ export function useFileCenter({
         if (!choice) throw new FileFailure('cancelled');
         result =
           choice === 'saveAs'
-            ? await saveAs(data, input.file.name, signal)
-            : await saveFile(input, data, { signal, overwrite: true });
+            ? await saveCopy(data, input.file.name)
+            : await saveFile(input, blob, { signal, overwrite: true });
       }
       if (result.status === 'saved')
         versions.set(session, { file: result.file, handle: result.handle, source: input.source });
@@ -297,11 +313,7 @@ export function useFileCenter({
         open(input, { intent: mode === 'prefer' ? 'auto' : 'choose', signal }),
       drop: dropLocal,
       save,
-      saveAs: (data, name) => {
-        check(signal);
-        if (isPreview) throw new FileFailure('permission');
-        return saveAs(data, name, signal);
-      },
+      saveAs: saveCopy,
       async readRevision(session) {
         if (isPreview) throw new FileFailure('permission');
         const input = current(session);

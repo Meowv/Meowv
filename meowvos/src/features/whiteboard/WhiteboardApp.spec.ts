@@ -260,7 +260,7 @@ it('routes composed shortcuts to the foreground window and ignores composition',
   expect(a.files.save).toHaveBeenCalledOnce();
   expect(a.files.pick).toHaveBeenCalledOnce();
   expect(b.files.save).not.toHaveBeenCalled();
-  expect(b.files.saveAs).toHaveBeenCalledWith(expect.any(Blob), 'b.excalidraw');
+  expect(b.files.saveAs).toHaveBeenCalledWith(expect.any(Function), 'b.excalidraw');
 });
 
 it('keeps the scene savable when a library change fails', async () => {
@@ -294,12 +294,12 @@ it('keeps file sessions, library and exports connected to the document window', 
   await click('documents.saveAs');
   expect(showToast).toHaveBeenLastCalledWith('已另存为文件「renamed.excalidraw」。');
   expect(view.get('header [role="status"]').text()).toBe('已保存到此浏览器');
-  expect(files.saveAs).toHaveBeenCalledWith(expect.any(Blob), 'from-disk.excalidraw');
+  expect(files.saveAs).toHaveBeenCalledWith(expect.any(Function), 'from-disk.excalidraw');
   expect(files.open).toHaveBeenCalledOnce();
   await click('documents.save');
   expect(files.save).toHaveBeenCalledWith(
     expect.objectContaining({ file: expect.objectContaining({ name: 'renamed.excalidraw' }) }),
-    expect.any(Blob),
+    expect.any(Function),
   );
   expect(showToast).toHaveBeenLastCalledWith('已写入原文件「from-disk.excalidraw」。');
 

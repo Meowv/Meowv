@@ -1,6 +1,7 @@
 import type { FileSession, LocalFile } from '@/domain/file';
 
 export type FileReceiver = (session: Readonly<FileSession>) => void | Promise<void>;
+export type SaveData = Blob | ((name: string) => Promise<Blob>);
 export type SaveResult =
   { status: 'saved'; file: File; handle: FileSystemFileHandle } | { status: 'download' };
 /** 读取只是候选快照。只有同步替换文档成功后，才能将它用于后续写入检查。 */
@@ -58,7 +59,7 @@ export interface WindowFiles extends FileActions {
   openWith: (input: LocalFile, mode?: 'choose' | 'prefer') => Promise<void>;
   readonly preview?: PreviewWindowFiles;
   drop: (event: DragEvent) => void;
-  save: (session: FileSession, data: Blob) => Promise<SaveResult>;
-  saveAs: (data: Blob, name: string) => Promise<SaveResult>;
+  save: (session: FileSession, data: SaveData) => Promise<SaveResult>;
+  saveAs: (data: SaveData, name: string) => Promise<SaveResult>;
   readRevision: (session: FileSession) => Promise<FileRevision>;
 }

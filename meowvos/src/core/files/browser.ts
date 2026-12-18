@@ -1,5 +1,5 @@
 import { withFileWrite } from './writeLock';
-import type { SaveResult } from '@/contracts/files';
+import type { SaveData, SaveResult } from '@/contracts/files';
 import { FileFailure, fileFailure, type LocalFile } from '@/domain/file';
 
 type PickerWindow = Window & {
@@ -171,14 +171,23 @@ export function hasSaveFilePicker(browser = window as PickerWindow) {
   return browser.isSecureContext !== false && typeof browser.showSaveFilePicker === 'function';
 }
 
-export async function saveAs(data: Blob, name: string, signal?: AbortSignal): Promise<SaveResult> {
+export async function saveAs(
+  data: SaveData,
+  name: string,
+  signal?: AbortSignal,
+): Promise<SaveResult> {
   check(signal);
   const browser = window as PickerWindow;
   try {
-    if (!hasSaveFilePicker(browser)) return download(data, name);
+    if (!hasSaveFilePicker(browser)) {
+      const blob = typeof data === 'function' ? await data(name) : data;
+      check(signal);
+      return download(blob, name);
+    }
     const handle = await browser.showSaveFilePicker!({ suggestedName: safeName(name) });
     check(signal);
-    return await commit(handle, data, signal);
+    const blob = typeof data === 'function' ? await data(handle.name) : data;
+    return await commit(handle, blob, signal);
   } catch (error) {
     check(signal);
     throw fileFailure(error, 'write');

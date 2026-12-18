@@ -259,13 +259,12 @@ export function useDocuments<T>(
     busy.value = true;
     try {
       const session = sessions.get(doc.id);
-      const ext = !as && session ? session.file.name.toLowerCase().split('.').at(-1)! : extension;
-      const blob = await serialize(doc.content, doc, ext);
-      if (!alive) return;
+      const serializeFor = (name: string) =>
+        serialize(doc.content, doc, name.toLowerCase().split('.').at(-1)!);
       const result =
         as || !session
-          ? await props.files.saveAs(blob, doc.title + '.' + extension)
-          : await props.files.save(session, blob);
+          ? await props.files.saveAs(serializeFor, doc.title + '.' + extension)
+          : await props.files.save(session, serializeFor);
       if (!alive) return;
       if (result.status === 'download') {
         showToast(defaultT('documents.copyDownloadStarted'));
