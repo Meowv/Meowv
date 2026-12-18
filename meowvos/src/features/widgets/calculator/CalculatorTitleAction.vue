@@ -1,24 +1,38 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
-import type { Translate } from '@/i18n'
-import { UiIcon } from '@/shared/icons'
-import ContextMenu from '@/shared/ui/ContextMenu.vue'
-import type { MenuEntry } from '@/shared/ui/contextMenu'
-import { useWindowCommands } from '@/shared/windows/commands'
-import { CALCULATOR_MODES, type CalculatorMode, type CalculatorWindowState } from './calculatorState'
+import { computed, shallowRef } from 'vue';
+import type { Translate } from '@/i18n';
+import { UiIcon } from '@/shared/icons';
+import ContextMenu from '@/shared/ui/ContextMenu.vue';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
+import { useWindowCommands } from '@/shared/windows/commands';
+import {
+  CALCULATOR_MODES,
+  type CalculatorMode,
+  type CalculatorWindowState,
+} from './calculatorState';
 
-const { detailState, t } = defineProps<{ detailState: CalculatorWindowState; t: Translate }>()
-const menu = shallowRef<{ x: number; y: number; trigger: HTMLElement; portal: HTMLElement | 'body' }>()
-const icons = { basic: 'math-symbols', scientific: 'math-function', programmer: 'cpu' } as const
-const modes = computed<MenuEntry[]>(() => CALCULATOR_MODES.map(mode => ({
-  id: mode, label: t('widget.calculator.mode.' + mode), icon: icons[mode], checked: detailState.mode === mode,
-})))
+const { detailState, t } = defineProps<{ detailState: CalculatorWindowState; t: Translate }>();
+const menu = shallowRef<{
+  x: number;
+  y: number;
+  trigger: HTMLElement;
+  portal: HTMLElement | 'body';
+}>();
+const icons = { basic: 'math-symbols', scientific: 'math-function', programmer: 'cpu' } as const;
+const modes = computed<MenuEntry[]>(() =>
+  CALCULATOR_MODES.map((mode) => ({
+    id: mode,
+    label: t('widget.calculator.mode.' + mode),
+    icon: icons[mode],
+    checked: detailState.mode === mode,
+  })),
+);
 
 function toggleHistory(): void {
-  detailState.historyOpen = !detailState.historyOpen
+  detailState.historyOpen = !detailState.historyOpen;
 }
 useWindowCommands(() => [
-  ...modes.value.map(mode => ({
+  ...modes.value.map((mode) => ({
     id: 'view.mode.' + mode.id,
     section: 'view' as const,
     label: mode.label,
@@ -33,37 +47,48 @@ useWindowCommands(() => [
     checked: detailState.historyOpen,
     invoke: toggleHistory,
   },
-])
+]);
 
 function openModes(event: MouseEvent): void {
   if (menu.value) {
-    menu.value = undefined
-    return
+    menu.value = undefined;
+    return;
   }
-  const trigger = event.currentTarget as HTMLElement
-  const rect = trigger.getBoundingClientRect()
+  const trigger = event.currentTarget as HTMLElement;
+  const rect = trigger.getBoundingClientRect();
   menu.value = {
-    x: rect.right - 172, y: rect.bottom + 6, trigger,
+    x: rect.right - 172,
+    y: rect.bottom + 6,
+    trigger,
     portal: trigger.closest<HTMLElement>('[data-window-host]') ?? 'body',
-  }
+  };
 }
 
 function select(mode: string): void {
-  detailState.mode = mode as CalculatorMode
-  menu.value = undefined
+  detailState.mode = mode as CalculatorMode;
+  menu.value = undefined;
 }
 </script>
 
 <template>
-  <div class="flex items-center gap-1.5" data-calculator-title-actions data-ignore-space-lock
-    :data-calculator-history-open="detailState.historyOpen ? '' : undefined">
+  <div
+    class="flex items-center gap-1.5"
+    data-calculator-title-actions
+    data-ignore-space-lock
+    :data-calculator-history-open="detailState.historyOpen ? '' : undefined"
+  >
     <div class="calculator-history-actions flex gap-1.5">
       <button
         v-if="detailState.historyOpen"
-        type="button" class="calculator-title-button" :disabled="!detailState.canDeleteHistory"
-        :aria-label="t('widget.calculator.deleteSelectedHistory')" :title="t('widget.calculator.deleteSelectedHistory')"
+        type="button"
+        class="calculator-title-button"
+        :disabled="!detailState.canDeleteHistory"
+        :aria-label="t('widget.calculator.deleteSelectedHistory')"
+        :title="t('widget.calculator.deleteSelectedHistory')"
         @click="detailState.deleteSelectedHistory?.()"
-      ><UiIcon name="delete" :size="16" /></button>
+      >
+        <UiIcon name="delete" :size="16" />
+      </button>
       <button
         type="button"
         class="calculator-title-button"
@@ -72,7 +97,9 @@ function select(mode: string): void {
         :title="t('widget.calculator.history')"
         data-calculator-history-toggle
         @click="toggleHistory"
-      ><UiIcon name="layout-sidebar" :size="17" /></button>
+      >
+        <UiIcon name="layout-sidebar" :size="17" />
+      </button>
     </div>
     <button
       type="button"
@@ -118,7 +145,9 @@ function select(mode: string): void {
 .calculator-title-button:is(:hover, [aria-pressed='true'], [aria-expanded='true']):not(:disabled) {
   background: var(--meowv-os-selected);
 }
-.calculator-title-button:disabled { opacity: .45; }
+.calculator-title-button:disabled {
+  opacity: 0.45;
+}
 @media (min-width: 768px) {
   [data-calculator-history-open] .calculator-history-actions {
     position: absolute;

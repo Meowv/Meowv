@@ -29,7 +29,10 @@ const MIN_SPIN_MS = 600;
 let lastFeed: WeiboHotPayload | undefined;
 
 const { state, refresh } = props.previewData
-  ? { state: shallowRef({ status: 'ready' as const, data: { feed: props.previewData } }), refresh: () => {} }
+  ? {
+      state: shallowRef({ status: 'ready' as const, data: { feed: props.previewData } }),
+      refresh: () => {},
+    }
   : useRemoteData(async (signal) => {
       try {
         const result = await loadWeiboHot(signal);
@@ -61,11 +64,7 @@ onUnmounted(() => {
 const feed = computed(() => {
   const current = state.value;
   if (current.status === 'ready') return current.data.feed;
-  if (
-    current.status === 'loading' &&
-    lastFeed &&
-    Date.now() - lastFeed.updatedAt < MAX_STALE_MS
-  ) {
+  if (current.status === 'loading' && lastFeed && Date.now() - lastFeed.updatedAt < MAX_STALE_MS) {
     return lastFeed;
   }
   return null;
@@ -75,7 +74,8 @@ const updatedAt = computed(() =>
   !props.previewData && feed.value ? new Date(feed.value.updatedAt) : undefined,
 );
 const timestampFormat = computed(
-  () => new Intl.DateTimeFormat(intlLocale(props.language), { dateStyle: 'short', timeStyle: 'short' }),
+  () =>
+    new Intl.DateTimeFormat(intlLocale(props.language), { dateStyle: 'short', timeStyle: 'short' }),
 );
 const updateLabel = computed(() =>
   updatedAt.value
@@ -185,10 +185,14 @@ const {
             loading="lazy"
             @error="onWeiboImageError"
           />
-          <span v-else class="text-[11px] font-semibold text-[var(--text-secondary)]">{{ weiboIcon.text }}</span>
+          <span v-else class="text-[11px] font-semibold text-[var(--text-secondary)]">{{
+            weiboIcon.text
+          }}</span>
         </span>
         <div class="min-w-0">
-          <div class="truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]">
+          <div
+            class="truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]"
+          >
             {{ label }}
           </div>
           <p v-if="updatedAt" class="text-[10px] leading-3 text-[var(--text-secondary)]">
@@ -268,7 +272,9 @@ const {
           :aria-disabled="rowUrl(item.url) ? undefined : 'true'"
           :title="item.title"
           class="grid h-[30px] grid-cols-[16px_minmax(0,1fr)] items-center gap-x-1 rounded-md py-0.5 pl-0.5 pr-1 transition-colors focus-visible:bg-[var(--meowv-os-tile)] focus-visible:outline-none"
-          :class="rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--meowv-os-tile)]' : 'cursor-default'"
+          :class="
+            rowUrl(item.url) ? 'cursor-pointer hover:bg-[var(--meowv-os-tile)]' : 'cursor-default'
+          "
           data-weibo-row
           @click.stop="openRow(item.url)"
           @auxclick.stop="onRowAuxClick(item.url, $event)"
@@ -276,12 +282,18 @@ const {
         >
           <span
             class="text-right font-mono text-[10px] leading-[16px] tabular-nums"
-            :class="(item.rank ?? index + 1) <= 3 ? 'font-bold text-[var(--meowv-os-danger)]' : 'text-[var(--text-secondary)]'"
+            :class="
+              (item.rank ?? index + 1) <= 3
+                ? 'font-bold text-[var(--meowv-os-danger)]'
+                : 'text-[var(--text-secondary)]'
+            "
           >
             {{ item.rank ?? index + 1 }}
           </span>
           <div class="flex h-[18px] min-w-0 items-center gap-1">
-            <p class="min-w-0 flex-1 truncate text-[12px] font-medium leading-[18px] text-[var(--text-secondary)]">
+            <p
+              class="min-w-0 flex-1 truncate text-[12px] font-medium leading-[18px] text-[var(--text-secondary)]"
+            >
               {{ item.title }}
             </p>
             <span

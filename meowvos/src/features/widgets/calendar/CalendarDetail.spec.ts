@@ -23,7 +23,10 @@ enableAutoUnmount(afterEach);
 beforeEach(() => vi.setSystemTime(new Date('2026-12-08T04:00:00Z')));
 afterEach(() => vi.useRealTimers());
 
-const commands = createWindowCommandRegistry(() => true, () => 0);
+const commands = createWindowCommandRegistry(
+  () => true,
+  () => 0,
+);
 function renderCalendar() {
   return mount(CalendarDetail, {
     attachTo: document.body,

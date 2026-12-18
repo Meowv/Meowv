@@ -6,7 +6,11 @@ import type { WidgetDefinition } from './contract';
 import { clockDefinition } from './clock/definition';
 import { calendarDefinition } from './calendar/definition';
 import { countdownDefinition } from './countdown/definition';
-import { weatherDefinition, weatherDailyDefinition, weatherDetailsDefinition } from './weather/definition';
+import {
+  weatherDefinition,
+  weatherDailyDefinition,
+  weatherDetailsDefinition,
+} from './weather/definition';
 import { stickyNoteDefinition } from './sticky-note/definition';
 import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './weibo-hot/definition';
@@ -69,14 +73,16 @@ export const widgetAppFeature: FeatureApp = {
   windows: WIDGET_REGISTRY.flatMap(({ appId, detail }) => {
     const app = appId && getSystemApp(appId);
     if (!app || !detail) return [];
-    return [{
-      id: app.windowId,
-      titleKey: app.titleKey,
-      load: detail.load,
-      placement: detail.placement,
-      floating: true,
-      desktopApp: true,
-    }];
+    return [
+      {
+        id: app.windowId,
+        titleKey: app.titleKey,
+        load: detail.load,
+        placement: detail.placement,
+        floating: true,
+        desktopApp: true,
+      },
+    ];
   }),
 };
 

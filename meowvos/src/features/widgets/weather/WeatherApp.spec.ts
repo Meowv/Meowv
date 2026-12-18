@@ -29,7 +29,10 @@ function forecast(location: typeof shanghai, temp: number): WeatherPayload {
   };
 }
 
-const commands = createWindowCommandRegistry(() => true, () => 0);
+const commands = createWindowCommandRegistry(
+  () => true,
+  () => 0,
+);
 async function open(locations = [shanghai, beijing]) {
   const storage = new ScopedStorage(new MemoryStorageAdapter(), {
     serverOrigin: 'https://meowv-os.example',
