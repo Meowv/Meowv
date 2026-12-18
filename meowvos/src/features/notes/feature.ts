@@ -90,8 +90,8 @@ export function useNewNoteCommand(context: () => FeatureWindowContext) {
   useWindowCommands(
     () => [
       {
-        id: 'app.new-note',
-        section: 'app',
+        id: 'file.new-note',
+        section: 'file',
         label: context().t('notes.new'),
         icon: 'add',
         enabled: notes.ready && !notes.failed,
