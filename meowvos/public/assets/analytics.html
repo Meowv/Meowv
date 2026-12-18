@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com; connect-src https://*.google-analytics.com; img-src https://*.google-analytics.com; base-uri 'none'; form-action 'none'"
+    />
+    <title>Meowv OS</title>
+    <script>
+      function start(event) {
+        if (
+          parent === window ||
+          event.source !== parent ||
+          event.origin !== location.origin ||
+          event.data !== 'page_view'
+        )
+          return;
+        removeEventListener('message', start);
+        const id = 'G-EPJQW4WXS0';
+        window.dataLayer = [];
+        function gtag() {
+          window.dataLayer.push(arguments);
+        }
+        gtag('js', new Date());
+        gtag('config', id, {
+          page_location: location.origin + '/',
+          page_title: 'Meowv OS',
+          page_referrer: '',
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          send_page_view: true,
+        });
+        const script = document.createElement('script');
+        script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        document.head.append(script);
+      }
+      addEventListener('message', start);
+    </script>
+  </head>
+</html>

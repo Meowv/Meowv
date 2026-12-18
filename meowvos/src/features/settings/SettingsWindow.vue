@@ -8,6 +8,7 @@ import { appearanceIcons, AppIcon, SystemIcon, UiIcon, type AppIconName, type Sy
 import { showToast } from '@/shared/composables/useToast'
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue'
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar'
+import { ANALYTICS_KEY } from '@/contracts/analytics'
 import SettingSwitch from '@/shared/ui/SettingSwitch.vue'
 import TimeZonePicker from '@/shared/ui/TimeZonePicker.vue'
 import { systemTimeZone, timeZoneLabel } from '@/shared/time/timeZones'
@@ -23,6 +24,7 @@ const props = defineProps<{ destination?: string }>()
 // WindowHost 会为每个窗口组件绑定 close；声明后监听才会被消费，不会落到 fragment 根节点上。
 const emit = defineEmits<{ close: []; openAuth: []; openWallpaper: [] }>()
 const settings = usePreferencesStore()
+const analytics = inject(ANALYTICS_KEY, undefined)
 const t = settings.t
 const auth = useAuthStore()
 const { blobUrl } = useAvatarBlobUrl()
@@ -254,6 +256,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
             <div class="space-y-2">
               <h2 class="settings-group-title">{{ t('settings.general.desktop') }}</h2>
               <div class="settings-group">
+                <SettingSwitch v-if="analytics" id="setting-analytics" :label="t('settings.general.analytics')" :checked="analytics.enabled.value" @change="value => save(() => analytics!.setEnabled(value))" />
                 <div id="setting-general-links" class="settings-row">
                   <span>{{ t('settings.general.linkOpenMode') }}</span>
                   <SettingsSelect :label="t('settings.general.linkOpenMode')" :value="settings.linkOpenMode"

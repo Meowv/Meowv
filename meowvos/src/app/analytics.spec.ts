@@ -1,39 +1,39 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { initAnalytics } from './analytics'
+import { afterEach, it, expect, vi } from 'vitest';
+import { shallowRef } from 'vue';
+import { flushPromises } from '@vue/test-utils';
+import { ScopedStorage } from '@/core/storage/scopedStorage';
+import { MemoryStorageAdapter } from '@/core/storage/storage';
+import { initAnalytics } from './analytics';
 
-describe('analytics', () => {
-  const appendChild = vi.spyOn(document.head, 'appendChild')
-
-  beforeEach(() => {
-    vi.stubEnv('PROD', true)
-    delete window.gtag
-    delete window.dataLayer
-    appendChild.mockClear()
-  })
-
-  afterEach(() => {
-    vi.unstubAllEnvs()
-  })
-
-  it('只在生产环境注入一次标签脚本并上报页面', () => {
-    initAnalytics()
-    initAnalytics()
-
-    expect(appendChild).toHaveBeenCalledTimes(1)
-    const script = appendChild.mock.calls[0][0] as HTMLScriptElement
-    expect(script.async).toBe(true)
-    expect(script.src).toBe('https://www.googletagmanager.com/gtag/js?id=G-EPJQW4WXS0')
-    expect(window.dataLayer).toEqual([
-      ['js', expect.any(Date)],
-      ['config', 'G-EPJQW4WXS0', { send_page_view: true }],
-    ])
-  })
-
-  it('开发环境不加载统计', () => {
-    vi.stubEnv('PROD', false)
-    initAnalytics()
-
-    expect(appendChild).not.toHaveBeenCalled()
-    expect(window.gtag).toBeUndefined()
-  })
-})
+afterEach(() => {
+  vi.unstubAllEnvs();
+  document.body.replaceChildren();
+});
+it.each([true, false])(
+  'isolates opt-in analytics and resets on account switch (prod=%s)',
+  async (prod) => {
+    vi.stubEnv('PROD', prod);
+    const scope = shallowRef<ScopedStorage | null>(
+      new ScopedStorage(new MemoryStorageAdapter(), {
+        serverOrigin: location.origin,
+        userId: null,
+      }),
+    );
+    const pref = initAnalytics(scope);
+    await flushPromises();
+    expect(document.querySelector('iframe')).toBeNull();
+    await pref.setEnabled(true);
+    expect(document.head.querySelector('script[src*="googletagmanager"]')).toBeNull();
+    const frame = document.querySelector('iframe');
+    if (prod) {
+      expect(frame?.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(frame?.referrerPolicy).toBe('no-referrer');
+    } else expect(frame).toBeNull();
+    await pref.setEnabled(false);
+    expect(document.querySelector('iframe')).toBeNull();
+    await pref.setEnabled(true);
+    scope.value = null;
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(pref.enabled.value).toBe(false);
+  },
+);
