@@ -31,7 +31,7 @@ usage() {
 
 可选项目：
   meowvos, m   -> build/meowv.com
-  blog, b      -> build/blog.meowv.com
+  blog, b      -> build/blog
   api, a       -> build/meowv.com/api/<RID>/（含 FFmpeg）
   livewall, lw -> build/livewall/LiveWall.app
 
@@ -132,7 +132,7 @@ stage_livewall_catalog() {
 
 destination_name() {
   case "$1" in
-    blog) echo "blog.meowv.com" ;;
+    blog) echo "blog" ;;
     meowvos) echo "meowv.com" ;;
     livewall) echo "livewall" ;;
     api) echo "meowv.com/api" ;;

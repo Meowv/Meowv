@@ -15,6 +15,7 @@ usage() {
   ./deploy.sh [all | blog/b meowvos/m ...] [--dry-run]
 
 无项目参数时部署全部项目；只使用 build/ 中已有产物，不执行构建。
+MeowvOS 与 Blog 均上传到远端 meowv.com 根目录，Blog 文件叠加在根路径（首页为 blog/index.html），各自记录部署状态。
 MeowvOS 的 API 配置与数据库文件不上传也不删除。
 macOS 生成的 .DS_Store 不参与上传和删除。
 --dry-run  连接服务器并预览需要上传和删除的文件，不实际修改远端
@@ -75,18 +76,38 @@ case "$DEPLOY_HOST" in
   *) fail "DEPLOY_HOST 必须使用 user@host 格式。" ;;
 esac
 
-site_name() {
+project_source() {
   case "$1" in
-    blog) echo "blog.meowv.com" ;;
+    blog) echo "blog" ;;
     meowvos) echo "meowv.com" ;;
   esac
 }
 
+project_remote() {
+  case "$1" in
+    blog | meowvos) echo "meowv.com" ;;
+  esac
+}
+
+project_state() {
+  case "$1" in
+    blog) echo "blog" ;;
+    meowvos) echo "meowv.com" ;;
+  esac
+}
+
+project_entry() {
+  case "$1" in
+    blog) echo "blog/index.html" ;;
+    meowvos) echo "index.html" ;;
+  esac
+}
+
 for project in "${PROJECTS[@]}"; do
-  site="$(site_name "$project")"
-  source_dir="$ROOT_DIR/build/$site"
-  [ -s "$source_dir/index.html" ] || fail "缺少 $source_dir/index.html，请先执行 ./build.sh ${project}。"
-  echo "[$project] $source_dir -> C:/_qix/$site/"
+  source_dir="$ROOT_DIR/build/$(project_source "$project")"
+  entry_path="$(project_entry "$project")"
+  [ -s "$source_dir/$entry_path" ] || fail "缺少 $source_dir/$entry_path，请先执行 ./build.sh ${project}。"
+  echo "[$project] $source_dir -> C:/_qix/$(project_remote "$project")/"
 done
 
 command -v rclone >/dev/null 2>&1 || fail "未找到 rclone，请先执行 brew install rclone。"
@@ -124,12 +145,13 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 for project in "${PROJECTS[@]}"; do
-  site="$(site_name "$project")"
-  source_dir="$ROOT_DIR/build/$site"
-  state_file="$CACHE_DIR/$site.sha256"
-  current_file="$CACHE_DIR/.$site.current.$$"
-  changed_file="$CACHE_DIR/.$site.changed.$$"
-  deleted_file="$CACHE_DIR/.$site.deleted.$$"
+  source_dir="$ROOT_DIR/build/$(project_source "$project")"
+  remote_dir="C:/_qix/$(project_remote "$project")"
+  state_key="$(project_state "$project")"
+  state_file="$CACHE_DIR/$state_key.sha256"
+  current_file="$CACHE_DIR/.$state_key.current.$$"
+  changed_file="$CACHE_DIR/.$state_key.changed.$$"
+  deleted_file="$CACHE_DIR/.$state_key.deleted.$$"
   TEMP_FILES+=("$current_file" "$changed_file" "$deleted_file")
 
   skip_api_data=0
@@ -187,10 +209,10 @@ for project in "${PROJECTS[@]}"; do
     echo "[$project] 上传 $upload_count 个文件、删除 $delete_count 个旧文件..."
   fi
   if [ -s "$changed_file" ]; then
-    rclone copy "$source_dir" ":sftp:/C:/_qix/$site" --config /dev/null --files-from-raw "$changed_file" "${RCLONE_OPTIONS[@]}"
+    rclone copy "$source_dir" ":sftp:/$remote_dir" --config /dev/null --files-from-raw "$changed_file" "${RCLONE_OPTIONS[@]}"
   fi
   if [ -s "$deleted_file" ]; then
-    rclone delete ":sftp:/C:/_qix/$site" --config /dev/null --files-from-raw "$deleted_file" "${RCLONE_OPTIONS[@]}"
+    rclone delete ":sftp:/$remote_dir" --config /dev/null --files-from-raw "$deleted_file" "${RCLONE_OPTIONS[@]}"
   fi
   if [ "$DRY_RUN" -eq 0 ]; then
     mv "$current_file" "$state_file"

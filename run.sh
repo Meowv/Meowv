@@ -18,7 +18,7 @@ usage() {
 
 可选项目：
   meowvos, m  http://localhost:4000
-  blog, b     http://localhost:4001
+  blog, b     http://localhost:4001/blog/
   api, a      http://localhost:5000
   livewall, lw  启动 macOS 动态壁纸 App
   wallpapers, w  crawl / publish / stats / check
@@ -170,7 +170,7 @@ run_project() {
 
   case "$project" in
     blog)
-      echo "[$project] 启动中：http://localhost:$port"
+      echo "[$project] 启动中：http://localhost:$port/blog/"
       cd "$ROOT_DIR/blog"
       exec ./node_modules/.bin/hexo server --port "$port"
       ;;
