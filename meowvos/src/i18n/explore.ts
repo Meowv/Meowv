@@ -98,5 +98,7 @@ export const explore = {
   'explore.unsafeUrl': '已跳过不安全的链接',
   'explore.open': '打开',
   'explore.copyUrl': '复制链接',
+  'explore.copied': '已复制',
+  'explore.copyFailed': '复制失败',
   'explore.loadMore': '加载更多',
 };

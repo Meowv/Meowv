@@ -1,12 +1,14 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { ApiClient, setApiClient, meowvOSApi } from '@/core/api';
 import type { PresetCategory, PresetSite, SearchResult, SitesResponse } from '@/core/api/types';
 import { DESKTOP_LIMITS } from '@/domain/desktop';
 import { useDesktopStore } from '@/features/desktop';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import ExploreWindow from './ExploreWindow.vue';
+import ExploreFolderTitleAction from './ExploreFolderTitleAction.vue';
 
 vi.mock('@/shared/site-icons/faviconCache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/site-icons/faviconCache')>()),
@@ -29,6 +31,7 @@ const sites: PresetSite[] = Array.from({ length: 45 }, (_, index) => ({
   sort_order: index,
 }));
 let wrapper: VueWrapper | undefined;
+let titleAction: VueWrapper | undefined;
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -47,7 +50,10 @@ beforeEach(() => {
 
 afterEach(() => {
   wrapper?.unmount();
+  titleAction?.unmount();
   wrapper = undefined;
+  titleAction = undefined;
+  Reflect.deleteProperty(navigator, 'clipboard');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
@@ -57,6 +63,7 @@ afterEach(() => {
 
 async function open() {
   wrapper = mount(ExploreWindow, { props: { t: (key: string) => key } });
+  titleAction = mount(ExploreFolderTitleAction);
   await flushPromises();
   return wrapper;
 }
@@ -66,7 +73,7 @@ function categoryButton(id: string) {
 }
 
 function folderButton() {
-  return wrapper!.find('header button');
+  return titleAction!.find('[data-explore-folder-action]');
 }
 
 async function chooseFirstPage() {
@@ -241,6 +248,42 @@ it('shows the hostname for a site without a description and exposes the URL as a
   expect(siteLink.text()).toContain('site-0.example');
   expect(siteLink.text()).not.toContain(sites[0]!.url);
   expect(siteLink.attributes('title')).toBe(sites[0]!.url);
+});
+
+it('copies a link with inline feedback on the copy button instead of a global toast', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const view = await open();
+  const button = view.get('[data-explore-site="site-0"] button:first-child');
+  expect(button.attributes('aria-label')).toBe('explore.copyUrl');
+
+  vi.useFakeTimers();
+  await button.trigger('click');
+  await Promise.resolve();
+  await nextTick();
+  expect(writeText).toHaveBeenCalledWith(sites[0]!.url);
+  expect(toastItems.value).toHaveLength(0);
+  expect(button.attributes('aria-label')).toBe('explore.copied');
+  expect(button.classes()).toContain('explore-copy-done');
+
+  await vi.advanceTimersByTimeAsync(1999);
+  await nextTick();
+  expect(button.attributes('aria-label')).toBe('explore.copied');
+  await vi.advanceTimersByTimeAsync(1);
+  await nextTick();
+  expect(button.attributes('aria-label')).toBe('explore.copyUrl');
+  expect(button.classes()).not.toContain('explore-copy-done');
+});
+
+it('reports a failed copy with an error toast', async () => {
+  const writeText = vi.fn().mockRejectedValue(new Error('denied'));
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  const view = await open();
+  const button = view.get('[data-explore-site="site-0"] button:first-child');
+  await button.trigger('click');
+  await flushPromises();
+  expect(toastItems.value[0]).toMatchObject({ kind: 'error', message: 'explore.copyFailed' });
+  expect(button.attributes('aria-label')).toBe('explore.copyUrl');
 });
 
 it('clears the search and restores the active category', async () => {

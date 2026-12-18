@@ -1,7 +1,10 @@
+import { defineAsyncComponent } from 'vue'
 import type { FeatureApp } from '@/contracts/feature'
 import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue'
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar'
 import { EXPLORE_WINDOW_SPEC, exploreWindowRect } from '@/shared/windows/geometry'
+
+const ExploreFolderTitleAction = defineAsyncComponent(() => import('./ExploreFolderTitleAction.vue'))
 
 /** 收藏夹只作为桌面窗口提供，不再注册整页路由与顶部导航。 */
 export const exploreFeature: FeatureApp = {
@@ -20,6 +23,9 @@ export const exploreFeature: FeatureApp = {
         props: { state: windowSidebarState('explore'), t: context.t, controls: 'explore-app-sidebar' },
       },
       titleActionStart: true,
+      titleActions: [
+        { component: ExploreFolderTitleAction, props: {} },
+      ],
     }),
   }],
   capability: 'explore',

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+  watchEffect,
+} from 'vue';
 import { meowvOSApi } from '@/core/api';
 import { getFaviconBaseUrl } from '@/shared/site-icons/icons';
 import { UiIcon, categoryIcon } from '@/shared/icons';
@@ -13,6 +22,7 @@ import { usePreferencesStore } from '@/features/preferences';
 import { useDesktopStore } from '@/features/desktop';
 import { DESKTOP_LIMITS } from '@/domain/desktop';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
+import { exploreFolderTitleAction } from './exploreTitleAction';
 import {
   INITIAL_RENDER_COUNT,
   SEARCH_DEBOUNCE_MS,
@@ -85,6 +95,9 @@ const searchError = ref<string | null>(null);
 
 const visibleCount = ref(INITIAL_RENDER_COUNT);
 const contentEl = ref<HTMLElement | null>(null);
+const copiedSiteId = ref<string | null>(null);
+const COPY_FEEDBACK_MS = 2000;
+let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 const addedSites = shallowRef<ReadonlyMap<string, string>>(new Map());
 const categoryFolders = shallowRef<ReadonlyMap<string, string>>(new Map());
@@ -443,11 +456,34 @@ function openSite(site: ExploreSite): void {
 async function copyUrl(site: ExploreSite): Promise<void> {
   try {
     await navigator.clipboard.writeText(site.url);
-    showToast(t('explore.copyUrl'), { kind: 'success' });
+    copiedSiteId.value = site.id;
+    if (copiedTimer !== null) clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      copiedTimer = null;
+      copiedSiteId.value = null;
+    }, COPY_FEEDBACK_MS);
   } catch {
-    showToast(t('explore.copyUrl'), { kind: 'error' });
+    showToast(t('explore.copyFailed'), { kind: 'error' });
   }
 }
+
+const folderTitle = exploreFolderTitleAction();
+const openFolderTitle = (event: MouseEvent): void => {
+  const category = activeCategory.value;
+  if (!category || searchMode.value) return;
+  openPicker(event, { kind: 'folder', category });
+};
+folderTitle.open = openFolderTitle;
+watchEffect(() => {
+  const category = activeCategory.value;
+  const visible = !!category && !searchMode.value;
+  const added = !!category && folderAddedIds.value.has(category.id);
+  folderTitle.visible = visible;
+  folderTitle.added = added;
+  folderTitle.disabled =
+    !visible || added || loadingCategories.value || sitesLoading.value || !!sitesError.value;
+  folderTitle.label = t(added ? 'explore.folderAdded' : 'explore.addCategoryAsFolder');
+});
 
 onMounted(() => {
   void loadCategories();
@@ -458,6 +494,15 @@ onBeforeUnmount(() => {
   sitesController?.abort();
   if (searchTimer !== null) clearTimeout(searchTimer);
   if (searchController !== null) searchController.abort();
+  if (copiedTimer !== null) {
+    clearTimeout(copiedTimer);
+    copiedTimer = null;
+  }
+  if (folderTitle.open === openFolderTitle) {
+    folderTitle.open = () => {};
+    folderTitle.visible = false;
+    folderTitle.disabled = true;
+  }
 });
 </script>
 
@@ -515,28 +560,6 @@ onBeforeUnmount(() => {
               >{{ displaySites.length }} {{ t('explore.sites') }}</span
             >
           </div>
-          <button
-            v-if="activeCategory && !searchMode"
-            type="button"
-            class="desktop-app-button explore-folder-button"
-            :disabled="
-              folderAddedIds.has(activeCategory.id) ||
-              loadingCategories ||
-              sitesLoading ||
-              !!sitesError
-            "
-            @click="openPicker($event, { kind: 'folder', category: activeCategory })"
-          >
-            <UiIcon
-              :name="folderAddedIds.has(activeCategory.id) ? 'confirm' : 'folder-add'"
-              :size="18"
-            />
-            {{
-              folderAddedIds.has(activeCategory.id)
-                ? t('explore.folderAdded')
-                : t('explore.addCategoryAsFolder')
-            }}
-          </button>
         </header>
 
         <div
@@ -603,11 +626,14 @@ onBeforeUnmount(() => {
                   <button
                     type="button"
                     class="desktop-app-button desktop-app-button--icon"
-                    :aria-label="t('explore.copyUrl')"
-                    :title="t('explore.copyUrl')"
+                    :class="{ 'explore-copy-done': copiedSiteId === site.id }"
+                    :aria-label="
+                      copiedSiteId === site.id ? t('explore.copied') : t('explore.copyUrl')
+                    "
+                    :title="copiedSiteId === site.id ? t('explore.copied') : t('explore.copyUrl')"
                     @click="copyUrl(site)"
                   >
-                    <UiIcon name="copy" :size="18" />
+                    <UiIcon :name="copiedSiteId === site.id ? 'confirm' : 'copy'" :size="18" />
                   </button>
                   <button
                     type="button"
@@ -696,6 +722,9 @@ onBeforeUnmount(() => {
 }
 .explore-folder-button {
   background: var(--meowv-os-tile);
+}
+.explore-copy-done {
+  color: var(--meowv-os-accent);
 }
 .explore-list-enter-active {
   transition: opacity var(--duration-normal) var(--ease-out);

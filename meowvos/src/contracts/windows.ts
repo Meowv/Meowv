@@ -112,7 +112,14 @@ export interface WindowView {
   desktopApp?: boolean;
   tintedHeader?: boolean;
   edit?: { label: string; run: () => void };
-  titleAction?: { component: Component; props: Record<string, unknown> };
+  titleAction?: WindowTitleAction;
   /** 将标题栏操作放在左侧指示灯旁，而不是右侧控制区。 */
   titleActionStart?: boolean;
+  /** 标题栏右侧的附加操作，可同时存在多个。 */
+  titleActions?: WindowTitleAction[];
+}
+
+export interface WindowTitleAction {
+  component: Component;
+  props: Record<string, unknown>;
 }

@@ -1269,8 +1269,21 @@ defineExpose({
       <template v-if="view?.titleAction && view.titleActionStart" #title-actions-start>
         <component :is="view.titleAction.component" v-bind="view.titleAction.props" />
       </template>
-      <template v-else-if="view?.titleAction" #title-actions>
-        <component :is="view.titleAction.component" v-bind="view.titleAction.props" />
+      <template
+        v-if="(view?.titleAction && !view.titleActionStart) || view?.titleActions?.length"
+        #title-actions
+      >
+        <component
+          v-if="view?.titleAction && !view.titleActionStart"
+          :is="view.titleAction.component"
+          v-bind="view.titleAction.props"
+        />
+        <component
+          v-for="(action, index) in view?.titleActions"
+          :key="index"
+          :is="action.component"
+          v-bind="action.props"
+        />
       </template>
       <component
         v-if="view"
