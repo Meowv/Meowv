@@ -345,6 +345,7 @@ const windowView = computed<WindowCommand[]>(() => [
     id: 'view.mind-direction-' + direction,
     section: 'view',
     label: defaultT('mind.viewLayout', { direction: defaultT('mind.' + direction) }),
+    icon: 'git-branch',
     enabled: data.value?.type === 'visual',
     checked: data.value?.type === 'visual' && options.value.direction === direction,
     radio: true,
@@ -354,6 +355,7 @@ const windowView = computed<WindowCommand[]>(() => [
     id: 'view.mind-outline-' + mode,
     section: 'view',
     label: defaultT(label),
+    icon: mode === 'first' ? 'file-text' : mode === 'split' ? 'layout' : 'show',
     enabled:
       data.value?.type === 'markdown' &&
       !!split.value &&

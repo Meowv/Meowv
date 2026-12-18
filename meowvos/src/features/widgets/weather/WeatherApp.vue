@@ -176,6 +176,7 @@ useWindowCommands(
       id: 'view.unit.' + value,
       section: 'view' as const,
       label: unitLabel(value),
+      icon: 'temperature-range' as const,
       checked: unit.value === value,
       radio: true,
       enabled: ready.value,

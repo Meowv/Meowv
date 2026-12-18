@@ -97,6 +97,7 @@ const root = ref<HTMLElement>(),
 const sidebarId = useId();
 const editors = new Map<string, HTMLTextAreaElement>();
 const modes = ['edit', 'split', 'preview'] as const;
+const modeIcons = { edit: 'edit', split: 'layout', preview: 'show' } as const;
 const formatButtons = [
   { label: 'markdown.heading', icon: null, before: '## ', after: '' },
   { label: 'markdown.bold', icon: 'bold', before: '**', after: '**' },
@@ -800,6 +801,7 @@ const inWindow = useWindowCommands(
         id: 'view.mode-' + item,
         section: 'view',
         label: defaultT('markdown.mode.' + item),
+        icon: modeIcons[item],
         enabled: !!tab && (item !== 'split' || !narrow.value),
         checked: !!tab && view.value === item,
         invoke: () => chooseMode(item),

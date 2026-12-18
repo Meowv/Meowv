@@ -1108,6 +1108,7 @@ function windowControlCommands(id: string): WindowCommand[] {
       id: 'window.activate:' + sibling.id,
       section: 'window',
       label: commandRegistry.title(sibling.id) ?? peer.view?.title ?? sibling.title,
+      icon: 'layout',
       invoke: () => {
         if (windows.get(sibling.id) === sibling) activateWindow(sibling.id);
       },

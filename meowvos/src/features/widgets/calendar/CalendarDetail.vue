@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
-import { useWindowCommands } from '@/shared/windows/commands';
+import { useWindowCommands, type WindowCommand } from '@/shared/windows/commands';
 import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
@@ -293,11 +293,12 @@ function setView(next: CalendarView): void {
 }
 
 useWindowCommands(
-  () => [
-    ...(['year', 'month'] as const).map((mode) => ({
+  (): WindowCommand[] => [
+    ...(['year', 'month'] as const).map((mode): WindowCommand => ({
       id: 'view.calendar.' + mode,
       section: 'view' as const,
       label: props.t(mode === 'year' ? 'widget.calendar.yearView' : 'widget.calendar.monthView'),
+      icon: mode === 'year' ? 'calendar' : 'calendar-month',
       checked: view.value === mode,
       radio: true,
       invoke: () => setView(mode),
@@ -306,12 +307,14 @@ useWindowCommands(
       id: 'view.calendar.jump',
       section: 'view',
       label: props.t('widget.calendar.chooseMonth'),
+      icon: 'current-location' as const,
       invoke: openPicker,
     },
     {
       id: 'view.calendar.today',
       section: 'view',
       label: props.t('widget.calendar.today'),
+      icon: 'clock' as const,
       invoke: () => {
         select(today.value);
         focusDate();
