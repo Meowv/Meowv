@@ -16,7 +16,9 @@ const pending = new Map<string, Promise<ArtworkThemeResult>>();
 function isSamplableSource(src: string): boolean {
   try {
     const url = new URL(src, window.location.href);
-    return url.origin === window.location.origin || url.protocol === 'data:' || url.protocol === 'blob:';
+    return (
+      url.origin === window.location.origin || url.protocol === 'data:' || url.protocol === 'blob:'
+    );
   } catch {
     return false;
   }
