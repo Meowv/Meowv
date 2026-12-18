@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { SystemIcon, UiIcon } from '@/shared/icons';
-import type { CSSProperties } from 'vue'
-import { defaultT } from '@/i18n'
-import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
-import { clampWindowRect, resizeWindowRect, type ResizeHandle, type Viewport, type WindowRect } from '@/shared/windows/geometry'
-import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag'
-import { WINDOW_HEADER_TITLE } from '@/shared/windows/header'
-import { WINDOW_COMMAND_BIND, WINDOW_COMMAND_REGISTRY } from '@/shared/windows/commands'
-import WindowTitleCommand from './WindowTitleCommand.vue'
-import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
-import '@/shared/ui/desktop-window/desktop-window.css'
+import type { CSSProperties } from 'vue';
+import { defaultT } from '@/i18n';
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
+import {
+  clampWindowRect,
+  resizeWindowRect,
+  type ResizeHandle,
+  type Viewport,
+  type WindowRect,
+} from '@/shared/windows/geometry';
+import { clampPopupRect, usePopupDrag } from '@/shared/composables/usePopupDrag';
+import { WINDOW_HEADER_TITLE } from '@/shared/windows/header';
+import { WINDOW_COMMAND_BIND, WINDOW_COMMAND_REGISTRY } from '@/shared/windows/commands';
+import WindowTitleCommand from './WindowTitleCommand.vue';
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow';
+import '@/shared/ui/desktop-window/desktop-window.css';
 
 /**
  * 浮动窗口外框。
@@ -22,78 +28,92 @@ import '@/shared/ui/desktop-window/desktop-window.css'
  */
 
 const props = defineProps<{
-  title: string
-  closeLabel: string
-  fullscreenLabel: string
-  minimizeLabel?: string
-  minimized?: boolean
-  modal?: boolean
-  borderless?: boolean
-  stageStyle?: CSSProperties
-  minimum?: Viewport
-  bottomInset?: number
-  fullscreenContentInset?: number
-  customTitle?: boolean
-  desktopApp?: boolean
-  rect: WindowRect
-  fullscreen: boolean
-  flushFullscreen?: boolean
-  z: number
-  viewport: Viewport
+  title: string;
+  closeLabel: string;
+  fullscreenLabel: string;
+  minimizeLabel?: string;
+  minimized?: boolean;
+  modal?: boolean;
+  borderless?: boolean;
+  stageStyle?: CSSProperties;
+  minimum?: Viewport;
+  bottomInset?: number;
+  fullscreenContentInset?: number;
+  customTitle?: boolean;
+  desktopApp?: boolean;
+  rect: WindowRect;
+  fullscreen: boolean;
+  flushFullscreen?: boolean;
+  z: number;
+  viewport: Viewport;
   /** 稳定的选择器，供测试与窗口聚焦记账使用。 */
-  windowId?: string
+  windowId?: string;
   /** 不可缩放对话框的隐藏指示灯。 */
-  resizable?: boolean
-  maximizable?: boolean
+  resizable?: boolean;
+  maximizable?: boolean;
   /** 高度随内容变化，保持矩形中心和可用高度上限。 */
-  contentSized?: boolean
-  headerStyle?: CSSProperties
-  titleStyle?: CSSProperties
+  contentSized?: boolean;
+  headerStyle?: CSSProperties;
+  titleStyle?: CSSProperties;
   /** 外框样式，用于传入窗口级 CSS 变量。 */
-  frameStyle?: CSSProperties
+  frameStyle?: CSSProperties;
   /** 关闭动画进行中：用退场动画替换入场动画。 */
-  exiting?: boolean
-  tintedHeader?: boolean
-  showEdit?: boolean
-  editLabel?: string
-  strongGlass?: boolean
+  exiting?: boolean;
+  tintedHeader?: boolean;
+  showEdit?: boolean;
+  editLabel?: string;
+  strongGlass?: boolean;
   /** 调用方提供起点与终点动画时，交由调用方控制入场。 */
-  customEnterAnimation?: boolean
-}>()
+  customEnterAnimation?: boolean;
+}>();
 
 const emit = defineEmits<{
-  (event: 'move', rect: WindowRect): void
-  (event: 'resize', rect: WindowRect): void
-  (event: 'close'): void
-  (event: 'minimize'): void
-  (event: 'focus'): void
-  (event: 'toggle-fullscreen'): void
-  (event: 'edit'): void
-  (event: 'title-double-click'): void
-  (event: 'stage-grab', pointer: PointerEvent): void
-}>()
+  (event: 'move', rect: WindowRect): void;
+  (event: 'resize', rect: WindowRect): void;
+  (event: 'close'): void;
+  (event: 'minimize'): void;
+  (event: 'focus'): void;
+  (event: 'toggle-fullscreen'): void;
+  (event: 'edit'): void;
+  (event: 'title-double-click'): void;
+  (event: 'stage-grab', pointer: PointerEvent): void;
+}>();
 
-const registry = inject(WINDOW_COMMAND_REGISTRY, undefined)
+const registry = inject(WINDOW_COMMAND_REGISTRY, undefined);
 if (registry && props.windowId) {
-  const id = props.windowId
-  provide(WINDOW_COMMAND_BIND, provider => registry.register(id, provider))
+  const id = props.windowId;
+  provide(WINDOW_COMMAND_BIND, (provider) => registry.register(id, provider));
 }
-const titleCommands = computed(() => props.windowId ? (registry?.entries(props.windowId) ?? []) : [])
-const leadingCommands = computed(() => titleCommands.value.filter(entry => entry.placement === 'leading'))
-const trailingCommands = computed(() => titleCommands.value.filter(entry => entry.placement === 'trailing'))
-const displayedTitle = computed(() => props.customTitle || !props.windowId
-  ? props.title
-  : (registry?.title(props.windowId) ?? props.title))
+const titleCommands = computed(() =>
+  props.windowId ? (registry?.entries(props.windowId) ?? []) : [],
+);
+const leadingCommands = computed(() =>
+  titleCommands.value.filter((entry) => entry.placement === 'leading'),
+);
+const trailingCommands = computed(() =>
+  titleCommands.value.filter((entry) => entry.placement === 'trailing'),
+);
+const displayedTitle = computed(() =>
+  props.customTitle || !props.windowId
+    ? props.title
+    : (registry?.title(props.windowId) ?? props.title),
+);
 function runTitleCommand(id: string) {
-  if (props.windowId) registry?.open(props.windowId)?.run(id, 'title')
+  if (props.windowId) registry?.open(props.windowId)?.run(id, 'title');
 }
 
-const contentSized = computed(() => props.contentSized && !props.fullscreen)
-const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle)
-const fillsEntireScreen = computed(() => props.flushFullscreen && props.fullscreen && !props.stageStyle)
-const contentStyle = computed(() => fillsEntireScreen.value
-  ? { paddingBottom: `calc(${props.fullscreenContentInset ?? 0}px + var(--desktop-safe-bottom, 0px))` }
-  : undefined)
+const contentSized = computed(() => props.contentSized && !props.fullscreen);
+const fillsDesktop = computed(() => props.fullscreen && !!props.minimizeLabel && !props.stageStyle);
+const fillsEntireScreen = computed(
+  () => props.flushFullscreen && props.fullscreen && !props.stageStyle,
+);
+const contentStyle = computed(() =>
+  fillsEntireScreen.value
+    ? {
+        paddingBottom: `calc(${props.fullscreenContentInset ?? 0}px + var(--desktop-safe-bottom, 0px))`,
+      }
+    : undefined,
+);
 const style = computed(() => ({
   left: `${props.rect.x}px`,
   top: fillsEntireScreen.value
@@ -103,84 +123,117 @@ const style = computed(() => ({
   height: fillsEntireScreen.value
     ? '100vh'
     : fillsDesktop.value
-    ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-safe-bottom, 0px)))`
-    : contentSized.value ? 'auto' : `${props.rect.height}px`,
+      ? `max(0px, calc(${props.rect.height - (props.bottomInset ?? 0)}px - var(--desktop-safe-bottom, 0px)))`
+      : contentSized.value
+        ? 'auto'
+        : `${props.rect.height}px`,
   maxHeight: contentSized.value ? `${props.rect.height}px` : undefined,
   translate: contentSized.value ? '0 -50%' : undefined,
   zIndex: props.z,
   ...(props.strongGlass ? { '--meowv-os-glass-surface': 'var(--meowv-os-raised)' } : {}),
   ...props.stageStyle,
   ...props.frameStyle,
-}))
+}));
 
-const customTitleRef = ref<HTMLElement | null>(null)
-provide(WINDOW_HEADER_TITLE, customTitleRef)
+const customTitleRef = ref<HTMLElement | null>(null);
+provide(WINDOW_HEADER_TITLE, customTitleRef);
 
-let lastHeaderDrag = -Infinity
+let lastHeaderDrag = -Infinity;
 
 function onTitleDoubleClick(event: MouseEvent): void {
-  if (!isDragging.value && !resize && performance.now() - lastHeaderDrag > 300 && event.target instanceof Element &&
-    !event.target.closest('[data-no-drag], button, input, select, textarea, a, [contenteditable]')) {
-    emit('title-double-click')
+  if (
+    !isDragging.value &&
+    !resize &&
+    performance.now() - lastHeaderDrag > 300 &&
+    event.target instanceof Element &&
+    !event.target.closest('[data-no-drag], button, input, select, textarea, a, [contenteditable]')
+  ) {
+    emit('title-double-click');
   }
 }
 
-const headerRef = ref<HTMLElement | null>(null)
-const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(headerRef)
+const headerRef = ref<HTMLElement | null>(null);
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(headerRef);
 let resize: {
-  pointerId: number
-  handle: ResizeHandle
-  startX: number
-  startY: number
-  origin: WindowRect
-  capture?: HTMLElement
-} | null = null
+  pointerId: number;
+  handle: ResizeHandle;
+  startX: number;
+  startY: number;
+  origin: WindowRect;
+  capture?: HTMLElement;
+} | null = null;
 
 // 与其他弹框共用标题栏拖拽：全屏或窄屏时禁用，缩放期间也不允许拖动。
-const { isDragging, onPointerDown: onDragPointerDown, stop: stopDrag } = usePopupDrag({
+const {
+  isDragging,
+  onPointerDown: onDragPointerDown,
+  stop: stopDrag,
+} = usePopupDrag({
   handle: headerRef,
   getRect: () => ({ ...props.rect }),
   setRect: (rect) => emit('move', rect),
-  onDragEnd: () => { lastHeaderDrag = performance.now() },
+  onDragEnd: () => {
+    lastHeaderDrag = performance.now();
+  },
   viewport: computed(() => props.viewport),
-  clamp: (rect, viewport) => contentSized.value
-    ? clampPopupRect(rect, viewport)
-    : clampWindowRect(rect, viewport, props.minimum),
-  disabled: () => !!props.stageStyle || props.fullscreen || props.viewport.width < 640 || resize !== null,
-})
+  clamp: (rect, viewport) =>
+    contentSized.value
+      ? clampPopupRect(rect, viewport)
+      : clampWindowRect(rect, viewport, props.minimum),
+  disabled: () =>
+    !!props.stageStyle || props.fullscreen || props.viewport.width < 640 || resize !== null,
+});
 
 function startHeaderGesture(event: PointerEvent): void {
   if (!props.stageStyle) {
-    onDragPointerDown(event)
-  } else if (event.target instanceof Element && !event.target.closest('[data-no-drag], button, input, a')) {
-    emit('stage-grab', event)
+    onDragPointerDown(event);
+  } else if (
+    event.target instanceof Element &&
+    !event.target.closest('[data-no-drag], button, input, a')
+  ) {
+    emit('stage-grab', event);
   }
 }
 
 function focusFrame(event: PointerEvent): void {
-  if (event.target instanceof Element && event.target.closest('[data-no-stage]')) return
-  emit('focus')
+  if (event.target instanceof Element && event.target.closest('[data-no-stage]')) return;
+  emit('focus');
 }
 
 function beginResize(event: PointerEvent, handle: ResizeHandle): void {
-  if (props.minimized || props.stageStyle || props.fullscreen || props.resizable === false || isDragging.value || resize) return
-  if (event.button !== 0 || !event.isPrimary) return
+  if (
+    props.minimized ||
+    props.stageStyle ||
+    props.fullscreen ||
+    props.resizable === false ||
+    isDragging.value ||
+    resize
+  )
+    return;
+  if (event.button !== 0 || !event.isPrimary) return;
   // 不让缩放手柄夺走编辑器焦点，避免提前结束输入。
-  event.preventDefault()
-  event.stopPropagation()
+  event.preventDefault();
+  event.stopPropagation();
 
-  const capture = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined
+  const capture = event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
   // 快速拖出旧窗口边界时，确保松手仍落在缩放手柄上，不触发桌面点击。
-  if (event.isTrusted) capture?.setPointerCapture?.(event.pointerId)
-  resize = { pointerId: event.pointerId, handle, startX: event.clientX, startY: event.clientY, origin: { ...props.rect }, capture }
-  document.body.classList.add('window-resizing')
-  window.addEventListener('pointermove', onResizeMove)
-  window.addEventListener('pointerup', endResize)
-  window.addEventListener('pointercancel', endResize)
+  if (event.isTrusted) capture?.setPointerCapture?.(event.pointerId);
+  resize = {
+    pointerId: event.pointerId,
+    handle,
+    startX: event.clientX,
+    startY: event.clientY,
+    origin: { ...props.rect },
+    capture,
+  };
+  document.body.classList.add('window-resizing');
+  window.addEventListener('pointermove', onResizeMove);
+  window.addEventListener('pointerup', endResize);
+  window.addEventListener('pointercancel', endResize);
 }
 
 function onResizeMove(event: PointerEvent): void {
-  if (resize?.pointerId !== event.pointerId) return
+  if (resize?.pointerId !== event.pointerId) return;
   emit(
     'resize',
     resizeWindowRect(
@@ -190,18 +243,18 @@ function onResizeMove(event: PointerEvent): void {
       props.viewport,
       props.minimum,
     ),
-  )
+  );
 }
 
 function endResize(event?: PointerEvent): void {
-  if (!resize || (event && event.pointerId !== resize.pointerId)) return
-  const { capture, pointerId } = resize
-  resize = null
-  if (!event && capture?.hasPointerCapture?.(pointerId)) capture.releasePointerCapture(pointerId)
-  document.body.classList.remove('window-resizing')
-  window.removeEventListener('pointermove', onResizeMove)
-  window.removeEventListener('pointerup', endResize)
-  window.removeEventListener('pointercancel', endResize)
+  if (!resize || (event && event.pointerId !== resize.pointerId)) return;
+  const { capture, pointerId } = resize;
+  resize = null;
+  if (!event && capture?.hasPointerCapture?.(pointerId)) capture.releasePointerCapture(pointerId);
+  document.body.classList.remove('window-resizing');
+  window.removeEventListener('pointermove', onResizeMove);
+  window.removeEventListener('pointerup', endResize);
+  window.removeEventListener('pointercancel', endResize);
 }
 
 const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
@@ -213,30 +266,33 @@ const HANDLES: Array<{ handle: ResizeHandle; class: string }> = [
   { handle: 'ne', class: 'right-0 top-0 h-4 w-6 cursor-nesw-resize' },
   { handle: 'sw', class: 'bottom-1 left-1 h-5 w-5 cursor-nesw-resize' },
   { handle: 'se', class: 'bottom-1 right-1 h-5 w-5 cursor-nwse-resize' },
-]
+];
 
 function onWindowBlur(): void {
-  stopDrag()
-  endResize()
+  stopDrag();
+  endResize();
 }
 
 onMounted(() => {
-  window.addEventListener('blur', onWindowBlur)
-})
+  window.addEventListener('blur', onWindowBlur);
+});
 
-watch(() => props.minimized, (minimized) => {
-  if (minimized) {
-    onWindowBlur()
-    window.removeEventListener('blur', onWindowBlur)
-  } else {
-    window.addEventListener('blur', onWindowBlur)
-  }
-})
+watch(
+  () => props.minimized,
+  (minimized) => {
+    if (minimized) {
+      onWindowBlur();
+      window.removeEventListener('blur', onWindowBlur);
+    } else {
+      window.addEventListener('blur', onWindowBlur);
+    }
+  },
+);
 
 onBeforeUnmount(() => {
-  window.removeEventListener('blur', onWindowBlur)
-  endResize()
-})
+  window.removeEventListener('blur', onWindowBlur);
+  endResize();
+});
 </script>
 
 <template>
@@ -248,7 +304,9 @@ onBeforeUnmount(() => {
       exiting && 'animate-scaleOut',
       !borderless && 'sm:border',
       stageStyle && 'stage-window-arranged',
-      fullscreen && !stageStyle ? 'rounded-none' : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
+      fullscreen && !stageStyle
+        ? 'rounded-none'
+        : 'rounded-[var(--radius-dialog)] md:rounded-[var(--radius-dialog-md)]',
       (!fullscreen || stageStyle) && !tintedHeader ? 'desktop-glass-light' : '',
     ]"
     :style="style"
@@ -268,7 +326,11 @@ onBeforeUnmount(() => {
       class="desktop-app-titlebar relative isolate grid h-12 shrink-0 touch-none select-none grid-cols-[1fr_auto_1fr] items-center overflow-hidden px-3 md:h-14 md:px-5"
       data-window-header
       data-popup-drag-handle
-      :class="[customTitle && 'has-custom-title', (leadingCommands.length || trailingCommands.length) && 'has-command-title', tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--meowv-os-tile)]']"
+      :class="[
+        customTitle && 'has-custom-title',
+        (leadingCommands.length || trailingCommands.length) && 'has-command-title',
+        tintedHeader || borderless ? '' : 'border-b border-transparent bg-[var(--meowv-os-tile)]',
+      ]"
       :style="headerStyle"
       @pointerdown.capture="clearGlow"
       @pointerdown="startHeaderGesture"
@@ -281,41 +343,65 @@ onBeforeUnmount(() => {
         <!-- 命中区避开 16px 高的角缩放手柄，灯的位置不变。 -->
         <div
           class="desktop-app-traffic hidden items-center gap-2.5 md:flex"
-          :class="!fullscreen && resizable !== false && !stageStyle ? '[--window-light-hit-offset:5px]' : undefined"
+          :class="
+            !fullscreen && resizable !== false && !stageStyle
+              ? '[--window-light-hit-offset:5px]'
+              : undefined
+          "
           data-no-drag
         >
-        <button
-          type="button"
-          class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
-          :aria-label="closeLabel"
-          data-window-close
-          @click.stop="emit('close')"
-        >
-          <SystemIcon name="window-close" :size="8" class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-        </button>
-        <button
-          v-if="minimizeLabel"
-          type="button"
-          class="meowv-os-window-light group [--window-light-color:#ffbd2e] transition-opacity hover:opacity-80"
-          :aria-label="minimizeLabel"
-          data-window-minimize
-          @click.stop="emit('minimize')"
-        >
-          <SystemIcon name="window-minimize" :size="8" class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-        </button>
-        <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50" aria-hidden="true" />
-        <button
-          v-if="resizable !== false"
-          type="button"
-          class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
-          :aria-label="fullscreenLabel"
-          :disabled="maximizable === false"
-          data-window-fullscreen
-          @click.stop="emit('toggle-fullscreen')"
-        >
-          <SystemIcon name="window-fullscreen" :size="8" class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
-        </button>
-          <span v-else class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50" aria-hidden="true" />
+          <button
+            type="button"
+            class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
+            :aria-label="closeLabel"
+            data-window-close
+            @click.stop="emit('close')"
+          >
+            <SystemIcon
+              name="window-close"
+              :size="8"
+              class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          </button>
+          <button
+            v-if="minimizeLabel"
+            type="button"
+            class="meowv-os-window-light group [--window-light-color:#ffbd2e] transition-opacity hover:opacity-80"
+            :aria-label="minimizeLabel"
+            data-window-minimize
+            @click.stop="emit('minimize')"
+          >
+            <SystemIcon
+              name="window-minimize"
+              :size="8"
+              class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          </button>
+          <span
+            v-else
+            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50"
+            aria-hidden="true"
+          />
+          <button
+            v-if="resizable !== false"
+            type="button"
+            class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
+            :aria-label="fullscreenLabel"
+            :disabled="maximizable === false"
+            data-window-fullscreen
+            @click.stop="emit('toggle-fullscreen')"
+          >
+            <SystemIcon
+              name="window-fullscreen"
+              :size="8"
+              class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
+          </button>
+          <span
+            v-else
+            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50"
+            aria-hidden="true"
+          />
         </div>
         <slot name="title-actions-start" />
         <WindowTitleCommand
@@ -336,7 +422,12 @@ onBeforeUnmount(() => {
         <slot name="title">{{ displayedTitle }}</slot>
       </span>
 
-      <div v-else ref="customTitleRef" data-custom-window-title class="desktop-app-title col-start-2 min-w-0 text-center text-[13px] font-semibold text-[var(--text)]" />
+      <div
+        v-else
+        ref="customTitleRef"
+        data-custom-window-title
+        class="desktop-app-title col-start-2 min-w-0 text-center text-[13px] font-semibold text-[var(--text)]"
+      />
 
       <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
         <button
@@ -379,7 +470,11 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <div class="min-h-0 flex-1" :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'" :style="contentStyle">
+    <div
+      class="min-h-0 flex-1"
+      :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'"
+      :style="contentStyle"
+    >
       <slot />
     </div>
 
@@ -398,7 +493,6 @@ onBeforeUnmount(() => {
   </div>
 </template>
 
-
 <style scoped>
 .has-command-title {
   grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
@@ -409,21 +503,35 @@ onBeforeUnmount(() => {
 }
 
 .stage-window-arranged {
-  transition: transform 310ms cubic-bezier(.2,.75,.24,1), opacity 220ms ease;
+  transition:
+    transform 310ms cubic-bezier(0.2, 0.75, 0.24, 1),
+    opacity 220ms ease;
   will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage-window-arranged { transition: none; }
+  .stage-window-arranged {
+    transition: none;
+  }
 }
 </style>
 
 <style scoped>
-.meowv-os-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto; }
+.meowv-os-window-frame:not(.desktop-app-window) .has-custom-title {
+  grid-template-columns: minmax(90px, min(25%, 230px)) minmax(0, 1fr) auto;
+}
 @media (max-width: 767px) {
-  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title { grid-template-columns: minmax(0, 1fr) auto; }
-  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > [data-custom-window-title] { grid-column: 1; }
-  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > .col-start-3 { grid-column: 2; }
-  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title [data-window-mobile-minimize] { flex-shrink: 0; }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > [data-custom-window-title] {
+    grid-column: 1;
+  }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title > .col-start-3 {
+    grid-column: 2;
+  }
+  .meowv-os-window-frame:not(.desktop-app-window) .has-custom-title [data-window-mobile-minimize] {
+    flex-shrink: 0;
+  }
 }
 </style>

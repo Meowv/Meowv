@@ -15,8 +15,12 @@ it('reveals from the larger bottom strip without intercepting pointer input', as
   document.body.append(content);
   const send = (inZone: boolean, buttons = 0) => {
     const event = new PointerEvent('pointermove', {
-      bubbles: true, cancelable: true, pointerType: 'mouse',
-      clientX: 40, clientY: innerHeight - (inZone ? 20 : 100), buttons,
+      bubbles: true,
+      cancelable: true,
+      pointerType: 'mouse',
+      clientX: 40,
+      clientY: innerHeight - (inZone ? 20 : 100),
+      buttons,
     });
     content.dispatchEvent(event);
     expect(event.target).toBe(content);

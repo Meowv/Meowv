@@ -1,7 +1,7 @@
-import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import { WALLPAPER_APP } from '@/domain/systemApps'
-import type { WindowOpenOptions, WindowViewSource } from '@/contracts/windows'
+import { defineStore } from 'pinia';
+import { computed, ref } from 'vue';
+import { WALLPAPER_APP } from '@/domain/systemApps';
+import type { WindowOpenOptions, WindowViewSource } from '@/contracts/windows';
 import {
   clampWindowRect,
   WINDOW_Z_BASE,
@@ -9,7 +9,7 @@ import {
   type WindowPlacement,
   type WindowRect,
   type Viewport,
-} from '@/shared/windows/geometry'
+} from '@/shared/windows/geometry';
 
 /**
  * 浮动窗口管理器。
@@ -19,131 +19,142 @@ import {
  */
 
 export interface WindowInstance extends WindowViewSource {
-  pinned?: boolean
-  modal: boolean
-  stageKey?: string
-  stageManaged?: boolean
-  stageLocked?: boolean
-  parentId?: string
-  placement: WindowPlacement
-  rect: WindowRect
-  fullscreen: boolean
+  pinned?: boolean;
+  modal: boolean;
+  stageKey?: string;
+  stageManaged?: boolean;
+  stageLocked?: boolean;
+  parentId?: string;
+  placement: WindowPlacement;
+  rect: WindowRect;
+  fullscreen: boolean;
   /** 贴边全屏：外框铺满视口，内容仍避让 Dock 与系统安全区。 */
-  flush?: boolean
+  flush?: boolean;
   /** 退出全屏时恢复的几何。 */
-  restored: WindowRect | null
-  zoomRestored?: WindowRect
-  z: number
+  restored: WindowRect | null;
+  zoomRestored?: WindowRect;
+  z: number;
 }
 
 export const useWindowsStore = defineStore('windows', () => {
-  const instances = ref<WindowInstance[]>([])
-  const viewport = ref<Viewport>({ width: 1280, height: 800 })
-  const stageMode = ref(false)
-  const dockInset = ref(0)
-  const menuBarInset = ref(0)
-  const activeWindowId = ref<string | null>(null)
-  let nextZ = WINDOW_Z_BASE + 1
+  const instances = ref<WindowInstance[]>([]);
+  const viewport = ref<Viewport>({ width: 1280, height: 800 });
+  const stageMode = ref(false);
+  const dockInset = ref(0);
+  const menuBarInset = ref(0);
+  const activeWindowId = ref<string | null>(null);
+  let nextZ = WINDOW_Z_BASE + 1;
 
   function isModal(window: WindowInstance): boolean {
-    return window.modal && !(stageMode.value && window.stageManaged)
+    return window.modal && !(stageMode.value && window.stageManaged);
   }
 
-  const ordered = computed(() => [...instances.value].sort(
-    (a, b) => Number(isModal(a)) - Number(isModal(b)) || a.z - b.z,
-  ))
-  const visible = computed(() => ordered.value.filter((instance) => !instance.minimized))
+  const ordered = computed(() =>
+    [...instances.value].sort((a, b) => Number(isModal(a)) - Number(isModal(b)) || a.z - b.z),
+  );
+  const visible = computed(() => ordered.value.filter((instance) => !instance.minimized));
   const activeModal = computed(() => {
-    const topmost = visible.value.at(-1)
-    return topmost && isModal(topmost) ? topmost : undefined
-  })
+    const topmost = visible.value.at(-1);
+    return topmost && isModal(topmost) ? topmost : undefined;
+  });
 
   function isOpen(id: string): boolean {
-    return instances.value.some((instance) => instance.id === id)
+    return instances.value.some((instance) => instance.id === id);
   }
 
   function get(id: string): WindowInstance | null {
-    return instances.value.find((instance) => instance.id === id) ?? null
+    return instances.value.find((instance) => instance.id === id) ?? null;
   }
 
   function workArea(bottom = 0): Viewport {
-    const { width, height } = viewport.value
-    const top = Math.min(menuBarInset.value, height - 1)
-    return { width, top, height: Math.max(1, height - top - bottom) }
+    const { width, height } = viewport.value;
+    const top = Math.min(menuBarInset.value, height - 1);
+    return { width, top, height: Math.max(1, height - top - bottom) };
   }
 
   function placementViewport(placement: WindowPlacement): Viewport {
-    return workArea(placement.aboveDock ? dockInset.value : 0)
+    return workArea(placement.aboveDock ? dockInset.value : 0);
   }
 
   function setDockInset(inset: number): void {
-    dockInset.value = inset
+    dockInset.value = inset;
     for (const instance of instances.value) {
       if (instance.placement.aboveDock && !instance.fullscreen) {
-        instance.rect = instance.placement.compact ? initialRect(instance.placement) : fitRect(instance.placement, instance.rect)
+        instance.rect = instance.placement.compact
+          ? initialRect(instance.placement)
+          : fitRect(instance.placement, instance.rect);
       }
     }
   }
 
   function setMenuBarInset(inset: number): void {
-    if (menuBarInset.value === inset) return
-    menuBarInset.value = inset
-    fitWindows()
+    if (menuBarInset.value === inset) return;
+    menuBarInset.value = inset;
+    fitWindows();
   }
 
   function fitRect(placement: WindowPlacement, rect: WindowRect): WindowRect {
-    if (placement.compact) return rect
-    return clampWindowRect(rect, placementViewport(placement), placement.minimum)
+    if (placement.compact) return rect;
+    return clampWindowRect(rect, placementViewport(placement), placement.minimum);
   }
 
   function initialRect(placement: WindowPlacement): WindowRect {
-    const { top = 0, width, height } = placementViewport(placement)
-    const rect = placement.initialRect({ width, height })
-    return fitRect(placement, { ...rect, y: rect.y + top })
+    const { top = 0, width, height } = placementViewport(placement);
+    const rect = placement.initialRect({ width, height });
+    return fitRect(placement, { ...rect, y: rect.y + top });
   }
 
   function fullscreenViewport(instance: WindowInstance): Viewport {
-    return instance.flush || instance.stageKey === WALLPAPER_APP.id ? viewport.value : workArea()
+    return instance.flush || instance.stageKey === WALLPAPER_APP.id ? viewport.value : workArea();
   }
 
   function fitWindows(): void {
     for (const instance of instances.value) {
-      if (instance.fullscreen) instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect
-      else if (instance.placement.compact) instance.rect = initialRect(instance.placement)
-      else instance.rect = fitRect(instance.placement, instance.rect)
+      if (instance.fullscreen)
+        instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect;
+      else if (instance.placement.compact) instance.rect = initialRect(instance.placement);
+      else instance.rect = fitRect(instance.placement, instance.rect);
     }
   }
 
   function setViewport(next: Viewport): void {
-    viewport.value = next
-    fitWindows()
+    viewport.value = next;
+    fitWindows();
   }
 
   function setActiveWindow(id: string): void {
-    const instance = get(id)
-    if (instance && !instance.minimized) activeWindowId.value = id
+    const instance = get(id);
+    if (instance && !instance.minimized) activeWindowId.value = id;
   }
 
   function activateDesktop(): void {
-    activeWindowId.value = null
+    activeWindowId.value = null;
   }
 
   function open(
-    id: string, title: string, placement: WindowPlacement, payloadId?: string,
+    id: string,
+    title: string,
+    placement: WindowPlacement,
+    payloadId?: string,
     options: WindowOpenOptions = {},
   ): void {
-    const existing = get(id)
+    const existing = get(id);
     if (existing) {
-      existing.title = title
-      existing.payloadId = payloadId
-      existing.widgetSourceId = options.widgetSourceId
-      if (placement.pinned !== undefined) existing.pinned = placement.pinned
-      activate(id)
-      return
+      existing.title = title;
+      existing.payloadId = payloadId;
+      existing.widgetSourceId = options.widgetSourceId;
+      if (placement.pinned !== undefined) existing.pinned = placement.pinned;
+      activate(id);
+      return;
     }
-    const initial = initialRect(placement)
+    const initial = initialRect(placement);
     const instance: WindowInstance = {
-      id, title, placement, payloadId, featureId: options.featureId, widgetSourceId: options.widgetSourceId,
+      id,
+      title,
+      placement,
+      payloadId,
+      featureId: options.featureId,
+      widgetSourceId: options.widgetSourceId,
       modal: options.modal ?? true,
       stageKey: options.stageKey ?? payloadId,
       stageManaged: options.stageManaged,
@@ -156,81 +167,81 @@ export const useWindowsStore = defineStore('windows', () => {
       flush: false,
       restored: null,
       z: nextZ++,
-    }
-    const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId)
-    if (replaceIndex === -1) instances.value.push(instance)
-    else instances.value.splice(replaceIndex, 1, instance)
-    setActiveWindow(id)
+    };
+    const replaceIndex = instances.value.findIndex((entry) => entry.id === options.replaceId);
+    if (replaceIndex === -1) instances.value.push(instance);
+    else instances.value.splice(replaceIndex, 1, instance);
+    setActiveWindow(id);
   }
 
   function close(id: string): void {
-    instances.value = instances.value.filter((instance) => instance.id !== id)
+    instances.value = instances.value.filter((instance) => instance.id !== id);
   }
 
   function closeAll(keepId?: string): void {
-    const kept = keepId ? get(keepId) : null
-    instances.value = kept ? [kept] : []
-    activeWindowId.value = kept && !kept.minimized ? kept.id : null
+    const kept = keepId ? get(keepId) : null;
+    instances.value = kept ? [kept] : [];
+    activeWindowId.value = kept && !kept.minimized ? kept.id : null;
   }
 
   function activate(id: string): void {
-    const instance = get(id)
-    if (!instance) return
-    instance.minimized = false
-    instance.z = nextZ++
-    setActiveWindow(id)
+    const instance = get(id);
+    if (!instance) return;
+    instance.minimized = false;
+    instance.z = nextZ++;
+    setActiveWindow(id);
   }
 
   function minimize(id: string): void {
-    const instance = get(id)
-    if (!instance || isModal(instance)) return
-    instance.minimized = true
+    const instance = get(id);
+    if (!instance || isModal(instance)) return;
+    instance.minimized = true;
   }
 
   function setRect(id: string, rect: WindowRect): void {
-    const instance = get(id)
-    if (!instance || instance.minimized || instance.fullscreen) return
-    instance.rect = fitRect(instance.placement, rect)
+    const instance = get(id);
+    if (!instance || instance.minimized || instance.fullscreen) return;
+    instance.rect = fitRect(instance.placement, rect);
   }
 
   function setFullscreen(id: string, fullscreen: boolean): void {
-    const instance = get(id)
-    if (!instance || instance.minimized) return
-    if (fullscreen === instance.fullscreen) return
+    const instance = get(id);
+    if (!instance || instance.minimized) return;
+    if (fullscreen === instance.fullscreen) return;
 
     if (fullscreen) {
-      const { rect, restored } = computeFullscreen(instance.rect, fullscreenViewport(instance))
-      instance.restored = restored
-      instance.rect = rect
-      instance.fullscreen = true
-      instance.flush = false
+      const { rect, restored } = computeFullscreen(instance.rect, fullscreenViewport(instance));
+      instance.restored = restored;
+      instance.rect = rect;
+      instance.fullscreen = true;
+      instance.flush = false;
     } else if (instance.restored) {
-      instance.rect = fitRect(instance.placement, instance.restored)
-      instance.restored = null
-      instance.fullscreen = false
-      instance.flush = false
+      instance.rect = fitRect(instance.placement, instance.restored);
+      instance.restored = null;
+      instance.fullscreen = false;
+      instance.flush = false;
     }
   }
 
   function setFlushFullscreen(id: string, flush: boolean): void {
-    const instance = get(id)
-    if (!instance || instance.minimized || !instance.fullscreen) return
-    instance.flush = flush
-    instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect
+    const instance = get(id);
+    if (!instance || instance.minimized || !instance.fullscreen) return;
+    instance.flush = flush;
+    instance.rect = computeFullscreen(instance.rect, fullscreenViewport(instance)).rect;
   }
 
   function toggleZoom(id: string): void {
-    const instance = get(id)
-    if (!instance || instance.placement.compact) return
-    if (instance.fullscreen) setFullscreen(id, false)
-    const previous = instance.zoomRestored
-    instance.zoomRestored = previous ? undefined : instance.rect
-    setRect(id, previous ?? initialRect(instance.placement))
+    const instance = get(id);
+    if (!instance || instance.placement.compact) return;
+    if (instance.fullscreen) setFullscreen(id, false);
+    const previous = instance.zoomRestored;
+    instance.zoomRestored = previous ? undefined : instance.rect;
+    setRect(id, previous ?? initialRect(instance.placement));
   }
 
   function setTitle(id: string, title: string): void {
-    const instance = get(id)
-    if (instance) instance.title = title
+    const instance = get(id);
+    if (instance) instance.title = title;
   }
 
   return {
@@ -260,5 +271,5 @@ export const useWindowsStore = defineStore('windows', () => {
     setFlushFullscreen,
     toggleZoom,
     setTitle,
-  }
-})
+  };
+});

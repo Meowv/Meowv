@@ -61,7 +61,10 @@ it('restores the exact nested shadow control after switching windows and dismiss
   const wrapper = mount(WindowHost, {
     attachTo: document.body,
     global: { plugins: [createPinia()] },
-    props: { t: defaultT, resolveWindow: (window) => ({ title: window.title, component: content }) },
+    props: {
+      t: defaultT,
+      resolveWindow: (window) => ({ title: window.title, component: content }),
+    },
   });
   try {
     wrapper.vm.openWindow('board', 'Board', placement, undefined, { modal: false });
@@ -114,11 +117,14 @@ it('only gives the board foreground while it is the interactive, active window',
     props: {
       t: defaultT,
       dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false },
-      resolveWindow: (instance) => instance.id === 'whiteboard' ? undefined : ({
-        title: 'Inspector',
-        component: content,
-        dock: { key: 'inspector', title: 'Inspector', icon: 'notes' },
-      }),
+      resolveWindow: (instance) =>
+        instance.id === 'whiteboard'
+          ? undefined
+          : {
+              title: 'Inspector',
+              component: content,
+              dock: { key: 'inspector', title: 'Inspector', icon: 'notes' },
+            },
     },
   });
   try {
@@ -155,7 +161,9 @@ it('only gives the board foreground while it is the interactive, active window',
     wrapper.vm.activateWindow('inspector');
     await nextTick();
     expect(isForeground?.()).toBe(false);
-    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('data-stage-view')).toBe('thumbnail');
+    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('data-stage-view')).toBe(
+      'thumbnail',
+    );
     wrapper.vm.activateWindow('whiteboard');
     await nextTick();
     expect(isForeground?.()).toBe(true);
@@ -189,12 +197,18 @@ it('Dock 的隐藏和退出会作用于同一应用的所有窗口', async () =>
     wrapper.vm.openWindow('app-two', 'Two', placement, undefined, { modal: false });
     await nextTick();
     const dock = wrapper.get('[data-dock-item="shared-app"]');
-    const menuItem = (label: string) => wrapper.get('[data-dock-menu]')
-      .findAll('[role="menuitem"]').find(item => item.text() === label)!;
+    const menuItem = (label: string) =>
+      wrapper
+        .get('[data-dock-menu]')
+        .findAll('[role="menuitem"]')
+        .find((item) => item.text() === label)!;
     await dock.trigger('contextmenu');
-    expect(wrapper.get('[data-dock-menu]').findAll('[role="menuitem"]').map(item => item.text())).toEqual([
-      defaultT('window.hide'), defaultT('window.quit'),
-    ]);
+    expect(
+      wrapper
+        .get('[data-dock-menu]')
+        .findAll('[role="menuitem"]')
+        .map((item) => item.text()),
+    ).toEqual([defaultT('window.hide'), defaultT('window.quit')]);
 
     await menuItem(defaultT('window.hide')).trigger('click');
     await nextTick();
@@ -310,8 +324,8 @@ it('reverses the same Genie layer and commits the minimized state after it finis
 });
 
 it('opens note details at their initial size and toggles the green light to true fullscreen', async () => {
-  const definition = featureWindow('note-detail')
-  expect(definition).toBeDefined()
+  const definition = featureWindow('note-detail');
+  expect(definition).toBeDefined();
   const wrapper = mount(WindowHost, {
     attachTo: document.body,
     global: { plugins: [createPinia()] },
@@ -446,11 +460,14 @@ it('tracks the foreground app separately from pinned windows and Stage Manager t
     expect(wrapper.vm.activeApp).toBeUndefined();
     wrapper.vm.openWindow('calendar', '2026 年 12 月', placement, undefined, { modal: false });
     wrapper.vm.openWindow('note-1', 'Work notes', { ...placement, pinned: true }, undefined, {
-      modal: false, featureId: 'note-detail',
+      modal: false,
+      featureId: 'note-detail',
     });
     await nextTick();
     expect(wrapper.vm.activeApp?.id).toBe('app-notes');
-    expect(wrapper.get('[data-window-id="calendar"]').attributes('data-stage-view')).toBe('thumbnail');
+    expect(wrapper.get('[data-window-id="calendar"]').attributes('data-stage-view')).toBe(
+      'thumbnail',
+    );
 
     await wrapper.get('[data-stage-group]').trigger('keydown', { key: 'Enter', shiftKey: true });
     const calendar = wrapper.get('[data-window-id="calendar"]');

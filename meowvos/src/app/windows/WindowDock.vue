@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, DOCK_SIZE, dockMetrics, type DockPreferences } from '@/domain/dock';
+import {
+  DOCK_DEFAULTS,
+  DOCK_REVEAL_EDGE_PX,
+  DOCK_SIZE,
+  dockMetrics,
+  type DockPreferences,
+} from '@/domain/dock';
 import type { DockEntry } from '@/contracts/windows';
 import { APPS_APP_ID } from '@/domain/systemApps';
 import SiteIcon from '@/shared/site-icons/SiteIcon.vue';
@@ -11,7 +17,13 @@ import type { Translate } from '@/i18n';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 
-import { dockBounceFrames, dockExpansionAt, dockWeight, followMotion, motionPresets } from './motionPresets';
+import {
+  dockBounceFrames,
+  dockExpansionAt,
+  dockWeight,
+  followMotion,
+  motionPresets,
+} from './motionPresets';
 
 const props = defineProps<{
   entries: readonly DockEntry[];
@@ -44,7 +56,9 @@ function hasSeparator(index: number): boolean {
 }
 const available = computed(() => Math.max(0, (props.viewportWidth ?? 1280) - 24));
 const canMagnify = ref(false);
-const separatorCount = computed(() => props.entries.filter((_, index) => hasSeparator(index)).length);
+const separatorCount = computed(
+  () => props.entries.filter((_, index) => hasSeparator(index)).length,
+);
 const effectiveSize = computed(() => {
   const count = props.entries.length;
   const configured = dock.value.dockSize;
@@ -53,11 +67,14 @@ const effectiveSize = computed(() => {
   let widestFit = 0;
   for (let size = configured; size >= minimum; size--) {
     const { button, gap, padding, separator } = dockMetrics(size);
-    const width = count * button + (count - 1) * gap + 2 * padding + separatorCount.value * separator;
+    const width =
+      count * button + (count - 1) * gap + 2 * padding + separatorCount.value * separator;
     if (width > available.value) continue;
     widestFit ||= size;
     const reserve = canMagnify.value
-      ? Math.min(count, motionPresets.dock.radius) * size * Math.max(0, dock.value.dockMagnification - 1)
+      ? Math.min(count, motionPresets.dock.radius) *
+        size *
+        Math.max(0, dock.value.dockMagnification - 1)
       : 0;
     if (width + reserve <= available.value) return size;
   }
@@ -65,7 +82,9 @@ const effectiveSize = computed(() => {
 });
 const metrics = computed(() => dockMetrics(effectiveSize.value));
 defineExpose({ inset: computed(() => metrics.value.inset), motionTarget });
-const trackOrder = computed(() => JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])));
+const trackOrder = computed(() =>
+  JSON.stringify(props.entries.map(({ key, pinned }) => [key, !!pinned])),
+);
 const tray = ref<HTMLElement>();
 const revealed = ref(false);
 const focused = ref(false);
@@ -73,10 +92,26 @@ let hoverPreference: MediaQueryList | undefined;
 let reducePreference: MediaQueryList | undefined;
 const animations = new Map<string, Animation>();
 const bouncing = ref(0);
-const previewActive = computed(() => props.previewMagnification && canMagnify.value && !overflow.value &&
-  !props.disabled && props.dropIndex === undefined && !props.draggingKey &&
-  dock.value.dockMagnification > 1);
-const visible = computed(() => !dock.value.dockAutoHide || revealed.value || focused.value || !!menu.value || props.holdOpen || previewActive.value || bouncing.value > 0);
+const previewActive = computed(
+  () =>
+    props.previewMagnification &&
+    canMagnify.value &&
+    !overflow.value &&
+    !props.disabled &&
+    props.dropIndex === undefined &&
+    !props.draggingKey &&
+    dock.value.dockMagnification > 1,
+);
+const visible = computed(
+  () =>
+    !dock.value.dockAutoHide ||
+    revealed.value ||
+    focused.value ||
+    !!menu.value ||
+    props.holdOpen ||
+    previewActive.value ||
+    bouncing.value > 0,
+);
 const baseGeometry = computed(() => {
   const { button, gap, padding, separator } = metrics.value;
   let position = padding;
@@ -87,23 +122,25 @@ const baseGeometry = computed(() => {
     return center;
   });
   const width = centers.length ? position - gap + padding : 0;
-  return { width, centers: centers.map(center => center - width / 2) };
+  return { width, centers: centers.map((center) => center - width / 2) };
 });
 const overflow = computed(() => baseGeometry.value.width > available.value);
 function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
   const nav = tray.value?.parentElement?.getBoundingClientRect();
   const track = tray.value?.getBoundingClientRect();
-  const index = props.entries.findIndex(entry => entry.key === key);
+  const index = props.entries.findIndex((entry) => entry.key === key);
   const button = tray.value?.querySelector<HTMLElement>(`[data-dock-item="${CSS.escape(key)}"]`);
   const icon = button?.querySelector<HTMLElement>('.window-dock-icon')?.getBoundingClientRect();
   if (!nav || !track || !icon?.width || !icon.height || index < 0) return undefined;
   const size = effectiveSize.value;
-  if (overflow.value && (icon.left < track.left - 1 || icon.right > track.right + 1)) return undefined;
+  if (overflow.value && (icon.left < track.left - 1 || icon.right > track.right + 1))
+    return undefined;
   const revealOffset = nav.top - track.top;
   // A clicked icon is already visible and can be magnified. Lock its actual
   // rectangle for restore; departures use the stable, unmagnified layout.
   if (restoring) return new DOMRect(icon.x, icon.y + revealOffset, icon.width, icon.height);
-  const center = overflow.value ? icon.x + icon.width / 2
+  const center = overflow.value
+    ? icon.x + icon.width / 2
     : nav.x + nav.width / 2 + baseGeometry.value.centers[index]!;
   const y = icon.bottom - size + revealOffset;
   return new DOMRect(center - size / 2, y, size, size);
@@ -122,7 +159,10 @@ let lastFrame = 0;
 function reveal(delay = 0): void {
   clearTimeout(timer);
   if (!delay) revealed.value = true;
-  else timer = setTimeout(() => { revealed.value = true; }, delay);
+  else
+    timer = setTimeout(() => {
+      revealed.value = true;
+    }, delay);
 }
 
 function leave(): void {
@@ -141,9 +181,13 @@ function leaveRevealEdge(): void {
 function followRevealEdge(event: PointerEvent): void {
   // 只监听，不用透明层覆盖贴近屏幕底部的窗口内容或拖拽目标。
   if (!dock.value.dockAutoHide || props.disabled || event.pointerType === 'touch') return;
-  const inEdge = event.buttons === 0 && event.clientY >= window.innerHeight - DOCK_REVEAL_EDGE_PX
-    && event.clientY < window.innerHeight && event.clientX >= 0 && event.clientX < window.innerWidth
-    && !tray.value?.parentElement?.closest('[inert]');
+  const inEdge =
+    event.buttons === 0 &&
+    event.clientY >= window.innerHeight - DOCK_REVEAL_EDGE_PX &&
+    event.clientY < window.innerHeight &&
+    event.clientX >= 0 &&
+    event.clientX < window.innerWidth &&
+    !tray.value?.parentElement?.closest('[inert]');
   if (inEdge) {
     if (edgeHovered) return;
     edgeHovered = true;
@@ -163,7 +207,8 @@ watch([() => dock.value.dockAutoHide, () => props.disabled], ([autoHide, disable
 });
 
 function onFocusOut(event: FocusEvent): void {
-  focused.value = event.relatedTarget instanceof Node && !!tray.value?.contains(event.relatedTarget);
+  focused.value =
+    event.relatedTarget instanceof Node && !!tray.value?.contains(event.relatedTarget);
 }
 
 function focusDock(): void {
@@ -175,10 +220,15 @@ function updateHintPosition(): void {
   const current = hint.value;
   const nav = tray.value?.parentElement;
   if (!current || !nav) return;
-  const index = current.trigger.parentElement ? animatedEntries.indexOf(current.trigger.parentElement) : -1;
+  const index = current.trigger.parentElement
+    ? animatedEntries.indexOf(current.trigger.parentElement)
+    : -1;
   const { width, centers } = baseGeometry.value;
   const center = centers[index];
-  const x = center === undefined ? current.x : trayCenter + center + dockExpansionAt(centers, extras, width, center) + shift;
+  const x =
+    center === undefined
+      ? current.x
+      : trayCenter + center + dockExpansionAt(centers, extras, width, center) + shift;
   nav.style.setProperty('--dock-hint-x', `${x}px`);
   nav.style.setProperty('--dock-hint-rise', `${extras[index] ?? 0}px`);
 }
@@ -192,12 +242,16 @@ function animateMagnification(now: number): void {
   const previewCenter = previewActive.value ? centers[Math.floor(centers.length / 2)] : undefined;
   const logicalX = pointerX === undefined ? previewCenter : pointerX - trayCenter;
   const radius = (metrics.value.button + metrics.value.gap) * motionPresets.dock.radius;
-  const target = centers.map(center => logicalX === undefined ? 0 : size *
-    (dock.value.dockMagnification - 1) * dockWeight(logicalX - center, radius));
+  const target = centers.map((center) =>
+    logicalX === undefined
+      ? 0
+      : size * (dock.value.dockMagnification - 1) * dockWeight(logicalX - center, radius),
+  );
   const total = target.reduce((sum, extra) => sum + extra, 0);
   const room = Math.max(0, available.value - width);
   const limit = total > room ? room / total : 1;
-  const timeConstant = logicalX === undefined ? motionPresets.dock.release : motionPresets.dock.follow;
+  const timeConstant =
+    logicalX === undefined ? motionPresets.dock.release : motionPresets.dock.follow;
   let pending = false;
   extras = target.map((extra, index) => {
     const end = extra * limit;
@@ -212,7 +266,8 @@ function animateMagnification(now: number): void {
 
   const grownWidth = width + extras.reduce((sum, extra) => sum + extra, 0);
   const edgeRoom = Math.max(0, (available.value - grownWidth) / 2);
-  const anchorShift = logicalX === undefined ? 0 : -dockExpansionAt(centers, extras, width, logicalX);
+  const anchorShift =
+    logicalX === undefined ? 0 : -dockExpansionAt(centers, extras, width, logicalX);
   const targetShift = Math.max(-edgeRoom, Math.min(edgeRoom, anchorShift));
   const nextShift = followMotion(shift, targetShift, elapsed, timeConstant);
   const boundedShift = Math.max(-edgeRoom, Math.min(edgeRoom, nextShift));
@@ -235,7 +290,9 @@ function captureTrack(): boolean {
   const bounds = tray.value?.getBoundingClientRect();
   if (!tray.value || !bounds || !props.entries.length) return false;
   trayCenter = bounds.left + bounds.width / 2 - shift;
-  animatedEntries = Array.from(tray.value.querySelectorAll<HTMLElement>(':scope > .window-dock-entry'));
+  animatedEntries = Array.from(
+    tray.value.querySelectorAll<HTMLElement>(':scope > .window-dock-entry'),
+  );
   return true;
 }
 
@@ -245,10 +302,20 @@ function scheduleMagnification(): void {
 }
 
 function magnify(event: PointerEvent): void {
-  if (event.pointerType !== 'mouse' || !canMagnify.value || overflow.value ||
-    props.disabled || props.dropIndex !== undefined || !!props.draggingKey ||
-    dock.value.dockMagnification === 1 || event.buttons !== 0 ||
-    !tray.value || !props.entries.length || pointerX === event.clientX) return;
+  if (
+    event.pointerType !== 'mouse' ||
+    !canMagnify.value ||
+    overflow.value ||
+    props.disabled ||
+    props.dropIndex !== undefined ||
+    !!props.draggingKey ||
+    dock.value.dockMagnification === 1 ||
+    event.buttons !== 0 ||
+    !tray.value ||
+    !props.entries.length ||
+    pointerX === event.clientX
+  )
+    return;
   // Re-entry while settling uses the original center, independent of tray translation.
   if (pointerX === undefined && !captureTrack()) return;
   pointerX = event.clientX;
@@ -266,7 +333,7 @@ function clearMagnification(immediately = false): void {
     extras = [];
     shift = 0;
     updateHintPosition();
-  } else if (!pointerFrame && (extras.some(size => size > 0) || shift !== 0)) {
+  } else if (!pointerFrame && (extras.some((size) => size > 0) || shift !== 0)) {
     pointerFrame = requestAnimationFrame(animateMagnification);
   }
 }
@@ -278,39 +345,66 @@ function clearMotion(): void {
   bouncing.value = 0;
 }
 
-watch([trackOrder, effectiveSize, () => props.viewportWidth, overflow, () => props.disabled,
-  () => props.dropIndex, () => props.draggingKey], () => {
-  clearMagnification(true);
-  if (previewActive.value) scheduleMagnification();
-}, { flush: 'post' });
+watch(
+  [
+    trackOrder,
+    effectiveSize,
+    () => props.viewportWidth,
+    overflow,
+    () => props.disabled,
+    () => props.dropIndex,
+    () => props.draggingKey,
+  ],
+  () => {
+    clearMagnification(true);
+    if (previewActive.value) scheduleMagnification();
+  },
+  { flush: 'post' },
+);
 
-watch([previewActive, () => dock.value.dockMagnification], () => {
-  if (previewActive.value || pointerX !== undefined || extras.some(extra => extra > 0)) scheduleMagnification();
-}, { flush: 'post' });
+watch(
+  [previewActive, () => dock.value.dockMagnification],
+  () => {
+    if (previewActive.value || pointerX !== undefined || extras.some((extra) => extra > 0))
+      scheduleMagnification();
+  },
+  { flush: 'post' },
+);
 
-watch(() => props.entries.filter(entry => entry.windowId).map(entry => entry.key), (running, previous) => {
-  for (const [key, animation] of animations) if (!running.includes(key)) animation.cancel();
-  if (!dock.value.dockBounce || reducePreference?.matches) return;
-  for (const key of running) {
-    if (previous.includes(key) || animations.has(key)) continue;
-    const element = tray.value?.querySelector(`[data-dock-item="${CSS.escape(key)}"] [data-dock-visual]`);
-    if (!element?.animate) continue;
-    const animation = element.animate(dockBounceFrames(effectiveSize.value * motionPresets.dock.bounceHeight),
-      { duration: motionPresets.dock.bounce, easing: 'linear' });
-    animations.set(key, animation);
-    bouncing.value = animations.size;
-    const done = () => {
-      if (animations.get(key) !== animation) return;
-      animations.delete(key);
+watch(
+  () => props.entries.filter((entry) => entry.windowId).map((entry) => entry.key),
+  (running, previous) => {
+    for (const [key, animation] of animations) if (!running.includes(key)) animation.cancel();
+    if (!dock.value.dockBounce || reducePreference?.matches) return;
+    for (const key of running) {
+      if (previous.includes(key) || animations.has(key)) continue;
+      const element = tray.value?.querySelector(
+        `[data-dock-item="${CSS.escape(key)}"] [data-dock-visual]`,
+      );
+      if (!element?.animate) continue;
+      const animation = element.animate(
+        dockBounceFrames(effectiveSize.value * motionPresets.dock.bounceHeight),
+        { duration: motionPresets.dock.bounce, easing: 'linear' },
+      );
+      animations.set(key, animation);
       bouncing.value = animations.size;
-    };
-    void animation.finished.then(done, done);
-  }
-}, { flush: 'post' });
+      const done = () => {
+        if (animations.get(key) !== animation) return;
+        animations.delete(key);
+        bouncing.value = animations.size;
+      };
+      void animation.finished.then(done, done);
+    }
+  },
+  { flush: 'post' },
+);
 
-watch(() => dock.value.dockBounce, (enabled) => {
-  if (!enabled) for (const animation of animations.values()) animation.cancel();
-});
+watch(
+  () => dock.value.dockBounce,
+  (enabled) => {
+    if (!enabled) for (const animation of animations.values()) animation.cancel();
+  },
+);
 
 function syncHoverPreference(): void {
   canMagnify.value = hoverPreference?.matches === true;
@@ -318,7 +412,9 @@ function syncHoverPreference(): void {
 }
 
 onMounted(() => {
-  hoverPreference = window.matchMedia?.('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)');
+  hoverPreference = window.matchMedia?.(
+    '(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)',
+  );
   reducePreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   hoverPreference?.addEventListener?.('change', syncHoverPreference);
   syncHoverPreference();
@@ -340,12 +436,13 @@ onBeforeUnmount(() => {
 
 const menuItem = computed(() => props.entries.find((entry) => entry.key === menu.value?.key));
 const menus = computed(() => new Map(props.entries.map((entry) => [entry.key, actionsFor(entry)])));
-const menuEntries = computed(() => menu.value ? menus.value.get(menu.value.key) ?? [] : []);
+const menuEntries = computed(() => (menu.value ? (menus.value.get(menu.value.key) ?? []) : []));
 
 function actionsFor(entry: DockEntry): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (entry.windowId) {
-    if (!entry.minimized) entries.push({ id: 'hide', label: props.t('window.hide'), icon: 'remove' });
+    if (!entry.minimized)
+      entries.push({ id: 'hide', label: props.t('window.hide'), icon: 'remove' });
     entries.push({ id: 'quit', label: props.t('window.quit'), icon: 'close' });
   }
   const divider = !!entry.windowId;
@@ -439,30 +536,49 @@ watch(
     :aria-label="t('window.dock')"
     data-window-dock
     :style="{
-      '--dock-icon-size': `${effectiveSize}px`, '--dock-button-size': `${metrics.button}px`,
-      '--dock-item-gap': `${metrics.gap}px`, '--dock-tray-padding': `${metrics.padding}px`,
-      '--dock-tray-radius': `${metrics.radius}px`, '--dock-separator': `${metrics.separator}px`,
+      '--dock-icon-size': `${effectiveSize}px`,
+      '--dock-button-size': `${metrics.button}px`,
+      '--dock-item-gap': `${metrics.gap}px`,
+      '--dock-tray-padding': `${metrics.padding}px`,
+      '--dock-tray-radius': `${metrics.radius}px`,
+      '--dock-separator': `${metrics.separator}px`,
       '--dock-indicator': `${metrics.indicator}px`,
     }"
     @contextmenu.prevent.stop
   >
-    <button v-if="dock.dockAutoHide" type="button" class="dock-reveal" :tabindex="visible ? -1 : 0"
-      :aria-hidden="visible || undefined" :aria-label="t('settings.dock.reveal')"
-      @click="focusDock" />
+    <button
+      v-if="dock.dockAutoHide"
+      type="button"
+      class="dock-reveal"
+      :tabindex="visible ? -1 : 0"
+      :aria-hidden="visible || undefined"
+      :aria-label="t('settings.dock.reveal')"
+      @click="focusDock"
+    />
     <ul
       ref="tray"
       class="window-dock-tray flex min-w-0 max-w-full items-center"
-      :class="{ 'is-drop-target': dropIndex !== undefined, 'is-hidden': !visible, 'overflow-x-auto': overflow }"
+      :class="{
+        'is-drop-target': dropIndex !== undefined,
+        'is-hidden': !visible,
+        'overflow-x-auto': overflow,
+      }"
       :inert="!visible || undefined"
       @pointerenter="reveal()"
       @pointermove.passive="magnify"
-      @pointerleave="leave(); clearMagnification()"
+      @pointerleave="
+        leave();
+        clearMagnification();
+      "
       @focusin="focused = true"
       @focusout="onFocusOut"
       data-dock-tray
       @scroll.passive="hint = undefined"
     >
-      <li v-if="!entries.length" class="flex h-11 items-center px-3 text-xs text-[var(--text-secondary)]">
+      <li
+        v-if="!entries.length"
+        class="flex h-11 items-center px-3 text-xs text-[var(--text-secondary)]"
+      >
         {{ t('window.dockEmpty') }}
       </li>
       <li
@@ -496,7 +612,14 @@ watch(
           :aria-current="entry.windowId && activeId === entry.windowId ? 'true' : undefined"
           :aria-haspopup="menus.get(entry.key)?.length ? 'menu' : undefined"
           :aria-expanded="menus.get(entry.key)?.length ? menu?.key === entry.key : undefined"
-          @pointerenter="(event) => { if (event.pointerType !== 'touch') { showHint(event, entry.title); magnify(event) } }"
+          @pointerenter="
+            (event) => {
+              if (event.pointerType !== 'touch') {
+                showHint(event, entry.title);
+                magnify(event);
+              }
+            }
+          "
           @pointerleave="hideHint"
           @focus="showHint($event, entry.title)"
           @blur="hideHint"
@@ -512,14 +635,28 @@ watch(
           >
             <span class="grid size-full place-items-center" data-dock-visual>
               <template v-if="entry.folderCover">
-                <span v-if="entry.folderCover.items.length" class="window-dock-folder-cover"
-                  :style="{ '--cover-side': entry.folderCover.side }" data-dock-folder-cover data-icon-tile>
-                  <FolderPreviewIcon v-for="item in entry.folderCover.items" :key="item.id"
-                    :item="item" :favicon-base-url="faviconBaseUrl ?? ''" />
+                <span
+                  v-if="entry.folderCover.items.length"
+                  class="window-dock-folder-cover"
+                  :style="{ '--cover-side': entry.folderCover.side }"
+                  data-dock-folder-cover
+                  data-icon-tile
+                >
+                  <FolderPreviewIcon
+                    v-for="item in entry.folderCover.items"
+                    :key="item.id"
+                    :item="item"
+                    :favicon-base-url="faviconBaseUrl ?? ''"
+                  />
                 </span>
                 <FolderGlyph v-else size="72%" data-dock-empty-folder />
               </template>
-              <SiteIcon v-else-if="entry.site" appearance="dock" :item="entry.site" :favicon-base-url="faviconBaseUrl ?? ''" />
+              <SiteIcon
+                v-else-if="entry.site"
+                appearance="dock"
+                :item="entry.site"
+                :favicon-base-url="faviconBaseUrl ?? ''"
+              />
               <AppIcon v-else :icon="entry.icon" />
             </span>
           </span>
@@ -527,7 +664,11 @@ watch(
             v-if="entry.windowId && dock.dockIndicators"
             aria-hidden="true"
             class="window-dock-running absolute rounded-full"
-            :class="entry.minimized ? 'border border-[var(--meowv-os-accent)]/65' : 'bg-[var(--meowv-os-accent)]'"
+            :class="
+              entry.minimized
+                ? 'border border-[var(--meowv-os-accent)]/65'
+                : 'bg-[var(--meowv-os-accent)]'
+            "
           />
         </button>
       </li>
@@ -567,7 +708,12 @@ watch(
   border-radius: var(--dock-tray-radius);
   /* 毛玻璃本体：低不透明度底色 + 顶部柔光，让壁纸颜色透上来而不是糊成一片灰。 */
   background:
-    linear-gradient(180deg, light-dark(rgb(255 255 255 / 36%), rgb(255 255 255 / 10%)), light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 3%)) 46%, transparent 78%),
+    linear-gradient(
+      180deg,
+      light-dark(rgb(255 255 255 / 36%), rgb(255 255 255 / 10%)),
+      light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 3%)) 46%,
+      transparent 78%
+    ),
     linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 5%)),
     var(--meowv-os-dock-surface);
   /* 亮上沿 + 暗下沿构成玻璃厚度，外层只保留离地感，避免糊成实心块。 */
@@ -580,11 +726,16 @@ watch(
     0 2px 4px rgb(8 14 26 / 10%),
     var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation))
+    brightness(1.04);
   scrollbar-width: none;
   pointer-events: auto;
   translate: var(--dock-track-shift, 0px) 0;
-  transition: transform 220ms ease, opacity 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  transition:
+    transform 220ms ease,
+    opacity 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
 }
 .window-dock-tray.is-hidden {
   pointer-events: none;
@@ -598,7 +749,9 @@ watch(
   height: 8px;
   pointer-events: auto;
 }
-.dock-reveal[aria-hidden='true'] { pointer-events: none; }
+.dock-reveal[aria-hidden='true'] {
+  pointer-events: none;
+}
 .window-dock-tray.is-drop-target {
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
   background-color: color-mix(in srgb, var(--accent) 22%, var(--meowv-os-dock-surface));
@@ -633,7 +786,9 @@ watch(
   background: transparent;
   box-shadow: none;
   /* 图标放大由脚本逐帧驱动；此处只让焦点/拖拽底色与图标透明度平滑过渡。 */
-  transition: background-color 160ms var(--ease-out), opacity 160ms var(--ease-out);
+  transition:
+    background-color 160ms var(--ease-out),
+    opacity 160ms var(--ease-out);
 }
 .window-dock-button[data-dock-dragging] {
   background: var(--meowv-os-hover);
@@ -653,14 +808,19 @@ watch(
   display: grid;
   width: 84%;
   height: 84%;
-  grid-template: repeat(var(--cover-side), minmax(0, 1fr)) / repeat(var(--cover-side), minmax(0, 1fr));
+  grid-template: repeat(var(--cover-side), minmax(0, 1fr)) / repeat(
+      var(--cover-side),
+      minmax(0, 1fr)
+    );
   gap: 6%;
 }
 .window-dock-running {
   width: var(--dock-indicator);
   height: var(--dock-indicator);
   bottom: calc(-1 * var(--dock-tray-padding) * 0.6);
-  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out);
 }
 .window-dock-hint {
   /* macOS 悬浮标签：半透明毛玻璃药丸 + 底部尖角，文字保持高对比。 */
@@ -724,5 +884,4 @@ watch(
     background: var(--surface);
   }
 }
-
 </style>
