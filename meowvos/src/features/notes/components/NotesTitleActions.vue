@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { FeatureWindowContext } from '@/contracts/windows'
-import { showToast } from '@/shared/composables/useToast'
-import { useWindowCommands } from '@/shared/windows/commands'
-import { UiIcon } from '@/shared/icons'
-import { createNoteWindow } from '../feature'
-import { useNotesStore } from '../store'
+import { computed } from 'vue';
+import type { FeatureWindowContext } from '@/contracts/windows';
+import { showToast } from '@/shared/composables/useToast';
+import { useWindowCommands } from '@/shared/windows/commands';
+import { UiIcon } from '@/shared/icons';
+import { createNoteWindow } from '../feature';
+import { useNotesStore } from '../store';
 
-const props = defineProps<{ context: FeatureWindowContext }>()
-const notes = useNotesStore()
-const t = (key: string) => props.context.t(key)
+const props = defineProps<{ context: FeatureWindowContext }>();
+const notes = useNotesStore();
+const t = (key: string) => props.context.t(key);
 const allCollapsed = computed(
   () =>
     notes.recent.length > 0 &&
     notes.recent.every((note) => notes.canvas.get(note.id)?.collapsed ?? false),
-)
+);
 const toggleLabel = computed(() =>
   allCollapsed.value ? t('notes.expandAll') : t('notes.collapseAll'),
-)
+);
 
-const canToggle = computed(() => notes.ready && !notes.failed && notes.recent.length > 0)
+const canToggle = computed(() => notes.ready && !notes.failed && notes.recent.length > 0);
 useWindowCommands(() => [
   {
     id: 'view.toggle-all',
@@ -28,24 +28,24 @@ useWindowCommands(() => [
     enabled: canToggle.value,
     invoke: toggleAll,
   },
-])
+]);
 
 function fail() {
-  showToast(t('notes.saveFailed'), { kind: 'error' })
+  showToast(t('notes.saveFailed'), { kind: 'error' });
 }
 
 async function toggleAll() {
-  const collapsed = !allCollapsed.value
-  if (collapsed) notes.editing = ''
+  const collapsed = !allCollapsed.value;
+  if (collapsed) notes.editing = '';
   try {
     await notes.setCanvas(
       notes.live.flatMap((note) => {
-        const state = notes.canvas.get(note.id)
-        return state ? [{ ...state, collapsed }] : []
+        const state = notes.canvas.get(note.id);
+        return state ? [{ ...state, collapsed }] : [];
       }),
-    )
+    );
   } catch {
-    fail()
+    fail();
   }
 }
 </script>
