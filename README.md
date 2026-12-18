@@ -1,80 +1,63 @@
 <div align="center">
-  <a href="https://meowv.com">
+  <a href="https://meowv.com/">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/assets/branding/logo-white.svg">
-      <img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/assets/branding/logo-black.svg" width="88" alt="Meowv">
+      <img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/public/assets/branding/logo-black.svg" width="68" alt="Meowv">
     </picture>
   </a>
-  <h1>Meowv</h1>
-  <p><strong>Make something interesting.</strong></p>
-  <p>记录技术，创造工具，把有趣的想法变成日常可用的产品。</p>
+  <h1>你好，我是 Meowv</h1>
+  <p>工作之余用 Vue 给自己做了一个浏览器桌面。</p>
+  <p><a href="https://meowv.com/"><strong>体验 MeowvOS</strong></a>　·　<a href="https://meowv.com/blog/">读我的技术博客</a>　·　<a href="https://github.com/Meowv/Meowv/blob/main/DEVELOPMENT.md">本地开发指南</a></p>
 </div>
 
----
+## MeowvOS · 浏览器里的桌面
 
-## MeowvOS
+打开 [meowv.com](https://meowv.com/)，把常用网站放进收藏夹，挑一张壁纸，再把天气和日历拖到手边。你可以直接在桌面小组件里切换电台，听音乐，打开一本 PDF，接着上次的位置读下去。
 
-**打开浏览器，就是你的桌面。**
+桌面可以在本地独立使用，登录后还能同步布局。**点击下方图标，可以直接查看对应的源码。**
 
-以桌面系统为灵感的个人工作台。自由排列应用、书签与小组件，切换壁纸，让每次打开浏览器都更贴近自己的使用习惯。支持本地使用与账号同步。
+<p align="center">
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/settings" title="设置源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/settings-256.webp" width="10%" alt="设置"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/explore" title="收藏夹源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/explore-256.webp" width="10%" alt="收藏夹"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/wallpaper" title="壁纸源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/wallpapers-256.webp" width="10%" alt="壁纸"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets" title="小组件源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/widgets-256.webp" width="10%" alt="小组件"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/notes" title="便笺源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/notes-256.webp" width="10%" alt="便笺"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/clock" title="时钟源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/clock-256.webp" width="10%" alt="时钟"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/weather" title="天气源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/weather-256.webp" width="10%" alt="天气"></a>
+  <br>
+  <sub>设置 · 收藏夹 · 壁纸 · 小组件 · 便笺 · 时钟 · 天气</sub>
+</p>
 
-<div align="center">
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/apps-256.webp" width="62" alt="应用"></a>&nbsp;
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/widgets-256.webp" width="62" alt="小组件"></a>&nbsp;
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/calendar-256.webp" width="62" alt="日历"></a>&nbsp;
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/weather-256.webp" width="62" alt="天气"></a>&nbsp;
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/notes-256.webp" width="62" alt="便笺"></a>&nbsp;
-  <a href="https://meowv.com"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/wallpapers-256.webp" width="62" alt="壁纸"></a>
-  <p><sub>应用 · 小组件 · 日历 · 天气 · 便笺 · 壁纸</sub></p>
-  <p><a href="https://meowv.com"><strong>立即体验 MeowvOS →</strong></a></p>
-</div>
+<p align="center">
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/calendar" title="日历源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/calendar-256.webp" width="10%" alt="日历"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/calculator" title="计算器源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/calculator-256.webp" width="10%" alt="计算器"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/radio" title="电台源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/radio-256.webp" width="10%" alt="电台"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/music" title="音乐源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/music-256.webp" width="10%" alt="音乐"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/books" title="阅读源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/books-256.webp" width="10%" alt="阅读"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/markdown" title="Markdown源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/markdown-256.webp" width="10%" alt="Markdown"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/preview" title="预览源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/preview-256.webp" width="10%" alt="预览"></a>
+  <br>
+  <sub>日历 · 计算器 · 电台 · 音乐 · 阅读 · Markdown · 预览</sub>
+</p>
 
-## More Projects
+<p align="center">
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/camera" title="摄像头源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/camera-256.webp" width="10%" alt="摄像头"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/mermaid" title="流程图源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/mermaid-256.webp" width="10%" alt="流程图"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/mind" title="思维导图源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/mind-256.webp" width="10%" alt="思维导图"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/whiteboard" title="白板源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/whiteboard-256.webp" width="10%" alt="白板"></a>
+  <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/chat" title="聊天源码"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/chat-256.webp" width="10%" alt="聊天"></a>
+  <br>
+  <sub>摄像头 · 流程图 · 思维导图 · 白板 · 聊天</sub>
+</p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🖼️ LiveWall</h3>
-      <p>让喜欢的风景留在桌面。macOS 原生动态壁纸应用，支持本地视频、多屏播放与智能暂停。</p>
-      <p><sub>Swift · AppKit · AVFoundation</sub></p>
-      <a href="https://github.com/Meowv/Meowv/tree/main/livewall">了解项目 →</a>
-    </td>
-    <td width="50%" valign="top">
-      <h3>✍️ Blog</h3>
-      <p>写代码，也写下关于代码的思考。记录 .NET、工程实践、开发工具与个人探索。</p>
-      <p><sub>Hexo · Markdown</sub></p>
-      <a href="https://meowv.com/blog/">阅读博客 →</a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>⚙️ Meowv API</h3>
-      <p>支撑个人应用的统一后端，提供桌面同步、音乐、聊天室和摄像头等模块化服务。</p>
-      <p><sub>.NET · ASP.NET Core · SQLite</sub></p>
-      <a href="https://github.com/Meowv/Meowv/tree/main/api">了解项目 →</a>
-    </td>
-    <td width="50%" valign="top">
-      <h3>🌄 Wallpapers</h3>
-      <p>采集、整理并生成壁纸目录，为 MeowvOS 与 LiveWall 提供内容数据。</p>
-      <p><sub>Python · SQLite</sub></p>
-      <a href="https://github.com/Meowv/Meowv/tree/main/wallpapers">了解项目 →</a>
-    </td>
-  </tr>
-</table>
+## 源码导航
 
-## Built With
+| 项目                                                                | 从哪里读起                                          | 技术栈                        |
+| ------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------- |
+| [MeowvOS](https://github.com/Meowv/Meowv/tree/main/meowvos)         | 桌面图标如何拖拽让位，文件如何交给合适的应用打开    | Vue 3 · TypeScript · Pinia    |
+| [Meowv API](https://github.com/Meowv/Meowv/tree/main/api)           | 用户登录、布局同步、音乐和聊天服务如何分模块实现    | C# · ASP.NET Core · SQLite    |
+| [LiveWall](https://github.com/Meowv/Meowv/tree/main/livewall)       | 如何在 Mac 的多个屏幕上播放动态壁纸                 | Swift · AppKit · AVFoundation |
+| [Wallpapers](https://github.com/Meowv/Meowv/tree/main/wallpapers)   | 如何整理壁纸元数据，为 MeowvOS 和 LiveWall 生成目录 | Python · SQLite               |
+| [Blog](https://github.com/Meowv/Meowv/tree/main/blog/source/_posts) | 我的开发笔记和工程实践文章原稿                      | Hexo · Markdown               |
 
-<div align="center">
-  <img src="https://img.shields.io/badge/.NET-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET">
-  <img src="https://img.shields.io/badge/Vue-35495E?style=flat-square&logo=vuedotjs&logoColor=4FC08D" alt="Vue">
-  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-  <img src="https://img.shields.io/badge/Swift-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift">
-  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
-</div>
-
----
-
-<div align="center">
-  <p><strong>Stay curious. Keep building.</strong></p>
-</div>
+<p align="center"><sub>Make something interesting.</sub></p>
