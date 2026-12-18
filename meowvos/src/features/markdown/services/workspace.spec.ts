@@ -101,7 +101,16 @@ it('can cancel a scan and retry it without overwriting a save made during indexi
     requestPermission: vi.fn(),
     isSameEntry: async () => true,
     async *entries() {
-      yield ['a.md', { kind: 'file', getFile: async () => ({ size: 12, text: () => pending }) }];
+      yield [
+        'a.md',
+        {
+          kind: 'file',
+          getFile: async () => ({
+            size: 12,
+            arrayBuffer: () => pending.then((text) => new TextEncoder().encode(text).buffer),
+          }),
+        },
+      ];
     },
   } as unknown as FileSystemDirectoryHandle;
   await workspace.load(directory);

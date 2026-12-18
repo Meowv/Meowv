@@ -1,3 +1,4 @@
+import { readText } from '@/core/files/text';
 import { defaultT } from '@/i18n';
 import { workspaceDb } from '@/core/files/localData';
 import { shallowRef, onBeforeUnmount, computed, ref, watch } from 'vue';
@@ -107,7 +108,9 @@ export function useWorkspace(storage?: ScopedStorage | null) {
           showToast(defaultT('markdown.indexLimit'), { kind: 'warning' });
           break;
         }
-        const content = await f.text();
+        const result = await readText(f, true).catch(() => null);
+        if (!result) continue;
+        const content = result.text;
         if (signal.aborted) return;
         docs.push(describe(node.path, content));
         if (docs.length % 12 === 0) await new Promise((resolve) => setTimeout(resolve, 0));
