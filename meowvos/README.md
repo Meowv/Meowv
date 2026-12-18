@@ -1,6 +1,6 @@
 # MeowvOS
 
-[meowv.com](https://meowv.com) · 基于 Vue 3、TypeScript、Pinia 和 Vite 的浏览器桌面系统。
+[meowv.com](https://meowv.com/) · 基于 Vue 3、TypeScript、Pinia 和 Vite 的浏览器桌面系统。
 
 提供桌面图标、文件夹、应用、小组件、菜单栏、控制中心、壁纸及账号同步。本地桌面可以独立运行，联网能力由同源 Meowv API 提供。
 
@@ -26,8 +26,9 @@ pnpm test <测试路径>
 | `src/domain/`、`src/contracts/` | 领域类型、持久化结构与跨层协议 |
 | `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
-| `src/features/file-center/`、`src/core/files/` | 文件中心的选择、交接、最近文件和本地保存 |
-| `src/features/books/`、`widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
+| `src/features/file-center/`、`src/core/files/` | 文件选择、打开方式、最近文件记录、权限与写回 |
+| `src/features/preview/`、`src/core/files/preview/` | 本地只读预览窗口及格式、大小限制 |
+| `src/features/books/`、`src/features/widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
 | `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及共享的图表渲染、清洗与调度 |
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
 | `src/features/mermaid/`、`src/features/mind/`、`src/features/whiteboard/` | 流程图、思维导图、白板及各自的编辑器适配 |
@@ -42,7 +43,13 @@ pnpm test <测试路径>
 | `src/features/media/`、`music/`、`radio/` | 全局媒体会话、共享播放控件、音乐与电台应用。桌面和侧栏入口见 `src/features/widgets/`，快捷控件见 `src/features/control-center/` |
 | `src/features/wallpaper/` | 壁纸应用与桌面壁纸流程 |
 
-构建、浏览器、账号同步与测试边界见 [应用迁移验收记录](APP_MIGRATION.md)。
+阶段验收与浏览器测试边界见 [应用迁移验收记录](APP_MIGRATION.md)；里面的界面和数据是当时样本，并非当前版本的操作说明。
+
+## 文件打开与预览
+
+- 从桌面顶部「文件」菜单或应用内的「打开」入口选择文件；「最近打开的文件」是二级菜单。移除或清除只变更当前浏览器分区的历史，不删除原文件。
+- 专用应用优先，例如 PDF 默认交给阅读。没有合适的处理应用时，预览可查看受支持的图片、音视频及纯文本；可通过「打开方式」显式选择「预览」，不会改变默认关联。Markdown 文件树复用该入口。
+- 预览不会上传或写回。实际音视频支持取决于浏览器解码能力；Office 和无法安全渲染的格式仅显示文件信息。专用应用不可用、文件损坏或权限失败时，不会静默改用预览；原文件移走或失去授权时，按提示重新选择，不会按文件名自动替换。
 
 ## 公共聊天室
 
@@ -57,7 +64,7 @@ pnpm test <测试路径>
 
 ## 数据与构建
 
-游客与登录账号的本地布局分区独立。首次登录时，云端没有布局才使用游客布局建立首份云端布局；云端已有布局时采用云端副本，退出后恢复原游客分区。
+游客与登录账号使用独立的本地布局分区。云端没有布局时，优先保留当前账号的本地布局，再考虑游客布局；退出后恢复游客分区。同一账号的本地布局与云端版本有冲突时，先比较再选择保留哪一份，也可稍后处理。文档和最近文件不随布局上传。
 
 壁纸目录生成于 `public/data/`，不提交 Git；需要准备或更新目录时使用根脚本。`pnpm build` 生成 `dist/`，仓库根目录执行：
 
