@@ -1,9 +1,9 @@
+import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 import { decodeBitmap } from '@/core/files/preview/bitmap';
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { PreviewSource } from '@/contracts/files';
 import { PREVIEW_LIMITS, createPreviewTextReader, inspectPreview } from '@/core/files/preview';
 
-const LIMIT = 20;
 type Decision = Awaited<ReturnType<typeof inspectPreview>>;
 type View =
   | { kind: 'loading' }
@@ -50,7 +50,7 @@ export function usePreviewSession() {
     if (item.signal.aborted || cleanups.has(item.id)) return;
     const current = source.value;
     if (current?.batchKey && item.batchKey === current.batchKey) {
-      if (files.value.length >= LIMIT) return;
+      if (files.value.length >= PREVIEW_BATCH_LIMIT) return;
       files.value = [...files.value, item];
     } else {
       for (const old of files.value) unregister(old.id);

@@ -1,3 +1,4 @@
+import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import type {
@@ -360,7 +361,8 @@ export function useFileCenter({
     }
     const { handler, dedicated } = decision;
     const isPreview = handler.role === 'preview';
-    if (isPreview && batch && batch.previews >= 20) throw new FileFailure('previewLimit');
+    if (isPreview && batch && batch.previews >= PREVIEW_BATCH_LIMIT)
+      throw new FileFailure('previewLimit');
     const { windowId, instanceId } = handler;
     const documentId = instanceId ? fileId() : undefined;
     const id = instanceId ? instanceId(documentId) : windowId;

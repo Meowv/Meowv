@@ -1,3 +1,5 @@
+export const PREVIEW_BATCH_LIMIT = 20;
+
 export interface FileAssociation {
   extensions: readonly string[];
   mimeTypes?: readonly string[];

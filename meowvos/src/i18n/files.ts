@@ -1,3 +1,4 @@
+import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 export const files = {
   'files.menu': '文件',
   'files.pick': '打开文件…',
@@ -5,7 +6,7 @@ export const files = {
   'files.previewOnlyOnce': '仅本次 · 只读',
   'files.usePreview': '用预览打开',
   'files.previewOffer': '此应用不支持该文件，可用预览查看。',
-  'files.previewLimit': '同一批次最多加入 20 个预览文件，请分批打开。',
+  'files.previewLimit': `同一批次最多加入 ${PREVIEW_BATCH_LIMIT} 个预览文件，请分批打开。`,
   'files.otherApp': '其他应用',
   'files.unavailable': '该格式的专用应用当前不可用。',
   'files.recent': '最近打开的文件',
