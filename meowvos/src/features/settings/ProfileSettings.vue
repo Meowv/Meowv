@@ -239,9 +239,6 @@ watch(seconds, (remaining, previous) => {
           }}</span>
         </div>
       </div>
-      <p v-if="auth.profile" class="px-3 text-xs text-[var(--text-secondary)]">
-        {{ t('settings.profile.chatVisibility') }}
-      </p>
     </div>
 
     <div id="setting-profile-sync" class="space-y-2">
