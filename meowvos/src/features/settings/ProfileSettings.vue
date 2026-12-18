@@ -187,7 +187,7 @@ watch(seconds, (remaining, previous) => {
       <span
         class="mb-2 grid size-[78px] place-items-center rounded-full bg-[var(--meowv-os-tile)] text-[var(--text-secondary)]"
       >
-        <UiIcon name="user" :size="39" />
+        <UiIcon name="user" :size="56" />
       </span>
       <h2 class="max-w-full break-all text-xl font-semibold">
         {{ settings.displayName || t('settings.profile.signInPrompt') }}

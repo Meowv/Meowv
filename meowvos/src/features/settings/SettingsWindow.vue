@@ -242,7 +242,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
           <span class="settings-account-icon">
             <img v-if="blobUrl" :src="blobUrl" alt="" class="size-full rounded-full object-cover" />
             <span v-else-if="auth.profile">{{ auth.profile.email[0]?.toUpperCase() }}</span>
-            <UiIcon v-else name="user" :size="21" />
+            <UiIcon v-else name="user" :size="28" />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate">{{ profileTitle }}</span>
