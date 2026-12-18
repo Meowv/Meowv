@@ -1,3 +1,4 @@
+import { readText } from '@/core/files/text';
 import { defaultT } from '@/i18n';
 import { checkDiagram } from '@/core/mermaid/render';
 import type { DocumentInfo } from '@/core/files/documentStore';
@@ -29,7 +30,7 @@ export function safeConfig(text: string) {
 }
 export async function readDiagram(file: File): Promise<Diagram> {
   if (file.size > 1500000) throw new Error();
-  const text = await file.text();
+  const text = (await readText(file)).text;
   let source = text,
     configText = '{}';
   if (/\.mermaid\.json$/i.test(file.name)) {

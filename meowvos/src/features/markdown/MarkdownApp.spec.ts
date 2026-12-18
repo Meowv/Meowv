@@ -118,7 +118,9 @@ it.each([
     const parsed = new Promise<string>((resolve) => {
       finish = resolve;
     });
-    const read = vi.spyOn(disk, 'text').mockReturnValue(parsed);
+    const read = vi
+      .spyOn(disk, 'arrayBuffer')
+      .mockReturnValue(parsed.then((text) => new TextEncoder().encode(text).buffer));
     await view.get('header [aria-label="更多文件操作"]').trigger('click');
     [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
       .find((button) => button.textContent?.trim() === defaultT('markdown.reload'))!

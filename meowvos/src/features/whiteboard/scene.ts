@@ -1,3 +1,4 @@
+import { readText } from '@/core/files/text';
 import { validateRasterDataUrl } from './raster';
 
 export { validateRasterBlob } from './raster';
@@ -325,7 +326,7 @@ export function parseScene(text: string) {
 
 export async function readScene(file: File) {
   if (file.size > maxSceneBytes) throw new Error('文档过大');
-  return JSON.stringify(parseScene(await file.text()));
+  return JSON.stringify(parseScene((await readText(file)).text));
 }
 
 export function parseLibrary(text: string) {
@@ -368,7 +369,7 @@ export function parseLibrary(text: string) {
 
 export async function readLibrary(file: Blob) {
   if (file.size > maxLibraryBytes) throw new Error('文档过大');
-  return JSON.stringify(parseLibrary(await file.text()));
+  return JSON.stringify(parseLibrary((await readText(file)).text));
 }
 
 export function validateSceneClipboard(data: {

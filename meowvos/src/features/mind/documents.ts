@@ -1,3 +1,4 @@
+import { readText } from '@/core/files/text';
 import type { MindElixirData, NodeObj } from 'mind-elixir';
 import {
   ZipReader,
@@ -131,12 +132,12 @@ export function checkOutline(s: string) {
 export async function readMind(file: File): Promise<MapContent> {
   check(file.size <= MAX_MIND_BYTES);
   if (/\.md$/i.test(file.name)) {
-    const markdown = await file.text();
+    const markdown = (await readText(file)).text;
     checkOutline(markdown);
     return { type: 'markdown', markdown, settings: settings() };
   }
   if (/\.json$/i.test(file.name)) {
-    const doc = JSON.parse(await file.text());
+    const doc = JSON.parse((await readText(file)).text);
     if (doc.nodeData)
       return { type: 'visual', visualData: validateTree(doc), settings: settings() };
     fields(

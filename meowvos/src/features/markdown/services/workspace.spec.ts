@@ -204,10 +204,10 @@ it('ignores a late file read after switching accounts', async () => {
   const file = {
     name: 'first.md',
     size: 5,
-    text: () =>
+    arrayBuffer: () =>
       new Promise<string>((resolve) => {
         finish = resolve;
-      }),
+      }).then((text) => new TextEncoder().encode(text).buffer),
   };
   const controller = new AbortController();
   const opening = receive({ file, signal: controller.signal } as never);

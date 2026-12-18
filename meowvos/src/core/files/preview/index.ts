@@ -1,3 +1,5 @@
+import { encodingOf, type TextEncoding as PreviewEncoding } from '../text';
+export type { PreviewEncoding };
 export const PREVIEW_LIMITS = {
   sniffBytes: 64 * 1024,
   imageBytes: 32 * 1024 * 1024,
@@ -9,7 +11,6 @@ export const PREVIEW_LIMITS = {
   textMaxBytes: 8 * 1024 * 1024,
 } as const;
 
-export type PreviewEncoding = 'utf-8' | 'utf-16le' | 'utf-16be';
 export type PreviewInfoReason =
   | 'unsupported'
   | 'unsafe'
@@ -467,12 +468,6 @@ function matchMedia(data: Uint8Array, mime: string) {
     );
   }
   return false;
-}
-
-function encodingOf(data: Uint8Array): PreviewEncoding {
-  if (prefix(data, [0xff, 0xfe])) return 'utf-16le';
-  if (prefix(data, [0xfe, 0xff])) return 'utf-16be';
-  return 'utf-8';
 }
 
 function hasBinaryControls(text: string) {

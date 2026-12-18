@@ -1,3 +1,4 @@
+import { readText, markdownBlob, type FileEncoding } from '@/core/files/text';
 import { computed, shallowReactive, shallowRef, ref, onBeforeUnmount } from 'vue';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import type { WindowFiles } from '@/contracts/files';
@@ -10,6 +11,7 @@ interface Draft {
   id: string;
   name: string;
   text: string;
+  encoding?: FileEncoding;
 }
 export interface Tab extends Draft {
   path?: string;
@@ -73,10 +75,12 @@ export function useDocuments(
         showToast(defaultT('markdown.storageError'), { kind: 'error', key: 'draft' });
       return;
     }
-    const { id, name, text, dirty, revision } = tab;
+    const { id, name, text, encoding, dirty, revision } = tab;
     const write = (queue.get(tab) ?? Promise.resolve())
       .then(() =>
-        dirty ? storage.setJson(draftKey + id, { id, name, text }) : storage.remove(draftKey + id),
+        dirty
+          ? storage.setJson(draftKey + id, { id, name, text, encoding })
+          : storage.remove(draftKey + id),
       )
       .then(() => {
         failed.delete(tab);
@@ -150,11 +154,11 @@ export function useDocuments(
         return;
       }
     }
-    const text = await file.text();
+    const { text, encoding } = await readText(file, true);
     if (!alive || session.signal.aborted) throw new FileFailure('scope');
-    if (text.includes('\0')) throw new FileFailure('unsupported');
+
     const tab = create();
-    Object.assign(tab, { text, session, path: origin?.path, name: file.name });
+    Object.assign(tab, { text, encoding, session, path: origin?.path, name: file.name });
   }
   const stop = files.receive(receive);
   async function openFile(file: File, handle: FileSystemFileHandle, path?: string, tab?: Tab) {
@@ -165,7 +169,7 @@ export function useDocuments(
     if (tab.saving) return;
     tab.saving = true;
     const { text, revision, session } = tab;
-    const data = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    const data = markdownBlob(text, tab.encoding);
     try {
       const result =
         as || !session ? await files.saveAs(data, tab.name) : await files.save(session, data);
@@ -202,12 +206,13 @@ export function useDocuments(
     try {
       const { file, acceptRevision } = await files.readRevision(session);
       if (file.size > 4 * 1024 ** 2) throw new FileFailure('unsupported');
-      const text = await file.text();
+      const { text, encoding } = await readText(file, true);
       if (!alive || !tabs.includes(tab) || tab.session !== session || tab.revision !== revision)
         return;
-      if (text.includes('\0')) throw new FileFailure('unsupported');
+
       acceptRevision(() => {
         tab.text = text;
+        tab.encoding = encoding;
         tab.dirty = false;
         tab.draftState = undefined;
         tab.fileState = undefined;
@@ -235,7 +240,8 @@ export function useDocuments(
       if (tab.revision !== revision || !tabs.includes(tab) || tab.saving) return;
       if (failed.has(tab)) {
         if (!confirm(defaultT('markdown.discardTab'))) return;
-      } else drafts.value.push({ id: tab.id, name: tab.name, text: tab.text });
+      } else
+        drafts.value.push({ id: tab.id, name: tab.name, text: tab.text, encoding: tab.encoding });
     }
     tabs.splice(tabs.indexOf(tab), 1);
     if (active.value === tab) active.value = tabs.at(-1);
