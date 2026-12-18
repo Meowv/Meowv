@@ -1,3 +1,4 @@
+import { withWriteLock } from '@/core/storage/writeLock'
 import { readStickyNoteConfig } from '@/domain/widget'
 import { defaultT } from '@/i18n'
 import { computed, ref, shallowRef } from 'vue'
@@ -422,17 +423,19 @@ export const useDesktopStore = defineStore('desktop', () => {
       } else if (releaseDeferredId === persistedId) releaseDeferredId = id
     }
 
+    const lock = target.keyOf(DEFERRED_LAYOUT_KEY)
     const layoutWrite = pending
-      ? deferredWrites.then(() => writeDeferred(target))
+      ? deferredWrites.then(() => withWriteLock(lock, () => writeDeferred(target)))
       : target.setJson(LOGICAL_KEY, payload)
     if (pending) deferredWrites = layoutWrite.catch(() => {})
     await Promise.all([layoutWrite, dockWrite, appOrderWrite])
     // 写入期间切换分区或产生了新提交时，这些标记属于新状态，不能被本次写入清理。
     if (!current()) return
     if (!pending && release) {
-      const existing = await target.getJson<PersistedLayout>(DEFERRED_LAYOUT_KEY)
-      if (!current()) return
-      if (existing?.deferredLayoutId === release) await target.remove(DEFERRED_LAYOUT_KEY)
+      await withWriteLock(lock, async () => {
+        const existing = await target.getJson<PersistedLayout>(DEFERRED_LAYOUT_KEY)
+        if (current() && existing?.deferredLayoutId === release) await target.remove(DEFERRED_LAYOUT_KEY)
+      })
       if (!current()) return
       releaseDeferredId = null
     }

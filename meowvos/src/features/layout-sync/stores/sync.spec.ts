@@ -452,3 +452,14 @@ it('does not use a local snapshot which a second tab has changed in the meantime
   expect(desktop.layout).toEqual(withSystemApps(layoutWith('unsynced')))
   expect(await account.getJson('layout-deferred')).toHaveProperty('deferredLayoutId', 'newer')
 })
+
+it('serializes competing writes to the same deferred draft', async () => {
+  const { desktop, account } = setupDeferredConflict()
+  const other = useDesktopStore(createPinia())
+  other.restoreStorage(account, { layout: layoutWith('other'), syncedRevision: 1, pendingSync: true })
+  desktop.setLayoutSyncDeferred(true)
+  other.setLayoutSyncDeferred(true)
+  const results = await Promise.allSettled([desktop.flush(), other.flush()])
+  expect(results.filter(result => result.status === 'rejected')).toHaveLength(1)
+  expect(await account.getJson('layout-deferred')).toHaveProperty('deferredLayoutId')
+})
