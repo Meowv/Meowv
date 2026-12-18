@@ -11,7 +11,7 @@ export function initAnalytics(): void {
   frame.srcdoc = `<!doctype html>
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com; connect-src https://*.google-analytics.com; img-src https://*.google-analytics.com; base-uri 'none'; form-action 'none'">
-    <title>Meowv OS</title>
+    <title>MeowvOS</title>
     <script>
       const id = 'G-EPJQW4WXS0';
       window.dataLayer = [];
@@ -19,7 +19,7 @@ export function initAnalytics(): void {
       gtag('js', new Date());
       gtag('config', id, {
         page_location: ${JSON.stringify(location.origin + '/')},
-        page_title: 'Meowv OS',
+        page_title: 'MeowvOS',
         page_referrer: '',
         allow_google_signals: false,
         allow_ad_personalization_signals: false,

@@ -1882,7 +1882,7 @@ it('opens the same sign-in or registration dialog from the guest menu and settin
     expect(modal.text()).toContain('自动创建账号');
   }
 
-  await wrapper.get('[data-system-menu-bar] [aria-label="Meowv OS 系统菜单"]').trigger('click');
+  await wrapper.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');
   const login = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (item) => item.textContent?.trim() === label,
   );

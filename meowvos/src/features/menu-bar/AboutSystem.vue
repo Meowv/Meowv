@@ -60,7 +60,7 @@ onMounted(async () => {
   <div class="about-system">
     <header class="about-brand">
       <MeowvLogo class="about-logo" />
-      <h1 class="about-name">Meowv OS</h1>
+      <h1 class="about-name">MeowvOS</h1>
       <p class="about-version">{{ t('about.version', { version }) }}</p>
     </header>
 

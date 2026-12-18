@@ -14,7 +14,7 @@ import { SyncConflictModal, useSyncStore } from '@/features/layout-sync';
 import { ITEM_DISSOLVE, useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 
-const APP_TITLE = '【预览版】Meowv OS';
+const APP_TITLE = '【预览版】MeowvOS';
 
 const dissolveLayer = ref<HTMLElement | null>(null);
 provide(ITEM_DISSOLVE, useItemDissolve(dissolveLayer));

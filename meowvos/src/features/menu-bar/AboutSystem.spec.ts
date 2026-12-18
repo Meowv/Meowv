@@ -43,7 +43,7 @@ it('renders the brand card with the detected environment', async () => {
   const wrapper = mountAbout();
   await flushPromises();
 
-  expect(wrapper.get('.about-name').text()).toBe('Meowv OS');
+  expect(wrapper.get('.about-name').text()).toBe('MeowvOS');
   expect(wrapper.get('.about-version').text()).toBe(defaultT('about.version', { version }));
   expect(rows(wrapper)).toEqual([
     ['操作系统', 'macOS'],

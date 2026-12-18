@@ -177,7 +177,7 @@ it('respects legacy skip markers and lets an account explicitly replay without w
     if (!userId) await scope.set(guideKey, 'dismissed');
     const { desktop } = await mountDesktop(scope);
     expect(desktop.find(guide).exists()).toBe(false);
-    await desktop.get('[data-system-menu-bar] [aria-label="Meowv OS 系统菜单"]').trigger('click');
+    await desktop.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (el) => el.textContent?.trim() === '新手引导',
     );
