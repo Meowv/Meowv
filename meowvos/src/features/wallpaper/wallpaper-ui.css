@@ -49,6 +49,12 @@
 .wallpaper-tabs > button:hover {
   background: var(--meowv-os-accent-hover);
 }
+.wallpaper-toolbar button.meowv-os-select {
+  min-height: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
 
 .wallpaper-slider {
   width: clamp(72px, 22cqw, 210px);
