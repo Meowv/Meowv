@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import { defaultT } from '@/i18n';
-import { onBeforeUnmount, onBeforeUpdate, ref } from 'vue';
+import { inject, onBeforeUnmount, onBeforeUpdate, ref } from 'vue';
 import {
   dismissToast,
   pauseToast,
@@ -9,6 +9,7 @@ import {
   toastItems,
   type ToastItem,
 } from '@/shared/composables/useToast';
+import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve';
 import { usePopupDrag, usePopupGeometry } from '@/shared/composables/usePopupDrag';
 
 withDefaults(
@@ -25,6 +26,7 @@ withDefaults(
 );
 
 const stackRef = ref<HTMLElement | null>(null);
+const dissolve = inject(ITEM_DISSOLVE, null);
 const geometry = usePopupGeometry(stackRef, { anchor: 'top-right' });
 const hasMoved = ref(false);
 const { onPointerDown } = usePopupDrag({
@@ -47,6 +49,13 @@ function runAction(item: ToastItem): void {
   const action = item.action;
   dismissToast(item.id, 'action');
   action?.run();
+}
+
+function closeToast(event: MouseEvent, item: ToastItem): void {
+  const toast = (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.toast');
+  const snapshot = dissolve?.capture(toast);
+  dismissToast(item.id);
+  if (snapshot) dissolve?.playCaptured(`toast:${item.id}`, snapshot);
 }
 
 function onPointerEnter(event: PointerEvent, id: number): void {
@@ -113,7 +122,7 @@ onBeforeUnmount(() => {
             type="button"
             class="toast__close"
             :aria-label="closeLabel"
-            @click="dismissToast(item.id)"
+            @click="closeToast($event, item)"
           >
             <UiIcon name="close" :size="12" />
           </button>

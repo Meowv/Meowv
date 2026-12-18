@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import GlobalToast from './GlobalToast.vue'
 import { clearToasts, confirmToast, showToast } from '@/shared/composables/useToast'
+import { ITEM_DISSOLVE } from '@/shared/composables/useItemDissolve'
 
 beforeEach(() => clearToasts())
 
@@ -104,6 +105,28 @@ it('ignores touch entry for timing and closes a toast with the close button', as
     second?.querySelector<HTMLButtonElement>('.toast__close')?.click()
     await flushPromises()
     expect(second?.isConnected).toBe(false)
+  } finally {
+    wrapper.unmount()
+  }
+})
+
+it('plays item dissolve on the toast card when closed with the close button', async () => {
+  const snapshot = {}
+  const capture = vi.fn(() => snapshot)
+  const playCaptured = vi.fn()
+  const id = showToast('关闭提示')
+  const wrapper = mount(GlobalToast, {
+    attachTo: document.body,
+    global: { provide: { [ITEM_DISSOLVE]: { capture, playCaptured } } },
+  })
+  try {
+    await flushPromises()
+    const toast = document.querySelector<HTMLElement>('.toast')!
+    toast.querySelector<HTMLButtonElement>('.toast__close')!.click()
+    expect(capture).toHaveBeenCalledWith(toast)
+    expect(playCaptured).toHaveBeenCalledExactlyOnceWith(`toast:${id}`, snapshot)
+    await flushPromises()
+    expect(document.querySelector('.toast')).toBeNull()
   } finally {
     wrapper.unmount()
   }
