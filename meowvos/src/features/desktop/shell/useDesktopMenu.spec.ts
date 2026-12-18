@@ -17,7 +17,17 @@ it('routes clock and countdown editing and preserves their layout menus', async 
     widgetType: 'clock',
     widgetSize: 'medium',
   };
-  const note: DesktopItem = { id: 'note', type: 'widget', title: '便笺', widgetType: 'stickyNote', widgetConfig: { widgetType: 'stickyNote', mode: 'single', noteId: '00000000-0000-4000-8000-000000000001' } };
+  const note: DesktopItem = {
+    id: 'note',
+    type: 'widget',
+    title: '便笺',
+    widgetType: 'stickyNote',
+    widgetConfig: {
+      widgetType: 'stickyNote',
+      mode: 'single',
+      noteId: '00000000-0000-4000-8000-000000000001',
+    },
+  };
   const countdown: DesktopItem = {
     id: 'countdown',
     type: 'widget',
@@ -25,7 +35,11 @@ it('routes clock and countdown editing and preserves their layout menus', async 
     widgetType: 'countdown',
     widgetSize: 'small',
     widgetOpacity: 45,
-    widgetConfig: { widgetType: 'countdown', eventName: '交付', targetDate: '2026-12-25T09:15:00Z' },
+    widgetConfig: {
+      widgetType: 'countdown',
+      eventName: '交付',
+      targetDate: '2026-12-25T09:15:00Z',
+    },
   };
   const link: DesktopItem = {
     id: 'link',
@@ -117,8 +131,9 @@ it('routes clock and countdown editing and preserves their layout menus', async 
   expect(openWidgetConfig).toHaveBeenCalledWith(countdown);
   openMenu(countdown);
   expect(ids()).toContain('delete');
-  expect(menu.ITEM_MENU.value.find(({ id }) => id === 'layout')?.grid?.map(({ id }) => id))
-    .toEqual(['size:mini', 'size:small', 'size:medium']);
+  expect(menu.ITEM_MENU.value.find(({ id }) => id === 'layout')?.grid?.map(({ id }) => id)).toEqual(
+    ['size:mini', 'size:small', 'size:medium'],
+  );
   menu.handleItemMenu('size:mini');
   expect(store.flatItems.find(({ id }) => id === countdown.id)).toMatchObject({
     ...countdown,

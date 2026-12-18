@@ -7,7 +7,12 @@ import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
-import { calendarConfigFromMenuId, calendarMenu, canEditWidgetFromMenu, widgetEditMenuLabel } from '../items/widgetItemMenu';
+import {
+  calendarConfigFromMenuId,
+  calendarMenu,
+  canEditWidgetFromMenu,
+  widgetEditMenuLabel,
+} from '../items/widgetItemMenu';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import type { UiIconName } from '@/shared/icons/types';
 
@@ -108,7 +113,8 @@ export function useDesktopMenu({
     entries.push(...calendarMenu(item, t));
 
     if (isSystemApp(item)) {
-      if (!store.dockPins.includes(item.id)) entries.push({ id: 'pin-to-dock', label: t('desktop.pinApp'), icon: 'pin' });
+      if (!store.dockPins.includes(item.id))
+        entries.push({ id: 'pin-to-dock', label: t('desktop.pinApp'), icon: 'pin' });
     }
 
     const itemPageIndex = store.layout.pages.findIndex((page) =>
@@ -139,11 +145,13 @@ export function useDesktopMenu({
       entries.push({
         id: 'delete',
         label:
-          item.type === 'app' ? t('desktop.removeAppShortcut') : item.type === 'widget'
-            ? t(item.widgetType === 'stickyNote' ? 'notes.widgetDelete' : 'widget.deleteWidget')
-            : item.type === 'folder'
-              ? t('desktop.deleteFolder')
-              : t('desktop.deleteLink'),
+          item.type === 'app'
+            ? t('desktop.removeAppShortcut')
+            : item.type === 'widget'
+              ? t(item.widgetType === 'stickyNote' ? 'notes.widgetDelete' : 'widget.deleteWidget')
+              : item.type === 'folder'
+                ? t('desktop.deleteFolder')
+                : t('desktop.deleteLink'),
         danger: true,
         divider: true,
         icon: 'delete',

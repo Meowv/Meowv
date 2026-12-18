@@ -53,7 +53,8 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     const next = items.value;
     const write = target.queue.then(async () => {
       if (target.saved === next) return;
-      if (!await settings.writeExtra('widgetCenter', { version: 1, items: next })) throw new Error('widget-center');
+      if (!(await settings.writeExtra('widgetCenter', { version: 1, items: next })))
+        throw new Error('widget-center');
       target.saved = next;
       if (scope === target) persistError.value = null;
     });
@@ -136,7 +137,9 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     if (widget?.widgetType !== config.widgetType) return false;
     return commit(
       items.value.map((item) =>
-        item === widget ? { ...widget, widgetConfig: normalizeWidgetConfig(config, widget.widgetSize) } : item,
+        item === widget
+          ? { ...widget, widgetConfig: normalizeWidgetConfig(config, widget.widgetSize) }
+          : item,
       ),
       snapshot,
     );

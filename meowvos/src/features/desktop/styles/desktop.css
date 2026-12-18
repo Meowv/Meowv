@@ -6,7 +6,11 @@
  */
 
 :root {
-  --gradient-desktop: linear-gradient(135deg, var(--meowv-os-widget-top), var(--meowv-os-widget-bottom));
+  --gradient-desktop: linear-gradient(
+    135deg,
+    var(--meowv-os-widget-top),
+    var(--meowv-os-widget-bottom)
+  );
 }
 
 .glass-panel-dark {
@@ -63,8 +67,8 @@
 
 .desktop-page-dot-current {
   --desktop-page-dot-position: calc(
-    var(--desktop-page-dot-button-size) / 2 +
-    var(--desktop-page-index) * (var(--desktop-page-dot-button-size) + var(--desktop-page-dot-gap))
+    var(--desktop-page-dot-button-size) / 2 + var(--desktop-page-index) *
+      (var(--desktop-page-dot-button-size) + var(--desktop-page-dot-gap))
   );
   --desktop-page-dot-lead: var(--desktop-page-dot-position);
   --desktop-page-dot-tail: var(--desktop-page-dot-position);
@@ -119,7 +123,9 @@
   --desktop-bottom-inset: calc(var(--desktop-safe-bottom) + var(--desktop-dock-inset));
 }
 
-.desktop-pages-area { padding-top: var(--desktop-top-inset); }
+.desktop-pages-area {
+  padding-top: var(--desktop-top-inset);
+}
 
 .desktop-pages-area,
 .desktop-page-controls {
@@ -219,7 +225,9 @@
 .desktop-grid-drop {
   background: var(--meowv-os-selected);
   border: 1px solid rgb(16 19 24 / 12%);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 7%), 0 1px 0 rgb(255 255 255 / 18%);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 7%),
+    0 1px 0 rgb(255 255 255 / 18%);
 }
 
 .desktop-grid-drop-invalid {
@@ -237,7 +245,8 @@
 }
 
 .desktop-widget-material[data-widget-material='weather'] {
-  --widget-background: radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
+  --widget-background:
+    radial-gradient(ellipse at 82% 8%, #609bb6, transparent 64%),
     linear-gradient(140deg, light-dark(#c4d9ef, #385c86), light-dark(#a8c6e8, #18354f));
 }
 
@@ -265,5 +274,7 @@
 }
 
 @media (max-width: 639px) {
-  [data-desktop-root] { --desktop-dock-inset: 5.25rem; }
+  [data-desktop-root] {
+    --desktop-dock-inset: 5.25rem;
+  }
 }

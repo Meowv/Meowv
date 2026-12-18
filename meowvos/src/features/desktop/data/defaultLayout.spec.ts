@@ -10,12 +10,14 @@ it('lays out four widgets above a mini clock, blog and GitHub links and the AI t
   expect(pages).toHaveLength(1);
   const page = pages[0]!;
   expect(
-    page.slice(0, 4).map(({ widgetType, widgetSize, position }) => [
-      widgetType,
-      widgetSize,
-      position?.col,
-      position?.row,
-    ]),
+    page
+      .slice(0, 4)
+      .map(({ widgetType, widgetSize, position }) => [
+        widgetType,
+        widgetSize,
+        position?.col,
+        position?.row,
+      ]),
   ).toEqual([
     ['weiboHot', 'large', 0, 0],
     ['music', 'medium', 4, 0],
