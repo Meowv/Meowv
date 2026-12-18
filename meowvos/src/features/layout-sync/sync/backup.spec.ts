@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
+import type { DesktopLayout } from '@/domain/desktop';
 import { createDefaultLayout } from '@/features/desktop';
-import { readLayoutBackup } from './backup';
+import { readLayoutBackup, stripLegacyWidgetConfigs } from './backup';
 
 it('rejects unsupported calculator sizes and accepts supported ones', () => {
   const tiles = ['mini', 'small'].map((widgetSize) => ({
@@ -256,4 +257,61 @@ it('round-trips P1 apps and only a medium continuation card with no private fiel
       errorPath: 'layout.pages[0][0].widgetConfig',
     });
   }
+});
+
+it('strips the legacy widget config type field from older backups', () => {
+  const weather = {
+    id: 'weather',
+    type: 'widget',
+    title: 'Weather',
+    widgetType: 'weather',
+    widgetSize: 'xlarge',
+    widgetConfig: { widgetType: 'weather', type: 'weather' },
+  };
+  const clock = {
+    id: 'clock',
+    type: 'widget',
+    title: 'Clock',
+    widgetType: 'clock',
+    widgetSize: 'medium',
+    widgetConfig: { widgetType: 'clock', type: 'clock', timezone: '' },
+  };
+  expect(
+    readLayoutBackup(JSON.parse(JSON.stringify({ layout: { pages: [[weather, clock]] } }))),
+  ).toEqual({
+    layout: {
+      pages: [
+        [
+          { ...weather, widgetConfig: { widgetType: 'weather' } },
+          { ...clock, widgetConfig: { widgetType: 'clock', timezone: '' } },
+        ],
+      ],
+    },
+    itemCount: 2,
+  });
+  expect(
+    readLayoutBackup({
+      layout: { pages: [[{ ...weather, widgetConfig: { widgetType: 'weather', type: 'clock' } }]] },
+    }),
+  ).toEqual({ errorPath: 'layout.pages[0][0].widgetConfig' });
+});
+
+it('exports layouts without the legacy widget config type field', () => {
+  const legacy = {
+    pages: [
+      [
+        {
+          id: 'weather',
+          type: 'widget',
+          title: 'Weather',
+          widgetType: 'weather',
+          widgetSize: 'xlarge',
+          widgetConfig: { widgetType: 'weather', type: 'weather' },
+        },
+      ],
+    ],
+  } as unknown as DesktopLayout;
+  const cleaned = stripLegacyWidgetConfigs(legacy);
+  expect(cleaned.pages[0][0]?.widgetConfig).toEqual({ widgetType: 'weather' });
+  expect(stripLegacyWidgetConfigs(cleaned)).toBe(cleaned);
 });

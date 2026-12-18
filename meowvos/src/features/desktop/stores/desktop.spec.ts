@@ -470,6 +470,31 @@ it('keeps a stale write from clearing the new partition failure state', async ()
   }
 })
 
+it('strips legacy widget config type fields when restoring and saving a layout', async () => {
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), { serverOrigin: 'https://example.test', userId: null })
+  const desktop = useDesktopStore()
+  const weather = {
+    id: 'weather', type: 'widget', title: 'Weather', widgetType: 'weather', widgetSize: 'xlarge',
+    widgetConfig: { widgetType: 'weather', type: 'weather' },
+  } as unknown as DesktopItem
+  const clock = {
+    id: 'clock', type: 'widget', title: 'Clock', widgetType: 'clock', widgetSize: 'medium',
+    widgetConfig: { widgetType: 'clock', type: 'clock', timezone: '' },
+  } as unknown as DesktopItem
+  desktop.restoreStorage(storage, { layout: { pages: [[weather, clock]] }, pendingSync: false })
+  expect(desktop.layout.pages[0]?.find(({ id }) => id === 'weather')?.widgetConfig).toEqual({
+    widgetType: 'weather',
+  })
+  expect(desktop.layout.pages[0]?.find(({ id }) => id === 'clock')?.widgetConfig).toEqual({
+    widgetType: 'clock',
+    timezone: '',
+  })
+  await desktop.flush()
+  const persisted = await desktop.readStorage(storage)
+  expect(JSON.stringify(persisted?.layout)).not.toContain('"type":"weather"')
+  expect(JSON.stringify(persisted?.layout)).not.toContain('"type":"clock"')
+})
+
 it('expands a restored media tile without displacing a positioned neighbor', () => {
   const desktop = useDesktopStore()
   const old: DesktopItem = {

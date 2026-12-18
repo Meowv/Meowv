@@ -184,6 +184,13 @@ export const useDesktopStore = defineStore('desktop', () => {
       const result = items.flatMap((original) => {
         let item = original;
         const definition = item.type === 'widget' && getWidgetDefinition(item.widgetType);
+        if (definition && item.widgetConfig && 'type' in item.widgetConfig) {
+          const config = normalizeWidgetConfig(item.widgetConfig, item.widgetSize);
+          if (config !== item.widgetConfig) {
+            item = { ...item, widgetConfig: config };
+            changed = true;
+          }
+        }
         if (
           definition &&
           item.widgetSize &&

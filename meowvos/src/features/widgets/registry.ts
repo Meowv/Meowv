@@ -55,6 +55,11 @@ export function createDefaultConfig(type: WidgetType): WidgetConfig | undefined 
 }
 
 export function normalizeWidgetConfig(config: WidgetConfig, size?: WidgetSize): WidgetConfig {
+  const legacy = config as unknown as Record<string, unknown>;
+  if (legacy.type === config.widgetType) {
+    const { type: _legacy, ...rest } = legacy;
+    config = rest as unknown as WidgetConfig;
+  }
   return getWidgetDefinition(config.widgetType)?.config.normalize?.(config, size) ?? config;
 }
 

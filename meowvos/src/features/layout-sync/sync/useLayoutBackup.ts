@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import type { useDesktopStore } from '@/features/desktop';
 import type { Translate } from '@/i18n';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
-import { readLayoutBackup } from './backup';
+import { readLayoutBackup, stripLegacyWidgetConfigs } from './backup';
 
 export function useLayoutBackup(
   desktop: Pick<ReturnType<typeof useDesktopStore>, 'layout' | 'replaceLayout'>,
@@ -16,7 +16,7 @@ export function useLayoutBackup(
   let importRead = 0;
   function exportLayout(kind: 'layout' | 'before-import' = 'layout'): void {
     const payload = JSON.stringify(
-      { layout: desktop.layout, exported_at: new Date().toISOString() },
+      { layout: stripLegacyWidgetConfigs(desktop.layout), exported_at: new Date().toISOString() },
       null,
       2,
     );

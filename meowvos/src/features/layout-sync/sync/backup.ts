@@ -13,6 +13,30 @@ function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+function cleanItem(value: unknown): DesktopItem {
+  const item = value as DesktopItem
+  let next = item
+  if (next.type === 'widget' && next.widgetConfig && 'type' in next.widgetConfig) {
+    const { type: _legacy, ...widgetConfig } = next.widgetConfig as unknown as Record<string, unknown>
+    next = { ...next, widgetConfig: widgetConfig as unknown as DesktopItem['widgetConfig'] }
+  }
+  if (Array.isArray(next.children)) {
+    const children = next.children.map(cleanItem)
+    if (children.some((child, index) => child !== next.children![index]))
+      next = { ...next, children }
+  }
+  return next
+}
+
+/** 去掉旧版写入小组件配置里的冗余 type 字段，导出与导入共用同一份清理规则。 */
+export function stripLegacyWidgetConfigs(layout: DesktopLayout): DesktopLayout {
+  const pages = layout.pages.map((page) => {
+    const items = page.map(cleanItem)
+    return items.some((item, index) => item !== page[index]) ? items : page
+  })
+  return pages.some((page, index) => page !== layout.pages[index]) ? { pages } : layout
+}
+
 export function readLayoutBackup(raw: unknown): BackupResult {
   if (!record(raw) || !record(raw.layout) || !Array.isArray(raw.layout.pages)
     || raw.layout.pages.length === 0 || raw.layout.pages.length > DESKTOP_LIMITS.maxPages) {
@@ -53,8 +77,10 @@ export function readLayoutBackup(raw: unknown): BackupResult {
       if (value.widgetConfig !== undefined) {
         const config = value.widgetConfig
         if (!record(config) || config.widgetType !== definition.type) return path + '.widgetConfig'
+        const legacyType = config.type
+        if (legacyType !== undefined && legacyType !== definition.type) return path + '.widgetConfig'
         const fields = new Set(['widgetType', ...(definition.config.backupKeys ?? definition.config.fields?.map(field => field.key) ?? [])])
-        if (Object.entries(config).some(([key, v]) => !fields.has(key) || (typeof v !== 'string' && !definition.config.backupStructuredKeys?.includes(key))))
+        if (Object.entries(config).some(([key, v]) => (key !== 'type' && !fields.has(key)) || (typeof v !== 'string' && !definition.config.backupStructuredKeys?.includes(key))))
           return path + '.widgetConfig'
         const errorField = definition.config.backupErrorField?.(config)
         if (errorField) return path + '.widgetConfig.' + errorField
@@ -82,5 +108,5 @@ export function readLayoutBackup(raw: unknown): BackupResult {
   }
 
   const pages = raw.layout.pages.map((page: unknown[]) => [...page] as DesktopItem[])
-  return { layout: { pages }, itemCount: ids.size }
+  return { layout: stripLegacyWidgetConfigs({ pages }), itemCount: ids.size }
 }
