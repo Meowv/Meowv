@@ -1,4 +1,4 @@
-import { isNoteId } from "./note";
+import { isNoteId } from './note';
 
 export interface WeatherLocationOption {
   id: number;
@@ -64,9 +64,23 @@ export function isWeatherWidgetType(type: WidgetType | undefined): type is Weath
   return type === 'weather' || type === 'weatherDetails' || type === 'weatherDaily';
 }
 
-export function readStickyNoteConfig(value: unknown, size?: string): WidgetConfig<'stickyNote'> | undefined {
-  if (!value || typeof value !== 'object' || !('widgetType' in value) || value.widgetType !== 'stickyNote' || !('mode' in value)) return
-  if (value.mode === 'single' && ['small', 'medium', 'large'].includes(size ?? 'medium') &&
-      'noteId' in value && isNoteId(value.noteId))
-    return { widgetType: 'stickyNote', mode: 'single', noteId: value.noteId }
+export function readStickyNoteConfig(
+  value: unknown,
+  size?: string,
+): WidgetConfig<'stickyNote'> | undefined {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('widgetType' in value) ||
+    value.widgetType !== 'stickyNote' ||
+    !('mode' in value)
+  )
+    return;
+  if (
+    value.mode === 'single' &&
+    ['small', 'medium', 'large'].includes(size ?? 'medium') &&
+    'noteId' in value &&
+    isNoteId(value.noteId)
+  )
+    return { widgetType: 'stickyNote', mode: 'single', noteId: value.noteId };
 }
