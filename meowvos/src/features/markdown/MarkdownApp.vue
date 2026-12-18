@@ -33,7 +33,7 @@ import {
   type WindowContextMenuPosition,
 } from '@/shared/ui/contextMenu';
 import DocumentPreview from './DocumentPreview.vue';
-import { nextMatch, revealMatch, type FindHit } from './services/find';
+import { useFind } from './services/useFind';
 import { useWorkspace } from './services/workspace';
 import { useDocuments, report, type Tab } from './services/documents';
 import { buildKnowledgeGraph, resolveWikiLink } from './services/knowledge';
@@ -641,45 +641,15 @@ async function attach() {
     report(e);
   }
 }
-function findOnEnter(event: KeyboardEvent) {
-  if (!visible.value || event.isComposing || event.keyCode === 229) return;
-  event.preventDefault();
-  findNext();
-}
-const findMirror = ref<HTMLElement>();
-const match = shallowRef<FindHit>();
-watch([find, finding, () => active.value?.text], () => {
-  match.value = undefined;
-});
-watch(
-  [findMirror, active],
-  ([mirror, tab], _, cleanup) => {
-    const input = tab && editors.get(tab.id);
-    if (!input || !mirror || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => {
-      if (match.value && visible.value) revealMatch(input, mirror, match.value);
-    });
-    observer.observe(input);
-    cleanup(() => observer.disconnect());
-  },
-  { flush: 'post' },
+const { match, findOnEnter, findNext, findMirror } = useFind(
+  active,
+  editors,
+  find,
+  finding,
+  visible,
+  sourceVisible,
+  track,
 );
-function findNext() {
-  const tab = active.value;
-  if (!tab || !find.value || !sourceVisible.value) return;
-  const input = editors.get(tab.id);
-  if (!input) return;
-  const hit = nextMatch(input.value, find.value, input.selectionEnd);
-  match.value = hit;
-  if (!hit) {
-    showToast(defaultT('markdown.noMatch'));
-    return;
-  }
-  input.focus({ preventScroll: true });
-  input.setSelectionRange(hit.start, hit.end, input.selectionDirection);
-  track(tab);
-  if (findMirror.value) revealMatch(input, findMirror.value, hit);
-}
 function closeFind() {
   finding.value = false;
   if (active.value && sourceVisible.value)
