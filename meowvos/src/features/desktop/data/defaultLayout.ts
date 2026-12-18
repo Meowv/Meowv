@@ -57,7 +57,7 @@ const DEFAULT_PAGES: DesktopItem[][] = [
     widget('widget-clock-default', 'Clock', 'clock', 'mini', {
       position: { col: 0, row: 2 },
     }),
-    link('default-blog', '阿星𝑷𝒍𝒖𝒔', 'https://blog.meowv.com', { col: 1, row: 2 }),
+    link('default-blog', '阿星𝑷𝒍𝒖𝒔', 'https://meowv.com/blog/', { col: 1, row: 2 }),
     link('default-github', 'GitHub', 'https://github.com', { col: 2, row: 2 }),
     folder(
       'default-folder-ai',

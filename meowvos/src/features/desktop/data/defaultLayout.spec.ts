@@ -36,7 +36,7 @@ it('lays out four widgets above a mini clock, blog and GitHub links and the AI t
   expect(page[5]).toMatchObject({
     type: 'link',
     title: '阿星𝑷𝒍𝒖𝒔',
-    url: 'https://blog.meowv.com',
+    url: 'https://meowv.com/blog/',
     position: { col: 1, row: 2 },
   });
   expect(page[6]).toMatchObject({
