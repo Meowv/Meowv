@@ -1,3 +1,4 @@
+import { imageMime, MARKDOWN_EXTENSIONS } from '@/domain/fileFormats';
 import { encodingOf, type TextEncoding as PreviewEncoding } from '../text';
 export type { PreviewEncoding };
 export const PREVIEW_LIMITS = {
@@ -30,15 +31,6 @@ export type PreviewInspection =
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
 
-const imageMime = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  avif: 'image/avif',
-} as const;
-
 const mediaKind = {
   mp4: { mime: 'video/mp4', media: 'video' },
   webm: { mime: 'video/webm', media: 'video' },
@@ -51,7 +43,6 @@ const mediaKind = {
 } as const;
 
 const textExtensions = new Set([
-  'txt',
   'log',
   'csv',
   'tsv',
@@ -61,10 +52,7 @@ const textExtensions = new Set([
   'xml',
   'yaml',
   'yml',
-  'md',
-  'markdown',
-  'mdown',
-  'mkd',
+  ...MARKDOWN_EXTENSIONS,
   'mmd',
   'mermaid',
   'mind',

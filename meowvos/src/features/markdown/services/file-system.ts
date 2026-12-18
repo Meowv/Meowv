@@ -12,6 +12,9 @@ import {
   SQLITE_EXTENSIONS,
   TEXT_EXTENSIONS,
   VIDEO_EXTENSIONS,
+  MERMAID_EXTENSIONS,
+} from '@/domain/fileFormats';
+import {
   WorkspaceError,
   type WorkspaceDirectoryNode,
   type WorkspaceFileCategory,
@@ -196,7 +199,7 @@ export function isMarkdownFile(name: string): boolean {
 
 export function isMermaidFile(name: string): boolean {
   const extension = getFileExtension(name);
-  return extension === '.mmd' || extension === '.mermaid' || extension === '.mermaid.json';
+  return MERMAID_EXTENSIONS.some((ext) => extension === '.' + ext);
 }
 
 export function isImageFile(name: string): boolean {

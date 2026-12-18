@@ -1,3 +1,4 @@
+import { DRAW_EXTENSIONS } from '@/domain/fileFormats';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export const whiteboardFeature: FeatureApp = {
@@ -9,7 +10,7 @@ export const whiteboardFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       files: {
-        extensions: ['excalidraw'],
+        extensions: DRAW_EXTENSIONS,
         operations: ['read', 'edit'],
       },
       placement: {

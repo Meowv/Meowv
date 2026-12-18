@@ -1,3 +1,4 @@
+import { BOOK_EXTENSIONS, PDF_EXTENSIONS } from '@/domain/fileFormats';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export { useShelf } from './shelf';
@@ -10,7 +11,7 @@ export const booksFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       files: {
-        extensions: ['pdf', 'epub', 'txt', 'mobi', 'azw3', 'fb2', 'cbz'],
+        extensions: [...PDF_EXTENSIONS, ...BOOK_EXTENSIONS, 'txt'],
         mimeTypes: ['text/plain', 'application/pdf', 'application/epub+zip'],
         operations: ['read'],
       },

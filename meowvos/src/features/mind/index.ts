@@ -1,3 +1,4 @@
+import { MIND_EXTENSIONS } from '@/domain/fileFormats';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export const mindFeature: FeatureApp = {
@@ -9,7 +10,7 @@ export const mindFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       files: {
-        extensions: ['mind'],
+        extensions: MIND_EXTENSIONS,
         operations: ['read', 'edit'],
       },
       placement: {

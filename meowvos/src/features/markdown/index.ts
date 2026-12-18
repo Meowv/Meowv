@@ -1,3 +1,4 @@
+import { MARKDOWN_EXTENSIONS } from '@/domain/fileFormats';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export const markdownFeature: FeatureApp = {
@@ -9,7 +10,7 @@ export const markdownFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       files: {
-        extensions: ['md', 'markdown', 'mdown', 'mkd', 'txt'],
+        extensions: MARKDOWN_EXTENSIONS,
         mimeTypes: ['text/markdown', 'text/plain'],
         operations: ['read', 'edit'],
       },

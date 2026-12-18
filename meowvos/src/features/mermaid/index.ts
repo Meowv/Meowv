@@ -1,3 +1,4 @@
+import { MERMAID_EXTENSIONS } from '@/domain/fileFormats';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export const mermaidFeature: FeatureApp = {
@@ -9,7 +10,7 @@ export const mermaidFeature: FeatureApp = {
       floating: true,
       desktopApp: true,
       files: {
-        extensions: ['mermaid.json', 'mmd', 'mermaid'],
+        extensions: MERMAID_EXTENSIONS,
         operations: ['read', 'edit'],
       },
       placement: {
