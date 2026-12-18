@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bookBitmap } from './publication/bookBitmap';
 import { defaultT } from '@/i18n';
 import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, inject, useId } from 'vue';
 import { usePreferencesStore } from '@/features/preferences';
@@ -334,7 +335,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
     if (!book.cover) {
       try {
         if (pub.cover) {
-          const bitmap = await createImageBitmap(pub.cover);
+          const bitmap = await bookBitmap(pub.cover, 300, signal);
           try {
             book.cover = await drawCoverThumbnail(bitmap, bitmap.width, bitmap.height);
           } finally {

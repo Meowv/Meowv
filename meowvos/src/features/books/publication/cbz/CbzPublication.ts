@@ -1,3 +1,5 @@
+import { bookBitmap } from '../bookBitmap';
+import { displaySize } from '@/core/files/raster';
 import { defaultT } from '@/i18n';
 import { checkArchive } from '../limits';
 import { BlobReader, BlobWriter, ZipReader, type Entry, type FileEntry } from '@zip.js/zip.js';
@@ -44,13 +46,6 @@ function imageEntries(entries: Entry[]): FileEntry[] {
     .sort((left, right) => compareBookFilenames(left.filename, right.filename));
 }
 
-async function loadBitmap(blob: Blob): Promise<ImageBitmap> {
-  if (typeof createImageBitmap !== 'function') {
-    throw new Error('当前浏览器无法解码漫画图片。');
-  }
-  return createImageBitmap(blob);
-}
-
 class CbzPageProvider implements PageProvider {
   readonly #reader: ZipReader<Blob>;
   readonly #entries: FileEntry[];
@@ -85,7 +80,7 @@ class CbzPageProvider implements PageProvider {
   async getPageSize(pageNumber: number): Promise<PageSize> {
     this.#assertPage(pageNumber);
     if (this.#pageSize) return this.#pageSize;
-    const bitmap = await loadBitmap(await this.#blob(1));
+    const bitmap = await bookBitmap(await this.#blob(1), 1000);
     try {
       const aspect = Math.min(1.65, Math.max(0.38, bitmap.width / bitmap.height));
       this.#pageSize = { width: Math.round(1000 * aspect), height: 1000 };
@@ -113,38 +108,45 @@ class CbzPageProvider implements PageProvider {
       this.getPageSize(1),
     ]);
     assertNotAborted(options.signal);
-    const bitmap = await loadBitmap(blob);
-    const canvas = document.createElement('canvas');
     const targetWidth = Math.max(1, Math.round(options.targetWidth));
-    canvas.width = targetWidth;
-    canvas.height = Math.max(1, Math.round(targetWidth * (pageSize.height / pageSize.width)));
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) {
-      bitmap.close();
-      disposeCanvas(canvas);
-      throw new Error('浏览器无法创建漫画页面画布。');
-    }
-    context.fillStyle = '#fffdf8';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
-    const width = bitmap.width * scale;
-    const height = bitmap.height * scale;
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = options.quality === 'reading' ? 'high' : 'medium';
-    context.drawImage(
-      bitmap,
-      (canvas.width - width) / 2,
-      (canvas.height - height) / 2,
-      width,
-      height,
+    const { resizeWidth, resizeHeight } = displaySize(
+      targetWidth,
+      (targetWidth * pageSize.height) / pageSize.width,
     );
-    applyPageFinish(canvas);
-    bitmap.close();
-    if (options.signal?.aborted) {
+    const bitmap = await bookBitmap(blob, Math.max(resizeWidth, resizeHeight), options.signal);
+    const canvas = document.createElement('canvas');
+    canvas.width = resizeWidth;
+    canvas.height = resizeHeight;
+    try {
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) {
+        throw new Error('浏览器无法创建漫画页面画布。');
+      }
+      context.fillStyle = '#fffdf8';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = options.quality === 'reading' ? 'high' : 'medium';
+      context.drawImage(
+        bitmap,
+        (canvas.width - width) / 2,
+        (canvas.height - height) / 2,
+        width,
+        height,
+      );
+      applyPageFinish(canvas);
+      if (options.signal?.aborted) {
+        throw new DOMException('漫画页面渲染已取消。', 'AbortError');
+      }
+      return createRenderedPage(pageNumber, canvas, options);
+    } catch (error) {
       disposeCanvas(canvas);
-      throw new DOMException('漫画页面渲染已取消。', 'AbortError');
+      throw error;
+    } finally {
+      bitmap.close();
     }
-    return createRenderedPage(pageNumber, canvas, options);
   }
 
   async dispose(): Promise<void> {
