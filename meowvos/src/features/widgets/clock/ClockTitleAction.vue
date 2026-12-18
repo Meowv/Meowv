@@ -44,25 +44,26 @@ useWindowCommands(() => [
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 50%;
+  width: var(--control-size-compact);
+  height: var(--control-size-compact);
+  border: 0;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
-  background: var(--meowv-os-hover);
+  background: transparent;
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.clock-sidebar-action[aria-expanded='true'] {
-  color: var(--text);
-  background: var(--meowv-os-selected);
+    color var(--duration-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .clock-sidebar-action:hover {
     color: var(--text);
-    background: var(--meowv-os-focus);
-    box-shadow: 0 0 0 1px var(--meowv-os-accent);
+    background: var(--meowv-os-hover);
+  }
+}
+@media (pointer: coarse) {
+  .clock-sidebar-action {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
   }
 }
 </style>

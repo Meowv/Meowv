@@ -603,10 +603,6 @@ time {
 .room-bar .disconnect {
   color: var(--text-muted);
 }
-.room-bar button[aria-expanded='true'] {
-  background: var(--meowv-os-selected);
-  color: var(--text);
-}
 .room-bar button:focus-visible:not(:disabled) {
   background: var(--meowv-os-focus);
   color: var(--text);

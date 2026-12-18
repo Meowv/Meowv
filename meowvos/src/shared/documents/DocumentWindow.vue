@@ -508,7 +508,7 @@ header :deep(select),
 button:hover:not(:disabled),
 header :deep(button:hover:not(:disabled)),
 button[aria-current='true'],
-button[aria-expanded='true'],
+button[aria-expanded='true'][aria-haspopup='menu'],
 :deep(.doc-tools button:hover:not(:disabled)),
 :deep(.doc-tools button[aria-pressed='true']) {
   background: var(--meowv-os-selected);

@@ -17,7 +17,6 @@ const label = computed(() => props.t(open.value ? 'common.hideSidebar' : 'common
     class="sidebar-action"
     :data-sidebar-action="state.app"
     :data-narrow="state.narrow ? '' : undefined"
-    :data-panel-edge="open && !state.narrow ? '' : undefined"
     :aria-label="label"
     :title="label"
     :aria-expanded="open"
@@ -33,25 +32,26 @@ const label = computed(() => props.t(open.value ? 'common.hideSidebar' : 'common
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 50%;
+  width: var(--control-size-compact);
+  height: var(--control-size-compact);
+  border: 0;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
-  background: var(--meowv-os-hover);
+  background: transparent;
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.sidebar-action[aria-expanded='true'] {
-  color: var(--text);
-  background: var(--meowv-os-selected);
+    color var(--duration-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .sidebar-action:hover {
     color: var(--text);
-    background: var(--meowv-os-focus);
-    box-shadow: 0 0 0 1px var(--meowv-os-accent);
+    background: var(--meowv-os-hover);
+  }
+}
+@media (pointer: coarse) {
+  .sidebar-action {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
   }
 }
 .sidebar-action:not([data-narrow]) {
@@ -61,11 +61,7 @@ const label = computed(() => props.t(open.value ? 'common.hideSidebar' : 'common
   inset-inline-start: calc(var(--desktop-window-padding) + 3 * 12px + 2 * 8px + 12px);
   transform: translateY(-50%);
   transition:
-    inset-inline-start var(--app-panel-duration, 220ms) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
     box-shadow var(--duration-fast) var(--ease-out);
-}
-.sidebar-action[data-panel-edge] {
-  inset-inline-start: calc(var(--app-sidebar-width) - var(--desktop-window-padding) - 36px);
 }
 </style>

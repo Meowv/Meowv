@@ -16,7 +16,6 @@ const open = computed(() =>
     class="weather-sidebar-action"
     :aria-label="t(open ? 'weatherApp.hideLocations' : 'weatherApp.showLocations')"
     :title="t(open ? 'weatherApp.hideLocations' : 'weatherApp.showLocations')"
-    :data-panel-edge="open && !detailState.narrow ? '' : undefined"
     :aria-expanded="open"
     aria-controls="weather-app-locations"
     @click="detailState.setSidebar(!open)"
@@ -30,25 +29,26 @@ const open = computed(() =>
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
-  border: 1px solid var(--meowv-os-divider);
-  border-radius: 50%;
+  width: var(--control-size-compact);
+  height: var(--control-size-compact);
+  border: 0;
+  border-radius: var(--radius-control-compact);
   color: var(--text-secondary);
-  background: var(--meowv-os-hover);
+  background: transparent;
   transition:
     background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
-}
-.weather-sidebar-action[aria-expanded='true'] {
-  color: var(--text);
-  background: var(--meowv-os-selected);
+    color var(--duration-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .weather-sidebar-action:hover {
     color: var(--text);
-    background: var(--meowv-os-focus);
-    box-shadow: 0 0 0 1px var(--meowv-os-accent);
+    background: var(--meowv-os-hover);
+  }
+}
+@media (pointer: coarse) {
+  .weather-sidebar-action {
+    width: var(--control-size-touch);
+    height: var(--control-size-touch);
   }
 }
 @media (min-width: 768px) {
@@ -59,12 +59,8 @@ const open = computed(() =>
     inset-inline-start: calc(var(--desktop-window-padding) + 3 * 12px + 2 * 8px + 12px);
     transform: translateY(-50%);
     transition:
-      inset-inline-start var(--weather-panel-duration) var(--ease-out),
       background-color var(--duration-fast) var(--ease-out),
-      box-shadow var(--duration-fast) var(--ease-out);
-  }
-  .weather-sidebar-action[data-panel-edge] {
-    inset-inline-start: calc(var(--weather-sidebar-width) - var(--desktop-window-padding) - 36px);
+      color var(--duration-fast) var(--ease-out);
   }
 }
 </style>

@@ -47,8 +47,7 @@ function ignoreRepeatedActivation(event: KeyboardEvent) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.window-title-command[aria-pressed='true'],
-.window-title-command[aria-expanded='true'] {
+.window-title-command[aria-pressed='true'] {
   background: var(--meowv-os-selected);
 }
 .window-title-command:focus-visible {

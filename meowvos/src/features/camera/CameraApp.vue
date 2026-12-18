@@ -850,7 +850,6 @@ main {
   color: var(--meowv-os-on-image);
   background: rgb(248 250 252 / 21%);
 }
-.video-action[aria-expanded='true'],
 .video-action:focus-visible:not(:disabled) {
   color: var(--meowv-os-accent-ink);
   background: var(--meowv-os-accent);

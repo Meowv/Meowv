@@ -1331,7 +1331,7 @@ footer,
 .file-toolbar button:not(.icon-button) {
   min-width: var(--md-action-size);
 }
-.file-toolbar button[aria-expanded='true'] {
+.file-toolbar button[aria-expanded='true'][aria-haspopup='menu'] {
   background: var(--meowv-os-selected);
   color: var(--text);
 }
