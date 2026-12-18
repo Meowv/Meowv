@@ -54,6 +54,7 @@ function board(host: HTMLElement) {
   const dispose = vi.fn(() => input.remove());
   return {
     input,
+    flush: vi.fn(),
     dispose,
     theme: vi.fn(),
     refresh: vi.fn(),

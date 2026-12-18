@@ -29,6 +29,7 @@ export function useDocuments<T>(
   serialize: (content: T, info: DocumentInfo, ext: string) => Promise<Blob>,
   historyLimit = 0,
   codec?: DocumentAssets<T>,
+  beforeSnapshot?: () => void,
 ) {
   const storage = inject(BOOT_RESULT_KEY, undefined)?.scopeStorage.value;
   const scope = storage?.keyOf('documents');
@@ -45,6 +46,7 @@ export function useDocuments<T>(
   );
   const shown = ref(!document.hidden);
   const visibility = () => {
+    if (document.hidden) beforeSnapshot?.();
     shown.value = !document.hidden;
     if (!shown.value) void flush();
   };
@@ -58,6 +60,7 @@ export function useDocuments<T>(
     (visible) => {
       if (!visible) void flush();
     },
+    { flush: 'sync' },
   );
   let alive = true,
     timer = 0,
@@ -84,6 +87,7 @@ export function useDocuments<T>(
     timer = window.setTimeout(flush, 550);
   }
   function flush() {
+    beforeSnapshot?.();
     clearTimeout(timer);
     pending = pending.then(async () => {
       const doc = current.value;
@@ -113,11 +117,14 @@ export function useDocuments<T>(
     return pending;
   }
   async function settle() {
+    beforeSnapshot?.();
     if (blocked.value) {
       warn(defaultT('documents.undoInvalid'));
       return false;
     }
-    if (!(await flush()) || dirty) {
+    const saved = await flush();
+    beforeSnapshot?.();
+    if (!saved || dirty || blocked.value) {
       if (alive) warn(status.value);
       return false;
     }
@@ -171,6 +178,7 @@ export function useDocuments<T>(
       if (!(await settle())) return;
       const mark = version;
       const doc = await store?.read(info.id);
+      beforeSnapshot?.();
       if (!alive || mark !== version || blocked.value) return;
       if (doc && doc.id === current.value?.id && doc.revision === current.value.revision) {
         sidebar.value = false;
@@ -187,11 +195,12 @@ export function useDocuments<T>(
     });
   }
   function duplicate() {
+    beforeSnapshot?.();
     const doc = current.value;
     if (!doc || blocked.value) return;
     return run(async () => {
       await flush();
-      if (alive && current.value?.id === doc.id)
+      if (alive && !blocked.value && current.value?.id === doc.id)
         create(current.value.content, defaultT('documents.copyTitle', { title: doc.title }));
     });
   }
@@ -254,6 +263,7 @@ export function useDocuments<T>(
     }
   });
   async function save(as = false) {
+    beforeSnapshot?.();
     const doc = current.value;
     if (!doc || busy.value || blocked.value) return;
     busy.value = true;
@@ -298,12 +308,14 @@ export function useDocuments<T>(
     }
   }
   props.files.canClose = async () => {
+    beforeSnapshot?.();
     if (busy.value) return false;
     if (blocked.value) return confirm(defaultT('documents.discardInvalid'));
     return (await settle()) || confirm(defaultT('documents.discard'));
   };
   window.addEventListener('pagehide', flush);
   onBeforeUnmount(() => {
+    beforeSnapshot?.();
     alive = false;
     document.removeEventListener('visibilitychange', visibility);
     stop();

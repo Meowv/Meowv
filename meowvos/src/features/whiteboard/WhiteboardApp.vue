@@ -15,7 +15,10 @@ import type { BoardRuntime } from './editor';
 const props = defineProps<EditorProps & { isForeground?: () => boolean }>();
 const asBlob = async (scene: string) =>
   new Blob([scene], { type: 'application/vnd.excalidraw+json' });
-const docs = useDocuments(props, 'whiteboard', 'excalidraw', readScene, asBlob);
+const runtime = shallowRef<BoardRuntime>();
+const docs = useDocuments(props, 'whiteboard', 'excalidraw', readScene, asBlob, 0, undefined, () =>
+  runtime.value?.flush(),
+);
 const { active, current, scope } = docs;
 const libraryStore = scope ? documentStore<string>(scope, 'whiteboard-library') : null;
 let library: LocalDocument<string> = {
@@ -32,7 +35,6 @@ let writes = Promise.resolve(libraryStore?.read('library'))
   })
   .catch(() => warn(defaultT('whiteboard.readError')));
 const theme = useAppearance(),
-  runtime = shallowRef<BoardRuntime>(),
   libraryPicker = ref<HTMLInputElement>(),
   imagePicker = ref<HTMLInputElement>(),
   canvas = ref<HTMLElement>();
@@ -252,6 +254,7 @@ function selectOutput(e: Event) {
   if (format) void output(format);
 }
 async function output(format: (typeof FORMATS)[number]) {
+  runtime.value?.flush();
   const doc = current.value;
   const board = runtime.value;
   if (!doc || !format || !board || invalid.value || loading.value) return;

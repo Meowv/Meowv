@@ -1,3 +1,4 @@
+import { sceneUpdates } from './sceneUpdates';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type {
@@ -33,6 +34,7 @@ export interface BoardMount {
 }
 
 export interface BoardRuntime {
+  flush(): void;
   dispose(): void;
   focus(): void;
   containsFocus(): boolean;
@@ -121,6 +123,8 @@ export async function mountWhiteboard(
   let api: BoardApi | undefined;
   const serializeLibrary = (items: LibraryItems) =>
     JSON.stringify(validateLibrary(lib.serializeLibraryAsJSON(items)));
+  const updates = sceneUpdates();
+  let viewport = '';
   let dead = false,
     previous = '',
     initialized = false;
@@ -181,33 +185,36 @@ export async function mountWhiteboard(
       if (dead || state.isLoading) return;
       const stamp = [
         lib.getSceneVersion(elements),
-        state.scrollX,
-        state.scrollY,
-        state.zoom.value,
+
         state.viewBackgroundColor,
         state.gridSize,
         Object.keys(files).length,
       ].join(':');
-      if (stamp === previous) return;
+      const position = [state.scrollX, state.scrollY, state.zoom.value].join(':');
+      const changed = stamp !== previous;
+      if (!changed && position === viewport) return;
+      viewport = position;
       previous = stamp;
       if (!initialized) {
         initialized = true;
         options.ready();
         return;
       }
-      try {
-        const json = JSON.parse(lib.serializeAsJSON(elements, state, files, 'local'));
-        json.appState = {
-          viewBackgroundColor: state.viewBackgroundColor,
-          scrollX: state.scrollX,
-          scrollY: state.scrollY,
-          zoom: state.zoom,
-          gridSize: state.gridSize,
-        };
-        options.change(JSON.stringify(parseScene(JSON.stringify(json))));
-      } catch {
-        options.warning();
-      }
+      updates.schedule(changed, () => {
+        try {
+          const json = JSON.parse(lib.serializeAsJSON(elements, state, files, 'local'));
+          json.appState = {
+            viewBackgroundColor: state.viewBackgroundColor,
+            scrollX: state.scrollX,
+            scrollY: state.scrollY,
+            zoom: state.zoom,
+            gridSize: state.gridSize,
+          };
+          options.change(JSON.stringify(parseScene(JSON.stringify(json))));
+        } catch {
+          options.warning();
+        }
+      });
     },
     onLibraryChange(items) {
       if (dead || !initialized) return;
@@ -307,8 +314,10 @@ export async function mountWhiteboard(
   }
   draw();
   return {
+    flush: updates.flush,
     dispose() {
       if (dead) return;
+      updates.cancel();
       dead = true;
       stop.abort();
       if (frame !== undefined) cancelAnimationFrame(frame);
