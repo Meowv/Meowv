@@ -1,7 +1,9 @@
-import type { InjectionKey } from 'vue';
+import { defineAsyncComponent, type InjectionKey } from 'vue';
 import type { FeatureApp } from '@/contracts/feature';
 import { useAuthStore } from './stores/auth';
 import { authWindowRect } from '@/shared/windows/geometry';
+
+const AuthTitleAction = defineAsyncComponent(() => import('./auth/AuthTitleAction.vue'));
 
 /**
  * 账号功能：邮箱验证码登录。
@@ -17,6 +19,9 @@ export const accountFeature: FeatureApp = {
       placement: { initialRect: authWindowRect, compact: true, contentSized: true },
       titleKey: 'auth.loginTab',
       props: (t) => ({ t }),
+      context: (context) => ({
+        titleAction: { component: AuthTitleAction, props: { t: context.t } },
+      }),
     },
   ],
 };

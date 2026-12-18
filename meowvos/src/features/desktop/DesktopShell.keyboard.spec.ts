@@ -1881,7 +1881,9 @@ it('opens the same sign-in or registration dialog from the guest menu and settin
     const modal = await waitFor(() => wrapper.get('[data-window-id="auth"]'));
     expect(modal.attributes('aria-label')).toBe(label);
     await waitFor(() => modal.get('input[type="email"]'));
-    expect(modal.text()).toContain('自动创建账号');
+    expect(modal.find('.auth-form button').exists()).toBe(false);
+    const submit = await waitFor(() => modal.get('[data-auth-submit]'));
+    expect(submit.attributes('aria-label')).toBe('发送验证码');
   }
 
   await wrapper.get('[data-system-menu-bar] [aria-label="MeowvOS 系统菜单"]').trigger('click');

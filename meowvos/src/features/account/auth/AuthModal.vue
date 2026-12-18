@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import VerificationCodeInput from '@/shared/ui/VerificationCodeInput.vue';
 import { useAuthStore } from '../stores/auth';
+import { authTitleAction } from './authTitleAction';
 import { useEmailCode } from './useEmailCode';
 
 const props = defineProps<{
@@ -11,6 +12,7 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const auth = useAuthStore();
 const email = ref('');
+const emailInput = ref<HTMLInputElement | null>(null);
 const codeInputVersion = ref(0);
 const verifying = ref(false);
 const verificationFailed = ref(false);
@@ -27,6 +29,15 @@ const remainingTime = computed(
   () => `${Math.floor(seconds.value / 60)}:${String(seconds.value % 60).padStart(2, '0')}`,
 );
 const inputToastKey = 'auth-input';
+const titleAction = authTitleAction();
+const submitAction = (): void => void submit();
+titleAction.submit = submitAction;
+
+watchEffect(() => {
+  titleAction.busy = auth.busy || verifying.value;
+  titleAction.label = props.t(challengeId.value ? 'auth.verify' : 'auth.sendCode');
+  titleAction.canSubmit = !auth.busy && !verifying.value && (!challengeId.value || canVerify.value);
+});
 
 watch(challengeId, () => {
   dismissToastKey(inputToastKey);
@@ -63,38 +74,48 @@ async function verify(): Promise<void> {
 }
 
 async function submit(): Promise<void> {
-  if (!challengeId.value) await send();
-  else await verify();
+  if (challengeId.value) {
+    await verify();
+    return;
+  }
+  const input = emailInput.value;
+  if (input && !input.checkValidity()) {
+    reportInvalidEmail();
+    return;
+  }
+  await send();
 }
 
-function reportInvalidEmail(event: Event): void {
-  (event.currentTarget as HTMLInputElement).focus();
+function reportInvalidEmail(event?: Event): void {
+  const input =
+    emailInput.value ??
+    (event?.currentTarget instanceof HTMLInputElement ? event.currentTarget : null);
+  input?.focus();
   showToast(props.t('auth.emailInvalid'), { kind: 'warning', key: inputToastKey });
 }
 
 onBeforeUnmount(() => {
   disposed = true;
   dismissToastKey(inputToastKey);
+  if (titleAction.submit === submitAction) {
+    titleAction.submit = () => {};
+    titleAction.canSubmit = false;
+    titleAction.busy = false;
+    titleAction.label = '';
+  }
 });
 </script>
 
 <template>
   <form class="auth-form" :aria-busy="auth.busy || verifying" @submit.prevent="submit">
     <template v-if="!challengeId">
-      <div
-        id="auth-email-hint"
-        class="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]"
-      >
-        <p>{{ props.t('auth.accountHint') }}</p>
-        <p>{{ props.t('auth.syncHint') }}</p>
-      </div>
       <label class="flex flex-col gap-2 text-sm font-medium text-[var(--text-secondary)]">
         {{ props.t('auth.email') }}
         <input
+          ref="emailInput"
           v-model="email"
           type="email"
           autocomplete="email"
-          aria-describedby="auth-email-hint"
           class="meowv-os-input"
           required
           :disabled="auth.busy"
@@ -102,9 +123,6 @@ onBeforeUnmount(() => {
           @invalid.prevent="reportInvalidEmail"
         />
       </label>
-      <button type="submit" class="meowv-os-primary-button" :disabled="auth.busy">
-        {{ props.t(auth.busy ? 'auth.sendingCode' : 'auth.sendCode') }}
-      </button>
     </template>
     <template v-else>
       <div class="min-w-0">

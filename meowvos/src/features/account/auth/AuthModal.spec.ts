@@ -6,6 +6,8 @@ import { defaultT } from '@/i18n';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { useAuthStore } from '../stores/auth';
 import AuthModal from './AuthModal.vue';
+import AuthTitleAction from './AuthTitleAction.vue';
+import { authTitleAction } from './authTitleAction';
 
 let wrapper: VueWrapper | undefined;
 let auth: ReturnType<typeof useAuthStore>;
@@ -33,7 +35,7 @@ afterEach(() => {
 async function open() {
   wrapper = mount(AuthModal, { attachTo: document.body, props: { t: defaultT } });
   await wrapper.get('input[type="email"]').setValue('person@example.test');
-  await wrapper.get('form').trigger('submit');
+  authTitleAction().submit();
   await flushPromises();
   return wrapper;
 }
@@ -51,16 +53,53 @@ async function paste(index: number, text: string) {
   await flushPromises();
 }
 
-it('explains registration and local-only data before requesting a code', () => {
+it('shows only the email input and submits from the title bar confirm button', async () => {
   wrapper = mount(AuthModal, { attachTo: document.body, props: { t: defaultT } });
   const email = wrapper.get('input[type="email"]');
-  const hint = wrapper.get('#' + email.attributes('aria-describedby')).text();
-  expect(hint).toContain('邮箱验证通过后，已有账号直接登录，未注册的邮箱会自动创建账号并登录');
-  expect(hint).toContain('桌面布局和部分偏好可跨设备同步');
-  expect(hint).toContain('书架、文档草稿和最近文件记录仅保存在此浏览器');
+  expect(email.attributes('aria-describedby')).toBeUndefined();
+  expect(wrapper.find('#auth-email-hint').exists()).toBe(false);
+  expect(wrapper.find('button').exists()).toBe(false);
+  expect(wrapper.get('label').text()).toBe('邮箱');
+  const action = authTitleAction();
+  expect(action.label).toBe('发送验证码');
+  expect(action.canSubmit).toBe(true);
+  expect(action.busy).toBe(false);
   expect(auth.requestCode).not.toHaveBeenCalled();
   expect(auth.signIn).not.toHaveBeenCalled();
   expect(wrapper.find('[role="timer"]').exists()).toBe(false);
+});
+
+it('validates the email and shows progress from the title bar confirm button', async () => {
+  wrapper = mount(AuthModal, { attachTo: document.body, props: { t: defaultT } });
+  const title = mount(AuthTitleAction, { attachTo: document.body, props: { t: defaultT } });
+  try {
+    const button = title.get<HTMLButtonElement>('[data-auth-submit]');
+    expect(button.attributes('aria-label')).toBe('发送验证码');
+    expect(button.element.disabled).toBe(false);
+
+    await button.trigger('click');
+    await flushPromises();
+    expect(auth.requestCode).not.toHaveBeenCalled();
+    expect(toastItems.value[0]?.message).toBe('请输入有效的邮箱地址。');
+    expect(document.activeElement).toBe(wrapper.get('input[type="email"]').element);
+
+    await wrapper.get('input[type="email"]').setValue('person@example.test');
+    auth.busy = true;
+    await nextTick();
+    expect(title.get<HTMLButtonElement>('[data-auth-submit]').element.disabled).toBe(true);
+    expect(title.find('span[aria-hidden="true"]').exists()).toBe(true);
+    auth.busy = false;
+    await nextTick();
+    expect(title.find('span[aria-hidden="true"]').exists()).toBe(false);
+
+    await button.trigger('click');
+    await flushPromises();
+    expect(auth.requestCode).toHaveBeenCalledWith('person@example.test');
+    expect(button.attributes('aria-label')).toBe('验证并登录');
+    expect(button.element.disabled).toBe(true);
+  } finally {
+    title.unmount();
+  }
 });
 
 it('uses server expiry independently of the resend deadline and renews it on resend', async () => {
@@ -320,7 +359,9 @@ it('keeps the email form available when sending fails', async () => {
   expect(wrapper!.get<HTMLInputElement>('input[type="email"]').element.value).toBe(
     'person@example.test',
   );
-  expect(wrapper!.get('button[type="submit"]').text()).toBe('发送验证码');
+  expect(wrapper!.find('button').exists()).toBe(false);
+  expect(authTitleAction().canSubmit).toBe(true);
+  expect(authTitleAction().label).toBe('发送验证码');
 });
 
 it('ignores verification completion after the window has closed', async () => {
