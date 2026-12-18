@@ -31,14 +31,32 @@ export interface RecentFileActions {
 }
 export interface FileActions {
   pick: () => Promise<void>;
+  pickWith?: () => Promise<void>;
   recentFiles?: RecentFileActions;
+}
+export interface PreviewSource {
+  readonly id: string;
+  readonly file: File;
+  readonly signal: AbortSignal;
+  readonly batchKey?: string;
+  /** 只有当前项真正解码/读取就绪时才调用；仅文件信息不登记。 */
+  readonly markReady: () => void;
+  readonly dedicated?: {
+    readonly label: string;
+    readonly open: (isCurrent?: () => boolean) => Promise<void>;
+  };
+}
+export interface PreviewWindowFiles extends FileActions {
+  receive: (receiver: (source: PreviewSource) => void) => () => void;
+  drop: (event: DragEvent) => void;
 }
 /** 由窗口宿主绑定到当前实例。receive 返回取消订阅函数。 */
 export interface WindowFiles extends FileActions {
   canClose?: () => boolean | Promise<boolean>;
   receive: (receiver: FileReceiver) => () => void;
   open: (input: LocalFile) => Promise<void>;
-  openWith: (input: LocalFile) => Promise<void>;
+  openWith: (input: LocalFile, mode?: 'choose' | 'prefer') => Promise<void>;
+  readonly preview?: PreviewWindowFiles;
   drop: (event: DragEvent) => void;
   save: (session: FileSession, data: Blob) => Promise<SaveResult>;
   saveAs: (data: Blob, name: string) => Promise<SaveResult>;

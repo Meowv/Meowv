@@ -1280,7 +1280,7 @@ it('opens the left File menu by keyboard, switches menus and returns focus on Es
   const button = wrapper.get('[data-file-menu]')
   await button.trigger('keydown', { key: 'ArrowDown' })
   const labels = () => [...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent?.trim())
-  expect(labels()).toEqual(['打开文件…', '最近打开的文件'])
+  expect(labels()).toEqual(['打开文件…', '打开方式…', '最近打开的文件'])
   expect(document.activeElement?.textContent?.trim()).toBe('打开文件…')
   await press('ArrowLeft')
   expect(labels()).toContain(defaultT('menuBar.about'))

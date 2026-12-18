@@ -99,6 +99,15 @@ export const APP_REGISTRY = [
     '文档',
     '编辑器',
   ]),
+  app('app-preview', 'preview', 'Preview', 'preview.title', 'preview', [
+    'yulan',
+    'yl',
+    '图片',
+    '视频',
+    '音频',
+    '本地文件',
+    '文件信息',
+  ]),
   app('app-camera', 'camera', 'Camera', 'camera.title', 'camera', [
     'shexiangtou',
     'sxt',

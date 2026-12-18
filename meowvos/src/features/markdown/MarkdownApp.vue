@@ -487,7 +487,7 @@ async function open(node: WorkspaceNode) {
       await openFile(file, node.handle, node.path);
       if (inDrawer && drawer.value && active.value?.path === node.path) closeDrawer(true);
     } else {
-      await props.files.openWith({ file, handle: node.handle, source: 'app' });
+      await props.files.openWith({ file, handle: node.handle, source: 'app' }, 'prefer');
     }
   } catch (e) {
     report(e);

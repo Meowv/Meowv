@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import type { Translate } from '@/i18n';
 import { getSystemApp } from '@/domain/systemApps';
 import { AppIcon } from '@/shared/icons';
@@ -9,6 +9,11 @@ import type { FileDialog } from './center';
 const props = defineProps<{ state: FileDialog; t: Translate }>();
 defineEmits<{ close: [] }>();
 const selected = ref(props.state.kind === 'choose' ? props.state.handlers[0]?.appId : undefined);
+const isPreview = computed(
+  () =>
+    props.state.kind === 'choose' &&
+    props.state.handlers.find(({ appId }) => appId === selected.value)?.role === 'preview',
+);
 </script>
 
 <template>
@@ -25,17 +30,24 @@ const selected = ref(props.state.kind === 'choose' ? props.state.handlers[0]?.ap
       <template v-if="state.kind === 'choose'">
         <div class="grid gap-1">
           <label
-            v-for="{ appId } in state.handlers"
+            v-for="{ appId, role } in state.handlers"
             :key="appId"
             class="file-row meowv-os-list-row flex items-center gap-3 p-2"
           >
             <input v-model="selected" type="radio" name="handler" :value="appId" />
             <AppIcon v-if="getSystemApp(appId)" :name="getSystemApp(appId)!.icon" size="32px" />
-            {{ t(getSystemApp(appId)?.titleKey ?? appId) }}
+            <span class="flex-1 text-left">{{ t(getSystemApp(appId)?.titleKey ?? appId) }}</span>
+            <small v-if="role === 'preview'" class="text-[var(--text-secondary)]">{{
+              t('files.previewOnlyOnce')
+            }}</small>
           </label>
         </div>
         <div class="flex flex-wrap justify-end gap-2">
-          <button class="meowv-os-secondary-button" @click="state.finish(selected, true)">
+          <button
+            v-if="!isPreview"
+            class="meowv-os-secondary-button"
+            @click="state.finish(selected, true)"
+          >
             {{ t('files.default') }}
           </button>
           <button class="meowv-os-primary-button" @click="state.finish(selected)">

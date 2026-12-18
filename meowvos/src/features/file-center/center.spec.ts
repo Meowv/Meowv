@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, shallowRef, ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
+import type { PreviewSource } from '@/contracts/files';
 import type { WindowViewSource } from '@/contracts/windows';
-import { FileFailure, type FileSession } from '@/domain/file';
+import { FileFailure, type FileHandler, type FileSession } from '@/domain/file';
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
@@ -31,28 +32,37 @@ function setup(
   handlers = [reader, editor],
   userId: string | null = null,
   rejectFile?: (file: File) => FileFailure | undefined,
+  unavailable: readonly FileHandler[] = [],
 ) {
   const scope = effectScope();
   scopes.push(scope);
   const enabled = ref(true);
   const instances = shallowRef<WindowViewSource[]>([]);
   const seen: FileSession[] = [];
+  const previewed: PreviewSource[] = [];
   const scoped = new ScopedStorage(storage, { serverOrigin: 'https://example.test', userId });
   const openFeature = vi.fn((featureId: string, payloadId?: string) => {
     const id = handlers.find((h) => h.windowId === featureId)?.instanceId?.(payloadId) ?? featureId;
     if (instances.value.some((item) => item.id === id)) return true;
     const instance = { id, featureId, payloadId, title: '', minimized: false };
     instances.value = [...instances.value, instance];
-    center.forWindow(instance)?.receive((session) => {
-      seen.push(session);
-      const failure = rejectFile?.(session.file);
-      if (failure) throw failure;
-    });
+    const files = center.forWindow(instance);
+    if (files?.preview)
+      files.preview.receive((preview) => {
+        previewed.push(preview);
+      });
+    else
+      files?.receive((session) => {
+        seen.push(session);
+        const failure = rejectFile?.(session.file);
+        if (failure) throw failure;
+      });
     return true;
   });
   const center = scope.run(() =>
     useFileCenter({
       handlers,
+      unavailable,
       storage: scoped,
       interactive: () => enabled.value,
       t: defaultT,
@@ -62,7 +72,7 @@ function setup(
   )!;
   openFeature(handlers[0].windowId);
   const port = center.forWindow(instances.value[0])!;
-  return { instances, seen, enabled, center, openFeature, port, scoped };
+  return { instances, seen, previewed, enabled, center, openFeature, port, scoped };
 }
 afterEach(() => {
   scopes.splice(0).forEach((scope) => scope.stop());
@@ -455,4 +465,148 @@ it('suppresses only already presented single-file errors and keeps batch summari
   drop([new File(['missing'], 'unknown.abc')]);
   await flushPromises();
   expect(toastItems.value.map((t) => t.message)).toEqual([defaultT('files.unsupported')]);
+});
+
+const fallback: RegisteredHandler = {
+  appId: 'app-preview',
+  windowId: 'preview',
+  role: 'preview',
+  extensions: [],
+  operations: ['read'],
+  prepare: async () => {},
+};
+const picture = {
+  file: new File(['fixture only'], 'photo.png', { type: 'image/png' }),
+  source: 'app' as const,
+};
+
+it('uses the real default before the fallback, with no extra chooser', async () => {
+  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const { port, scoped, seen, previewed, center } = setup(
+    [reader, editor, fallback],
+    'preview-default',
+  );
+  await scoped.set('file-default:.txt', 'editor');
+  await port.openWith(source, 'prefer');
+  expect(seen.map(({ appId }) => appId)).toEqual(['editor']);
+  expect(center.dialog.value).toBeUndefined();
+  expect(previewed).toHaveLength(0);
+  expect(remember).toHaveBeenCalledTimes(1);
+});
+
+it('hands unresolved local files to the preview as only a File and grants no save rights', async () => {
+  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const { port, seen, previewed, instances, center } = setup([reader, fallback], 'preview-only');
+  const handle = { kind: 'file' } as FileSystemFileHandle;
+  await port.openWith({ ...picture, handle }, 'prefer');
+  expect(seen).toHaveLength(0);
+  const previewedFile = previewed[0]!;
+  expect(previewedFile.file).toBe(picture.file);
+  expect(previewedFile).not.toHaveProperty('handle');
+  expect(previewedFile).not.toHaveProperty('scopeKey');
+  expect(remember).not.toHaveBeenCalled();
+  const receiver = center.forWindow(instances.value.find(({ id }) => id === 'preview')!)!;
+  expect(receiver.preview).not.toHaveProperty('saveAs');
+  expect(() => receiver.saveAs(new Blob(), 'unwanted.png')).toThrow(FileFailure);
+  previewedFile.markReady();
+  previewedFile.markReady();
+  expect(remember).toHaveBeenCalledExactlyOnceWith(
+    { ...picture, handle },
+    'app-preview',
+    undefined,
+  );
+  await port.openWith({ ...picture, file: new File([], 'notes.docx') }, 'prefer');
+  expect(remember).toHaveBeenCalledTimes(1); // 信息页没有调用实际内容就绪。
+  instances.value = instances.value.filter(({ id }) => id !== 'preview');
+  expect(previewed[1]?.signal.aborted).toBe(true);
+  previewed[1]?.markReady();
+  expect(remember).toHaveBeenCalledTimes(1);
+});
+
+it('explicit Open With offers read-only preview beside one dedicated handler but does not change defaults or history', async () => {
+  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const { port, scoped, previewed, seen, center } = setup([reader, fallback], 'preview-once');
+  await scoped.set('file-default:.txt', 'reader');
+  const pending = port.openWith(source);
+  await flushPromises();
+  const dialog = center.dialog.value;
+  if (dialog?.kind !== 'choose') throw new Error('missing chooser');
+  expect(dialog.handlers.map(({ appId }) => appId)).toEqual(['reader', 'app-preview']);
+  dialog.finish('app-preview', true);
+  await pending;
+  expect(seen).toHaveLength(0);
+  previewed[0]!.markReady();
+  expect(remember).not.toHaveBeenCalled();
+  expect(await scoped.get('file-default:.txt')).toBe('reader');
+  await previewed[0]?.dedicated?.open(() => false);
+  expect(seen).toHaveLength(0);
+  await previewed[0]?.dedicated?.open();
+  expect(seen).toHaveLength(1);
+  expect(seen[0]?.appId).toBe('reader');
+});
+
+it('does not reroute blocked, unmounted or failed dedicated opens into preview', async () => {
+  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const loading = { ...reader, prepare: vi.fn().mockRejectedValue(new Error('load failure')) };
+  const unavailable = [{ ...editor, extensions: ['docx'] }];
+  const { port, previewed, center } = setup(
+    [loading, fallback],
+    'preview-blocked',
+    undefined,
+    unavailable,
+  );
+  await expect(port.openWith(source, 'prefer')).rejects.toMatchObject({ code: 'load' });
+  const reserved = { file: new File([], 'private.docx'), source: 'app' as const };
+  await expect(port.openWith(reserved, 'prefer')).rejects.toMatchObject({ code: 'unavailable' });
+  await expect(port.openWith(reserved)).rejects.toMatchObject({ code: 'unavailable' });
+  const pending = port.openWith(picture);
+  await flushPromises();
+  center.close();
+  await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
+  expect(previewed).toHaveLength(0);
+});
+
+it('only offers fallback for a scoped mismatch and suppresses the stale action after the original window closes', async () => {
+  const { port, instances, previewed } = setup([reader, fallback], 'preview-offer');
+  await expect(port.open(picture)).rejects.toMatchObject({ code: 'unsupported', presented: true });
+  expect(previewed).toHaveLength(0);
+  expect(toastItems.value.at(-1)?.action?.label).toBe(defaultT('files.usePreview'));
+  instances.value = [];
+  toastItems.value.at(-1)?.action?.run();
+  await flushPromises();
+  expect(previewed).toHaveLength(0);
+});
+
+it('groups a desktop batch into one preview window and caps queued preview files at twenty', async () => {
+  const { center, previewed, openFeature } = setup([reader, fallback], 'preview-batch');
+  const files = Array.from({ length: 22 }, (_, index) => new File([], `photo-${index}.png`));
+  center.drop({
+    type: 'drop',
+    target: document.createElement('main'),
+    dataTransfer: { types: ['Files'], files },
+    preventDefault: vi.fn(),
+  } as unknown as DragEvent);
+  await flushPromises();
+  expect(previewed.map(({ file }) => file)).toEqual(files.slice(0, 20));
+  expect(new Set(previewed.map(({ batchKey }) => batchKey)).size).toBe(1);
+  expect(previewed[0]?.batchKey).toBeTruthy();
+  expect(openFeature.mock.calls.filter(([windowId]) => windowId === 'preview')).toHaveLength(1);
+  expect(
+    toastItems.value.some(({ message }) => message.includes(defaultT('files.previewLimit'))),
+  ).toBe(true);
+});
+
+it('discards a delayed preview when a newer selection has already opened', async () => {
+  let release!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const prepare = vi.fn().mockReturnValueOnce(delayed).mockResolvedValue(undefined);
+  const { port, previewed } = setup([reader, { ...fallback, prepare }]);
+  const first = port.openWith(picture, 'prefer');
+  await flushPromises();
+  await port.openWith({ ...picture, file: new File([], 'next.png') }, 'prefer');
+  release();
+  await expect(first).rejects.toMatchObject({ code: 'cancelled' });
+  expect(previewed.map((item) => item.file.name)).toEqual(['next.png']);
 });

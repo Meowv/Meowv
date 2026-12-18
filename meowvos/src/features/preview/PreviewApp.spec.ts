@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { PreviewSource } from '@/contracts/files';
+import ImagePreview from './ImagePreview.vue';
+import PreviewApp from './PreviewApp.vue';
+
+const fixtures = vi.hoisted(() => ({
+  inspect: vi.fn(),
+  reader: vi.fn(),
+}));
+vi.mock('@/core/files/preview', () => ({
+  inspectPreview: fixtures.inspect,
+  playableGif: async () => true,
+  createPreviewTextReader: fixtures.reader,
+}));
+
+function entry(id: string, name: string, batchKey?: string) {
+  const abort = new AbortController();
+  const item: PreviewSource = {
+    id,
+    file: new File(['content'], name),
+    signal: abort.signal,
+    batchKey,
+    markReady: vi.fn(),
+  };
+  return { item, abort };
+}
+
+function start() {
+  let deliver: (source: PreviewSource) => void = () => {};
+  const pick = vi.fn(async () => {});
+  const removeReceiver = vi.fn();
+  const mountPoint = document.createElement('div');
+  document.body.append(mountPoint);
+  const wrapper = mount(PreviewApp, {
+    attachTo: mountPoint,
+    props: {
+      isForeground: () => true,
+      files: {
+        pick,
+        drop: vi.fn(),
+        receive(receiver) {
+          deliver = receiver;
+          return removeReceiver;
+        },
+      },
+    },
+  });
+  const dispose = () => {
+    wrapper.unmount();
+    mountPoint.remove();
+  };
+  cleanup.push(dispose);
+  return { wrapper, deliver: (source: PreviewSource) => deliver(source), pick, removeReceiver };
+}
+
+const cleanup: Array<() => void> = [];
+afterEach(() => {
+  while (cleanup.length) cleanup.pop()?.();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  fixtures.inspect.mockReset();
+  fixtures.reader.mockReset();
+});
+
+describe('read-only Preview App', () => {
+  it('opens from the approved picker and displays metadata without registering success', async () => {
+    fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'office' });
+    const { wrapper, deliver, pick } = start();
+    await wrapper.get('.empty button').trigger('click');
+    expect(pick).toHaveBeenCalledOnce();
+    const original = entry('1', 'original.docx');
+    deliver(original.item);
+    await flushPromises();
+    expect(wrapper.text()).toContain('已识别为 Office 文件');
+    expect(wrapper.text()).toContain('original.docx');
+    expect(wrapper.find('img, iframe, object, embed, video, audio, canvas, pre').exists()).toBe(
+      false,
+    );
+    expect(original.item.markReady).not.toHaveBeenCalled();
+  });
+
+  it('renders text literally and changes one bounded segment at a time', async () => {
+    fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+    const readNext = vi
+      .fn()
+      .mockResolvedValueOnce({
+        text: '<strong>只读</strong>',
+        done: false,
+        bytesRead: 21,
+        truncated: false,
+      })
+      .mockResolvedValueOnce({ text: '后段', done: true, bytesRead: 27, truncated: true });
+    fixtures.reader.mockReturnValue({ readNext });
+    const { wrapper, deliver } = start();
+    const item = entry('read', 'sample.txt').item;
+    deliver(item);
+    await flushPromises();
+    expect(wrapper.get('pre').text()).toBe('<strong>只读</strong>');
+    expect(wrapper.find('pre strong').exists()).toBe(false);
+    expect(item.markReady).toHaveBeenCalledOnce();
+    await wrapper.findAll('.text-tools button')[2]?.trigger('click');
+    await flushPromises();
+    expect(wrapper.get('pre').text()).toBe('后段');
+    expect(wrapper.text()).toContain('已达到本地预览上限');
+    await wrapper.findAll('.text-tools button')[1]?.trigger('click');
+    expect(wrapper.get('pre').text()).toContain('只读');
+    expect(readNext).toHaveBeenCalledTimes(2);
+  });
+
+  it('inspects only the selected batch entry and ignores stale asynchronous results', async () => {
+    let finish: ((value: unknown) => void) | undefined;
+    fixtures.inspect.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'unsupported' });
+    const { wrapper, deliver } = start();
+    const first = entry('old', 'first.txt', 'batch');
+    const second = entry('new', 'second.bin', 'batch');
+    deliver(first.item);
+    deliver(second.item);
+    await flushPromises();
+    expect(fixtures.inspect).toHaveBeenCalledOnce();
+    await wrapper.findAll('.batch-controls button')[1]?.trigger('click');
+    await flushPromises();
+    finish?.({ kind: 'text', encoding: 'utf-8' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('second.bin');
+    expect(wrapper.text()).not.toContain('first.txt');
+    expect(fixtures.reader).not.toHaveBeenCalled();
+    expect(first.item.markReady).not.toHaveBeenCalled();
+    second.abort.abort();
+    await flushPromises();
+    expect(wrapper.text()).toContain('first.txt');
+  });
+
+  it('previews as plain metadata for unknown formats and uses only an explicit capable app action', async () => {
+    fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'pdf' });
+    const { wrapper, deliver } = start();
+    const open = vi.fn(async () => {});
+    deliver({ ...entry('pdf', 'report.pdf').item, dedicated: { label: '阅读', open } });
+    await flushPromises();
+    const target = wrapper
+      .findAll('button')
+      .find((button) => button.text().includes('在阅读中打开'));
+    expect(target).toBeDefined();
+    await target?.trigger('click');
+    expect(open).toHaveBeenCalledOnce();
+  });
+});
+
+it('keeps GIFs still until requested and releases playback on foreground loss', async () => {
+  const create = vi.fn(() => 'blob:fixture');
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: revoke });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D);
+  const wrapper = mount(ImagePreview, {
+    props: {
+      name: 'test.gif',
+      gif: new File([], 'test.gif'),
+      width: 1,
+      height: 1,
+      foreground: true,
+      bitmap: { width: 1, height: 1, close: vi.fn() } as unknown as ImageBitmap,
+    },
+  });
+  cleanup.push(() => wrapper.unmount());
+  expect(create).not.toHaveBeenCalled();
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === '播放动图')!
+    .trigger('click');
+  await flushPromises();
+  expect(wrapper.get('img').attributes('src')).toBe('blob:fixture');
+  await wrapper.setProps({ foreground: false });
+  expect(wrapper.find('img').exists()).toBe(false);
+  expect(revoke).toHaveBeenCalledWith('blob:fixture');
+});
+
+it('requires decoded data for media history and releases the URL when closed', async () => {
+  const revoke = vi.fn();
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:media', revokeObjectURL: revoke });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+  fixtures.inspect.mockResolvedValue({ kind: 'media', media: 'video', mime: 'video/mp4' });
+  const { wrapper, deliver } = start();
+  const { item, abort } = entry('video', 'video.mp4');
+  deliver(item);
+  await flushPromises();
+  const video = wrapper.get('video');
+  Object.defineProperty(video.element, 'readyState', { value: 1, configurable: true });
+  await video.trigger('loadeddata');
+  expect(item.markReady).not.toHaveBeenCalled();
+  Object.defineProperty(video.element, 'readyState', { value: 2 });
+  await video.trigger('loadeddata');
+  expect(item.markReady).toHaveBeenCalledOnce();
+  abort.abort();
+  await flushPromises();
+  expect(pause).toHaveBeenCalled();
+  expect(revoke).toHaveBeenCalledWith('blob:media');
+});

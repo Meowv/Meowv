@@ -1,0 +1,249 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  createPreviewTextReader,
+  displaySize,
+  playableGif,
+  inspectPreview,
+  PREVIEW_LIMITS,
+} from './index';
+
+const png = Uint8Array.from(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZ0AAAAASUVORK5CYII=',
+    'base64',
+  ),
+);
+const gif = Uint8Array.from(
+  Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+);
+
+const avif = Uint8Array.from(
+  Buffer.from(
+    'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAdAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAAAQAAAAEAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAlbWRhdAoGGAz/2wCAMhMYAAAAUAAAQAKaZ7gPU9cjPrKY',
+    'base64',
+  ),
+);
+
+describe('inspectPreview', () => {
+  it('requires expected file bytes and reports natural dimensions for an allow-listed raster', async () => {
+    await expect(inspectPreview(new File([png], 'sample.PNG'))).resolves.toEqual({
+      kind: 'image',
+      mime: 'image/png',
+      width: 1,
+      height: 1,
+      animated: false,
+    });
+    await expect(inspectPreview(new File([gif], 'sample.gif'))).resolves.toEqual({
+      kind: 'image',
+      mime: 'image/gif',
+      width: 1,
+      height: 1,
+      animated: true,
+    });
+    await expect(inspectPreview(new File(['ordinary notes'], 'sample.png'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'unrecognized',
+    });
+    await expect(inspectPreview(new File([png], 'sample.webp'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'unrecognized',
+    });
+  });
+
+  it('bounds the display bitmap separately from a phone photo', async () => {
+    const photo = png.slice();
+    const header = new DataView(photo.buffer);
+    header.setUint32(16, 4032);
+    header.setUint32(20, 3024);
+    await expect(inspectPreview(new File([photo], 'phone.png'))).resolves.toMatchObject({
+      kind: 'image',
+    });
+    const size = displaySize(4032, 3024);
+    expect(size.resizeWidth * size.resizeHeight).toBeLessThanOrEqual(
+      PREVIEW_LIMITS.displayMaxPixels,
+    );
+    expect(displaySize(12000, 1)).toEqual({ resizeWidth: 4096, resizeHeight: 1 });
+  });
+
+  it('checks all GIF frames before native playback', async () => {
+    const second = gif.slice(gif.indexOf(0x2c));
+    const animation = new File([gif.slice(0, -1), second], 'test.gif');
+    expect(await playableGif(animation)).toBe(true);
+    second[5] = 2;
+    expect(await playableGif(new File([gif.slice(0, -1), second], 'bad.gif'))).toBe(false);
+  });
+
+  it('rejects conflicting MIME declarations', async () => {
+    await expect(
+      inspectPreview(new File([png], 'photo.png', { type: 'image/jpeg' })),
+    ).resolves.toEqual({ kind: 'info', reason: 'unrecognized' });
+  });
+
+  it('reads dimensions associated with the primary item of a real still AVIF fixture', async () => {
+    await expect(inspectPreview(new File([avif], 'sample.avif'))).resolves.toEqual({
+      kind: 'image',
+      mime: 'image/avif',
+      width: 16,
+      height: 16,
+      animated: false,
+    });
+  });
+
+  it('recognizes the format but rejects oversized source dimensions before browser decode', async () => {
+    const large = png.slice();
+    new DataView(large.buffer).setUint32(16, PREVIEW_LIMITS.imageMaxSide + 1);
+    await expect(inspectPreview(new File([large], 'large.png'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'limit',
+    });
+    const file = new File([png], 'large.png');
+    Object.defineProperty(file, 'size', { value: PREVIEW_LIMITS.imageBytes + 1 });
+    const slice = vi.spyOn(file, 'slice');
+    await expect(inspectPreview(file)).resolves.toEqual({ kind: 'info', reason: 'limit' });
+    expect(slice).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['design.floorplan.json', 'unsupported'],
+    ['example.svg', 'unsafe'],
+    ['example.html', 'unsafe'],
+    ['example.js', 'unsafe'],
+    ['example.pem', 'unsafe'],
+    ['.env.local', 'unsafe'],
+    ['example.docx', 'office'],
+    ['example.xlsm', 'officeMacro'],
+    ['old.doc', 'officeLegacy'],
+    ['sheet.ods', 'odf'],
+    ['example.pdf', 'pdf'],
+    ['backup.zip', 'unsupported'],
+    ['example.tiff', 'unsupported'],
+  ] as const)('leaves %s as metadata without reading its content', async (name, reason) => {
+    const file = new File(['placeholder'], name);
+    const slice = vi.spyOn(file, 'slice');
+    await expect(inspectPreview(file)).resolves.toEqual({ kind: 'info', reason });
+    expect(slice).not.toHaveBeenCalled();
+  });
+
+  it('rejects active markup media types and recognizable markup regardless of a benign suffix', async () => {
+    await expect(
+      inspectPreview(new File(['notes'], 'sample.txt', { type: 'text/html' })),
+    ).resolves.toEqual({
+      kind: 'info',
+      reason: 'unsafe',
+    });
+    await expect(
+      inspectPreview(new File(['<html><title>notes</title></html>'], 'sample.txt')),
+    ).resolves.toEqual({
+      kind: 'info',
+      reason: 'unsafe',
+    });
+    await expect(
+      inspectPreview(new File(['<?xml version="1.0"?><note>hello</note>'], 'sample.xml')),
+    ).resolves.toEqual({
+      kind: 'text',
+      encoding: 'utf-8',
+    });
+  });
+
+  it('recognizes eligible text using a bounded probe and refuses binary text candidates', async () => {
+    const file = new File(['a'.repeat(PREVIEW_LIMITS.sniffBytes + 4)], 'sample.log');
+    const slice = vi.spyOn(file, 'slice');
+    await expect(inspectPreview(file)).resolves.toEqual({ kind: 'text', encoding: 'utf-8' });
+    expect(slice).toHaveBeenCalledExactlyOnceWith(0, PREVIEW_LIMITS.sniffBytes);
+    await expect(
+      inspectPreview(new File([new Uint8Array([0, 0, 4])], 'sample.log')),
+    ).resolves.toEqual({
+      kind: 'info',
+      reason: 'unrecognized',
+    });
+    await expect(
+      inspectPreview(new File([new Uint8Array([255, 254, 97, 0])], 'sample.txt')),
+    ).resolves.toEqual({
+      kind: 'text',
+      encoding: 'utf-16le',
+    });
+  });
+
+  it('uses container bytes as an eligibility hint, not a claim that the browser can decode', async () => {
+    const wav = new Uint8Array(44);
+    wav.set(new TextEncoder().encode('RIFF'), 0);
+    wav.set(new TextEncoder().encode('WAVEfmt '), 8);
+    await expect(inspectPreview(new File([wav], 'sample.wav'))).resolves.toEqual({
+      kind: 'media',
+      mime: 'audio/wav',
+      media: 'audio',
+    });
+    await expect(inspectPreview(new File([wav], 'sample.mp4'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'unrecognized',
+    });
+    await expect(inspectPreview(new File(['incomplete audio'], 'sample.ogg'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'unrecognized',
+    });
+  });
+
+  it('distinguishes read failure and abort', async () => {
+    const file = new File(['text'], 'sample.log');
+    vi.spyOn(file, 'slice').mockReturnValue({
+      arrayBuffer: () => Promise.reject(new DOMException('file unavailable', 'NotReadableError')),
+    } as Blob);
+    await expect(inspectPreview(file)).resolves.toEqual({ kind: 'info', reason: 'read-failed' });
+    const abort = new AbortController();
+    abort.abort();
+    await expect(inspectPreview(file, abort.signal)).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('createPreviewTextReader', () => {
+  it('keeps UTF-8 character boundaries across slices without reading earlier bytes again', async () => {
+    const prefix = 'a'.repeat(PREVIEW_LIMITS.textChunkBytes - 1);
+    const file = new File([`${prefix}🙂结尾`], 'sample.txt');
+    const slice = vi.spyOn(file, 'slice');
+    const reader = createPreviewTextReader(file, 'utf-8');
+    const a = await reader.readNext();
+    const b = await reader.readNext();
+    expect(a).toEqual({
+      text: prefix,
+      bytesRead: PREVIEW_LIMITS.textChunkBytes,
+      done: false,
+      truncated: false,
+    });
+    expect(b).toEqual({ text: '🙂结尾', bytesRead: file.size, done: true, truncated: false });
+    expect(slice.mock.calls).toEqual([
+      [0, PREVIEW_LIMITS.textChunkBytes],
+      [PREVIEW_LIMITS.textChunkBytes, file.size],
+    ]);
+  });
+
+  it('discards an incomplete trailing character at the preview budget and never reads past it', async () => {
+    const prefix = 'a'.repeat(PREVIEW_LIMITS.textMaxBytes - 1);
+    const file = new File([`${prefix}🙂`], 'sample.log');
+    const slice = vi.spyOn(file, 'slice');
+    const reader = createPreviewTextReader(file, 'utf-8');
+    let result = await reader.readNext();
+    while (!result.done) result = await reader.readNext();
+    expect(result).toMatchObject({
+      bytesRead: PREVIEW_LIMITS.textMaxBytes,
+      done: true,
+      truncated: true,
+    });
+    expect(result.text.endsWith('a')).toBe(true);
+    expect(slice.mock.calls.at(-1)?.[1]).toBe(PREVIEW_LIMITS.textMaxBytes);
+  });
+
+  it('surfaces encoding and abort failures rather than silently replacing text or reading another chunk', async () => {
+    const terminal = createPreviewTextReader(
+      new File([new Uint8Array([0xe2, 0x82])], 'sample.log'),
+      'utf-8',
+    );
+    await expect(terminal.readNext()).rejects.toBeInstanceOf(TypeError);
+    const controller = new AbortController();
+    const file = new File(['abc'], 'sample.txt');
+    const slice = vi.spyOn(file, 'slice');
+    const reader = createPreviewTextReader(file, 'utf-8', controller.signal);
+    controller.abort();
+    await expect(reader.readNext()).rejects.toMatchObject({ name: 'AbortError' });
+    expect(slice).not.toHaveBeenCalled();
+  });
+});

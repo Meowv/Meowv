@@ -3,6 +3,8 @@ export interface FileAssociation {
   mimeTypes?: readonly string[];
   operations: readonly ('read' | 'edit')[];
   defaultPriority?: number;
+  /** 预览不是专用格式声明，文件调度单独考虑。 */
+  role?: 'preview';
 }
 export interface FileHandler extends FileAssociation {
   appId: string;
@@ -39,6 +41,8 @@ export type FileErrorCode =
   | 'permission'
   | 'missing'
   | 'unsupported'
+  | 'unavailable'
+  | 'previewLimit'
   | 'read'
   | 'write'
   | 'quota'

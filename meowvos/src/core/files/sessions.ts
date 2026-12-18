@@ -57,7 +57,7 @@ export class FileInbox {
   owns(session: FileSession) {
     return !this.signal.aborted && this.owned.has(session);
   }
-  send(input: LocalFile): Promise<FileSession> {
+  send(input: LocalFile, describe?: (session: FileSession) => void): Promise<FileSession> {
     if (this.signal.aborted) return Promise.reject(new FileFailure('expired'));
     const session = Object.freeze({
       ...input,
@@ -66,6 +66,7 @@ export class FileInbox {
       createdAt: Date.now(),
       signal: this.signal,
     });
+    describe?.(session);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(item);

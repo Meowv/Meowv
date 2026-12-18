@@ -1,6 +1,13 @@
 export const files = {
   'files.menu': '文件',
   'files.pick': '打开文件…',
+  'files.pickWith': '打开方式…',
+  'files.previewOnlyOnce': '仅本次 · 只读',
+  'files.usePreview': '用预览打开',
+  'files.previewOffer': '此应用不支持该文件，可用预览查看。',
+  'files.previewLimit': '同一批次最多加入 20 个预览文件，请分批打开。',
+  'files.otherApp': '其他应用',
+  'files.unavailable': '该格式的专用应用当前不可用。',
   'files.recent': '最近打开的文件',
   'files.choose': '打开方式',
   'files.once': '仅本次',

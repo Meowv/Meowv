@@ -1,0 +1,207 @@
+import { decodeBitmap } from '@/core/files/preview/bitmap';
+import { computed, onScopeDispose, shallowRef, watch } from 'vue';
+import type { PreviewSource } from '@/contracts/files';
+import { PREVIEW_LIMITS, createPreviewTextReader, inspectPreview } from '@/core/files/preview';
+
+const LIMIT = 20;
+type Decision = Awaited<ReturnType<typeof inspectPreview>>;
+type View =
+  | { kind: 'loading' }
+  | { kind: 'error'; reason: 'read-failed' | 'decode-failed' }
+  | Decision
+  | {
+      kind: 'bitmap';
+      width: number;
+      height: number;
+      animated: boolean;
+      gif: boolean;
+      bitmap: ImageBitmap;
+    }
+  | { kind: 'plain-text' };
+
+export function usePreviewSession() {
+  const files = shallowRef<readonly PreviewSource[]>([]);
+  const selectedId = shallowRef<string>();
+  const source = computed(() => files.value.find((item) => item.id === selectedId.value));
+  const currentIndex = computed(() =>
+    files.value.findIndex((item) => item.id === selectedId.value),
+  );
+  const view = shallowRef<View>();
+  const textPages = shallowRef<readonly string[]>([]);
+  const textIndex = shallowRef(0);
+  const textStatus = shallowRef<{ done: boolean; truncated: boolean; bytesRead: number }>();
+  const textLoading = shallowRef(false);
+  const textError = shallowRef(false);
+  let textReader: ReturnType<typeof createPreviewTextReader> | undefined;
+  const cleanups = new Map<string, () => void>();
+
+  function jump(id: string) {
+    if (files.value.some((item) => item.id === id && !item.signal.aborted)) selectedId.value = id;
+  }
+  function move(offset: number) {
+    const next = files.value[currentIndex.value + offset];
+    if (next) jump(next.id);
+  }
+  function unregister(id: string) {
+    cleanups.get(id)?.();
+    cleanups.delete(id);
+  }
+  function receive(item: PreviewSource) {
+    if (item.signal.aborted || cleanups.has(item.id)) return;
+    const current = source.value;
+    if (current?.batchKey && item.batchKey === current.batchKey) {
+      if (files.value.length >= LIMIT) return;
+      files.value = [...files.value, item];
+    } else {
+      for (const old of files.value) unregister(old.id);
+      files.value = [item];
+      selectedId.value = item.id;
+    }
+    const abort = () => {
+      const index = files.value.findIndex((old) => old.id === item.id);
+      const next = files.value.filter((old) => old.id !== item.id);
+      unregister(item.id);
+      files.value = next;
+      if (selectedId.value === item.id)
+        selectedId.value = next[Math.min(index, next.length - 1)]?.id;
+    };
+    item.signal.addEventListener('abort', abort, { once: true });
+    cleanups.set(item.id, () => item.signal.removeEventListener('abort', abort));
+  }
+
+  const currentText = computed(() => textPages.value[textIndex.value] ?? '');
+  const canReadNext = computed(
+    () =>
+      textIndex.value + 1 < textPages.value.length ||
+      (!!textReader && !textStatus.value?.done && !textError.value),
+  );
+  const reusableMarkReady = new WeakSet<PreviewSource>();
+  function markReady(item: PreviewSource) {
+    if (source.value !== item || item.signal.aborted || reusableMarkReady.has(item)) return;
+    reusableMarkReady.add(item);
+    item.markReady();
+  }
+
+  async function nextText() {
+    if (textIndex.value + 1 < textPages.value.length) {
+      textIndex.value += 1;
+      return;
+    }
+    const reader = textReader;
+    if (!reader || textLoading.value || textStatus.value?.done || textError.value) return;
+    textLoading.value = true;
+    try {
+      const result = await reader.readNext();
+      if (textReader !== reader) return;
+      textStatus.value = result;
+      if (result.text || !textPages.value.length) {
+        textPages.value = [...textPages.value, result.text];
+        textIndex.value = textPages.value.length - 1;
+      }
+    } catch {
+      if (textReader === reader) textError.value = true;
+    } finally {
+      if (textReader === reader) textLoading.value = false;
+    }
+  }
+
+  watch(
+    source,
+    (item, _, onCleanup) => {
+      const generation = new AbortController();
+      let bitmap: ImageBitmap | undefined;
+      onCleanup(() => {
+        generation.abort();
+        bitmap?.close();
+      });
+      view.value = item ? { kind: 'loading' } : undefined;
+      textReader = undefined;
+      textPages.value = [];
+      textIndex.value = 0;
+      textStatus.value = undefined;
+      textLoading.value = false;
+      textError.value = false;
+      if (!item) return;
+      const live = () =>
+        !generation.signal.aborted && !item.signal.aborted && source.value === item;
+      const file = item.file;
+      void (async () => {
+        try {
+          const decision = await inspectPreview(file, generation.signal);
+          if (!live()) return;
+          if (decision.kind === 'image') {
+            try {
+              bitmap = await decodeBitmap(file, decision, generation.signal);
+              if (!live()) {
+                bitmap.close();
+                return;
+              }
+              if (
+                !bitmap.width ||
+                !bitmap.height ||
+                bitmap.width * bitmap.height > PREVIEW_LIMITS.displayMaxPixels ||
+                Math.max(bitmap.width, bitmap.height) > PREVIEW_LIMITS.displayMaxSide
+              ) {
+                bitmap.close();
+                bitmap = undefined;
+                view.value = { kind: 'info', reason: 'limit' };
+                return;
+              }
+              const rotated = bitmap.width > bitmap.height !== decision.width > decision.height;
+              view.value = {
+                kind: 'bitmap',
+                animated: decision.animated,
+                gif: decision.mime === 'image/gif',
+                width: rotated ? decision.height : decision.width,
+                height: rotated ? decision.width : decision.height,
+                bitmap,
+              };
+            } catch {
+              if (live()) view.value = { kind: 'error', reason: 'decode-failed' };
+            }
+          } else if (decision.kind === 'text') {
+            textReader = createPreviewTextReader(file, decision.encoding, generation.signal);
+            await nextText();
+            if (!live()) return;
+            view.value = textError.value
+              ? { kind: 'error', reason: 'read-failed' }
+              : { kind: 'plain-text' };
+            if (!textError.value) markReady(item);
+          } else {
+            view.value =
+              decision.kind === 'info' && decision.reason === 'read-failed'
+                ? { kind: 'error', reason: 'read-failed' }
+                : decision;
+          }
+        } catch {
+          if (live()) view.value = { kind: 'error', reason: 'read-failed' };
+        }
+      })();
+    },
+    { flush: 'sync' },
+  );
+  onScopeDispose(() => {
+    for (const id of cleanups.keys()) unregister(id);
+  });
+  return {
+    files,
+    source,
+    selectedId,
+    currentIndex,
+    view,
+    receive,
+    jump,
+    move,
+    markReady,
+    currentText,
+    textIndex,
+    textStatus,
+    textLoading,
+    textError,
+    canReadNext,
+    nextText,
+    previousText: () => {
+      if (textIndex.value > 0) textIndex.value -= 1;
+    },
+  };
+}

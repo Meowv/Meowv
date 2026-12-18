@@ -60,7 +60,7 @@ import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar'
 import type { AppLauncherHost, DockPin, WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows'
 import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget'
 import { FileCenterDialog, useFileCenter } from '@/features/file-center'
-import { fileHandlers, launcherApps } from '@/app/registry'
+import { fileHandlers, launcherApps, unavailableFileHandlers } from '@/app/registry'
 import WindowHost from '@/app/windows/WindowHost.vue'
 import { useWindowsStore } from '@/app/windows/windows'
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot'
@@ -1157,7 +1157,7 @@ const { context, blankMenu, ITEM_MENU, BLANK_MENU, onItemContext, onContextKeydo
 const fileEditing = computed(() => !!renamingId.value || galleryDragging.value ||
   windows.visible.some(instance => instance.id.startsWith('widget-config:')))
 const files = useFileCenter({
-  handlers: fileHandlers(), storage: boot?.scopeStorage.value ?? null, windows: windowGateway,
+  handlers: fileHandlers(), unavailable: unavailableFileHandlers(), storage: boot?.scopeStorage.value ?? null, windows: windowGateway,
   instances: () => windows.instances, t,
   interactive: () => !locked.value && !signingOut.value && !syncing.value && (!activePanel.value || activePanel.value === 'files') &&
     !windows.activeModal && !dialog.value && !openedFolderId.value && !signOutRequest.value && !fileEditing.value &&

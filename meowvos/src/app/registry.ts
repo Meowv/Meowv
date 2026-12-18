@@ -5,6 +5,7 @@ import { whiteboardFeature } from '@/features/whiteboard'
 import { booksFeature } from '@/features/books'
 import { markdownFeature } from '@/features/markdown'
 import { cameraFeature } from '@/features/camera'
+import { previewFeature } from '@/features/preview'
 import { appsFeature } from '@/features/app-launcher'
 import { APP_REGISTRY } from '@/domain/systemApps'
 import { widgetAppFeature } from '@/features/widgets'
@@ -38,6 +39,7 @@ const featureApps: FeatureApp[] = [
   widgetAppFeature,
   booksFeature,
   markdownFeature,
+  previewFeature,
   cameraFeature,
   mermaidFeature,
   mindFeature,
@@ -76,6 +78,17 @@ export function fileHandlers() {
     const entry = featureWindows.get(windowId)
     if (!entry?.files) return []
     return [{ ...entry.files, appId, windowId, instanceId: entry.instanceId, prepare: entry.load }]
+  })
+}
+
+// 保留声明但当前关闭的专用关联；隐藏功能不能成为隐式预览的绕行入口。
+export function unavailableFileHandlers() {
+  const disabled = featureApps
+    .filter((feature) => feature.capability !== undefined && !isCapabilityEnabled(feature.capability))
+    .flatMap((feature) => feature.windows ?? [])
+  return APP_REGISTRY.flatMap(({ id: appId, windowId }) => {
+    const files = disabled.find((window) => window.id === windowId)?.files
+    return files && files.role !== 'preview' ? [{ ...files, appId, windowId }] : []
   })
 }
 
