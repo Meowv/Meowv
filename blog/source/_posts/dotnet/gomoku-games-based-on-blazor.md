@@ -415,7 +415,8 @@ public struct Point
 
 ![ ](/images/dotnet/gomoku-games-based-on-blazor-06.png)
 
-::: details 点击查看代码
+<details>
+<summary>点击查看代码</summary>
 
 ```csharp
 private ValuedPoint GetValuedPoint(int chess, int row, int cell)
@@ -800,7 +801,7 @@ private ValuedPoint GetValuedPoint(int chess, int row, int cell)
 }
 ```
 
-:::
+</details>
 
 分别对给定位置的棋子四个方向：横方向 ➡⬅、竖方向 ⬇⬆、撇方向 ↙↗、捺方向 ↘↖ 进行遍历，计算每一个空位的分数，分数由高到低，最后返回`ValuedPoint`对象。
 

@@ -275,7 +275,8 @@ private async Task SubmitAsync()
 
 分类管理页面的全部代码如下：
 
-::: details 点击查看代码
+<details>
+<summary>点击查看代码</summary>
 
 ```csharp
 @page "/admin/categories"
@@ -453,7 +454,7 @@ private async Task SubmitAsync()
 }
 ```
 
-:::
+</details>
 
 ![ ](/images/abp/blazor-bestpractice-6-03.gif)
 

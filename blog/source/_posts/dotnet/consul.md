@@ -15,7 +15,7 @@ tags:
 
 ## 安装
 
-`Consul`支持各种平台的安装，安装文档：<https://www.consul.io/downloads>，为了快速使用，我这里选择用[docker 方式安装](../docker/repo/consul.md)。
+`Consul`支持各种平台的安装，安装文档：<https://www.consul.io/downloads>，为了快速使用，这里按下方的 Docker Compose 示例安装。
 
 ```yaml
 version: "3"

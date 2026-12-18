@@ -42,7 +42,8 @@ tags:
 
 替换下面 css 代码到 wwwroot/css/app.css 中。
 
-::: details 点击查看代码
+<details>
+<summary>点击查看代码</summary>
 
 ```css
 *,
@@ -1153,7 +1154,7 @@ header label {
 }
 ```
 
-:::
+</details>
 
 在 css 中用到了开源的 FiraCode 字体，可以自己去下载，不过在 css 中我已经改为远程地址了。
 

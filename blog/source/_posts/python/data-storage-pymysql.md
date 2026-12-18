@@ -10,7 +10,7 @@ tags:
 
 ## win 下安装 MySQL
 
-详细可参考 [Windows 下 MySQL 安装流程，8.0 以上版本 ROOT 密码报错及修改](/database/mysql-install)
+详细可参考 [Windows 下 MySQL 安装流程，8.0 以上版本 ROOT 密码报错及修改](/database/mysql-install/)
 
 ## 安装驱动程序
 

@@ -17,7 +17,7 @@ RabbitMQ 是一个开源的,基于 AMQP(Advanced Message Queuing Protocol)协议
 
 ## 安装
 
-- [docker 下安装 RabbitMQ](../docker/repo/rabbitmq.md)
+- docker 下安装 RabbitMQ（原安装附录未收录于当前仓库）
 - [其他平台安装 RabbitMQ](https://www.rabbitmq.com/download.html)
 
 为了开发方便，我在 docker 中安装了 RabbitMQ，RabbitMQ 安装完成后，默认端口打开地址为：`http://localhost:15672`，输入默认账号密码，guest/guest，可以看到 RabbitMQ UI 界面。

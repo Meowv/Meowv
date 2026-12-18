@@ -10,11 +10,11 @@ tags:
 
 ## 快速入门
 
-参考：[Elasticsearch 快速入门](../storage/elasticsearch/README.md)
+参考：[Elasticsearch 快速入门](/database/quick-start-with-es/)
 
 ## 安装
 
-- [docker 下安装 Elasticsearch](../docker/repo/elasticsearch.md)
+- docker 下安装 Elasticsearch（原安装附录未收录于当前仓库）
 - [其它平台](https://www.elastic.co/cn/downloads/)
 
 ## 接入使用

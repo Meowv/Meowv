@@ -11,11 +11,11 @@ tags:
   - Log4net
 ---
 
-在开始之前，我们实现一个之前的遗留问题，这个问题是有人在GitHub Issues(<https://github.com/Meowv/Blog/issues/8)上提出来的，就是当我们对Swagger>进行分组，实现`IDocumentFilter`接口添加了文档描述信息后，切换分组时会显示不属于当前分组的Tag。
+在开始之前，我们实现一个之前的遗留问题，这个问题是有人在[GitHub Issue #8](https://github.com/Meowv/Blog/issues/8) 上提出来的，就是当我们对 Swagger 进行分组，实现`IDocumentFilter`接口添加了文档描述信息后，切换分组时会显示不属于当前分组的Tag。
 
 经过研究和分析发现，是可以解决的，我不知道大家有没有更好的办法，我的实现方法请看：
 
-![ ](/images/abp//exception-and-logging-01.png)
+![ ](/images/abp/exception-and-logging-01.png)
 
 ```csharp
 //SwaggerDocumentFilter.cs
@@ -82,7 +82,7 @@ options.Events = new JwtBearerEvents
 
 在项目启动时，实例化了`OnChallenge`，如果用户调用未授权，将请求的状态码赋值为200，并返回模型数据。
 
-![ ](/images/abp//exception-and-logging-02.png)
+![ ](/images/abp/exception-and-logging-02.png)
 
 如图所示，可以看到已经成功返回了一段比较友好的JSON数据。
 
@@ -184,7 +184,7 @@ namespace Meowv.Blog.HttpApi.Hosting.Middleware
 
 同样可以达到效果，相比之下他还支持状态非401的错误返回，比如我们访问一个不存在的页面：<https://localhost:44388/aaa> ，也可以友好的进行处理。
 
-![ ](/images/abp//exception-and-logging-03.png)
+![ ](/images/abp/exception-and-logging-03.png)
 
 当然这两种方式可以共存，互不影响。
 
@@ -204,7 +204,7 @@ namespace Meowv.Blog.HttpApi.Hosting.Middleware
 ...
 ```
 
-![ ](/images/abp//exception-and-logging-04.png)
+![ ](/images/abp/exception-and-logging-04.png)
 
 按理说，他应该会执行到我们写的`ExceptionHandlerMiddleware`中间件中去，但是被我们的Filter进行拦截了，现在我们移除默认的拦截器`AbpExceptionFilter`
 
@@ -222,11 +222,11 @@ Configure<MvcOptions>(options =>
 
 从`options.Filters`中找到`AbpExceptionFilter`，然后Remove掉，此时再看一下有异常的接口。
 
-![ ](/images/abp//exception-and-logging-05.png)
+![ ](/images/abp/exception-and-logging-05.png)
 
 当我们注释掉我们的中间件时，他就会显示如下图这样。
 
-![ ](/images/abp//exception-and-logging-06.png)
+![ ](/images/abp/exception-and-logging-06.png)
 
 这个页面有没有很熟悉的感觉？相信做过.net core开发的都遇到过吧。
 
@@ -394,7 +394,7 @@ namespace Meowv.Blog.ToolKits.Helper
 
 此时再去调用 .../HelloWorld/Exception，将会得到日志文件，内容是以JSON格式进行存储的。
 
-![ ](/images/abp//exception-and-logging-07.png)
+![ ](/images/abp/exception-and-logging-07.png)
 
 关于Filter的更多用法可以参考微软官方文档：<https://docs.microsoft.com/zh-cn/aspnet/core/mvc/controllers/filters>
 

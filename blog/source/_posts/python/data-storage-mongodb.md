@@ -10,7 +10,7 @@ tags:
 
 ## MongoDB 原生语句
 
-[MongoDB 常用命令](/database/mongodb-shell)
+[MongoDB 常用命令](/database/mongodb-shell/)
 
 ## 安装 pymongo
 

@@ -190,7 +190,8 @@ namespace Meowv.Blog.EntityFrameworkCore
 
 在`.Domain`层编写实体类，Post.cs、Category.cs、Tag.cs、PostTag.cs、FriendLink.cs。把主键设置为 int 型，直接继承`Entity<int>`。关于这点可以参考 ABP 文档，<https://docs.abp.io/zh-Hans/abp/latest/Entities>
 
-::: details 点击查看代码
+<details>
+<summary>点击查看代码</summary>
 
 ```csharp
 //Post.cs
@@ -338,7 +339,7 @@ namespace Meowv.Blog.Domain.Blog
 }
 ```
 
-:::
+</details>
 
 创建好实体类后，在`MeowvBlogDbContext`添加 DbSet 属性
 

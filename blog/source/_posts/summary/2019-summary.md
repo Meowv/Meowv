@@ -36,6 +36,6 @@ tags:
 - 10 月份，带女朋友回家见了父母，爸妈很喜欢，同时我也见了我未来的老丈人和丈母娘，哇，现在想想和做梦一样，哈哈哈。
 - 11-12 月份，在完成公司编码任务的同时，自学前端技术 React(React 基础知识、Redux、React Router、React Hooks、Next.js 等等)，到现在仍在继续学习中，真是有趣
 
-工作之余，学习各种新技术，用 .net core 完成了个人博客 [https://meowv.com](https://meowv.com) 的开发重构工作，已开源，地址：<https://github.com/Meowv/Blog> ，欢迎 star。
+工作之余，学习各种新技术，用 .net core 完成了个人博客 的开发重构工作（当时的博客入口为 `meowv.com`；[当前博客](https://meowv.com/blog/)），已开源，地址：<https://github.com/Meowv/Blog> ，欢迎 star。
 
 今天是 1 月 2 号，我已经买了 1 月 18 回家的火车票，准备和父母一起前往女朋友家拜访，哈哈哈，这应该算是订婚吧，希望一切顺利。

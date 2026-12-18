@@ -14,7 +14,7 @@ gRPC 是一种与语言无关的高性能远程过程调用 (RPC) 框架。
 - <https://github.com/grpc/grpc-dotnet>
 - <https://docs.microsoft.com/zh-cn/aspnet/core/grpc>
 
-::: tip gRPC 的主要优点
+**gRPC 的主要优点**
 
 - 现代高性能轻量级 RPC 框架。
 - 协定优先 API 开发，默认使用协议缓冲区，允许与语言无关的实现。
@@ -22,15 +22,11 @@ gRPC 是一种与语言无关的高性能远程过程调用 (RPC) 框架。
 - 支持客户端、服务器和双向流式处理调用。
 - 使用 Protobuf 二进制序列化减少对网络的使用。
 
-:::
-
-::: tip 这些优点使 gRPC 适用于
+**这些优点使 gRPC 适用于**
 
 - 效率至关重要的轻量级微服务。
 - 需要多种语言用于开发的 Polyglot 系统。
 - 需要处理流式处理请求或响应的点对点实时服务。
-
-:::
 
 gRPC 现在可以非常简单的在 .NET Core 和 ASP.NET Core 中使用，并且已经开源，它目前由微软官方 ASP.NET 项目的人员进行维护，良好的接入 .NET Core 生态。
 

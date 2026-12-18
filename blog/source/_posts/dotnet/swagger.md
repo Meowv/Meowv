@@ -175,7 +175,7 @@ public class SwaggerDocumentFilter : IDocumentFilter
 
 上面这段代码，使用了 abp 框架搭建的项目，abp 默认实现了一部分接口，如果我们不需要的话就可以使用上面的方式进行过滤。
 
-最后一点，如果我们用了第三方框架，像上面说的 abp，或者使用了动态 API 生成的组件，比如：[`Plus.AutoApi`](autoapi.md)，想要在`swagger`中显示出 api 接口，需要添加下面这句代码。
+最后一点，如果我们用了第三方框架，像上面说的 abp，或者使用了动态 API 生成的组件，比如：[`Plus.AutoApi`](/dotnet/autoapi/)，想要在`swagger`中显示出 api 接口，需要添加下面这句代码。
 
 ```csharp
 context.Services.AddSwaggerGen(options =>

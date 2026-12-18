@@ -236,7 +236,8 @@ namespace Meowv.Blog.BlazorApp.Response.Blog
 
 标签管理页面全部代码如下：
 
-::: details 点击查看代码
+<details>
+<summary>点击查看代码</summary>
 
 ```csharp
 @page "/admin/categories"
@@ -414,7 +415,7 @@ namespace Meowv.Blog.BlazorApp.Response.Blog
 }
 ```
 
-:::
+</details>
 
 ![ ](/images/abp/blazor-bestpractice-7-02.gif)
 

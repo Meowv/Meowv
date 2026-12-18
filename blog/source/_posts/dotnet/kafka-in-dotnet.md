@@ -10,8 +10,8 @@ tags:
 
 ## 安装
 
-- [CentOS 安装 kafka](../other/kafka-install.md)
-- [docker 下安装 Kafka](../docker/repo/kafka.md)
+- [CentOS 安装 kafka](/other/kafka-install/)
+- docker 下安装 Kafka（原安装附录未收录于当前仓库）
 
 ## 介绍
 
@@ -23,14 +23,12 @@ tags:
 
 ![ ](/images/dotnet/kafka-in-dotnet-01.png)
 
-::: tip kafka partition 和 consumer 数目关系
+**kafka partition 和 consumer 数目关系**
 
 - 如果 consumer 比 partition 多是浪费，因为 kafka 的设计是在一个 partition 上是不允许并发的，所以 consumer 数不要大于 partition 数 。
 - 如果 consumer 比 partition 少，一个 consumer 会对应于多个 partitions，这里主要合理分配 consumer 数和 partition 数，否则会导致 partition 里面的数据被取的不均匀 。最好 partiton 数目是 consumer 数目的整数倍，所以 partition 数目很重要，比如取 24，就很容易设定 consumer 数目 。
 - 如果 consumer 从多个 partition 读到数据，不保证数据间的顺序性，kafka 只保证在一个 partition 上数据是有序的，但多个 partition，根据你读的顺序会有不同
 - 增减 consumer，broker，partition 会导致 rebalance，所以 rebalance 后 consumer 对应的 partition 会发生变化
-
-:::
 
 ## 快速开始
 
