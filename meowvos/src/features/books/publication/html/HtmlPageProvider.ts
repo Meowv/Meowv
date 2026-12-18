@@ -1,6 +1,6 @@
+import { attachChapter, isSafeLocalResource, sanitizeHtml } from './chapter-content';
 import { defaultT } from '@/i18n';
 import { snapdom } from '@zumer/snapdom';
-import DOMPurify from 'dompurify';
 import { themeColors } from '../../reader-theme';
 import type {
   BookLocator,
@@ -29,7 +29,6 @@ import {
   snapshotHasImages,
   SNAPSHOT_CONTENT_ATTRIBUTE,
 } from './chapter-snapshot';
-import { neutralizeNegativeVerticalMargins } from './margin-normalize';
 import { findSectionIndex } from './page-lookup';
 import { SectionRefCounter, ViewportPool } from './viewport-pool';
 
@@ -91,28 +90,6 @@ export interface HtmlPageProviderOptions {
 
 const REFLOWABLE_PAGE_SIZE: PageSize = { width: 700, height: 1000 };
 
-const BLOCKED_TAGS = [
-  'script',
-  'animate',
-  'set',
-  'animateTransform',
-  'animateMotion',
-  'foreignObject',
-  'feImage',
-  'iframe',
-  'frame',
-  'frameset',
-  'object',
-  'embed',
-  'form',
-  'input',
-  'button',
-  'textarea',
-  'select',
-  'video',
-  'audio',
-];
-
 function fontFamily(profile: ReaderLayoutProfile): string | null {
   if (profile.fontFamily === 'publisher') return null;
   if (profile.fontFamily === 'sans') {
@@ -121,141 +98,11 @@ function fontFamily(profile: ReaderLayoutProfile): string | null {
   return 'ui-serif, "Songti SC", "STSong", "Noto Serif CJK SC", serif';
 }
 
-function isSafeLocalResource(value: string): boolean {
-  return (
-    /^blob:/i.test(value) ||
-    /^data:(?:image\/(?:avif|bmp|gif|jpe?g|png|webp)|font\/|application\/(?:font|vnd\.ms-fontobject|x-font-(?:opentype|ttf)))/i.test(
-      value,
-    )
-  );
-}
-
-function sanitizeCss(css: string): string {
-  if (/\\|image-set\s*\(|cross-fade\s*\(|@import/i.test(css)) return '';
-  return css
-    .replace(/@import\s+[^;]+;?/gi, '')
-    .replace(/local\(\s*(['"]?)[^)]+\1\s*\)\s*,?/gi, '')
-    .replace(/url\(\s*(['"]?)([^)'"\s]+)\1\s*\)/gi, (_match, _quote, value: string) =>
-      isSafeLocalResource(value) ? `url("${value}")` : 'none',
-    )
-    .replace(/expression\s*\([^)]*\)/gi, '');
-}
-
-/** 内联样式也要归零负外边距：它不走 CSSStyleRule，`scopeCss` 覆盖不到。 */
-let inlineStyleProbe: HTMLDivElement | null = null;
-function sanitizeInlineStyle(value: string): string {
-  const safe = sanitizeCss(value);
-  // 便宜的预筛，避免给每个 style 属性都建一遍 CSSStyleDeclaration。
-  if (!/margin/i.test(safe) || !/-\s*[\d.]/.test(safe)) return safe;
-  inlineStyleProbe ??= document.createElement('div');
-  inlineStyleProbe.style.cssText = safe;
-  neutralizeNegativeVerticalMargins(inlineStyleProbe.style);
-  const result = inlineStyleProbe.style.cssText;
-  inlineStyleProbe.style.cssText = '';
-  return result;
-}
-
-function scopeSelector(selector: string): string {
-  const root = '.books-publication-body';
-  const scoped = selector
-    .trim()
-    .replace(/(^|[\s>+~,(])(?::root|html|body)(?=$|[\s>+~.#[:])/gi, `$1${root}`);
-  return scoped.includes(root) ? scoped : `${root} ${scoped}`;
-}
-
-function serializeScopedRule(rule: CSSRule): string {
-  if (rule instanceof CSSStyleRule) {
-    // 负的垂直外边距必须在这里就归零 —— 书内 CSS 的作用域是全局的（所有渲染槽位共享
-    // `.books-publication-body`），一个槽位后插入的样式会命中其他已挂载的槽位，
-    // 那时逐元素归一化早就跑过了，再也不会重跑。详见 margin-normalize.ts。
-    neutralizeNegativeVerticalMargins(rule.style);
-    const selectors = rule.selectorText.split(',').map(scopeSelector).join(', ');
-    return `${selectors} { ${rule.style.cssText} }`;
-  }
-  if (rule instanceof CSSMediaRule || rule instanceof CSSSupportsRule) {
-    const condition =
-      rule instanceof CSSMediaRule
-        ? `@media ${rule.conditionText}`
-        : `@supports ${rule.conditionText}`;
-    return `${condition} { ${[...rule.cssRules].map(serializeScopedRule).join('\n')} }`;
-  }
-  return rule.cssText;
-}
-
-function scopeCss(css: string): string {
-  try {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(sanitizeCss(css));
-    return [...sheet.cssRules].map(serializeScopedRule).join('\n');
-  } catch {
-    return '';
-  }
-}
-
 const METRIC_SMOOTHING = 0.25;
 
 /** 指数移动平均：首个样本直接采用，避免冷启动被 0 拉低。 */
 function smoothMetric(previous: number, samples: number, next: number): number {
   return samples <= 1 ? next : previous + (next - previous) * METRIC_SMOOTHING;
-}
-
-function sanitizeHtml(source: string): string {
-  const safe = DOMPurify.sanitize(source, {
-    WHOLE_DOCUMENT: true,
-    FORBID_TAGS: BLOCKED_TAGS,
-    FORBID_ATTR: ['srcdoc', 'srcset', 'background', 'ping'],
-    // Foliate 会把书内图片、字体和部分样式改写为 blob URL；先保留属性，
-    // 再由下面的本地资源白名单做最终筛选。
-    ADD_URI_SAFE_ATTR: ['src', 'href', 'poster', 'xlink:href'],
-  });
-  const documentNode = new DOMParser().parseFromString(safe, 'text/html');
-  documentNode.querySelectorAll('meta[http-equiv], link').forEach((node) => node.remove());
-  const scopedStyles = [...documentNode.querySelectorAll('style')]
-    .map((style) => scopeCss(style.textContent ?? ''))
-    .filter(Boolean)
-    .join('\n');
-  documentNode.querySelectorAll('style').forEach((style) => style.remove());
-  documentNode.querySelectorAll<HTMLElement>('*').forEach((element) => {
-    for (const attribute of [...element.attributes]) {
-      const name = attribute.name.toLowerCase();
-      const value = attribute.value.trim();
-      if (name.startsWith('on')) element.removeAttribute(attribute.name);
-      if (name === 'src' || name === 'poster' || name === 'xlink:href') {
-        if (!isSafeLocalResource(value) && !value.startsWith('#')) {
-          element.removeAttribute(attribute.name);
-        }
-      }
-      if (name === 'href') {
-        const isSvgResource = element.localName === 'image' || element.localName === 'use';
-        if (!value.startsWith('#') && !(isSvgResource && isSafeLocalResource(value))) {
-          element.removeAttribute(attribute.name);
-        }
-      }
-      if (name === 'style') element.setAttribute('style', sanitizeInlineStyle(value));
-      else if (
-        element.namespaceURI === 'http://www.w3.org/2000/svg' &&
-        /url\s*\(|\\/i.test(value) &&
-        !/^url\(#[\w-]+\)$/i.test(value)
-      )
-        element.removeAttribute(attribute.name);
-    }
-  });
-  documentNode.querySelectorAll('img').forEach((image) => {
-    if (!image.hasAttribute('src')) image.remove();
-  });
-  documentNode.querySelectorAll('image').forEach((image) => {
-    if (!image.hasAttribute('href') && !image.hasAttribute('xlink:href')) image.remove();
-  });
-  const wrapper = documentNode.createElement('div');
-  wrapper.className = ['books-publication-body', documentNode.body.className]
-    .filter(Boolean)
-    .join(' ');
-  for (const attribute of ['dir', 'lang', 'style'] as const) {
-    const value = documentNode.body.getAttribute(attribute);
-    if (value) wrapper.setAttribute(attribute, attribute === 'style' ? sanitizeCss(value) : value);
-  }
-  wrapper.append(...documentNode.body.childNodes);
-  return `${scopedStyles ? `<style>${scopedStyles}</style>` : ''}${wrapper.outerHTML}`;
 }
 
 /**
@@ -412,11 +259,6 @@ export class HtmlPageProvider implements PageProvider {
   #createSlot(): ViewportSlot {
     const host = document.createElement('div');
     host.className = 'books-publication-render-host';
-    // 全局的减弱动态效果规则仍会创建一帧过渡，离屏测量必须直接使用最终字号与宽度。
-    const staticLayout = document.createElement('style');
-    staticLayout.textContent =
-      '.books-publication-render-host, .books-publication-render-host * {transition:none !important;animation:none !important}';
-    host.append(staticLayout);
     host.setAttribute('aria-hidden', 'true');
     Object.assign(host.style, {
       position: 'fixed',
@@ -435,7 +277,7 @@ export class HtmlPageProvider implements PageProvider {
     content.setAttribute(SNAPSHOT_CONTENT_ATTRIBUTE, '');
     this.#applyViewportSize(host, viewport);
     viewport.append(content);
-    host.append(viewport);
+    attachChapter(host, viewport);
     document.body.append(host);
     return {
       host,
@@ -787,7 +629,7 @@ export class HtmlPageProvider implements PageProvider {
             // 缺失的书内样式不应阻止正文打开，正文仍由默认版式渲染。
           }
         }
-        if (css) styleBlocks.push(`<style>${css}</style>`);
+        if (css && !css.includes('<')) styleBlocks.push(`<style>${css}</style>`);
       }
       link.remove();
     }
