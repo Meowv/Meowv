@@ -12,7 +12,7 @@ export const desktop = {
   'desktop.starter.restore': '找回刚才的窗口',
   'desktop.starter.restoreHint': '点程序坞里的「计算器」，继续刚才的操作。',
   'desktop.starter.focus': '移到高亮位置',
-  'desktop.starter.complete': '窗口已恢复。点左上角系统菜单里的「新手引导」可以再练一次。',
+  'desktop.starter.complete': '窗口已恢复。点左上角系统菜单里的「新手引导」可再次打开。',
   'desktop.starter.dismiss': '跳过引导',
   'desktop.addLink': '添加链接',
   'desktop.newFolder': '新建文件夹',
