@@ -1,6 +1,6 @@
 // 同源写操作共享锁。没有 Web Locks 时至少串行化当前页面的写操作。
 const tails = new Map<string, Promise<void>>();
-export function withWriteLock<T>(
+export async function withWriteLock<T>(
   key: string,
   write: () => Promise<T>,
   signal?: AbortSignal,
