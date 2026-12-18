@@ -19,9 +19,9 @@ PYTHONPATH=src python3 -m wallpapers check
 | 路径 | 职责 |
 | --- | --- |
 | `src/wallpapers/cli.py` | CLI |
-| `src/wallpapers/pipeline.py`、`sources/` | 采集和数据源 |
+| `src/wallpapers/pipeline.py`、`src/wallpapers/sources/` | 采集和数据源 |
 | `src/wallpapers/db.py` | SQLite 与迁移 |
-| `src/wallpapers/publish.py`、`export.py` | Web 目录及 LiveWall 导出 |
+| `src/wallpapers/publish.py`、`src/wallpapers/export.py` | Web 目录及 LiveWall 导出 |
 | `tests/` | 测试 |
 
 ## 生成数据
