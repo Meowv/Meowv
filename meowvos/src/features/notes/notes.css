@@ -102,6 +102,8 @@
   font: inherit;
   line-height: 1.6;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 .note-editor textarea::placeholder {
   color: var(--note-placeholder);
@@ -128,6 +130,18 @@
   overflow: hidden auto;
   line-height: 1.6;
   overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
+}
+.note-editor textarea::-webkit-scrollbar,
+.note-paper-content::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.note-editor textarea::-webkit-scrollbar-thumb,
+.note-paper-content::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--meowv-os-scrollbar-thumb);
 }
 .note-paper-content [data-note-edit]:focus-visible {
   outline-offset: -2px;
