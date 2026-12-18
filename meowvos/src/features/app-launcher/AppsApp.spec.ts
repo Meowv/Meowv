@@ -10,7 +10,10 @@ import {
 import AppsApp from './AppsApp.vue';
 
 it('focuses the same compact search field and launches only the selected match', async () => {
-  const commands = createWindowCommandRegistry(() => true, () => 0);
+  const commands = createWindowCommandRegistry(
+    () => true,
+    () => 0,
+  );
   const launch = vi.fn();
   const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
   const app = mount(AppsApp, {
