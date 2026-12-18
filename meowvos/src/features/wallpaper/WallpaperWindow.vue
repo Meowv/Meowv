@@ -397,6 +397,7 @@ onBeforeUnmount(() => {
               :aria-pressed="type === content"
               @click="setType(content)"
             >
+              <UiIcon :name="content === 'dynamic' ? 'film' : 'image'" :size="14" />
               {{ t('wallpaper.' + content) }}
             </button>
           </div>
