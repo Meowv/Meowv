@@ -16,7 +16,7 @@
 
 - Blog 默认只修改 `blog/source/_posts/` 中的目标文章和同名资源。遵循相邻文章及 `blog/scaffolds/post.md` 的 Front Matter；不主动改主题、站点配置、依赖或历史文章。仅在明确要求修复站点时调整相应代码。
 - `_studio/` 内旧 README、AGENTS 和配置仅供历史参考，不是现行指令。新功能写入 `meowvos/`，不得恢复旧站点入口。
-- 当前线上站点为 `https://meowv.com` 和 `https://blog.meowv.com`；LiveWall 清单及更新位于前者的 `/data/livewall/`。不再使用 `studio.meowv.com`，不猜测其他域名跳转、TLS 或生产配置。
+- 当前线上站点为 `https://meowv.com`：MeowvOS 位于根路径，Blog 首页位于 `/blog/`，其余页面与资源叠加在站点根路径；LiveWall 清单及更新位于 `/data/livewall/`。不再使用 `blog.meowv.com`、`studio.meowv.com`，不猜测其他域名跳转、TLS 或生产配置。
 
 ## 工作约定
 

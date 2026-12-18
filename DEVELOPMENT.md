@@ -7,7 +7,7 @@
 | 项目 | 环境 | 本地入口 | 文档 |
 | --- | --- | --- | --- |
 | MeowvOS | Node.js 与 `package.json` 指定的 pnpm | `http://localhost:4000` | [README](meowvos/README.md) |
-| Blog | Node.js、Yarn | `http://localhost:4001`（根脚本） | [README](blog/README.md) |
+| Blog | Node.js、Yarn | `http://localhost:4001/blog/`（根脚本） | [README](blog/README.md) |
 | API | .NET 10 SDK | `http://localhost:5000` | [README](api/README.md) |
 | LiveWall | macOS 26+、Swift 6、Xcode Command Line Tools | 菜单栏应用 | [README](livewall/README.md) |
 | Wallpapers | Python 3.12+ | CLI | [README](wallpapers/README.md) |
@@ -51,7 +51,7 @@ cd Meowv
 | 产物 | 用途 |
 | --- | --- |
 | `build/meowv.com/` | MeowvOS 静态站点 |
-| `build/blog.meowv.com/` | Blog 静态站点 |
+| `build/blog/` | Blog 静态站点（首页在 `/blog/`，其余叠加到站点根路径） |
 | `build/meowv.com/api/<RID>/` | API 发布目录 |
 | `build/livewall/LiveWall.app/` | 原生 App，不直接上传 |
 | `build/meowv.com/data/livewall/` | 加密内容目录；指定 `--with-dmg` 时包含安装包和更新清单 |
@@ -85,7 +85,7 @@ DEPLOY_PASSWORD=''
 
 无参数或单独传 `all` 上传两个站点；仅支持 `meowvos/m`、`blog/b`。dry-run 会连接远端但不修改远端。
 
-脚本当前将站点映射到 Windows 的 `C:\_qix\meowv.com` 与 `C:\_qix\blog.meowv.com`，API 位于前者的 `api/<RID>/`。执行前核实实际环境。
+脚本当前将两个站点产物都上传到 Windows 的 `C:\_qix\meowv.com`（Blog 文件叠加在根目录，部署状态分别记录），API 位于该目录的 `api/<RID>/`。执行前核实实际环境。
 
 上传按本地 SHA-256 与上次部署记录增量处理；成功上传后清理上次记录中已消失的文件。首次部署不删除远端文件，不清理记录之外的手动文件。API 目录下 `appsettings*.json`、`*.config`、SQLite/DB 文件及附属文件始终不上传、不删除（大小写不敏感）。运行目录的其他私有数据也须单独保管。
 

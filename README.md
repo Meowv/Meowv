@@ -43,7 +43,7 @@
       <h3>✍️ Blog</h3>
       <p>写代码，也写下关于代码的思考。记录 .NET、工程实践、开发工具与个人探索。</p>
       <p><sub>Hexo · Markdown</sub></p>
-      <a href="https://blog.meowv.com">阅读博客 →</a>
+      <a href="https://meowv.com/blog/">阅读博客 →</a>
     </td>
   </tr>
   <tr>
