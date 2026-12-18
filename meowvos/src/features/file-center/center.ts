@@ -1,3 +1,5 @@
+import { fileCatalog, prepare, type RegisteredHandler } from './handlers';
+export type { RegisteredHandler } from './handlers';
 import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { Translate } from '@/i18n';
@@ -21,7 +23,7 @@ import {
   type LocalFile,
   type FileSession,
 } from '@/domain/file';
-import { FILE_TIMEOUT_MS, FileInbox, fileId, matchFile } from '@/core/files/sessions';
+import { FileInbox, fileId } from '@/core/files/sessions';
 import {
   pickFiles,
   readHandle,
@@ -33,9 +35,6 @@ import {
 import { RecentFiles, sameRecentEntry, type RecentEntry } from '@/core/files/recent';
 import { showToast } from '@/shared/composables/useToast';
 
-export interface RegisteredHandler extends FileHandler {
-  prepare: () => Promise<unknown>;
-}
 export type FileDialog =
   | {
       kind: 'choose';
@@ -44,27 +43,6 @@ export type FileDialog =
       finish: (appId?: string, remember?: boolean) => void;
     }
   | { kind: 'conflict'; name: string; finish: (choice?: 'overwrite' | 'saveAs') => void };
-
-async function prepare(handler: RegisteredHandler, signal: AbortSignal) {
-  if (signal.aborted) throw new FileFailure('scope');
-  let cleanup: () => void;
-  const cancelled = new Promise<never>((_, reject) => {
-    const cancel = () => reject(new FileFailure('scope'));
-    const timer = setTimeout(() => reject(new FileFailure('expired')), FILE_TIMEOUT_MS);
-    signal.addEventListener('abort', cancel, { once: true });
-    cleanup = () => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', cancel);
-    };
-  });
-  try {
-    await Promise.race([handler.prepare(), cancelled]);
-  } catch (reason) {
-    throw fileFailure(reason, 'load');
-  } finally {
-    cleanup!();
-  }
-}
 
 type OpenIntent = 'auto' | 'scoped' | 'choose' | 'preview' | 'recent' | 'dedicated';
 interface OpenBatch {
@@ -101,13 +79,7 @@ export function useFileCenter({
   interactive,
   t,
 }: Options) {
-  const preview = handlers.find((handler) => handler.role === 'preview');
-  const activeDedicated = new Map(
-    handlers
-      .filter((handler) => handler.role !== 'preview')
-      .map((handler) => [handler.appId, handler]),
-  );
-  const catalog: readonly FileHandler[] = [...activeDedicated.values(), ...unavailable];
+  const { preview, matching } = fileCatalog(handlers, unavailable);
   const previewSources = new WeakMap<Readonly<FileSession>, PreviewSource>();
   let activePreviewBatch: string | undefined;
   let requestOrder = 0;
@@ -158,15 +130,6 @@ export function useFileCenter({
     if (scope.signal.aborted || signal.aborted) throw new FileFailure('scope');
     if (!enabled()) throw new FileFailure('cancelled');
   }
-  function matching(file: Pick<File, 'name' | 'type'>) {
-    const { key, handlers: declared } = matchFile(file, catalog);
-    const dedicated = declared.flatMap(({ appId }) => {
-      const handler = activeDedicated.get(appId);
-      return handler ? [handler] : [];
-    });
-    return { key, dedicated, unavailable: declared.length > 0 && dedicated.length === 0 };
-  }
-
   async function choose(
     file: File,
     request: OpenRequest,
