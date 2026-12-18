@@ -45,12 +45,14 @@
 }
 
 .animate-scaleIn {
-  animation: meowv-os-scale-in var(--window-enter-duration, 0.35s) cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: meowv-os-scale-in var(--window-enter-duration, 0.35s) cubic-bezier(0.16, 1, 0.3, 1)
+    forwards;
 }
 
 /* 关闭前播放的退场动画，时长由窗口通过 `--window-exit-duration` 指定。 */
 .animate-scaleOut {
-  animation: meowv-os-scale-out var(--window-exit-duration, 180ms) cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: meowv-os-scale-out var(--window-exit-duration, 180ms) cubic-bezier(0.4, 0, 1, 1)
+    forwards;
   pointer-events: none;
 }
 
@@ -70,7 +72,11 @@ body.popup-dragging * {
   left: -7rem;
   width: 14rem;
   pointer-events: none;
-  background: radial-gradient(ellipse 50% 105% at 50% 3%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 92%);
+  background: radial-gradient(
+    ellipse 50% 105% at 50% 3%,
+    color-mix(in srgb, var(--accent) 24%, transparent),
+    transparent 92%
+  );
   opacity: 0;
   transition: opacity 150ms ease-out;
 }
@@ -109,7 +115,11 @@ body.popup-dragging * {
 }
 
 .meowv-os-widget-glass {
-  --widget-background: linear-gradient(155deg, var(--meowv-os-widget-top), var(--meowv-os-widget-bottom));
+  --widget-background: linear-gradient(
+    155deg,
+    var(--meowv-os-widget-top),
+    var(--meowv-os-widget-bottom)
+  );
   box-shadow: var(--tile-shadow);
   backdrop-filter: blur(var(--glass-tile-blur));
 }
@@ -191,7 +201,11 @@ body.popup-dragging * {
 }
 
 :where(.meowv-os-control-glow):not(:disabled):hover {
-  background-image: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--meowv-os-accent) 22%, transparent), transparent 72%);
+  background-image: radial-gradient(
+    ellipse at 50% 0%,
+    color-mix(in srgb, var(--meowv-os-accent) 22%, transparent),
+    transparent 72%
+  );
 }
 
 .meowv-os-title-confirm {
@@ -212,7 +226,6 @@ body.popup-dragging * {
 .meowv-os-title-confirm:hover {
   background: var(--meowv-os-selected);
 }
-
 
 .meowv-os-title-confirm:disabled {
   cursor: not-allowed;
@@ -249,9 +262,10 @@ body.popup-dragging * {
 }
 
 @media (forced-colors: active) {
-  :root { scrollbar-color: auto; }
+  :root {
+    scrollbar-color: auto;
+  }
 }
-
 
 .meowv-os-section-label {
   display: block;
@@ -289,7 +303,9 @@ body.popup-dragging * {
   outline: none;
 }
 
-.meowv-os-input[aria-invalid='true'] { background: var(--meowv-os-danger-bg); }
+.meowv-os-input[aria-invalid='true'] {
+  background: var(--meowv-os-danger-bg);
+}
 
 .meowv-os-primary-button,
 .meowv-os-secondary-button,
@@ -376,7 +392,9 @@ body.popup-dragging * {
 }
 
 /* 现有系统的键盘反馈使用填充，不添加外描边。 */
-:where(.meowv-os-control-glow, .meowv-os-title-confirm, .meowv-os-list-row):focus-visible:not(:disabled) {
+:where(.meowv-os-control-glow, .meowv-os-title-confirm, .meowv-os-list-row):focus-visible:not(
+    :disabled
+  ) {
   background-color: var(--meowv-os-focus);
 }
 
@@ -394,7 +412,14 @@ body.popup-dragging * {
 }
 
 @media (forced-colors: active) {
-  :where(.meowv-os-control-glow, .meowv-os-title-confirm, .meowv-os-list-row, .meowv-os-primary-button, .meowv-os-secondary-button, .meowv-os-danger-button):focus-visible:not(:disabled) {
+  :where(
+      .meowv-os-control-glow,
+      .meowv-os-title-confirm,
+      .meowv-os-list-row,
+      .meowv-os-primary-button,
+      .meowv-os-secondary-button,
+      .meowv-os-danger-button
+    ):focus-visible:not(:disabled) {
     forced-color-adjust: none;
     color: HighlightText;
     background-color: Highlight;
@@ -411,7 +436,9 @@ body.popup-dragging * {
 
   .meowv-os-primary-button:active,
   .meowv-os-secondary-button:active,
-  .meowv-os-danger-button:active { transform: none; }
+  .meowv-os-danger-button:active {
+    transform: none;
+  }
 
   .animate-fadeIn,
   .animate-scaleIn,

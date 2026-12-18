@@ -85,7 +85,7 @@
   --glass-tile-blur: 10px;
   --glass-overlay-feather: 14px;
   --glass-control-tile: light-dark(rgb(244 248 255 / 84%), rgb(25 32 46 / 84%));
-  --glass-control-rim: light-dark(rgb(32 53 79 / 20%), rgb(200 219 247 / 17%));;
+  --glass-control-rim: light-dark(rgb(32 53 79 / 20%), rgb(200 219 247 / 17%));
 
   /* 通知独立于窗口玻璃，并随 MeowvOS 的深浅外观切换。 */
   --notification-width: 340px;
@@ -107,9 +107,7 @@
   --notification-edge: light-dark(rgb(123 136 157 / 32%), rgb(160 174 194 / 28%));
   --notification-shadow:
     inset 0 1px 0 light-dark(rgb(242 247 252 / 62%), rgb(227 234 245 / 18%)),
-    inset 0 -1px 0 rgb(223 230 241 / 12%),
-    0 2px 8px rgb(18 26 42 / 12%),
-    var(--glass-shadow);
+    inset 0 -1px 0 rgb(223 230 241 / 12%), 0 2px 8px rgb(18 26 42 / 12%), var(--glass-shadow);
   --notification-text: light-dark(#15191f, #f5f7fa);
   --notification-control: light-dark(rgb(248 250 252 / 48%), rgb(22 25 32 / 78%));
   --notification-control-hover: light-dark(rgb(248 250 252 / 78%), rgb(48 53 64 / 90%));
@@ -129,7 +127,9 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+  }
 }
 
 :root[data-meowv-os-appearance='light'] {
