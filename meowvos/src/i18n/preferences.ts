@@ -36,7 +36,6 @@ export const preferences = {
   'settings.themeColor.gray': '灰色',
   'settings.general.language': '系统语言',
   'settings.general.timeZone': '时区',
-  'settings.general.analytics': '允许 Google Analytics 统计页面访问（仅此浏览器的当前身份）',
   'settings.general.desktop': '桌面',
   'settings.general.desktopScrollDirection': '桌面滚动方向',
   'settings.general.desktopScrollDirection.horizontal': '横向',

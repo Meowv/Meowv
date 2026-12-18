@@ -1,4 +1,3 @@
-import { ANALYTICS_KEY } from '@/contracts/analytics';
 import { createApp, nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import App from '@/App.vue';
@@ -33,7 +32,7 @@ async function start(): Promise<void> {
   if (!startup.pending()) return;
 
   app.provide(BOOT_RESULT_KEY, boot);
-  app.provide(ANALYTICS_KEY, initAnalytics(boot.scopeStorage));
+  initAnalytics();
   const desktopReady = new Promise<PrepareDesktopVisual | undefined>((resolve) =>
     app.provide(DESKTOP_READY_KEY, resolve),
   );
