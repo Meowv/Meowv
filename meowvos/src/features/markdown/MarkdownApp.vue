@@ -481,14 +481,23 @@ async function open(node: WorkspaceNode) {
   const workspace = tree.value;
   const inDrawer = drawer.value;
   try {
+    if (node.category !== 'markdown') {
+      await props.files.openWith(
+        node.handle
+          .getFile()
+          .then((file) =>
+            alive && workspace === tree.value
+              ? { file, handle: node.handle, source: 'app' as const }
+              : undefined,
+          ),
+        'prefer',
+      );
+      return;
+    }
     const file = await node.handle.getFile();
     if (!alive || workspace !== tree.value) return;
-    if (node.category === 'markdown') {
-      await openFile(file, node.handle, node.path);
-      if (inDrawer && drawer.value && active.value?.path === node.path) closeDrawer(true);
-    } else {
-      await props.files.openWith({ file, handle: node.handle, source: 'app' }, 'prefer');
-    }
+    await openFile(file, node.handle, node.path);
+    if (inDrawer && drawer.value && active.value?.path === node.path) closeDrawer(true);
   } catch (e) {
     report(e);
   }

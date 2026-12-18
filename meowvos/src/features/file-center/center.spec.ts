@@ -627,3 +627,35 @@ it('serializes for the chosen suffix and rejects unrelated targets before writin
   await expect(port.saveAs(serialize, 'chart.mmd')).rejects.toMatchObject({ code: 'unsupported' });
   expect(write).toHaveBeenCalledOnce();
 });
+
+it('orders previews by drop time while still delivering delayed dedicated files', async () => {
+  const { center, previewed, seen } = setup([reader, fallback]);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const drop = (files: File[], delay?: Promise<void>) =>
+    center.drop({
+      type: 'drop',
+      target: document.createElement('main'),
+      preventDefault: vi.fn(),
+      dataTransfer: {
+        types: ['Files'],
+        items: files.map((file) => ({
+          kind: 'file',
+          getAsFile: () => file,
+          getAsFileSystemHandle: async () => {
+            await delay;
+            return { kind: 'file', getFile: async () => file };
+          },
+        })),
+      },
+    } as unknown as DragEvent);
+  drop([picture.file, source.file], wait);
+  drop([new File([], 'new.png')]);
+  await flushPromises();
+  release();
+  await flushPromises();
+  expect(previewed.map((entry) => entry.file.name)).toEqual(['new.png']);
+  expect(seen.map((entry) => entry.file.name)).toEqual(['one.txt']);
+});

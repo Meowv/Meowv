@@ -72,6 +72,7 @@ interface OpenBatch {
   dispatchedPreview: boolean;
 }
 interface OpenRequest {
+  order?: number;
   intent: OpenIntent;
   appId?: string;
   signal?: AbortSignal;
@@ -108,6 +109,7 @@ export function useFileCenter({
   const catalog: readonly FileHandler[] = [...activeDedicated.values(), ...unavailable];
   const previewSources = new WeakMap<Readonly<FileSession>, PreviewSource>();
   let activePreviewBatch: string | undefined;
+  let requestOrder = 0;
   let previewGeneration = 0;
   const scopeKey = storage?.keyOf('files') ?? fileId();
   const history = new RecentFiles(scopeKey);
@@ -335,7 +337,10 @@ export function useFileCenter({
     return port;
   }
 
-  async function open(input: LocalFile, request: OpenRequest) {
+  async function open(selection: LocalFile | Promise<LocalFile | undefined>, request: OpenRequest) {
+    const generation = request.order ?? ++requestOrder;
+    const input = await selection;
+    if (!input) return;
     const { signal = scope.signal, recentId, isCurrent, batch } = request;
     checkContext(signal, isCurrent);
     const decision = await choose(input.file, request, signal);
@@ -360,8 +365,10 @@ export function useFileCenter({
     const documentId = instanceId ? fileId() : undefined;
     const id = instanceId ? instanceId(documentId) : windowId;
     if (!id) throw new FileFailure('load');
-    const generation =
-      isPreview && !batch?.dispatchedPreview ? ++previewGeneration : previewGeneration;
+    if (isPreview) {
+      if (generation < previewGeneration) throw new FileFailure('cancelled');
+      previewGeneration = generation;
+    }
     const previousWindow = isPreview
       ? instances().find((instance) => instance.id === id)
       : undefined;
@@ -439,6 +446,7 @@ export function useFileCenter({
 
   async function batch(selection: Promise<FileSelection>, request: OpenRequest) {
     const signal = request.signal ?? scope.signal;
+    const order = ++requestOrder;
     const failures: FileFailure[] = [];
     let total = 0;
     try {
@@ -450,7 +458,7 @@ export function useFileCenter({
         if (!enabled() || signal.aborted) return;
         try {
           if (item instanceof FileFailure) throw item;
-          await open(item, { ...request, signal, batch });
+          await open(item, { ...request, signal, batch, order });
         } catch (reason) {
           const failure = fileFailure(reason);
           if (failure.code !== 'cancelled' && failure.code !== 'scope') failures.push(failure);
@@ -538,6 +546,7 @@ export function useFileCenter({
     ): Promise<RecentFileOpenResult> {
       try {
         checkContext(signal, isCurrent);
+        const order = ++requestOrder;
         const row = known?.get(id);
         if (!row) return 'cancelled';
         if (!row.handle) {
@@ -574,6 +583,7 @@ export function useFileCenter({
           { file, handle: row.handle, source: 'recent' },
           {
             intent: 'recent',
+            order,
             appId: appId || row.appId || undefined,
             signal,
             recentId: id,

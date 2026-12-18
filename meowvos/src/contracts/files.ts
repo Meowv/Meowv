@@ -56,7 +56,10 @@ export interface WindowFiles extends FileActions {
   canClose?: () => boolean | Promise<boolean>;
   receive: (receiver: FileReceiver) => () => void;
   open: (input: LocalFile) => Promise<void>;
-  openWith: (input: LocalFile, mode?: 'choose' | 'prefer') => Promise<void>;
+  openWith: (
+    input: LocalFile | Promise<LocalFile | undefined>,
+    mode?: 'choose' | 'prefer',
+  ) => Promise<void>;
   readonly preview?: PreviewWindowFiles;
   drop: (event: DragEvent) => void;
   save: (session: FileSession, data: SaveData) => Promise<SaveResult>;
