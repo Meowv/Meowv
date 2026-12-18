@@ -142,6 +142,7 @@ onBeforeUnmount(() => {
   z-index: 700;
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   width: min(
     var(--notification-width),
     calc(
@@ -164,7 +165,8 @@ onBeforeUnmount(() => {
 .toast {
   position: relative;
   display: flex;
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   min-height: var(--notification-min-height);
   align-items: center;
   gap: var(--space-3);
@@ -291,12 +293,12 @@ onBeforeUnmount(() => {
 
 .toast-enter-from {
   opacity: 0;
-  transform: translateX(32px) scale(0.98);
+  transform: translate(32px, -32px) scale(0.98);
 }
 
 .toast-leave-to {
   opacity: 0;
-  transform: translateX(24px) scale(0.98);
+  transform: translate(24px, -24px) scale(0.98);
 }
 
 .toast-move {
