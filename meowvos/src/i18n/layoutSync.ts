@@ -4,6 +4,7 @@ export const layoutSync = {
   'sync.now': '立即同步',
   'sync.preferenceConflict': '本机和云端的设置都有改动，请选择保留哪一份。',
   'import.currentFormat': '备份格式无效，请使用当前版本导出的备份。',
+  'import.apply': '应用',
   'import.summary.total': '共 {count} 项，分布在 {pages} 页',
   'import.failed': '导入失败',
   'sync.conflictTitle': '数据同步',

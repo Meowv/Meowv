@@ -72,6 +72,4 @@ export const preferences = {
   'settings.backup.title': '布局备份',
   'settings.backup.export': '导出桌面布局',
   'settings.backup.import': '导入桌面布局',
-  'settings.backup.preview': '导入预览',
-  'settings.backup.applyImport': '下载当前布局备份并应用',
 };

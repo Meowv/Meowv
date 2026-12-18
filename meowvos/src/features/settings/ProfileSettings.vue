@@ -18,10 +18,7 @@ const auth = useAuthStore();
 const desktop = useDesktopStore();
 const sync = useSyncStore();
 const settings = usePreferencesStore();
-const { importInput, importPreview, exportLayout, onImportFile, applyImport } = useLayoutBackup(
-  desktop,
-  t,
-);
+const { importInput, exportLayout, onImportFile } = useLayoutBackup(desktop, t);
 const { challengeId, code, wait, seconds, canVerify, send, reset } = useEmailCode(
   auth.requestDeletionCode,
 );
@@ -297,29 +294,6 @@ watch(seconds, (remaining, previous) => {
           @change="onImportFile"
         />
       </div>
-      <section
-        v-if="importPreview"
-        class="settings-group space-y-2 p-3 text-sm"
-        data-import-preview
-      >
-        <h4>{{ t('settings.backup.preview') }}</h4>
-        <p class="text-[var(--text-secondary)]">
-          {{
-            t('import.summary.total', {
-              count: importPreview.itemCount,
-              pages: importPreview.layout.pages.length,
-            })
-          }}
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <button type="button" class="meowv-os-primary-button" @click="applyImport">
-            {{ t('settings.backup.applyImport') }}
-          </button>
-          <button type="button" class="meowv-os-secondary-button" @click="importPreview = null">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
-      </section>
     </div>
 
     <div v-if="auth.profile" class="space-y-4 pb-1">
