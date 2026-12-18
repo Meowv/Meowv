@@ -6,9 +6,9 @@
 
 | 项目 | 环境 | 本地入口 | 文档 |
 | --- | --- | --- | --- |
-| MeowvOS | Node.js 与 `package.json` 指定的 pnpm | `http://localhost:4000` | [README](meowvos/README.md) |
+| MeowvOS | [项目清单](meowvos/package.json)指定的 Node.js 与 pnpm | `http://localhost:4000` | [README](meowvos/README.md) |
 | Blog | Node.js、Yarn | `http://localhost:4001/blog/`（根脚本） | [README](blog/README.md) |
-| API | .NET 10 SDK | `http://localhost:5000` | [README](api/README.md) |
+| API | [.NET 10 SDK](api/global.json) | `http://localhost:5000` | [README](api/README.md) |
 | LiveWall | macOS 26+、Swift 6、Xcode Command Line Tools | 菜单栏应用 | [README](livewall/README.md) |
 | Wallpapers | Python 3.12+ | CLI | [README](wallpapers/README.md) |
 
@@ -63,6 +63,8 @@ cd Meowv
 壁纸更新需要本地 SQLite、Python、Node.js 及所需加密/签名材料。可用 `WALLPAPERS_PYTHON` 指定符合要求的解释器。只更新内容时复用 LiveWall 现有目录密钥；正式 App 发布轮换密钥，配套密文、索引、签名及 App 作为同一事务晋升。不得将明文导出直接部署。详见 [Wallpapers](wallpapers/README.md) 与 [LiveWall 发布与维护](livewall/OPERATIONS.md)。
 
 ## 部署到 Windows + Nginx
+
+维护入口统一在 [meowv.com](https://meowv.com/)：MeowvOS 位于根路径，博客首页位于 [`/blog/`](https://meowv.com/blog/)。博客文章和资源仍按构建配置叠加在站点根路径，不将整个博客产物迁到 `/blog/`。
 
 `deploy.sh` 使用 rclone/SFTP 上传已有产物，不负责编译、配置 Nginx/TLS、注册或重启 API 服务。需要已知 SSH 主机指纹及本机 rclone。
 
