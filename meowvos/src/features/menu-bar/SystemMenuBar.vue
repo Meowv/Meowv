@@ -7,8 +7,12 @@ import { useDeviceStore } from '@/features/device';
 import { usePreferencesStore } from '@/features/preferences';
 import { ControlCenterIcon, MeowvLogo, UiIcon } from '@/shared/icons';
 import {
-  ControlDetail, ControlGlyph, getControlDefinition, useControlCenterStore,
-  type ControlDefinition, type ControlRuntime,
+  ControlDetail,
+  ControlGlyph,
+  getControlDefinition,
+  useControlCenterStore,
+  type ControlDefinition,
+  type ControlRuntime,
 } from '@/features/control-center';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { WindowCommandTarget } from '@/shared/windows/commands';
@@ -84,10 +88,14 @@ const buttons = {
 const controls = useControlCenterStore();
 const pinZone = ref<HTMLElement>();
 const pinReorder = useMenuBarPinReorder(pinZone, bar);
-const pinnedControls = computed(() => controls.menuBar.flatMap((id) => {
-  const definition = getControlDefinition(id);
-  return definition && (props.editingControls || props.controlRuntime.available(definition)) ? [definition] : [];
-}));
+const pinnedControls = computed(() =>
+  controls.menuBar.flatMap((id) => {
+    const definition = getControlDefinition(id);
+    return definition && (props.editingControls || props.controlRuntime.available(definition))
+      ? [definition]
+      : [];
+  }),
+);
 const activeControl = computed(() => active.value && getControlDefinition(active.value));
 function triggerFor(panel: SystemPanel) {
   return panel in buttons ? buttons[panel as keyof typeof buttons].value : pinButtons.get(panel);
@@ -105,7 +113,9 @@ let observer: ResizeObserver | undefined;
 const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
 const fileEntries = computed<MenuEntry[]>(() => [
   { id: 'pick', label: t('files.pick'), icon: 'files' },
-  ...(props.files.pickWith ? [{ id: 'pick-with', label: t('files.pickWith'), icon: 'apps' as const }] : []),
+  ...(props.files.pickWith
+    ? [{ id: 'pick-with', label: t('files.pickWith'), icon: 'apps' as const }]
+    : []),
   recent.entry.value,
 ]);
 const leftMenu = computed(() => active.value === 'system' || active.value === 'files');
@@ -160,10 +170,18 @@ function selectSystem(id: string) {
   if (active.value === 'files') {
     if (recent.handles(id)) {
       const epoch = fileMenuEpoch;
-      const current = () => epoch === fileMenuEpoch && active.value === 'files' && !props.appName && !unavailable.value;
-      void recent.choose(id, current, (key) => {
-        void nextTick(() => { if (current()) filePopup.value?.focusItem(key); });
-      }, () => close(true));
+      const current = () =>
+        epoch === fileMenuEpoch && active.value === 'files' && !props.appName && !unavailable.value;
+      void recent.choose(
+        id,
+        current,
+        (key) => {
+          void nextTick(() => {
+            if (current()) filePopup.value?.focusItem(key);
+          });
+        },
+        () => close(true),
+      );
       return;
     }
     close(true);
@@ -194,10 +212,16 @@ function onKeydown(event: KeyboardEvent) {
   const fileLayer = active.value === 'files' && filePopup.value?.focusLayer();
   if (
     fileLayer &&
-    (event.key === 'Escape' || event.key === 'ArrowRight' ||
+    (event.key === 'Escape' ||
+      event.key === 'ArrowRight' ||
       (event.key === 'ArrowLeft' && fileLayer === 'submenu'))
-  ) return;
-  if (!props.appName && leftMenu.value && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+  )
+    return;
+  if (
+    !props.appName &&
+    leftMenu.value &&
+    (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+  ) {
     event.preventDefault();
     event.stopImmediatePropagation();
     switchMenu(active.value === 'files' ? 'system' : 'files');
@@ -211,16 +235,28 @@ function onKeydown(event: KeyboardEvent) {
   close(true);
 }
 
-watch(active, (value) => {
-  fileMenuEpoch++;
-  if (value === 'files') void recent.refresh();
-}, { flush: 'sync' });
-watch(() => props.appName, (name) => {
-  if (name && active.value === 'files') close();
-}, { flush: 'sync' });
-watch(unavailable, (value) => {
-  if (value) close();
-}, { flush: 'sync' });
+watch(
+  active,
+  (value) => {
+    fileMenuEpoch++;
+    if (value === 'files') void recent.refresh();
+  },
+  { flush: 'sync' },
+);
+watch(
+  () => props.appName,
+  (name) => {
+    if (name && active.value === 'files') close();
+  },
+  { flush: 'sync' },
+);
+watch(
+  unavailable,
+  (value) => {
+    if (value) close();
+  },
+  { flush: 'sync' },
+);
 watch(() => props.locked, device.setLocked);
 watch(pinnedControls, (definitions) => {
   if (activeControl.value && !definitions.includes(activeControl.value)) close();
@@ -261,7 +297,11 @@ function onPinPointerDown(event: PointerEvent, id: string) {
 }
 
 function clickPin(event: MouseEvent, definition: ControlDefinition) {
-  if (pinReorder.suppressClick(event) || props.suppressControlClick?.(event) || props.editingControls)
+  if (
+    pinReorder.suppressClick(event) ||
+    props.suppressControlClick?.(event) ||
+    props.editingControls
+  )
     return;
   if (definition.kind === 'status' || definition.kind === 'selector')
     openPanel(definition.id as 'network' | 'battery' | 'appearance');
@@ -269,7 +309,8 @@ function clickPin(event: MouseEvent, definition: ControlDefinition) {
 }
 
 function movePin(event: KeyboardEvent, id: string) {
-  if (!props.editingControls || !event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+  if (!props.editingControls || !event.altKey || !['ArrowLeft', 'ArrowRight'].includes(event.key))
+    return;
   const pins = controls.menuBar;
   const index = pins.indexOf(id);
   const next = index + (event.key === 'ArrowLeft' ? -1 : 1);
@@ -289,7 +330,11 @@ function unpin(id: string) {
   <div
     ref="root"
     class="system-menu-layer"
-    :class="{ 'system-menu-layer-hidden': locked || hidden, 'system-menu-layer-raised': active === 'widget-center' || active === 'control-center' || appMenuOpen }"
+    :class="{
+      'system-menu-layer-hidden': locked || hidden,
+      'system-menu-layer-raised':
+        active === 'widget-center' || active === 'control-center' || appMenuOpen,
+    }"
     :inert="unavailable ? true : undefined"
     data-system-menu-bar
     data-no-stage
@@ -318,7 +363,9 @@ function unpin(id: string) {
         >
           <MeowvLogo class="system-menu-mark" data-menu-glyph :data-menu-glyph-source="logoMask" />
         </button>
-        <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{ appName }}</span>
+        <span v-if="appName" class="system-menu-app" data-menu-glyph data-menu-active-app>{{
+          appName
+        }}</span>
         <AppCommandMenus
           v-if="appName && appCommands"
           :name="appName"
@@ -354,43 +401,95 @@ function unpin(id: string) {
           :title="t('sync.reopen')"
           aria-haspopup="dialog"
           data-layout-conflict-reopen
-          @click="close(); emit('reviewLayout')"
+          @click="
+            close();
+            emit('reviewLayout');
+          "
         >
           <UiIcon name="warning" :size="16" data-menu-glyph />
-          <span class="hidden whitespace-nowrap sm:inline" data-menu-glyph>{{ t('sync.reopen') }}</span>
+          <span class="hidden whitespace-nowrap sm:inline" data-menu-glyph>{{
+            t('sync.reopen')
+          }}</span>
         </button>
-        <button v-if="chatUnread && !locked" class="system-status-button system-chat" type="button"
-          :aria-label="t('chat.unread', { count: chatUnread })" @click="close(); emit('chat')">
+        <button
+          v-if="chatUnread && !locked"
+          class="system-status-button system-chat"
+          type="button"
+          :aria-label="t('chat.unread', { count: chatUnread })"
+          @click="
+            close();
+            emit('chat');
+          "
+        >
           <UiIcon name="messages" :size="16" data-menu-glyph />
           <span data-menu-glyph>{{ chatUnread > 99 ? '99+' : chatUnread }}</span>
         </button>
         <div
           ref="pinZone"
-          class="system-menu-pins" :class="{ 'system-menu-pins-editing': editingControls }"
+          class="system-menu-pins"
+          :class="{ 'system-menu-pins-editing': editingControls }"
           :data-control-pin-zone="editingControls ? '' : undefined"
           :aria-label="editingControls ? t('controlCenter.pinZone') : undefined"
-          role="group" @scroll.passive="measureAnchor"
+          role="group"
+          @scroll.passive="measureAnchor"
         >
-          <div v-for="definition in pinnedControls" :key="definition.id" class="system-menu-pin" :data-control-pin="definition.id">
+          <div
+            v-for="definition in pinnedControls"
+            :key="definition.id"
+            class="system-menu-pin"
+            :data-control-pin="definition.id"
+          >
             <button
-              :ref="element => rememberPin(definition.id, element)" type="button" class="system-status-button"
-              :class="{ 'system-status-battery': definition.id === 'battery', 'system-pin-unavailable': !controlRuntime.available(definition) }"
-              :title="pinLabel(definition)" :aria-label="pinLabel(definition)"
-              :aria-haspopup="!editingControls && (definition.kind === 'status' || definition.kind === 'selector') ? 'dialog' : undefined"
-              :aria-expanded="!editingControls && (definition.kind === 'status' || definition.kind === 'selector') ? active === definition.id : undefined"
-              :aria-pressed="!editingControls && definition.kind === 'toggle' ? !!controlRuntime.state(definition).active : undefined"
+              :ref="(element) => rememberPin(definition.id, element)"
+              type="button"
+              class="system-status-button"
+              :class="{
+                'system-status-battery': definition.id === 'battery',
+                'system-pin-unavailable': !controlRuntime.available(definition),
+              }"
+              :title="pinLabel(definition)"
+              :aria-label="pinLabel(definition)"
+              :aria-haspopup="
+                !editingControls && (definition.kind === 'status' || definition.kind === 'selector')
+                  ? 'dialog'
+                  : undefined
+              "
+              :aria-expanded="
+                !editingControls && (definition.kind === 'status' || definition.kind === 'selector')
+                  ? active === definition.id
+                  : undefined
+              "
+              :aria-pressed="
+                !editingControls && definition.kind === 'toggle'
+                  ? !!controlRuntime.state(definition).active
+                  : undefined
+              "
               :disabled="!editingControls && controlRuntime.busy(definition)"
               @pointerdown="onPinPointerDown($event, definition.id)"
-              @click="clickPin($event, definition)" @keydown="movePin($event, definition.id)"
+              @click="clickPin($event, definition)"
+              @keydown="movePin($event, definition.id)"
             >
-              <ControlGlyph :definition="definition" :runtime="controlRuntime" menu-bar data-menu-glyph />
+              <ControlGlyph
+                :definition="definition"
+                :runtime="controlRuntime"
+                menu-bar
+                data-menu-glyph
+              />
             </button>
-            <button v-if="editingControls" type="button" class="system-pin-remove"
-              :aria-label="t('controlCenter.unpin', { name: t(definition.title) })" @click="unpin(definition.id)">
+            <button
+              v-if="editingControls"
+              type="button"
+              class="system-pin-remove"
+              :aria-label="t('controlCenter.unpin', { name: t(definition.title) })"
+              @click="unpin(definition.id)"
+            >
               <UiIcon name="remove" :size="10" />
             </button>
-            <span v-if="pinReorder.removingId.value === definition.id"
-              class="system-pin-remove-hint meowv-os-glass-surface">{{ t('menuBar.unpinHint') }}</span>
+            <span
+              v-if="pinReorder.removingId.value === definition.id"
+              class="system-pin-remove-hint meowv-os-glass-surface"
+              >{{ t('menuBar.unpinHint') }}</span
+            >
           </div>
         </div>
         <button
@@ -413,25 +512,46 @@ function unpin(id: string) {
           :aria-expanded="active === 'widget-center'"
           @click="openPanel('widget-center')"
         >
-          <span class="system-menu-date" data-menu-glyph>{{ date }}</span><span data-menu-glyph>{{ time }}</span>
+          <span class="system-menu-date" data-menu-glyph>{{ date }}</span><span data-menu-glyph>{{
+            time
+          }}</span>
         </button>
       </div>
-      <span v-if="contrastMask" class="system-menu-ink" aria-hidden="true"
-        :style="{ '--menu-ink-filter': `url(#${contrastFilterId})`, '--menu-ink-mask': contrastMask.mask }" />
+      <span
+        v-if="contrastMask"
+        class="system-menu-ink"
+        aria-hidden="true"
+        :style="{
+          '--menu-ink-filter': `url(#${contrastFilterId})`,
+          '--menu-ink-mask': contrastMask.mask,
+        }"
+      />
     </div>
 
     <svg v-if="contrastMask" class="system-menu-ink-filter" aria-hidden="true" width="0" height="0">
       <filter
         :id="contrastFilterId"
-        x="0" y="0" :width="contrastMask.width" :height="contrastMask.height"
-        filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"
+        x="0"
+        y="0"
+        :width="contrastMask.width"
+        :height="contrastMask.height"
+        filterUnits="userSpaceOnUse"
+        color-interpolation-filters="sRGB"
       >
-        <feGaussianBlur :stdDeviation="`${contrastMask.width / 5} ${contrastMask.height / 4}`" edgeMode="duplicate" result="soft" />
+        <feGaussianBlur
+          :stdDeviation="`${contrastMask.width / 5} ${contrastMask.height / 4}`"
+          edgeMode="duplicate"
+          result="soft"
+        />
         <feColorMatrix in="soft" type="saturate" values="0" result="gray" />
         <!-- feTile needs a whole CSS pixel for the single-color sample. -->
         <feComponentTransfer
-          in="gray" :x="contrastMask.sampleX" :y="contrastMask.sampleY"
-          width="1" height="1" result="ink"
+          in="gray"
+          :x="contrastMask.sampleX"
+          :y="contrastMask.sampleY"
+          width="1"
+          height="1"
+          result="ink"
         >
           <feFuncR type="discrete" tableValues="1 0" />
           <feFuncG type="discrete" tableValues="1 0" />
@@ -463,8 +583,12 @@ function unpin(id: string) {
 
     <Transition name="system-popover">
       <section
-        v-if="activeControl" :key="activeControl.id" ref="panel" tabindex="-1"
-        class="system-popover context-menu-glass" role="dialog"
+        v-if="activeControl"
+        :key="activeControl.id"
+        ref="panel"
+        tabindex="-1"
+        class="system-popover context-menu-glass"
+        role="dialog"
         :aria-label="t(activeControl.title)"
         :style="{ '--system-popover-anchor': `${anchor.right}px` }"
         data-system-popover
