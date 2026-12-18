@@ -283,7 +283,13 @@ export function useDocuments<T>(
       const savedAs = as || !session || result.handle !== session.handle;
       if (savedAs) {
         // 使用新的文件中心会话后，后续保存才可写回新文件。
-        await bindResult(result.file, result.handle, doc.id);
+        try {
+          await bindResult(result.file, result.handle, doc.id);
+        } catch {
+          sessions.delete(doc.id);
+          if (alive) warn(defaultT('files.savedUnbound'));
+          return;
+        }
       }
       if (!alive) return;
       showToast(

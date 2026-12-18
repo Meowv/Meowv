@@ -217,3 +217,41 @@ it('ignores a late file read after switching accounts', async () => {
   await expect(opening).rejects.toMatchObject({ code: 'scope' });
   expect(docs.tabs).toHaveLength(0);
 });
+
+it('detaches the previous handle if a written copy cannot be bound', async () => {
+  let receive!: FileReceiver;
+  const files = {
+    receive(fn: FileReceiver) {
+      receive = fn;
+      return () => {};
+    },
+    saveAs: vi
+      .fn()
+      .mockResolvedValue({ status: 'saved', file: new File(['draft'], 'copy.md'), handle: {} }),
+    open: vi.fn().mockRejectedValue(new Error('closed')),
+  } as unknown as WindowFiles;
+  let docs!: ReturnType<typeof useDocuments>;
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        docs = useDocuments(files, null, vi.fn());
+        return () => h('div');
+      },
+    }),
+  );
+  try {
+    await receive({
+      file: new File(['old'], 'a.md'),
+      handle: {},
+      signal: new AbortController().signal,
+    } as never);
+    const tab = docs.active.value!;
+    docs.change(tab, 'draft');
+    await docs.save(tab, true);
+    expect(tab.session).toBeUndefined();
+    expect(tab.dirty).toBe(true);
+    expect(tab.text).toBe('draft');
+  } finally {
+    wrapper.unmount();
+  }
+});

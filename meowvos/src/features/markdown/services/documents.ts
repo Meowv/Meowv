@@ -179,7 +179,18 @@ export function useDocuments(
         return;
       }
       const savedAs = as || !session || session.handle !== result.handle;
-      if (savedAs) await openFile(result.file, result.handle, undefined, tab);
+      if (savedAs) {
+        try {
+          await openFile(result.file, result.handle, undefined, tab);
+        } catch {
+          if (alive && tabs.includes(tab)) {
+            tab.session = undefined;
+            tab.path = undefined;
+            showToast(defaultT('files.savedUnbound'), { kind: 'warning' });
+          }
+          return;
+        }
+      }
       if (!alive || !tabs.includes(tab)) return;
       showToast(
         defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {

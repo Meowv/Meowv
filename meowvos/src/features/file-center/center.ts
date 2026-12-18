@@ -245,7 +245,8 @@ export function useFileCenter({
             ? await saveCopy(data, input.file.name)
             : await saveFile(input, blob, { signal, overwrite: true });
       }
-      if (result.status === 'saved')
+      // 另存为必须由接收器明确绑定新会话，旧会话始终指向原文件。
+      if (result.status === 'saved' && result.handle === input.handle)
         versions.set(session, { file: result.file, handle: result.handle, source: input.source });
       return result;
     }
