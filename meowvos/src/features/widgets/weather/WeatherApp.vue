@@ -167,6 +167,7 @@ useWindowCommands(
       id: 'view.toggle-sidebar',
       section: 'view',
       label: props.t(sidebar.value ? 'weatherApp.hideLocations' : 'weatherApp.showLocations'),
+      icon: 'layout-sidebar',
       expanded: sidebar.value,
       enabled: ready.value,
       invoke: () => frame.setSidebar(!sidebar.value),

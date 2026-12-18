@@ -16,6 +16,7 @@ useWindowCommands(() => [
     id: 'view.toggle-sidebar',
     section: 'view',
     label: label.value,
+    icon: 'layout-sidebar',
     expanded: open.value,
     enabled: !props.detailState.pickerOpen,
     invoke: toggleCities,

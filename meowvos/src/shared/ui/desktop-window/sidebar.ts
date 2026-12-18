@@ -146,6 +146,7 @@ export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
           id: 'view.toggle-sidebar',
           section: 'view',
           label: t(sidebarVisible.value ? 'common.hideSidebar' : 'common.showSidebar'),
+          icon: 'layout-sidebar',
           expanded: sidebarVisible.value,
           invoke: () => state.setSidebar(!sidebarVisible.value),
         },
