@@ -18,10 +18,10 @@
 
 ## 运行
 
-安装 `global.json` 要求的 .NET SDK，按 [运维指南](OPERATIONS.md) 准备本地配置。在仓库根目录执行：
+安装 [`api/global.json`](global.json) 要求的 .NET SDK，按 [运维指南](OPERATIONS.md) 准备本地配置。在仓库根目录执行：
 
 ```bash
-dotnet build api/Meowv.Api.slnx
+(cd api && dotnet build Meowv.Api.slnx)
 ./run.sh api
 ```
 
