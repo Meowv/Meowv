@@ -40,4 +40,4 @@ bash tools/test-backup.sh      # 备份专项
 ./deploy.sh meowvos --dry-run
 ```
 
-App、目录密钥、加密切片、签名与更新文件须匹配。线上内容与更新位于 `https://meowv.com/data/livewall/`。详细流程及限制见 [OPERATIONS.md](OPERATIONS.md)，代码修改边界见 [AGENTS.md](AGENTS.md)。
+以上第二条只预检部署清单，不上传。App、目录密钥、加密切片、签名与更新文件须匹配；发布前后的完整步骤和线上文件路径见[发布与维护](OPERATIONS.md)。代码修改边界见 [AGENTS.md](AGENTS.md)。
