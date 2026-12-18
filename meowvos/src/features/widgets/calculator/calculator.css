@@ -1,11 +1,3 @@
-[data-window-header]:has([data-calculator-history-open]) {
-  --calculator-header: linear-gradient(
-    to right,
-    light-dark(#e7e3db, #343836) min(240px, 44%),
-    light-dark(#f4f2ed, #272727) min(240px, 44%)
-  );
-}
-
 .calculator {
   --calc-bg: light-dark(#f4f2ed, #272727);
   --calc-ink: light-dark(#242424, #f6f6f6);
@@ -243,8 +235,7 @@
   min-width: 0;
   overflow: hidden auto;
   padding: 8px 10px 12px;
-  border-inline-end: 1px solid var(--calc-rule);
-  background: color-mix(in srgb, var(--calc-bg) 66%, var(--meowv-os-raised));
+  background: light-dark(#f4f2ed, #272727);
 }
 .calculator-history-empty,
 .calculator-history h3 {
@@ -262,12 +253,21 @@
   color: var(--calc-muted);
   font-size: 12px;
   overflow-wrap: anywhere;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+.calculator-history-entry + .calculator-history-entry {
+  margin-top: 4px;
 }
 .calculator-history-entry strong {
   color: var(--calc-ink);
   font-size: 17px;
 }
-.calculator-history-entry:is(:hover, [aria-pressed='true']) {
+.calculator-history-entry:hover {
+  background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%));
+}
+.calculator-history-entry[aria-pressed='true'] {
   background: var(--meowv-os-selected);
 }
 .calculator-history-mode {
