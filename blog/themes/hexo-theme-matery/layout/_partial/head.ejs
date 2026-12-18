@@ -49,7 +49,7 @@
         .trim();
 
     var siteUrl = config.url.replace(/\/+$/, '');
-    var canonicalPath = page.path ? url_for(page.path) : url_for('/');
+    var canonicalPath = page.path ? url_for(page.path) : url_for('/blog/');
     canonicalPath = canonicalPath.replace(/index\.html$/, '');
     var canonicalUrl = siteUrl + canonicalPath;
     var isNotFoundPage = page.path === '404.html';
@@ -72,7 +72,7 @@
         isPartOf: {
             '@type': 'WebSite',
             name: config.title,
-            url: siteUrl + '/'
+            url: siteUrl + url_for('/blog/')
         }
     };
 
@@ -99,7 +99,7 @@
                 ? page.date.toISOString()
                 : undefined
         };
-    } else if (canonicalPath === '/') {
+    } else if (canonicalPath === url_for('/blog/')) {
         structuredData = {
             '@context': 'https://schema.org',
             '@type': 'WebSite',

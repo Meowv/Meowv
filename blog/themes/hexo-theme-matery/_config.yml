@@ -2,7 +2,7 @@
 # 配置菜单导航的名称、路径和图标icon.
 menu:
   首页:
-    url: /
+    url: /blog/
     icon: fas fa-home
   标签:
     url: /tags

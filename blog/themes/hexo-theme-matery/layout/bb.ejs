@@ -7,7 +7,7 @@
                 if (pwd && pwd.length > 0) {
                     if (pwd !== CryptoJS.SHA256(prompt('<%- theme.verifyPassword.promptMessage %>')).toString(CryptoJS.enc.Hex)) {
                         alert('<%- theme.verifyPassword.errorMessage %>');
-                        location.href = '<%- url_for("/") %>';
+                        location.href = '<%- url_for("/blog/") %>';
                     }
                 }
             })();
