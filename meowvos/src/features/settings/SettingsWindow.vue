@@ -300,8 +300,9 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
               <h2 class="settings-group-title">{{ t('common.language') }}</h2>
               <div class="settings-group">
                 <div id="setting-general-language" class="settings-row">
-                  <span>{{ t('settings.general.language') }}</span
-                  ><span class="desktop-caption">{{ t('common.language.zh') }}</span>
+                  <span>{{ t('settings.general.language') }}</span><span class="desktop-caption">{{
+                    t('common.language.zh')
+                  }}</span>
                 </div>
                 <div id="setting-general-timezone" class="settings-row">
                   <span>{{ t('settings.general.timeZone') }}</span>
