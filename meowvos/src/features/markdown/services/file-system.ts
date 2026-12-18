@@ -1,3 +1,4 @@
+import { withFileWrite } from '@/core/files/writeLock';
 import { defaultT } from '@/i18n';
 import {
   AUDIO_EXTENSIONS,
@@ -646,7 +647,7 @@ async function writeToFile(
 
 export async function writeTextFile(handle: FileSystemFileHandle, content: string): Promise<void> {
   await ensurePermission(handle, 'readwrite');
-  await writeToFile(handle, content);
+  await withFileWrite(() => writeToFile(handle, content));
 }
 
 async function assertEntryDoesNotExist(
@@ -672,19 +673,15 @@ export async function createFile(
   await ensurePermission(parent, 'readwrite');
 
   try {
-    await assertEntryDoesNotExist(parent, name);
-    const handle = await parent.getFileHandle(name, { create: true });
-    try {
-      await writeToFile(handle, content);
+    return await withFileWrite(async () => {
+      await assertEntryDoesNotExist(parent, name);
+      const handle = await parent.getFileHandle(name, { create: true });
+      // create:true 可能返回外部程序刚创建的文件。无法证明归属时绝不自动删除。
+      if ((await handle.getFile()).size)
+        throw new WorkspaceError('ALREADY_EXISTS', defaultT('markdown.fsNameTaken', { name }));
+      if (content !== '') await writeToFile(handle, content);
       return handle;
-    } catch (error) {
-      try {
-        await parent.removeEntry(name);
-      } catch {
-        // 保留原始写入错误。
-      }
-      throw error;
-    }
+    });
   } catch (error) {
     throw toWorkspaceError(error, defaultT('markdown.fsCreateFile', { name }));
   }
@@ -713,8 +710,10 @@ export async function createDirectory(
   await ensurePermission(parent, 'readwrite');
 
   try {
-    await assertEntryDoesNotExist(parent, name);
-    return await parent.getDirectoryHandle(name, { create: true });
+    return await withFileWrite(async () => {
+      await assertEntryDoesNotExist(parent, name);
+      return await parent.getDirectoryHandle(name, { create: true });
+    });
   } catch (error) {
     throw toWorkspaceError(error, defaultT('markdown.fsCreateFolder', { name }));
   }
@@ -731,10 +730,12 @@ export async function deleteEntry(
   const recursive = typeof options === 'boolean' ? options : (options.recursive ?? false);
 
   try {
-    if (!(await findChildByName(parent, name))) {
-      throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name }));
-    }
-    await parent.removeEntry(name, { recursive });
+    return await withFileWrite(async () => {
+      if (!(await findChildByName(parent, name))) {
+        throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name }));
+      }
+      await parent.removeEntry(name, { recursive });
+    });
   } catch (error) {
     throw toWorkspaceError(error, defaultT('markdown.fsDelete', { name }));
   }
@@ -823,27 +824,29 @@ async function relocateEntry(
   assertEntryName(destinationName);
   await ensurePermission(sourceParent, 'readwrite');
   await ensurePermission(destinationParent, 'readwrite');
-  const source = await findChildByName(sourceParent, sourceName);
-  if (!source)
-    throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name: sourceName }));
-  if (isDirectoryHandle(source) && (await source.resolve(destinationParent)) !== null)
-    throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsMoveSelf'));
-  await assertEntryDoesNotExist(destinationParent, destinationName);
-  const snapshot = await snapshotEntry(source, { count: 0, bytes: 0, signal });
-  try {
-    const copy = await copySnapshot(snapshot, destinationParent, destinationName, signal);
-    const current = await findChildByName(sourceParent, sourceName);
-    if (!current || !(await unchanged(snapshot, current, signal)))
-      throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsSourceChanged'));
-    throwIfAborted(signal);
-    await sourceParent.removeEntry(sourceName, { recursive: source.kind === 'directory' });
-    return copy;
-  } catch (error) {
-    // 删除非空目录可能部分成功，不能再递归删除目标副本。
-    throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveError'), {
-      cause: error,
-    });
-  }
+  return await withFileWrite(async () => {
+    const source = await findChildByName(sourceParent, sourceName);
+    if (!source)
+      throw new WorkspaceError('NOT_FOUND', defaultT('markdown.fsNotFound', { name: sourceName }));
+    if (isDirectoryHandle(source) && (await source.resolve(destinationParent)) !== null)
+      throw new WorkspaceError('INVALID_PATH', defaultT('markdown.fsMoveSelf'));
+    await assertEntryDoesNotExist(destinationParent, destinationName);
+    const snapshot = await snapshotEntry(source, { count: 0, bytes: 0, signal });
+    try {
+      const copy = await copySnapshot(snapshot, destinationParent, destinationName, signal);
+      const current = await findChildByName(sourceParent, sourceName);
+      if (!current || !(await unchanged(snapshot, current, signal)))
+        throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsSourceChanged'));
+      throwIfAborted(signal);
+      await sourceParent.removeEntry(sourceName, { recursive: source.kind === 'directory' });
+      return copy;
+    } catch (error) {
+      // 删除非空目录可能部分成功，不能再递归删除目标副本。
+      throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveError'), {
+        cause: error,
+      });
+    }
+  }, signal);
 }
 
 /**

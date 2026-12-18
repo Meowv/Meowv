@@ -1,3 +1,4 @@
+import { withFileWrite } from './writeLock';
 import type { SaveResult } from '@/contracts/files';
 import { FileFailure, fileFailure, type LocalFile } from '@/domain/file';
 
@@ -163,9 +164,7 @@ async function commit(
     return { status: 'saved', handle, file };
   };
   // 句柄不暴露绝对路径，统一排队以覆盖跨账号、跨标签页打开同一磁盘文件的情况。
-  return navigator.locks
-    ? navigator.locks.request('meowv-os:file-write', { signal }, write)
-    : write();
+  return withFileWrite(write, signal);
 }
 
 export function hasSaveFilePicker(browser = window as PickerWindow) {
