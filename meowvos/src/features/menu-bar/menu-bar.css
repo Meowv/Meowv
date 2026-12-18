@@ -105,6 +105,7 @@
 
 .system-menu-start {
   min-width: 0;
+  gap: 10px;
 }
 .system-menu-start:has(.app-command-navigation) {
   flex: 1 1 0;
@@ -126,7 +127,7 @@
 }
 .system-menu-app {
   min-width: 0;
-  padding-inline: 4px;
+  padding-inline: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

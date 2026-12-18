@@ -42,7 +42,7 @@ const groups = computed(() => {
   );
 });
 // 只使用顶栏实际剩余空间；右侧固定控件变多时自动缩为一项，而不是压着系统状态。
-const compact = computed(() => width.value < 94 + groups.value.length * 48);
+const compact = computed(() => width.value < 102 + groups.value.length * 54);
 const label = (section: Group) =>
   section === 'all'
     ? props.t('menuBar.appCommands', { name: props.name })
@@ -241,10 +241,10 @@ onBeforeUnmount(() => {
   flex: 1 1 0;
   min-width: 30px;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
 }
 .app-command-button {
-  padding-inline: 6px;
+  padding-inline: 9px;
   font-weight: 500;
   white-space: nowrap;
 }
