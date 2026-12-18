@@ -6,7 +6,7 @@ import type { FileSession } from '@/domain/file';
 import { defineComponent, h, nextTick, onUnmounted, type PropType } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT } from '@/i18n';
-import { dismissToast, toastItems } from '@/shared/composables/useToast';
+import { clearToasts, dismissToast, toastItems } from '@/shared/composables/useToast';
 import { ApiClient, setApiClient } from '@/core/api/client';
 import type { DesktopItem } from '@/domain/desktop';
 import type { Note, NoteAttachment, NoteCanvasState, NotesPreferences } from '@/domain/note';
@@ -145,6 +145,7 @@ beforeEach(() => {
 afterEach(() => {
   desktop?.unmount();
   desktop = undefined;
+  clearToasts();
   setApiClient(null);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -1629,7 +1630,7 @@ it('opens the existing countdown editor directly from its desktop context menu',
   expect(store.layout).toBe(before);
 });
 
-it('opens logout confirmation, focuses Cancel, and restores focus when Escape cancels', async () => {
+it('confirms logout from the global toast and cancels without signing out', async () => {
   const { pinia, wrapper } = mountDesktop([[]]);
   const auth = useAuthStore(pinia);
   auth.profile = { id: 'u1', email: 'a@example.test', avatarRevision: 0, hasCustomAvatar: false };
@@ -1645,28 +1646,28 @@ it('opens logout confirmation, focuses Cancel, and restores focus when Escape ca
     expect(option).toBeDefined();
     option!.click();
     await nextTick();
-    const dialog = wrapper.get(`[role="dialog"][aria-label="${defaultT('profile.signOut')}"]`);
-    expect(dialog.attributes('aria-modal')).toBe('true');
-    expect(dialog.text()).toContain(defaultT('settings.profile.signOutConfirm'));
-    expect(document.activeElement).toBe(dialog.get('.meowv-os-secondary-button').element);
-    return dialog;
+    const toast = toastItems.value.find((item) => item.key === 'confirm');
+    expect(toast).toBeDefined();
+    expect(toast!.message).toContain(defaultT('settings.profile.signOutConfirm'));
+    expect(toast!.action?.label).toBe(defaultT('profile.signOut'));
+    return toast!;
   };
-  await openConfirmation();
-  expect(wrapper.get('[data-window-host]').attributes('inert')).toBeDefined();
-  await press('Escape');
+  const toast = await openConfirmation();
   expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
-  expect(document.activeElement).toBe(systemMenu.element);
+  expect(wrapper.get('[data-window-host]').attributes('inert')).toBeUndefined();
+  dismissToast(toast.id);
+  await flushPromises();
   expect(signOut).not.toHaveBeenCalled();
   expect(auth.userId).toBe('u1');
 
-  const dialog = await openConfirmation();
-  await dialog.get('.meowv-os-danger-button').trigger('click');
-  await nextTick();
+  const confirmed = await openConfirmation();
+  dismissToast(confirmed.id, 'action');
+  confirmed.action!.run();
+  await flushPromises();
   expect(signOut).toHaveBeenCalledTimes(1);
-  expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
 });
 
-it('uses the same logout dialog in Settings and returns focus on Cancel', async () => {
+it('uses the same logout confirmation toast in Settings', async () => {
   const { pinia, wrapper } = mountDesktop([[SETTINGS_APP]]);
   const auth = useAuthStore(pinia);
   auth.profile = { id: 'u1', email: 'a@example.test', avatarRevision: 0, hasCustomAvatar: false };
@@ -1681,11 +1682,12 @@ it('uses the same logout dialog in Settings and returns focus on Cancel', async 
     return button!;
   });
   await trigger.trigger('click');
-  const dialog = wrapper.get(`[role="dialog"][aria-label="${label}"]`);
-  await dialog.get('.meowv-os-secondary-button').trigger('click');
   await nextTick();
-  expect(wrapper.find(`[role="dialog"][aria-label="${label}"]`).exists()).toBe(false);
-  expect(document.activeElement).toBe(trigger.element);
+  const toast = toastItems.value.find((item) => item.key === 'confirm');
+  expect(toast?.message).toContain(defaultT('settings.profile.signOutConfirm'));
+  expect(toast?.action?.label).toBe(label);
+  dismissToast(toast!.id);
+  await flushPromises();
   expect(signOut).not.toHaveBeenCalled();
 });
 

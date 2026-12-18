@@ -327,7 +327,7 @@ watch(seconds, (remaining, previous) => {
         type="button"
         class="settings-row settings-link-row settings-group settings-destructive"
         :disabled="auth.busy || syncing"
-        @click="requestSignOut?.($event.currentTarget as HTMLElement)"
+        @click="requestSignOut?.()"
       >
         {{ t('profile.signOut') }} <UiIcon name="logout" :size="16" />
       </button>

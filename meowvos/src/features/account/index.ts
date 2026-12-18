@@ -25,6 +25,4 @@ export { useAuthStore };
 export { useAvatarBlobUrl } from './auth/useAvatarBlobUrl';
 export { useEmailCode } from './auth/useEmailCode';
 
-export const SIGN_OUT_REQUEST = Symbol('sign-out-request') as InjectionKey<
-  (trigger?: HTMLElement) => void
->;
+export const SIGN_OUT_REQUEST = Symbol('sign-out-request') as InjectionKey<() => void>;

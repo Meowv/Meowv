@@ -10,7 +10,6 @@ import {
   provide,
   ref,
   shallowRef,
-  useId,
   watch,
 } from 'vue';
 import './styles/desktop.css';
@@ -109,8 +108,12 @@ import {
 } from '@/features/wallpaper';
 import { useWallpaperShortcut } from './shell/useWallpaperShortcut';
 import { useFullscreenMenuBar } from './shell/useFullscreenMenuBar';
-import { dismissToast, showToast } from '@/shared/composables/useToast';
-import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
+import {
+  confirmToast,
+  dismissToast,
+  dismissToastKey,
+  showToast,
+} from '@/shared/composables/useToast';
 import { restorePopupFocus } from '@/shared/windows/popupFocus';
 import { dockMetrics } from '@/domain/dock';
 
@@ -351,7 +354,6 @@ const swipeBlocked = () =>
   !!renamingId.value ||
   !!context.value ||
   !!blankMenu.value ||
-  !!signOutRequest.value ||
   !!windows.activeModal ||
   drag.isDragging.value ||
   drag.isKeyboardDragging.value;
@@ -528,47 +530,30 @@ async function syncNow(): Promise<boolean> {
   }
 }
 
-const signOutRequest = shallowRef<{ userId: string; trigger?: HTMLElement }>();
-const cancelSignOutButton = ref<HTMLButtonElement | null>(null);
-const signOutDescriptionId = useId();
-
-function requestSignOut(trigger?: HTMLElement): void {
-  if (!auth.userId || auth.busy || syncing.value || signOutRequest.value) return;
-  signOutRequest.value = { userId: auth.userId, trigger };
-  void nextTick(() => restorePopupFocus(cancelSignOutButton.value));
-}
-provide(SIGN_OUT_REQUEST, requestSignOut);
-
-function closeSignOut(): void {
-  if (!signOutRequest.value || signingOut.value) return;
-  const { trigger } = signOutRequest.value;
-  signOutRequest.value = undefined;
-  void nextTick(() => {
-    if (locked.value || signOutRequest.value) return;
-    restorePopupFocus(
-      trigger?.isConnected && !trigger.closest('[inert]') ? trigger : rootRef.value,
-    );
+async function requestSignOut(): Promise<void> {
+  if (!auth.userId || auth.busy || syncing.value || signingOut.value) return;
+  const userId = auth.userId;
+  const message = pending.value
+    ? `${t('settings.profile.signOutConfirm')}${t('settings.profile.signOutPending')}`
+    : t('settings.profile.signOutConfirm');
+  const confirmed = await confirmToast({
+    message,
+    confirmLabel: t('profile.signOut'),
   });
-}
-
-watch([() => auth.userId, locked], ([userId, isLocked]) => {
-  if (isLocked || userId !== signOutRequest.value?.userId) closeSignOut();
-});
-
-async function confirmSignOut(): Promise<void> {
-  const request = signOutRequest.value;
-  if (!request || signingOut.value || auth.busy || request.userId !== auth.userId) return;
+  if (!confirmed || locked.value || auth.busy || auth.userId !== userId) return;
   signingOut.value = true;
   try {
     if (pending.value) await syncNow();
-    if (auth.userId === request.userId && !(await auth.signOut()) && auth.lastError) {
+    if (auth.userId === userId && !(await auth.signOut()) && auth.lastError) {
       showToast(auth.lastError, { kind: 'error' });
     }
   } finally {
     signingOut.value = false;
-    closeSignOut();
   }
 }
+provide(SIGN_OUT_REQUEST, requestSignOut);
+
+watch([() => auth.userId, locked], () => dismissToastKey('confirm'));
 let lockTrigger: HTMLElement | null = null;
 
 useIdleTimer(
@@ -729,8 +714,7 @@ function canUseLauncher(): boolean {
     !locked.value &&
     !windows.activeModal &&
     !dialog.value &&
-    !openedFolderId.value &&
-    !signOutRequest.value
+    !openedFolderId.value
   );
 }
 
@@ -1160,7 +1144,6 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
       locked.value ||
       !!dialog.value ||
       !!renamingId.value ||
-      !!signOutRequest.value ||
       !!windows.activeModal ||
       !!context.value ||
       !!blankMenu.value,
@@ -1462,11 +1445,7 @@ const {
   t,
   dissolve,
   blocked: () =>
-    mainPanelOpen.value ||
-    drag.isDragging.value ||
-    !!dialog.value ||
-    !!signOutRequest.value ||
-    !!windows.activeModal,
+    mainPanelOpen.value || drag.isDragging.value || !!dialog.value || !!windows.activeModal,
   canRename,
   startRename,
   openFolderLinkDialog,
@@ -1503,7 +1482,6 @@ const files = useFileCenter({
     !windows.activeModal &&
     !dialog.value &&
     !openedFolderId.value &&
-    !signOutRequest.value &&
     !fileEditing.value &&
     !systemEditing.value &&
     !launcherDragging.value &&
@@ -1601,7 +1579,6 @@ const guideStep = computed(() => {
     activePanel.value ||
     windows.activeModal ||
     dialog.value ||
-    signOutRequest.value ||
     openedFolderId.value ||
     fileBusy.value ||
     fileDialog.value ||
@@ -1704,7 +1681,6 @@ function onSpaceLockKeydown(event: KeyboardEvent): void {
     locked.value ||
     spaceLockPhase.value === 'complete' ||
     dialog.value ||
-    signOutRequest.value ||
     context.value ||
     blankMenu.value ||
     windows.activeModal
@@ -1887,11 +1863,7 @@ onBeforeUnmount(() => {
     <div
       v-show="!locked"
       class="absolute inset-0"
-      :inert="
-        locked || windows.activeModal || mainPanelOpen || fileBusy || signOutRequest
-          ? true
-          : undefined
-      "
+      :inert="locked || windows.activeModal || mainPanelOpen || fileBusy ? true : undefined"
       data-desktop-content
     >
       <div
@@ -2172,7 +2144,7 @@ onBeforeUnmount(() => {
         "
         :add-note-widget="desktopNotes.add"
         :add-center-note-widget="addCenterNoteWidget"
-        :inert="mainPanelOpen || fileBusy || !!signOutRequest || undefined"
+        :inert="mainPanelOpen || fileBusy || undefined"
         :window-files="files.forWindow"
         :app-launcher="launcherHost"
         :dock-pins="dockPins"
@@ -2196,48 +2168,9 @@ onBeforeUnmount(() => {
           guideStep === 'restore'
         "
         :stage-auto-hide="settings.stageAutoHide"
-        :dock-disabled="fileBusy || !!dialog || !!openedFolder || !!signOutRequest"
+        :dock-disabled="fileBusy || !!dialog || !!openedFolder"
       />
     </WidgetWindowLayer>
-
-    <MeowvOSModal
-      v-if="signOutRequest"
-      :title="t('profile.signOut')"
-      :close-label="t('common.cancel')"
-      :max-width="420"
-      :maximizable="false"
-      :dirty="signingOut"
-      :description-id="signOutDescriptionId"
-      @close="closeSignOut"
-    >
-      <div class="space-y-5 px-5 pb-5 pt-4">
-        <div :id="signOutDescriptionId" class="space-y-2 text-sm leading-relaxed">
-          <p>{{ t('settings.profile.signOutConfirm') }}</p>
-          <p v-if="pending" class="text-[var(--text-secondary)]">
-            {{ t('settings.profile.signOutPending') }}
-          </p>
-        </div>
-        <div class="flex flex-wrap justify-end gap-2">
-          <button
-            ref="cancelSignOutButton"
-            type="button"
-            class="meowv-os-secondary-button"
-            :disabled="signingOut"
-            @click="closeSignOut"
-          >
-            {{ t('common.cancel') }}
-          </button>
-          <button
-            type="button"
-            class="meowv-os-danger-button"
-            :disabled="signingOut || auth.busy"
-            @click="confirmSignOut"
-          >
-            {{ t(signingOut ? 'common.loading' : 'profile.signOut') }}
-          </button>
-        </div>
-      </div>
-    </MeowvOSModal>
 
     <Teleport to="body">
       <div
