@@ -11,13 +11,11 @@ it('starts one isolated page view by default in production', () => {
   initAnalytics();
   expect(document.querySelectorAll('iframe')).toHaveLength(1);
   const frame = document.querySelector('iframe')!;
-  expect(frame.src).toMatch(/\/assets\/analytics.html$/);
+  expect(frame.hasAttribute('src')).toBe(false);
+  expect(frame.srcdoc).toContain('send_page_view: true');
+  expect(frame.srcdoc).toContain(JSON.stringify(location.origin + '/'));
   expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
   expect(frame.referrerPolicy).toBe('no-referrer');
-  const send = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {});
-  frame.dispatchEvent(new Event('load'));
-  frame.dispatchEvent(new Event('load'));
-  expect(send).toHaveBeenCalledExactlyOnceWith('page_view', '*');
 });
 it('skips development pages', () => {
   vi.stubEnv('PROD', false);

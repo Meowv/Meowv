@@ -7,9 +7,27 @@ export function initAnalytics(): void {
   frame.title = 'Google Analytics';
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.referrerPolicy = 'no-referrer';
-  frame.src = import.meta.env.BASE_URL + 'assets/analytics.html';
-  frame.addEventListener('load', () => frame.contentWindow?.postMessage('page_view', '*'), {
-    once: true,
-  });
+  // 仅使用固定模板和浏览器规范化的站点来源，不传入路径、查询参数或桌面数据。
+  frame.srcdoc = `<!doctype html>
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com; connect-src https://*.google-analytics.com; img-src https://*.google-analytics.com; base-uri 'none'; form-action 'none'">
+    <title>Meowv OS</title>
+    <script>
+      const id = 'G-EPJQW4WXS0';
+      window.dataLayer = [];
+      function gtag() { window.dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', id, {
+        page_location: ${JSON.stringify(location.origin + '/')},
+        page_title: 'Meowv OS',
+        page_referrer: '',
+        allow_google_signals: false,
+        allow_ad_personalization_signals: false,
+        send_page_view: true
+      });
+      const script = document.createElement('script');
+      script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+      document.head.append(script);
+    </script>`;
   document.body.append(frame);
 }
