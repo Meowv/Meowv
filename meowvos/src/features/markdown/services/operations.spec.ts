@@ -27,3 +27,49 @@ it('serializes simultaneous creates', async () => {
   const results = await Promise.allSettled([1, 2].map(() => createFile(dir as never, 'a.md')));
   expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
 });
+it.each(['missing', 'changed', 'ok'])(
+  'verifies the copy before deleting a moved file (%s)',
+  async (scenario) => {
+    const { moveEntry } = await import('./file-system');
+    const original = new File(['abc'], 'a.md');
+    const source = { kind: 'file', getFile: async () => original, isSameEntry: async () => true };
+    const parent = {
+      ...permissions,
+      async *entries() {
+        yield ['a.md', source];
+      },
+      removeEntry: vi.fn(),
+    };
+    let written = false;
+    const dest = {
+      kind: 'file',
+      getFile: async () =>
+        written
+          ? scenario === 'changed'
+            ? new File(['xyz'], 'a.md')
+            : original
+          : new File([], 'a.md'),
+      isSameEntry: async () => true,
+      createWritable: async () => ({
+        write: vi.fn(),
+        close: () => {
+          written = true;
+        },
+      }),
+    };
+    const target = {
+      ...permissions,
+      async *entries() {
+        if (scenario !== 'missing') yield ['a.md', dest];
+      },
+      getFileHandle: async (_: string, opts?: { create: boolean }) => {
+        if (!opts?.create) throw missing();
+        return dest;
+      },
+    };
+    const result = moveEntry(parent as never, 'a.md', target as never);
+    if (scenario === 'ok') await expect(result).resolves.toBe(dest);
+    else await expect(result).rejects.toMatchObject({ code: 'OPERATION_FAILED' });
+    expect(parent.removeEntry).toHaveBeenCalledTimes(scenario === 'ok' ? 1 : 0);
+  },
+);

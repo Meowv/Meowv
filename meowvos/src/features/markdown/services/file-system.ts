@@ -783,6 +783,8 @@ async function copySnapshot(
   await assertEntryDoesNotExist(parent, name);
   if ('file' in source) {
     const dest = await parent.getFileHandle(name, { create: true });
+    if ((await dest.getFile()).size)
+      throw new WorkspaceError('ALREADY_EXISTS', defaultT('markdown.fsNameTaken', { name }));
     await writeToFile(dest, source.file);
     return dest;
   }
@@ -790,6 +792,32 @@ async function copySnapshot(
   for (const [childName, child] of source.children)
     await copySnapshot(child, dir, childName, signal);
   return dir;
+}
+
+// 分块比较，避免同时加载两份大文件。目录必须逐项同名且内容相同。
+async function sameContents(
+  a: FileSnapshot | DirectorySnapshot,
+  b: FileSnapshot | DirectorySnapshot,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  throwIfAborted(signal);
+  if ('file' in a) {
+    if (!('file' in b) || a.file.size !== b.file.size) return false;
+    const chunk = 1024 * 1024;
+    for (let offset = 0; offset < a.file.size; offset += chunk) {
+      throwIfAborted(signal);
+      const left = new Uint8Array(await a.file.slice(offset, offset + chunk).arrayBuffer());
+      const right = new Uint8Array(await b.file.slice(offset, offset + chunk).arrayBuffer());
+      if (left.length !== right.length || !left.every((byte, i) => byte === right[i])) return false;
+    }
+    return true;
+  }
+  if ('file' in b || a.children.size !== b.children.size) return false;
+  for (const [name, child] of a.children) {
+    const other = b.children.get(name);
+    if (!other || !(await sameContents(child, other, signal))) return false;
+  }
+  return true;
 }
 
 async function unchanged(
@@ -834,9 +862,15 @@ async function relocateEntry(
     const snapshot = await snapshotEntry(source, { count: 0, bytes: 0, signal });
     try {
       const copy = await copySnapshot(snapshot, destinationParent, destinationName, signal);
+      const target = await snapshotEntry(copy, { count: 0, bytes: 0, signal });
+      if (!(await sameContents(snapshot, target, signal)))
+        throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveError'));
       const current = await findChildByName(sourceParent, sourceName);
       if (!current || !(await unchanged(snapshot, current, signal)))
         throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsSourceChanged'));
+      const destination = await findChildByName(destinationParent, destinationName);
+      if (!destination || !(await unchanged(target, destination, signal)))
+        throw new WorkspaceError('OPERATION_FAILED', defaultT('markdown.fsMoveError'));
       throwIfAborted(signal);
       await sourceParent.removeEntry(sourceName, { recursive: source.kind === 'directory' });
       return copy;
