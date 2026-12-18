@@ -25,6 +25,7 @@ useWindowCommands(() => [
     id: 'view.toggle-all',
     section: 'view',
     label: toggleLabel.value,
+    icon: allCollapsed.value ? 'chevron-down' : 'chevron-up',
     enabled: canToggle.value,
     invoke: toggleAll,
   },
