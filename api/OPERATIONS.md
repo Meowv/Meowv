@@ -133,7 +133,7 @@ nssm edit Meowv.Api
 
 ## 检查
 
-- 编译检查：`dotnet build api/Meowv.Api.slnx`（仓库根目录）。
+- 编译检查：在 `api/` 下执行 `dotnet build Meowv.Api.slnx`，使 SDK 选择遵循此目录下的 [`global.json`](global.json)。
 - `/api/v1/system/health/live` 检查宿主存活；`/api/v1/system/health/ready` 和 `/api/v1/system/modules` 检查模块状态。
 - `/api/v1/system/docs` 核对实际注册的端点路径、方法与认证要求；`/setup` 核对配置及初始化状态。
 - 实际验证当前启用模块的关键操作；检查日志时脱敏，不将宿主存活等同于业务就绪。
