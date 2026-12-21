@@ -13,14 +13,16 @@ const emit = defineEmits<{
   'note-action': [action: 'change'];
 }>();
 const notes = props.preview ? undefined : useNotesStore();
+const previewEditedAt = Date.now();
 const sample: Note = {
   id: 'preview',
   color: 'yellow',
   createdAt: 0,
   updatedAt: 0,
-  lastEditedAt: 0,
+  lastEditedAt: previewEditedAt,
   revision: 1,
-  content: '周末计划\n\n- [x] 预约展览\n- [ ] 买一束花\n- [ ] 带上相机',
+  content:
+    '周末计划\n\n- [x] 预约展览\n- [ ] 买一束花\n- [ ] 带上相机\n- [ ] 去公园野餐\n\n记得带上水杯和充电宝。',
 };
 
 const config = computed(() => readStickyNoteConfig(props.item.widgetConfig, props.size));
@@ -47,7 +49,7 @@ function toggleHidden() {
   else hiddenNoteWidgets.add(props.item.id);
 }
 const updated = computed(() =>
-  note.value && !props.preview
+  note.value
     ? new Intl.DateTimeFormat(props.language, {
         month: 'short',
         day: 'numeric',
