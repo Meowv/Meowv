@@ -706,24 +706,10 @@ watch(
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
   border-radius: var(--dock-tray-radius);
-  /* 毛玻璃本体：低不透明度底色 + 顶部柔光，让壁纸颜色透上来而不是糊成一片灰。 */
-  background:
-    linear-gradient(
-      180deg,
-      light-dark(rgb(255 255 255 / 36%), rgb(255 255 255 / 10%)),
-      light-dark(rgb(255 255 255 / 8%), rgb(255 255 255 / 3%)) 46%,
-      transparent 78%
-    ),
-    linear-gradient(148deg, rgb(214 226 246 / 12%), rgb(108 124 150 / 5%)),
-    var(--meowv-os-dock-surface);
-  /* 亮上沿 + 暗下沿构成玻璃厚度，外层只保留离地感，避免糊成实心块。 */
+  background: var(--liquid-sheen), var(--liquid-dock);
   box-shadow:
-    inset 0 1px 0 rgb(240 246 255 / 58%),
-    inset 1px 0 0 rgb(240 246 255 / 20%),
-    inset -1px 0 0 rgb(255 255 255 / 10%),
-    inset 0 -1px 0 rgb(8 14 26 / 14%),
-    0 0 0 0.5px rgb(148 163 184 / 22%),
-    0 2px 4px rgb(8 14 26 / 10%),
+    var(--liquid-rim),
+    0 0 0 0.5px rgb(148 163 184 / 28%),
     var(--glass-shadow);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation))
@@ -754,17 +740,35 @@ watch(
 }
 .window-dock-tray.is-drop-target {
   /* 拖入态用主题色的柔和内发光提示可放置，保留毛玻璃本体不被纯色冲淡。 */
-  background-color: color-mix(in srgb, var(--accent) 22%, var(--meowv-os-dock-surface));
+  background-color: color-mix(in srgb, var(--accent) 22%, var(--liquid-dock));
   box-shadow:
-    inset 0 1px 0 rgb(240 246 255 / 58%),
+    var(--liquid-rim),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
-    inset 0 -1px 0 rgb(8 14 26 / 14%),
     0 0 0 0.5px rgb(148 163 184 / 22%),
     0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
     var(--glass-shadow);
 }
 .window-dock-entry {
   position: relative;
+}
+/* 光斑跟随当前图标所在的下沿，不参与放大计算与命中测试。 */
+.window-dock-entry::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: auto 0 calc(-1 * var(--dock-tray-padding)) 0;
+  height: 6px;
+  background: var(--dock-glint);
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (update: fast) {
+  .window-dock-tray:not(.is-drop-target) .window-dock-entry:hover::after {
+    opacity: 0.8;
+  }
+}
+.window-dock-tray:not(.is-drop-target) .window-dock-entry:active::after {
+  opacity: 1;
 }
 .window-dock-entry.has-separator {
   padding-left: calc(var(--dock-separator) * 0.75);
@@ -865,6 +869,7 @@ watch(
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 @media (prefers-reduced-motion: reduce) {
+  .window-dock-entry::after,
   .window-dock-tray,
   .window-dock-button,
   .window-dock-icon,
@@ -872,7 +877,7 @@ watch(
     transition: none;
   }
 }
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .window-dock-tray,
   .window-dock-hint {
     background: var(--surface);
@@ -882,6 +887,14 @@ watch(
 
   .window-dock-hint::before {
     background: var(--surface);
+  }
+}
+@media (forced-colors: active) {
+  .window-dock-tray {
+    outline: 1px solid CanvasText;
+  }
+  .window-dock-tray.is-drop-target {
+    outline: 2px solid Highlight;
   }
 }
 </style>

@@ -99,7 +99,7 @@ input::-webkit-slider-thumb {
   height: 12px;
   margin-top: -3.5px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--liquid-thumb);
   opacity: 0;
 }
 input::-moz-range-thumb {
@@ -107,7 +107,7 @@ input::-moz-range-thumb {
   height: 12px;
   border: none;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--liquid-thumb);
   opacity: 0;
 }
 input:is(:hover, :active, :focus-visible)::-webkit-slider-thumb {

@@ -587,7 +587,7 @@ function unpin(id: string) {
         :key="activeControl.id"
         ref="panel"
         tabindex="-1"
-        class="system-popover context-menu-glass"
+        class="system-popover context-menu-glass liquid-lite"
         role="dialog"
         :aria-label="t(activeControl.title)"
         :style="{ '--system-popover-anchor': `${anchor.right}px` }"

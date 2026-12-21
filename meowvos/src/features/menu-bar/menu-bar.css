@@ -172,10 +172,6 @@
 }
 
 /* 菜单内容使用可读的高不透明度浮层；菜单本身的墙纸色采样保持独立。 */
-.system-menu-layer [data-system-popover].context-menu-glass {
-  --meowv-os-glass-surface: var(--meowv-os-raised);
-}
-
 .system-popover {
   --system-popover-width: min(240px, calc(100vw - var(--menu-edge-left) - var(--menu-edge-right)));
   position: absolute;

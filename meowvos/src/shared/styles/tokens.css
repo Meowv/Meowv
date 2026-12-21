@@ -86,6 +86,14 @@
   --glass-overlay-feather: 14px;
   --glass-control-tile: light-dark(rgb(244 248 255 / 84%), rgb(25 32 46 / 84%));
   --glass-control-rim: light-dark(rgb(32 53 79 / 20%), rgb(200 219 247 / 17%));
+  --liquid-rim: 0 0 transparent;
+  --liquid-sheen: none;
+  --liquid-menu: var(--surface);
+  --liquid-lite-rim: 0 0 transparent;
+  --liquid-thumb: currentColor;
+  --dock-glint: none;
+  --liquid-control: var(--surface);
+  --liquid-dock: var(--surface);
 
   /* 通知独立于窗口玻璃，并随 MeowvOS 的深浅外观切换。 */
   --notification-width: 340px;
@@ -147,5 +155,33 @@
     --meowv-os-selected: Highlight;
     --meowv-os-focus: Highlight;
     --meowv-os-scrollbar-thumb: CanvasText;
+  }
+}
+
+/* 无滤镜或需要实色时沿用上面的不透明底色。 */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (not (prefers-reduced-transparency: reduce)) and (not (prefers-contrast: more)) and (not (forced-colors: active)) {
+    :root {
+      --liquid-control: var(--glass-control-tile);
+      --liquid-dock: var(--meowv-os-dock-surface);
+      --dock-glint: radial-gradient(ellipse at bottom, white, transparent 70%);
+      --liquid-rim:
+        inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(248 252 255 / 48%)),
+        inset 1px 0 1px rgb(255 255 255 / 28%), inset -1px 0 1px rgb(255 255 255 / 14%),
+        inset 0 -1px 1px rgb(8 18 36 / 18%);
+      --liquid-sheen:
+        radial-gradient(
+          ellipse 78% 90% at 12% 0%,
+          light-dark(rgb(255 255 255 / 54%), rgb(213 232 255 / 17%)),
+          transparent 82%
+        ),
+        radial-gradient(ellipse 60% 75% at 98% 110%, rgb(180 218 255 / 22%), transparent);
+      --liquid-lite-rim:
+        inset 0 1px 0 light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 23%)),
+        inset 0 -1px 0 rgb(8 18 36 / 12%);
+      --liquid-menu: light-dark(rgb(245 249 255 / 87%), rgb(24 31 44 / 88%));
+      --liquid-thumb:
+        linear-gradient(145deg, rgb(255 255 255 / 60%), transparent 55%), currentColor;
+    }
   }
 }

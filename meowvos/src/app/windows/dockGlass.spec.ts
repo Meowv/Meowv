@@ -18,12 +18,17 @@ const dropTarget = rule('.window-dock-tray.is-drop-target');
 const reducedMotion =
   style.match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
 
-it('程序坞托盘保留毛玻璃模糊并复用全局主题变量', () => {
+it('托盘复用液态玻璃材质，局部高光不拦截指针', () => {
   expect(tray).toMatch(/backdrop-filter:\s*blur\(var\(--glass-blur[^)]*\)\)/);
   expect(tray).toMatch(/saturate\(var\(--glass-saturation[^)]*\)\)/);
-  // 深浅模式共用托盘色变量，顶部柔光独立于底色。
-  expect(tray).toMatch(/var\(--meowv-os-dock-surface\)/);
-  expect(tray).toMatch(/inset 0 1px 0 rgb\(240 246 255/);
+
+  expect(tray).toMatch(/var\(--liquid-dock\)/);
+  expect(tray).toContain('var(--liquid-rim)');
+  expect(tray).toContain('var(--liquid-sheen)');
+  const glint = rule('.window-dock-entry::after');
+  expect(glint).toContain('pointer-events: none');
+  expect(glint).toContain('var(--dock-glint)');
+  expect(glint).toContain('opacity: 0');
 });
 
 it('布局尺寸仍由变量驱动，毛玻璃优化不改变排布', () => {
@@ -43,6 +48,7 @@ it('拖入态用主题色内发光提示，保留毛玻璃本体', () => {
 it('新增的悬停与选中过渡在减少动效偏好下全部关闭', () => {
   for (const selector of [
     '.window-dock-tray',
+    '.window-dock-entry::after',
     '.window-dock-button',
     '.window-dock-icon',
     '.window-dock-running',

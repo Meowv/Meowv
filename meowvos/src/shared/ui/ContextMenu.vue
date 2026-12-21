@@ -400,7 +400,7 @@ onBeforeUnmount(() => {
   <div
     ref="menuRef"
     v-bind="$attrs"
-    class="pointer-events-auto context-menu-glass desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto no-scrollbar"
+    class="pointer-events-auto context-menu-glass liquid-lite desktop-glass-light animate-scaleIn fixed z-[210] max-h-[70vh] overflow-y-auto no-scrollbar"
     :class="density === 'compact' ? 'context-menu-compact p-1' : 'py-1.5'"
     :style="{
       left: `${position.left}px`,
@@ -428,7 +428,7 @@ onBeforeUnmount(() => {
   <div
     v-if="parentEntry?.children"
     ref="submenuRef"
-    class="pointer-events-auto context-menu-glass desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] max-w-[min(24rem,calc(100vw-16px))] overflow-y-auto no-scrollbar"
+    class="pointer-events-auto context-menu-glass liquid-lite desktop-glass-light fixed z-[211] max-h-[70vh] min-w-[160px] max-w-[min(24rem,calc(100vw-16px))] overflow-y-auto no-scrollbar"
     :class="[
       density === 'compact' ? 'context-menu-compact p-1' : 'py-1.5',
       submenuFooter.length && 'context-submenu-has-footer',

@@ -110,6 +110,16 @@ body.popup-dragging * {
   box-shadow: var(--glass-shadow);
 }
 
+/* 仅菜单显式启用，编辑器与弹窗继续使用原有底色。 */
+.context-menu-glass.liquid-lite {
+  background: var(--liquid-sheen), var(--liquid-menu);
+  box-shadow: var(--liquid-lite-rim), var(--glass-shadow);
+}
+
+.liquid-lite .meowv-os-menu-item:active:enabled {
+  box-shadow: inset 0 1px 3px rgb(8 18 36 / 20%);
+}
+
 .meowv-os-glass-surface {
   --meowv-os-glass-surface: var(--meowv-os-raised);
 }
@@ -144,6 +154,13 @@ body.popup-dragging * {
     brightness(var(--notification-brightness));
   backdrop-filter: blur(var(--notification-blur)) saturate(var(--notification-saturation))
     brightness(var(--notification-brightness));
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .context-menu-glass.liquid-lite {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Backdrop effects enhance a readable surface; they are not required to read it. */

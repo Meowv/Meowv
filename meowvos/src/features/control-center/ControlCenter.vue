@@ -376,7 +376,7 @@ defineExpose({ focus, escape, pinPointer, suppressClick: drag.suppressClick });
         <section
           v-if="detail"
           ref="detailElement"
-          class="control-detail context-menu-glass"
+          class="control-detail context-menu-glass liquid-lite"
           tabindex="-1"
         >
           <ControlDetail
