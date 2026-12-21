@@ -301,16 +301,6 @@ onBeforeUnmount(() => {
           <UiIcon name="close" :size="16" />
         </button>
       </div>
-      <template v-if="host?.files">
-        <button
-          class="apps-file"
-          :title="t('files.pick')"
-          :aria-label="t('files.pick')"
-          @click="host.files.pick()"
-        >
-          <UiIcon name="files" :size="18" />
-        </button>
-      </template>
     </div>
     <div v-reveal-scrollbar class="apps-scroll desktop-app-scroll">
       <div ref="grid" class="apps-grid" data-app-grid>
@@ -379,17 +369,6 @@ onBeforeUnmount(() => {
   gap: 6px;
   width: min(28rem, calc(100% - 36px));
   margin-inline: auto;
-}
-.apps-file {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-control-compact);
-  color: var(--text-secondary);
-}
-.apps-file:is(:hover, :focus-visible) {
-  background: var(--meowv-os-hover);
 }
 .apps-search {
   display: flex;
@@ -482,12 +461,6 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: reduce) {
   .apps-tile-move {
     transition: none;
-  }
-}
-@media (pointer: coarse) {
-  .apps-file {
-    width: var(--control-size-touch);
-    height: var(--control-size-touch);
   }
 }
 </style>

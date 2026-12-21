@@ -670,9 +670,6 @@ function pinDockItem(id: string, index?: number): boolean {
 
 const launcherHost: AppLauncherHost = {
   apps: launcherApps,
-  get files() {
-    return fileEditing.value ? undefined : files.actions;
-  },
   interactive: canUseLauncher,
   order: () => store.appOrder,
   saveOrder: store.saveAppOrder,

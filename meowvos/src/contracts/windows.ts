@@ -1,4 +1,4 @@
-import type { FileActions, WindowFiles } from './files';
+import type { WindowFiles } from './files';
 import type { SystemApp } from '@/domain/systemApps';
 import type { Translate } from '@/i18n';
 import type { IconSource } from '@/shared/site-icons/icons';
@@ -61,7 +61,6 @@ export interface FeatureWindowContext {
 }
 
 export interface AppLauncherHost {
-  files?: FileActions;
   apps: () => readonly SystemApp[];
   interactive: () => boolean;
   order: () => readonly string[];
