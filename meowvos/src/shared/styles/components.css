@@ -270,8 +270,7 @@ body.popup-dragging * {
 
 :root,
 .meowv-os-scrollbar,
-.desktop-scrollbar,
-.desktop-app-scroll {
+.desktop-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }

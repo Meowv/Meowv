@@ -266,8 +266,8 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden auto;
+  scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  transition: scrollbar-color 200ms var(--ease-out);
 }
 .desktop-app-scroll:is(:hover, :focus-within, [data-scrolling]) {
   scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
@@ -438,8 +438,7 @@
   .editor-gallery .desktop-content-enter {
     animation: none;
   }
-  .editor-done,
-  .editor-gallery .desktop-app-scroll {
+  .editor-done {
     transition: none;
   }
 }
