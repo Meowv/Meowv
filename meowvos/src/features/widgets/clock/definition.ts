@@ -1,6 +1,7 @@
 import { centredRect } from '@/shared/windows/geometry';
 import type { WidgetDefinition } from '../contract';
 import ClockTitleAction from './ClockTitleAction.vue';
+import ClockAddAction from './ClockAddAction.vue';
 import { createClockAppState } from './clockAppState';
 
 export const clockDefinition: WidgetDefinition<'clock'> = {
@@ -27,6 +28,7 @@ export const clockDefinition: WidgetDefinition<'clock'> = {
       tintedHeader: false,
       titleAction: ClockTitleAction,
       titleActionStart: true,
+      titleActions: [ClockAddAction],
     }),
     placement: {
       initialRect: (viewport) => centredRect(900, 620, viewport),

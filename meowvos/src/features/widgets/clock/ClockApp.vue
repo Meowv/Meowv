@@ -1,7 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  watch,
+  watchEffect,
+} from 'vue';
 import { showToast } from '@/shared/composables/useToast';
-import { UiIcon } from '@/shared/icons';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -29,6 +37,9 @@ const tick = useClockNow(() => false);
 const now = shallowRef(tick.value);
 const { entries, ready, saveFailed, full, addCity, removeCity, moveCity, shiftCity } =
   useWorldClockPreferences();
+watchEffect(() => {
+  state.canAddCity = ready.value && entries.value.length > 0;
+});
 const { local, readings } = useWorldClock({
   entries: () => entries.value,
   now: () => now.value,
@@ -174,16 +185,6 @@ onBeforeUnmount(() => observer?.disconnect());
     >
       <header class="clock-app-world-head">
         <h2 class="clock-app-world-title">{{ t('clockApp.world') }}</h2>
-        <button
-          v-if="ready && entries.length"
-          type="button"
-          class="city-add"
-          :aria-label="t('clockApp.addCity')"
-          :title="t('clockApp.addCity')"
-          @click="openPicker"
-        >
-          <UiIcon name="add" :size="18" />
-        </button>
       </header>
       <p v-if="saveFailed" class="clock-app-warning" role="status">
         {{ t('clockApp.saveFailed') }}
@@ -211,6 +212,7 @@ onBeforeUnmount(() => observer?.disconnect());
         :title="t('clockApp.addCity')"
         :close-label="t('common.close')"
         :max-width="520"
+        :maximizable="false"
         class="clock-picker-modal pointer-events-auto"
         max-height="calc(100dvh - 32px)"
         @close="closePicker"
@@ -263,19 +265,6 @@ onBeforeUnmount(() => observer?.disconnect());
 
 .clock-app[data-expanded='false'] {
   grid-template-columns: minmax(0, 1fr);
-}
-.city-add {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  color: var(--meowv-os-accent);
-  background: var(--meowv-os-hover);
-}
-.city-add:hover,
-.city-add:focus-visible {
-  background: var(--meowv-os-selected);
 }
 .clock-app-local {
   display: flex;

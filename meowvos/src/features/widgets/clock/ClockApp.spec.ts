@@ -6,6 +6,7 @@ import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { defaultT } from '@/i18n';
 import type { WidgetDetailProps } from '../contract';
+import ClockAddAction from './ClockAddAction.vue';
 import ClockTitleAction from './ClockTitleAction.vue';
 import ClockApp from './ClockApp.vue';
 import { createClockAppState, type ClockAppState } from './clockAppState';
@@ -101,11 +102,16 @@ it('adds a city from the picker and keeps duplicate zones disabled', async () =>
   const { view, state } = render({ storage });
   await flushPromises();
 
-  await view.get('.city-add').trigger('click');
+  const addAction = mount(ClockAddAction, {
+    props: { t: defaultT, detailState: state },
+  });
+  views.push(addAction);
+  await addAction.get('button').trigger('click');
   expect(state.pickerOpen).toBe(true);
   await nextTick();
   const overlay = new DOMWrapper(document.body);
   expect(view.find('.world-clock-picker').exists()).toBe(false);
+  expect(overlay.find('[data-meowv-os-modal-maximize]').exists()).toBe(false);
   const search = overlay.get('.world-clock-picker-search input');
   await search.setValue('巴黎');
   const rows = overlay.findAll('.world-clock-picker-row');

@@ -80,6 +80,8 @@ export interface WidgetDetailDefinition {
     tintedHeader: boolean;
     titleAction?: Component;
     titleActionStart?: boolean;
+    /** 标题栏右侧的附加操作。 */
+    titleActions?: Component[];
     resizesWithContent?: boolean;
   };
 }
