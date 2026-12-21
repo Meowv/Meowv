@@ -327,7 +327,6 @@
 .editor-gallery {
   --desktop-sidebar-width: 196px;
   --desktop-search-height: 38px;
-  --meowv-os-scrollbar-thumb: light-dark(rgb(0 0 0 / 22%), rgb(255 255 255 / 26%));
 }
 .editor-gallery .desktop-search:focus-within {
   background: var(--meowv-os-input-bg);
