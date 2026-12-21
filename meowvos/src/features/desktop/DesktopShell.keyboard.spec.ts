@@ -806,6 +806,37 @@ it('hides and reveals sticky note widget content from its corner button', async 
   );
 });
 
+it('switches sticky note widget color from the corner picker without opening detail', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[NOTES_APP]]);
+  const notes = useNotesStore(pinia);
+  const note = (await notes.create())!;
+  notes.updateContent(note.id, '私密便笺\n- 不要展示');
+  store.addItem(noteTile('note-color', note.id), 0);
+  await nextTick();
+
+  const widget = await waitFor(() =>
+    wrapper.get('[data-item-id="note-color"] .note-single-widget'),
+  );
+  const picker = await waitFor(() => widget.get('[data-note-widget-color] button'));
+  expect(widget.attributes('style')).toContain('#fef3c7');
+
+  await picker.trigger('click');
+  const dialog = await waitFor(() => {
+    const element = document.querySelector('[role="dialog"]');
+    expect(element).not.toBeNull();
+    return element!;
+  });
+  const purple = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.getAttribute('aria-label') === defaultT('notes.colors.purple'),
+  );
+  expect(purple).toBeDefined();
+  purple!.click();
+
+  await waitFor(() => expect(notes.find(note.id)?.color).toBe('purple'));
+  expect(widget.attributes('style')).toContain('#e9d5ff');
+  expect(wrapper.findAll('[data-window-id^="note-detail:"]')).toHaveLength(0);
+});
+
 it('keeps note content clicks inside the notes window with Stage Manager enabled', async () => {
   const { wrapper, pinia } = mountDesktop([[NOTES_APP]]);
   await usePreferencesStore(pinia).setStageManager(true);

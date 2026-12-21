@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue';
-import { noteSummary, type Note } from '@/domain/note';
+import { noteSummary, type Note, type NoteColor } from '@/domain/note';
 import { readStickyNoteConfig } from '@/domain/widget';
-import { NotePreview, paperStyle, useNotesStore } from '@/features/notes';
+import { NoteColorPicker, NotePreview, paperStyle, useNotesStore } from '@/features/notes';
+import { showToast } from '@/shared/composables/useToast';
 import { UiIcon } from '@/shared/icons';
 import type { WidgetCardProps } from '../contract';
 import { hiddenNoteWidgets } from './hidden';
@@ -43,10 +44,18 @@ function opacityOf(id?: string) {
 const paper = computed(() => paperStyle(note.value?.color ?? 'yellow', opacityOf(note.value?.id)));
 const compact = computed(() => props.size === 'small');
 const hidden = computed(() => !props.preview && hiddenNoteWidgets.has(props.item.id));
-const canHide = computed(() => !props.preview && !!note.value && !note.value.deletedAt);
+const showControls = computed(() => !props.preview && !!note.value && !note.value.deletedAt);
+const color = computed<NoteColor>(() => note.value?.color ?? 'yellow');
 function toggleHidden() {
   if (hidden.value) hiddenNoteWidgets.delete(props.item.id);
   else hiddenNoteWidgets.add(props.item.id);
+}
+function setColor(next: NoteColor) {
+  const current = note.value;
+  if (!current || props.preview) return;
+  void notes?.updateColor(current.id, next).catch(() => {
+    showToast(props.t('notes.saveFailed'), { kind: 'error' });
+  });
 }
 const updated = computed(() =>
   note.value
@@ -77,19 +86,23 @@ watch(
 
 <template>
   <div :style="paper" class="note-single-widget" :data-note-size="size">
-    <button
-      v-if="canHide"
-      type="button"
-      class="note-widget-visibility"
-      :aria-label="hidden ? t('notes.showContent') : t('notes.hideContent')"
-      :title="hidden ? t('notes.showContent') : t('notes.hideContent')"
-      :aria-pressed="hidden"
-      data-note-widget-visibility
-      @pointerdown.stop
-      @click.stop="toggleHidden"
-    >
-      <UiIcon :name="hidden ? 'show' : 'hide'" :size="14" />
-    </button>
+    <div v-if="showControls" class="note-widget-actions">
+      <div class="note-widget-color" data-note-widget-color>
+        <NoteColorPicker :t="t" :color="color" @select="setColor" />
+      </div>
+      <button
+        type="button"
+        class="note-widget-visibility"
+        :aria-label="hidden ? t('notes.showContent') : t('notes.hideContent')"
+        :title="hidden ? t('notes.showContent') : t('notes.hideContent')"
+        :aria-pressed="hidden"
+        data-note-widget-visibility
+        @pointerdown.stop
+        @click.stop="toggleHidden"
+      >
+        <UiIcon :name="hidden ? 'show' : 'hide'" :size="14" />
+      </button>
+    </div>
     <button
       v-if="!note || note.deletedAt"
       type="button"
@@ -148,11 +161,31 @@ watch(
   backdrop-filter: blur(14px) saturate(var(--glass-saturation));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--note-foreground) 12%, transparent);
 }
-.note-widget-visibility {
+.note-widget-actions {
   position: absolute;
   z-index: 1;
   top: clamp(4px, 4cqh, 8px);
   right: clamp(4px, 4cqh, 8px);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  transition: opacity 120ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .note-single-widget:not(:hover, :focus-within) .note-widget-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .note-widget-actions {
+    transition: none;
+  }
+}
+.note-widget-color {
+  display: flex;
+}
+.note-widget-visibility {
   display: grid;
   place-items: center;
   width: 22px;
@@ -170,6 +203,23 @@ watch(
   color: var(--note-foreground);
   background-color: color-mix(in srgb, var(--note-foreground) 12%, transparent);
 }
+.note-widget-actions :deep(.note-icon-button) {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  opacity: 0.72;
+  transition:
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+.note-widget-actions :deep(.note-icon-button:is(:hover, :focus-visible)) {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--note-foreground) 12%, transparent);
+}
+.note-widget-actions :deep(.note-color-swatch) {
+  width: 14px;
+  height: 14px;
+}
 .note-widget-content {
   display: flex;
   flex-direction: column;
@@ -181,7 +231,7 @@ watch(
   height: 100%;
   overflow: hidden;
   padding: clamp(9px, 8cqh, 18px);
-  padding-inline-end: calc(clamp(9px, 8cqh, 18px) + 18px);
+  padding-inline-end: calc(clamp(9px, 8cqh, 18px) + 44px);
   border: 0;
   background-color: transparent;
   color: inherit;
