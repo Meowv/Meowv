@@ -18,6 +18,15 @@ const poetryVariantIcons: Record<(typeof poetryVariants)[number], UiIconName> = 
   vertical: 'layout-columns',
 };
 
+const poetryRefreshModes = ['period', 'daily', 'hourly', 'manual'] as const;
+
+const poetryRefreshIcons: Record<(typeof poetryRefreshModes)[number], UiIconName> = {
+  period: 'clock',
+  daily: 'calendar',
+  hourly: 'timer',
+  manual: 'refresh',
+};
+
 export function canEditWidgetFromMenu(item: DesktopItem) {
   return (
     item.type === 'widget' &&
@@ -46,8 +55,9 @@ function currentVariant(item: DesktopItem) {
 
 export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] {
   if (item.widgetType === 'poetry') {
-    const selected =
-      item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig.variant : undefined;
+    const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
+    const selected = config?.variant;
+    const refresh = config?.refresh ?? 'period';
     const entries: MenuEntry[] = [
       { id: 'poetry-copy', label: t('widget.poetry.copy'), icon: 'copy' },
     ];
@@ -63,6 +73,17 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
           checked: (selected ?? 'plain') === variant,
         })),
       });
+    entries.push({
+      id: 'poetry-refresh',
+      label: t('widget.poetry.refresh'),
+      icon: 'refresh',
+      children: poetryRefreshModes.map((mode) => ({
+        id: 'poetry-refresh:' + mode,
+        label: t('widget.poetry.' + mode),
+        icon: poetryRefreshIcons[mode],
+        checked: refresh === mode,
+      })),
+    });
     return entries;
   }
   if (!isMediumCalendar(item)) return [];
@@ -82,11 +103,23 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
 }
 
 export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
-  if (item.widgetType === 'poetry' && item.widgetSize !== 'large') {
-    const style = poetryVariants.find((value) => id === 'poetry-variant:' + value);
+  if (item.widgetType === 'poetry') {
     const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
-    if (!style || style === (config?.variant ?? 'plain')) return;
-    return { widgetType: 'poetry', variant: style, refresh: config?.refresh ?? 'period' } as const;
+    const style = poetryVariants.find((value) => id === 'poetry-variant:' + value);
+    if (style && item.widgetSize !== 'large') {
+      if (style === (config?.variant ?? 'plain')) return;
+      return {
+        widgetType: 'poetry',
+        variant: style,
+        refresh: config?.refresh ?? 'period',
+      } as const;
+    }
+    const refresh = poetryRefreshModes.find((value) => id === 'poetry-refresh:' + value);
+    if (refresh) {
+      if (refresh === (config?.refresh ?? 'period')) return;
+      return { widgetType: 'poetry', variant: config?.variant ?? 'plain', refresh } as const;
+    }
+    return;
   }
   const variant = variants.find((value) => id === `calendar-variant:${value}`);
   if (!variant || !isMediumCalendar(item) || currentVariant(item) === variant) return;

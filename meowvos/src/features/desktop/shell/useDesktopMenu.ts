@@ -346,7 +346,11 @@ export function useDesktopMenu({
       return;
     }
     if (id === 'poetry-copy' && item.widgetType === 'poetry') return copyPoetry();
-    if (id.startsWith('calendar-variant:') || id.startsWith('poetry-variant:')) {
+    if (
+      id.startsWith('calendar-variant:') ||
+      id.startsWith('poetry-variant:') ||
+      id.startsWith('poetry-refresh:')
+    ) {
       const current = itemsById.value.get(item.id);
       const config = current && widgetVariantFromMenuId(id, current);
       if (!config) return;

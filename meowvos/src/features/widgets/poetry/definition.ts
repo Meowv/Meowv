@@ -47,6 +47,7 @@ export const poetryDefinition: WidgetDefinition<'poetry'> = {
   detail: {
     load: () => import('./PoetryDetail.vue'),
     titleKey: 'widget.poetry',
+    editSource: false,
     createState: createPoetryDetailState,
     frame: () => ({
       headerStyle: { background: 'transparent' },
@@ -60,9 +61,8 @@ export const poetryDefinition: WidgetDefinition<'poetry'> = {
       aboveDock: true,
     },
   },
-  interaction: { interactive: true },
+  interaction: { interactive: true, contextMenuEdit: false },
   config: {
-    compact: true,
     default: () => style('plain'),
     normalize(config) {
       if (config.widgetType !== 'poetry') return style('plain');
@@ -76,14 +76,6 @@ export const poetryDefinition: WidgetDefinition<'poetry'> = {
         return config;
       return { widgetType: 'poetry', variant, refresh };
     },
-    fields: [
-      {
-        key: 'refresh',
-        labelKey: 'widget.poetry.refresh',
-        kind: 'select',
-        options: intervals.map((value) => ({ value, labelKey: 'widget.poetry.' + value })),
-      },
-    ],
     backupKeys: ['variant', 'refresh'],
     backupErrorField: ({ variant, refresh }) =>
       variant !== undefined && variant !== 'plain' && variant !== 'vertical'
