@@ -44,7 +44,7 @@ function update(event: Event) {
   gap: 0;
   padding: 0 14px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
   line-height: 1.2;
 }

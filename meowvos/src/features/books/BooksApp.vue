@@ -1105,7 +1105,7 @@ main {
   height: 100%;
   min-width: 0;
   display: flex;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   color: var(--text);
   outline: none;
 }
@@ -1140,8 +1140,8 @@ main {
   padding-inline: 8px;
 }
 .shelf-identity h2 {
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-control-size);
+  font-weight: var(--font-weight-semibold);
 }
 .shelf-nav button {
   min-height: 40px;
@@ -1195,7 +1195,7 @@ main {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 600;
 }
 .paging {
@@ -1247,12 +1247,12 @@ main {
 }
 .continue-book small,
 .shelf small {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
 }
 .continue-book b,
 .shelf b {
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 600;
 }
 .continue-book b,
@@ -1413,7 +1413,7 @@ main {
   width: min(238px, 72%);
 }
 .reader-panel h3 {
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
   margin: 0 0 6px;
   padding-inline: 4px;
@@ -1457,7 +1457,7 @@ main {
   border-top: 1px solid var(--meowv-os-divider);
 }
 .layout-panel legend {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   color: var(--text-muted);
 }

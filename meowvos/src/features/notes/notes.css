@@ -63,8 +63,8 @@
   padding: 22px;
 }
 .notes-empty h2 {
-  font-size: 17px;
-  font-weight: 680;
+  font-size: var(--text-headline-size);
+  font-weight: var(--font-weight-semibold);
 }
 .notes-empty p {
   color: var(--text-secondary);
@@ -84,7 +84,7 @@
   border-bottom: 1px solid var(--note-divider);
 }
 .note-format button {
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   border-radius: 5px;
   min-inline-size: 22px;
   padding: 2px 4px;
@@ -99,7 +99,8 @@
   resize: none;
   background: transparent;
   color: inherit;
-  font: inherit;
+  font-family: var(--font-system);
+  font-size: inherit;
   line-height: 1.6;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
@@ -116,7 +117,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   padding: 4px 10px;
 }
 .note-feedback button {

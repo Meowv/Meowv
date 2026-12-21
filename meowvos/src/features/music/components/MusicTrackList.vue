@@ -191,7 +191,7 @@ function statusOf(track: MusicTrack): string | undefined {
   border-radius: 999px;
   background: var(--meowv-os-control);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   cursor: pointer;
 }
 
@@ -201,7 +201,7 @@ function statusOf(track: MusicTrack): string | undefined {
   gap: 10px;
   padding: 4px 6px 2px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .music-tracks-head.is-search {
@@ -211,7 +211,7 @@ function statusOf(track: MusicTrack): string | undefined {
 .music-tracks-head small {
   margin-inline-start: auto;
   color: var(--media-secondary, var(--text-muted));
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .music-play-all {
@@ -224,7 +224,7 @@ function statusOf(track: MusicTrack): string | undefined {
   border-radius: 999px;
   background: var(--meowv-os-control);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   cursor: pointer;
 }
 
@@ -235,7 +235,7 @@ function statusOf(track: MusicTrack): string | undefined {
   padding: 16px;
   border-radius: 14px;
   color: var(--media-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .is-search .music-summary {
   white-space: normal;
@@ -245,7 +245,7 @@ function statusOf(track: MusicTrack): string | undefined {
 }
 .daily-head strong {
   align-self: end;
-  font-size: 18px;
+  font-size: var(--text-headline-size);
   color: var(--media-ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -294,7 +294,7 @@ function statusOf(track: MusicTrack): string | undefined {
     gap: 4px 10px;
   }
   .daily-head strong {
-    font-size: 14px;
+    font-size: var(--text-body-size);
   }
   .daily-head .music-play-all {
     padding: 6px 10px;
@@ -331,7 +331,7 @@ function statusOf(track: MusicTrack): string | undefined {
   place-items: center;
   width: 22px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-variant-numeric: tabular-nums;
 }
 
@@ -343,7 +343,7 @@ function statusOf(track: MusicTrack): string | undefined {
   flex: 0 1 22%;
   overflow: hidden;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -353,7 +353,7 @@ function statusOf(track: MusicTrack): string | undefined {
   padding: 1px 6px;
   border-radius: 5px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .music-track-badge.is-live {
@@ -364,7 +364,7 @@ function statusOf(track: MusicTrack): string | undefined {
   flex: none;
   width: 42px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
@@ -390,7 +390,7 @@ function statusOf(track: MusicTrack): string | undefined {
 .music-inline-error {
   text-align: center;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .music-inline-error button {
   border: 0;

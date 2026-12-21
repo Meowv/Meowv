@@ -15,12 +15,8 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    'Inter',
-    system-ui,
-    -apple-system,
-    sans-serif;
-  line-height: 1.5;
+  font-family: var(--font-ui);
+  line-height: var(--leading-body);
 }
 
 ::selection {
@@ -33,6 +29,13 @@ a {
 }
 
 @layer base {
+  :where(button, input, textarea, select) {
+    font-family: inherit;
+  }
+  :where(code, kbd, pre, samp) {
+    font-family: var(--font-mono);
+  }
+
   *,
   *::before,
   *::after {

@@ -869,7 +869,7 @@ watch(
   border-radius: var(--radius-control-compact);
   background: var(--hint-sheen), var(--hint-fill);
   color: var(--hint-ink);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   line-height: 1.3;
   letter-spacing: 0.01em;
   text-shadow: 0 1px 0 light-dark(rgb(255 255 255 / 45%), rgb(0 0 0 / 28%));

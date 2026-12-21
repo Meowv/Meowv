@@ -164,7 +164,7 @@ function statusFor(station: RadioStation): string | undefined {
 .radio-row-status {
   flex: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .radio-row-play {
@@ -181,7 +181,7 @@ function statusFor(station: RadioStation): string | undefined {
 }
 .radio-loading {
   text-align: center;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
 }
 .radio-row-play {
@@ -200,7 +200,7 @@ function statusFor(station: RadioStation): string | undefined {
 .radio-inline-error {
   margin: 0;
   padding: 8px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-muted);
   text-align: center;
 }

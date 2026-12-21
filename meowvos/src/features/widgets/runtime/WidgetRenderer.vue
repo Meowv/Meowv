@@ -14,7 +14,7 @@ function cardStatus(message: string, loading: boolean) {
           'div',
           {
             class:
-              'grid h-full place-content-center gap-2 px-3 text-center text-[11px] text-[var(--text)]',
+              'grid h-full place-content-center gap-2 px-3 text-center text-(length:--text-micro-size) text-[var(--text)]',
             role: 'status',
             'data-widget-card-status': loading ? 'loading' : 'error',
           },

@@ -162,8 +162,8 @@ function closeOpacity(restore: boolean) {
   flex: none;
   min-width: 34px;
   color: var(--note-muted);
-  font-size: 11px;
-  font-weight: 650;
+  font-size: var(--text-micro-size);
+  font-weight: var(--font-weight-semibold);
   text-align: right;
 }
 </style>

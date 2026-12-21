@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watchEffect,
+} from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
@@ -51,7 +59,8 @@ function update(key: string, value: unknown): void {
 async function save(): Promise<void> {
   const { saveState } = props;
   const entry = definition.value;
-  if (!entry || !editorStatus.value.canSave || editorStatus.value.validating || saveState.saving) return;
+  if (!entry || !editorStatus.value.canSave || editorStatus.value.validating || saveState.saving)
+    return;
   const snapshot = draft.value;
   saveState.saving = true;
   try {
@@ -62,7 +71,10 @@ async function save(): Promise<void> {
       showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
       return;
     }
-    const config = normalizeWidgetConfig({ ...snapshot, widgetType: entry.type } as WidgetConfig, props.item.widgetSize);
+    const config = normalizeWidgetConfig(
+      { ...snapshot, widgetType: entry.type } as WidgetConfig,
+      props.item.widgetSize,
+    );
     emit('save', props.item.id, config);
   } finally {
     saveState.saving = false;
@@ -133,7 +145,7 @@ async function save(): Promise<void> {
               v-for="(option, index) in field.options"
               :key="option.value"
               type="button"
-              class="flex w-full items-center justify-between px-5 py-4 text-[14px] font-medium transition-colors"
+              class="flex w-full items-center justify-between px-5 py-4 text-(length:--text-body-size) font-medium transition-colors"
               :class="[
                 index < field.options.length - 1 ? 'border-b border-transparent' : '',
                 draft[field.key] === option.value
@@ -161,11 +173,7 @@ async function save(): Promise<void> {
               :key="color.value"
               type="button"
               class="h-8 w-8 rounded-full transition-transform hover:scale-110"
-              :class="
-                draft[field.key] === color.value
-                  ? 'scale-110'
-                  : ''
-              "
+              :class="draft[field.key] === color.value ? 'scale-110' : ''"
               :style="{ backgroundColor: color.color }"
               :aria-label="t(color.labelKey)"
               @click="update(field.key, color.value)"
@@ -178,7 +186,9 @@ async function save(): Promise<void> {
         v-if="!customEditor && fields.length === 0"
         class="rounded-xl border border-transparent bg-[var(--meowv-os-input-bg)] p-4"
       >
-        <p class="text-[13px] leading-relaxed text-[var(--text-muted)]">{{ t('widget.config.none') }}</p>
+        <p class="text-(length:--text-control-size) leading-relaxed text-[var(--text-muted)]">
+          {{ t('widget.config.none') }}
+        </p>
       </div>
     </div>
   </div>

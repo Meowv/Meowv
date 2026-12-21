@@ -167,7 +167,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 .world-clock-card-city {
   overflow: hidden;
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -176,18 +176,18 @@ function onKeydown(event: KeyboardEvent): void {
 .world-clock-card-country {
   flex: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .world-clock-card-time {
   margin-inline-start: auto;
   flex: none;
   color: var(--text);
-  font-size: clamp(20px, 6.6cqw, 30px);
+  font-size: clamp(20px, calc(6.6cqw + var(--ui-text-step)), 30px);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  font-weight: var(--font-weight-medium);
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: var(--leading-display);
 }
 
 .world-clock-card-foot {

@@ -199,14 +199,14 @@ async function remove(index: number, event: MouseEvent) {
   color: inherit;
 }
 .music-queue-now .media-row-copy strong {
-  font-size: 16px;
+  font-size: var(--text-headline-size);
 }
 .music-queue-now .media-row-copy small {
   color: var(--media-secondary);
 }
 .music-queue-head {
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   padding: 2px 0 0 8px;
 }
 .music-queue ul:empty {
@@ -242,17 +242,17 @@ async function remove(index: number, event: MouseEvent) {
 }
 .music-queue-play > small {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .music-queue-index {
   flex: none;
   width: 20px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .music-queue-time {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .music-queue-time {
   font-variant-numeric: tabular-nums;

@@ -518,8 +518,8 @@ main,
   text-align: center;
 }
 .empty strong {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--text-headline-size);
+  font-weight: var(--font-weight-semibold);
   color: var(--text);
 }
 .empty .meowv-os-primary-button {
@@ -681,7 +681,7 @@ article.grouped > .avatar {
   height: 28px;
   border-radius: 50%;
   color: white;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .message {
   display: flex;
@@ -799,7 +799,7 @@ article.grouped > .avatar {
   text-decoration: underline;
 }
 .text :deep(.chat-mention-token) {
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   color: var(--meowv-os-accent);
 }
 .text :deep(pre),

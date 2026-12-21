@@ -173,7 +173,7 @@ onMounted(() => {
 .radio-inline-error {
   margin: 0;
   padding: 6px 16px;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   color: var(--text-muted);
 }
 .radio-inline-error button {

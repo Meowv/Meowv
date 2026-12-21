@@ -225,7 +225,7 @@ function scrollByKey(event: KeyboardEvent) {
 }
 .weather-hour-header small {
   color: var(--weather-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   white-space: nowrap;
 }
 .weather-hour-scroll {
@@ -264,16 +264,16 @@ function scrollByKey(event: KeyboardEvent) {
 .weather-app-hour time,
 .weather-app-hour span {
   color: var(--weather-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   white-space: nowrap;
 }
 .weather-app-hour strong {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   white-space: nowrap;
 }
 .weather-app-hour small {
   color: var(--weather-probability);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   white-space: nowrap;
 }
 .weather-app-hour .weather-hour-direction {

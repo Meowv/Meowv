@@ -414,7 +414,7 @@ onBeforeUnmount(() => {
 
       <span
         v-if="!customTitle"
-        class="desktop-app-title col-start-2 min-w-0 truncate px-3 text-center text-[13px] font-semibold"
+        class="desktop-app-title col-start-2 min-w-0 truncate px-3 text-center text-(length:--text-control-size) font-semibold"
         :class="tintedHeader ? '' : 'text-[var(--text-secondary)]'"
         :style="titleStyle"
         :title="displayedTitle"
@@ -426,14 +426,14 @@ onBeforeUnmount(() => {
         v-else
         ref="customTitleRef"
         data-custom-window-title
-        class="desktop-app-title col-start-2 min-w-0 text-center text-[13px] font-semibold text-[var(--text)]"
+        class="desktop-app-title col-start-2 min-w-0 text-center text-(length:--text-control-size) font-semibold text-[var(--text)]"
       />
 
       <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
         <button
           v-if="showEdit"
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--meowv-os-hover)] px-2.5 text-[12px] font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-selected)] hover:text-[var(--text)]"
+          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--meowv-os-hover)] px-2.5 text-(length:--text-caption-size) font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-selected)] hover:text-[var(--text)]"
           :title="editLabel ?? defaultT('common.edit')"
           data-window-edit
           @click.stop="emit('edit')"

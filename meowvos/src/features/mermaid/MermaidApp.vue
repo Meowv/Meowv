@@ -763,7 +763,7 @@ async function output(format: Output) {
   margin-inline-start: auto;
 }
 .flow-modes button[aria-pressed='true'] {
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .flow-actions button {
   display: inline-flex;

@@ -73,7 +73,7 @@ onBeforeUnmount(() => dialog.value?.close());
   gap: 16px;
   padding: 6px 12px;
   background: var(--meowv-os-tile);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
 }
 .note-image-content {

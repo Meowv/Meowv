@@ -228,11 +228,7 @@ onBeforeUnmount(() => observer?.disconnect());
     </section>
 
     <section class="clock-app-local" :aria-label="selected?.city ?? t('clockApp.local')">
-      <LocalClock
-        :reading="selected ?? local"
-        :stacked="narrow && state.sidebarOpen"
-        :t="t"
-      >
+      <LocalClock :reading="selected ?? local" :stacked="narrow && state.sidebarOpen" :t="t">
         <button
           type="button"
           class="clock-add-widget"
@@ -346,7 +342,7 @@ onBeforeUnmount(() => observer?.disconnect());
   border-radius: var(--radius-control);
   color: var(--text-secondary);
   background: var(--meowv-os-hover);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 500;
 }
 .clock-add-widget:hover:not(:disabled),
@@ -369,7 +365,7 @@ onBeforeUnmount(() => observer?.disconnect());
 .clock-app-world-title {
   margin: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;

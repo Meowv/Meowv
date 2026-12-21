@@ -1526,7 +1526,7 @@ nav button[aria-pressed='true'] {
 }
 .heading-mark {
   font-size: var(--text-body-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .target-hint {
   overflow: hidden;
@@ -1586,7 +1586,7 @@ nav button[aria-pressed='true'] {
 .welcome h2 {
   color: var(--text);
   font-size: var(--text-title-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .welcome .tools {
   flex-wrap: wrap;
@@ -1659,7 +1659,7 @@ footer,
   white-space: nowrap;
 }
 .save-state[data-unsaved] {
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 @container (max-width: 520px) {
   .toolbar-text,

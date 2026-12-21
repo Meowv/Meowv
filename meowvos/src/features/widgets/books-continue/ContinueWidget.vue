@@ -39,7 +39,7 @@ const book = computed(() => shelf?.recent[0]);
   gap: 4%;
   background: linear-gradient(135deg, light-dark(#ffe6c8, #543625), light-dark(#f4d8b3, #35251d));
   color: light-dark(#603821, #ffe6c8);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   flex-direction: column;
   padding: 6%;
 }

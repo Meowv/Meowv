@@ -122,9 +122,10 @@ defineProps<{
 }
 
 .clock-numbers {
+  font-family: var(--font-system);
   fill: var(--clock-number);
   font-size: 18px;
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 
 .clock-face--mini .clock-numbers {

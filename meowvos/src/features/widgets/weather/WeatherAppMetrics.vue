@@ -315,13 +315,13 @@ const simpleMetrics = computed(() => {
   letter-spacing: -0.035em;
 }
 .weather-metric-tier {
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
 }
 .weather-metric-caption {
   margin-top: 7px;
   color: var(--weather-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }

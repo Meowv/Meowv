@@ -63,9 +63,9 @@ function revealFromEdge(event: PointerEvent): void {
   if (props.edgeRevealBlocked) return;
   const covered =
     typeof document.elementsFromPoint === 'function' &&
-    document.elementsFromPoint(event.clientX, event.clientY).some((node) =>
-      node.closest('[data-no-stage]'),
-    );
+    document
+      .elementsFromPoint(event.clientX, event.clientY)
+      .some((node) => node.closest('[data-no-stage]'));
   if (event.pointerType !== 'touch' && !covered) {
     clearTimeout(hideTimer);
     revealTimer = setTimeout(reveal, 100);
@@ -249,7 +249,7 @@ watch(
             </div>
             <span
               aria-hidden="true"
-              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-[var(--meowv-os-raised)] px-2 py-1 text-[12px] font-medium text-[var(--text)]"
+              class="stage-name pointer-events-none absolute left-12 max-w-[calc(100%_-_3rem)] truncate rounded-lg bg-[var(--meowv-os-raised)] px-2 py-1 text-(length:--text-caption-size) font-medium text-[var(--text)]"
               :style="{ top: `${item.slot.height + 18}px` }"
               >{{ item.title }}</span
             >

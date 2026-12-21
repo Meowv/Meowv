@@ -1,58 +1,58 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
-import { noteSummary, type Note, type NoteCanvasState } from '@/domain/note'
-import type { Translate } from '@/i18n'
-import { UiIcon } from '@/shared/icons'
-import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow'
-import type { MenuEntry } from '@/shared/ui/contextMenu'
-import { paperStyle } from '../runtime/colors'
-import NoteColorPicker from './NoteColorPicker.vue'
-import NoteBody from './NoteBody.vue'
-import NoteMenuButton from './NoteMenuButton.vue'
-import NoteOpacityPicker from './NoteOpacityPicker.vue'
+import { computed, useTemplateRef } from 'vue';
+import { noteSummary, type Note, type NoteCanvasState } from '@/domain/note';
+import type { Translate } from '@/i18n';
+import { UiIcon } from '@/shared/icons';
+import { usePopupHeaderGlow } from '@/shared/composables/usePopupHeaderGlow';
+import type { MenuEntry } from '@/shared/ui/contextMenu';
+import { paperStyle } from '../runtime/colors';
+import NoteColorPicker from './NoteColorPicker.vue';
+import NoteBody from './NoteBody.vue';
+import NoteMenuButton from './NoteMenuButton.vue';
+import NoteOpacityPicker from './NoteOpacityPicker.vue';
 
 const props = defineProps<{
-  note: Note
-  state: NoteCanvasState
-  editing: boolean
-  t: Translate
-}>()
+  note: Note;
+  state: NoteCanvasState;
+  editing: boolean;
+  t: Translate;
+}>();
 const emit = defineEmits<{
-  edit: []
-  preview: []
-  open: []
-  add: []
-  delete: [source: HTMLElement | null]
-  color: [color: Note['color']]
-  change: [state: NoteCanvasState]
-}>()
-const title = computed(() => noteSummary(props.note.content).title || props.t('notes.emptyTitle'))
-const collapsed = computed(() => props.state.collapsed)
+  edit: [];
+  preview: [];
+  open: [];
+  add: [];
+  delete: [source: HTMLElement | null];
+  color: [color: Note['color']];
+  change: [state: NoteCanvasState];
+}>();
+const title = computed(() => noteSummary(props.note.content).title || props.t('notes.emptyTitle'));
+const collapsed = computed(() => props.state.collapsed);
 const more = computed<MenuEntry[]>(() => [
   { id: 'open', label: props.t('notes.openWindow'), icon: 'open-external' },
   { id: 'add', label: props.t('notes.addToDesktop'), icon: 'widget-add' },
   { id: 'delete', label: props.t('notes.delete'), danger: true, icon: 'delete', divider: true },
-])
-const style = computed(() => paperStyle(props.note.color, props.state.opacity))
-const card = useTemplateRef('card')
-const header = useTemplateRef('header')
-const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header)
+]);
+const style = computed(() => paperStyle(props.note.color, props.state.opacity));
+const card = useTemplateRef('card');
+const header = useTemplateRef('header');
+const { glowRef, moveGlow, clearGlow } = usePopupHeaderGlow(header);
 
 function toggle() {
-  if (props.editing) emit('preview')
-  emit('change', { ...props.state, collapsed: !collapsed.value })
+  if (props.editing) emit('preview');
+  emit('change', { ...props.state, collapsed: !collapsed.value });
 }
 function action(id: string) {
   switch (id) {
     case 'open':
-      emit('open')
-      break
+      emit('open');
+      break;
     case 'add':
-      emit('add')
-      break
+      emit('add');
+      break;
     case 'delete':
-      emit('delete', card.value)
-      break
+      emit('delete', card.value);
+      break;
   }
 }
 </script>
@@ -143,8 +143,8 @@ function action(id: string) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 13px;
-  font-weight: 720;
+  font-size: var(--text-control-size);
+  font-weight: var(--font-weight-semibold);
 }
 .note-card-collapse {
   width: 24px;

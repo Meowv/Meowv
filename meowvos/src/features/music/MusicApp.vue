@@ -386,7 +386,7 @@ onBeforeUnmount(() => {
 
 .music-heading small {
   color: var(--text-subtle);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-weight: 400;
 }
 
@@ -415,7 +415,7 @@ onBeforeUnmount(() => {
 }
 @container media-app (max-width:480px) {
   .music-heading {
-    font-size: 16px;
+    font-size: var(--text-headline-size);
   }
   .music-heading small {
     display: none;

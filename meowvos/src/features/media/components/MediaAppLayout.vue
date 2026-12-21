@@ -284,7 +284,7 @@ onBeforeUnmount(() => {
 }
 .media-app-sidebar :deep(.media-nav-heading) {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   padding: 0 10px 6px;
 }
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-control-compact);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   text-align: start;
   cursor: pointer;
   white-space: nowrap;
@@ -341,11 +341,11 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
 }
 .media-app-body :deep(.media-row-copy strong) {
-  font-size: 14px;
-  font-weight: 550;
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-medium);
 }
 .media-app-body :deep(.media-row-copy small) {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .media-app-footer :deep(.media-player) {
@@ -371,11 +371,11 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 .media-app-footer :deep(.media-player-copy strong) {
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 600;
 }
 .media-app-footer :deep(.media-player-copy small) {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--media-secondary);
 }
 @container media-app (max-width:720px) {

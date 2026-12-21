@@ -197,8 +197,8 @@ function action(track: MusicTrack) {
 }
 button.group-link {
   padding: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--text-headline-size);
+  font-weight: var(--font-weight-semibold);
 }
 .group-link:hover {
   text-decoration: underline;
@@ -210,7 +210,7 @@ button.group-link {
   display: block;
   color: var(--media-secondary);
   margin-top: 3px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 button.play-all {
   margin-top: 14px;
@@ -218,7 +218,7 @@ button.play-all {
   border-radius: 20px;
   color: light-dark(white, #161a20);
   background: var(--media-ink);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
 }
 button.play-all:hover {
@@ -331,11 +331,11 @@ button.sleeves {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: var(--text-control-size);
+  font-weight: var(--font-weight-medium);
 }
 .chart-shelf small {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
   font-weight: 400;
 }
@@ -353,7 +353,7 @@ button.sleeves {
     margin-top: 6px;
   }
   .daily-feature .group-link {
-    font-size: 18px;
+    font-size: var(--text-headline-size);
   }
 }
 </style>

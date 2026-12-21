@@ -316,8 +316,8 @@ header button:is(:hover, :focus-visible) {
   background: var(--meowv-os-hover);
 }
 h2 {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--text-headline-size);
+  font-weight: var(--font-weight-semibold);
 }
 p {
   margin-top: 4px;

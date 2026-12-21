@@ -95,9 +95,10 @@ const { time, date, zoneLabel } = useClockTime(props, now);
 
 .clock-digital-time {
   color: var(--clock-number);
-  font-size: 28px;
-  font-size: clamp(18px, min(32cqh, 16cqw), 32px);
-  font-weight: 450;
+  font-size: var(--text-display-size);
+  font-size: clamp(18px, calc(min(32cqh, 16cqw) + var(--ui-text-step)), 32px);
+  font-weight: var(--font-weight-medium);
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.035em;
   line-height: 1;
@@ -108,8 +109,8 @@ const { time, date, zoneLabel } = useClockTime(props, now);
 .clock-zone {
   overflow: hidden;
   color: var(--clock-secondary);
-  font-size: 12px;
-  font-size: clamp(11px, 12cqh, 13px);
+  font-size: var(--text-caption-size);
+  font-size: clamp(11px, calc(12cqh + var(--ui-text-step)), 13px);
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -117,7 +118,7 @@ const { time, date, zoneLabel } = useClockTime(props, now);
 
 .clock-zone {
   display: none;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 @container clock (min-width: 172px) and (min-height: 80px) {

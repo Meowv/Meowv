@@ -296,8 +296,9 @@ body.popup-dragging * {
   display: block;
   margin-bottom: 0.5rem;
   color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--text-micro-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--leading-micro);
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -343,7 +344,8 @@ body.popup-dragging * {
   border-radius: var(--radius-control);
   padding: 0.7rem 1rem;
   font-size: var(--text-control-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-control);
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,

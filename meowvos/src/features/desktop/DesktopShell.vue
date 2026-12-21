@@ -2241,7 +2241,7 @@ onBeforeUnmount(() => {
     <!-- 键盘拖拽提示 -->
     <div
       v-if="drag.isKeyboardDragging.value"
-      class="meowv-os-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-[12px] text-[var(--text-secondary)] md:top-16"
+      class="meowv-os-glass-surface pointer-events-none fixed left-1/2 top-14 z-[600] -translate-x-1/2 rounded-full border px-4 py-2 text-(length:--text-caption-size) text-[var(--text-secondary)] md:top-16"
       role="status"
     >
       {{ t('desktop.keyboardDragHint') }}

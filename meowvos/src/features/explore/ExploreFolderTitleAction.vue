@@ -34,7 +34,7 @@ const state = exploreFolderTitleAction();
   background-color: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;

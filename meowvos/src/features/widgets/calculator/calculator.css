@@ -38,6 +38,7 @@
   min-height: 0;
   flex: 0 0 clamp(54px, 21cqh, 122px);
   text-align: end;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
 
@@ -73,8 +74,12 @@
   background: var(--meowv-os-focus);
 }
 .calculator-result {
-  font-weight: 450;
-  font-size: clamp(13px, min(16cqw, 11cqh), var(--calc-result-max, 48px));
+  font-weight: var(--font-weight-medium);
+  font-size: clamp(
+    13px,
+    calc(min(16cqw, 11cqh) + var(--ui-text-step)),
+    var(--calc-result-max, 48px)
+  );
   line-height: 1.15;
 }
 .calculator-expression-text,
@@ -94,7 +99,7 @@
 }
 .calculator-error {
   color: var(--meowv-os-danger);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .calculator-angle {
   display: flex;
@@ -102,7 +107,7 @@
   position: absolute;
   inset: 0 auto auto 0;
   color: var(--calc-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   letter-spacing: 0.12em;
 }
 .calculator-math {
@@ -179,6 +184,7 @@
   background: var(--calc-key);
   color: var(--calc-ink);
   font-size: clamp(13px, 4cqw, 24px);
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   transition:
     background-color 120ms,
@@ -240,7 +246,7 @@
 .calculator-history-empty,
 .calculator-history h3 {
   color: var(--calc-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   margin: 13px 4px 7px;
 }
 .calculator-history-entry {
@@ -251,7 +257,7 @@
   text-align: start;
   border-radius: 10px;
   color: var(--calc-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   overflow-wrap: anywhere;
   transition:
     background-color 120ms ease,
@@ -262,7 +268,7 @@
 }
 .calculator-history-entry strong {
   color: var(--calc-ink);
-  font-size: 17px;
+  font-size: var(--text-headline-size);
 }
 .calculator-history-entry:hover {
   background: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%));
@@ -273,7 +279,7 @@
 .calculator-history-mode {
   color: var(--calc-ink);
   font-size: 10px;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 
 .calculator-toolbar {
@@ -321,7 +327,7 @@
 .calculator-segment button {
   border-radius: 8px;
   padding: 4px 7px;
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   color: var(--calc-ink);
 }
 .calculator-toolbar-button {
@@ -338,7 +344,7 @@
   align-self: center;
   padding-inline: 5px;
   color: var(--calc-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .calculator-bits {
   display: grid;
@@ -408,7 +414,7 @@
     --calc-result-max: 32px;
   }
   .calculator-expression {
-    font-size: 12px;
+    font-size: var(--text-caption-size);
   }
   .calculator-key {
     border-radius: 7px;

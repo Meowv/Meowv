@@ -68,7 +68,7 @@ const hands = computed(() => clockHands(props.reading));
   min-height: 28px;
   max-width: 100%;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-body-size);
   font-weight: 600;
 }
 .local-clock-label span {
@@ -93,11 +93,11 @@ const hands = computed(() => clockHands(props.reading));
 .local-clock-time {
   flex: none;
   color: var(--text);
-  font-size: clamp(26px, 9.4cqw, 46px);
+  font-size: clamp(26px, calc(9.4cqw + var(--ui-text-step)), 46px);
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
+  font-weight: var(--font-weight-medium);
   letter-spacing: -0.02em;
-  line-height: 1.05;
+  line-height: var(--leading-display);
   white-space: nowrap;
 }
 

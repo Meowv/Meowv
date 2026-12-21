@@ -76,6 +76,7 @@
   place-items: center;
   inline-size: min(100%, var(--calendar-day-marker));
   aspect-ratio: 1;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }

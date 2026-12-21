@@ -75,6 +75,7 @@ const dayStyles = computed(() => {
   block-size: 100%;
   container-type: size;
   color: var(--text);
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   user-select: none;
@@ -157,10 +158,10 @@ const dayStyles = computed(() => {
 
 .countdown-number {
   font-size: min(
-    calc(var(--day-size) * var(--day-scale)),
+    calc(var(--day-size) * var(--day-scale) + var(--ui-text-step)),
     calc((100cqw - var(--unit-size) - 3px) / var(--day-number-width))
   );
-  font-weight: 250;
+  font-weight: var(--font-weight-medium);
   letter-spacing: -0.04em;
   line-height: 1;
 }
@@ -172,7 +173,7 @@ const dayStyles = computed(() => {
 
 .countdown-compact-time {
   font-size: clamp(9px, 19cqw, 22px);
-  font-weight: 350;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
 
@@ -189,7 +190,7 @@ const dayStyles = computed(() => {
   justify-self: center;
   width: min(100%, 150px);
   font-size: clamp(18px, min(11cqw, 17cqh), 28px);
-  font-weight: 300;
+  font-weight: var(--font-weight-medium);
   line-height: 1;
 }
 

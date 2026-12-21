@@ -133,6 +133,7 @@ defineExpose({ html, article });
 article {
   padding: 16px clamp(16px, 2.3cqi, 30px);
   white-space: normal;
+  font-family: var(--font-system);
   font-size: 15px;
   line-height: 1.8;
   overflow-wrap: anywhere;
@@ -220,7 +221,7 @@ article :deep(:is(pre, .preview-table):focus-visible) {
 }
 article :deep(code) {
   font-size: 0.91em;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
 }
 article :deep(:not(pre) > code) {
   background: var(--meowv-os-input-bg);

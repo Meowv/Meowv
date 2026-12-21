@@ -95,7 +95,7 @@ defineExpose({ showSource, setMode, mode, compact });
   min-height: var(--control-size-compact);
   border-radius: var(--radius-control-compact);
   padding: 0 8px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .pane-tabs button[aria-pressed='true'] {
   background: var(--meowv-os-selected);

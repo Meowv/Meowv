@@ -90,7 +90,7 @@ const feelsLike = computed(
   align-items: center;
   gap: 0.3em;
   font-size: var(--weather-city-size);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   min-width: 0;
 }
 .weather-location span,
@@ -107,8 +107,9 @@ const feelsLike = computed(
   min-width: 0;
 }
 .weather-temperature {
+  font-variant-numeric: tabular-nums;
   font-size: calc(var(--weather-temp-size) * 0.93);
-  font-weight: 320;
+  font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
 }

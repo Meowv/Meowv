@@ -131,7 +131,9 @@ const choices: Array<{
                   <UiIcon :name="choice.icon" :size="22" />
                 </span>
                 <span class="min-w-0">
-                  <span class="block text-[13px] font-semibold text-[var(--text)]">
+                  <span
+                    class="block text-(length:--text-control-size) font-semibold text-[var(--text)]"
+                  >
                     {{
                       t(
                         conflict.remote.exists

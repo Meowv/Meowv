@@ -411,7 +411,7 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--text-body-size);
   outline: none;
 }
 .apps-search input::-webkit-search-cancel-button {
@@ -446,7 +446,7 @@ onBeforeUnmount(() => {
   height: 91px;
   border-radius: var(--radius-card);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   text-align: center;
   touch-action: none;
   user-select: none;

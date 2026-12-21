@@ -363,7 +363,7 @@ onBeforeUnmount(cancel);
 .weather-picker-status {
   padding: 7px 9px 2px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .weather-picker-status button {
   margin-inline-start: 4px;

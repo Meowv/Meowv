@@ -767,7 +767,7 @@ async function output(format: (typeof FORMATS)[number]) {
   margin-inline-start: auto;
 }
 .mind-toolbar button[aria-pressed='true'] {
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .mind-workspace,
 .mind-host,

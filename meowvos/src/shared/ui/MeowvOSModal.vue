@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
         </div>
 
         <span
-          class="desktop-app-title col-start-2 truncate px-3 text-center text-[13px] font-semibold text-[var(--text-secondary)]"
+          class="desktop-app-title col-start-2 truncate px-3 text-center text-(length:--text-control-size) font-semibold text-[var(--text-secondary)]"
         >
           {{ title }}
         </span>

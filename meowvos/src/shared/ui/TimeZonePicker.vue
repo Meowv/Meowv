@@ -94,16 +94,22 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       <label :for="fieldId" class="meowv-os-section-label">{{
         t('settings.general.timeZone')
       }}</label>
-      <span class="truncate text-[13px] text-[var(--text-secondary)]" aria-live="polite">{{
-        selectedLabel
-      }}</span>
+      <span
+        class="truncate text-(length:--text-control-size) text-[var(--text-secondary)]"
+        aria-live="polite"
+        >{{ selectedLabel }}</span
+      >
     </div>
     <button
       v-else
       :id="fieldId"
       type="button"
       class="flex w-full items-center justify-between rounded-xl border border-transparent bg-[var(--meowv-os-selected)] text-left text-[var(--text)] transition-all focus:outline-none"
-      :class="compact ? 'px-2.5 py-1.5 text-[13px]' : 'px-4 py-3.5 text-[14px]'"
+      :class="
+        compact
+          ? 'px-2.5 py-1.5 text-(length:--text-control-size)'
+          : 'px-4 py-3.5 text-(length:--text-body-size)'
+      "
       :aria-expanded="open"
       aria-haspopup="listbox"
       @click="open = !open"
@@ -129,7 +135,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         v-model="query"
         :id="inline ? fieldId : undefined"
         type="search"
-        class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-[13px] text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
+        class="mb-2 w-full rounded-lg border border-transparent bg-[var(--meowv-os-tile)] px-3 py-2 text-(length:--text-control-size) text-[var(--text)] outline-none placeholder:text-[var(--text-subtle)] focus:bg-[var(--meowv-os-focus)]"
         :aria-label="t('common.timeZone.search')"
         :placeholder="t('common.timeZone.search')"
         @keydown.escape="onEscape"
@@ -145,7 +151,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           v-for="option in options"
           :key="option.value"
           type="button"
-          class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-[13px] transition-colors"
+          class="flex w-full items-center justify-between gap-2 rounded-lg px-4 py-3 text-left text-(length:--text-control-size) transition-colors"
           :class="
             modelValue === option.value
               ? 'bg-[var(--meowv-os-selected)] text-[var(--text)]'
@@ -158,7 +164,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
           <span class="min-w-0 truncate">{{ option.label }}</span>
           <span
             v-if="option.value"
-            class="zone-code shrink-0 text-[11px] text-[var(--text-subtle)]"
+            class="zone-code shrink-0 text-(length:--text-micro-size) text-[var(--text-subtle)]"
             >{{ option.value }}</span
           >
           <UiIcon
@@ -172,7 +178,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         <p
           v-if="!options.length"
           role="status"
-          class="px-4 py-3 text-[13px] text-[var(--text-muted)]"
+          class="px-4 py-3 text-(length:--text-control-size) text-[var(--text-muted)]"
         >
           {{ t('common.timeZone.empty') }}
         </p>

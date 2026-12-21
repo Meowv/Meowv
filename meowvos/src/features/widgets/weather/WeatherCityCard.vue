@@ -109,15 +109,15 @@ const range = computed(() => {
 }
 .weather-city-main strong {
   overflow-wrap: anywhere;
-  font-size: 15px;
-  font-weight: 650;
+  font-size: var(--text-label-size);
+  font-weight: var(--font-weight-semibold);
   line-height: 1.25;
 }
 .weather-city-main span,
 .weather-city-condition,
 .weather-city-range {
   color: var(--weather-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   line-height: 1.4;
 }
 .weather-city-condition {
@@ -136,9 +136,10 @@ const range = computed(() => {
 }
 .weather-city-temperature {
   justify-self: end;
-  font-size: 28px;
-  font-weight: 380;
-  line-height: 1;
+  font-size: calc(28px + var(--ui-text-step));
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-display);
   letter-spacing: -0.055em;
 }
 </style>

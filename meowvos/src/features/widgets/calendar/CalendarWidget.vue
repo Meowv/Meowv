@@ -138,7 +138,7 @@ const cells = computed(() => {
 }
 .calendar-weekday {
   color: var(--calendar-accent);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-mini .calendar-weekday {
   font-size: 19cqmin;
@@ -149,7 +149,7 @@ const cells = computed(() => {
 }
 .calendar-mini .calendar-number {
   font-size: 61cqmin;
-  font-weight: 560;
+  font-weight: var(--font-weight-medium);
   padding-inline-end: 0.055em;
 }
 .calendar-small {
@@ -165,7 +165,7 @@ const cells = computed(() => {
 }
 .calendar-small .calendar-number {
   font-size: min(59cqh, 26cqw);
-  font-weight: 340;
+  font-weight: var(--font-weight-medium);
 }
 .calendar-small .calendar-weekday {
   font-size: min(18cqh, 8cqw);
@@ -178,7 +178,7 @@ const cells = computed(() => {
 }
 .calendar-small-copy strong {
   font-size: min(23cqh, 10cqw);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-small-copy span {
   font-size: min(16cqh, 7.5cqw);
@@ -204,7 +204,7 @@ const cells = computed(() => {
   display: flex;
   gap: 0.28em;
   font-size: 13cqmin;
-  font-weight: 680;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-date-day {
   display: flex;
@@ -214,13 +214,13 @@ const cells = computed(() => {
 }
 .calendar-date-day .calendar-number {
   font-size: 52cqmin;
-  font-weight: 680;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-date-lunar {
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-size: 9cqmin;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   line-height: 1.1;
 }
 .calendar-date-lunar:not(:lang(zh)) {
@@ -256,7 +256,7 @@ const cells = computed(() => {
 }
 .calendar-card-week {
   font-size: 6.8cqmin;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-card-days {
   grid-template-rows: repeat(var(--calendar-rows), minmax(0, 1fr));

@@ -37,8 +37,9 @@
     max(16px, var(--menu-edge-left));
   color: var(--menu-bar-foreground);
   transition: color 200ms ease;
-  font-size: 13px;
-  font-weight: 650;
+  font-size: var(--text-control-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-control);
   user-select: none;
   transition:
     opacity 200ms ease,
@@ -126,6 +127,7 @@
   flex: none;
 }
 .system-menu-app {
+  font-weight: var(--font-weight-semibold);
   min-width: 0;
   padding-inline: 6px;
   overflow: hidden;
@@ -188,7 +190,7 @@
   );
   overflow: hidden auto;
   padding: 14px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   outline: none;
   transform-origin: top right;
 }
@@ -289,7 +291,7 @@
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-control-compact);
   box-shadow: var(--glass-shadow);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
   white-space: nowrap;
   transform: translateX(-50%);

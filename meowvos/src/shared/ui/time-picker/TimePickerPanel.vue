@@ -115,7 +115,7 @@ function onKeydown(part: Part, event: KeyboardEvent, limit: number): void {
 .time-picker-label {
   padding-block: 2px 4px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .time-picker-lane {
   position: relative;
@@ -144,7 +144,7 @@ function onKeydown(part: Part, event: KeyboardEvent, limit: number): void {
   height: var(--time-row);
   place-items: center;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: var(--text-headline-size);
   scroll-snap-align: center;
   cursor: pointer;
 }

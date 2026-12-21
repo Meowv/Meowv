@@ -35,6 +35,7 @@ import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
 import { useWindowCommands } from '@/shared/windows/commands';
 import { WINDOW_HEADER_TITLE } from '@/shared/windows/header';
 import SettingsSelect from '@/shared/ui/MeowvOSSelect.vue';
+import TypographySettings from './TypographySettings.vue';
 import ProfileSettings from './ProfileSettings.vue';
 import WallpaperSettings from './WallpaperSettings.vue';
 import './settings.css';
@@ -367,6 +368,7 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
                     />
                   </div>
                 </div>
+                <TypographySettings @save="save" />
               </div>
             </div>
             <div class="space-y-2">

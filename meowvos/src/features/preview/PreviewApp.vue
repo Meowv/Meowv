@@ -592,7 +592,8 @@ const inWindow = useWindowCommands(
 .plain-text {
   margin: 0;
   padding: var(--space-3);
-  font-size: var(--text-body-size, 14px);
+  font-family: var(--font-mono);
+  font-size: 14px;
   user-select: text;
   white-space: pre;
 }

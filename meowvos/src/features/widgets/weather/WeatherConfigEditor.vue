@@ -108,7 +108,7 @@ function select(location?: WeatherLocationOption) {
 .weather-settings {
   display: grid;
   gap: 16px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .weather-settings .meowv-os-section-label {
   margin: 0 0 6px 4px;

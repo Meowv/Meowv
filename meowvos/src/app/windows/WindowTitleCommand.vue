@@ -39,7 +39,7 @@ function ignoreRepeatedActivation(event: KeyboardEvent) {
   border-radius: var(--radius-control-compact);
   padding-inline: 5px;
   line-height: 1;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .window-title-command span {
   overflow: hidden;

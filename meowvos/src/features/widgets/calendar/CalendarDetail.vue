@@ -688,7 +688,7 @@ function handleDayMenu(id: string): void {
   padding: 2px 10px;
   border-radius: 6px;
   color: var(--calendar-text);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -734,7 +734,7 @@ function handleDayMenu(id: string): void {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .calendar-picker-year input {
   width: 84px;
@@ -751,7 +751,7 @@ function handleDayMenu(id: string): void {
 .calendar-picker-months button {
   padding: 6px 3px;
   border-radius: 6px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .calendar-picker-months button[aria-pressed='true'] {
   background: var(--calendar-app-selected);
@@ -796,7 +796,7 @@ function handleDayMenu(id: string): void {
   display: grid;
   place-items: center;
   color: var(--calendar-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-weight: 500;
   line-height: 1;
 }
@@ -853,7 +853,7 @@ function handleDayMenu(id: string): void {
 }
 .month-number {
   font-size: clamp(11px, calc(var(--calendar-day-marker) * 0.62), 19px);
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 .outside-month:not([aria-current='date']) .month-number,
 .outside-month .month-day-copy:not(.chinese, .solarTerm) {
@@ -923,14 +923,14 @@ function handleDayMenu(id: string): void {
 .calendar-selected h2 {
   color: var(--calendar-text);
   font-size: clamp(21px, 5.2cqh, 34px);
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
   line-height: 1.14;
   white-space: nowrap;
 }
 .selected-weekday {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .selected-today {
   color: var(--calendar-accent);
@@ -942,12 +942,12 @@ function handleDayMenu(id: string): void {
 .selected-lunar,
 .calendar-sidebar-section p {
   color: var(--calendar-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   line-height: 1.35;
 }
 .calendar-sidebar-section {
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   line-height: 1.35;
 }
 .calendar-events {
@@ -963,7 +963,7 @@ function handleDayMenu(id: string): void {
 }
 .calendar-sidebar-section h3 {
   margin-bottom: 2px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
 }
 .calendar-event {
@@ -1090,7 +1090,7 @@ function handleDayMenu(id: string): void {
   }
   .calendar-sidebar-section,
   .calendar-sidebar-section h3 {
-    font-size: 13px;
+    font-size: var(--text-control-size);
   }
   .calendar-upcoming {
     padding-block: 6px;

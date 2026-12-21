@@ -688,7 +688,7 @@ onBeforeUnmount(() => {
           @click.stop
         >
           <div
-            class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+            class="px-2.5 py-1.5 text-(length:--text-micro-size) font-semibold uppercase tracking-wide text-[var(--text-muted)]"
           >
             {{ t('explore.choosePage') }}
           </div>
@@ -696,7 +696,7 @@ onBeforeUnmount(() => {
             v-for="index in pageCount"
             :key="index"
             type="button"
-            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-[var(--text-secondary)] hover:bg-[var(--meowv-os-hover)] hover:text-[var(--text)]"
+            class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-(length:--text-caption-size) text-[var(--text-secondary)] hover:bg-[var(--meowv-os-hover)] hover:text-[var(--text)]"
             @click="choosePage(index - 1)"
           >
             <span

@@ -112,7 +112,7 @@ const options = computed(() => {
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   cursor: pointer;
 }
 
@@ -132,7 +132,7 @@ const options = computed(() => {
   margin: 0;
   padding: 8px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 
 .radio-scope-error {

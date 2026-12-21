@@ -531,7 +531,7 @@ header :deep(button:disabled),
 }
 .welcome h2 {
   font-size: 22px;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 .welcome button {
   padding: 8px 14px;

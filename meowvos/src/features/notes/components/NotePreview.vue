@@ -1,119 +1,119 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import type { NoteAttachment } from '@/domain/note'
-import { defaultT } from '@/i18n'
-import { isAllowedLinkUrl } from '@/shared/urlPolicy'
-import NoteImageDialog from './NoteImageDialog.vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import type { NoteAttachment } from '@/domain/note';
+import { defaultT } from '@/i18n';
+import { isAllowedLinkUrl } from '@/shared/urlPolicy';
+import NoteImageDialog from './NoteImageDialog.vue';
 
 const props = defineProps<{
-  content: string
-  compact?: boolean
-  attachments?: readonly NoteAttachment[]
-  removeImages?: boolean
-}>()
-const emit = defineEmits<{ removeImage: [id: string, image: HTMLElement | null] }>()
-const root = ref<HTMLElement>()
-const renderer = ref<typeof import('../services/markdown').renderNoteMarkdown>()
-const html = computed(() => renderer.value?.(props.content, !!props.compact))
-const urls = new Map<string, { blob: Blob; url: string }>()
-const opened = ref<string>()
+  content: string;
+  compact?: boolean;
+  attachments?: readonly NoteAttachment[];
+  removeImages?: boolean;
+}>();
+const emit = defineEmits<{ removeImage: [id: string, image: HTMLElement | null] }>();
+const root = ref<HTMLElement>();
+const renderer = ref<typeof import('../services/markdown').renderNoteMarkdown>();
+const html = computed(() => renderer.value?.(props.content, !!props.compact));
+const urls = new Map<string, { blob: Blob; url: string }>();
+const opened = ref<string>();
 
 watch(
   () => props.content,
   (value) => {
     if (value.trim() && !renderer.value)
       void import('../services/markdown').then((module) => {
-        renderer.value = module.renderNoteMarkdown
-      })
+        renderer.value = module.renderNoteMarkdown;
+      });
   },
   { immediate: true },
-)
+);
 
 function release(id: string) {
-  const image = urls.get(id)
-  if (!image) return
-  URL.revokeObjectURL(image.url)
-  urls.delete(id)
-  if (opened.value === image.url) opened.value = undefined
+  const image = urls.get(id);
+  if (!image) return;
+  URL.revokeObjectURL(image.url);
+  urls.delete(id);
+  if (opened.value === image.url) opened.value = undefined;
 }
 
 watch(
   [html, () => props.attachments, () => props.removeImages],
   async (_, __, clean) => {
-    let cancelled = false
+    let cancelled = false;
     clean(() => {
-      cancelled = true
-    })
-    await nextTick()
-    if (cancelled || !root.value) return
-    const available = new Map(props.attachments?.map((item) => [item.id, item.blob]))
-    const visible = new Set<string>()
+      cancelled = true;
+    });
+    await nextTick();
+    if (cancelled || !root.value) return;
+    const available = new Map(props.attachments?.map((item) => [item.id, item.blob]));
+    const visible = new Set<string>();
     for (const node of root.value.querySelectorAll<HTMLElement>('[data-note-image]')) {
-      const id = node.dataset.noteImage!
-      const blob = available.get(id)
+      const id = node.dataset.noteImage!;
+      const blob = available.get(id);
       if (!blob) {
-        node.replaceChildren()
-        continue
+        node.replaceChildren();
+        continue;
       }
-      visible.add(id)
+      visible.add(id);
       if (urls.get(id)?.blob !== blob) {
-        release(id)
-        urls.set(id, { blob, url: URL.createObjectURL(blob) })
+        release(id);
+        urls.set(id, { blob, url: URL.createObjectURL(blob) });
       }
-      const image = document.createElement('img')
-      image.loading = 'lazy'
-      image.alt = ''
-      image.src = urls.get(id)!.url
+      const image = document.createElement('img');
+      image.loading = 'lazy';
+      image.alt = '';
+      image.src = urls.get(id)!.url;
       if (props.compact) {
-        node.replaceChildren(image)
-        continue
+        node.replaceChildren(image);
+        continue;
       }
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.className = 'meowv-os-control-glow'
-      button.dataset.previewImage = id
-      button.setAttribute('aria-label', defaultT('notes.imageOpen'))
-      button.append(image)
-      node.replaceChildren(button)
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'meowv-os-control-glow';
+      button.dataset.previewImage = id;
+      button.setAttribute('aria-label', defaultT('notes.imageOpen'));
+      button.append(image);
+      node.replaceChildren(button);
       if (props.removeImages) {
-        const remove = document.createElement('button')
-        remove.type = 'button'
-        remove.className = 'meowv-os-control-glow'
-        remove.textContent = defaultT('notes.imageRemove')
-        remove.dataset.removeImage = id
-        node.append(remove)
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'meowv-os-control-glow';
+        remove.textContent = defaultT('notes.imageRemove');
+        remove.dataset.removeImage = id;
+        node.append(remove);
       }
     }
-    for (const id of urls.keys()) if (!visible.has(id)) release(id)
+    for (const id of urls.keys()) if (!visible.has(id)) release(id);
   },
   { immediate: true, flush: 'post' },
-)
+);
 
 function handleClick(event: MouseEvent) {
-  const target = event.target instanceof Element ? event.target : null
-  const link = target?.closest('a')
+  const target = event.target instanceof Element ? event.target : null;
+  const link = target?.closest('a');
   if (link) {
-    event.preventDefault()
-    event.stopPropagation()
-    const url = link.getAttribute('href')
-    if (!props.compact && isAllowedLinkUrl(url)) window.open(url, '_blank', 'noopener,noreferrer')
+    event.preventDefault();
+    event.stopPropagation();
+    const url = link.getAttribute('href');
+    if (!props.compact && isAllowedLinkUrl(url)) window.open(url, '_blank', 'noopener,noreferrer');
   }
-  const remove = target?.closest<HTMLElement>('[data-remove-image]')?.dataset.removeImage
+  const remove = target?.closest<HTMLElement>('[data-remove-image]')?.dataset.removeImage;
   if (remove) {
-    event.stopPropagation()
-    emit('removeImage', remove, target?.closest('[data-note-image]')?.querySelector('img') ?? null)
-    return
+    event.stopPropagation();
+    emit('removeImage', remove, target?.closest('[data-note-image]')?.querySelector('img') ?? null);
+    return;
   }
-  const id = target?.closest<HTMLElement>('[data-preview-image]')?.dataset.previewImage
-  const image = id && urls.get(id)
-  if (!image) return
-  event.stopPropagation()
-  opened.value = image.url
+  const id = target?.closest<HTMLElement>('[data-preview-image]')?.dataset.previewImage;
+  const image = id && urls.get(id);
+  if (!image) return;
+  event.stopPropagation();
+  opened.value = image.url;
 }
 
 onBeforeUnmount(() => {
-  for (const id of urls.keys()) release(id)
-})
+  for (const id of urls.keys()) release(id);
+});
 </script>
 
 <template>
@@ -131,6 +131,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .note-markdown {
+  font-family: var(--font-system);
   overflow-wrap: anywhere;
   min-inline-size: 0;
 }

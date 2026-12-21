@@ -726,7 +726,7 @@ onBeforeUnmount(() => {
 }
 .wallpaper-group-title {
   padding-inline: 3px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -763,18 +763,18 @@ onBeforeUnmount(() => {
 }
 .wallpaper-card-title {
   padding: 8px 8px 0;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .wallpaper-card-meta {
   padding: 2px 8px 8px;
   overflow-wrap: anywhere;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .wallpaper-current {
   padding: 0 8px 8px;
   color: var(--meowv-os-accent);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-weight: 600;
 }
 .wallpaper-card-main:focus-visible {

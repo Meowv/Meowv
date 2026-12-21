@@ -358,20 +358,20 @@ onBeforeUnmount(endDrag);
 .world-clock-empty-title {
   margin: 4px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
 }
 
 .world-clock-empty-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 
 .world-clock-empty-add {
   min-height: 32px;
   margin-top: 10px;
   padding: 0 12px;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 
 @media (prefers-reduced-motion: reduce) {

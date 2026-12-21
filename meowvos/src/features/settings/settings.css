@@ -34,8 +34,9 @@
 }
 .settings-group-title {
   padding-inline: 3px;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-headline-size);
+  line-height: var(--leading-headline);
+  font-weight: var(--font-weight-semibold);
   color: var(--text-secondary);
 }
 .settings-group {
@@ -60,7 +61,9 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 12px;
-  font-size: 14px;
+  font-size: var(--text-label-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--leading-label);
   text-align: left;
 }
 .settings-group > :is(.settings-row, [role='switch']) + :is(.settings-row, [role='switch']) {
@@ -89,7 +92,7 @@
   border-radius: var(--radius-control-compact);
   padding: 7px 10px;
   text-align: left;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .settings-destructive {
   color: var(--meowv-os-danger);
@@ -291,7 +294,7 @@
   padding-inline: 10px;
   border-radius: 6px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   white-space: nowrap;
 }
 .settings-appearance-option:hover span {

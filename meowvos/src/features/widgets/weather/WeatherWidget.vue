@@ -282,6 +282,7 @@ const updatedLabel = computed(() =>
   padding: clamp(8px, 7%, 15px);
   overflow: hidden;
   container-type: size;
+  font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
 }
 .weather-content {
@@ -404,7 +405,7 @@ const updatedLabel = computed(() =>
   padding-inline-start: clamp(5px, 2.7cqw, 13px);
 }
 .weather-section-title {
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   color: var(--weather-secondary);
 }
 .weather-footer {
@@ -436,7 +437,7 @@ const updatedLabel = computed(() =>
     --weather-temp-size: clamp(24px, 21cqmin, 34px);
     --weather-main-icon: clamp(21px, 19cqmin, 30px);
     --weather-forecast-icon: clamp(12px, 7.5cqmin, 14px);
-    font-size: 12px;
+    font-size: var(--text-caption-size);
   }
 }
 @container (max-height: 108px) {

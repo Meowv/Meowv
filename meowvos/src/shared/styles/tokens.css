@@ -61,10 +61,42 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
-  --text-caption-size: 12px;
-  --text-control-size: 13px;
-  --text-body-size: 14px;
-  --text-title-size: 20px;
+  --font-system:
+    -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI Variable', 'Segoe UI', 'PingFang SC',
+    'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  --font-ui: var(--font-system);
+  --font-sans: var(--font-ui);
+  --font-numeric: var(--font-ui);
+  --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --font-reading: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --ui-text-step: 0px;
+  --text-micro-size: max(11px, calc(11px + var(--ui-text-step)));
+  --text-caption-size: calc(12px + var(--ui-text-step));
+  --text-control-size: calc(13px + var(--ui-text-step));
+  --text-body-size: calc(14px + var(--ui-text-step));
+  --text-headline-size: calc(16px + var(--ui-text-step));
+  --text-title-size: calc(20px + var(--ui-text-step));
+  --text-large-title-size: calc(26px + var(--ui-text-step));
+  --text-display-size: calc(32px + var(--ui-text-step));
+  --text-label-size: var(--text-body-size);
+  --leading-micro: 1.455;
+  --leading-caption: 1.5;
+  --leading-control: 1.385;
+  --leading-body: 1.5;
+  --leading-label: 1.429;
+  --leading-headline: 1.375;
+  --leading-title: 1.3;
+  --leading-large-title: 1.231;
+  --leading-display: 1.15;
+  --text-xs: var(--text-caption-size);
+  --text-xs--line-height: var(--leading-caption);
+  --text-sm: var(--text-body-size);
+  --text-sm--line-height: var(--leading-body);
   --control-size-compact: 32px;
   --control-size-touch: 44px;
 
@@ -200,4 +232,18 @@
         linear-gradient(145deg, rgb(255 255 255 / 60%), transparent 55%), currentColor;
     }
   }
+}
+
+:root[data-meowv-os-text-size='small'] {
+  --ui-text-step: -1px;
+}
+:root[data-meowv-os-text-size='large'] {
+  --ui-text-step: 1px;
+}
+
+:root[data-meowv-os-font='inter'] {
+  --font-ui: 'Inter', var(--font-system);
+}
+:root[data-meowv-os-font='harmony'] {
+  --font-ui: 'HarmonyOS Sans SC', 'HarmonyOS Sans', var(--font-system);
 }

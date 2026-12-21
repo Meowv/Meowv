@@ -182,7 +182,7 @@ onMounted(() => input.value?.focus());
   min-width: 0;
   background: none;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   outline: none;
 }
 
@@ -259,7 +259,7 @@ onMounted(() => input.value?.focus());
 .world-clock-picker-city {
   overflow: hidden;
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -268,13 +268,13 @@ onMounted(() => input.value?.focus());
 .world-clock-picker-country {
   flex: none;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 
 .world-clock-picker-zone {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-variant-numeric: tabular-nums;
   text-align: end;
   text-overflow: ellipsis;
@@ -283,7 +283,7 @@ onMounted(() => input.value?.focus());
 
 .world-clock-picker-time {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -301,7 +301,7 @@ onMounted(() => input.value?.focus());
 .world-clock-picker-status {
   padding: 10px 8px;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 
 @media (max-width: 480px) {

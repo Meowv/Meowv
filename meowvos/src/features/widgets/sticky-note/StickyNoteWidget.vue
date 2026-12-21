@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
-import { noteSummary, type Note } from '@/domain/note'
-import { readStickyNoteConfig } from '@/domain/widget'
-import { NotePreview, paperStyle, useNotesStore } from '@/features/notes'
-import type { WidgetCardProps } from '../contract'
+import { computed, watch } from 'vue';
+import { noteSummary, type Note } from '@/domain/note';
+import { readStickyNoteConfig } from '@/domain/widget';
+import { NotePreview, paperStyle, useNotesStore } from '@/features/notes';
+import type { WidgetCardProps } from '../contract';
 
-const props = defineProps<WidgetCardProps>()
+const props = defineProps<WidgetCardProps>();
 const emit = defineEmits<{
-  'open-detail': []
-  'note-action': [action: 'change']
-}>()
-const notes = props.preview ? undefined : useNotesStore()
+  'open-detail': [];
+  'note-action': [action: 'change'];
+}>();
+const notes = props.preview ? undefined : useNotesStore();
 const sample: Note = {
   id: 'preview',
   color: 'yellow',
@@ -19,21 +19,25 @@ const sample: Note = {
   lastEditedAt: 0,
   revision: 1,
   content: '周末计划\n\n- [x] 预约展览\n- [ ] 买一束花\n- [ ] 带上相机',
-}
+};
 
-const config = computed(() => readStickyNoteConfig(props.item.widgetConfig, props.size))
+const config = computed(() => readStickyNoteConfig(props.item.widgetConfig, props.size));
 const note = computed(() =>
-  props.preview ? sample : config.value?.mode === 'single' ? notes?.find(config.value.noteId) : undefined,
-)
-const summary = computed(() => noteSummary(note.value?.content ?? ''))
+  props.preview
+    ? sample
+    : config.value?.mode === 'single'
+      ? notes?.find(config.value.noteId)
+      : undefined,
+);
+const summary = computed(() => noteSummary(note.value?.content ?? ''));
 const attachments = computed(() =>
   note.value && !props.preview ? notes?.attachmentsFor(note.value.id) : undefined,
-)
+);
 function opacityOf(id?: string) {
-  return id ? (notes?.canvas.get(id)?.opacity ?? 1) : 1
+  return id ? (notes?.canvas.get(id)?.opacity ?? 1) : 1;
 }
-const paper = computed(() => paperStyle(note.value?.color ?? 'yellow', opacityOf(note.value?.id)))
-const compact = computed(() => props.size === 'small')
+const paper = computed(() => paperStyle(note.value?.color ?? 'yellow', opacityOf(note.value?.id)));
+const compact = computed(() => props.size === 'small');
 const updated = computed(() =>
   note.value && !props.preview
     ? new Intl.DateTimeFormat(props.language, {
@@ -42,23 +46,23 @@ const updated = computed(() =>
         timeZone: props.timeZone,
       }).format(note.value.lastEditedAt)
     : '',
-)
+);
 const missing = computed(() =>
   note.value?.deletedAt
     ? props.t('notes.deleted')
     : props.t(
         notes?.failed ? 'notes.loadFailed' : notes?.ready ? 'notes.missing' : 'widget.cardLoading',
       ),
-)
+);
 
 // The gallery renders a sample even while the account is hydrating; it never opens the database.
 watch(
   () => [props.preview, props.item.id] as const,
   ([preview]) => {
-    if (!preview) void notes?.init()
+    if (!preview) void notes?.init();
   },
   { immediate: true },
-)
+);
 </script>
 
 <template>
@@ -82,12 +86,7 @@ watch(
       <span v-else-if="!note.content.trim()" class="note-widget-message">{{
         t('notes.placeholder')
       }}</span>
-      <NotePreview
-        v-if="summary.body"
-        :content="summary.body"
-        :attachments="attachments"
-        compact
-      />
+      <NotePreview v-if="summary.body" :content="summary.body" :attachments="attachments" compact />
       <time
         v-if="!compact && updated && note.content.trim()"
         class="note-widget-time"
@@ -134,7 +133,7 @@ watch(
   line-height: 1.46;
 }
 .note-widget-title {
-  font-weight: 750;
+  font-weight: var(--font-weight-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -151,12 +150,12 @@ watch(
   align-self: end;
   flex: none;
   color: var(--note-muted);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
 }
 .note-widget-message {
   color: var(--note-muted);
   text-align: start;
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   overflow-wrap: anywhere;
   padding: 8px;
 }

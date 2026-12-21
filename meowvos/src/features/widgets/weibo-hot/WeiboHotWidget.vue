@@ -185,13 +185,15 @@ const {
             loading="lazy"
             @error="onWeiboImageError"
           />
-          <span v-else class="text-[11px] font-semibold text-[var(--text-secondary)]">{{
-            weiboIcon.text
-          }}</span>
+          <span
+            v-else
+            class="text-(length:--text-micro-size) font-semibold text-[var(--text-secondary)]"
+            >{{ weiboIcon.text }}</span
+          >
         </span>
         <div class="min-w-0">
           <div
-            class="truncate text-[13px] font-semibold leading-[18px] text-[var(--text-secondary)]"
+            class="truncate text-(length:--text-control-size) font-semibold leading-[18px] text-[var(--text-secondary)]"
           >
             {{ label }}
           </div>
@@ -242,12 +244,12 @@ const {
         v-else-if="state.status === 'error'"
         class="flex h-full flex-col items-center justify-center gap-1 px-2 text-center"
       >
-        <span class="line-clamp-2 text-[11px] text-[var(--text-secondary)]">{{
+        <span class="line-clamp-2 text-(length:--text-micro-size) text-[var(--text-secondary)]">{{
           t('widget.weiboHot.loadFailed')
         }}</span>
         <button
           type="button"
-          class="text-[11px] text-[var(--meowv-os-danger)] transition-colors hover:text-[var(--meowv-os-danger)] hover:underline"
+          class="text-(length:--text-micro-size) text-[var(--meowv-os-danger)] transition-colors hover:text-[var(--meowv-os-danger)] hover:underline"
           @pointerdown.stop
           @click.stop="onRefreshClick"
         >
@@ -292,7 +294,7 @@ const {
           </span>
           <div class="flex h-[18px] min-w-0 items-center gap-1">
             <p
-              class="min-w-0 flex-1 truncate text-[12px] font-medium leading-[18px] text-[var(--text-secondary)]"
+              class="min-w-0 flex-1 truncate text-(length:--text-caption-size) font-medium leading-[18px] text-[var(--text-secondary)]"
             >
               {{ item.title }}
             </p>

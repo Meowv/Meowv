@@ -102,16 +102,16 @@ onMounted(async () => {
 .about-name {
   margin: 0;
   color: var(--text);
-  font-size: 30px;
-  font-weight: 650;
+  font-size: var(--text-large-title-size);
+  font-weight: var(--font-weight-semibold);
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: var(--leading-large-title);
 }
 
 .about-version {
   margin: 6px 0 0;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 
 .about-specs {
@@ -124,7 +124,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 16px;
   min-height: 30px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   line-height: 1.4;
 }
 
@@ -166,7 +166,7 @@ onMounted(async () => {
   }
 
   .about-name {
-    font-size: 26px;
+    font-size: var(--text-large-title-size);
   }
 }
 </style>

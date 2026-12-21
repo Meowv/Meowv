@@ -23,6 +23,7 @@ import {
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n';
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme';
 import { supportedTimeZone } from '@/shared/time/timeZones';
+import { normalizeFont, normalizeTextSize, type UiFont, type UiTextSize } from './typography';
 
 /**
  * 用户可见偏好的功能内视图。书签数据与设置窗口本身由 `@/features/settings` 负责；
@@ -103,6 +104,8 @@ interface PreferenceValues extends Partial<DockPreferences> {
    * 同一账号在宽屏与竖屏可以使用不同方向，而桌面布局仍保持同步。
    */
   desktopScrollDirection?: DesktopScrollDirection;
+  uiTextSize?: UiTextSize;
+  uiFont?: UiFont;
   dockPins?: unknown;
   appOrder?: unknown;
   currentPage?: unknown;
@@ -206,6 +209,8 @@ function restoreDockPins(pins: unknown): string[] | undefined {
 // 本地程序坞保存带 pins 的对象，v1 线上契约使用字符串数组。
 function fromRemote(remote: PreferencesEnvelope): PreferencesEnvelope {
   const { dockPins, ...rest } = remote.preferences;
+  delete rest.uiFont;
+  delete rest.uiTextSize;
   const pins = restoreDockPins(dockPins);
   if (pins) rest.dockPins = { pins };
   return { ...remote, preferences: rest };
@@ -279,6 +284,11 @@ export const usePreferencesStore = defineStore('settings', () => {
   const linkOpenMode = ref<LinkOpenMode>('new-tab');
   const stageManager = ref(false);
   const stageAutoHide = ref(false);
+  const uiFont = ref<UiFont>('system');
+  const savedSize = ref<UiTextSize>('default');
+  const draftSize = ref<UiTextSize>();
+  const uiTextSize = computed(() => draftSize.value ?? savedSize.value);
+  let sizeVersion = 0;
   const desktopScrollDirection = ref<DesktopScrollDirection>(DEFAULT_DESKTOP_SCROLL_DIRECTION);
   const savedDock = ref({ ...DOCK_DEFAULTS });
   const themeColor = ref<ThemeColor>('green');
@@ -363,7 +373,13 @@ export const usePreferencesStore = defineStore('settings', () => {
   }
 
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedSettings | null): void {
+    if (target !== storage) {
+      ++sizeVersion;
+      draftSize.value = undefined;
+    }
     storage = target;
+    savedSize.value = normalizeTextSize(persisted?.uiTextSize);
+    uiFont.value = normalizeFont(persisted?.uiFont);
     themeColor.value = isThemeColor(persisted?.themeColor) ? persisted.themeColor : 'green';
     appearance.value = isAppearanceMode(persisted?.appearance) ? persisted.appearance : 'system';
     language.value = isLocale(persisted?.language) ? persisted.language : DEFAULT_LOCALE;
@@ -401,7 +417,7 @@ export const usePreferencesStore = defineStore('settings', () => {
     const target = storage;
     const signal = controller.signal;
     const task = localQueue.then(async () => {
-      if (signal.aborted) return false;
+      if (signal.aborted || target !== storage) return false;
       const payload: PersistedSettings = {
         // 远端是完整快照；不能把此前本地的结构化字段混回已删除的键。
         ...(remote ? {} : syncableValues()),
@@ -411,13 +427,15 @@ export const usePreferencesStore = defineStore('settings', () => {
         timeZone: timeZone.value,
         // 本地偏好：随每次写入一起落盘，但不出现在 `syncableValues()` 里。
         desktopScrollDirection: desktopScrollDirection.value,
+        uiTextSize: savedSize.value,
+        uiFont: uiFont.value,
         ...change,
         pendingPreferenceKeys: updatePending(pendingKeys.value),
         revision: remote ? remote.revision : revision,
         syncedPreferences: remote ? remote.preferences : (syncedPreferences ?? undefined),
       };
       await target?.setJson(LOGICAL_KEY, payload);
-      if (!signal.aborted) restoreStorage(target, payload);
+      if (!signal.aborted && target === storage) restoreStorage(target, payload);
       return true;
     });
     localQueue = task.then(
@@ -701,6 +719,21 @@ export const usePreferencesStore = defineStore('settings', () => {
     return saveChange({ stageAutoHide: enabled });
   }
 
+  // 预览与已保存值分开，其他偏好写入时不能带上尚未成功的字号。
+  async function setUiTextSize(value: UiTextSize) {
+    const version = ++sizeVersion;
+    const size = normalizeTextSize(value);
+    draftSize.value = size;
+    try {
+      return await persist({ uiTextSize: size });
+    } catch (error) {
+      if (version === sizeVersion) throw error;
+      return false;
+    } finally {
+      if (version === sizeVersion) draftSize.value = undefined;
+    }
+  }
+
   /** 只落本地：不进入同步键，也不产生 pending 或远端 revision 变化。 */
   function setDesktopScrollDirection(value: DesktopScrollDirection): Promise<boolean> {
     return persist({ desktopScrollDirection: normalizeDesktopScrollDirection(value) });
@@ -743,6 +776,10 @@ export const usePreferencesStore = defineStore('settings', () => {
     stageAutoHide,
     desktopScrollDirection,
     setDesktopScrollDirection,
+    uiTextSize,
+    uiFont,
+    setUiTextSize,
+    setUiFont: (value: UiFont) => persist({ uiFont: normalizeFont(value) }),
     dock,
     setDock,
     previewingDockMagnification: computed(() => draftDock.value.dockMagnification !== undefined),

@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
   min-height: 28px;
   border-radius: var(--radius-pill);
   padding: var(--space-1) var(--space-3);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

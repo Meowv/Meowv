@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { inject, nextTick, onMounted, provide, ref, watch } from 'vue';
+import { inject, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { meowvOSApi } from '@/core/api';
 import { RouterView, useRoute } from 'vue-router';
 import AppErrorBoundary from '@/shared/ui/AppErrorBoundary.vue';
@@ -7,7 +7,7 @@ import GlobalToast from '@/shared/ui/GlobalToast.vue';
 import MeowvOSShell from '@/layouts/MeowvOSShell.vue';
 import { routeLoading } from '@/core/shared/route-state';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
-import { THEME_COLORS, usePreferencesStore } from '@/features/preferences';
+import { THEME_COLORS, usePreferencesStore, applyTypography } from '@/features/preferences';
 import { useAuthStore } from '@/features/account';
 import { LOCALE_META } from '@/i18n';
 import { SyncConflictModal, useSyncStore } from '@/features/layout-sync';
@@ -42,6 +42,13 @@ watch(
   },
   { immediate: true, flush: 'sync' },
 );
+
+watch(
+  [() => boot?.scopeReady.value ?? true, () => settings.uiTextSize, () => settings.uiFont],
+  ([ready, size, font]) => applyTypography(ready ? size : 'default', ready ? font : 'system'),
+  { immediate: true, flush: 'sync' },
+);
+onBeforeUnmount(() => applyTypography('default', 'system'));
 
 function reportHealthFailure(): void {
   showToast(settings.t('boot.unavailable'), {

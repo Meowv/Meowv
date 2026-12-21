@@ -186,7 +186,7 @@ function moveDay(event: KeyboardEvent, from: Date): void {
 
 <style scoped>
 .date-picker-panel {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }

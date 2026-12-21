@@ -266,6 +266,7 @@ export class HtmlPageProvider implements PageProvider {
       top: '0',
       pointerEvents: 'none',
       zIndex: '-2147483647',
+      fontFamily: 'var(--font-system, system-ui)',
       contain: 'strict',
     });
     const viewport = document.createElement('div');

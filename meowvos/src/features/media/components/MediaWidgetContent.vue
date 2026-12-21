@@ -254,8 +254,8 @@ function toggle() {
   white-space: nowrap;
 }
 .media-widget-text strong {
-  font-size: clamp(13px, 8.7cqh, 21px);
-  font-weight: 650;
+  font-size: clamp(13px, calc(8.7cqh + var(--ui-text-step)), 21px);
+  font-weight: var(--font-weight-medium);
 }
 @container media-widget (min-height:140px) {
   [data-media-variant='artwork'] .media-widget-text strong,
@@ -269,8 +269,8 @@ function toggle() {
 }
 .media-widget-text span {
   color: var(--media-secondary);
-  font-size: clamp(11px, 6.9cqh, 16px);
-  font-weight: 500;
+  font-size: clamp(11px, calc(6.9cqh + var(--ui-text-step)), 16px);
+  font-weight: var(--font-weight-regular);
 }
 .media-widget-text:focus-visible {
   background: var(--meowv-os-focus);
@@ -300,10 +300,10 @@ function toggle() {
   gap: 4cqh;
 }
 [data-media-variant='vinyl'] strong {
-  font-size: clamp(14px, 10cqh, 24px);
+  font-size: clamp(14px, calc(10cqh + var(--ui-text-step)), 24px);
 }
 [data-media-variant='vinyl'] span {
-  font-size: clamp(12px, 7.5cqh, 18px);
+  font-size: clamp(12px, calc(7.5cqh + var(--ui-text-step)), 18px);
 }
 [data-media-variant='vinyl'] .media-widget-transport {
   align-self: start;
@@ -361,10 +361,10 @@ function toggle() {
   align-self: center;
 }
 .with-volume .media-widget-text strong {
-  font-size: 14px;
+  font-size: var(--text-body-size);
 }
 .with-volume .media-widget-text span {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
 }
 .with-volume .media-widget-progress :deep(> span) {
   display: none;

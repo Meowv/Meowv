@@ -287,7 +287,7 @@ function close(restore: boolean) {
   color: var(--text);
 }
 .music-modes span {
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   color: var(--text-muted);
   padding: 6px 10px 3px;
 }
@@ -297,7 +297,7 @@ function close(restore: boolean) {
   align-items: center;
   text-align: start;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   background: none;
   color: inherit;
   border: 0;

@@ -684,3 +684,77 @@ it('never queues guest edits or uploads them on a later login', async () => {
   expect(save).not.toHaveBeenCalled();
   settings.stopRemote();
 });
+
+it('keeps type choices on the current device across pulls and strips remote lookalikes', async () => {
+  const { settings, target, adapter } = setupStorage('alice');
+  await settings.setUiTextSize('large');
+  await settings.setUiFont('inter');
+  expect(settings.preferencePending).toBe(false);
+  const save = vi.fn(async (preferences: Record<string, unknown>) => ({
+    preferences,
+    revision: 2,
+  }));
+  settings.bindRemote(
+    async () => ({
+      revision: 1,
+      preferences: { uiFont: 'harmony', uiTextSize: 'small', appearance: 'dark', other: 'keep' },
+    }),
+    save,
+    () => true,
+  );
+  await settings.pullRemote();
+  expect(settings.appearance).toBe('dark');
+  await settings.setThemeColor('yellow');
+  await settings.pullRemote();
+  expect(save).toHaveBeenCalledOnce();
+  const sent = save.mock.calls[0]![0];
+  expect(sent).toHaveProperty('other', 'keep');
+  expect(sent).not.toHaveProperty('uiTextSize');
+  expect(sent).not.toHaveProperty('uiFont');
+  settings.stopRemote();
+  const guest = new ScopedStorage(adapter, { ...target.scope, userId: null });
+  settings.restoreStorage(guest, await settings.readStorage(guest));
+  expect(settings.uiTextSize).toBe('default');
+  expect(settings.uiFont).toBe('system');
+  settings.restoreStorage(target, await settings.readStorage(target));
+  expect(settings.uiTextSize).toBe('large');
+  expect(settings.uiFont).toBe('inter');
+  await settings.setUiTextSize('default');
+  expect(settings.uiFont).toBe('inter');
+  await settings.setUiFont('system');
+  expect(await target.getJson('settings')).toMatchObject({
+    uiTextSize: 'default',
+    uiFont: 'system',
+    themeColor: 'yellow',
+  });
+});
+
+it('previews the latest size and rolls back only a failed current write', async () => {
+  const { settings, target, adapter } = setupStorage();
+  const writes = vi.spyOn(adapter, 'set').mockRejectedValueOnce(new Error('full'));
+  const first = settings.setUiTextSize('small');
+  const latest = settings.setUiTextSize('large');
+  expect(settings.uiTextSize).toBe('large');
+  await expect(first).resolves.toBe(false);
+  expect(settings.uiTextSize).toBe('large');
+  await latest;
+  writes.mockRejectedValueOnce(new Error('full'));
+  const failed = settings.setUiTextSize('default');
+  expect(settings.uiTextSize).toBe('default');
+  await expect(failed).rejects.toThrow('full');
+  expect(settings.uiTextSize).toBe('large');
+  await settings.setThemeColor('blue');
+  expect(await target.getJson('settings')).toMatchObject({ uiTextSize: 'large' });
+});
+
+it('ignores invalid local type preferences and discards previews when switching users', async () => {
+  const { settings, adapter, target } = setupStorage('alice');
+  settings.restoreStorage(target, { uiTextSize: 'huge' as never, uiFont: 'invalid' as never });
+  expect(settings.uiTextSize).toBe('default');
+  expect(settings.uiFont).toBe('system');
+  const pending = settings.setUiTextSize('large');
+  settings.stopRemote();
+  settings.restoreStorage(new ScopedStorage(adapter, { ...target.scope, userId: 'bob' }), null);
+  await pending;
+  expect(settings.uiTextSize).toBe('default');
+});

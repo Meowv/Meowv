@@ -335,8 +335,8 @@ onBeforeUnmount(() => {
   height: 16px;
 }
 .panel__title {
-  font-size: 16px;
-  font-weight: 650;
+  font-size: var(--text-headline-size);
+  font-weight: var(--font-weight-semibold);
 }
 .graph-host :deep(.graph-link) {
   stroke: var(--text-muted);
@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
 }
 .graph-host :deep(text) {
   fill: var(--text);
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   paint-order: stroke;
   stroke: var(--surface);
   stroke-width: 3px;
