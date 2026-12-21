@@ -19,15 +19,17 @@ const reducedMotion =
   style.match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
 
 it('托盘复用液态玻璃材质，局部高光不拦截指针', () => {
-  expect(tray).toMatch(/backdrop-filter:\s*blur\(var\(--glass-blur[^)]*\)\)/);
+  expect(tray).toMatch(/backdrop-filter:\s*blur\(var\(--dock-blur[^)]*\)\)/);
   expect(tray).toMatch(/saturate\(var\(--glass-saturation[^)]*\)\)/);
 
   expect(tray).toMatch(/var\(--liquid-dock\)/);
   expect(tray).toContain('var(--liquid-rim)');
   expect(tray).toContain('var(--liquid-sheen)');
-  const glint = rule('.window-dock-entry::after');
+  const glint = rule('.window-dock-tray::before');
   expect(glint).toContain('pointer-events: none');
   expect(glint).toContain('var(--dock-glint)');
+  expect(glint).toContain('--dock-glint-x');
+  expect(glint).toContain('--dock-track-shift');
   expect(glint).toContain('opacity: 0');
 });
 
@@ -48,7 +50,7 @@ it('拖入态用主题色内发光提示，保留毛玻璃本体', () => {
 it('新增的悬停与选中过渡在减少动效偏好下全部关闭', () => {
   for (const selector of [
     '.window-dock-tray',
-    '.window-dock-entry::after',
+    '.window-dock-tray::before',
     '.window-dock-button',
     '.window-dock-icon',
     '.window-dock-running',

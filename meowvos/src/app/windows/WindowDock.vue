@@ -148,6 +148,8 @@ function motionTarget(key: string, restoring: boolean): DOMRect | undefined {
 
 let edgeHovered = false;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let glintFrame = 0;
+let glintX: number | undefined;
 let pointerFrame = 0;
 let pointerX: number | undefined;
 let trayCenter = 0;
@@ -308,21 +310,34 @@ function magnify(event: PointerEvent): void {
     overflow.value ||
     props.disabled ||
     props.dropIndex !== undefined ||
-    !!props.draggingKey ||
-    dock.value.dockMagnification === 1 ||
+    props.draggingKey ||
     event.buttons !== 0 ||
     !tray.value ||
     !props.entries.length ||
-    pointerX === event.clientX
+    glintX === event.clientX
   )
     return;
-  // Re-entry while settling uses the original center, independent of tray translation.
-  if (pointerX === undefined && !captureTrack()) return;
+
+  // 用未位移的托盘中心作原点，放大过程中由 CSS 补偿位移，无需逐帧读取布局。
+  if (glintX === undefined && !captureTrack()) return;
+  glintX = event.clientX;
+  if (!glintFrame) {
+    glintFrame = requestAnimationFrame(() => {
+      glintFrame = 0;
+      if (glintX !== undefined)
+        tray.value?.style.setProperty('--dock-glint-x', `${glintX - trayCenter}px`);
+    });
+  }
+  if (dock.value.dockMagnification === 1) return;
   pointerX = event.clientX;
   scheduleMagnification();
 }
 
 function clearMagnification(immediately = false): void {
+  cancelAnimationFrame(glintFrame);
+  glintFrame = 0;
+  glintX = undefined;
+  tray.value?.style.removeProperty('--dock-glint-x');
   pointerX = undefined;
   if (immediately) {
     cancelAnimationFrame(pointerFrame);
@@ -564,8 +579,12 @@ watch(
         'overflow-x-auto': overflow,
       }"
       :inert="!visible || undefined"
-      @pointerenter="reveal()"
+      @pointerenter="
+        reveal();
+        magnify($event);
+      "
       @pointermove.passive="magnify"
+      @pointercancel="clearMagnification()"
       @pointerleave="
         leave();
         clearMagnification();
@@ -706,14 +725,15 @@ watch(
   gap: var(--dock-item-gap);
   padding: var(--dock-tray-padding);
   border-radius: var(--dock-tray-radius);
+  position: relative;
   background: var(--liquid-sheen), var(--liquid-dock);
   box-shadow:
     var(--liquid-rim),
+    var(--liquid-depth),
     0 0 0 0.5px rgb(148 163 184 / 28%),
     var(--glass-shadow);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation)) brightness(1.04);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation))
-    brightness(1.04);
+  backdrop-filter: blur(var(--dock-blur)) saturate(var(--glass-saturation)) brightness(1.04);
+  -webkit-backdrop-filter: blur(var(--dock-blur)) saturate(var(--glass-saturation)) brightness(1.04);
   scrollbar-width: none;
   pointer-events: auto;
   translate: var(--dock-track-shift, 0px) 0;
@@ -743,6 +763,7 @@ watch(
   background-color: color-mix(in srgb, var(--accent) 22%, var(--liquid-dock));
   box-shadow:
     var(--liquid-rim),
+    var(--liquid-depth),
     inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent),
     0 0 0 0.5px rgb(148 163 184 / 22%),
     0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent),
@@ -751,23 +772,26 @@ watch(
 .window-dock-entry {
   position: relative;
 }
-/* 光斑跟随当前图标所在的下沿，不参与放大计算与命中测试。 */
-.window-dock-entry::after {
+/* 单层边缘高光，图标与运行指示器始终在其上方。 */
+.window-dock-tray::before {
   content: '';
   position: absolute;
   pointer-events: none;
-  inset: auto 0 calc(-1 * var(--dock-tray-padding)) 0;
-  height: 6px;
-  background: var(--dock-glint);
+  inset: 0;
+  border-radius: inherit;
+  background-image: var(--dock-glint);
+  background-repeat: no-repeat;
+  background-size: 124px 100%;
+  background-position: calc(50% + var(--dock-glint-x, 0px) - var(--dock-track-shift, 0px)) center;
   opacity: 0;
   transition: opacity 140ms ease-out;
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (update: fast) {
-  .window-dock-tray:not(.is-drop-target) .window-dock-entry:hover::after {
-    opacity: 0.8;
+  .window-dock-tray:not(.is-drop-target, .overflow-x-auto):hover::before {
+    opacity: 0.9;
   }
 }
-.window-dock-tray:not(.is-drop-target) .window-dock-entry:active::after {
+.window-dock-tray:not(.is-drop-target, .overflow-x-auto):active::before {
   opacity: 1;
 }
 .window-dock-entry.has-separator {
@@ -869,7 +893,7 @@ watch(
   clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
 @media (prefers-reduced-motion: reduce) {
-  .window-dock-entry::after,
+  .window-dock-tray::before,
   .window-dock-tray,
   .window-dock-button,
   .window-dock-icon,

@@ -72,7 +72,7 @@
   --glass-bg: light-dark(rgb(235 240 248 / 88%), rgb(14 19 29 / 78%));
   --meowv-os-raised: light-dark(rgb(243 247 252 / 96%), rgb(25 32 46 / 96%));
   /* 程序坞托盘贴近 macOS：低不透明度底色，让壁纸经模糊后仍能透出来。 */
-  --meowv-os-dock-surface: light-dark(rgb(244 248 255 / 30%), rgb(18 24 36 / 42%));
+  --meowv-os-dock-surface: light-dark(rgb(244 248 255 / 22%), rgb(18 24 36 / 35%));
   --meowv-os-widget-top: light-dark(rgb(245 248 253 / 94%), rgb(67 76 93 / 82%));
   --meowv-os-widget-bottom: light-dark(rgb(220 230 244 / 94%), rgb(21 26 37 / 90%));
   --glass-reflection: linear-gradient(155deg, rgb(220 235 255 / 8%), transparent 45%);
@@ -84,14 +84,16 @@
   --tile-shadow: 0 4px 14px light-dark(rgb(22 39 64 / 12%), rgb(0 0 0 / 24%));
   --glass-tile-blur: 10px;
   --glass-overlay-feather: 14px;
-  --glass-control-tile: light-dark(rgb(244 248 255 / 84%), rgb(25 32 46 / 84%));
+  --glass-control-tile: light-dark(rgb(244 248 255 / 74%), rgb(25 32 46 / 78%));
   --glass-control-rim: light-dark(rgb(32 53 79 / 20%), rgb(200 219 247 / 17%));
   --liquid-rim: 0 0 transparent;
   --liquid-sheen: none;
   --liquid-menu: var(--surface);
   --liquid-lite-rim: 0 0 transparent;
   --liquid-thumb: currentColor;
+  --dock-blur: 14px;
   --dock-glint: none;
+  --liquid-depth: 0 0 transparent;
   --liquid-control: var(--surface);
   --liquid-dock: var(--surface);
 
@@ -164,7 +166,12 @@
     :root {
       --liquid-control: var(--glass-control-tile);
       --liquid-dock: var(--meowv-os-dock-surface);
-      --dock-glint: radial-gradient(ellipse at bottom, white, transparent 70%);
+      --dock-glint:
+        radial-gradient(ellipse 50% 24% at 50% 0%, rgb(255 255 255 / 88%), transparent),
+        radial-gradient(ellipse 36% 14% at 50% 100%, rgb(220 246 255 / 80%), transparent);
+      --liquid-depth:
+        inset 0 3px 5px light-dark(rgb(255 255 255 / 38%), rgb(235 248 255 / 14%)),
+        inset 0 -3px 6px rgb(15 34 68 / 11%), inset 0 -2px 1px rgb(208 236 255 / 34%);
       --liquid-rim:
         inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(248 252 255 / 48%)),
         inset 1px 0 1px rgb(255 255 255 / 28%), inset -1px 0 1px rgb(255 255 255 / 14%),
