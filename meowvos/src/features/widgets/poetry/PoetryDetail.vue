@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { UiIcon } from '@/shared/icons';
+import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import type { WidgetDetailProps } from '../contract';
 import { copyPoem, usePoetry } from './usePoetry';
 import InkLandscape from './InkLandscape.vue';
@@ -67,7 +68,7 @@ function show(id?: string) {
         }}
       </button>
     </header>
-    <div ref="page" class="page meowv-os-scrollbar">
+    <div ref="page" v-reveal-scrollbar class="page desktop-app-scroll">
       <template v-if="shelf">
         <p v-if="!state?.favorites.length">{{ t('widget.poetry.empty') }}</p>
         <button
@@ -181,7 +182,6 @@ button[aria-pressed='true'] {
 }
 .page {
   flex: 1;
-  overflow: auto;
   min-height: 0;
   padding: 12px 24px;
   overflow-wrap: anywhere;
