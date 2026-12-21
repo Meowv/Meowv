@@ -91,7 +91,9 @@ function weatherType(item: DesktopItem): WeatherWidgetType | undefined {
 
 function currentWeatherUnit(item: DesktopItem): (typeof weatherUnits)[number] {
   const config = item.widgetConfig;
-  return config && isWeatherWidgetType(config.widgetType) && config.unit === 'F' ? 'F' : 'C';
+  return config && isWeatherWidgetType(config.widgetType) && (config as WidgetConfig<WeatherWidgetType>).unit === 'F'
+    ? 'F'
+    : 'C';
 }
 
 export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] {
