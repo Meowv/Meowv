@@ -155,17 +155,45 @@ defineEmits<{ select: [entry: MenuEntry]; hover: [entry: MenuEntry]; action: [id
   cursor: not-allowed;
 }
 .meowv-os-menu-item:hover:not(:disabled) {
-  background: var(--meowv-os-accent-hover);
+  background-color: var(--meowv-os-accent-hover);
 }
 .meowv-os-menu-item:focus-visible:not(:disabled),
 .meowv-os-menu-item[aria-expanded='true'] {
-  background: var(--meowv-os-selected);
+  background-color: var(--meowv-os-selected);
 }
 .meowv-os-menu-item--danger {
   color: var(--meowv-os-danger);
 }
 .meowv-os-menu-item--danger:is(:hover, :focus-visible):not(:disabled) {
-  background: var(--meowv-os-danger-bg);
+  background-color: var(--meowv-os-danger-bg);
+}
+/* 光带只画在当前行的底色上，不遮挡文字，也不为每行添加滤镜。 */
+.meowv-os-menu-item:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
+  background-image: var(--menu-glass-glint, none);
+  background-repeat: no-repeat;
+  background-size: 135% 100%;
+  background-position: 50% 0;
+}
+@media (hover: hover) and (pointer: fine) and (update: fast) and (prefers-reduced-motion: no-preference) {
+  .meowv-os-menu-item:enabled:hover {
+    animation: menu-glint-in 280ms var(--system-overlay-ease);
+  }
+}
+@keyframes menu-glint-in {
+  from {
+    background-position: 190% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meowv-os-menu-item {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .meowv-os-menu-item:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 @media (pointer: coarse) {
   .meowv-os-menu-item {

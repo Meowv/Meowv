@@ -187,6 +187,15 @@
         inset 0 1px 0 light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 23%)),
         inset 0 -1px 0 rgb(8 18 36 / 12%);
       --liquid-menu: light-dark(rgb(245 249 255 / 87%), rgb(24 31 44 / 88%));
+      --menu-glass-fill: light-dark(rgb(245 249 255 / 79%), rgb(22 29 42 / 83%));
+      --menu-glass-glint: radial-gradient(
+        ellipse 45% 100% at 50% 0%,
+        light-dark(rgb(255 255 255 / 54%), rgb(211 234 255 / 18%)),
+        transparent
+      );
+      --menu-glass-edge:
+        inset 1px 0 1px rgb(255 255 255 / 22%), inset -1px 0 1px rgb(220 238 255 / 15%),
+        inset 0 1px 0 rgb(255 255 255 / 38%);
       --liquid-thumb:
         linear-gradient(145deg, rgb(255 255 255 / 60%), transparent 55%), currentColor;
     }
