@@ -24,6 +24,7 @@ export const APP_ICON_NAMES = [
   'radio',
   'music',
   'books',
+  'poetry',
   'markdown',
   'preview',
   'camera',

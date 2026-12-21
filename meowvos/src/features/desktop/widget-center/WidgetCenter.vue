@@ -14,6 +14,7 @@ import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget';
 import { NoteSelector, useNotesStore } from '@/features/notes';
 import {
   WidgetConfigPanel,
+  useCopyPoetry,
   WidgetGallery,
   WidgetRenderer,
   type WidgetConfigSaveState,
@@ -30,8 +31,8 @@ import DesktopWidgetTile from '../items/DesktopWidgetTile.vue';
 import { desktopItemTitle } from '../items/itemTitle';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import {
-  calendarConfigFromMenuId,
-  calendarMenu,
+  widgetVariantFromMenuId,
+  widgetVariantMenu,
   canEditWidgetFromMenu,
   widgetEditMenuLabel,
 } from '../items/widgetItemMenu';
@@ -332,6 +333,7 @@ function keyboardContext(item: CenterWidget, event: KeyboardEvent) {
   openContext(item, left, bottom);
 }
 
+const copyPoetry = useCopyPoetry(props.t);
 const contextEntries = computed<MenuEntry[]>(() => {
   const item = context.value && store.findItem(context.value.id);
   if (!item) return [];
@@ -340,7 +342,7 @@ const contextEntries = computed<MenuEntry[]>(() => {
       ? [{ id: 'edit', label: widgetEditMenuLabel(item, props.t), icon: 'edit' as const }]
       : []),
     ...buildWidgetSizeMenu(item, props.t),
-    ...calendarMenu(item, props.t),
+    ...widgetVariantMenu(item, props.t),
     { id: 'delete', label: props.t('widget.deleteWidget'), icon: 'delete', divider: true },
   ];
 });
@@ -349,11 +351,12 @@ function contextAction(id: string) {
   const item = context.value && store.findItem(context.value.id);
   context.value = undefined;
   if (!item || !editing.value) return;
+  if (id === 'poetry-copy' && item.widgetType === 'poetry') return copyPoetry();
   if (id === 'delete') remove(item);
   else if (id === 'edit' && canEditWidgetFromMenu(item)) configId.value = item.id;
   else {
     const size = widgetSizeFromMenuId(id, item);
-    const config = calendarConfigFromMenuId(id, item);
+    const config = widgetVariantFromMenuId(id, item);
     if (size && size !== item.widgetSize) {
       animate(() => {
         if (!store.resizeWidget(item.id, size))

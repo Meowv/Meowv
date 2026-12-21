@@ -37,7 +37,26 @@ function currentVariant(item: DesktopItem) {
     : 'month';
 }
 
-export function calendarMenu(item: DesktopItem, t: Translate): MenuEntry[] {
+export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] {
+  if (item.widgetType === 'poetry') {
+    const selected =
+      item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig.variant : undefined;
+    const entries: MenuEntry[] = [
+      { id: 'poetry-copy', label: t('widget.poetry.copy'), icon: 'copy' },
+    ];
+    if (item.widgetSize !== 'large')
+      entries.push({
+        id: 'poetry-variant',
+        label: t('widget.poetry.style'),
+        icon: 'show',
+        children: ['plain', 'vertical'].map((variant) => ({
+          id: 'poetry-variant:' + variant,
+          label: t('widget.poetry.' + variant),
+          checked: (selected ?? 'plain') === variant,
+        })),
+      });
+    return entries;
+  }
   if (!isMediumCalendar(item)) return [];
   return [
     {
@@ -54,7 +73,15 @@ export function calendarMenu(item: DesktopItem, t: Translate): MenuEntry[] {
   ];
 }
 
-export function calendarConfigFromMenuId(id: string, item: DesktopItem) {
+export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
+  if (item.widgetType === 'poetry' && item.widgetSize !== 'large') {
+    const style = (['plain', 'vertical'] as const).find(
+      (value) => id === 'poetry-variant:' + value,
+    );
+    const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
+    if (!style || style === (config?.variant ?? 'plain')) return;
+    return { widgetType: 'poetry', variant: style, refresh: config?.refresh ?? 'period' } as const;
+  }
   const variant = variants.find((value) => id === `calendar-variant:${value}`);
   if (!variant || !isMediumCalendar(item) || currentVariant(item) === variant) return;
   return { widgetType: 'calendar', variant } as const;

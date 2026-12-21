@@ -275,6 +275,9 @@ function isAdded(selection: WidgetSelection): boolean {
       >
         <div v-if="selected" :key="selected.type" class="desktop-content-enter">
           <h2 class="desktop-content-title mb-6">{{ t(selected.meta.labelKey) }}</h2>
+          <p v-if="selected.type === 'poetry'" class="desktop-caption mb-4">
+            {{ t('widget.poetry.privacy') }}
+          </p>
           <div class="flex flex-wrap items-center justify-start gap-x-6 gap-y-8 pb-3">
             <div
               v-for="entry in previews"

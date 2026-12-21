@@ -5,11 +5,12 @@ import type { DesktopItem } from '@/domain/desktop';
 import { isSystemApp } from '@/domain/systemApps';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useItemDissolve } from '@/shared/composables/useItemDissolve';
+import { useCopyPoetry } from '@/features/widgets';
 import { buildWidgetSizeMenu, widgetSizeFromMenuId } from '../items/widgetSizeMenu';
 import { canEditItem } from '../items/canEditItem';
 import {
-  calendarConfigFromMenuId,
-  calendarMenu,
+  widgetVariantFromMenuId,
+  widgetVariantMenu,
   canEditWidgetFromMenu,
   widgetEditMenuLabel,
 } from '../items/widgetItemMenu';
@@ -85,6 +86,7 @@ export function useDesktopMenu({
   tidyLayout,
   undoLayout,
 }: DesktopMenuOptions) {
+  const copyPoetry = useCopyPoetry(t);
   const context = ref<ContextState | null>(null);
 
   const ITEM_MENU = computed<MenuEntry[]>(() => {
@@ -110,7 +112,7 @@ export function useDesktopMenu({
     }
 
     entries.push(...buildWidgetSizeMenu(item, t));
-    entries.push(...calendarMenu(item, t));
+    entries.push(...widgetVariantMenu(item, t));
 
     if (isSystemApp(item)) {
       if (!store.dockPins.includes(item.id))
@@ -343,9 +345,10 @@ export function useDesktopMenu({
       store.updateItem(current.id, { widgetSize: size });
       return;
     }
-    if (id.startsWith('calendar-variant:')) {
+    if (id === 'poetry-copy' && item.widgetType === 'poetry') return copyPoetry();
+    if (id.startsWith('calendar-variant:') || id.startsWith('poetry-variant:')) {
       const current = itemsById.value.get(item.id);
-      const config = current && calendarConfigFromMenuId(id, current);
+      const config = current && widgetVariantFromMenuId(id, current);
       if (!config) return;
       store.saveSnapshot();
       store.updateWidgetConfig(item.id, config);

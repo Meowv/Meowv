@@ -21,6 +21,7 @@ import { APP_ICON_NAMES } from '@/shared/icons/registry/apps';
 
 /** 各类型真实支持的尺寸，来自 docs/baseline/behavior.md §2。 */
 const EXPECTED_SIZES: Record<WidgetType, string[]> = {
+  poetry: ['medium', 'large'],
   calendar: ['mini', 'small', 'medium'],
   clock: ['mini', 'small', 'medium'],
   countdown: ['mini', 'small', 'medium'],
@@ -91,6 +92,7 @@ describe('WIDGET_REGISTRY', () => {
       'weatherDaily',
       'clock',
       'calendar',
+      'poetry',
       'countdown',
       'stickyNote',
       'calculator',

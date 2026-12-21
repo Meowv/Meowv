@@ -3,6 +3,7 @@ import type { FeatureApp } from '@/contracts/feature';
 import { WIDGET_SIZE_MAP, type WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
 import type { WidgetDefinition } from './contract';
+import { poetryDefinition } from './poetry/definition';
 import { clockDefinition } from './clock/definition';
 import { calendarDefinition } from './calendar/definition';
 import { countdownDefinition } from './countdown/definition';
@@ -27,6 +28,7 @@ export function widgetSizeLabel(size: WidgetSize): string {
 export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   clock: clockDefinition,
   calendar: calendarDefinition,
+  poetry: poetryDefinition,
   countdown: countdownDefinition,
   weather: weatherDefinition,
   weatherDetails: weatherDetailsDefinition,

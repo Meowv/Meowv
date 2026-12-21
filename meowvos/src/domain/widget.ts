@@ -38,6 +38,10 @@ export type StickyNoteConfig = { mode: 'single'; noteId: string };
 export type CalendarVariant = 'date' | 'month';
 
 export interface WidgetConfigMap {
+  poetry: {
+    variant?: 'plain' | 'vertical';
+    refresh?: 'period' | 'daily' | 'hourly' | 'manual';
+  };
   calendar: { variant?: CalendarVariant };
   weather: WeatherConfig;
   weatherDetails: WeatherConfig;
