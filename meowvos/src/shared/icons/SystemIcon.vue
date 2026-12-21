@@ -52,7 +52,7 @@ withDefaults(defineProps<{ name: SystemIconName; size?: number }>(), { size: 23 
           ? 'M18 6 6 18M6 6l12 12'
           : name === 'window-minimize'
             ? 'M5 12h14'
-            : 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'
+            : 'M9 3H3v6M15 21h6v-6M3 3l7 7M21 21l-7-7'
       "
       fill="none"
       stroke="currentColor"
