@@ -101,12 +101,23 @@ it('ignores non-primary, cancelled, moved and inert interactions', async () => {
     await hit.trigger('click', { button: 2 });
     await hit.trigger('pointerdown', {
       isPrimary: true,
+      button: 2,
+      pointerId: 2,
+      clientX: 0,
+      clientY: 0,
+    });
+    expect(hit.classes()).not.toContain('pressed');
+    await hit.trigger('pointerup', { pointerId: 2, clientX: 0, clientY: 0 });
+    await hit.trigger('pointerdown', {
+      isPrimary: true,
       button: 0,
       pointerId: 1,
       clientX: 0,
       clientY: 0,
     });
+    expect(hit.classes()).toContain('pressed');
     await hit.trigger('pointermove', { pointerId: 1, clientX: 30, clientY: 0 });
+    expect(hit.classes()).not.toContain('pressed');
     await hit.trigger('pointerup', { pointerId: 1, clientX: 0, clientY: 0 });
     await hit.trigger('click', { detail: 1 });
     await hit.trigger('pointercancel');

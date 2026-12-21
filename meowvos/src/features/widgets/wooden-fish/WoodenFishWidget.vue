@@ -71,21 +71,28 @@ onBeforeUnmount(() => timers.forEach((timer) => clearTimeout(timer)));
 // 只由 click 提交。指针取消、长按或移出热区后产生的合成 click 一律忽略。
 let press: PointerEvent | undefined;
 let cancelled = false;
+const pressed = ref(false);
+function cancel() {
+  cancelled = true;
+  pressed.value = false;
+}
 function down(event: PointerEvent) {
   cancelled = !event.isPrimary || event.button !== 0;
   if (cancelled) return;
   press = event;
+  pressed.value = true;
   (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
 }
 function move(event: PointerEvent) {
   if (press && Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > 8)
-    cancelled = true;
+    cancel();
 }
 function up(event: PointerEvent) {
   move(event);
   if (!press || press.pointerId !== event.pointerId || event.timeStamp - press.timeStamp >= 500)
     cancelled = true;
   press = undefined;
+  pressed.value = false;
 }
 function key(event: KeyboardEvent) {
   if (event.key === 'Enter' || event.key === ' ') {
@@ -117,9 +124,9 @@ function click(event: MouseEvent, action: 'strike' | 'mute' | 'count') {
     @dblclick.stop
     @keydown="key"
     @keyup.space.stop
-    @contextmenu="cancelled = true"
+    @contextmenu="cancel()"
     @pointercancel="
-      cancelled = true;
+      cancel();
       press = undefined;
     "
     @pointermove="move"
@@ -154,6 +161,7 @@ function click(event: MouseEvent, action: 'strike' | 'mute' | 'count') {
     <button
       type="button"
       class="strike"
+      :class="{ pressed }"
       :disabled="preview"
       :aria-label="t('widget.woodenFish.strike')"
       @pointerdown.stop="down"

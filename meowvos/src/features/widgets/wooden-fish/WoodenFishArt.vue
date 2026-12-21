@@ -203,7 +203,7 @@ onBeforeUnmount(() => motion.forEach((a) => a.cancel()));
   transform-origin: 196px 8px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  button:active .mallet {
+  .pressed .mallet {
     transform: rotate(4deg);
   }
 }
