@@ -120,6 +120,17 @@ it('ignores non-primary, cancelled, moved and inert interactions', async () => {
     expect(hit.classes()).not.toContain('pressed');
     await hit.trigger('pointerup', { pointerId: 1, clientX: 0, clientY: 0 });
     await hit.trigger('click', { detail: 1 });
+    for (const selector of ['.count', '.sound']) {
+      await view.get(selector).trigger('pointerdown', {
+        isPrimary: true,
+        button: 0,
+        pointerId: 3,
+        clientX: 0,
+        clientY: 0,
+      });
+      expect(hit.classes()).not.toContain('pressed');
+      await view.get(selector).trigger('pointerup', { pointerId: 3, clientX: 0, clientY: 0 });
+    }
     await hit.trigger('pointercancel');
     await hit.trigger('click', { detail: 1 });
     view.element.setAttribute('inert', '');

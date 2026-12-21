@@ -76,11 +76,11 @@ function cancel() {
   cancelled = true;
   pressed.value = false;
 }
-function down(event: PointerEvent) {
+function down(event: PointerEvent, pressEffect = false) {
   cancelled = !event.isPrimary || event.button !== 0;
   if (cancelled) return;
   press = event;
-  pressed.value = true;
+  pressed.value = pressEffect;
   (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
 }
 function move(event: PointerEvent) {
@@ -164,7 +164,7 @@ function click(event: MouseEvent, action: 'strike' | 'mute' | 'count') {
       :class="{ pressed }"
       :disabled="preview"
       :aria-label="t('widget.woodenFish.strike')"
-      @pointerdown.stop="down"
+      @pointerdown.stop="down($event, true)"
       @click="click($event, 'strike')"
     >
       <WoodenFishArt ref="art" />
