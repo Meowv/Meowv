@@ -95,6 +95,7 @@ watch(poem, () => {
 }
 .source a {
   color: inherit;
+  text-decoration: none;
 }
 .source a:hover {
   color: var(--text);
