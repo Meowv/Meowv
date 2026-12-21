@@ -112,7 +112,9 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .world-clock-card[data-selected] {
   border-color: var(--meowv-os-accent);
-  background: var(--meowv-os-selected);
+  background:
+    var(--glass-reflection), linear-gradient(var(--meowv-os-selected), var(--meowv-os-selected)),
+    color-mix(in srgb, var(--meowv-os-raised) 58%, transparent);
 }
 .world-clock-card:has(.city-select:focus-visible) {
   background: var(--meowv-os-focus);
