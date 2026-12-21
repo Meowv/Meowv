@@ -11,6 +11,13 @@ const variantIcons: Record<(typeof variants)[number], UiIconName> = {
   month: 'calendar-month',
 };
 
+const poetryVariants = ['plain', 'vertical'] as const;
+
+const poetryVariantIcons: Record<(typeof poetryVariants)[number], UiIconName> = {
+  plain: 'article',
+  vertical: 'layout-columns',
+};
+
 export function canEditWidgetFromMenu(item: DesktopItem) {
   return (
     item.type === 'widget' &&
@@ -49,9 +56,10 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
         id: 'poetry-variant',
         label: t('widget.poetry.style'),
         icon: 'show',
-        children: ['plain', 'vertical'].map((variant) => ({
+        children: poetryVariants.map((variant) => ({
           id: 'poetry-variant:' + variant,
           label: t('widget.poetry.' + variant),
+          icon: poetryVariantIcons[variant],
           checked: (selected ?? 'plain') === variant,
         })),
       });
@@ -75,9 +83,7 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
 
 export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
   if (item.widgetType === 'poetry' && item.widgetSize !== 'large') {
-    const style = (['plain', 'vertical'] as const).find(
-      (value) => id === 'poetry-variant:' + value,
-    );
+    const style = poetryVariants.find((value) => id === 'poetry-variant:' + value);
     const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
     if (!style || style === (config?.variant ?? 'plain')) return;
     return { widgetType: 'poetry', variant: style, refresh: config?.refresh ?? 'period' } as const;
