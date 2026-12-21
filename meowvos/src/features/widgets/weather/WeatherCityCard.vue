@@ -98,8 +98,11 @@ const range = computed(() => {
   box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
 }
 .weather-city[aria-pressed='true'] {
+  background:
+    var(--glass-reflection), linear-gradient(var(--meowv-os-selected), var(--meowv-os-selected)),
+    linear-gradient(155deg, var(--weather-top), var(--weather-bottom));
   box-shadow:
-    inset 0 0 0 2px var(--meowv-os-accent),
+    inset 0 0 0 1px var(--meowv-os-accent),
     var(--weather-card-shadow);
 }
 .weather-city-main {
