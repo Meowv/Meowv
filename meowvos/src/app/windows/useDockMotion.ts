@@ -3,20 +3,40 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { createGenieRenderer, type GenieMotion } from './genieMotion';
 import { motionPresets } from './motionPresets';
 
-type Flight = {
+type WindowMotion = { animation?: Animation; lights?: Animation };
+
+type Flight = WindowMotion & {
   key: string;
   restoring: boolean;
   complete: () => void;
   controller: AbortController;
-  animation?: Animation;
   mesh?: GenieMotion;
   settling?: boolean;
 };
 
-function scaleFrames(frame: DOMRect, dock: DOMRect): Keyframe[] {
+function animateLights(element: HTMLElement, frames: Keyframe[], timing: KeyframeAnimationOptions) {
+  const lights = element.querySelector<HTMLElement>(
+    ':scope > [data-window-header] .desktop-app-traffic',
+  );
+  if (lights?.offsetWidth) return lights.animate(frames, timing);
+}
+
+// 只对前往 Dock 的窗口淡出灯组。中间帧只设透明度，缩放比在首尾帧间线性插值。
+export function dockLightFrames(scale: number, restoring: boolean): Keyframe[] {
+  const frames = [
+    { offset: 0, '--light-parent-x': 1, '--light-parent-y': 1, opacity: 1 },
+    { offset: 0.45, opacity: 1 },
+    { offset: 0.65, opacity: 0 },
+    { offset: 1, '--light-parent-x': scale, '--light-parent-y': scale, opacity: 0 },
+  ];
+  return restoring
+    ? frames.reverse().map((frame) => ({ ...frame, offset: 1 - frame.offset }))
+    : frames;
+}
+
+function scaleFrames(frame: DOMRect, dock: DOMRect, scale: number): Keyframe[] {
   const x = dock.x + dock.width / 2 - frame.x - frame.width / 2;
   const y = dock.y + dock.height / 2 - frame.y - frame.height / 2;
-  const scale = Math.min(1, dock.width / frame.width, dock.height / frame.height);
   return [
     { offset: 0, transform: 'none', opacity: 1 },
     {
@@ -34,7 +54,7 @@ export function useDockMotion(
   dockTarget: (key: string, restoring: boolean) => DOMRect | undefined,
 ) {
   const flights = new Map<string, Flight>();
-  const layouts = new Map<string, { animation?: Animation }>();
+  const layouts = new Map<string, WindowMotion>();
   const flying = ref(0);
   const departing = ref(new Set<string>());
   const locked = ref(new Set<string>());
@@ -51,6 +71,7 @@ export function useDockMotion(
     const previous = layouts.get(id);
     layouts.delete(id);
     previous?.animation?.cancel();
+    previous?.lights?.cancel();
   }
 
   function cancel(id: string): void {
@@ -58,6 +79,7 @@ export function useDockMotion(
     if (flights.delete(id)) flying.value--;
     flight?.controller.abort();
     flight?.animation?.cancel();
+    flight?.lights?.cancel();
     flight?.mesh?.cancel();
     concealed.value.delete(id);
     locked.value.delete(id);
@@ -96,8 +118,10 @@ export function useDockMotion(
     if (restoring) departing.value.delete(id);
     else departing.value.add(id);
     if (flight.mesh) flight.mesh.reverse();
-    else if (flight.animation?.reverse) flight.animation.reverse();
-    else finish(id, flight);
+    else if (flight.animation?.reverse) {
+      flight.animation.reverse();
+      flight.lights?.reverse();
+    } else finish(id, flight);
     return true;
   }
 
@@ -112,21 +136,21 @@ export function useDockMotion(
       finish(id, flight);
       return;
     }
-    const frames = scaleFrames(frame, dock);
+    const scale = Math.min(1, dock.width / frame.width, dock.height / frame.height);
+    const timing: KeyframeAnimationOptions = {
+      duration: flight.restoring ? motionPresets.window.restore : motionPresets.window.minimize,
+      easing: motionPresets.easing,
+      fill: 'both',
+    };
     try {
+      const frames = scaleFrames(frame, dock, scale);
       flight.animation = element.animate(
         flight.restoring
-          ? frames.reverse().map((frame) => ({
-              ...frame,
-              offset: 1 - (frame.offset ?? 0),
-            }))
+          ? frames.reverse().map((frame) => ({ ...frame, offset: 1 - (frame.offset ?? 0) }))
           : frames,
-        {
-          duration: flight.restoring ? motionPresets.window.restore : motionPresets.window.minimize,
-          easing: motionPresets.easing,
-          fill: 'both',
-        },
+        timing,
       );
+      flight.lights = animateLights(element, dockLightFrames(scale, flight.restoring), timing);
       concealed.value.delete(id);
       locked.value.add(id);
       void flight.animation.finished.then(
@@ -269,7 +293,7 @@ export function useDockMotion(
     update();
     if (!element || !before?.width || !before.height || !canAnimate(element) || flights.has(id))
       return;
-    const layout: { animation?: Animation } = {};
+    const layout: WindowMotion = {};
     layouts.set(id, layout);
     void nextTick(() => {
       if (layouts.get(id) !== layout) return;
@@ -286,9 +310,11 @@ export function useDockMotion(
         cancelLayout(id);
         return;
       }
+      const sx = before.width / after.width;
+      const sy = before.height / after.height;
       const frames = [
         {
-          transform: `translate3d(${before.x - after.x}px,${before.y - after.y}px,0) scale(${before.width / after.width},${before.height / after.height})`,
+          transform: `translate3d(${before.x - after.x}px,${before.y - after.y}px,0) scale(${sx},${sy})`,
           borderRadius: beforeRadius,
           transformOrigin: '0 0',
         },
@@ -298,12 +324,24 @@ export function useDockMotion(
           transformOrigin: '0 0',
         },
       ];
-      layout.animation = element.animate(frames, {
+      const timing = {
         duration: motionPresets.window.resize,
         easing: motionPresets.easing,
-      });
+      };
+      layout.animation = element.animate(frames, timing);
+      layout.lights = animateLights(
+        element,
+        [
+          { '--light-parent-x': sx, '--light-parent-y': sy },
+          { '--light-parent-x': 1, '--light-parent-y': 1 },
+        ],
+        timing,
+      );
       const done = () => {
-        if (layouts.get(id) === layout) layouts.delete(id);
+        if (layouts.get(id) === layout) {
+          layout.lights?.cancel();
+          layouts.delete(id);
+        }
       };
       void layout.animation.finished.then(done, done);
     });

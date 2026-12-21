@@ -114,6 +114,7 @@ export async function captureWindow(
   element: HTMLElement,
   rect: Pick<DOMRect, 'width' | 'height'>,
   signal: AbortSignal,
+  separateLayer?: HTMLElement,
 ): Promise<WindowSnapshot | undefined> {
   if (element.querySelector(unsupported)) return undefined;
   const nodes = [element, ...element.querySelectorAll<HTMLElement | SVGElement>('*')];
@@ -158,6 +159,8 @@ export async function captureWindow(
         return undefined;
       const style = getComputedStyle(source);
       target.style.cssText = visualStyles(style);
+      // 保留标题栏占位，三色灯由独立图层绘制，不参与网格变形。
+      if (source === separateLayer) target.style.opacity = '0';
       if (index === 0) frameShadows = shadows(style.boxShadow);
       for (const pseudo of ['::before', '::after']) {
         const computed = getComputedStyle(source, pseudo);

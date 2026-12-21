@@ -82,6 +82,29 @@ export function genieSection(
   return result;
 }
 
+// 只复制灯的颜色和可用状态，不把按钮、焦点或事件带到动画图层。
+function createLightLayer(source: HTMLElement, from: Box) {
+  const bounds = source.getBoundingClientRect();
+  const layer = document.createElement('div');
+  layer.className = 'desktop-app-traffic';
+  layer.setAttribute('aria-hidden', 'true');
+  Object.assign(layer.style, {
+    position: 'fixed',
+    display: 'flex',
+    pointerEvents: 'none',
+    left: '0',
+    top: '0',
+  });
+  for (const child of source.children) {
+    const dot = document.createElement('span');
+    const style = getComputedStyle(child);
+    dot.style.setProperty('--window-light-color', style.getPropertyValue('--window-light-color'));
+    dot.style.opacity = style.opacity;
+    layer.append(dot);
+  }
+  return { source, layer, x: bounds.left - from.x, y: bounds.top + bounds.height / 2 - from.y };
+}
+
 /** One GPU context per desktop. Visual layers keep the original window's stacking order. */
 export function createGenieRenderer() {
   const surface = document.createElement('canvas');
@@ -146,7 +169,11 @@ export function createGenieRenderer() {
       setSourceVisible: (visible: boolean) => void,
       onFinish: () => void,
     ): Promise<GenieMotion | undefined> {
-      const snapshot = await captureWindow(element, from, signal);
+      const group = element.querySelector<HTMLElement>(
+        ':scope > [data-window-header] .desktop-app-traffic',
+      );
+      const lights = group?.offsetWidth ? createLightLayer(group, from) : undefined;
+      const snapshot = await captureWindow(element, from, signal, lights?.source);
       if (!snapshot || signal.aborted || !element.isConnected || lost || gl.isContextLost())
         return undefined;
       const left = Math.max(0, Math.floor(Math.min(from.x, to.x)));
@@ -245,6 +272,14 @@ export function createGenieRenderer() {
         // restores its backdrop blur and draws the sole shadow during this handoff.
         const layerOpacity = revealSource ? 1 - ease(progress / endOfHandoff) : 1;
         layer.style.opacity = String(layerOpacity);
+        if (lights) {
+          // 跟随标题栏中心所在的网格截面，宽高和间距保持原值。
+          genieSection(from, to, amount, lights.y / from.height, section);
+          const x = section.x + (lights.x * section.width) / from.width;
+          lights.layer.style.transform = `translate3d(${x}px,calc(${section.y}px - 50%),0)`;
+          lights.layer.style.zIndex = layer.style.zIndex;
+          lights.layer.style.opacity = String(layerOpacity * (1 - ease((amount - 0.45) / 0.2)));
+        }
         if (revealSource) {
           // Source-over would make two glass surfaces briefly more opaque.
           const liveOpacity = (1 - layerOpacity) / (1 - snapshot!.coverage * layerOpacity);
@@ -291,6 +326,7 @@ export function createGenieRenderer() {
         gl!.deleteTexture(texture);
         element.removeAttribute('data-window-motion-handoff');
         element.style.removeProperty('--meowv-os-genie-live-opacity');
+        lights?.layer.remove();
         layer.remove();
         layer.width = layer.height = 1;
       }
@@ -298,6 +334,7 @@ export function createGenieRenderer() {
       try {
         if (paint() && handoff()) {
           host.append(layer);
+          if (lights) host.append(lights.layer);
           effects.add(onFinish);
           frame = requestAnimationFrame(draw);
           return {

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { dockLightFrames } from './useDockMotion';
 import { genieSection } from './genieMotion';
 import { dockBounceFrames, dockExpansionAt, dockWeight, followMotion } from './motionPresets';
 
@@ -51,5 +52,22 @@ it('keeps the mesh ordered when the original window overlaps or extends below th
         previous = y;
       }
     }
+  }
+});
+
+it('tracks the window scale continuously while fading the traffic lights near the Dock', () => {
+  const scale = 0.05;
+  for (const restoring of [false, true]) {
+    const frames = dockLightFrames(scale, restoring);
+    const first = restoring ? scale : 1;
+    const last = restoring ? 1 : scale;
+    for (const axis of ['--light-parent-x', '--light-parent-y']) {
+      const sizes = frames.filter((frame) => frame[axis] !== undefined);
+      expect(sizes.map((frame) => [frame.offset, frame[axis]])).toEqual([
+        [0, first],
+        [1, last],
+      ]);
+    }
+    expect(frames.map((frame) => frame.opacity)).toEqual(restoring ? [0, 0, 1, 1] : [1, 1, 0, 0]);
   }
 });

@@ -224,44 +224,33 @@ onBeforeUnmount(() => {
         @pointerleave="clearGlow"
       >
         <span ref="glowRef" class="popup-header-glow" aria-hidden="true" />
-        <div class="desktop-app-traffic hidden items-center gap-2.5 md:flex">
+        <div class="desktop-app-traffic hidden items-center md:flex">
           <button
             type="button"
-            class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light [--window-light-color:#ff5f56]"
             :aria-label="closeLabel"
             data-no-drag
             data-meowv-os-modal-close
             @click="close"
           >
-            <SystemIcon
-              name="window-close"
-              :size="8"
-              class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <SystemIcon name="window-close" :size="10" class="text-red-900" />
           </button>
-          <span
-            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/80"
-            aria-hidden="true"
-          />
+          <span class="rounded-full [--window-light-color:#ffbd2e] opacity-80" aria-hidden="true" />
           <button
             v-if="maximizable"
             type="button"
-            class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light [--window-light-color:#27c93f]"
             :aria-label="maximized ? defaultT('window.restore') : defaultT('window.fullscreen')"
             :aria-pressed="maximized"
             data-no-drag
             data-meowv-os-modal-maximize
             @click.stop="toggleMaximize"
           >
-            <SystemIcon
-              name="window-fullscreen"
-              :size="8"
-              class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <SystemIcon name="window-fullscreen" :size="10" class="text-green-900" />
           </button>
           <span
             v-else
-            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50"
+            class="rounded-full [--window-light-color:#27c93f] opacity-50"
             aria-hidden="true"
           />
         </div>

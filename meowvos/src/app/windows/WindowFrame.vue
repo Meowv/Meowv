@@ -342,7 +342,7 @@ onBeforeUnmount(() => {
       <div class="col-start-1 flex items-center justify-self-start gap-3">
         <!-- 命中区避开 16px 高的角缩放手柄，灯的位置不变。 -->
         <div
-          class="desktop-app-traffic hidden items-center gap-2.5 md:flex"
+          class="desktop-app-traffic hidden items-center md:flex"
           :class="
             !fullscreen && resizable !== false && !stageStyle
               ? '[--window-light-hit-offset:5px]'
@@ -352,54 +352,42 @@ onBeforeUnmount(() => {
         >
           <button
             type="button"
-            class="meowv-os-window-light group [--window-light-color:#ff5f56] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light [--window-light-color:#ff5f56]"
             :aria-label="closeLabel"
             data-window-close
             @click.stop="emit('close')"
           >
-            <SystemIcon
-              name="window-close"
-              :size="8"
-              class="h-2 w-2 text-red-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <SystemIcon name="window-close" :size="10" class="text-red-900" />
           </button>
           <button
             v-if="minimizeLabel"
             type="button"
-            class="meowv-os-window-light group [--window-light-color:#ffbd2e] transition-opacity hover:opacity-80"
+            class="meowv-os-window-light [--window-light-color:#ffbd2e]"
             :aria-label="minimizeLabel"
             data-window-minimize
             @click.stop="emit('minimize')"
           >
-            <SystemIcon
-              name="window-minimize"
-              :size="8"
-              class="h-2 w-2 text-yellow-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <SystemIcon name="window-minimize" :size="10" class="text-yellow-900" />
           </button>
           <span
             v-else
-            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#ffbd2e]/50"
+            class="rounded-full [--window-light-color:#ffbd2e] opacity-50"
             aria-hidden="true"
           />
           <button
             v-if="resizable !== false"
             type="button"
-            class="meowv-os-window-light group [--window-light-color:#27c93f] transition-opacity hover:opacity-80 disabled:cursor-default disabled:opacity-45"
+            class="meowv-os-window-light [--window-light-color:#27c93f] disabled:cursor-default disabled:opacity-45"
             :aria-label="fullscreenLabel"
             :disabled="maximizable === false"
             data-window-fullscreen
             @click.stop="emit('toggle-fullscreen')"
           >
-            <SystemIcon
-              name="window-fullscreen"
-              :size="8"
-              class="h-2 w-2 text-green-900 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            />
+            <SystemIcon name="window-fullscreen" :size="10" class="text-green-900" />
           </button>
           <span
             v-else
-            class="h-3.5 w-3.5 rounded-full border border-black/20 bg-[#27c93f]/50"
+            class="rounded-full [--window-light-color:#27c93f] opacity-50"
             aria-hidden="true"
           />
         </div>
