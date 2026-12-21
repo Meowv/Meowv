@@ -1,27 +1,25 @@
 .calendar-colors {
-  --calendar-text: light-dark(#202124, #f5f5f7);
-  --calendar-secondary: light-dark(#66666d, #aaaab3);
-  --calendar-weekend: light-dark(#71717a, #a1a1aa);
-  --calendar-accent: light-dark(#c9211d, #ff6b64);
-  --calendar-today: light-dark(#c9211d, #cc2e26);
-  --calendar-divider: light-dark(rgb(0 0 0 / 11%), rgb(255 255 255 / 12%));
-  --calendar-term: light-dark(#236e49, #86d5a5);
-  --calendar-workday: light-dark(#88500e, #e6ae75);
-  --calendar-selection: light-dark(rgb(0 0 0 / 8%), rgb(255 255 255 / 11%));
+  --calendar-text: var(--text);
+  --calendar-secondary: var(--text-secondary);
+  --calendar-weekend: var(--text-muted);
+  --calendar-accent: var(--meowv-os-accent);
+  --calendar-today: var(--meowv-os-accent);
+  --calendar-today-ink: var(--meowv-os-accent-ink);
+  --calendar-divider: var(--meowv-os-divider);
+  --calendar-term: var(--meowv-os-success);
+  --calendar-dayoff: var(--meowv-os-danger);
+  --calendar-workday: var(--meowv-os-warning);
+  --calendar-selection: var(--meowv-os-selected);
 
   color: var(--calendar-text);
 }
 
 .calendar-detail {
-  --calendar-secondary: light-dark(#51525a, #bbc0ca);
-  --calendar-weekend: light-dark(#585963, #b9b9c2);
-  --calendar-accent: light-dark(#a31e1b, #ffa39b);
-  --calendar-term: light-dark(#1d6240, #86d5a5);
-  --calendar-workday: light-dark(#78470a, #efbf88);
-  --calendar-app-divider: light-dark(rgb(43 48 59 / 8%), rgb(225 229 239 / 10%));
-  --calendar-app-hover: light-dark(rgb(34 41 56 / 6%), rgb(255 255 255 / 8%));
-  --calendar-app-selected: light-dark(rgb(201 33 29 / 9%), rgb(255 107 100 / 12%));
-  --calendar-app-control: light-dark(rgb(28 42 68 / 7%), rgb(255 255 255 / 7%));
+  --calendar-accent: var(--meowv-os-accent);
+  --calendar-app-divider: var(--meowv-os-divider);
+  --calendar-app-hover: var(--meowv-os-hover);
+  --calendar-app-selected: var(--meowv-os-selected);
+  --calendar-app-control: var(--meowv-os-control);
   --meowv-os-focus: var(--calendar-accent);
 }
 
@@ -82,7 +80,8 @@
 }
 
 .calendar-detail [aria-current='date'] .calendar-day-number {
-  color: #fff;
+  color: var(--calendar-today-ink);
+  font-weight: 600;
 }
 
 .calendar-detail [aria-current='date'] .calendar-day-number::before {
@@ -91,5 +90,6 @@
   inset: 0;
   border-radius: 50%;
   background: var(--calendar-today);
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--calendar-today) 32%, transparent);
   content: '';
 }

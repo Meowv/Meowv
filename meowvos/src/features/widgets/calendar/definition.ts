@@ -39,6 +39,7 @@ export const calendarDefinition: WidgetDefinition<'calendar'> = {
       minimum: { width: 640, height: 480 },
       aboveDock: true,
       maximizable: true,
+      maximizeToFullscreen: true,
     },
   },
   interaction: { contextMenuEdit: false },

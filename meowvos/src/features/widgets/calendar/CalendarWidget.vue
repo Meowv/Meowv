@@ -279,7 +279,7 @@ const cells = computed(() => {
 .calendar-card-days .current-day {
   border-radius: 50%;
   background: var(--calendar-today);
-  color: white;
+  color: var(--calendar-today-ink);
 }
 .calendar-card-days .has-event::after {
   position: absolute;

@@ -8,6 +8,7 @@ const props = defineProps<{
   year: number;
   today: Date;
   todayKey: string;
+  selectedKey: string;
   cursorKey: string;
   weekdays: readonly string[];
   months: readonly string[];
@@ -66,6 +67,7 @@ const yearMonths = computed(() =>
               marked: day.marked,
             }"
             :aria-current="day.key === todayKey ? 'date' : undefined"
+            :aria-pressed="day.key === selectedKey"
             :aria-label="dateLabel(day.date)"
             :data-calendar-day="day.key"
             :tabindex="day.key === cursorKey ? 0 : -1"
@@ -122,6 +124,7 @@ const yearMonths = computed(() =>
   font-size: clamp(11px, calc(var(--year-day-height) * 0.74), 16px);
   font-weight: 600;
   line-height: 1;
+  transition: background-color 140ms ease;
 }
 .current-month {
   color: var(--calendar-accent);
@@ -153,13 +156,28 @@ const yearMonths = computed(() =>
   font-size: clamp(8px, calc(var(--year-day-height) * 0.72), 13px);
   font-weight: 500;
   line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 .year-day:hover,
 .year-month-title:hover {
   background: var(--calendar-app-hover);
 }
-.year-day:focus-visible {
-  outline-offset: -1px;
+.year-day:active,
+.year-month-title:active {
+  background: var(--calendar-app-selected);
+  color: var(--calendar-accent);
+}
+.year-day:focus-visible,
+.year-month-title:focus-visible {
+  background: var(--calendar-app-hover);
+}
+.year-day[aria-pressed='true'] {
+  background: var(--calendar-app-selected);
+  color: var(--calendar-accent);
+  font-weight: 600;
 }
 .weekend {
   color: var(--calendar-weekend);
@@ -202,6 +220,23 @@ const yearMonths = computed(() =>
   }
   .marked:not(.current-day)::after {
     inset-inline-end: 0;
+  }
+}
+@container calendar-viewport (min-width: 900px) and (min-height: 520px) {
+  .calendar-year {
+    gap: clamp(8px, 2.4cqh, 22px) clamp(12px, 3cqw, 36px);
+    padding: clamp(10px, 2.4cqh, 24px) clamp(12px, 2cqw, 30px);
+  }
+  .year-month {
+    max-width: clamp(238px, 24cqw, 330px);
+    max-height: clamp(214px, 28cqh, 300px);
+  }
+  .year-month-title {
+    border-radius: 7px;
+  }
+  .year-day {
+    border-radius: 6px;
+    font-size: clamp(10px, calc(var(--year-day-height) * 0.62), 15px);
   }
 }
 </style>
