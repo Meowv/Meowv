@@ -3,7 +3,9 @@ import { computed, watch } from 'vue';
 import { noteSummary, type Note } from '@/domain/note';
 import { readStickyNoteConfig } from '@/domain/widget';
 import { NotePreview, paperStyle, useNotesStore } from '@/features/notes';
+import { UiIcon } from '@/shared/icons';
 import type { WidgetCardProps } from '../contract';
+import { hiddenNoteWidgets } from './hidden';
 
 const props = defineProps<WidgetCardProps>();
 const emit = defineEmits<{
@@ -38,6 +40,12 @@ function opacityOf(id?: string) {
 }
 const paper = computed(() => paperStyle(note.value?.color ?? 'yellow', opacityOf(note.value?.id)));
 const compact = computed(() => props.size === 'small');
+const hidden = computed(() => !props.preview && hiddenNoteWidgets.has(props.item.id));
+const canHide = computed(() => !props.preview && !!note.value && !note.value.deletedAt);
+function toggleHidden() {
+  if (hidden.value) hiddenNoteWidgets.delete(props.item.id);
+  else hiddenNoteWidgets.add(props.item.id);
+}
 const updated = computed(() =>
   note.value && !props.preview
     ? new Intl.DateTimeFormat(props.language, {
@@ -68,6 +76,19 @@ watch(
 <template>
   <div :style="paper" class="note-single-widget" :data-note-size="size">
     <button
+      v-if="canHide"
+      type="button"
+      class="note-widget-visibility"
+      :aria-label="hidden ? t('notes.showContent') : t('notes.hideContent')"
+      :title="hidden ? t('notes.showContent') : t('notes.hideContent')"
+      :aria-pressed="hidden"
+      data-note-widget-visibility
+      @pointerdown.stop
+      @click.stop="toggleHidden"
+    >
+      <UiIcon :name="hidden ? 'show' : 'hide'" :size="14" />
+    </button>
+    <button
       v-if="!note || note.deletedAt"
       type="button"
       class="note-widget-message meowv-os-control-glow"
@@ -75,6 +96,16 @@ watch(
     >
       {{ missing }}
     </button>
+    <div
+      v-else-if="hidden"
+      class="note-widget-hidden"
+      role="status"
+      data-note-widget-hidden
+      @click.stop
+    >
+      <UiIcon name="hide" :size="18" aria-hidden="true" />
+      <span>{{ t('notes.contentHidden') }}</span>
+    </div>
     <button
       v-else
       type="button"
@@ -100,6 +131,7 @@ watch(
 
 <style scoped>
 .note-single-widget {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -114,6 +146,28 @@ watch(
   backdrop-filter: blur(14px) saturate(var(--glass-saturation));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--note-foreground) 12%, transparent);
 }
+.note-widget-visibility {
+  position: absolute;
+  z-index: 1;
+  top: clamp(4px, 4cqh, 8px);
+  right: clamp(4px, 4cqh, 8px);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--note-muted);
+  opacity: 0.72;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease,
+    opacity 120ms ease;
+}
+.note-widget-visibility:is(:hover, :focus-visible) {
+  opacity: 1;
+  color: var(--note-foreground);
+  background-color: color-mix(in srgb, var(--note-foreground) 12%, transparent);
+}
 .note-widget-content {
   display: flex;
   flex-direction: column;
@@ -125,12 +179,26 @@ watch(
   height: 100%;
   overflow: hidden;
   padding: clamp(9px, 8cqh, 18px);
+  padding-inline-end: calc(clamp(9px, 8cqh, 18px) + 18px);
   border: 0;
   background-color: transparent;
   color: inherit;
   font: inherit;
   font-size: 14px;
   line-height: 1.46;
+}
+.note-widget-hidden {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  padding: clamp(9px, 8cqh, 18px);
+  color: var(--note-muted);
+  font-size: var(--text-caption-size);
+  text-align: center;
 }
 .note-widget-title {
   font-weight: var(--font-weight-semibold);

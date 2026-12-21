@@ -768,6 +768,44 @@ it('keeps the notes app simple and mirrors note opacity on desktop widgets', asy
   await waitFor(() => expect(notes.canvas.get(note.id)?.collapsed).toBe(true));
 });
 
+it('hides and reveals sticky note widget content from its corner button', async () => {
+  const { store, wrapper, pinia } = mountDesktop([[NOTES_APP]]);
+  const notes = useNotesStore(pinia);
+  const note = (await notes.create())!;
+  notes.updateContent(note.id, '私密便笺\n- 不要展示');
+  store.addItem(noteTile('note-privacy', note.id), 0);
+  await nextTick();
+
+  const widget = await waitFor(() =>
+    wrapper.get('[data-item-id="note-privacy"] .note-single-widget'),
+  );
+  const toggle = await waitFor(() => widget.get('[data-note-widget-visibility]'));
+  expect(toggle.attributes('aria-label')).toBe(defaultT('notes.hideContent'));
+  expect(toggle.attributes('aria-pressed')).toBe('false');
+  expect(widget.text()).toContain('私密便笺');
+
+  await toggle.trigger('click');
+  await nextTick();
+  expect(widget.text()).not.toContain('私密便笺');
+  expect(widget.get('[data-note-widget-hidden]').text()).toContain(defaultT('notes.contentHidden'));
+  expect(widget.get('[data-note-widget-visibility]').attributes('aria-label')).toBe(
+    defaultT('notes.showContent'),
+  );
+  expect(widget.get('[data-note-widget-visibility]').attributes('aria-pressed')).toBe('true');
+  expect(wrapper.findAll('[data-window-id^="note-detail:"]')).toHaveLength(0);
+
+  await widget.get('[data-note-widget-hidden]').trigger('click');
+  await nextTick();
+  expect(wrapper.findAll('[data-window-id^="note-detail:"]')).toHaveLength(0);
+
+  await widget.get('[data-note-widget-visibility]').trigger('click');
+  await nextTick();
+  expect(widget.text()).toContain('私密便笺');
+  expect(widget.get('[data-note-widget-visibility]').attributes('aria-label')).toBe(
+    defaultT('notes.hideContent'),
+  );
+});
+
 it('keeps note content clicks inside the notes window with Stage Manager enabled', async () => {
   const { wrapper, pinia } = mountDesktop([[NOTES_APP]]);
   await usePreferencesStore(pinia).setStageManager(true);

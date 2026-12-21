@@ -26,6 +26,9 @@ export const notes = {
   'notes.opacity': '纸张透明度',
   'notes.collapse': '折叠',
   'notes.expand': '展开',
+  'notes.hideContent': '隐藏内容',
+  'notes.showContent': '显示内容',
+  'notes.contentHidden': '内容已隐藏',
   'notes.collapseAll': '全部折叠',
   'notes.expandAll': '全部展开',
   'notes.open': '打开便笺',
@@ -50,4 +53,4 @@ export const notes = {
   'notes.imagePreview': '图片预览',
   'notes.imageRemove': '移除图片',
   'notes.updated': '编辑于 {time}',
-} as const
+} as const;
