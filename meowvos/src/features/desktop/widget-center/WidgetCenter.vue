@@ -464,6 +464,7 @@ defineExpose({ escape, focus: () => action.value?.focus({ preventScroll: true })
                   :language="language"
                   :time-zone="timeZone"
                   :t="t"
+                  surface="center"
                   :inert="editing || undefined"
                   @open-detail="openWidget(item)"
                   @note-action="onNoteAction(item)"

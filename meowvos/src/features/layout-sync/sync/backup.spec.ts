@@ -315,3 +315,31 @@ it('exports layouts without the legacy widget config type field', () => {
   expect(cleaned.pages[0][0]?.widgetConfig).toEqual({ widgetType: 'weather' });
   expect(stripLegacyWidgetConfigs(cleaned)).toBe(cleaned);
 });
+
+it('backs up wooden fish presentation only, excluding local counters and mute state', () => {
+  const config = { widgetType: 'woodenFish', tone: 'soft', feedback: 'plus' };
+  const tile = {
+    id: 'fish',
+    type: 'widget',
+    title: '电子木鱼',
+    widgetSize: 'medium',
+    widgetType: 'woodenFish',
+    widgetConfig: config,
+  };
+  const backup = (changes: Record<string, unknown>) =>
+    readLayoutBackup({
+      layout: { pages: [[{ ...tile, widgetConfig: { ...config, ...changes } }]] },
+    });
+  expect(backup({})).toMatchObject({ layout: { pages: [[tile]] } });
+  for (const [key, value] of Object.entries({
+    tone: 'unknown',
+    feedback: 'all',
+  })) {
+    expect(backup({ [key]: value })).toMatchObject({
+      errorPath: 'layout.pages[0][0].widgetConfig.' + key,
+    });
+  }
+  for (const extra of [{ total: 100 }, { muted: true }]) {
+    expect(backup(extra)).toMatchObject({ errorPath: 'layout.pages[0][0].widgetConfig' });
+  }
+});

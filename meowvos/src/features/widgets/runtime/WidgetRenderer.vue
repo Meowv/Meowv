@@ -58,6 +58,7 @@ const props = defineProps<{
   language: string;
   timeZone?: string;
   preview?: boolean;
+  surface?: 'desktop' | 'center';
   t: Translate;
 }>();
 provide(cardTranslator, (key, params) => props.t(key, params));
@@ -90,6 +91,7 @@ const card = computed(() => props.item.widgetType && cards.get(props.item.widget
       :language="language"
       :time-zone="timeZone"
       :preview="preview"
+      :surface="surface"
       :t="t"
       @open-detail="emit('open-detail', item)"
       @note-action="noteAction"

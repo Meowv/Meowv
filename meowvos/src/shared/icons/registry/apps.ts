@@ -15,6 +15,7 @@ export const APP_ICON_NAMES = [
   'calendar',
   'clock',
   'calculator',
+  'woodenFish',
   'notes',
   'countdown',
   'weibo',

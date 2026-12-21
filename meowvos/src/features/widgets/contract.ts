@@ -12,6 +12,7 @@ export interface WidgetCardProps {
   /** 设置页选定的生效时区（IANA）。缺省时按浏览器时区处理。 */
   timeZone?: string;
   preview?: boolean;
+  surface?: 'desktop' | 'center';
   t: Translate;
 }
 

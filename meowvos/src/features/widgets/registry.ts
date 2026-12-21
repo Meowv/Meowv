@@ -13,6 +13,7 @@ import {
   weatherDetailsDefinition,
 } from './weather/definition';
 import { stickyNoteDefinition } from './sticky-note/definition';
+import { woodenFishDefinition } from './wooden-fish/definition';
 import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './weibo-hot/definition';
 import { radioDefinition } from './radio/definition';
@@ -35,6 +36,7 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   weatherDaily: weatherDailyDefinition,
   stickyNote: stickyNoteDefinition,
   calculator: calculatorDefinition,
+  woodenFish: woodenFishDefinition,
   weiboHot: weiboHotDefinition,
   radio: radioDefinition,
   music: musicDefinition,

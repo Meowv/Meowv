@@ -1,4 +1,5 @@
 import { poetry } from './poetry';
+import { woodenFish } from './woodenFish';
 import { calculator } from './calculator';
 import { calendar } from './calendar';
 import { clock } from './clock';
@@ -54,6 +55,7 @@ export const widgets = {
   ...weather,
   ...stickyNote,
   ...calculator,
+  ...woodenFish,
   ...poetry,
   ...weiboHot,
   ...radioWidget,

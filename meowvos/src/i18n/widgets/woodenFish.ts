@@ -1,0 +1,18 @@
+export const woodenFish = {
+  'widget.woodenFish': '电子木鱼',
+  'widget.woodenFish.tone': '音色',
+  'widget.woodenFish.classic': '经典木鱼',
+  'widget.woodenFish.soft': '柔和木鱼',
+  'widget.woodenFish.feedback': '敲击浮字',
+  'widget.woodenFish.merit': '功德 +1',
+  'widget.woodenFish.plus': '+1',
+  'widget.woodenFish.off': '关闭',
+  'widget.woodenFish.strike': '敲木鱼',
+  'widget.woodenFish.today': '今日',
+  'widget.woodenFish.total': '累计',
+  'widget.woodenFish.switch': '{period}功德 {count}，切换到{next}',
+  'widget.woodenFish.sound': '木鱼声音',
+  'widget.woodenFish.muted': '系统已静音',
+  'widget.woodenFish.unsaved': '本次记录暂未保存',
+  'widget.woodenFish.audioError': '暂时无法播放木鱼声',
+};
