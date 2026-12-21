@@ -81,7 +81,7 @@ it('reformats the saved time when the timezone changes without changing its inst
   expect(wrapper.emitted('save')?.[0]?.[1]).toMatchObject({ targetDate });
 });
 
-it('saves only the chosen, verified city and keeps its coordinates when the unit changes', async () => {
+it('saves only the chosen, verified city and keeps its coordinates and unit', async () => {
   const france = {
     id: 1,
     name: 'Paris',
@@ -110,7 +110,7 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
         confirm = resolve;
       }),
   );
-  const wrapper = open('weather', { widgetType: 'weather', city: 'Old city', unit: 'C' });
+  const wrapper = open('weather', { widgetType: 'weather', city: 'Old city', unit: 'F' });
 
   const picker = await waitFor(() => wrapper.get('input[type="search"]'));
   await waitFor(() => expect(wrapper.text()).toContain('widget.weather.noLocations'));
@@ -140,7 +140,7 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
     location: { ...texas, timezone: 'America/Chicago', utcOffsetSeconds: -21600, source: 'manual' },
   });
   await waitFor(() => expect(saveState.canSave).toBe(true));
-  await wrapper.get('[aria-label="widget.weather.fahrenheit"]').trigger('click');
+  expect(wrapper.find('.weather-unit-control').exists()).toBe(false);
   save();
   expect(wrapper.emitted('save')).toEqual([
     [
@@ -158,7 +158,7 @@ it('saves only the chosen, verified city and keeps its coordinates when the unit
   expect(search).toHaveBeenLastCalledWith('Paris', 'zh', expect.any(AbortSignal));
 });
 
-it('allows unit changes for a saved location without a request and discards it when saving automatic mode', async () => {
+it('keeps the saved unit without a request and preserves it when saving automatic mode', async () => {
   const location = { id: 1, name: '武汉', latitude: 30.58, longitude: 114.27 };
   const forecast = vi
     .spyOn(meowvOSApi.weather, 'get')
@@ -168,9 +168,10 @@ it('allows unit changes for a saved location without a request and discards it w
     locationMode: 'manual',
     city: location.name,
     location,
+    unit: 'F',
   });
   await waitFor(() => expect(wrapper.text()).toContain(location.name));
-  await wrapper.get('[aria-label="widget.weather.fahrenheit"]').trigger('click');
+  expect(wrapper.find('.weather-unit-control').exists()).toBe(false);
   save();
   expect(forecast).not.toHaveBeenCalled();
   expect(wrapper.emitted('save')?.[0]?.[1]).toMatchObject({ unit: 'F', location });

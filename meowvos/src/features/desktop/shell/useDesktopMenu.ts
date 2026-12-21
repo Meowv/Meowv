@@ -351,7 +351,8 @@ export function useDesktopMenu({
       id.startsWith('poetry-variant:') ||
       id.startsWith('poetry-refresh:') ||
       id.startsWith('woodenFish-tone:') ||
-      id.startsWith('woodenFish-feedback:')
+      id.startsWith('woodenFish-feedback:') ||
+      id.startsWith('weather-unit:')
     ) {
       const current = itemsById.value.get(item.id);
       const config = current && widgetVariantFromMenuId(id, current);

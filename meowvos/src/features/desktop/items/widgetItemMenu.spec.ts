@@ -101,3 +101,35 @@ it('offers the wooden fish tone and feedback directly in the context menu', () =
     feedback: 'merit',
   });
 });
+it('offers the weather unit in the context menu', () => {
+  const item: DesktopItem = {
+    id: 'weather',
+    type: 'widget',
+    title: '天气',
+    widgetType: 'weather',
+    widgetSize: 'medium',
+    widgetConfig: { widgetType: 'weather', city: '武汉', unit: 'C' },
+  };
+  const entries = widgetVariantMenu(item, defaultT);
+  expect(entries.map(({ id, icon, label }) => [id, icon, label])).toEqual([
+    ['weather-unit', 'temperature', '温度单位'],
+  ]);
+  expect(
+    entries[0]?.children?.map(({ id, icon, label, checked }) => [id, icon, label, checked]),
+  ).toEqual([
+    ['weather-unit:C', 'temperature-celsius', '摄氏度', true],
+    ['weather-unit:F', 'temperature-fahrenheit', '华氏度', false],
+  ]);
+  expect(widgetVariantFromMenuId('weather-unit:F', item)).toEqual({
+    widgetType: 'weather',
+    city: '武汉',
+    unit: 'F',
+  });
+  expect(widgetVariantFromMenuId('weather-unit:C', item)).toBeUndefined();
+  item.widgetType = 'weatherDetails';
+  item.widgetConfig = { widgetType: 'weatherDetails', unit: 'F' };
+  expect(widgetVariantFromMenuId('weather-unit:C', item)).toEqual({
+    widgetType: 'weatherDetails',
+    unit: 'C',
+  });
+});

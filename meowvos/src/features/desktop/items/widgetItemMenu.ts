@@ -1,4 +1,5 @@
 import type { DesktopItem } from '@/domain/desktop';
+import { isWeatherWidgetType, type WidgetConfig, type WeatherWidgetType } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { getWidgetDefinition, isWidgetConfigurable } from '@/features/widgets';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
@@ -30,6 +31,13 @@ const fishFeedbackIcons: Record<(typeof fishFeedbacks)[number], UiIconName> = {
   merit: 'award',
   plus: 'add',
   off: 'hide',
+};
+
+const weatherUnits = ['C', 'F'] as const;
+
+const weatherUnitIcons: Record<(typeof weatherUnits)[number], UiIconName> = {
+  C: 'temperature-celsius',
+  F: 'temperature-fahrenheit',
 };
 
 const poetryRefreshModes = ['period', 'daily', 'hourly', 'manual'] as const;
@@ -75,7 +83,34 @@ function currentFishSettings(item: DesktopItem) {
   };
 }
 
+function weatherType(item: DesktopItem): WeatherWidgetType | undefined {
+  return item.type === 'widget' && isWeatherWidgetType(item.widgetType)
+    ? item.widgetType
+    : undefined;
+}
+
+function currentWeatherUnit(item: DesktopItem): (typeof weatherUnits)[number] {
+  const config = item.widgetConfig;
+  return config && isWeatherWidgetType(config.widgetType) && config.unit === 'F' ? 'F' : 'C';
+}
+
 export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] {
+  if (weatherType(item)) {
+    const current = currentWeatherUnit(item);
+    return [
+      {
+        id: 'weather-unit',
+        label: t('widget.weather.unit'),
+        icon: 'temperature',
+        children: weatherUnits.map((value) => ({
+          id: 'weather-unit:' + value,
+          label: t(value === 'C' ? 'widget.weather.celsius' : 'widget.weather.fahrenheit'),
+          icon: weatherUnitIcons[value],
+          checked: current === value,
+        })),
+      },
+    ];
+  }
   if (item.widgetType === 'woodenFish') {
     const current = currentFishSettings(item);
     return [
@@ -152,6 +187,13 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
 }
 
 export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
+  const weather = weatherType(item);
+  if (weather) {
+    const unit = weatherUnits.find((value) => id === 'weather-unit:' + value);
+    if (!unit || unit === currentWeatherUnit(item)) return;
+    const base = item.widgetConfig?.widgetType === weather ? item.widgetConfig : undefined;
+    return { ...base, widgetType: weather, unit } as WidgetConfig;
+  }
   if (item.widgetType === 'woodenFish') {
     const current = currentFishSettings(item);
     const tone = fishTones.find((value) => id === 'woodenFish-tone:' + value);

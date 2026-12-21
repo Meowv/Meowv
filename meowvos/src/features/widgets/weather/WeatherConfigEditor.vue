@@ -86,21 +86,6 @@ function select(location?: WeatherLocationOption) {
         />
       </div>
     </div>
-    <div class="weather-setting-row weather-setting-group weather-unit-row">
-      <span>{{ t('widget.weather.unit') }}</span>
-      <div class="weather-unit-control" role="group" :aria-label="t('widget.weather.unit')">
-        <button
-          v-for="unit in ['C', 'F'] as const"
-          :key="unit"
-          type="button"
-          :aria-label="t(unit === 'C' ? 'widget.weather.celsius' : 'widget.weather.fahrenheit')"
-          :aria-pressed="(draft.unit || 'C') === unit"
-          @click="emit('update-field', 'unit', unit)"
-        >
-          °{{ unit }}
-        </button>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -150,23 +135,5 @@ button.weather-setting-row + button {
 }
 [aria-pressed='true'] .weather-setting-radio {
   border: 4px solid var(--meowv-os-accent);
-}
-.weather-unit-control {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--meowv-os-control);
-}
-.weather-unit-control button {
-  min-width: 36px;
-  padding: 3px 7px;
-  border-radius: 5px;
-  color: var(--text-secondary);
-}
-.weather-unit-control button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--meowv-os-tile);
-  font-weight: 600;
 }
 </style>
