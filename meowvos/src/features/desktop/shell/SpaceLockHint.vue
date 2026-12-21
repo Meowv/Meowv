@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { UiIcon } from '@/shared/icons';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { SPACE_LOCK_HOLD_MS, SPACE_LOCK_SETTLE_MS, type SpaceLockPhase } from './spaceLock';
+import {
+  SPACE_LOCK_CONFIRM_MS,
+  SPACE_LOCK_HOLD_MS,
+  SPACE_LOCK_SETTLE_MS,
+  type SpaceLockPhase,
+} from './spaceLock';
 
 /**
  * 长按空格锁屏的进度提示：屏幕正中的圆环，不写任何文字。
@@ -64,7 +69,10 @@ onBeforeUnmount(stop);
     ref="root"
     class="meowv-os-space-lock"
     :data-phase="phase"
-    :style="{ '--meowv-os-space-lock-settle': `${SPACE_LOCK_SETTLE_MS}ms` }"
+    :style="{
+      '--lock-confirm': `${SPACE_LOCK_CONFIRM_MS}ms`,
+      '--meowv-os-space-lock-settle': `${SPACE_LOCK_SETTLE_MS}ms`,
+    }"
     data-space-lock-hint
     aria-hidden="true"
   >
@@ -73,7 +81,7 @@ onBeforeUnmount(stop);
         <circle class="meowv-os-space-lock-ring-track" cx="48" cy="48" r="43" pathLength="1" />
         <circle class="meowv-os-space-lock-ring-fill" cx="48" cy="48" r="43" pathLength="1" />
       </svg>
-      <UiIcon name="lock" :size="22" class="meowv-os-space-lock-icon" />
+      <UiIcon name="lock" :size="26" class="meowv-os-space-lock-icon" />
     </div>
   </div>
 </template>
@@ -98,12 +106,15 @@ onBeforeUnmount(stop);
   place-items: center;
   border: 1px solid var(--meowv-os-divider);
   border-radius: 50%;
-  background: var(--glass-reflection), var(--meowv-os-raised);
+  background: var(--liquid-sheen), var(--liquid-control);
   /* 比窗口用的 `--panel-shadow` 收紧：96px 的圆盘撑不起 72px 的晕开。 */
-  box-shadow: 0 12px 32px light-dark(rgb(22 39 64 / 22%), rgb(0 0 0 / 45%));
+  box-shadow:
+    var(--liquid-rim),
+    var(--liquid-depth),
+    0 10px 24px light-dark(rgb(22 39 64 / 22%), rgb(0 0 0 / 45%));
   -webkit-backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
   backdrop-filter: saturate(var(--glass-saturation)) blur(var(--glass-blur));
-  color: var(--text-secondary);
+  color: var(--text);
   transition: opacity var(--meowv-os-space-lock-settle, 160ms) ease-out;
 }
 
@@ -127,11 +138,12 @@ onBeforeUnmount(stop);
 }
 
 .meowv-os-space-lock-ring-track {
-  stroke: var(--meowv-os-control);
+  stroke: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .meowv-os-space-lock-ring-fill {
   stroke: var(--meowv-os-accent);
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--meowv-os-accent) 48%, transparent));
   stroke-linecap: round;
   stroke-dasharray: 1;
   stroke-dashoffset: calc(1 - var(--meowv-os-space-lock-progress, 0));
@@ -159,6 +171,41 @@ onBeforeUnmount(stop);
   to {
     opacity: 1;
     transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meowv-os-space-lock[data-phase='complete'] .meowv-os-space-lock-icon {
+    animation: lock-confirm var(--lock-confirm) ease-out;
+  }
+}
+
+@keyframes lock-confirm {
+  40% {
+    transform: scale(0.86);
+  }
+  80% {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .meowv-os-space-lock-disc {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .meowv-os-space-lock-ring-fill {
+    filter: none;
+    stroke: currentColor;
+  }
+}
+
+@media (forced-colors: active) {
+  .meowv-os-space-lock-ring-track {
+    stroke: GrayText;
+  }
+  .meowv-os-space-lock-ring-fill {
+    stroke: Highlight;
   }
 }
 
