@@ -11,6 +11,7 @@ import {
 } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { useItemDissolve } from '@/shared/composables/useItemDissolve';
+import { showToast } from '@/shared/composables/useToast';
 import type { WeatherPayload } from '@/core/api/types';
 import {
   isWeatherWidgetType,
@@ -23,7 +24,7 @@ import { UiIcon, WeatherIcon, type WeatherIconName } from '@/shared/icons';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import { useWindowCommands } from '@/shared/windows/commands';
-import type { WidgetDetailProps } from '../contract';
+import type { WidgetDetailEvents, WidgetDetailProps } from '../contract';
 import { degrees, forecastDays, localDate, localTime, weatherTrend } from './forecastDisplay';
 import {
   createWeatherAppState,
@@ -45,6 +46,7 @@ import './weatherPalette.css';
 import './weatherApp.css';
 
 const props = defineProps<WidgetDetailProps & { detailState?: WeatherAppState }>();
+const emit = defineEmits<WidgetDetailEvents>();
 const frame = props.detailState ?? createWeatherAppState();
 const boot = inject(BOOT_RESULT_KEY, undefined);
 const { preferences, ready, saveFailed, update } = useWeatherAppPreferences();
@@ -244,17 +246,81 @@ function removeLocation(id: number) {
   });
 }
 
-const menu = shallowRef<{ id: number; x: number; y: number; trigger: HTMLElement }>();
-const menuEntries = computed<MenuEntry[]>(() => [
-  {
-    id: 'remove',
-    label: props.t('weatherApp.removeLocation'),
-    icon: 'delete',
-    danger: true,
-  },
-]);
+type LocationMenuTarget = { kind: 'auto' } | { kind: 'transient' } | { kind: 'saved'; id: number };
 
-function showLocationMenu(event: MouseEvent | KeyboardEvent, id: number) {
+const menu = shallowRef<{
+  target: LocationMenuTarget;
+  x: number;
+  y: number;
+  trigger: HTMLElement;
+}>();
+const menuEntries = computed<MenuEntry[]>(() => {
+  const entries: MenuEntry[] = [
+    {
+      id: 'desktop',
+      label: props.t('desktop.addAppShortcut'),
+      icon: 'widget-add',
+    },
+  ];
+  const target = menu.value?.target;
+  if (target?.kind === 'saved' && knownIds.value.has(target.id)) {
+    entries.push({
+      id: 'remove',
+      label: props.t('weatherApp.removeLocation'),
+      icon: 'delete',
+      danger: true,
+      divider: true,
+    });
+  }
+  return entries;
+});
+
+function addToDesktop(location?: WeatherLocationOption) {
+  emit(
+    'add-widget',
+    'weather',
+    'medium',
+    location
+      ? {
+          widgetType: 'weather',
+          locationMode: 'manual',
+          location,
+          city: location.name.length <= 40 ? location.name : '',
+          unit: preferences.value.unit,
+        }
+      : {
+          widgetType: 'weather',
+          locationMode: 'auto',
+          city: '',
+          unit: preferences.value.unit,
+        },
+  );
+  const city = location?.name ?? (reading.value?.city || props.t('weatherApp.myLocation'));
+  showToast(props.t('weatherApp.desktopAdded', { city }), {
+    kind: 'success',
+    key: 'weather-added',
+  });
+}
+
+function addTransientToDesktop() {
+  const value = transient.value;
+  if (!value) return;
+  if (typeof value !== 'string') {
+    addToDesktop(value);
+    return;
+  }
+  emit('add-widget', 'weather', 'medium', {
+    widgetType: 'weather',
+    city: value,
+    unit: preferences.value.unit,
+  });
+  showToast(props.t('weatherApp.desktopAdded', { city: value }), {
+    kind: 'success',
+    key: 'weather-added',
+  });
+}
+
+function showLocationMenu(event: MouseEvent | KeyboardEvent, target: LocationMenuTarget) {
   if (!(event.currentTarget instanceof HTMLElement)) return;
   event.preventDefault();
   event.stopPropagation();
@@ -264,7 +330,7 @@ function showLocationMenu(event: MouseEvent | KeyboardEvent, id: number) {
     event instanceof MouseEvent && (event.clientX || event.clientY)
       ? { x: event.clientX, y: event.clientY }
       : { x: rect.left, y: rect.bottom };
-  menu.value = { id, trigger, ...point };
+  menu.value = { target, trigger, ...point };
 }
 
 function moveLocation(id: number, index: number) {
@@ -278,13 +344,24 @@ function moveLocation(id: number, index: number) {
 function pickMenu(action: string) {
   const current = menu.value;
   menu.value = undefined;
-  if (action !== 'remove' || !current || !knownIds.value.has(current.id)) return;
+  if (!current) return;
+  const { target } = current;
+  if (action === 'desktop') {
+    if (target.kind === 'auto') addToDesktop();
+    else if (target.kind === 'transient') addTransientToDesktop();
+    else {
+      const location = preferences.value.locations.find(({ id }) => id === target.id);
+      if (location) addToDesktop(location);
+    }
+    return;
+  }
+  if (action !== 'remove' || target.kind !== 'saved' || !knownIds.value.has(target.id)) return;
   const next =
     current.trigger.closest('li')?.nextElementSibling ??
     current.trigger.closest('li')?.previousElementSibling;
   const snapshot = dissolve.capture(current.trigger);
-  removeLocation(current.id);
-  dissolve.playCaptured(String(current.id), snapshot);
+  removeLocation(target.id);
+  dissolve.playCaptured(String(target.id), snapshot);
   void nextTick(() => next?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true }));
 }
 
@@ -552,6 +629,9 @@ onBeforeUnmount(() => {
               :enabled="active"
               :t="t"
               @click="selectLocation(null)"
+              @contextmenu="showLocationMenu($event, { kind: 'auto' })"
+              @keydown.context-menu="showLocationMenu($event, { kind: 'auto' })"
+              @keydown.shift.f10="showLocationMenu($event, { kind: 'auto' })"
             />
           </li>
           <li
@@ -568,6 +648,9 @@ onBeforeUnmount(() => {
               :enabled="active"
               :t="t"
               @click="frame.narrow && closeDrawer()"
+              @contextmenu="showLocationMenu($event, { kind: 'transient' })"
+              @keydown.context-menu="showLocationMenu($event, { kind: 'transient' })"
+              @keydown.shift.f10="showLocationMenu($event, { kind: 'transient' })"
             />
           </li>
           <li
@@ -592,11 +675,11 @@ onBeforeUnmount(() => {
               :enabled="active"
               :t="t"
               @click="clickSavedLocation($event, location.id)"
-              @contextmenu="showLocationMenu($event, location.id)"
+              @contextmenu="showLocationMenu($event, { kind: 'saved', id: location.id })"
               aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
               @keydown="moveWithKeyboard($event, location.id)"
-              @keydown.context-menu="showLocationMenu($event, location.id)"
-              @keydown.shift.f10="showLocationMenu($event, location.id)"
+              @keydown.context-menu="showLocationMenu($event, { kind: 'saved', id: location.id })"
+              @keydown.shift.f10="showLocationMenu($event, { kind: 'saved', id: location.id })"
             />
           </li>
         </TransitionGroup>
@@ -738,8 +821,8 @@ onBeforeUnmount(() => {
         :y="menu.y"
         :entries="menuEntries"
         :return-target="menu.trigger"
+        :layer="1200"
         class="weather-location-menu"
-        style="z-index: 1200"
         @select="pickMenu"
         @close="menu = undefined"
       />

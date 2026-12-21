@@ -90,6 +90,7 @@ export const weather = {
   'weatherApp.fallback': '默认地区',
   'weatherApp.locationLimit': '最多保存 20 个地区。',
   'weatherApp.removeLocation': '删除',
+  'weatherApp.desktopAdded': '已将{city}天气添加到桌面',
   'weatherApp.saveFailed': '地区设置未能保存，请重试。',
   'weatherApp.hourMode': '逐小时预报模式',
   'weatherApp.conditions': '天气',

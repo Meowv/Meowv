@@ -1,4 +1,4 @@
-import { flushPromises, mount } from '@vue/test-utils';
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ref, shallowRef } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
@@ -160,6 +160,56 @@ it('keeps the original forecast explicitly labeled during city validation and af
     expect(view.get('.weather-hero-temperature').text()).toContain('24');
     expect(view.find('.weather-app-hero .weather-app-status').exists()).toBe(false);
     expect(view.find('[data-weather-location="2"]').exists()).toBe(false);
+  } finally {
+    view.unmount();
+  }
+});
+
+it('adds a saved location to the desktop from its context menu', async () => {
+  vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue(forecast(shanghai, 20));
+  const view = await open();
+  try {
+    await view
+      .get('[data-weather-location="2"] button')
+      .trigger('contextmenu', { clientX: 20, clientY: 30 });
+    const menu = new DOMWrapper(document.body).get('[role="menu"]');
+    expect(menu.attributes('style')).toContain('z-index: 1200');
+    expect(menu.findAll('button').map((button) => button.text())).toEqual(['添加到桌面', '删除']);
+    await menu
+      .findAll('button')
+      .find((button) => button.text() === '添加到桌面')!
+      .trigger('click');
+    expect(view.emitted('add-widget')).toEqual([
+      [
+        'weather',
+        'medium',
+        {
+          widgetType: 'weather',
+          locationMode: 'manual',
+          location: beijing,
+          city: '北京',
+          unit: 'C',
+        },
+      ],
+    ]);
+  } finally {
+    view.unmount();
+  }
+});
+
+it('adds the automatic location to the desktop from its context menu', async () => {
+  vi.spyOn(meowvOSApi.weather, 'get').mockResolvedValue(forecast(shanghai, 20));
+  const view = await open();
+  try {
+    await view
+      .get('.weather-location-list > li:first-child button')
+      .trigger('contextmenu', { clientX: 20, clientY: 30 });
+    const menu = new DOMWrapper(document.body).get('[role="menu"]');
+    expect(menu.findAll('button').map((button) => button.text())).toEqual(['添加到桌面']);
+    await menu.get('button').trigger('click');
+    expect(view.emitted('add-widget')).toEqual([
+      ['weather', 'medium', { widgetType: 'weather', locationMode: 'auto', city: '', unit: 'C' }],
+    ]);
   } finally {
     view.unmount();
   }

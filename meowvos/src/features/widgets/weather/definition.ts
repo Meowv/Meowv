@@ -34,7 +34,7 @@ function defineWeather<T extends WeatherWidgetType>(
             flushFullscreen: true,
             frame: () => ({
               headerStyle: { background: 'transparent' },
-              titleStyle: { visibility: 'hidden' },
+              titleStyle: {},
               tintedHeader: true,
               titleAction: WeatherSidebarAction,
               titleActionStart: true,
