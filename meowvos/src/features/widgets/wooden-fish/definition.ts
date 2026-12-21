@@ -5,7 +5,6 @@ const tones = ['classic', 'soft'] as const;
 const feedbacks = ['merit', 'plus', 'off'] as const;
 export type Tone = (typeof tones)[number];
 export type Feedback = (typeof feedbacks)[number];
-const option = (value: string) => ({ value, labelKey: 'widget.woodenFish.' + value });
 
 export function fishConfig(config?: WidgetConfig): Required<WidgetConfig<'woodenFish'>> {
   const source = config?.widgetType === 'woodenFish' ? config : undefined;
@@ -27,25 +26,10 @@ export const woodenFishDefinition: WidgetDefinition<'woodenFish'> = {
   },
   card: () => import('./WoodenFishWidget.vue'),
   layout: { defaultSize: 'medium', sizes: ['medium'] },
-  interaction: { interactive: true },
+  interaction: { interactive: true, contextMenuEdit: false },
   config: {
-    compact: true,
     default: () => fishConfig(),
     normalize: fishConfig,
-    fields: [
-      {
-        kind: 'select',
-        key: 'tone',
-        labelKey: 'widget.woodenFish.tone',
-        options: tones.map(option),
-      },
-      {
-        kind: 'select',
-        key: 'feedback',
-        labelKey: 'widget.woodenFish.feedback',
-        options: feedbacks.map(option),
-      },
-    ],
     backupKeys: ['tone', 'feedback'],
     backupErrorField: ({ tone, feedback }) => {
       if (tone !== undefined && !tones.some((value) => value === tone)) return 'tone';

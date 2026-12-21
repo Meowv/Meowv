@@ -18,6 +18,20 @@ const poetryVariantIcons: Record<(typeof poetryVariants)[number], UiIconName> = 
   vertical: 'layout-columns',
 };
 
+const fishTones = ['classic', 'soft'] as const;
+const fishFeedbacks = ['merit', 'plus', 'off'] as const;
+
+const fishToneIcons: Record<(typeof fishTones)[number], UiIconName> = {
+  classic: 'bell',
+  soft: 'feather',
+};
+
+const fishFeedbackIcons: Record<(typeof fishFeedbacks)[number], UiIconName> = {
+  merit: 'award',
+  plus: 'add',
+  off: 'hide',
+};
+
 const poetryRefreshModes = ['period', 'daily', 'hourly', 'manual'] as const;
 
 const poetryRefreshIcons: Record<(typeof poetryRefreshModes)[number], UiIconName> = {
@@ -53,7 +67,42 @@ function currentVariant(item: DesktopItem) {
     : 'month';
 }
 
+function currentFishSettings(item: DesktopItem) {
+  const config = item.widgetConfig?.widgetType === 'woodenFish' ? item.widgetConfig : undefined;
+  return {
+    tone: config?.tone === 'soft' ? ('soft' as const) : ('classic' as const),
+    feedback: fishFeedbacks.find((value) => value === config?.feedback) ?? 'merit',
+  };
+}
+
 export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] {
+  if (item.widgetType === 'woodenFish') {
+    const current = currentFishSettings(item);
+    return [
+      {
+        id: 'woodenFish-tone',
+        label: t('widget.woodenFish.tone'),
+        icon: 'volume',
+        children: fishTones.map((value) => ({
+          id: 'woodenFish-tone:' + value,
+          label: t('widget.woodenFish.' + value),
+          icon: fishToneIcons[value],
+          checked: current.tone === value,
+        })),
+      },
+      {
+        id: 'woodenFish-feedback',
+        label: t('widget.woodenFish.feedback'),
+        icon: 'text-size',
+        children: fishFeedbacks.map((value) => ({
+          id: 'woodenFish-feedback:' + value,
+          label: t('widget.woodenFish.' + value),
+          icon: fishFeedbackIcons[value],
+          checked: current.feedback === value,
+        })),
+      },
+    ];
+  }
   if (item.widgetType === 'poetry') {
     const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
     const selected = config?.variant;
@@ -103,6 +152,20 @@ export function widgetVariantMenu(item: DesktopItem, t: Translate): MenuEntry[] 
 }
 
 export function widgetVariantFromMenuId(id: string, item: DesktopItem) {
+  if (item.widgetType === 'woodenFish') {
+    const current = currentFishSettings(item);
+    const tone = fishTones.find((value) => id === 'woodenFish-tone:' + value);
+    if (tone) {
+      if (tone === current.tone) return;
+      return { widgetType: 'woodenFish', tone, feedback: current.feedback } as const;
+    }
+    const feedback = fishFeedbacks.find((value) => id === 'woodenFish-feedback:' + value);
+    if (feedback) {
+      if (feedback === current.feedback) return;
+      return { widgetType: 'woodenFish', tone: current.tone, feedback } as const;
+    }
+    return;
+  }
   if (item.widgetType === 'poetry') {
     const config = item.widgetConfig?.widgetType === 'poetry' ? item.widgetConfig : undefined;
     const style = poetryVariants.find((value) => id === 'poetry-variant:' + value);

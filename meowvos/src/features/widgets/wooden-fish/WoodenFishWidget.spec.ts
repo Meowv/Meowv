@@ -39,6 +39,8 @@ it('only accepts the two preferences and offers a single direct-use card', () =>
   expect(def.detail).toBeUndefined();
   expect(def.appId).toBeUndefined();
   expect(def.meta.icon).toBe('woodenFish');
+  expect(def.interaction).toEqual({ interactive: true, contextMenuEdit: false });
+  expect(def.config.fields).toBeUndefined();
   expect(
     fishConfig({
       widgetType: 'woodenFish',

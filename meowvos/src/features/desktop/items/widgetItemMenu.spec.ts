@@ -56,3 +56,48 @@ it('keeps the poetry refresh preference when changing the 2×2 style and omits s
     refresh: 'daily',
   });
 });
+it('offers the wooden fish tone and feedback directly in the context menu', () => {
+  const item: DesktopItem = {
+    id: 'fish',
+    type: 'widget',
+    title: '电子木鱼',
+    widgetType: 'woodenFish',
+    widgetSize: 'medium',
+    widgetConfig: { widgetType: 'woodenFish', tone: 'classic', feedback: 'merit' },
+  };
+  expect(canEditWidgetFromMenu(item)).toBe(false);
+  const entries = widgetVariantMenu(item, defaultT);
+  expect(entries.map((entry) => entry.id)).toEqual(['woodenFish-tone', 'woodenFish-feedback']);
+  expect(entries[0]?.children?.map(({ id, icon, checked }) => [id, icon, checked])).toEqual([
+    ['woodenFish-tone:classic', 'bell', true],
+    ['woodenFish-tone:soft', 'feather', false],
+  ]);
+  expect(entries[1]?.children?.map(({ id, icon, checked }) => [id, icon, checked])).toEqual([
+    ['woodenFish-feedback:merit', 'award', true],
+    ['woodenFish-feedback:plus', 'add', false],
+    ['woodenFish-feedback:off', 'hide', false],
+  ]);
+  expect(widgetVariantFromMenuId('woodenFish-tone:soft', item)).toEqual({
+    widgetType: 'woodenFish',
+    tone: 'soft',
+    feedback: 'merit',
+  });
+  expect(widgetVariantFromMenuId('woodenFish-feedback:off', item)).toEqual({
+    widgetType: 'woodenFish',
+    tone: 'classic',
+    feedback: 'off',
+  });
+  expect(widgetVariantFromMenuId('woodenFish-tone:classic', item)).toBeUndefined();
+  expect(widgetVariantFromMenuId('woodenFish-feedback:merit', item)).toBeUndefined();
+  item.widgetConfig = { widgetType: 'woodenFish', tone: 'soft', feedback: 'plus' };
+  expect(widgetVariantFromMenuId('woodenFish-tone:classic', item)).toEqual({
+    widgetType: 'woodenFish',
+    tone: 'classic',
+    feedback: 'plus',
+  });
+  expect(widgetVariantFromMenuId('woodenFish-feedback:merit', item)).toEqual({
+    widgetType: 'woodenFish',
+    tone: 'soft',
+    feedback: 'merit',
+  });
+});

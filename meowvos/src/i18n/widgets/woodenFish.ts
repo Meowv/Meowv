@@ -1,8 +1,8 @@
 export const woodenFish = {
   'widget.woodenFish': '电子木鱼',
   'widget.woodenFish.tone': '音色',
-  'widget.woodenFish.classic': '经典木鱼',
-  'widget.woodenFish.soft': '柔和木鱼',
+  'widget.woodenFish.classic': '经典',
+  'widget.woodenFish.soft': '柔和',
   'widget.woodenFish.feedback': '敲击浮字',
   'widget.woodenFish.merit': '功德 +1',
   'widget.woodenFish.plus': '+1',
