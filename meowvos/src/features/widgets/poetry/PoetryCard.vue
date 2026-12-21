@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { AppIcon, UiIcon } from '@/shared/icons';
+import { dismissToastKey, showToast } from '@/shared/composables/useToast';
 import type { WidgetCardProps } from '../contract';
 import { copyPoem, usePoetry } from './usePoetry';
 import InkLandscape from './InkLandscape.vue';
 
 const props = defineProps<WidgetCardProps>();
-const { poem, state, saved, toggle, refresh } = usePoetry(props);
+const { poem, state, refresh } = usePoetry(props);
 const wide = computed(() => props.size === 'large');
 const vertical = computed(
   () =>
@@ -50,6 +51,26 @@ onMounted(() => {
   fit();
 });
 watch([verse, vertical, wide], fit, { flush: 'post' });
+// 手动刷新至少转一圈，避免请求过快时点击没有任何可见反馈。
+const MIN_SPIN_MS = 600;
+const refreshToastKey = `widget-refresh:${useId()}`;
+const manualSpin = ref(false);
+let spinTimer: ReturnType<typeof setTimeout> | undefined;
+const spinning = computed(() => manualSpin.value || !!state.value?.loading);
+function onRefreshClick() {
+  if (props.preview) return;
+  manualSpin.value = true;
+  clearTimeout(spinTimer);
+  spinTimer = setTimeout(() => (manualSpin.value = false), MIN_SPIN_MS);
+  dismissToastKey(refreshToastKey);
+  void refresh(true)?.then(() => {
+    if (state.value?.failed)
+      showToast(`${props.t('widget.poetry')} · ${props.t('widget.poetry.offline')}`, {
+        kind: 'error',
+        key: refreshToastKey,
+      });
+  });
+}
 // 等到抬手才判断长按，移动仍交给桌面拖放。手机不依赖鼠标悬停。
 const toolsOpen = ref(false);
 let touch: PointerEvent | undefined;
@@ -84,6 +105,8 @@ function touchEnd(event: PointerEvent) {
 onBeforeUnmount(() => {
   observer?.disconnect();
   clearTimeout(hideTools);
+  clearTimeout(spinTimer);
+  dismissToastKey(refreshToastKey);
 });
 </script>
 
@@ -121,27 +144,25 @@ onBeforeUnmount(() => {
     >
       <button
         type="button"
+        class="refresh"
         :disabled="!state || state.loading || state.storageError"
         :aria-label="t('widget.poetry.next')"
         :title="t('widget.poetry.next')"
-        @click="refresh(true)"
+        :aria-busy="state?.loading ? 'true' : undefined"
+        @click="onRefreshClick"
       >
-        <UiIcon name="refresh" :size="15" />
-      </button>
-      <button
-        type="button"
-        :disabled="!state || state.saving || state.storageError"
-        :aria-pressed="saved(poem)"
-        :aria-label="t(saved(poem) ? 'widget.poetry.unsave' : 'widget.poetry.save')"
-        :title="t(saved(poem) ? 'widget.poetry.unsave' : 'widget.poetry.save')"
-        @click="toggle(poem)"
-      >
-        <UiIcon :name="saved(poem) ? 'star-filled' : 'star'" :size="15" />
+        <UiIcon
+          name="refresh"
+          :size="14"
+          class="shrink-0"
+          :class="spinning ? 'animate-spin' : ''"
+        />
       </button>
       <button
         v-if="toolsOpen"
         type="button"
         :aria-label="t('widget.poetry.copy')"
+        :title="t('widget.poetry.copy')"
         @click="copyPoem(poem, t)"
       >
         <UiIcon name="copy" :size="16" />
@@ -265,45 +286,58 @@ footer {
   right: 6px;
   top: 6px;
   display: flex;
-  padding: 2px;
-  background: var(--meowv-os-raised);
-  color: var(--text);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--tile-shadow);
-  transition: opacity 160ms;
+  gap: 2px;
+  color: var(--text-secondary);
 }
 .actions button {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
+  transition:
+    opacity 120ms ease,
+    color 150ms ease;
 }
-button:is(:hover, :focus-visible) {
-  background: var(--meowv-os-selected);
+.actions button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--text);
 }
-button[aria-pressed='true'] {
-  color: var(--meowv-os-accent);
+.actions button:active:not(:disabled) {
+  opacity: 0.8;
+}
+.actions button:disabled {
+  cursor: default;
+  opacity: 1;
 }
 @media (hover: hover) and (pointer: fine) {
-  .poetry:not(:hover, :focus-within) .actions:not(.held) {
+  .poetry:not(:hover, :focus-within) .actions:not(.held) .refresh:not(:disabled) {
     opacity: 0;
     pointer-events: none;
   }
 }
-@media (hover: none), (pointer: coarse) {
-  .actions:not(.held) {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .actions button {
+    transition: none;
   }
 }
 .actions.held {
   top: 50%;
   right: 50%;
   translate: 50% -50%;
+  gap: 4px;
+  padding: 3px;
+  background: var(--meowv-os-raised);
+  color: var(--text);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--tile-shadow);
 }
 .actions.held button {
   width: 40px;
   height: 40px;
+}
+.actions.held button:is(:hover, :focus-visible) {
+  background: var(--meowv-os-selected);
 }
 @keyframes ink-in {
   from {

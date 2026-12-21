@@ -106,7 +106,6 @@ export function bucket(timestamp: number, mode: Refresh, timeZone?: string): str
 
 const TOKEN = 'poetry.token';
 const CACHE = 'poetry.current';
-const SAVED = 'poetry.favorites';
 async function request(path: 'token' | 'sentence', signal: AbortSignal, token?: string) {
   const response = await fetch('https://v2.jinrishici.com/' + path, {
     credentials: 'omit',
@@ -127,9 +126,7 @@ async function request(path: 'token' | 'sentence', signal: AbortSignal, token?: 
 export function createPoetrySession(storage: ScopedStorage) {
   const state = reactive({
     poem: sample,
-    favorites: [] as Poem[],
     loading: false,
-    saving: false,
     failed: false,
     storageError: false,
   });
@@ -138,17 +135,14 @@ export function createPoetrySession(storage: ScopedStorage) {
   let token: string | null = null;
   const ready = Promise.all([
     storage.getJson<{ poem: unknown; updated: number }>(CACHE).catch(() => null),
-    storage.getJson<unknown>(SAVED),
     storage.get(TOKEN),
   ])
-    .then(([cache, saved, key]) => {
+    .then(([cache, key]) => {
       const poem = readPoem(cache?.poem);
       if (poem && cache && Number.isFinite(cache.updated)) {
         state.poem = poem;
         updated = cache.updated;
       }
-      if (Array.isArray(saved))
-        state.favorites = saved.map(readPoem).filter((item): item is Poem => !!item);
       token = key;
     })
     .catch(() => {
@@ -182,7 +176,7 @@ export function createPoetrySession(storage: ScopedStorage) {
       state.poem = poem;
       state.failed = false;
       retryAt = 0;
-      // 缓存失败不影响已经展示的推荐，也不能阻止用户移除收藏。
+      // 缓存失败不影响已经展示的推荐。
       await storage.setJson(CACHE, { poem, updated }).catch(() => {});
     } catch (error) {
       state.failed = true;
@@ -196,19 +190,5 @@ export function createPoetrySession(storage: ScopedStorage) {
       state.loading = false;
     }
   }
-  async function toggle(poem: Poem) {
-    await ready;
-    if (state.storageError) throw new Error('poetry-storage');
-    if (state.saving) return;
-    state.saving = true;
-    try {
-      const filtered = state.favorites.filter((f) => f.id !== poem.id);
-      const next = filtered.length === state.favorites.length ? [poem, ...filtered] : filtered;
-      await storage.setJson(SAVED, next);
-      state.favorites = next;
-    } finally {
-      state.saving = false;
-    }
-  }
-  return { state, refresh, toggle };
+  return { state, refresh };
 }

@@ -1,6 +1,8 @@
 import { centredRect } from '@/shared/windows/geometry';
 import type { WidgetConfig } from '@/domain/widget';
 import type { WidgetDefinition } from '../contract';
+import PoetryTitleActions from './PoetryTitleActions.vue';
+import { createPoetryDetailState } from './poetryDetailState';
 
 const intervals = ['period', 'daily', 'hourly', 'manual'] as const;
 const style = (variant: 'plain' | 'vertical'): WidgetConfig<'poetry'> => ({
@@ -45,8 +47,15 @@ export const poetryDefinition: WidgetDefinition<'poetry'> = {
   detail: {
     load: () => import('./PoetryDetail.vue'),
     titleKey: 'widget.poetry',
+    createState: createPoetryDetailState,
+    frame: () => ({
+      headerStyle: { background: 'transparent' },
+      titleStyle: {},
+      tintedHeader: true,
+      titleAction: PoetryTitleActions,
+    }),
     placement: {
-      initialRect: (v) => centredRect(480, 560, v),
+      initialRect: (v) => centredRect(620, 600, v),
       minimum: { width: 320, height: 360 },
       aboveDock: true,
     },

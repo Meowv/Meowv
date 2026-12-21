@@ -7,8 +7,10 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT } from '@/i18n';
 import { bucket, createPoetrySession, readPoem, sample, landscapeSample } from './poetry';
 import { poetryDefinition } from './definition';
+import { createPoetryDetailState } from './poetryDetailState';
 import PoetryCard from './PoetryCard.vue';
 import PoetryDetail from './PoetryDetail.vue';
+import PoetryTitleActions from './PoetryTitleActions.vue';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -73,22 +75,6 @@ it('deduplicates simultaneous loads, reuses the token, and keeps the last poem o
   expect(reload.state.failed).toBe(true);
   expect(reload.state.poem).toEqual(landscapeSample);
 });
-it('isolates favorites and leaves them intact if a write fails', async () => {
-  const { guest, account } = setup();
-  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
-  const first = createPoetrySession(guest);
-  await first.toggle(sample);
-  const restored = createPoetrySession(guest);
-  const other = createPoetrySession(account);
-  await Promise.all([restored.refresh('period'), other.refresh('period')]);
-  expect(restored.state.favorites).toEqual([sample]);
-  expect(other.state.favorites).toEqual([]);
-  vi.spyOn(guest, 'setJson').mockRejectedValueOnce(new Error('quota'));
-  await expect(restored.toggle(sample)).rejects.toThrow('quota');
-  expect(restored.state.favorites).toHaveLength(1);
-  await restored.toggle(sample);
-  expect(restored.state.favorites).toHaveLength(0);
-});
 it('keeps previews offline, pauses hidden cards and shares the visible recommendation with details', async () => {
   const { guest } = setup();
   const request = vi
@@ -118,27 +104,38 @@ it('keeps previews offline, pauses hidden cards and shares the visible recommend
     hidden.mockReturnValue(false);
     document.dispatchEvent(new Event('visibilitychange'));
     await flushPromises();
+    const detailState = createPoetryDetailState();
     const detail = mount(PoetryDetail, {
       global,
       props: {
         ...props,
+        detailState,
         host: { canAddWidget: () => true, addWidget: vi.fn(), updateConfig: vi.fn() },
       },
+    });
+    const actions = mount(PoetryTitleActions, {
+      global,
+      props: { item: props.item, t: defaultT, detailState },
     });
     try {
       await flushPromises();
       expect(request).toHaveBeenCalledTimes(2);
       expect(detail.get('mark').text()).toBe(landscapeSample.content);
-      await detail.get('footer button').trigger('click');
+      const translate = actions.get('button[aria-label="译文"]');
+      await translate.trigger('click');
+      expect(translate.attributes('aria-pressed')).toBe('true');
       expect(detail.text()).toContain('示例译文');
-      await detail.get('footer [aria-pressed="false"]').trigger('click');
+      const next = card.get('button[aria-label="换一句"]');
+      await next.trigger('click');
+      expect(next.attributes('aria-busy')).toBe('true');
+      expect(next.get('svg').classes()).toContain('animate-spin');
       await flushPromises();
-      expect(card.get('button[aria-label="取消收藏"]').attributes('aria-pressed')).toBe('true');
-      await card.get('button[aria-label="换一句"]').trigger('click');
-      await flushPromises();
+      expect(next.attributes('aria-busy')).toBeUndefined();
       expect(detail.get('mark').text()).toBe(sample.content);
       expect(detail.text()).not.toContain('示例译文');
+      expect(actions.find('button[aria-label="译文"]').exists()).toBe(false);
     } finally {
+      actions.unmount();
       detail.unmount();
     }
   } finally {

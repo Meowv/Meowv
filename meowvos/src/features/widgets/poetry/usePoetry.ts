@@ -33,18 +33,13 @@ export function useCopyPoetry(t: Translate) {
   };
 }
 
-export function usePoetry(props: Pick<WidgetCardProps, 'preview' | 'item' | 'timeZone' | 't'>) {
+export function usePoetrySession(props: Pick<WidgetCardProps, 'preview' | 'item' | 'timeZone'>) {
   const boot = inject(BOOT_RESULT_KEY, undefined);
   const session = computed(() => {
     const storage = !props.preview && boot?.scopeStorage.value;
     return storage ? sessionFor(storage) : undefined;
   });
   const state = computed(() => session.value?.state);
-  const poem = computed(
-    () =>
-      state.value?.poem ??
-      (props.preview && props.item.widgetSize === 'large' ? landscapeSample : sample),
-  );
   const frequency = computed(() => {
     const config = props.item.widgetConfig;
     return config?.widgetType === 'poetry' ? (config.refresh ?? 'period') : 'period';
@@ -52,6 +47,16 @@ export function usePoetry(props: Pick<WidgetCardProps, 'preview' | 'item' | 'tim
   function refresh(force = false) {
     return session.value?.refresh(frequency.value, props.timeZone, force);
   }
+  return { session, state, frequency, refresh };
+}
+
+export function usePoetry(props: Pick<WidgetCardProps, 'preview' | 'item' | 'timeZone' | 't'>) {
+  const { session, state, frequency, refresh } = usePoetrySession(props);
+  const poem = computed(
+    () =>
+      state.value?.poem ??
+      (props.preview && props.item.widgetSize === 'large' ? landscapeSample : sample),
+  );
   watch(
     [session, frequency, () => props.timeZone],
     ([active], _, cleanup) => {
@@ -74,12 +79,5 @@ export function usePoetry(props: Pick<WidgetCardProps, 'preview' | 'item' | 'tim
     },
     { immediate: true },
   );
-  function toggle(value: Poem) {
-    void session.value
-      ?.toggle(value)
-      .catch(() => showToast(props.t('widget.poetry.storage'), { kind: 'error' }));
-  }
-  const saved = (value: Poem) =>
-    state.value?.favorites.some((item) => item.id === value.id) ?? false;
-  return { state, poem, refresh, toggle, saved };
+  return { state, poem, refresh };
 }

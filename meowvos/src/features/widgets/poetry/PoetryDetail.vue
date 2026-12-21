@@ -1,21 +1,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { UiIcon } from '@/shared/icons';
 import { vRevealScrollbar } from '@/shared/ui/desktop-window/revealScrollbar';
 import type { WidgetDetailProps } from '../contract';
-import { copyPoem, usePoetry } from './usePoetry';
+import { createPoetryDetailState, type PoetryDetailState } from './poetryDetailState';
+import { usePoetry } from './usePoetry';
 import InkLandscape from './InkLandscape.vue';
-const props = defineProps<WidgetDetailProps>();
-const { poem, state, toggle, refresh, saved } = usePoetry(props);
-const shelf = ref(false);
-const selected = ref<string>();
-const translated = ref(false);
-const current = computed(
-  () => state.value?.favorites.find((item) => item.id === selected.value) ?? poem.value,
-);
-const origin = computed(() => current.value.origin);
+const props = defineProps<WidgetDetailProps & { detailState?: PoetryDetailState }>();
+const { poem, state } = usePoetry(props);
+const reader = props.detailState ?? createPoetryDetailState();
+const origin = computed(() => poem.value.origin);
 const verses = computed(() => origin.value.content.join('\n'));
-const quote = computed(() => current.value.content);
+const quote = computed(() => poem.value.content);
 const highlight = computed(() => {
   const text = verses.value;
   const index = text.indexOf(quote.value);
@@ -35,179 +30,113 @@ const highlight = computed(() => {
   return { before: text.slice(0, start), match: text.slice(start, end), after: text.slice(end) };
 });
 const page = ref<HTMLElement>();
-watch(current, () => {
-  translated.value = false;
+watch(poem, () => {
+  reader.translated = false;
   page.value?.scrollTo?.(0, 0);
 });
-function show(id?: string) {
-  selected.value = id;
-  shelf.value = false;
-  page.value?.scrollTo?.(0, 0);
-}
 </script>
 
 <template>
-  <section class="reader">
-    <header>
-      <button type="button" @click="shelf || selected ? show() : (shelf = true)">
-        <UiIcon :name="shelf || selected ? 'chevron-left' : 'star'" :size="16" />{{
-          t(shelf || selected ? 'widget.poetry.back' : 'widget.poetry.saved')
-        }}
-      </button>
-      <button
-        v-if="!shelf"
-        type="button"
-        :disabled="!state || state.loading || state.storageError"
-        @click="
-          show();
-          refresh(true);
-        "
-      >
-        <UiIcon name="refresh" :size="16" />{{
-          t(state?.loading ? 'widget.poetry.loading' : 'widget.poetry.next')
-        }}
-      </button>
-    </header>
+  <section class="reader" data-poetry-detail>
+    <InkLandscape class="art" :tags="poem.matchTags" :verse="quote" />
     <div ref="page" v-reveal-scrollbar class="page desktop-app-scroll">
-      <template v-if="shelf">
-        <p v-if="!state?.favorites.length">{{ t('widget.poetry.empty') }}</p>
-        <button
-          v-for="entry in state?.favorites"
-          :key="entry.id"
-          class="favorite"
-          type="button"
-          @click="show(entry.id)"
-        >
-          {{ entry.content }}<small>{{ entry.origin.author }}《{{ entry.origin.title }}》</small>
-        </button>
-      </template>
-      <article v-else :key="current.id">
+      <article :key="poem.id">
         <h2>{{ origin.title }}</h2>
         <p>{{ origin.dynasty }} · {{ origin.author }}</p>
         <div class="full">
           {{ highlight.before }}<mark>{{ highlight.match }}</mark
           >{{ highlight.after }}
         </div>
-        <p v-if="translated && origin.translate?.length" class="translation">
+        <p v-if="reader.translated && origin.translate?.length" class="translation">
           {{ origin.translate.join('\n') }}
         </p>
         <p v-if="!state || state.storageError" role="status">{{ t('widget.poetry.storage') }}</p>
         <p v-else-if="state.failed" role="status">{{ t('widget.poetry.offline') }}</p>
-        <details>
-          <summary>{{ t('widget.poetry.source') }}</summary>
-          {{ t('widget.poetry.privacy') }}
-          <a href="https://www.jinrishici.com/" target="_blank" rel="noopener noreferrer"
-            >jinrishici.com</a
-          >
-        </details>
       </article>
     </div>
-    <footer v-if="!shelf">
-      <InkLandscape class="art" :tags="current.matchTags" :verse="quote" />
-      <button
-        v-if="origin.translate?.length"
-        type="button"
-        :aria-pressed="translated"
-        @click="translated = !translated"
-      >
-        {{ t('widget.poetry.translate') }}
-      </button>
-      <button
-        type="button"
-        :disabled="!state || state.saving || state.storageError"
-        :aria-pressed="saved(current)"
-        @click="toggle(current)"
-      >
-        <UiIcon :name="saved(current) ? 'star-filled' : 'star'" :size="16" />{{
-          t(saved(current) ? 'widget.poetry.unsave' : 'widget.poetry.save')
-        }}
-      </button>
-      <button type="button" @click="copyPoem(current, t)">
-        <UiIcon name="copy" :size="16" />{{ t('widget.poetry.copy') }}
-      </button>
-    </footer>
+    <p class="source">
+      {{ t('widget.poetry.source') }} ·
+      <a href="https://www.jinrishici.com/" target="_blank" rel="noopener noreferrer">{{
+        t('widget.poetry.sourceSite')
+      }}</a>
+    </p>
   </section>
 </template>
 
 <style scoped>
 .reader {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  container-type: inline-size;
   text-align: center;
   color: var(--text);
-  background: linear-gradient(155deg, light-dark(#fff9eb88, #19292777), transparent);
   font-size: var(--text-body-size);
-}
-header,
-footer {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-}
-footer {
-  position: relative;
-  isolation: isolate;
-  justify-content: center;
-  border-top: 1px solid var(--meowv-os-divider);
 }
 .art {
   position: absolute;
   z-index: -1;
   right: 0;
   bottom: 0;
-  height: 100%;
-  width: 56%;
-  opacity: 0.35;
+  height: min(42%, 200px);
+  width: min(56%, 340px);
+  opacity: 0.32;
+  pointer-events: none;
 }
-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 36px;
-  border-radius: var(--radius-control);
-  padding: 5px 10px;
-  font-weight: 500;
-  font-size: var(--text-control-size);
+.source {
+  position: absolute;
+  left: 16px;
+  bottom: 10px;
+  font: 400 var(--text-micro-size)/1.4 var(--font-ui);
+  color: var(--text-muted);
 }
-button:is(:hover, :focus-visible),
-summary:focus-visible,
-button[aria-pressed='true'] {
-  background: var(--meowv-os-selected);
+.source a {
+  color: inherit;
+}
+.source a:hover {
+  color: var(--text);
+}
+@container (max-width: 480px) {
+  .source {
+    display: none;
+  }
 }
 .page {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: 12px 24px;
+  padding: 16px 28px 44px;
   overflow-wrap: anywhere;
   user-select: text;
   overscroll-behavior: contain;
 }
+.page > article {
+  width: 100%;
+  margin-block: auto;
+}
 h2,
-.favorite,
 .full {
   font-family: var(--font-reading);
 }
 h2 {
+  margin: 4px 0 8px;
   font-size: var(--text-large-title-size);
   font-weight: 600;
+  line-height: 1.35;
 }
-p,
-details,
-small {
+p {
   font: 400 var(--text-caption-size)/1.8 var(--font-ui);
   color: var(--text-secondary);
 }
 .full {
   white-space: pre-line;
   font-size: var(--text-title-size);
-  line-height: 2.1;
-  margin: 24px auto;
+  line-height: 2;
+  margin: 22px auto 24px;
   text-wrap: pretty;
 }
 mark {
@@ -216,28 +145,34 @@ mark {
   border-radius: 4px;
 }
 .translation {
-  padding: 14px;
+  padding: 14px 16px;
   text-align: left;
   background: var(--meowv-os-control);
   font-size: var(--text-body-size);
+  line-height: 1.9;
   white-space: pre-line;
   border-radius: var(--radius-control);
-}
-details {
-  margin-top: 24px;
-}
-summary {
-  cursor: pointer;
 }
 a {
   text-decoration: underline;
 }
-.favorite {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 16px 0;
-  font-size: var(--text-headline-size);
-  border-bottom: 1px solid var(--meowv-os-divider);
+</style>
+
+<style>
+/* 底色由详情窗口外框承载，标题栏与内容共用同一表面。 */
+[data-window-frame]:has([data-poetry-detail]) {
+  background:
+    linear-gradient(155deg, light-dark(#fff9eb88, #19292777), transparent), var(--glass-reflection),
+    var(--meowv-os-glass-surface, var(--glass-bg));
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-window-frame]:has([data-poetry-detail]) {
+    background: var(--surface);
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-window-frame]:has([data-poetry-detail]) {
+    background: var(--surface);
+  }
 }
 </style>

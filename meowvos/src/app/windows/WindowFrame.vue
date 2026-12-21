@@ -418,18 +418,18 @@ onBeforeUnmount(() => {
       />
 
       <div class="col-start-3 flex items-center justify-self-end gap-2" data-no-drag>
+        <slot name="title-actions" />
         <button
           v-if="showEdit"
           type="button"
-          class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--meowv-os-hover)] px-2.5 text-(length:--text-caption-size) font-semibold text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-selected)] hover:text-[var(--text)]"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--meowv-os-hover)] hover:text-[var(--text)]"
           :title="editLabel ?? defaultT('common.edit')"
+          :aria-label="editLabel ?? defaultT('common.edit')"
           data-window-edit
           @click.stop="emit('edit')"
         >
-          <UiIcon name="edit" :size="16" class="h-3.5 w-3.5" />
-          <span class="hidden sm:inline">{{ editLabel ?? defaultT('common.edit') }}</span>
+          <UiIcon name="edit" :size="17" />
         </button>
-        <slot name="title-actions" />
         <WindowTitleCommand
           v-for="entry in trailingCommands"
           :key="entry.id"
