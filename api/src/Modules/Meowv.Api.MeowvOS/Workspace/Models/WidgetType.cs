@@ -17,5 +17,6 @@ internal enum WidgetType
     Radio,
     Music,
     BooksContinue,
-    Poetry
+    Poetry,
+    WoodenFish
 }

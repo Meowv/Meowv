@@ -16,6 +16,7 @@ namespace Meowv.Api.MeowvOS.Workspace.Models;
 [JsonDerivedType(typeof(MusicWidgetConfig), "music")]
 [JsonDerivedType(typeof(BooksContinueWidgetConfig), "booksContinue")]
 [JsonDerivedType(typeof(PoetryWidgetConfig), "poetry")]
+[JsonDerivedType(typeof(WoodenFishWidgetConfig), "woodenFish")]
 internal abstract class WidgetConfig
 {
     [JsonIgnore] public abstract WidgetType Type { get; }
