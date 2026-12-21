@@ -58,16 +58,6 @@ function onKeydown(event: KeyboardEvent): void {
         <span v-if="reading.country" class="world-clock-card-country">{{ reading.country }}</span>
       </span>
       <time class="world-clock-card-time" :datetime="reading.time">{{ reading.time }}</time>
-      <button
-        type="button"
-        class="city-actions"
-        aria-haspopup="menu"
-        :aria-label="t('clockApp.cityActions', { city: reading.city })"
-        @pointerdown.stop
-        @click.stop="emit('menu', reading.id, $event)"
-      >
-        <UiIcon name="more" :size="18" />
-      </button>
     </div>
     <div class="world-clock-card-foot">
       <span class="world-clock-card-date">{{ reading.date }}</span>
@@ -124,21 +114,6 @@ function onKeydown(event: KeyboardEvent): void {
   display: flex;
   align-items: center;
   gap: 5px;
-}
-.city-actions {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  color: var(--text-secondary);
-}
-.city-actions:hover,
-.city-actions:focus-visible {
-  background: var(--meowv-os-selected);
-  color: var(--text);
 }
 @container (max-width: 320px) {
   .world-clock-card-offset,

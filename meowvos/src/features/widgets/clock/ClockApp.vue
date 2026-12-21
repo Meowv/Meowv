@@ -74,38 +74,20 @@ watch([tick, () => props.minimized], ([value, minimized]) => {
 
 const menu = shallowRef<{
   id: string;
-  x?: number;
-  y?: number;
+  x: number;
+  y: number;
   trigger: HTMLElement;
-  anchor?: HTMLElement;
 }>();
-const menuEntries = computed<MenuEntry[]>(() => {
-  const index = menu.value ? readings.value.findIndex(({ id }) => id === menu.value!.id) : -1;
-  const last = readings.value.length - 1;
-  return [
-    { id: 'desktop', label: addLabel.value, icon: 'widget-add', disabled: !canAdd.value },
-    {
-      divider: true,
-      id: 'up',
-      label: props.t('clockApp.moveUp'),
-      icon: 'chevron-up',
-      disabled: index <= 0,
-    },
-    {
-      id: 'down',
-      label: props.t('clockApp.moveDown'),
-      icon: 'chevron-down',
-      disabled: index < 0 || index >= last,
-    },
-    {
-      id: 'remove',
-      label: props.t('clockApp.removeCity'),
-      icon: 'delete',
-      danger: true,
-      divider: true,
-    },
-  ];
-});
+const menuEntries = computed<MenuEntry[]>(() => [
+  { id: 'desktop', label: addLabel.value, icon: 'widget-add', disabled: !canAdd.value },
+  {
+    id: 'remove',
+    label: props.t('clockApp.removeCity'),
+    icon: 'delete',
+    danger: true,
+    divider: true,
+  },
+]);
 
 watch(
   () => state.sidebarOpen,
@@ -129,10 +111,6 @@ function closePicker(): void {
 function openMenu(id: string, event: MouseEvent | KeyboardEvent): void {
   const trigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   if (!trigger) return;
-  if (event.type === 'click') {
-    menu.value = menu.value?.anchor === trigger ? undefined : { id, trigger, anchor: trigger };
-    return;
-  }
   const rect = trigger.getBoundingClientRect();
   const point =
     event instanceof MouseEvent && (event.clientX || event.clientY)
@@ -155,18 +133,14 @@ function pickMenu(action: string): void {
     if (city) addToDesktop(city);
     return;
   }
-  if (action === 'remove') {
-    const index = readings.value.findIndex((city) => city.id === current.id);
-    const next = readings.value[index + 1] ?? readings.value[index - 1];
-    removeCity(current.id);
-    void nextTick(() => {
-      if (next) focusCard(next.id);
-      else root.value?.querySelector<HTMLElement>('.world-clock-empty-add')?.focus();
-    });
-    return;
-  }
-  shiftCity(current.id, action === 'up' ? -1 : 1);
-  void nextTick(() => focusCard(current.id));
+  if (action !== 'remove') return;
+  const index = readings.value.findIndex((city) => city.id === current.id);
+  const next = readings.value[index + 1] ?? readings.value[index - 1];
+  removeCity(current.id);
+  void nextTick(() => {
+    if (next) focusCard(next.id);
+    else root.value?.querySelector<HTMLElement>('.world-clock-empty-add')?.focus();
+  });
 }
 
 function addClockCity(city: ClockCity): void {
@@ -228,17 +202,7 @@ onBeforeUnmount(() => observer?.disconnect());
     </section>
 
     <section class="clock-app-local" :aria-label="selected?.city ?? t('clockApp.local')">
-      <LocalClock :reading="selected ?? local" :stacked="narrow && state.sidebarOpen" :t="t">
-        <button
-          type="button"
-          class="clock-add-widget"
-          :disabled="!canAdd"
-          @click="addToDesktop(selected)"
-        >
-          <UiIcon name="widget-add" :size="16" aria-hidden="true" />
-          {{ addLabel }}
-        </button>
-      </LocalClock>
+      <LocalClock :reading="selected ?? local" :stacked="narrow && state.sidebarOpen" :t="t" />
     </section>
 
     <Teleport v-if="overlayHost" :to="overlayHost">
@@ -264,8 +228,6 @@ onBeforeUnmount(() => observer?.disconnect());
 
       <ContextMenu
         v-if="menu"
-        :anchor="menu.anchor"
-        :placement="menu.anchor ? 'left-start' : undefined"
         :x="menu.x"
         :y="menu.y"
         :entries="menuEntries"
@@ -332,27 +294,6 @@ onBeforeUnmount(() => observer?.disconnect());
   padding: 6px 14px 0 0;
 }
 
-.clock-add-widget {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  padding: 7px 12px;
-  border-radius: var(--radius-control);
-  color: var(--text-secondary);
-  background: var(--meowv-os-hover);
-  font-size: var(--text-caption-size);
-  font-weight: 500;
-}
-.clock-add-widget:hover:not(:disabled),
-.clock-add-widget:focus-visible {
-  background: var(--meowv-os-selected);
-  color: var(--text);
-}
-.clock-add-widget:disabled {
-  opacity: 0.55;
-}
 .clock-app-world-head {
   display: flex;
   flex: none;

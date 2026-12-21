@@ -132,16 +132,19 @@ it('removes a city from the context menu and falls back to the empty state', asy
   await flushPromises();
 
   for (const id of ['tokyo', 'london', 'new-york']) {
-    const card = view.get(`[data-clock-city="${id}"]`);
-    if (id === 'tokyo') await card.trigger('contextmenu', { clientX: 140, clientY: 260 });
-    else await card.get('.city-actions').trigger('click');
+    await view
+      .get(`[data-clock-city="${id}"]`)
+      .trigger('contextmenu', { clientX: 140, clientY: 260 });
     expect(view.find('[role=menu]').exists()).toBe(false);
-    const remove = new DOMWrapper(document.body)
-      .get('[role=menu]')
+    const menu = new DOMWrapper(document.body).get('[role=menu]');
+    expect(menu.findAll('button').map((button) => button.text())).toEqual([
+      '添加到桌面',
+      '删除城市',
+    ]);
+    await menu
       .findAll('button')
-      .find((button) => button.text() === '删除城市');
-    expect(remove).toBeDefined();
-    await remove!.trigger('click');
+      .find((button) => button.text() === '删除城市')!
+      .trigger('click');
     await flushPromises();
   }
 
@@ -213,35 +216,38 @@ it('tracks the selected city, including live hands, and returns to local time', 
   expect(tokyo.attributes('aria-pressed')).toBe('false');
 });
 
-it('adds the displayed or menu city to the desktop and respects capacity', async () => {
+it('adds a city from its context menu to the desktop and respects capacity', async () => {
   const { view } = render();
   await flushPromises();
-  await view.get('.clock-add-widget').trigger('click');
-  await view.get('[data-clock-city="london"] .city-select').trigger('click');
-  await view.get('.clock-add-widget').trigger('click');
-  await view.get('[data-clock-city="tokyo"] .city-actions').trigger('click');
+  await view
+    .get('[data-clock-city="tokyo"]')
+    .trigger('contextmenu', { clientX: 140, clientY: 260 });
   const menu = new DOMWrapper(document.body).get('[role=menu]');
   await menu
     .findAll('button')
     .find((b) => b.text() === '添加到桌面')!
     .trigger('click');
-  expect(view.get('.local-clock-zone-name').text()).toBe('Europe/London');
-  expect(view.emitted('add-widget')).toEqual(
-    ['', 'Europe/London', 'Asia/Tokyo'].map((timezone) => [
-      'clock',
-      'medium',
-      { widgetType: 'clock', timezone },
-    ]),
-  );
+  expect(view.emitted('add-widget')).toEqual([
+    ['clock', 'medium', { widgetType: 'clock', timezone: 'Asia/Tokyo' }],
+  ]);
   await view.setProps({ host: { ...host, canAddWidget: () => false } });
-  expect(view.get('.clock-add-widget').attributes('disabled')).toBeDefined();
+  await view
+    .get('[data-clock-city="tokyo"]')
+    .trigger('contextmenu', { clientX: 140, clientY: 260 });
+  const disabled = new DOMWrapper(document.body)
+    .get('[role=menu]')
+    .findAll('button')
+    .find((b) => b.text() === '桌面已满');
+  expect(disabled?.attributes('disabled')).toBeDefined();
 });
 
 it('clears selection when deleting the active city', async () => {
   const { view } = render();
   await flushPromises();
   await view.get('[data-clock-city="tokyo"] .city-select').trigger('click');
-  await view.get('[data-clock-city="tokyo"] .city-actions').trigger('click');
+  await view
+    .get('[data-clock-city="tokyo"]')
+    .trigger('contextmenu', { clientX: 140, clientY: 260 });
   await new DOMWrapper(document.body)
     .get('[role=menu]')
     .findAll('button')
