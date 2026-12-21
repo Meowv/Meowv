@@ -241,7 +241,7 @@ it('fills the gallery preview with ranked, tagged and heated sample rows', async
   expect(lookup).not.toHaveBeenCalled();
 });
 
-it('keeps the provider timestamp through pending, cached, and failed responses and updates only for newer data', async () => {
+it('keeps the last feed during an outage and marks cached rows until newer data arrives', async () => {
   vi.useFakeTimers();
   const first = Date.parse('2026-12-16T10:00:00Z');
   vi.setSystemTime(first + 15 * 60_000);
@@ -261,30 +261,23 @@ it('keeps the provider timestamp through pending, cached, and failed responses a
   const view = open();
   await view.setProps({ t: defaultT });
   await flushPromises();
-  const datetime = () => view.get('time').attributes('datetime');
-  const cachedTime = '2026-12-16T10:00:00.000Z';
-  expect(datetime()).toBe(cachedTime);
-  expect(view.get('time').text()).toContain('更新于');
+  expect(view.find('time').exists()).toBe(false);
 
   const refreshButton = () => view.get('[aria-label="刷新榜单"]');
   await refreshButton().trigger('click');
-  expect(datetime()).toBe(cachedTime);
   expect(view.text()).toContain('Hot topic');
   fail(new ApiError('offline', 0));
   await flushPromises();
-  expect(datetime()).toBe(cachedTime);
   expect(view.text()).toContain('缓存');
   expect(view.text()).toContain('Hot topic');
 
   await refreshButton().trigger('click');
   await flushPromises();
-  expect(datetime()).toBe(cachedTime);
   expect(view.text()).toContain('缓存');
 
   vi.setSystemTime(first + 31 * 60_000);
   await refreshButton().trigger('click');
   await flushPromises();
-  expect(datetime()).toBe('2026-12-16T10:30:00.000Z');
   expect(view.text()).toContain(defaultT('widget.weiboHot.noRows'));
   expect(view.text()).not.toContain('缓存');
 });

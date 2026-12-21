@@ -70,18 +70,6 @@ const feed = computed(() => {
   return null;
 });
 const items = computed(() => feed.value?.items ?? []);
-const updatedAt = computed(() =>
-  !props.previewData && feed.value ? new Date(feed.value.updatedAt) : undefined,
-);
-const timestampFormat = computed(
-  () =>
-    new Intl.DateTimeFormat(intlLocale(props.language), { dateStyle: 'short', timeStyle: 'short' }),
-);
-const updateLabel = computed(() =>
-  updatedAt.value
-    ? props.t('widget.weiboHot.updatedAt', { time: timestampFormat.value.format(updatedAt.value) })
-    : undefined,
-);
 
 /**
  * 不用 `<a href>`：浏览器会在左下角预告目标 URL，网页无法关闭该 UI。
@@ -192,16 +180,19 @@ const {
           >
         </span>
         <div class="min-w-0">
-          <div
-            class="truncate text-(length:--text-control-size) font-semibold leading-[18px] text-[var(--text-secondary)]"
-          >
-            {{ label }}
+          <div class="flex min-w-0 items-center gap-1.5">
+            <div
+              class="truncate text-(length:--text-control-size) font-semibold leading-[18px] text-[var(--text-secondary)]"
+            >
+              {{ label }}
+            </div>
+            <span
+              v-if="feed?.stale"
+              class="shrink-0 text-[10px] leading-3 text-[var(--text-muted)]"
+              >{{ t('widget.weiboHot.stale') }}</span
+            >
           </div>
-          <p v-if="updatedAt" class="text-[10px] leading-3 text-[var(--text-secondary)]">
-            <time :datetime="updatedAt.toISOString()">{{ updateLabel }}</time>
-            <span v-if="feed?.stale"> · {{ t('widget.weiboHot.stale') }}</span>
-          </p>
-          <p v-else-if="previewData" class="text-[10px] leading-3 text-[var(--text-secondary)]">
+          <p v-if="previewData" class="text-[10px] leading-3 text-[var(--text-secondary)]">
             {{ t('widget.weiboHot.preview') }}
           </p>
         </div>
@@ -210,7 +201,7 @@ const {
       <button
         v-if="!previewData"
         type="button"
-        class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 disabled:cursor-default disabled:opacity-100"
+        class="weibo-refresh inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] transition hover:text-[var(--text)] active:opacity-80 disabled:cursor-default disabled:opacity-100"
         :aria-label="t('widget.weiboHot.refresh')"
         :title="t('widget.weiboHot.refresh')"
         :aria-busy="state.status === 'loading' ? 'true' : undefined"
@@ -324,6 +315,23 @@ const {
 <style scoped>
 [data-weibo-card] {
   container-type: inline-size;
+}
+
+.weibo-refresh {
+  transition:
+    opacity 120ms ease,
+    color 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-weibo-card]:not(:hover, :focus-within) .weibo-refresh:not(:disabled) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .weibo-refresh {
+    transition: none;
+  }
 }
 
 .weibo-grid {
