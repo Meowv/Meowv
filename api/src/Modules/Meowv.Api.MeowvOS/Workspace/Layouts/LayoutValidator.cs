@@ -206,6 +206,18 @@ internal static class LayoutValidator
             result.Error("invalid_widget_size", $"{path}.widgetSize", "Continue reading requires a medium widget.");
         ValidateStickyNote(item, path, result);
         ValidateCalendarWidget(item, path, result);
+        if (item.WidgetType == WidgetType.Poetry)
+        {
+            if (item.WidgetSize is not (null or WidgetSize.Medium or WidgetSize.Large))
+                result.Error("invalid_widget_size", $"{path}.widgetSize", "Poetry requires a medium or large widget.");
+            if (item.WidgetConfig is PoetryWidgetConfig poem)
+            {
+                if (poem.Variant is not ("plain" or "vertical"))
+                    result.Error("invalid_widget_config", $"{path}.widgetConfig.variant", "Invalid poetry style.");
+                if (poem.Refresh is not ("period" or "daily" or "hourly" or "manual"))
+                    result.Error("invalid_widget_config", $"{path}.widgetConfig.refresh", "Invalid poetry refresh interval.");
+            }
+        }
         ValidateMediaWidget(item, path, result);
         ValidateWeatherWidget(item, path, result);
         ValidateWidgetConfigType(item, path, result);
