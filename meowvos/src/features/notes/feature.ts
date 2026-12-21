@@ -61,12 +61,9 @@ export const notesFeature: FeatureApp = {
         return {
           title: title || context.t(note ? 'notes.emptyTitle' : 'notes.missing'),
           props: { context },
+          frameStyle: paper,
           headerStyle: paper && {
             ...paper,
-            background:
-              'var(--glass-reflection), color-mix(in srgb, var(--note-background) var(--note-glass-alpha, 80%), transparent)',
-            WebkitBackdropFilter: 'blur(16px) saturate(var(--glass-saturation))',
-            backdropFilter: 'blur(16px) saturate(var(--glass-saturation))',
             borderBottom: '1px solid color-mix(in srgb, var(--note-foreground) 10%, transparent)',
           },
           titleStyle: paper && { color: 'var(--note-foreground)' },

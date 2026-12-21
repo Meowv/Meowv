@@ -25,6 +25,32 @@
 .note-paper ::selection {
   background: var(--note-selection);
 }
+/* 详情窗口的纸张由外框承载，内容区与全屏底部避让区共用同一底色。 */
+.note-detail.note-paper {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+[data-window-frame]:has(.note-detail) {
+  background:
+    var(--glass-reflection),
+    color-mix(in srgb, var(--note-background) var(--note-glass-alpha, 80%), transparent),
+    var(--meowv-os-glass-surface, var(--glass-bg));
+  -webkit-backdrop-filter: blur(16px) saturate(var(--glass-saturation));
+  backdrop-filter: blur(16px) saturate(var(--glass-saturation));
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  [data-window-frame]:has(.note-detail) {
+    background: color-mix(in srgb, var(--note-background) 92%, var(--meowv-os-raised));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-window-frame]:has(.note-detail) {
+    background: color-mix(in srgb, var(--note-background) 92%, var(--meowv-os-raised));
+  }
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .note-paper {
     background: color-mix(in srgb, var(--note-background) 92%, var(--meowv-os-raised));
