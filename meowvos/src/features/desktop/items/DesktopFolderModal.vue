@@ -470,7 +470,18 @@ function retainLeavingPosition(element: Element): void {
   inset-inline-end: 8px;
   width: 8px;
   border-radius: 999px;
+  opacity: 0;
   touch-action: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.folder-panel:is(:hover, :has(:focus-visible)) .folder-scrollbar,
+.folder-scrollbar:is(:hover, :active) {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .folder-scrollbar {
+    transition: none;
+  }
 }
 
 .folder-scrollbar::before,

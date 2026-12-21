@@ -272,6 +272,24 @@ body.popup-dragging * {
 .meowv-os-scrollbar,
 .desktop-scrollbar {
   scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* 滚动条默认隐藏；指针移入、键盘聚焦或正在滚动时显示，移出后自动隐藏。 */
+* {
+  scrollbar-color: transparent transparent;
+}
+
+*:is(:hover, :focus-visible, [data-scrolling]) {
+  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
+}
+
+:is(.meowv-os-scrollbar, .desktop-scrollbar, .desktop-app-scroll):is(
+  :hover,
+  :focus-visible,
+  [data-scrolling],
+  :has(:focus-visible)
+) {
   scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 
@@ -282,11 +300,20 @@ body.popup-dragging * {
 
 :is(.meowv-os-scrollbar, .desktop-scrollbar, .desktop-app-scroll)::-webkit-scrollbar-thumb {
   border-radius: 999px;
+  background: transparent;
+}
+
+:is(.meowv-os-scrollbar, .desktop-scrollbar, .desktop-app-scroll):is(
+    :hover,
+    :focus-visible,
+    [data-scrolling],
+    :has(:focus-visible)
+  )::-webkit-scrollbar-thumb {
   background: var(--meowv-os-scrollbar-thumb);
 }
 
 @media (forced-colors: active) {
-  :root {
+  * {
     scrollbar-color: auto;
   }
 }

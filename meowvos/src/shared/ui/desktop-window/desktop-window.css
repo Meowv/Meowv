@@ -269,10 +269,15 @@
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-.desktop-app-scroll:is(:hover, :focus-within, [data-scrolling]) {
+.desktop-app-scroll:is(:hover, :focus-visible, [data-scrolling], :has(:focus-visible)) {
   scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
-.desktop-app-scroll:not(:hover, :focus-within, [data-scrolling])::-webkit-scrollbar-thumb {
+.desktop-app-scroll:not(
+    :hover,
+    :focus-visible,
+    [data-scrolling],
+    :has(:focus-visible)
+  )::-webkit-scrollbar-thumb {
   background: transparent;
 }
 .desktop-app-button {

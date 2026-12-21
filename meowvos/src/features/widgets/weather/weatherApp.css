@@ -45,13 +45,6 @@
   outline: 2px solid var(--weather-accent-soft);
   outline-offset: -2px;
 }
-.weather-app .meowv-os-scrollbar {
-  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
-}
-.weather-app .meowv-os-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--meowv-os-scrollbar-thumb);
-}
-
 .weather-app-sidebar {
   position: absolute;
   inset-block: 0;

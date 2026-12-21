@@ -130,7 +130,6 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
-  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 .note-editor textarea::placeholder {
   color: var(--note-placeholder);
@@ -158,7 +157,6 @@
   line-height: 1.6;
   overflow-wrap: anywhere;
   scrollbar-width: thin;
-  scrollbar-color: var(--meowv-os-scrollbar-thumb) transparent;
 }
 .note-editor textarea::-webkit-scrollbar,
 .note-paper-content::-webkit-scrollbar {
@@ -168,6 +166,21 @@
 .note-editor textarea::-webkit-scrollbar-thumb,
 .note-paper-content::-webkit-scrollbar-thumb {
   border-radius: 999px;
+  background: transparent;
+}
+.note-editor
+  textarea:is(
+    :hover,
+    :focus-visible,
+    [data-scrolling],
+    :has(:focus-visible)
+  )::-webkit-scrollbar-thumb,
+.note-paper-content:is(
+    :hover,
+    :focus-visible,
+    [data-scrolling],
+    :has(:focus-visible)
+  )::-webkit-scrollbar-thumb {
   background: var(--meowv-os-scrollbar-thumb);
 }
 .note-paper-content [data-note-edit]:focus-visible {
