@@ -1,4 +1,5 @@
 export const documents = {
+  'documents.autoWrite': '后续编辑自动写回原文件（仅本次打开）',
   'documents.create': '新建{name}',
   'documents.deletePrompt': '删除本地文档「{title}」？不会删除磁盘原文件。',
   'documents.copyTitle': '{title} 副本',

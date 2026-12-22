@@ -44,6 +44,34 @@ export function useDocuments<T>(
   const saveActions = computed(() =>
     documentSaveActions(current.value ? sessions.get(current.value.id) : undefined),
   );
+  const autoWrite = ref(false);
+  const writable = computed(
+    () => !!current.value && !!sessions.get(current.value.id)?.handle?.createWritable,
+  );
+  let diskTimer = 0;
+  function scheduleWrite() {
+    clearTimeout(diskTimer);
+    if (!autoWrite.value || !writable.value || !alive) return;
+    const mark = version;
+    diskTimer = window.setTimeout(async () => {
+      if (!alive || !autoWrite.value || mark !== version) return;
+      if (busy.value) {
+        scheduleWrite();
+        return;
+      }
+      if (
+        blocked.value ||
+        !(await flush()) ||
+        !alive ||
+        mark !== version ||
+        busy.value ||
+        !autoWrite.value ||
+        blocked.value
+      )
+        return;
+      await save(false, true);
+    }, 2000);
+  }
   const shown = ref(!document.hidden);
   const visibility = () => {
     if (document.hidden) beforeSnapshot?.();
@@ -85,6 +113,7 @@ export function useDocuments<T>(
     status.value = defaultT('documents.changed');
     clearTimeout(timer);
     timer = window.setTimeout(flush, 550);
+    if (doc.content !== content) scheduleWrite();
   }
   function flush() {
     beforeSnapshot?.();
@@ -131,6 +160,8 @@ export function useDocuments<T>(
     return alive;
   }
   function activate(doc: LocalDocument<T>, fresh = false) {
+    autoWrite.value = false;
+    clearTimeout(diskTimer);
     current.value = doc;
     activation.value++;
     version++;
@@ -262,10 +293,11 @@ export function useDocuments<T>(
       busy.value = false;
     }
   });
-  async function save(as = false) {
+  async function save(as = false, automatic = false) {
     beforeSnapshot?.();
     const doc = current.value;
-    if (!doc || busy.value || blocked.value) return;
+    if (!doc || busy.value || blocked.value || (automatic && !writable.value)) return;
+    clearTimeout(diskTimer);
     busy.value = true;
     try {
       const session = sessions.get(doc.id);
@@ -274,7 +306,9 @@ export function useDocuments<T>(
       const result =
         as || !session
           ? await props.files.saveAs(serializeFor, doc.title + '.' + extension)
-          : await props.files.save(session, serializeFor);
+          : automatic
+            ? await props.files.save(session, serializeFor, 'automatic')
+            : await props.files.save(session, serializeFor);
       if (!alive) return;
       if (result.status === 'download') {
         showToast(defaultT('documents.copyDownloadStarted'));
@@ -282,6 +316,7 @@ export function useDocuments<T>(
       }
       const savedAs = as || !session || result.handle !== session.handle;
       if (savedAs) {
+        autoWrite.value = false;
         // 使用新的文件中心会话后，后续保存才可写回新文件。
         try {
           await bindResult(result.file, result.handle, doc.id);
@@ -292,6 +327,11 @@ export function useDocuments<T>(
         }
       }
       if (!alive) return;
+      if (automatic) {
+        if (current.value?.content === doc.content)
+          status.value = defaultT('documents.fileSaved', { name: result.file.name });
+        return;
+      }
       showToast(
         defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {
           name: result.file.name,
@@ -299,6 +339,7 @@ export function useDocuments<T>(
       );
       await flush();
     } catch (e) {
+      if (automatic) autoWrite.value = false;
       const code = fileFailure(e).code;
       if (alive && code !== 'cancelled' && code !== 'scope') warn(defaultT('files.' + code));
     } finally {
@@ -323,6 +364,7 @@ export function useDocuments<T>(
   onBeforeUnmount(() => {
     beforeSnapshot?.();
     alive = false;
+    clearTimeout(diskTimer);
     document.removeEventListener('visibilitychange', visibility);
     stop();
     delete props.files.canClose;
@@ -349,6 +391,8 @@ export function useDocuments<T>(
     change,
     save,
     saveActions,
+    autoWrite,
+    writable,
     keys,
     checkpoint,
     flush,

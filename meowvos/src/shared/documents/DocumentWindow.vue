@@ -123,6 +123,16 @@ function fileActions(includeExports: boolean, includeRename = false): EditorFile
       ...props.fileActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),
     );
   if (!current.value) return shared;
+  shared.push({
+    id: 'auto-write',
+    label: defaultT('documents.autoWrite'),
+    checkbox: true,
+    checked: props.docs.autoWrite.value,
+    disabled: busy.value || !props.docs.writable.value,
+    run: () => {
+      props.docs.autoWrite.value = !props.docs.autoWrite.value;
+    },
+  });
   if (includeRename)
     shared.push({
       id: 'rename',
