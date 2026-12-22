@@ -70,7 +70,14 @@ function close(restore: boolean) {
 
 <template>
   <footer class="music-player media-player media-themed">
-    <div class="media-player-now">
+    <button
+      type="button"
+      class="media-player-now"
+      :title="t('music.lyrics')"
+      :aria-label="t('music.lyrics')"
+      :aria-pressed="view === 'lyrics'"
+      @click="emit('view', view === 'lyrics' ? 'feed' : 'lyrics')"
+    >
       <MediaArtwork
         :src="item?.artwork"
         icon="music"
@@ -89,7 +96,7 @@ function close(restore: boolean) {
                 .join(' · ')
         }}</small>
       </span>
-    </div>
+    </button>
 
     <div class="music-player-center">
       <div class="music-player-controls">
@@ -203,6 +210,21 @@ function close(restore: boolean) {
 <style scoped>
 .music-player {
   grid-template-columns: minmax(0, 1fr) minmax(174px, 1.05fr) minmax(0, 1fr);
+}
+.media-player-now {
+  margin: -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+.media-player-now:hover {
+  background: var(--meowv-os-hover);
 }
 .music-player-center {
   display: grid;

@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import {
   useMediaSource,
-  MediaArtworkBackground,
   MediaArtwork,
   MediaContentState,
   mediaErrorMessage,
@@ -77,7 +76,6 @@ function resumeFollow() {
 
 <template>
   <div class="music-lyrics media-themed">
-    <MediaArtworkBackground widget :src="item?.artwork" />
     <div class="lyrics-art">
       <MediaArtwork :src="item?.artwork" smooth eager size="min(32cqw, 55cqh, 320px)" />
       <strong>{{ item?.title }}</strong><span>{{ item?.subtitle }}</span>
@@ -140,24 +138,11 @@ function resumeFollow() {
   display: grid;
   grid-template-columns: 42% minmax(0, 1fr);
   align-items: center;
-  border-radius: 16px;
   min-height: 0;
   height: 100%;
   padding: 0 16px;
 }
 
-.music-lyrics::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: -1;
-  background: radial-gradient(
-    ellipse at 20% 42%,
-    light-dark(#ffffff80, #ffffff14),
-    transparent 62%
-  );
-}
 .lyrics-art :deep(.media-artwork) {
   box-shadow:
     0 14px 38px #10132930,

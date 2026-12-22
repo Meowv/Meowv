@@ -146,6 +146,16 @@ describe('music window navigation', () => {
     expect(player.phase).toBe('playing');
     expect(musicRepository.resolve).toHaveBeenCalledOnce();
   });
+  it('opens lyrics from the now-playing area without a nested background panel', async () => {
+    await flushPromises();
+    mockPlayback();
+    await useMusicStore().playAll([track('正在播放')]);
+    await wrapper.get('.media-player-now').trigger('click');
+    expect(wrapper.find('.music-lyrics').exists()).toBe(true);
+    expect(wrapper.find('.music-lyrics .media-artwork-background').exists()).toBe(false);
+    await wrapper.get('.media-player-now').trigger('click');
+    expect(wrapper.find('.music-lyrics').exists()).toBe(false);
+  });
   it('keeps the next button, queue groups and original row actions in sync', async () => {
     await flushPromises();
     mockPlayback();
