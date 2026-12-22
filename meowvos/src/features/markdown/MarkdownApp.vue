@@ -161,7 +161,9 @@ const graphVisible = computed(() => panel.value === 'graph' && (side.value || co
 const preview = ref<InstanceType<typeof DocumentPreview>>();
 const previewTarget = ref(false);
 const sourceVisible = computed(() => view.value !== 'preview' && !graphVisible.value);
-const canInsert = computed(() => sourceVisible.value && !drawer.value && !previewTarget.value);
+const canInsert = computed(
+  () => !active.value?.locked && sourceVisible.value && !drawer.value && !previewTarget.value,
+);
 
 function previewSelection() {
   const article = preview.value?.article;
@@ -258,6 +260,17 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
       : []),
     ...(tab
       ? [
+          { id: 'lock', label: defaultT('markdown.lock'), checkbox: true, checked: !!tab.locked },
+          {
+            id: 'auto',
+            label: defaultT('documents.autoWrite'),
+            disabled: !tab.session?.handle?.createWritable || tab.locked || tab.saving,
+            children: [0, 1000, 3000, 10000].map((ms) => ({
+              id: 'auto:' + ms,
+              label: ms ? defaultT('markdown.delay', { n: ms / 1000 }) : defaultT('common.close'),
+              checked: (tab.autoDelay ?? 0) === ms,
+            })),
+          },
           ...saveActions.value.slice(1).map((action) => ({
             id: action.as ? 'save-as' : 'save',
             label: defaultT(action.label),
@@ -298,7 +311,11 @@ function chooseFileAction(id: string) {
   if (id === 'folder') void folder();
   else if (context.tab && context.tab === active.value) {
     const tab = context.tab;
-    if (id === 'save' || id === 'save-as') void save(tab, id === 'save-as');
+    if (id === 'lock') {
+      tab.locked = !tab.locked;
+      tab.autoDelay = undefined;
+    } else if (id.startsWith('auto:') && !tab.locked) tab.autoDelay = Number(id.slice(5));
+    else if (id === 'save' || id === 'save-as') void save(tab, id === 'save-as');
     else if (id === 'reload') void reload(tab);
     else if (id === 'find') showFind();
     else {
@@ -1209,6 +1226,7 @@ const inWindow = useWindowCommands(
               v-show="tab === active && view !== 'preview'"
               :style="{ width: view === 'split' ? width + '%' : '100%' }"
               :value="tab.text"
+              :readonly="tab.locked"
               :placeholder="defaultT('markdown.writeHint')"
               :aria-label="tab.name"
               spellcheck="false"
@@ -1242,6 +1260,10 @@ const inWindow = useWindowCommands(
             />
           </div>
           <footer v-if="active">
+            <strong v-if="active.locked">{{ defaultT('markdown.locked') }}</strong>
+            <small v-else-if="active.autoDelay">{{
+              defaultT('markdown.delay', { n: active.autoDelay / 1000 })
+            }}</small>
             <span
               class="position"
               :title="defaultT('markdown.charCount', { count: active.text.length })"

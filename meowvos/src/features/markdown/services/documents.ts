@@ -18,6 +18,8 @@ export interface Tab extends Draft {
   session?: FileSession;
   dirty: boolean;
   revision: number;
+  locked?: boolean;
+  autoDelay?: number;
   saving: boolean;
   draftState?: 'saved' | 'failed';
   fileState?: 'written' | 'created';
@@ -116,7 +118,40 @@ export function useDocuments(
     active.value = tab;
     return tab;
   }
+  const pendingWrites = new Map<Tab, number>();
+  function schedule(tab: Tab) {
+    clearTimeout(pendingWrites.get(tab));
+    pendingWrites.delete(tab);
+    if (
+      !alive ||
+      !tab.autoDelay ||
+      tab.locked ||
+      !tab.session?.handle?.createWritable ||
+      !tabs.includes(tab)
+    )
+      return;
+    const session = tab.session;
+    pendingWrites.set(
+      tab,
+      window.setTimeout(() => {
+        pendingWrites.delete(tab);
+        if (
+          !alive ||
+          !tabs.includes(tab) ||
+          !tab.autoDelay ||
+          tab.locked ||
+          !tab.dirty ||
+          tab.session !== session
+        )
+          return;
+        if (tab.saving) schedule(tab);
+        else void save(tab, false, true);
+      }, tab.autoDelay),
+    );
+  }
   function change(tab: Tab, text: string) {
+    if (tab.locked) return;
+    schedule(tab);
     tab.text = text;
     tab.revision++;
     tab.dirty = true;
@@ -165,14 +200,23 @@ export function useDocuments(
     opened.set(file, { path, tab });
     await files.open({ file, handle, source: 'app' });
   }
-  async function save(tab: Tab, as = false) {
+  async function save(tab: Tab, as = false, automatic = false) {
     if (tab.saving) return;
+    if (automatic && (!tab.session?.handle || tab.locked)) return;
+    if (!automatic) {
+      clearTimeout(pendingWrites.get(tab));
+      pendingWrites.delete(tab);
+    }
     tab.saving = true;
     const { text, revision, session } = tab;
     const data = markdownBlob(text, tab.encoding);
     try {
       const result =
-        as || !session ? await files.saveAs(data, tab.name) : await files.save(session, data);
+        as || !session
+          ? await files.saveAs(data, tab.name)
+          : automatic
+            ? await files.save(session, data, 'automatic')
+            : await files.save(session, data);
       if (!alive) return;
       if (result.status === 'download') {
         showToast(defaultT('documents.copyDownloadStarted'));
@@ -180,6 +224,7 @@ export function useDocuments(
       }
       const savedAs = as || !session || session.handle !== result.handle;
       if (savedAs) {
+        tab.autoDelay = undefined;
         try {
           await openFile(result.file, result.handle, undefined, tab);
         } catch {
@@ -192,11 +237,12 @@ export function useDocuments(
         }
       }
       if (!alive || !tabs.includes(tab)) return;
-      showToast(
-        defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {
-          name: result.file.name,
-        }),
-      );
+      if (!automatic)
+        showToast(
+          defaultT(savedAs ? 'documents.newFileSaved' : 'documents.fileSaved', {
+            name: result.file.name,
+          }),
+        );
       if (tab.path) onSave(tab.path, text);
       if (revision === tab.revision) {
         tab.dirty = false;
@@ -205,6 +251,7 @@ export function useDocuments(
         await draft(tab);
       }
     } catch (e) {
+      if (automatic) tab.autoDelay = undefined;
       report(e);
     } finally {
       tab.saving = false;
@@ -275,6 +322,7 @@ export function useDocuments(
   };
   onBeforeUnmount(() => {
     alive = false;
+    pendingWrites.forEach((timer) => clearTimeout(timer));
     stop();
     delete files.canClose;
     for (const tab of tabs) if (tab.dirty) void draft(tab);
