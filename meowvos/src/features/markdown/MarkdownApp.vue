@@ -837,6 +837,16 @@ const inWindow = useWindowCommands(
     <header class="file-toolbar">
       <div class="file-buttons">
         <button
+          v-if="active && tabs.length === 1 && inWindow && !graphVisible"
+          class="icon-button close-tab"
+          :disabled="active.saving"
+          :title="defaultT('markdown.closeTab', { name: active.name })"
+          :aria-label="defaultT('markdown.closeTab', { name: active.name })"
+          @click="close(active)"
+        >
+          <UiIcon name="close" :size="16" />
+        </button>
+        <button
           v-if="!inWindow"
           ref="sidebarButton"
           class="icon-button"
@@ -869,7 +879,7 @@ const inWindow = useWindowCommands(
       <div class="file-buttons">
         <button
           v-if="active && saveActions[0]"
-          class="primary"
+          :class="{ primary: active.dirty }"
           :disabled="active.saving"
           :title="defaultT(saveActions[0].label)"
           :aria-label="defaultT(saveActions[0].label)"
@@ -1021,7 +1031,11 @@ const inWindow = useWindowCommands(
         </div>
       </aside>
       <main ref="main" :inert="drawer || undefined">
-        <div class="tabs" ref="tabBar" v-if="tabs.length">
+        <div
+          class="tabs"
+          ref="tabBar"
+          v-if="tabs.length > 1 || (tabs.length && (!inWindow || graphVisible))"
+        >
           <div v-for="tab in tabs" :key="tab.id" :aria-current="active === tab">
             <button
               class="tab-name"
