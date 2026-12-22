@@ -24,7 +24,9 @@ const book = computed(() => shelf?.recent[0]);
     <small v-if="book || preview"
       >{{ Math.round((book?.progress ?? 0.36) * 100) }}% ·
       {{
-        preview || book?.handle ? t('widget.booksContinue') : t('widget.booksContinue.reselect')
+        preview || book?.handle || book?.builtin
+          ? t('widget.booksContinue')
+          : t('widget.booksContinue.reselect')
       }}</small
     >
   </button>

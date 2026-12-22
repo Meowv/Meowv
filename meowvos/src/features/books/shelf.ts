@@ -13,6 +13,7 @@ export interface Book {
   title: string;
   author: string;
   format: BookFormat;
+  builtin?: string;
   cover?: Blob;
   handle?: FileSystemFileHandle;
   added: number;

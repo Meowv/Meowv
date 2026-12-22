@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
+import { builtinFile, listBooks, sample } from './builtin';
 import { themeColors } from './reader-theme';
 import { bookBitmap } from './publication/bookBitmap';
 import { defaultT } from '@/i18n';
@@ -515,7 +516,63 @@ async function receive(session: FileSession) {
   if (!opened || session.signal.aborted || !visible.value) throw new FileFailure('cancelled');
 }
 const stop = props.files.receive(receive);
+const catalogOpen = ref(false),
+  catalogNames = ref<string[]>([]),
+  fetching = ref(false);
+let download: AbortController | undefined;
+onBeforeUnmount(() => download?.abort());
+async function refreshCatalog() {
+  download?.abort();
+  const { signal } = (download = new AbortController());
+  fetching.value = true;
+  try {
+    const list = await listBooks(signal);
+    if (!signal.aborted) {
+      catalogNames.value = list;
+      if (!list.length) showToast(defaultT('books.noCatalog'));
+    }
+  } catch {
+    if (!signal.aborted) showToast(defaultT('books.noCatalog'));
+  } finally {
+    if (!signal.aborted) fetching.value = false;
+  }
+}
+async function openBuiltin(name: string) {
+  download?.abort();
+  const { signal } = (download = new AbortController());
+  const mark = ++selection;
+  fetching.value = true;
+  try {
+    await shelf.ready();
+    const input = await builtinFile(name, signal);
+    const id = 'builtin:' + (await fingerprint(input));
+    if (signal.aborted || !mounted || !visible.value || selection !== mark) return;
+    const now = Date.now();
+    catalogOpen.value = false;
+    const old = shelf.rows.find((b) => b.id === id);
+    await read(
+      {
+        id,
+        title: name,
+        author: '',
+        format: 'txt',
+        progress: 0,
+        revision: '',
+        added: now,
+        ...old,
+        opened: now,
+        builtin: name,
+      },
+      input,
+    );
+  } catch {
+    if (!signal.aborted && mounted && !error.value) showToast(defaultT('books.reopenError'));
+  } finally {
+    if (!signal.aborted) fetching.value = false;
+  }
+}
 async function resumeBook(book: Book) {
+  if (book.builtin) return openBuiltin(book.builtin);
   const request = ++selection;
   const stale = () => request !== selection || !mounted || !visible.value;
   try {
@@ -558,7 +615,7 @@ watch(
     await shelf.ready();
     const book = shelf.recent[0];
     if (mounted && book && visible.value && value === props.resume) {
-      if (book.handle) await resumeBook(book);
+      if (book.handle || book.builtin) await resumeBook(book);
       else {
         back();
         recent.value = true;
@@ -886,15 +943,36 @@ const inWindow = useWindowCommands(
             <AppIcon name="books" size="26px" />
             <h2>{{ defaultT('books.library') }}</h2>
           </div>
-          <button class="meowv-os-control-glow" :aria-pressed="!recent" @click="recent = false">
+          <button
+            class="meowv-os-control-glow"
+            :aria-pressed="!recent"
+            @click="
+              recent = false;
+              catalogOpen = false;
+            "
+          >
             {{ defaultT('books.all') }} <small>{{ shelf.rows.length }}</small>
           </button>
-          <button class="meowv-os-control-glow" :aria-pressed="recent" @click="recent = true">
+          <button
+            class="meowv-os-control-glow"
+            :aria-pressed="recent"
+            @click="
+              recent = true;
+              catalogOpen = false;
+            "
+          >
             {{ defaultT('books.recent') }} <small>{{ recentCount }}</small>
           </button>
         </aside>
         <main class="collection">
           <header class="shelf-tools">
+            <button
+              class="meowv-os-control-glow"
+              :aria-pressed="catalogOpen"
+              @click="catalogOpen = !catalogOpen"
+            >
+              {{ defaultT(catalogOpen ? 'books.back' : 'books.builtin') }}
+            </button>
             <input
               type="search"
               v-model="query"
@@ -911,7 +989,24 @@ const inWindow = useWindowCommands(
               {{ defaultT('books.import') }}
             </button>
           </header>
-          <div v-if="rows.length" class="shelf-scroll">
+          <div v-if="catalogOpen" class="shelf-scroll">
+            <button class="meowv-os-secondary-button" :disabled="fetching" @click="refreshCatalog">
+              {{ defaultT(fetching ? 'books.opening' : 'books.loadCatalog') }}
+            </button>
+            <div class="shelf">
+              <button
+                v-for="name in [sample, ...catalogNames].filter((s) =>
+                  s.toLowerCase().includes(query.trim().toLowerCase()),
+                )"
+                :key="name"
+                :disabled="fetching"
+                @click="openBuiltin(name)"
+              >
+                <UiIcon name="book-open" :size="40" /><b>{{ name }}</b>
+              </button>
+            </div>
+          </div>
+          <div v-else-if="rows.length" class="shelf-scroll">
             <button
               v-if="continuation"
               class="continue-book meowv-os-control-glow"
@@ -930,7 +1025,11 @@ const inWindow = useWindowCommands(
                     defaultT('books.resumeProgress', {
                       progress: Math.round(continuation.progress * 100),
                     })
-                  }}{{ continuation.handle ? '' : defaultT('books.pickAgain') }}</small
+                  }}{{
+                    continuation.handle || continuation.builtin
+                      ? defaultT(continuation.builtin ? 'books.builtin' : 'books.local')
+                      : defaultT('books.pickAgain')
+                  }}</small
                 >
               </span>
               <UiIcon name="chevron-right" :size="18" />
@@ -950,7 +1049,11 @@ const inWindow = useWindowCommands(
                 ><small>{{ b.author || b.format.toUpperCase() }}</small
                 ><small
                   >{{ Math.round(b.progress * 100) }}%
-                  {{ b.handle ? '' : defaultT('books.pickAgain') }}</small
+                  {{
+                    b.handle || b.builtin
+                      ? defaultT(b.builtin ? 'books.builtin' : 'books.local')
+                      : defaultT('books.pickAgain')
+                  }}</small
                 >
               </button>
             </div>
