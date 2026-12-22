@@ -339,16 +339,6 @@
 }
 .editor-gallery .desktop-app-scroll {
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-@supports selector(::-webkit-scrollbar) {
-  .editor-gallery .desktop-app-scroll {
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-  .editor-gallery .desktop-app-scroll::-webkit-scrollbar {
-    width: 4px;
-  }
 }
 .editor-gallery .desktop-content-enter {
   animation-duration: 160ms;
