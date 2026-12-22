@@ -67,6 +67,16 @@ const config = computed(() => {
 });
 const canUndo = ref(false),
   canRedo = ref(false);
+function insertExample() {
+  const model = editor?.getModel();
+  if (!model || model.getValue().trim() || loading.value || loadFailed.value) return;
+  editor?.pushUndoStop();
+  editor?.executeEdits('example', [
+    { range: model.getFullModelRange(), text: defaultT('mermaid.example') },
+  ]);
+  editor?.pushUndoStop();
+  if (splitView.value?.mode !== 'second') editor?.focus();
+}
 const choice = ref(0);
 const sample = ref('');
 const templateQuery = ref('');
@@ -433,7 +443,12 @@ async function output(format: Output) {
       :view-commands="windowView"
       @create="create()"
     >
-      <template #open
+      <template #welcome-actions
+        ><button :disabled="docs.busy.value" @click="openPanel('templates', $event)">
+          {{ defaultT('mermaid.fromTemplate') }}
+        </button></template
+      >
+      <template #open v-if="current"
         ><button
           class="template"
           :aria-expanded="panel === 'templates'"
@@ -551,6 +566,17 @@ async function output(format: Output) {
               :inert="loading || loadFailed || !hasPreview || !!error || emptyPreview || !config"
               :aria-busy="loading || waiting || undefined"
             />
+            <div
+              v-if="emptyPreview && !waiting && !loading && !loadFailed && config && !error"
+              class="flow-start"
+            >
+              <AppContentState
+                kind="empty"
+                :label="defaultT('mermaid.input')"
+                :action-label="defaultT('mermaid.insert')"
+                @action="insertExample"
+              />
+            </div>
             <small v-if="valid && !editable" class="read-only-diagram">{{
               defaultT('mermaid.sourceOnly')
             }}</small>
@@ -617,7 +643,9 @@ async function output(format: Output) {
           @action="!config ? openPanel('config') : locate()"
         />
         <AppContentState
-          v-else-if="emptyPreview"
+          v-else-if="emptyPreview && splitView?.mode === 'first'"
+          :action-label="defaultT('mermaid.insert')"
+          @action="insertExample"
           class="flow-state"
           kind="empty"
           layout="inline"
@@ -744,6 +772,13 @@ async function output(format: Output) {
 .flow-window {
   position: relative;
   height: 100%;
+}
+.flow-start {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
 }
 .flow-preview {
   position: relative;

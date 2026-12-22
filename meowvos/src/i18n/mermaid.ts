@@ -10,6 +10,9 @@ export const mermaid = {
   'mermaid.fixConfig': '请先修正配置。',
   'mermaid.rollback': '画布编辑未能生成有效图表，已恢复上次有效源码。',
   'mermaid.tooLong': '源码超过 20 万字符。',
+  'mermaid.insert': '插入示例流程图',
+  'mermaid.example':
+    'flowchart TD\n  A[开始] --> B{完成了吗？}\n  B -->|是| C[结束]\n  B -->|否| D[继续处理]\n  D --> B',
   'mermaid.input': '请输入 Mermaid 源码',
   'mermaid.loadError': '图表编辑器加载失败。',
   'mermaid.lastValidPreview': '画布显示的是上次成功渲染的版本。',
