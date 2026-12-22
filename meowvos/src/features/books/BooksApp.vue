@@ -230,6 +230,17 @@ const currentChapter = computed(() => {
   }
   return -1;
 });
+const progressLabel = computed(() =>
+  [
+    chapters.value[currentChapter.value]?.label,
+    position.value.label,
+    count.value
+      ? defaultT('books.resumeProgress', { progress: Math.round((page.value / count.value) * 100) })
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · '),
+);
 function release(keepLayout = false) {
   selection++;
   flush();
@@ -1126,6 +1137,12 @@ const inWindow = useWindowCommands(
         </section>
       </div>
       <footer v-if="!immersive && ready" class="paging">
+        <span
+          class="reading-chapter truncate"
+          v-if="chapters[currentChapter]"
+          :title="progressLabel"
+          >{{ chapters[currentChapter].label }}</span
+        >
         <button
           class="meowv-os-control-glow"
           ref="previousTrigger"
@@ -1136,13 +1153,16 @@ const inWindow = useWindowCommands(
           class="paging-progress"
           type="range"
           :aria-label="defaultT('books.progress')"
-          :aria-valuetext="position.label"
+          :aria-valuetext="progressLabel"
+          :title="progressLabel"
           :min="1"
           :max="count"
           :value="page"
           @change="navigate(Number(($event.target as HTMLInputElement).value))"
         />
-        <span role="status" :aria-label="position.label">{{ position.text }}</span><button
+        <span role="status" :title="progressLabel" :aria-label="progressLabel">{{
+          position.text
+        }}</span><button
           ref="nextTrigger"
           class="meowv-os-control-glow"
           :disabled="!canNext"
@@ -1265,6 +1285,16 @@ main {
   border-block-start: 1px solid var(--meowv-os-divider);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+.reading-chapter {
+  max-width: 25%;
+  color: var(--text-muted);
+  font-size: var(--text-caption-size);
+}
+@container book-window (max-width:580px) {
+  .reading-chapter {
+    display: none;
+  }
 }
 .paging-progress {
   flex: 1;

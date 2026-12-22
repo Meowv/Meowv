@@ -91,6 +91,7 @@ it('hands focus to the reader on entry, turns a single page and consumes Esc bef
     expect(view.get('.page-text').text()).toBe('正文1');
     await click('下一页');
     expect(view.get('.page-text').text()).toBe('正文2');
+    expect(view.get('.paging-progress').attributes('aria-valuetext')).toContain('进度 25%');
     await click('纯文本');
     await click('目录');
     expect(view.find('.chapters').exists()).toBe(true);
@@ -116,7 +117,7 @@ it('hands focus to the reader on entry, turns a single page and consumes Esc bef
     expect(escape.defaultPrevented).toBe(true);
     expect(view.find('.exit').exists()).toBe(false);
     expect(document.activeElement?.textContent).toBe('沉浸');
-    expect(view.get('footer span').text()).toBe('2 / 8');
+    expect(view.get('footer [role="status"]').text()).toBe('2 / 8');
   } finally {
     view.unmount();
   }
@@ -207,11 +208,11 @@ it.each([
       await click('下一页');
     }
     if (file !== 'one.txt') expect(document.activeElement).toBe(view.get('.library').element);
-    expect(view.get('footer span').text()).toBe(lastRange);
+    expect(view.get('footer [role="status"]').text()).toBe(lastRange);
     expect(next().element.disabled).toBe(true);
     expect(view.findAll('.canvas canvas')).toHaveLength(file === 'test.txt' ? 2 : 1);
     await view.get('.library').trigger('keydown', { key: 'ArrowRight' });
-    expect(view.get('footer span').text()).toBe(lastRange);
+    expect(view.get('footer [role="status"]').text()).toBe(lastRange);
     await click('沉浸');
     expect(view.get('.immersive-tools span').text()).toBe(lastRange);
     expect(
@@ -323,7 +324,7 @@ it('separates the title Back action from the directory and consumes title-bar Es
     expect(escape.defaultPrevented).toBe(true);
     expect(view.find('.chapters').exists()).toBe(false);
     expect(document.activeElement).toBe(directoryButton);
-    expect(view.get('footer span').text()).toBe('1–2 / 8');
+    expect(view.get('footer [role="status"]').text()).toBe('1–2 / 8');
 
     await click('沉浸');
     expect(entry('view.toggle-directory').placement).toBeUndefined();
