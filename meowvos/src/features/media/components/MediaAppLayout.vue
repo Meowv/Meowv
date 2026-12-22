@@ -201,7 +201,6 @@ onBeforeUnmount(() => {
 }
 .media-sidebar-enter-active,
 .media-sidebar-leave-active {
-  background: var(--surface);
   transition:
     opacity var(--media-panel-duration) var(--ease-out),
     transform var(--media-panel-duration) var(--ease-out);
@@ -213,6 +212,23 @@ onBeforeUnmount(() => {
 .media-sidebar-leave-to {
   opacity: 0;
   transform: translateX(-14px);
+}
+/* 宽窗侧栏随正文让出的空间同步裁剪揭示，不改变底色也不与正文重叠。 */
+@container media-app (min-width: 721px) {
+  .media-app-sidebar {
+    clip-path: inset(0);
+  }
+  .media-sidebar-enter-active,
+  .media-sidebar-leave-active {
+    background: transparent;
+    transition: clip-path var(--media-panel-duration) var(--ease-out);
+  }
+  .media-sidebar-enter-from,
+  .media-sidebar-leave-to {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 100% 0 0);
+  }
 }
 .media-drawer-backdrop {
   position: absolute;
