@@ -1,5 +1,8 @@
 export const documents = {
   'documents.autoWrite': '后续编辑自动写回原文件（仅本次打开）',
+  'documents.snapshot': '保存当前版本',
+  'documents.restoreCopy': '恢复为副本 · {time}',
+  'documents.historyLarge': '当前文档超过 12 MiB，请另存文件备份。',
   'documents.create': '新建{name}',
   'documents.deletePrompt': '删除本地文档「{title}」？不会删除磁盘原文件。',
   'documents.copyTitle': '{title} 副本',

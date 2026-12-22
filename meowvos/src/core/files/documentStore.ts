@@ -11,6 +11,7 @@ export interface DocumentInfo {
 export interface LocalDocument<T> extends DocumentInfo {
   content: T;
   history?: T[];
+  historyDates?: number[];
 }
 const database = 'meowv-os-documents';
 const store = 'documents';

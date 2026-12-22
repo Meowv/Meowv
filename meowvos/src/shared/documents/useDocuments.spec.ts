@@ -73,12 +73,14 @@ it('keeps edits and checkpoint history separate across file handoffs and flushes
   await expect(send('')).rejects.toMatchObject({ code: 'unsupported' });
   expect(docs.current.value?.id).toBe(first);
   await send('second');
-  expect(rows.get(first)).toMatchObject({ content: 'latest', history: ['edited'] });
+  expect(rows.get(first)).toMatchObject({ content: 'latest', history: ['edited', 'first'] });
   const second = docs.current.value!;
   docs.change('hide me');
   props.visible = false;
   await flushPromises();
   expect(rows.get(second.id)?.content).toBe('hide me');
+  expect(rows.get(second.id)?.history).toEqual(['second']);
+  expect(rows.get(second.id)?.historyDates).toHaveLength(1);
   props.visible = true;
   const activation = docs.activation.value;
   await docs.select(second);

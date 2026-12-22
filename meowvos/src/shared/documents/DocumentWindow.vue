@@ -159,6 +159,25 @@ function fileActions(includeExports: boolean, includeRename = false): EditorFile
       run: () => void props.docs.save(action.as),
     })),
   );
+  const doc = current.value;
+  shared.push({
+    id: 'checkpoint',
+    label: defaultT('documents.snapshot'),
+    divider: true,
+    disabled: busy.value || blocked.value,
+    run: props.docs.checkpoint,
+  });
+  doc.history?.forEach((point, i) => {
+    const stamp = doc.historyDates?.[i];
+    shared.push({
+      id: 'restore-' + i,
+      label: defaultT('documents.restoreCopy', {
+        time: stamp ? new Date(stamp).toLocaleString() : String(i + 1),
+      }),
+      disabled: busy.value || blocked.value,
+      run: () => void props.docs.add(point, defaultT('documents.copyTitle', { title: doc.title })),
+    });
+  });
   if (includeExports && props.exportActions?.length)
     shared.push(
       ...props.exportActions.map((row, index) => ({ ...row, divider: index === 0 || row.divider })),

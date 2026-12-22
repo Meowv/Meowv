@@ -104,10 +104,30 @@ export function useDocuments<T>(
       warn(defaultT('documents.listError'));
     }
   }
+  // 限制历史副本体积，避免大型附件多次复制耗尽浏览器空间。
+  function snapshot(doc: LocalDocument<T>, manual: boolean) {
+    const limit = historyLimit || 5;
+    const now = Date.now();
+    if (!manual && now - (doc.historyDates?.[0] ?? 0) < 60000) return doc;
+    const points = [doc.content, ...(doc.history ?? [])].slice(0, limit);
+    const dates = [now, ...(doc.historyDates ?? [])];
+    let remaining = 12 * 1024 * 1024;
+    let count = 0;
+    for (const point of points) {
+      remaining -= new Blob([JSON.stringify(point)]).size;
+      if (remaining < 0) break;
+      count++;
+    }
+    if (!count) {
+      if (manual) warn(defaultT('documents.historyLarge'));
+      return doc;
+    }
+    return { ...doc, history: points.slice(0, count), historyDates: dates.slice(0, count) };
+  }
   function change(content: T) {
     const doc = current.value;
     if (!alive || !doc) return;
-    current.value = { ...doc, content };
+    current.value = { ...(content === doc.content ? doc : snapshot(doc, false)), content };
     version++;
     dirty = true;
     status.value = defaultT('documents.changed');
@@ -259,11 +279,9 @@ export function useDocuments<T>(
   }
   function checkpoint() {
     const doc = current.value;
-    if (!doc || !historyLimit) return;
-    current.value = {
-      ...doc,
-      history: [doc.content, ...(doc.history ?? [])].slice(0, historyLimit),
-    };
+    if (!doc || blocked.value) return;
+    current.value = snapshot(doc, true);
+    if (current.value === doc) return;
     change(doc.content);
     void flush();
   }
