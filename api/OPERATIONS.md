@@ -115,21 +115,21 @@ bash scripts/publish.sh --rid linux-x64 --without-ffmpeg
 
 每个 RID 的产物是独立目录，包含 `Meowv.Api`（Windows 为 `.exe`）、公共 `appsettings.json`、FFmpeg（如启用打包）及来源记录。应用为框架依赖的压缩单文件，目标环境需 .NET 10 运行时。`--without-ffmpeg` 只跳过工具准备，不自动禁用摄像头或清理已有工具。
 
-发布脚本不携带私有开发配置、数据库或运行数据。生产建议将 SQLite、私有文件和用户资源放在独立持久化目录，并连同密钥和必要配置安全备份；升级前停止服务，完成备份及程序替换后再启动。已有数据库 schema 不兼容时由明确迁移方案处理，不自动覆盖。根上传脚本保护已有数据库及配置，但不能替代完整备份。
+发布脚本不携带私有开发配置、数据库或运行数据。生产建议将 SQLite、私有文件和用户资源放在独立持久化目录，并连同密钥和必要配置安全备份。升级使用根目录 `./deploy.sh api`（服务名由脚本 `DEFAULT_API_SERVICE` 或 `API_SERVICE` 指定），流程见 [DEVELOPMENT.md](../DEVELOPMENT.md)：自动暂存上传、停止服务、备份并替换程序、启动及健康检查，失败时回滚上一版。已有数据库 schema 不兼容时由明确迁移方案处理，不自动覆盖；部署流程不能替代完整备份。
 
 ## Windows NSSM 服务示例
 
 在管理员终端执行，路径按实际部署位置调整，NSSM 已加入 PATH：
 
 ```powershell
-nssm install Meowv.Api "C:\_qix\meowv.com\api\win-x64\Meowv.Api.exe"
-nssm set Meowv.Api AppDirectory "C:\_qix\meowv.com\api\win-x64"
+nssm install Meowv.Api "<API部署目录>\Meowv.Api.exe"
+nssm set Meowv.Api AppDirectory "<API部署目录>"
 nssm set Meowv.Api AppEnvironmentExtra "DOTNET_ENVIRONMENT=Production" "ASPNETCORE_ENVIRONMENT=Production" "ASPNETCORE_URLS=http://localhost:5000"
 nssm set Meowv.Api Start SERVICE_AUTO_START
 nssm edit Meowv.Api
 ```
 
-在 NSSM Environment 中保留已有条目，另行配置 `Security__BootstrapToken`、数据库、SMTP 等所需私有值；不要勾选 Replace default environment。保存后 `nssm start Meowv.Api`。首次部署另行准备生产公共配置（根 deploy 不上传 appsettings）。升级使用 `nssm stop Meowv.Api`，备份并替换发布文件后重新启动。部署流程见 [DEVELOPMENT.md](../DEVELOPMENT.md)。
+在 NSSM Environment 中保留已有条目，另行配置 `Security__BootstrapToken`、数据库、SMTP 等所需私有值；不要勾选 Replace default environment。保存后 `nssm start Meowv.Api`。首次部署另行准备生产公共配置（根 deploy 不上传 appsettings）。升级建议使用根目录 `./deploy.sh api`；手工升级时使用 `nssm stop Meowv.Api`，备份并替换发布文件后重新启动。部署流程见 [DEVELOPMENT.md](../DEVELOPMENT.md)。
 
 ## 检查
 
