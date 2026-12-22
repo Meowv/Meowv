@@ -49,6 +49,8 @@ export const markdown = {
   'markdown.exportError': '导出失败，请检查内容或更换格式。',
   'markdown.workspace': 'Markdown 工作区',
   'markdown.selectHint': '从左侧选择文件，或新建一篇文档。',
+  'markdown.writeHint': '在这里输入 Markdown，试试 # 标题',
+  'markdown.previewHint': '输入内容后，这里会显示排版效果。',
   'markdown.intro': '编辑本地文档，实时预览排版。',
   'markdown.dirty': '有更改尚未写入文件',
   'markdown.draftSaved': '草稿已保存到此浏览器，未写入文件',

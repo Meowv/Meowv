@@ -126,10 +126,15 @@ defineExpose({ html, article });
     :aria-label="defaultT('markdown.mode.preview')"
     @click="follow"
   >
+    <span v-if="!text" class="preview-hint">{{ defaultT('markdown.previewHint') }}</span>
     <div class="preview-content" ref="content" v-html="html"></div>
   </article>
 </template>
 <style scoped>
+.preview-hint {
+  color: var(--text-muted);
+  font-size: 14px;
+}
 article {
   padding: 16px clamp(16px, 2.3cqi, 30px);
   white-space: normal;

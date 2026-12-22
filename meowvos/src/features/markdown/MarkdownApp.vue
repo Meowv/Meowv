@@ -1195,6 +1195,7 @@ const inWindow = useWindowCommands(
               v-show="tab === active && view !== 'preview'"
               :style="{ width: view === 'split' ? width + '%' : '100%' }"
               :value="tab.text"
+              :placeholder="defaultT('markdown.writeHint')"
               :aria-label="tab.name"
               spellcheck="false"
               @input="
@@ -1636,6 +1637,13 @@ footer {
     monospace;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+.panes textarea:focus-visible {
+  box-shadow: inset 0 3px var(--meowv-os-accent);
+}
+.panes textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
 }
 .panes textarea {
   flex: none;
