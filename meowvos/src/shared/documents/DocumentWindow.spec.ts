@@ -48,6 +48,8 @@ it('keeps the narrow welcome page accessible, even after deleting the last docum
     await nextTick();
     resize(1080);
     await nextTick();
+    expect(view.find('aside').exists()).toBe(false);
+    await view.get('[aria-label="文档列表"]').trigger('click');
     expect(view.find('aside').exists()).toBe(true);
     resize(412);
     await nextTick();

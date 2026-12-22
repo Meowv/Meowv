@@ -32,7 +32,7 @@ const { current, list, sidebar, busy, status, failed, blocked, saveActions } = p
 const root = ref<HTMLElement>();
 const compact = ref(true);
 const menuCompact = ref(false);
-const showSidebar = computed(() => sidebar.value ?? !compact.value);
+const showSidebar = computed(() => sidebar.value ?? (!compact.value && list.value.length > 0));
 const drawerOpen = computed(() => compact.value && showSidebar.value);
 const sidebarId = useId();
 const toggle = ref<HTMLButtonElement>();
@@ -338,11 +338,12 @@ const filtered = computed(() =>
           <h2>{{ name }}</h2>
           <slot name="intro" />
           <small>{{ defaultT('documents.browserOnly') }}</small>
-          <div>
+          <div class="welcome-actions">
             <button class="primary" :disabled="busy" @click="$emit('create')">
               {{ defaultT('documents.create', { name }) }}
             </button>
-            <button @click="files.pick()">{{ defaultT('files.pick') }}</button>
+            <slot name="welcome-actions" />
+            <button :disabled="busy" @click="files.pick()">{{ defaultT('files.pick') }}</button>
           </div>
         </div>
         <slot v-else />
@@ -543,6 +544,15 @@ header :deep(button:disabled),
 .welcome h2 {
   font-size: 22px;
   font-weight: var(--font-weight-semibold);
+}
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.welcome > small {
+  color: var(--text-muted);
 }
 .welcome button {
   padding: 8px 14px;
