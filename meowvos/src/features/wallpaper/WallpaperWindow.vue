@@ -652,10 +652,6 @@ onBeforeUnmount(() => {
                   :title="title(item)"
                 />
                 <span class="wallpaper-card-title truncate">{{ title(item) }}</span>
-                <span class="wallpaper-card-meta">{{ wallpaperMetadata(item) }}</span>
-                <span v-if="isCurrent(item)" class="wallpaper-current">
-                  {{ t('wallpaper.current') }}
-                </span>
               </button>
               <button
                 type="button"
@@ -762,19 +758,11 @@ onBeforeUnmount(() => {
   background: var(--meowv-os-selected);
 }
 .wallpaper-card-title {
-  padding: 8px 8px 0;
+  padding: 8px;
   font-size: var(--text-control-size);
 }
-.wallpaper-card-meta {
-  padding: 2px 8px 8px;
-  overflow-wrap: anywhere;
-  color: var(--text-secondary);
-  font-size: var(--text-micro-size);
-}
-.wallpaper-current {
-  padding: 0 8px 8px;
+.wallpaper-card-main[aria-current='true'] .wallpaper-card-title {
   color: var(--meowv-os-accent);
-  font-size: var(--text-caption-size);
   font-weight: 600;
 }
 .wallpaper-card-main:focus-visible {

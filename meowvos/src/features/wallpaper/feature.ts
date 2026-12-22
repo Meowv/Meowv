@@ -4,6 +4,7 @@ import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
 import { centredRect, clampWindowRect } from '@/shared/windows/geometry';
 import { selectedWallpaper } from './detailSelection';
+import WallpaperDetailTitleActions from './WallpaperDetailTitleActions.vue';
 
 const minimum = { width: 700, height: 460 };
 
@@ -45,6 +46,9 @@ export const wallpaperFeature: FeatureApp = {
       floating: false,
       load: () => import('./WallpaperDetailWindow.vue'),
       props: (_translate, payloadId) => ({ itemId: payloadId }),
+      context: (context) => ({
+        titleActions: [{ component: WallpaperDetailTitleActions, props: { context } }],
+      }),
       placement: {
         aboveDock: true,
         minimum: { width: 480, height: 360 },

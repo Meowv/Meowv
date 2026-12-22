@@ -6,6 +6,7 @@ import { wallpaperRepository } from './catalog/repository';
 import type { WallpaperItem, WallpaperPageResult } from './catalog/types';
 import { selectedWallpaper } from './detailSelection';
 import WallpaperWindow from './WallpaperWindow.vue';
+import WallpaperDetailTitleActions from './WallpaperDetailTitleActions.vue';
 import WallpaperDetailWindow from './WallpaperDetailWindow.vue';
 import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
 import { catalogSource, useWallpaperStore } from './runtime/store';
@@ -99,50 +100,62 @@ it('keeps the thumbnail poster after a video fails while the pointer stays over 
   }
 });
 
-it('plays the detail preview, falls back to its cover, and offers the original two actions', async () => {
+it('keeps only the preview in the detail body and offers the two actions in the title bar', async () => {
   const selected = item(1, 'First');
   selectedWallpaper.value = selected;
   const pinia = createPinia();
   const wallpaper = useWallpaperStore(pinia);
   const apply = vi.spyOn(wallpaper, 'applyCatalog').mockResolvedValue(false);
-  const wrapper = mount(WallpaperDetailWindow, {
+  const detail = mount(WallpaperDetailWindow, {
     props: { itemId: '1' },
     global: { plugins: [pinia] },
   });
+  const actions = mount(WallpaperDetailTitleActions, {
+    props: {
+      context: { id: 'wallpaper-detail', payloadId: '1', t: defaultT, windows: {}, visible: true },
+    },
+    global: { plugins: [pinia] },
+  });
   try {
-    expect(wrapper.get('.wallpaper-detail-preview').classes()).toEqual(
-      expect.arrayContaining(['overflow-hidden', 'rounded-xl']),
+    expect(detail.get('.wallpaper-detail-preview').classes()).toEqual(
+      expect.arrayContaining(['overflow-hidden']),
     );
-    expect(wrapper.get('video').attributes('src')).toBe(selected.previewVideoUrl);
-    await wrapper.get('video').trigger('error');
-    expect(wrapper.get('img').attributes('src')).toBe(selected.coverUrl);
-    const actions = wrapper.findAll('button');
-    expect(actions.map((button) => button.text())).toEqual([
+    expect(detail.find('button').exists()).toBe(false);
+    expect(detail.find('[role="status"]').exists()).toBe(false);
+    expect(detail.text()).not.toContain(defaultT('wallpaper.previewOnly'));
+    expect(detail.text()).not.toContain('1920 × 1080');
+    expect(detail.get('video').attributes('src')).toBe(selected.previewVideoUrl);
+    await detail.get('video').trigger('error');
+    expect(detail.get('img').attributes('src')).toBe(selected.coverUrl);
+
+    const buttons = actions.findAll('button');
+    expect(buttons.map((button) => button.attributes('aria-label'))).toEqual([
       defaultT('wallpaper.apply'),
       defaultT('wallpaper.favorite'),
     ]);
-    await actions[0]!.trigger('click');
+    expect(buttons.every((button) => button.find('svg').exists())).toBe(true);
+    await buttons[0]!.trigger('click');
     expect(apply).toHaveBeenCalledWith(selected, true);
-    expect(actions[0]!.attributes('aria-current')).toBeUndefined();
-    await actions[1]!.trigger('click');
+    expect(buttons[0]!.attributes('aria-current')).toBeUndefined();
+    await buttons[1]!.trigger('click');
     await flushPromises();
-    expect(actions[1]!.text()).toBe(defaultT('wallpaper.unfavorite'));
-    expect(actions[1]!.attributes('aria-pressed')).toBe('true');
-    expect(actions.every((button) => button.classes().includes('desktop-app-button'))).toBe(true);
+    expect(buttons[1]!.attributes('aria-label')).toBe(defaultT('wallpaper.unfavorite'));
+    expect(buttons[1]!.attributes('aria-pressed')).toBe('true');
 
     const config = structuredClone(wallpaper.state.config);
     config.desktop.manager = 'app';
     config.desktop.app.current = catalogSource(selected);
     wallpaper.restore(null, { ...wallpaper.state, config });
     await flushPromises();
-    expect(actions[0]!.attributes('aria-current')).toBe('true');
+    expect(buttons[0]!.attributes('aria-current')).toBe('true');
 
     await wallpaper.setManager(false);
     await flushPromises();
-    expect(actions[0]!.attributes('aria-current')).toBeUndefined();
-    expect(actions[1]!.attributes('aria-pressed')).toBe('true');
+    expect(buttons[0]!.attributes('aria-current')).toBeUndefined();
+    expect(buttons[1]!.attributes('aria-pressed')).toBe('true');
   } finally {
-    wrapper.unmount();
+    detail.unmount();
+    actions.unmount();
   }
 });
 
@@ -168,30 +181,29 @@ it('distinguishes same-title wallpapers and marks the rendered desktop source, n
   });
   try {
     await flushPromises();
+    expect(detail.get('video').attributes('src')).toBe(second.previewVideoUrl);
     const firstCard = gallery.get('[data-wallpaper-id="1"]');
     const secondCard = gallery.get('[data-wallpaper-id="2"]');
     expect(firstCard.get('.wallpaper-card-main').attributes('aria-label')).toContain('编号 1');
-    expect(firstCard.text()).toContain('1920 × 1080');
-    expect(firstCard.get('.wallpaper-current').text()).toBe(defaultT('wallpaper.current'));
+    expect(firstCard.get('.wallpaper-card-main').text()).toBe('重复标题');
+    expect(firstCard.find('.wallpaper-card-meta').exists()).toBe(false);
+    expect(firstCard.get('.wallpaper-card-main').attributes('aria-current')).toBe('true');
     expect(secondCard.get('.wallpaper-card-main').attributes('aria-label')).toContain('编号 2');
-    expect(secondCard.text()).not.toContain('×');
-    expect(secondCard.find('.wallpaper-current').exists()).toBe(false);
-    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.previewOnly'));
+    expect(secondCard.get('.wallpaper-card-main').text()).toBe('重复标题');
+    expect(secondCard.get('.wallpaper-card-main').attributes('aria-current')).toBeUndefined();
     expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
 
     const nextConfig = structuredClone(config);
     nextConfig.desktop.app.current = catalogSource(second);
     wallpaper.restore(null, { ...wallpaper.state, config: nextConfig });
     await flushPromises();
-    expect(firstCard.find('.wallpaper-current').exists()).toBe(false);
-    expect(secondCard.find('.wallpaper-current').exists()).toBe(true);
-    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.current'));
+    expect(firstCard.get('.wallpaper-card-main').attributes('aria-current')).toBeUndefined();
+    expect(secondCard.get('.wallpaper-card-main').attributes('aria-current')).toBe('true');
     expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
 
     await wallpaper.setManager(false);
     await flushPromises();
-    expect(gallery.findAll('.wallpaper-current')).toHaveLength(0);
-    expect(detail.get('[role="status"]').text()).toBe(defaultT('wallpaper.previewOnly'));
+    expect(gallery.findAll('.wallpaper-card-main[aria-current="true"]')).toHaveLength(0);
     expect(secondCard.get('.wallpaper-favorite').attributes('aria-pressed')).toBe('true');
   } finally {
     gallery.unmount();

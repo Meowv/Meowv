@@ -236,6 +236,7 @@ export const UI_ICONS = {
   wifi: IconWifi,
   'wifi-off': IconWifiOff,
   'screen-wake-lock': IconDeviceDesktop,
+  desktop: IconDeviceDesktop,
   minimize: IconMinimize,
   link: IconLink,
   'link-add': IconLinkPlus,
