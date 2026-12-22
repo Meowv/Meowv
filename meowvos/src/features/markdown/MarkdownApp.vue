@@ -18,6 +18,7 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { documentSaveActions } from '@/shared/documents/fileActions';
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import EditorSeparator from '@/shared/documents/EditorSeparator.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
@@ -279,6 +280,49 @@ const types = {
   sqlite: defaultT('markdown.database'),
   other: defaultT('markdown.other'),
 };
+const fontSize = useLocalPreference(
+  'markdown-size',
+  14,
+  (v) => [12, 14, 16, 18, 20, 24].includes(Number(v)) && typeof v === 'number',
+);
+const wrap = useLocalPreference('markdown-wrap', true, (v) => typeof v === 'boolean');
+const numbers = useLocalPreference('markdown-numbers', false, (v) => typeof v === 'boolean');
+const sync = useLocalPreference('markdown-scroll', false, (v) => typeof v === 'boolean');
+const scrollTop = ref(0);
+const totalLines = computed(() =>
+  numbers.value ? (active.value?.text.match(/\n/g)?.length ?? 0) + 1 : 0,
+);
+const lineHeight = computed(() => Math.round(fontSize.value * 1.8));
+const firstLine = computed(() => Math.floor(scrollTop.value / lineHeight.value));
+const gutter = computed(() =>
+  Array.from(
+    { length: Math.max(0, Math.min(150, totalLines.value - firstLine.value)) },
+    (_, i) => firstLine.value + i + 1,
+  ).join('\n'),
+);
+let follower: HTMLElement | undefined;
+function scrollPane(event: Event) {
+  const input = active.value && editors.get(active.value.id);
+  const source = event.currentTarget as HTMLElement;
+  if (source === input) scrollTop.value = Math.max(0, input.scrollTop);
+  if (!sync.value || view.value !== 'split' || !input || !preview.value?.article) return;
+  if (source === follower) {
+    follower = undefined;
+    return;
+  }
+  const target = source === input ? preview.value.article : input;
+  const max = source.scrollHeight - source.clientHeight;
+  if (max <= 0) return;
+  const offset = (source.scrollTop / max) * (target.scrollHeight - target.clientHeight);
+  if (Math.abs(target.scrollTop - offset) > 1) {
+    follower = target;
+    target.scrollTop = offset;
+  }
+}
+watch(active, (tab) => {
+  follower = undefined;
+  scrollTop.value = tab ? (editors.get(tab.id)?.scrollTop ?? 0) : 0;
+});
 const panels = ['files', 'search', 'tags', 'assets', 'graph'];
 const formats: ExportExtension[] = ['md', 'html', 'pdf', 'png', 'docx'];
 const expanded = ref(new Set<string>());
@@ -326,6 +370,32 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
           ...(tab.session?.handle
             ? [{ id: 'reload', label: defaultT('markdown.reload'), icon: 'refresh' } as const]
             : []),
+          {
+            id: 'editor-options',
+            label: defaultT('markdown.options'),
+            icon: 'settings' as const,
+            children: [
+              {
+                id: 'wrap',
+                label: defaultT('markdown.wrap'),
+                checked: wrap.value && !numbers.value,
+                checkbox: true,
+              },
+              {
+                id: 'numbers',
+                label: defaultT('markdown.numbers'),
+                checked: numbers.value,
+                checkbox: true,
+              },
+              { id: 'sync', label: defaultT('markdown.sync'), checked: sync.value, checkbox: true },
+              ...[12, 14, 16, 18, 20, 24].map((size) => ({
+                id: 'size:' + size,
+                label: defaultT('markdown.fontSize', { size }),
+                checked: fontSize.value === size,
+                divider: size === 12,
+              })),
+            ],
+          },
           { id: 'find', label: defaultT('markdown.find'), icon: 'search' as const },
           {
             id: 'export',
@@ -356,7 +426,13 @@ function chooseFileAction(id: string) {
   if (id === 'folder') void folder();
   else if (context.tab && context.tab === active.value) {
     const tab = context.tab;
-    if (id === 'lock') {
+    if (id === 'numbers') numbers.value = !numbers.value;
+    else if (id === 'sync') sync.value = !sync.value;
+    else if (id === 'wrap') {
+      wrap.value = numbers.value || !wrap.value;
+      numbers.value = false;
+    } else if (id.startsWith('size:')) fontSize.value = Number(id.slice(5));
+    else if (id === 'lock') {
       tab.locked = !tab.locked;
       tab.autoDelay = undefined;
     } else if (id.startsWith('auto:') && !tab.locked) tab.autoDelay = Number(id.slice(5));
@@ -1279,7 +1355,17 @@ const inWindow = useWindowCommands(
               <UiIcon name="close" :size="18" />
             </button>
           </div>
-          <div class="panes">
+          <div
+            class="panes"
+            :class="{ nowrap: numbers || !wrap, numbered: numbers }"
+            :style="{ '--source-size': fontSize + 'px', '--line-height': lineHeight + 'px' }"
+          >
+            <pre
+              v-if="sourceVisible && numbers"
+              class="line-gutter"
+              aria-hidden="true"
+              :style="{ transform: 'translateY(-' + (scrollTop % lineHeight) + 'px)' }"
+              >{{ gutter }}</pre>
             <div v-if="finding" class="find-mirror" ref="findMirror" aria-hidden="true"></div>
             <textarea
               v-for="tab in tabs"
@@ -1291,6 +1377,7 @@ const inWindow = useWindowCommands(
               :style="{ width: view === 'split' ? width + '%' : '100%' }"
               :value="tab.text"
               :readonly="tab.locked"
+              @scroll="scrollPane"
               :placeholder="defaultT('markdown.writeHint')"
               :aria-label="tab.name"
               spellcheck="false"
@@ -1313,6 +1400,7 @@ const inWindow = useWindowCommands(
             <DocumentPreview
               v-if="visible && active && !graphVisible && view !== 'edit'"
               ref="preview"
+              @scroll="scrollPane"
               :key="active.id"
               :text="active.text"
               :path="active.path"
@@ -1733,10 +1821,29 @@ footer {
   outline: none;
   user-select: text;
   font:
-    14px/1.8 ui-monospace,
+    var(--source-size)/var(--line-height) ui-monospace,
     monospace;
   white-space: pre-wrap;
   overflow-wrap: break-word;
+}
+.panes.nowrap :is(textarea, .find-mirror) {
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.panes.numbered :is(textarea, .find-mirror) {
+  padding-inline-start: 8ch;
+}
+.line-gutter {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  padding: 16px 1ch 0 0;
+  width: 7ch;
+  margin: 0;
+  text-align: right;
+  color: var(--text-muted);
+  font: var(--source-size)/var(--line-height) monospace;
+  user-select: none;
 }
 .panes textarea:focus-visible {
   box-shadow: inset 0 3px var(--meowv-os-accent);
