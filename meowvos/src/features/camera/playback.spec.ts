@@ -143,17 +143,23 @@ it('does not extend a buffering deadline on repeated stall events', async () => 
 });
 
 it('limits hls.js requests to this ticket and destroys the player immediately on 403', async () => {
+  const recover = vi.fn();
   const destroy = vi.fn(),
     attachMedia = vi.fn(),
     loadSource = vi.fn();
   let setup!: (xhr: XMLHttpRequest, url: string) => void;
-  let error!: (name: string, e: { fatal: boolean; response: { code: number } }) => void;
+  let error!: (
+    name: string,
+    e: { fatal: boolean; type?: string; response: { code: number } },
+  ) => void;
   vi.doMock('hls.js', () => ({
     default: class {
       static isSupported() {
         return true;
       }
       static Events = { ERROR: 'error' };
+      static ErrorTypes = { MEDIA_ERROR: 'mediaError', NETWORK_ERROR: 'networkError' };
+      recoverMediaError = recover;
       constructor(options: { xhrSetup: typeof setup }) {
         setup = options.xhrSetup;
       }
@@ -184,6 +190,9 @@ it('limits hls.js requests to this ticket and destroys the player immediately on
       new URL('key', ticket.playlist).href,
     ])
       expect(() => setup(xhr, url)).toThrow('Invalid media path');
+    error('error', { fatal: true, type: 'mediaError', response: { code: 0 } });
+    expect(recover).toHaveBeenCalledOnce();
+    expect(destroy).not.toHaveBeenCalled();
     error('error', { fatal: false, response: { code: 403 } });
     expect(update).toHaveBeenLastCalledWith(
       'error',
@@ -196,4 +205,35 @@ it('limits hls.js requests to this ticket and destroys the player immediately on
   } finally {
     vi.doUnmock('hls.js');
   }
+});
+
+it('流结束只重建一次，释放旧会话，停止后不再连接', async () => {
+  const first = fake(),
+    second = fake();
+  const start = vi.spyOn(api, 'start').mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+  const v = mockVideo(),
+    update = vi.fn(),
+    p = playback(v, id, update);
+  await p.start();
+  v.dispatchEvent(new Event('ended'));
+  v.dispatchEvent(new Event('ended'));
+  await flushPromises();
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(first.release).toHaveBeenCalledOnce();
+  v.dispatchEvent(new Event('ended'));
+  await flushPromises();
+  expect(second.release).toHaveBeenCalledOnce();
+  expect(start).toHaveBeenCalledTimes(2);
+  expect(update).toHaveBeenLastCalledWith('error', false, expect.any(Error));
+  p.stop();
+});
+it('用户停止时撤销排队中的自动恢复', async () => {
+  const start = vi.spyOn(api, 'start').mockResolvedValue(fake());
+  const v = mockVideo(),
+    p = playback(v, id, vi.fn());
+  await p.start();
+  v.dispatchEvent(new Event('ended'));
+  p.stop();
+  await flushPromises();
+  expect(start).toHaveBeenCalledOnce();
 });

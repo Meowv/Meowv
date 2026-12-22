@@ -38,6 +38,7 @@ export const camera = {
   'camera.fullscreenExitError': '无法退出视频全屏',
   'camera.fullscreenUnsupported': '当前浏览器不支持视频全屏',
   'camera.relogin': '重新登录',
+  'camera.interrupted': '视频流中断，重新连接失败，请手动重试。',
   'camera.check': '重新检查',
   'camera.idle': '已停止',
   'camera.preparing': '正在准备',

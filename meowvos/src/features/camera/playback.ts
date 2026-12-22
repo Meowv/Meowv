@@ -11,6 +11,7 @@ export const labels: Record<Phase, string> = {
   error: defaultT('camera.error'),
 };
 export function message(e: unknown) {
+  if (e instanceof StreamInterrupted) return defaultT('camera.interrupted');
   if (e instanceof ApiError) {
     if (e.status === 401 || e.status === 403) return defaultT('camera.revoked');
     if (e.code === 'ptz_model_unverified') return defaultT('camera.noPtz');
@@ -25,7 +26,41 @@ export function message(e: unknown) {
   }
   return defaultT('camera.network');
 }
+// 一个用户发起的播放最多换一次票据。取消、换设备或权限撤销后不重建。
 export function playback(
+  video: HTMLVideoElement,
+  id: string,
+  update: (state: Phase, audio: boolean, error?: unknown) => void,
+) {
+  let stopped = false,
+    renewed = false;
+  function onState(state: Phase, audio: boolean, error?: unknown) {
+    if (stopped) return;
+    if (!renewed && error instanceof StreamInterrupted) {
+      renewed = true;
+      update('preparing', false);
+      queueMicrotask(() => {
+        if (stopped) return;
+        current = attempt(video, id, onState);
+        void current.start();
+      });
+      return;
+    }
+    if (error === undefined) update(state, audio);
+    else update(state, audio, error);
+  }
+  let current = attempt(video, id, onState);
+  return {
+    start: () => current.start(),
+    stop: () => {
+      stopped = true;
+      current.stop();
+    },
+    move: (direction: CameraDirection) => current.move(direction),
+  };
+}
+class StreamInterrupted extends Error {}
+function attempt(
   video: HTMLVideoElement,
   id: string,
   update: (state: Phase, audio: boolean, error?: unknown) => void,
@@ -94,7 +129,15 @@ export function playback(
       video.addEventListener('playing', () => state('playing'), { signal });
       for (const event of ['waiting', 'stalled'])
         video.addEventListener(event, () => state('buffering'), { signal });
-      for (const event of ['error', 'ended']) video.addEventListener(event, fail, { signal });
+      video.addEventListener('ended', () => fail(new StreamInterrupted()), { signal });
+      video.addEventListener(
+        'error',
+        () => {
+          if (!player || video.error?.code === 4)
+            fail(video.error?.code === 2 ? new StreamInterrupted() : new Error());
+        },
+        { signal },
+      );
       if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = ticket.playlist;
       else {
         const { default: Hls } = await import('hls.js');
@@ -126,10 +169,26 @@ export function playback(
           },
         });
         player = hls;
+        let recovered = false;
         hls.on(Hls.Events.ERROR, (_, e) => {
+          if (signal.aborted) return;
           const status = e.response?.code ?? 0;
-          if (e.fatal || [401, 403, 404, 410].includes(status))
-            fail(new ApiError('Playback', status));
+          if ([401, 403, 429].includes(status)) return fail(new ApiError('Playback', status));
+          if ([404, 410].includes(status)) return fail(new StreamInterrupted());
+          if (!e.fatal) return;
+          if (e.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
+            recovered = true;
+            state('buffering');
+            try {
+              hls.recoverMediaError();
+              return;
+            } catch {
+              /* 仅允许换一次票据 */
+            }
+          }
+          if (e.type === Hls.ErrorTypes.NETWORK_ERROR || e.type === Hls.ErrorTypes.MEDIA_ERROR)
+            fail(new StreamInterrupted());
+          else fail(new ApiError('Playback', status));
         });
         hls.attachMedia(video);
         hls.loadSource(ticket.playlist);

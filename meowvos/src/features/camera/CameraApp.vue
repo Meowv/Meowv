@@ -264,6 +264,7 @@ function play() {
   stop();
   stream = playback(video.value, selected.value.deviceFingerprint, (state, sound, error) => {
     if (error && denied(error)) return;
+    if (state === 'preparing') muted.value = true;
     if (state === 'playing') hasPlayed.value = true;
     phase.value = state;
     if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
