@@ -65,6 +65,8 @@ const config = computed(() => {
     return null;
   }
 });
+const canUndo = ref(false),
+  canRedo = ref(false);
 const choice = ref(0);
 const sample = ref('');
 const templateQuery = ref('');
@@ -238,12 +240,16 @@ watch(
             warn(defaultT('mermaid.tooLong'));
             return;
           }
+          canUndo.value = runtime.canUndo;
+          canRedo.value = runtime.canRedo;
           waiting.value = true;
           docs.change({ source, configText: configText.value });
         },
         onRender(result) {
           if (stale || current.value?.id !== id) return;
           waiting.value = false;
+          canUndo.value = runtime.canUndo;
+          canRedo.value = runtime.canRedo;
           editable.value = runtime.editable;
           connectable.value = runtime.connectable;
           if (!connectable.value && connecting.value) {
@@ -446,7 +452,7 @@ async function output(format: Output) {
             <button
               :aria-label="defaultT('documents.undo')"
               :title="defaultT('documents.undo')"
-              :disabled="loading || loadFailed"
+              :disabled="loading || loadFailed || !canUndo"
               @click="session?.undo()"
             >
               <UiIcon name="undo" :size="18" />
@@ -454,7 +460,7 @@ async function output(format: Output) {
             <button
               :aria-label="defaultT('documents.redo')"
               :title="defaultT('documents.redo')"
-              :disabled="loading || loadFailed"
+              :disabled="loading || loadFailed || !canRedo"
               @click="session?.redo()"
             >
               <UiIcon name="redo" :size="18" />

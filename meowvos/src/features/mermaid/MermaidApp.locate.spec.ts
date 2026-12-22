@@ -3,7 +3,7 @@ import { shallowRef } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { WindowFiles } from '@/contracts/files';
-import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
+import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import MermaidApp from './MermaidApp.vue';
 
 const mono = vi.hoisted(() => ({
@@ -131,7 +131,7 @@ it('keeps both panes displayed at the split breakpoint', async () => {
     await wrapper.get('.app-content-state button').trigger('click');
     await flushPromises();
     expect(wrapper.get('.source').isVisible()).toBe(true);
-    const actions = wrapper.getComponent(DocumentWindow).props('exportActions')!;
+    const actions = wrapper.findAllComponents(EditorMenu).flatMap((menu) => menu.props('entries'));
     expect(actions.find((a) => a.id === 'export-mmd')?.disabled).toBe(false);
     expect(actions.find((a) => a.id === 'export-png')?.disabled).toBe(true);
     expect(wrapper.get('.preview').isVisible()).toBe(true);
@@ -168,7 +168,7 @@ it('disables runtime commands after startup failure and retries the same documen
     await vi.waitFor(() =>
       expect(wrapper.get('.app-content-state button').text()).toBe('定位到源码'),
     );
-    expect(undo().attributes('disabled')).toBeUndefined();
+    expect(undo().attributes('disabled')).toBeDefined();
     expect(wrapper.get('.doc-title').text()).toBe('未命名流程图');
     expect(wrapper.find('.source textarea').exists()).toBe(true);
   } finally {

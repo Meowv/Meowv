@@ -88,6 +88,12 @@ export class MermaidEditingSession {
     this.view?.setMermaidConfig(config as Record<string, unknown>);
   }
 
+  get canUndo() {
+    return !!this.engine?.canUndo;
+  }
+  get canRedo() {
+    return !!this.engine?.canRedo;
+  }
   undo(): void {
     this.binding?.undo();
   }
