@@ -1,5 +1,5 @@
 export const mermaid = {
-  'mermaid.paused': '{reason} · 画布未更新，已暂停导出',
+  'mermaid.paused': '{reason} · 画布未更新，已暂停图片导出',
   'mermaid.restore': '恢复为副本 · {source}',
   'mermaid.historyCopy': '{title} 历史副本',
   'mermaid.locate': '定位到源码',
@@ -24,6 +24,10 @@ export const mermaid = {
   'mermaid.html': '富文本标签',
   'mermaid.resetCommon': '恢复常用配置',
   'mermaid.resetAll': '重置全部配置（含 JSON）',
+  'mermaid.copySource': '复制源码',
+  'mermaid.copyPng': '复制 PNG',
+  'mermaid.copied': '已复制到剪贴板',
+  'mermaid.clipboardError': '浏览器未能复制，请使用导出副本。',
   'mermaid.input': '请输入 Mermaid 源码',
   'mermaid.loadError': '图表编辑器加载失败。',
   'mermaid.lastValidPreview': '画布显示的是上次成功渲染的版本。',

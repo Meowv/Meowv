@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showToast } from '@/shared/composables/useToast';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { defaultT } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
@@ -465,10 +466,39 @@ function setView(id: string) {
   if (id === 'grid') grid.value = !grid.value;
   else chooseTheme(id.slice('theme:'.length));
 }
-const moreEntries: MenuEntry[] = [
+async function copyDiagram(id: string) {
+  const doc = current.value;
+  if (!doc) return;
+  try {
+    if (id === 'copy-source') await navigator.clipboard.writeText(doc.content.source);
+    else {
+      const options = config.value;
+      if (!options || !valid.value) return;
+      const png = renderDiagram(doc.content.source, options).then((svg) =>
+        exportSvg(svg, 'png', 1, ''),
+      );
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    }
+    showToast(defaultT('mermaid.copied'));
+  } catch {
+    warn(defaultT('mermaid.clipboardError'));
+  }
+}
+function chooseMore(id: string, anchor: HTMLElement) {
+  if (id.startsWith('copy-')) void copyDiagram(id);
+  else openPanel(id === 'config' ? 'config' : 'history', anchor);
+}
+const moreEntries = computed<MenuEntry[]>(() => [
+  {
+    id: 'copy-source',
+    label: defaultT('mermaid.copySource'),
+    icon: 'copy',
+    disabled: !current.value?.content.source,
+  },
+  { id: 'copy-png', label: defaultT('mermaid.copyPng'), icon: 'image', disabled: !valid.value },
   { id: 'config', label: defaultT('mermaid.config'), icon: 'settings' },
   { id: 'history', label: defaultT('mermaid.history'), icon: 'clock' },
-];
+]);
 async function output(format: Output) {
   const doc = current.value;
   if (!doc || !config.value || !canExport(format) || exporting.value) return;
@@ -623,7 +653,7 @@ async function output(format: Output) {
               :entries="moreEntries"
               :visible="visible"
               :is-foreground="isForeground"
-              @select="(id, anchor) => openPanel(id === 'config' ? 'config' : 'history', anchor)"
+              @select="chooseMore"
             />
           </div>
         </div>
