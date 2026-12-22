@@ -10,6 +10,7 @@ import {
   watch,
   watchEffect,
 } from 'vue';
+import { showToast } from '@/shared/composables/useToast';
 import { useAuthStore } from '@/features/account';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
@@ -279,6 +280,14 @@ watch(
   },
   { flush: 'post' },
 );
+async function copyMessageId(id: string) {
+  try {
+    await navigator.clipboard.writeText(id);
+    showToast(t('chat.copiedId'));
+  } catch {
+    showToast(t('chat.messageId', { id }));
+  }
+}
 function reply(item: ChatMessage) {
   if (chat.value) chat.value.reply = { ...quote(item), nickname: nameFor(item) };
   composer.value?.focus();
@@ -389,10 +398,17 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
                 }}</span>
                 <div class="message">
                   <div class="byline">
-                    <b :title="author(item)">{{ author(item) }}</b><time
-                      :datetime="item.createdAt"
-                      >{{ date.format(new Date(item.createdAt)) }}</time
+                    <b :title="author(item)">{{ author(item) }}</b><button
+                      type="button"
+                      class="message-id meowv-os-control-glow"
+                      :title="t('chat.copyId')"
+                      :aria-label="t('chat.copyId') + ' · ' + date.format(new Date(item.createdAt))"
+                      @click="copyMessageId(item.id)"
                     >
+                      <time :datetime="item.createdAt">{{
+                        date.format(new Date(item.createdAt))
+                      }}</time>
+                    </button>
                   </div>
                   <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
                   <div v-else class="message-content">
@@ -750,6 +766,10 @@ article.grouped > .avatar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.byline .message-id {
+  min-height: 24px;
+  border-radius: var(--radius-control-compact);
 }
 .byline time {
   white-space: nowrap;
