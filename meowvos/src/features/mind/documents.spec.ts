@@ -60,3 +60,18 @@ it('refuses oversized exports even if the images would compress well', async () 
   for (const format of ['mind', 'json'])
     await expect(writeMind(doc, info, format)).rejects.toThrow();
 });
+
+it('允许旧版 JSON 外壳但仍拒绝危险节点与未知版本', async () => {
+  const read = (data: unknown) => readMind(new File([JSON.stringify(data)], 'example.json'));
+  expect(await read({ visualData: { nodeData: root } })).toMatchObject({
+    type: 'visual',
+    visualData: { nodeData: root },
+  });
+  expect(await read({ type: 'markdown', markdown: '# root' })).toMatchObject({ type: 'markdown' });
+  await expect(
+    read({ visualData: { nodeData: { ...root, topic: '<script>' } } }),
+  ).rejects.toThrow();
+  await expect(
+    read({ schemaVersion: 2, type: 'visual', visualData: { nodeData: root } }),
+  ).rejects.toThrow();
+});

@@ -144,7 +144,10 @@ export async function readMind(file: File): Promise<MapContent> {
       doc,
       'schemaVersion type title createdAt updatedAt id lastOpenedAt settings markdown visualData',
     );
-    check(doc.schemaVersion === 1);
+    // 旧版导出的 JSON 可能仅包一层 visualData，仍执行完整的树和字段校验。
+    check(doc.schemaVersion === 1 || doc.schemaVersion === undefined);
+    if (doc.schemaVersion === undefined && doc.type === undefined && doc.visualData)
+      doc.type = 'visual';
     if (doc.type === 'markdown') {
       checkOutline(doc.markdown);
       return { type: 'markdown', markdown: doc.markdown, settings: settings(doc.settings) };
