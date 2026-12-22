@@ -215,16 +215,21 @@ export function useFileCenter({
         signal,
       );
     }
-    async function save(session: FileSession, data: SaveData): Promise<SaveResult> {
+    async function save(
+      session: FileSession,
+      data: SaveData,
+      mode?: 'automatic',
+    ): Promise<SaveResult> {
       if (isPreview) throw new FileFailure('permission');
       const input = current(session);
       if (!operations.includes('edit')) throw new FileFailure('permission');
       const blob = typeof data === 'function' ? await data(input.file.name) : data;
       let result: SaveResult;
       try {
-        result = await saveFile(input, blob, { signal });
+        result = await saveFile(input, blob, { signal, automatic: mode === 'automatic' });
       } catch (reason) {
-        if (fileFailure(reason).code !== 'conflict' || dialog.value) throw reason;
+        if (mode === 'automatic' || fileFailure(reason).code !== 'conflict' || dialog.value)
+          throw reason;
         check(signal);
         const choice = await new Promise<'overwrite' | 'saveAs' | undefined>((finish) => {
           signal.addEventListener('abort', close, { once: true });

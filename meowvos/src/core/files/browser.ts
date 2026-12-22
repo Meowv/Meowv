@@ -197,12 +197,20 @@ export async function saveAs(
 export async function saveFile(
   input: LocalFile,
   data: Blob,
-  options: { overwrite?: boolean; signal?: AbortSignal } = {},
+  options: { overwrite?: boolean; signal?: AbortSignal; automatic?: boolean } = {},
 ): Promise<SaveResult> {
   const { handle, file } = input;
   const { signal, overwrite } = options;
   try {
     check(signal);
+    if (options.automatic) {
+      if (
+        !handle?.createWritable ||
+        (await (handle as PermissionHandle).queryPermission?.({ mode: 'readwrite' })) !== 'granted'
+      )
+        throw new FileFailure('permission');
+      return await commit(handle, data, signal, file);
+    }
     if (!handle?.createWritable) return download(data, file.name);
     await authorize(handle, 'readwrite', signal);
     return await commit(handle, data, signal, overwrite ? undefined : file);

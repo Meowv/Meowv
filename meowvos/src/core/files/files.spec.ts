@@ -86,6 +86,17 @@ function writable() {
   const handle = raw as unknown as FileSystemFileHandle;
   return { raw, stream, handle };
 }
+it('自动写回不会弹授权、下载或覆盖外部修改', async () => {
+  const { raw, handle } = writable();
+  const save = () => saveFile({ ...source, handle }, file, { automatic: true });
+  await expect(save()).rejects.toMatchObject({ code: 'permission' });
+  expect(raw.requestPermission).not.toHaveBeenCalled();
+  raw.queryPermission.mockResolvedValue('granted');
+  raw.getFile.mockResolvedValueOnce(new File([], 'changed'));
+  await expect(save()).rejects.toMatchObject({ code: 'conflict' });
+  expect(raw.createWritable).not.toHaveBeenCalled();
+  expect((await save()).status).toBe('saved');
+});
 it('requires permission and checks disk changes before writing', async () => {
   const { raw, stream, handle } = writable();
   raw.requestPermission.mockResolvedValueOnce('denied');

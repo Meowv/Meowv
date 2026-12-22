@@ -62,7 +62,7 @@ export interface WindowFiles extends FileActions {
   ) => Promise<void>;
   readonly preview?: PreviewWindowFiles;
   drop: (event: DragEvent) => void;
-  save: (session: FileSession, data: SaveData) => Promise<SaveResult>;
+  save: (session: FileSession, data: SaveData, mode?: 'automatic') => Promise<SaveResult>;
   saveAs: (data: SaveData, name: string) => Promise<SaveResult>;
   readRevision: (session: FileSession) => Promise<FileRevision>;
 }
