@@ -31,6 +31,8 @@ export const mind = {
   'mind.theme': '导图主题',
   'mind.outline': 'Markdown 大纲',
   'mind.createOutline': '新建大纲',
+  'mind.showTools': '显示导图工具栏',
+  'mind.hideTools': '隐藏导图工具栏',
   'mind.import': '导入为副本…',
   'mind.importLarge': '文件超过导图大小限制，请缩小文件后再导入。',
   'mind.firstBranch': '添加第一个分支',

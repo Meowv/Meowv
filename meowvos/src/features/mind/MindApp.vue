@@ -12,6 +12,7 @@ import type { WindowCommand } from '@/shared/windows/commands';
 import type { MenuEntry } from '@/shared/ui/contextMenu';
 import MeowvOSModal from '@/shared/ui/MeowvOSModal.vue';
 import { UiIcon } from '@/shared/icons';
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import SplitView from '@/shared/documents/SplitView.vue';
 import {
   mapAssets,
@@ -299,7 +300,34 @@ async function importDocument(file: File) {
 const exporting = ref(false);
 const needsCanvas = (format: string) => ['svg', 'png', 'jpg', 'webp'].includes(format);
 const FORMATS = ['mind', 'json', 'md', 'svg', 'png', 'jpg', 'webp'] as const;
+const collapsed = useLocalPreference('mind-collapse', false, (v) => typeof v === 'boolean');
+function shortcuts(event: KeyboardEvent) {
+  if (
+    !props.visible ||
+    props.isForeground?.() === false ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.altKey ||
+    event.shiftKey ||
+    !(event.metaKey || event.ctrlKey) ||
+    event.key.toLowerCase() !== 'o' ||
+    conversion.value ||
+    docs.busy.value
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  picker.value?.click();
+}
 const fileActions = computed<EditorFileAction[]>(() => [
+  {
+    id: 'toggle-tools',
+    label: defaultT(collapsed.value ? 'mind.showTools' : 'mind.hideTools'),
+    disabled: !current.value,
+    run: () => {
+      collapsed.value = !collapsed.value;
+    },
+  },
   {
     id: 'new-outline',
     label: defaultT('mind.createOutline'),
@@ -536,6 +564,7 @@ async function output(format: (typeof FORMATS)[number]) {
     :view-commands="windowView"
     @create="create()"
     @drop.capture="dropJson"
+    @keydown.capture="shortcuts"
   >
     <template #welcome-actions>
       <button :disabled="docs.busy.value" @click="create(true)">
@@ -558,7 +587,7 @@ async function output(format: (typeof FORMATS)[number]) {
     <template #intro>{{ defaultT('mind.intro') }}</template>
 
     <template #default v-if="data">
-      <div class="doc-tools mind-toolbar">
+      <div v-show="!collapsed" class="doc-tools mind-toolbar">
         <template v-if="data.type === 'visual'">
           <div class="editor-group" role="group" :aria-label="defaultT('common.edit')">
             <button
