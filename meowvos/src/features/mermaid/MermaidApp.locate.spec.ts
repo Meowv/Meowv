@@ -3,6 +3,7 @@ import { shallowRef } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import type { WindowFiles } from '@/contracts/files';
+import DocumentWindow from '@/shared/documents/DocumentWindow.vue';
 import MermaidApp from './MermaidApp.vue';
 
 const mono = vi.hoisted(() => ({
@@ -38,10 +39,12 @@ vi.mock('./visual/MermaidEditingSession', () => ({
   MermaidEditingSession: class {
     constructor(
       private readonly options: {
+        onCodeChange: (source: string) => void;
         onRender: (result: { ok: boolean; empty: boolean; error: string }) => void;
       },
     ) {}
     async mount() {
+      this.options.onCodeChange('flowchart TD\nA -->');
       await this.render();
     }
     async render() {
@@ -128,6 +131,9 @@ it('keeps both panes displayed at the split breakpoint', async () => {
     await wrapper.get('.app-content-state button').trigger('click');
     await flushPromises();
     expect(wrapper.get('.source').isVisible()).toBe(true);
+    const actions = wrapper.getComponent(DocumentWindow).props('exportActions')!;
+    expect(actions.find((a) => a.id === 'export-mmd')?.disabled).toBe(false);
+    expect(actions.find((a) => a.id === 'export-png')?.disabled).toBe(true);
     expect(wrapper.get('.preview').isVisible()).toBe(true);
     expect(mono.setPosition).toHaveBeenCalledWith({ lineNumber: 4, column: 1 });
     expect(document.activeElement).toBe(wrapper.get('.source textarea').element);

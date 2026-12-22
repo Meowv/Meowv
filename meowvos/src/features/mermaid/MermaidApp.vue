@@ -312,8 +312,13 @@ function cancel() {
 }
 onBeforeUnmount(cancel);
 watch([active, docs.activation], cancel);
+function canExport(format: Output) {
+  return sourceOutput(format)
+    ? !!config.value && !!current.value?.content.source.trim()
+    : valid.value;
+}
 function beginOutput(format: Output, anchor?: HTMLElement) {
-  if (!valid.value || exporting.value) return;
+  if (!canExport(format) || exporting.value) return;
   if (sourceOutput(format)) void output(format);
   else {
     exportFormat.value = format;
@@ -327,7 +332,8 @@ const exportActions = computed<EditorFileAction[]>(() =>
         id: 'export-' + format,
         label: defaultT('documents.exportFormat', { format: format.toUpperCase() }),
         icon: 'download',
-        disabled: !valid.value,
+        disabled: !canExport(format),
+        divider: format === 'mmd',
         run: (anchor) => beginOutput(format, anchor),
       })),
 );
@@ -386,7 +392,7 @@ const moreEntries: MenuEntry[] = [
 ];
 async function output(format: Output) {
   const doc = current.value;
-  if (!doc || !config.value || !valid.value || exporting.value) return;
+  if (!doc || !config.value || !canExport(format) || exporting.value) return;
   const mark = ++job;
   exporting.value = true;
   try {
