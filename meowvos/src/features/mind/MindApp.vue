@@ -282,7 +282,7 @@ function dropJson(event: DragEvent) {
 }
 async function importDocument(file: File) {
   try {
-    if (file.size > MAX_MIND_BYTES) throw new Error();
+    if (file.size > MAX_MIND_BYTES) return warn(defaultT('mind.importLarge'));
     const title = file.name.replace(/\.[^.]+$/, '');
     const doc: MapContent = /\.txt$/i.test(file.name)
       ? {
@@ -529,7 +529,7 @@ async function output(format: (typeof FORMATS)[number]) {
     @create="create()"
     @drop.capture="dropJson"
   >
-    <template #quick-open>
+    <template #welcome-actions>
       <button :disabled="docs.busy.value" @click="create(true)">
         {{ defaultT('mind.createOutline') }}
       </button>
