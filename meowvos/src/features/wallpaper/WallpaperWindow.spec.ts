@@ -138,7 +138,13 @@ it('keeps only the preview in the detail body and offers the two actions in the 
   });
   const actions = mount(WallpaperDetailTitleActions, {
     props: {
-      context: { id: 'wallpaper-detail', payloadId: '1', t: defaultT, windows: {}, visible: true },
+      context: {
+        id: 'wallpaper-detail',
+        payloadId: '1',
+        t: defaultT,
+        windows: { openWindow: vi.fn(), closeWindow: vi.fn(), activateWindow: vi.fn(() => true) },
+        visible: true,
+      },
     },
     global: { plugins: [pinia] },
   });

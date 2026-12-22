@@ -272,7 +272,7 @@ it('opens the countdown menu from the year view and the keyboard', async () => {
   await calendar.get('.calendar-segments button:last-child').trigger('click');
   await nextTick();
   expect(document.querySelector('[data-menu-id="add-countdown"]')).toBeNull();
-  const day = calendar.get('.month-day[data-calendar-day="2026-02-15"]');
+  const day = calendar.get<HTMLButtonElement>('.month-day[data-calendar-day="2026-02-15"]');
   day.element.focus();
   await day.trigger('keydown', { key: 'ContextMenu' });
   const item = document.querySelector<HTMLButtonElement>('[data-menu-id="add-countdown"]');
