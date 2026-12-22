@@ -134,7 +134,39 @@ function select(id: string) {
   if (narrow.value) closeBatch();
 }
 function onKey(event: KeyboardEvent) {
-  if (!foreground.value || !isPopupEscape(event)) return;
+  if (!foreground.value || event.defaultPrevented || event.isComposing || event.keyCode === 229)
+    return;
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.repeat ||
+      batch.value.length < 2 ||
+      overlay.value ||
+      busyOpening.value
+    )
+      return;
+    if (
+      event
+        .composedPath()
+        .some(
+          (el) =>
+            el instanceof Element &&
+            el.matches(
+              'input,textarea,select,[contenteditable],video,audio,[role="slider"],[role="menu"],[data-window-header],.panel',
+            ),
+        )
+    )
+      return;
+    if (!window.getSelection()?.isCollapsed) return;
+    event.preventDefault();
+    event.stopPropagation();
+    move(event.key === 'ArrowLeft' ? -1 : 1);
+    return;
+  }
+  if (!isPopupEscape(event)) return;
   if (!infoVisible.value && !batchVisible.value) return;
   event.preventDefault();
   event.stopPropagation();
@@ -264,6 +296,7 @@ const inWindow = useWindowCommands(
     <AppContentState
       v-if="!source || !file"
       class="empty"
+      app-icon="preview"
       kind="empty"
       :label="t('preview.title')"
       :detail="t('preview.empty')"
@@ -442,7 +475,12 @@ const inWindow = useWindowCommands(
             <span v-if="textStatus && pagedText" role="status">{{
               t('preview.textSegment', { index: textIndex + 1 })
             }}</span>
-            <nav v-if="batch.length > 1" class="batch-controls" :aria-label="t('preview.batch')">
+            <nav
+              v-if="batch.length > 1"
+              class="batch-controls"
+              aria-keyshortcuts="ArrowLeft ArrowRight"
+              :aria-label="t('preview.batch')"
+            >
               <button
                 type="button"
                 class="meowv-os-secondary-button"

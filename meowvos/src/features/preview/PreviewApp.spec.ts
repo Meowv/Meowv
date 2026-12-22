@@ -133,6 +133,14 @@ describe('read-only Preview App', () => {
     expect(wrapper.text()).not.toContain('first.txt');
     expect(fixtures.reader).not.toHaveBeenCalled();
     expect(first.item.markReady).not.toHaveBeenCalled();
+    await wrapper.trigger('keydown', { key: 'ArrowLeft', altKey: true });
+    expect(wrapper.text()).toContain('second.bin');
+    await wrapper.trigger('keydown', { key: 'ArrowLeft' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('first.txt');
+    await wrapper.trigger('keydown', { key: 'ArrowRight' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('second.bin');
     second.abort.abort();
     await flushPromises();
     expect(wrapper.text()).toContain('first.txt');
