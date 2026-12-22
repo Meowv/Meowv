@@ -163,6 +163,27 @@
     grid-template-columns var(--app-panel-duration) var(--ease-out),
     column-gap var(--app-panel-duration) var(--ease-out);
 }
+/* 侧栏随第一列展开宽度从左到右揭示，避免正文尚未右移时文字提前覆盖。 */
+.desktop-split[data-sidebar='true']:not([data-narrow])
+  .desktop-split-columns--collapsible
+  > .desktop-sidebar {
+  animation: desktop-sidebar-reveal var(--app-panel-duration) var(--ease-out) both;
+}
+@keyframes desktop-sidebar-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .desktop-split[data-sidebar='true']:not([data-narrow])
+    .desktop-split-columns--collapsible
+    > .desktop-sidebar {
+    animation: none;
+  }
+}
 .desktop-split-columns--collapsible > .desktop-sidebar {
   position: absolute;
   z-index: 2;
@@ -328,6 +349,9 @@
 /* Galleries share the desktop split view and the existing reveal-scrollbar directive. */
 .desktop-app-window[data-window-id='widgets'] {
   --desktop-sidebar-width: 196px;
+}
+.desktop-app-window[data-window-id='wallpaper'] {
+  --desktop-sidebar-width: 144px;
 }
 .editor-gallery {
   --desktop-sidebar-width: 196px;
