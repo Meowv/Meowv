@@ -18,6 +18,7 @@ import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { documentSaveActions } from '@/shared/documents/fileActions';
+import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import EditorSeparator from '@/shared/documents/EditorSeparator.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
 import DesktopSidebarItem from '@/shared/ui/desktop-window/DesktopSidebarItem.vue';
@@ -99,6 +100,50 @@ const sidebarId = useId();
 const editors = new Map<string, HTMLTextAreaElement>();
 const modes = ['edit', 'split', 'preview'] as const;
 const modeIcons = { edit: 'edit', split: 'layout', preview: 'show' } as const;
+const blocks = [
+  ['quote', '> ', ''],
+  ['bullet', '- ', ''],
+  ['number', '1. ', ''],
+  ['inlineCode', '`', '`'],
+  ['fence', '\n```\n', '\n```\n'],
+  ['table', '\n| A | B |\n| --- | --- |\n| ', ' |  |\n'],
+] as const;
+const blockEntries = computed<MenuEntry[]>(() => [
+  ...(['undo', 'redo'] as const).map((id) => ({
+    id,
+    icon: id,
+    label: defaultT('documents.' + id),
+    disabled: !canInsert.value,
+  })),
+  ...blocks.map(([id]) => ({ id, label: defaultT('markdown.' + id), disabled: !canInsert.value })),
+  { id: 'remoteImage', label: defaultT('markdown.remoteImage'), disabled: !canInsert.value },
+]);
+function insertBlock(id: string) {
+  const input = sourceFor();
+  if (!input) return;
+  if (id === 'undo' || id === 'redo') {
+    input.focus();
+    input.ownerDocument.execCommand?.(id);
+    return;
+  }
+  if (id === 'remoteImage') {
+    const value = prompt(defaultT('markdown.imageUrl'))?.trim();
+    if (!value) return;
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' && !url.username && !url.password) {
+        insert('![](<' + url.href + '>)');
+        return;
+      }
+    } catch {
+      /* 统一提示 */
+    }
+    showToast(defaultT('markdown.invalidUrl'));
+    return;
+  }
+  const item = blocks.find(([name]) => name === id);
+  if (item) insert(item[1], item[2]);
+}
 const formatButtons = [
   { label: 'markdown.heading', icon: null, before: '## ', after: '' },
   { label: 'markdown.bold', icon: 'bold', before: '**', after: '**' },
@@ -709,6 +754,15 @@ function keys(e: KeyboardEvent) {
   if (escapeLayer(e)) return;
   if (!e.metaKey && !e.ctrlKey) return;
   const k = e.key.toLowerCase();
+  if (!e.altKey && !e.shiftKey && sourceFor() === e.target && ['b', 'i', 'k', 'e'].includes(k)) {
+    e.preventDefault();
+    if (k === 'e') insertBlock('inlineCode');
+    else {
+      const action = formatButtons[k === 'b' ? 1 : k === 'i' ? 2 : 3];
+      insert(action.before, action.after);
+    }
+    return;
+  }
   if (k === 's' && active.value) {
     e.preventDefault();
     void save(active.value, e.shiftKey);
@@ -1151,6 +1205,16 @@ const inWindow = useWindowCommands(
                 <UiIcon name="image" :size="18" />
               </button>
             </div>
+            <EditorMenu
+              v-if="sourceVisible"
+              :label="defaultT('markdown.moreFormats')"
+              icon-only
+              icon="more"
+              :entries="blockEntries"
+              :visible="visible"
+              :is-foreground="isForeground"
+              @select="insertBlock"
+            />
             <input
               hidden
               ref="attachment"
