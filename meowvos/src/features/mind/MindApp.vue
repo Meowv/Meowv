@@ -388,7 +388,13 @@ function chooseView(id: string) {
 }
 const nodeEntries = computed<MenuEntry[]>(() => [
   {
+    id: 'child',
+    label: defaultT(rootSelected.value ? 'mind.branch' : 'mind.child'),
+  },
+  { id: 'sibling', label: defaultT('mind.sibling'), disabled: rootSelected.value },
+  {
     id: 'image',
+    divider: true,
     label: defaultT('mind.nodeImage'),
     icon: 'image',
     disabled: !ready.value || !selected.value,
@@ -403,7 +409,9 @@ const nodeEntries = computed<MenuEntry[]>(() => [
 ]);
 function nodeAction(id: string) {
   if (!ready.value || !selected.value) return;
-  if (id === 'image') picture.value?.click();
+  if (id === 'child') void visual.value?.addChild();
+  else if (id === 'sibling' && !rootSelected.value) void visual.value?.addSibling();
+  else if (id === 'image') picture.value?.click();
   else if (id === 'delete' && !rootSelected.value) void visual.value?.removeNode(selected.value);
 }
 function nodeMenuKeyboard(event: KeyboardEvent) {
@@ -581,6 +589,7 @@ async function output(format: (typeof FORMATS)[number]) {
             </button>
             <button
               class="tree-action"
+              :title="rootSelected ? defaultT('mind.noSibling') : defaultT('mind.sibling')"
               :disabled="!ready || !selected || rootSelected"
               @click="visual?.addSibling()"
             >
@@ -654,6 +663,15 @@ async function output(format: (typeof FORMATS)[number]) {
           @paste.stop
           @drop.stop.prevent
         />
+        <div
+          v-if="ready && rootSelected && !data.visualData.nodeData.children?.length"
+          class="branch-start"
+        >
+          <button class="meowv-os-secondary-button" @click="visual?.addChild()">
+            {{ defaultT('mind.firstBranch') }}
+          </button>
+          <small>{{ defaultT('mind.editHint') }}</small>
+        </div>
         <div v-if="ready && selected" class="node-actions">
           <EditorMenu
             ref="nodeMenu"
@@ -777,6 +795,24 @@ async function output(format: (typeof FORMATS)[number]) {
 }
 .mind-host :deep(.mind-node-selected) {
   box-shadow: inset 0 -2px 0 var(--accent-color, var(--meowv-os-accent));
+}
+.branch-start {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 48px);
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+  color: var(--text-muted);
+}
+.branch-start button {
+  pointer-events: auto;
+}
+@container (max-width:440px) {
+  .branch-start small {
+    display: none;
+  }
 }
 .node-actions {
   position: absolute;
