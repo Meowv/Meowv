@@ -9,6 +9,8 @@ export {
   widgetAppFeature,
 } from './registry';
 export { isWidgetConfigurable } from './runtime/widgetConfigurable';
+export { hasCountdownTarget } from './countdown/countdownConfig';
+export { dateTimeInputIso } from './runtime/dateTime';
 export { default as WidgetRenderer } from './runtime/WidgetRenderer.vue';
 export { default as WidgetGallery } from './runtime/WidgetGallery.vue';
 export type { WidgetHost, WidgetSelection } from './contract';

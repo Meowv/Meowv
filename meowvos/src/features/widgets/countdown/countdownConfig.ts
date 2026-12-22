@@ -1,3 +1,4 @@
+import type { DesktopItem } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import { parseTargetDate } from '../runtime/dateTime';
 
@@ -36,4 +37,18 @@ export function validateCountdownBackup(draft: Record<string, unknown>): string 
     return 'eventName';
   }
   return undefined;
+}
+
+/** 判断组件列表中是否已有指向同一目标时刻的倒计时。 */
+export function hasCountdownTarget(items: readonly DesktopItem[], targetDate: string): boolean {
+  const target = parseTargetDate(targetDate);
+  return items.some((item) => {
+    if (item.type !== 'widget' || item.widgetType !== 'countdown') return false;
+    const config = item.widgetConfig;
+    if (config?.widgetType !== 'countdown') return false;
+    return (
+      config.targetDate === targetDate ||
+      (Number.isFinite(target) && parseTargetDate(config.targetDate) === target)
+    );
+  });
 }

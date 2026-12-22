@@ -83,7 +83,12 @@ import {
   SPACE_LOCK_SETTLE_MS,
   type SpaceLockPhase,
 } from './shell/spaceLock';
-import { WidgetRenderer, WidgetWindowLayer, type WidgetHost } from '@/features/widgets';
+import {
+  hasCountdownTarget,
+  WidgetRenderer,
+  WidgetWindowLayer,
+  type WidgetHost,
+} from '@/features/widgets';
 import WidgetGalleryWindow from './shell/WidgetGalleryWindow.vue';
 import SidebarAction from '@/shared/ui/desktop-window/SidebarAction.vue';
 import { windowSidebarState } from '@/shared/ui/desktop-window/sidebar';
@@ -179,8 +184,9 @@ const widgetHost: WidgetHost = {
   canAddWidget: () => store.itemCount < DESKTOP_LIMITS.maxItems,
   addWidget(type, size, config) {
     store.saveSnapshot();
-    store.addWidget(type, size, config, store.currentPage);
+    return store.addWidget(type, size, config, store.currentPage);
   },
+  hasCountdown: (targetDate) => hasCountdownTarget(store.flatItems, targetDate),
   updateConfig(id, config, snapshot) {
     if (snapshot) store.saveSnapshot();
     store.updateWidgetConfig(id, config);

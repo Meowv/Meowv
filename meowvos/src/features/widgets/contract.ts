@@ -18,8 +18,11 @@ export interface WidgetCardProps {
 
 export interface WidgetHost {
   canAddWidget: () => boolean;
-  addWidget: (type: WidgetType, size: WidgetSize, config: WidgetConfig) => void;
+  /** 返回 false 表示布局未接受该组件。 */
+  addWidget: (type: WidgetType, size: WidgetSize, config: WidgetConfig) => boolean | void;
   updateConfig: (itemId: string, config: WidgetConfig, snapshot: boolean) => void;
+  /** 当前宿主是否已有指向该目标时刻的倒计时。 */
+  hasCountdown?: (targetDate: string) => boolean;
 }
 
 export interface WidgetDetailProps {

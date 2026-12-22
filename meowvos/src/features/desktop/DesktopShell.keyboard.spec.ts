@@ -24,6 +24,7 @@ import DesktopShell from './DesktopShell.vue';
 import { useDesktopStore } from './stores/desktop';
 import { useWindowsStore } from '@/app/windows/windows';
 import { featureWindow } from '@/app/registry';
+import { dateTimeInputIso } from '@/features/widgets';
 import { usePreferencesStore } from '@/features/preferences';
 import { useNotesStore } from '@/features/notes';
 import { useAuthStore } from '@/features/account';
@@ -968,13 +969,21 @@ it('adds a countdown from the calendar detail through the desktop host', async (
   );
   expect(add).toBeDefined();
   add!.click();
+  const targetDate = dateTimeInputIso('2026-02-01T23:59');
   expect(
     store.flatItems.find((item) => item.widgetType === 'countdown')?.widgetConfig,
   ).toMatchObject({
     widgetType: 'countdown',
-    targetDate: expect.stringMatching(/^\d{4}-02-01$/),
+    targetDate,
   });
   expect(store.canRollback).toBe(true);
+  await calendar
+    .get('[data-calendar-month] .month-day[aria-pressed="true"]')
+    .trigger('contextmenu');
+  const added = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
+    item.textContent?.includes(defaultT('widget.calendar.countdownAdded')),
+  );
+  expect(added?.hasAttribute('disabled')).toBe(true);
 });
 
 it('adds the gallery selection and renders its lazy preview', async () => {

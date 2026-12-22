@@ -8,7 +8,12 @@ import {
   type WidgetSize,
 } from '@/domain/desktop';
 import type { WidgetConfig, WidgetType } from '@/domain/widget';
-import { normalizeWidgetConfig, supportsSize, type WidgetHost } from '@/features/widgets';
+import {
+  hasCountdownTarget,
+  normalizeWidgetConfig,
+  supportsSize,
+  type WidgetHost,
+} from '@/features/widgets';
 import { usePreferencesStore } from '@/features/preferences';
 import {
   applyCenterSlots,
@@ -175,7 +180,12 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     }
   }
 
-  const host: WidgetHost = { canAddWidget, addWidget, updateConfig };
+  const host: WidgetHost = {
+    canAddWidget,
+    addWidget: (type, size, config) => Boolean(addWidget(type, size, config)),
+    updateConfig,
+    hasCountdown: (targetDate) => hasCountdownTarget(items.value, targetDate),
+  };
   return {
     items,
     slots,

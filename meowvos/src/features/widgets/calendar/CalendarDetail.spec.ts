@@ -7,6 +7,8 @@ import {
   type WindowCommandProvider,
 } from '@/shared/windows/commands';
 import { defaultT } from '@/i18n';
+import { clearToasts, toastItems } from '@/shared/composables/useToast';
+import type { WidgetHost } from '../contract';
 import CalendarDetail from './CalendarDetail.vue';
 
 vi.mock('./holidays/useCalendarHolidays', async () => {
@@ -21,13 +23,22 @@ vi.mock('./holidays/useCalendarHolidays', async () => {
 
 enableAutoUnmount(afterEach);
 beforeEach(() => vi.setSystemTime(new Date('2026-12-08T04:00:00Z')));
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  clearToasts();
+  vi.useRealTimers();
+});
 
 const commands = createWindowCommandRegistry(
   () => true,
   () => 0,
 );
-function renderCalendar() {
+function renderCalendar(
+  host: WidgetHost = {
+    canAddWidget: () => true,
+    addWidget: vi.fn(),
+    updateConfig: vi.fn(),
+  },
+) {
   return mount(CalendarDetail, {
     attachTo: document.body,
     global: {
@@ -41,7 +52,7 @@ function renderCalendar() {
       language: 'zh',
       timeZone: 'Asia/Shanghai',
       t: defaultT,
-      host: { canAddWidget: () => true, addWidget: vi.fn(), updateConfig: vi.fn() },
+      host,
     },
   });
 }
@@ -196,4 +207,99 @@ it('moves the date stop across leap days, year boundaries and picker jumps', asy
   await input.trigger('keydown', { key: 'Enter' });
   await expectDateFocus(calendar, '2100-12-29').trigger('keydown', { key: 'ArrowDown' });
   expectDateFocus(calendar, '2100-12-29');
+});
+
+it('adds a countdown for the right-clicked day as an end-of-day ISO target in the calendar time zone', async () => {
+  const host: WidgetHost = {
+    canAddWidget: () => true,
+    addWidget: vi.fn(),
+    updateConfig: vi.fn(),
+    hasCountdown: vi.fn(() => false),
+  };
+  const calendar = renderCalendar(host);
+  await calendar
+    .get('.month-day[data-calendar-day="2026-12-15"]')
+    .trigger('contextmenu', { clientX: 40, clientY: 60 });
+  expect(calendar.get('.calendar-selected h2').text()).toBe('12月15日');
+  const item = document.querySelector<HTMLButtonElement>('[data-menu-id="add-countdown"]');
+  expect(item?.textContent).toContain('12月15日');
+  expect(item?.disabled).toBe(false);
+  item!.click();
+  expect(host.addWidget).toHaveBeenCalledWith(
+    'countdown',
+    'medium',
+    expect.objectContaining({
+      widgetType: 'countdown',
+      eventName: expect.stringContaining('12月15'),
+      targetDate: '2026-12-15T15:59:00.000Z',
+    }),
+  );
+  expect(toastItems.value.at(-1)?.message).toBe(defaultT('widget.calendar.countdownAdded'));
+});
+
+it('disables the countdown entry when the host already holds a countdown for that day', async () => {
+  const host: WidgetHost = {
+    canAddWidget: () => true,
+    addWidget: vi.fn(),
+    updateConfig: vi.fn(),
+    hasCountdown: vi.fn(() => true),
+  };
+  const calendar = renderCalendar(host);
+  await calendar.get('.month-day[data-calendar-day="2026-12-15"]').trigger('contextmenu');
+  const item = document.querySelector<HTMLButtonElement>('[data-menu-id="add-countdown"]');
+  expect(host.hasCountdown).toHaveBeenCalledWith('2026-12-15T15:59:00.000Z');
+  expect(item?.disabled).toBe(true);
+  expect(item?.textContent).toContain(defaultT('widget.calendar.countdownAdded'));
+});
+
+it('opens the countdown menu from the year view and the keyboard', async () => {
+  const host: WidgetHost = {
+    canAddWidget: () => true,
+    addWidget: vi.fn(),
+    updateConfig: vi.fn(),
+    hasCountdown: vi.fn(() => false),
+  };
+  const calendar = renderCalendar(host);
+  await calendar.get('.calendar-segments button:first-child').trigger('click');
+  await calendar
+    .get('.year-day[data-calendar-day="2026-02-01"]')
+    .trigger('contextmenu', { clientX: 10, clientY: 20 });
+  expect(document.querySelector('[data-menu-id="add-countdown"]')?.textContent).toContain('2月1日');
+  expect(
+    calendar.get('[data-calendar-year] [aria-pressed="true"]').attributes('data-calendar-day'),
+  ).toBe('2026-02-01');
+
+  await calendar.get('.calendar-segments button:last-child').trigger('click');
+  await nextTick();
+  expect(document.querySelector('[data-menu-id="add-countdown"]')).toBeNull();
+  const day = calendar.get('.month-day[data-calendar-day="2026-02-15"]');
+  day.element.focus();
+  await day.trigger('keydown', { key: 'ContextMenu' });
+  const item = document.querySelector<HTMLButtonElement>('[data-menu-id="add-countdown"]');
+  expect(item?.textContent).toContain('2月15日');
+  item!.click();
+  expect(host.addWidget).toHaveBeenCalledWith(
+    'countdown',
+    'medium',
+    expect.objectContaining({ targetDate: '2026-02-15T15:59:00.000Z' }),
+  );
+
+  day.element.focus();
+  await day.trigger('keydown', { key: 'F10', shiftKey: true });
+  expect(document.querySelector('[data-menu-id="add-countdown"]')).not.toBeNull();
+});
+
+it('reports a warning toast when the host rejects the countdown', async () => {
+  const host: WidgetHost = {
+    canAddWidget: () => true,
+    addWidget: vi.fn(() => false),
+    updateConfig: vi.fn(),
+  };
+  const calendar = renderCalendar(host);
+  await calendar.get('.month-day[data-calendar-day="2026-12-15"]').trigger('contextmenu');
+  document.querySelector<HTMLButtonElement>('[data-menu-id="add-countdown"]')!.click();
+  expect(toastItems.value.at(-1)).toMatchObject({
+    kind: 'warning',
+    message: defaultT('widget.calendar.desktopFull'),
+  });
 });

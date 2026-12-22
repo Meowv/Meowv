@@ -20,6 +20,7 @@ const emit = defineEmits<{
   month: [month: number];
   day: [date: Date];
   navigate: [date: Date, event: KeyboardEvent];
+  menu: [date: Date, event: MouseEvent];
 }>();
 
 const yearMonths = computed(() =>
@@ -73,6 +74,7 @@ const yearMonths = computed(() =>
             :tabindex="day.key === cursorKey ? 0 : -1"
             @keydown="emit('navigate', day.date, $event)"
             @click="emit('day', day.date)"
+            @contextmenu.prevent.stop="emit('menu', day.date, $event)"
           >
             <span class="calendar-day-number">{{ day.number }}</span>
           </button>

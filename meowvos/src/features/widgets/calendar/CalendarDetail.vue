@@ -3,9 +3,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useWindowCommands, type WindowCommand } from '@/shared/windows/commands';
 import { UiIcon } from '@/shared/icons';
 import { intlLocale } from '@/i18n';
+import { showToast } from '@/shared/composables/useToast';
 import ContextMenu from '@/shared/ui/ContextMenu.vue';
-import type { MenuEntry } from '@/shared/ui/contextMenu';
+import {
+  windowContextMenuPosition,
+  type MenuEntry,
+  type WindowContextMenuPosition,
+} from '@/shared/ui/contextMenu';
+import type { WidgetConfig } from '@/domain/widget';
 import type { WidgetDetailEvents, WidgetDetailProps } from '../contract';
+import { limitCountdownName } from '../countdown/countdownConfig';
+import { dateTimeInputIso } from '../runtime/dateTime';
 import { calendarEvents, lunarDate, type CalendarEvent } from './calendar';
 import {
   addCalendarDays,
@@ -24,7 +32,7 @@ import './calendar.css';
 
 defineOptions({ inheritAttrs: false });
 const props = defineProps<WidgetDetailProps>();
-const emit = defineEmits<WidgetDetailEvents>();
+defineEmits<WidgetDetailEvents>();
 
 type CalendarView = 'year' | 'month';
 const today = useCalendarToday(() => props.timeZone);
@@ -41,14 +49,7 @@ const pickerTrigger = ref<HTMLButtonElement | null>(null);
 const calendarViewport = ref<HTMLElement | null>(null);
 const monthGrid = ref<HTMLElement | null>(null);
 const sidebar = ref<HTMLElement | null>(null);
-const addedKey = ref<string | null>(null);
-const dayMenu = ref<{
-  date: Date;
-  x: number;
-  y: number;
-  trigger: HTMLElement;
-  portal: HTMLElement | 'body';
-}>();
+const dayMenu = ref<{ date: Date } & WindowContextMenuPosition>();
 
 const locale = computed(() => intlLocale(props.language));
 const chinese = computed(() => locale.value.startsWith('zh'));
@@ -84,7 +85,6 @@ const canAdd = computed(() => props.host.canAddWidget());
 const dayMenuEntries = computed<MenuEntry[]>(() => {
   const date = dayMenu.value?.date;
   if (!date) return [];
-  const done = addedKey.value === calendarDateKey(date);
   if (!canAdd.value) {
     return [
       {
@@ -95,10 +95,14 @@ const dayMenuEntries = computed<MenuEntry[]>(() => {
       },
     ];
   }
+  const target = countdownTarget(date);
+  const done = !!target && (props.host.hasCountdown?.(target) ?? false);
   return [
     {
       id: 'add-countdown',
-      label: props.t(done ? 'widget.calendar.countdownAdded' : 'widget.calendar.addCountdown'),
+      label: props.t(done ? 'widget.calendar.countdownAddedOn' : 'widget.calendar.addCountdownOn', {
+        date: menuDateLabel(date),
+      }),
       icon: 'clock',
       disabled: done,
     },
@@ -156,7 +160,6 @@ watch(today, (next, previous) => {
     if (focused) focusDate();
   }
   selected.value = next;
-  addedKey.value = null;
 });
 
 watch(view, () => {
@@ -269,7 +272,6 @@ function navigateDate(date: Date, event: KeyboardEvent): void {
 
 function select(date: Date): void {
   if (!inRange(date)) return;
-  if (selectedKey.value !== calendarDateKey(date)) addedKey.value = null;
   cursor.value = date;
   selected.value = date;
   pickerOpen.value = false;
@@ -364,29 +366,84 @@ function jump(month: number, nextView: CalendarView = view.value): void {
   focusDate();
 }
 
-function openDayMenu(date: Date, event: MouseEvent): void {
-  const trigger = event.currentTarget as HTMLElement;
-  dayMenu.value = {
-    date,
-    x: event.clientX,
-    y: event.clientY,
-    trigger,
-    portal: trigger.closest<HTMLElement>('[data-window-host]') ?? 'body',
+function menuDateLabel(date: Date): string {
+  const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' };
+  if (date.getFullYear() !== today.value.getFullYear()) options.year = 'numeric';
+  return date.toLocaleDateString(locale.value, options);
+}
+
+/** 默认目标为所选日期最后一分钟，避免当天添加后立刻显示“已过去”。 */
+function countdownTarget(date: Date): string {
+  return dateTimeInputIso(`${calendarDateKey(date)}T23:59`, props.timeZone) ?? '';
+}
+
+function countdownConfigFor(date: Date): WidgetConfig<'countdown'> | undefined {
+  const targetDate = countdownTarget(date);
+  if (!targetDate) return;
+  const event = calendarEvents(date)[0];
+  const name = event
+    ? eventName(event)
+    : date.toLocaleDateString(locale.value, { year: 'numeric', month: 'long', day: 'numeric' });
+  return {
+    widgetType: 'countdown',
+    eventName: limitCountdownName(name),
+    targetDate,
   };
 }
 
+function eventTrigger(event: Event): HTMLElement | undefined {
+  for (const node of [event.currentTarget, event.target]) {
+    if (!(node instanceof HTMLElement)) continue;
+    return node.closest<HTMLElement>('[data-calendar-day]') ?? node;
+  }
+  return;
+}
+
+function openDayMenu(
+  date: Date,
+  event: Pick<MouseEvent, 'currentTarget' | 'clientX' | 'clientY'>,
+): void {
+  if (!inRange(date)) return;
+  select(date);
+  const position = windowContextMenuPosition(event);
+  if (!position) return;
+  dayMenu.value = { date, ...position };
+}
+
+function onDayKeydown(date: Date, event: KeyboardEvent): void {
+  if (
+    !event.defaultPrevented &&
+    !event.isComposing &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+  ) {
+    const trigger = eventTrigger(event);
+    if (!trigger) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openDayMenu(date, { currentTarget: trigger, clientX: 0, clientY: 0 });
+    return;
+  }
+  navigateDate(date, event);
+}
+
 function addCountdown(date: Date): void {
-  const key = calendarDateKey(date);
-  if (!canAdd.value || addedKey.value === key) return;
-  const event = calendarEvents(date)[0];
-  emit('add-widget', 'countdown', 'medium', {
-    widgetType: 'countdown',
-    eventName: event
-      ? eventName(event)
-      : date.toLocaleDateString(locale.value, { month: 'long', day: 'numeric' }),
-    targetDate: key,
+  const config = countdownConfigFor(date);
+  if (!config || !canAdd.value) return;
+  const added = props.host.addWidget('countdown', 'medium', config);
+  if (added === false) {
+    showToast(props.t('widget.calendar.desktopFull'), {
+      kind: 'warning',
+      key: 'calendar-countdown',
+    });
+    return;
+  }
+  showToast(props.t('widget.calendar.countdownAdded'), {
+    kind: 'success',
+    key: 'calendar-countdown',
   });
-  addedKey.value = key;
 }
 
 function handleDayMenu(id: string): void {
@@ -491,7 +548,8 @@ function handleDayMenu(id: string): void {
         :holidays="schedule.days"
         @month="openYearMonth"
         @day="openYearDay"
-        @navigate="navigateDate"
+        @navigate="onDayKeydown"
+        @menu="openDayMenu"
       />
 
       <div v-else class="calendar-month-body" data-calendar-month>
@@ -524,7 +582,7 @@ function handleDayMenu(id: string): void {
                     .filter(Boolean)
                     .join('，')
                 "
-                @keydown="navigateDate(day.date, $event)"
+                @keydown="onDayKeydown(day.date, $event)"
                 @click="select(day.date)"
                 @contextmenu.prevent.stop="openDayMenu(day.date, $event)"
               >
@@ -623,6 +681,7 @@ function handleDayMenu(id: string): void {
         :min-width="156"
         :x="dayMenu.x"
         :y="dayMenu.y"
+        :layer="dayMenu.layer"
         :entries="dayMenuEntries"
         :return-target="dayMenu.trigger"
         @close="dayMenu = undefined"
