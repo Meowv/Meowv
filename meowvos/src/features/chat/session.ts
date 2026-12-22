@@ -47,6 +47,8 @@ export function createChat(
     reading: false,
     loading: false,
     error: '',
+    retryLoad: undefined as
+      { direction: 'before' | 'after' | 'latest' | 'context'; id?: string } | undefined,
     draft: { content: '', mentions: [] } as ChatDraft,
     reply: null as ChatReply | null,
     sending: false,
@@ -318,6 +320,7 @@ export function createChat(
     const { signal } = request;
     state.loading = true;
     state.error = '';
+    state.retryLoad = undefined;
     pending = [];
     try {
       if (direction === 'context' && id) {
@@ -353,10 +356,11 @@ export function createChat(
       state.atBottom = direction === 'latest';
       return true;
     } catch (e) {
-      if (!signal.aborted)
-        state.error = t(
-          e instanceof ApiError && e.status === 404 ? 'chat.missing' : 'chat.loadError',
-        );
+      if (!signal.aborted) {
+        const missing = e instanceof ApiError && e.status === 404;
+        state.retryLoad = missing ? undefined : { direction, id };
+        state.error = t(missing ? 'chat.missing' : 'chat.loadError');
+      }
       return false;
     } finally {
       if (!signal.aborted) {

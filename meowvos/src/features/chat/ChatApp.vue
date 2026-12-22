@@ -229,6 +229,21 @@ async function page(direction: 'before' | 'after' | 'latest') {
     scroll();
   }
 }
+async function recoverMessage(retry: boolean) {
+  const room = chat.value;
+  if (!room) return;
+  const action = room.retryLoad;
+  room.error = '';
+  room.retryLoad = undefined;
+  if (retry && action) {
+    if (action.direction === 'context') {
+      if (action.id) await locate(action.id);
+    } else await page(action.direction);
+  }
+  await nextTick();
+  if (chat.value === room && document.activeElement === document.body)
+    list.value?.focus({ preventScroll: true });
+}
 function find(id: string) {
   return list.value?.querySelector<HTMLElement>('[data-message="' + CSS.escape(id) + '"]');
 }
@@ -427,9 +442,23 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
               </button>
             </div>
           </div>
-          <button v-if="chat.error" class="error meowv-os-control-glow" @click="chat.error = ''">
-            {{ chat.error }} ×
-          </button>
+          <div v-if="chat.error" class="error">
+            <span role="alert">{{ chat.error }}</span>
+            <button
+              v-if="chat.retryLoad && chat.phase === 'connected'"
+              class="meowv-os-secondary-button"
+              @click="recoverMessage(true)"
+            >
+              {{ t('common.retry') }}
+            </button>
+            <button
+              class="meowv-os-control-glow"
+              :aria-label="t('chat.dismissError')"
+              @click="recoverMessage(false)"
+            >
+              <UiIcon name="close" :size="16" />
+            </button>
+          </div>
           <ChatComposer
             ref="composer"
             :room="chat"
@@ -852,6 +881,12 @@ article.grouped > .avatar {
   box-shadow:
     inset 0 0 0 2px var(--meowv-os-focus),
     var(--tile-shadow);
+}
+.error button {
+  min-width: var(--chat-target);
+  min-height: var(--chat-target);
+  display: grid;
+  place-items: center;
 }
 .error {
   align-self: center;

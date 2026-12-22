@@ -237,3 +237,14 @@ it('preserves selected identity across edits and treats list, quote and code Ent
   expect(enter('~~~\n代码')).toBe('~~~\n代码\n');
   expect(enter('文字')).toBeUndefined();
 });
+it('保留失败的分页方向，重试成功后清除提示', async () => {
+  const room = await open();
+  vi.mocked(api.messages)
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(page(item('2')));
+  expect(await room.load('latest')).toBe(false);
+  expect(room.retryLoad?.direction).toBe('latest');
+  expect(await room.load('latest')).toBe(true);
+  expect(room.retryLoad).toBeUndefined();
+  expect(room.error).toBe('');
+});

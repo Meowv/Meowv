@@ -32,6 +32,7 @@ export const chat = {
   'chat.cancelReply': '取消回复',
   'chat.deleted': '消息已删除',
   'chat.missing': '原消息已不可用',
+  'chat.dismissError': '关闭消息加载提示',
   'chat.loadError': '消息加载失败，请重试。',
   'chat.draft': '输入消息，使用 @ 提及成员',
   'chat.markdownHint': 'Enter 续行，Ctrl / ⌘ + Enter 发送',
