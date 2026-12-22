@@ -7,6 +7,7 @@ import type { LocalDocument } from '@/core/files/documentStore';
 import type { FileSession } from '@/domain/file';
 import { defaultT } from '@/i18n';
 import { showToast } from '@/shared/composables/useToast';
+import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import * as scene from './scene';
 import WhiteboardApp from './WhiteboardApp.vue';
 
@@ -336,9 +337,14 @@ it('keeps file sessions, library and exports connected to the document window', 
     'library fixture',
   );
 
-  const exportPicker = view.get('select');
+  const exportPicker = view
+    .findAllComponents(EditorMenu)
+    .find((menu) => menu.props('label') === defaultT('documents.export'))!;
+  expect(
+    exportPicker.props('entries').some((entry) => entry.id === 'export-png' && !entry.disabled),
+  ).toBe(true);
   for (const value of ['png', 'svg', 'excalidraw', 'excalidrawlib']) {
-    await exportPicker.setValue(value);
+    exportPicker.vm.$emit('select', 'export-' + value, exportPicker.element);
     await flushPromises();
   }
   expect(runtime.image.mock.calls).toEqual([['png'], ['svg']]);

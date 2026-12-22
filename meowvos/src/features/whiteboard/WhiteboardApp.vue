@@ -247,12 +247,6 @@ const exportActions = computed<EditorFileAction[]>(() =>
     run: () => void output(format),
   })),
 );
-function selectOutput(e: Event) {
-  const el = e.target as HTMLSelectElement;
-  const format = FORMATS.find((item) => item === el.value);
-  el.value = '';
-  if (format) void output(format);
-}
 async function output(format: (typeof FORMATS)[number]) {
   runtime.value?.flush();
   const doc = current.value;
@@ -307,18 +301,7 @@ async function output(format: (typeof FORMATS)[number]) {
         @change="importSelection('image')"
       />
     </template>
-    <template #export>
-      <select
-        :aria-label="defaultT('documents.export')"
-        @change="selectOutput"
-        :disabled="!runtime || loading || invalid"
-      >
-        <option value="">{{ defaultT('documents.export') }}</option>
-        <option v-for="f in FORMATS" :key="f" :value="f">
-          {{ formatLabel(f) }}
-        </option>
-      </select>
-    </template>
+
     <AppContentState
       v-if="problem"
       kind="error"

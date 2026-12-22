@@ -320,12 +320,6 @@ function beginOutput(format: Output, anchor?: HTMLElement) {
     openPanel('export', anchor);
   }
 }
-function selectOutput(event: Event) {
-  const select = event.target as HTMLSelectElement;
-  const format = FORMATS.find((item) => item === select.value);
-  select.value = '';
-  if (format) beginOutput(format, select);
-}
 const exportActions = computed<EditorFileAction[]>(() =>
   exporting.value
     ? [{ id: 'cancel-export', label: defaultT('mermaid.cancelExport'), run: cancel }]
@@ -437,20 +431,9 @@ async function output(format: Output) {
         </button></template
       >
       <template #intro>{{ defaultT('mermaid.intro') }}</template>
-      <template #export>
-        <button v-if="exporting" @click="cancel">{{ defaultT('mermaid.cancelExport') }}</button>
-        <select
-          v-else
-          :aria-label="defaultT('documents.export')"
-          :disabled="!valid"
-          @change="selectOutput"
-        >
-          <option value="">{{ defaultT('documents.export') }}</option>
-          <option v-for="f of FORMATS" :key="f" :value="f">
-            {{ f.toUpperCase() }}
-          </option>
-        </select>
-      </template>
+      <template v-if="exporting" #export
+        ><button @click="cancel">{{ defaultT('mermaid.cancelExport') }}</button></template
+      >
       <template v-if="current" #default>
         <div class="doc-tools mermaid-toolbar">
           <div class="editor-group" role="group" :aria-label="defaultT('common.edit')">

@@ -193,7 +193,9 @@ onMounted(() => {
 });
 onBeforeUnmount(() => frame?.removeEventListener('keydown', onSidebarEscape));
 function chooseFile(id: string, trigger: HTMLElement) {
-  const action = menuActions.value.find((row) => row.id === id);
+  const action =
+    menuActions.value.find((row) => row.id === id) ??
+    props.exportActions?.find((row) => row.id === id);
   if (action && !action.disabled) action.run(trigger);
 }
 const query = ref('');
@@ -281,7 +283,17 @@ const filtered = computed(() =>
         >
           {{ defaultT(action.label) }}
         </button>
-        <slot name="export" />
+        <slot name="export">
+          <EditorMenu
+            v-if="exportActions?.length"
+            :label="defaultT('documents.export')"
+            icon="download"
+            :entries="exportActions"
+            :visible="visible"
+            :is-foreground="isForeground"
+            @select="chooseFile"
+          />
+        </slot>
       </template>
       <slot name="auxiliary" />
     </header>

@@ -318,12 +318,6 @@ const exportActions = computed<EditorFileAction[]>(() =>
     run: () => void output(format),
   })),
 );
-function selectOutput(event: Event) {
-  const el = event.target as HTMLSelectElement;
-  const format = FORMATS.find((item) => item === el.value);
-  el.value = '';
-  if (format) void output(format);
-}
 const DIRECTIONS: MindDirection[] = ['both', 'left', 'right', 'down'];
 const OUTLINE_PANES = [
   ['first', 'mind.outlineSource'],
@@ -548,18 +542,7 @@ async function output(format: (typeof FORMATS)[number]) {
       />
     </template>
     <template #intro>{{ defaultT('mind.intro') }}</template>
-    <template #export
-      ><select
-        :aria-label="defaultT('documents.export')"
-        :disabled="exporting || docs.blocked.value"
-        @change="selectOutput"
-      >
-        <option value="">{{ defaultT('documents.export') }}</option>
-        <option v-for="f of FORMATS" :key="f" :value="f" :disabled="needsCanvas(f) && !ready">
-          {{ f.toUpperCase() }}
-        </option>
-      </select></template
-    >
+
     <template #default v-if="data">
       <div class="doc-tools mind-toolbar">
         <template v-if="data.type === 'visual'">
