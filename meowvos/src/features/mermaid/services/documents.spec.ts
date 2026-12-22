@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { saveAs } from '@/core/files/browser';
-import { diagramError, readDiagram, writeDiagram } from './documents';
+import { diagramError, markdownDiagrams, readDiagram, writeDiagram } from './documents';
 import { checkDiagram } from '@/core/mermaid/render';
 const info = { id: 'test', title: '图', createdAt: 1, updatedAt: 2, revision: 'r' };
 it('round trips source and safe options through text and structured diagrams', async () => {
@@ -71,3 +71,15 @@ it.each(['diagram.mermaid.json', 'diagram.mmd'])(
     }
   },
 );
+
+it('按顺序提取多个代码块，并保留导出时的配置', async () => {
+  const first = await writeDiagram(
+    { source: 'graph TD\nA-->B', configText: '{"theme":"forest"}' },
+    info,
+    'md',
+  );
+  const blocks = await markdownDiagrams(new File([first, '\n~~~mermaid\ngraph LR\n~~~\n'], 'a.md'));
+  expect(blocks.map((x) => x.source)).toEqual(['graph TD\nA-->B', 'graph LR']);
+  expect(JSON.parse(blocks[0].configText)).toEqual({ theme: 'forest' });
+  expect(blocks[1].configText).toBe('{}');
+});

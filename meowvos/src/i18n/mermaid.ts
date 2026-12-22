@@ -13,6 +13,9 @@ export const mermaid = {
   'mermaid.insert': '插入示例流程图',
   'mermaid.example':
     'flowchart TD\n  A[开始] --> B{完成了吗？}\n  B -->|是| C[结束]\n  B -->|否| D[继续处理]\n  D --> B',
+  'mermaid.importMd': '从 Markdown 导入图表副本…',
+  'mermaid.mdError': '未找到 Mermaid 代码块，或文件超过 4 MiB。',
+  'mermaid.mdUnsafe': '此图表或配置未通过安全校验。',
   'mermaid.input': '请输入 Mermaid 源码',
   'mermaid.loadError': '图表编辑器加载失败。',
   'mermaid.lastValidPreview': '画布显示的是上次成功渲染的版本。',

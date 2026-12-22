@@ -15,9 +15,10 @@ import { useDocuments, warn, type EditorProps } from '@/shared/documents/useDocu
 import { useAppearance } from '@/shared/documents/useAppearance';
 import { download, exportSvg } from '@/shared/documents/export';
 import { isPopupEscape, restorePopupFocus } from '@/shared/windows/popupFocus';
-import { renderDiagram } from '@/core/mermaid/render';
+import { checkDiagram, renderDiagram } from '@/core/mermaid/render';
 import {
   diagramError,
+  markdownDiagrams,
   readDiagram,
   writeDiagram,
   safeConfig,
@@ -34,7 +35,7 @@ const theme = useAppearance();
 const splitView = ref<InstanceType<typeof SplitView>>();
 const src = ref<HTMLElement>(),
   canvas = ref<HTMLElement>();
-type Panel = 'templates' | 'config' | 'history' | 'export';
+type Panel = 'importMd' | 'templates' | 'config' | 'history' | 'export';
 const FORMATS = ['svg', 'png', 'jpg', 'webp', 'pdf', 'mmd', 'md', 'json'] as const;
 type Output = (typeof FORMATS)[number];
 const sourceOutput = (format: Output) => format === 'mmd' || format === 'md' || format === 'json';
@@ -354,7 +355,46 @@ const exportActions = computed<EditorFileAction[]>(() =>
         run: (anchor) => beginOutput(format, anchor),
       })),
 );
+const mdInput = ref<HTMLInputElement>();
+const mdBlocks = shallowRef<Diagram[]>([]);
+const mdTitle = ref('');
+async function importMarkdown() {
+  const input = mdInput.value,
+    file = input?.files?.[0];
+  if (!input || !file) return;
+  input.value = '';
+  try {
+    const blocks = await markdownDiagrams(file);
+    if (!input.isConnected || !props.visible) return;
+    if (!blocks.length) throw new Error();
+    mdTitle.value = file.name.replace(/\.[^.]+$/, '');
+    if (blocks.length === 1) importBlock(blocks[0], 0);
+    else {
+      mdBlocks.value = blocks;
+      openPanel('importMd');
+    }
+  } catch {
+    warn(defaultT('mermaid.mdError'));
+  }
+}
+function importBlock(entry: Diagram, index: number) {
+  try {
+    checkDiagram(entry.source);
+    const config = JSON.stringify(safeConfig(entry.configText), null, 2);
+    create(entry.source, config, mdTitle.value + ' · ' + (index + 1));
+    mdBlocks.value = [];
+  } catch {
+    warn(defaultT('mermaid.mdUnsafe'));
+  }
+}
 const fileActions = computed<EditorFileAction[]>(() => [
+  {
+    id: 'import-md',
+    label: defaultT('mermaid.importMd'),
+    icon: 'import',
+    disabled: docs.busy.value,
+    run: () => mdInput.value?.click(),
+  },
   {
     id: 'templates',
     label: defaultT('mermaid.templates'),
@@ -444,6 +484,14 @@ async function output(format: Output) {
       :view-commands="windowView"
       @create="create()"
     >
+      <template #auxiliary
+        ><input
+          type="file"
+          accept=".md,.markdown,.mdown,.mkd"
+          ref="mdInput"
+          hidden
+          @change="importMarkdown"
+      /></template>
       <template #welcome-actions
         ><button :disabled="docs.busy.value" @click="openPanel('templates', $event)">
           {{ defaultT('mermaid.fromTemplate') }}
@@ -666,7 +714,17 @@ async function output(format: Output) {
           {{ defaultT('common.close') }}
         </button>
       </div>
-      <template v-if="panel === 'templates'">
+      <template v-if="panel === 'importMd'">
+        <button
+          v-for="(block, i) in mdBlocks"
+          :key="i"
+          :data-panel-focus="i === 0 ? '' : undefined"
+          @click="importBlock(block, i)"
+        >
+          {{ i + 1 }} · {{ block.source.slice(0, 90) }}
+        </button>
+      </template>
+      <template v-else-if="panel === 'templates'">
         <DesktopSearch
           v-model="templateQuery"
           :label="defaultT('mermaid.searchTemplates')"
