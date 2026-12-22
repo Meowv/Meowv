@@ -79,11 +79,13 @@ it('recovers a failed editor in the same document, with truthful root sibling co
     await vi.waitFor(() => expect(button('＋ 分支')).toBeDefined());
     expect(fake.rows.size).toBe(1);
     expect(button('同级').attributes('disabled')).toBeDefined();
-    expect(button('撤销').attributes('disabled')).toBeUndefined();
+    expect(button('撤销').attributes('disabled')).toBeDefined();
 
     const [_, visual, _direction, _theme, notify] = fake.mount.mock.lastCall!;
+    notify.onHistory?.(true, false);
     notify.onSelect({ id: 'child', topic: '子一', parent: visual.nodeData });
     await flushPromises();
+    expect(button('撤销').attributes('disabled')).toBeUndefined();
     expect(button('同级').attributes('disabled')).toBeUndefined();
     await button('同级').trigger('click');
     expect(fake.addSibling).toHaveBeenCalledOnce();

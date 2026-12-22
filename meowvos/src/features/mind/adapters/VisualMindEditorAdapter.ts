@@ -5,6 +5,7 @@ import type { MindDirection } from '../types';
 import { resizeTranslation, type ViewportAnchor, type ViewportSize } from './viewport';
 
 export interface VisualMindEditorCallbacks {
+  onHistory?: (undo: boolean, redo: boolean) => void;
   onChange: () => void;
   onSelect: (node: NodeObj | null) => void;
 }
@@ -289,7 +290,37 @@ export class VisualMindEditorAdapter {
       theme,
     });
     this.instance.init(data);
-    this.instance.bus.addListener('operation', callbacks.onChange);
+    // MindElixir 的按钮与内置快捷键共用同一组方法。撤销刷新画布时不会触发 operation。
+    const instance = this.instance;
+    let past = 0,
+      future = 0;
+    const updateHistory = () => callbacks.onHistory?.(past > 0, future > 0);
+    updateHistory();
+    const undo = instance.undo.bind(instance),
+      redo = instance.redo.bind(instance);
+    instance.undo = () => {
+      if (!past) return;
+      undo();
+      past--;
+      future++;
+      updateHistory();
+      callbacks.onChange();
+    };
+    instance.redo = () => {
+      if (!future) return;
+      redo();
+      future--;
+      past++;
+      updateHistory();
+      callbacks.onChange();
+    };
+    instance.bus.addListener('operation', (op) => {
+      if (op.name === 'beginEdit') return;
+      past++;
+      future = 0;
+      updateHistory();
+      callbacks.onChange();
+    });
     this.instance.bus.addListener('selectNodes', (nodes) =>
       this.select(nodes.at(-1) ?? null, callbacks.onSelect),
     );

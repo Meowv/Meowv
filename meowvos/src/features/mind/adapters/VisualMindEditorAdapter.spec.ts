@@ -19,6 +19,8 @@ vi.mock('mind-elixir', () => ({
       this.root = Object.assign(document.createElement('me-tpc'), { nodeObj: nodeData });
       this.container.append(this.root);
     }
+    undo() {}
+    redo() {}
     findEle() {
       return this.root;
     }

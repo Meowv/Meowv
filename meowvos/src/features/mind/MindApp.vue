@@ -45,6 +45,8 @@ const theme = useAppearance(),
 const data = computed(() => current.value?.content);
 const options = computed(() => data.value?.settings ?? DEFAULT_MIND_SETTINGS);
 const control = computed(() => (data.value?.type === 'visual' ? visual.value : outline));
+const canUndo = ref(false),
+  canRedo = ref(false);
 const selected = ref(''),
   error = ref(''),
   ready = ref(false),
@@ -95,6 +97,10 @@ watch(
         options.value.direction,
         getTheme(options.value.themeId, theme.value),
         {
+          onHistory(undo, redo) {
+            canUndo.value = undo;
+            canRedo.value = redo;
+          },
           onSelect: (node) => {
             selected.value = node?.id ?? '';
           },
@@ -548,7 +554,7 @@ async function output(format: (typeof FORMATS)[number]) {
         <template v-if="data.type === 'visual'">
           <div class="editor-group" role="group" :aria-label="defaultT('common.edit')">
             <button
-              :disabled="!ready"
+              :disabled="!ready || !canUndo"
               :aria-label="defaultT('documents.undo')"
               :title="defaultT('documents.undo')"
               @click="visual?.undo()"
@@ -556,7 +562,7 @@ async function output(format: (typeof FORMATS)[number]) {
               <UiIcon name="undo" :size="18" />
             </button>
             <button
-              :disabled="!ready"
+              :disabled="!ready || !canRedo"
               :aria-label="defaultT('documents.redo')"
               :title="defaultT('documents.redo')"
               @click="visual?.redo()"
