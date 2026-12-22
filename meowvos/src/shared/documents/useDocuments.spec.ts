@@ -97,3 +97,84 @@ it('keeps edits and checkpoint history separate across file handoffs and flushes
   await flushPromises();
   expect(files.canClose).toBeUndefined();
 });
+
+it('自动写回仅针对明确开启的文件，切换、关闭与冲突不能落到新会话', async () => {
+  let receive!: FileReceiver;
+  let docs!: ReturnType<typeof useDocuments<string>>;
+  const handle = { createWritable: vi.fn() };
+  const save = vi
+    .fn()
+    .mockResolvedValue({ status: 'saved', handle, file: new File(['x'], 'a.mmd') });
+  const files = {
+    save,
+    receive(fn: FileReceiver) {
+      receive = fn;
+      return () => {};
+    },
+  } as unknown as WindowFiles;
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        docs = useDocuments(
+          { files, visible: true },
+          'test',
+          'mmd',
+          async () => 'initial',
+          async (text) => new Blob([text]),
+        );
+        return () => h('div');
+      },
+    }),
+    {
+      global: {
+        provide: {
+          [BOOT_RESULT_KEY as symbol]: { scopeStorage: shallowRef({ keyOf: () => 'local' }) },
+        },
+      },
+    },
+  );
+  const open = () =>
+    receive({
+      file: new File(['x'], 'a.mmd'),
+      handle,
+      signal: new AbortController().signal,
+    } as never);
+  vi.useFakeTimers();
+  try {
+    await open();
+    docs.change('off');
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(save).not.toHaveBeenCalled();
+    docs.autoWrite.value = true;
+    docs.change('one');
+    docs.change('two');
+    docs.checkpoint();
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][2]).toBe('automatic');
+    docs.change('switch');
+    await open();
+    expect(docs.autoWrite.value).toBe(false);
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(save).toHaveBeenCalledOnce();
+    docs.autoWrite.value = true;
+    docs.change('cancel');
+    docs.autoWrite.value = false;
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(save).toHaveBeenCalledOnce();
+    save.mockRejectedValueOnce(new DOMException('permission', 'NotAllowedError'));
+    docs.autoWrite.value = true;
+    docs.change('denied');
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(docs.autoWrite.value).toBe(false);
+    expect(rows.get(docs.current.value!.id)?.content).toBe('denied');
+    docs.autoWrite.value = true;
+    docs.change('close');
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(2200);
+    expect(save).toHaveBeenCalledTimes(2);
+  } finally {
+    if (wrapper.exists()) wrapper.unmount();
+    vi.useRealTimers();
+  }
+});

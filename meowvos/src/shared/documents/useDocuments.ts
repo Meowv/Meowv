@@ -52,9 +52,9 @@ export function useDocuments<T>(
   function scheduleWrite() {
     clearTimeout(diskTimer);
     if (!autoWrite.value || !writable.value || !alive) return;
-    const mark = version;
+    const content = current.value?.content;
     diskTimer = window.setTimeout(async () => {
-      if (!alive || !autoWrite.value || mark !== version) return;
+      if (!alive || !autoWrite.value || content !== current.value?.content) return;
       if (busy.value) {
         scheduleWrite();
         return;
@@ -63,7 +63,7 @@ export function useDocuments<T>(
         blocked.value ||
         !(await flush()) ||
         !alive ||
-        mark !== version ||
+        content !== current.value?.content ||
         busy.value ||
         !autoWrite.value ||
         blocked.value
