@@ -27,6 +27,7 @@ MeowvOS 与 Blog 均上传到远端 meowv.com 根目录，Blog 文件叠加在�
 API（默认 win-x64）通过 SSH 读取远端哈希，仅暂存上传有变化的 Meowv.Api.exe、ffmpeg.exe、SOURCE.txt；随后停止 Windows 服务（默认 ${DEFAULT_API_SERVICE}，可用 API_SERVICE 覆盖），备份并替换程序后启动，轮询 /api/v1/system/health/ready，失败时自动回滚。不替换 appsettings*.json、数据库、data/、identity/ 等运行数据。
 macOS 生成的 .DS_Store 不参与上传和删除。
 --dry-run  连接服务器并预览需要上传、删除或替换的内容，不修改远端，也不停止服务
+SSH 私钥可用环境变量或 .deploy.env 的 DEPLOY_SSH_KEY 指定，未指定时使用 OpenSSH 默认配置。
 EOF
 }
 
@@ -69,12 +70,14 @@ PASSWORD_OVERRIDE="${DEPLOY_PASSWORD-}"
 API_SERVICE_OVERRIDE="${API_SERVICE-}"
 API_REMOTE_DIR_OVERRIDE="${API_REMOTE_DIR-}"
 API_HEALTH_URL_OVERRIDE="${API_HEALTH_URL-}"
+SSH_KEY_OVERRIDE="${DEPLOY_SSH_KEY-}"
 if [ -f "$ROOT_DIR/.deploy.env" ]; then
   source "$ROOT_DIR/.deploy.env"
 fi
 DEPLOY_HOST="${HOST_OVERRIDE:-${DEPLOY_HOST:-}}"
 DEPLOY_PORT="${PORT_OVERRIDE:-${DEPLOY_PORT:-22}}"
 DEPLOY_PASSWORD="${PASSWORD_OVERRIDE:-${DEPLOY_PASSWORD:-}}"
+DEPLOY_SSH_KEY="${SSH_KEY_OVERRIDE:-${DEPLOY_SSH_KEY:-}}"
 API_SERVICE="${API_SERVICE_OVERRIDE:-${API_SERVICE:-$DEFAULT_API_SERVICE}}"
 API_REMOTE_DIR="${API_REMOTE_DIR_OVERRIDE:-${API_REMOTE_DIR:-C:/_qix/meowv.com/api/win-x64}}"
 API_HEALTH_URL="${API_HEALTH_URL_OVERRIDE:-${API_HEALTH_URL:-http://127.0.0.1:5001/api/v1/system/health/ready}}"
@@ -149,6 +152,12 @@ if [ "$HAS_API" -eq 1 ]; then
   for file in "${API_FILES[@]}"; do
     [ -s "${API_BUILD_DIR}/${file}" ] || fail "缺少构建产物 ${API_BUILD_DIR}/${file}，请先执行 ./build.sh api，或使用 --build。"
   done
+  if [ -n "$DEPLOY_SSH_KEY" ]; then
+    case "$DEPLOY_SSH_KEY" in
+      "~/"*) DEPLOY_SSH_KEY="${HOME}/${DEPLOY_SSH_KEY#\~/}" ;;
+    esac
+    [ -f "$DEPLOY_SSH_KEY" ] || fail "DEPLOY_SSH_KEY 指定的私钥不存在：${DEPLOY_SSH_KEY}"
+  fi
   echo "[api] ${API_BUILD_DIR} -> ${API_REMOTE_DIR}/"
 fi
 
@@ -242,6 +251,9 @@ deploy_api() {
     -o ControlPath="$SSH_CONTROL_PATH"
     -o ControlPersist=10m
   )
+  if [ -n "$DEPLOY_SSH_KEY" ]; then
+    SSH_OPTIONS+=(-i "$DEPLOY_SSH_KEY" -o IdentitiesOnly=yes)
+  fi
 
   run_powershell() {
     local script="$1"
@@ -258,6 +270,7 @@ deploy_api() {
   files_ps="$(ps_quote_list "${API_FILES[@]}")"
   plan_template="$(cat <<'POWERSHELL'
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ServiceName = '@SERVICE@'
 $ApiDir = '@API_DIR@'
@@ -320,6 +333,7 @@ POWERSHELL
   changed_files_ps="$(ps_quote_list "${CHANGED_FILES[@]}")"
   apply_template="$(cat <<'POWERSHELL'
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ServiceName = '@SERVICE@'
 $ApiDir = '@API_DIR@'

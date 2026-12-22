@@ -103,7 +103,7 @@ API 由同一个 `deploy.sh` 的 `api` 项目发布（`./deploy.sh` 默认也会
 
 脚本读取远端文件哈希，仅上传有变化的 `Meowv.Api.exe`、`ffmpeg.exe`、`SOURCE.txt` 到远端 API 目录下的 `.deploy\staging\`；随后停止服务、把待替换文件备份到同一 API 目录下的 `.deploy\backups\`（保留最近 3 份）、替换程序文件并启动，轮询远端 `/api/v1/system/health/ready`；启动或健康检查失败时恢复备份并重启旧版本。停机窗口为一次服务停止和启动，不混跑新旧实例。`appsettings*.json`、数据库、`data/`、`identity/` 等生产配置与运行数据不上传、不替换、不删除。
 
-可通过环境变量或 `.deploy.env` 覆盖 `API_SERVICE`（服务名）、`API_REMOTE_DIR`（远端 API 目录，默认值见脚本）、`API_HEALTH_URL`（远端健康检查地址，默认值见脚本）。`--dry-run` 只读取远端状态和哈希，不上传文件，也不停止服务。
+可通过环境变量或 `.deploy.env` 覆盖 `API_SERVICE`（服务名）、`API_REMOTE_DIR`（远端 API 目录，默认值见脚本）、`API_HEALTH_URL`（远端健康检查地址，默认值见脚本）、`DEPLOY_SSH_KEY`（SSH 私钥路径；未指定时使用 OpenSSH 默认密钥与 `~/.ssh/config`）。`--dry-run` 只读取远端状态和哈希，不上传文件，也不停止服务。
 
 生产 API 配置、运行数据库、服务注册和启停见 [API 运维](api/OPERATIONS.md)。部署前核对 dry-run 清单，部署后检查目标页面、服务状态、LiveWall 更新配套文件；不要将上传成功等同于运行正常。
 
