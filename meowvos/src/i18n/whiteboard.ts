@@ -1,4 +1,10 @@
 export const whiteboard = {
+  'whiteboard.copyPng': '复制 PNG',
+  'whiteboard.copied': '图片已复制',
+  'whiteboard.copyError': '请检查选区、图片大小和剪贴板权限。',
+  'whiteboard.background': '图片包含背景',
+  'whiteboard.selection': '图片仅导出选中元素',
+  'whiteboard.scale': '图片倍率 {n}×',
   'whiteboard.title': '白板',
   'whiteboard.library': '素材库',
   'whiteboard.readError': '本地素材库读取失败。',

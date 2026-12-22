@@ -33,6 +33,11 @@ export interface BoardMount {
   libraryWarning: () => void;
 }
 
+export interface ImageOptions {
+  scale: number;
+  selected: boolean;
+  background: boolean;
+}
 export interface BoardRuntime {
   flush(): void;
   dispose(): void;
@@ -41,7 +46,7 @@ export interface BoardRuntime {
   refresh(): void;
   releaseInput(): void;
   theme(value: 'light' | 'dark'): void;
-  image(format: string): Promise<Blob>;
+  image(format: string, options: ImageOptions): Promise<Blob>;
   importLibrary(file: File): Promise<void>;
   importImage(file: File): Promise<void>;
 }
@@ -306,6 +311,8 @@ export async function mountWhiteboard(
         createElement(
           lib.MainMenu,
           null,
+          createElement(lib.MainMenu.DefaultItems.SearchMenu),
+          createElement(lib.MainMenu.DefaultItems.Help),
           createElement(lib.MainMenu.DefaultItems.ChangeCanvasBackground),
           createElement(lib.MainMenu.DefaultItems.ClearCanvas),
         ),
@@ -350,26 +357,34 @@ export async function mountWhiteboard(
       if (!api || dead || !options.active()) throw new Error();
       await api.insertLocalImage(file);
     },
-    async image(format) {
+    async image(format, { scale, selected, background }) {
       if (!api || dead) throw new Error();
       if (format !== 'png' && format !== 'svg') throw new Error();
-      const elements = lib.getNonDeletedElements(api.getSceneElements());
+      const state = api.getAppState();
+      const elements = lib
+        .getNonDeletedElements(api.getSceneElements())
+        .filter((el) => !selected || state.selectedElementIds[el.id]);
       validateElements(elements);
       if (!elements.length) throw new Error();
       const [x, y, x2, y2] = lib.getCommonBounds(elements);
-      checkPixels(x2 - x + 24, y2 - y + 24);
+      checkPixels(x2 - x + 24, y2 - y + 24, scale);
       const args = {
         elements,
         files: api.getFiles(),
-        appState: { ...api.getAppState(), exportEmbedScene: false, exportScale: 1 },
+        appState: {
+          ...state,
+          exportEmbedScene: false,
+          exportScale: scale,
+          exportBackground: background,
+        },
       };
       if (format === 'png')
         return lib.exportToBlob({
           ...args,
           mimeType: 'image/png',
           getDimensions(width: number, height: number) {
-            checkPixels(width, height);
-            return { width, height, scale: 1 };
+            checkPixels(width, height, scale);
+            return { width: width * scale, height: height * scale, scale };
           },
         });
       const svg = await lib.exportToSvg({ ...args, renderEmbeddables: false });

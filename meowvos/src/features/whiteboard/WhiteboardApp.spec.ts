@@ -347,7 +347,11 @@ it('keeps file sessions, library and exports connected to the document window', 
     exportPicker.vm.$emit('select', 'export-' + value, exportPicker.element);
     await flushPromises();
   }
-  expect(runtime.image.mock.calls).toEqual([['png'], ['svg']]);
+  const options = { scale: 1, selected: false, background: true };
+  expect(runtime.image.mock.calls).toEqual([
+    ['png', options],
+    ['svg', options],
+  ]);
   expect(showToast).toHaveBeenLastCalledWith('已发起副本下载，不会改写原文件。');
   expect(files.save).toHaveBeenCalledOnce();
   expect(files.saveAs).toHaveBeenCalledOnce();

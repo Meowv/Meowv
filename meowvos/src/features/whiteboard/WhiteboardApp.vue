@@ -238,8 +238,31 @@ const fileActions = computed<EditorFileAction[]>(() =>
         },
       ],
 );
-const exportActions = computed<EditorFileAction[]>(() =>
-  FORMATS.map((format) => ({
+const scale = ref(1),
+  selectedOnly = ref(false),
+  background = ref(true);
+watch(docs.activation, () => {
+  selectedOnly.value = false;
+});
+function imageOptions() {
+  return { scale: scale.value, selected: selectedOnly.value, background: background.value };
+}
+async function copyPng() {
+  const board = runtime.value;
+  if (!board || invalid.value || loading.value) return;
+  try {
+    board.flush();
+    if (invalid.value) return;
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': board.image('png', imageOptions()) }),
+    ]);
+    showToast(defaultT('whiteboard.copied'));
+  } catch {
+    warn(defaultT('whiteboard.copyError'));
+  }
+}
+const exportActions = computed<EditorFileAction[]>(() => [
+  ...FORMATS.map((format): EditorFileAction => ({
     id: 'export-' + format,
     divider: format === 'png' || format === 'excalidrawlib',
     label: defaultT('documents.exportFormat', { format: formatLabel(format) }),
@@ -247,7 +270,41 @@ const exportActions = computed<EditorFileAction[]>(() =>
     disabled: !runtime.value || loading.value || invalid.value,
     run: () => void output(format),
   })),
-);
+  {
+    id: 'copy-png',
+    label: defaultT('whiteboard.copyPng'),
+    icon: 'copy',
+    disabled: !runtime.value || loading.value || invalid.value,
+    run: () => void copyPng(),
+  },
+  {
+    id: 'selected',
+    divider: true,
+    label: defaultT('whiteboard.selection'),
+    checked: selectedOnly.value,
+    checkbox: true,
+    run: () => {
+      selectedOnly.value = !selectedOnly.value;
+    },
+  },
+  {
+    id: 'background',
+    label: defaultT('whiteboard.background'),
+    checked: background.value,
+    checkbox: true,
+    run: () => {
+      background.value = !background.value;
+    },
+  },
+  ...[1, 2, 3].map((n) => ({
+    id: 'scale-' + n,
+    label: defaultT('whiteboard.scale', { n }),
+    checked: scale.value === n,
+    run: () => {
+      scale.value = n;
+    },
+  })),
+]);
 async function output(format: (typeof FORMATS)[number]) {
   runtime.value?.flush();
   const doc = current.value;
@@ -263,7 +320,7 @@ async function output(format: (typeof FORMATS)[number]) {
     } else {
       const blob = ['excalidraw', 'json'].includes(format)
         ? await asBlob(doc.content)
-        : await board.image(format);
+        : await board.image(format, imageOptions());
       if (runtime.value !== board) return;
       download(blob, doc.title + '.' + format);
     }
