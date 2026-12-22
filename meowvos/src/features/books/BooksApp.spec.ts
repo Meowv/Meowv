@@ -345,3 +345,21 @@ it('separates the title Back action from the directory and consumes title-bar Es
     menuButton.remove();
   }
 });
+
+it('按页码和翻页键导航，输入框中不拦截翻页键', async () => {
+  const { view, click } = await openReader();
+  try {
+    await click('排版');
+    await click('单页');
+    await click('排版');
+    await view.get('.page-number').setValue('4');
+    await flushPromises();
+    expect(view.get('footer [role="status"]').text()).toBe('4 / 8');
+    await view.get('.page-number').trigger('keydown', { key: 'PageUp' });
+    await view.get('.library').trigger('keydown', { key: 'PageDown' });
+    await flushPromises();
+    expect(view.get('footer [role="status"]').text()).toBe('5 / 8');
+  } finally {
+    view.unmount();
+  }
+});

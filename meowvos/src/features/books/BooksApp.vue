@@ -69,7 +69,8 @@ const current = shallowRef<Book>(),
 const page = ref(1),
   count = ref(0),
   kind = ref(''),
-  chapters = shallowRef<TocItem[]>([]);
+  chapters = shallowRef<(TocItem & { depth: number })[]>([]);
+const closed = ref(false);
 const library = ref<HTMLElement>();
 const bookTitle = ref('');
 const immersiveTrigger = ref<HTMLButtonElement>();
@@ -292,6 +293,7 @@ function release(keepLayout = false) {
     kind.value = '';
   }
   currentRange.value = undefined;
+  closed.value = false;
   count.value = 0;
   page.value = 1;
   flat.value = false;
@@ -313,8 +315,8 @@ function returnToShelf() {
     if (mounted && ownsMenu() && !current.value) restorePopupFocus(library.value);
   });
 }
-function flatten(items: TocItem[]): TocItem[] {
-  return items.flatMap((item) => [item, ...flatten(item.children ?? [])]);
+function flatten(items: TocItem[], depth = 0): (TocItem & { depth: number })[] {
+  return items.flatMap((item) => [{ ...item, depth }, ...flatten(item.children ?? [], depth + 1)]);
 }
 async function paint(n: number) {
   const source = provider,
@@ -439,7 +441,9 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
         }));
         runtime.setDisplayMode(single.value ? 'focused' : 'spread');
         runtime.subscribe((s) => {
-          if (signal.aborted || s.state !== 'OPEN') return;
+          if (signal.aborted) return;
+          closed.value = s.state === 'CLOSED';
+          if (s.state !== 'OPEN') return;
           if (s.displayMode === 'spread') {
             const spread = getSpread(s.spreadIndex, s.pageCount);
             const first = spread.leftPage ?? spread.rightPage ?? s.currentPage;
@@ -600,6 +604,24 @@ function navigate(n: number, turn = false) {
     if (visible.value) showToast(defaultT('books.turnError'), { kind: 'warning' });
   });
 }
+async function toggleCover() {
+  const runtime = engine;
+  if (!runtime || !ready.value) return;
+  try {
+    if (closed.value) await runtime.open();
+    else await runtime.close();
+  } catch {
+    if (engine === runtime) showToast(defaultT('books.turnError'));
+  }
+}
+function jumpNumber(event: Event) {
+  const field = event.target as HTMLInputElement;
+  if (!field.checkValidity() || !field.value) {
+    field.value = String(page.value);
+    return;
+  }
+  navigate(field.valueAsNumber);
+}
 function turnPage(forward: boolean) {
   if (!(forward ? canNext.value : canPrevious.value)) return;
   navigate(page.value + (forward ? 1 : -1), true);
@@ -755,9 +777,16 @@ function keys(e: KeyboardEvent) {
       e.target.closest('input, select, textarea, button, [contenteditable]'))
   )
     return;
-  if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+  if (toc.value || layout.value) return;
+  if (e.key.toLowerCase() === 'f' && !e.repeat) {
     e.preventDefault();
-    turnPage(e.key === 'ArrowRight');
+    void setImmersive(!immersive.value);
+    return;
+  }
+  if (e.key === ' ' && textMode.value) return;
+  if (['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', ' '].includes(e.key)) {
+    e.preventDefault();
+    turnPage(['ArrowRight', 'PageDown', ' '].includes(e.key));
   }
 }
 function action(id: string) {
@@ -961,6 +990,13 @@ const inWindow = useWindowCommands(
     </template>
     <main v-else class="reader" :class="{ flat, single }">
       <header v-if="!immersive && (!inWindow || ready || layout)" class="reader-tools">
+        <button
+          v-if="engine && ready && !textMode"
+          class="meowv-os-control-glow"
+          @click="toggleCover"
+        >
+          {{ defaultT(closed ? 'books.openCover' : 'books.closeCover') }}
+        </button>
         <button v-if="!inWindow" class="meowv-os-control-glow" @click="returnToShelf">
           {{ defaultT('books.shelf') }}
         </button>
@@ -1089,6 +1125,7 @@ const inWindow = useWindowCommands(
             :key="i"
             :aria-current="currentChapter === i ? 'location' : undefined"
             :title="c.label"
+            :style="{ paddingInlineStart: 12 + Math.min(8, c.depth) * 14 + 'px' }"
             class="meowv-os-control-glow"
             @click="jump(c.locator)"
           >
@@ -1197,6 +1234,17 @@ const inWindow = useWindowCommands(
           :max="count"
           :value="page"
           @change="navigate(Number(($event.target as HTMLInputElement).value))"
+        />
+        <input
+          class="page-number"
+          type="number"
+          min="1"
+          :max="count"
+          :value="page"
+          :aria-label="defaultT('books.jump')"
+          :title="defaultT('books.jump')"
+          @change="jumpNumber"
+          @keydown.enter.prevent="($event.target as HTMLInputElement).blur()"
         />
         <span role="status" :title="progressLabel" :aria-label="progressLabel">{{
           position.text
@@ -1333,6 +1381,18 @@ main {
   .reading-chapter {
     display: none;
   }
+}
+.page-number {
+  width: 6ch;
+  min-width: 0;
+  appearance: textfield;
+  border-radius: var(--radius-control-compact);
+  background: var(--meowv-os-input-bg);
+  padding: 5px;
+  text-align: center;
+}
+.page-number::-webkit-inner-spin-button {
+  appearance: none;
 }
 .paging-progress {
   flex: 1;
