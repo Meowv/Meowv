@@ -213,3 +213,19 @@ it('requires decoded data for media history and releases the URL when closed', a
   expect(pause).toHaveBeenCalled();
   expect(revoke).toHaveBeenCalledWith('blob:media');
 });
+
+it.each([
+  ['a.csv', '"单元,格",=1+2', 'td', '单元,格'],
+  ['a.json', '{"id":1234567890123456789}', 'pre', '1234567890123456789'],
+])('结构化只读显示并保留原文 %s', async (name, text, selector, expected) => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({
+    readNext: async () => ({ text, done: true, bytesRead: text.length, truncated: false }),
+  });
+  const { wrapper, deliver } = start();
+  deliver(entry('sample', name).item);
+  await flushPromises();
+  expect(wrapper.get(selector).text()).toContain(expected);
+  await wrapper.get('.text-tools button').trigger('click');
+  expect(wrapper.get('pre').text()).toBe(text);
+});

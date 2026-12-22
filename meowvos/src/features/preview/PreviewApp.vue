@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { csvParseRows } from 'd3';
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PreviewSource, PreviewWindowFiles } from '@/contracts/files';
@@ -43,7 +45,60 @@ const infoVisible = ref(false);
 const batchVisible = ref(false);
 const sidebarMounted = useSidebarPresence(batchVisible, batchPanel);
 const narrow = ref(false);
-const wrap = ref(true);
+const wrap = useLocalPreference('preview-wrap', true, (v) => typeof v === 'boolean');
+const raw = ref(false);
+const structured = computed(() => {
+  const text = currentText.value;
+  if (
+    !text ||
+    !textStatus.value?.done ||
+    textStatus.value.truncated ||
+    pagedText.value ||
+    textError.value ||
+    text.length > 262144
+  )
+    return;
+  if (/\.csv$/i.test(name.value)) {
+    const rows = csvParseRows(text);
+    if (
+      rows.length &&
+      rows.length <= 500 &&
+      rows.every((row) => row.length <= 64) &&
+      rows.reduce((n, row) => n + row.length, 0) <= 6000
+    )
+      return { rows };
+  }
+  if (!/\.json$/i.test(name.value)) return;
+  try {
+    JSON.parse(text);
+  } catch {
+    return;
+  }
+  // 只改变字符串外的空白，避免大整数、指数和同名键被重写。
+  let depth = 0,
+    quoted = false,
+    escape = false,
+    out = '';
+  for (const char of text) {
+    if (quoted) {
+      out += char;
+      if (escape) escape = false;
+      else if (char === '\\') escape = true;
+      else if (char === '"') quoted = false;
+      continue;
+    }
+    if (char === '"') quoted = true;
+    if (char === '{' || char === '[') {
+      if (++depth > 64) return;
+      out += char + '\n' + '  '.repeat(depth);
+    } else if (char === '}' || char === ']') out += '\n' + '  '.repeat(--depth) + char;
+    else if (char === ',') out += ',\n' + '  '.repeat(depth);
+    else if (char === ':') out += ': ';
+    else if (!/\s/.test(char)) out += char;
+    if (out.length > 1024 * 1024) return;
+  }
+  return { json: out };
+});
 const area = ref<HTMLElement>();
 const closeBatchButton = ref<HTMLButtonElement>();
 const closeInfoButton = ref<HTMLButtonElement>();
@@ -199,6 +254,7 @@ function reportMediaFailure(entry: PreviewSource) {
 }
 
 watch(source, (item, previous) => {
+  raw.value = false;
   invalidImage.value = undefined;
   invalidMedia.value = undefined;
   busyOpening.value = false;
@@ -409,7 +465,13 @@ const inWindow = useWindowCommands(
             />
             <template v-else-if="view?.kind === 'plain-text'">
               <div class="text-tools">
+                <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
+                  {{
+                    t(raw ? (structured.rows ? 'preview.table' : 'preview.pretty') : 'preview.raw')
+                  }}
+                </button>
                 <button
+                  v-if="raw || !structured?.rows"
                   type="button"
                   class="meowv-os-secondary-button"
                   :aria-pressed="wrap"
@@ -436,8 +498,16 @@ const inWindow = useWindowCommands(
                   {{ t('preview.nextText') }}
                 </button>
               </div>
-              <pre class="plain-text" tabindex="0" :aria-label="name" :data-wrap="wrap">{{
-                currentText
+              <table v-if="structured?.rows && !raw" class="csv" :aria-label="name" tabindex="0">
+                <tbody>
+                  <tr v-for="(row, i) in structured.rows" :key="i">
+                    <th scope="row">{{ i + 1 }}</th>
+                    <td v-for="(cell, j) in row" :key="j">{{ cell }}</td>
+                  </tr>
+                </tbody>
+              </table>
+              <pre v-else class="plain-text" tabindex="0" :aria-label="name" :data-wrap="wrap">{{
+                (!raw && structured?.json) || currentText
               }}</pre>
               <AppContentState
                 v-if="textError"
@@ -649,6 +719,25 @@ const inWindow = useWindowCommands(
 .text-tools {
   background: var(--surface);
   border-bottom: 1px solid var(--meowv-os-divider);
+}
+.csv {
+  border-collapse: collapse;
+  user-select: text;
+  font-size: var(--text-body-size);
+  font-variant-numeric: tabular-nums;
+}
+.csv td,
+.csv th {
+  padding: 6px 12px;
+  border: 1px solid var(--meowv-os-divider);
+  white-space: pre-wrap;
+  min-width: 5ch;
+  max-width: 48ch;
+  overflow-wrap: anywhere;
+}
+.csv th {
+  background: var(--meowv-os-tile);
+  color: var(--text-muted);
 }
 .plain-text:focus-visible {
   outline: 2px solid var(--meowv-os-accent);
