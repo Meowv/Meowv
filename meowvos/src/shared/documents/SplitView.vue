@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { defaultT } from '@/i18n';
 import { computed, ref, watch } from 'vue';
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import EditorSeparator from './EditorSeparator.vue';
 
 type Pane = 'first' | 'split' | 'second';
-defineProps<{ hideTabs?: boolean }>();
+const props = defineProps<{ hideTabs?: boolean; preference?: string }>();
 const model = defineModel<Pane>('mode', { default: 'split' });
 const root = ref<HTMLElement>(),
-  width = ref(39),
+  width = useLocalPreference(
+    (props.preference ?? 'editor') + '-split',
+    39,
+    (v) => typeof v === 'number' && v >= 25 && v <= 72,
+  ),
   compact = ref(false),
   compactMode = ref<'first' | 'second'>('first');
 const mode = computed(() => (compact.value ? compactMode.value : model.value));

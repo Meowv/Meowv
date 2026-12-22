@@ -701,7 +701,7 @@ async function output(format: (typeof FORMATS)[number]) {
           <button @click="control?.fit()">{{ defaultT('documents.fit') }}</button>
         </div>
       </div>
-      <SplitView v-else ref="split" hide-tabs>
+      <SplitView preference="mind" v-else ref="split" hide-tabs>
         <template #source>
           <textarea
             :aria-label="defaultT('mind.outline')"

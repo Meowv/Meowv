@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { defaultT } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { ref, computed, watch, shallowRef, nextTick, onBeforeUnmount, useId } from 'vue';
@@ -40,7 +41,7 @@ const sourceOutput = (format: Output) => format === 'mmd' || format === 'md' || 
 const exportFormat = ref<Output>('png');
 const configFieldId = useId();
 const panel = ref<Panel | ''>(''),
-  grid = ref(true),
+  grid = useLocalPreference('mermaid-grid', true, (v) => typeof v === 'boolean'),
   scale = ref(1),
   background = ref(''),
   ratio = ref(2);
@@ -556,7 +557,7 @@ async function output(format: Output) {
             />
           </div>
         </div>
-        <SplitView ref="splitView" hide-tabs>
+        <SplitView preference="mermaid" ref="splitView" hide-tabs>
           <template #source><div class="host" ref="src" /></template>
           <div class="flow-preview">
             <div
