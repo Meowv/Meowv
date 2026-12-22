@@ -36,6 +36,7 @@ const {
   previousText,
 } = usePreviewSession();
 
+const pagedText = computed(() => textIndex.value > 0 || canReadNext.value);
 const root = ref<HTMLElement>();
 const batchPanel = ref<HTMLElement>();
 const infoVisible = ref(false);
@@ -386,6 +387,7 @@ const inWindow = useWindowCommands(
                 <button
                   type="button"
                   class="meowv-os-secondary-button"
+                  v-if="pagedText"
                   :disabled="textIndex < 1"
                   @click="previousText"
                 >
@@ -394,13 +396,16 @@ const inWindow = useWindowCommands(
                 <button
                   type="button"
                   class="meowv-os-secondary-button"
+                  v-if="pagedText"
                   :disabled="!canReadNext || textLoading"
                   @click="nextText"
                 >
                   {{ t('preview.nextText') }}
                 </button>
               </div>
-              <pre class="plain-text" :data-wrap="wrap">{{ currentText }}</pre>
+              <pre class="plain-text" tabindex="0" :aria-label="name" :data-wrap="wrap">{{
+                currentText
+              }}</pre>
               <AppContentState
                 v-if="textError"
                 kind="error"
@@ -434,7 +439,9 @@ const inWindow = useWindowCommands(
               t('preview.pixels', { width: image.width, height: image.height })
             }}</span>
             <span v-if="image?.animated && !image.gif">{{ t('preview.firstFrame') }}</span>
-            <span v-if="textStatus">{{ t('preview.textSegment', { index: textIndex + 1 }) }}</span>
+            <span v-if="textStatus && pagedText" role="status">{{
+              t('preview.textSegment', { index: textIndex + 1 })
+            }}</span>
             <nav v-if="batch.length > 1" class="batch-controls" :aria-label="t('preview.batch')">
               <button
                 type="button"
@@ -444,7 +451,10 @@ const inWindow = useWindowCommands(
               >
                 {{ t('preview.previous') }}
               </button>
-              <span>{{ currentIndex + 1 }} / {{ batch.length }}</span>
+              <span role="status" aria-atomic="true"
+                ><span class="sr-only">{{ name }}，</span>{{ currentIndex + 1 }} /
+                {{ batch.length }}</span
+              >
               <button
                 type="button"
                 class="meowv-os-secondary-button"
@@ -594,11 +604,22 @@ const inWindow = useWindowCommands(
 .text-tools {
   position: sticky;
   inset-block-start: 0;
-  background: var(--background, var(--meowv-os-tile));
+}
+.content[data-view='plain-text'] {
+  background: var(--surface);
+}
+.text-tools {
+  background: var(--surface);
+  border-bottom: 1px solid var(--meowv-os-divider);
+}
+.plain-text:focus-visible {
+  outline: 2px solid var(--meowv-os-accent);
+  outline-offset: -2px;
 }
 .plain-text {
+  line-height: 1.8;
   margin: 0;
-  padding: var(--space-3);
+  padding: clamp(16px, 3cqi, 32px);
   font-family: var(--font-mono);
   font-size: 14px;
   user-select: text;
@@ -617,6 +638,14 @@ const inWindow = useWindowCommands(
   padding: var(--space-2) var(--space-3);
   color: var(--text-secondary);
   font-size: var(--text-caption-size, 12px);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .batch-controls {
   display: inline-flex;
