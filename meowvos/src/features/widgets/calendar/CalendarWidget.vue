@@ -7,7 +7,7 @@ import { useCalendarToday } from './useCalendarToday';
 import './calendar.css';
 
 const props = defineProps<WidgetCardProps>();
-const today = useCalendarToday(() => props.timeZone, props.preview);
+const today = useCalendarToday(() => props.timeZone);
 const data = shallowRef<typeof import('./calendar')>();
 const locale = computed(() => intlLocale(props.language));
 const chinese = computed(() => locale.value.startsWith('zh'));
@@ -67,7 +67,7 @@ const cells = computed(() => {
         <span class="calendar-number">{{ today.getDate() }}</span>
         <span class="calendar-weekday">{{ weekday }}</span>
       </div>
-      <div class="calendar-small-copy">
+      <div class="calendar-small-copy" :lang="language">
         <strong>{{ yearMonth }}</strong>
         <span>{{ lunar && chinese ? t('widget.calendar.lunar', { date: lunar }) : lunar }}</span>
       </div>
@@ -84,7 +84,7 @@ const cells = computed(() => {
     </div>
 
     <div v-else class="calendar-month-card">
-      <div class="calendar-month-title">
+      <div class="calendar-month-title" :lang="language">
         <strong>{{ month }}</strong><span v-if="lunar">{{ lunar }}</span>
       </div>
       <div class="calendar-card-week">
@@ -130,7 +130,7 @@ const cells = computed(() => {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 2cqmin;
+  gap: 4cqmin;
   width: 100cqmin;
   height: 100cqmin;
   border-radius: 22cqmin;
@@ -145,26 +145,28 @@ const cells = computed(() => {
 }
 .calendar-number {
   line-height: 0.96;
-  letter-spacing: -0.055em;
+  font-family: var(--font-numeric);
+  letter-spacing: -0.045em;
+  padding-inline-end: 0.045em;
 }
 .calendar-mini .calendar-number {
-  font-size: 61cqmin;
+  font-size: 57cqmin;
   font-weight: var(--font-weight-medium);
-  padding-inline-end: 0.055em;
 }
 .calendar-small {
   display: grid;
-  grid-template-columns: 38% minmax(0, 1fr);
+  grid-template-columns: 37% minmax(0, 1fr);
   align-items: center;
   padding-inline: 5cqw;
 }
 .calendar-small-day {
   display: grid;
   justify-items: center;
-  gap: 4cqh;
+  gap: 2cqh;
+  padding-inline-end: 4cqw;
 }
 .calendar-small .calendar-number {
-  font-size: min(59cqh, 26cqw);
+  font-size: min(56cqh, 24cqw);
   font-weight: var(--font-weight-medium);
 }
 .calendar-small .calendar-weekday {
@@ -174,14 +176,18 @@ const cells = computed(() => {
   display: grid;
   gap: 5cqh;
   min-width: 0;
-  padding-inline-start: 3cqw;
+  padding-inline-start: 6cqw;
+  border-inline-start: 1px solid var(--calendar-divider);
 }
 .calendar-small-copy strong {
-  font-size: min(23cqh, 10cqw);
-  font-weight: var(--font-weight-semibold);
+  font-size: min(22cqh, 7.6cqw);
+  font-weight: var(--font-weight-medium);
+}
+.calendar-small-copy:not(:lang(zh)) strong {
+  font-size: min(20cqh, 6cqw);
 }
 .calendar-small-copy span {
-  font-size: min(16cqh, 7.5cqw);
+  font-size: min(16cqh, 6cqw);
 }
 .calendar-small-copy > *,
 .calendar-month-title > span {
@@ -198,19 +204,20 @@ const cells = computed(() => {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 7cqmin;
+  gap: 4cqmin;
 }
 .calendar-date-title {
   display: flex;
-  gap: 0.28em;
-  font-size: 13cqmin;
-  font-weight: var(--font-weight-semibold);
+  gap: 0.4em;
+  font-size: 12cqmin;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.2;
 }
 .calendar-date-day {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3cqmin;
+  gap: 6cqmin;
 }
 .calendar-date-day .calendar-number {
   font-size: 52cqmin;
@@ -219,34 +226,52 @@ const cells = computed(() => {
 .calendar-date-lunar {
   writing-mode: vertical-rl;
   text-orientation: upright;
-  font-size: 9cqmin;
-  font-weight: var(--font-weight-semibold);
+  color: var(--calendar-secondary);
+  font-size: 8cqmin;
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.08em;
   line-height: 1.1;
 }
 .calendar-date-lunar:not(:lang(zh)) {
   text-orientation: mixed;
-  font-size: 7cqmin;
+  font-size: 6cqmin;
+  letter-spacing: normal;
+  max-inline-size: 52cqmin;
+  text-align: center;
+  text-wrap: balance;
 }
 .calendar-month-card {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr);
-  padding: 9cqmin 9cqw 7cqmin;
-  gap: 2cqmin;
+  padding: 7cqmin 8cqw 6cqmin;
+  gap: 1.6cqmin;
 }
 .calendar-month-title {
   display: flex;
   align-items: center;
   gap: 0.55em;
-  font-size: 7.8cqmin;
+  font-size: 7.2cqmin;
   line-height: 1.15;
 }
 .calendar-month-title strong {
   color: var(--calendar-accent);
   flex: none;
+  font-size: 8.6cqmin;
+  font-weight: var(--font-weight-semibold);
 }
 .calendar-month-title span {
   padding-inline-start: 0.55em;
   border-inline-start: 1px solid var(--calendar-divider);
+}
+.calendar-month-title:not(:lang(zh)) span {
+  font-size: min(6.5cqmin, 4.8cqw);
+}
+.calendar-small-copy:not(:lang(zh)) span {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.15;
 }
 .calendar-card-week,
 .calendar-card-days {
@@ -255,13 +280,16 @@ const cells = computed(() => {
   text-align: center;
 }
 .calendar-card-week {
-  font-size: 6.8cqmin;
-  font-weight: var(--font-weight-semibold);
+  color: var(--calendar-secondary);
+  font-size: 6.3cqmin;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.3;
 }
 .calendar-card-days {
   grid-template-rows: repeat(var(--calendar-rows), minmax(0, 1fr));
-  font-size: 7.5cqmin;
-  font-weight: 600;
+  font-family: var(--font-numeric);
+  font-size: 7.2cqmin;
+  font-weight: var(--font-weight-medium);
   line-height: 1;
 }
 .calendar-card-days > div {
@@ -273,18 +301,21 @@ const cells = computed(() => {
   position: relative;
   display: grid;
   place-items: center;
-  width: 10.4cqmin;
-  height: 10.4cqmin;
+  width: min(11.5cqmin, 11cqw, calc(64cqh / var(--calendar-rows)));
+  aspect-ratio: 1;
 }
 .calendar-card-days .current-day {
   border-radius: 50%;
+  font-weight: var(--font-weight-semibold);
   background: var(--calendar-today);
   color: var(--calendar-today-ink);
 }
 .calendar-card-days .has-event::after {
   position: absolute;
-  inset: auto 28% 0;
-  height: 1px;
+  top: calc(50% + 0.55em);
+  width: max(2px, 1.35cqmin);
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: var(--calendar-accent);
   content: '';
 }

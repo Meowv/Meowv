@@ -93,3 +93,18 @@
   box-shadow: 0 1px 6px color-mix(in srgb, var(--calendar-today) 32%, transparent);
   content: '';
 }
+
+.desktop-widget-material:has(.calendar-card:not([data-calendar-card='mini'])),
+.calendar-card .calendar-mini {
+  --widget-background: linear-gradient(
+    155deg,
+    light-dark(rgb(250 251 253 / 91%), rgb(55 59 67 / 80%)),
+    light-dark(rgb(230 235 243 / 92%), rgb(25 27 33 / 87%))
+  );
+}
+
+.desktop-widget-material:has(.calendar-card:not([data-calendar-card='mini']))::before,
+.calendar-card .calendar-mini::before {
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px light-dark(rgb(255 255 255 / 45%), rgb(255 255 255 / 10%));
+}

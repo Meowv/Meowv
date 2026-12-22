@@ -1,6 +1,5 @@
 import { computed, onMounted, onScopeDispose, shallowRef } from 'vue';
 import { dateInTimeZone, effectiveTimeZone } from '@/shared/time/timeZones';
-import { previewDate } from '../runtime/previewDate';
 import { calendarDateKey } from './calendarDates';
 
 const clock = shallowRef(new Date());
@@ -15,9 +14,7 @@ function syncClock(): void {
   timer = setTimeout(syncClock, 60_000 - (now % 60_000));
 }
 
-export function useCalendarToday(timeZone: () => string | undefined, preview = false) {
-  if (preview) return shallowRef(new Date(previewDate()));
-
+export function useCalendarToday(timeZone: () => string | undefined) {
   if (users === 0) clock.value = new Date();
   let subscribed = false;
   onMounted(() => {

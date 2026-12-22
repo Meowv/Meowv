@@ -1,36 +1,39 @@
 // @vitest-environment jsdom
 import { mount } from '@vue/test-utils';
-import { defineComponent, h } from 'vue';
 import { expect, it, vi } from 'vitest';
-import { calendarDateKey } from './calendarDates';
-import { useCalendarToday } from './useCalendarToday';
+import CalendarWidget from './CalendarWidget.vue';
 
-it('updates live calendars at midnight and on zone changes without starting a preview timer', async () => {
+it('shares one clock across previews and desktop cards at midnight and on zone changes', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-07T15:59:59.000Z'));
-  const Calendar = defineComponent({
-    props: { zone: String, preview: Boolean },
-    setup(props) {
-      const today = useCalendarToday(() => props.zone, props.preview);
-      return () => h('time', calendarDateKey(today.value));
-    },
-  });
-  const preview = mount(Calendar, { props: { preview: true } });
-  const shanghai = mount(Calendar, { props: { zone: 'Asia/Shanghai' } });
-  const utc = mount(Calendar, { props: { zone: 'UTC' } });
+  const card = (timeZone: string, preview = false) =>
+    mount(CalendarWidget, {
+      props: {
+        item: { id: 'calendar', type: 'widget', title: 'Calendar', widgetType: 'calendar' },
+        size: 'mini',
+        language: 'zh-CN',
+        t: (key: string) => key,
+        timeZone,
+        preview,
+      },
+    });
+  const preview = card('Asia/Shanghai', true);
+  const shanghai = card('Asia/Shanghai');
+  const utc = card('UTC');
   try {
     expect(vi.getTimerCount()).toBe(1);
-    expect(shanghai.text()).toBe('2026-12-07');
+    expect(preview.get('.calendar-number').text()).toBe('7');
     await vi.advanceTimersByTimeAsync(1000);
-    expect(shanghai.text()).toBe('2026-12-08');
-    expect(utc.text()).toBe('2026-12-07');
-    await utc.setProps({ zone: 'Asia/Shanghai' });
-    expect(utc.text()).toBe('2026-12-08');
+    expect(preview.get('.calendar-number').text()).toBe('8');
+    expect(preview.text()).toBe(shanghai.text());
+    expect(utc.get('.calendar-number').text()).toBe('7');
+    await preview.setProps({ timeZone: 'UTC' });
+    expect(preview.text()).toBe(utc.text());
     vi.setSystemTime(new Date('2026-12-08T16:00:01.000Z'));
     window.dispatchEvent(new Event('focus'));
     await shanghai.vm.$nextTick();
-    expect(shanghai.text()).toBe('2026-12-09');
-    expect(preview.text()).toBe('2025-06-16');
+    expect(shanghai.get('.calendar-number').text()).toBe('9');
+    expect(preview.get('.calendar-number').text()).toBe('8');
   } finally {
     preview.unmount();
     shanghai.unmount();
