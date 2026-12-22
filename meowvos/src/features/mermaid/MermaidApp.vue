@@ -24,7 +24,15 @@ import {
   safeConfig,
   type Diagram,
 } from './services/documents';
-import { renderConfigForTheme, MERMAID_THEME_OPTIONS } from './services/config';
+import {
+  DEFAULT_VISUAL_CONFIG,
+  MERMAID_CURVE_OPTIONS,
+  updateDocumentVisualConfig,
+  visualConfigFromDocument,
+  type MermaidVisualConfig,
+  renderConfigForTheme,
+  MERMAID_THEME_OPTIONS,
+} from './services/config';
 import { MERMAID_EXAMPLES } from './examples';
 import { MermaidEditingSession } from './visual/MermaidEditingSession';
 defineOptions({ inheritAttrs: false });
@@ -67,6 +75,20 @@ const config = computed(() => {
     return null;
   }
 });
+const fields = ['fontSize', 'nodeSpacing', 'rankSpacing'] as const;
+const visual = computed(() =>
+  config.value ? visualConfigFromDocument(safeConfig(configText.value)) : null,
+);
+function configure(patch?: Partial<MermaidVisualConfig>) {
+  const doc = current.value;
+  if (!doc) return;
+  try {
+    const next = patch ? updateDocumentVisualConfig(safeConfig(configText.value), patch) : {};
+    docs.change({ ...doc.content, configText: JSON.stringify(next, null, 2) });
+  } catch {
+    warn(defaultT('mermaid.fixConfig'));
+  }
+}
 const canUndo = ref(false),
   canRedo = ref(false);
 function insertExample() {
@@ -802,6 +824,51 @@ async function output(format: Output) {
         </button>
       </template>
       <template v-else-if="current && panel === 'config'">
+        <template v-if="visual">
+          <label class="export-field" v-for="field in fields" :key="field"
+            >{{ defaultT('mermaid.' + field) }}
+            <input
+              type="range"
+              :min="field === 'fontSize' ? 10 : 0"
+              :max="field === 'fontSize' ? 48 : 240"
+              :value="visual[field]"
+              @input="configure({ [field]: ($event.target as HTMLInputElement).valueAsNumber })"
+            /><output>{{ visual[field] }}</output></label
+          >
+          <label class="export-field"
+            >{{ defaultT('mermaid.curve')
+            }}<select
+              :value="visual.curve"
+              @change="
+                configure({
+                  curve: ($event.target as HTMLSelectElement).value as MermaidVisualConfig['curve'],
+                })
+              "
+            >
+              <option v-for="item in MERMAID_CURVE_OPTIONS" :key="item.value" :value="item.value">
+                {{ item.label }}
+              </option>
+            </select></label
+          >
+          <label
+            ><input
+              type="checkbox"
+              :checked="visual.look === 'handDrawn'"
+              @change="configure({ look: visual.look === 'handDrawn' ? 'classic' : 'handDrawn' })"
+            />{{ defaultT('mermaid.hand') }}</label
+          >
+          <label
+            ><input
+              type="checkbox"
+              :checked="visual.htmlLabels"
+              @change="configure({ htmlLabels: !visual.htmlLabels })"
+            />{{ defaultT('mermaid.html') }}</label
+          >
+          <button @click="configure(DEFAULT_VISUAL_CONFIG)">
+            {{ defaultT('mermaid.resetCommon') }}
+          </button>
+        </template>
+        <button @click="configure()">{{ defaultT('mermaid.resetAll') }}</button>
         <label :for="configFieldId">{{ defaultT('mermaid.configLabel') }}</label>
         <textarea
           :id="configFieldId"
