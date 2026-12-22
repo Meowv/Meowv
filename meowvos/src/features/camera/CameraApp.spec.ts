@@ -282,6 +282,7 @@ it('仍存在但离线的设备继续选中，不能手动播放', async () => {
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('楼道');
   expect(wrapper.get('.viewport button').text()).toBe('设备离线');
+  expect(wrapper.get('.viewport').text()).toContain('刷新设备');
   expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
   expect(player.start).toHaveBeenCalledOnce();
 });
@@ -401,7 +402,7 @@ it('无授权用锁、设备为空不是权限失败，无须匹配翻译结尾�
   await wrapper.get('button[aria-label="刷新设备"]').trigger('click');
   await flushPromises();
   expect(wrapper.get('.gate [data-kind="empty"]').text()).toContain('暂无可用设备');
-  expect(wrapper.get('.gate button').text()).toBe('重新检查');
+  expect(wrapper.get('.gate button').text()).toBe('刷新设备');
   access.mockResolvedValueOnce({ authorized: false, serviceAvailable: true, status: 'forbidden' });
   await wrapper.get('.gate button').trigger('click');
   await flushPromises();
@@ -450,4 +451,15 @@ it('从顶栏命令打开窄窗抽屉后，Esc 回到真实标题按钮而非不
   expect(key.defaultPrevented).toBe(true);
   expect(wrapper.find('aside').exists()).toBe(false);
   expect(document.activeElement).toBe(title);
+});
+
+it('会话失效引导重新登录，不循环刷新设备', async () => {
+  const { wrapper, access, list } = await mountCamera();
+  access.mockResolvedValueOnce({ authorized: false, serviceAvailable: true, status: 'anonymous' });
+  await wrapper.get('button[aria-label="刷新设备"]').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.gate button').text()).toBe('重新登录');
+  await wrapper.get('.gate button').trigger('click');
+  expect(wrapper.props('login')).toHaveBeenCalledOnce();
+  expect(list).toHaveBeenCalledOnce();
 });

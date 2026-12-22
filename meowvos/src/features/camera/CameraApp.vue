@@ -41,7 +41,7 @@ let fullscreenPending = false;
 const devices = ref<CameraDevice[]>([]),
   selected = ref<CameraDevice>(),
   phase = ref<Phase>('idle');
-type Notice = { kind: 'checking' | 'locked' | 'empty' | 'error'; text: string };
+type Notice = { kind: 'checking' | 'locked' | 'expired' | 'empty' | 'error'; text: string };
 const notice = ref<Notice>(),
   problem = ref(''),
   fullscreenProblem = ref(''),
@@ -143,12 +143,33 @@ function denied(e: unknown) {
     ([401, 403].includes(e.status) || e.code === 'xiaomi_session_expired')
   ) {
     clear();
-    notice.value = { kind: 'locked', text: message(e) };
+    notice.value = {
+      kind: e.status === 401 && e.code !== 'xiaomi_session_expired' ? 'expired' : 'locked',
+      text: message(e),
+    };
     return true;
   }
   return false;
 }
+const noticeAction = computed(() => {
+  switch (notice.value?.kind) {
+    case 'expired':
+      return defaultT('camera.relogin');
+    case 'empty':
+      return defaultT('camera.refreshDevices');
+    case 'error':
+      return defaultT('common.retry');
+    case 'locked':
+      return defaultT('camera.check');
+    default:
+      return undefined;
+  }
+});
 async function recheck() {
+  if (notice.value?.kind === 'expired') {
+    props.login();
+    return;
+  }
   if (!auth.isVerified) {
     await auth.refreshProfile();
     return;
@@ -201,7 +222,7 @@ async function refresh(preferred?: string | null) {
     }
     if (access.authorized !== true || access.status !== 'authorized') {
       notice.value = {
-        kind: 'locked',
+        kind: access.status === 'anonymous' ? 'expired' : 'locked',
         text: defaultT(access.status === 'anonymous' ? 'camera.expired' : 'camera.denied'),
       };
       return;
@@ -222,7 +243,12 @@ async function refresh(preferred?: string | null) {
   } catch (e) {
     if (isCurrent()) {
       notice.value = {
-        kind: e instanceof ApiError && [401, 403].includes(e.status) ? 'locked' : 'error',
+        kind:
+          e instanceof ApiError && e.status === 401 && e.code !== 'xiaomi_session_expired'
+            ? 'expired'
+            : e instanceof ApiError && [401, 403].includes(e.status)
+              ? 'locked'
+              : 'error',
         text: message(e),
       };
     }
@@ -456,9 +482,15 @@ onBeforeUnmount(() => {
       <AppContentState
         v-else-if="notice"
         :kind="notice.kind === 'checking' ? 'loading' : notice.kind === 'empty' ? 'empty' : 'error'"
-        :icon="notice.kind === 'locked' ? 'lock' : notice.kind === 'empty' ? 'camera' : undefined"
+        :icon="
+          notice.kind === 'locked' || notice.kind === 'expired'
+            ? 'lock'
+            : notice.kind === 'empty'
+              ? 'camera'
+              : undefined
+        "
         :label="notice.text"
-        :action-label="notice.kind === 'checking' ? undefined : defaultT('camera.check')"
+        :action-label="noticeAction"
         @action="recheck"
       />
     </div>
@@ -542,7 +574,7 @@ onBeforeUnmount(() => {
             <span class="visual-label" aria-hidden="true">{{ defaultT('camera.devices') }}</span>
           </button>
           <b :title="deviceTitle">{{ deviceTitle }}</b>
-          <span class="video-status" :data-phase="phase">{{ statusLabel }}</span>
+          <span class="video-status" aria-live="polite" :data-phase="phase">{{ statusLabel }}</span>
         </header>
         <div class="viewport">
           <video ref="video" playsinline muted disablepictureinpicture></video>
@@ -573,6 +605,14 @@ onBeforeUnmount(() => {
                         : 'camera.preview',
                 )
               }}
+            </button>
+            <button
+              v-if="!running && selected && !selected.isOnline"
+              type="button"
+              class="meowv-os-secondary-button"
+              @click="refreshList"
+            >
+              {{ defaultT('camera.refreshDevices') }}
             </button>
           </div>
         </div>
