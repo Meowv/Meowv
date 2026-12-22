@@ -26,6 +26,16 @@
   position: absolute;
 }
 
+.meowv-whiteboard-editor .excalidraw .HintViewer > span {
+  color: var(--text);
+  background: var(--surface);
+  border-radius: var(--radius-control-compact);
+  line-height: 1.5;
+  opacity: 1;
+}
+.meowv-whiteboard-editor .excalidraw .HintViewer {
+  opacity: 1;
+}
 .meowv-whiteboard-editor .Dialog .Island {
   max-height: 100%;
   overflow: auto;
