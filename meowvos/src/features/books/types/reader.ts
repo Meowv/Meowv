@@ -103,6 +103,7 @@ export interface PageProvider {
    * DOM 截图类实现必须在同一 viewport 内串行；可用多个 viewport 并行，但须保证同页素材一致。
    */
   readonly renderConcurrency?: number;
+  pageText?(pageNumber: number, signal: AbortSignal): Promise<string>;
   getPageSize(pageNumber: number): Promise<PageSize>;
   renderPage(pageNumber: number, options: PageRenderOptions): Promise<RenderedPage>;
   locatorForPage(pageNumber: number): BookLocator;

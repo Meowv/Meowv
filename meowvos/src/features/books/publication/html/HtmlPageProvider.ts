@@ -200,7 +200,7 @@ export class HtmlPageProvider implements PageProvider {
   #pageCount = 0;
   #disposed = false;
   #disposePromise: Promise<void> | null = null;
-  readonly #activeRenders = new Set<Promise<RenderedPage>>();
+  readonly #activeRenders = new Set<Promise<unknown>>();
   readonly #sectionLoads = new Map<number, Promise<string>>();
   readonly #snapshots: ChapterSnapshotCache;
   #canReuseSnapshots: boolean;
@@ -731,6 +731,60 @@ export class HtmlPageProvider implements PageProvider {
     return pagination.startPage + Math.round((pagination.pageCount - 1) * progression);
   }
 
+  pageText(pageNumber: number, signal: AbortSignal) {
+    const task = this.#readPageText(pageNumber, signal);
+    this.#activeRenders.add(task);
+    const done = () => this.#activeRenders.delete(task);
+    void task.then(done, done);
+    return task;
+  }
+  async #readPageText(pageNumber: number, signal: AbortSignal) {
+    const { sectionIndex, pageIndex } = this.#resolvePage(pageNumber);
+    const slot = await this.#pool.acquire(signal);
+    try {
+      await this.#mountSection(slot, sectionIndex, signal);
+      assertNotAborted(signal);
+      if (!this.#fixedLayout)
+        slot.content.style.transform = `translateX(${-pageIndex * this.#pageSize.width}px)`;
+      // 复用分页时的列宽。只有跨越页边界的文本节点才需要二分定位。
+      const bounds = slot.viewport.getBoundingClientRect();
+      const range = document.createRange();
+      const read = (node: Text, start: number, end: number): string => {
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        const rect = range.getBoundingClientRect();
+        if (
+          !rect.width ||
+          rect.right <= bounds.left ||
+          rect.left >= bounds.right ||
+          rect.bottom <= bounds.top ||
+          rect.top >= bounds.bottom
+        )
+          return '';
+        if (end - start <= 1 || (rect.left >= bounds.left && rect.right <= bounds.right))
+          return node.data.slice(start, end);
+        const mid = Math.floor((start + end) / 2);
+        return read(node, start, mid) + read(node, mid, end);
+      };
+      const walker = document.createTreeWalker(slot.content, NodeFilter.SHOW_TEXT);
+      let result = '',
+        previous: Element | null = null;
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if (!(n instanceof Text) || !n.length || n.parentElement?.closest('style,script,[hidden]'))
+          continue;
+        const text = read(n, 0, n.length);
+        if (!text) continue;
+        const block =
+          n.parentElement?.closest('p,li,div,h1,h2,h3,h4,h5,h6,pre,blockquote,tr') ?? null;
+        if (block !== previous && result) result += '\n';
+        result += text;
+        previous = block;
+      }
+      return result;
+    } finally {
+      this.#pool.release(slot);
+    }
+  }
   renderPage(pageNumber: number, options: PageRenderOptions): Promise<RenderedPage> {
     const execute = async (): Promise<RenderedPage> => {
       assertNotAborted(options.signal);

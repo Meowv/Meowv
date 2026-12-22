@@ -25,6 +25,7 @@ vi.mock('./publication/PublicationLoader', () => ({
         ],
         paginate: async () => ({
           pageCount,
+          pageText: async (page: number) => '正文' + page,
           locatorForPage: (page: number) => ({ page }),
           pageForLocator: (locator: { page: number }) => locator.page,
           renderPage: async () => ({ canvas: document.createElement('canvas'), dispose: vi.fn() }),
@@ -86,7 +87,11 @@ it('hands focus to the reader on entry, turns a single page and consumes Esc bef
     await click('排版');
     await click('单页');
     await click('排版');
+    await click('纯文本');
+    expect(view.get('.page-text').text()).toBe('正文1');
     await click('下一页');
+    expect(view.get('.page-text').text()).toBe('正文2');
+    await click('纯文本');
     await click('目录');
     expect(view.find('.chapters').exists()).toBe(true);
     await click('沉浸');
@@ -296,6 +301,7 @@ it('separates the title Back action from the directory and consumes title-bar Es
     expect(entry('view.toggle-directory').placement).toBe('trailing');
     expect(view.findAll('.reader-tools button').map((button) => button.text())).toEqual([
       '排版',
+      '纯文本',
       '沉浸',
     ]);
     entry('view.toggle-directory').invoke('title');

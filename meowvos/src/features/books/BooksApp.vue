@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { themeColors } from './reader-theme';
 import { bookBitmap } from './publication/bookBitmap';
 import { defaultT } from '@/i18n';
 import { computed, ref, shallowRef, watch, nextTick, onBeforeUnmount, inject, useId } from 'vue';
@@ -177,6 +178,28 @@ let file: File | undefined,
   engine: BookEngine | undefined,
   publication: Publication | undefined,
   provider: PageProvider | undefined;
+const textMode = ref(false),
+  textContent = ref(''),
+  textHost = ref<HTMLElement>();
+watch(
+  [textMode, ready, visible, () => currentRange.value?.first, () => currentRange.value?.last],
+  async ([enabled, loaded, shown, first, last], _, cleanup) => {
+    const source = provider;
+    textContent.value = '';
+    if (!enabled || !loaded || !shown || !first || !last || !source?.pageText) return;
+    const task = new AbortController();
+    cleanup(() => task.abort());
+    if (textHost.value) textHost.value.scrollTop = 0;
+    try {
+      const parts: string[] = [];
+      for (let i = first; i <= last; i++) parts.push(await source.pageText(i, task.signal));
+      if (!task.signal.aborted)
+        textContent.value = parts.join('\n').trim() || defaultT('books.noText');
+    } catch {
+      if (!task.signal.aborted) textContent.value = defaultT('books.textError');
+    }
+  },
+);
 let controller = new AbortController(),
   render = 0,
   timer = 0,
@@ -240,6 +263,7 @@ function release(keepLayout = false) {
   busy.value = '';
 }
 function back() {
+  textMode.value = false;
   release();
   file = undefined;
   current.value = undefined;
@@ -330,6 +354,7 @@ async function read(book: Book, input: File, forceFlat = false): Promise<boolean
       return false;
     }
     if (!source.pageCount) throw new Error();
+    if (!source.pageText) textMode.value = false;
     provider = source;
     count.value = source.pageCount;
     const start = book.locator ? source.pageForLocator(book.locator) : 1;
@@ -926,6 +951,14 @@ const inWindow = useWindowCommands(
           {{ defaultT('books.layout') }}
         </button>
         <button
+          v-if="ready && provider?.pageText"
+          class="meowv-os-control-glow"
+          :aria-pressed="textMode"
+          @click="textMode = !textMode"
+        >
+          {{ defaultT('books.textMode') }}
+        </button>
+        <button
           v-if="ready || layout"
           ref="immersiveTrigger"
           :disabled="!ready"
@@ -973,6 +1006,7 @@ const inWindow = useWindowCommands(
       <div class="stage">
         <div
           ref="host"
+          :inert="textMode || undefined"
           class="canvas"
           :class="{ 'flat-gestures': flatGestures }"
           :style="{ '--zoom': zoom }"
@@ -980,6 +1014,23 @@ const inWindow = useWindowCommands(
           @pointerup="endTurn"
           @pointercancel="touchStart = undefined"
         ></div>
+        <article
+          v-if="textMode && ready"
+          ref="textHost"
+          tabindex="0"
+          class="page-text"
+          :style="{
+            background: themeColors(profile.theme).background,
+            color: themeColors(profile.theme).foreground,
+            fontSize: profile.fontSize + 'px',
+            lineHeight: profile.lineHeight,
+            fontFamily: profile.fontFamily === 'serif' ? 'serif' : 'var(--font-system)',
+          }"
+          :aria-label="position.label"
+          :aria-busy="!textContent"
+        >
+          {{ textContent || defaultT('books.readingText') }}
+        </article>
         <AppContentState
           v-if="busy || error"
           class="reader-state"
@@ -1361,6 +1412,25 @@ main {
   .paging button {
     padding-inline: 7px;
   }
+}
+.page-text {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  padding: 24px max(20px, calc((100% - 66ch) / 2));
+  color: var(--text);
+  background: var(--surface);
+}
+.page-text:focus-visible {
+  outline: 2px solid var(--meowv-os-accent);
+  outline-offset: -3px;
+}
+.reader-tools button[aria-pressed='true'] {
+  background: var(--meowv-os-selected);
 }
 .stage {
   flex: 1;
