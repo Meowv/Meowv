@@ -58,7 +58,7 @@ cd Meowv
 
 全量构建在全部成功后替换 `build/`；指定项目只替换对应产物（LiveWall 同步更新配套目录）。单独构建 MeowvOS 保留已有 API 及 LiveWall 产物，具体以 `build.sh` 为准。
 
-注意：`./build.sh api` 会整体替换 `build/meowv.com/api/`，其他 RID 的旧产物随之移除。需要多个 RID 时先备份或在部署前补齐，否则 `deploy.sh` 的增量删除会连带删除远端对应文件。
+注意：`./build.sh api` 会整体替换 `build/meowv.com/api/`，其他 RID 的旧产物随之移除；需要多个 RID 时先备份或在发布前补齐。`deploy.sh` 不处理 `api/`，不会连带删除远端 API 文件。
 
 壁纸更新需要本地 SQLite、Python、Node.js 及所需加密/签名材料。可用 `WALLPAPERS_PYTHON` 指定符合要求的解释器。只更新内容时复用 LiveWall 现有目录密钥；正式 App 发布轮换密钥，配套密文、索引、签名及 App 作为同一事务晋升。不得将明文导出直接部署。详见 [Wallpapers](wallpapers/README.md) 与 [LiveWall 发布与维护](livewall/OPERATIONS.md)。
 
@@ -66,7 +66,7 @@ cd Meowv
 
 维护入口统一在 [meowv.com](https://meowv.com/)：MeowvOS 位于根路径，博客首页位于 [`/blog/`](https://meowv.com/blog/)。博客文章和资源仍按构建配置叠加在站点根路径，不将整个博客产物迁到 `/blog/`。
 
-`deploy.sh` 使用 rclone/SFTP 上传已有产物，不负责编译、配置 Nginx/TLS、注册或重启 API 服务。需要已知 SSH 主机指纹及本机 rclone。
+`deploy.sh` 使用 rclone/SFTP 上传已有产物，并可通过 `api` 项目发布后端；不负责配置 Nginx/TLS 或注册服务。需要已知 SSH 主机指纹及本机 rclone；API 发布还需要可执行远程 PowerShell 且能停止、启动对应 Windows 服务的 SSH 账号。
 
 在仓库根目录创建被 Git 忽略的 `.deploy.env`，权限设为 `600`：
 
@@ -85,11 +85,25 @@ DEPLOY_PASSWORD=''
 ./deploy.sh blog
 ```
 
-无参数或单独传 `all` 上传两个站点；仅支持 `meowvos/m`、`blog/b`。dry-run 会连接远端但不修改远端。
+无参数或单独传 `all` 部署全部项目（`meowvos`、`blog`、`api`）；支持 `meowvos/m`、`blog/b`、`api/a`。`--build` 先执行 `build.sh` 构建所选项目。dry-run 会连接远端但不修改远端，也不停止服务。
 
-脚本当前将两个站点产物都上传到 Windows 的 `C:\_qix\meowv.com`（Blog 文件叠加在根目录，部署状态分别记录），API 位于该目录的 `api/<RID>/`。执行前核实实际环境。
+脚本将站点产物上传到 Windows 服务器的站点根目录（地址见 `.deploy.env`；Blog 文件叠加在根目录，部署状态分别记录）。执行前核实实际环境。
 
-上传按本地 SHA-256 与上次部署记录增量处理；成功上传后清理上次记录中已消失的文件。首次部署不删除远端文件，不清理记录之外的手动文件。API 目录下 `appsettings*.json`、`*.config`、SQLite/DB 文件及附属文件始终不上传、不删除（大小写不敏感）。运行目录的其他私有数据也须单独保管。
+静态站点上传按本地 SHA-256 与上次部署记录增量处理；成功上传后清理上次记录中已消失的文件。首次部署不删除远端文件，不清理记录之外的手动文件。静态部署时 `api/` 不参与上传、删除和状态记录。
+
+### API 部署
+
+API 由同一个 `deploy.sh` 的 `api` 项目发布（`./deploy.sh` 默认也会执行）；远端 Windows 服务名由脚本中的 `DEFAULT_API_SERVICE` 决定，可用环境变量或 `.deploy.env` 的 `API_SERVICE` 覆盖。远端需 Windows OpenSSH，当前 SSH 账号可读取 API 目录和执行 `Stop-Service`/`Start-Service`；部署配置沿用 `.deploy.env` 与 rclone。
+
+```bash
+./deploy.sh api --dry-run
+./deploy.sh api
+./deploy.sh api --build      # 先构建再发布
+```
+
+脚本读取远端文件哈希，仅上传有变化的 `Meowv.Api.exe`、`ffmpeg.exe`、`SOURCE.txt` 到远端 API 目录下的 `.deploy\staging\`；随后停止服务、把待替换文件备份到同一 API 目录下的 `.deploy\backups\`（保留最近 3 份）、替换程序文件并启动，轮询远端 `/api/v1/system/health/ready`；启动或健康检查失败时恢复备份并重启旧版本。停机窗口为一次服务停止和启动，不混跑新旧实例。`appsettings*.json`、数据库、`data/`、`identity/` 等生产配置与运行数据不上传、不替换、不删除。
+
+可通过环境变量或 `.deploy.env` 覆盖 `API_SERVICE`（服务名）、`API_REMOTE_DIR`（远端 API 目录，默认值见脚本）、`API_HEALTH_URL`（远端健康检查地址，默认值见脚本）。`--dry-run` 只读取远端状态和哈希，不上传文件，也不停止服务。
 
 生产 API 配置、运行数据库、服务注册和启停见 [API 运维](api/OPERATIONS.md)。部署前核对 dry-run 清单，部署后检查目标页面、服务状态、LiveWall 更新配套文件；不要将上传成功等同于运行正常。
 
