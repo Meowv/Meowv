@@ -241,6 +241,7 @@ const fileActions = computed<EditorFileAction[]>(() =>
 const exportActions = computed<EditorFileAction[]>(() =>
   FORMATS.map((format) => ({
     id: 'export-' + format,
+    divider: format === 'png' || format === 'excalidrawlib',
     label: defaultT('documents.exportFormat', { format: formatLabel(format) }),
     icon: 'download',
     disabled: !runtime.value || loading.value || invalid.value,

@@ -12,7 +12,7 @@ export const whiteboard = {
   'whiteboard.loading': '正在加载白板…',
   'whiteboard.canvas': '白板画布',
   'whiteboard.intro': '在无限画布上绘图、书写和整理想法。',
-  'whiteboard.importLibrary': '导入素材库',
-  'whiteboard.importImage': '导入图片',
+  'whiteboard.importLibrary': '导入素材库（.excalidrawlib）…',
+  'whiteboard.importImage': '插入图片（PNG / SVG）…',
   'whiteboard.imageImportError': '图片无法导入，请检查 PNG 或 SVG 的格式、尺寸与内容。',
 };
