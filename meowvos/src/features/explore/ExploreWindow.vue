@@ -513,16 +513,18 @@ onBeforeUnmount(() => {
     :data-sidebar="sidebarVisible"
     :data-narrow="sidebarState.narrow ? '' : undefined"
   >
-    <div class="desktop-split-columns explore-columns desktop-split-columns--collapsible">
-      <button
-        v-if="drawerVisible"
-        type="button"
-        class="desktop-sidebar-backdrop"
-        :aria-label="t('common.hideSidebar')"
-        @click="closeDrawer"
-      />
+    <div class="desktop-split-columns desktop-split-columns--collapsible">
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawerVisible"
+          type="button"
+          class="desktop-sidebar-backdrop"
+          :aria-label="t('common.hideSidebar')"
+          @click="closeDrawer"
+        />
+      </Transition>
       <aside
-        v-show="sidebarVisible"
+        :data-sidebar-motion="sidebarState.narrow ? 'drawer' : 'reveal'"
         :id="sidebarId"
         class="desktop-sidebar"
         :aria-label="t('common.sidebar')"
@@ -535,7 +537,7 @@ onBeforeUnmount(() => {
         />
         <nav
           v-reveal-scrollbar
-          class="desktop-nav desktop-app-scroll explore-nav"
+          class="desktop-nav desktop-app-scroll"
           :aria-label="t('explore.title')"
         >
           <DesktopSidebarItem
@@ -552,7 +554,10 @@ onBeforeUnmount(() => {
         </nav>
       </aside>
 
-      <section class="desktop-split-main flex min-h-0 min-w-0 flex-col">
+      <section
+        :inert="drawerVisible || undefined"
+        class="desktop-split-main flex min-h-0 min-w-0 flex-col"
+      >
         <header class="explore-header">
           <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <h1 class="desktop-content-title min-w-0 truncate">{{ headerTitle }}</h1>
@@ -766,21 +771,6 @@ onBeforeUnmount(() => {
 @media (hover: hover) and (pointer: fine) {
   .explore-site:not(:hover, :focus-within) .explore-site-actions {
     opacity: 0;
-  }
-}
-@container (max-width: 600px) {
-  .explore-columns {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-  .explore-nav {
-    display: flex;
-    padding-bottom: 4px;
-  }
-  .explore-nav .desktop-nav-item {
-    flex: none;
-    width: auto;
-    white-space: nowrap;
   }
 }
 @container (max-width: 425px) {

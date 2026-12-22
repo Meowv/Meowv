@@ -1,6 +1,6 @@
 [data-window-id='weather'] {
   --weather-sidebar-width: clamp(216px, 24%, 262px);
-  --weather-panel-duration: 220ms;
+  --weather-panel-duration: var(--duration-panel);
 }
 [data-window-id='weather'] [data-window-header] {
   z-index: 1;
@@ -57,20 +57,6 @@
   min-width: 0;
   min-height: 0;
   padding: 12px var(--desktop-window-padding, 16px) 14px;
-}
-.weather-sidebar-enter-active,
-.weather-sidebar-leave-active {
-  transition:
-    opacity var(--weather-panel-duration) var(--ease-out),
-    transform var(--weather-panel-duration) var(--ease-out);
-}
-.weather-sidebar-leave-active {
-  pointer-events: none;
-}
-.weather-sidebar-enter-from,
-.weather-sidebar-leave-to {
-  opacity: 0;
-  transform: translateX(-14px);
 }
 .weather-dissolve-layer {
   position: absolute;

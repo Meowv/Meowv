@@ -65,7 +65,7 @@ const range = computed(() => {
     :data-weather-theme="reading ? readingIcon(reading) : 'cloudy'"
   >
     <span class="weather-city-main">
-      <strong>{{ city }}</strong>
+      <strong class="truncate" :title="city">{{ city }}</strong>
       <span v-if="time">{{ time }}</span>
     </span>
     <span class="weather-city-temperature">{{ degrees(reading?.temperature, unit) }}</span>
@@ -111,7 +111,7 @@ const range = computed(() => {
   gap: 3px;
 }
 .weather-city-main strong {
-  overflow-wrap: anywhere;
+  min-width: 0;
   font-size: var(--text-label-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1.25;

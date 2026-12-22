@@ -119,25 +119,27 @@ onBeforeUnmount(() => {
     </Teleport>
     <div class="media-app-layout">
       <div class="media-app-content">
-        <button
-          v-if="drawerVisible"
-          type="button"
-          class="media-drawer-backdrop"
-          :aria-label="t('media.hideSidebar')"
-          @click="closeDrawer"
-        />
-        <Transition name="media-sidebar">
-          <aside
-            v-show="sidebarVisible"
-            v-reveal-scrollbar
-            :id="sidebarId"
-            class="media-app-sidebar desktop-app-scroll"
-            :aria-label="t('media.sidebar')"
-            :inert="sidebarVisible ? undefined : true"
-          >
-            <slot name="sidebar" />
-          </aside>
+        <Transition name="sidebar-scrim">
+          <button
+            v-if="drawerVisible"
+            type="button"
+            class="media-drawer-backdrop"
+            :aria-label="t('media.hideSidebar')"
+            @click="closeDrawer"
+          />
         </Transition>
+
+        <aside
+          :data-sidebar-motion="state.narrow ? 'drawer' : 'reveal'"
+          v-reveal-scrollbar
+          :id="sidebarId"
+          class="media-app-sidebar desktop-app-scroll"
+          :aria-label="t('media.sidebar')"
+          :inert="sidebarVisible ? undefined : true"
+        >
+          <slot name="sidebar" />
+        </aside>
+
         <section class="media-app-main" :inert="drawerVisible ? true : undefined">
           <header class="media-app-toolbar"><slot name="toolbar" /></header>
           <div class="media-app-body" :aria-busy="loading || undefined"><slot /></div>
@@ -198,37 +200,6 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-}
-.media-sidebar-enter-active,
-.media-sidebar-leave-active {
-  transition:
-    opacity var(--media-panel-duration) var(--ease-out),
-    transform var(--media-panel-duration) var(--ease-out);
-}
-.media-sidebar-leave-active {
-  pointer-events: none;
-}
-.media-sidebar-enter-from,
-.media-sidebar-leave-to {
-  opacity: 0;
-  transform: translateX(-14px);
-}
-/* 宽窗侧栏随正文让出的空间同步裁剪揭示，不改变底色也不与正文重叠。 */
-@container media-app (min-width: 721px) {
-  .media-app-sidebar {
-    clip-path: inset(0);
-  }
-  .media-sidebar-enter-active,
-  .media-sidebar-leave-active {
-    background: transparent;
-    transition: clip-path var(--media-panel-duration) var(--ease-out);
-  }
-  .media-sidebar-enter-from,
-  .media-sidebar-leave-to {
-    opacity: 1;
-    transform: none;
-    clip-path: inset(0 100% 0 0);
-  }
 }
 .media-drawer-backdrop {
   position: absolute;
@@ -320,6 +291,14 @@ onBeforeUnmount(() => {
   cursor: pointer;
   white-space: nowrap;
 }
+.media-app-sidebar :deep(.media-nav-item > svg) {
+  flex: none;
+}
+.media-app-sidebar :deep(.media-nav-item > span) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .media-app-sidebar :deep(.media-nav-item:hover),
 .media-app-sidebar :deep(.media-nav-item.is-open) {
   background: var(--meowv-os-hover);
@@ -399,17 +378,13 @@ onBeforeUnmount(() => {
     --media-inset: 12px;
   }
   .media-app-sidebar :deep(.media-nav) {
-    display: flex;
     padding: 5px 10px;
-    overflow: auto hidden;
-    scrollbar-width: none;
   }
   .media-app-sidebar :deep(.media-nav-heading) {
     display: none;
   }
   .media-app-sidebar :deep(.media-nav-item) {
     min-height: 34px;
-    flex: none;
     padding: 4px 9px;
     gap: 6px;
   }

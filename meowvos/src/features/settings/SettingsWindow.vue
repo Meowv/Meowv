@@ -221,16 +221,19 @@ function saveRange(key: 'dockSize' | 'dockMagnification', event: Event): void {
       class="desktop-split-columns settings-layout"
       :class="{ 'desktop-split-columns--collapsible': narrow }"
     >
-      <button
-        v-if="drawerVisible"
-        type="button"
-        class="desktop-sidebar-backdrop"
-        tabindex="-1"
-        :aria-label="t('settings.hideCategories')"
-        @click="closeDrawer"
-      />
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawerVisible"
+          type="button"
+          class="desktop-sidebar-backdrop"
+          tabindex="-1"
+          :aria-label="t('settings.hideCategories')"
+          @click="closeDrawer"
+        />
+      </Transition>
       <aside
-        v-show="!narrow || drawerVisible"
+        :data-sidebar-motion="narrow ? 'drawer' : undefined"
+        :inert="narrow && !drawerVisible ? true : undefined"
         :id="sidebarId"
         class="desktop-sidebar settings-sidebar"
         :aria-label="t('desktop.settings')"

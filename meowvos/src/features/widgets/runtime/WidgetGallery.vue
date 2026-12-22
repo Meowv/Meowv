@@ -224,15 +224,17 @@ function isAdded(selection: WidgetSelection): boolean {
       class="desktop-split-columns"
       :class="{ 'desktop-split-columns--collapsible': collapsible }"
     >
-      <button
-        v-if="drawerVisible"
-        type="button"
-        class="desktop-sidebar-backdrop"
-        :aria-label="t('common.hideSidebar')"
-        @click="closeDrawer"
-      />
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawerVisible"
+          type="button"
+          class="desktop-sidebar-backdrop"
+          :aria-label="t('common.hideSidebar')"
+          @click="closeDrawer"
+        />
+      </Transition>
       <aside
-        v-show="sidebarVisible"
+        :data-sidebar-motion="collapsible && sidebarState.narrow ? 'drawer' : 'reveal'"
         :id="sidebarId"
         class="desktop-sidebar"
         :aria-label="t('common.sidebar')"
@@ -262,7 +264,7 @@ function isAdded(selection: WidgetSelection): boolean {
             @click="selectType(definition.type)"
           >
             <AppIcon :name="definition.meta.icon" :size="24" />
-            <span class="min-w-0 break-words">{{ t(definition.meta.labelKey) }}</span>
+            <span class="min-w-0 truncate">{{ t(definition.meta.labelKey) }}</span>
           </DesktopSidebarItem>
         </div>
       </aside>
@@ -270,6 +272,7 @@ function isAdded(selection: WidgetSelection): boolean {
       <section
         v-reveal-scrollbar
         ref="previewPane"
+        :inert="drawerVisible || undefined"
         class="desktop-split-main desktop-app-scroll editor-results"
         data-gallery-previews
       >

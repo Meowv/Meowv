@@ -177,31 +177,32 @@ onBeforeUnmount(() => observer?.disconnect());
     class="clock-app"
     :data-layout="narrow ? 'stacked' : 'split'"
   >
-    <section
-      v-show="state.sidebarOpen"
-      id="clock-app-cities"
-      class="clock-app-world"
-      :aria-label="t('clockApp.world')"
+    <div
+      class="clock-app-track"
+      :data-sidebar-motion="narrow ? undefined : 'inline'"
+      :inert="!state.sidebarOpen || undefined"
+      :style="{ visibility: state.sidebarOpen ? undefined : 'hidden' }"
     >
-      <header class="clock-app-world-head">
-        <h2 class="clock-app-world-title">{{ t('clockApp.world') }}</h2>
-      </header>
-      <p v-if="saveFailed" class="clock-app-warning" role="status">
-        {{ t('clockApp.saveFailed') }}
-      </p>
-      <WorldClockList
-        v-if="ready"
-        :readings="readings"
-        :selected-id="selectedId"
-        @select="selectCity"
-        :t="t"
-        @menu="openMenu"
-        @move="moveCity"
-        @shift="shiftCity"
-        @add="openPicker"
-      />
-    </section>
-
+      <section id="clock-app-cities" class="clock-app-world" :aria-label="t('clockApp.world')">
+        <header class="clock-app-world-head">
+          <h2 class="clock-app-world-title">{{ t('clockApp.world') }}</h2>
+        </header>
+        <p v-if="saveFailed" class="clock-app-warning" role="status">
+          {{ t('clockApp.saveFailed') }}
+        </p>
+        <WorldClockList
+          v-if="ready"
+          :readings="readings"
+          :selected-id="selectedId"
+          @select="selectCity"
+          :t="t"
+          @menu="openMenu"
+          @move="moveCity"
+          @shift="shiftCity"
+          @add="openPicker"
+        />
+      </section>
+    </div>
     <section class="clock-app-local" :aria-label="selected?.city ?? t('clockApp.local')">
       <LocalClock :reading="selected ?? local" :stacked="narrow && state.sidebarOpen" :t="t" />
     </section>
@@ -255,18 +256,23 @@ onBeforeUnmount(() => observer?.disconnect());
   --clock-second-hand: var(--meowv-os-accent);
   --clock-secondary: light-dark(#636873, #b0b5bf);
   --clock-border: light-dark(#0000000a, #ffffff0a);
-  display: grid;
+  display: flex;
   height: 100%;
   min-height: 0;
-  grid-template-columns: clamp(284px, 34%, 344px) minmax(0, 1fr);
   padding: 4px var(--desktop-window-padding, 16px) var(--desktop-window-padding, 16px);
   color: var(--text);
 }
 
-.clock-app[data-expanded='false'] {
-  grid-template-columns: minmax(0, 1fr);
+.clock-app-track {
+  --panel-width: clamp(284px, 34%, 344px);
+  display: grid;
+  flex: none;
+  width: var(--panel-width);
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
 }
 .clock-app-local {
+  flex: 1;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -311,19 +317,34 @@ onBeforeUnmount(() => observer?.disconnect());
   font-size: 11.5px;
 }
 
-.clock-app[data-layout='stacked'][data-expanded='true'] {
-  display: block;
+.clock-app[data-layout='stacked'] {
+  flex-direction: column;
   overflow: hidden auto;
   padding: 4px 12px 16px;
   overscroll-behavior: contain;
 }
 
+.clock-app[data-layout='stacked'] .clock-app-track {
+  width: 100%;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--app-panel-duration) var(--ease-out),
+    visibility var(--app-panel-duration);
+}
+.clock-app[data-layout='stacked'] .clock-app-track[inert] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.clock-app[data-layout='stacked'][data-expanded='true'] .clock-app-local {
+  flex: none;
+}
 .clock-app[data-layout='stacked'] .clock-app-local {
   padding: 4px 0 12px;
 }
 
 .clock-app[data-layout='stacked'] .clock-app-world {
-  padding: 0 0 14px;
+  padding: 0;
+  overflow: clip;
 }
 
 .clock-app[data-layout='stacked'] :deep(.world-clock-list-host) {

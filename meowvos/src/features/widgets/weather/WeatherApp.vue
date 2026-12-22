@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import {
   computed,
   inject,
@@ -65,6 +66,8 @@ const validationTarget = shallowRef<WeatherLocationOption>();
 const transient = shallowRef<WeatherLocationOption | string>();
 const knownIds = computed(() => new Set(preferences.value.locations.map(({ id }) => id)));
 const sidebar = computed(() => (frame.narrow ? frame.drawerOpen : frame.sidebarOpen));
+const locationsPanel = ref<HTMLElement>();
+const sidebarMounted = useSidebarPresence(sidebar, locationsPanel);
 const active = computed(() => !props.minimized && pageVisible.value);
 let observer: ResizeObserver | undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -583,125 +586,129 @@ onBeforeUnmount(() => {
     @keydown="onKeydown"
   >
     <WeatherScene :scene="frame.scene" :active="active" :theme="weatherTheme" />
-    <button
-      v-if="frame.narrow && sidebar"
-      type="button"
-      class="weather-drawer-backdrop"
-      :aria-label="t('weatherApp.hideLocations')"
-      @click="closeDrawer"
-    />
-    <Transition name="weather-sidebar">
-      <aside
-        v-if="sidebar"
-        id="weather-app-locations"
-        class="weather-app-sidebar"
-        :aria-label="t('weatherApp.locations')"
-        :inert="!sidebar"
-      >
-        <WeatherLocationPicker
-          v-if="ready"
-          ref="picker"
-          mode="app"
-          initial-query=""
-          :language="language"
-          :known-ids="knownIds"
-          :limit-reached="preferences.locations.length >= MAX_WEATHER_LOCATIONS"
-          :t="t"
-          @select="addLocation"
-          @validating="setValidationTarget"
-          @search-active="searching = $event"
-        />
-        <TransitionGroup
-          v-show="!searching"
-          name="weather-city-order"
-          tag="ul"
-          class="weather-location-list meowv-os-scrollbar"
-          :data-sorting="dragged != null ? '' : undefined"
-        >
-          <li key="automatic">
-            <WeatherCityCard
-              location=""
-              :name="t('weatherApp.myLocation')"
-              :language="language"
-              :now="now"
-              :unit="unit"
-              :selected="query === ''"
-              :enabled="active"
-              :t="t"
-              @click="selectLocation(null)"
-              @contextmenu="showLocationMenu($event, { kind: 'auto' })"
-              @keydown.context-menu="showLocationMenu($event, { kind: 'auto' })"
-              @keydown.shift.f10="showLocationMenu($event, { kind: 'auto' })"
-            />
-          </li>
-          <li
-            key="widget-location"
-            v-if="transient && (typeof transient === 'string' || !knownIds.has(transient.id))"
-          >
-            <WeatherCityCard
-              :location="transient"
-              :name="selectedName"
-              :language="language"
-              :now="now"
-              :unit="unit"
-              :selected="true"
-              :enabled="active"
-              :t="t"
-              @click="frame.narrow && closeDrawer()"
-              @contextmenu="showLocationMenu($event, { kind: 'transient' })"
-              @keydown.context-menu="showLocationMenu($event, { kind: 'transient' })"
-              @keydown.shift.f10="showLocationMenu($event, { kind: 'transient' })"
-            />
-          </li>
-          <li
-            v-for="(location, index) in preferences.locations"
-            :key="location.id"
-            :data-weather-location="location.id"
-            :data-dragged="dragged === location.id ? '' : undefined"
-            :style="cityDragStyle(index)"
-            @pointerdown="beginDrag($event, location.id)"
-            @pointermove="moveDrag"
-            @pointerup="commitDrag"
-            @pointercancel="cancelDrag"
-            @lostpointercapture="cancelDrag"
-          >
-            <WeatherCityCard
-              :location="location"
-              :name="location.name"
-              :language="language"
-              :now="now"
-              :unit="unit"
-              :selected="typeof query !== 'string' && query.id === location.id"
-              :enabled="active"
-              :t="t"
-              @click="clickSavedLocation($event, location.id)"
-              @contextmenu="showLocationMenu($event, { kind: 'saved', id: location.id })"
-              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-              @keydown="moveWithKeyboard($event, location.id)"
-              @keydown.context-menu="showLocationMenu($event, { kind: 'saved', id: location.id })"
-              @keydown.shift.f10="showLocationMenu($event, { kind: 'saved', id: location.id })"
-            />
-          </li>
-        </TransitionGroup>
-        <div
-          class="weather-unit-choice weather-segmented"
-          role="group"
-          :aria-label="t('widget.weather.unit')"
-        >
-          <button
-            v-for="value in units"
-            :key="value"
-            type="button"
-            :aria-pressed="unit === value"
-            :aria-label="unitLabel(value)"
-            :disabled="!ready"
-            @click="setUnit(value)"
-          >
-            °{{ value }}
-          </button>
-        </div>
-      </aside>
+    <Transition name="sidebar-scrim">
+      <button
+        v-if="frame.narrow && sidebar"
+        type="button"
+        class="weather-drawer-backdrop"
+        :aria-label="t('weatherApp.hideLocations')"
+        @click="closeDrawer"
+      />
     </Transition>
+
+    <aside
+      v-if="sidebarMounted"
+      :data-sidebar-motion="frame.narrow ? 'drawer' : 'reveal'"
+      ref="locationsPanel"
+      id="weather-app-locations"
+      class="weather-app-sidebar"
+      :aria-label="t('weatherApp.locations')"
+      :inert="!sidebar || undefined"
+    >
+      <WeatherLocationPicker
+        v-if="ready"
+        ref="picker"
+        mode="app"
+        initial-query=""
+        :language="language"
+        :known-ids="knownIds"
+        :limit-reached="preferences.locations.length >= MAX_WEATHER_LOCATIONS"
+        :t="t"
+        @select="addLocation"
+        @validating="setValidationTarget"
+        @search-active="searching = $event"
+      />
+      <TransitionGroup
+        v-show="!searching"
+        name="weather-city-order"
+        tag="ul"
+        class="weather-location-list meowv-os-scrollbar"
+        :data-sorting="dragged != null ? '' : undefined"
+      >
+        <li key="automatic">
+          <WeatherCityCard
+            location=""
+            :name="t('weatherApp.myLocation')"
+            :language="language"
+            :now="now"
+            :unit="unit"
+            :selected="query === ''"
+            :enabled="active"
+            :t="t"
+            @click="selectLocation(null)"
+            @contextmenu="showLocationMenu($event, { kind: 'auto' })"
+            @keydown.context-menu="showLocationMenu($event, { kind: 'auto' })"
+            @keydown.shift.f10="showLocationMenu($event, { kind: 'auto' })"
+          />
+        </li>
+        <li
+          key="widget-location"
+          v-if="transient && (typeof transient === 'string' || !knownIds.has(transient.id))"
+        >
+          <WeatherCityCard
+            :location="transient"
+            :name="selectedName"
+            :language="language"
+            :now="now"
+            :unit="unit"
+            :selected="true"
+            :enabled="active"
+            :t="t"
+            @click="frame.narrow && closeDrawer()"
+            @contextmenu="showLocationMenu($event, { kind: 'transient' })"
+            @keydown.context-menu="showLocationMenu($event, { kind: 'transient' })"
+            @keydown.shift.f10="showLocationMenu($event, { kind: 'transient' })"
+          />
+        </li>
+        <li
+          v-for="(location, index) in preferences.locations"
+          :key="location.id"
+          :data-weather-location="location.id"
+          :data-dragged="dragged === location.id ? '' : undefined"
+          :style="cityDragStyle(index)"
+          @pointerdown="beginDrag($event, location.id)"
+          @pointermove="moveDrag"
+          @pointerup="commitDrag"
+          @pointercancel="cancelDrag"
+          @lostpointercapture="cancelDrag"
+        >
+          <WeatherCityCard
+            :location="location"
+            :name="location.name"
+            :language="language"
+            :now="now"
+            :unit="unit"
+            :selected="typeof query !== 'string' && query.id === location.id"
+            :enabled="active"
+            :t="t"
+            @click="clickSavedLocation($event, location.id)"
+            @contextmenu="showLocationMenu($event, { kind: 'saved', id: location.id })"
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+            @keydown="moveWithKeyboard($event, location.id)"
+            @keydown.context-menu="showLocationMenu($event, { kind: 'saved', id: location.id })"
+            @keydown.shift.f10="showLocationMenu($event, { kind: 'saved', id: location.id })"
+          />
+        </li>
+      </TransitionGroup>
+      <div
+        class="weather-unit-choice weather-segmented"
+        role="group"
+        :aria-label="t('widget.weather.unit')"
+      >
+        <button
+          v-for="value in units"
+          :key="value"
+          type="button"
+          :aria-pressed="unit === value"
+          :aria-label="unitLabel(value)"
+          :disabled="!ready"
+          @click="setUnit(value)"
+        >
+          °{{ value }}
+        </button>
+      </div>
+    </aside>
+
     <div ref="dissolveLayer" class="weather-dissolve-layer" aria-hidden="true" />
     <div ref="dragLayer" class="weather-drag-layer" aria-hidden="true" inert />
     <main

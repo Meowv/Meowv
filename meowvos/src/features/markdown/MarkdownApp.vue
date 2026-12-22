@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { defaultT } from '@/i18n';
 import {
   computed,
@@ -140,6 +141,7 @@ const side = computed({
   },
 });
 const drawer = computed(() => compact.value && narrowSidebar.value);
+const sidebarMounted = useSidebarPresence(side, sidebar);
 let drawerOrigin: HTMLElement | undefined;
 watch(compact, (small) => {
   if (!small) {
@@ -900,18 +902,22 @@ const inWindow = useWindowCommands(
       </div>
     </header>
     <div class="layout">
-      <button
-        v-if="drawer"
-        class="dismiss desktop-sidebar-backdrop"
-        :aria-label="defaultT('common.hideSidebar')"
-        tabindex="-1"
-        @click="closeDrawer()"
-      />
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawer"
+          class="dismiss desktop-sidebar-backdrop"
+          :aria-label="defaultT('common.hideSidebar')"
+          tabindex="-1"
+          @click="closeDrawer()"
+        />
+      </Transition>
       <aside
-        v-if="side"
+        v-if="sidebarMounted"
+        :data-sidebar-motion="compact ? 'drawer' : 'inline'"
+        :inert="!side || undefined"
         :id="sidebarId"
         ref="sidebar"
-        :class="{ 'drawer-panel': drawer }"
+        :class="{ 'drawer-panel': compact }"
         :aria-label="defaultT('markdown.navigation')"
       >
         <nav :aria-label="defaultT('markdown.navigation')">
@@ -1393,7 +1399,8 @@ aside {
   display: flex;
   flex: none;
   flex-direction: column;
-  width: var(--md-sidebar-width);
+  --panel-width: var(--md-sidebar-width);
+  width: var(--panel-width);
   min-height: 0;
   background: color-mix(in srgb, var(--surface), var(--bg) 68%);
   border-inline-end: 1px solid var(--meowv-os-divider);

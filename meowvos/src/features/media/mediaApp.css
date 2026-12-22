@@ -1,7 +1,7 @@
 .desktop-app-window[data-window-id='music'],
 .desktop-app-window[data-window-id='radio'] {
   --media-sidebar-width: clamp(202px, 21%, 240px);
-  --media-panel-duration: 220ms;
+  --media-panel-duration: var(--duration-panel);
   --app-sidebar-width: var(--media-sidebar-width);
   --app-panel-duration: var(--media-panel-duration);
 }

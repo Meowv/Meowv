@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { defaultT } from '@/i18n';
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, useId } from 'vue';
 import { useAuthStore } from '@/features/account';
@@ -49,6 +50,7 @@ const notice = ref<Notice>(),
   ptz = ref(true),
   collapsed = ref(false);
 const devicesVisible = computed(() => (drawer.value ? drawerOpen.value : !collapsed.value));
+const sidebarMounted = useSidebarPresence(devicesVisible, devicePanel);
 const directions: Record<CameraDirection, string> = {
   left: defaultT('camera.left'),
   up: defaultT('camera.up'),
@@ -460,15 +462,19 @@ onBeforeUnmount(() => {
       />
     </div>
     <template v-else>
-      <div
-        v-if="drawerOpen"
-        class="device-scrim"
-        aria-hidden="true"
-        @pointerdown.prevent
-        @click.stop="closeDevices()"
-      />
+      <Transition name="sidebar-scrim">
+        <div
+          v-if="drawerOpen"
+          class="device-scrim"
+          aria-hidden="true"
+          @pointerdown.prevent
+          @click.stop="closeDevices()"
+        />
+      </Transition>
       <aside
-        v-if="devicesVisible"
+        v-if="sidebarMounted"
+        :data-sidebar-motion="drawer ? 'drawer' : 'inline'"
+        :inert="!devicesVisible || undefined"
         :id="devicesId"
         ref="devicePanel"
         :class="{ 'device-drawer': drawer }"
@@ -680,7 +686,8 @@ main {
   overflow: auto;
 }
 aside {
-  width: 210px;
+  --panel-width: 210px;
+  width: var(--panel-width);
   flex: none;
   overflow: auto;
   overscroll-behavior: contain;

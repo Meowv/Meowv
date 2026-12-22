@@ -355,16 +355,18 @@ onBeforeUnmount(() => {
     :data-sidebar="sidebarVisible"
     :data-narrow="sidebarState.narrow ? '' : undefined"
   >
-    <div class="desktop-split-columns wallpaper-app-layout desktop-split-columns--collapsible">
-      <button
-        v-if="drawerVisible"
-        type="button"
-        class="desktop-sidebar-backdrop"
-        :aria-label="t('common.hideSidebar')"
-        @click="closeDrawer"
-      />
+    <div class="desktop-split-columns desktop-split-columns--collapsible">
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawerVisible"
+          type="button"
+          class="desktop-sidebar-backdrop"
+          :aria-label="t('common.hideSidebar')"
+          @click="closeDrawer"
+        />
+      </Transition>
       <aside
-        v-show="sidebarVisible"
+        :data-sidebar-motion="sidebarState.narrow ? 'drawer' : 'reveal'"
         v-reveal-scrollbar
         :id="sidebarId"
         class="desktop-sidebar desktop-app-scroll"
@@ -381,13 +383,16 @@ onBeforeUnmount(() => {
               @click="setView(option)"
             >
               <UiIcon :name="navIcons[option]" :size="18" />
-              <span>{{ t('wallpaper.' + option) }}</span>
+              <span class="min-w-0 truncate">{{ t('wallpaper.' + option) }}</span>
             </DesktopSidebarItem>
           </template>
         </nav>
       </aside>
 
-      <div class="desktop-split-main wallpaper-main flex min-h-0 min-w-0 flex-col gap-3">
+      <div
+        :inert="drawerVisible || undefined"
+        class="desktop-split-main wallpaper-main flex min-h-0 min-w-0 flex-col gap-3"
+      >
         <div v-if="browsing" class="wallpaper-toolbar flex flex-wrap items-center gap-2">
           <div class="wallpaper-tabs">
             <button
@@ -875,28 +880,6 @@ onBeforeUnmount(() => {
   }
 }
 @container (max-width: 720px) {
-  .wallpaper-app-layout {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 12px;
-  }
-  .desktop-nav {
-    display: flex;
-    overflow: auto hidden;
-    scrollbar-width: none;
-  }
-  .desktop-nav-item {
-    flex: none;
-    width: auto;
-    white-space: nowrap;
-  }
-  .wallpaper-nav-divider {
-    width: 1px;
-    height: 24px;
-    flex: none;
-    align-self: center;
-    margin: 0 4px;
-  }
   .wallpaper-search {
     flex-basis: 100%;
     min-width: 0;

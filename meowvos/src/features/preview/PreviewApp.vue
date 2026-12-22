@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PreviewSource, PreviewWindowFiles } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
@@ -39,6 +40,7 @@ const root = ref<HTMLElement>();
 const batchPanel = ref<HTMLElement>();
 const infoVisible = ref(false);
 const batchVisible = ref(false);
+const sidebarMounted = useSidebarPresence(batchVisible, batchPanel);
 const narrow = ref(false);
 const wrap = ref(true);
 const area = ref<HTMLElement>();
@@ -290,16 +292,20 @@ const inWindow = useWindowCommands(
         </button>
       </header>
       <div class="workspace">
-        <button
-          v-if="overlay"
-          type="button"
-          class="backdrop"
-          tabindex="-1"
-          :aria-label="t('preview.closePanel')"
-          @click="infoVisible ? closeInfo() : closeBatch()"
-        />
+        <Transition name="sidebar-scrim">
+          <button
+            v-if="overlay"
+            type="button"
+            class="backdrop"
+            tabindex="-1"
+            :aria-label="t('preview.closePanel')"
+            @click="infoVisible ? closeInfo() : closeBatch()"
+          />
+        </Transition>
         <aside
-          v-if="batchVisible && batch.length > 1"
+          v-if="sidebarMounted && batch.length > 1"
+          :data-sidebar-motion="narrow ? 'drawer' : 'inline'"
+          :inert="!batchVisible || undefined"
           ref="batchPanel"
           class="panel batch"
           :aria-label="t('preview.batch')"
@@ -534,7 +540,8 @@ const inWindow = useWindowCommands(
   padding: var(--space-4);
 }
 .panel {
-  width: clamp(10rem, 23%, 15rem);
+  --panel-width: clamp(10rem, 23%, 15rem);
+  width: var(--panel-width);
   flex: none;
   display: flex;
   flex-direction: column;

@@ -1,4 +1,5 @@
 <script setup lang="ts" generic="T">
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { defaultT } from '@/i18n';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import type { useDocuments } from './useDocuments';
@@ -36,6 +37,7 @@ const drawerOpen = computed(() => compact.value && showSidebar.value);
 const sidebarId = useId();
 const toggle = ref<HTMLButtonElement>();
 const listPanel = ref<HTMLElement>();
+const sidebarMounted = useSidebarPresence(showSidebar, listPanel);
 const listScroll = ref<HTMLElement>();
 let savedScroll = 0;
 const fileBar = ref<HTMLElement>();
@@ -284,14 +286,22 @@ const filtered = computed(() =>
       <slot name="auxiliary" />
     </header>
     <div class="doc-row">
-      <button
-        v-if="drawerOpen"
-        class="dismiss"
-        :aria-label="defaultT('common.hideSidebar')"
-        tabindex="-1"
-        @click="closeSidebar"
-      />
-      <aside v-if="showSidebar" :id="sidebarId" ref="listPanel">
+      <Transition name="sidebar-scrim">
+        <button
+          v-if="drawerOpen"
+          class="dismiss"
+          :aria-label="defaultT('common.hideSidebar')"
+          tabindex="-1"
+          @click="closeSidebar"
+        />
+      </Transition>
+      <aside
+        v-if="sidebarMounted"
+        :data-sidebar-motion="compact ? 'drawer' : 'inline'"
+        :inert="!showSidebar || undefined"
+        :id="sidebarId"
+        ref="listPanel"
+      >
         <input
           ref="search"
           v-model="query"
@@ -451,7 +461,8 @@ main {
   flex-direction: column;
 }
 aside {
-  width: 215px;
+  --panel-width: 215px;
+  width: var(--panel-width);
   flex: none;
   padding: 12px;
   gap: 10px;
