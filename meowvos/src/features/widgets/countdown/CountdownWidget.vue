@@ -208,7 +208,7 @@ const dayStyles = computed(() => {
 }
 
 [data-countdown-status='future'] .countdown-status {
-  color: var(--meowv-os-warning);
+  color: var(--meowv-os-accent);
 }
 
 .mini .countdown-status {
