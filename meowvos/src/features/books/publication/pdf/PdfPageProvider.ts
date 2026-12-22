@@ -69,6 +69,15 @@ export class PdfPageProvider implements PageProvider {
     return this.#loadedDocument.document.numPages;
   }
 
+  async pageText(pageNumber: number, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const page = await this.#getPage(pageNumber);
+    const content = await page.getTextContent();
+    signal.throwIfAborted();
+    return content.items
+      .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : '') : ''))
+      .join('');
+  }
   locatorForPage(pageNumber: number): BookLocator {
     this.#assertPageNumber(pageNumber);
     return { kind: 'fixed', pageNumber };
