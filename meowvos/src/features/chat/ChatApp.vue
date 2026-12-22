@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '@/features/account';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import { AppIcon, UiIcon } from '@/shared/icons';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 import { useChatHost } from './host';
@@ -276,16 +277,16 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
 </script>
 <template>
   <section ref="root" class="chat" @wheel.stop>
-    <div v-if="!auth.isVerified || !chat" class="empty">
-      <AppIcon name="chat" size="56px" /><strong>{{ t('chat.room') }}</strong>
-      <p>{{ t(auth.userId ? 'chat.offline' : 'chat.login') }}</p>
-      <button
-        class="meowv-os-primary-button"
-        @click="auth.userId ? auth.refreshProfile() : login()"
-      >
-        {{ t(auth.userId ? 'common.retry' : 'auth.loginTab') }}
-      </button>
-    </div>
+    <AppContentState
+      v-if="!auth.isVerified || !chat"
+      class="chat-gate"
+      app-icon="chat"
+      :kind="auth.userId ? 'error' : 'empty'"
+      :label="t('chat.room')"
+      :detail="t(auth.userId ? 'chat.offline' : 'chat.login')"
+      :action-label="t(auth.userId ? 'common.retry' : 'auth.loginTab')"
+      @action="auth.userId ? auth.refreshProfile() : login()"
+    />
     <template v-else>
       <header class="room-bar">
         <AppIcon name="chat" size="24px" />
@@ -506,6 +507,10 @@ main,
   color: var(--text);
   container-type: inline-size;
   overflow: hidden;
+}
+.chat-gate {
+  flex: 1;
+  overflow: auto;
 }
 .empty {
   flex: 1;

@@ -7,7 +7,7 @@ export const chat = {
   'chat.closeMembers': '关闭成员列表',
   'chat.self': '（我）',
   'chat.me': '我',
-  'chat.login': '登录后即可参与公共聊天',
+  'chat.login': '登录后可参与公共聊天。房间内的成员能看到你的消息、昵称和头像。',
   'chat.offline': '请联网后重新验证账号',
   'chat.connecting': '连接中…',
   'chat.connected': '已连接',

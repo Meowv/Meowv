@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { UiIcon } from '@/shared/icons';
-import type { UiIconName } from '@/shared/icons/types';
+import { AppIcon, UiIcon } from '@/shared/icons';
+import type { AppIconName, UiIconName } from '@/shared/icons/types';
 
 type Kind = 'empty' | 'loading' | 'error';
 const props = withDefaults(
@@ -10,6 +10,7 @@ const props = withDefaults(
     label: string;
     detail?: string;
     icon?: UiIconName;
+    appIcon?: AppIconName;
     layout?: 'panel' | 'inline';
     actionLabel?: string;
   }>(),
@@ -23,9 +24,11 @@ const stateIcon = computed(() => props.icon ?? icons[props.kind]);
 
 <template>
   <div class="app-content-state" :data-kind="kind" :data-layout="layout">
-    <UiIcon :name="stateIcon" :size="layout === 'inline' ? 20 : 30" class="state-icon" />
+    <AppIcon v-if="appIcon" :name="appIcon" size="56px" />
+    <UiIcon v-else :name="stateIcon" :size="layout === 'inline' ? 20 : 30" class="state-icon" />
     <div class="state-copy" role="status" aria-atomic="true">
-      <p class="state-label">{{ label }}</p>
+      <h2 v-if="appIcon" class="state-label">{{ label }}</h2>
+      <p v-else class="state-label">{{ label }}</p>
       <p v-if="detail" class="state-detail">{{ detail }}</p>
     </div>
     <button
@@ -77,6 +80,9 @@ const stateIcon = computed(() => props.icon ?? icons[props.kind]);
 }
 [data-layout='inline'] .state-copy {
   flex: 1 1 12rem;
+}
+h2.state-label {
+  font-size: var(--text-headline-size);
 }
 .state-label {
   font-weight: 600;

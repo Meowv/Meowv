@@ -447,8 +447,9 @@ onBeforeUnmount(() => {
       <AppContentState
         v-if="!auth.userId"
         kind="empty"
-        icon="lock"
-        :label="defaultT('camera.signInHint')"
+        app-icon="camera"
+        :label="defaultT('camera.remote')"
+        :detail="defaultT('camera.signInHint')"
         :action-label="defaultT('auth.loginTab')"
         @action="login"
       />
