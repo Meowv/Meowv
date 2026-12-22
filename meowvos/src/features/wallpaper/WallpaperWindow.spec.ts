@@ -80,6 +80,32 @@ it('keeps results visible during debounce and supports loading the next page wit
   }
 });
 
+it('applies a wallpaper directly from the card action without opening the detail', async () => {
+  vi.mocked(wallpaperRepository.query).mockResolvedValue({
+    items: [item(1, 'First')],
+    nextCursor: null,
+    hasMore: false,
+  });
+  const pinia = createPinia();
+  const wallpaper = useWallpaperStore(pinia);
+  const applyCatalog = vi.spyOn(wallpaper, 'applyCatalog').mockResolvedValue(true);
+  const wrapper = mount(WallpaperWindow, { global: { plugins: [pinia] } });
+  try {
+    await flushPromises();
+    const card = wrapper.get('[data-wallpaper-id="1"]');
+    const button = card.get<HTMLButtonElement>('.wallpaper-apply');
+    expect(button.attributes('aria-label')).toBe(defaultT('wallpaper.apply'));
+    expect(button.attributes('title')).toBe(defaultT('wallpaper.apply'));
+    expect(button.find('svg').exists()).toBe(true);
+    expect(button.attributes('aria-current')).toBeUndefined();
+    await button.trigger('click');
+    expect(applyCatalog).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), true);
+    expect(wrapper.find('[data-wallpaper-detail]').exists()).toBe(false);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('keeps the thumbnail poster after a video fails while the pointer stays over the card', async () => {
   const selected = item(1, 'First');
   const wrapper = mount(WallpaperThumbnail, {

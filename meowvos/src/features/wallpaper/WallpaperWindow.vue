@@ -22,7 +22,7 @@ import type { WallpaperCategory, WallpaperCursor, WallpaperItem } from './catalo
 import { catalogMedia } from './catalog/mediaSources';
 import WallpaperThumbnail from './components/WallpaperThumbnail.vue';
 import WallpaperEffects from './components/WallpaperEffects.vue';
-import { useWallpaperStore, wallpaperError } from './runtime/store';
+import { catalogSource, useWallpaperStore, wallpaperError } from './runtime/store';
 import { selectedWallpaper } from './detailSelection';
 import { wallpaperMetadata, wallpaperTitle as title } from './labels';
 import { useWallpaperPlayback } from './runtime/useWallpaperPlayback';
@@ -655,7 +655,22 @@ onBeforeUnmount(() => {
               </button>
               <button
                 type="button"
-                class="wallpaper-favorite"
+                class="wallpaper-card-action wallpaper-apply"
+                :aria-current="isCurrent(item) ? 'true' : undefined"
+                :aria-label="t('wallpaper.apply')"
+                :title="t('wallpaper.apply')"
+                :disabled="wallpaper.loading || !catalogSource(item)"
+                @click.stop="perform(wallpaper.applyCatalog(item, true), true)"
+              >
+                <UiIcon
+                  :name="isCurrent(item) ? 'confirm' : 'desktop'"
+                  :size="16"
+                  aria-hidden="true"
+                />
+              </button>
+              <button
+                type="button"
+                class="wallpaper-card-action wallpaper-favorite"
                 :aria-pressed="favoriteIds.has(item.id)"
                 :aria-label="
                   t(
@@ -781,7 +796,8 @@ onBeforeUnmount(() => {
     transform: scale(1.025);
   }
 }
-.wallpaper-favorite {
+.wallpaper-card-action {
+  --wallpaper-action-badge: light-dark(rgb(255 255 255 / 68%), rgb(67 76 93 / 72%));
   position: absolute;
   top: 6px;
   right: 6px;
@@ -790,32 +806,57 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--meowv-os-on-image);
+  color: light-dark(rgb(21 27 39 / 82%), var(--meowv-os-on-image));
   isolation: isolate;
 }
-.wallpaper-favorite::before {
+.wallpaper-apply {
+  right: 38px;
+}
+.wallpaper-favorite:disabled,
+.wallpaper-apply:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.wallpaper-card-action::before {
   content: '';
   position: absolute;
   z-index: -1;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--meowv-os-image-badge);
+  background: var(--wallpaper-action-badge);
+  box-shadow:
+    inset 0 0 0 1px light-dark(rgb(255 255 255 / 58%), rgb(255 255 255 / 18%)),
+    0 2px 6px light-dark(rgb(21 27 39 / 16%), rgb(0 0 0 / 22%));
+  backdrop-filter: blur(10px) saturate(1.15);
 }
-.wallpaper-favorite[aria-pressed='true'] {
-  color: color-mix(in srgb, var(--accent) 70%, #f4f6fb);
+@media (hover: hover) {
+  .wallpaper-card-action:not(:disabled):hover::before {
+    background: color-mix(in srgb, var(--wallpaper-action-badge) 86%, white);
+  }
+}
+.wallpaper-favorite[aria-pressed='true']::before,
+.wallpaper-apply[aria-current='true']::before {
+  background: color-mix(in srgb, var(--meowv-os-accent) 45%, var(--wallpaper-action-badge));
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .wallpaper-favorite:hover {
+  .wallpaper-card-action:not(:disabled):hover {
     scale: 1.06;
   }
 }
 @media (pointer: coarse) {
-  .wallpaper-favorite {
-    width: 44px;
-    height: 44px;
+  .wallpaper-card-action {
     top: 0;
     right: 0;
+    width: 44px;
+    height: 44px;
+  }
+  .wallpaper-apply {
+    right: 48px;
+  }
+  .wallpaper-card-action::before {
+    width: 44px;
+    height: 44px;
   }
 }
 .wallpaper-preferences {
@@ -869,7 +910,7 @@ onBeforeUnmount(() => {
 }
 @media (forced-colors: active) {
   .wallpaper-card-main:focus-visible,
-  .wallpaper-favorite:focus-visible {
+  .wallpaper-card-action:focus-visible {
     outline-color: Highlight;
   }
 }
