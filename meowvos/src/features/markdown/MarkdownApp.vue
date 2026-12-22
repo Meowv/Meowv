@@ -19,6 +19,7 @@ import { UiIcon, AppIcon } from '@/shared/icons';
 import { showToast } from '@/shared/composables/useToast';
 import { documentSaveActions } from '@/shared/documents/fileActions';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
+import { fileId } from '@/core/files/sessions';
 import EditorMenu from '@/shared/documents/EditorMenu.vue';
 import EditorSeparator from '@/shared/documents/EditorSeparator.vue';
 import DesktopSearch from '@/shared/ui/desktop-window/DesktopSearch.vue';
@@ -746,7 +747,55 @@ function insert(start: string, end = '') {
   input.setSelectionRange(a + start.length, b + start.length, direction);
   track(tab);
 }
-function insertAsset(asset: WorkspaceFileNode) {
+const assetSearch = ref('');
+const assetsShown = ref(40);
+watch(assetSearch, () => (assetsShown.value = 40));
+const filteredAssets = computed(
+  () =>
+    tree.value?.assets.filter((a) =>
+      a.path.toLowerCase().includes(assetSearch.value.trim().toLowerCase()),
+    ) ?? [],
+);
+const thumbnails = shallowRef(new Map<string, string>());
+watch(
+  () => (panel.value === 'assets' ? filteredAssets.value.slice(0, assetsShown.value) : []),
+  async (items, _, cleanup) => {
+    const urls = new Map<string, string>();
+    let stale = false;
+    cleanup(() => {
+      stale = true;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    });
+    thumbnails.value = urls;
+    for (const item of items) {
+      if (stale) return;
+      try {
+        const file = await item.handle.getFile();
+        if (
+          !stale &&
+          file.size <= 12 * 1024 ** 2 &&
+          /^image\/(png|jpeg|gif|webp)$/.test(file.type)
+        ) {
+          urls.set(item.path, URL.createObjectURL(file));
+          thumbnails.value = new Map(urls);
+        }
+      } catch {
+        /* 失去授权时仍可查看路径。 */
+      }
+    }
+  },
+);
+async function copyReference(asset: WorkspaceFileNode) {
+  const text = assetReference(asset);
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast(defaultT('markdown.copied'));
+  } catch {
+    showToast(defaultT('markdown.copyFailed'));
+  }
+}
+function assetReference(asset: WorkspaceFileNode) {
   const path = active.value?.path;
   if (!path) return;
   const parts = path.split('/').slice(0, -1),
@@ -755,11 +804,28 @@ function insertAsset(asset: WorkspaceFileNode) {
     parts.shift();
     dest.shift();
   }
-  insert(formatMarkdownImageReference(asset.name, '../'.repeat(parts.length) + dest.join('/')));
+  return formatMarkdownImageReference(asset.name, '../'.repeat(parts.length) + dest.join('/'));
 }
-async function attach() {
+function insertAsset(asset: WorkspaceFileNode) {
+  const text = assetReference(asset);
+  if (text) insert(text);
+}
+function receiveImage(event: ClipboardEvent | DragEvent) {
+  const files = 'clipboardData' in event ? event.clipboardData?.files : event.dataTransfer?.files;
+  if (
+    files?.length !== 1 ||
+    !files[0].type.startsWith('image/') ||
+    !active.value?.path ||
+    active.value.locked
+  )
+    return;
+  event.stopPropagation();
+  event.preventDefault();
+  targetSource(active.value);
+  void attach(files[0]);
+}
+async function attach(file = attachment.value?.files?.[0]) {
   const input = attachment.value,
-    file = input?.files?.[0],
     tab = active.value,
     root = tree.value?.root;
   if (input) input.value = '';
@@ -774,9 +840,16 @@ async function attach() {
       tab.path.split('/').slice(0, -1).join('/'),
     );
     if (!parent || !alive || !sourceFor(tab) || root !== tree.value?.root) return;
-    await fs.createFile(parent, file.name, file);
-    if (!alive || tab !== active.value || root !== tree.value?.root) return;
-    insert(formatMarkdownImageReference(file.name, file.name));
+    await fs.ensurePermission(parent, 'readwrite');
+    if (!alive || !sourceFor(tab) || root !== tree.value?.root) return;
+    const folder = await parent.getDirectoryHandle('assets', { create: true });
+    if (!alive || !sourceFor(tab) || root !== tree.value?.root) return;
+    const filename = fileId() + '.' + file.type.slice(6);
+    await fs.createFile(folder, filename, file);
+    if (!alive || root !== tree.value?.root) return;
+    if (sourceFor(tab)) insert(formatMarkdownImageReference(file.name, 'assets/' + filename));
+    else showToast(defaultT('markdown.assetStored'));
+
     await load(root.handle);
   } catch (e) {
     report(e);
@@ -1162,16 +1235,42 @@ const inWindow = useWindowCommands(
               {{ d.title }}
             </button></template
           >
-          <template v-if="panel === 'assets'"
-            ><button
-              v-for="asset in tree?.assets"
+          <template v-if="panel === 'assets' && tree">
+            <input
+              v-model="assetSearch"
+              type="search"
+              :placeholder="defaultT('markdown.searchAssets')"
+              :aria-label="defaultT('markdown.searchAssets')"
+            />
+            <div
+              class="asset-row"
+              v-for="asset in filteredAssets.slice(0, assetsShown)"
               :key="asset.path"
-              :disabled="!active?.path || !canInsert"
-              class="row"
-              :title="defaultT(canInsert ? 'markdown.insertImage' : 'markdown.targetSource')"
-              @click="insertAsset(asset)"
             >
-              {{ asset.path }}
+              <button
+                :disabled="!active?.path || !canInsert"
+                class="row"
+                :title="defaultT(canInsert ? 'markdown.insertImage' : 'markdown.targetSource')"
+                @click="insertAsset(asset)"
+              >
+                <img
+                  v-if="thumbnails.has(asset.path)"
+                  :src="thumbnails.get(asset.path)"
+                  alt=""
+                  width="34"
+                  height="34"
+                  loading="lazy"
+                />{{ asset.path }}</button
+              ><button
+                :disabled="!active?.path"
+                :aria-label="defaultT('markdown.copyAsset', { name: asset.name })"
+                @click="copyReference(asset)"
+              >
+                <UiIcon name="copy" :size="16" />
+              </button>
+            </div>
+            <button v-if="assetsShown < filteredAssets.length" @click="assetsShown += 40">
+              {{ defaultT('markdown.moreAssets') }}
             </button></template
           >
           <small v-if="panel !== 'files' && !tree">{{ defaultT('markdown.needsWorkspace') }}</small>
@@ -1296,7 +1395,7 @@ const inWindow = useWindowCommands(
               ref="attachment"
               type="file"
               accept="image/png,image/jpeg,image/webp,image/gif"
-              @change="attach"
+              @change="attach()"
             />
             <small v-if="sourceVisible && previewTarget" class="target-hint" role="status">{{
               defaultT('markdown.targetSource')
@@ -1378,6 +1477,8 @@ const inWindow = useWindowCommands(
               :value="tab.text"
               :readonly="tab.locked"
               @scroll="scrollPane"
+              @paste="receiveImage"
+              @drop="receiveImage"
               :placeholder="defaultT('markdown.writeHint')"
               :aria-label="tab.name"
               spellcheck="false"
@@ -1714,6 +1815,23 @@ nav button[aria-pressed='true'] {
   min-height: 40px;
   padding: 3px 9px;
   border-bottom: 1px solid var(--meowv-os-divider);
+}
+.asset-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.asset-row .row {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.asset-row img {
+  object-fit: contain;
+  flex: none;
+}
+.asset-row button:last-child {
+  padding: 8px;
 }
 .format-tools {
   gap: 2px;
