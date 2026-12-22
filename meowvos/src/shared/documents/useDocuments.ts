@@ -105,10 +105,13 @@ export function useDocuments<T>(
     }
   }
   // 限制历史副本体积，避免大型附件多次复制耗尽浏览器空间。
+  let lastSnapshotAttempt = 0;
   function snapshot(doc: LocalDocument<T>, manual: boolean) {
     const limit = historyLimit || 5;
     const now = Date.now();
-    if (!manual && now - (doc.historyDates?.[0] ?? 0) < 60000) return doc;
+    if (!manual && now - Math.max(lastSnapshotAttempt, doc.historyDates?.[0] ?? 0) < 60000)
+      return doc;
+    lastSnapshotAttempt = now;
     const points = [doc.content, ...(doc.history ?? [])].slice(0, limit);
     const dates = [now, ...(doc.historyDates ?? [])];
     let remaining = 12 * 1024 * 1024;
@@ -182,6 +185,7 @@ export function useDocuments<T>(
   function activate(doc: LocalDocument<T>, fresh = false) {
     autoWrite.value = false;
     clearTimeout(diskTimer);
+    lastSnapshotAttempt = 0;
     current.value = doc;
     activation.value++;
     version++;
