@@ -306,7 +306,7 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
       <header class="room-bar">
         <AppIcon name="chat" size="24px" />
         <div class="room-identity">
-          <strong>{{ t('chat.room') }}</strong><small :class="chat.phase">{{
+          <strong>{{ t('chat.room') }}</strong><small role="status" :class="chat.phase">{{
             t('chat.' + chat.phase)
           }}</small>
         </div>
@@ -345,6 +345,9 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
           <div ref="timeline" class="timeline">
             <div
               class="feed"
+              role="log"
+              aria-live="off"
+              :aria-busy="chat.loading || undefined"
               ref="list"
               @scroll.passive="scroll"
               tabindex="0"
@@ -435,9 +438,17 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
               v-if="!mentionOpen && chat.phase === 'connected' && (chat.after || !chat.atBottom)"
               class="jump"
             >
-              <button class="latest" :disabled="chat.loading" @click="page('latest')">
+              <button
+                aria-live="polite"
+                aria-atomic="true"
+                class="latest"
+                :disabled="chat.loading"
+                @click="page('latest')"
+              >
                 <UiIcon name="chevron-down" :size="15" />{{
-                  t(chat.hasNew || chat.unread.size ? 'chat.new' : 'chat.latest')
+                  chat.unread.size
+                    ? t('chat.unreadCount', { count: chat.unread.size })
+                    : t(chat.hasNew ? 'chat.new' : 'chat.latest')
                 }}
               </button>
             </div>

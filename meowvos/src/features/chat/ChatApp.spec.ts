@@ -271,8 +271,12 @@ describe('写作轨道和排版', () => {
 
 it('消息加载提示可独立关闭，保留输入草稿', async () => {
   const { wrapper, room } = renderRoom(600);
+  room.unread.add('new');
+  room.atBottom = false;
   room.error = '消息加载失败';
   await flushPromises();
+  expect(wrapper.get('[role="log"]').attributes('aria-live')).toBe('off');
+  expect(wrapper.get('.latest').text()).toBe('1 条未读消息');
   expect(wrapper.get('[role="alert"]').text()).toBe(room.error);
   await wrapper.get('button[aria-label="关闭消息加载提示"]').trigger('click');
   expect(room.error).toBe('');

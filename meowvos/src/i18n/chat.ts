@@ -22,6 +22,7 @@ export const chat = {
   'chat.older': '查看更早的消息',
   'chat.newer': '查看后续消息',
   'chat.latest': '回到最新',
+  'chat.unreadCount': '{count} 条未读消息',
   'chat.new': '有新消息',
   'chat.unread': '聊天有 {count} 条未读消息',
   'chat.mention': '有人在聊天室提到了你',
