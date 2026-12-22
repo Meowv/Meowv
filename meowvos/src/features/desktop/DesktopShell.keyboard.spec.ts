@@ -1640,6 +1640,29 @@ it('shows the shortened blank desktop menu and uses the widgets app icon', async
   expect(wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).attributes('aria-label')).toBe('小组件');
 });
 
+it('does not open the desktop menu when right-clicking the Stage Manager rail', async () => {
+  const { wrapper, pinia } = mountDesktop([[link('Home'), WIDGETS_APP, SETTINGS_APP]]);
+  await usePreferencesStore(pinia).setStageManager(true);
+  await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click');
+  await wrapper.get(`[data-item-id="${SETTINGS_APP_ID}"]`).trigger('click');
+  const reveal = wrapper.get('[data-stage-reveal]');
+  const rail = wrapper.get('[data-stage-rail]');
+  const group = wrapper.get('[data-stage-group]');
+
+  for (const target of [reveal, rail, group]) {
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      clientX: 40,
+      clientY: 300,
+    });
+    target.element.dispatchEvent(event);
+    await nextTick();
+    expect(event.defaultPrevented).toBe(true);
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false);
+  }
+});
+
 it('reports whether tidying moved tiles and keeps the existing undo entry', async () => {
   const big: DesktopItem = {
     id: 'Big',

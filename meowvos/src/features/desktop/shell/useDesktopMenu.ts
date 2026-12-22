@@ -274,6 +274,7 @@ export function useDesktopMenu({
    * 只监听页面区域会让顶部条、网格外边距、角落控件和分页圆点成为盲区。
    * 图标会阻止冒泡并打开自己的菜单，因此到达根节点的右键必然发生在空白处。
    * 自带遮罩的浮层（文件夹、锁屏、浮动窗口）被排除；
+   * 台前调度栏属于窗口宿主，不弹桌面菜单；
    * 文本框的原生菜单由全局处理器屏蔽，这里只避免弹出桌面菜单。
    */
   function onRootContextMenu(event: MouseEvent): void {
@@ -288,7 +289,9 @@ export function useDesktopMenu({
     event.preventDefault();
     const insideFolder = Boolean(target?.closest('[data-folder-panel]'));
     if (
-      target?.closest('[role="menu"], [data-item-id], [data-lock-screen]') ||
+      target?.closest(
+        '[role="menu"], [data-item-id], [data-lock-screen], [data-stage-rail], [data-stage-reveal]',
+      ) ||
       blocked() ||
       Boolean(openedFolderId.value) !== insideFolder ||
       locked.value
