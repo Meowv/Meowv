@@ -33,6 +33,7 @@ internal static class AuthSetupPage
                                      <p class="side-head">服务管理</p>
                                      <nav class="side-nav" aria-label="配置分区">
                                        <a class="nav-item" href="#panel-users">用户账户</a>
+                                       <a class="nav-item" href="#panel-chat">聊天管理</a>
                                        <a class="nav-item" href="#panel-camera">摄像头</a>
                                        <a class="nav-item" href="#panel-music">音乐服务</a>
                                        <a class="nav-item" href="#panel-qq">音乐会员</a>
@@ -62,6 +63,19 @@ internal static class AuthSetupPage
                                          <form id="user-search" class="search-row" role="search"><input id="user-query" type="search" autocomplete="off" aria-label="搜索账户" placeholder="搜索邮箱或昵称"/><button id="users-refresh" class="secondary" data-private type="submit">查询</button></form>
                                          <div id="user-list" class="device-list"></div>
                                          <div class="actions"><button id="users-more" class="secondary" data-private type="button" hidden>加载更多</button></div>
+                                       </section>
+                                       <section id="panel-chat" class="panel" aria-labelledby="chat-title" hidden>
+                                         <div class="panel-head"><h2 id="chat-title">公共聊天消息</h2></div>
+                                         <p class="status-note">点击聊天中的消息时间复制编号。标记删除后仍可恢复，永久清除无法撤销。</p>
+                                         <form id="chat-form" class="form-stack">
+                                           <label for="chat-id">消息编号<input id="chat-id" inputmode="numeric" autocomplete="off" pattern="[1-9][0-9]{0,18}" maxlength="19" data-private required /></label>
+                                           <div class="actions">
+                                             <button type="submit" class="secondary" value="delete" data-private>标记删除</button>
+                                             <button type="submit" class="secondary" value="restore" data-private>恢复消息</button>
+                                             <button type="submit" class="text-button" value="purge" data-private>永久清除</button>
+                                           </div>
+                                         </form>
+                                         <p id="chat-status" class="status-note" role="status"></p>
                                        </section>
                                        <section id="panel-camera" class="panel" aria-labelledby="camera-title" hidden>
                                          <div class="panel-head"><h2 id="camera-title">小米账号</h2><span id="camera-status" class="pill" role="status">待检查</span></div>
@@ -108,7 +122,7 @@ internal static class AuthSetupPage
                                  });
                                  window.addEventListener("storage", event => { if (event.key === themeKey && ["light", "dark"].includes(event.newValue)) applyTheme(event.newValue); });
                                  applyTheme(document.documentElement.dataset.theme || "light");
-                                 const panels = { "panel-users": "用户账户", "panel-camera": "摄像头", "panel-music": "音乐服务", "panel-qq": "音乐会员", "panel-meowv-os": "MeowvOS" };
+                                 const panels = { "panel-chat": "聊天管理", "panel-users": "用户账户", "panel-camera": "摄像头", "panel-music": "音乐服务", "panel-qq": "音乐会员", "panel-meowv-os": "MeowvOS" };
                                  const selectPanel = () => {
                                    const requested = location.hash.slice(1);
                                    const id = Object.hasOwn(panels, requested) ? requested : "panel-users";
@@ -188,6 +202,8 @@ internal static class AuthSetupPage
                                    $("qq-status").textContent = "待读取";
                                  };
                                  const showGate = () => {
+                                   $("chat-form").reset();
+                                   $("chat-status").textContent = "";
                                    document.body.classList.remove("authenticated");
                                    $("workspace").hidden = true;
                                    $("gate").hidden = false;
@@ -225,6 +241,8 @@ internal static class AuthSetupPage
                                        notify("管理密钥无效或已变更，请重新验证。", "error");
                                        throw new Error("管理密钥无效或已变更，请重新验证。");
                                      }
+                                     if (path.startsWith("/api/v1/chat/") && response.status === 404) throw new Error("消息不存在或无法执行此操作。");
+                                     if (path.startsWith("/api/v1/chat/") && response.status === 503) throw new Error("聊天服务暂不可用。");
                                      if (response.status === 429) throw new Error("操作过于频繁，请稍后重试。");
                                      throw new Error(data?.title || (path.startsWith("/api/v1/music/") ? "音乐凭据管理不可用，请检查模块配置。" : "") || (response.status === 503 ? "摄像头模块尚未就绪，请检查服务配置与 FFmpeg 后重启服务。" : "操作失败，请稍后重试。"));
                                    }
@@ -306,6 +324,29 @@ internal static class AuthSetupPage
                                    loadUsers(true).catch(error => { $("users-description").textContent = error.message; badge("users-status", "暂不可用", "warning"); });
                                    loadQQ().catch(error => { $("qq-status").textContent = error.message; });
                                    loadMeowvOS().catch(error => { badge("meowv-os-status", "暂不可用", "warning"); $("meowv-os-description").textContent = error.message; });
+                                 };
+                                 $("chat-form").onsubmit = event => {
+                                   event.preventDefault();
+                                   const id = $("chat-id").value.trim();
+                                   const op = event.submitter?.value;
+                                   if (!authenticated || busy || !["delete", "restore", "purge"].includes(op)) return;
+                                   $("chat-status").textContent = "";
+                                   if (!/^[1-9][0-9]{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) {
+                                     $("chat-status").textContent = "请填写有效的消息编号。";
+                                     return;
+                                   }
+                                   const label = event.submitter.textContent.trim();
+                                   if (op === "purge") {
+                                     if (prompt("永久清除消息 " + id + " 后无法恢复。请重新输入该消息编号以确认。") !== id) return;
+                                   } else if (!confirm("确定对消息 " + id + " 执行“" + label + "”吗？")) return;
+                                   run(async () => {
+                                     const suffix = op === "restore" ? "/restore" : op === "purge" ? "?permanent=true" : "";
+                                     await request("/api/v1/chat/admin/messages/" + id + suffix, {
+                                       method: op === "restore" ? "POST" : "DELETE", headers: { "X-Chat-Request": "1" }, redirect: "error"
+                                     });
+                                     $("chat-status").textContent = "消息 " + id + " 已完成“" + label + "”。";
+                                     $("chat-form").reset();
+                                   });
                                  };
                                  $("auth-form").onsubmit = event => { event.preventDefault(); run(() => startSession($("token").value)); };
                                  $("retry-camera").onclick = () => run(loadCamera);
