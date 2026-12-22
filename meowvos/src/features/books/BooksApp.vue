@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { themeColors } from './reader-theme';
 import { bookBitmap } from './publication/bookBitmap';
 import { defaultT } from '@/i18n';
@@ -112,7 +113,27 @@ const position = computed(() => {
 });
 const customFontSize = ref(false);
 const profile = ref({ ...DEFAULT_READER_LAYOUT });
-const appearance = ref<'system' | 'warm' | 'paper' | 'night'>('system');
+const appearance = useLocalPreference<'system' | 'warm' | 'paper' | 'night'>(
+  'books-paper',
+  'system',
+  (v) => typeof v === 'string' && ['system', 'warm', 'paper', 'night'].includes(v),
+);
+const savedLayout = useLocalPreference('books-type', DEFAULT_READER_LAYOUT, (v) => {
+  if (!v || typeof v !== 'object') return false;
+  const p = v as typeof DEFAULT_READER_LAYOUT;
+  return [p.fontSize, p.pageMargin, p.lineHeight].every(Number.isFinite);
+});
+watch(savedLayout, (p) => {
+  if (!mounted) return;
+  profile.value = normalizeReaderLayout({ ...p, theme: profile.value.theme });
+  customFontSize.value = true;
+});
+function typography() {
+  const normalized = normalizeReaderLayout(profile.value);
+  savedLayout.value = normalized;
+  customFontSize.value = true;
+  reload();
+}
 const preferences = usePreferencesStore();
 const media = window.matchMedia?.('(prefers-color-scheme: dark)');
 function applyTheme() {
@@ -133,7 +154,11 @@ applyTheme();
 watch(() => preferences.appearance, refreshTheme);
 media?.addEventListener?.('change', refreshTheme);
 onBeforeUnmount(() => media?.removeEventListener?.('change', refreshTheme));
-const singlePreference = ref<boolean>();
+const singlePreference = useLocalPreference<boolean | undefined>(
+  'books-single',
+  undefined,
+  (v) => typeof v === 'boolean',
+);
 const compact = ref(false);
 const single = computed(() => singlePreference.value ?? compact.value);
 watch(host, (el, _, cleanup) => {
@@ -1092,21 +1117,34 @@ const inWindow = useWindowCommands(
               </select>
             </label>
             <label
+              >{{ defaultT('books.font')
+              }}<select v-model="profile.fontFamily" @change="typography">
+                <option v-for="name in ['publisher', 'serif', 'sans']" :key="name" :value="name">
+                  {{ defaultT('books.' + name) }}
+                </option>
+              </select></label
+            >
+            <label
+              >{{ defaultT('books.margin') }} · {{ profile.pageMargin }}%<input
+                type="range"
+                min="5"
+                max="18"
+                v-model.number="profile.pageMargin"
+                @change="typography"
+            /></label>
+            <label
               >{{ defaultT('books.fontSize') }}
               <input
                 type="number"
                 min="14"
                 max="28"
                 v-model.number="profile.fontSize"
-                @change="
-                  customFontSize = true;
-                  reload();
-                "
+                @change="typography"
               />
             </label>
             <label
               >{{ defaultT('books.spacing') }}
-              <select v-model.number="profile.lineHeight" @change="reload">
+              <select v-model.number="profile.lineHeight" @change="typography">
                 <option v-for="n in [1.4, 1.75, 2]" :key="n">{{ n }}</option>
               </select>
             </label>
