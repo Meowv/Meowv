@@ -264,3 +264,45 @@ it('detaches the previous handle if a written copy cannot be bound', async () =>
     wrapper.unmount();
   }
 });
+
+it('Markdown 自动写回合并输入，锁定取消等待，失败保留草稿并关闭写回', async () => {
+  let docs!: ReturnType<typeof useDocuments>;
+  const save = vi.fn().mockRejectedValue(new DOMException('permission', 'NotAllowedError'));
+  const files = { save, receive: () => () => {} } as unknown as WindowFiles;
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), {
+    serverOrigin: 'https://example.test',
+    userId: null,
+  });
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        docs = useDocuments(files, storage, vi.fn());
+        return () => h('div');
+      },
+    }),
+  );
+  vi.useFakeTimers();
+  try {
+    const tab = docs.create();
+    tab.session = { handle: { createWritable: vi.fn() } } as never;
+    tab.autoDelay = 1000;
+    docs.change(tab, 'a');
+    tab.locked = true;
+    docs.change(tab, 'b');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(tab.text).toBe('a');
+    expect(save).not.toHaveBeenCalled();
+    tab.locked = false;
+    docs.change(tab, 'c');
+    docs.change(tab, 'd');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][2]).toBe('automatic');
+    expect(tab.autoDelay).toBeUndefined();
+    expect(tab.dirty).toBe(true);
+    expect(await storage.getJson('markdown-draft:' + tab.id)).toMatchObject({ text: 'd' });
+  } finally {
+    wrapper.unmount();
+    vi.useRealTimers();
+  }
+});
