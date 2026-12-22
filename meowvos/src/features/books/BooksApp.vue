@@ -157,6 +157,7 @@ const continuation = computed(() =>
     ? shelf.recent.find((b) => b.locator && b.progress > 0 && b.progress < 1)
     : undefined,
 );
+const recentCount = computed(() => shelf.recent.filter((b) => b.locator && b.progress > 0).length);
 const rows = computed(() =>
   shelf.recent
     .filter(
@@ -796,10 +797,10 @@ const inWindow = useWindowCommands(
             <h2>{{ defaultT('books.library') }}</h2>
           </div>
           <button class="meowv-os-control-glow" :aria-pressed="!recent" @click="recent = false">
-            {{ defaultT('books.all') }}
+            {{ defaultT('books.all') }} <small>{{ shelf.rows.length }}</small>
           </button>
           <button class="meowv-os-control-glow" :aria-pressed="recent" @click="recent = true">
-            {{ defaultT('books.recent') }}
+            {{ defaultT('books.recent') }} <small>{{ recentCount }}</small>
           </button>
         </aside>
         <main class="collection">
@@ -812,7 +813,11 @@ const inWindow = useWindowCommands(
             /><select v-if="!recent" v-model="sort" :aria-label="defaultT('books.sort')">
               <option value="added">{{ defaultT('books.added') }}</option>
               <option value="name">{{ defaultT('books.bookTitle') }}</option></select
-            ><button class="meowv-os-primary-button" @click="files.pick()">
+            ><button
+              v-if="shelf.rows.length || recent || query"
+              class="meowv-os-secondary-button"
+              @click="files.pick()"
+            >
               {{ defaultT('books.import') }}
             </button>
           </header>
@@ -872,7 +877,6 @@ const inWindow = useWindowCommands(
             :action-label="query || recent ? undefined : defaultT('books.pick')"
             @action="files.pick()"
           />
-          "
         </main>
       </div>
       <Teleport v-if="menu" :to="menu.portal">
@@ -1143,7 +1147,15 @@ main {
   font-size: var(--text-control-size);
   font-weight: var(--font-weight-semibold);
 }
+.shelf-nav small {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
 .shelf-nav button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-height: 40px;
   text-align: start;
   padding: 0 10px;

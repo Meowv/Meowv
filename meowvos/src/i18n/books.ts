@@ -39,7 +39,7 @@ export const books = {
   'books.import': '＋ 导入书籍',
   'books.emptyTitle': '把喜爱的书放进书架',
   'books.emptyHint': '拖入本地书籍，或从设备选择文件',
-  'books.pick': '选择书籍…',
+  'books.pick': '导入书籍…',
   'books.empty': '没有匹配的书籍',
   'books.shelf': '‹ 书架',
   'books.toc': '目录',
