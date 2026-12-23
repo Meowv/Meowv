@@ -1,5 +1,3 @@
-using Meowv.Api.Camera.Streaming.WebRtc;
-
 namespace Meowv.Api.Camera;
 
 public static class CameraModule
@@ -24,7 +22,6 @@ public static class CameraModule
         endpoints.MapCameraAccessEndpoints();
         endpoints.MapDeviceEndpoints();
         endpoints.MapPlaybackEndpoints();
-        endpoints.MapWebRtcEndpoints();
         endpoints.MapPtzEndpoints();
         endpoints.MapAccountEndpoints();
     }

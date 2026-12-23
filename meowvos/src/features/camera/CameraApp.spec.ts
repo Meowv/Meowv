@@ -563,39 +563,3 @@ it('会话失效引导重新登录，不循环刷新设备', async () => {
   expect(wrapper.props('login')).toHaveBeenCalledOnce();
   expect(list).toHaveBeenCalledOnce();
 });
-
-it('在原有状态栏显示当前协议，不因实时切换重建窗口', async () => {
-  const { wrapper, player } = await mountCamera();
-  const actions = mount(CameraTitleActions);
-  cleanup.push(() => actions.unmount());
-  const titleStatus = () => actions.get('[role="status"]');
-  let setTransport!: (transport: 'webrtc' | 'hls') => void;
-  let update!: (phase: 'playing' | 'preparing', audio: boolean) => void;
-  makePlayer.mockImplementation((_video, _id, onUpdate, onTransport) => {
-    setTransport = onTransport;
-    update = onUpdate;
-    player.start.mockImplementation(async () => {
-      setTransport('webrtc');
-      update('playing', true);
-    });
-    return player;
-  });
-  await wrapper.get('.viewport button').trigger('click');
-  const video = wrapper.get('video').element;
-  expect(wrapper.get('.video-status').text()).toBe('实时播放');
-  expect(titleStatus().text()).toBe('实时播放');
-  setTransport('hls');
-  update('preparing', false);
-  await flushPromises();
-  expect(wrapper.get('.video-status').text()).toBe('正在准备');
-  expect(titleStatus().text()).toBe('正在准备');
-  update('playing', false);
-  await flushPromises();
-  expect(wrapper.get('.video-status').text()).toBe('兼容播放');
-  expect(titleStatus().text()).toBe('兼容播放');
-  expect(wrapper.get('video').element).toBe(video);
-  expect(wrapper.get('button[aria-label="开启声音"]').attributes('disabled')).toBeDefined();
-  await wrapper.get('.stop-action').trigger('click');
-  expect(wrapper.get('.video-status').text()).toBe('已停止');
-  expect(titleStatus().text()).toBe('已停止');
-});
