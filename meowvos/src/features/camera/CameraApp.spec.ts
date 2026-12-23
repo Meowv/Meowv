@@ -3,7 +3,6 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { reactive } from 'vue';
 import { ApiError, meowvOSApi } from '@/core/api';
 import CameraApp from './CameraApp.vue';
-import CameraTitleActions from './CameraTitleActions.vue';
 import { WINDOW_COMMAND_BIND, type WindowCommandProvider } from '@/shared/windows/commands';
 
 const { makePlayer, useAuth } = vi.hoisted(() => ({
@@ -77,8 +76,8 @@ async function mountCamera(
   // 先卸载页面，再恢复文档的原始 Fullscreen 属性。
   cleanup.push(() => wrapper.unmount());
   await flushPromises();
-  const toggle = wrapper.find('main header button');
-  const full = () => wrapper.get('footer button[title*="视频全屏"]');
+  const toggle = wrapper.find('.video-heading button[aria-expanded][aria-label$="设备"]');
+  const full = () => wrapper.get('.video-heading button[title*="视频全屏"]');
   return { wrapper, toggle, full, request, exit, updateFullscreen, player, auth, access, list };
 }
 afterEach(() => {
@@ -296,8 +295,8 @@ it('刷新后不再有原设备时保留列表并要求另选，不默认跳到�
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.find('aside [aria-pressed="true"]').exists()).toBe(false);
   expect(wrapper.get('main [role="status"]').text()).toContain('原设备已不在列表');
-  expect(wrapper.get('.viewport button').text()).toBe('请选择设备');
-  expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
+  expect(wrapper.get('.viewport strong').text()).toBe('请选择设备');
+  expect(wrapper.find('.preview-action').exists()).toBe(false);
   await wrapper.get('aside > button').trigger('click');
   expect(wrapper.find('main [role="status"]').exists()).toBe(false);
   expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(false);
@@ -314,9 +313,9 @@ it('仍存在但离线的设备继续选中，不能手动播放', async () => {
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('楼道');
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('离线');
-  expect(wrapper.get('.viewport button').text()).toBe('设备离线');
+  expect(wrapper.get('.viewport strong').text()).toBe('设备离线');
   expect(wrapper.get('.viewport').text()).toContain('刷新设备');
-  expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
+  expect(wrapper.find('.preview-action').exists()).toBe(false);
   expect(player.start).toHaveBeenCalledOnce();
 });
 
@@ -362,7 +361,7 @@ it('旧账号的迟到列表不能覆盖新会话或恢复上一个账号的设�
   oldResult(devices);
   await flushPromises();
   expect(wrapper.get('aside > button').text()).toContain('新会话的设备');
-  expect(wrapper.get('.video-status').text()).toBe('已停止');
+  expect(wrapper.get('.video-status').text()).toBe('未播放');
   expect(player.start).toHaveBeenCalledOnce();
 });
 
@@ -374,7 +373,7 @@ it('同账号授权代次变化也立即释放当前预览，不能沿用旧选�
   await flushPromises();
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('入口');
-  expect(wrapper.get('.video-status').text()).toBe('已停止');
+  expect(wrapper.get('.video-status').text()).toBe('未播放');
   expect(player.start).toHaveBeenCalledOnce();
 });
 
@@ -385,10 +384,9 @@ it.each([390, 690])('在 %ipx 中全宽保留同一 video，设备抽屉可退�
   expect(wrapper.get('main').element.hasAttribute('inert')).toBe(false);
   const video = wrapper.get('video').element;
   const start = wrapper.get('.preview-action');
-  expect(start.text()).toBe('开始预览');
-  expect(
-    wrapper.findAll('button').filter((button) => button.text().includes('开始预览')),
-  ).toHaveLength(1);
+  expect(start.text()).toBe('');
+  expect(wrapper.findAll('button[aria-label="开始预览"]')).toHaveLength(1);
+  expect(wrapper.get('.video-status').classes()).toContain('sr-only');
   await start.trigger('click');
   await toggle.trigger('click');
   expect(wrapper.get('aside').classes()).toContain('device-drawer');
@@ -410,9 +408,9 @@ it.each([390, 690])('在 %ipx 中全宽保留同一 video，设备抽屉可退�
 it('只有播放时可展开云台：方向键继续调用原操作，Esc 只收控制层', async () => {
   const { wrapper, player, exit } = await mountCamera(691);
   expect(wrapper.find('aside').exists()).toBe(true);
-  const toggle = wrapper.get('button[aria-label="云台控制"]');
-  expect(toggle.attributes('disabled')).toBeDefined();
+  expect(wrapper.find('button[aria-label="云台控制"]').exists()).toBe(false);
   await wrapper.get('.preview-action').trigger('click');
+  const toggle = wrapper.get('button[aria-label="云台控制"]');
   await toggle.trigger('click');
   const panel = wrapper.get('.ptz-panel');
   expect(toggle.attributes('aria-controls')).toBe(panel.attributes('id'));
@@ -468,7 +466,7 @@ it('抽屉内刷新鉴权失效时关闭抽屉并把焦点交给入口操作', a
   expect(document.activeElement).toBe(action.element);
 });
 
-it('连接中预览区只保留加载图标，状态只显示一处', async () => {
+it('连接中预览区和控制栏同步显示状态', async () => {
   const { wrapper } = await mountCamera();
   makePlayer.mockImplementationOnce((_, __, update) => {
     update('preparing', false);
@@ -477,18 +475,18 @@ it('连接中预览区只保留加载图标，状态只显示一处', async () =
   await wrapper.get('.viewport button').trigger('click');
   const state = wrapper.get('.preview-state');
   expect(state.find('svg').exists()).toBe(true);
-  expect(state.text()).toBe('');
+  expect(state.text()).toBe('正在准备');
   expect(wrapper.get('.video-status').text()).toBe('正在准备');
   expect(wrapper.findAll('.video-status')).toHaveLength(1);
-  expect(wrapper.find('.footer-status').exists()).toBe(false);
+  expect(wrapper.find('footer').exists()).toBe(false);
+  await wrapper.get('.viewport').trigger('contextmenu');
+  expect(document.querySelector('[role="menu"]')).toBeNull();
 });
 
-it('标题栏右侧显示状态并触发刷新', async () => {
+it('控制栏显示状态，侧栏刷新不打断播放', async () => {
   const { wrapper, access, list } = await mountCamera();
-  const actions = mount(CameraTitleActions);
-  cleanup.push(() => actions.unmount());
-  const status = () => actions.get('[role="status"]');
-  expect(status().text()).toBe('已停止');
+  const status = () => wrapper.get('.video-status');
+  expect(status().text()).toBe('未播放');
   expect(status().attributes('data-phase')).toBe('idle');
   await wrapper.get('.viewport button').trigger('click');
   expect(status().text()).toBe('正在播放');
@@ -502,7 +500,7 @@ it('标题栏右侧显示状态并触发刷新', async () => {
       }),
   );
   list.mockResolvedValueOnce([devices[0]]);
-  const refresh = actions.get('[data-camera-refresh]');
+  const refresh = wrapper.get('[data-camera-refresh]');
   await refresh.trigger('click');
   expect(refresh.attributes('aria-busy')).toBe('true');
   expect(refresh.attributes('disabled')).toBeDefined();
@@ -513,11 +511,11 @@ it('标题栏右侧显示状态并触发刷新', async () => {
   expect(status().text()).toBe('正在播放');
 });
 
-it('设备列表只显示名称和型号，不显示在线文字、勾选和图标', async () => {
+it('设备列表显示图标、名称和预览状态，隐藏型号', async () => {
   const { wrapper } = await mountCamera();
   const row = wrapper.get('aside > button');
-  expect(row.text()).toBe('入口测试');
-  expect(row.findAll('svg')).toHaveLength(0);
+  expect(row.text()).toBe('入口');
+  expect(row.findAll('svg')).toHaveLength(1);
   expect(wrapper.get('aside').text()).not.toContain('在线');
 });
 
@@ -537,8 +535,11 @@ it('从顶栏命令打开窄窗抽屉后，Esc 回到真实标题按钮而非不
       return () => {};
     },
   });
-  expect(wrapper.find('main header button').exists()).toBe(false);
-  expect(provider.title?.()).toBe('入口');
+  expect(wrapper.find('.video-heading button[aria-expanded][aria-label$="设备"]').exists()).toBe(
+    false,
+  );
+  expect(provider.title?.()).toBeUndefined();
+  expect(wrapper.get('main header b').text()).toBe('入口');
   const entry = provider.entries().find((command) => command.id === title.dataset.windowCommand)!;
   expect(entry.placement).toBe('leading');
   await entry.invoke('menu');
@@ -562,4 +563,51 @@ it('会话失效引导重新登录，不循环刷新设备', async () => {
   await wrapper.get('.gate button').trigger('click');
   expect(wrapper.props('login')).toHaveBeenCalledOnce();
   expect(list).toHaveBeenCalledOnce();
+});
+
+it('设备、播放和显示菜单与播放器共用当前会话', async () => {
+  const frame = document.createElement('div');
+  document.body.append(frame);
+  cleanup.push(() => frame.remove());
+  let provider!: WindowCommandProvider;
+  const { wrapper, player } = await mountCamera(890, {
+    frame,
+    bind(p) {
+      provider = p;
+      return () => {};
+    },
+  });
+  const command = (id: string) => provider.entries().find((c) => c.id === id)!;
+  expect(provider.entries().filter((entry) => !entry.icon)).toEqual([]);
+  expect(command('playback.toggle').icon).toBe('player-play');
+  expect(command('playback.mute').icon).toBe('volume');
+  expect(command('playback.snapshot').enabled).toBe(false);
+  await command('device.info').invoke('menu');
+  expect(wrapper.get('.details').text()).toContain('测试');
+  await command('playback.toggle').invoke('menu');
+  expect(wrapper.find('.details').exists()).toBe(false);
+  expect(wrapper.get('.video-heading').text()).toContain('正在播放');
+  expect(wrapper.get('aside [aria-pressed=true]').text()).toContain('正在播放');
+  expect(command('playback.toggle').icon).toBe('player-stop');
+  expect(command('playback.snapshot').enabled).toBe(true);
+  await wrapper.get('.viewport').trigger('keydown', { key: 'm' });
+  expect(command('playback.mute').label).toBe('静音');
+  expect(command('playback.mute').icon).toBe('volume-off');
+  expect(wrapper.get('video').element.muted).toBe(false);
+  expect(command('view.cover').checked).toBe(true);
+  expect(wrapper.get('video').classes()).toContain('fill');
+  await command('view.contain').invoke('menu');
+  expect(wrapper.get('video').classes()).not.toContain('fill');
+  await command('view.cover').invoke('menu');
+  expect(wrapper.get('video').classes()).toContain('fill');
+  await command('playback.reconnect').invoke('menu');
+  expect(player.start).toHaveBeenCalledTimes(2);
+  await command('device.select.1').invoke('menu');
+  expect(wrapper.get('main header b').text()).toBe('楼道');
+  expect(wrapper.get('.video-status').text()).toBe('未播放');
+  expect(player.stop).toHaveBeenCalledTimes(2);
+  await wrapper.get('.viewport').trigger('keydown', { key: ' ' });
+  expect(command('playback.toggle').label).toBe('停止');
+  await command('playback.toggle').invoke('menu');
+  expect(player.stop).toHaveBeenCalledTimes(3);
 });

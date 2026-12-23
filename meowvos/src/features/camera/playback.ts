@@ -88,7 +88,22 @@ function attempt(video: HTMLVideoElement, id: string, update: PlaybackUpdate) {
     stop();
     update('error', false, error);
   }
+  let frame: number | undefined;
+  function cancelFrame() {
+    if (frame !== undefined) video.cancelVideoFrameCallback(frame);
+    frame = undefined;
+  }
+  signal.addEventListener('abort', cancelFrame, { once: true });
+  function onPlaying() {
+    if (typeof video.requestVideoFrameCallback !== 'function') return state('playing');
+    cancelFrame();
+    frame = video.requestVideoFrameCallback(() => {
+      frame = undefined;
+      state('playing');
+    });
+  }
   function state(next: Phase) {
+    if (next === 'buffering') cancelFrame();
     if (signal.aborted) return;
     // 重复的 waiting / stalled 事件不能无限延长同一段缓冲的期限。
     if (phase === next && timer) return;
@@ -124,7 +139,7 @@ function attempt(video: HTMLVideoElement, id: string, update: PlaybackUpdate) {
       audio = info.audioAvailable;
       state('loading');
       video.muted = true;
-      video.addEventListener('playing', () => state('playing'), { signal });
+      video.addEventListener('playing', onPlaying, { signal });
       for (const event of ['waiting', 'stalled'])
         video.addEventListener(event, () => state('buffering'), { signal });
       video.addEventListener('ended', () => fail(new StreamInterrupted()), { signal });
