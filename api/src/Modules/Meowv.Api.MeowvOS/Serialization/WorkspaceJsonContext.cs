@@ -20,6 +20,7 @@ namespace Meowv.Api.MeowvOS.Serialization;
 [JsonSerializable(typeof(StickyNoteWidgetConfig))]
 [JsonSerializable(typeof(CalculatorWidgetConfig))]
 [JsonSerializable(typeof(WeiboHotWidgetConfig))]
+[JsonSerializable(typeof(CameraWidgetConfig))]
 [JsonSerializable(typeof(BooksContinueWidgetConfig))]
 [JsonSerializable(typeof(PoetryWidgetConfig))]
 [JsonSerializable(typeof(WoodenFishWidgetConfig))]

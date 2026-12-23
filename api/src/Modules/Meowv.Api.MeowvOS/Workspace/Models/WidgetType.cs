@@ -18,5 +18,6 @@ internal enum WidgetType
     Music,
     BooksContinue,
     Poetry,
-    WoodenFish
+    WoodenFish,
+    Camera
 }
