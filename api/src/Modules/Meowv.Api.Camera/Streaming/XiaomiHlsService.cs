@@ -14,7 +14,6 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
     private static readonly TimeSpan PreparationTimeout = TimeSpan.FromSeconds(90);
     private readonly HashSet<HlsState> _activeStates = [];
     private readonly XiaomiCredentialCache? _credentialCache;
-    private readonly Func<long> _version;
     private readonly string _ffmpegPath;
 
     private readonly Lock _lifecycleGate = new();
@@ -22,6 +21,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
     private readonly XiaomiCameraOptions _options;
     private readonly ConcurrentDictionary<string, HlsState> _states = new(StringComparer.Ordinal);
     private readonly XiaomiSharedStreams _streams;
+    private readonly Func<long> _version;
     private bool _disposed;
 
     public XiaomiHlsService(XiaomiSharedStreams streams, XiaomiFfmpegResolver ffmpeg, XiaomiCameraOptions options, ILogger<XiaomiHlsService> logger, XiaomiCredentialCache credentialCache)
@@ -232,7 +232,6 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         private Process? ffmpeg;
 
         public XiaomiPlaybackTarget Target { get; } = target;
-        public string Fingerprint => Target.DeviceFingerprint;
         public CancellationTokenSource Stopping { get; } = new();
 
         public Task Completion
@@ -277,10 +276,14 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
                 if (_status != "ready" || Stopping.IsCancellationRequested)
                     return Task.FromResult(XiaomiMotorStepResult.NoSession);
             }
+
             return stream.MotorStepAsync(operation, cancellationToken);
         }
 
-        public void ReleaseStream() => stream.Dispose();
+        public void ReleaseStream()
+        {
+            stream.Dispose();
+        }
 
         public void Stop()
         {
