@@ -1,5 +1,6 @@
 import type { DesktopItem, DesktopLayout, DesktopPosition } from '@/domain/desktop'
 import { itemSpan, resolvePageSlots, withPosition } from './gridMetrics'
+import { ensurePageCount } from './layoutEngine'
 import { resolveReflow, validatePageSlots, type ReflowResult } from './reflowEngine'
 
 export interface PageReflow {
@@ -30,6 +31,23 @@ export function planPageReorder(
   const slots = resolvePageSlots(page, columns)
   const position = slots.get(targetId)
   return position ? planPageReflow(layout, pageIndex, sourceId, position, columns, slots) : undefined
+}
+
+export function planPageInsertion(
+  layout: DesktopLayout,
+  item: DesktopItem,
+  pageIndex: number,
+  position: DesktopPosition,
+  columns: number,
+): PageReflow {
+  const pages = ensurePageCount(layout.pages, pageIndex)
+  pages[pageIndex] = [...pages[pageIndex]!, item]
+  const plan = planPageReflow({ pages }, pageIndex, item.id, position, columns)
+  if (plan.result.valid && !plan.result.movedIds.length) {
+    // 即使自动分配的位置正好命中，也要将插入作为一次布局变动。
+    plan.result.movedIds = [item.id]
+  }
+  return plan
 }
 
 /** 去掉手动位置；跨页移动后由目标页统一重新落位。 */

@@ -754,7 +754,7 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       left: rect.left + origin.left,
       top: rect.top + origin.top,
     });
-    if (options.findGridDrop && page && subject.container === 'page' && !externalItem.value) {
+    if (options.findGridDrop && page && subject.container === 'page') {
       const merge =
         sourceSlot && canMergeFromPage(subject)
           ? targets.find(
@@ -837,15 +837,6 @@ export function useDesktopDrag(options: UseDesktopDragOptions) {
       (centeredTarget !== undefined ||
         overlapRatio(draggedRect, closestRect) >= FOLDER_OVERLAP_THRESHOLD);
     const fallback = page ? PAGE_DROP_PREFIX + page.dataset.pageDrop : null;
-
-    if (externalItem.value) {
-      const target = closest ?? fallback;
-      engine.setCandidate(target, closestType, false);
-      if (!releasing) emitPreview(subject, target);
-      return releasing && target === previewTargetId
-        ? (page?.querySelector('[data-gallery-drop-slot]')?.getBoundingClientRect() ?? null)
-        : null;
-    }
 
     // 松手按最后的真实目标提交。合并仍要求同一目标已完成悬停计时，
     // setCandidate 会清除其他目标的合并状态。

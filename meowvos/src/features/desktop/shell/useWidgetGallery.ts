@@ -1,14 +1,12 @@
 import { computed, shallowRef, type Ref } from 'vue';
-import type { DesktopItem, DesktopLayout } from '@/domain/desktop';
+import type { DesktopItem, DesktopPosition } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { createDefaultConfig, supportsSize, type WidgetSelection } from '@/features/widgets';
 import { showToast } from '@/shared/composables/useToast';
 import type { useDesktopStore } from '../stores/desktop';
 import type { useDesktopDrag, CommitTarget } from '../composables/useDesktopDrag';
-import { PAGE_DROP_PREFIX } from '../engine/collisionEngine';
 import { getDesktopGridMetrics, getWidgetPixelSize } from '../engine/gridMetrics';
-import { ensurePageCount, insertAt, locateItem } from '../engine/layoutEngine';
 
 export const GALLERY_WIDGET_ID = 'gallery-placement';
 
@@ -18,7 +16,6 @@ interface WidgetGalleryOptions {
   getDrag: () => ReturnType<typeof useDesktopDrag>;
   pageIndexForGallery: () => number | undefined;
   goToPage: (index: number) => void;
-  showPreview: (layout: DesktopLayout | null) => void;
   t: Translate;
   notes?: ReturnType<typeof import('./useDesktopNotes').useDesktopNotes>;
 }
@@ -29,7 +26,6 @@ export function useWidgetGallery({
   getDrag,
   pageIndexForGallery,
   goToPage,
-  showPreview,
   t, notes,
 }: WidgetGalleryOptions) {
   const galleryWidget = shallowRef<DesktopItem | null>(null);
@@ -39,10 +35,10 @@ export function useWidgetGallery({
   function addGalleryWidget(
     selection: WidgetSelection,
     pageIndex: number,
-    beforeId?: string,
-  ): void {
+    placement?: { position: DesktopPosition; columns: number },
+  ): boolean {
     const { type, size } = selection;
-    if (pageIndexForGallery() === undefined || !supportsSize(type, size)) return;
+    if (pageIndexForGallery() === undefined || !supportsSize(type, size)) return false;
     const place = (config: WidgetConfig): boolean => {
       if (pageIndexForGallery() === undefined) return false;
       if (!store.canAddToPage(pageIndex)) {
@@ -50,21 +46,22 @@ export function useWidgetGallery({
         return false;
       }
       const previous = store.layout;
-      if (!store.addWidget(type, size, config, pageIndex, beforeId)) {
+      if (!store.addWidget(type, size, config, pageIndex, placement)) {
         showToast(t('desktop.saveFailed'), { kind: 'error' });
         return false;
       }
-      store.saveSnapshot(previous);
+      if (!placement) store.saveSnapshot(previous);
       galleryFeedback.value = { ...selection };
       if (pageIndex !== store.currentPage) goToPage(pageIndex);
       return true;
     };
     if (type === 'stickyNote' && !selection.config) {
-      void notes?.createInWidget(place);
-      return;
+      if (!notes) return false;
+      void notes.createInWidget(place);
+      return true;
     }
     const config = selection.config ?? createDefaultConfig(type);
-    if (config) place(config);
+    return !!config && place(config);
   }
 
   function chooseGalleryNote(selection: WidgetSelection): void {
@@ -111,49 +108,10 @@ export function useWidgetGallery({
     }
   }
 
-  function commit(target: CommitTarget): void {
-    const item = galleryWidget.value;
-    const destination =
-      target.kind === 'to-page'
-        ? { pageIndex: target.pageIndex }
-        : target.kind === 'reorder'
-          ? galleryDestination(target.targetId)
-          : null;
-    if (item && grabbedSelection && destination) {
-      addGalleryWidget(grabbedSelection, destination.pageIndex, destination.beforeId);
-    } else if (target.kind === 'reorder') {
-      showToast(t('desktop.saveFailed'), { kind: 'error' });
-    }
-  }
-
-  function galleryDestination(targetId: string): { pageIndex: number; beforeId?: string } | null {
-    if (targetId.startsWith(PAGE_DROP_PREFIX)) {
-      return { pageIndex: Number(targetId.slice(PAGE_DROP_PREFIX.length)) };
-    }
-    const location = locateItem(store.layout, targetId);
-    return location && !location.parentFolderId
-      ? { pageIndex: location.pageIndex, beforeId: targetId }
-      : null;
-  }
-
-  function previewGalleryDrop(targetId: string | null): void {
-    const item = galleryWidget.value;
-    const destination = targetId ? galleryDestination(targetId) : null;
-    if (!item || !destination || !store.canAddToPage(destination.pageIndex)) {
-      showPreview(null);
-      return;
-    }
-    const { pageIndex, beforeId } = destination;
-    const pages = ensurePageCount(store.desktopLayout.pages, pageIndex);
-    const page = pages[pageIndex]!;
-    const index =
-      beforeId === undefined ? page.length : page.findIndex(({ id }) => id === beforeId);
-    if (index < 0) {
-      showPreview(null);
-      return;
-    }
-    pages[pageIndex] = insertAt(page, index, item);
-    showPreview({ pages });
+  function commit(target: CommitTarget): boolean {
+    if (!grabbedSelection || target.kind !== 'place' || !target.position) return false;
+    const { pageIndex, columns } = target.plan;
+    return addGalleryWidget(grabbedSelection, pageIndex, { position: target.position, columns });
   }
 
   const galleryDragging = computed(
@@ -165,7 +123,6 @@ export function useWidgetGallery({
     onWidgetAdded,
     chooseGalleryNote,
     onWidgetGrab,
-    previewGalleryDrop,
     commit,
     galleryDragging,
   };
