@@ -3,65 +3,109 @@ import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { openBookPreview } from '@/features/books';
 import { defaultT as t } from '@/i18n';
 
-const props = defineProps<{file:File}>();
-const emit = defineEmits<{ready:[]; failed:[]}>();
+const props = defineProps<{ file: File }>();
+const emit = defineEmits<{ ready: []; failed: [] }>();
 const page = ref(1);
 const total = ref(0);
 const busy = ref(true);
 const zoom = ref(100);
 const area = ref<HTMLElement>();
 const controller = new AbortController();
-const {signal} = controller;
+const { signal } = controller;
 let book: Awaited<ReturnType<typeof openBookPreview>> | undefined;
 let current: Awaited<ReturnType<NonNullable<typeof book>['pages']['renderPage']>> | undefined;
-async function show(n:number) {
+async function show(n: number) {
   if (!book || signal.aborted) return;
-  busy.value=true;
+  busy.value = true;
   try {
-    const next=await book.pages.renderPage(n,{targetWidth:1600,quality:'reading',signal});
-    if(signal.aborted) return next.dispose();
+    const next = await book.pages.renderPage(n, { targetWidth: 1600, quality: 'reading', signal });
+    if (signal.aborted) return next.dispose();
     current?.dispose();
-    current=next;
+    current = next;
     area.value!.replaceChildren(next.canvas);
-    area.value!.scrollTop=0;
-    page.value=n;
+    area.value!.scrollTop = 0;
+    page.value = n;
     emit('ready');
   } catch {
-    if(!signal.aborted) emit('failed');
+    if (!signal.aborted) emit('failed');
   } finally {
-    busy.value=false;
+    busy.value = false;
   }
 }
-onMounted(async()=>{
+onMounted(async () => {
   try {
-    book=await openBookPreview(props.file,signal);
-    if(signal.aborted) return await book.dispose();
-    total.value=book.pages.pageCount;
+    book = await openBookPreview(props.file, signal);
+    if (signal.aborted) return await book.dispose();
+    total.value = book.pages.pageCount;
     await show(1);
   } catch {
-    if(!signal.aborted) emit('failed');
+    if (!signal.aborted) emit('failed');
   }
 });
-onBeforeUnmount(()=>{
+onBeforeUnmount(() => {
   controller.abort();
   current?.dispose();
-  void book?.dispose().catch(()=>{});
+  void book?.dispose().catch(() => {});
 });
 </script>
 <template>
-<section class="pages" :aria-busy="busy">
-<div class="controls">
-<button class="meowv-os-secondary-button" :disabled="busy || page<=1" @click="show(page-1)">{{t('preview.prevPage')}}</button>
-<span aria-live="polite">{{total ? page+' / '+total : t('preview.loading')}}</span>
-<button class="meowv-os-secondary-button" :disabled="busy || page>=total" @click="show(page+1)">{{t('preview.nextPage')}}</button>
-<select v-model="zoom" :aria-label="t('preview.zoom')"><option v-for="value in [75,100,125,150,200]" :key="value" :value="value">{{value===100?t('preview.fitWidth'):value+'%'}}</option></select>
-</div>
-<div ref="area" tabindex="0" class="sheet desktop-scrollbar" :style="{'--width':zoom+'%'}"></div>
-</section>
+  <section class="pages" :aria-busy="busy">
+    <div class="controls">
+      <button
+        class="meowv-os-secondary-button"
+        :disabled="busy || page <= 1"
+        @click="show(page - 1)"
+      >
+        {{ t('preview.prevPage') }}
+      </button>
+      <span aria-live="polite">{{ total ? page + ' / ' + total : t('preview.loading') }}</span>
+      <button
+        class="meowv-os-secondary-button"
+        :disabled="busy || page >= total"
+        @click="show(page + 1)"
+      >
+        {{ t('preview.nextPage') }}
+      </button>
+      <select v-model="zoom" :aria-label="t('preview.zoom')">
+        <option v-for="value in [75, 100, 125, 150, 200]" :key="value" :value="value">
+          {{ value === 100 ? t('preview.fitWidth') : value + '%' }}
+        </option>
+      </select>
+    </div>
+    <div
+      ref="area"
+      tabindex="0"
+      class="sheet desktop-scrollbar"
+      :style="{ '--width': zoom + '%' }"
+    ></div>
+  </section>
 </template>
 <style scoped>
-.pages{display:flex;flex-direction:column;height:100%}
-.controls{display:flex;align-items:center;justify-content:center;gap:8px;padding:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
-.sheet{overflow:auto;flex:1;padding:12px;background:var(--meowv-os-tile)}
-.sheet :deep(canvas){display:block;margin:auto;width:var(--width);height:auto;box-shadow:0 2px 12px #0002}
+.pages {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+.sheet {
+  overflow: auto;
+  flex: 1;
+  padding: 12px;
+  background: var(--meowv-os-tile);
+}
+.sheet :deep(canvas) {
+  display: block;
+  margin: auto;
+  width: var(--width);
+  height: auto;
+  box-shadow: 0 2px 12px #0002;
+}
 </style>

@@ -13,6 +13,7 @@ import { encodingOf, type TextEncoding as PreviewEncoding } from '../text';
 export type { PreviewEncoding };
 export const PREVIEW_LIMITS = {
   ...RASTER_LIMITS,
+  documentBytes: 128 * 1024 ** 2,
   sniffBytes: 64 * 1024,
   textChunkBytes: 256 * 1024,
   textMaxBytes: 8 * 1024 * 1024,
@@ -25,14 +26,14 @@ export type PreviewInfoReason =
   | 'officeLegacy'
   | 'officeMacro'
   | 'odf'
-  | 'pdf'
   | 'unrecognized'
   | 'limit'
   | 'read-failed';
 export type PreviewInspection =
   | ({ kind: 'image'; mime: string } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
-  | {kind:'book'} | {kind:'archive'}
+  | { kind: 'book' }
+  | { kind: 'archive' }
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
 
@@ -47,7 +48,7 @@ const mediaKind = {
   opus: { mime: 'audio/ogg', media: 'audio' },
 } as const;
 
-export const sourceExtensions = new Set([
+const sourceExtensions = new Set([
   'js',
   'mjs',
   'cjs',
@@ -67,7 +68,29 @@ export const sourceExtensions = new Set([
   'php',
   'pl',
   'lua',
-  'vue','svelte','dart','scala','r','toml','dockerfile','graphql','proto','properties','ini','conf','config','diff','patch','gradle','kts','csproj','fs','fsx','hxx','cc','cxx','lua','bash','ps1',
+  'vue',
+  'svelte',
+  'dart',
+  'scala',
+  'r',
+  'toml',
+  'dockerfile',
+  'graphql',
+  'proto',
+  'properties',
+  'ini',
+  'conf',
+  'config',
+  'diff',
+  'patch',
+  'gradle',
+  'kts',
+  'csproj',
+  'fs',
+  'fsx',
+  'hxx',
+  'cc',
+  'cxx',
 ]);
 const textExtensions = new Set([
   ...sourceExtensions,
@@ -253,22 +276,46 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   const ext = lastDot < 0 ? '' : lowerName.slice(lastDot + 1);
   const mime = file.type.toLowerCase().split(';')[0]!.trim();
   if (lowerName.endsWith('.floorplan.json')) return info('unsupported');
-  if (blockedNames.test(lowerName) || blockedExtensions.has(ext) || (blockedMime.test(mime) && !(sourceExtensions.has(ext) && /^(?:text\/(?:javascript|ecmascript|x-shellscript)|application\/(?:javascript|ecmascript|x-sh))$/.test(mime))))
+  if (
+    blockedNames.test(lowerName) ||
+    blockedExtensions.has(ext) ||
+    (blockedMime.test(mime) &&
+      !(
+        sourceExtensions.has(ext) &&
+        /^(?:text\/(?:javascript|ecmascript|x-shellscript)|application\/(?:javascript|ecmascript|x-sh))$/.test(
+          mime,
+        )
+      ))
+  )
     return info('unsafe');
   if (['doc', 'dot', 'xls', 'xlt', 'ppt', 'pot', 'pps'].includes(ext)) return info('officeLegacy');
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
   if (['odt', 'ods', 'odp'].includes(ext)) return info('odf');
   if (officeExtensions.has(ext) || officeMime.test(mime)) return info('office');
-  if (['pdf','cbz','epub','zip'].includes(ext)) {
-    if(file.size>128*1024**2) return info('limit');
-    const types:Record<string,string[]>={pdf:['application/pdf'],zip:['application/zip','application/x-zip-compressed'],epub:['application/epub+zip','application/zip'],cbz:['application/vnd.comicbook+zip','application/zip','application/x-cbz']};
-    if(mime && mime!=='application/octet-stream' && !types[ext]!.includes(mime)) return info('unrecognized');
-    const head=new Uint8Array(await file.slice(0,5).arrayBuffer());
+  if (['pdf', 'cbz', 'epub', 'zip'].includes(ext)) {
+    if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
+    const types: Record<string, string[]> = {
+      pdf: ['application/pdf'],
+      zip: ['application/zip', 'application/x-zip-compressed'],
+      epub: ['application/epub+zip', 'application/zip'],
+      cbz: ['application/vnd.comicbook+zip', 'application/zip', 'application/x-cbz'],
+    };
+    if (mime && mime !== 'application/octet-stream' && !types[ext]!.includes(mime))
+      return info('unrecognized');
+    let head: Uint8Array;
+    try {
+      head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    } catch {
+      signal?.throwIfAborted();
+      return info('read-failed');
+    }
     signal?.throwIfAborted();
-    if(ext==='pdf') return ascii(head,0,5)==='%PDF-' ? {kind:'book'} : info('unrecognized');
-    if(!prefix(head,[80,75,3,4]) && !(ext==='zip' && prefix(head,[80,75,5,6]))) return info('unrecognized');
-    return ext==='zip'?{kind:'archive'}:{kind:'book'};
+    if (ext === 'pdf')
+      return ascii(head, 0, 5) === '%PDF-' ? { kind: 'book' } : info('unrecognized');
+    if (!prefix(head, [80, 75, 3, 4]) && !(ext === 'zip' && prefix(head, [80, 75, 5, 6])))
+      return info('unrecognized');
+    return ext === 'zip' ? { kind: 'archive' } : { kind: 'book' };
   }
 
   const image = ownKey(imageMime, ext) ? imageMime[ext] : undefined;
@@ -284,7 +331,9 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
     if (image || media) {
       if (declared !== (image ?? media?.mime)) return info('unrecognized');
     } else if (
-      !/^(?:text\/|application\/(?:javascript|ecmascript|x-sh|typescript|json|xml|yaml|x-yaml|x-ndjson|sql|markdown|jsonc)$)/.test(mime)
+      !/^(?:text\/|application\/(?:javascript|ecmascript|x-sh|typescript|json|xml|yaml|x-yaml|x-ndjson|sql|markdown|jsonc)$)/.test(
+        mime,
+      )
     )
       return info('unrecognized');
   }
@@ -314,7 +363,11 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       stream: file.size > data.length,
     });
     if (hasBinaryControls(sample)) return info('unrecognized');
-    if (activeText.test(sample) && !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))) return info('unsafe');
+    if (
+      activeText.test(sample) &&
+      !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))
+    )
+      return info('unsafe');
   } catch {
     return info('unrecognized');
   }
