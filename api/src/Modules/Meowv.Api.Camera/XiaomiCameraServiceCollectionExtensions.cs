@@ -1,6 +1,5 @@
 using System.Threading.RateLimiting;
 using Meowv.Api.Camera.Streaming.Shared;
-using Meowv.Api.Camera.Streaming.WebRtc;
 
 namespace Meowv.Api.Camera;
 
@@ -26,16 +25,12 @@ internal static class XiaomiCameraServiceCollectionExtensions
         services.AddSingleton<XiaomiSharedStreams>();
         services.AddSingleton<XiaomiFfmpegResolver>();
         services.AddSingleton<XiaomiHlsService>();
-        services.AddSingleton<XiaomiWebRtcService>();
         services.AddSingleton<XiaomiModuleRuntime>();
         if (!XiaomiModuleOptions.IsDisabled(configuration))
         {
             services.AddSingleton<IUserSessionObserver>(provider => new CameraSessionObserver(() =>
                 provider.GetRequiredService<XiaomiModuleRuntime>().IsReady
                     ? provider.GetRequiredService<XiaomiPlaybackTicketService>()
-                    : null,
-                () => provider.GetRequiredService<XiaomiModuleRuntime>().IsReady
-                    ? provider.GetRequiredService<XiaomiWebRtcService>()
                     : null));
             services.AddHostedService(provider => provider.GetRequiredService<XiaomiModuleRuntime>());
         }

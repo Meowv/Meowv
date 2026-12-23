@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Meowv.Api.Camera.Streaming.WebRtc;
 
 namespace Meowv.Api.Camera.Access;
 
@@ -70,14 +69,12 @@ internal static class CameraAccessEndpoints
         [FromRoute] string userId,
         [FromServices] CameraGrantStore grants,
         [FromServices] XiaomiPlaybackTicketService tickets,
-        [FromServices] XiaomiWebRtcService rtc,
         CancellationToken cancellationToken)
     {
         var result = await SetUser(http, userId, false, grants, cancellationToken);
         if (Guid.TryParse(userId, out var target))
         {
             tickets.RevokeUser(target, null);
-            rtc.RevokeUser(target, null);
         }
         return result;
     }

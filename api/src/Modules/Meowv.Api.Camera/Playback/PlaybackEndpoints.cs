@@ -45,6 +45,7 @@ internal static class PlaybackEndpoints
         [FromServices] XiaomiCameraDirectoryService directory,
         [FromServices] XiaomiPlaybackTicketService tickets,
         [FromServices] XiaomiHlsService hls,
+        [FromServices] XiaomiCameraOptions options,
         [FromBody] XiaomiPlaybackSessionRequest input,
         CancellationToken cancellationToken)
     {
@@ -84,7 +85,7 @@ internal static class PlaybackEndpoints
 
             var sessionUrl = $"{http.Request.PathBase}{http.Request.Path.Value?.TrimEnd('/')}/{ticket}";
             return Results.Ok(new XiaomiPlaybackSessionResponse(
-                $"{sessionUrl}/master.m3u8", preparation.Status, $"{sessionUrl}/status", preparation.AudioAvailable));
+                $"{sessionUrl}/master.m3u8", preparation.Status, $"{sessionUrl}/status", preparation.AudioAvailable, options.FastHlsEnabled));
         }
         catch (XiaomiPlaybackCapacityException)
         {

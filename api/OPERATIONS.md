@@ -91,6 +91,8 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 媒体流依赖短期播放票据。票据绑定用户、会话、授权版本与上游会话版本，空闲 10 分钟或签发满 60 分钟失效；注销、撤销授权、切换小米账号都会使旧票据失效，不应复用旧地址。云台指令额外要求当前浏览器会话持有该设备、当前授权版本和当前流实例的有效观看票据。
 
+HLS 快速档：`Modules__Camera__Media__FastHlsEnabled=true`（约 1 秒切片、至少三个完整切片、累计约 3 秒才就绪）；设为 false 即恢复约 2 秒切片、至少 6 秒累计缓冲。继续使用既有 FFmpeg 与 HTTPS API；不需要额外媒体网关或公网媒体端口。
+
 #### 小米云会话加密
 
 仅启用 Camera 时需要 `Modules__Camera__SessionKey`。由部署密钥管理系统生成和保管，重启沿用，不复用管理密钥或 QQ 密钥，不与数据库、数据库备份同存。会话使用 AES-256-GCM，封包版本为 1；缺少密钥或无法解密时 Camera 初始化失败，不清空原会话。仅切换配置不能恢复已丢失的密钥。
