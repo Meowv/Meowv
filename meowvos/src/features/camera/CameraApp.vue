@@ -75,7 +75,9 @@ const statusLabel = computed(() =>
     : labels[phase.value],
 );
 const page = ref(!document.hidden);
-let request: AbortController | undefined, stream: ReturnType<typeof playback> | undefined;
+let request: AbortController | undefined,
+  listRequest: AbortController | undefined,
+  stream: ReturnType<typeof playback> | undefined;
 const active = computed(() => props.visible && page.value);
 const running = computed(() => !['idle', 'error'].includes(phase.value));
 const DEVICE_COMMAND = 'view.toggle-devices';
@@ -129,6 +131,9 @@ function stop() {
 }
 function clear() {
   request?.abort();
+  request = undefined;
+  listRequest?.abort();
+  listRequest = undefined;
   fullDevicesOpen.value = false;
   compactDevicesOpen.value = false;
   if (screen.value) leaveOwnedFullscreen(screen.value);
@@ -177,27 +182,81 @@ async function recheck() {
   await refresh();
 }
 function refreshList() {
-  // 列表刷新仍先停止预览、复查权限；只带上本次要恢复的选择。
-  if (notice.value) return;
-  const outcome = refresh(selected.value?.deviceFingerprint ?? null);
-  const attempt = request;
-  void outcome.then(async () => {
-    await nextTick();
-    if (
-      !attempt ||
-      request !== attempt ||
-      attempt.signal.aborted ||
-      !canRestoreFocus() ||
-      document.activeElement !== document.body
-    )
-      return;
-    const action = notice.value
-      ? screen.value?.querySelector<HTMLButtonElement>('.gate button')
-      : deviceTrigger();
-    action?.focus({ preventScroll: true });
-  });
+  if (notice.value || listRequest) return;
+  const { userId, sessionGeneration } = auth;
+  const controller = (listRequest = new AbortController());
+  const { signal } = controller;
+  const isCurrent = () =>
+    !signal.aborted &&
+    active.value &&
+    auth.isVerified &&
+    auth.userId === userId &&
+    auth.sessionGeneration === sessionGeneration;
+  const fail = (next: Notice) => {
+    clear();
+    notice.value = next;
+    const shown = notice.value;
+    void nextTick(() => {
+      if (notice.value !== shown || !canRestoreFocus() || document.activeElement !== document.body)
+        return;
+      screen.value
+        ?.querySelector<HTMLButtonElement>('.gate button')
+        ?.focus({ preventScroll: true });
+    });
+  };
+  void (async () => {
+    try {
+      const access = await meowvOSApi.camera.access(signal);
+      if (!isCurrent()) return;
+      if (access.serviceAvailable !== true || access.status === 'unavailable') {
+        problem.value = defaultT('camera.unavailable');
+        return;
+      }
+      if (access.authorized !== true || access.status !== 'authorized') {
+        fail({
+          kind: access.status === 'anonymous' ? 'expired' : 'locked',
+          text: defaultT(access.status === 'anonymous' ? 'camera.expired' : 'camera.denied'),
+        });
+        return;
+      }
+      const result = await meowvOSApi.camera.devices(signal);
+      if (!isCurrent()) return;
+      if (!result.length) {
+        fail({ kind: 'empty', text: defaultT('camera.empty') });
+        return;
+      }
+      devices.value = result;
+      const current = selected.value?.deviceFingerprint;
+      if (current === undefined) return;
+      const device = result.find((d) => d.deviceFingerprint === current);
+      if (!device) {
+        select(undefined);
+        problem.value = defaultT('camera.refreshSelectionMissing');
+      } else if (!device.isOnline) {
+        select(device);
+      } else {
+        selected.value = device;
+        if (phase.value !== 'error') problem.value = '';
+      }
+    } catch (e) {
+      if (!isCurrent()) return;
+      if (
+        e instanceof ApiError &&
+        ([401, 403].includes(e.status) || e.code === 'xiaomi_session_expired')
+      ) {
+        fail({
+          kind: e.status === 401 && e.code !== 'xiaomi_session_expired' ? 'expired' : 'locked',
+          text: message(e),
+        });
+        return;
+      }
+      problem.value = message(e);
+    } finally {
+      if (listRequest === controller) listRequest = undefined;
+    }
+  })();
 }
-async function refresh(preferred?: string | null) {
+async function refresh() {
   clear();
   const { userId, sessionGeneration } = auth;
   if (!active.value || !userId) return;
@@ -231,15 +290,7 @@ async function refresh(preferred?: string | null) {
     if (!isCurrent()) return;
     devices.value = result;
     notice.value = result.length ? undefined : { kind: 'empty', text: defaultT('camera.empty') };
-    if (!result.length) return;
-    if (preferred === undefined) {
-      select(result.find((d) => d.isOnline) ?? result[0]);
-      return;
-    }
-    const device = result.find((d) => d.deviceFingerprint === preferred);
-    select(device);
-    if (device?.isOnline) problem.value = defaultT('camera.previewRefreshed');
-    else if (!device && preferred) problem.value = defaultT('camera.refreshSelectionMissing');
+    if (result.length) select(result.find((d) => d.isOnline) ?? result[0]);
   } catch (e) {
     if (isCurrent()) {
       notice.value = {
@@ -546,17 +597,13 @@ onBeforeUnmount(() => {
           :title="d.model ? d.displayName + ' · ' + d.model : d.displayName"
           @click="chooseDevice(d)"
         >
-          <UiIcon name="camera" :size="16" />
           <span class="device-copy">
             <strong>{{ d.displayName }}</strong>
-            <span class="device-meta">
-              <small :data-online="d.isOnline">{{
-                d.isOnline ? defaultT('camera.online') : defaultT('camera.offline')
-              }}</small>
-              <small v-if="d.model" class="device-model">· {{ d.model }}</small>
+            <span v-if="!d.isOnline || d.model" class="device-meta">
+              <small v-if="!d.isOnline">{{ defaultT('camera.offline') }}</small>
+              <small v-if="d.model" class="device-model">{{ d.model }}</small>
             </span>
           </span>
-          <UiIcon v-if="selected === d" name="confirm" :size="16" class="selected-device" />
         </button>
       </aside>
       <main :inert="drawerOpen || undefined">
@@ -586,7 +633,6 @@ onBeforeUnmount(() => {
               :class="{ loading: connecting }"
             />
             <p v-if="!running && problem" role="status">{{ problem }}</p>
-            <p v-else-if="connecting" role="status">{{ statusLabel }}</p>
             <button
               v-if="!running"
               type="button"
@@ -784,15 +830,8 @@ aside {
   padding: var(--space-1) var(--space-2);
   text-align: start;
 }
-.device-item > svg {
-  flex: none;
-  color: var(--text-muted);
-}
 .device-item[aria-pressed='true'] {
   background: var(--meowv-os-selected);
-}
-.device-item .selected-device {
-  color: var(--meowv-os-accent);
 }
 .device-copy {
   flex: 1;
@@ -822,9 +861,6 @@ aside {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.device-meta small[data-online='true'] {
-  color: var(--meowv-os-success);
 }
 aside button:focus-visible:not(:disabled) {
   background: var(--meowv-os-focus);
