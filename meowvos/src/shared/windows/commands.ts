@@ -8,6 +8,8 @@ export const WINDOW_COMMAND_SECTIONS = [
   'file',
   'edit',
   'format',
+  'device',
+  'playback',
   'view',
   'window',
   'help',

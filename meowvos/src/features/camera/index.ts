@@ -1,8 +1,5 @@
-import { defineAsyncComponent } from 'vue';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
-
-const CameraTitleActions = defineAsyncComponent(() => import('./CameraTitleActions.vue'));
 
 export const cameraFeature: FeatureApp = {
   id: 'camera',
@@ -22,7 +19,6 @@ export const cameraFeature: FeatureApp = {
       load: () => import('./CameraApp.vue'),
       context: ({ visible, isForeground, windows }) => ({
         props: { visible, isForeground, login: () => windows.openFeature?.('auth') },
-        titleAction: { component: CameraTitleActions, props: {} },
       }),
     },
   ],

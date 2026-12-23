@@ -237,3 +237,25 @@ it('用户停止时撤销排队中的自动恢复', async () => {
   await flushPromises();
   expect(start).toHaveBeenCalledOnce();
 });
+
+it('等待视频帧才标记播放，停止时撤销待处理的帧回调', async () => {
+  vi.spyOn(api, 'start').mockResolvedValue(fake());
+  const v = mockVideo();
+  let frame!: VideoFrameRequestCallback;
+  v.requestVideoFrameCallback = vi.fn((cb) => {
+    frame = cb;
+    return 7;
+  });
+  v.cancelVideoFrameCallback = vi.fn();
+  const update = vi.fn(),
+    p = playback(v, id, update);
+  await p.start();
+  v.dispatchEvent(new Event('playing'));
+  expect(update).toHaveBeenLastCalledWith('loading', true);
+  frame(1, {} as VideoFrameCallbackMetadata);
+  expect(update).toHaveBeenLastCalledWith('playing', true);
+  v.dispatchEvent(new Event('waiting'));
+  v.dispatchEvent(new Event('playing'));
+  p.stop();
+  expect(v.cancelVideoFrameCallback).toHaveBeenCalledWith(7);
+});

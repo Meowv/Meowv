@@ -5,6 +5,8 @@ export const menuBar = {
   'menuBar.commands.file': '文件',
   'menuBar.commands.edit': '编辑',
   'menuBar.commands.format': '格式',
+  'menuBar.commands.device': '设备',
+  'menuBar.commands.playback': '播放',
   'menuBar.commands.view': '显示',
   'menuBar.commands.window': '窗口',
   'menuBar.commands.help': '帮助',
