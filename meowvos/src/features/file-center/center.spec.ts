@@ -318,7 +318,9 @@ it('shows the whole App history and uses the same filter for clear', async () =>
     db.set([refreshed, fresh, ...snapshot.slice(1)]);
     return snapshot;
   });
+  expect(global.revision).toBe(0);
   const change = await app.clear();
+  expect(global.revision).toBe(1);
   expect(change.count).toBe(10);
   expect(db.rows()).toEqual([refreshed, fresh, other, notSupported]);
   expect(await app.list()).toMatchObject([{ id: refreshed.id }, { id: fresh.id }]);
@@ -326,6 +328,7 @@ it('shows the whole App history and uses the same filter for clear', async () =>
   instances.value = [];
   // 同帐号下能撤销，原窗口已关闭也不恢复或替换正在打开的文档。
   expect(await change.undo()).toBe(10);
+  expect(global.revision).toBe(2);
   expect(db.rows()).toContain(refreshed);
   expect(db.rows()).toContain(fresh);
   expect(db.rows().filter(({ id }) => id === refreshed.id)).toHaveLength(1);

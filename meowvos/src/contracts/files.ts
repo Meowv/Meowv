@@ -25,6 +25,8 @@ export interface RecentFileChange {
   undo: () => Promise<number>;
 }
 export interface RecentFileActions {
+  /** 同一文件中心内的最近记录发生变化后刷新已打开的列表。 */
+  readonly revision?: number;
   list: () => Promise<RecentFileItem[]>;
   open: (id: string, isCurrent?: () => boolean) => Promise<RecentFileOpenResult>;
   remove: (id: string, isCurrent?: () => boolean) => Promise<RecentFileChange>;

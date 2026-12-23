@@ -86,6 +86,15 @@ export function useFileCenter({
   let previewGeneration = 0;
   const scopeKey = storage?.keyOf('files') ?? fileId();
   const history = new RecentFiles(scopeKey);
+  const historyRevision = shallowRef(0);
+  async function remember(input: LocalFile, appId: string, recentId?: string) {
+    try {
+      await history.remember(input, appId, recentId);
+      historyRevision.value++;
+    } catch {
+      warn('files.storage');
+    }
+  }
   const scope = new AbortController();
   const dialog = shallowRef<FileDialog>();
   const busy = computed(() => !!dialog.value);
@@ -373,8 +382,7 @@ export function useFileCenter({
     if (!port || port.inbox.target.appId !== handler.appId) throw new FileFailure('load');
     if (!isPreview) {
       await port.inbox.send(input);
-      if (!scope.signal.aborted && storage)
-        await history.remember(input, handler.appId, recentId).catch(() => warn('files.storage'));
+      if (!scope.signal.aborted && storage) await remember(input, handler.appId, recentId);
       return;
     }
 
@@ -403,9 +411,7 @@ export function useFileCenter({
             )
               return;
             ready = true;
-            void history
-              .remember(input, handler.appId, recentId)
-              .catch(() => warn('files.storage'));
+            void remember(input, handler.appId, recentId);
           },
           dedicated:
             first &&
@@ -543,6 +549,7 @@ export function useFileCenter({
           const { code } = fileFailure(reason);
           if (code === 'permission' || code === 'missing') {
             await history.discardHandle(row, () => checkContext(signal, isCurrent)).catch(() => {});
+            historyRevision.value++;
             checkContext(signal, isCurrent);
             warn('files.' + code);
             return 'reselect';
@@ -603,6 +610,7 @@ export function useFileCenter({
         if (isStorageError(error)) warn('files.storage');
         throw error;
       }
+      if (removed.length) historyRevision.value++;
       let restored = false;
       let pending: Promise<number> | undefined;
       return {
@@ -614,6 +622,7 @@ export function useFileCenter({
             .restore(removed, () => check(scope.signal))
             .then(
               (count) => {
+                if (count) historyRevision.value++;
                 restored = true;
                 removed = [];
                 return count;
@@ -631,6 +640,9 @@ export function useFileCenter({
     }
     return {
       list,
+      get revision() {
+        return historyRevision.value;
+      },
       open: openRecent,
       remove: (id, isCurrent) => forget(id, isCurrent),
       clear: (isCurrent) => forget(undefined, isCurrent),
