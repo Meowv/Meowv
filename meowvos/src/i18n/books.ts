@@ -74,4 +74,6 @@ export const books = {
   'books.skipped': '已跳过损坏的书架记录，请重新导入对应书籍。',
   'books.conflict': '其他标签页已更新书架。请返回书架重新打开，本次进度未覆盖新记录。',
   'books.title': '阅读',
+  'books.zoomIn': '放大',
+  'books.zoomOut': '缩小',
 };

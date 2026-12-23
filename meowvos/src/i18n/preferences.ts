@@ -65,7 +65,6 @@ export const preferences = {
   'settings.tab.wallpaper': '壁纸',
   'settings.tab.general': '通用',
   'settings.tab.lock': '锁屏',
-  'settings.wallpaper.loadFailed': '无法显示这张图片，请检查文件或图片地址。',
   'settings.lock.idle': '自动锁屏',
   'settings.lock.space': '长按空格自动锁屏',
   'settings.lock.avatar': '锁屏显示头像',

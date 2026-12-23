@@ -48,8 +48,6 @@ export const wallpaper = {
   'wallpaper.takeOver': '接管桌面',
   'wallpaper.clearHistory': '清除最近使用',
   'wallpaper.clearHistoryConfirm': '清除所有最近使用记录？当前桌面壁纸会保留。',
-  'wallpaper.current': '正在用作桌面壁纸',
-  'wallpaper.previewOnly': '仅预览，尚未应用',
   'wallpaper.resolution': '{width} × {height}',
   'wallpaper.catalogId': '编号 {id}',
   'wallpaper.effects': '显示效果',

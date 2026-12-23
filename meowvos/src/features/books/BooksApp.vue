@@ -1308,7 +1308,7 @@ const inWindow = useWindowCommands(
                   engine ? engine.zoomBy(step) : (zoom = Math.max(1, Math.min(3, zoom + step)))
                 "
               >
-                {{ step > 0 ? defaultT('documents.zoomIn') : defaultT('documents.zoomOut') }}
+                {{ step > 0 ? defaultT('books.zoomIn') : defaultT('books.zoomOut') }}
               </button>
             </div>
           </fieldset>

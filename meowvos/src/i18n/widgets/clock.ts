@@ -1,6 +1,5 @@
 export const clock = {
   'widget.clock': '时钟',
-  'widget.clock.world': '世界时钟',
   'clockApp.showCities': '展开城市列表',
   'clockApp.hideCities': '收起城市列表',
   'clockApp.follow': '跟随系统设置',

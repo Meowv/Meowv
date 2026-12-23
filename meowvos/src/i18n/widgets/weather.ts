@@ -10,7 +10,6 @@ export const weather = {
   'widget.weather.highLow': '最高 {high} 最低 {low}',
   'widget.weather.highValue': '最高 {temperature}',
   'widget.weather.lowValue': '最低 {temperature}',
-  'widget.weather.precipitation': '降水',
   'widget.weather.rainNow': '当前有降雨',
   'widget.weather.rainSoon': '未来一小时可能降雨 · {probability}%',
   'widget.weather.rainIn': '预计 {hours} 小时后可能降雨 · {probability}%',

@@ -41,7 +41,6 @@ export const common = {
   'error.api.unauthorized': '登录已失效，请重新登录。',
   'error.api.forbidden': '没有权限执行此操作。',
   'error.api.not_found': '找不到对应记录。',
-  'error.api.email_not_configured': '服务器未配置邮件服务。',
   'error.api.throttled': '操作过于频繁，请稍后重试。',
   'error.api.revision_required': '操作缺少版本信息，请刷新后重试。',
   'error.api.revision_conflict': '数据已更新，请刷新后重试。',

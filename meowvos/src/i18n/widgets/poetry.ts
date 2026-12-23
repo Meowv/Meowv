@@ -14,7 +14,6 @@ export const poetry = {
   'widget.poetry.copy': '复制诗句',
   'widget.poetry.copied': '诗句已复制',
   'widget.poetry.copyFailed': '复制失败，请手动选择诗句。',
-  'widget.poetry.loading': '正在寻诗…',
   'widget.poetry.offline': '暂时无法获取推荐，已保留当前诗句。',
   'widget.poetry.storage': '无法保存到本机，请稍后重试。',
   'widget.poetry.source': '诗词来源',

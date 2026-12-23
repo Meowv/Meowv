@@ -24,7 +24,6 @@ export const calendar = {
   'widget.calendar.holiday.workday': '调休补班',
   'widget.calendar.holiday.unavailable': '该年度暂无休班安排',
   'widget.calendar.holiday.partial': '该年度休班安排可能不完整',
-  'widget.calendar.addCountdown': '添加倒计时',
   'widget.calendar.addCountdownOn': '为 {date} 添加倒计时',
   'widget.calendar.countdownAdded': '已添加倒计时',
   'widget.calendar.countdownAddedOn': '{date} 已添加倒计时',
