@@ -10,3 +10,4 @@
 **/*.sqlite-*
 **/__pycache__/
 **/identity/user-assets/
+**/logs/

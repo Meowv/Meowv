@@ -5,5 +5,8 @@
     <ItemGroup>
         <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.12" />
         <PackageVersion Include="NSec.Cryptography" Version="26.4.0" />
+        <PackageVersion Include="Serilog" Version="4.4.2" />
+        <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
+        <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     </ItemGroup>
 </Project>

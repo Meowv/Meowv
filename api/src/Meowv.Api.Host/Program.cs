@@ -1,5 +1,6 @@
 var builder = ApiConfiguration.CreateBuilder(args);
 
+builder.AddMeowvLogging();
 builder.Services.AddMeowvInfrastructure(builder.Configuration);
 builder.AddMeowvSystem();
 builder.AddMeowvModules();
