@@ -22,7 +22,15 @@ const online = {
   isOnline: true,
 };
 enableAutoUnmount(afterEach);
-afterEach(() => vi.restoreAllMocks());
+const cleanup: (() => void)[] = [];
+afterEach(() => {
+  cleanup
+    .splice(0)
+    .reverse()
+    .forEach((run) => run());
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function setup() {
   const pinia = createPinia();
@@ -50,6 +58,42 @@ function setup() {
   const card = () => mount(CameraWidget, { props, global: { plugins: [pinia] } });
   const view = card();
   return { pinia, auth, access, devices, release, start, view, card };
+}
+function shadow(name: string, descriptor: PropertyDescriptor) {
+  const old = Object.getOwnPropertyDescriptor(document, name);
+  Object.defineProperty(document, name, { configurable: true, ...descriptor });
+  cleanup.push(() => {
+    if (old) Object.defineProperty(document, name, old);
+    else Reflect.deleteProperty(document, name);
+  });
+}
+async function setupPip() {
+  let owner: HTMLVideoElement | null = null;
+  shadow('pictureInPictureEnabled', { value: true });
+  shadow('pictureInPictureElement', { get: () => owner });
+  const exitPip = vi.fn(async () => {
+    const prior = owner;
+    owner = null;
+    prior?.dispatchEvent(new Event('leavepictureinpicture'));
+  });
+  shadow('exitPictureInPicture', { value: exitPip });
+  const proto = HTMLVideoElement.prototype;
+  const old = Object.getOwnPropertyDescriptor(proto, 'requestPictureInPicture');
+  const enter = vi.fn(async function (this: HTMLVideoElement) {
+    owner = this;
+    this.dispatchEvent(new Event('enterpictureinpicture'));
+  });
+  Object.defineProperty(proto, 'requestPictureInPicture', { configurable: true, value: enter });
+  cleanup.push(() => {
+    if (old) Object.defineProperty(proto, 'requestPictureInPicture', old);
+    else Reflect.deleteProperty(proto, 'requestPictureInPicture');
+  });
+  const ctx = setup();
+  await ctx.view.get('.toggle').trigger('click');
+  await flushPromises();
+  const video = ctx.view.get('video');
+  await video.trigger('playing');
+  return { ...ctx, enter, exitPip, video };
 }
 it('图库预览不连接、不打开应用，布局不保存设备信息', async () => {
   const access = vi.spyOn(api, 'access');
@@ -117,6 +161,7 @@ it.each(['close', 'stop', 'minimize', 'removed', 'account'])(
     } else {
       expect(view.get('video').element).toBe(video.element);
       expect(view.get('video').element.muted).toBe(false);
+      expect(view.get('video').element.disablePictureInPicture).toBe(false);
       expect(view.get('.camera-card').classes()).toContain('live');
       expect(release).not.toHaveBeenCalled();
       view.unmount();
@@ -190,4 +235,54 @@ it('复用原视频帧绘制低分辨率背景，停播移除画布', async () =
   useAuthStore().sessionGeneration++;
   await flushPromises();
   expect(view.find('canvas').exists()).toBe(false);
+});
+
+it('画中画进入与还原沿用原播放，不中断预览', async () => {
+  const { view, video, enter, exitPip, release, start } = await setupPip();
+  await view.get('[aria-label="画中画"]').trigger('click');
+  await flushPromises();
+  expect(enter).toHaveBeenCalledOnce();
+  expect(view.find('[aria-label="退出画中画"]').exists()).toBe(true);
+  expect(release).not.toHaveBeenCalled();
+  expect(start).toHaveBeenCalledOnce();
+  await view.get('[aria-label="退出画中画"]').trigger('click');
+  await flushPromises();
+  expect(exitPip).toHaveBeenCalledOnce();
+  expect(view.find('[aria-label="画中画"]').exists()).toBe(true);
+  expect(release).not.toHaveBeenCalled();
+  expect(view.get('video').element).toBe(video.element);
+});
+it('切换标签时仅画中画继续播放，退出且仍在后台后停播', async () => {
+  const { view, exitPip, release } = await setupPip();
+  await view.get('[aria-label="画中画"]').trigger('click');
+  await flushPromises();
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(release).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  await exitPip();
+  await vi.advanceTimersByTimeAsync(600);
+  await flushPromises();
+  expect(release).toHaveBeenCalledOnce();
+});
+it('画中画先退出、标签页恢复可见后沿用原播放会话', async () => {
+  const { view, video, exitPip, release, start } = await setupPip();
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  await view.get('[aria-label="画中画"]').trigger('click');
+  await flushPromises();
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.useFakeTimers();
+  await exitPip();
+  await vi.advanceTimersByTimeAsync(100);
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(release).not.toHaveBeenCalled();
+  expect(start).toHaveBeenCalledOnce();
+  expect(view.get('video').element).toBe(video.element);
+  hidden.mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(release).toHaveBeenCalledOnce();
 });
