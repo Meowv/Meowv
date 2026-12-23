@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UiIcon } from '@/shared/icons';
 import PreviewToolbar from './PreviewToolbar.vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { playableGif } from '@/core/files/preview';
@@ -15,13 +16,100 @@ const props = defineProps<{
 const emit = defineEmits<{ ready: [canvas: HTMLCanvasElement]; failed: [] }>();
 const target = ref<HTMLCanvasElement>();
 const zoom = ref(0);
-const size = computed(() =>
-  zoom.value
-    ? {
-        width: (props.width * zoom.value) / 100 + 'px',
-        height: (props.height * zoom.value) / 100 + 'px',
-      }
-    : undefined,
+const viewport = ref<HTMLElement>();
+const available = ref({ width: 0, height: 0 });
+const turns = ref(0);
+const horizontal = ref(false);
+const vertical = ref(false);
+const tools = [
+  'rotate-left',
+  'rotate-right',
+  'flip-horizontal',
+  'flip-vertical',
+  'restore',
+] as const;
+function transform(tool: (typeof tools)[number]) {
+  switch (tool) {
+    case 'restore':
+      turns.value = zoom.value = 0;
+      horizontal.value = vertical.value = false;
+      break;
+    case 'flip-horizontal':
+      horizontal.value = !horizontal.value;
+      break;
+    case 'flip-vertical':
+      vertical.value = !vertical.value;
+      break;
+    default:
+      // 旋转整个当前画面，翻转轴随之互换。
+      [horizontal.value, vertical.value] = [vertical.value, horizontal.value];
+      turns.value = (turns.value + (tool === 'rotate-left' ? 3 : 1)) % 4;
+  }
+}
+const layout = computed(() => {
+  const swapped = turns.value % 2 === 1;
+  const width = swapped ? props.height : props.width;
+  const height = swapped ? props.width : props.height;
+  const box = available.value;
+  const factor = zoom.value
+    ? zoom.value / 100
+    : Math.min(1, box.width / width, box.height / height);
+  return {
+    frame: { width: width * factor + 'px', height: height * factor + 'px' },
+    content: {
+      width: props.width * factor + 'px',
+      height: props.height * factor + 'px',
+      transform: `translate(-50%, -50%) scale(${horizontal.value ? -1 : 1}, ${vertical.value ? -1 : 1}) rotate(${turns.value * 90}deg)`,
+    },
+    pannable: width * factor > box.width + 1 || height * factor > box.height + 1,
+  };
+});
+let observer: ResizeObserver | undefined;
+const drag = ref<{ id: number; x: number; y: number; left: number; top: number }>();
+function beginDrag(event: PointerEvent) {
+  const el = viewport.value;
+  if (
+    !el ||
+    !props.foreground ||
+    !layout.value.pannable ||
+    event.button !== 0 ||
+    event.pointerType === 'touch' ||
+    !event.isPrimary
+  )
+    return;
+  el.setPointerCapture(event.pointerId);
+  drag.value = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    left: el.scrollLeft,
+    top: el.scrollTop,
+  };
+  event.preventDefault();
+}
+function pan(event: PointerEvent) {
+  const start = drag.value;
+  const el = viewport.value;
+  if (!el || !start || start.id !== event.pointerId) return;
+  el.scrollLeft = start.left + start.x - event.clientX;
+  el.scrollTop = start.top + start.y - event.clientY;
+}
+function endDrag() {
+  const id = drag.value?.id;
+  drag.value = undefined;
+  if (id !== undefined && viewport.value?.hasPointerCapture(id))
+    viewport.value.releasePointerCapture(id);
+}
+watch(
+  [turns, zoom],
+  () => {
+    endDrag();
+    const el = viewport.value;
+    if (!el) return;
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+  },
+  { flush: 'post' },
 );
 const pixels = { width: props.bitmap.width, height: props.bitmap.height };
 const animation = ref<string>();
@@ -56,11 +144,25 @@ async function toggleAnimation() {
 watch(
   () => props.foreground,
   (active) => {
-    if (!active) stop();
+    if (!active) {
+      stop();
+      endDrag();
+    }
   },
 );
 
 onMounted(() => {
+  const el = viewport.value;
+  if (el) {
+    const measure = () => {
+      available.value = { width: el.clientWidth, height: el.clientHeight };
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+  }
   const canvas = target.value;
   if (!canvas) return;
   try {
@@ -76,6 +178,8 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => {
+  endDrag();
+  observer?.disconnect();
   stop();
   const canvas = target.value;
   if (canvas) {
@@ -102,6 +206,18 @@ onBeforeUnmount(() => {
         {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
       </button>
       <button
+        v-for="tool in tools"
+        :key="tool"
+        type="button"
+        class="meowv-os-secondary-button transform"
+        :data-tool="tool"
+        :aria-label="t('preview.' + tool)"
+        :title="t('preview.' + tool)"
+        @click="transform(tool)"
+      >
+        <UiIcon :name="tool" :size="18" />
+      </button>
+      <button
         v-if="gif && !unavailable"
         type="button"
         class="meowv-os-secondary-button"
@@ -112,28 +228,38 @@ onBeforeUnmount(() => {
       </button>
       <span v-if="unavailable" role="status">{{ t('preview.firstFrame') }}</span>
     </PreviewToolbar>
-    <div class="picture-scroll desktop-scrollbar" :data-actual="zoom > 0">
-      <canvas
-        v-show="!animation"
-        ref="target"
-        role="img"
-        :aria-label="name"
-        :width="pixels.width"
-        :height="pixels.height"
-        :style="size"
-      />
-      <img
-        v-if="animation"
-        ref="player"
-        :src="animation"
-        :style="size"
-        :alt="name"
-        draggable="false"
-        @error="
-          stop();
-          unavailable = true;
-        "
-      />
+    <div
+      ref="viewport"
+      class="picture-scroll desktop-scrollbar"
+      :class="{ pannable: layout.pannable, dragging: drag }"
+      @pointermove="pan"
+      @pointerup="endDrag"
+      @pointercancel="endDrag"
+      @lostpointercapture="endDrag"
+    >
+      <div class="image-frame" :style="layout.frame" @pointerdown="beginDrag">
+        <canvas
+          v-show="!animation"
+          ref="target"
+          role="img"
+          :aria-label="name"
+          :width="pixels.width"
+          :height="pixels.height"
+          :style="layout.content"
+        />
+        <img
+          v-if="animation"
+          ref="player"
+          :src="animation"
+          :style="layout.content"
+          :alt="name"
+          draggable="false"
+          @error="
+            stop();
+            unavailable = true;
+          "
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -151,28 +277,30 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  display: grid;
-  place-items: safe center;
-  padding: var(--space-2);
+  display: flex;
 }
-.picture-scroll :is(canvas, img) {
-  display: block;
+.image-frame {
+  position: relative;
+  flex: none;
+  margin: auto;
+  overflow: hidden;
+  user-select: none;
 }
-.picture-scroll[data-actual='false'] {
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-.picture-scroll[data-actual='false'] :is(canvas, img) {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  min-height: 0;
-  min-width: 0;
-}
-.picture-scroll[data-actual='true'] {
-  display: block;
-}
-.picture-scroll[data-actual='true'] :is(canvas, img) {
+.image-frame :is(canvas, img) {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   max-width: none;
-  margin-inline: auto;
+  max-height: none;
+  pointer-events: none;
+}
+.pannable .image-frame {
+  cursor: grab;
+}
+.dragging .image-frame {
+  cursor: grabbing;
+}
+.picture-tools .transform {
+  padding: 4px 6px;
 }
 </style>

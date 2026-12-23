@@ -10,7 +10,8 @@ import {
 export { displaySize, playableGif } from '../raster';
 import { imageMime, MARKDOWN_EXTENSIONS } from '@/domain/fileFormats';
 import { encodingOf, type TextEncoding as PreviewEncoding } from '../text';
-export type { PreviewEncoding };
+import { jpegPhotoInfo, type PhotoInfo } from './exif';
+export type { PreviewEncoding, PhotoInfo };
 export const PREVIEW_LIMITS = {
   ...RASTER_LIMITS,
   documentBytes: 128 * 1024 ** 2,
@@ -30,7 +31,7 @@ export type PreviewInfoReason =
   | 'limit'
   | 'read-failed';
 export type PreviewInspection =
-  | ({ kind: 'image'; mime: string } & ImageHeader)
+  | ({ kind: 'image'; mime: string; photo?: PhotoInfo } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
   | { kind: 'book' }
   | { kind: 'archive' }
@@ -359,7 +360,8 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
     const header = rasterHeader(image, data);
     if (!header) return info('unrecognized');
     if (!withinImageBudget(header.width, header.height)) return info('limit');
-    return { kind: 'image', mime: image, ...header };
+    const photo = image === 'image/jpeg' ? jpegPhotoInfo(data) : undefined;
+    return { kind: 'image', mime: image, ...header, ...(photo ? { photo } : {}) };
   }
   if (media)
     return matchMedia(data, media.mime) ? { kind: 'media', ...media } : info('unrecognized');
