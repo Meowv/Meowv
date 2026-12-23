@@ -142,6 +142,16 @@ export function useFileCenter({
       if (!preview) throw new FileFailure('unsupported');
       return { handler: preview, dedicated };
     }
+    const preference = 'file-default:' + key;
+    if (
+      intent === 'auto' &&
+      preview &&
+      dedicated.length === 1 &&
+      dedicated[0]?.previewByDefault?.some((ext) => key === '.' + ext)
+    ) {
+      const preferred = await storage?.get(preference).catch(() => null);
+      return { handler: preferred === dedicated[0].appId ? dedicated[0] : preview, dedicated };
+    }
     let candidates = appId ? dedicated.filter((handler) => handler.appId === appId) : dedicated;
     if (intent === 'choose' && preview) candidates = [...dedicated, preview];
     if (!candidates.length) {
@@ -152,7 +162,6 @@ export function useFileCenter({
     }
     if (candidates.length === 1 && !(intent === 'choose' && preview))
       return { handler: candidates[0]!, dedicated };
-    const preference = 'file-default:' + key;
     if (intent !== 'choose' && intent !== 'dedicated') {
       const id = await storage?.get(preference).catch(() => null);
       const preferred = candidates.find((handler) => handler.appId === id);
@@ -390,7 +399,7 @@ export function useFileCenter({
               !storage ||
               scope.signal.aborted ||
               session.signal.aborted ||
-              dedicated.length
+              (dedicated.length && request.intent !== 'auto' && request.intent !== 'recent')
             )
               return;
             ready = true;
