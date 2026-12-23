@@ -24,7 +24,7 @@ usage() {
 无项目参数时部署全部（meowvos、blog、api）；只使用 build/ 中已有产物，不执行构建。
 --build    发布前先执行 ./build.sh <所选项目...>
 MeowvOS 与 Blog 均上传到远端 meowv.com 根目录，Blog 文件叠加在根路径（首页为 blog/index.html），各自记录部署状态；静态部署不上传也不删除 api/。
-API（默认 win-x64）通过 SSH 读取远端哈希，仅暂存上传有变化的 Meowv.Api.exe、ffmpeg.exe、SOURCE.txt；随后停止 Windows 服务（默认 ${DEFAULT_API_SERVICE}，可用 API_SERVICE 覆盖），备份并替换程序后启动，轮询 /api/v1/system/health/ready，失败时自动回滚。不替换 appsettings*.json、数据库、data/、identity/ 等运行数据。
+API（默认 win-x64）通过 SSH 读取远端哈希，仅暂存上传有变化的 Meowv.Api.exe；随后停止 Windows 服务（默认 ${DEFAULT_API_SERVICE}，可用 API_SERVICE 覆盖），备份并替换程序后启动，轮询 /api/v1/system/health/ready，失败时自动回滚。不替换 appsettings*.json、数据库、data/、identity/ 等运行数据。
 macOS 生成的 .DS_Store 不参与上传和删除。
 --dry-run  连接服务器并预览需要上传、删除或替换的内容，不修改远端，也不停止服务
 SSH 私钥可用环境变量或 .deploy.env 的 DEPLOY_SSH_KEY 指定，未指定时使用 OpenSSH 默认配置。
@@ -139,7 +139,7 @@ for project in "${PROJECTS[@]}"; do
 done
 
 API_BUILD_DIR="$ROOT_DIR/build/meowv.com/api/win-x64"
-API_FILES=(Meowv.Api.exe SOURCE.txt ffmpeg.exe)
+API_FILES=(Meowv.Api.exe)
 if [ "$HAS_API" -eq 1 ]; then
   [[ "$API_SERVICE" =~ ^[A-Za-z0-9_.-]+$ ]] || fail "API_SERVICE 含有不支持的字符。"
   API_REMOTE_DIR="${API_REMOTE_DIR%/}"

@@ -8,6 +8,5 @@
 **/*.db-*
 **/*.sqlite
 **/*.sqlite-*
-**/tools/ffmpeg/
 **/__pycache__/
 **/identity/user-assets/

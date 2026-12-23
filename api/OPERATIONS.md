@@ -87,7 +87,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ### Camera
 
-摄像头模块需有效云会话与包含所需编码能力的 FFmpeg。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。默认拒绝：设备目录、播放会话与云台指令都要求有效用户会话，且该用户在 `camera_user_grants` 中；授权在 `/setup` 的「用户账户」中授予或撤销。
+摄像头模块需有效云会话与包含所需编码能力的 FFmpeg；FFmpeg 不再自动下载或随发布包分发，需通过 `Modules__Camera__FFmpeg__Path`、程序目录或系统 PATH 提供。通过 `/setup` 初始化、重检或重置；`/api/v1/camera/health` 检查模块就绪。默认拒绝：设备目录、播放会话与云台指令都要求有效用户会话，且该用户在 `camera_user_grants` 中；授权在 `/setup` 的「用户账户」中授予或撤销。
 
 媒体流依赖短期播放票据。票据绑定用户、会话、授权版本与上游会话版本，空闲 10 分钟或签发满 60 分钟失效；注销、撤销授权、切换小米账号都会使旧票据失效，不应复用旧地址。云台指令额外要求当前浏览器会话持有该设备、当前授权版本和当前流实例的有效观看票据。
 
@@ -110,10 +110,9 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ```bash
 bash scripts/publish.sh --rid osx-arm64
-bash scripts/publish.sh --rid linux-x64 --without-ffmpeg
 ```
 
-每个 RID 的产物是独立目录，包含 `Meowv.Api`（Windows 为 `.exe`）、公共 `appsettings.json`、FFmpeg（如启用打包）及来源记录。应用为框架依赖的压缩单文件，目标环境需 .NET 10 运行时。`--without-ffmpeg` 只跳过工具准备，不自动禁用摄像头或清理已有工具。
+每个 RID 的产物是独立目录，包含 `Meowv.Api`（Windows 为 `.exe`）和公共 `appsettings.json`。应用为框架依赖的压缩单文件，目标环境需 .NET 10 运行时；FFmpeg 不再自动下载或随产物分发，需在运行环境通过配置或 PATH 提供。
 
 发布脚本不携带私有开发配置、数据库或运行数据。生产建议将 SQLite、私有文件和用户资源放在独立持久化目录，并连同密钥和必要配置安全备份。升级使用根目录 `./deploy.sh api`（服务名由脚本 `DEFAULT_API_SERVICE` 或 `API_SERVICE` 指定），流程见 [DEVELOPMENT.md](../DEVELOPMENT.md)：自动暂存上传、停止服务、备份并替换程序、启动及健康检查，失败时回滚上一版。已有数据库 schema 不兼容时由明确迁移方案处理，不自动覆盖；部署流程不能替代完整备份。
 
