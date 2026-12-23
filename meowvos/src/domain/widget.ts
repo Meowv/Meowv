@@ -51,6 +51,7 @@ export interface WidgetConfigMap {
   stickyNote: StickyNoteConfig;
   woodenFish: { tone?: 'classic' | 'soft'; feedback?: 'merit' | 'plus' | 'off' };
   calculator: Record<never, never>;
+  camera: Record<never, never>;
   booksContinue: Record<never, never>;
   weiboHot: Record<never, never>;
   radio: { variant?: 'artwork' | 'waveform' };

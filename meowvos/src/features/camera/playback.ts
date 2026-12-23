@@ -48,6 +48,9 @@ export function playback(video: HTMLVideoElement, id: string, update: PlaybackUp
   }
   let current = attempt(video, id, onState);
   return {
+    setUpdate(next: PlaybackUpdate) {
+      update = next;
+    },
     start: () => current.start(),
     stop: () => {
       stopped = true;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cancelCameraTransfer } from '@/features/camera';
 import { useChatHost } from '@/features/chat';
 import { UiIcon } from '@/shared/icons';
 import {
@@ -508,6 +509,12 @@ const stopPersistFailure = store.onPersistFailure(() => {
 });
 
 const locked = ref(false);
+watch(
+  [locked, () => auth.userId, () => auth.isVerified, () => auth.sessionGeneration],
+  cancelCameraTransfer,
+  { flush: 'sync' },
+);
+onBeforeUnmount(cancelCameraTransfer);
 const chat = useChatHost();
 watch(locked, (value) => chat.setLocked(value), { immediate: true, flush: 'sync' });
 chat.open = () => {
@@ -1936,6 +1943,10 @@ onBeforeUnmount(() => {
                       @click="activateWidget(item)"
                     >
                       <WidgetRenderer
+                        v-if="
+                          item.widgetType !== 'camera' ||
+                          (!locked && pageIndex === store.currentPage)
+                        "
                         :item="item"
                         :language="settings.language"
                         :time-zone="appTimeZone"

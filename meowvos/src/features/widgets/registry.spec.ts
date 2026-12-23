@@ -32,6 +32,7 @@ const EXPECTED_SIZES: Record<WidgetType, string[]> = {
   calculator: ['small'],
   woodenFish: ['medium'],
   weiboHot: ['medium', 'large', 'tall', 'xlarge'],
+  camera: ['medium', 'large'],
   booksContinue: ['medium'],
   radio: ['medium'],
   music: ['medium', 'large'],
@@ -100,6 +101,7 @@ describe('WIDGET_REGISTRY', () => {
       'woodenFish',
       'music',
       'radio',
+      'camera',
       'booksContinue',
       'weiboHot',
     ]);
