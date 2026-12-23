@@ -230,3 +230,24 @@ it.each([
   await wrapper.get('.text-tools button').trigger('click');
   expect(wrapper.get('pre').text()).toBe(text);
 });
+
+it('opens the batch and inspector from the keyboard, closes all entries and returns to the picker', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'unsupported' });
+  const { wrapper, deliver } = start();
+  const first = entry('1', 'first.bin', 'batch');
+  deliver(first.item);
+  deliver(entry('2', 'second.bin', 'batch').item);
+  await flushPromises();
+  await wrapper.trigger('keydown', { key: 'b' });
+  expect(wrapper.findAll('.file-list li')).toHaveLength(2);
+  await wrapper.trigger('keydown', { key: 'i' });
+  expect(wrapper.find('.info').exists()).toBe(true);
+  await wrapper.trigger('keydown', { key: 'Escape' });
+  expect(wrapper.find('.info').exists()).toBe(false);
+  await wrapper.get('[data-preview-local-command="view.preview-home"]').trigger('click');
+  first.abort.abort();
+  await flushPromises();
+  expect(wrapper.find('.home').exists()).toBe(true);
+  expect(wrapper.find('.workspace').exists()).toBe(false);
+  expect(document.activeElement).toBe(wrapper.get('.intro button').element);
+});

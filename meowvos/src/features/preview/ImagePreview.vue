@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import PreviewToolbar from './PreviewToolbar.vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { playableGif } from '@/core/files/preview';
 import { defaultT as t } from '@/i18n';
 
@@ -11,9 +12,17 @@ const props = defineProps<{
   width: number;
   height: number;
 }>();
-const emit = defineEmits<{ ready: []; failed: [] }>();
+const emit = defineEmits<{ ready: [canvas: HTMLCanvasElement]; failed: [] }>();
 const target = ref<HTMLCanvasElement>();
-const actual = ref(false);
+const zoom = ref(0);
+const size = computed(() =>
+  zoom.value
+    ? {
+        width: (props.width * zoom.value) / 100 + 'px',
+        height: (props.height * zoom.value) / 100 + 'px',
+      }
+    : undefined,
+);
 const pixels = { width: props.bitmap.width, height: props.bitmap.height };
 const animation = ref<string>();
 const checking = ref(false);
@@ -60,7 +69,7 @@ onMounted(() => {
     context.drawImage(props.bitmap, 0, 0);
     // The canvas now owns the pixels; do not keep a duplicate bitmap.
     props.bitmap.close();
-    emit('ready');
+    emit('ready', canvas);
   } catch {
     props.bitmap.close();
     emit('failed');
@@ -78,22 +87,19 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="picture">
-    <div class="picture-tools">
-      <button
-        type="button"
-        class="meowv-os-secondary-button"
-        :aria-pressed="!actual"
-        @click="actual = false"
-      >
-        {{ t('preview.fit') }}
-      </button>
-      <button
-        type="button"
-        class="meowv-os-secondary-button"
-        :aria-pressed="actual"
-        @click="actual = true"
-      >
-        {{ t('preview.actualSize') }}
+    <PreviewToolbar class="picture-tools">
+      <select v-model="zoom" :aria-label="t('preview.zoom')">
+        <option :value="0">{{ t('preview.fit') }}</option>
+        <option
+          v-for="value in [25, 50, 75, 100, 125, 150, 200, 300, 400]"
+          :key="value"
+          :value="value"
+        >
+          {{ value }}%
+        </option>
+      </select>
+      <button type="button" class="meowv-os-secondary-button" @click="zoom = zoom ? 0 : 100">
+        {{ t(zoom ? 'preview.fit' : 'preview.actualSize') }}
       </button>
       <button
         v-if="gif && !unavailable"
@@ -105,8 +111,8 @@ onBeforeUnmount(() => {
         {{ t(animation ? 'preview.stopGif' : 'preview.playGif') }}
       </button>
       <span v-if="unavailable" role="status">{{ t('preview.firstFrame') }}</span>
-    </div>
-    <div class="picture-scroll desktop-scrollbar" :data-actual="actual">
+    </PreviewToolbar>
+    <div class="picture-scroll desktop-scrollbar" :data-actual="zoom > 0">
       <canvas
         v-show="!animation"
         ref="target"
@@ -114,12 +120,13 @@ onBeforeUnmount(() => {
         :aria-label="name"
         :width="pixels.width"
         :height="pixels.height"
-        :style="actual ? { width: width + 'px', height: height + 'px' } : undefined"
+        :style="size"
       />
       <img
         v-if="animation"
         ref="player"
         :src="animation"
+        :style="size"
         :alt="name"
         draggable="false"
         @error="
@@ -139,14 +146,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
 }
-.picture-tools {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  justify-content: center;
-}
+
 .picture-scroll {
   flex: 1;
   min-height: 0;

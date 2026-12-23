@@ -10,6 +10,7 @@ const props = defineProps<{
   width?: number;
   height?: number;
   animated?: boolean;
+  encoding?: string;
 }>();
 const formatBytes = new Intl.NumberFormat('zh-CN');
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -39,6 +40,10 @@ const declaredMime = computed(() =>
     <dd>
       <bdi>{{ declaredMime || t('preview.typeUnknown') }}</bdi>
     </dd>
+    <template v-if="encoding"
+      ><dt>{{ t('preview.encoding') }}</dt>
+      <dd>{{ encoding.toUpperCase() }}</dd></template
+    >
     <template v-if="modifiedAt">
       <dt>{{ t('preview.modified') }}</dt>
       <dd>{{ modifiedAt }}</dd>
@@ -57,16 +62,18 @@ const declaredMime = computed(() =>
 <style scoped>
 .file-info {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  user-select: text;
   gap: var(--space-2) var(--space-3);
   margin: 0;
   font-size: var(--text-body-size, 14px);
 }
 .file-info dt {
   color: var(--text-secondary);
+  font-size: 12px;
 }
 .file-info dd {
-  margin: 0;
+  margin: -4px 0 6px;
   overflow-wrap: anywhere;
 }
 </style>

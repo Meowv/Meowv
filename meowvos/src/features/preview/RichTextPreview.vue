@@ -51,6 +51,29 @@ article {
   max-width: 76ch;
   margin: auto;
 }
+article :deep(h1) {
+  font-size: 1.75em;
+}
+article :deep(h2) {
+  font-size: 1.4em;
+}
+article :deep(h3) {
+  font-size: 1.18em;
+}
+article :deep(:is(h1, h2, h3, h4, h5, h6)) {
+  font-weight: 650;
+  margin: 1em 0 0.5em;
+}
+article :deep(> :first-child) {
+  margin-top: 0;
+}
+article :deep(:is(ul, ol)) {
+  padding-inline-start: 1.6em;
+  list-style: revert;
+}
+article :deep(:is(p, blockquote, pre, table, ul, ol)) {
+  margin-block: 0.8em;
+}
 article :deep(h1),
 article :deep(h2) {
   border-bottom: 1px solid var(--meowv-os-divider);
