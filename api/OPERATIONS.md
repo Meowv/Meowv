@@ -30,6 +30,11 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 | `Modules__Camera__SessionKey` | 启用摄像头时必填；独立的 32 字节随机密钥（Base64） |
 | `Modules__Music__Enabled` | 音乐模块开关 |
 | `Modules__Music__Providers__*` | QQ 音乐相关能力 |
+| `Logging__File__Enabled` | 按天文件日志开关，默认开启 |
+| `Logging__File__Directory` | 日志目录，相对内容根，默认 `logs`（程序根目录下） |
+| `Logging__File__RetentionDays` | 日志保留天数，默认 14；`0` 不清理 |
+
+文件日志由 Serilog 写入 `logs/meowv-api-yyyyMMdd.log`（本地日期，跨天自动切换），`Logging__LogLevel__*` 同时约束控制台与文件；目录不可写时退回仅控制台输出，不影响服务启动。
 
 不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥；按模块需要初始化云会话、完成用户授权或检查运行状态。已有用户授权和云会话不应在升级时重置。
 

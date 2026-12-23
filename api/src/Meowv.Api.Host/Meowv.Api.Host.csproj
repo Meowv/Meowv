@@ -6,6 +6,11 @@
         <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     </PropertyGroup>
     <ItemGroup>
+        <PackageReference Include="Serilog"/>
+        <PackageReference Include="Serilog.Extensions.Logging"/>
+        <PackageReference Include="Serilog.Sinks.File"/>
+    </ItemGroup>
+    <ItemGroup>
         <ProjectReference Include="../Meowv.Api.Infrastructure/Meowv.Api.Infrastructure.csproj"/>
         <ProjectReference Include="../Modules/Meowv.Api.Identity/Meowv.Api.Identity.csproj"/>
         <ProjectReference Include="../Modules/Meowv.Api.MeowvOS/Meowv.Api.MeowvOS.csproj"/>
