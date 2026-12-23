@@ -218,6 +218,7 @@ internal static class LayoutValidator
                     result.Error("invalid_widget_config", $"{path}.widgetConfig.refresh", "Invalid poetry refresh interval.");
             }
         }
+
         if (item.WidgetType == WidgetType.WoodenFish)
         {
             if (item.WidgetSize is not (null or WidgetSize.Medium))
@@ -230,6 +231,7 @@ internal static class LayoutValidator
                     result.Error("invalid_widget_config", $"{path}.widgetConfig.feedback", "Invalid wooden fish feedback.");
             }
         }
+
         ValidateMediaWidget(item, path, result);
         ValidateWeatherWidget(item, path, result);
         ValidateWidgetConfigType(item, path, result);

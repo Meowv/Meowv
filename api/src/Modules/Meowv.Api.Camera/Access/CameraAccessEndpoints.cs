@@ -72,10 +72,7 @@ internal static class CameraAccessEndpoints
         CancellationToken cancellationToken)
     {
         var result = await SetUser(http, userId, false, grants, cancellationToken);
-        if (Guid.TryParse(userId, out var target))
-        {
-            tickets.RevokeUser(target, null);
-        }
+        if (Guid.TryParse(userId, out var target)) tickets.RevokeUser(target, null);
         return result;
     }
 
