@@ -1045,27 +1045,34 @@ it('keeps the widget gallery selection when switching away and back in Stage Man
   expect(gallery.get('[data-widget-option="stickyNote"]').attributes('aria-selected')).toBe('true');
 });
 
-it('lets widgets drop onto the desktop through the temporarily hidden gallery window', async () => {
+it('drops a gallery widget at the last pointer cell and undoes the placement', async () => {
   const { store, wrapper, dispatch } = mountReflowDesktop([link('Home'), { ...WIDGETS_APP }]);
   await wrapper.get(`[data-item-id="${WIDGETS_APP_ID}"]`).trigger('click');
   const gallery = wrapper.get<HTMLElement>('[data-window-id="widgets"]');
   await gallery.get('[data-widget-option="stickyNote"]').trigger('click');
   const grab = gallery.get<HTMLElement>('[data-preview-size="small"] .gallery-add').element;
+  vi.spyOn(grab, 'getBoundingClientRect').mockReturnValue(new DOMRect(58, 70, 80, 80));
   const previous = store.layout;
 
   dispatch('pointerdown', 0, grab);
-  dispatch('pointermove', 3);
+  dispatch('pointermove', 2, window, 0, 260);
   await waitFor(() => expect(wrapper.find('[data-gallery-drop-slot]').exists()).toBe(true));
+  const preview = wrapper.get<HTMLElement>('[data-gallery-drop-slot]').element;
+  expect(preview.style.gridColumn).toBe('3 / span 2');
+  expect(preview.style.gridRow).toBe('3 / span 1');
   expect(gallery.element.style.visibility).toBe('hidden');
   expect(gallery.attributes()).toHaveProperty('inert');
   expect(store.layout).toBe(previous);
 
-  dispatch('pointerup', 3);
+  dispatch('pointerup', 4, window, 0, 360);
   await nextTick();
   expect(gallery.element.style.visibility).toBe('');
   expect(gallery.attributes('inert')).toBeUndefined();
   await waitFor(() =>
-    expect(store.flatItems.some((item) => item.widgetType === 'stickyNote')).toBe(true),
+    expect(store.flatItems.find((item) => item.widgetType === 'stickyNote')?.position).toEqual({
+      col: 4,
+      row: 3,
+    }),
   );
   expect(store.rollback()).toBe(true);
   expect(store.layout).toEqual(previous);

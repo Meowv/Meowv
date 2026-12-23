@@ -59,6 +59,7 @@ import {
 import {
   applyPageSlots,
   planCrossPagePlacement,
+  planPageInsertion,
   planPageReflow,
   type PageReflow,
 } from './engine/freePlacement';
@@ -443,7 +444,6 @@ const {
   onWidgetAdded,
   chooseGalleryNote,
   onWidgetGrab,
-  previewGalleryDrop,
   commit: commitGallery,
   galleryDragging,
 } = useWidgetGallery({
@@ -453,7 +453,6 @@ const {
   pageIndexForGallery: () =>
     windows.isOpen(WIDGET_GALLERY_WINDOW_ID) ? galleryPageIndex.value : undefined,
   goToPage,
-  showPreview,
   t,
   notes: desktopNotes,
 });
@@ -869,16 +868,18 @@ const drag = useDesktopDrag({
   },
   isCurrent: () => dragLayout === store.desktopLayout,
   findGridDrop: (id, pageIndex, origin, point, draggedRect, sourceRect, previous) => {
-    const item = itemsById.value.get(id);
-    if (!item || point.x < 0 || point.x >= origin.width) return null;
+    const fromGallery = id === GALLERY_WIDGET_ID;
+    const item = fromGallery ? galleryWidget.value : itemsById.value.get(id);
+    if (!item || (!fromGallery && (point.x < 0 || point.x >= origin.width))) return null;
     const { columnWidth, rowHeight, gap } = metrics.value;
     const columnPitch = columnWidth + gap;
     const rowPitch = rowHeight + gap;
     const span = itemSpan(item);
     const source = locateItem(store.layout, id);
 
-    // 跨页：目标页没有源项槽位，用临时布局单独求解落点与让位。
-    if (source && source.pageIndex !== pageIndex && dragLayout) {
+    // 从组件库拖入或跨页时，目标页没有源项槽位。
+    if (dragLayout && (fromGallery || (source && source.pageIndex !== pageIndex))) {
+      if (fromGallery && !store.canAddToPage(pageIndex)) return null;
       const col = Math.max(
         0,
         Math.min(columns.value - span.cols, Math.round(draggedRect.left / columnPitch)),
@@ -887,17 +888,19 @@ const drag = useDesktopDrag({
       const maxRow = Math.max(0, visibleGridRows.value - span.rows);
       const row = Math.max(0, Math.min(maxRow, Math.round(draggedRect.top / rowPitch)));
       const position = { col, row };
-      const key = `x:${columns.value}:${source.pageIndex}:${pageIndex}:${id}:${col}:${row}`;
+      const key = `x:${columns.value}:${pageIndex}:${id}:${col}:${row}`;
       let plan = gridPlans.get(key);
       if (!plan) {
-        plan = planCrossPagePlacement(
-          dragLayout,
-          item,
-          source.pageIndex,
-          pageIndex,
-          position,
-          columns.value,
-        );
+        plan = source
+          ? planCrossPagePlacement(
+              dragLayout,
+              item,
+              source.pageIndex,
+              pageIndex,
+              position,
+              columns.value,
+            )
+          : planPageInsertion(dragLayout, item, pageIndex, position, columns.value);
         if (!plan) return null;
         if (gridPlans.size >= 16) gridPlans.delete(gridPlans.keys().next().value!);
         gridPlans.set(key, plan);
@@ -969,7 +972,7 @@ const drag = useDesktopDrag({
       return;
     }
     if (subject.id === GALLERY_WIDGET_ID) {
-      previewGalleryDrop(targetId);
+      showPreview(null);
       return;
     }
     const dockOrder = dockPreviewPins(
@@ -1033,8 +1036,7 @@ const drag = useDesktopDrag({
   onPageRestore: (pageIndex) => goToPage(pageIndex),
   onCommit: (subject, target) => {
     if (subject.id === GALLERY_WIDGET_ID) {
-      commitGallery(target);
-      return;
+      return target.kind === 'place' && target.plan.columns === columns.value && commitGallery(target);
     }
     const previous = store.layout;
     const folder = openedFolder.value;

@@ -31,6 +31,7 @@ import {
 } from '../engine/layoutEngine';
 import {
   applyPageSlots,
+  planPageInsertion,
   planPageReflow,
   planPageReorder,
   type PageReflow,
@@ -631,7 +632,7 @@ export const useDesktopStore = defineStore('desktop', () => {
     widgetSize: WidgetSize,
     config: WidgetConfig,
     pageIndex = layout.value.pages.length - 1,
-    beforeId?: string,
+    placement?: string | { position: DesktopPosition; columns: number },
   ): boolean {
     if (
       !canAddToPage(pageIndex) ||
@@ -639,21 +640,30 @@ export const useDesktopStore = defineStore('desktop', () => {
     )
       return false;
 
+    const beforeId = typeof placement === 'string' ? placement : undefined;
     const page = layout.value.pages[pageIndex] ?? [];
     const index =
       beforeId === undefined ? page.length : page.findIndex((item) => item.id === beforeId);
     if (index < 0) return false;
 
-    const item: DesktopItem = {
+    const item = sanitizeItem({
       id: nextId(`widget-${widgetType}`),
       type: 'widget',
       title: widgetType.charAt(0).toUpperCase() + widgetType.slice(1),
       widgetType,
       widgetSize,
       widgetConfig: config,
-    };
+    });
+    if (placement && typeof placement !== 'string') {
+      const { position, columns } = placement;
+      const plan = planPageInsertion(desktopLayout.value, item, pageIndex, position, columns);
+      const placed = applyPageSlots(plan);
+      if (!plan.result.valid || placed === plan.layout) return false;
+      commitVisiblePage(pageIndex, placed.pages[pageIndex]!, columns, 'add', plan.result.movedIds);
+      return true;
+    }
     const pages = ensurePageCount(layout.value.pages, pageIndex);
-    pages[pageIndex] = insertAt(page, index, sanitizeItem(item));
+    pages[pageIndex] = insertAt(page, index, item);
     commit({ pages }, 'add', [item.id]);
     return true;
   }
@@ -782,14 +792,17 @@ export const useDesktopStore = defineStore('desktop', () => {
     reason: MutationReason,
     ids: string[],
   ): void {
-    const pages = [...layout.value.pages];
+    const pages = ensurePageCount(layout.value.pages, pageIndex);
     const updated = new Map(page.map((item) => [item.id, item]));
     const previous = pages[pageIndex]!;
     const hasHiddenPosition = previous.some((item) => !updated.has(item.id) && item.position);
     const slots = hasHiddenPosition ? resolvePageSlots(page, columns) : null;
-    pages[pageIndex] = previous.map((item) => {
+    const merged = previous.map((item) => {
       const visible = updated.get(item.id);
-      if (visible) return visible;
+      if (visible) {
+        updated.delete(item.id);
+        return visible;
+      }
       // 原格子已被占用时，应用移回桌面后自动找空位。
       if (
         slots &&
@@ -799,6 +812,7 @@ export const useDesktopStore = defineStore('desktop', () => {
         return withoutPosition(item);
       return item;
     });
+    pages[pageIndex] = [...merged, ...updated.values()];
     saveSnapshot();
     commit({ pages }, reason, ids);
   }
