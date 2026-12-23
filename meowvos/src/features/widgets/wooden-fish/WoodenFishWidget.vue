@@ -202,13 +202,10 @@ button {
 button:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
-.count,
-.sound {
+.count {
   top: 3cqh;
   height: max(32px, 19cqh);
   z-index: 1;
-}
-.count {
   left: 4cqw;
   gap: 5px;
   padding: 0 4cqw;
@@ -227,15 +224,12 @@ button:focus-visible {
   text-overflow: ellipsis;
 }
 .sound {
-  right: 3cqw;
-  aspect-ratio: 1;
   color: var(--text-secondary);
 }
 .sound[aria-pressed='false'] {
   color: var(--text-muted);
 }
-.count:enabled:hover,
-.sound:enabled:hover {
+.count:enabled:hover {
   background: var(--meowv-os-hover);
 }
 .strike {
@@ -270,14 +264,9 @@ button:focus-visible {
   }
 }
 @media (pointer: coarse) {
-  .count,
-  .sound {
+  .count {
     min-height: 44px;
     top: 0;
-  }
-  .sound {
-    min-width: 44px;
-    right: 1%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -289,3 +278,4 @@ button:focus-visible {
   }
 }
 </style>
+<style scoped src="../runtime/widgetSound.css"></style>
