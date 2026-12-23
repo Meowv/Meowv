@@ -54,6 +54,5 @@ extract wallpapers /Applications/LiveWall.app/Contents/Resources/AppIcon.icns \
   "$core/PicturesFolderIcon.icns"
 extract folder "$core/GenericFolderIcon.icns"
 extract default "$core/GenericApplicationIcon.icns"
-extract markdown "$apps/TextEdit.app/Contents/Resources/AppIcon.icns"
 extract camera "$apps/Photo Booth.app/Contents/Resources/AppIcon.icns"
 extract preview "$apps/Preview.app/Contents/Resources/AppIcon.icns"

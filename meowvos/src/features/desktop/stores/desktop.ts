@@ -341,7 +341,14 @@ export const useDesktopStore = defineStore('desktop', () => {
 
   function restorePinsAndOrder(target: ScopedStorage | null) {
     const pins = target ? settings.readExtra<{ pins: string[] }>('dockPins')?.pins : undefined;
-    const next = normalizeDockPins(pins ?? DEFAULT_DOCK_IDS);
+    const next = normalizeDockPins(
+      (pins ?? DEFAULT_DOCK_IDS).filter(
+        (id) =>
+          !id.startsWith('app-') ||
+          isSystemAppId(id) ||
+          flatItems.value.some((item) => item.id === id),
+      ),
+    );
     dockPins.value = next;
     savedDockPins = next;
     const order = target ? settings.readExtra<string[]>('appOrder') : undefined;
@@ -359,7 +366,6 @@ export const useDesktopStore = defineStore('desktop', () => {
   function restoreStorage(target: ScopedStorage | null, persisted: PersistedLayout | null): void {
     scopeGeneration += 1;
     storage = target;
-    restorePinsAndOrder(target);
     const fallback = createDefaultLayout();
     const saved = persisted?.layout;
     hasRestoredLayout.value =
@@ -370,6 +376,7 @@ export const useDesktopStore = defineStore('desktop', () => {
         : fallback;
     const normalized = normalizeLayout(restored);
     layout.value = withSystemApps(normalized);
+    restorePinsAndOrder(target);
     // 有暂停标记却读不到对应桌面时，不允许把内置默认桌面当成待上传草稿。
     const lostDeferredLayout = persisted?.layoutSyncDeferred === true && !hasRestoredLayout.value;
     const storedRevision = lostDeferredLayout ? null : persisted?.syncedRevision;

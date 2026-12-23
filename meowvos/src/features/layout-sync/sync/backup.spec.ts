@@ -230,7 +230,7 @@ it('accepts old media sizes and current variants in backups, but rejects invalid
 });
 
 it('round-trips P1 apps and only a medium continuation card with no private fields', () => {
-  const apps = ['books', 'markdown', 'camera'].map((name) => ({
+  const apps = ['books', 'preview', 'camera'].map((name) => ({
     id: 'app-' + name,
     title: name,
     type: 'app',

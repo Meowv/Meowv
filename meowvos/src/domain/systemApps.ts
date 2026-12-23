@@ -94,11 +94,6 @@ export const APP_REGISTRY = [
     'PDF',
     'EPUB',
   ]),
-  app('app-markdown', 'markdown', 'Markdown', 'markdown.title', 'markdown', [
-    'md',
-    '文档',
-    '编辑器',
-  ]),
   app('app-preview', 'preview', 'Preview', 'preview.title', 'preview', [
     'yulan',
     'yl',
@@ -106,6 +101,11 @@ export const APP_REGISTRY = [
     '视频',
     '音频',
     '本地文件',
+    'PDF',
+    'Markdown',
+    'Mermaid',
+    '代码',
+    '压缩包',
     '文件信息',
   ]),
   app('app-camera', 'camera', 'Camera', 'camera.title', 'camera', [
@@ -113,19 +113,6 @@ export const APP_REGISTRY = [
     'sxt',
     '小米',
     '监控',
-  ]),
-  app('app-mermaid', 'mermaid', 'Mermaid', 'mermaid.title', 'mermaid', [
-    'liuchengtu',
-    '时序图',
-    '图表',
-    'mmd',
-  ]),
-  app('app-mind', 'mind', 'Mind', 'mind.title', 'mind', ['siweidaotu', '脑图', '大纲']),
-  app('app-whiteboard', 'whiteboard', 'Whiteboard', 'whiteboard.title', 'whiteboard', [
-    'baiban',
-    'excalidraw',
-    'draw',
-    '画板',
   ]),
   app('app-chat', 'chat', 'Chat', 'chat.title', 'chat', ['liaotian', 'lt', '聊天室', '消息']),
 ] as const;
@@ -192,6 +179,10 @@ export function withSystemApps(layout: DesktopLayout): DesktopLayout {
 
         changed = true;
         return [position ? { ...app, position } : { ...app }];
+      }
+      if (item.type === 'app' && item.id.startsWith('app-')) {
+        changed = true;
+        return [];
       }
       const children = item.children && visit(item.children, false);
       if (children === item.children) return [item];

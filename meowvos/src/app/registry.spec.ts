@@ -52,20 +52,31 @@ it('redirects unknown routes to the desktop', async () => {
   expect(router.currentRoute.value.name).toBe('desktop');
 });
 
-it('routes compound P2 files without claiming Markdown or arbitrary JSON', async () => {
+it('leaves documents to Preview and keeps Books available', async () => {
   const { fileHandlers, launcherApps } = await import('./registry');
   const { matchFile } = await import('@/core/files/sessions');
   const handlers = fileHandlers();
   const apps = (name: string) =>
     matchFile({ name, type: '' }, handlers).handlers.map((h) => h.appId);
-  for (const name of ['a.mmd', 'a.mermaid', 'a.MERMAID.JSON'])
-    expect(apps(name)).toEqual(['app-mermaid']);
-  expect(apps('a.mind')).toEqual(['app-mind']);
-  expect(apps('a.excalidraw')).toEqual(['app-whiteboard']);
-  expect(apps('a.md')).toEqual(['app-markdown']);
-  expect(apps('a.json')).toEqual([]);
-  expect(apps('a.excalidrawlib')).toEqual([]);
-  expect(launcherApps().map((app) => app.id)).toEqual(
-    expect.arrayContaining(['app-mermaid', 'app-mind', 'app-whiteboard']),
-  );
+  for (const ext of ['mmd', 'mermaid', 'md', 'json', 'zip', 'mind', 'excalidraw'])
+    expect(apps('a.' + ext)).toEqual([]);
+  for (const ext of ['pdf', 'txt', 'epub', 'cbz']) expect(apps('a.' + ext)).toEqual(['app-books']);
+  expect(handlers.find((h) => h.role === 'preview')?.appId).toBe('app-preview');
+  const ids = launcherApps().map((app) => app.id);
+  for (const id of ['markdown', 'mermaid', 'mind', 'whiteboard'])
+    expect(ids).not.toContain('app-' + id);
+});
+
+it('removes unregistered app shortcuts without disturbing neighboring links', async () => {
+  const { withSystemApps } = await import('@/domain/systemApps');
+  const link = {
+    id: 'app-custom',
+    type: 'link' as const,
+    title: 'Link',
+    url: 'https://example.org',
+  };
+  const layout = withSystemApps({
+    pages: [[{ id: 'app-mind', title: 'Mind', type: 'app' }, link]],
+  });
+  expect(layout.pages).toEqual([[link]]);
 });
