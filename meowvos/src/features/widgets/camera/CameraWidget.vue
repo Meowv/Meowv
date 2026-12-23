@@ -33,15 +33,7 @@ let stream: ReturnType<typeof cameraPlayback> | undefined;
 const login = computed(() => !props.preview && !auth?.userId);
 const action = computed(() =>
   props.t(
-    login.value
-      ? 'widget.camera.login'
-      : live.value
-        ? 'camera.stop'
-        : running.value
-          ? 'camera.cancelConnection'
-          : error.value
-            ? 'camera.retryPreview'
-            : 'camera.preview',
+    login.value ? 'widget.camera.login' : error.value ? 'camera.retryPreview' : 'camera.preview',
   ),
 );
 
@@ -155,9 +147,9 @@ const restore: CameraTransfer['restore'] = (session, phase) => {
     });
   return true;
 };
-async function toggle() {
+async function startPreview() {
   if (props.preview || document.hidden || !video.value) return;
-  if (running.value) return stop();
+  if (running.value) return;
   if (!auth?.userId) return open();
   if (!auth.isVerified) return fail(props.t('camera.unchecked'));
   if (!claimCameraPreview('widget', stop)) return fail(props.t('widget.camera.busy'));
@@ -222,22 +214,28 @@ if (auth) {
       :title="t('widget.camera.open')"
       @click="open"
     ></button>
-    <div v-if="!running || live" class="controls">
-      <button class="toggle" :aria-label="action" :title="action" @click="toggle">
-        <UiIcon
-          :name="login ? 'lock' : live ? 'player-stop' : error ? 'refresh' : 'player-play-filled'"
-          :size="live ? 17 : 22"
-        />
-      </button>
-      <button
-        v-if="live && sound"
-        :aria-label="t(muted ? 'camera.unmute' : 'camera.mute')"
-        :title="t(muted ? 'camera.unmute' : 'camera.mute')"
-        @click="video && (video.muted = muted = !muted)"
-      >
-        <UiIcon :name="muted ? 'volume-off' : 'volume'" :size="17" />
-      </button>
-    </div>
+
+    <button
+      v-if="!running"
+      class="toggle"
+      :aria-label="action"
+      :title="action"
+      @click="startPreview"
+    >
+      <UiIcon :name="login ? 'lock' : error ? 'refresh' : 'player-play-filled'" :size="22" />
+    </button>
+    <button
+      v-if="live && sound"
+      type="button"
+      class="sound"
+      :aria-pressed="!muted"
+      @pointerdown.stop
+      :aria-label="t(muted ? 'camera.unmute' : 'camera.mute')"
+      :title="t(muted ? 'camera.unmute' : 'camera.mute')"
+      @click="video && (video.muted = muted = !muted)"
+    >
+      <UiIcon :name="muted ? 'volume-off' : 'volume'" :size="17" />
+    </button>
     <small v-if="!live" :class="{ connecting: running }" role="status">{{
       running ? t('widget.camera.connecting') : error || (login ? action : '')
     }}</small>
@@ -276,16 +274,14 @@ canvas {
 }
 .video-layer :deep(video) {
   object-fit: contain;
+  object-position: center bottom;
   background: transparent;
 }
-header,
-.controls {
+header {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-header {
+
   align-self: start;
   padding: 14px;
   font-size: var(--text-caption-size);
@@ -308,10 +304,9 @@ button:hover {
 button:focus-visible {
   outline: 2px solid currentColor;
 }
-.controls {
-  justify-self: center;
-}
 .toggle {
+  position: relative;
+  justify-self: center;
   width: clamp(36px, 30cqh, 52px);
   height: clamp(36px, 30cqh, 52px);
   background: var(--meowv-os-accent);
@@ -335,16 +330,11 @@ small {
 .live header {
   background: linear-gradient(#000a, transparent);
 }
-.live .controls {
-  position: absolute;
-  inset: auto 8px 8px auto;
-  transition: opacity var(--duration-fast) var(--ease-out);
+.live:has(.sound) header {
+  padding-inline-end: 48px;
 }
-.live .controls button {
-  width: 32px;
-  height: 32px;
-  color: inherit;
-  background: rgb(0 0 0 / 52%);
+.live .sound {
+  color: var(--meowv-os-on-image);
 }
 .connecting {
   grid-row: 2;
@@ -362,10 +352,5 @@ small {
 .open-video:focus-visible {
   outline-offset: -3px;
 }
-@media (hover: hover) {
-  .live:not(:hover):not(:has(:focus-visible)) .controls {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
 </style>
+<style scoped src="../runtime/widgetSound.css"></style>

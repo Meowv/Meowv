@@ -75,8 +75,12 @@ it.each(['close', 'stop', 'minimize', 'removed', 'account'])(
     const video = view.get('video');
     await video.trigger('playing');
     expect(video.element.muted).toBe(true);
+    expect(view.find('[aria-label="停止"]').exists()).toBe(false);
+    expect(view.get('.sound').attributes('aria-pressed')).toBe('false');
     await view.get('[aria-label="开启声音"]').trigger('click');
+    expect(view.emitted('open-app')).toBeUndefined();
     expect(video.element.muted).toBe(false);
+    expect(view.get('.sound').attributes('aria-pressed')).toBe('true');
     await view.get('.open-video').trigger('click');
     const [id, previewKey] = view.emitted<[string, string]>('open-app')![0];
     expect(id).toBe('camera');
@@ -115,7 +119,7 @@ it.each(['close', 'stop', 'minimize', 'removed', 'account'])(
       expect(view.get('video').element.muted).toBe(false);
       expect(view.get('.camera-card').classes()).toContain('live');
       expect(release).not.toHaveBeenCalled();
-      await view.get('.toggle').trigger('click');
+      view.unmount();
     }
     expect(start).toHaveBeenCalledOnce();
     expect(release).toHaveBeenCalledOnce();
@@ -183,6 +187,7 @@ it('复用原视频帧绘制低分辨率背景，停播移除画布', async () =
   await video.trigger('timeupdate');
   expect(drawImage).toHaveBeenCalledTimes(2);
   expect(start).toHaveBeenCalledOnce();
-  await view.get('.toggle').trigger('click');
+  useAuthStore().sessionGeneration++;
+  await flushPromises();
   expect(view.find('canvas').exists()).toBe(false);
 });
