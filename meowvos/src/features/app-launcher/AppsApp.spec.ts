@@ -44,6 +44,7 @@ it('focuses the same compact search field and launches only the selected match',
   });
   try {
     const search = app.get<HTMLInputElement>('input[type="search"]');
+    expect(document.activeElement).not.toBe(search.element);
     await search.setValue('cal');
     expect(commands.entries('apps')).toMatchObject([
       { id: 'view.search-apps', placement: 'trailing' },

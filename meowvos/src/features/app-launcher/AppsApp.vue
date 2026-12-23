@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { AppLauncherHost } from '@/contracts/windows';
 import { useWindowCommands } from '@/shared/windows/commands';
 import type { SystemApp } from '@/domain/systemApps';
@@ -270,10 +270,6 @@ onMounted(() => {
     observer = new ResizeObserver(measure);
     observer.observe(root.value);
   }
-  void nextTick(() => {
-    const frame = input.value?.closest('[data-window-frame]');
-    if (frame && frame === document.activeElement) input.value?.focus({ preventScroll: true });
-  });
 });
 onBeforeUnmount(() => {
   observer?.disconnect();
@@ -292,7 +288,6 @@ onBeforeUnmount(() => {
           type="search"
           :aria-label="t('desktop.searchApps')"
           :placeholder="t('desktop.searchApps')"
-          data-window-initial-focus
           @blur="selected = undefined"
         />
         <button
