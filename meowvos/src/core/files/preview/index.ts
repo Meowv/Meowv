@@ -125,12 +125,25 @@ const textExtensions = new Set([
   'adoc',
 ]);
 
+const documentTypes: Record<string, string[]> = {
+  docx: [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/zip',
+  ],
+  pptx: [
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/zip',
+  ],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+  pdf: ['application/pdf'],
+  zip: ['application/zip', 'application/x-zip-compressed'],
+  epub: ['application/epub+zip', 'application/zip'],
+  cbz: ['application/vnd.comicbook+zip', 'application/zip', 'application/x-cbz'],
+};
+
 const officeExtensions = new Set([
-  'docx',
   'dotx',
-  'xlsx',
   'xltx',
-  'pptx',
   'potx',
   'ppsx',
   'rtf',
@@ -292,16 +305,9 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
   if (['odt', 'ods', 'odp'].includes(ext)) return info('odf');
-  if (officeExtensions.has(ext) || officeMime.test(mime)) return info('office');
-  if (['pdf', 'cbz', 'epub', 'zip'].includes(ext)) {
+  if (Object.hasOwn(documentTypes, ext)) {
     if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
-    const types: Record<string, string[]> = {
-      pdf: ['application/pdf'],
-      zip: ['application/zip', 'application/x-zip-compressed'],
-      epub: ['application/epub+zip', 'application/zip'],
-      cbz: ['application/vnd.comicbook+zip', 'application/zip', 'application/x-cbz'],
-    };
-    if (mime && mime !== 'application/octet-stream' && !types[ext]!.includes(mime))
+    if (mime && mime !== 'application/octet-stream' && !documentTypes[ext]!.includes(mime))
       return info('unrecognized');
     let head: Uint8Array;
     try {
@@ -315,9 +321,10 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       return ascii(head, 0, 5) === '%PDF-' ? { kind: 'book' } : info('unrecognized');
     if (!prefix(head, [80, 75, 3, 4]) && !(ext === 'zip' && prefix(head, [80, 75, 5, 6])))
       return info('unrecognized');
-    return ext === 'zip' ? { kind: 'archive' } : { kind: 'book' };
+    return ext === 'epub' || ext === 'cbz' ? { kind: 'book' } : { kind: 'archive' };
   }
 
+  if (officeExtensions.has(ext) || officeMime.test(mime)) return info('office');
   const image = ownKey(imageMime, ext) ? imageMime[ext] : undefined;
   const media = ownKey(mediaKind, ext) ? mediaKind[ext] : undefined;
   if (!image && !media && !textExtensions.has(ext)) return info('unsupported');

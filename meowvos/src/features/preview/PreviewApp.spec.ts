@@ -70,11 +70,11 @@ describe('read-only Preview App', () => {
     const { wrapper, deliver, pick } = start();
     await wrapper.get('.empty button').trigger('click');
     expect(pick).toHaveBeenCalledOnce();
-    const original = entry('1', 'original.docx');
+    const original = entry('1', 'original.dotx');
     deliver(original.item);
     await flushPromises();
     expect(wrapper.text()).toContain('已识别为 Office 文件');
-    expect(wrapper.text()).toContain('original.docx');
+    expect(wrapper.text()).toContain('original.dotx');
     expect(wrapper.find('img, iframe, object, embed, video, audio, canvas, pre').exists()).toBe(
       false,
     );

@@ -14,6 +14,9 @@ export const preview = {
   'preview.unsupported': '没有适合此文件的预览方式。',
   'preview.unrecognized': '无法可靠识别文件内容。',
   'preview.unsafe': '为保护本机数据，不执行或渲染这种文件。',
+  'preview.partialOffice':
+    '部分预览 · 仅提取正文或单元格原始值，不显示原版式、图片或未缓存的公式结果。',
+  'preview.officeFailed': '未能提取正文。文件可能已加密、损坏或不含可显示的文字。',
   'preview.office': '已识别为 Office 文件。此版本仅显示文件信息。',
   'preview.prevPage': '上一页',
   'preview.nextPage': '下一页',

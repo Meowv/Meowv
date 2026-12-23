@@ -109,7 +109,7 @@ describe('inspectPreview', () => {
     ['example.html', 'unsafe'],
     ['example.pem', 'unsafe'],
     ['.env.local', 'unsafe'],
-    ['example.docx', 'office'],
+    ['example.dotx', 'office'],
     ['example.xlsm', 'officeMacro'],
     ['old.doc', 'officeLegacy'],
     ['sheet.ods', 'odf'],
@@ -247,6 +247,9 @@ describe('createPreviewTextReader', () => {
 
 it.each([
   ['a.pdf', '%PDF-1.7', 'book'],
+  ['a.docx', 'PK\x03\x04', 'archive'],
+  ['a.pptx', 'PK\x03\x04', 'archive'],
+  ['a.xlsx', 'PK\x03\x04', 'archive'],
   ['a.epub', 'PK\x03\x04', 'book'],
   ['a.cbz', 'PK\x03\x04', 'book'],
   ['a.zip', 'PK\x05\x06', 'archive'],
