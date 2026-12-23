@@ -72,7 +72,7 @@ const systemButton = ref<HTMLButtonElement>();
 const fileButton = ref<HTMLButtonElement>();
 const filePopup = ref<InstanceType<typeof ContextMenu>>();
 let fileMenuEpoch = 0;
-const recent = useRecentFileMenu(() => props.files.recentFiles, t, false);
+const recent = useRecentFileMenu(() => props.files.recentFiles, t);
 const pinButtons = new Map<string, HTMLButtonElement>();
 const controlButton = ref<HTMLButtonElement>();
 const clockButton = ref<HTMLButtonElement>();

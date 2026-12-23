@@ -30,7 +30,7 @@ type OpenMenu = {
 };
 const root = ref<HTMLElement>();
 const popup = ref<InstanceType<typeof ContextMenu>>();
-const recent = useRecentFileMenu(() => props.target.recentFiles, props.t, true);
+const recent = useRecentFileMenu(() => props.target.recentFiles, props.t);
 const width = ref(0);
 const open = shallowRef<OpenMenu>();
 const groups = computed(() => {
