@@ -28,6 +28,11 @@ const running = ref(false);
 const live = ref(false);
 const sound = ref(false);
 const muted = ref(true);
+const pip = ref(false);
+const pipPending = ref(false);
+// 浏览器可能先派发 leavepictureinpicture，再通知标签页恢复可见。
+const returningFromPip = ref(false);
+let pipReturnTimer: number | undefined;
 let request: AbortController | undefined;
 let stream: ReturnType<typeof cameraPlayback> | undefined;
 const login = computed(() => !props.preview && !auth?.userId);
@@ -36,6 +41,14 @@ const action = computed(() =>
     login.value ? 'widget.camera.login' : error.value ? 'camera.retryPreview' : 'camera.preview',
   ),
 );
+const pipSupported = computed(
+  () =>
+    !props.preview &&
+    document.pictureInPictureEnabled &&
+    typeof video.value?.requestPictureInPicture === 'function' &&
+    typeof document.exitPictureInPicture === 'function',
+);
+const pipLabel = computed(() => props.t(pip.value ? 'camera.exitPip' : 'camera.pip'));
 
 // 低分辨率背景跟随媒体时间更新，前景直接显示原视频。
 function paintBackdrop() {
@@ -61,10 +74,62 @@ function paintBackdrop() {
 }
 watch(live, paintBackdrop, { flush: 'post' });
 
+function finishPipReturn() {
+  clearTimeout(pipReturnTimer);
+  returningFromPip.value = false;
+}
+function leavePip(element = video.value) {
+  if (element && document.pictureInPictureElement === element)
+    void document.exitPictureInPicture().catch(() => {});
+}
+function syncPip() {
+  const element = video.value;
+  const entered = !!element && document.pictureInPictureElement === element;
+  if (
+    entered &&
+    (!stream || props.preview || !auth?.isVerified || !auth.userId || (!live.value && !pip.value))
+  ) {
+    leavePip(element);
+    return;
+  }
+  if (!entered && pip.value && document.hidden && stream) {
+    returningFromPip.value = true;
+    pipReturnTimer = window.setTimeout(() => {
+      finishPipReturn();
+      if (document.hidden && !pip.value) stop();
+    }, 500);
+  }
+  pip.value = entered;
+  if (entered) finishPipReturn();
+}
+async function togglePip() {
+  const element = video.value;
+  if (
+    !element ||
+    props.preview ||
+    !pipSupported.value ||
+    pipPending.value ||
+    (!live.value && !pip.value)
+  )
+    return;
+  const session = stream;
+  pipPending.value = true;
+  try {
+    if (document.pictureInPictureElement === element) await document.exitPictureInPicture();
+    else await element.requestPictureInPicture();
+    if (!session || stream !== session || element !== video.value) leavePip(element);
+    else syncPip();
+  } catch {
+    // 拒绝切换时保留原预览。
+  } finally {
+    pipPending.value = false;
+  }
+}
 function stop() {
   releaseCameraPreview(stop);
   request?.abort();
   request = undefined;
+  leavePip();
   stream?.stop();
   stream = undefined;
   running.value = live.value = sound.value = false;
@@ -72,6 +137,8 @@ function stop() {
   devices.value = [];
   selected.value = undefined;
   error.value = '';
+  pip.value = false;
+  finishPipReturn();
 }
 function fail(text: string) {
   stop();
@@ -80,16 +147,18 @@ function fail(text: string) {
 function open() {
   if (props.preview) return;
   if (live.value && stream && video.value && selected.value && auth?.userId && auth.isVerified) {
+    const element = video.value;
     const key = transferCameraPreview({
       restore,
       stream,
-      video: video.value,
+      video: element,
       devices: devices.value,
       selected: selected.value,
       audio: sound.value,
       userId: auth.userId,
       generation: auth.sessionGeneration,
     });
+    leavePip(element);
     stream = undefined;
     createVideo();
     stop();
@@ -98,7 +167,7 @@ function open() {
 }
 function attachVideo(element: HTMLVideoElement) {
   video.value = element;
-  element.disablePictureInPicture = true;
+  element.disablePictureInPicture = false;
   layer.value?.replaceChildren(element);
 }
 function createVideo() {
@@ -179,10 +248,17 @@ async function startPreview() {
 watch(video, (element, _, cleanup) => {
   if (!element) return;
   element.addEventListener('timeupdate', paintBackdrop);
-  cleanup(() => element.removeEventListener('timeupdate', paintBackdrop));
+  element.addEventListener('enterpictureinpicture', syncPip);
+  element.addEventListener('leavepictureinpicture', syncPip);
+  cleanup(() => {
+    element.removeEventListener('timeupdate', paintBackdrop);
+    element.removeEventListener('enterpictureinpicture', syncPip);
+    element.removeEventListener('leavepictureinpicture', syncPip);
+  });
 });
 function hide() {
-  if (document.hidden) stop();
+  if (!document.hidden) return finishPipReturn();
+  if (!pip.value && !returningFromPip.value) stop();
 }
 if (auth) {
   watch(
@@ -235,6 +311,18 @@ if (auth) {
       @click="video && (video.muted = muted = !muted)"
     >
       <UiIcon :name="muted ? 'volume-off' : 'volume'" :size="17" />
+    </button>
+    <button
+      v-if="pipSupported && (live || pip)"
+      type="button"
+      class="pip"
+      :aria-label="pipLabel"
+      :title="pipLabel"
+      :disabled="pipPending"
+      @pointerdown.stop
+      @click="togglePip"
+    >
+      <UiIcon :name="pip ? 'picture-in-picture-off' : 'picture-in-picture'" :size="17" />
     </button>
     <small v-if="!live" :class="{ connecting: running }" role="status">{{
       running ? t('widget.camera.connecting') : error || (login ? action : '')
@@ -330,11 +418,59 @@ small {
 .live header {
   background: linear-gradient(#000a, transparent);
 }
-.live:has(.sound) header {
-  padding-inline-end: 48px;
+.live:has(.sound, .pip) header {
+  padding-inline-end: calc(3cqw + max(32px, 19cqh) + 10px);
 }
-.live .sound {
+.live:has(.sound):has(.pip) header {
+  padding-inline-end: calc(3cqw + max(32px, 19cqh) + max(32px, 19cqh) + 14px);
+}
+.live .sound,
+.live .pip {
   color: var(--meowv-os-on-image);
+}
+.pip {
+  position: absolute;
+  top: 3cqh;
+  right: 3cqw;
+  z-index: 1;
+  width: max(32px, 19cqh);
+  height: max(32px, 19cqh);
+  aspect-ratio: 1;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.live:has(.pip) .sound {
+  right: calc(3cqw + max(32px, 19cqh) + 4px);
+}
+@media (hover: hover) and (pointer: fine) {
+  .camera-card:not(:hover) > .pip:not(:focus-visible) {
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+@media (pointer: coarse) {
+  .pip {
+    top: 0;
+    right: 1%;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .live:has(.pip) .sound {
+    right: calc(1% + 48px);
+  }
+  .live:has(.sound, .pip) header {
+    padding-inline-end: 56px;
+  }
+  .live:has(.sound):has(.pip) header {
+    padding-inline-end: 104px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pip {
+    transition: opacity var(--duration-fast) var(--ease-out);
+  }
 }
 .connecting {
   grid-row: 2;
