@@ -10,12 +10,7 @@ import {
   watch,
   type CSSProperties,
 } from 'vue';
-import {
-  DOCK_DEFAULTS,
-  DOCK_REVEAL_EDGE_PX,
-  dockMetrics,
-  type DockPreferences,
-} from '@/domain/dock';
+import { DOCK_DEFAULTS, dockMetrics, type DockPreferences } from '@/domain/dock';
 import { APP_REGISTRY, getSystemApp, isSystemAppId, WALLPAPER_APP } from '@/domain/systemApps';
 import { featureWindow } from '@/app/registry';
 import type {
@@ -105,10 +100,6 @@ const bottomInset = computed(() => {
   if (!hasDock.value || dock.value.dockAutoHide) return 0;
   return dockRef.value?.inset ?? dockMetrics(dock.value.dockSize).inset;
 });
-// 贴边全屏仍保留 Dock；自动隐藏时只避开边缘唤出区，不随动画跳动。
-const fullscreenContentInset = computed(() =>
-  hasDock.value && dock.value.dockAutoHide ? DOCK_REVEAL_EDGE_PX : bottomInset.value,
-);
 const returnFocus = new Map<string, HTMLElement>();
 const contentFocus = new Map<string, HTMLElement>();
 const closing = new Set<string>();
@@ -1152,6 +1143,10 @@ const trueFullscreenWindowId = computed(() => {
     : undefined;
 });
 const trueFullscreen = computed(() => !!trueFullscreenWindowId.value);
+// 贴边全屏时应用铺满整屏，Dock 临时自动隐藏，贴近底部边缘仍可唤出。
+const dockPreferences = computed(() =>
+  trueFullscreen.value ? { ...dock.value, dockAutoHide: true } : dock.value,
+);
 
 defineExpose({
   dockInset: bottomInset,
@@ -1202,7 +1197,6 @@ defineExpose({
       :desktop-app="view?.desktopApp"
       :minimum="instance.placement.minimum"
       :bottom-inset="bottomInset"
-      :fullscreen-content-inset="fullscreenContentInset"
       :rect="presentation?.rect ?? instance.rect"
       :stage-style="presentation?.style"
       :data-stage-view="
@@ -1312,7 +1306,7 @@ defineExpose({
       ref="dockRef"
       v-if="hasDock"
       :entries="dockEntries"
-      :preferences="dock"
+      :preferences="dockPreferences"
       :preview-magnification="dockMagnificationPreview"
       :viewport-width="windows.viewport.width"
       :hold-open="!!dockInteraction || motion.flying.value > 0"

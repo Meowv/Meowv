@@ -38,7 +38,6 @@ const props = defineProps<{
   stageStyle?: CSSProperties;
   minimum?: Viewport;
   bottomInset?: number;
-  fullscreenContentInset?: number;
   customTitle?: boolean;
   desktopApp?: boolean;
   rect: WindowRect;
@@ -108,11 +107,7 @@ const fillsEntireScreen = computed(
   () => props.flushFullscreen && props.fullscreen && !props.stageStyle,
 );
 const contentStyle = computed(() =>
-  fillsEntireScreen.value
-    ? {
-        paddingBottom: `calc(${props.fullscreenContentInset ?? 0}px + var(--desktop-safe-bottom, 0px))`,
-      }
-    : undefined,
+  fillsEntireScreen.value ? { paddingBottom: 'var(--desktop-safe-bottom, 0px)' } : undefined,
 );
 const style = computed(() => ({
   left: `${props.rect.x}px`,

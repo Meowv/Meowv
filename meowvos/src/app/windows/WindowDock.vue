@@ -204,9 +204,16 @@ function leaveViewport(event: PointerEvent): void {
   if (event.relatedTarget === null) leaveRevealEdge();
 }
 
-watch([() => dock.value.dockAutoHide, () => props.disabled], ([autoHide, disabled]) => {
-  if (!autoHide || disabled) leaveRevealEdge();
-});
+watch(
+  [() => dock.value.dockAutoHide, () => props.disabled],
+  ([autoHide, disabled], [previousAutoHide]) => {
+    if (!autoHide || disabled) leaveRevealEdge();
+    else if (!previousAutoHide) {
+      clearTimeout(timer);
+      revealed.value = false;
+    }
+  },
+);
 
 function onFocusOut(event: FocusEvent): void {
   focused.value =
