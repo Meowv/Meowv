@@ -28,6 +28,8 @@ interface RequestOptions {
   /** 显式接收服务端 Cookie，仅登录请求使用；不影响认证模式。 */
   acceptSession?: boolean
   signal?: AbortSignal
+  /** 单次请求超时覆盖；长时间信令不改变其他 API 的超时。 */
+  timeoutMs?: number
   /**
    * 仅本次请求替换 base。健康检查在 `/api/v1/system/health/live`，位于模块前缀之外，
    * 因此使用由 {@link originOfBase} 推导出的 base。
@@ -179,7 +181,8 @@ export class ApiClient {
 
     // 合并调用方的 signal 与超时 signal，任一触发即可中止请求。
     const timeoutController = new AbortController()
-    const timer = setTimeout(() => timeoutController.abort(), this.timeoutMs)
+    const timeoutMs = options.timeoutMs ?? this.timeoutMs
+    const timer = setTimeout(() => timeoutController.abort(), timeoutMs)
     const composite = options.signal
       ? composeSignals([options.signal, timeoutController.signal])
       : { signal: timeoutController.signal, dispose: () => {} }
@@ -251,7 +254,7 @@ export class ApiClient {
     } catch (error) {
       if (error instanceof ApiError || error instanceof StaleSessionError || options.signal?.aborted) throw error
       const reason = timeoutController.signal.aborted
-        ? `Request timed out after ${this.timeoutMs} ms.`
+        ? `Request timed out after ${timeoutMs} ms.`
         : 'Network request failed.'
       throw new ApiError(reason, 0, timeoutController.signal.aborted ? 'timeout' : 'network_error')
     } finally {

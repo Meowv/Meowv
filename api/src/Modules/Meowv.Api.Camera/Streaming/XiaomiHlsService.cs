@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using Meowv.Api.Camera.Streaming.Shared;
 
 namespace Meowv.Api.Camera.Streaming;
 
@@ -12,26 +13,31 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
     private const int MinimumInitialSegments = 3;
     private static readonly TimeSpan PreparationTimeout = TimeSpan.FromSeconds(90);
     private readonly HashSet<HlsState> _activeStates = [];
-    private readonly XiaomiCredentialCache _credentialCache;
-    private readonly XiaomiFfmpegResolver _ffmpeg;
+    private readonly XiaomiCredentialCache? _credentialCache;
+    private readonly Func<long> _version;
+    private readonly string _ffmpegPath;
 
     private readonly Lock _lifecycleGate = new();
-    private readonly XiaomiPlaybackLimits _limits;
     private readonly ILogger<XiaomiHlsService> _logger;
     private readonly XiaomiCameraOptions _options;
     private readonly ConcurrentDictionary<string, HlsState> _states = new(StringComparer.Ordinal);
-    private readonly XiaomiLiveStreamService _streams;
+    private readonly XiaomiSharedStreams _streams;
     private bool _disposed;
 
-    public XiaomiHlsService(XiaomiLiveStreamService streams, XiaomiFfmpegResolver ffmpeg, XiaomiCameraOptions options, ILogger<XiaomiHlsService> logger, XiaomiCredentialCache credentialCache, XiaomiPlaybackLimits limits)
+    public XiaomiHlsService(XiaomiSharedStreams streams, XiaomiFfmpegResolver ffmpeg, XiaomiCameraOptions options, ILogger<XiaomiHlsService> logger, XiaomiCredentialCache credentialCache)
+        : this(streams, ffmpeg.ExecutablePath, options, logger, credentialCache.GetSessionVersion)
+    {
+        _credentialCache = credentialCache;
+        credentialCache.SessionChanged += StopOlderSessions;
+    }
+
+    internal XiaomiHlsService(XiaomiSharedStreams streams, string ffmpegPath, XiaomiCameraOptions options, ILogger<XiaomiHlsService> logger, Func<long> version)
     {
         _streams = streams;
-        _ffmpeg = ffmpeg;
+        _ffmpegPath = ffmpegPath;
         _options = options;
         _logger = logger;
-        _credentialCache = credentialCache;
-        _limits = limits;
-        credentialCache.SessionChanged += StopOlderSessions;
+        _version = version;
     }
 
     public async ValueTask DisposeAsync()
@@ -45,7 +51,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         {
             if (_disposed) return;
             _disposed = true;
-            _credentialCache.SessionChanged -= StopOlderSessions;
+            if (_credentialCache is not null) _credentialCache.SessionChanged -= StopOlderSessions;
             foreach (var state in _activeStates) state.Stop();
             _states.Clear();
         }
@@ -56,13 +62,13 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         lock (_lifecycleGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (sessionVersion != _credentialCache.GetSessionVersion()) return null;
+            if (sessionVersion != _version()) return null;
             if (!_states.TryGetValue(fingerprint, out var state) ||
                 state.Target.SessionVersion != sessionVersion || !state.TryAcquire())
             {
                 state?.Stop();
-                if (_activeStates.Count >= _limits.MaxConcurrentStreams) throw new XiaomiPlaybackCapacityException();
-                state = new HlsState(new XiaomiPlaybackTarget(fingerprint, sessionVersion, Guid.NewGuid()), _options.MediaProfile, _logger, _options.TempDirectory);
+                var lease = _streams.Acquire(fingerprint, sessionVersion);
+                state = new HlsState(new XiaomiPlaybackTarget(fingerprint, sessionVersion, Guid.NewGuid()), _options.MediaProfile, _logger, _options.TempDirectory, lease, _options.FastHlsEnabled);
                 _states[fingerprint] = state;
                 _activeStates.Add(state);
             }
@@ -77,6 +83,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
                 _activeStates.Remove(state);
                 _states.TryRemove(new KeyValuePair<string, HlsState>(fingerprint, state));
                 state.Stop();
+                state.ReleaseStream();
                 throw;
             }
 
@@ -115,7 +122,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
 
     private HlsState? FindState(XiaomiPlaybackTarget target)
     {
-        return target.SessionVersion == _credentialCache.GetSessionVersion() &&
+        return target.SessionVersion == _version() &&
                _states.TryGetValue(target.DeviceFingerprint, out var state) && state.Target == target
             ? state
             : null;
@@ -172,16 +179,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
     {
         try
         {
-            await using var stream = await _streams.OpenAsync(state.Fingerprint, state.Target.SessionVersion, state.Stopping.Token);
-            state.AttachStream(stream);
-            try
-            {
-                await state.TranscodeAsync(stream, _ffmpeg.ExecutablePath, state.Stopping.Token);
-            }
-            finally
-            {
-                state.DetachStream(stream);
-            }
+            await state.TranscodeAsync(_ffmpegPath, state.Stopping.Token);
         }
         catch (OperationCanceledException) when (state.Stopping.IsCancellationRequested)
         {
@@ -203,6 +201,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         finally
         {
             state.Finish();
+            state.ReleaseStream();
             try
             {
                 await state.CompleteCleanupAsync();
@@ -217,20 +216,17 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         }
     }
 
-    private sealed class HlsState(XiaomiPlaybackTarget target, XiaomiMediaProfile profile, ILogger logger, string tempDirectory)
+    private sealed class HlsState(XiaomiPlaybackTarget target, XiaomiMediaProfile profile, ILogger logger, string tempDirectory, XiaomiSharedStreams.Lease stream, bool fastHls)
     {
         private static readonly TimeSpan IdleTimeout = TimeSpan.FromSeconds(30);
         private readonly string _directory = Path.Combine(tempDirectory, "xiaomi-camera-gateway-hls", $"{target.DeviceFingerprint}-{target.StreamId:N}");
         private readonly Lock _gate = new();
-        private readonly SemaphoreSlim _motorLock = new(1, 1);
         private readonly Stopwatch _sessionClock = Stopwatch.StartNew();
         private bool _audioAvailable;
         private string? _failure;
         private bool _failureRetryable;
         private bool _finished;
         private Task? _idleCleanup;
-        private DateTimeOffset _lastMotorStep = DateTimeOffset.MinValue;
-        private XiaomiLiveStream? _liveStream;
         private Task? _pump;
         private string _status = "preparing";
         private Process? ffmpeg;
@@ -274,59 +270,17 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
             }
         }
 
-        public void AttachStream(XiaomiLiveStream stream)
+        public Task<XiaomiMotorStepResult> MotorStepAsync(int operation, CancellationToken cancellationToken)
         {
             lock (_gate)
             {
-                _liveStream = stream;
+                if (_status != "ready" || Stopping.IsCancellationRequested)
+                    return Task.FromResult(XiaomiMotorStepResult.NoSession);
             }
+            return stream.MotorStepAsync(operation, cancellationToken);
         }
 
-        public void DetachStream(XiaomiLiveStream stream)
-        {
-            lock (_gate)
-            {
-                if (ReferenceEquals(_liveStream, stream)) _liveStream = null;
-            }
-        }
-
-        public async Task<XiaomiMotorStepResult> MotorStepAsync(int operation, CancellationToken cancellationToken)
-        {
-            if (!await _motorLock.WaitAsync(0, cancellationToken)) return XiaomiMotorStepResult.TooFrequent;
-
-            try
-            {
-                XiaomiLiveStream? stream;
-                lock (_gate)
-                {
-                    stream = _status == "ready" && !Stopping.IsCancellationRequested ? _liveStream : null;
-                    if (stream is null) return XiaomiMotorStepResult.NoSession;
-                    if (DateTimeOffset.UtcNow - _lastMotorStep < TimeSpan.FromSeconds(1)) return XiaomiMotorStepResult.TooFrequent;
-                }
-
-                if (!string.Equals(stream.Model, "chuangmi.camera.079ac1", StringComparison.Ordinal)) return XiaomiMotorStepResult.UnsupportedModel;
-
-                try
-                {
-                    await stream.MotorStepAsync(operation, cancellationToken);
-                }
-                catch (OperationCanceledException) when (Stopping.IsCancellationRequested)
-                {
-                    return XiaomiMotorStepResult.NoSession;
-                }
-
-                lock (_gate)
-                {
-                    _lastMotorStep = DateTimeOffset.UtcNow;
-                }
-
-                return XiaomiMotorStepResult.Sent;
-            }
-            finally
-            {
-                _motorLock.Release();
-            }
-        }
+        public void ReleaseStream() => stream.Dispose();
 
         public void Stop()
         {
@@ -422,7 +376,6 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
         }
 
         public async Task TranscodeAsync(
-            XiaomiLiveStream stream,
             string ffmpegExecutable,
             CancellationToken cancellationToken)
         {
@@ -743,11 +696,11 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
             info.ArgumentList.Add("-fpsmax");
             info.ArgumentList.Add(profile.MaximumFramesPerSecond.ToString(CultureInfo.InvariantCulture));
             info.ArgumentList.Add("-force_key_frames");
-            info.ArgumentList.Add("expr:gte(t,n_forced*2)");
+            info.ArgumentList.Add(fastHls ? "expr:gte(t,n_forced*1)" : "expr:gte(t,n_forced*2)");
             info.ArgumentList.Add("-f");
             info.ArgumentList.Add("hls");
             info.ArgumentList.Add("-hls_time");
-            info.ArgumentList.Add("2");
+            info.ArgumentList.Add(fastHls ? "1" : "2");
             info.ArgumentList.Add("-hls_list_size");
             info.ArgumentList.Add("12");
             info.ArgumentList.Add("-hls_flags");
@@ -792,7 +745,7 @@ internal sealed class XiaomiHlsService : IXiaomiPlaybackStreams, IDisposable, IA
 
                         if (stableSegmentObservations >= 1 &&
                             segmentCount >= MinimumInitialSegments &&
-                            bufferedSeconds >= InitialPlaylistBufferSeconds &&
+                            bufferedSeconds >= (fastHls ? 3 : InitialPlaylistBufferSeconds) &&
                             GetPreparation().Status == "preparing")
                         {
                             MarkReady();

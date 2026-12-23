@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Meowv.Api.Camera.Streaming.WebRtc;
 
 namespace Meowv.Api.Camera.PTZ;
 
@@ -19,6 +20,7 @@ internal static class PtzEndpoints
         [FromRoute] string fingerprint,
         [FromBody] XiaomiMotorStepRequest input,
         [FromServices] XiaomiPlaybackTicketService tickets,
+        [FromServices] XiaomiWebRtcService rtc,
         CancellationToken cancellationToken)
     {
         var operation = input.Direction?.ToLowerInvariant() switch
@@ -36,7 +38,9 @@ internal static class PtzEndpoints
 
         try
         {
-            return await tickets.MotorStepAsync(identity, grant.GrantId, fingerprint, operation, cancellationToken) switch
+            var result = await tickets.MotorStepAsync(identity, grant.GrantId, fingerprint, operation, cancellationToken);
+            if (result == XiaomiMotorStepResult.NoSession) result = await rtc.MotorStepAsync(identity, grant.GrantId, fingerprint, operation, cancellationToken);
+            return result switch
             {
                 XiaomiMotorStepResult.Sent => Results.Ok(new XiaomiMotorStepResponse("sent")),
                 XiaomiMotorStepResult.NoSession => ApiProblems.Create(context, StatusCodes.Status409Conflict, "camera_session_unavailable", "请先启动该摄像头的预览。"),

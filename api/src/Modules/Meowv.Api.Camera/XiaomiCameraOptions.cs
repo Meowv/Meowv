@@ -8,5 +8,6 @@ internal sealed class XiaomiCameraOptions(IOptions<XiaomiModuleOptions> module, 
 
     public string? FfmpegPath { get; } = string.IsNullOrWhiteSpace(ffmpeg.Value.Path) ? null : paths.Resolve(ffmpeg.Value.Path);
     public string TempDirectory { get; } = Path.GetTempPath();
+    public bool FastHlsEnabled { get; } = module.Value.Media.FastHlsEnabled;
     public XiaomiMediaProfile MediaProfile { get; } = XiaomiMediaProfile.Resolve(module.Value.Media.Profile);
 }

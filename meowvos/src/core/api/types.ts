@@ -319,6 +319,29 @@ export interface CameraSession extends CameraPreparation {
   playlistUrl: string;
   statusUrl: string;
 }
+export type CameraTransport = 'hls' | 'auto' | 'webrtc';
+export interface CameraIceServer {
+  urls: string[];
+  username?: string | null;
+  credential?: string | null;
+}
+export interface CameraPlaybackCapabilities {
+  transport: CameraTransport;
+  webRtcAvailable: boolean;
+  fastHlsEnabled?: boolean;
+  iceServers: CameraIceServer[];
+}
+export interface CameraWebRtcOffer {
+  deviceFingerprint: string;
+  type: 'offer';
+  sdp: string;
+}
+export interface CameraWebRtcAnswer extends CameraPreparation {
+  type: 'answer';
+  sdp: string;
+  ticket: string;
+  expiresAt: string;
+}
 export interface CameraAccess {
   status: 'anonymous' | 'forbidden' | 'authorized' | 'unavailable';
   authorized: boolean;

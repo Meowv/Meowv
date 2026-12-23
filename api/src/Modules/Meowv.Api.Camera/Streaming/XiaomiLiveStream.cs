@@ -2,10 +2,11 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Threading.Channels;
+using Meowv.Api.Camera.Streaming.Shared;
 
 namespace Meowv.Api.Camera.Streaming;
 
-internal sealed class XiaomiLiveStream : IAsyncDisposable
+internal sealed class XiaomiLiveStream : IXiaomiSourceStream
 {
     private readonly Stopwatch _audioWait = Stopwatch.StartNew();
     private readonly SemaphoreSlim _commandLock = new(1, 1);

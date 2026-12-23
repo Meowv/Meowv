@@ -1,9 +1,13 @@
+using Meowv.Api.Camera.Streaming.Shared;
+using Meowv.Api.Camera.Streaming.WebRtc;
+
 namespace Meowv.Api.Camera;
 
 internal sealed class XiaomiModuleRuntime(IServiceProvider services, ILogger<XiaomiModuleRuntime> logger, IConfiguration configuration) : IHostedService
 {
     private string? _failureReason;
     private XiaomiHlsService? _hls;
+    private XiaomiWebRtcService? _rtc;
     private volatile ModuleState _state = XiaomiModuleOptions.IsDisabled(configuration) ? ModuleState.Disabled : ModuleState.Initializing;
     public ModuleState State => _state;
 
@@ -26,6 +30,7 @@ internal sealed class XiaomiModuleRuntime(IServiceProvider services, ILogger<Xia
             var ffmpeg = services.GetRequiredService<XiaomiFfmpegResolver>();
             stage = "媒体服务初始化";
             _hls = services.GetRequiredService<XiaomiHlsService>();
+            _rtc = services.GetRequiredService<XiaomiWebRtcService>();
             logger.LogInformation("小米摄像头模块已就绪，FFmpeg 来源：{Source}，媒体档位：{Profile}", ffmpeg.Source, options.MediaProfile.Name);
             logger.LogInformation(
                 "媒体档位配置：{Profile}，最大画幅 {MaximumWidth}x{MaximumHeight}，帧率目标上限 {MaximumFps} fps，目标/峰值码率 {TargetBitrate}/{PeakBitrate} kbps，编码预设 {Preset}",
@@ -51,6 +56,11 @@ internal sealed class XiaomiModuleRuntime(IServiceProvider services, ILogger<Xia
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _state = ModuleState.Stopping;
-        if (_hls is not null) await _hls.StopAsync(cancellationToken);
+        if (_rtc is not null) await _rtc.DisposeAsync();
+        if (_hls is not null)
+        {
+            await _hls.StopAsync(cancellationToken);
+            await services.GetRequiredService<XiaomiSharedStreams>().DisposeAsync();
+        }
     }
 }

@@ -1,7 +1,10 @@
 import { defaultT } from '@/i18n';
 import { meowvOSApi, ApiError } from '@/core/api';
 import type { CameraDirection } from '@/core/api/types';
+import { mayUseHls, webRtcAttempt } from './playback-webrtc';
 export type Phase = 'idle' | 'preparing' | 'loading' | 'playing' | 'buffering' | 'error';
+export type PlaybackTransport = 'webrtc' | 'hls';
+export type PlaybackUpdate = (state: Phase, audio: boolean, error?: unknown) => void;
 export const labels: Record<Phase, string> = {
   idle: defaultT('camera.idle'),
   preparing: defaultT('camera.preparing'),
@@ -26,50 +29,109 @@ export function message(e: unknown) {
   }
   return defaultT('camera.network');
 }
-// 一个用户发起的播放最多换一次票据。取消、换设备或权限撤销后不重建。
+// 一次用户播放只允许一次 RTC → HLS 回退和一次 HLS 票据恢复。
 export function playback(
   video: HTMLVideoElement,
   id: string,
-  update: (state: Phase, audio: boolean, error?: unknown) => void,
+  update: PlaybackUpdate,
+  transportChanged?: (transport: PlaybackTransport) => void,
 ) {
-  let stopped = false,
-    renewed = false;
+  const controller = new AbortController();
+  let current: ReturnType<typeof attempt> | ReturnType<typeof webRtcAttempt> | undefined;
+  let started = false,
+    renewed = false,
+    fastHls = false;
+  let held: (() => void) | undefined;
+  let holdTimer = 0;
+
+  function releaseHeld() {
+    clearTimeout(holdTimer);
+    held?.();
+    held = undefined;
+  }
   function onState(state: Phase, audio: boolean, error?: unknown) {
-    if (stopped) return;
+    if (controller.signal.aborted) return;
     if (!renewed && error instanceof StreamInterrupted) {
       renewed = true;
       update('preparing', false);
       queueMicrotask(() => {
-        if (stopped) return;
-        current = attempt(video, id, onState);
-        void current.start();
+        if (!controller.signal.aborted) void openHls();
       });
       return;
     }
     if (error === undefined) update(state, audio);
     else update(state, audio, error);
   }
-  let current = attempt(video, id, onState);
+  function openHls(release?: () => void) {
+    if (controller.signal.aborted) {
+      release?.();
+      return;
+    }
+    if (release) {
+      // 停止旧 peer 后，仅为无缝共享上游短暂保留租约。
+      held = release;
+      holdTimer = window.setTimeout(releaseHeld, 5000);
+    }
+    transportChanged?.('hls');
+    current = attempt(video, id, onState, fastHls, releaseHeld);
+    return current.start();
+  }
+  async function start() {
+    if (started || controller.signal.aborted) return;
+    started = true;
+    if (typeof RTCPeerConnection === 'undefined' || typeof MediaStream === 'undefined')
+      return openHls();
+
+    update('preparing', false);
+    try {
+      const caps = await meowvOSApi.camera.capabilities(controller.signal);
+      if (controller.signal.aborted) return;
+      fastHls = caps.fastHlsEnabled === true;
+      if (!caps.webRtcAvailable || caps.transport === 'hls') return openHls();
+      transportChanged?.('webrtc');
+      current = webRtcAttempt(video, id, caps, update, (error, release) => {
+        if (controller.signal.aborted) {
+          release?.();
+          return;
+        }
+        if (mayUseHls(error)) {
+          void openHls(release);
+        } else {
+          release?.();
+          update('error', false, error);
+        }
+      });
+      return current.start();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (mayUseHls(error, true)) return openHls();
+      update('error', false, error);
+    }
+  }
   return {
-    start: () => current.start(),
+    start,
     stop: () => {
-      stopped = true;
-      current.stop();
+      controller.abort();
+      current?.stop();
+      releaseHeld();
     },
-    move: (direction: CameraDirection) => current.move(direction),
+    move: async (direction: CameraDirection) => current?.move(direction),
   };
 }
 class StreamInterrupted extends Error {}
 function attempt(
   video: HTMLVideoElement,
   id: string,
-  update: (state: Phase, audio: boolean, error?: unknown) => void,
+  update: PlaybackUpdate,
+  fastHls: boolean,
+  onAcquired: () => void,
 ) {
   const controller = new AbortController();
   const { signal } = controller;
   let release: (() => Promise<void>) | undefined;
   let player: { destroy(): void } | undefined;
-  let timer = 0;
+  let timer = 0,
+    liveTimer = 0;
   let audio = false,
     started = false;
   let phase: Phase = 'preparing';
@@ -79,10 +141,13 @@ function attempt(
     if (signal.aborted) return;
     controller.abort();
     clearTimeout(timer);
+    clearInterval(liveTimer);
+    onAcquired();
     player?.destroy();
     player = undefined;
     video.muted = true;
     video.pause();
+    video.srcObject = null;
     video.removeAttribute('src');
     video.load();
     void release?.().catch(() => {});
@@ -109,14 +174,17 @@ function attempt(
     state('preparing');
     try {
       const ticket = await meowvOSApi.camera.start(id);
+      onAcquired();
       if (signal.aborted) {
         await ticket.release();
         return;
       }
       release = ticket.release;
       let info = ticket.initial;
-      for (let attempt = 0; info.status === 'preparing' && attempt < 30; attempt++) {
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+      for (let index = 0; info.status === 'preparing' && index < (fastHls ? 32 : 30); index++) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, fastHls && index < 2 ? (index === 0 ? 350 : 500) : 1000),
+        );
         if (signal.aborted) return;
         info = await ticket.status(signal);
         if (signal.aborted) return;
@@ -138,8 +206,26 @@ function attempt(
         },
         { signal },
       );
-      if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = ticket.playlist;
-      else {
+      if (video.canPlayType('application/vnd.apple.mpegurl')) {
+        video.src = ticket.playlist;
+        if (fastHls) {
+          let lastSeek = -Infinity;
+          liveTimer = window.setInterval(() => {
+            if (signal.aborted || video.seeking || phase !== 'playing') return;
+            const range = video.seekable;
+            if (!range.length || performance.now() - lastSeek < 15000) return;
+            const start = range.start(range.length - 1),
+              end = range.end(range.length - 1);
+            if (Number.isFinite(start) && Number.isFinite(end) && end - video.currentTime > 7) {
+              const target = Math.max(start, end - 3);
+              if (target > video.currentTime) {
+                lastSeek = performance.now();
+                video.currentTime = target;
+              }
+            }
+          }, 5000);
+        }
+      } else {
         const { default: Hls } = await import('hls.js');
         if (signal.aborted) return;
         if (!Hls.isSupported()) throw new Error();
@@ -148,6 +234,13 @@ function attempt(
           lowLatencyMode: true,
           backBufferLength: 10,
           maxBufferLength: 12,
+          ...(fastHls
+            ? {
+                liveSyncDurationCount: 3,
+                liveMaxLatencyDurationCount: 5,
+                maxLiveSyncPlaybackRate: 1.05,
+              }
+            : {}),
           xhrSetup(xhr, url) {
             const target = new URL(url, location.href);
             const root = new URL('.', ticket.playlist);
