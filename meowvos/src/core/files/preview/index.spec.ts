@@ -107,15 +107,12 @@ describe('inspectPreview', () => {
     ['design.floorplan.json', 'unsupported'],
     ['example.svg', 'unsafe'],
     ['example.html', 'unsafe'],
-    ['example.js', 'unsafe'],
     ['example.pem', 'unsafe'],
     ['.env.local', 'unsafe'],
     ['example.docx', 'office'],
     ['example.xlsm', 'officeMacro'],
     ['old.doc', 'officeLegacy'],
     ['sheet.ods', 'odf'],
-    ['example.pdf', 'pdf'],
-    ['backup.zip', 'unsupported'],
     ['example.tiff', 'unsupported'],
   ] as const)('leaves %s as metadata without reading its content', async (name, reason) => {
     const file = new File(['placeholder'], name);
@@ -246,4 +243,20 @@ describe('createPreviewTextReader', () => {
     await expect(reader.readNext()).rejects.toMatchObject({ name: 'AbortError' });
     expect(slice).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ['a.pdf', '%PDF-1.7', 'book'],
+  ['a.epub', 'PK\x03\x04', 'book'],
+  ['a.cbz', 'PK\x03\x04', 'book'],
+  ['a.zip', 'PK\x05\x06', 'archive'],
+  ['a.js', 'const x=1', 'text'],
+  ['a.py', '#!/usr/bin/python', 'text'],
+  ['a.mmd', 'graph TD', 'text'],
+  ['a.md', '# Title', 'text'],
+  ['a.pdf', 'invalid', 'info'],
+  ['a.zip', 'invalid', 'info'],
+  ['a.js', '-----BEGIN PRIVATE KEY-----', 'info'],
+])('checks file bytes before dispatching %s', async (name, data, kind) => {
+  expect((await inspectPreview(new File([data], name))).kind).toBe(kind);
 });

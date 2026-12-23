@@ -1,8 +1,16 @@
 <script setup lang="ts">
-import { csvParseRows,tsvParseRows } from 'd3';
+import { csvParseRows, tsvParseRows } from 'd3';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
-import { defineAsyncComponent,computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+  defineAsyncComponent,
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import type { PreviewSource, PreviewWindowFiles } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -19,9 +27,9 @@ import ImagePreview from './ImagePreview.vue';
 import MediaPreview from './MediaPreview.vue';
 import { usePreviewSession } from './usePreviewSession';
 
-const BookPreview = defineAsyncComponent(()=>import('./BookPreview.vue'));
-const ArchivePreview = defineAsyncComponent(()=>import('./ArchivePreview.vue'));
-const RichTextPreview = defineAsyncComponent(()=>import('./RichTextPreview.vue'));
+const BookPreview = defineAsyncComponent(() => import('./BookPreview.vue'));
+const ArchivePreview = defineAsyncComponent(() => import('./ArchivePreview.vue'));
+const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue'));
 const props = defineProps<{ files: PreviewWindowFiles; isForeground: () => boolean }>();
 const {
   files: batch,
@@ -62,10 +70,10 @@ const structured = computed(() => {
     text.length > 262144
   )
     return;
-  const format=richFormat(name.value);
-  if(format && text.length<=65536) return {format};
+  const format = richFormat(name.value);
+  if (format && text.length <= 65536) return { format };
   if (/\.[ct]sv$/i.test(name.value)) {
-    const rows = /\.tsv$/i.test(name.value)?tsvParseRows(text):csvParseRows(text);
+    const rows = /\.tsv$/i.test(name.value) ? tsvParseRows(text) : csvParseRows(text);
     if (
       rows.length &&
       rows.length <= 500 &&
@@ -446,7 +454,14 @@ const inWindow = useWindowCommands(
               :action-label="t('preview.reselect')"
               @action="open"
             />
-            <component v-else-if="view?.kind==='book'||view?.kind==='archive'" :is="view.kind==='book'?BookPreview:ArchivePreview" :key="source.id" :file="file" @ready="markReady(source)" @failed="reportVisualFailure(source)" />
+            <component
+              v-else-if="view?.kind === 'book' || view?.kind === 'archive'"
+              :is="view.kind === 'book' ? BookPreview : ArchivePreview"
+              :key="source.id"
+              :file="file"
+              @ready="markReady(source)"
+              @failed="reportVisualFailure(source)"
+            />
             <ImagePreview
               v-else-if="image"
               :key="source.id"
@@ -474,7 +489,15 @@ const inWindow = useWindowCommands(
               <div class="text-tools">
                 <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
                   {{
-                    t(raw ? (structured.format ? 'preview.render' : structured.rows ? 'preview.table' : 'preview.pretty') : 'preview.raw')
+                    t(
+                      raw
+                        ? structured.format
+                          ? 'preview.render'
+                          : structured.rows
+                            ? 'preview.table'
+                            : 'preview.pretty'
+                        : 'preview.raw',
+                    )
                   }}
                 </button>
                 <button
@@ -505,8 +528,18 @@ const inWindow = useWindowCommands(
                   {{ t('preview.nextText') }}
                 </button>
               </div>
-              <RichTextPreview v-if="structured?.format && !raw" :key="source.id" :format="structured.format" :text="currentText" />
-              <table v-else-if="structured?.rows && !raw" class="csv" :aria-label="name" tabindex="0">
+              <RichTextPreview
+                v-if="structured?.format && !raw"
+                :key="source.id"
+                :format="structured.format"
+                :text="currentText"
+              />
+              <table
+                v-else-if="structured?.rows && !raw"
+                class="csv"
+                :aria-label="name"
+                tabindex="0"
+              >
                 <tbody>
                   <tr v-for="(row, i) in structured.rows" :key="i">
                     <th scope="row">{{ i + 1 }}</th>
@@ -533,18 +566,18 @@ const inWindow = useWindowCommands(
                 :mime="file.type"
                 :last-modified="file.lastModified"
               />
-              <button
-                v-if="source.dedicated"
-                type="button"
-                class="meowv-os-secondary-button"
-                :disabled="busyOpening"
-                @click="openDedicated(source)"
-              >
-                {{ t('preview.openWith', { app: source.dedicated.label }) }}
-              </button>
             </div>
           </div>
           <footer class="status">
+            <button
+              v-if="source.dedicated"
+              type="button"
+              class="meowv-os-secondary-button"
+              :disabled="busyOpening"
+              @click="openDedicated(source)"
+            >
+              {{ t('preview.openWith', { app: source.dedicated.label }) }}
+            </button>
             <span>{{ t('preview.localReadOnly') }}</span>
             <span v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })

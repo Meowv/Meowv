@@ -147,7 +147,7 @@ describe('read-only Preview App', () => {
   });
 
   it('previews as plain metadata for unknown formats and uses only an explicit capable app action', async () => {
-    fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'pdf' });
+    fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'limit' });
     const { wrapper, deliver } = start();
     const open = vi.fn(async () => {});
     deliver({ ...entry('pdf', 'report.pdf').item, dedicated: { label: '阅读', open } });
@@ -215,6 +215,7 @@ it('requires decoded data for media history and releases the URL when closed', a
 });
 
 it.each([
+  ['a.tsv', '左\t右', 'td', '左'],
   ['a.csv', '"单元,格",=1+2', 'td', '单元,格'],
   ['a.json', '{"id":1234567890123456789}', 'pre', '1234567890123456789'],
 ])('结构化只读显示并保留原文 %s', async (name, text, selector, expected) => {
