@@ -78,11 +78,7 @@
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/music" title="音乐"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/music-256.webp" width="64" alt="音乐"></a>
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/radio" title="电台"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/radio-256.webp" width="64" alt="电台"></a>
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/books" title="阅读"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/books-256.webp" width="64" alt="阅读"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/markdown" title="Markdown"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/markdown-256.webp" width="64" alt="Markdown"></a>
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/preview" title="预览"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/preview-256.webp" width="64" alt="预览"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/whiteboard" title="白板"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/whiteboard-256.webp" width="64" alt="白板"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/mermaid" title="流程图"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/mermaid-256.webp" width="64" alt="流程图"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/mind" title="思维导图"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/mind-256.webp" width="64" alt="思维导图"></a>
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/camera" title="摄像头"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/camera-256.webp" width="64" alt="摄像头"></a>
     <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/chat" title="聊天"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/chat-256.webp" width="64" alt="聊天"></a>
   </p>
