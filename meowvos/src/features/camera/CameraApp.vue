@@ -1,10 +1,20 @@
 <script setup lang="ts">
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { defaultT } from '@/i18n';
-import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, useId } from 'vue';
+import {
+  ref,
+  computed,
+  nextTick,
+  watch,
+  watchEffect,
+  onMounted,
+  onBeforeUnmount,
+  useId,
+} from 'vue';
 import { useAuthStore } from '@/features/account';
 import { ApiError, meowvOSApi } from '@/core/api';
 import type { CameraDevice, CameraDirection } from '@/core/api/types';
+import { cameraChrome } from './chrome';
 import { labels, message, playback, type Phase } from './playback';
 import { UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
@@ -75,6 +85,7 @@ const statusLabel = computed(() =>
     : labels[phase.value],
 );
 const page = ref(!document.hidden);
+const refreshing = ref(false);
 let request: AbortController | undefined,
   listRequest: AbortController | undefined,
   stream: ReturnType<typeof playback> | undefined;
@@ -134,6 +145,7 @@ function clear() {
   request = undefined;
   listRequest?.abort();
   listRequest = undefined;
+  refreshing.value = false;
   fullDevicesOpen.value = false;
   compactDevicesOpen.value = false;
   if (screen.value) leaveOwnedFullscreen(screen.value);
@@ -183,6 +195,7 @@ async function recheck() {
 }
 function refreshList() {
   if (notice.value || listRequest) return;
+  refreshing.value = true;
   const { userId, sessionGeneration } = auth;
   const controller = (listRequest = new AbortController());
   const { signal } = controller;
@@ -252,7 +265,10 @@ function refreshList() {
       }
       problem.value = message(e);
     } finally {
-      if (listRequest === controller) listRequest = undefined;
+      if (listRequest === controller) {
+        listRequest = undefined;
+        refreshing.value = false;
+      }
     }
   })();
 }
@@ -305,6 +321,15 @@ async function refresh() {
     }
   }
 }
+cameraChrome.refresh = refreshList;
+watchEffect(() => {
+  const visible = props.visible && !!auth.userId && !notice.value;
+  cameraChrome.visible = visible;
+  cameraChrome.phase = phase.value;
+  cameraChrome.status = statusLabel.value;
+  cameraChrome.canRefresh = visible && devices.value.length > 0;
+  cameraChrome.refreshing = refreshing.value;
+});
 function select(d?: CameraDevice) {
   stop();
   selected.value = d;
@@ -511,6 +536,12 @@ document.addEventListener('visibilitychange', visibility);
 document.addEventListener('fullscreenchange', syncFullscreen);
 window.addEventListener('pagehide', clear);
 onBeforeUnmount(() => {
+  cameraChrome.refresh = () => {};
+  cameraChrome.visible = false;
+  cameraChrome.phase = 'idle';
+  cameraChrome.status = defaultT('camera.idle');
+  cameraChrome.canRefresh = false;
+  cameraChrome.refreshing = false;
   resize?.disconnect();
   frame?.removeEventListener('keydown', dismissLayer);
   clear();
@@ -568,13 +599,20 @@ onBeforeUnmount(() => {
         <header class="device-heading">
           <strong>{{ defaultT('camera.devices') }}</strong>
           <button
+            v-if="drawer && localChrome"
             type="button"
             class="device-icon meowv-os-control-glow"
             :aria-label="defaultT('camera.refreshDevices')"
             :title="defaultT('camera.refreshDevices')"
+            :aria-busy="refreshing || undefined"
+            :disabled="refreshing"
             @click="refreshList"
           >
-            <UiIcon name="refresh" :size="18" />
+            <UiIcon
+              :name="refreshing ? 'loader' : 'refresh'"
+              :size="18"
+              :class="{ loading: refreshing }"
+            />
           </button>
           <button
             v-if="drawer"
@@ -623,6 +661,21 @@ onBeforeUnmount(() => {
           </button>
           <b :title="deviceTitle">{{ deviceTitle }}</b>
           <span class="video-status" aria-live="polite" :data-phase="phase">{{ statusLabel }}</span>
+          <button
+            type="button"
+            class="device-icon meowv-os-control-glow"
+            :aria-label="defaultT('camera.refreshDevices')"
+            :title="defaultT('camera.refreshDevices')"
+            :aria-busy="refreshing || undefined"
+            :disabled="refreshing"
+            @click="refreshList"
+          >
+            <UiIcon
+              :name="refreshing ? 'loader' : 'refresh'"
+              :size="18"
+              :class="{ loading: refreshing }"
+            />
+          </button>
         </header>
         <div class="viewport">
           <video ref="video" playsinline muted disablepictureinpicture></video>
@@ -671,20 +724,10 @@ onBeforeUnmount(() => {
           {{ fullscreenProblem || problem }}
         </p>
         <footer class="video-controls">
-          <div class="transport">
-            <button v-if="running" type="button" class="video-action stop-action" @click="stop">
-              <UiIcon :name="connecting ? 'close' : 'player-stop'" :size="18" />
-              {{ defaultT(connecting ? 'camera.cancelConnection' : 'camera.stop') }}
-            </button>
-            <span
-              v-if="!localChrome"
-              class="video-status footer-status"
-              :data-phase="phase"
-              :title="statusLabel"
-            >
-              {{ statusLabel }}
-            </span>
-          </div>
+          <button v-if="running" type="button" class="video-action stop-action" @click="stop">
+            <UiIcon :name="connecting ? 'close' : 'player-stop'" :size="18" />
+            {{ defaultT(connecting ? 'camera.cancelConnection' : 'camera.stop') }}
+          </button>
           <button
             type="button"
             class="video-action"
@@ -762,9 +805,7 @@ main {
   --camera-target: var(--control-size-compact);
   position: relative;
   container-type: inline-size;
-}
-.camera:fullscreen {
-  background: #101216;
+  background: var(--surface);
 }
 .gate {
   display: grid;
@@ -774,14 +815,13 @@ main {
   overflow: auto;
 }
 aside {
-  --panel-width: 210px;
+  --panel-width: 220px;
   width: var(--panel-width);
   flex: none;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: var(--space-2);
+  padding: var(--space-3) var(--space-2);
   background: var(--surface);
-  border-inline-end: 1px solid var(--meowv-os-divider);
 }
 .device-scrim {
   position: absolute;
@@ -800,7 +840,6 @@ aside {
 .device-item,
 .video-heading,
 .video-controls,
-.transport,
 .ptz-panel {
   display: flex;
   align-items: center;
@@ -808,33 +847,54 @@ aside {
 }
 .device-heading {
   margin-bottom: var(--space-1);
-  padding-inline-start: var(--space-1);
+  padding: var(--space-1) 10px;
+  gap: var(--space-1);
 }
 .device-heading strong {
   flex: 1;
-  font-size: var(--text-body-size);
+  color: var(--text-muted);
+  font-size: var(--text-caption-size);
   font-weight: 600;
+  line-height: var(--leading-caption);
 }
 .device-icon,
 .video-action {
-  display: inline-grid;
-  place-items: center;
   flex: none;
   min-width: var(--camera-target);
   min-height: var(--camera-target);
   border-radius: var(--radius-control-compact);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.device-icon {
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+}
+.video-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  padding-inline: 0;
+  background: transparent;
+  white-space: nowrap;
 }
 .device-item {
   width: 100%;
   min-height: 48px;
-  padding: var(--space-1) var(--space-2);
+  padding: var(--space-2) 10px;
   text-align: start;
 }
 .device-item[aria-pressed='true'] {
   background: var(--meowv-os-selected);
 }
 .device-copy {
+  display: grid;
   flex: 1;
+  gap: 2px;
   min-width: 0;
 }
 .device-copy strong {
@@ -868,8 +928,8 @@ aside button:focus-visible:not(:disabled) {
 main {
   flex: 1;
   flex-direction: column;
-  background: #101216;
-  color: var(--meowv-os-on-image);
+  background: transparent;
+  color: var(--text);
 }
 .video-heading,
 .video-controls {
@@ -878,8 +938,7 @@ main {
   padding-inline: var(--space-3);
 }
 .video-heading {
-  min-height: 40px;
-  border-bottom: 1px solid rgb(248 250 252 / 12%);
+  min-height: 44px;
 }
 .video-heading b {
   flex: 1;
@@ -891,18 +950,14 @@ main {
   font-size: var(--text-body-size);
   font-weight: 600;
 }
-.video-heading button,
+.video-heading .video-action,
 .stop-action {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-1);
   padding-inline: var(--space-2);
   white-space: nowrap;
 }
 .video-status {
   flex: none;
-  color: rgb(248 250 252 / 77%);
+  color: var(--text-muted);
   font-size: var(--text-caption-size);
   font-weight: 500;
   line-height: 18px;
@@ -918,30 +973,34 @@ main {
   border-radius: 50%;
 }
 .video-status[data-phase='playing'] {
-  color: #8fdc85;
+  color: var(--meowv-os-success);
 }
 .video-status[data-phase='error'] {
-  color: #ffabb3;
+  color: var(--meowv-os-danger);
 }
-.video-action {
-  border: 1px solid transparent;
-  background: rgb(248 250 252 / 10%);
-}
-.video-action:disabled {
-  color: rgb(248 250 252 / 45%);
-  background: transparent;
-}
+.device-icon:hover:not(:disabled),
 .video-action:hover:not(:disabled) {
-  color: var(--meowv-os-on-image);
-  background: rgb(248 250 252 / 21%);
+  color: var(--text);
+  background: var(--meowv-os-hover);
 }
-.video-action:focus-visible:not(:disabled) {
-  color: var(--meowv-os-accent-ink);
-  background: var(--meowv-os-accent);
+.device-icon:active:not(:disabled),
+.video-action:active:not(:disabled) {
+  background: var(--meowv-os-selected);
 }
+.device-icon:disabled,
+.video-action:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.video-action[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--meowv-os-selected);
+}
+.device-icon:focus-visible:not(:disabled),
 .video-action:focus-visible:not(:disabled) {
+  color: var(--text);
+  background: var(--meowv-os-focus);
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--meowv-os-accent-ink);
 }
 .viewport {
   flex: 1;
@@ -950,7 +1009,8 @@ main {
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: black;
+  background: #000;
+  color: var(--meowv-os-on-image);
 }
 video {
   position: absolute;
@@ -973,7 +1033,7 @@ video {
 }
 .preview-state > svg,
 .preview-state p {
-  color: rgb(248 250 252 / 77%);
+  color: color-mix(in srgb, var(--meowv-os-on-image) 77%, transparent);
 }
 .preview-action {
   padding-block: 0;
@@ -981,11 +1041,11 @@ video {
 .preview-action:disabled {
   opacity: 1;
   color: var(--meowv-os-on-image);
-  background: #242831;
+  background: var(--meowv-os-image-badge);
 }
 .video-notice {
   padding: var(--space-1) var(--space-3) 0;
-  color: #ffc480;
+  color: var(--meowv-os-warning);
   overflow-wrap: anywhere;
   font-size: var(--text-caption-size);
   line-height: 18px;
@@ -994,27 +1054,20 @@ video {
   position: relative;
   min-height: 48px;
   justify-content: flex-end;
-  border-top: 1px solid rgb(248 250 252 / 12%);
+  padding-block: var(--space-1) var(--space-2);
 }
-.transport {
-  flex: 1;
-  min-width: 0;
-}
-.transport .footer-status {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.stop-action {
+  margin-inline-end: auto;
 }
 .ptz-panel {
   position: absolute;
   inset: auto var(--space-3) calc(100% + var(--space-1)) auto;
   z-index: 1;
   padding: var(--space-1);
-  border: 1px solid rgb(248 250 252 / 21%);
+  border: 1px solid var(--meowv-os-divider);
   border-radius: var(--radius-card);
-  background: #191d24;
+  background: var(--meowv-os-raised);
+  box-shadow: var(--glass-shadow);
 }
 @media (prefers-reduced-motion: no-preference) {
   .loading {
