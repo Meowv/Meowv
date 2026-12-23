@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace Meowv.Api.Camera.Streaming.FFmpeg;
 
@@ -8,9 +7,9 @@ internal sealed class XiaomiFfmpegResolver
 {
     private static readonly TimeSpan ValidationTimeout = TimeSpan.FromSeconds(10);
 
-    public XiaomiFfmpegResolver(XiaomiCameraOptions options, ApiPaths paths, IHostEnvironment environment)
+    public XiaomiFfmpegResolver(XiaomiCameraOptions options, ApiPaths paths)
     {
-        (ExecutablePath, Source) = Resolve(options.FfmpegPath, paths, environment);
+        (ExecutablePath, Source) = Resolve(options.FfmpegPath, paths);
         Validate(ExecutablePath);
     }
 
@@ -18,20 +17,13 @@ internal sealed class XiaomiFfmpegResolver
 
     public string Source { get; }
 
-    private static (string ExecutablePath, string Source) Resolve(string? configuredPath, ApiPaths paths, IHostEnvironment environment)
+    private static (string ExecutablePath, string Source) Resolve(string? configuredPath, ApiPaths paths)
     {
         if (!string.IsNullOrWhiteSpace(configuredPath)) return ResolveConfiguredPath(configuredPath, "配置文件中的 Modules:Camera:FFmpeg:Path 指向的 FFmpeg 文件不存在。", "配置文件覆盖");
 
         var executable = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
-        var bundledPath = Path.Combine(paths.Root, executable);
-        if (File.Exists(bundledPath)) return (bundledPath, "发布包内置文件");
-
-        if (environment.IsDevelopment())
-        {
-            var cachedPath = Path.GetFullPath(Path.Combine(
-                paths.Root, "..", "..", "build", GetRuntimeIdentifier(), executable));
-            if (File.Exists(cachedPath)) return (cachedPath, "API 开发缓存");
-        }
+        var localPath = Path.Combine(paths.Root, executable);
+        if (File.Exists(localPath)) return (localPath, "程序目录文件");
 
         return (executable, "系统 PATH");
     }
@@ -40,21 +32,6 @@ internal sealed class XiaomiFfmpegResolver
     {
         var fullPath = Path.GetFullPath(path);
         return !File.Exists(fullPath) ? throw new InvalidOperationException(missingMessage) : (fullPath, source);
-    }
-
-    private static string GetRuntimeIdentifier()
-    {
-        var operatingSystem = OperatingSystem.IsWindows() ? "win"
-            : OperatingSystem.IsLinux() ? "linux"
-            : OperatingSystem.IsMacOS() ? "osx"
-            : throw new PlatformNotSupportedException("当前操作系统不支持内置 FFmpeg 解析。");
-        var architecture = RuntimeInformation.ProcessArchitecture switch
-        {
-            Architecture.X64 => "x64",
-            Architecture.Arm64 => "arm64",
-            _ => throw new PlatformNotSupportedException("当前 CPU 架构不支持内置 FFmpeg 解析。")
-        };
-        return $"{operatingSystem}-{architecture}";
     }
 
     private static void Validate(string executablePath)
@@ -86,12 +63,12 @@ internal sealed class XiaomiFfmpegResolver
             var output = standardOutput.GetAwaiter().GetResult() + standardError.GetAwaiter().GetResult();
             if (process.ExitCode != 0) throw new InvalidOperationException("FFmpeg 启动预检失败。");
 
-            if (!output.Contains("libx264", StringComparison.Ordinal)) throw new InvalidOperationException("当前 FFmpeg 不包含必需的 libx264 编码器。请使用发布包提供的 GPL FFmpeg，或通过 Modules:Camera:FFmpeg:Path 配置含 libx264 的 FFmpeg。");
+            if (!output.Contains("libx264", StringComparison.Ordinal)) throw new InvalidOperationException("当前 FFmpeg 不包含必需的 libx264 编码器。请通过 Modules:Camera:FFmpeg:Path 配置含 libx264 的 FFmpeg。");
         }
         catch (Win32Exception exception)
         {
             throw new InvalidOperationException(
-                "未找到可用的 FFmpeg。请使用发布包内置文件、配置 Modules:Camera:FFmpeg:Path，或在系统 PATH 中安装 FFmpeg。",
+                "未找到可用的 FFmpeg。请配置 Modules:Camera:FFmpeg:Path，或在系统 PATH 中安装 FFmpeg。",
                 exception);
         }
     }

@@ -41,4 +41,4 @@
 ./build.sh api --rid linux-x64
 ```
 
-产物汇总至 `build/meowv.com/api/<RID>/`。配置、数据库、FFmpeg、Windows 服务及模块运维见 [OPERATIONS.md](OPERATIONS.md)；架构规则见 [AGENTS.md](AGENTS.md)。
+产物汇总至 `build/meowv.com/api/<RID>/`。配置、数据库、外部工具（如 FFmpeg）、Windows 服务及模块运维见 [OPERATIONS.md](OPERATIONS.md)；架构规则见 [AGENTS.md](AGENTS.md)。

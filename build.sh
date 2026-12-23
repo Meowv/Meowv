@@ -32,7 +32,7 @@ usage() {
 可选项目：
   meowvos, m   -> build/meowv.com
   blog, b      -> build/blog
-  api, a       -> build/meowv.com/api/<RID>/（含 FFmpeg）
+  api, a       -> build/meowv.com/api/<RID>/
   livewall, lw -> build/livewall/LiveWall.app
 
 选项：
@@ -301,27 +301,23 @@ stage_output() {
   local destination
   local first_entry
   local api_executable
-  local ffmpeg_executable
 
   if [ "$project" = "api" ]; then
     source="$(source_path "$project")"
     destination="$STAGING_DIR/$(destination_name "$project")"
     api_executable='Meowv.Api'
-    ffmpeg_executable='ffmpeg'
     case "$API_RID" in
-      win-*) api_executable='Meowv.Api.exe'; ffmpeg_executable='ffmpeg.exe' ;;
+      win-*) api_executable='Meowv.Api.exe' ;;
     esac
 
-    if [ ! -f "$source/$api_executable" ] || [ ! -f "$source/appsettings.json" ] || [ ! -f "$source/$ffmpeg_executable" ] || [ ! -f "$source/SOURCE.txt" ]; then
-      echo "错误：api 编译完成后未找到 $API_RID 主程序、公共配置、FFmpeg 或来源校验记录。" >&2
+    if [ ! -f "$source/$api_executable" ] || [ ! -f "$source/appsettings.json" ]; then
+      echo "错误：api 编译完成后未找到 $API_RID 主程序或公共配置。" >&2
       exit 1
     fi
 
     mkdir -p "$destination/$API_RID"
-    # 按白名单分发应用、公共配置和 FFmpeg，排除开发密钥、运行数据库及旧构建依赖。
-    cp "$source/$api_executable" "$destination/$API_RID/"
-    cp "$source/appsettings.json" "$destination/$API_RID/"
-    cp "$source/$ffmpeg_executable" "$source/SOURCE.txt" "$destination/$API_RID/"
+    # 按白名单分发应用与公共配置，排除开发密钥、运行数据库及旧构建依赖。
+    cp "$source/$api_executable" "$source/appsettings.json" "$destination/$API_RID/"
     echo "[$project] 已暂存到 $(destination_name "$project")/$API_RID/"
     return
   fi
@@ -782,5 +778,5 @@ if [ "$WITH_DMG" -eq 1 ]; then
   echo "  meowv.com/data/livewall/  # LiveWall-<版本>.dmg + version.json + version.json.sig"
 fi
 if [ "$HAS_API" -eq 1 ]; then
-  echo "  meowv.com/api/$API_RID/（含 FFmpeg）"
+  echo "  meowv.com/api/$API_RID/"
 fi
