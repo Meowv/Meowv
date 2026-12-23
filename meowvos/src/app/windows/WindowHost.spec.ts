@@ -106,8 +106,8 @@ it('restores the exact nested shadow control after switching windows and dismiss
   }
 });
 
-it('only gives the board foreground while it is the interactive, active window', async () => {
-  const entry = featureWindow('whiteboard')!;
+it('only gives Preview foreground while it is the interactive, active window', async () => {
+  const entry = featureWindow('preview')!;
   const context = vi.spyOn(entry, 'context');
   const component = entry.component;
   entry.component = content as typeof entry.component;
@@ -118,7 +118,7 @@ it('only gives the board foreground while it is the interactive, active window',
       t: defaultT,
       dockPreferences: { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off', dockBounce: false },
       resolveWindow: (instance) =>
-        instance.id === 'whiteboard'
+        instance.id === 'preview'
           ? undefined
           : {
               title: 'Inspector',
@@ -128,7 +128,7 @@ it('only gives the board foreground while it is the interactive, active window',
     },
   });
   try {
-    wrapper.vm.openFeatureWindow('whiteboard');
+    wrapper.vm.openFeatureWindow('preview');
     await nextTick();
     const isForeground = context.mock.lastCall?.[0].isForeground;
     expect(isForeground?.()).toBe(true);
@@ -137,9 +137,9 @@ it('only gives the board foreground while it is the interactive, active window',
     wrapper.vm.openWindow('inspector', 'Inspector', placement, undefined, { modal: false });
     await nextTick();
     expect(isForeground?.()).toBe(false);
-    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('inert')).toBeUndefined();
+    expect(wrapper.get('[data-window-id="preview"]').attributes('inert')).toBeUndefined();
 
-    wrapper.vm.activateWindow('whiteboard');
+    wrapper.vm.activateWindow('preview');
     await nextTick();
     expect(isForeground?.()).toBe(true);
 
@@ -161,10 +161,10 @@ it('only gives the board foreground while it is the interactive, active window',
     wrapper.vm.activateWindow('inspector');
     await nextTick();
     expect(isForeground?.()).toBe(false);
-    expect(wrapper.get('[data-window-id="whiteboard"]').attributes('data-stage-view')).toBe(
+    expect(wrapper.get('[data-window-id="preview"]').attributes('data-stage-view')).toBe(
       'thumbnail',
     );
-    wrapper.vm.activateWindow('whiteboard');
+    wrapper.vm.activateWindow('preview');
     await nextTick();
     expect(isForeground?.()).toBe(true);
 
@@ -388,29 +388,6 @@ it.each(['apps', 'music', 'radio'])('maximizes %s with fullscreen appearance', a
     expect(frame.attributes('data-app-window-flush')).toBe('');
     expect(frame.classes()).toContain('rounded-none');
     expect(green.attributes('aria-label')).toBe(defaultT('window.restore'));
-  } finally {
-    wrapper.unmount();
-  }
-});
-
-it('maximizes Markdown within the desktop work area without fullscreen content padding', async () => {
-  const wrapper = mount(WindowHost, {
-    global: { plugins: [createPinia()] },
-    props: { t: defaultT, menuBarInset: 28 },
-  });
-  try {
-    expect(wrapper.vm.openFeatureWindow('markdown')).toBe(true);
-    await nextTick();
-    const windows = useWindowsStore();
-    const initial = { ...windows.get('markdown')!.rect };
-    const frame = wrapper.get<HTMLElement>('[data-window-id="markdown"]');
-    const maximize = frame.get('[data-window-fullscreen]');
-    await maximize.trigger('click');
-    expect(windows.get('markdown')).toMatchObject({ fullscreen: true, flush: false });
-    expect(frame.element.style.top).toBe('28px');
-    expect(frame.element.style.height).not.toBe('100vh');
-    await maximize.trigger('click');
-    expect(windows.get('markdown')?.rect).toEqual(initial);
   } finally {
     wrapper.unmount();
   }

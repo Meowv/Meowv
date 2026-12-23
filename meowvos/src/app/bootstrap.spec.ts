@@ -127,20 +127,9 @@ it('applies cloud app pins and reading widgets after the local desktop is ready'
   });
   try {
     await vi.waitFor(() =>
-      expect(useDesktopStore().dockPins).toEqual([
-        'app-apps',
-        'app-books',
-        'app-mind',
-        'app-whiteboard',
-        'app-chat',
-      ]),
+      expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-books', 'app-chat']),
     );
-    expect(useDesktopStore().appOrder).toEqual([
-      'app-mermaid',
-      'app-markdown',
-      'app-camera',
-      'app-chat',
-    ]);
+    expect(useDesktopStore().appOrder).toEqual(['app-camera', 'app-chat']);
     expect(useWidgetCenterStore().items.map((item) => item.widgetType)).toEqual(['booksContinue']);
   } finally {
     boot.dispose();

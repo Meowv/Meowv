@@ -34,23 +34,8 @@
     "@zumer/snapdom": "2.23.2",
     "hls.js": "1.7.3",
     "d3": "7.9.0",
-    "minisearch": "7.2.0",
-    "js-yaml": "5.4.1",
     "mermaid": "11.16.1",
-    "highlight.js": "11.11.1",
-    "docx": "9.7.1",
-    "html2canvas": "1.4.1",
-    "jspdf": "4.2.1",
-    "@visimer/core": "1.1.2",
-    "@visimer/dom": "1.1.2",
-    "@visimer/monaco": "1.1.2",
-    "monaco-editor": "0.56.0",
-    "markmap-view": "0.18.12",
-    "markmap-lib": "0.18.12",
-    "mind-elixir": "5.15.1",
-    "@excalidraw/excalidraw": "0.18.1",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "highlight.js": "11.11.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -69,9 +54,6 @@
     "vitest": "^4.1.11",
     "vue-tsc": "^3.3.9",
     "@types/three": "0.185.4",
-    "@types/js-yaml": "4.0.9",
-    "@types/d3": "7.4.3",
-    "@types/react": "18.3.12",
-    "@types/react-dom": "18.3.1"
+    "@types/d3": "7.4.3"
   }
 }

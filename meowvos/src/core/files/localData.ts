@@ -1,11 +1,9 @@
-import { eraseDocuments } from './documentStore';
 import { withIndexedDbStore } from '@/core/storage/indexedDbStore';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import { RecentFiles } from './recent';
 
 export const shelfDb = 'meowv-os-books';
 export const paginationDb = 'meowv-os-pagination';
-export const workspaceDb = 'meowv-os-markdown';
 
 export function shelfRange(key: string) {
   return IDBKeyRange.bound([key], [key, []]);
@@ -16,16 +14,12 @@ export async function eraseLocalFileData(storage: ScopedStorage) {
   if (typeof indexedDB === 'undefined') return;
   const prefix = storage.keyOf('pagination:');
   await Promise.all([
-    eraseDocuments(storage.keyOf('documents')),
     new RecentFiles(storage.keyOf('files')).remove(() => true),
     withIndexedDbStore(shelfDb, 'shelf', 'readwrite', (store) =>
       store.delete(shelfRange(storage.keyOf('books'))),
     ),
     withIndexedDbStore(paginationDb, 'indexes', 'readwrite', (store) =>
       store.delete(IDBKeyRange.bound(prefix, prefix + '\uffff')),
-    ),
-    withIndexedDbStore(workspaceDb, 'directories', 'readwrite', (store) =>
-      store.delete(storage.keyOf('markdown-history')),
     ),
   ]);
 }

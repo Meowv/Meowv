@@ -2,10 +2,7 @@ import { chat } from './chat';
 import { documents } from './documents';
 import { books } from './books';
 import { camera } from './camera';
-import { markdown } from './markdown';
 import { mermaid } from './mermaid';
-import { mind } from './mind';
-import { whiteboard } from './whiteboard';
 import { files } from './files';
 import { common } from './common';
 import { about } from './about';
@@ -35,10 +32,7 @@ const zh: MessageMap = {
   ...chat,
   ...books,
   ...camera,
-  ...markdown,
   ...mermaid,
-  ...mind,
-  ...whiteboard,
   ...about,
   ...desktop,
   ...widgets,

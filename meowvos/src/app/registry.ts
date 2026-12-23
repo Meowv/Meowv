@@ -1,9 +1,5 @@
 import { chatFeature } from '@/features/chat';
-import { mermaidFeature } from '@/features/mermaid';
-import { mindFeature } from '@/features/mind';
-import { whiteboardFeature } from '@/features/whiteboard';
 import { booksFeature } from '@/features/books';
-import { markdownFeature } from '@/features/markdown';
 import { cameraFeature } from '@/features/camera';
 import { previewFeature } from '@/features/preview';
 import { appsFeature } from '@/features/app-launcher';
@@ -38,12 +34,8 @@ const featureApps: FeatureApp[] = [
   menuBarFeature,
   widgetAppFeature,
   booksFeature,
-  markdownFeature,
   previewFeature,
   cameraFeature,
-  mermaidFeature,
-  mindFeature,
-  whiteboardFeature,
   chatFeature,
   appsFeature,
 ];

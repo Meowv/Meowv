@@ -2,34 +2,18 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vitest/config';
-import { whiteboardAssets } from './vite-whiteboard.ts';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), wallpaperCatalog(), whiteboardAssets()],
-  // 预先发现按需加载的编辑器和解析依赖，避免开发中首次使用时触发整页重载。
+  plugins: [vue(), tailwindcss(), wallpaperCatalog()],
+  // 预先发现按需加载的解析依赖，避免开发中首次使用时触发整页重载。
   optimizeDeps: {
     include: [
-      'monaco-editor/editor/editor.api.js',
-      '@visimer/core',
-      '@visimer/dom',
-      '@visimer/monaco',
-      'mind-elixir',
-      'markmap-lib',
-      'markmap-view',
-      'react',
-      'react-dom/client',
-      '@excalidraw/excalidraw',
       '@microsoft/signalr',
       'markdown-it',
       'mermaid',
       'd3',
-      'jspdf',
-      'html2canvas',
-      'docx',
       'highlight.js/lib/common',
-      'js-yaml',
-      'minisearch',
       'hls.js',
       'pdfjs-dist',
       'three',

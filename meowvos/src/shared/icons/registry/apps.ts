@@ -26,12 +26,8 @@ export const APP_ICON_NAMES = [
   'music',
   'books',
   'poetry',
-  'markdown',
   'preview',
   'camera',
-  'mermaid',
-  'mind',
-  'whiteboard',
   'chat',
   'default',
 ] as const;
