@@ -8,8 +8,6 @@ export const files = {
   'files.unavailable': '该格式的专用应用当前不可用。',
   'files.recent': '最近打开的文件',
   'files.clear': '清除最近记录',
-  'files.clearAppScope': '仅此 App',
-  'files.clearBrowserScope': '此浏览器',
   'files.cleared': '已清除 {count} 条最近记录，原文件不受影响。',
   'files.removedRecord': '已移除记录，原文件不受影响。',
   'files.recordsRestored': '已恢复 {count} 条最近记录。',

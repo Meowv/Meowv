@@ -12,7 +12,6 @@ const CLEAR = 'file.recent.clear';
 export function useRecentFileMenu(
   getActions: () => RecentFileActions | undefined,
   t: Translate,
-  application: boolean,
 ) {
   const rows = shallowRef<readonly RecentFileItem[]>([]);
   let listRevision = 0;
@@ -57,7 +56,6 @@ export function useRecentFileMenu(
           {
             id: CLEAR,
             label: t('files.clear'),
-            hint: t(application ? 'files.clearAppScope' : 'files.clearBrowserScope'),
             footer: true,
             icon: 'delete',
           },
