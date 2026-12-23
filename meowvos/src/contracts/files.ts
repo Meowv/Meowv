@@ -34,7 +34,6 @@ export interface RecentFileActions {
 }
 export interface FileActions {
   pick: () => Promise<void>;
-  pickWith?: () => Promise<void>;
   recentFiles?: RecentFileActions;
 }
 export interface PreviewSource {
@@ -58,10 +57,6 @@ export interface WindowFiles extends FileActions {
   canClose?: () => boolean | Promise<boolean>;
   receive: (receiver: FileReceiver) => () => void;
   open: (input: LocalFile) => Promise<void>;
-  openWith: (
-    input: LocalFile | Promise<LocalFile | undefined>,
-    mode?: 'choose' | 'prefer',
-  ) => Promise<void>;
   readonly preview?: PreviewWindowFiles;
   drop: (event: DragEvent) => void;
   save: (session: FileSession, data: SaveData, mode?: 'automatic') => Promise<SaveResult>;
