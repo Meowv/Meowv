@@ -2,7 +2,12 @@ import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
 import { decodeBitmap } from '@/core/files/preview/bitmap';
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { PreviewSource } from '@/contracts/files';
-import { PREVIEW_LIMITS, createPreviewTextReader, inspectPreview } from '@/core/files/preview';
+import {
+  type PreviewEncoding,
+  PREVIEW_LIMITS,
+  createPreviewTextReader,
+  inspectPreview,
+} from '@/core/files/preview';
 
 type Decision = Awaited<ReturnType<typeof inspectPreview>>;
 type View =
@@ -17,7 +22,7 @@ type View =
       gif: boolean;
       bitmap: ImageBitmap;
     }
-  | { kind: 'plain-text' };
+  | { kind: 'plain-text'; encoding: PreviewEncoding };
 
 export function usePreviewSession() {
   const files = shallowRef<readonly PreviewSource[]>([]);
@@ -45,6 +50,11 @@ export function usePreviewSession() {
   function unregister(id: string) {
     cleanups.get(id)?.();
     cleanups.delete(id);
+  }
+  function closeBatchFiles() {
+    for (const id of cleanups.keys()) unregister(id);
+    files.value = [];
+    selectedId.value = undefined;
   }
   function receive(item: PreviewSource) {
     if (item.signal.aborted || cleanups.has(item.id)) return;
@@ -165,7 +175,7 @@ export function usePreviewSession() {
             if (!live()) return;
             view.value = textError.value
               ? { kind: 'error', reason: 'read-failed' }
-              : { kind: 'plain-text' };
+              : { kind: 'plain-text', encoding: decision.encoding };
             if (!textError.value) markReady(item);
           } else {
             view.value =
@@ -190,6 +200,7 @@ export function usePreviewSession() {
     currentIndex,
     view,
     receive,
+    closeBatchFiles,
     jump,
     move,
     markReady,

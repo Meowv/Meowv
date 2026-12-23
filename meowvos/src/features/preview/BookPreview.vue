@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PreviewToolbar from './PreviewToolbar.vue';
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { openBookPreview } from '@/features/books';
 import { defaultT as t } from '@/i18n';
@@ -14,6 +15,13 @@ const controller = new AbortController();
 const { signal } = controller;
 let book: Awaited<ReturnType<typeof openBookPreview>> | undefined;
 let current: Awaited<ReturnType<NonNullable<typeof book>['pages']['renderPage']>> | undefined;
+function jump(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const n = Number(input.value);
+  input.value = String(page.value);
+  if (!busy.value && Number.isInteger(n) && n > 0 && n <= total.value && n !== page.value)
+    void show(n);
+}
 async function show(n: number) {
   if (!book || signal.aborted) return;
   busy.value = true;
@@ -50,7 +58,7 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <section class="pages" :aria-busy="busy">
-    <div class="controls">
+    <PreviewToolbar class="controls">
       <button
         class="meowv-os-secondary-button"
         :disabled="busy || page <= 1"
@@ -58,7 +66,22 @@ onBeforeUnmount(() => {
       >
         {{ t('preview.prevPage') }}
       </button>
-      <span aria-live="polite">{{ total ? page + ' / ' + total : t('preview.loading') }}</span>
+      <template v-if="total">
+        <input
+          type="number"
+          :aria-label="t('preview.jumpPage')"
+          min="1"
+          :max="total"
+          :disabled="busy"
+          :value="page"
+          @change="jump"
+          @keydown.enter="($event.target as HTMLInputElement).blur()"
+        />
+        <span aria-live="polite"
+          ><span class="sr-only">{{ page }}</span> / {{ total }}</span
+        >
+      </template>
+      <span v-else role="status">{{ t('preview.loading') }}</span>
       <button
         class="meowv-os-secondary-button"
         :disabled="busy || page >= total"
@@ -71,7 +94,7 @@ onBeforeUnmount(() => {
           {{ value === 100 ? t('preview.fitWidth') : value + '%' }}
         </option>
       </select>
-    </div>
+    </PreviewToolbar>
     <div
       ref="area"
       tabindex="0"
@@ -86,14 +109,13 @@ onBeforeUnmount(() => {
   flex-direction: column;
   height: 100%;
 }
-.controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px;
-  flex-wrap: wrap;
-  font-variant-numeric: tabular-nums;
+
+.controls input {
+  width: 6ch;
+  min-height: 30px;
+  border: 1px solid var(--meowv-os-divider);
+  border-radius: 7px;
+  text-align: center;
 }
 .sheet {
   overflow: auto;

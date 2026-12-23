@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PreviewToolbar from './PreviewToolbar.vue';
 import { csvParseRows, tsvParseRows } from 'd3';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
@@ -22,6 +23,9 @@ import {
 } from '@/shared/windows/commands';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
 import { richFormat } from './richFormat';
+import PreviewHome from './PreviewHome.vue';
+import FileBadge from './FileBadge.vue';
+import { displayName, fileSize } from './presentation';
 import FileInfo from './FileInfo.vue';
 import ImagePreview from './ImagePreview.vue';
 import MediaPreview from './MediaPreview.vue';
@@ -37,6 +41,7 @@ const {
   currentIndex,
   view,
   receive,
+  closeBatchFiles,
   jump,
   move,
   markReady,
@@ -52,6 +57,29 @@ const {
 
 const pagedText = computed(() => textIndex.value > 0 || canReadNext.value);
 const root = ref<HTMLElement>();
+const thumbnails = ref(new Map<string, string>());
+watch(batch, (items) => {
+  const ids = new Set(items.map((item) => item.id));
+  for (const id of thumbnails.value.keys()) if (!ids.has(id)) thumbnails.value.delete(id);
+});
+function rememberImage(entry: PreviewSource, canvas: HTMLCanvasElement) {
+  if (entry !== source.value) return;
+  markReady(entry);
+  if (thumbnails.value.has(entry.id)) return;
+  const thumb = document.createElement('canvas');
+  const ratio = Math.min(1, 96 / Math.max(canvas.width, canvas.height));
+  thumb.width = Math.max(1, Math.round(canvas.width * ratio));
+  thumb.height = Math.max(1, Math.round(canvas.height * ratio));
+  const context = thumb.getContext('2d');
+  if (!context) return;
+  context.drawImage(canvas, 0, 0, thumb.width, thumb.height);
+  thumbnails.value.set(entry.id, thumb.toDataURL());
+}
+function home() {
+  closeBatchFiles();
+  previousFocus = null;
+  void nextTick(() => root.value?.querySelector<HTMLButtonElement>('.intro button')?.focus());
+}
 const batchPanel = ref<HTMLElement>();
 const infoVisible = ref(false);
 const batchVisible = ref(false);
@@ -139,13 +167,6 @@ const reason = computed(() =>
   view.value?.kind === 'info' ? t('preview.' + view.value.reason) : '',
 );
 
-function displayName(value: string | undefined) {
-  // File.name is normally just a basename. Do not display incidental paths or bidi control characters.
-  const basename = value?.split(/[\\/]/).at(-1) ?? '';
-  // eslint-disable-next-line no-control-regex -- screen-facing names intentionally exclude control characters
-  const nameControls = /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g;
-  return basename.replace(nameControls, '') || t('preview.unnamed');
-}
 function open() {
   return props.files.pick();
 }
@@ -205,34 +226,42 @@ function select(id: string) {
 function onKey(event: KeyboardEvent) {
   if (!foreground.value || event.defaultPrevented || event.isComposing || event.keyCode === 229)
     return;
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+  const key = event.key.toLowerCase();
+  if (key !== 'escape') {
     if (
+      !source.value ||
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
       event.repeat ||
-      batch.value.length < 2 ||
-      overlay.value ||
       busyOpening.value
     )
       return;
+    const path = event.composedPath();
     if (
-      event
-        .composedPath()
-        .some(
-          (el) =>
-            el instanceof Element &&
-            el.matches(
-              'input,textarea,select,[contenteditable],video,audio,[role="slider"],[role="menu"],[data-window-header],.panel',
-            ),
-        )
+      path.some(
+        (el) =>
+          el instanceof Element &&
+          el.matches(
+            'input,textarea,select,[contenteditable],video,audio,[role="slider"],[role="menu"]',
+          ),
+      )
     )
       return;
-    if (!window.getSelection()?.isCollapsed) return;
+    if (key === 'i') toggleInfo();
+    else if (key === 'b' && batch.value.length > 1) toggleBatch();
+    else if (
+      (key === 'arrowleft' || key === 'arrowright') &&
+      batch.value.length > 1 &&
+      !overlay.value &&
+      window.getSelection()?.isCollapsed &&
+      !path.some((el) => el instanceof Element && el.matches('[data-window-header],.panel'))
+    ) {
+      move(key === 'arrowleft' ? -1 : 1);
+    } else return;
     event.preventDefault();
     event.stopPropagation();
-    move(event.key === 'ArrowLeft' ? -1 : 1);
     return;
   }
   if (!isPopupEscape(event)) return;
@@ -307,8 +336,21 @@ const inWindow = useWindowCommands(
       section: 'file',
       label: t('preview.openLocal'),
       icon: 'folder',
+      placement: 'trailing',
       invoke: open,
     },
+    ...(source.value
+      ? [
+          {
+            id: 'view.preview-home',
+            section: 'view',
+            placement: 'leading',
+            icon: 'chevron-left',
+            label: t('preview.home'),
+            invoke: home,
+          } satisfies WindowCommand,
+        ]
+      : []),
     ...(source.value?.dedicated
       ? [
           {
@@ -358,23 +400,23 @@ const inWindow = useWindowCommands(
   <section
     ref="root"
     class="preview"
+    :aria-keyshortcuts="source ? (batch.length > 1 ? 'I B' : 'I') : undefined"
     :data-compact="narrow"
     @dragover="files.drop"
     @drop="files.drop"
     @wheel.stop
   >
-    <AppContentState
-      v-if="!source || !file"
-      class="empty"
-      app-icon="preview"
-      kind="empty"
-      :label="t('preview.title')"
-      :detail="t('preview.empty')"
-      :action-label="t('preview.openLocal')"
-      @action="open"
-    />
+    <PreviewHome v-if="!source || !file" class="empty" :files="files" :foreground="foreground" />
     <template v-else>
       <header v-if="!inWindow" class="toolbar">
+        <button
+          type="button"
+          class="meowv-os-secondary-button"
+          data-preview-local-command="view.preview-home"
+          @click="home"
+        >
+          {{ t('preview.home') }}
+        </button>
         <button
           v-if="batch.length > 1"
           type="button"
@@ -415,14 +457,15 @@ const inWindow = useWindowCommands(
           :aria-label="t('preview.batch')"
         >
           <header>
-            <strong>{{ t('preview.batch') }}</strong>
+            <strong>{{ t('preview.count', { count: batch.length }) }}</strong>
             <button
               ref="closeBatchButton"
+              :aria-label="t('preview.hideBatch')"
               type="button"
               class="meowv-os-secondary-button"
               @click="closeBatch()"
             >
-              {{ t('preview.closePanel') }}
+              <UiIcon name="close" :size="16" />
             </button>
           </header>
           <ol class="file-list desktop-scrollbar">
@@ -432,7 +475,14 @@ const inWindow = useWindowCommands(
                 :aria-current="source.id === item.id ? 'true' : undefined"
                 @click="select(item.id)"
               >
-                <UiIcon name="files" :size="16" /><bdi>{{ displayName(item.file.name) }}</bdi>
+                <FileBadge
+                  :name="displayName(item.file.name)"
+                  :thumbnail="thumbnails.get(item.id)"
+                />
+                <span class="file-summary"
+                  ><bdi>{{ displayName(item.file.name) }}</bdi
+                  ><small>{{ fileSize(item.file.size) }}</small></span
+                >
               </button>
             </li>
           </ol>
@@ -471,7 +521,7 @@ const inWindow = useWindowCommands(
               :width="image.width"
               :height="image.height"
               :name="name"
-              @ready="markReady(source)"
+              @ready="rememberImage(source, $event)"
               @failed="reportVisualFailure(source)"
             />
             <MediaPreview
@@ -486,7 +536,7 @@ const inWindow = useWindowCommands(
               @failed="reportMediaFailure(source)"
             />
             <template v-else-if="view?.kind === 'plain-text'">
-              <div class="text-tools">
+              <PreviewToolbar class="text-tools">
                 <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
                   {{
                     t(
@@ -527,7 +577,7 @@ const inWindow = useWindowCommands(
                 >
                   {{ t('preview.nextText') }}
                 </button>
-              </div>
+              </PreviewToolbar>
               <RichTextPreview
                 v-if="structured?.format && !raw"
                 :key="source.id"
@@ -578,7 +628,7 @@ const inWindow = useWindowCommands(
             >
               {{ t('preview.openWith', { app: source.dedicated.label }) }}
             </button>
-            <span>{{ t('preview.localReadOnly') }}</span>
+            <span>{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span>
             <span v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })
             }}</span>
@@ -620,14 +670,17 @@ const inWindow = useWindowCommands(
             <strong>{{ t('preview.fileInfo') }}</strong>
             <button
               ref="closeInfoButton"
+              :aria-label="t('preview.hideInfo')"
               class="meowv-os-secondary-button"
               type="button"
               @click="closeInfo()"
             >
-              {{ t('preview.closePanel') }}
+              <UiIcon name="close" :size="16" />
             </button>
           </header>
+          <FileBadge class="inspector-icon" :name="name" :thumbnail="thumbnails.get(source.id)" />
           <FileInfo
+            :encoding="view?.kind === 'plain-text' ? view.encoding : undefined"
             :name="name"
             :size="file.size"
             :mime="file.type"
@@ -699,7 +752,7 @@ const inWindow = useWindowCommands(
   padding: var(--space-4);
 }
 .panel {
-  --panel-width: clamp(10rem, 23%, 15rem);
+  --panel-width: clamp(11rem, 25%, 16rem);
   width: var(--panel-width);
   flex: none;
   display: flex;
@@ -738,13 +791,43 @@ const inWindow = useWindowCommands(
   background: var(--meowv-os-selected);
   font-weight: 600;
 }
+.panel header button {
+  min-height: 26px;
+  padding: 4px;
+  min-width: 26px;
+}
+.batch {
+  border-inline-end: 1px solid var(--meowv-os-divider);
+}
+.info {
+  border-inline-start: 1px solid var(--meowv-os-divider);
+}
+.inspector-icon {
+  align-self: center;
+  width: 68px;
+  height: 78px;
+  margin: 8px 0;
+}
+.file-list button:hover {
+  background: var(--meowv-os-hover);
+}
+.file-summary {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+}
+.file-summary small {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 400;
+}
 .file-list bdi {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.toolbar,
-.text-tools {
+.toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -757,10 +840,7 @@ const inWindow = useWindowCommands(
 .content[data-view='plain-text'] {
   background: var(--surface);
 }
-.text-tools {
-  background: var(--surface);
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
+
 .csv {
   border-collapse: collapse;
   user-select: text;
@@ -798,6 +878,7 @@ const inWindow = useWindowCommands(
   overflow-wrap: anywhere;
 }
 .status {
+  border-top: 1px solid var(--meowv-os-divider);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -815,6 +896,11 @@ const inWindow = useWindowCommands(
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.status button {
+  min-height: 30px;
+  padding: 4px 9px;
+  border-radius: 8px;
+}
 .batch-controls {
   display: inline-flex;
   align-items: center;
@@ -831,7 +917,8 @@ const inWindow = useWindowCommands(
   z-index: 2;
   inset-block: 0;
   width: min(17rem, 100%);
-  background: var(--meowv-os-dialog-bg, var(--background, var(--meowv-os-tile)));
+  background: var(--surface);
+  box-shadow: var(--glass-shadow);
 }
 .preview[data-compact='true'] .batch {
   inset-inline-start: 0;
