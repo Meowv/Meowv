@@ -66,6 +66,17 @@ const {
   tags,
   update,
 } = useWorkspace(storage);
+const recentWorkspaces = computed(() =>
+  history.value.map((handle, index) => ({
+    id: String(index),
+    label: handle.name,
+    icon: 'folder' as const,
+  })),
+);
+function openRecentWorkspace(id: string) {
+  const handle = history.value[Number(id)];
+  if (handle) void folder(handle);
+}
 const { active, tabs, flushDrafts, create, close, save, reload, change, openFile, drafts, dirty } =
   useDocuments(props.files, storage, update);
 const saveActions = computed(() => documentSaveActions(active.value?.session));
@@ -110,14 +121,15 @@ const blocks = [
   ['fence', '\n```\n', '\n```\n'],
   ['table', '\n| A | B |\n| --- | --- |\n| ', ' |  |\n'],
 ] as const;
+const blockTools = [
+  { id: 'quote', icon: 'quote' },
+  { id: 'bullet', icon: 'list' },
+  { id: 'number', icon: 'list-numbered' },
+  { id: 'table', icon: 'table' },
+  { id: 'fence', icon: 'code' },
+] as const;
 const blockEntries = computed<MenuEntry[]>(() => [
-  ...(['undo', 'redo'] as const).map((id) => ({
-    id,
-    icon: id,
-    label: defaultT('documents.' + id),
-    disabled: !canInsert.value,
-  })),
-  ...blocks.map(([id]) => ({ id, label: defaultT('markdown.' + id), disabled: !canInsert.value })),
+  { id: 'inlineCode', label: defaultT('markdown.inlineCode'), disabled: !canInsert.value },
   { id: 'remoteImage', label: defaultT('markdown.remoteImage'), disabled: !canInsert.value },
 ]);
 function insertBlock(id: string) {
@@ -173,8 +185,8 @@ observeWidth(main, 670, narrow);
 
 const mode = ref<(typeof modes)[number]>('split'),
   width = ref(48),
-  panel = ref('files'),
-  inlineSidebar = ref(false),
+  panel = ref<keyof typeof panels>('files'),
+  inlineSidebar = ref(true),
   narrowSidebar = ref(false),
   find = ref(''),
   finding = ref(false),
@@ -281,10 +293,12 @@ const types = {
   sqlite: defaultT('markdown.database'),
   other: defaultT('markdown.other'),
 };
+const fontSizes = [12, 14, 16, 18, 20, 24];
+const autoWriteDelays = [1000, 3000, 10000];
 const fontSize = useLocalPreference(
   'markdown-size',
   14,
-  (v) => [12, 14, 16, 18, 20, 24].includes(Number(v)) && typeof v === 'number',
+  (v) => typeof v === 'number' && fontSizes.includes(v),
 );
 const wrap = useLocalPreference('markdown-wrap', true, (v) => typeof v === 'boolean');
 const numbers = useLocalPreference('markdown-numbers', false, (v) => typeof v === 'boolean');
@@ -324,8 +338,22 @@ watch(active, (tab) => {
   follower = undefined;
   scrollTop.value = tab ? (editors.get(tab.id)?.scrollTop ?? 0) : 0;
 });
-const panels = ['files', 'search', 'tags', 'assets', 'graph'];
+const panels = {
+  files: 'files',
+  search: 'search',
+  tags: 'tags',
+  assets: 'image',
+  graph: 'git-branch',
+} as const;
 const formats: ExportExtension[] = ['md', 'html', 'pdf', 'png', 'docx'];
+const exportEntries: MenuEntry[] = formats.map((format) => ({
+  id: 'export:' + format,
+  label: format.toUpperCase(),
+}));
+function selectExport(id: string) {
+  const format = formats.find((value) => id === 'export:' + value);
+  if (format) void exportDoc(format);
+}
 const expanded = ref(new Set<string>());
 const menu = shallowRef<WindowContextMenuPosition & { node: WorkspaceNode }>();
 const fileMenu = shallowRef<WindowContextMenuPosition & { tab?: Tab }>();
@@ -355,7 +383,7 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
             id: 'auto',
             label: defaultT('documents.autoWrite'),
             disabled: !tab.session?.handle?.createWritable || tab.locked || tab.saving,
-            children: [0, 1000, 3000, 10000].map((ms) => ({
+            children: [0, ...autoWriteDelays].map((ms) => ({
               id: 'auto:' + ms,
               label: ms ? defaultT('markdown.delay', { n: ms / 1000 }) : defaultT('common.close'),
               checked: (tab.autoDelay ?? 0) === ms,
@@ -389,7 +417,7 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
                 checkbox: true,
               },
               { id: 'sync', label: defaultT('markdown.sync'), checked: sync.value, checkbox: true },
-              ...[12, 14, 16, 18, 20, 24].map((size) => ({
+              ...fontSizes.map((size) => ({
                 id: 'size:' + size,
                 label: defaultT('markdown.fontSize', { size }),
                 checked: fontSize.value === size,
@@ -403,10 +431,7 @@ const fileMenuEntries = computed<MenuEntry[]>(() => {
             label: defaultT('documents.export'),
             icon: 'share' as const,
             divider: true,
-            children: formats.map((format) => ({
-              id: 'export:' + format,
-              label: format.toUpperCase(),
-            })),
+            children: exportEntries,
           },
         ]
       : []),
@@ -420,6 +445,14 @@ function openFileMenu(event: MouseEvent) {
   const position = windowContextMenuPosition(event);
   if (position && ownsMenu()) fileMenu.value = { ...position, tab: active.value };
 }
+function toggleWrap() {
+  wrap.value = numbers.value || !wrap.value;
+  numbers.value = false;
+}
+function toggleLock(tab: Tab) {
+  tab.locked = !tab.locked;
+  tab.autoDelay = undefined;
+}
 function chooseFileAction(id: string) {
   const context = fileMenu.value;
   fileMenu.value = undefined;
@@ -429,21 +462,14 @@ function chooseFileAction(id: string) {
     const tab = context.tab;
     if (id === 'numbers') numbers.value = !numbers.value;
     else if (id === 'sync') sync.value = !sync.value;
-    else if (id === 'wrap') {
-      wrap.value = numbers.value || !wrap.value;
-      numbers.value = false;
-    } else if (id.startsWith('size:')) fontSize.value = Number(id.slice(5));
-    else if (id === 'lock') {
-      tab.locked = !tab.locked;
-      tab.autoDelay = undefined;
-    } else if (id.startsWith('auto:') && !tab.locked) tab.autoDelay = Number(id.slice(5));
+    else if (id === 'wrap') toggleWrap();
+    else if (id.startsWith('size:')) fontSize.value = Number(id.slice(5));
+    else if (id === 'lock') toggleLock(tab);
+    else if (id.startsWith('auto:') && !tab.locked) tab.autoDelay = Number(id.slice(5));
     else if (id === 'save' || id === 'save-as') void save(tab, id === 'save-as');
     else if (id === 'reload') void reload(tab);
     else if (id === 'find') showFind();
-    else {
-      const format = formats.find((value) => id === 'export:' + value);
-      if (format) void exportDoc(format);
-    }
+    else selectExport(id);
   }
 }
 const available = fs.isFileSystemAccessSupported();
@@ -514,8 +540,7 @@ function focusDocument() {
 function rememberDrawerOrigin() {
   if (!compact.value || drawer.value) return;
   const current = root.value?.ownerDocument.activeElement;
-  drawerOrigin =
-    current instanceof HTMLElement && main.value?.contains(current) ? current : undefined;
+  if (current instanceof HTMLElement && main.value?.contains(current)) drawerOrigin = current;
 }
 function closeDrawer(returnToDocument = false) {
   const origin = drawerOrigin;
@@ -545,9 +570,10 @@ function pickDocument() {
   void props.files.pick();
 }
 function focusSidebar() {
-  const target = sidebar.value?.querySelector<HTMLElement>(
-    panel.value === 'search' ? 'input[type="search"]' : 'nav [aria-pressed="true"]',
-  );
+  const target =
+    (panel.value === 'search'
+      ? sidebar.value?.querySelector<HTMLElement>('input[type="search"]')
+      : undefined) ?? root.value?.querySelector<HTMLElement>('.activity-bar [aria-pressed="true"]');
   restorePopupFocus(target);
 }
 watch(
@@ -557,7 +583,7 @@ watch(
   },
   { flush: 'post' },
 );
-function choosePanel(name: string) {
+function choosePanel(name: keyof typeof panels) {
   panel.value = name;
   if (name === 'graph' && compact.value) {
     closeDrawer();
@@ -566,6 +592,11 @@ function choosePanel(name: string) {
   if (!side.value) rememberDrawerOrigin();
   side.value = true;
   if (name === 'search') void nextTick(focusSidebar);
+}
+function activatePanel(name: keyof typeof panels) {
+  if (name === panel.value && compact.value && graphVisible.value) panel.value = 'files';
+  else if (name === panel.value && side.value) toggleSidebar();
+  else choosePanel(name);
 }
 function track(t: Tab) {
   const input = editors.get(t.id);
@@ -1054,84 +1085,22 @@ const inWindow = useWindowCommands(
     @drop="files.drop"
     @wheel.stop
   >
-    <header class="file-toolbar">
-      <div class="file-buttons">
+    <div class="layout">
+      <nav class="activity-bar" :aria-label="defaultT('markdown.navigation')">
         <button
-          v-if="active && tabs.length === 1 && inWindow && !graphVisible"
-          class="icon-button close-tab"
-          :disabled="active.saving"
-          :title="defaultT('markdown.closeTab', { name: active.name })"
-          :aria-label="defaultT('markdown.closeTab', { name: active.name })"
-          @click="close(active)"
-        >
-          <UiIcon name="close" :size="16" />
-        </button>
-        <button
-          v-if="!inWindow"
-          ref="sidebarButton"
-          class="icon-button"
-          :title="defaultT('common.sidebar')"
-          :aria-label="defaultT('common.sidebar')"
-          :aria-expanded="side"
+          v-for="(icon, name) in panels"
+          :key="name"
+          type="button"
+          :title="defaultT('markdown.panel.' + name)"
+          :aria-label="defaultT('markdown.panel.' + name)"
+          :aria-pressed="panel === name && (side || graphVisible)"
           :aria-controls="side ? sidebarId : undefined"
           @pointerdown="rememberDrawerOrigin"
-          @click="toggleSidebar"
+          @click="activatePanel(name)"
         >
-          <UiIcon name="layout-sidebar" :size="18" />
+          <UiIcon :name="icon" :size="19" />
         </button>
-        <button
-          :title="defaultT('markdown.create')"
-          :aria-label="defaultT('markdown.create')"
-          @click="newDocument"
-        >
-          <UiIcon name="add" :size="18" />
-          <span class="toolbar-text">{{ defaultT('markdown.newShort') }}</span>
-        </button>
-        <button
-          :title="defaultT('markdown.open')"
-          :aria-label="defaultT('markdown.open')"
-          @click="pickDocument"
-        >
-          <UiIcon name="folder" :size="18" />
-          <span class="toolbar-text">{{ defaultT('markdown.open') }}</span>
-        </button>
-      </div>
-      <div class="file-buttons">
-        <button
-          v-if="active && saveActions[0]"
-          :class="{ primary: active.dirty }"
-          :disabled="active.saving"
-          :title="defaultT(saveActions[0].label)"
-          :aria-label="defaultT(saveActions[0].label)"
-          @click="save(active, saveActions[0].as)"
-        >
-          <UiIcon
-            :name="
-              active.saving
-                ? 'loader'
-                : saveActions[0].label === 'documents.save'
-                  ? 'confirm'
-                  : 'download'
-            "
-            :size="18"
-          />
-          <span class="save-label">{{
-            defaultT(active.saving ? 'documents.saving' : saveActions[0].label)
-          }}</span>
-        </button>
-        <button
-          class="icon-button"
-          :title="defaultT('markdown.fileActions')"
-          :aria-label="defaultT('markdown.fileActions')"
-          aria-haspopup="menu"
-          :aria-expanded="!!fileMenu"
-          @click="openFileMenu"
-        >
-          <UiIcon name="more" :size="18" />
-        </button>
-      </div>
-    </header>
-    <div class="layout">
+      </nav>
       <Transition name="sidebar-scrim">
         <button
           v-if="drawer"
@@ -1150,25 +1119,43 @@ const inWindow = useWindowCommands(
         :class="{ 'drawer-panel': compact }"
         :aria-label="defaultT('markdown.navigation')"
       >
-        <nav :aria-label="defaultT('markdown.navigation')">
-          <button v-for="p in panels" :key="p" :aria-pressed="panel === p" @click="choosePanel(p)">
-            {{ defaultT('markdown.panel.' + p) }}
-          </button>
-        </nav>
+        <header class="sidebar-heading">
+          <strong>{{
+            defaultT(panel === 'files' ? 'markdown.explorer' : 'markdown.panel.' + panel)
+          }}</strong>
+          <div v-if="panel === 'files' && tree" class="workspace-actions">
+            <button
+              class="icon-button"
+              :aria-label="defaultT('markdown.create')"
+              :title="defaultT('markdown.create')"
+              :disabled="modifying"
+              @click="modify('new', tree.root)"
+            >
+              <UiIcon name="add" :size="18" />
+            </button>
+            <button
+              class="icon-button"
+              :aria-label="defaultT('markdown.createFolder')"
+              :title="defaultT('markdown.createFolder')"
+              :disabled="modifying"
+              @click="modify('folder', tree.root)"
+            >
+              <UiIcon name="folder-add" :size="18" />
+            </button>
+            <button
+              class="icon-button"
+              :aria-label="defaultT('documents.refresh')"
+              :title="defaultT('documents.refresh')"
+              :disabled="modifying || indexing"
+              @click="load(tree.root.handle).catch(report)"
+            >
+              <UiIcon name="refresh" :size="18" />
+            </button>
+          </div>
+        </header>
         <div class="scroll desktop-app-scroll">
           <template v-if="panel === 'files'">
             <template v-if="tree">
-              <b class="workspace-name" :title="tree.root.name">{{ tree.root.name }}</b>
-              <div class="tools workspace-actions">
-                <button @click="modify('new', tree.root)">
-                  {{ defaultT('markdown.addDocument') }}</button><button
-                  @click="modify('folder', tree.root)"
-                >
-                  {{ defaultT('markdown.addDirectory') }}</button
-                ><button :disabled="modifying" @click="load(tree.root.handle).catch(report)">
-                  {{ defaultT('documents.refresh') }}
-                </button>
-              </div>
               <select v-model="category" :aria-label="defaultT('markdown.fileType')">
                 <option value="">{{ defaultT('markdown.allTypes') }}</option>
                 <option
@@ -1184,7 +1171,10 @@ const inWindow = useWindowCommands(
                 v-for="{ node, depth } in nodes"
                 :key="node.path"
                 :title="node.path"
-                :style="{ paddingInlineStart: Math.min(depth, 6) * 12 + 8 + 'px' }"
+                :style="{
+                  paddingInlineStart:
+                    Math.min(depth, 6) * 12 + (node.kind === 'directory' ? 8 : 30) + 'px',
+                }"
                 :selected="active?.path === node.path"
                 :aria-expanded="node.kind === 'directory' ? expanded.has(node.path) : undefined"
                 @click="open(node)"
@@ -1199,9 +1189,10 @@ const inWindow = useWindowCommands(
                       : 'file-text'
                   "
                   :size="15"
-                /><span class="truncate">{{ node.name }}</span>
+                />
+                <UiIcon v-if="node.kind === 'directory'" name="folder" :size="16" />
+                <span class="truncate">{{ node.name }}</span>
               </DesktopSidebarItem>
-              <small class="workspace-note">{{ defaultT('markdown.skipped') }}</small>
             </template>
             <button v-else-if="available" @click="folder()">
               {{ defaultT('markdown.pickFolder') }}
@@ -1275,8 +1266,130 @@ const inWindow = useWindowCommands(
           >
           <small v-if="panel !== 'files' && !tree">{{ defaultT('markdown.needsWorkspace') }}</small>
         </div>
+        <small
+          v-if="panel === 'files' && tree"
+          class="sidebar-summary"
+          :title="defaultT('markdown.skipped')"
+        >
+          {{ defaultT('markdown.fileCount', { count: tree.files.length }) }}
+        </small>
       </aside>
-      <main ref="main" :inert="drawer || undefined">
+      <main
+        ref="main"
+        :inert="drawer || undefined"
+        :class="{ 'split-view': active && !graphVisible && view === 'split' }"
+        :style="{ '--source-width': width + '%' }"
+      >
+        <div class="workspace-heading">
+          <header class="file-toolbar">
+            <div class="file-buttons file-heading">
+              <div class="document-name">
+                <UiIcon :name="active ? 'file-text' : 'files'" :size="16" />
+                <strong class="truncate" :title="active?.path ?? active?.name">
+                  {{ active?.name ?? defaultT('markdown.workspace') }}
+                </strong>
+              </div>
+              <button
+                v-if="active && tabs.length === 1 && inWindow && !graphVisible"
+                class="icon-button close-tab"
+                :disabled="active.saving"
+                :title="defaultT('markdown.closeTab', { name: active.name })"
+                :aria-label="defaultT('markdown.closeTab', { name: active.name })"
+                @click="close(active)"
+              >
+                <UiIcon name="close" :size="16" />
+              </button>
+              <button
+                v-if="!inWindow"
+                ref="sidebarButton"
+                class="icon-button"
+                :title="defaultT('common.sidebar')"
+                :aria-label="defaultT('common.sidebar')"
+                :aria-expanded="side"
+                :aria-controls="side ? sidebarId : undefined"
+                @pointerdown="rememberDrawerOrigin"
+                @click="toggleSidebar"
+              >
+                <UiIcon name="layout-sidebar" :size="18" />
+              </button>
+              <button
+                :title="defaultT('markdown.create')"
+                :aria-label="defaultT('markdown.create')"
+                @click="newDocument"
+              >
+                <UiIcon name="add" :size="18" />
+                <span class="toolbar-text">{{ defaultT('markdown.newShort') }}</span>
+              </button>
+              <button
+                :title="defaultT('markdown.open')"
+                :aria-label="defaultT('markdown.open')"
+                @click="pickDocument"
+              >
+                <UiIcon name="folder" :size="18" />
+                <span class="toolbar-text">{{ defaultT('markdown.open') }}</span>
+              </button>
+            </div>
+            <div class="file-buttons">
+              <div v-if="active && !graphVisible && view !== 'split'" class="export-menu">
+                <EditorMenu
+                  :label="defaultT('documents.export')"
+                  icon="download"
+                  :icon-only="narrow"
+                  :entries="exportEntries"
+                  :visible="visible && !drawer"
+                  :is-foreground="isForeground"
+                  @select="selectExport"
+                />
+              </div>
+              <button
+                v-if="active && saveActions[0]"
+                :class="{ primary: active.dirty }"
+                :disabled="active.saving"
+                :title="defaultT(saveActions[0].label)"
+                :aria-label="defaultT(saveActions[0].label)"
+                @click="save(active, saveActions[0].as)"
+              >
+                <UiIcon
+                  :name="
+                    active.saving
+                      ? 'loader'
+                      : saveActions[0].label === 'documents.save'
+                        ? 'confirm'
+                        : 'download'
+                  "
+                  :size="18"
+                />
+                <span class="save-label">{{
+                  defaultT(active.saving ? 'documents.saving' : saveActions[0].label)
+                }}</span>
+              </button>
+              <button
+                class="icon-button"
+                :title="defaultT('markdown.fileActions')"
+                :aria-label="defaultT('markdown.fileActions')"
+                aria-haspopup="menu"
+                :aria-expanded="!!fileMenu"
+                @click="openFileMenu"
+              >
+                <UiIcon name="more" :size="18" />
+              </button>
+            </div>
+          </header>
+          <header v-if="active && !graphVisible && view === 'split'" class="preview-heading">
+            <UiIcon name="show" :size="18" />
+            <strong>{{ defaultT('markdown.mode.preview') }}</strong>
+            <div class="export-menu">
+              <EditorMenu
+                :label="defaultT('documents.export')"
+                icon="download"
+                :entries="exportEntries"
+                :visible="visible && !drawer"
+                :is-foreground="isForeground"
+                @select="selectExport"
+              />
+            </div>
+          </header>
+        </div>
         <div
           class="tabs"
           ref="tabBar"
@@ -1350,147 +1463,176 @@ const inWindow = useWindowCommands(
           </div>
         </div>
         <div v-if="tabs.length" v-show="active && !graphVisible" class="document">
-          <div v-if="active" class="bar editor-toolbar">
-            <div
-              v-if="sourceVisible"
-              class="format-tools"
-              role="group"
-              :aria-label="defaultT('markdown.formatTools')"
-            >
-              <button
-                v-for="action in formatButtons"
-                :key="action.label"
-                class="icon-button"
-                :title="defaultT(action.label)"
-                :aria-label="defaultT(action.label)"
-                :disabled="!canInsert"
-                @click="insert(action.before, action.after)"
-              >
-                <UiIcon v-if="action.icon" :name="action.icon" :size="18" />
-                <span v-else aria-hidden="true" class="heading-mark">H₂</span>
-              </button>
-              <button
-                v-if="active.path"
-                class="icon-button"
-                :title="defaultT('markdown.insertImage')"
-                :aria-label="defaultT('markdown.insertImage')"
-                :disabled="!canInsert"
-                @click="sourceFor() && attachment?.click()"
-              >
-                <UiIcon name="image" :size="18" />
-              </button>
-            </div>
-            <EditorMenu
-              v-if="sourceVisible"
-              :label="defaultT('markdown.moreFormats')"
-              icon-only
-              icon="more"
-              :entries="blockEntries"
-              :visible="visible"
-              :is-foreground="isForeground"
-              @select="insertBlock"
-            />
-            <input
-              hidden
-              ref="attachment"
-              type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              @change="attach()"
-            />
-            <small v-if="sourceVisible && previewTarget" class="target-hint" role="status">{{
-              defaultT('markdown.targetSource')
-            }}</small>
-            <span class="grow"></span>
-            <div class="view-controls" role="group" :aria-label="defaultT('markdown.viewMode')">
-              <button
-                type="button"
-                class="icon-button find-trigger"
-                :title="defaultT('markdown.find')"
-                :aria-label="defaultT('markdown.find')"
-                :aria-expanded="finding"
-                @click="showFind"
-              >
-                <UiIcon name="search" :size="18" />
-              </button>
-              <div class="view-modes">
-                <button
-                  v-for="m in modes"
-                  v-show="!narrow || m !== 'split'"
-                  :key="m"
-                  :aria-pressed="m === view"
-                  @click="chooseMode(m)"
+          <div class="panes">
+            <section class="source-pane" :class="{ 'preview-only': view === 'preview' }">
+              <div v-if="active" class="bar editor-toolbar">
+                <div
+                  v-if="sourceVisible"
+                  class="format-tools"
+                  role="group"
+                  :aria-label="defaultT('markdown.formatTools')"
                 >
-                  {{ defaultT('markdown.mode.' + m) }}
+                  <button
+                    v-for="action in ['undo', 'redo'] as const"
+                    :key="action"
+                    class="icon-button"
+                    :title="defaultT('documents.' + action)"
+                    :aria-label="defaultT('documents.' + action)"
+                    :disabled="!canInsert"
+                    @click="insertBlock(action)"
+                  >
+                    <UiIcon :name="action" :size="18" />
+                  </button>
+                  <button
+                    v-for="action in formatButtons"
+                    :key="action.label"
+                    class="icon-button"
+                    :title="defaultT(action.label)"
+                    :aria-label="defaultT(action.label)"
+                    :disabled="!canInsert"
+                    @click="insert(action.before, action.after)"
+                  >
+                    <UiIcon v-if="action.icon" :name="action.icon" :size="18" />
+                    <span v-else aria-hidden="true" class="heading-mark">H₂</span>
+                  </button>
+                  <button
+                    v-for="action in blockTools"
+                    :key="action.id"
+                    class="icon-button"
+                    :title="defaultT('markdown.' + action.id)"
+                    :aria-label="defaultT('markdown.' + action.id)"
+                    :disabled="!canInsert"
+                    @click="insertBlock(action.id)"
+                  >
+                    <UiIcon :name="action.icon" :size="18" />
+                  </button>
+                  <button
+                    v-if="active.path"
+                    class="icon-button"
+                    :title="defaultT('markdown.insertImage')"
+                    :aria-label="defaultT('markdown.insertImage')"
+                    :disabled="!canInsert"
+                    @click="sourceFor() && attachment?.click()"
+                  >
+                    <UiIcon name="image" :size="18" />
+                  </button>
+                </div>
+                <EditorMenu
+                  v-if="sourceVisible"
+                  :label="defaultT('markdown.moreFormats')"
+                  icon-only
+                  icon="more"
+                  :entries="blockEntries"
+                  :visible="visible"
+                  :is-foreground="isForeground"
+                  @select="insertBlock"
+                />
+                <input
+                  hidden
+                  ref="attachment"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  @change="attach()"
+                />
+                <small v-if="sourceVisible && previewTarget" class="target-hint" role="status">{{
+                  defaultT('markdown.targetSource')
+                }}</small>
+                <span class="grow"></span>
+                <div class="view-controls" role="group" :aria-label="defaultT('markdown.viewMode')">
+                  <button
+                    type="button"
+                    class="icon-button find-trigger"
+                    :title="defaultT('markdown.find')"
+                    :aria-label="defaultT('markdown.find')"
+                    :aria-expanded="finding"
+                    @click="showFind"
+                  >
+                    <UiIcon name="search" :size="18" />
+                  </button>
+                  <div class="view-modes">
+                    <button
+                      v-for="m in modes"
+                      v-show="!narrow || m !== 'split'"
+                      :key="m"
+                      :title="defaultT('markdown.mode.' + m)"
+                      :aria-label="defaultT('markdown.mode.' + m)"
+                      :aria-pressed="m === view"
+                      @click="chooseMode(m)"
+                    >
+                      <UiIcon :name="modeIcons[m]" :size="17" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <div
+                v-if="finding"
+                class="bar find-bar"
+                role="search"
+                :aria-label="defaultT('markdown.find')"
+              >
+                <input
+                  ref="findBox"
+                  type="search"
+                  v-model="find"
+                  :aria-label="defaultT('markdown.find')"
+                  :placeholder="defaultT('markdown.find')"
+                  @keydown.enter="findOnEnter"
+                />
+                <span v-if="match" class="match-count" role="status"
+                  >{{ match.index }} / {{ match.total }}</span
+                >
+                <button class="find-next" :disabled="!find" @click="findNext">
+                  {{ defaultT('markdown.next') }}
+                </button>
+                <button
+                  class="icon-button"
+                  :title="defaultT('common.close')"
+                  :aria-label="defaultT('common.close')"
+                  @click="closeFind"
+                >
+                  <UiIcon name="close" :size="18" />
                 </button>
               </div>
-            </div>
-          </div>
-          <div
-            v-if="finding"
-            class="bar find-bar"
-            role="search"
-            :aria-label="defaultT('markdown.find')"
-          >
-            <input
-              ref="findBox"
-              type="search"
-              v-model="find"
-              :aria-label="defaultT('markdown.find')"
-              :placeholder="defaultT('markdown.find')"
-              @keydown.enter="findOnEnter"
-            />
-            <span v-if="match" class="match-count" role="status"
-              >{{ match.index }} / {{ match.total }}</span
-            >
-            <button class="find-next" :disabled="!find" @click="findNext">
-              {{ defaultT('markdown.next') }}
-            </button>
-            <button
-              class="icon-button"
-              :title="defaultT('common.close')"
-              :aria-label="defaultT('common.close')"
-              @click="closeFind"
-            >
-              <UiIcon name="close" :size="18" />
-            </button>
-          </div>
-          <div
-            class="panes"
-            :class="{ nowrap: numbers || !wrap, numbered: numbers }"
-            :style="{ '--source-size': fontSize + 'px', '--line-height': lineHeight + 'px' }"
-          >
-            <pre
-              v-if="sourceVisible && numbers"
-              class="line-gutter"
-              aria-hidden="true"
-              :style="{ transform: 'translateY(-' + (scrollTop % lineHeight) + 'px)' }"
-              >{{ gutter }}</pre>
-            <div v-if="finding" class="find-mirror" ref="findMirror" aria-hidden="true"></div>
-            <textarea
-              v-for="tab in tabs"
-              :key="tab.id"
-              :ref="
-                (e) => (e ? editors.set(tab.id, e as HTMLTextAreaElement) : editors.delete(tab.id))
-              "
-              v-show="tab === active && view !== 'preview'"
-              :style="{ width: view === 'split' ? width + '%' : '100%' }"
-              :value="tab.text"
-              :readonly="tab.locked"
-              @scroll="scrollPane"
-              @paste="receiveImage"
-              @drop="receiveImage"
-              :placeholder="defaultT('markdown.writeHint')"
-              :aria-label="tab.name"
-              spellcheck="false"
-              @input="
-                change(tab, ($event.target as HTMLTextAreaElement).value);
-                track(tab);
-              "
-              @focus="targetSource(tab)"
-              @pointerdown="targetSource(tab)"
-              @keyup="track(tab)"
-              @click="track(tab)"
-            ></textarea>
+              <div
+                class="source-scroll"
+                v-show="view !== 'preview'"
+                :class="{ nowrap: numbers || !wrap }"
+                :style="{ '--source-size': fontSize + 'px', '--line-height': lineHeight + 'px' }"
+              >
+                <div v-if="sourceVisible && numbers" class="gutter-clip" aria-hidden="true">
+                  <pre
+                    class="line-gutter"
+                    :style="{ transform: 'translateY(-' + (scrollTop % lineHeight) + 'px)' }"
+                    >{{ gutter }}</pre>
+                </div>
+                <div v-if="finding" class="find-mirror" ref="findMirror" aria-hidden="true"></div>
+                <textarea
+                  v-for="tab in tabs"
+                  :key="tab.id"
+                  :ref="
+                    (e) =>
+                      e ? editors.set(tab.id, e as HTMLTextAreaElement) : editors.delete(tab.id)
+                  "
+                  v-show="tab === active && view !== 'preview'"
+                  :value="tab.text"
+                  :readonly="tab.locked"
+                  @scroll="scrollPane"
+                  @paste="receiveImage"
+                  @drop="receiveImage"
+                  :placeholder="defaultT('markdown.writeHint')"
+                  :aria-label="tab.name"
+                  spellcheck="false"
+                  @input="
+                    change(tab, ($event.target as HTMLTextAreaElement).value);
+                    track(tab);
+                  "
+                  @focus="targetSource(tab)"
+                  @pointerdown="targetSource(tab)"
+                  @keyup="track(tab)"
+                  @click="track(tab)"
+                ></textarea>
+              </div>
+            </section>
             <EditorSeparator
               v-if="view === 'split'"
               v-model="splitWidth"
@@ -1512,35 +1654,90 @@ const inWindow = useWindowCommands(
               @link="link"
             />
           </div>
-          <footer v-if="active">
-            <strong v-if="active.locked">{{ defaultT('markdown.locked') }}</strong>
-            <small v-else-if="active.autoDelay">{{
-              defaultT('markdown.delay', { n: active.autoDelay / 1000 })
-            }}</small>
-            <span
-              class="position"
-              :title="defaultT('markdown.charCount', { count: active.text.length })"
-            >
-              {{ cursor
-              }}<span class="char-count">
-                · {{ defaultT('markdown.charCount', { count: active.text.length }) }}</span
-              >
-            </span>
-            <span
-              class="save-state"
-              role="status"
-              :title="documentStatus"
-              :data-unsaved="active.dirty || undefined"
-              >{{ documentStatus }}</span
-            >
-          </footer>
         </div>
       </main>
     </div>
-    <small v-if="indexing" class="index-status"
-      >{{ defaultT('markdown.indexing')
-      }}<button @click="stopIndex">{{ defaultT('common.cancel') }}</button></small
-    >
+    <footer class="status-bar" :inert="drawer || undefined">
+      <button
+        v-if="available"
+        class="workspace-switch"
+        :title="defaultT('markdown.openFolder')"
+        :aria-label="defaultT('markdown.openFolder')"
+        @click="folder()"
+      >
+        <UiIcon name="folder" :size="16" />
+        <span>{{ tree?.root.name ?? defaultT('markdown.openFolder') }}</span>
+      </button>
+      <EditorMenu
+        v-if="history.length"
+        :label="defaultT('markdown.recentWorkspaces')"
+        icon="clock"
+        icon-only
+        :entries="recentWorkspaces"
+        :visible="visible && !drawer"
+        :is-foreground="isForeground"
+        @select="openRecentWorkspace"
+      />
+      <span v-if="indexing" class="index-status" role="status">
+        {{ defaultT('markdown.indexing') }}
+        <button @click="stopIndex">{{ defaultT('common.cancel') }}</button>
+      </span>
+      <template v-if="active">
+        <span class="status-file">
+          <UiIcon name="file-text" :size="14" />
+          <span class="truncate" :title="active.path ?? active.name">{{ active.name }}</span>
+        </span>
+        <span
+          class="save-state"
+          role="status"
+          :title="documentStatus"
+          :data-unsaved="active.dirty || undefined"
+          >{{ documentStatus }}</span
+        >
+        <span class="grow"></span>
+        <span class="position char-count">{{
+          defaultT('markdown.charCount', { count: active.text.length })
+        }}</span>
+        <span class="position">{{ cursor }}</span>
+        <select v-model.number="fontSize" :aria-label="defaultT('markdown.fontSetting')">
+          <option v-for="size in fontSizes" :key="size" :value="size">
+            {{ defaultT('markdown.fontSize', { size }) }}
+          </option>
+        </select>
+        <select
+          :value="active.autoDelay ?? 0"
+          :aria-label="defaultT('documents.autoWrite')"
+          :disabled="!active.session?.handle?.createWritable || active.locked || active.saving"
+          @change="active.autoDelay = Number(($event.target as HTMLSelectElement).value)"
+        >
+          <option :value="0">{{ defaultT('markdown.autoWriteOff') }}</option>
+          <option v-for="ms in autoWriteDelays" :key="ms" :value="ms">
+            {{ defaultT('markdown.delay', { n: ms / 1000 }) }}
+          </option>
+        </select>
+        <label>
+          <input type="checkbox" :checked="wrap && !numbers" @change="toggleWrap" />
+          {{ defaultT('markdown.wrap') }}
+        </label>
+        <label :title="defaultT('markdown.numbers')">
+          <input v-model="numbers" type="checkbox" />
+          {{ defaultT('markdown.lineNumbers') }}
+        </label>
+        <label>
+          <input v-model="sync" type="checkbox" />
+          {{ defaultT('markdown.sync') }}
+        </label>
+        <button
+          class="icon-button"
+          :title="defaultT(active.locked ? 'markdown.locked' : 'markdown.lock')"
+          :aria-label="defaultT('markdown.lock')"
+          :aria-pressed="!!active.locked"
+          @click="toggleLock(active)"
+        >
+          <UiIcon :name="active.locked ? 'lock' : 'unlock'" :size="16" />
+        </button>
+      </template>
+    </footer>
     <Teleport v-if="fileMenu" :to="fileMenu.portal">
       <ContextMenu
         :anchor="fileMenu.trigger"
@@ -1575,6 +1772,10 @@ const inWindow = useWindowCommands(
 .work {
   --md-action-size: 32px;
   --md-sidebar-width: 218px;
+  --md-rail-width: 52px;
+  --md-header-height: 46px;
+  --md-heading-bg: color-mix(in srgb, var(--surface), var(--bg) 35%);
+  --md-side-bg: color-mix(in srgb, var(--surface), var(--bg) 68%);
   --desktop-nav-height: 38px;
   --desktop-search-height: 36px;
   --desktop-control-radius: var(--radius-control-compact);
@@ -1590,7 +1791,11 @@ const inWindow = useWindowCommands(
   container-type: inline-size;
 }
 .file-toolbar,
+.preview-heading,
+.sidebar-heading,
+.workspace-actions,
 .file-buttons,
+.document-name,
 .tools,
 .bar,
 .format-tools,
@@ -1599,22 +1804,67 @@ const inWindow = useWindowCommands(
 .tabs,
 .tabs > div,
 footer,
+.status-file,
+.workspace-switch,
 .index-status {
   display: flex;
   align-items: center;
   min-width: 0;
 }
-.file-toolbar {
-  justify-content: space-between;
-  min-height: 46px;
+.workspace-heading {
+  display: flex;
+  flex: none;
+  background: var(--md-heading-bg);
+  border-bottom: 1px solid var(--meowv-os-divider);
+}
+.file-toolbar,
+.preview-heading,
+.sidebar-heading {
+  min-height: var(--md-header-height);
   gap: 8px;
   padding: 4px 12px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-  background: var(--surface);
+}
+.file-toolbar {
+  flex: 1 1 0;
+  justify-content: space-between;
+}
+.split-view .file-toolbar {
+  flex: 0 0 var(--source-width);
+}
+.preview-heading {
+  flex: 1 1 0;
+  border-inline-start: 1px solid var(--meowv-os-divider);
+}
+.preview-heading .export-menu {
+  margin-inline-start: auto;
+}
+.export-menu {
+  display: flex;
+  background: var(--meowv-os-input-bg);
+  border-radius: var(--radius-control-compact);
 }
 .file-toolbar .file-buttons {
   flex: none;
   gap: 4px;
+}
+.file-toolbar .file-heading {
+  flex: 1 1 0;
+}
+.document-name,
+.workspace-switch,
+.status-file {
+  gap: 7px;
+}
+.document-name {
+  flex: 1;
+  font-size: var(--text-body-size);
+}
+.document-name svg,
+.status-file svg {
+  flex: none;
+}
+.file-heading .toolbar-text {
+  display: none;
 }
 .file-toolbar button,
 .bar button {
@@ -1667,7 +1917,8 @@ button.primary:hover:not(:disabled) {
 .layout,
 main,
 .document,
-.panes {
+.panes,
+.source-scroll {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -1685,6 +1936,30 @@ main,
 main {
   overflow: hidden;
 }
+.activity-bar {
+  display: flex;
+  flex: 0 0 var(--md-rail-width);
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 5px;
+  overflow: auto;
+  background: var(--md-side-bg);
+  border-inline-end: 1px solid var(--meowv-os-divider);
+}
+.activity-bar button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-height: 40px;
+  color: var(--text-muted);
+}
+.activity-bar button:hover:not(:disabled) {
+  background: var(--meowv-os-accent-hover);
+}
+.activity-bar button[aria-pressed='true'] {
+  color: var(--meowv-os-accent);
+  background: var(--meowv-os-selected);
+}
 aside {
   display: flex;
   flex: none;
@@ -1692,68 +1967,53 @@ aside {
   --panel-width: var(--md-sidebar-width);
   width: var(--panel-width);
   min-height: 0;
-  background: color-mix(in srgb, var(--surface), var(--bg) 68%);
+  background: var(--md-side-bg);
   border-inline-end: 1px solid var(--meowv-os-divider);
 }
 aside.drawer-panel {
   position: absolute;
   z-index: 3;
   inset-block: 0;
-  inset-inline-start: 0;
-  width: min(260px, calc(100% - 36px));
+  inset-inline-start: var(--md-rail-width);
+  width: min(260px, calc(100% - var(--md-rail-width) - 24px));
   background: var(--surface);
   box-shadow: var(--panel-shadow);
 }
 .dismiss.desktop-sidebar-backdrop {
   z-index: 2;
+  inset-inline-start: var(--md-rail-width);
 }
 .dismiss.desktop-sidebar-backdrop:hover {
   background: var(--meowv-os-scrim);
 }
-nav {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
-  padding: 6px 9px;
+.sidebar-heading {
+  flex: none;
+  justify-content: space-between;
+  background: var(--md-heading-bg);
   border-bottom: 1px solid var(--meowv-os-divider);
 }
-nav button {
-  justify-content: center;
-  min-width: 0;
-  min-height: var(--md-action-size);
-  padding: 4px 1px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-nav button[aria-pressed='true'] {
-  color: var(--text);
-  background: var(--meowv-os-selected);
-  font-weight: 600;
-}
-.scroll {
-  flex: 1;
-  padding: 8px 9px 12px;
-}
-.workspace-name {
-  display: block;
+.sidebar-heading strong {
   overflow: hidden;
-  padding: 3px 6px 8px;
-  font-size: var(--text-body-size);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.sidebar-summary {
+  padding: 8px 14px;
+  border-top: 1px solid var(--meowv-os-divider);
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 8px 12px;
+}
 .workspace-actions {
-  flex-wrap: wrap;
-  gap: 2px;
+  flex: none;
+  gap: 1px;
 }
 .scroll > select {
   width: 100%;
   margin: 3px 0;
   background: var(--meowv-os-input-bg);
-}
-.workspace-note {
-  display: block;
-  margin: 6px;
 }
 .scroll > :is(.row, .result) {
   width: 100%;
@@ -1816,6 +2076,11 @@ nav button[aria-pressed='true'] {
   padding: 3px 9px;
   border-bottom: 1px solid var(--meowv-os-divider);
 }
+.editor-toolbar {
+  background: var(--md-heading-bg);
+  overflow: auto hidden;
+  scrollbar-width: thin;
+}
 .asset-row {
   display: flex;
   align-items: center;
@@ -1834,9 +2099,10 @@ nav button[aria-pressed='true'] {
   padding: 8px;
 }
 .format-tools {
+  flex: 0 1 auto;
   gap: 2px;
   overflow: auto hidden;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 .heading-mark {
   font-size: var(--text-body-size);
@@ -1859,7 +2125,8 @@ nav button[aria-pressed='true'] {
   background: var(--meowv-os-input-bg);
 }
 .view-modes button {
-  padding-inline: 9px;
+  width: var(--md-action-size);
+  padding: 0;
 }
 .view-modes button[aria-pressed='true'] {
   color: var(--text);
@@ -1916,6 +2183,26 @@ footer {
   background: var(--meowv-os-input-bg);
 }
 .panes {
+  display: flex;
+  overflow: hidden;
+}
+.panes:has(.preview-only) {
+  flex-direction: column;
+}
+.source-pane {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.split-view .source-pane {
+  flex: 0 0 var(--source-width);
+}
+.source-pane.preview-only {
+  flex: none;
+}
+.source-scroll {
   position: relative;
   display: flex;
   overflow: hidden;
@@ -1932,7 +2219,7 @@ footer {
   contain: strict;
   transition-property: none;
 }
-.panes textarea,
+.source-scroll textarea,
 .find-mirror {
   padding: 16px var(--editor-gutter);
   resize: none;
@@ -1944,56 +2231,83 @@ footer {
   white-space: pre-wrap;
   overflow-wrap: break-word;
 }
-.panes.nowrap :is(textarea, .find-mirror) {
+.source-scroll.nowrap :is(textarea, .find-mirror) {
   white-space: pre;
   overflow-wrap: normal;
 }
-.panes.numbered :is(textarea, .find-mirror) {
-  padding-inline-start: 8ch;
-}
-.line-gutter {
-  position: absolute;
+.gutter-clip {
+  flex: none;
+  width: 6ch;
+  overflow: hidden;
   pointer-events: none;
-  z-index: 1;
-  padding: 16px 1ch 0 0;
-  width: 7ch;
-  margin: 0;
-  text-align: right;
   color: var(--text-muted);
   font: var(--source-size)/var(--line-height) monospace;
   user-select: none;
 }
-.panes textarea:focus-visible {
+.line-gutter {
+  padding: 16px 0 0;
+  margin: 0;
+  text-align: right;
+  font: inherit;
+}
+.source-scroll textarea:focus-visible {
   box-shadow: inset 0 3px var(--meowv-os-accent);
 }
-.panes textarea::placeholder {
+.source-scroll textarea::placeholder {
   color: var(--text-muted);
   opacity: 1;
 }
-.panes textarea {
-  flex: none;
+.source-scroll textarea {
+  flex: 1;
   min-width: 0;
   background: var(--surface);
 }
 article {
   flex: 1;
   min-width: 0;
+  min-height: 0;
 }
-footer,
-.index-status {
+footer {
   flex: none;
-  min-height: 30px;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 10px;
+  min-height: 34px;
+  overflow: auto hidden;
+  gap: 7px;
+  padding: 0 9px;
   border-top: 1px solid var(--meowv-os-divider);
+  background: var(--md-heading-bg);
   font-size: var(--text-caption-size);
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.status-bar > :is(button, select, label, .position, .status-file, .index-status) {
+  flex: none;
+}
+.status-bar > :is(button, select) {
+  min-height: 30px;
+}
+.status-bar > :is(select, label, .position, .status-file) {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--meowv-os-divider);
+}
+.status-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.status-bar input {
+  accent-color: var(--meowv-os-accent);
+}
+.status-file {
+  max-width: 160px;
+  color: var(--text-secondary);
 }
 .position {
   flex: none;
   font-variant-numeric: tabular-nums;
 }
 .save-state {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2012,7 +2326,7 @@ footer,
     padding-inline: 8px;
   }
 }
-@container (max-width: 335px) {
+@container (max-width: 900px) {
   .file-toolbar .save-label {
     display: none;
   }
