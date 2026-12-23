@@ -1,4 +1,4 @@
-import { DOCK_DEFAULTS, DOCK_REVEAL_EDGE_PX, dockMetrics } from '@/domain/dock';
+import { DOCK_DEFAULTS, dockMetrics } from '@/domain/dock';
 import { SETTINGS_APP_ID } from '@/domain/systemApps';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia } from 'pinia';
@@ -529,7 +529,7 @@ it('checks beforeClose before exit animation and preserves a cancelled window', 
   }
 });
 
-it('reserves the Dock inside flush fullscreen only and keeps a stable reveal edge when auto-hidden', async () => {
+it('maximizes flush fullscreen to the viewport and auto-hides the Dock until restored', async () => {
   const id = 'fullscreen-example';
   const preferences = { ...DOCK_DEFAULTS, dockMinimizeEffect: 'off' as const };
   const wrapper = mount(WindowHost, {
@@ -554,15 +554,30 @@ it('reserves the Dock inside flush fullscreen only and keeps a stable reveal edg
     const frame = wrapper.get(`[data-window-id="${id}"]`);
     const slot = frame.get('textarea').element.parentElement!;
     const toggle = frame.get('[data-window-fullscreen]');
+    const tray = () => wrapper.get('[data-dock-tray]');
     expect(slot.style.paddingBottom).toBe('');
+    expect(tray().classes()).not.toContain('is-hidden');
+    expect(wrapper.find('.dock-reveal').exists()).toBe(false);
     await toggle.trigger('click');
     expect((frame.element as HTMLElement).style.height).toBe('100vh');
-    expect(slot.style.paddingBottom).toContain(`${dockMetrics(preferences.dockSize).inset}px`);
-    await wrapper.setProps({ dockPreferences: { ...preferences, dockAutoHide: true } });
-    expect(slot.style.paddingBottom).toContain(`${DOCK_REVEAL_EDGE_PX}px`);
-    expect(wrapper.vm.dockInset).toBe(0);
+    expect(slot.style.paddingBottom).toBe('var(--desktop-safe-bottom, 0px)');
+    expect(slot.style.paddingBottom).not.toContain(`${dockMetrics(preferences.dockSize).inset}px`);
+    expect(tray().classes()).toContain('is-hidden');
+    expect(wrapper.find('.dock-reveal').exists()).toBe(true);
     await toggle.trigger('click');
     expect(slot.style.paddingBottom).toBe('');
+    expect(tray().classes()).not.toContain('is-hidden');
+    expect(wrapper.find('.dock-reveal').exists()).toBe(false);
+
+    await wrapper.setProps({ dockPreferences: { ...preferences, dockAutoHide: true } });
+    expect(tray().classes()).toContain('is-hidden');
+    await toggle.trigger('click');
+    expect(slot.style.paddingBottom).toBe('var(--desktop-safe-bottom, 0px)');
+    expect(tray().classes()).toContain('is-hidden');
+    await toggle.trigger('click');
+    expect(slot.style.paddingBottom).toBe('');
+    expect(tray().classes()).toContain('is-hidden');
+    expect(wrapper.find('.dock-reveal').exists()).toBe(true);
   } finally {
     wrapper.unmount();
   }

@@ -89,6 +89,9 @@ it('fills the whole viewport when fullscreen is flushed', async () => {
   expect(frame.attributes('style')).toContain('height: 100vh');
   expect(frame.attributes('style')).toContain('top: 0px');
   expect(frame.attributes('style')).not.toContain('calc(');
+  expect(frame.get('form').element.parentElement?.style.paddingBottom).toBe(
+    'var(--desktop-safe-bottom, 0px)',
+  );
 });
 
 it.each(['pointerup', 'pointercancel', 'lostpointercapture'])(
