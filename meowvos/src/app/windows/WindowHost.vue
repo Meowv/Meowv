@@ -798,6 +798,7 @@ function featureView(instance: WindowInstance): WindowView | undefined {
     payloadId,
     t: props.t,
     windows: windowGateway,
+    suspended: props.suspended,
     visible:
       !props.suspended &&
       !instance.minimized &&

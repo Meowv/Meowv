@@ -85,6 +85,7 @@ afterEach(() => {
     .splice(0)
     .reverse()
     .forEach((run) => run());
+  vi.useRealTimers();
   vi.restoreAllMocks();
   makePlayer.mockReset();
 });
@@ -610,4 +611,89 @@ it('设备、播放和显示菜单与播放器共用当前会话', async () => {
   expect(command('playback.toggle').label).toBe('停止');
   await command('playback.toggle').invoke('menu');
   expect(player.stop).toHaveBeenCalledTimes(3);
+});
+
+async function mountPip() {
+  let owner: HTMLVideoElement | null = null;
+  shadow('pictureInPictureEnabled', { value: true });
+  shadow('pictureInPictureElement', { get: () => owner });
+  const exitPip = vi.fn(async () => {
+    const prior = owner;
+    owner = null;
+    prior?.dispatchEvent(new Event('leavepictureinpicture'));
+  });
+  shadow('exitPictureInPicture', { value: exitPip });
+  const proto = HTMLVideoElement.prototype;
+  const old = Object.getOwnPropertyDescriptor(proto, 'requestPictureInPicture');
+  const enter = vi.fn(async function (this: HTMLVideoElement) {
+    const video = this;
+    owner = video;
+    video.dispatchEvent(new Event('enterpictureinpicture'));
+  });
+  Object.defineProperty(proto, 'requestPictureInPicture', { configurable: true, value: enter });
+  cleanup.push(() => {
+    if (old) Object.defineProperty(proto, 'requestPictureInPicture', old);
+    else Reflect.deleteProperty(proto, 'requestPictureInPicture');
+  });
+  const camera = await mountCamera();
+  await camera.wrapper.get('.preview-action').trigger('click');
+  return { ...camera, enter, exitPip };
+}
+it('画中画退出后仍在后台则停播', async () => {
+  const { wrapper, player, exitPip } = await mountPip();
+  await wrapper.get('[aria-label="画中画"]').trigger('click');
+  expect(wrapper.find('[aria-label="退出画中画"]').exists()).toBe(true);
+  await wrapper.setProps({ visible: false });
+  expect(player.stop).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  await exitPip();
+  await vi.advanceTimersByTimeAsync(600);
+  await flushPromises();
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.find('aside .device-item').exists()).toBe(false);
+});
+it('切换标签时仅画中画继续播放，锁屏立即释放', async () => {
+  const { wrapper, player, exitPip } = await mountPip();
+  await wrapper.get('[aria-label="画中画"]').trigger('click');
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(player.stop).not.toHaveBeenCalled();
+  await wrapper.setProps({ visible: false, suspended: true });
+  expect(exitPip).toHaveBeenCalledOnce();
+  expect(player.stop).toHaveBeenCalledOnce();
+});
+it('拒绝画中画后保留原预览，仍按普通后台规则停播', async () => {
+  const { wrapper, player, enter } = await mountPip();
+  enter.mockRejectedValueOnce(new Error());
+  await wrapper.get('[aria-label="画中画"]').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.video-notice').text()).toContain('画中画');
+  await wrapper.setProps({ visible: false });
+  expect(player.stop).toHaveBeenCalledOnce();
+});
+
+it.each(['tab', 'window'])('画中画先退出、%s 后恢复可见，沿用原播放会话', async (kind) => {
+  const { wrapper, player, exitPip, list } = await mountPip();
+  const video = wrapper.get('video').element;
+  const hidden = vi.spyOn(document, 'hidden', 'get');
+  async function visible(value: boolean) {
+    if (kind === 'window') await wrapper.setProps({ visible: value });
+    else {
+      hidden.mockReturnValue(!value);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }
+  }
+  await wrapper.get('[aria-label="画中画"]').trigger('click');
+  await visible(false);
+  vi.useFakeTimers();
+  await exitPip();
+  await vi.advanceTimersByTimeAsync(100);
+  await visible(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(player.stop).not.toHaveBeenCalled();
+  expect(player.start).toHaveBeenCalledOnce();
+  expect(list).toHaveBeenCalledOnce();
+  expect(wrapper.get('video').element).toBe(video);
+  await visible(false);
+  expect(player.stop).toHaveBeenCalledOnce();
 });

@@ -52,6 +52,7 @@ export interface FeatureWindowContext {
   t: Translate;
   windows: WindowGateway;
   visible: boolean;
+  suspended?: boolean;
   /** 是否可收取窗口级快捷键；窗口可见不等于处于最前台。 */
   isForeground?: () => boolean;
   addNoteWidget?: (id: string) => boolean;
