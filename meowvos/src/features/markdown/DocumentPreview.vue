@@ -136,7 +136,7 @@ defineExpose({ html, article });
   font-size: 14px;
 }
 article {
-  padding: 16px clamp(16px, 2.3cqi, 30px);
+  padding: 24px clamp(16px, 2.3cqi, 34px) 40px;
   white-space: normal;
   font-family: var(--font-system);
   font-size: 15px;
@@ -167,10 +167,13 @@ article :deep(:is(h1, h2, h3, h4)) {
   line-height: 1.35;
 }
 article :deep(h1) {
-  font-size: 1.8em;
+  font-size: 2.15em;
+  letter-spacing: -0.025em;
 }
 article :deep(h2) {
   font-size: 1.44em;
+  padding-block-end: 0.35em;
+  border-bottom: 1px solid var(--meowv-os-divider);
 }
 article :deep(h3) {
   font-size: 1.24em;
@@ -217,6 +220,9 @@ article :deep(pre) {
   white-space: pre;
   overflow-wrap: normal;
   background: var(--meowv-os-input-bg);
+}
+article :deep(.preview-table) {
+  width: fit-content;
 }
 article :deep(.preview-table) {
   padding-block-start: 3px;

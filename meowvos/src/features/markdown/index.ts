@@ -19,7 +19,6 @@ export const markdownFeature: FeatureApp = {
         minimum: { width: 640, height: 440 },
         aboveDock: true,
         maximizable: true,
-        maximizeToFullscreen: true,
       },
       load: () => import('./MarkdownApp.vue'),
       context: ({ files, visible, isForeground }) => ({

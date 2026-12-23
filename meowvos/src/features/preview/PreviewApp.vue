@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { csvParseRows } from 'd3';
+import { csvParseRows,tsvParseRows } from 'd3';
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { defineAsyncComponent,computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PreviewSource, PreviewWindowFiles } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -13,11 +13,15 @@ import {
   type WindowCommand,
 } from '@/shared/windows/commands';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
+import { richFormat } from './richFormat';
 import FileInfo from './FileInfo.vue';
 import ImagePreview from './ImagePreview.vue';
 import MediaPreview from './MediaPreview.vue';
 import { usePreviewSession } from './usePreviewSession';
 
+const BookPreview = defineAsyncComponent(()=>import('./BookPreview.vue'));
+const ArchivePreview = defineAsyncComponent(()=>import('./ArchivePreview.vue'));
+const RichTextPreview = defineAsyncComponent(()=>import('./RichTextPreview.vue'));
 const props = defineProps<{ files: PreviewWindowFiles; isForeground: () => boolean }>();
 const {
   files: batch,
@@ -58,8 +62,10 @@ const structured = computed(() => {
     text.length > 262144
   )
     return;
-  if (/\.csv$/i.test(name.value)) {
-    const rows = csvParseRows(text);
+  const format=richFormat(name.value);
+  if(format && text.length<=65536) return {format};
+  if (/\.[ct]sv$/i.test(name.value)) {
+    const rows = /\.tsv$/i.test(name.value)?tsvParseRows(text):csvParseRows(text);
     if (
       rows.length &&
       rows.length <= 500 &&
@@ -102,7 +108,7 @@ const structured = computed(() => {
 const area = ref<HTMLElement>();
 const closeBatchButton = ref<HTMLButtonElement>();
 const closeInfoButton = ref<HTMLButtonElement>();
-const invalidImage = ref<string>();
+const invalidVisual = ref<string>();
 const invalidMedia = ref<string>();
 const busyOpening = ref(false);
 const foreground = computed(() => props.isForeground());
@@ -116,7 +122,7 @@ const failedMessage = computed(() => {
   if (view.value?.kind === 'error') return t('preview.' + view.value.reason);
   if (
     source.value &&
-    (invalidImage.value === source.value.id || invalidMedia.value === source.value.id)
+    (invalidVisual.value === source.value.id || invalidMedia.value === source.value.id)
   )
     return t('preview.decode-failed');
   return undefined;
@@ -246,8 +252,8 @@ async function openDedicated(entry: PreviewSource) {
     if (source.value === entry) busyOpening.value = false;
   }
 }
-function reportImageFailure(entry: PreviewSource) {
-  if (source.value === entry) invalidImage.value = entry.id;
+function reportVisualFailure(entry: PreviewSource) {
+  if (source.value === entry) invalidVisual.value = entry.id;
 }
 function reportMediaFailure(entry: PreviewSource) {
   if (source.value === entry) invalidMedia.value = entry.id;
@@ -255,7 +261,7 @@ function reportMediaFailure(entry: PreviewSource) {
 
 watch(source, (item, previous) => {
   raw.value = false;
-  invalidImage.value = undefined;
+  invalidVisual.value = undefined;
   invalidMedia.value = undefined;
   busyOpening.value = false;
   if (batch.value.length < 2) batchVisible.value = false;
@@ -440,6 +446,7 @@ const inWindow = useWindowCommands(
               :action-label="t('preview.reselect')"
               @action="open"
             />
+            <component v-else-if="view?.kind==='book'||view?.kind==='archive'" :is="view.kind==='book'?BookPreview:ArchivePreview" :key="source.id" :file="file" @ready="markReady(source)" @failed="reportVisualFailure(source)" />
             <ImagePreview
               v-else-if="image"
               :key="source.id"
@@ -450,7 +457,7 @@ const inWindow = useWindowCommands(
               :height="image.height"
               :name="name"
               @ready="markReady(source)"
-              @failed="reportImageFailure(source)"
+              @failed="reportVisualFailure(source)"
             />
             <MediaPreview
               v-else-if="media"
@@ -467,11 +474,11 @@ const inWindow = useWindowCommands(
               <div class="text-tools">
                 <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
                   {{
-                    t(raw ? (structured.rows ? 'preview.table' : 'preview.pretty') : 'preview.raw')
+                    t(raw ? (structured.format ? 'preview.render' : structured.rows ? 'preview.table' : 'preview.pretty') : 'preview.raw')
                   }}
                 </button>
                 <button
-                  v-if="raw || !structured?.rows"
+                  v-if="raw || (!structured?.rows && !structured?.format)"
                   type="button"
                   class="meowv-os-secondary-button"
                   :aria-pressed="wrap"
@@ -498,7 +505,8 @@ const inWindow = useWindowCommands(
                   {{ t('preview.nextText') }}
                 </button>
               </div>
-              <table v-if="structured?.rows && !raw" class="csv" :aria-label="name" tabindex="0">
+              <RichTextPreview v-if="structured?.format && !raw" :key="source.id" :format="structured.format" :text="currentText" />
+              <table v-else-if="structured?.rows && !raw" class="csv" :aria-label="name" tabindex="0">
                 <tbody>
                   <tr v-for="(row, i) in structured.rows" :key="i">
                     <th scope="row">{{ i + 1 }}</th>

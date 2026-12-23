@@ -30,3 +30,19 @@ export const booksFeature: FeatureApp = {
   ],
 };
 export { default as BookCover } from './Cover.vue';
+
+// 仅创建临时分页会话，不加入书架或保存进度。
+export async function openBookPreview(file: File, signal: AbortSignal) {
+  const [{ PublicationLoader }, { DEFAULT_READER_LAYOUT }] = await Promise.all([
+    import('./publication/PublicationLoader'),
+    import('./publication/defaults'),
+  ]);
+  const book = await PublicationLoader.open(file, {signal});
+  try {
+    const pages = await book.paginate(DEFAULT_READER_LAYOUT, {signal});
+    return {pages, dispose: () => book.dispose()};
+  } catch (error) {
+    await book.dispose();
+    throw error;
+  }
+}

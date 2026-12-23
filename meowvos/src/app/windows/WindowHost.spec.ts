@@ -393,6 +393,29 @@ it.each(['apps', 'music', 'radio'])('maximizes %s with fullscreen appearance', a
   }
 });
 
+it('maximizes Markdown within the desktop work area without fullscreen content padding', async () => {
+  const wrapper = mount(WindowHost, {
+    global: { plugins: [createPinia()] },
+    props: { t: defaultT, menuBarInset: 28 },
+  });
+  try {
+    expect(wrapper.vm.openFeatureWindow('markdown')).toBe(true);
+    await nextTick();
+    const windows = useWindowsStore();
+    const initial = { ...windows.get('markdown')!.rect };
+    const frame = wrapper.get<HTMLElement>('[data-window-id="markdown"]');
+    const maximize = frame.get('[data-window-fullscreen]');
+    await maximize.trigger('click');
+    expect(windows.get('markdown')).toMatchObject({ fullscreen: true, flush: false });
+    expect(frame.element.style.top).toBe('28px');
+    expect(frame.element.style.height).not.toBe('100vh');
+    await maximize.trigger('click');
+    expect(windows.get('markdown')?.rect).toEqual(initial);
+  } finally {
+    wrapper.unmount();
+  }
+});
+
 it('opens Settings with its own navigation and restores the same page from the Dock', async () => {
   const wrapper = mount(WindowHost, {
     attachTo: document.body,
