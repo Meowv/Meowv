@@ -17,8 +17,8 @@ export const cameraFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       load: () => import('./CameraApp.vue'),
-      context: ({ visible, isForeground, windows }) => ({
-        props: { visible, isForeground, login: () => windows.openFeature?.('auth') },
+      context: ({ visible, suspended, isForeground, windows }) => ({
+        props: { visible, suspended, isForeground, login: () => windows.openFeature?.('auth') },
       }),
     },
   ],

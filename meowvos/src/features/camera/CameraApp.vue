@@ -14,6 +14,7 @@ import AppContentState from '@/shared/ui/AppContentState.vue';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 const props = defineProps<{
   visible: boolean;
+  suspended?: boolean;
   isForeground?: () => boolean;
   login: () => void;
 }>();
@@ -85,7 +86,83 @@ const refreshing = ref(false);
 let request: AbortController | undefined,
   listRequest: AbortController | undefined,
   stream: ReturnType<typeof playback> | undefined;
-const active = computed(() => props.visible && page.value);
+const active = computed(() => !props.suspended && props.visible && page.value);
+const pip = ref(false);
+const pipPending = ref(false);
+// 浏览器可能先派发 leavepictureinpicture，再通知标签页或窗口恢复可见。
+const returningFromPip = ref(false);
+let pipReturnTimer: number | undefined;
+function finishPipReturn() {
+  clearTimeout(pipReturnTimer);
+  returningFromPip.value = false;
+}
+watch(
+  active,
+  (visible) => {
+    if (visible) finishPipReturn();
+  },
+  { flush: 'sync' },
+);
+const pipSupported = computed(
+  () =>
+    document.pictureInPictureEnabled &&
+    typeof video.value?.requestPictureInPicture === 'function' &&
+    typeof document.exitPictureInPicture === 'function',
+);
+const pipLabel = computed(() => defaultT(pip.value ? 'camera.exitPip' : 'camera.pip'));
+const pipIcon = computed(() => (pip.value ? 'picture-in-picture-off' : 'picture-in-picture'));
+const pipProblem = ref('');
+function leavePip(element = video.value) {
+  if (element && document.pictureInPictureElement === element)
+    void document.exitPictureInPicture().catch(() => {});
+}
+function syncPip() {
+  const element = video.value;
+  const entered = !!element && document.pictureInPictureElement === element;
+  if (
+    entered &&
+    (!stream ||
+      props.suspended ||
+      !auth.isVerified ||
+      !auth.userId ||
+      (!active.value && !pip.value))
+  ) {
+    leavePip(element);
+    return;
+  }
+  if (!entered && pip.value && !active.value && !props.suspended && stream) {
+    returningFromPip.value = true;
+    pipReturnTimer = window.setTimeout(finishPipReturn, 500);
+  }
+  pip.value = entered;
+  if (entered) finishPipReturn();
+  pipProblem.value = '';
+}
+async function togglePip() {
+  const element = video.value;
+  if (
+    !element ||
+    !active.value ||
+    !pipSupported.value ||
+    pipPending.value ||
+    nativeFullscreen.value ||
+    (!live.value && !pip.value)
+  )
+    return;
+  const session = stream;
+  pipPending.value = true;
+  pipProblem.value = '';
+  try {
+    if (document.pictureInPictureElement === element) await document.exitPictureInPicture();
+    else await element.requestPictureInPicture();
+    if (!session || stream !== session || element !== video.value) leavePip(element);
+    else syncPip();
+  } catch {
+    if (session === stream && active.value) pipProblem.value = defaultT('camera.pipError');
+  } finally {
+    pipPending.value = false;
+  }
+}
 const running = computed(() => !['idle', 'error'].includes(phase.value));
 const DEVICE_COMMAND = 'view.toggle-devices';
 const deviceTitle = computed(() => selected.value?.displayName || defaultT('camera.title'));
@@ -268,12 +345,22 @@ const commands = computed<WindowCommand[]>(() => {
     },
     {
       id: 'view.video-fullscreen',
+      enabled: !pip.value && !pipPending.value,
       section: 'view',
       label: fullLabel.value,
       icon: 'fullscreen',
       invoke: toggleFullscreen,
     },
   );
+  if (pipSupported.value)
+    list.push({
+      id: 'view.pip',
+      section: 'view',
+      label: pipLabel.value,
+      icon: pipIcon.value,
+      enabled: !pipPending.value && (live.value || pip.value),
+      invoke: togglePip,
+    });
   return list;
 });
 const hasCommandHost = useWindowCommands(
@@ -309,6 +396,7 @@ function stop() {
   capture?.abort();
   capture = undefined;
   details.value = undefined;
+  leavePip();
   stream?.stop();
   stream = undefined;
   audio.value = false;
@@ -318,6 +406,9 @@ function stop() {
   phase.value = 'idle';
   problem.value = '';
   fullscreenProblem.value = '';
+  pipProblem.value = '';
+  pip.value = false;
+  finishPipReturn();
 }
 function clear() {
   request?.abort();
@@ -510,6 +601,12 @@ function play() {
   stop();
   stream = playback(video.value, selected.value.deviceFingerprint, (state, sound, error) => {
     if (error && denied(error)) return;
+    if (state === 'error') {
+      leavePip();
+      pip.value = false;
+      finishPipReturn();
+      if (!active.value) return;
+    }
     if (state === 'preparing' || !sound) {
       muted.value = true;
       if (video.value) video.value.muted = true;
@@ -637,7 +734,7 @@ function syncFullscreen() {
 }
 async function toggleFullscreen() {
   const element = screen.value;
-  if (!element || !active.value || fullscreenPending) return;
+  if (!element || !active.value || pip.value || pipPending.value || fullscreenPending) return;
   const leaving = document.fullscreenElement === element;
   if (!leaving && !canEnterFullscreen(element)) return;
   fullscreenPending = true;
@@ -732,7 +829,12 @@ function visibility() {
   page.value = !document.hidden;
 }
 watch(
-  [active, () => auth.userId, () => auth.isVerified, () => auth.sessionGeneration],
+  [
+    () => active.value || ((pip.value || returningFromPip.value) && !props.suspended),
+    () => auth.userId,
+    () => auth.isVerified,
+    () => auth.sessionGeneration,
+  ],
   () => void refresh(),
   { immediate: true, flush: 'sync' },
 );
@@ -938,6 +1040,18 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <button
+            v-if="pipSupported && (live || pip) && !nativeFullscreen"
+            type="button"
+            class="video-action"
+            :title="pipLabel"
+            :aria-label="pipLabel"
+            :disabled="pipPending"
+            @click="togglePip"
+          >
+            <UiIcon :name="pipIcon" :size="18" />
+          </button>
+          <button
+            :disabled="pip || pipPending"
             ref="fullscreenButton"
             type="button"
             class="video-action"
@@ -956,7 +1070,8 @@ onBeforeUnmount(() => {
             @resize="updateResolution"
             playsinline
             muted
-            disablepictureinpicture
+            @enterpictureinpicture="syncPip"
+            @leavepictureinpicture="syncPip"
           ></video>
           <div v-if="!live" class="preview-state" @dblclick.stop>
             <UiIcon v-if="connecting" name="loader" :size="36" class="loading" />
@@ -1021,11 +1136,11 @@ onBeforeUnmount(() => {
           </template>
         </section>
         <p
-          v-if="fullscreenProblem || (running && !connecting && problem)"
+          v-if="pipProblem || fullscreenProblem || (running && !connecting && problem)"
           class="video-notice"
           role="status"
         >
-          {{ fullscreenProblem || problem }}
+          {{ pipProblem || fullscreenProblem || problem }}
         </p>
       </main>
     </template>
