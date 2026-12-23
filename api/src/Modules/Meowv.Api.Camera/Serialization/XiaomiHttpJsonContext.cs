@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Meowv.Api.Camera.Streaming.WebRtc;
+
 namespace Meowv.Api.Camera.Serialization;
 
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
@@ -9,6 +11,9 @@ namespace Meowv.Api.Camera.Serialization;
 [JsonSerializable(typeof(XiaomiSetupVerificationRequest))]
 [JsonSerializable(typeof(List<XiaomiPlaybackCamera>))]
 [JsonSerializable(typeof(XiaomiPlaybackSessionRequest))]
+[JsonSerializable(typeof(WebRtcCapabilities))]
+[JsonSerializable(typeof(WebRtcOffer))]
+[JsonSerializable(typeof(WebRtcAnswer))]
 [JsonSerializable(typeof(XiaomiMotorStepRequest))]
 [JsonSerializable(typeof(XiaomiMotorStepResponse))]
 [JsonSerializable(typeof(XiaomiPlaybackSessionResponse))]

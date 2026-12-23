@@ -42,6 +42,8 @@ export const camera = {
   'camera.preparing': '正在准备',
   'camera.loading': '正在连接',
   'camera.playing': '正在播放',
+  'camera.realtimePlayback': '实时播放',
+  'camera.compatiblePlayback': '兼容播放',
   'camera.buffering': '正在缓冲',
   'camera.error': '连接已断开',
   'camera.revoked': '观看权限已失效，请重新检查',

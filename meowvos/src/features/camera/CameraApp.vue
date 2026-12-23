@@ -15,7 +15,7 @@ import { useAuthStore } from '@/features/account';
 import { ApiError, meowvOSApi } from '@/core/api';
 import type { CameraDevice, CameraDirection } from '@/core/api/types';
 import { cameraChrome } from './chrome';
-import { labels, message, playback, type Phase } from './playback';
+import { labels, message, playback, type Phase, type PlaybackTransport } from './playback';
 import { UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
@@ -51,6 +51,7 @@ let fullscreenPending = false;
 const devices = ref<CameraDevice[]>([]),
   selected = ref<CameraDevice>(),
   phase = ref<Phase>('idle');
+const transport = ref<PlaybackTransport>();
 type Notice = { kind: 'checking' | 'locked' | 'expired' | 'empty' | 'error'; text: string };
 const notice = ref<Notice>(),
   problem = ref(''),
@@ -79,11 +80,14 @@ const deviceLabel = computed(() =>
 const fullLabel = computed(() =>
   defaultT(nativeFullscreen.value ? 'camera.exitFullscreen' : 'camera.fullscreen'),
 );
-const statusLabel = computed(() =>
-  phase.value === 'error' && !hasPlayed.value
-    ? defaultT('camera.previewFailed')
-    : labels[phase.value],
-);
+const statusLabel = computed(() => {
+  if (phase.value === 'error' && !hasPlayed.value) return defaultT('camera.previewFailed');
+  if (phase.value === 'playing' && transport.value)
+    return defaultT(
+      transport.value === 'webrtc' ? 'camera.realtimePlayback' : 'camera.compatiblePlayback',
+    );
+  return labels[phase.value];
+});
 const page = ref(!document.hidden);
 const refreshing = ref(false);
 let request: AbortController | undefined,
@@ -132,6 +136,7 @@ const connecting = computed(() => phase.value === 'preparing' || phase.value ===
 function stop() {
   stream?.stop();
   stream = undefined;
+  transport.value = undefined;
   audio.value = false;
   muted.value = true;
   ptzOpened.value = false;
@@ -338,15 +343,25 @@ function select(d?: CameraDevice) {
 function play() {
   if (!active.value || !video.value || !selected.value?.isOnline) return;
   stop();
-  stream = playback(video.value, selected.value.deviceFingerprint, (state, sound, error) => {
-    if (error && denied(error)) return;
-    if (state === 'preparing') muted.value = true;
-    if (state === 'playing') hasPlayed.value = true;
-    phase.value = state;
-    if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
-    audio.value = sound;
-    problem.value = error ? message(error) : '';
-  });
+  stream = playback(
+    video.value,
+    selected.value.deviceFingerprint,
+    (state, sound, error) => {
+      if (error && denied(error)) return;
+      if (state === 'preparing' || !sound) {
+        muted.value = true;
+        if (video.value) video.value.muted = true;
+      }
+      if (state === 'playing') hasPlayed.value = true;
+      phase.value = state;
+      if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
+      audio.value = sound;
+      problem.value = error ? message(error) : '';
+    },
+    (value) => {
+      transport.value = value;
+    },
+  );
   void stream.start();
 }
 async function move(direction: CameraDirection) {

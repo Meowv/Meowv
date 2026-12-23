@@ -16,6 +16,9 @@ import type {
   CameraDirection,
   CameraPreparation,
   CameraSession,
+  CameraPlaybackCapabilities,
+  CameraWebRtcOffer,
+  CameraWebRtcAnswer,
   MusicAccess,
   MusicDailyPage,
   MusicLyricsDto,
@@ -95,7 +98,115 @@ export function cameraTicket(dto: CameraSession, base: string) {
   };
 }
 
+// 信令必须使用当前同源平台 API，禁止响应中的路径或任意连接 URL。
+function cameraRtcClient() {
+  const client = getApiClient();
+  const base = new URL(client.base, location.origin);
+  if (
+    base.origin !== location.origin ||
+    !['http:', 'https:'].includes(base.protocol) ||
+    base.username ||
+    base.password ||
+    base.search ||
+    base.hash
+  )
+    throw new Error('Invalid camera API origin');
+  return client;
+}
+
+function validSdp(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 65536 && /^v=0\r?\n/.test(value);
+}
+
+const iceUrl =
+  /^(?:stuns?|turns?):(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[0-9]{1,5})?(?:\?transport=(?:udp|tcp))?$/i;
+
+export function cameraCapabilities(value: CameraPlaybackCapabilities): CameraPlaybackCapabilities {
+  if (
+    !value ||
+    !['hls', 'auto', 'webrtc'].includes(value.transport) ||
+    typeof value.webRtcAvailable !== 'boolean' ||
+    (value.fastHlsEnabled !== undefined && typeof value.fastHlsEnabled !== 'boolean') ||
+    !Array.isArray(value.iceServers) ||
+    value.iceServers.length > 8 ||
+    value.iceServers.some(
+      (server) =>
+        !server ||
+        !Array.isArray(server.urls) ||
+        !server.urls.length ||
+        server.urls.length > 8 ||
+        server.urls.some(
+          (url) => typeof url !== 'string' || url.length > 300 || !iceUrl.test(url),
+        ) ||
+        (server.username != null &&
+          (typeof server.username !== 'string' || server.username.length > 512)) ||
+        (server.credential != null &&
+          (typeof server.credential !== 'string' || server.credential.length > 512)),
+    )
+  )
+    throw new Error('Invalid playback capabilities');
+  return value;
+}
+
+export function cameraRtcTicket(dto: CameraWebRtcAnswer) {
+  if (!dto || typeof dto.ticket !== 'string' || !/^rt_[\w-]{43}$/.test(dto.ticket))
+    throw new Error('Invalid RTC ticket');
+  const relative = '/camera/webrtc-sessions/' + dto.ticket;
+  async function release() {
+    // 仍携带同源会话；旧连接释放失败不得注销当前用户。
+    await cameraRtcClient().delete(relative, { mode: 'optional' });
+  }
+  try {
+    if (
+      dto.type !== 'answer' ||
+      !validSdp(dto.sdp) ||
+      typeof dto.expiresAt !== 'string' ||
+      !Number.isFinite(Date.parse(dto.expiresAt))
+    )
+      throw new Error('Invalid RTC answer');
+    return {
+      answer: { type: dto.type, sdp: dto.sdp } satisfies RTCSessionDescriptionInit,
+      expiresAt: Date.parse(dto.expiresAt),
+      initial: preparation({ status: dto.status, audioAvailable: dto.audioAvailable }),
+      async heartbeat(signal: AbortSignal) {
+        return preparation(
+          (
+            await cameraRtcClient().post<CameraPreparation>(relative + '/heartbeat', undefined, {
+              signal,
+            })
+          ).data,
+        );
+      },
+      release,
+    };
+  } catch (error) {
+    // 合法票据已签发，即使答复其余字段有误也要回收。
+    void release().catch(() => {});
+    throw error;
+  }
+}
+
 const camera = {
+  async capabilities(signal: AbortSignal) {
+    return cameraCapabilities(
+      (
+        await cameraRtcClient().get<CameraPlaybackCapabilities>('/camera/playback-capabilities', {
+          signal,
+          timeoutMs: 5000,
+        })
+      ).data,
+    );
+  },
+  async startWebRtc(offer: CameraWebRtcOffer) {
+    cameraPath(offer.deviceFingerprint);
+    if (offer.type !== 'offer' || !validSdp(offer.sdp)) throw new Error('Invalid RTC offer');
+    const dto = (
+      await cameraRtcClient().post<CameraWebRtcAnswer>('/camera/webrtc-sessions', offer, {
+        timeoutMs: 45000,
+      })
+    ).data;
+    return cameraRtcTicket(dto);
+  },
   async access(signal: AbortSignal) {
     const access = (
       await getApiClient().get<CameraAccess>('/camera/access', { signal, mode: 'optional' })
