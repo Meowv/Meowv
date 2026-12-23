@@ -965,7 +965,7 @@ it('adds a countdown from the calendar detail through the desktop host', async (
     .get('[data-calendar-month] .month-day[aria-pressed="true"]')
     .trigger('contextmenu');
   const add = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) =>
-    item.textContent?.includes(defaultT('widget.calendar.addCountdown')),
+    item.textContent?.includes('添加倒计时'),
   );
   expect(add).toBeDefined();
   add!.click();

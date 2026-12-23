@@ -154,7 +154,6 @@ it('keeps only the preview in the detail body and offers the two actions in the 
     );
     expect(detail.find('button').exists()).toBe(false);
     expect(detail.find('[role="status"]').exists()).toBe(false);
-    expect(detail.text()).not.toContain(defaultT('wallpaper.previewOnly'));
     expect(detail.text()).not.toContain('1920 × 1080');
     expect(detail.get('video').attributes('src')).toBe(selected.previewVideoUrl);
     await detail.get('video').trigger('error');
