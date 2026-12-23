@@ -1,5 +1,11 @@
 <script setup lang="ts">
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
+import {
+  type CameraTransfer,
+  claimCameraPreview,
+  releaseCameraPreview,
+  takeCameraPreview,
+} from './previewOwner';
 import { defaultT } from '@/i18n';
 import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount, useId } from 'vue';
 import { useAuthStore } from '@/features/account';
@@ -13,6 +19,7 @@ import { UiIcon } from '@/shared/icons';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 const props = defineProps<{
+  previewKey?: string;
   visible: boolean;
   suspended?: boolean;
   isForeground?: () => boolean;
@@ -20,6 +27,7 @@ const props = defineProps<{
 }>();
 const auth = useAuthStore(),
   video = ref<HTMLVideoElement>(),
+  videoHost = ref<HTMLElement>(),
   screen = ref<HTMLElement>();
 const fullscreenButton = ref<HTMLButtonElement>();
 const deviceToggle = ref<HTMLButtonElement>();
@@ -392,7 +400,30 @@ function reveal() {
     }, 2600);
 }
 watch([nativeFullscreen, live, drawerOpen, ptzOpened, details], reveal);
+let origin: CameraTransfer | undefined;
+function returnToWidget() {
+  const session = origin;
+  if (
+    !session ||
+    session.stream !== stream ||
+    !running.value ||
+    props.suspended ||
+    document.hidden ||
+    !auth.isVerified ||
+    session.userId !== auth.userId ||
+    auth.sessionGeneration !== session.generation
+  )
+    return;
+  releaseCameraPreview(stop);
+  session.audio = audio.value;
+  if (session.restore(session, phase.value)) {
+    stream = undefined;
+    video.value = undefined;
+  }
+}
 function stop() {
+  origin = undefined;
+  releaseCameraPreview(stop);
   capture?.abort();
   capture = undefined;
   details.value = undefined;
@@ -543,11 +574,27 @@ function refreshList() {
   })();
 }
 async function refresh() {
+  if (!props.visible) returnToWidget();
   clear();
   const { userId, sessionGeneration } = auth;
   if (!active.value || !userId) return;
   if (!auth.isVerified) {
     notice.value = { kind: 'locked', text: defaultT('camera.unchecked') };
+    return;
+  }
+  const transferred = takeCameraPreview(props.previewKey, userId, sessionGeneration);
+  if (transferred) {
+    devices.value = transferred.devices;
+    selected.value = transferred.selected;
+    ptz.value = true;
+    claimCameraPreview('app', stop);
+    origin = transferred;
+    stream = transferred.stream;
+    stream.setUpdate(updatePlayback);
+    video.value = transferred.video;
+    muted.value = transferred.video.muted;
+    hasPlayed.value = true;
+    updatePlayback(transferred.phase, transferred.audio);
     return;
   }
   const { signal } = (request = new AbortController());
@@ -599,25 +646,28 @@ function select(d?: CameraDevice) {
 function play() {
   if (!active.value || !video.value || !selected.value?.isOnline) return;
   stop();
-  stream = playback(video.value, selected.value.deviceFingerprint, (state, sound, error) => {
-    if (error && denied(error)) return;
-    if (state === 'error') {
-      leavePip();
-      pip.value = false;
-      finishPipReturn();
-      if (!active.value) return;
-    }
-    if (state === 'preparing' || !sound) {
-      muted.value = true;
-      if (video.value) video.value.muted = true;
-    }
-    if (state === 'playing') hasPlayed.value = true;
-    phase.value = state;
-    if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
-    audio.value = sound;
-    problem.value = error ? message(error) : '';
-  });
+  claimCameraPreview('app', stop);
+  stream = playback(video.value, selected.value.deviceFingerprint, updatePlayback);
   void stream.start();
+}
+function updatePlayback(state: Phase, sound: boolean, error?: unknown) {
+  if (error && denied(error)) return;
+  if (state === 'error') {
+    releaseCameraPreview(stop);
+    leavePip();
+    pip.value = false;
+    finishPipReturn();
+    if (!active.value) return;
+  }
+  if (state === 'preparing' || !sound) {
+    muted.value = true;
+    if (video.value) video.value.muted = true;
+  }
+  if (state === 'playing') hasPlayed.value = true;
+  phase.value = state;
+  if (state !== 'playing') closePtz(!!ptzPanel.value?.contains(document.activeElement));
+  audio.value = sound;
+  problem.value = error ? message(error) : '';
 }
 async function move(direction: CameraDirection) {
   const current = stream;
@@ -825,6 +875,40 @@ watch(
     }
   },
 );
+// 播放器绑定原 video；切换宿主时移动节点，保留解码器、缓冲和直播票据。
+watch(
+  [videoHost, video],
+  ([host, element], _, cleanup) => {
+    if (!host) return;
+    if (!element) {
+      const fresh = document.createElement('video');
+      fresh.playsInline = true;
+      fresh.muted = true;
+      video.value = fresh;
+      return;
+    }
+    element.disablePictureInPicture = false;
+    host.replaceChildren(element);
+    element.addEventListener('resize', updateResolution);
+    element.addEventListener('enterpictureinpicture', syncPip);
+    element.addEventListener('leavepictureinpicture', syncPip);
+    cleanup(() => {
+      element.removeEventListener('resize', updateResolution);
+      element.removeEventListener('enterpictureinpicture', syncPip);
+      element.removeEventListener('leavepictureinpicture', syncPip);
+    });
+    if (live.value && element.paused) {
+      const session = stream;
+      void element.play().catch(() => {
+        if (stream === session && live.value) {
+          stop();
+          problem.value = defaultT('camera.previewFailed');
+        }
+      });
+    }
+  },
+  { flush: 'post' },
+);
 function visibility() {
   page.value = !document.hidden;
 }
@@ -838,6 +922,12 @@ watch(
   () => void refresh(),
   { immediate: true, flush: 'sync' },
 );
+watch(
+  () => props.previewKey,
+  (key) => {
+    if (key && active.value && !running.value) void refresh();
+  },
+);
 document.addEventListener('visibilitychange', visibility);
 document.addEventListener('fullscreenchange', syncFullscreen);
 window.addEventListener('pagehide', clear);
@@ -845,6 +935,7 @@ onBeforeUnmount(() => {
   clearTimeout(hideTimer);
   resize?.disconnect();
   frame?.removeEventListener('keydown', dismissLayer);
+  returnToWidget();
   clear();
   document.removeEventListener('visibilitychange', visibility);
   document.removeEventListener('fullscreenchange', syncFullscreen);
@@ -1064,15 +1155,7 @@ onBeforeUnmount(() => {
           </button>
         </header>
         <div class="viewport" :class="{ live }" tabindex="0" @dblclick="live && toggleFullscreen()">
-          <video
-            ref="video"
-            :class="{ fill }"
-            @resize="updateResolution"
-            playsinline
-            muted
-            @enterpictureinpicture="syncPip"
-            @leavepictureinpicture="syncPip"
-          ></video>
+          <div ref="videoHost" class="video-host" :class="{ fill }"></div>
           <div v-if="!live" class="preview-state" @dblclick.stop>
             <UiIcon v-if="connecting" name="loader" :size="36" class="loading" />
             <strong v-if="connecting">{{ statusLabel }}</strong>
@@ -1345,13 +1428,14 @@ main {
 .viewport.live {
   background: #000;
 }
-.viewport:not(.live) video {
+.viewport:not(.live) .video-host {
   visibility: hidden;
 }
-video.fill {
+.video-host.fill :deep(video) {
   object-fit: cover;
 }
-video {
+.video-host,
+.video-host :deep(video) {
   position: absolute;
   inset: 0;
   width: 100%;

@@ -17,6 +17,7 @@ import { woodenFishDefinition } from './wooden-fish/definition';
 import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './weibo-hot/definition';
 import { radioDefinition } from './radio/definition';
+import { cameraDefinition } from './camera/definition';
 import { booksContinueDefinition } from './books-continue/definition';
 import { musicDefinition } from './music/definition';
 
@@ -40,6 +41,7 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   weiboHot: weiboHotDefinition,
   radio: radioDefinition,
   music: musicDefinition,
+  camera: cameraDefinition,
   booksContinue: booksContinueDefinition,
 };
 

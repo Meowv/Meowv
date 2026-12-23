@@ -596,11 +596,11 @@ it('设备、播放和显示菜单与播放器共用当前会话', async () => {
   expect(command('playback.mute').icon).toBe('volume-off');
   expect(wrapper.get('video').element.muted).toBe(false);
   expect(command('view.cover').checked).toBe(true);
-  expect(wrapper.get('video').classes()).toContain('fill');
+  expect(wrapper.get('.video-host').classes()).toContain('fill');
   await command('view.contain').invoke('menu');
-  expect(wrapper.get('video').classes()).not.toContain('fill');
+  expect(wrapper.get('.video-host').classes()).not.toContain('fill');
   await command('view.cover').invoke('menu');
-  expect(wrapper.get('video').classes()).toContain('fill');
+  expect(wrapper.get('.video-host').classes()).toContain('fill');
   await command('playback.reconnect').invoke('menu');
   expect(player.start).toHaveBeenCalledTimes(2);
   await command('device.select.1').invoke('menu');
