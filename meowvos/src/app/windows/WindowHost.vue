@@ -1083,15 +1083,6 @@ function windowControlCommands(id: string): WindowCommand[] {
       icon: 'maximize',
       invoke: () => toggleFill(instance),
     });
-  const openWith = props.windowFiles?.(instance)?.pickWith;
-  if (openWith)
-    controls.push({
-      id: 'file.pick-with',
-      section: 'file',
-      label: props.t('files.pickWith'),
-      icon: 'apps',
-      invoke: openWith,
-    });
   const app = owningApp(instance);
   if (!app) return controls;
   const peers = renderedWindows.value.filter(

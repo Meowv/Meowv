@@ -113,9 +113,6 @@ let observer: ResizeObserver | undefined;
 const systemEntries = computed(() => systemMenuEntries(t, auth.isAuthenticated));
 const fileEntries = computed<MenuEntry[]>(() => [
   { id: 'pick', label: t('files.pick'), icon: 'files' },
-  ...(props.files.pickWith
-    ? [{ id: 'pick-with', label: t('files.pickWith'), icon: 'apps' as const }]
-    : []),
   recent.entry.value,
 ]);
 const leftMenu = computed(() => active.value === 'system' || active.value === 'files');
@@ -186,7 +183,6 @@ function selectSystem(id: string) {
     }
     close(true);
     if (id === 'pick') void props.files.pick();
-    if (id === 'pick-with') void props.files.pickWith?.();
     return;
   }
   if (id === 'starter-guide') {

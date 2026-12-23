@@ -35,16 +35,12 @@ import {
 import { RecentFiles, sameRecentEntry, type RecentEntry } from '@/core/files/recent';
 import { showToast } from '@/shared/composables/useToast';
 
-export type FileDialog =
-  | {
-      kind: 'choose';
-      name: string;
-      handlers: FileHandler[];
-      finish: (appId?: string, remember?: boolean) => void;
-    }
-  | { kind: 'conflict'; name: string; finish: (choice?: 'overwrite' | 'saveAs') => void };
-
-type OpenIntent = 'auto' | 'scoped' | 'choose' | 'preview' | 'recent' | 'dedicated';
+export type FileDialog = {
+  kind: 'conflict';
+  name: string;
+  finish: (choice?: 'overwrite' | 'saveAs') => void;
+};
+type OpenIntent = 'auto' | 'scoped' | 'preview' | 'recent';
 interface OpenBatch {
   id: string;
   previews: number;
@@ -139,63 +135,23 @@ export function useFileCenter({
     if (scope.signal.aborted || signal.aborted) throw new FileFailure('scope');
     if (!enabled()) throw new FileFailure('cancelled');
   }
-  async function choose(
-    file: File,
-    request: OpenRequest,
-    signal: AbortSignal,
-  ): Promise<{ handler: RegisteredHandler; dedicated: RegisteredHandler[] } | 'offer-preview'> {
+  function resolveHandler(file: File, { intent, appId }: OpenRequest) {
     const { key, dedicated, unavailable } = matching(file);
     if (unavailable) throw new FileFailure('unavailable');
-    const { intent, appId } = request;
-    if (intent === 'preview' || (intent === 'recent' && preview && appId === preview.appId)) {
-      if (!preview) throw new FileFailure('unsupported');
-      return { handler: preview, dedicated };
-    }
-    const preference = 'file-default:' + key;
+    const handler = appId ? dedicated.find((entry) => entry.appId === appId) : dedicated[0];
     if (
-      intent === 'auto' &&
-      preview &&
-      dedicated.length === 1 &&
-      dedicated[0]?.previewByDefault?.some((ext) => key === '.' + ext)
+      intent === 'preview' ||
+      (intent === 'recent' && preview && appId === preview.appId) ||
+      (intent === 'auto' &&
+        preview &&
+        (!handler || handler.previewByDefault?.some((ext) => key === '.' + ext)))
     ) {
-      const preferred = await storage?.get(preference).catch(() => null);
-      return { handler: preferred === dedicated[0].appId ? dedicated[0] : preview, dedicated };
+      if (!preview) throw new FileFailure('unsupported');
+      return { handler: preview, dedicated: dedicated[0] };
     }
-    let candidates = appId ? dedicated.filter((handler) => handler.appId === appId) : dedicated;
-    if (intent === 'choose' && preview) candidates = [...dedicated, preview];
-    if (!candidates.length) {
-      if (intent === 'auto' && preview) return { handler: preview, dedicated };
-      // 仅 App 内主动选择/拖入的不匹配可提示一次；失权等异常不进入这里。
-      if (intent === 'scoped' && preview) return 'offer-preview';
-      throw new FileFailure('unsupported');
-    }
-    if (candidates.length === 1 && !(intent === 'choose' && preview))
-      return { handler: candidates[0]!, dedicated };
-    if (intent !== 'choose' && intent !== 'dedicated') {
-      const id = await storage?.get(preference).catch(() => null);
-      const preferred = candidates.find((handler) => handler.appId === id);
-      if (preferred) return { handler: preferred, dedicated };
-    }
-    checkContext(signal, request.isCurrent);
-    if (dialog.value) throw new FileFailure('cancelled');
-    const handler = await new Promise<RegisteredHandler>((resolve, reject) => {
-      signal.addEventListener('abort', close, { once: true });
-      dialog.value = {
-        kind: 'choose',
-        name: file.name,
-        handlers: candidates,
-        finish(id, remember) {
-          signal.removeEventListener('abort', close);
-          dialog.value = undefined;
-          const chosen = candidates.find((entry) => entry.appId === id);
-          if (!chosen) return reject(new FileFailure('cancelled'));
-          if (remember && chosen.role !== 'preview')
-            void storage?.set(preference, chosen.appId).catch(() => warn('files.storage'));
-          resolve(chosen);
-        },
-      };
-    });
-    return { handler, dedicated };
+    if (handler) return { handler, dedicated: handler };
+    if (intent === 'scoped' && preview) return 'offer-preview';
+    throw new FileFailure('unsupported');
   }
 
   function report(reason: unknown) {
@@ -282,7 +238,6 @@ export function useFileCenter({
         return inbox.receive(receiver);
       },
       pick: pickLocal,
-      pickWith: preview && !isPreview ? () => pick({ intent: 'choose', signal }) : undefined,
       recentFiles: recent,
       preview: isPreview
         ? Object.freeze({
@@ -299,8 +254,6 @@ export function useFileCenter({
           })
         : undefined,
       open: (input) => open(input, { ...target, signal }),
-      openWith: (input, mode = 'choose') =>
-        open(input, { intent: mode === 'prefer' ? 'auto' : 'choose', signal }),
       drop: dropLocal,
       save,
       saveAs: saveCopy,
@@ -331,8 +284,7 @@ export function useFileCenter({
     if (!input) return;
     const { signal = scope.signal, recentId, isCurrent, batch } = request;
     checkContext(signal, isCurrent);
-    const decision = await choose(input.file, request, signal);
-    checkContext(signal, isCurrent);
+    const decision = resolveHandler(input.file, request);
     if (decision === 'offer-preview') {
       showToast(t('files.previewOffer'), {
         kind: 'info',
@@ -393,7 +345,6 @@ export function useFileCenter({
     // 即使输入含原句柄，预览收件人只能看明示的一次性只读对象。
     await port.inbox.send({ file: input.file, source: input.source }, (session) => {
       let ready = false;
-      const first = dedicated[0];
       previewSources.set(
         session,
         Object.freeze({
@@ -402,28 +353,21 @@ export function useFileCenter({
           signal: session.signal,
           batchKey: batch?.id,
           markReady() {
-            if (
-              ready ||
-              !storage ||
-              scope.signal.aborted ||
-              session.signal.aborted ||
-              (dedicated.length && request.intent !== 'auto' && request.intent !== 'recent')
-            )
-              return;
+            if (ready || !storage || scope.signal.aborted || session.signal.aborted) return;
             ready = true;
             void remember(input, handler.appId, recentId);
           },
           dedicated:
-            first &&
+            dedicated &&
             Object.freeze({
-              label:
-                dedicated.length === 1
-                  ? t(getSystemApp(first.appId)?.titleKey ?? first.appId)
-                  : t('files.otherApp'),
+              label: t(getSystemApp(dedicated.appId)?.titleKey ?? dedicated.appId),
               open: (isCurrent?: () => boolean) =>
-                open(input, { intent: 'dedicated', signal: session.signal, isCurrent }).catch(
-                  report,
-                ),
+                open(input, {
+                  intent: 'scoped',
+                  appId: dedicated.appId,
+                  signal: session.signal,
+                  isCurrent,
+                }).catch(report),
             }),
         }),
       );
@@ -656,7 +600,6 @@ export function useFileCenter({
   }
   const actions: FileActions = {
     pick: () => pick(),
-    pickWith: preview ? () => pick({ intent: 'choose' }) : undefined,
     recentFiles: recentActions(),
   };
   return {

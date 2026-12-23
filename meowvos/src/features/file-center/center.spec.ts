@@ -124,26 +124,6 @@ it('keeps a failed load or a late response out of a new account', async () => {
   await expect(pending).rejects.toMatchObject({ code: 'scope' });
   expect(seen).toHaveLength(0);
 });
-it('uses a scoped default, allows a one-off override and cancels the chooser on lock', async () => {
-  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { center, port, scoped, seen, enabled } = setup(undefined, 'A');
-  const pick = port.openWith(source);
-  await flushPromises();
-  const state = center.dialog.value;
-  if (state?.kind !== 'choose') throw new Error('missing chooser');
-  state.finish('editor', true);
-  await pick;
-  expect(seen[0].appId).toBe('editor');
-  expect(await scoped.get('file-default:.txt')).toBe('editor');
-  expect(await setup(undefined, 'B').scoped.get('file-default:.txt')).toBeNull();
-  expect(await setup().scoped.get('file-default:.txt')).toBeNull();
-  const again = port.openWith(source);
-  await flushPromises();
-  enabled.value = false;
-  await expect(again).rejects.toMatchObject({ code: 'cancelled' });
-  expect(center.dialog.value).toBeUndefined();
-});
-
 it('does not intercept internal drags, app drop zones or blocked file opens', async () => {
   vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
   const { center, seen, enabled } = setup([reader]);
@@ -420,17 +400,16 @@ it('does not dispatch a delayed recent open after a menu change or a record refr
   expect(seen).toHaveLength(0);
 });
 
-it('applies the remembered default on the next desktop drop and discards late recent reads', async () => {
+it('discards late recent reads after disposal', async () => {
   vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { center, scoped, seen } = setup(undefined, 'remembered');
-  await scoped.set('file-default:.txt', 'editor');
+  const { center, seen } = setup([reader]);
   center.drop({
     type: 'drop',
     dataTransfer: { types: ['Files'], files: [source.file] },
     preventDefault: vi.fn(),
   } as unknown as DragEvent);
   await flushPromises();
-  expect(seen[0].appId).toBe('editor');
+  expect(seen[0].appId).toBe('reader');
   let resolve!: (value: ReturnType<typeof recentRecord>[]) => void;
   vi.spyOn(RecentFiles.prototype, 'list').mockImplementation(
     () =>
@@ -483,25 +462,27 @@ const picture = {
   source: 'app' as const,
 };
 
-it('uses the real default before the fallback, with no extra chooser', async () => {
-  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, scoped, seen, previewed, center } = setup(
-    [reader, editor, fallback],
-    'preview-default',
-  );
-  await scoped.set('file-default:.txt', 'editor');
-  await port.openWith(source, 'prefer');
-  expect(seen.map(({ appId }) => appId)).toEqual(['editor']);
+async function desktopDrop(center: ReturnType<typeof setup>['center'], file: File) {
+  center.drop({
+    type: 'drop',
+    dataTransfer: { types: ['Files'], files: [file] },
+    preventDefault: vi.fn(),
+  } as unknown as DragEvent);
+  await flushPromises();
+}
+it('opens Markdown immediately in Preview from the desktop', async () => {
+  const { center, previewed } = setup([reader, fallback]);
+  const file = new File(['# hello'], 'note.md', { type: 'text/plain' });
+  await desktopDrop(center, file);
+  expect(previewed[0]?.file).toBe(file);
   expect(center.dialog.value).toBeUndefined();
-  expect(previewed).toHaveLength(0);
-  expect(remember).toHaveBeenCalledTimes(1);
 });
 
 it('hands unresolved local files to the preview as only a File and grants no save rights', async () => {
   const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, seen, previewed, instances, center } = setup([reader, fallback], 'preview-only');
+  const { port, seen, previewed, instances, center } = setup([fallback, reader], 'preview-only');
   const handle = { kind: 'file' } as FileSystemFileHandle;
-  await port.openWith({ ...picture, handle }, 'prefer');
+  await port.open({ ...picture, handle });
   expect(seen).toHaveLength(0);
   const previewedFile = previewed[0]!;
   expect(previewedFile.file).toBe(picture.file);
@@ -518,7 +499,7 @@ it('hands unresolved local files to the preview as only a File and grants no sav
     'app-preview',
     undefined,
   );
-  await port.openWith({ ...picture, file: new File([], 'notes.docx') }, 'prefer');
+  await port.open({ ...picture, file: new File([], 'notes.docx') });
   expect(remember).toHaveBeenCalledTimes(1); // 信息页没有调用实际内容就绪。
   instances.value = instances.value.filter(({ id }) => id !== 'preview');
   expect(previewed[1]?.signal.aborted).toBe(true);
@@ -526,21 +507,10 @@ it('hands unresolved local files to the preview as only a File and grants no sav
   expect(remember).toHaveBeenCalledTimes(1);
 });
 
-it('explicit Open With offers read-only preview beside one dedicated handler but does not change defaults or history', async () => {
-  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, scoped, previewed, seen, center } = setup([reader, fallback], 'preview-once');
-  await scoped.set('file-default:.txt', 'reader');
-  const pending = port.openWith(source);
-  await flushPromises();
-  const dialog = center.dialog.value;
-  if (dialog?.kind !== 'choose') throw new Error('missing chooser');
-  expect(dialog.handlers.map(({ appId }) => appId)).toEqual(['reader', 'app-preview']);
-  dialog.finish('app-preview', true);
-  await pending;
+it('lets Preview open a book without a prompt and hand it off explicitly', async () => {
+  const { port, previewed, seen } = setup([fallback, reader]);
+  await port.open(source);
   expect(seen).toHaveLength(0);
-  previewed[0]!.markReady();
-  expect(remember).not.toHaveBeenCalled();
-  expect(await scoped.get('file-default:.txt')).toBe('reader');
   await previewed[0]?.dedicated?.open(() => false);
   expect(seen).toHaveLength(0);
   await previewed[0]?.dedicated?.open();
@@ -548,24 +518,19 @@ it('explicit Open With offers read-only preview beside one dedicated handler but
   expect(seen[0]?.appId).toBe('reader');
 });
 
-it('does not reroute blocked, unmounted or failed dedicated opens into preview', async () => {
-  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+it('does not reroute blocked or failed dedicated opens into preview', async () => {
   const loading = { ...reader, prepare: vi.fn().mockRejectedValue(new Error('load failure')) };
   const unavailable = [{ ...editor, extensions: ['docx'] }];
-  const { port, previewed, center } = setup(
+  const { center, previewed } = setup(
     [loading, fallback],
     'preview-blocked',
     undefined,
     unavailable,
   );
-  await expect(port.openWith(source, 'prefer')).rejects.toMatchObject({ code: 'load' });
-  const reserved = { file: new File([], 'private.docx'), source: 'app' as const };
-  await expect(port.openWith(reserved, 'prefer')).rejects.toMatchObject({ code: 'unavailable' });
-  await expect(port.openWith(reserved)).rejects.toMatchObject({ code: 'unavailable' });
-  const pending = port.openWith(picture);
-  await flushPromises();
-  center.close();
-  await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
+  await desktopDrop(center, source.file);
+  expect(toastItems.value.at(-1)?.message).toBe(defaultT('files.load'));
+  await desktopDrop(center, new File([], 'private.docx'));
+  expect(toastItems.value.at(-1)?.message).toBe(defaultT('files.unavailable'));
   expect(previewed).toHaveLength(0);
 });
 
@@ -605,10 +570,10 @@ it('discards a delayed preview when a newer selection has already opened', async
     release = resolve;
   });
   const prepare = vi.fn().mockReturnValueOnce(delayed).mockResolvedValue(undefined);
-  const { port, previewed } = setup([reader, { ...fallback, prepare }]);
-  const first = port.openWith(picture, 'prefer');
+  const { port, previewed } = setup([{ ...fallback, prepare }, reader]);
+  const first = port.open(picture);
   await flushPromises();
-  await port.openWith({ ...picture, file: new File([], 'next.png') }, 'prefer');
+  await port.open({ ...picture, file: new File([], 'next.png') });
   release();
   await expect(first).rejects.toMatchObject({ code: 'cancelled' });
   expect(previewed.map((item) => item.file.name)).toEqual(['next.png']);
@@ -669,34 +634,28 @@ it('defaults PDF and TXT to Preview, keeps explicit Books handoff and opens EPUB
     ...reader,
     appId: 'app-books',
     previewByDefault: ['pdf', 'txt'],
-    extensions: ['pdf', 'txt', 'epub', 'cbz'],
+    extensions: ['pdf', 'txt', 'epub', 'cbz', 'mobi', 'azw3', 'fb2'],
   };
-  const { port, previewed, seen } = setup([books, fallback]);
+  const { center, previewed, seen, port } = setup([books, fallback]);
   for (const ext of ['PDF', 'txt']) {
     const input = { ...source, file: new File(['x'], 'sample.' + ext) };
-    await port.openWith(input, 'prefer');
+    await desktopDrop(center, input.file);
     const item = previewed.at(-1)!;
     expect(item.file).toBe(input.file);
     item.markReady();
-    expect(remember).toHaveBeenCalledWith(input, 'app-preview', undefined);
+    expect(remember).toHaveBeenCalledWith(
+      expect.objectContaining({ file: input.file }),
+      'app-preview',
+      undefined,
+    );
     await item.dedicated!.open();
     expect(seen.at(-1)?.file).toBe(input.file);
   }
-  for (const ext of ['epub', 'cbz']) {
+  for (const ext of ['epub', 'cbz', 'mobi', 'azw3', 'fb2']) {
     const input = { ...source, file: new File(['x'], 'sample.' + ext) };
-    await port.openWith(input, 'prefer');
+    await desktopDrop(center, input.file);
     expect(seen.at(-1)?.file).toBe(input.file);
   }
-});
-
-it('respects an explicit default reader for a preview-first extension', async () => {
-  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, scoped, seen, previewed } = setup(
-    [{ ...reader, previewByDefault: ['txt'] }, fallback],
-    'reader-default',
-  );
-  await scoped.set('file-default:.txt', 'reader');
-  await port.openWith(source, 'prefer');
-  expect(seen[0]?.appId).toBe('reader');
-  expect(previewed).toHaveLength(0);
+  await port.open(source);
+  expect(seen.at(-1)?.file).toBe(source.file);
 });
