@@ -202,6 +202,8 @@ internal static class LayoutValidator
         }
 
         ValidateWidgetBasics(item, path, result);
+        if (item is { WidgetType: WidgetType.Camera, WidgetSize: not (null or WidgetSize.Medium or WidgetSize.Large) })
+            result.Error("invalid_widget_size", $"{path}.widgetSize", "Camera requires a medium or large widget.");
         if (item is { WidgetType: WidgetType.BooksContinue, WidgetSize: not (null or WidgetSize.Medium) })
             result.Error("invalid_widget_size", $"{path}.widgetSize", "Continue reading requires a medium widget.");
         ValidateStickyNote(item, path, result);
