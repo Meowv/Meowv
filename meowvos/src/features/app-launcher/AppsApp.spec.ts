@@ -53,11 +53,18 @@ it('focuses the same compact search field and launches only the selected match',
     expect(search.element.value).toBe('cal');
     await search.trigger('keydown', { key: 'ArrowDown' });
     await search.trigger('keydown', { key: 'ArrowRight' });
-    expect(app.get('.apps-tile-selected').attributes('data-app-id')).toBe('app-calculator');
+    const calculator = app.get<HTMLButtonElement>('[data-app-id="app-calculator"]');
+    expect(calculator.classes()).toContain('apps-tile-selected');
     await search.trigger('keydown', { key: 'Enter', isComposing: true });
     expect(launch).not.toHaveBeenCalled();
     await search.trigger('keydown', { key: 'Enter' });
     expect(launch).toHaveBeenCalledExactlyOnceWith('calculator');
+
+    await search.setValue('cal');
+    calculator.element.focus();
+    await calculator.trigger('keydown', { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(app.get('[data-app-id="app-calendar"]').element);
+    expect(app.find('.apps-tile-selected').exists()).toBe(false);
   } finally {
     app.unmount();
     width.mockRestore();

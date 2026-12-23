@@ -124,7 +124,12 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
   const focused = event.target === input.value;
-  const current = visible.value.findIndex((app) => app.id === selected.value);
+  const currentId = focused
+    ? selected.value
+    : event.target instanceof HTMLButtonElement
+      ? event.target.dataset.appId
+      : undefined;
+  const current = visible.value.findIndex((app) => app.id === currentId);
   if (event.key === 'Enter' && focused) {
     const app = visible.value[current < 0 ? 0 : current];
     if (app) {
@@ -147,9 +152,9 @@ function onKeydown(event: KeyboardEvent): void {
     visible.value[
       Math.max(0, Math.min(visible.value.length - 1, current < 0 ? 0 : current + offset))
     ]!;
-  selected.value = next.id;
   const tile = grid.value?.querySelector<HTMLElement>(`[data-app-id="${next.id}"]`);
-  if (!focused) tile?.focus({ preventScroll: true });
+  if (focused) selected.value = next.id;
+  else tile?.focus({ preventScroll: true });
   tile?.scrollIntoView?.({ block: 'nearest' });
 }
 
@@ -288,6 +293,7 @@ onBeforeUnmount(() => {
           :aria-label="t('desktop.searchApps')"
           :placeholder="t('desktop.searchApps')"
           data-window-initial-focus
+          @blur="selected = undefined"
         />
         <button
           v-if="query"
@@ -315,7 +321,6 @@ onBeforeUnmount(() => {
               'apps-tile-grabbed': ghost?.app.id === app.id,
             }"
             :data-app-id="app.id"
-            @focus="selected = app.id"
             @pointerdown="beginDrag($event, app)"
             @click="launch(app)"
             @contextmenu="showMenu($event, app)"
@@ -430,9 +435,7 @@ onBeforeUnmount(() => {
   touch-action: none;
   user-select: none;
 }
-.apps-tile:hover {
-  background: var(--meowv-os-hover);
-}
+.apps-tile:hover,
 .apps-tile:focus-visible,
 .apps-tile-selected {
   background: var(--meowv-os-selected);
