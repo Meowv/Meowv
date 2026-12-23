@@ -215,10 +215,11 @@ it('普通窗口重选相同设备不终止或重新创建播放', async () => {
   expect(wrapper.get('main header b').text()).toBe('楼道');
 });
 
-it('刷新前停流，重新鉴权后按指纹恢复设备及新名称，但不自动开播', async () => {
+it('刷新设备不中断播放，按指纹恢复选择并更新名称', async () => {
   const { wrapper, player, access, list } = await mountCamera();
   await wrapper.get('aside > button:last-child').trigger('click');
   await wrapper.get('.viewport button').trigger('click');
+  const video = wrapper.get('video').element;
   let giveAccess!: (value: Awaited<ReturnType<typeof meowvOSApi.camera.access>>) => void;
   access.mockImplementationOnce(
     () =>
@@ -228,30 +229,60 @@ it('刷新前停流，重新鉴权后按指纹恢复设备及新名称，但不�
   );
   list.mockResolvedValueOnce([devices[0], { ...devices[1], displayName: '改名后的楼道' }]);
   const refresh = wrapper.get('aside header button').element as HTMLButtonElement;
-  // 即使 DOM 尚未更新，重复点击也不能把待恢复的指纹盖掉。
+  // 即使 DOM 尚未更新，重复点击也不能发起第二次刷新。
   refresh.click();
   refresh.click();
   await flushPromises();
-  expect(player.stop).toHaveBeenCalledOnce();
-  expect(player.start).toHaveBeenCalledOnce();
   expect(access).toHaveBeenCalledTimes(2);
   expect(list).toHaveBeenCalledOnce();
-  expect(wrapper.find('video').exists()).toBe(false);
-  expect(wrapper.text()).toContain('正在检查权限');
+  expect(wrapper.find('video').exists()).toBe(true);
+  expect(wrapper.text()).not.toContain('正在检查权限');
+  expect(wrapper.get('.video-status').text()).toBe('正在播放');
+  expect(player.stop).not.toHaveBeenCalled();
 
   giveAccess({ authorized: true, serviceAvailable: true, status: 'authorized' });
   await flushPromises();
   expect(list).toHaveBeenCalledTimes(2);
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('改名后的楼道');
-  expect(wrapper.get('main [role="status"]').text()).toBe('设备已刷新，请手动开始预览');
-  expect(wrapper.get('.video-status').text()).toBe('已停止');
+  expect(wrapper.find('main [role="status"]').exists()).toBe(false);
+  expect(wrapper.get('.video-status').text()).toBe('正在播放');
+  expect(wrapper.get('video').element).toBe(video);
+  expect(player.stop).not.toHaveBeenCalled();
   expect(player.start).toHaveBeenCalledOnce();
+});
+
+it('刷新设备失败但权限仍有效时不中断播放', async () => {
+  const { wrapper, player, list } = await mountCamera();
   await wrapper.get('.viewport button').trigger('click');
-  expect(player.start).toHaveBeenCalledTimes(2);
-  expect(makePlayer.mock.calls.map((c) => c[1])).toEqual([
-    devices[1].deviceFingerprint,
-    devices[1].deviceFingerprint,
-  ]);
+  list.mockRejectedValueOnce(new ApiError('unavailable', 503));
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  expect(player.stop).not.toHaveBeenCalled();
+  expect(wrapper.get('.video-status').text()).toBe('正在播放');
+  expect(wrapper.get('.video-notice').text()).toBe('摄像头服务暂不可用');
+  expect(wrapper.find('aside > button').exists()).toBe(true);
+});
+
+it('刷新期间切换设备不会被迟到结果改回原设备', async () => {
+  const { wrapper, player, list } = await mountCamera();
+  await wrapper.get('.viewport button').trigger('click');
+  let finish!: (value: typeof devices) => void;
+  list.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  await wrapper.get('aside header button').trigger('click');
+  await flushPromises();
+  await wrapper.get('aside > button:last-child').trigger('click');
+  expect(player.stop).toHaveBeenCalledOnce();
+  expect(wrapper.get('main header b').text()).toBe('楼道');
+  finish([devices[0], devices[1]]);
+  await flushPromises();
+  expect(wrapper.get('main header b').text()).toBe('楼道');
+  expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('楼道');
+  expect(player.stop).toHaveBeenCalledOnce();
 });
 
 it('刷新后不再有原设备时保留列表并要求另选，不默认跳到首台', async () => {
@@ -281,6 +312,7 @@ it('仍存在但离线的设备继续选中，不能手动播放', async () => {
   await flushPromises();
   expect(player.stop).toHaveBeenCalledOnce();
   expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('楼道');
+  expect(wrapper.get('aside [aria-pressed="true"]').text()).toContain('离线');
   expect(wrapper.get('.viewport button').text()).toBe('设备离线');
   expect(wrapper.get('.viewport').text()).toContain('刷新设备');
   expect(wrapper.get('.viewport button').element.hasAttribute('disabled')).toBe(true);
@@ -319,7 +351,7 @@ it('旧账号的迟到列表不能覆盖新会话或恢复上一个账号的设�
   );
   await wrapper.get('aside header button').trigger('click');
   await flushPromises();
-  expect(player.stop).toHaveBeenCalledOnce();
+  expect(player.stop).not.toHaveBeenCalled();
 
   list.mockResolvedValueOnce([{ ...devices[0], displayName: '新会话的设备' }]);
   auth.userId = 'other-test-user';
@@ -410,15 +442,55 @@ it('无授权用锁、设备为空不是权限失败，无须匹配翻译结尾�
   expect(wrapper.find('video').exists()).toBe(false);
 });
 
-it('键盘刷新设备后有明确焦点位置，不恢复已销毁的抽屉按钮', async () => {
+it('抽屉内键盘刷新设备不关闭抽屉，焦点留在刷新按钮', async () => {
   const { wrapper, toggle } = await mountCamera(480);
   await toggle.trigger('click');
   const refresh = wrapper.get('button[aria-label="刷新设备"]');
   (refresh.element as HTMLButtonElement).focus();
   await refresh.trigger('click');
   await flushPromises();
+  expect(wrapper.find('aside').exists()).toBe(true);
+  expect(document.activeElement).toBe(refresh.element);
+});
+
+it('抽屉内刷新鉴权失效时关闭抽屉并把焦点交给入口操作', async () => {
+  const { wrapper, toggle, access } = await mountCamera(480);
+  await toggle.trigger('click');
+  const refresh = wrapper.get('button[aria-label="刷新设备"]');
+  (refresh.element as HTMLButtonElement).focus();
+  access.mockResolvedValueOnce({ authorized: false, serviceAvailable: true, status: 'forbidden' });
+  await refresh.trigger('click');
+  await flushPromises();
   expect(wrapper.find('aside').exists()).toBe(false);
-  expect(document.activeElement).toBe(wrapper.get('main header button').element);
+  const action = wrapper.get('.gate button');
+  expect(action.text()).toBe('重新检查');
+  expect(document.activeElement).toBe(action.element);
+});
+
+it('连接中预览区只保留加载图标，底部状态保留', async () => {
+  const frame = document.createElement('div');
+  frame.dataset.windowFrame = '';
+  document.body.append(frame);
+  cleanup.push(() => frame.remove());
+  const { wrapper } = await mountCamera(691, { frame, bind: () => () => {} });
+  makePlayer.mockImplementationOnce((_, __, update) => {
+    update('preparing', false);
+    return { start: vi.fn(), stop: vi.fn(), move: vi.fn() };
+  });
+  await wrapper.get('.viewport button').trigger('click');
+  const state = wrapper.get('.preview-state');
+  expect(state.find('svg').exists()).toBe(true);
+  expect(state.text()).toBe('');
+  expect(wrapper.get('.footer-status').text()).toBe('正在准备');
+  expect(wrapper.findAll('.video-status')).toHaveLength(1);
+});
+
+it('设备列表只显示名称和型号，不显示在线文字、勾选和图标', async () => {
+  const { wrapper } = await mountCamera();
+  const row = wrapper.get('aside > button');
+  expect(row.text()).toBe('入口测试');
+  expect(row.findAll('svg')).toHaveLength(0);
+  expect(wrapper.get('aside').text()).not.toContain('在线');
 });
 
 it('从顶栏命令打开窄窗抽屉后，Esc 回到真实标题按钮而非不存在的局部视频按钮', async () => {
