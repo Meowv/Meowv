@@ -686,6 +686,7 @@ const inWindow = useWindowCommands(
             :mime="file.type"
             :last-modified="file.lastModified"
             :width="image?.width"
+            :photo="image?.photo"
             :height="image?.height"
             :animated="image?.animated && !image.gif"
           />

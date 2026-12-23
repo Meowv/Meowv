@@ -4,6 +4,7 @@ import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import type { PreviewSource } from '@/contracts/files';
 import {
   type PreviewEncoding,
+  type PhotoInfo,
   PREVIEW_LIMITS,
   createPreviewTextReader,
   inspectPreview,
@@ -20,6 +21,7 @@ type View =
       height: number;
       animated: boolean;
       gif: boolean;
+      photo?: PhotoInfo;
       bitmap: ImageBitmap;
     }
   | { kind: 'plain-text'; encoding: PreviewEncoding };
@@ -161,6 +163,7 @@ export function usePreviewSession() {
               view.value = {
                 kind: 'bitmap',
                 animated: decision.animated,
+                photo: decision.photo,
                 gif: decision.mime === 'image/gif',
                 width: rotated ? decision.height : decision.width,
                 height: rotated ? decision.width : decision.height,

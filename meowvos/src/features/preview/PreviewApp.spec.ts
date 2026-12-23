@@ -251,3 +251,37 @@ it('opens the batch and inspector from the keyboard, closes all entries and retu
   expect(wrapper.find('.workspace').exists()).toBe(false);
   expect(document.activeElement).toBe(wrapper.get('.intro button').element);
 });
+
+it('rotates the zoomed image bounds, flips along the visible axes and restores the view without decoding again', async () => {
+  const drawImage = vi.fn();
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage,
+  } as unknown as CanvasRenderingContext2D);
+  const wrapper = mount(ImagePreview, {
+    props: {
+      name: 'photo.jpg',
+      foreground: true,
+      width: 600,
+      height: 300,
+      bitmap: { width: 600, height: 300, close: vi.fn() } as unknown as ImageBitmap,
+    },
+  });
+  cleanup.push(() => wrapper.unmount());
+  const click = (name: string) => wrapper.get('[data-tool="' + name + '"]').trigger('click');
+  const frame = wrapper.get<HTMLElement>('.image-frame').element;
+  const canvas = wrapper.get('canvas').element;
+  await wrapper.get('select').setValue('150');
+  expect(frame.style.width).toBe('900px');
+  await click('rotate-right');
+  expect(frame.style.width).toBe('450px');
+  expect(frame.style.height).toBe('900px');
+  await click('flip-horizontal');
+  expect(canvas.style.transform.replaceAll(' ', '')).toContain('scale(-1,1)');
+  await click('rotate-left');
+  expect(canvas.style.transform.replaceAll(' ', '')).toContain('scale(1,-1)');
+  await click('flip-vertical');
+  await click('restore');
+  expect(wrapper.get('select').element.value).toBe('0');
+  expect(canvas.style.transform).toContain('rotate(0deg)');
+  expect(drawImage).toHaveBeenCalledOnce();
+});

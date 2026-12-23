@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PhotoInfo } from '@/core/files/preview';
 import { computed } from 'vue';
 import { defaultT as t } from '@/i18n';
 
@@ -11,6 +12,7 @@ const props = defineProps<{
   height?: number;
   animated?: boolean;
   encoding?: string;
+  photo?: PhotoInfo;
 }>();
 const formatBytes = new Intl.NumberFormat('zh-CN');
 const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -55,6 +57,18 @@ const declaredMime = computed(() =>
     <template v-if="animated">
       <dt>{{ t('preview.imageMode') }}</dt>
       <dd>{{ t('preview.firstFrame') }}</dd>
+    </template>
+    <template v-if="photo">
+      <template v-for="(value, key) in photo" :key="key">
+        <template v-if="value">
+          <dt>{{ t('preview.photo.' + key) }}</dt>
+          <dd>
+            <bdi>{{
+              key === 'aperture' ? 'ƒ/' + value : key === 'focal' ? value + ' mm' : value
+            }}</bdi>
+          </dd>
+        </template>
+      </template>
     </template>
   </dl>
 </template>
