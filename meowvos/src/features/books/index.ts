@@ -12,6 +12,7 @@ export const booksFeature: FeatureApp = {
       desktopApp: true,
       files: {
         extensions: [...PDF_EXTENSIONS, ...BOOK_EXTENSIONS, 'txt'],
+        previewByDefault: [...PDF_EXTENSIONS, 'txt'],
         mimeTypes: ['text/plain', 'application/pdf', 'application/epub+zip'],
         operations: ['read'],
       },
@@ -37,10 +38,10 @@ export async function openBookPreview(file: File, signal: AbortSignal) {
     import('./publication/PublicationLoader'),
     import('./publication/defaults'),
   ]);
-  const book = await PublicationLoader.open(file, {signal});
+  const book = await PublicationLoader.open(file, { signal });
   try {
-    const pages = await book.paginate(DEFAULT_READER_LAYOUT, {signal});
-    return {pages, dispose: () => book.dispose()};
+    const pages = await book.paginate(DEFAULT_READER_LAYOUT, { signal });
+    return { pages, dispose: () => book.dispose() };
   } catch (error) {
     await book.dispose();
     throw error;

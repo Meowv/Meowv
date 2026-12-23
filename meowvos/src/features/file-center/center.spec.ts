@@ -659,3 +659,41 @@ it('orders previews by drop time while still delivering delayed dedicated files'
   expect(previewed.map((entry) => entry.file.name)).toEqual(['new.png']);
   expect(seen.map((entry) => entry.file.name)).toEqual(['one.txt']);
 });
+
+it('defaults PDF and TXT to Preview, keeps explicit Books handoff and opens EPUB in Books', async () => {
+  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const books = {
+    ...reader,
+    appId: 'app-books',
+    previewByDefault: ['pdf', 'txt'],
+    extensions: ['pdf', 'txt', 'epub', 'cbz'],
+  };
+  const { port, previewed, seen } = setup([books, fallback]);
+  for (const ext of ['PDF', 'txt']) {
+    const input = { ...source, file: new File(['x'], 'sample.' + ext) };
+    await port.openWith(input, 'prefer');
+    const item = previewed.at(-1)!;
+    expect(item.file).toBe(input.file);
+    item.markReady();
+    expect(remember).toHaveBeenCalledWith(input, 'app-preview', undefined);
+    await item.dedicated!.open();
+    expect(seen.at(-1)?.file).toBe(input.file);
+  }
+  for (const ext of ['epub', 'cbz']) {
+    const input = { ...source, file: new File(['x'], 'sample.' + ext) };
+    await port.openWith(input, 'prefer');
+    expect(seen.at(-1)?.file).toBe(input.file);
+  }
+});
+
+it('respects an explicit default reader for a preview-first extension', async () => {
+  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
+  const { port, scoped, seen, previewed } = setup(
+    [{ ...reader, previewByDefault: ['txt'] }, fallback],
+    'reader-default',
+  );
+  await scoped.set('file-default:.txt', 'reader');
+  await port.openWith(source, 'prefer');
+  expect(seen[0]?.appId).toBe('reader');
+  expect(previewed).toHaveLength(0);
+});

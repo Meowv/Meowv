@@ -5,6 +5,8 @@ export interface FileAssociation {
   mimeTypes?: readonly string[];
   operations: readonly ('read' | 'edit')[];
   defaultPriority?: number;
+  /** 未指定默认应用时，这些后缀交由只读预览打开。 */
+  previewByDefault?: readonly string[];
   /** 预览不是专用格式声明，文件调度单独考虑。 */
   role?: 'preview';
 }

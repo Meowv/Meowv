@@ -29,10 +29,7 @@ pnpm test <测试路径>
 | `src/features/file-center/`、`src/core/files/` | 文件选择、打开方式、最近文件记录、权限与写回 |
 | `src/features/preview/`、`src/core/files/preview/` | 本地只读预览窗口及格式、大小限制 |
 | `src/features/books/`、`src/features/widgets/books-continue/` | 本地书架、阅读引擎、阅读位置和继续阅读卡片 |
-| `src/features/markdown/`、`src/core/mermaid/` | Markdown 编辑预览、授权目录、搜索与导出，以及共享的图表渲染、清洗与调度 |
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
-| `src/features/mermaid/`、`src/features/mind/`、`src/features/whiteboard/` | 流程图、思维导图、白板及各自的编辑器适配 |
-| `src/shared/documents/`、`src/core/files/documentStore.ts` | 文档窗口、文件交接、分区保存、版本冲突和附件 |
 | `src/features/chat/` | 公共聊天室、实时连接、消息历史和本机未读状态 |
 | `src/features/desktop/` | 桌面、布局、拖拽、窗口与交互 |
 | `src/features/widgets/` | 小组件注册、卡片、配置与详情 |
@@ -48,7 +45,8 @@ pnpm test <测试路径>
 ## 文件打开与预览
 
 - 从桌面顶部「文件」菜单或应用内的「打开」入口选择文件；「最近打开的文件」是二级菜单。移除或清除只变更当前浏览器分区的历史，不删除原文件。
-- 专用应用优先，例如 PDF 默认交给阅读。没有合适的处理应用时，预览可查看受支持的图片、音视频及纯文本；可通过「打开方式」显式选择「预览」，不会改变默认关联。Markdown 文件树复用该入口。
+- PDF、TXT 默认用预览，可在窗口内转到阅读。EPUB、CBZ 默认用阅读，也可通过「打开方式」选择预览。预览复用阅读的分页引擎，不加入书架、不保存阅读进度。
+- Markdown、Mermaid、代码、JSON 和 CSV/TSV 支持切换原文。大文本分段读取，ZIP 只列目录，不解压。
 - 预览不会上传或写回。实际音视频支持取决于浏览器解码能力；Office 和无法安全渲染的格式仅显示文件信息。专用应用不可用、文件损坏或权限失败时，不会静默改用预览；原文件移走或失去授权时，按提示重新选择，不会按文件名自动替换。
 
 ## 公共聊天室
