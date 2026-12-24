@@ -1,13 +1,13 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
-import { isReactive } from 'vue';
+import { effectScope, isReactive, nextTick, ref, shallowRef } from 'vue';
 import { meowvOSApi } from '@/core/api';
 import type { ChatMessage, ChatMessagePage } from '@/core/api/types';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { useAuthStore } from '@/features/account';
 import { toastItems } from '@/shared/composables/useToast';
-import { useChatHost } from './host';
+import { useChatHost, useDesktopChat } from './host';
 import { createChat } from './session';
 import { merge, moderate, quote, limit } from './timeline';
 import { rebaseMentions, prepareMentions } from './chat-mentions';
@@ -247,4 +247,97 @@ it('保留失败的分页方向，重试成功后清除提示', async () => {
   expect(await room.load('latest')).toBe(true);
   expect(room.retryLoad).toBeUndefined();
   expect(room.error).toBe('');
+});
+
+function desktop(ready = true, storage: ScopedStorage | null = null) {
+  const scope = effectScope();
+  const scopeReady = ref(ready);
+  const host = scope.run(() => useDesktopChat({ scopeReady, scopeStorage: shallowRef(storage) }))!;
+  return { scope, scopeReady, host };
+}
+const profile = (id: string) => ({
+  id,
+  email: id + '@example.test',
+  avatarRevision: 0,
+  hasCustomAvatar: false,
+});
+
+it('未打开聊天窗口时，登录并完成账号初始化后接收实时提醒，退出时清理', async () => {
+  const auth = useAuthStore();
+  auth.status = 'guest';
+  const { scope, scopeReady, host } = desktop(false);
+  const openWindow = vi.fn();
+  host.open = openWindow;
+  await nextTick();
+  expect(api.status).not.toHaveBeenCalled();
+  auth.profile = profile('me');
+  auth.status = 'authenticated';
+  await nextTick();
+  expect(api.status).not.toHaveBeenCalled();
+  scopeReady.value = true;
+  await vi.waitFor(() => expect(host.session?.phase).toBe('connected'));
+  expect(host.unread).toBe(0);
+  const hub = latestHub();
+  hub.receive(item('2'));
+  expect(host.unread).toBe(1);
+  expect(toastItems.value[0]?.message).toContain('1 条未读');
+  expect(openWindow).not.toHaveBeenCalled();
+  toastItems.value[0]?.action?.run();
+  expect(openWindow).toHaveBeenCalledOnce();
+  expect(host.session?.target).toBe('2');
+  expect(clients.hubs).toHaveLength(1);
+  auth.clearSession();
+  expect(hub.stop).toHaveBeenCalledOnce();
+  expect(host.session).toBeUndefined();
+  expect(toastItems.value).toHaveLength(0);
+  hub.receive(item('3'));
+  expect(host.unread).toBe(0);
+  scope.stop();
+});
+
+it('刷新恢复登录后按本机游标同步，不弹历史提醒，离线恢复复用原会话', async () => {
+  const auth = useAuthStore();
+  auth.profile = profile('me');
+  const storage = new ScopedStorage(new MemoryStorageAdapter(), {
+    userId: 'me',
+    serverOrigin: 'https://one.test',
+  });
+  await storage.set('chat-read', '1');
+  vi.mocked(api.messages).mockResolvedValue(page(item('2')));
+  const { scope, host } = desktop(true, storage);
+  await vi.waitFor(() => expect(host.session?.phase).toBe('connected'));
+  expect(host.unread).toBe(1);
+  expect(toastItems.value).toHaveLength(0);
+  const original = host.session;
+  auth.status = 'offline';
+  expect(latestHub().stop).toHaveBeenCalledOnce();
+  auth.status = 'authenticated';
+  await vi.waitFor(() => expect(host.session?.phase).toBe('connected'));
+  expect(host.session).toBe(original);
+  expect(clients.hubs).toHaveLength(2);
+  scope.stop();
+  expect(latestHub().stop).toHaveBeenCalledOnce();
+  expect(host.session).toBeUndefined();
+});
+
+it('异步启动时切换账号或卸载桌面，不创建迟到的旧连接', async () => {
+  const auth = useAuthStore();
+  auth.profile = profile('first');
+  const { scope, host } = desktop();
+  auth.sessionGeneration++;
+  auth.profile = profile('second');
+  await vi.waitFor(() => expect(host.session?.phase).toBe('connected'));
+  expect(api.hub).toHaveBeenCalledExactlyOnceWith('second');
+  const oldHub = latestHub();
+  auth.sessionGeneration++;
+  auth.profile = profile('third');
+  await vi.waitFor(() => expect(host.session?.phase).toBe('connected'));
+  expect(host.session?.userId).toBe('third');
+  expect(oldHub.stop).toHaveBeenCalledOnce();
+  oldHub.receive(item('3'));
+  expect(host.unread).toBe(0);
+  scope.stop();
+  desktop().scope.stop();
+  await nextTick();
+  expect(clients.hubs).toHaveLength(2);
 });

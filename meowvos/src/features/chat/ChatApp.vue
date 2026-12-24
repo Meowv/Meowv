@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   computed,
-  inject,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -12,7 +11,6 @@ import {
 } from 'vue';
 import { showToast } from '@/shared/composables/useToast';
 import { useAuthStore } from '@/features/account';
-import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
 import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
@@ -20,7 +18,6 @@ import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
 import { UiIcon } from '@/shared/icons';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 import { useChatHost } from './host';
-import { createChat } from './session';
 import { useMessageRows } from './messageRows';
 import { quote } from './timeline';
 import ChatComposer from './ChatComposer.vue';
@@ -28,7 +25,6 @@ import type { ChatMessage, ChatParticipant } from '@/core/api/types';
 const props = defineProps<{ visible: boolean; isForeground?: () => boolean; login: () => void }>();
 const auth = useAuthStore();
 const host = useChatHost();
-const boot = inject(BOOT_RESULT_KEY);
 const chat = computed(() => host.session);
 const list = ref<HTMLElement>();
 const timeline = ref<HTMLElement>();
@@ -64,15 +60,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('blur', updateVisibility);
   if (chat.value) chat.value.reading = false;
 });
-watch(
-  () => auth.isVerified && (!boot || boot.scopeReady.value) && auth.userId,
-  (id) => {
-    if (!id || host.session) return;
-    const storage = boot?.scopeStorage.value;
-    host.attach(createChat(id, storage?.scope.userId === id ? storage : null, host.notify));
-  },
-  { immediate: true },
-);
 const foreground = computed(
   () => props.visible && !host.locked && shown.value && (props.isForeground?.() ?? true),
 );
@@ -339,7 +326,7 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
 <template>
   <section ref="root" class="chat" @wheel.stop>
     <AppContentState
-      v-if="!auth.isVerified || !chat"
+      v-if="!auth.isVerified"
       class="chat-gate"
       app-icon="chat"
       :kind="auth.userId ? 'error' : 'empty'"
@@ -347,6 +334,15 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
       :detail="t(auth.userId ? 'chat.offline' : 'chat.login')"
       :action-label="t(auth.userId ? 'common.retry' : 'auth.loginTab')"
       @action="auth.userId ? auth.refreshProfile() : login()"
+    />
+    <AppContentState
+      v-else-if="!chat"
+      class="chat-gate"
+      app-icon="chat"
+      :kind="host.loadFailed ? 'error' : 'loading'"
+      :label="t(host.loadFailed ? 'chat.unavailable' : 'chat.connecting')"
+      :action-label="host.loadFailed ? t('common.retry') : undefined"
+      @action="host.loadFailed = false"
     />
     <template v-else>
       <header v-if="!hasCommandHost || chat.phase !== 'connected'" class="room-bar">
