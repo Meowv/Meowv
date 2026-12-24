@@ -24,4 +24,26 @@ internal static class MeowvOSSchema
                                   updated_at TEXT NOT NULL
                               );
                               """;
+
+    public const string CatalogDdl = """
+                                     CREATE TABLE meowvos_catalog_categories (
+                                         id TEXT PRIMARY KEY NOT NULL,
+                                         name TEXT NOT NULL,
+                                         icon TEXT NOT NULL,
+                                         sort_order INTEGER NOT NULL
+                                     );
+                                     CREATE TABLE meowvos_catalog_sites (
+                                         id TEXT PRIMARY KEY NOT NULL,
+                                         category_id TEXT NOT NULL REFERENCES meowvos_catalog_categories(id) ON DELETE RESTRICT,
+                                         title TEXT NOT NULL,
+                                         url TEXT NOT NULL,
+                                         icon TEXT NOT NULL,
+                                         description TEXT NOT NULL,
+                                         sort_order INTEGER NOT NULL,
+                                         created_at TEXT NOT NULL,
+                                         updated_at TEXT NOT NULL
+                                     );
+                                     CREATE INDEX meowvos_catalog_sites_category ON meowvos_catalog_sites(category_id, sort_order);
+                                     CREATE INDEX meowvos_catalog_sites_url ON meowvos_catalog_sites(url);
+                                     """;
 }

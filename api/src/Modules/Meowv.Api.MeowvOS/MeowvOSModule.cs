@@ -18,7 +18,8 @@ public static class MeowvOSModule
         account.MapStatisticsEndpoints();
         LayoutEndpoints.MapLayoutEndpoints(account);
         PreferencesEndpoints.MapPreferencesEndpoints(account);
-        CatalogEndpoints.MapCatalogEndpoints(endpoints);
+        CatalogEndpoints.MapCatalogEndpoints(account);
+        account.MapCatalogManagementEndpoints();
         FaviconEndpoints.MapFaviconEndpoints(endpoints);
         WeatherEndpoints.MapWeatherEndpoints(endpoints);
         TrendingEndpoints.MapTrendingEndpoints(endpoints);

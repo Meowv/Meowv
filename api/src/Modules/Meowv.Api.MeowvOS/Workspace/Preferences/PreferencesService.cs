@@ -87,18 +87,14 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
         {
             if (++entries > 40) return false;
             if (day.Name.Length != 10 || day.Name[4] != '-' || day.Name[7] != '-' ||
-                !day.Name.Where((ch, index) => index != 4 && index != 7).All(char.IsAsciiDigit)) return false;
+                !day.Name.Where((_, index) => index != 4 && index != 7).All(char.IsAsciiDigit)) return false;
             if (day.Value.ValueKind != JsonValueKind.Number || !day.Value.TryGetInt64(out var daily) || daily < 0)
                 return false;
         }
+
         if (!value.TryGetProperty("muted", out var muted) || muted.ValueKind != JsonValueKind.Array ||
             muted.GetArrayLength() > 256) return false;
-        foreach (var item in muted.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.String || item.GetString() is not { Length: > 0 and <= 200 })
-                return false;
-        }
-        return true;
+        return muted.EnumerateArray().All(item => item.ValueKind == JsonValueKind.String && item.GetString() is { Length: > 0 and <= 200 });
     }
 
     private static bool StringArray(JsonElement value, int maxCount, int maxLength)
