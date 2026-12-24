@@ -37,6 +37,7 @@ const {
   textError,
   canReadNext,
   nextText,
+  changeEncoding,
   previousText,
 } = usePreviewSession();
 
@@ -436,6 +437,8 @@ const inWindow = useWindowCommands(
                 :is="renderers['plain-text']"
                 :key="source.id"
                 :name="name"
+                :encoding="view.encoding"
+                @encoding="changeEncoding"
                 :current-text="currentText"
                 :paged-text="pagedText"
                 :text-index="textIndex"

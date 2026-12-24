@@ -28,3 +28,12 @@ it('falls back to source for prohibited Mermaid markup', async () => {
   expect(wrapper.find('svg,a').exists()).toBe(false);
   wrapper.unmount();
 });
+it('indexes Markdown headings and highlights fenced code without activating markup', async () => {
+  const view = mount(RichTextPreview, {
+    props: { format: 'markdown', text: '# Intro\n## Code\n\n~~~js\nconst n = "<img>";\n~~~' },
+  });
+  await vi.waitFor(() => expect(view.get('.hljs-keyword').text()).toBe('const'));
+  expect(view.findAll('option').map((o) => o.text())).toEqual(['目录', 'Intro', 'Code']);
+  expect(view.find('img').exists()).toBe(false);
+  view.unmount();
+});

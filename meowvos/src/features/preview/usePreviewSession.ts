@@ -94,6 +94,27 @@ export function usePreviewSession() {
     item.markReady();
   }
 
+  async function changeEncoding(encoding: PreviewEncoding) {
+    const item = source.value;
+    if (!item || view.value?.kind !== 'plain-text' || textLoading.value) return;
+    const previous = textReader;
+    textLoading.value = true;
+    try {
+      const reader = createPreviewTextReader(item.file, encoding, item.signal);
+      const result = await reader.readNext();
+      if (previous !== textReader || item.signal.aborted) return;
+      textReader = reader;
+      textPages.value = [result.text];
+      textIndex.value = 0;
+      textStatus.value = result;
+      textError.value = false;
+      view.value = { kind: 'plain-text', encoding };
+    } catch {
+      if (previous === textReader) textError.value = true;
+    } finally {
+      if (item === source.value) textLoading.value = false;
+    }
+  }
   async function nextText() {
     if (textIndex.value + 1 < textPages.value.length) {
       textIndex.value += 1;
@@ -214,6 +235,7 @@ export function usePreviewSession() {
     textError,
     canReadNext,
     nextText,
+    changeEncoding,
     previousText: () => {
       if (textIndex.value > 0) textIndex.value -= 1;
     },

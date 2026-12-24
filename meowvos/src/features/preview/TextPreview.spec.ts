@@ -1,0 +1,60 @@
+import { mount } from '@vue/test-utils';
+import { it, expect } from 'vitest';
+import TextPreview from './TextPreview.vue';
+import { structuredText } from './structured';
+import { inspectPreview, createPreviewTextReader } from '@/core/files/preview';
+function show(name: string, currentText: string) {
+  return mount(TextPreview, {
+    props: {
+      name,
+      currentText,
+      encoding: 'utf-8',
+      complete: true,
+      textIndex: 0,
+      pagedText: false,
+      textLoading: false,
+      canReadNext: false,
+    },
+  });
+}
+it('preserves duplicate keys and numbers and refuses unsafe XML', () => {
+  expect(structuredText('x.json', '{"a":1e8,"a":1234567890123456789}')?.pretty).toContain(
+    '"a": 1e8,\n  "a": 1234567890123456789',
+  );
+  expect(structuredText('x.xml', '<r><a>b</a></r>')?.pretty).toBe('<r>\n  <a>b</a>\n</r>');
+  expect(structuredText('x.xml', '<r>one <b/> two</r>')?.pretty).toBe('<r>one <b/> two</r>');
+  for (const invalid of ['<x>', '<!DOCTYPE x><x/>', '<!ENTITY ext SYSTEM "file:///test"><x/>'])
+    expect(structuredText('x.xml', invalid)).toBeUndefined();
+});
+it('filters and cycles numeric column ordering without changing source', async () => {
+  const text = '10,cat\n2,dog';
+  const v = show('x.csv', text);
+  const sort = v.get('thead button');
+  await sort.trigger('click');
+  expect(v.get('td').text()).toBe('2');
+  await v.get('.filters input').setValue('cat');
+  expect(v.findAll('tbody tr')).toHaveLength(1);
+  await v.get('.text-tools button').trigger('click');
+  expect(v.get('pre').text()).toBe(text);
+  v.unmount();
+});
+it('locates literal matches and moves between them in source', async () => {
+  const v = show('x.md', '# a.* b.*');
+  const input = v.get('input');
+  await input.setValue('.*');
+  expect(v.get('mark').text()).toBe('.*');
+  expect(v.text()).toContain('1 / 2');
+  await input.trigger('keydown', { key: 'Enter' });
+  expect(v.text()).toContain('2 / 2');
+  await input.trigger('keydown', { key: 'Escape' });
+  expect(v.find('mark').exists()).toBe(false);
+  v.unmount();
+});
+it('decodes legacy Chinese text and rejects embedded binary controls', async () => {
+  const file = new File([Uint8Array.of(0xd6, 0xd0, 0xce, 0xc4)], 'a.txt');
+  expect(await inspectPreview(file)).toEqual({ kind: 'text', encoding: 'gb18030' });
+  expect((await createPreviewTextReader(file, 'gb18030').readNext()).text).toBe('中文');
+  expect(await inspectPreview(new File([file, Uint8Array.of(0)], 'b.txt'))).toMatchObject({
+    kind: 'info',
+  });
+});
