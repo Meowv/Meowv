@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import { reactive, ref } from 'vue';
+import { meowvOSApi } from '@/core/api';
 import type { ChatMessage } from '@/core/api/types';
 import ChatApp from './ChatApp.vue';
 
@@ -11,7 +12,8 @@ vi.mock('@/features/account', () => ({
 }));
 
 const cleanups: (() => void)[] = [];
-function renderRoom(width: number, items: ChatMessage[] = []) {
+function renderRoom(width: number, items: ChatMessage[] = [], avatar = new Blob()) {
+  vi.spyOn(meowvOSApi.chat, 'avatar').mockResolvedValue(avatar);
   vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
@@ -240,6 +242,30 @@ describe('写作轨道和排版', () => {
     expect(wrapper.get('.help[role="alert"]').text()).toBe('发送失败，草稿已保留');
     expect(room.draft.content).toBe('- 第一项');
   });
+  it('本人和其他成员的零版本头像均可显示，消息与成员列表共用图片', async () => {
+    const sample: ChatMessage = {
+      id: '1',
+      clientMessageId: 'foo',
+      userId: 'abcd',
+      nickname: '自己',
+      avatarRevision: 0,
+      content: '测试文字',
+      createdAt: '2026-12-17T08:00:00Z',
+      deleted: false,
+      revision: 1,
+      reply: null,
+      mentions: [],
+    };
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:linked', revokeObjectURL: vi.fn() });
+    cleanups.push(() => vi.unstubAllGlobals());
+    const { wrapper } = renderRoom(900, [sample], new Blob([], { type: 'image/jpeg' }));
+    await wrapper.get('header button[aria-expanded]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('article.self img.avatar').attributes('src')).toBe('blob:linked');
+    expect(wrapper.findAll('aside img.avatar')).toHaveLength(3);
+    expect(meowvOSApi.chat.avatar).toHaveBeenCalledTimes(3);
+  });
+
   it('只在同一作者短时间连续消息中合并视觉头像，引用、已撤回及动作语义不合并', () => {
     const sample: ChatMessage = {
       id: '1',

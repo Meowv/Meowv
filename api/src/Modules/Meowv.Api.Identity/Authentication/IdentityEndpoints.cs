@@ -45,7 +45,7 @@ internal static class IdentityEndpoints
     {
         var result = request is null ? null : await auth.VerifyAsync(request, null, cancellationToken);
         if (result?.Token is not { } token) return IdentityResults.InvalidCode(http);
-        http.Response.Cookies.Append(UserAuthorization.Cookie, token, SessionCookie(IdentityService.SessionDuration));
+        http.Response.Cookies.Append(UserAuthorization.CookieName(http), token, SessionCookie(IdentityService.SessionDuration));
         return Results.Json(UserProfileResponse.From(result.User), IdentityJson.Options);
     }
 
@@ -62,7 +62,7 @@ internal static class IdentityEndpoints
 
     internal static void ClearSession(HttpResponse response)
     {
-        response.Cookies.Delete(UserAuthorization.Cookie, SessionCookie(null));
+        response.Cookies.Delete(UserAuthorization.CookieName(response.HttpContext), SessionCookie(null));
     }
 
     private static CookieOptions SessionCookie(TimeSpan? lifetime)

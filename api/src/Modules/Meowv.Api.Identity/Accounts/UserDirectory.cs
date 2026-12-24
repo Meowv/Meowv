@@ -1,25 +1,30 @@
 namespace Meowv.Api.Identity.Accounts;
 
 /// <summary>对其他模块只暴露账户存在性与脱敏公开资料，不暴露邮箱或会话。</summary>
-internal sealed class UserDirectory(IdentityStore store, IUserAssetStore assets) : IUserDirectory
+internal sealed class UserDirectory(IdentityStore store, IUserAssetStore assets, AvatarProvider defaults) : IUserDirectory
 {
     public async Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         return await store.FindUserByIdAsync(userId, cancellationToken) is not null;
     }
 
-    public async Task<byte[]?> ReadCustomAvatarAsync(Guid userId, CancellationToken cancellationToken)
+    public async Task<(byte[] Content, string Type)?> ReadAvatarAsync(Guid userId, CancellationToken cancellationToken)
     {
         var user = await store.FindUserByIdAsync(userId, cancellationToken);
-        if (user?.AvatarPath is not { } path || assets.Resolve(path) is not { } absolute) return null;
-        try
+        if (user is null) return null;
+        if (user.AvatarPath is { } path && assets.Resolve(path) is { } absolute)
         {
-            return await File.ReadAllBytesAsync(absolute, cancellationToken);
+            try
+            {
+                return (await File.ReadAllBytesAsync(absolute, cancellationToken), "image/png");
+            }
+            catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                // 本地图片已移除，和个人资料页一样回退到邮箱关联头像。
+            }
         }
-        catch (FileNotFoundException)
-        {
-            return null;
-        }
+
+        return await defaults.GetAsync(user, cancellationToken);
     }
 
     public async Task<UserPublicProfile?> FindAsync(Guid userId, CancellationToken cancellationToken = default)

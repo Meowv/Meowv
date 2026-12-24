@@ -39,7 +39,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 不要将实际凭据放入命令行、README、Git 或日志。启用所需模块后打开 `/setup`，输入管理密钥；按模块需要初始化云会话、完成用户授权或检查运行状态。已有用户授权和云会话不应在升级时重置。
 
 - **平台管理**：`X-Api-Bootstrap-Token`，Chat 管理也使用此密钥。
-- **平台用户**：Identity 浏览器会话（`__Secure-meowv_session`），聊天复用此会话。没有通用授权码；业务授权一律为用户身份加模块自有白名单。
+- **平台用户**：Identity 浏览器会话，聊天复用此会话。没有通用授权码；业务授权一律为用户身份加模块自有白名单。
 - **匿名可读**：音乐目录等公开数据；VIP 播放需有效用户会话及该用户的 VIP 授权；摄像头默认拒绝，需登录且在摄像头授权名单内。
 - **会话失效**：注销、账户删除与授权撤销经会话失效通知即时清理相关播放票据并断开对应聊天连接。
 
@@ -49,7 +49,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 ### Identity
 
-平台统一身份，拥有 `identity_users`、`identity_sessions`、`identity_login_challenges`。接口前缀为 `/api/v1/identity`：验证码登录、会话注销、本人资料与头像、账户注销，以及 `/identity/admin/users`、`/identity/admin/stats` 管理查询。登录会话 Cookie 为 `__Secure-meowv_session`，仅服务端保存会话哈希；注销、过期与账户删除都会广播会话失效，下游据此撤销派生的票据。
+平台统一身份，拥有 `identity_users`、`identity_sessions`、`identity_login_challenges`。接口前缀为 `/api/v1/identity`：验证码登录、会话注销、本人资料与头像、账户注销，以及 `/identity/admin/users`、`/identity/admin/stats` 管理查询。登录会话 Cookie 默认为 `__Secure-meowv_session`。仅在 Development 环境通过 HTTP 访问 localhost 时使用 `meowv_session`，仍保留 Secure、HttpOnly 和 SameSite=Lax。仅服务端保存会话哈希；注销、过期与账户删除都会广播会话失效，下游据此撤销派生的票据。
 
 生产网页与 API 使用同一 HTTPS origin，反向代理保留 Host 和可信 HTTPS 转发头。写请求要求同源 `Origin`，Cookie 不承担 CSRF 校验。头像目录默认 `identity/user-assets`，按用户隔离；账户删除时同步清理。升级保留现有数据库与头像目录，不自动重置。
 
@@ -80,7 +80,7 @@ dotnet run --project api/src/Meowv.Api.Host -- --contentRoot /YOUR_CHECKOUT/api/
 
 - 仅健康检查可匿名访问。登录后可读取 `/api/v1/chat` 下的 `/status`、`/participants`、`/messages` 及 `/messages/{id}/context`。消息 ID 与游标是十进制字符串，`beforeId`、`afterId` 二选一。
 - SignalR 直接用 WebSocket 连接 `/api/v1/chat/hub?userId={id}`。用户 ID 只校验账号一致性，作者由服务端会话确定。调用 `SendMessage(clientMessageId, content, replyToId, mentions)`，重试沿用同一 UUID。提交后按序广播 `message.created`、`message.deleted`、`message.restored`。在线资料变化触发 `presence.changed`。通过 `MaxConnectionsPerUser` 约束每人连接数，通过 `BlockedContentTerms` 配置正文过滤。
-- 名字来自已同步的 `displayName`，缺省取平台公开称呼。登录成员通过 `/participants/{id}/avatar` 读取在线成员或消息作者的自定义 PNG。接口不返回邮箱、私有文件路径或第三方头像地址。账号删除会撤销会话并移除头像，已发送的公共消息和发送时的昵称快照按消息保留策略处理。
+- 名字来自已同步的 `displayName`，缺省取平台公开称呼。登录成员通过 `/participants/{id}/avatar` 读取在线成员或消息作者的头像。优先返回手动上传的 PNG，缺失时由 Identity 获取并缓存邮箱关联的 Cravatar，均不可用时返回 404。接口不返回邮箱、私有文件路径或第三方头像地址。账号删除会撤销会话并移除头像，已发送的公共消息和发送时的昵称快照按消息保留策略处理。
 - 管理接口要求平台管理密钥。对 `/admin/messages/{id}` 执行 DELETE 标记删除，POST 到其 `/restore` 恢复。DELETE 加 `permanent=true` 会永久清除。操作写入管理审计。消息自动清理默认关闭，启用 `Modules__Chat__MessageCleanupEnabled=true` 后按 `RetentionDays` 及批次设置处理。诊断日志不得记录正文和凭据。
 
 新项目采用共享 SQLite 中 Chat 版本 2 的初始结构，消息作者、提及及发送去重均使用平台用户 ID。旧访客会话接口已移除。若库里已有 Chat 版本 1，模块拒绝初始化并保留原表，不自动转换作者或清库。上线前备份共享库，需回退时先关闭 Chat 并核对应用与数据库版本，避免覆盖其他模块的新数据。
