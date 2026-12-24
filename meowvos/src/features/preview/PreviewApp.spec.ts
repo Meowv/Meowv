@@ -303,3 +303,28 @@ it('rotates the zoomed image bounds, flips along the visible axes and restores t
   expect(canvas.style.transform).toContain('rotate(0deg)');
   expect(drawImage).toHaveBeenCalledOnce();
 });
+
+it('finds cross-segment hits without refetching previously read chunks', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  const readNext = vi
+    .fn()
+    .mockResolvedValueOnce({ text: 'abc', done: false })
+    .mockResolvedValueOnce({ text: 'de-cde', done: true });
+  fixtures.reader.mockReturnValue({ readNext });
+  const { wrapper, deliver } = start();
+  deliver(entry('search', 'long.txt').item);
+  await flushPromises();
+  await wrapper.get('.text-tools input').setValue('cde');
+  expect(readNext).toHaveBeenCalledOnce();
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === '跨段查找')!
+    .trigger('click');
+  await flushPromises();
+  expect(wrapper.get('mark').text()).toBe('cde');
+  expect(wrapper.get('pre').text()).toBe('abcde');
+  await wrapper.get('[aria-label="下一个匹配"]').trigger('click');
+  expect(wrapper.get('pre').text()).toBe('de-cde');
+  expect(wrapper.get('mark').text()).toBe('cde');
+  expect(readNext).toHaveBeenCalledTimes(2);
+});

@@ -1,5 +1,33 @@
 import { csvParseRows, tsvParseRows } from 'd3';
 import { richFormat } from './richFormat';
+export interface TreeItem {
+  label: string;
+  children?: TreeItem[];
+  end?: string;
+}
+// 格式化器只在结构边界插入换行，保留重复键及数字原始字面量。
+function jsonTree(pretty: string) {
+  const lines = pretty.split('\n');
+  if (lines.length > 5000) return;
+  const root: TreeItem = { label: '', children: [] };
+  const stack = [root];
+  for (const line of lines) {
+    const label = line.trim();
+    if (!label) continue;
+    if (/^[}\]]/.test(label)) {
+      stack.pop()!.end = label;
+      continue;
+    }
+    const item: TreeItem = { label };
+    stack.at(-1)!.children!.push(item);
+    if (/[{\[]$/.test(label)) {
+      item.children = [];
+      stack.push(item);
+    }
+  }
+  return root.children;
+}
+
 export function structuredText(name: string, text: string) {
   if (!text || text.length > 262144) return;
   if (/\.xml$/i.test(name)) {
@@ -12,7 +40,7 @@ export function structuredText(name: string, text: string) {
     }
     // 只缩进纯元素内容，混合文本与保留空格的节点不动。
     const serialize = new XMLSerializer();
-    function print(el: Element, depth: number): string {
+    function print(el: Element, depth: number, nodes: TreeItem[]): string {
       if (
         depth > 48 ||
         !el.children.length ||
@@ -20,14 +48,21 @@ export function structuredText(name: string, text: string) {
         Array.from(el.childNodes).some(
           (n) => n.nodeType !== 1 && (n.nodeType !== 3 || n.textContent?.trim()),
         )
-      )
-        return serialize.serializeToString(el);
+      ) {
+        const label = serialize.serializeToString(el);
+        nodes.push({ label });
+        return label;
+      }
       const tag = serialize.serializeToString(el.cloneNode(false)).replace(/\s*\/>$/, '>');
+      const children: TreeItem[] = [];
+      nodes.push({ label: tag, children, end: '</' + el.tagName + '>' });
       const pad = '  '.repeat(depth);
       return (
         tag +
         '\n' +
-        Array.from(el.children, (child) => pad + '  ' + print(child, depth + 1)).join('\n') +
+        Array.from(el.children, (child) => pad + '  ' + print(child, depth + 1, children)).join(
+          '\n',
+        ) +
         '\n' +
         pad +
         '</' +
@@ -35,10 +70,15 @@ export function structuredText(name: string, text: string) {
         '>'
       );
     }
+    const tree: TreeItem[] = [];
     return {
-      pretty: Array.from(xml.childNodes, (n) =>
-        n === xml.documentElement ? print(xml.documentElement, 0) : serialize.serializeToString(n),
-      ).join('\n'),
+      tree,
+      pretty: Array.from(xml.childNodes, (n) => {
+        if (n === xml.documentElement) return print(xml.documentElement, 0, tree);
+        const label = serialize.serializeToString(n);
+        tree.push({ label });
+        return label;
+      }).join('\n'),
     };
   }
   const format = richFormat(name);
@@ -82,5 +122,5 @@ export function structuredText(name: string, text: string) {
     else if (!/\s/.test(char)) out += char;
     if (out.length > 1024 * 1024) return;
   }
-  return { pretty: out };
+  return { pretty: out, tree: jsonTree(out) };
 }

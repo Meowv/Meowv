@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watch, computed, ref, defineAsyncComponent } from 'vue';
 import type { PreviewEncoding } from '@/core/files/preview';
+import TreeView from './TreeView.vue';
 import DataTable from './DataTable.vue';
 import { defaultT as t } from '@/i18n';
 import { structuredText } from './structured';
@@ -10,6 +11,7 @@ import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 
 const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue'));
 const props = defineProps<{
+  loadSegments?: () => Promise<string[] | undefined>;
   encoding: PreviewEncoding;
   name: string;
   currentText: string;
@@ -19,7 +21,12 @@ const props = defineProps<{
   canReadNext: boolean;
   complete: boolean;
 }>();
-const emit = defineEmits<{ encoding: [value: PreviewEncoding]; next: []; previous: [] }>();
+const emit = defineEmits<{
+  selectSegment: [index: number];
+  encoding: [value: PreviewEncoding];
+  next: [];
+  previous: [];
+}>();
 const wrap = useLocalPreference('preview-wrap', true, (v) => typeof v === 'boolean');
 const raw = ref(false);
 
@@ -32,31 +39,88 @@ const active = ref<HTMLElement>();
 const size = ref(14);
 const numbers = ref(false);
 const copied = ref('');
-const plain = computed(() => raw.value || (!structured.value?.rows && !structured.value?.format));
+const tree = ref(false);
+const plain = computed(
+  () => raw.value || (!tree.value && !structured.value?.rows && !structured.value?.format),
+);
+const segments = ref<string[]>();
+const joined = computed(() => segments.value?.join(''));
+async function searchAll() {
+  if (segments.value) {
+    segments.value = undefined;
+    hit.value = 0;
+    return;
+  }
+  const result = await props.loadSegments?.();
+  if (query.value && result) {
+    hit.value = 0;
+    segments.value = result;
+  }
+}
+watch(
+  () => props.encoding,
+  () => {
+    segments.value = undefined;
+    tree.value = false;
+    query.value = '';
+  },
+);
+
 const content = computed(() => (!raw.value && structured.value?.pretty) || props.currentText);
 const matches = computed(() => {
   const offsets: number[] = [];
   if (query.value) {
-    const text = content.value;
+    const text = joined.value ?? content.value;
     for (
       let i = text.indexOf(query.value);
-      i !== -1;
+      i !== -1 && offsets.length < 10001;
       i = text.indexOf(query.value, i + query.value.length)
     )
       offsets.push(i);
   }
   return offsets;
 });
-const offset = computed(() => matches.value[hit.value]);
+const selection = computed(() => {
+  let pos = matches.value[hit.value];
+  if (pos === undefined) return;
+  const pages = segments.value;
+  let index = 0;
+  if (pages) {
+    while (index < pages.length - 1 && pos >= pages[index].length) pos -= pages[index++].length;
+  }
+  return { index, pos };
+});
+watch(selection, (value) => {
+  if (segments.value && value) emit('selectSegment', value.index);
+});
+const offset = computed(() => selection.value?.pos);
+const displayed = computed(() => {
+  if (!selection.value || !segments.value) return content.value;
+  const { index, pos } = selection.value;
+  const page = segments.value[index];
+  // 跨段命中时补齐尾部字符，不改变缓存的分段或复制内容。
+  return page + query.value.slice(page.length - pos);
+});
 function step(delta: number) {
   if (matches.value.length)
     hit.value = (hit.value + matches.value.length + delta) % matches.value.length;
 }
 watch(query, (value) => {
-  if (value && structured.value) raw.value = true;
+  if (!value) segments.value = undefined;
+  if (value && structured.value) {
+    tree.value = false;
+    raw.value = true;
+  }
   hit.value = 0;
 });
-watch([() => props.textIndex, () => props.encoding, raw], () => {
+watch(
+  () => props.textIndex,
+  () => {
+    copied.value = '';
+    if (!segments.value) hit.value = 0;
+  },
+);
+watch([() => props.encoding, raw], () => {
   hit.value = 0;
   copied.value = '';
   if (!raw.value) query.value = '';
@@ -84,7 +148,14 @@ const lines = computed(() => content.value.split('\n').length);
 </script>
 <template>
   <PreviewToolbar class="text-tools">
-    <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
+    <button
+      v-if="structured"
+      class="meowv-os-secondary-button"
+      @click="
+        tree = false;
+        raw = !raw;
+      "
+    >
       {{
         t(
           raw
@@ -97,8 +168,11 @@ const lines = computed(() => content.value.split('\n').length);
         )
       }}
     </button>
+    <button v-if="structured?.tree && !raw" :aria-pressed="tree" @click="tree = !tree">
+      {{ t('preview.tree') }}
+    </button>
     <button
-      v-if="raw || (!structured?.rows && !structured?.format)"
+      v-if="plain"
       type="button"
       class="meowv-os-secondary-button"
       :aria-pressed="wrap"
@@ -112,7 +186,7 @@ const lines = computed(() => content.value.split('\n').length);
     <button
       type="button"
       class="meowv-os-secondary-button"
-      v-if="pagedText"
+      v-if="pagedText && !segments"
       :disabled="textIndex < 1"
       @click="emit('previous')"
     >
@@ -121,7 +195,7 @@ const lines = computed(() => content.value.split('\n').length);
     <button
       type="button"
       class="meowv-os-secondary-button"
-      v-if="pagedText"
+      v-if="pagedText && !segments"
       :disabled="!canReadNext || textLoading"
       @click="emit('next')"
     >
@@ -136,8 +210,19 @@ const lines = computed(() => content.value.split('\n').length);
       @keydown.enter.prevent="step($event.shiftKey ? -1 : 1)"
       @keydown.esc.stop="query = ''"
     />
+    <button
+      v-if="query && pagedText"
+      :disabled="textLoading"
+      :aria-pressed="!!segments"
+      @click="searchAll"
+    >
+      {{ t(textLoading ? 'preview.loading' : 'preview.allSegments') }}
+    </button>
     <template v-if="query"
-      ><span role="status">{{ matches.length ? hit + 1 : 0 }} / {{ matches.length }}</span>
+      ><span role="status"
+        >{{ matches.length ? hit + 1 : 0 }} /
+        {{ matches.length === 10001 ? '10000+' : matches.length }}</span
+      >
       <button :aria-label="t('preview.findPrev')" :disabled="!matches.length" @click="step(-1)">
         ↑
       </button>
@@ -188,6 +273,7 @@ const lines = computed(() => content.value.split('\n').length);
     :format="structured.format"
     :text="currentText"
   />
+  <TreeView v-else-if="tree && structured?.tree && !raw" :nodes="structured.tree" :key="encoding" />
   <DataTable v-else-if="structured?.rows && !raw" :rows="structured.rows" :name="name" />
   <div v-else class="source" :style="{ fontSize: size + 'px' }">
     <div v-if="numbers && lines <= 5000" aria-hidden="true" class="lines">
@@ -198,7 +284,7 @@ const lines = computed(() => content.value.split('\n').length);
       tabindex="0"
       :aria-label="name"
       :data-wrap="wrap"
-    ><template v-if="offset!==undefined">{{content.slice(0,offset)}}<mark ref="active">{{content.slice(offset,offset+query.length)}}</mark>{{content.slice(offset+query.length)}}</template><template v-else>{{content}}</template></pre>
+    ><template v-if="offset!==undefined">{{displayed.slice(0,offset)}}<mark ref="active">{{displayed.slice(offset,offset+query.length)}}</mark>{{displayed.slice(offset+query.length)}}</template><template v-else>{{content}}</template></pre>
   </div>
 </template>
 <style scoped>
