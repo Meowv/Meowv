@@ -19,19 +19,20 @@ internal static class FaviconEndpoints
         [FromQuery] int size = 64,
         CancellationToken cancellationToken = default)
     {
-        var host = FaviconService.NormalizeHost(url);
+        var host = FaviconNetwork.NormalizeHost(url);
         if (host is null || size is < 16 or > 256)
             return MeowvOSResults.Error(StatusCodes.Status400BadRequest, "图标网址或尺寸无效。", ErrorCodes.Validation, http);
 
         var icon = await icons.GetAsync(host, size, cancellationToken);
         http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
         if (icon is null)
         {
             http.Response.Headers.CacheControl = "public, max-age=300";
             return Results.NotFound();
         }
 
-        http.Response.Headers.CacheControl = icon.Size >= Math.Min(size, 32) ? "public, max-age=86400" : "public, max-age=300";
+        http.Response.Headers.CacheControl = icon.IsSufficient(size) ? "public, max-age=86400" : "public, max-age=300";
         return Results.File(icon.Bytes, icon.ContentType);
     }
 }

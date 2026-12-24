@@ -9,7 +9,7 @@ internal static class CatalogRegistration
         services.AddSingleton<ICatalogSource, CatalogSource>();
         services.AddSingleton<CatalogService>();
         services.AddSingleton<FaviconService>();
-        services.AddHttpClient(FaviconService.ClientName, client =>
+        services.AddHttpClient(FaviconDownloader.ProviderClientName, client =>
         {
             client.Timeout = TimeSpan.FromSeconds(4);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0");
@@ -19,7 +19,7 @@ internal static class CatalogRegistration
             UseCookies = false,
             MaxConnectionsPerServer = 10
         });
-        services.AddHttpClient(FaviconService.DiscoveryClientName, client => { client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0"); }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+        services.AddHttpClient(FaviconDownloader.DiscoveryClientName, client => { client.DefaultRequestHeaders.UserAgent.ParseAdd("MeowvOS/1.0"); }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             UseCookies = false,
