@@ -1,91 +1,63 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import OfficePreview from './OfficePreview.vue';
+import ZipBrowser from './ZipBrowser.vue';
 import { readOffice, type OfficePart } from './office';
-import { BlobReader, ZipReader, type FileEntry } from '@zip.js/zip.js';
+import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { defaultT as t } from '@/i18n';
-const props = defineProps<{ file: File }>();
-const emit = defineEmits<{ ready: []; failed: [] }>();
+import { archiveTree, listEntries } from './archive';
+const props = defineProps<{ file: File; active?: boolean }>();
+const emit = defineEmits<{ ready: []; member: [file: File] }>();
 const parts = shallowRef<OfficePart[]>();
 const error = shallowRef<string>();
-const entries = shallowRef<{ name: string; size: number }[]>();
+const tree = shallowRef<ReturnType<typeof archiveTree>>();
 const controller = new AbortController();
-onBeforeUnmount(() => controller.abort());
+const extension = props.file.name.split('.').pop()!.toLowerCase();
+const reader = new ZipReader(
+  new BlobReader(props.file),
+  extension === 'zip' ? { strictness: 'strict' } : {},
+);
+onBeforeUnmount(() => {
+  controller.abort();
+  void reader.close().catch(() => {});
+});
 onMounted(async () => {
-  const reader = new ZipReader(new BlobReader(props.file));
   try {
-    const extension = props.file.name.split('.').pop()!.toLowerCase();
-    const items = [];
-    const files: FileEntry[] = [];
-    let length = 0;
-    for await (const entry of reader.getEntriesGenerator()) {
-      if (controller.signal.aborted) return;
-      length += entry.filename.length;
-      if (items.length >= 2000 || length > 256 * 1024) throw new RangeError();
-      if (!entry.directory) files.push(entry);
-      items.push({ name: entry.filename, size: entry.uncompressedSize });
-    }
-    if (controller.signal.aborted) return;
-    if (extension === 'zip') entries.value = items;
-    else parts.value = await readOffice(files, extension, controller.signal);
-    if (controller.signal.aborted) return;
-    emit('ready');
+    const entries = await listEntries(reader, controller.signal);
+    if (extension === 'zip') tree.value = archiveTree(entries);
+    else
+      parts.value = await readOffice(
+        entries.filter((entry) => !entry.directory),
+        extension,
+        controller.signal,
+      );
+    if (!controller.signal.aborted) emit('ready');
   } catch (reason) {
-    if (!controller.signal.aborted) {
-      if (reason instanceof RangeError) error.value = t('preview.limit');
-      else if (!/\.zip$/i.test(props.file.name)) error.value = t('preview.officeFailed');
-      else emit('failed');
-    }
-  } finally {
-    await reader.close().catch(() => {});
+    if (controller.signal.aborted) return;
+    error.value = t(
+      reason instanceof RangeError
+        ? 'preview.limit'
+        : extension === 'zip'
+          ? 'preview.archiveFailed'
+          : 'preview.officeFailed',
+    );
   }
 });
 </script>
 <template>
   <OfficePreview v-if="parts" :parts="parts" />
-  <section v-else class="archive">
-    <p v-if="error" role="alert">{{ error }}</p>
-    <p v-else role="status">
-      {{
-        t(
-          !entries
-            ? 'preview.loading'
-            : entries.length
-              ? 'preview.archive'
-              : 'preview.emptyArchive',
-        )
-      }}
-    </p>
-    <ul>
-      <li v-for="(entry, index) in entries" :key="index">
-        <bdi>{{ entry.name }}</bdi><span>{{
-          t('preview.bytes', { size: entry.size.toLocaleString() })
-        }}</span>
-      </li>
-    </ul>
-  </section>
+  <ZipBrowser
+    v-else-if="tree"
+    :tree="tree"
+    :active="active !== false"
+    @member="emit('member', $event)"
+  />
+  <p v-else class="archive-status" :role="error ? 'alert' : 'status'">
+    {{ error || t('preview.loading') }}
+  </p>
 </template>
 <style scoped>
-.archive {
+.archive-status {
   padding: 16px;
-  user-select: text;
-}
-ul {
-  padding: 0;
-}
-li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-bdi {
-  overflow-wrap: anywhere;
-}
-span {
-  white-space: nowrap;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
 }
 </style>

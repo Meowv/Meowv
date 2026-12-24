@@ -29,7 +29,35 @@ type View =
 export function usePreviewSession() {
   const files = shallowRef<readonly PreviewSource[]>([]);
   const selectedId = shallowRef<string>();
-  const source = computed(() => files.value.find((item) => item.id === selectedId.value));
+  const selected = computed(() => files.value.find((item) => item.id === selectedId.value));
+  const archive = shallowRef<PreviewSource>();
+  const member = shallowRef<PreviewSource>();
+  const source = computed(() => member.value ?? selected.value);
+  let serial = 0;
+  watch(
+    selected,
+    () => {
+      archive.value = undefined;
+      member.value = undefined;
+    },
+    { flush: 'sync' },
+  );
+  function openMember(file: File) {
+    const parent = archive.value;
+    if (!parent || parent.signal.aborted || source.value !== parent || /\.zip$/i.test(file.name))
+      return;
+    // 子文件只活在当前预览中，不进入文件批次或最近记录。
+    member.value = {
+      id: parent.id + '-' + ++serial,
+      file,
+      signal: parent.signal,
+      batchKey: parent.batchKey,
+      markReady() {},
+    };
+  }
+  function backToArchive() {
+    member.value = undefined;
+  }
   const currentIndex = computed(() =>
     files.value.findIndex((item) => item.id === selectedId.value),
   );
@@ -43,6 +71,7 @@ export function usePreviewSession() {
   const cleanups = new Map<string, () => void>();
 
   function jump(id: string) {
+    if (id === selectedId.value) backToArchive();
     if (files.value.some((item) => item.id === id && !item.signal.aborted)) selectedId.value = id;
   }
   function move(offset: number) {
@@ -60,7 +89,7 @@ export function usePreviewSession() {
   }
   function receive(item: PreviewSource) {
     if (item.signal.aborted || cleanups.has(item.id)) return;
-    const current = source.value;
+    const current = selected.value;
     if (current?.batchKey && item.batchKey === current.batchKey) {
       if (files.value.length >= PREVIEW_BATCH_LIMIT) return;
       files.value = [...files.value, item];
@@ -178,6 +207,10 @@ export function usePreviewSession() {
       textLoading.value = false;
       textError.value = false;
       if (!item) return;
+      if (item === archive.value) {
+        view.value = { kind: 'archive' };
+        return;
+      }
       const live = () =>
         !generation.signal.aborted && !item.signal.aborted && source.value === item;
       const file = item.file;
@@ -185,6 +218,8 @@ export function usePreviewSession() {
         try {
           const decision = await inspectPreview(file, generation.signal);
           if (!live()) return;
+          if (decision.kind === 'archive' && /\.zip$/i.test(file.name) && item === selected.value)
+            archive.value = item;
           if (decision.kind === 'image') {
             try {
               bitmap = await decodeBitmap(file, decision, generation.signal);
@@ -244,6 +279,10 @@ export function usePreviewSession() {
     files,
     source,
     selectedId,
+    archive,
+    member,
+    openMember,
+    backToArchive,
     currentIndex,
     view,
     receive,

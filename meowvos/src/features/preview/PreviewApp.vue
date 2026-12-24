@@ -24,6 +24,11 @@ const {
   files: batch,
   source,
   currentIndex,
+  archive,
+  member,
+  openMember,
+  backToArchive,
+  selectedId,
   view,
   receive,
   closeBatchFiles,
@@ -53,7 +58,7 @@ watch(batch, (items) => {
 function rememberImage(entry: PreviewSource, canvas: HTMLCanvasElement) {
   if (entry !== source.value) return;
   markReady(entry);
-  if (thumbnails.value.has(entry.id)) return;
+  if (member.value || thumbnails.value.has(entry.id)) return;
   const thumb = document.createElement('canvas');
   const ratio = Math.min(1, 96 / Math.max(canvas.width, canvas.height));
   thumb.width = Math.max(1, Math.round(canvas.width * ratio));
@@ -64,6 +69,7 @@ function rememberImage(entry: PreviewSource, canvas: HTMLCanvasElement) {
   thumbnails.value.set(entry.id, thumb.toDataURL());
 }
 function home() {
+  if (member.value) return backToArchive();
   closeBatchFiles();
   previousFocus = null;
   void nextTick(() => root.value?.querySelector<HTMLButtonElement>('.intro button')?.focus());
@@ -195,11 +201,12 @@ function onKey(event: KeyboardEvent) {
     return;
   }
   if (!isPopupEscape(event)) return;
-  if (!infoVisible.value && !batchVisible.value) return;
+  if (!infoVisible.value && !batchVisible.value && !member.value) return;
   event.preventDefault();
   event.stopPropagation();
   if (infoVisible.value) closeInfo();
-  else closeBatch();
+  else if (batchVisible.value) closeBatch();
+  else backToArchive();
 }
 function reportVisualFailure(entry: PreviewSource) {
   if (source.value === entry) invalidVisual.value = entry.id;
@@ -219,6 +226,12 @@ watch(source, (item, previous) => {
     batchVisible.value = false;
     infoVisible.value = false;
   }
+});
+watch(member, async (item) => {
+  if (!item) return;
+  await nextTick();
+  if (foreground.value && item === member.value)
+    root.value?.querySelector<HTMLButtonElement>('.archive-back')?.focus({ preventScroll: true });
 });
 watch([source, textIndex], () => {
   if (area.value) area.value.scrollTop = 0;
@@ -256,7 +269,7 @@ const inWindow = useWindowCommands(
             section: 'view',
             placement: 'leading',
             icon: 'chevron-left',
-            label: t('preview.home'),
+            label: t(member.value ? 'preview.archiveBack' : 'preview.home'),
             invoke: home,
           } satisfies WindowCommand,
         ]
@@ -312,7 +325,7 @@ const inWindow = useWindowCommands(
           data-preview-local-command="view.preview-home"
           @click="home"
         >
-          {{ t('preview.home') }}
+          {{ t(member ? 'preview.archiveBack' : 'preview.home') }}
         </button>
         <button
           v-if="batch.length > 1"
@@ -369,7 +382,7 @@ const inWindow = useWindowCommands(
             <li v-for="item in batch" :key="item.id">
               <button
                 type="button"
-                :aria-current="source.id === item.id ? 'true' : undefined"
+                :aria-current="selectedId === item.id ? 'true' : undefined"
                 @click="select(item.id)"
               >
                 <FileBadge
@@ -385,7 +398,22 @@ const inWindow = useWindowCommands(
           </ol>
         </aside>
         <div class="main" :inert="overlay ? true : undefined">
-          <div ref="area" class="content desktop-scrollbar" :data-view="view?.kind">
+          <div v-if="archive" v-show="!member" class="content desktop-scrollbar">
+            <component
+              :is="renderers.archive"
+              :key="archive.id"
+              :file="archive.file"
+              :active="!member"
+              @ready="markReady(archive)"
+              @member="openMember"
+            />
+          </div>
+          <div
+            v-if="!archive || member"
+            ref="area"
+            class="content desktop-scrollbar"
+            :data-view="view?.kind"
+          >
             <AppContentState
               v-if="view?.kind === 'loading'"
               class="fill"
@@ -398,8 +426,8 @@ const inWindow = useWindowCommands(
               kind="error"
               :label="failedMessage"
               :detail="t('preview.tryAnother')"
-              :action-label="t('preview.reselect')"
-              @action="open"
+              :action-label="t(member ? 'preview.archiveBack' : 'preview.reselect')"
+              @action="member ? backToArchive() : open()"
             />
             <component
               v-else-if="view?.kind === 'archive' || view?.kind === 'pdf'"
@@ -471,6 +499,16 @@ const inWindow = useWindowCommands(
             </div>
           </div>
           <footer class="status">
+            <button
+              v-if="member && archive"
+              class="meowv-os-secondary-button archive-back"
+              :aria-label="t('preview.archiveBack')"
+              @click="backToArchive"
+            >
+              <UiIcon name="chevron-left" :size="16" /><bdi>{{
+                displayName(archive.file.name)
+              }}</bdi>
+            </button>
             <span>{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span>
             <span v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })
@@ -697,6 +735,17 @@ const inWindow = useWindowCommands(
   min-height: 30px;
   padding: 4px 9px;
   border-radius: 8px;
+}
+.archive-back {
+  display: flex;
+  align-items: center;
+  max-width: 45%;
+  min-width: 0;
+}
+.archive-back bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .batch-controls {
   display: inline-flex;
