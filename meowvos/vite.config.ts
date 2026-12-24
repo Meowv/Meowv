@@ -15,8 +15,6 @@ export default defineConfig({
       'd3',
       'highlight.js/lib/common',
       'hls.js',
-      '@zumer/snapdom',
-      'fflate',
     ],
   },
   resolve: {

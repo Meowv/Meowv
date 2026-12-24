@@ -3,7 +3,7 @@ import { effectScope, shallowRef, ref } from 'vue';
 import { flushPromises } from '@vue/test-utils';
 import type { PreviewSource } from '@/contracts/files';
 import type { WindowViewSource } from '@/contracts/windows';
-import { FileFailure, type FileHandler, type FileSession } from '@/domain/file';
+
 import { clearToasts, toastItems } from '@/shared/composables/useToast';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
@@ -11,58 +11,36 @@ import { RecentFiles, mergeRecent, recentRecord, type RecentEntry } from '@/core
 import { defaultT } from '@/i18n';
 import { useFileCenter, type RegisteredHandler } from './center';
 
-const reader: RegisteredHandler = {
-  appId: 'reader',
-  windowId: 'read',
-  operations: ['read'],
-  extensions: ['txt'],
-  prepare: async () => {},
-};
-const editor: RegisteredHandler = {
-  appId: 'editor',
-  windowId: 'edit',
-  operations: ['read', 'edit'],
-  extensions: ['txt'],
-  prepare: async () => {},
-};
 const source = { file: new File(['abc'], 'one.txt'), source: 'app' as const };
 const scopes: ReturnType<typeof effectScope>[] = [];
 const storage = new MemoryStorageAdapter();
 function setup(
-  handlers = [reader, editor],
+  preview: RegisteredHandler = {
+    appId: 'app-preview',
+    windowId: 'preview',
+    prepare: async () => {},
+  },
   userId: string | null = null,
-  rejectFile?: (file: File) => FileFailure | undefined,
-  unavailable: readonly FileHandler[] = [],
 ) {
   const scope = effectScope();
   scopes.push(scope);
   const enabled = ref(true);
   const instances = shallowRef<WindowViewSource[]>([]);
-  const seen: FileSession[] = [];
+
   const previewed: PreviewSource[] = [];
   const scoped = new ScopedStorage(storage, { serverOrigin: 'https://example.test', userId });
   const openFeature = vi.fn((featureId: string, payloadId?: string) => {
-    const id = handlers.find((h) => h.windowId === featureId)?.instanceId?.(payloadId) ?? featureId;
+    const id = featureId;
     if (instances.value.some((item) => item.id === id)) return true;
     const instance = { id, featureId, payloadId, title: '', minimized: false };
     instances.value = [...instances.value, instance];
     const files = center.forWindow(instance);
-    if (files?.preview)
-      files.preview.receive((preview) => {
-        previewed.push(preview);
-      });
-    else
-      files?.receive((session) => {
-        seen.push(session);
-        const failure = rejectFile?.(session.file);
-        if (failure) throw failure;
-      });
+    files?.receive((item) => previewed.push(item));
     return true;
   });
   const center = scope.run(() =>
     useFileCenter({
-      handlers,
-      unavailable,
+      preview,
       storage: scoped,
       interactive: () => enabled.value,
       t: defaultT,
@@ -70,9 +48,10 @@ function setup(
       windows: { openFeature, openWindow: vi.fn(), closeWindow: vi.fn(), activateWindow: vi.fn() },
     }),
   )!;
-  openFeature(handlers[0].windowId);
+  openFeature(preview.windowId);
+  openFeature.mockClear();
   const port = center.forWindow(instances.value[0])!;
-  return { instances, seen, previewed, enabled, center, openFeature, port, scoped };
+  return { instances, previewed, enabled, center, openFeature, port, scoped };
 }
 afterEach(() => {
   scopes.splice(0).forEach((scope) => scope.stop());
@@ -81,52 +60,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('delivers two files into a running singleton, checks owner and invalidates the old instance', async () => {
-  const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, seen, instances, openFeature, center } = setup();
-  await Promise.all([port.open(source), port.open({ ...source, file: new File([], 'two.txt') })]);
-  expect(seen.map((s) => s.file.name)).toEqual(['one.txt', 'two.txt']);
-  expect(instances.value).toHaveLength(1);
-  expect(JSON.stringify(instances.value)).not.toContain('one.txt');
-  expect(remember).toHaveBeenCalledTimes(2);
-  openFeature('edit');
-  const other = center.forWindow(instances.value[1])!;
-  await expect(other.save(seen[0], new Blob())).rejects.toMatchObject({ code: 'expired' });
-  instances.value = instances.value.slice(1);
-  expect(seen[0].signal.aborted).toBe(true);
-  await expect(port.open(source)).rejects.toMatchObject({ code: 'scope' });
-});
-
-it('separates document IDs from session IDs and releases unmounted windows', async () => {
-  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, seen, instances } = setup([{ ...editor, instanceId: (id) => 'doc-' + id }]);
-  await Promise.all([port.open(source), port.open(source)]);
-  expect(new Set(seen.map((s) => s.instanceId)).size).toBe(2);
-  for (const session of seen) {
-    const instance = instances.value.find((i) => i.id === session.instanceId)!;
-    expect(instance.id).toBe('doc-' + instance.payloadId);
-    expect(instance.payloadId).not.toBe(session.id);
-  }
-  instances.value = [];
-  expect(seen.every((s) => s.signal.aborted)).toBe(true);
-});
-
-it('keeps a failed load or a late response out of a new account', async () => {
-  const prepare = vi
-    .fn()
-    .mockRejectedValueOnce(new Error())
-    .mockImplementationOnce(() => new Promise(() => {}));
-  const { port, center, seen } = setup([{ ...reader, prepare }]);
-  await expect(port.open(source)).rejects.toMatchObject({ code: 'load' });
-  const pending = port.open(source);
-  await flushPromises();
-  center.dispose();
-  await expect(pending).rejects.toMatchObject({ code: 'scope' });
-  expect(seen).toHaveLength(0);
-});
 it('does not intercept internal drags, app drop zones or blocked file opens', async () => {
   vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { center, seen, enabled } = setup([reader]);
+  const { center, previewed, enabled } = setup();
   function drop(types: string[], zone = false) {
     const target = document.createElement('div');
     if (zone) target.dataset.windowHost = '';
@@ -144,11 +80,11 @@ it('does not intercept internal drags, app drop zones or blocked file opens', as
   enabled.value = false;
   expect(drop(['Files'])).toHaveBeenCalled();
   await flushPromises();
-  expect(seen).toHaveLength(0);
+  expect(previewed).toHaveLength(0);
   enabled.value = true;
   drop(['Files']);
   await flushPromises();
-  expect(seen[0].source).toBe('drop');
+  expect(previewed[0].file).toBe(source.file);
 });
 it.each(['NotFoundError', 'NotAllowedError'])(
   'keeps a failed handle out of automatic opening (%s) and treats the next pick as a new file',
@@ -174,7 +110,7 @@ it.each(['NotFoundError', 'NotAllowedError'])(
     const replacement = new File(['new'], row.name, { lastModified: row.lastModified });
     const picker = vi.fn(async () => [{ getFile: async () => replacement }]);
     vi.stubGlobal('showOpenFilePicker', picker);
-    const { port, seen } = setup();
+    const { port, previewed } = setup();
     const actions = port.recentFiles!;
     expect(await actions.list()).toMatchObject([{ id: row.id, canReopen: true }]);
     await expect(actions.open(row.id)).resolves.toBe('reselect');
@@ -182,63 +118,18 @@ it.each(['NotFoundError', 'NotAllowedError'])(
     expect(await actions.list()).toMatchObject([{ id: row.id, canReopen: false }]);
     await expect(actions.open(row.id)).resolves.toBe('reselect');
     expect(picker).not.toHaveBeenCalled();
-    expect(seen).toHaveLength(0);
+    expect(previewed).toHaveLength(0);
     expect(toastItems.value[0]?.message).toContain('重新选择');
     await port.pick();
-    expect(seen[0]?.file).toBe(replacement);
+    expect(previewed[0]?.file).toBe(replacement);
+    previewed[0].markReady();
     expect(remember).toHaveBeenCalledWith(
       expect.objectContaining({ file: replacement }),
-      'reader',
+      'app-preview',
       undefined,
     );
   },
 );
-it('keeps the draft when cancelling a conflict, reloads explicitly and tracks the saved version', async () => {
-  vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, center, seen } = setup([editor]);
-  let disk = new File(['external'], 'one.txt');
-  const write = vi.fn();
-  const handle = {
-    getFile: async () => disk,
-    createWritable: async () => ({
-      write,
-      close: async () => {
-        disk = new File(['saved'], 'one.txt');
-      },
-    }),
-  } as unknown as FileSystemFileHandle;
-  await port.open({ ...source, handle });
-  const save = () => port.save(seen[0], new Blob(['draft']));
-  const conflict = save();
-  await flushPromises();
-  expect(center.dialog.value?.kind).toBe('conflict');
-  center.close();
-  await expect(conflict).rejects.toMatchObject({ code: 'cancelled' });
-  expect(write).not.toHaveBeenCalled();
-  const candidate = await port.readRevision(seen[0]);
-  expect(candidate.file).toBe(disk);
-  expect(() =>
-    candidate.acceptRevision(() => {
-      throw new Error('replacement failed');
-    }),
-  ).toThrow('replacement failed');
-  const retry = save();
-  await flushPromises();
-  expect(center.dialog.value?.kind).toBe('conflict');
-  center.close();
-  await expect(retry).rejects.toMatchObject({ code: 'cancelled' });
-  expect(write).not.toHaveBeenCalled();
-
-  const fresh = await port.readRevision(seen[0]);
-  fresh.acceptRevision(() => {});
-  await save();
-  const replace = vi.fn(() => undefined);
-  expect(() => candidate.acceptRevision(replace)).toThrow('conflict');
-  expect(replace).not.toHaveBeenCalled();
-  await save();
-  expect(write).toHaveBeenCalledTimes(2);
-});
-
 function memoryRecent(initial: RecentEntry[]) {
   let rows = initial;
   const list = vi.spyOn(RecentFiles.prototype, 'list').mockImplementation(async () => [...rows]);
@@ -268,55 +159,6 @@ function memoryRecent(initial: RecentEntry[]) {
     },
   };
 }
-
-it('shows the whole App history and uses the same filter for clear', async () => {
-  const all = Array.from({ length: 9 }, (_, n) =>
-    recentRecord({ ...source, file: new File(['a'], `read-${n}.txt`) }, 'reader'),
-  );
-  const other = recentRecord(source, 'editor');
-  const notSupported = recentRecord({ ...source, file: new File(['a'], 'wrong.pdf') }, 'reader');
-  const legacy = recentRecord({ ...source, file: new File(['a'], 'legacy.txt') }, '');
-  const db = memoryRecent([...all, other, notSupported, legacy]);
-  const { port, center, instances, seen } = setup();
-  const global = center.actions.recentFiles!;
-  const app = port.recentFiles!;
-  const first = await app.list();
-  expect(first.map(({ id }) => id)).toEqual([...all.map(({ id }) => id), legacy.id]);
-  expect(first.every((item) => item.appId === 'reader' || item.appId === '')).toBe(true);
-  expect(first[0]).not.toHaveProperty('handle');
-  // 菜单打开后、点击清除前新增的记录也属于清除范围。
-  const beforeClick = recentRecord(
-    { ...source, file: new File(['b'], 'before-clear.txt') },
-    'reader',
-  );
-  db.set([...db.rows(), beforeClick]);
-  const snapshot = db.rows();
-  // 模拟另一标签页在清除读到快照后重新打开一条记录并打开新文件。
-  const refreshed = { ...all[0]!, stamp: 'fresh', lastOpenedAt: Date.now() + 1 };
-  const fresh = recentRecord({ ...source, file: new File(['x'], 'new.txt') }, 'reader');
-  db.list.mockImplementationOnce(async () => {
-    db.set([refreshed, fresh, ...snapshot.slice(1)]);
-    return snapshot;
-  });
-  expect(global.revision).toBe(0);
-  const change = await app.clear();
-  expect(global.revision).toBe(1);
-  expect(change.count).toBe(10);
-  expect(db.rows()).toEqual([refreshed, fresh, other, notSupported]);
-  expect(await app.list()).toMatchObject([{ id: refreshed.id }, { id: fresh.id }]);
-  expect(seen).toEqual([]);
-  instances.value = [];
-  // 同帐号下能撤销，原窗口已关闭也不恢复或替换正在打开的文档。
-  expect(await change.undo()).toBe(10);
-  expect(global.revision).toBe(2);
-  expect(db.rows()).toContain(refreshed);
-  expect(db.rows()).toContain(fresh);
-  expect(db.rows().filter(({ id }) => id === refreshed.id)).toHaveLength(1);
-  expect(await change.undo()).toBe(0);
-  const globalChange = await global.clear();
-  expect(globalChange.count).toBe(14);
-  expect(await global.list()).toEqual([]);
-});
 
 it('makes no mutation from a closed menu or a stale entry, and allows retrying an unsuccessful undo', async () => {
   const row = recentRecord(source, 'reader');
@@ -381,7 +223,7 @@ it('does not dispatch a delayed recent open after a menu change or a record refr
     'reader',
   );
   const db = memoryRecent([row]);
-  const { center, seen } = setup();
+  const { center, previewed } = setup();
   const global = center.actions.recentFiles!;
   await global.list();
   let current = true;
@@ -390,26 +232,25 @@ it('does not dispatch a delayed recent open after a menu change or a record refr
   current = false;
   resolve(source.file);
   expect(await first).toBe('cancelled');
-  expect(seen).toHaveLength(0);
+  expect(previewed).toHaveLength(0);
   current = true;
   const next = global.open(row.id, () => current);
   await flushPromises();
   db.set([{ ...row, stamp: 'from-other-tab' }]);
   resolve(source.file);
   expect(await next).toBe('cancelled');
-  expect(seen).toHaveLength(0);
 });
 
 it('discards late recent reads after disposal', async () => {
   vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { center, seen } = setup([reader]);
+  const { center, previewed } = setup();
   center.drop({
     type: 'drop',
     dataTransfer: { types: ['Files'], files: [source.file] },
     preventDefault: vi.fn(),
   } as unknown as DragEvent);
   await flushPromises();
-  expect(seen[0].appId).toBe('reader');
+  expect(previewed[0].file).toBe(source.file);
   let resolve!: (value: ReturnType<typeof recentRecord>[]) => void;
   vi.spyOn(RecentFiles.prototype, 'list').mockImplementation(
     () =>
@@ -421,42 +262,10 @@ it('discards late recent reads after disposal', async () => {
   center.dispose();
   resolve([recentRecord(source, 'reader')]);
   await expect(pending).rejects.toMatchObject({ code: 'scope' });
-  expect(center.dialog.value).toBeUndefined();
-  expect(seen[0].signal.aborted).toBe(true);
+
+  expect(previewed[0].signal.aborted).toBe(true);
 });
 
-it('suppresses only already presented single-file errors and keeps batch summaries', async () => {
-  const { center } = setup([reader], null, () => new FileFailure('read', true));
-  function drop(files: File[]) {
-    center.drop({
-      target: document.createElement('div'),
-      type: 'drop',
-      dataTransfer: { types: ['Files'], files },
-      preventDefault: vi.fn(),
-    } as unknown as DragEvent);
-  }
-  drop([source.file]);
-  await flushPromises();
-  expect(toastItems.value).toHaveLength(0);
-  drop([source.file, new File(['new'], 'two.txt')]);
-  await flushPromises();
-  expect(toastItems.value.map((t) => t.message)).toEqual([
-    defaultT('files.failed', { count: 2, message: defaultT('files.read') }),
-  ]);
-  clearToasts();
-  drop([new File(['missing'], 'unknown.abc')]);
-  await flushPromises();
-  expect(toastItems.value.map((t) => t.message)).toEqual([defaultT('files.unsupported')]);
-});
-
-const fallback: RegisteredHandler = {
-  appId: 'app-preview',
-  windowId: 'preview',
-  role: 'preview',
-  extensions: [],
-  operations: ['read'],
-  prepare: async () => {},
-};
 const picture = {
   file: new File(['fixture only'], 'photo.png', { type: 'image/png' }),
   source: 'app' as const,
@@ -471,35 +280,32 @@ async function desktopDrop(center: ReturnType<typeof setup>['center'], file: Fil
   await flushPromises();
 }
 it('opens Markdown immediately in Preview from the desktop', async () => {
-  const { center, previewed } = setup([reader, fallback]);
+  const { center, previewed } = setup();
   const file = new File(['# hello'], 'note.md', { type: 'text/plain' });
   await desktopDrop(center, file);
   expect(previewed[0]?.file).toBe(file);
-  expect(center.dialog.value).toBeUndefined();
 });
 
 it('hands unresolved local files to the preview as only a File and grants no save rights', async () => {
   const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { port, seen, previewed, instances, center } = setup([fallback, reader], 'preview-only');
-  const handle = { kind: 'file' } as FileSystemFileHandle;
-  await port.open({ ...picture, handle });
-  expect(seen).toHaveLength(0);
+  const { port, previewed, instances, center } = setup();
+  await desktopDrop(center, picture.file);
   const previewedFile = previewed[0]!;
   expect(previewedFile.file).toBe(picture.file);
   expect(previewedFile).not.toHaveProperty('handle');
   expect(previewedFile).not.toHaveProperty('scopeKey');
   expect(remember).not.toHaveBeenCalled();
   const receiver = center.forWindow(instances.value.find(({ id }) => id === 'preview')!)!;
-  expect(receiver.preview).not.toHaveProperty('saveAs');
-  expect(() => receiver.saveAs(new Blob(), 'unwanted.png')).toThrow(FileFailure);
+  expect(receiver).not.toHaveProperty('saveAs');
+  expect(port).not.toHaveProperty('save');
   previewedFile.markReady();
   previewedFile.markReady();
   expect(remember).toHaveBeenCalledExactlyOnceWith(
-    { ...picture, handle },
+    { ...picture, source: 'drop' },
     'app-preview',
     undefined,
   );
-  await port.open({ ...picture, file: new File([], 'notes.docx') });
+  await desktopDrop(center, new File([], 'notes.docx'));
   expect(remember).toHaveBeenCalledTimes(1); // 信息页没有调用实际内容就绪。
   instances.value = instances.value.filter(({ id }) => id !== 'preview');
   expect(previewed[1]?.signal.aborted).toBe(true);
@@ -507,46 +313,8 @@ it('hands unresolved local files to the preview as only a File and grants no sav
   expect(remember).toHaveBeenCalledTimes(1);
 });
 
-it('lets Preview open a book without a prompt and hand it off explicitly', async () => {
-  const { port, previewed, seen } = setup([fallback, reader]);
-  await port.open(source);
-  expect(seen).toHaveLength(0);
-  await previewed[0]?.dedicated?.open(() => false);
-  expect(seen).toHaveLength(0);
-  await previewed[0]?.dedicated?.open();
-  expect(seen).toHaveLength(1);
-  expect(seen[0]?.appId).toBe('reader');
-});
-
-it('does not reroute blocked or failed dedicated opens into preview', async () => {
-  const loading = { ...reader, prepare: vi.fn().mockRejectedValue(new Error('load failure')) };
-  const unavailable = [{ ...editor, extensions: ['docx'] }];
-  const { center, previewed } = setup(
-    [loading, fallback],
-    'preview-blocked',
-    undefined,
-    unavailable,
-  );
-  await desktopDrop(center, source.file);
-  expect(toastItems.value.at(-1)?.message).toBe(defaultT('files.load'));
-  await desktopDrop(center, new File([], 'private.docx'));
-  expect(toastItems.value.at(-1)?.message).toBe(defaultT('files.unavailable'));
-  expect(previewed).toHaveLength(0);
-});
-
-it('only offers fallback for a scoped mismatch and suppresses the stale action after the original window closes', async () => {
-  const { port, instances, previewed } = setup([reader, fallback], 'preview-offer');
-  await expect(port.open(picture)).rejects.toMatchObject({ code: 'unsupported', presented: true });
-  expect(previewed).toHaveLength(0);
-  expect(toastItems.value.at(-1)?.action?.label).toBe(defaultT('files.usePreview'));
-  instances.value = [];
-  toastItems.value.at(-1)?.action?.run();
-  await flushPromises();
-  expect(previewed).toHaveLength(0);
-});
-
 it('groups a desktop batch into one preview window and caps queued preview files at twenty', async () => {
-  const { center, previewed, openFeature } = setup([reader, fallback], 'preview-batch');
+  const { center, previewed, openFeature } = setup(undefined, 'preview-batch');
   const files = Array.from({ length: 22 }, (_, index) => new File([], `photo-${index}.png`));
   center.drop({
     type: 'drop',
@@ -570,67 +338,17 @@ it('discards a delayed preview when a newer selection has already opened', async
     release = resolve;
   });
   const prepare = vi.fn().mockReturnValueOnce(delayed).mockResolvedValue(undefined);
-  const { port, previewed } = setup([{ ...fallback, prepare }, reader]);
-  const first = port.open(picture);
-  await flushPromises();
-  await port.open({ ...picture, file: new File([], 'next.png') });
+  const { center, previewed } = setup({ appId: 'app-preview', windowId: 'preview', prepare });
+  await desktopDrop(center, picture.file);
+  await desktopDrop(center, new File([], 'next.png'));
   release();
-  await expect(first).rejects.toMatchObject({ code: 'cancelled' });
+  await flushPromises();
   expect(previewed.map((item) => item.file.name)).toEqual(['next.png']);
-});
-
-it('serializes for the chosen suffix and rejects unrelated targets before writing', async () => {
-  const { port } = setup([{ ...editor, extensions: ['mmd', 'mermaid.json'] }]);
-  const write = vi.fn();
-  const target = {
-    name: 'chart.mermaid.json',
-    createWritable: async () => ({ write, close: vi.fn() }),
-    getFile: async () => new File([], target.name),
-  };
-  vi.stubGlobal('showSaveFilePicker', async () => target);
-  const serialize = vi.fn(async (name: string) => new Blob([name]));
-  await port.saveAs(serialize, 'chart.mmd');
-  expect(serialize).toHaveBeenCalledWith('chart.mermaid.json');
-  target.name = 'chart.json';
-  await expect(port.saveAs(serialize, 'chart.mmd')).rejects.toMatchObject({ code: 'unsupported' });
-  expect(write).toHaveBeenCalledOnce();
-});
-
-it('orders previews by drop time while still delivering delayed dedicated files', async () => {
-  const { center, previewed, seen } = setup([reader, fallback]);
-  let release!: () => void;
-  const wait = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  const drop = (files: File[], delay?: Promise<void>) =>
-    center.drop({
-      type: 'drop',
-      target: document.createElement('main'),
-      preventDefault: vi.fn(),
-      dataTransfer: {
-        types: ['Files'],
-        items: files.map((file) => ({
-          kind: 'file',
-          getAsFile: () => file,
-          getAsFileSystemHandle: async () => {
-            await delay;
-            return { kind: 'file', getFile: async () => file };
-          },
-        })),
-      },
-    } as unknown as DragEvent);
-  drop([picture.file, source.file], wait);
-  drop([new File([], 'new.png')]);
-  await flushPromises();
-  release();
-  await flushPromises();
-  expect(previewed.map((entry) => entry.file.name)).toEqual(['new.png']);
-  expect(seen.map((entry) => entry.file.name)).toEqual(['one.txt']);
 });
 
 it('opens PDF and TXT in Preview when no dedicated app is registered', async () => {
   const remember = vi.spyOn(RecentFiles.prototype, 'remember').mockResolvedValue();
-  const { center, previewed, seen } = setup([fallback]);
+  const { center, previewed } = setup();
   for (const ext of ['PDF', 'txt']) {
     const input = { ...source, file: new File(['x'], 'sample.' + ext) };
     await desktopDrop(center, input.file);
@@ -643,5 +361,4 @@ it('opens PDF and TXT in Preview when no dedicated app is registered', async () 
       undefined,
     );
   }
-  expect(seen).toHaveLength(0);
 });

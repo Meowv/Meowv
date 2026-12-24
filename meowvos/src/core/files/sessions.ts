@@ -2,7 +2,6 @@ import type { FileReceiver } from '@/contracts/files';
 import {
   FileFailure,
   fileFailure,
-  type FileHandler,
   type FileSession,
   type FileTarget,
   type LocalFile,
@@ -14,27 +13,6 @@ export function fileId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
     n.toString(16).padStart(2, '0'),
   ).join('');
-}
-
-export function matchFile<T extends FileHandler>(
-  file: Pick<File, 'name' | 'type'>,
-  registry: readonly T[],
-) {
-  const name = file.name.toLowerCase();
-  const suffixes = registry.flatMap((h) =>
-    h.extensions.map((ext) => ext.toLowerCase().replace(/^\.?/, '.')),
-  );
-  const suffix = suffixes
-    .filter((ext) => name.endsWith(ext))
-    .sort((a, b) => b.length - a.length)[0];
-  const mime = file.type.toLowerCase();
-  const handlers = registry.filter((h) =>
-    suffix
-      ? h.extensions.some((ext) => ext.toLowerCase().replace(/^\.?/, '.') === suffix)
-      : !name.includes('.') && mime && h.mimeTypes?.some((type) => type.toLowerCase() === mime),
-  );
-  handlers.sort((a, b) => (b.defaultPriority ?? 0) - (a.defaultPriority ?? 0));
-  return { key: suffix ?? mime, handlers };
 }
 
 interface Pending {

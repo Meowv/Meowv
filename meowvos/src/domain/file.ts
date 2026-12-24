@@ -1,20 +1,5 @@
 export const PREVIEW_BATCH_LIMIT = 20;
 
-export interface FileAssociation {
-  extensions: readonly string[];
-  mimeTypes?: readonly string[];
-  operations: readonly ('read' | 'edit')[];
-  defaultPriority?: number;
-  /** 未指定默认应用时，这些后缀交由只读预览打开。 */
-  previewByDefault?: readonly string[];
-  /** 预览不是专用格式声明，文件调度单独考虑。 */
-  role?: 'preview';
-}
-export interface FileHandler extends FileAssociation {
-  appId: string;
-  windowId: string;
-  instanceId?: (documentId?: string) => string | undefined;
-}
 export interface LocalFile {
   file: File;
   handle?: FileSystemFileHandle;
@@ -45,14 +30,12 @@ export type FileErrorCode =
   | 'permission'
   | 'missing'
   | 'unsupported'
-  | 'unavailable'
   | 'previewLimit'
   | 'read'
   | 'write'
   | 'quota'
   | 'scope'
   | 'expired'
-  | 'conflict'
   | 'directory'
   | 'load'
   | 'mismatch';

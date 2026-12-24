@@ -145,7 +145,6 @@ const closeBatchButton = ref<HTMLButtonElement>();
 const closeInfoButton = ref<HTMLButtonElement>();
 const invalidVisual = ref<string>();
 const invalidMedia = ref<string>();
-const busyOpening = ref(false);
 const foreground = computed(() => props.isForeground());
 const file = computed(() => source.value?.file);
 const name = computed(() => displayName(file.value?.name));
@@ -233,8 +232,7 @@ function onKey(event: KeyboardEvent) {
       event.ctrlKey ||
       event.metaKey ||
       event.shiftKey ||
-      event.repeat ||
-      busyOpening.value
+      event.repeat
     )
       return;
     const path = event.composedPath();
@@ -270,24 +268,6 @@ function onKey(event: KeyboardEvent) {
   if (infoVisible.value) closeInfo();
   else closeBatch();
 }
-async function openDedicated(entry: PreviewSource) {
-  if (
-    busyOpening.value ||
-    entry.signal.aborted ||
-    source.value !== entry ||
-    !foreground.value ||
-    !entry.dedicated
-  )
-    return;
-  busyOpening.value = true;
-  try {
-    await entry.dedicated.open(
-      () => source.value === entry && foreground.value && !entry.signal.aborted,
-    );
-  } finally {
-    if (source.value === entry) busyOpening.value = false;
-  }
-}
 function reportVisualFailure(entry: PreviewSource) {
   if (source.value === entry) invalidVisual.value = entry.id;
 }
@@ -299,7 +279,6 @@ watch(source, (item, previous) => {
   raw.value = false;
   invalidVisual.value = undefined;
   invalidMedia.value = undefined;
-  busyOpening.value = false;
   if (batch.value.length < 2) batchVisible.value = false;
   if (!item) {
     batchVisible.value = false;
@@ -347,19 +326,6 @@ const inWindow = useWindowCommands(
             icon: 'chevron-left',
             label: t('preview.home'),
             invoke: home,
-          } satisfies WindowCommand,
-        ]
-      : []),
-    ...(source.value?.dedicated
-      ? [
-          {
-            id: 'file.preview-dedicated',
-            section: 'file',
-            label: t('preview.openWith', { app: source.value.dedicated.label }),
-            icon: 'apps',
-            invoke: () => {
-              if (source.value) void openDedicated(source.value);
-            },
           } satisfies WindowCommand,
         ]
       : []),
@@ -618,15 +584,6 @@ const inWindow = useWindowCommands(
             </div>
           </div>
           <footer class="status">
-            <button
-              v-if="source.dedicated"
-              type="button"
-              class="meowv-os-secondary-button"
-              :disabled="busyOpening"
-              @click="openDedicated(source)"
-            >
-              {{ t('preview.openWith', { app: source.dedicated.label }) }}
-            </button>
             <span>{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span>
             <span v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })
@@ -689,15 +646,6 @@ const inWindow = useWindowCommands(
             :height="image?.height"
             :animated="image?.animated && !image.gif"
           />
-          <button
-            v-if="source.dedicated"
-            type="button"
-            class="meowv-os-secondary-button"
-            :disabled="busyOpening"
-            @click="openDedicated(source)"
-          >
-            {{ t('preview.openWith', { app: source.dedicated.label }) }}
-          </button>
         </aside>
       </div>
     </template>

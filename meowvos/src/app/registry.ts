@@ -70,26 +70,12 @@ for (const definition of enabledFeatures().flatMap((feature) => feature.windows 
   });
 }
 
-// 文件关联只来自已启用的系统应用窗口。准备组件时才加载应用代码。
-export function fileHandlers() {
-  return APP_REGISTRY.flatMap(({ id: appId, windowId }) => {
-    const entry = featureWindows.get(windowId);
-    if (!entry?.files) return [];
-    return [{ ...entry.files, appId, windowId, instanceId: entry.instanceId, prepare: entry.load }];
-  });
-}
-
-// 保留声明但当前关闭的专用关联；隐藏功能不能成为隐式预览的绕行入口。
-export function unavailableFileHandlers() {
-  const disabled = featureApps
-    .filter(
-      (feature) => feature.capability !== undefined && !isCapabilityEnabled(feature.capability),
-    )
-    .flatMap((feature) => feature.windows ?? []);
-  return APP_REGISTRY.flatMap(({ id: appId, windowId }) => {
-    const files = disabled.find((window) => window.id === windowId)?.files;
-    return files && files.role !== 'preview' ? [{ ...files, appId, windowId }] : [];
-  });
+export function previewHandler() {
+  const app = APP_REGISTRY.find(
+    ({ windowId }) => featureWindows.get(windowId)?.files === 'preview',
+  );
+  if (!app) return;
+  return { appId: app.id, windowId: app.windowId, prepare: featureWindows.get(app.windowId)!.load };
 }
 
 export function featureWindow(id: string) {

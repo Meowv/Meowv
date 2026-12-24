@@ -102,8 +102,8 @@ import type {
   WindowViewSource,
 } from '@/contracts/windows';
 import { readStickyNoteConfig, type WidgetConfig } from '@/domain/widget';
-import { FileCenterDialog, useFileCenter } from '@/features/file-center';
-import { fileHandlers, launcherApps, unavailableFileHandlers } from '@/app/registry';
+import { useFileCenter } from '@/features/file-center';
+import { previewHandler, launcherApps } from '@/app/registry';
 import WindowHost from '@/app/windows/WindowHost.vue';
 import { useWindowsStore } from '@/app/windows/windows';
 import { BOOT_RESULT_KEY, DESKTOP_READY_KEY } from '@/contracts/boot';
@@ -354,7 +354,6 @@ const { renamingId, canRename, startRename, saveItemName, finishRename } = useDe
  * 这些状态在 setup 中晚于本 hook 初始化，因此只在事件回调里读取。
  */
 const swipeBlocked = () =>
-  fileBusy.value ||
   locked.value ||
   mainPanelOpen.value ||
   !!dialog.value ||
@@ -719,13 +718,7 @@ function preventLauncherDragClick(event: MouseEvent): void {
 }
 
 function canUseLauncher(): boolean {
-  return (
-    !fileBusy.value &&
-    !locked.value &&
-    !windows.activeModal &&
-    !dialog.value &&
-    !openedFolderId.value
-  );
+  return !locked.value && !windows.activeModal && !dialog.value && !openedFolderId.value;
 }
 
 function dropAppShortcut(
@@ -1043,7 +1036,9 @@ const drag = useDesktopDrag({
   onPageRestore: (pageIndex) => goToPage(pageIndex),
   onCommit: (subject, target) => {
     if (subject.id === GALLERY_WIDGET_ID) {
-      return target.kind === 'place' && target.plan.columns === columns.value && commitGallery(target);
+      return (
+        target.kind === 'place' && target.plan.columns === columns.value && commitGallery(target)
+      );
     }
     const previous = store.layout;
     const folder = openedFolder.value;
@@ -1152,7 +1147,6 @@ const { keyboardDropTargetId, keyboardTargetTitle, cancelKeyboardDragAndRestoreF
     direction: () => direction.value,
     blocked: () =>
       sync.dialogOpen ||
-      fileBusy.value ||
       mainPanelOpen.value ||
       locked.value ||
       !!dialog.value ||
@@ -1481,8 +1475,7 @@ const fileEditing = computed(
     windows.visible.some((instance) => instance.id.startsWith('widget-config:')),
 );
 const files = useFileCenter({
-  handlers: fileHandlers(),
-  unavailable: unavailableFileHandlers(),
+  preview: previewHandler(),
   storage: boot?.scopeStorage.value ?? null,
   windows: windowGateway,
   instances: () => windows.instances,
@@ -1504,7 +1497,6 @@ const files = useFileCenter({
     !context.value &&
     !blankMenu.value,
 });
-const { dialog: fileDialog, busy: fileBusy } = files;
 watch(() => auth.userId, files.dispose, { flush: 'sync' });
 
 watch(mainPanelOpen, (open) => {
@@ -1593,8 +1585,6 @@ const guideStep = computed(() => {
     windows.activeModal ||
     dialog.value ||
     openedFolderId.value ||
-    fileBusy.value ||
-    fileDialog.value ||
     renamingId.value ||
     drag.isDragging.value ||
     drag.isKeyboardDragging.value ||
@@ -1876,7 +1866,7 @@ onBeforeUnmount(() => {
     <div
       v-show="!locked"
       class="absolute inset-0"
-      :inert="locked || windows.activeModal || mainPanelOpen || fileBusy ? true : undefined"
+      :inert="locked || windows.activeModal || mainPanelOpen ? true : undefined"
       data-desktop-content
     >
       <div
@@ -2130,14 +2120,6 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <FileCenterDialog
-      v-if="fileDialog"
-      :key="fileDialog.kind"
-      :state="fileDialog"
-      :t="t"
-      @close="files.close"
-    />
-
     <!-- 浮动窗口 -->
     <WidgetWindowLayer
       ref="widgetWindows"
@@ -2161,7 +2143,7 @@ onBeforeUnmount(() => {
         "
         :add-note-widget="desktopNotes.add"
         :add-center-note-widget="addCenterNoteWidget"
-        :inert="mainPanelOpen || fileBusy || undefined"
+        :inert="mainPanelOpen || undefined"
         :window-files="files.forWindow"
         :app-launcher="launcherHost"
         :dock-pins="dockPins"
@@ -2185,7 +2167,7 @@ onBeforeUnmount(() => {
           guideStep === 'restore'
         "
         :stage-auto-hide="settings.stageAutoHide"
-        :dock-disabled="fileBusy || !!dialog || !!openedFolder"
+        :dock-disabled="!!dialog || !!openedFolder"
       />
     </WidgetWindowLayer>
 

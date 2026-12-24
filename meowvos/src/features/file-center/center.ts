@@ -1,46 +1,25 @@
-import { fileCatalog, prepare, type RegisteredHandler } from './handlers';
+import { prepare, type RegisteredHandler } from './handlers';
 export type { RegisteredHandler } from './handlers';
 import { PREVIEW_BATCH_LIMIT } from '@/domain/file';
-import { computed, onScopeDispose, shallowRef, watch } from 'vue';
+import { onScopeDispose, shallowRef, watch } from 'vue';
 import type { Translate } from '@/i18n';
 import type {
   FileActions,
-  SaveData,
   PreviewSource,
   RecentFileActions,
   RecentFileChange,
   RecentFileOpenResult,
-  SaveResult,
   WindowFiles,
 } from '@/contracts/files';
 import type { WindowGateway, WindowViewSource } from '@/contracts/windows';
-import { getSystemApp } from '@/domain/systemApps';
+
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
-import {
-  FileFailure,
-  fileFailure,
-  type FileHandler,
-  type LocalFile,
-  type FileSession,
-} from '@/domain/file';
+import { FileFailure, fileFailure, type LocalFile, type FileSession } from '@/domain/file';
 import { FileInbox, fileId } from '@/core/files/sessions';
-import {
-  pickFiles,
-  readHandle,
-  saveFile,
-  saveAs,
-  readDrop,
-  type FileSelection,
-} from '@/core/files/browser';
+import { pickFiles, readHandle, readDrop, type FileSelection } from '@/core/files/browser';
 import { RecentFiles, sameRecentEntry, type RecentEntry } from '@/core/files/recent';
 import { showToast } from '@/shared/composables/useToast';
 
-export type FileDialog = {
-  kind: 'conflict';
-  name: string;
-  finish: (choice?: 'overwrite' | 'saveAs') => void;
-};
-type OpenIntent = 'auto' | 'scoped' | 'preview' | 'recent';
 interface OpenBatch {
   id: string;
   previews: number;
@@ -48,8 +27,7 @@ interface OpenBatch {
 }
 interface OpenRequest {
   order?: number;
-  intent: OpenIntent;
-  appId?: string;
+
   signal?: AbortSignal;
   recentId?: string;
   isCurrent?: () => boolean;
@@ -57,8 +35,7 @@ interface OpenRequest {
 }
 
 interface Options {
-  handlers: readonly RegisteredHandler[];
-  unavailable?: readonly FileHandler[];
+  preview?: RegisteredHandler;
   storage: ScopedStorage | null;
   windows: WindowGateway;
   instances: () => readonly WindowViewSource[];
@@ -66,16 +43,7 @@ interface Options {
   t: Translate;
 }
 
-export function useFileCenter({
-  handlers,
-  unavailable = [],
-  storage,
-  windows,
-  instances,
-  interactive,
-  t,
-}: Options) {
-  const { preview, matching } = fileCatalog(handlers, unavailable);
+export function useFileCenter({ preview, storage, windows, instances, interactive, t }: Options) {
   const previewSources = new WeakMap<Readonly<FileSession>, PreviewSource>();
   let activePreviewBatch: string | undefined;
   let requestOrder = 0;
@@ -92,21 +60,14 @@ export function useFileCenter({
     }
   }
   const scope = new AbortController();
-  const dialog = shallowRef<FileDialog>();
-  const busy = computed(() => !!dialog.value);
   const ports = new Map<WindowViewSource, { inbox: FileInbox; files: WindowFiles }>();
   const enabled = () => !scope.signal.aborted && interactive();
   const warn = (key: string) => {
     if (enabled()) showToast(t(key), { kind: 'warning' });
   };
-  function close() {
-    const current = dialog.value;
-    dialog.value = undefined;
-    current?.finish();
-  }
   function dispose() {
     scope.abort();
-    close();
+
     for (const { inbox } of ports.values()) inbox.dispose('scope');
     ports.clear();
   }
@@ -123,153 +84,32 @@ export function useFileCenter({
     },
     { flush: 'sync' },
   );
-  watch(
-    interactive,
-    (allowed) => {
-      if (!allowed) close();
-    },
-    { flush: 'sync' },
-  );
-
   function check(signal = scope.signal) {
     if (scope.signal.aborted || signal.aborted) throw new FileFailure('scope');
     if (!enabled()) throw new FileFailure('cancelled');
   }
-  function resolveHandler(file: File, { intent, appId }: OpenRequest) {
-    const { key, dedicated, unavailable } = matching(file);
-    if (unavailable) throw new FileFailure('unavailable');
-    const handler = appId ? dedicated.find((entry) => entry.appId === appId) : dedicated[0];
-    if (
-      intent === 'preview' ||
-      (intent === 'recent' && preview && appId === preview.appId) ||
-      (intent === 'auto' &&
-        preview &&
-        (!handler || handler.previewByDefault?.some((ext) => key === '.' + ext)))
-    ) {
-      if (!preview) throw new FileFailure('unsupported');
-      return { handler: preview, dedicated: dedicated[0] };
-    }
-    if (handler) return { handler, dedicated: handler };
-    if (intent === 'scoped' && preview) return 'offer-preview';
-    throw new FileFailure('unsupported');
-  }
-
-  function report(reason: unknown) {
-    const { code, presented } = fileFailure(reason);
-    if (!presented && code !== 'cancelled' && code !== 'scope') warn('files.' + code);
-  }
-
   function connect(instance: WindowViewSource) {
     const existing = ports.get(instance);
     if (existing) return existing;
-    const handler = handlers.find((h) => h.windowId === (instance.featureId ?? instance.id));
-    if (!handler || !instances().includes(instance) || scope.signal.aborted) return;
-    const { appId, operations } = handler;
-    const isPreview = handler.role === 'preview';
-    const target = (isPreview ? { intent: 'preview' } : { intent: 'scoped', appId }) as OpenRequest;
+    if (
+      !preview ||
+      preview.windowId !== (instance.featureId ?? instance.id) ||
+      !instances().includes(instance) ||
+      scope.signal.aborted
+    )
+      return;
+    const { appId } = preview;
     const inbox = new FileInbox({ scopeKey, appId, instanceId: instance.id });
     const { signal } = inbox;
-    const versions = new WeakMap<FileSession, LocalFile>();
-    function current(session: FileSession) {
-      check(signal);
-      if (!inbox.owns(session)) throw new FileFailure('expired');
-      return versions.get(session) ?? session;
-    }
-    function saveCopy(data: SaveData, name: string) {
-      check(signal);
-      if (isPreview || !operations.includes('edit')) throw new FileFailure('permission');
-      return saveAs(
-        async (selected) => {
-          check(signal);
-          if (!matching({ name: selected, type: '' }).dedicated.includes(handler!))
-            throw new FileFailure('unsupported');
-          return typeof data === 'function' ? data(selected) : data;
-        },
-        name,
-        signal,
-      );
-    }
-    async function save(
-      session: FileSession,
-      data: SaveData,
-      mode?: 'automatic',
-    ): Promise<SaveResult> {
-      if (isPreview) throw new FileFailure('permission');
-      const input = current(session);
-      if (!operations.includes('edit')) throw new FileFailure('permission');
-      const blob = typeof data === 'function' ? await data(input.file.name) : data;
-      let result: SaveResult;
-      try {
-        result = await saveFile(input, blob, { signal, automatic: mode === 'automatic' });
-      } catch (reason) {
-        if (mode === 'automatic' || fileFailure(reason).code !== 'conflict' || dialog.value)
-          throw reason;
-        check(signal);
-        const choice = await new Promise<'overwrite' | 'saveAs' | undefined>((finish) => {
-          signal.addEventListener('abort', close, { once: true });
-          dialog.value = {
-            kind: 'conflict',
-            name: input.file.name,
-            finish(choice) {
-              signal.removeEventListener('abort', close);
-              dialog.value = undefined;
-              finish(choice);
-            },
-          };
-        });
-        check(signal);
-        if (!choice) throw new FileFailure('cancelled');
-        result =
-          choice === 'saveAs'
-            ? await saveCopy(data, input.file.name)
-            : await saveFile(input, blob, { signal, overwrite: true });
-      }
-      // 另存为必须由接收器明确绑定新会话，旧会话始终指向原文件。
-      if (result.status === 'saved' && result.handle === input.handle)
-        versions.set(session, { file: result.file, handle: result.handle, source: input.source });
-      return result;
-    }
-    const pickLocal = () => pick({ ...target, signal });
-    const dropLocal = (event: DragEvent) => drop(event, { ...target, signal });
-    const recent = recentActions(appId, signal);
     const files: WindowFiles = {
-      receive: (receiver) => {
-        if (isPreview) throw new FileFailure('permission');
-        return inbox.receive(receiver);
-      },
-      pick: pickLocal,
-      recentFiles: recent,
-      preview: isPreview
-        ? Object.freeze({
-            pick: pickLocal,
-            drop: dropLocal,
-            recentFiles: recent,
-            receive(receiver: (source: PreviewSource) => void) {
-              return inbox.receive((session) => {
-                const source = previewSources.get(session);
-                if (!source) throw new FileFailure('permission');
-                receiver(source);
-              });
-            },
-          })
-        : undefined,
-      open: (input) => open(input, { ...target, signal }),
-      drop: dropLocal,
-      save,
-      saveAs: saveCopy,
-      async readRevision(session) {
-        if (isPreview) throw new FileFailure('permission');
-        const input = current(session);
-        if (!input.handle) throw new FileFailure('missing');
-        const file = await readHandle(input.handle, signal);
-        return Object.freeze({
-          file,
-          acceptRevision(replace: () => undefined) {
-            // 解析期间若已保存、另存或采纳其他版本，不能回退当前会话的写入基准。
-            if (current(session) !== input) throw new FileFailure('conflict');
-            replace();
-            versions.set(session, { ...input, file });
-          },
+      pick: () => pick({ signal }),
+      drop: (event) => drop(event, { signal }),
+      recentFiles: recentActions(signal),
+      receive(receiver) {
+        return inbox.receive((session) => {
+          const source = previewSources.get(session);
+          if (!source) throw new FileFailure('permission');
+          receiver(source);
         });
       },
     };
@@ -284,60 +124,31 @@ export function useFileCenter({
     if (!input) return;
     const { signal = scope.signal, recentId, isCurrent, batch } = request;
     checkContext(signal, isCurrent);
-    const decision = resolveHandler(input.file, request);
-    if (decision === 'offer-preview') {
-      showToast(t('files.previewOffer'), {
-        kind: 'info',
-        key: 'files-preview-offer',
-        action: {
-          label: t('files.usePreview'),
-          run: () => {
-            void open(input, { intent: 'preview', signal, isCurrent }).catch(report);
-          },
-        },
-      });
-      throw new FileFailure('unsupported', true);
-    }
-    const { handler, dedicated } = decision;
-    const isPreview = handler.role === 'preview';
-    if (isPreview && batch && batch.previews >= PREVIEW_BATCH_LIMIT)
-      throw new FileFailure('previewLimit');
-    const { windowId, instanceId } = handler;
-    const documentId = instanceId ? fileId() : undefined;
-    const id = instanceId ? instanceId(documentId) : windowId;
-    if (!id) throw new FileFailure('load');
-    if (isPreview) {
-      if (generation < previewGeneration) throw new FileFailure('cancelled');
-      previewGeneration = generation;
-    }
-    const previousWindow = isPreview
-      ? instances().find((instance) => instance.id === id)
-      : undefined;
+    if (!preview) throw new FileFailure('load');
+    const handler = preview;
+    if (batch && batch.previews >= PREVIEW_BATCH_LIMIT) throw new FileFailure('previewLimit');
+    const { windowId: id } = handler;
+    if (generation < previewGeneration) throw new FileFailure('cancelled');
+    previewGeneration = generation;
+    const previousWindow = instances().find((instance) => instance.id === id);
     await prepare(handler, signal);
     if (
-      isPreview &&
-      (generation !== previewGeneration ||
-        (previousWindow && !instances().includes(previousWindow)))
+      generation !== previewGeneration ||
+      (previousWindow && !instances().includes(previousWindow))
     )
       throw new FileFailure('cancelled');
     checkContext(signal, isCurrent);
     const existing = instances().find((instance) => instance.id === id);
-    if (existing && (existing.featureId ?? existing.id) !== windowId) throw new FileFailure('load');
-    if (isPreview && batch?.dispatchedPreview) {
+    if (existing && (existing.featureId ?? existing.id) !== id) throw new FileFailure('load');
+    if (batch?.dispatchedPreview) {
       if (!existing || activePreviewBatch !== batch.id) throw new FileFailure('cancelled');
     } else {
-      if (!windows.openFeature?.(windowId, documentId)) throw new FileFailure('load');
-      if (isPreview) activePreviewBatch = batch?.id;
+      if (!windows.openFeature?.(id)) throw new FileFailure('load');
+      activePreviewBatch = batch?.id;
     }
     const instance = instances().find((item) => item.id === id);
     const port = instance && connect(instance);
     if (!port || port.inbox.target.appId !== handler.appId) throw new FileFailure('load');
-    if (!isPreview) {
-      await port.inbox.send(input);
-      if (!scope.signal.aborted && storage) await remember(input, handler.appId, recentId);
-      return;
-    }
-
     if (batch) {
       batch.dispatchedPreview = true;
       batch.previews++;
@@ -357,18 +168,6 @@ export function useFileCenter({
             ready = true;
             void remember(input, handler.appId, recentId);
           },
-          dedicated:
-            dedicated &&
-            Object.freeze({
-              label: t(getSystemApp(dedicated.appId)?.titleKey ?? dedicated.appId),
-              open: (isCurrent?: () => boolean) =>
-                open(input, {
-                  intent: 'scoped',
-                  appId: dedicated.appId,
-                  signal: session.signal,
-                  isCurrent,
-                }).catch(report),
-            }),
         }),
       );
     });
@@ -407,16 +206,15 @@ export function useFileCenter({
       );
     }
   }
-  async function pick(request: OpenRequest = { intent: 'auto' }) {
+  async function pick(request: OpenRequest = {}) {
     const signal = request.signal ?? scope.signal;
-    if (enabled() && !dialog.value && !signal.aborted)
-      await batch(pickFiles(true, signal), request);
+    if (enabled() && !signal.aborted) await batch(pickFiles(true, signal), request);
   }
-  function drop(event: DragEvent, request: OpenRequest = { intent: 'auto' }) {
+  function drop(event: DragEvent, request: OpenRequest = {}) {
     const signal = request.signal ?? scope.signal;
     if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
     if (
-      request.intent === 'auto' &&
+      !request.signal &&
       event.target instanceof Element &&
       event.target.closest(
         '[data-window-host],[data-system-menu-bar],[data-meowv-os-modal],[role="menu"],[data-file-dropzone]',
@@ -424,7 +222,7 @@ export function useFileCenter({
     )
       return;
     event.preventDefault();
-    const allowed = enabled() && !dialog.value && !signal.aborted;
+    const allowed = enabled() && !signal.aborted;
     if (event.type === 'dragover') event.dataTransfer.dropEffect = allowed ? 'copy' : 'none';
     if (event.type === 'drop' && allowed) void batch(readDrop(event.dataTransfer), request);
   }
@@ -433,14 +231,7 @@ export function useFileCenter({
     check(signal);
     if (isCurrent && !isCurrent()) throw new FileFailure('cancelled');
   }
-  function recentActions(appId?: string, signal = scope.signal): RecentFileActions {
-    const matches = (row: RecentEntry) =>
-      !appId ||
-      (preview && appId === preview.appId
-        ? row.appId === appId
-        : (!row.appId || row.appId === appId) &&
-          matching(row).dedicated.some((handler) => handler.appId === appId));
-
+  function recentActions(signal = scope.signal): RecentFileActions {
     // 保留当前完整可操作列表和各条记录的版本。
     let known: Map<string, RecentEntry> | undefined;
     let listVersion = 0;
@@ -452,13 +243,10 @@ export function useFileCenter({
         throw error;
       }
     }
-    async function readScope() {
-      return (await read()).filter(matches);
-    }
     async function list() {
       check(signal);
       const version = ++listVersion;
-      const rows = await readScope();
+      const rows = await read();
       check(signal);
       if (version === listVersion) known = new Map(rows.map((row) => [row.id, row]));
       return rows.map(({ id, name, appId, lastOpenedAt, size, handle }) => ({
@@ -505,7 +293,7 @@ export function useFileCenter({
           throw reason;
         }
 
-        const latest = await readScope().catch(() => undefined);
+        const latest = await read().catch(() => undefined);
         checkContext(signal, isCurrent);
         if (!latest) return 'failed';
         if (!latest.some((entry) => sameRecentEntry(entry, row))) return 'cancelled';
@@ -513,9 +301,8 @@ export function useFileCenter({
         await open(
           { file, handle: row.handle, source: 'recent' },
           {
-            intent: 'recent',
             order,
-            appId: appId || row.appId || undefined,
+
             signal,
             recentId: id,
             isCurrent,
@@ -536,7 +323,7 @@ export function useFileCenter({
       // 清除时读取当前完整作用域。事务只删除这一刻读到的版本，之后打开的文件保留。
       const snapshot =
         id === undefined || !known
-          ? new Map((await readScope()).map((row) => [row.id, row]))
+          ? new Map((await read()).map((row) => [row.id, row]))
           : known;
       ensure();
       let removed: RecentEntry[];
@@ -544,10 +331,7 @@ export function useFileCenter({
         removed = await history.remove((row) => {
           const expected = snapshot.get(row.id);
           return (
-            (id === undefined || id === row.id) &&
-            !!expected &&
-            sameRecentEntry(expected, row) &&
-            matches(row)
+            (id === undefined || id === row.id) && !!expected && sameRecentEntry(expected, row)
           );
         }, ensure);
       } catch (error) {
@@ -604,9 +388,7 @@ export function useFileCenter({
   };
   return {
     actions,
-    dialog,
-    busy,
-    close,
+
     drop,
     dispose,
     forWindow: (instance: WindowViewSource) => connect(instance)?.files,
