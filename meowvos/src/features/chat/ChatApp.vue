@@ -20,6 +20,7 @@ import { useWindowCommands, windowCommandButton } from '@/shared/windows/command
 import { useChatHost } from './host';
 import { useMessageRows } from './messageRows';
 import { quote } from './timeline';
+import ChatWelcome from './ChatWelcome.vue';
 import ChatComposer from './ChatComposer.vue';
 import type { ChatMessage, ChatParticipant } from '@/core/api/types';
 const props = defineProps<{ visible: boolean; isForeground?: () => boolean; login: () => void }>();
@@ -325,15 +326,16 @@ const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = us
 </script>
 <template>
   <section ref="root" class="chat" @wheel.stop>
+    <ChatWelcome v-if="!auth.isVerified && !auth.userId" @login="login" />
     <AppContentState
-      v-if="!auth.isVerified"
+      v-else-if="!auth.isVerified"
       class="chat-gate"
       app-icon="chat"
-      :kind="auth.userId ? 'error' : 'empty'"
+      kind="error"
       :label="t('chat.room')"
-      :detail="t(auth.userId ? 'chat.offline' : 'chat.login')"
-      :action-label="t(auth.userId ? 'common.retry' : 'auth.loginTab')"
-      @action="auth.userId ? auth.refreshProfile() : login()"
+      :detail="t('chat.offline')"
+      :action-label="t('common.retry')"
+      @action="auth.refreshProfile()"
     />
     <AppContentState
       v-else-if="!chat"
@@ -1001,6 +1003,16 @@ aside button:is(:hover, :focus-visible) .at {
   }
   .message-content:is(:hover, :focus-within) .actions {
     z-index: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .body {
+    transition: opacity 180ms ease-out;
+  }
+  @starting-style {
+    .body {
+      opacity: 0;
+    }
   }
 }
 </style>
