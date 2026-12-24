@@ -9,7 +9,7 @@ export const previewFeature: FeatureApp = {
       titleKey: 'preview.title',
       floating: true,
       desktopApp: true,
-      files: { role: 'preview', extensions: [], operations: ['read'] },
+      files: 'preview',
       placement: {
         initialRect: (viewport) => centredRect(900, 650, viewport),
         minimum: { width: 390, height: 360 },
@@ -18,7 +18,7 @@ export const previewFeature: FeatureApp = {
         maximizeToFullscreen: true,
       },
       load: () => import('./PreviewApp.vue'),
-      context: ({ files, isForeground }) => ({ props: { files: files?.preview, isForeground } }),
+      context: ({ files, isForeground }) => ({ props: { files, isForeground } }),
     },
   ],
 };

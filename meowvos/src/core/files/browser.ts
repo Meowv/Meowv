@@ -6,7 +6,7 @@ type PickerWindow = Window & {
   showOpenFilePicker?: (options: { multiple: boolean }) => Promise<FileSystemFileHandle[]>;
   showSaveFilePicker?: (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
 };
-type PermissionOptions = { mode: 'read' | 'readwrite' };
+type PermissionOptions = { mode: 'read' };
 type PermissionHandle = FileSystemFileHandle & {
   queryPermission?: (options: PermissionOptions) => Promise<PermissionState>;
   requestPermission?: (options: PermissionOptions) => Promise<PermissionState>;
@@ -135,15 +135,9 @@ async function commit(
   handle: FileSystemFileHandle,
   data: Blob,
   signal?: AbortSignal,
-  base?: File,
 ): Promise<SaveResult> {
   const write = async (): Promise<SaveResult> => {
     check(signal);
-    if (base) {
-      const current = await handle.getFile();
-      if (current.lastModified !== base.lastModified || current.size !== base.size)
-        throw new FileFailure('conflict');
-    }
     check(signal);
     const stream = await handle.createWritable();
     try {
@@ -188,32 +182,6 @@ export async function saveAs(
     check(signal);
     const blob = typeof data === 'function' ? await data(handle.name) : data;
     return await commit(handle, blob, signal);
-  } catch (error) {
-    check(signal);
-    throw fileFailure(error, 'write');
-  }
-}
-
-export async function saveFile(
-  input: LocalFile,
-  data: Blob,
-  options: { overwrite?: boolean; signal?: AbortSignal; automatic?: boolean } = {},
-): Promise<SaveResult> {
-  const { handle, file } = input;
-  const { signal, overwrite } = options;
-  try {
-    check(signal);
-    if (options.automatic) {
-      if (
-        !handle?.createWritable ||
-        (await (handle as PermissionHandle).queryPermission?.({ mode: 'readwrite' })) !== 'granted'
-      )
-        throw new FileFailure('permission');
-      return await commit(handle, data, signal, file);
-    }
-    if (!handle?.createWritable) return download(data, file.name);
-    await authorize(handle, 'readwrite', signal);
-    return await commit(handle, data, signal, overwrite ? undefined : file);
   } catch (error) {
     check(signal);
     throw fileFailure(error, 'write');

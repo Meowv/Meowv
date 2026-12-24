@@ -146,18 +146,15 @@ describe('read-only Preview App', () => {
     expect(wrapper.text()).toContain('first.txt');
   });
 
-  it('previews as plain metadata for unknown formats and uses only an explicit capable app action', async () => {
+  it('previews as plain metadata for unknown formats', async () => {
     fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'limit' });
     const { wrapper, deliver } = start();
-    const open = vi.fn(async () => {});
-    deliver({ ...entry('pdf', 'report.pdf').item, dedicated: { label: '应用', open } });
+    deliver(entry('pdf', 'report.pdf').item);
     await flushPromises();
     const target = wrapper
       .findAll('button')
       .find((button) => button.text().includes('在应用中打开'));
-    expect(target).toBeDefined();
-    await target?.trigger('click');
-    expect(open).toHaveBeenCalledOnce();
+    expect(target).toBeUndefined();
   });
 });
 

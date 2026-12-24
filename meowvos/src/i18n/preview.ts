@@ -3,7 +3,6 @@ export const preview = {
   'preview.title': '预览',
   'preview.openLocal': '打开本地文件…',
   'preview.reselect': '重新选择文件…',
-  'preview.openWith': '在{app}中打开',
   'preview.welcome': '打开文件以预览',
   'preview.dropHint': '拖入一个或多个文件，仅在本机只读查看。',
   'preview.pick': '选择文件',

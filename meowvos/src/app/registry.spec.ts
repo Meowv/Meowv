@@ -53,15 +53,8 @@ it('redirects unknown routes to the desktop', async () => {
 });
 
 it('leaves documents to Preview', async () => {
-  const { fileHandlers, launcherApps } = await import('./registry');
-  const { matchFile } = await import('@/core/files/sessions');
-  const handlers = fileHandlers();
-  const apps = (name: string) =>
-    matchFile({ name, type: '' }, handlers).handlers.map((h) => h.appId);
-  for (const ext of ['mmd', 'mermaid', 'md', 'json', 'zip', 'mind', 'excalidraw'])
-    expect(apps('a.' + ext)).toEqual([]);
-  for (const ext of ['pdf', 'txt', 'epub', 'cbz']) expect(apps('a.' + ext)).toEqual([]);
-  expect(handlers.find((h) => h.role === 'preview')?.appId).toBe('app-preview');
+  const { previewHandler, launcherApps } = await import('./registry');
+  expect(previewHandler()?.appId).toBe('app-preview');
   const ids = launcherApps().map((app) => app.id);
   for (const id of ['markdown', 'mermaid', 'mind', 'whiteboard', 'books'])
     expect(ids).not.toContain('app-' + id);

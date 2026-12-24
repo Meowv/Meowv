@@ -197,18 +197,12 @@ importers:
       '@zip.js/zip.js':
         specifier: 2.8.46
         version: 2.8.46
-      '@zumer/snapdom':
-        specifier: 2.23.2
-        version: 2.23.2
       d3:
         specifier: 7.9.0
         version: 7.9.0
       dompurify:
         specifier: ^3.5.1
         version: 3.5.1
-      fflate:
-        specifier: 0.8.3
-        version: 0.8.3
       highlight.js:
         specifier: 11.11.1
         version: 11.11.1
@@ -951,9 +945,6 @@ packages:
     resolution: {integrity: sha512-sU4XqRtSYimdrIzmc7omaCEeliFd7e+nbFlAaFu2NZn0SnWDW/NRs5nBCBRzbY1Ymt8lD5DkOEtltKc7y4NCUQ==}
     engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
-  '@zumer/snapdom@2.23.2':
-    resolution: {integrity: sha512-pt/FYBYyDq1LXIjP2CI9qvR78o+hy9rdtTaFxEiDZTD8A3JhNkEj3CT6BQXAsa95UCZXbJKRxf1tEc89oVd7dA==}
-
   abbrev@5.0.0:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
@@ -1394,9 +1385,6 @@ packages:
 
   fetch-cookie@2.2.0:
     resolution: {integrity: sha512-h9AgfjURuCgA2+2ISl8GbavpUdR+WGAM2McW/ovn4tVccegp8ZqCKWSBR8uRdM8dDNlx5WdKRWxBYUwteLDCNQ==}
-
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
   file-entry-cache@8.0.0:
     resolution: {integrity: sha512-XXTUwCvisa5oacNGRP9SfNtYBNAMi+RPwBFmblZEF7N7swHYQS6/Zfk7SRwx4D5j3CH211YNRco1DEMNVfZCnQ==}
@@ -2902,8 +2890,6 @@ snapshots:
 
   '@zip.js/zip.js@2.8.46': {}
 
-  '@zumer/snapdom@2.23.2': {}
-
   abbrev@5.0.0: {}
 
   abort-controller@3.0.0:
@@ -3364,8 +3350,6 @@ snapshots:
     dependencies:
       set-cookie-parser: 2.7.3
       tough-cookie: 4.1.4
-
-  fflate@0.8.3: {}
 
   file-entry-cache@8.0.0:
     dependencies:

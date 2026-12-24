@@ -26,7 +26,7 @@ pnpm test <测试路径>
 | `src/domain/`、`src/contracts/` | 领域类型、持久化结构与跨层协议 |
 | `src/core/` | API、网络与本地存储；`src/core/shared/` 放跨功能错误与路由状态 |
 | `src/shared/`、`src/i18n/` | 通用 UI、图标、站点资源及翻译 |
-| `src/features/file-center/`、`src/core/files/` | 文件选择、自动分配、最近文件记录、权限与写回 |
+| `src/features/file-center/`、`src/core/files/` | 文件选择、只读投递、最近文件记录与权限 |
 | `src/features/preview/`、`src/core/files/preview/` | 本地只读预览窗口及格式、大小限制 |
 | `src/features/camera/` | 已授权设备、单路直播和云台控制 |
 | `src/features/chat/` | 公共聊天室、实时连接、消息历史和本机未读状态 |
@@ -48,7 +48,7 @@ pnpm test <测试路径>
 - 图片支持旋转、翻转、缩放和拖动，切换文件后还原，不写回原图。JPEG 信息面板只从文件头读取常用拍摄参数，不展示 GPS 和机身序列号。
 - PDF、EPUB、CBZ、MOBI、AZW3、FB2 等文档仅显示文件信息。
 - Markdown、Mermaid、代码、JSON 和 CSV/TSV 支持切换原文。大文本分段读取，ZIP 只列目录，不解压。
-- 预览不会上传或写回。实际音视频支持取决于浏览器解码能力；DOCX、PPTX、XLSX 仅提取正文或单元格原始值，不还原排版或计算公式。旧版 Office、宏文档和无法安全渲染的格式仅显示文件信息。专用应用不可用、文件损坏或权限失败时，不会静默改用预览；原文件移走或失去授权时，按提示重新选择，不会按文件名自动替换。
+- 预览不会上传或写回。实际音视频支持取决于浏览器解码能力；DOCX、PPTX、XLSX 仅提取正文或单元格原始值，不还原排版或计算公式。旧版 Office、宏文档和无法安全渲染的格式仅显示文件信息。原文件移走或失去授权时，按提示重新选择，不会按文件名自动替换。
 
 ## 公共聊天室
 

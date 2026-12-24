@@ -1,6 +1,8 @@
-import { FileFailure, fileFailure, type FileHandler } from '@/domain/file';
-import { FILE_TIMEOUT_MS, matchFile } from '@/core/files/sessions';
-export interface RegisteredHandler extends FileHandler {
+import { FileFailure, fileFailure } from '@/domain/file';
+import { FILE_TIMEOUT_MS } from '@/core/files/sessions';
+export interface RegisteredHandler {
+  appId: string;
+  windowId: string;
   prepare: () => Promise<unknown>;
 }
 export async function prepare(handler: RegisteredHandler, signal: AbortSignal) {
@@ -22,27 +24,4 @@ export async function prepare(handler: RegisteredHandler, signal: AbortSignal) {
   } finally {
     cleanup!();
   }
-}
-
-export function fileCatalog(
-  handlers: readonly RegisteredHandler[],
-  unavailable: readonly FileHandler[],
-) {
-  const preview = handlers.find((handler) => handler.role === 'preview');
-  const activeDedicated = new Map(
-    handlers
-      .filter((handler) => handler.role !== 'preview')
-      .map((handler) => [handler.appId, handler]),
-  );
-  const catalog: readonly FileHandler[] = [...activeDedicated.values(), ...unavailable];
-  function matching(file: Pick<File, 'name' | 'type'>) {
-    const { key, handlers: declared } = matchFile(file, catalog);
-    const dedicated = declared.flatMap(({ appId }) => {
-      const handler = activeDedicated.get(appId);
-      return handler ? [handler] : [];
-    });
-    return { key, dedicated, unavailable: declared.length > 0 && dedicated.length === 0 };
-  }
-
-  return { preview, matching };
 }

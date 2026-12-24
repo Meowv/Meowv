@@ -2,7 +2,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia } from 'pinia';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WindowFiles } from '@/contracts/files';
-import type { FileSession } from '@/domain/file';
+import type { PreviewSource } from '@/contracts/files';
 import { defineComponent, h, nextTick, onUnmounted, type PropType } from 'vue';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT } from '@/i18n';
@@ -1533,9 +1533,9 @@ it('restores a single launcher, focuses search, and opens a matching app in Stag
 });
 
 it('delivers OS files to a mounted feature through the registry without persisting the payload', async () => {
-  const entry = featureWindow('explore')!;
+  const entry = featureWindow('preview')!;
   const original = { ...entry };
-  const sessions: FileSession[] = [];
+  const sessions: PreviewSource[] = [];
   // 测试应用只在本例中替换已登记的浏览器窗口。
   const component = defineComponent({
     props: { files: { type: Object as PropType<WindowFiles>, required: true } },
@@ -1549,7 +1549,7 @@ it('delivers OS files to a mounted feature through the registry without persisti
     },
   });
   Object.assign(entry, {
-    files: { extensions: ['fixture'], operations: ['read'] },
+    files: 'preview',
     context: ({ files }: { files: WindowFiles }) => ({ props: { files } }),
     load: async () => component,
     component,
@@ -1564,7 +1564,7 @@ it('delivers OS files to a mounted feature through the registry without persisti
       });
     await drop('one.fixture', 'two.fixture');
     await waitFor(() => expect(sessions).toHaveLength(2));
-    expect(sessions.map((s) => s.appId)).toEqual(['app-explore', 'app-explore']);
+    expect(sessions.map((s) => s.file.name)).toEqual(['one.fixture', 'two.fixture']);
     expect(windows.instances).toHaveLength(1);
     expect(JSON.stringify([windows.instances, store.layout])).not.toContain('one.fixture');
     await wrapper.get('[data-window-close]').trigger('click');
