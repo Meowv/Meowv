@@ -69,8 +69,36 @@ internal sealed class PreferencesService(IWorkspaceStore store, TimeProvider clo
             "widgetCenter" => ObjectArray(pair.Value, "items", 5000),
             "controlCenter" => ObjectArray(pair.Value, "items", 64) && ObjectArray(pair.Value, "menuBar", 64),
             "wallpaper" => Wallpaper(pair.Value),
+            "woodenFish" => WoodenFish(pair.Value),
             _ => false
         })).Select(pair => pair.Key);
+    }
+
+    private static bool WoodenFish(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object) return false;
+        if (!value.TryGetProperty("version", out var version) || version.ValueKind != JsonValueKind.Number ||
+            !version.TryGetInt32(out var v) || v != 1) return false;
+        if (!value.TryGetProperty("total", out var total) || total.ValueKind != JsonValueKind.Number ||
+            !total.TryGetInt64(out var count) || count < 0) return false;
+        if (!value.TryGetProperty("days", out var days) || days.ValueKind != JsonValueKind.Object) return false;
+        var entries = 0;
+        foreach (var day in days.EnumerateObject())
+        {
+            if (++entries > 40) return false;
+            if (day.Name.Length != 10 || day.Name[4] != '-' || day.Name[7] != '-' ||
+                !day.Name.Where((ch, index) => index != 4 && index != 7).All(char.IsAsciiDigit)) return false;
+            if (day.Value.ValueKind != JsonValueKind.Number || !day.Value.TryGetInt64(out var daily) || daily < 0)
+                return false;
+        }
+        if (!value.TryGetProperty("muted", out var muted) || muted.ValueKind != JsonValueKind.Array ||
+            muted.GetArrayLength() > 256) return false;
+        foreach (var item in muted.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String || item.GetString() is not { Length: > 0 and <= 200 })
+                return false;
+        }
+        return true;
     }
 
     private static bool StringArray(JsonElement value, int maxCount, int maxLength)
