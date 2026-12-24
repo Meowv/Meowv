@@ -564,6 +564,7 @@ const inWindow = useWindowCommands(
   overflow: auto;
 }
 .content[data-view='bitmap'],
+.content[data-view='pdf'],
 .content[data-view='media'] {
   overflow: hidden;
 }

@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
@@ -5,7 +6,29 @@ import { defineConfig } from 'vitest/config';
 import { wallpaperCatalog } from './vite-wallpaper.ts';
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), wallpaperCatalog()],
+  plugins: [
+    vue(),
+    tailwindcss(),
+    wallpaperCatalog(),
+    {
+      name: 'pdf-local-assets',
+      apply: 'build',
+      generateBundle() {
+        // PDF.js 在 Worker 中按固定文件名按需读取字库和解码器。
+        for (const folder of ['cmaps', 'standard_fonts', 'wasm']) {
+          const dir = new URL('./node_modules/pdfjs-dist/' + folder + '/', import.meta.url);
+          for (const name of readdirSync(dir)) {
+            if (name.startsWith('quickjs-') || name.endsWith('.wasm')) continue;
+            this.emitFile({
+              type: 'asset',
+              fileName: 'assets/pdf/' + folder + '/' + name,
+              source: readFileSync(new URL(name, dir)),
+            });
+          }
+        }
+      },
+    },
+  ],
   // 预先发现按需加载的解析依赖，避免开发中首次使用时触发整页重载。
   optimizeDeps: {
     include: [
@@ -15,6 +38,8 @@ export default defineConfig({
       'd3',
       'highlight.js/lib/common',
       'hls.js',
+      'pdfjs-dist',
+      'pdfjs-dist/web/pdf_viewer.mjs',
     ],
   },
   resolve: {

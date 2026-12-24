@@ -162,9 +162,7 @@ export function usePreviewSession() {
         try {
           const decision = await inspectPreview(file, generation.signal);
           if (!live()) return;
-          if (decision.kind === 'pdf' && !navigator.pdfViewerEnabled) {
-            view.value = { kind: 'info', reason: 'unsupported' };
-          } else if (decision.kind === 'image') {
+          if (decision.kind === 'image') {
             try {
               bitmap = await decodeBitmap(file, decision, generation.signal);
               if (!live()) {
