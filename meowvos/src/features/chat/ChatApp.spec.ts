@@ -7,9 +7,10 @@ import ChatApp from './ChatApp.vue';
 
 const host = vi.hoisted(() => vi.fn());
 vi.mock('./host', () => ({ useChatHost: host }));
-vi.mock('@/features/account', () => ({
-  useAuthStore: () => ({ isVerified: true, userId: 'abcd' }),
-}));
+const authStore = vi.hoisted(() =>
+  vi.fn(() => ({ isVerified: true, userId: 'abcd' as string | null })),
+);
+vi.mock('@/features/account', () => ({ useAuthStore: authStore }));
 
 const cleanups: (() => void)[] = [];
 function renderRoom(width: number, items: ChatMessage[] = [], avatar = new Blob()) {
@@ -372,4 +373,29 @@ it('双击正文回复，复制正文与编号相互独立，跨日单独分组'
   await wrapper.get('[aria-label="复制消息"]').trigger('click');
   await wrapper.get('.message-id').trigger('click');
   expect(writeText.mock.calls).toEqual([['今天好'], ['1']]);
+});
+
+it('游客可从欢迎页登录，离线账号仅重试验证，恢复后显示连接状态', async () => {
+  const auth = reactive({
+    isVerified: false,
+    userId: null as string | null,
+    refreshProfile: vi.fn(),
+  });
+  authStore.mockReturnValueOnce(auth);
+  host.mockReturnValue({ locked: false });
+  const login = vi.fn();
+  const wrapper = mount(ChatApp, { props: { visible: true, login } });
+  cleanups.push(() => wrapper.unmount());
+  const join = wrapper.get('.welcome button');
+  expect(join.text()).toBe('登录并加入');
+  await join.trigger('click');
+  expect(login).toHaveBeenCalledOnce();
+  auth.userId = 'abcd';
+  await flushPromises();
+  expect(wrapper.find('.welcome').exists()).toBe(false);
+  await wrapper.get('.chat-gate button').trigger('click');
+  expect(auth.refreshProfile).toHaveBeenCalledOnce();
+  auth.isVerified = true;
+  await flushPromises();
+  expect(wrapper.get('.chat-gate').attributes('data-kind')).toBe('loading');
 });
