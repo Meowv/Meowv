@@ -1,3 +1,5 @@
+import { excelValue } from './excelFormat';
+import { officeImages } from './officeImages';
 import type { FileEntry } from '@zip.js/zip.js';
 
 export type OfficeText = { text: string };
@@ -7,6 +9,7 @@ export type OfficeTable = { tag: 'table'; rows: OfficeRow[]; columns: number[]; 
 export type OfficePart = {
   kind: 'docx' | 'xlsx' | 'pptx';
   name: string;
+  images?: Blob[];
   blocks: (Paragraph | OfficeTable)[];
 };
 const xmlBudget = 4 * 1024 ** 2;
@@ -95,10 +98,7 @@ async function orderedParts(
   const main = sheets ? 'workbook.xml' : 'presentation.xml';
   const manifest = entries.get(folder + '/' + main);
   const relations = entries.get(folder + '/_rels/' + main + '.rels');
-  if (kind === 'docx' || (!manifest && !relations))
-    return files
-      .sort((a, b) => a.filename.localeCompare(b.filename, 'en', { numeric: true }))
-      .map((entry) => ({ entry, name: '' }));
+  if (kind === 'docx') return files.map((entry) => ({ entry, name: '' }));
   if (!manifest || !relations) throw new Error();
   // 关系只作已知部件的索引，绝不请求外部地址或遍历相对路径。
   const targets = new Map<string, FileEntry>();
@@ -137,9 +137,12 @@ export async function readOffice(files: FileEntry[], extension: string, signal: 
   signal.throwIfAborted();
   const entries = new Map(files.map((entry) => [entry.filename, entry]));
   if (entries.size !== files.length) throw new Error();
+  let epoch1904 = false;
   let remaining = xmlBudget;
   async function load(entry: FileEntry) {
     signal.throwIfAborted();
+    if (entry.uncompressedSize > Math.max(1024 ** 2, entry.compressedSize * 200))
+      throw new RangeError();
     if (entry.encrypted) throw new Error();
     const expected = entry.uncompressedSize;
     if (!Number.isSafeInteger(expected) || expected <= 0) throw new Error();
@@ -173,10 +176,54 @@ export async function readOffice(files: FileEntry[], extension: string, signal: 
         checkDepth(child, depth + 1);
     }
     checkDepth(doc.documentElement, 1);
+    if (entry.filename === 'xl/workbook.xml')
+      epoch1904 = ['1', 'true'].includes(
+        nodes(doc, 'workbookPr')[0]?.getAttribute('date1904') ?? '',
+      );
     return doc;
   }
 
+  const main = {
+    docx: ['word/document.xml', 'wordprocessingml.document'],
+    pptx: ['ppt/presentation.xml', 'presentationml.presentation'],
+    xlsx: ['xl/workbook.xml', 'spreadsheetml.sheet'],
+  } as const;
+  const [path, type] = main[extension];
+  const types = entries.get('[Content_Types].xml');
+  const root = entries.get('_rels/.rels');
+  if (
+    !types ||
+    !root ||
+    !entries.has(path) ||
+    files.some((file) => /vbaProject\.bin$/i.test(file.filename))
+  )
+    throw new Error();
+  const declarations = nodes(await load(types), 'Override').filter(
+    (node) => node.getAttribute('PartName') === '/' + path,
+  );
+  if (
+    declarations.length !== 1 ||
+    declarations[0].getAttribute('ContentType') !==
+      'application/vnd.openxmlformats-officedocument.' + type + '.main+xml'
+  )
+    throw new Error();
+  const links = nodes(await load(root), 'Relationship').filter((node) =>
+    node.getAttribute('Type')?.endsWith('/officeDocument'),
+  );
+  if (
+    links.length !== 1 ||
+    !['Internal', null].includes(links[0].getAttribute('TargetMode')) ||
+    links[0].getAttribute('Target')?.replace(/^\//, '') !== path
+  )
+    throw new Error();
+  const images = officeImages(entries, load, signal);
   const parts = await orderedParts(entries, extension, load);
+  const styles = extension === 'xlsx' && entries.get('xl/styles.xml');
+  const formats = styles
+    ? Array.from(nodes(await load(styles), 'cellXfs')[0]?.children ?? [], (el) =>
+        Number(el.getAttribute('numFmtId')),
+      )
+    : [];
   const strings = extension === 'xlsx' && entries.get('xl/sharedStrings.xml');
   const shared = strings ? nodes(await load(strings), 'si').map(runs) : [];
   const result: OfficePart[] = [];
@@ -246,7 +293,9 @@ export async function readOffice(files: FileEntry[], extension: string, signal: 
                 ? cached === '1'
                   ? 'TRUE'
                   : 'FALSE'
-                : cached;
+                : !type || type === 'n'
+                  ? excelValue(cached, formats[Number(cell.getAttribute('s'))] ?? 0, epoch1904)
+                  : cached;
         if (text) cells.set(column, value(text));
       }
       if (!Number.isInteger(index) || index < 1 || index > 1048576) throw new Error();
@@ -293,8 +342,14 @@ export async function readOffice(files: FileEntry[], extension: string, signal: 
       }
       walk(doc.documentElement);
     }
-    result.push({ kind: extension, name, blocks });
+    const pictures = extension === 'xlsx' ? [] : await images(entry.filename, doc);
+    result.push({
+      kind: extension,
+      name,
+      blocks,
+      ...(pictures.length ? { images: pictures } : {}),
+    });
   }
-  if (!result.some((part) => part.blocks.length)) throw new Error();
+  if (!result.some((part) => part.blocks.length || part.images?.length)) throw new Error();
   return result;
 }

@@ -6,53 +6,14 @@ export const imageMime = {
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
   avif: 'image/avif',
 } as const;
 
 export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mkd', 'mdown'] as const;
-export const TEXT_EXTENSIONS = [
-  'txt',
-  'log',
-  'json',
-  'jsonc',
-  'yaml',
-  'yml',
-  'xml',
-  'html',
-  'htm',
-  'css',
-  'scss',
-  'less',
-  'js',
-  'mjs',
-  'cjs',
-  'ts',
-  'tsx',
-  'jsx',
-  'vue',
-  'svelte',
-  'py',
-  'java',
-  'cs',
-  'go',
-  'rs',
-  'c',
-  'h',
-  'cpp',
-  'hpp',
-  'sh',
-  'zsh',
-  'sql',
-  'ini',
-  'conf',
-  'config',
-  'env',
-  'key',
-  'webmanifest',
-] as const;
 export const IMAGE_EXTENSIONS = [
   ...Object.keys(imageMime),
-  'bmp',
   'heic',
   'heif',
   'psd',
@@ -60,7 +21,139 @@ export const IMAGE_EXTENSIONS = [
   'tif',
   'tiff',
 ] as const;
-export const AUDIO_EXTENSIONS = ['aac', 'flac', 'm4a', 'mp3', 'ogg', 'wav'] as const;
-export const VIDEO_EXTENSIONS = ['m4v', 'mov', 'mp4', 'ogv', 'webm'] as const;
 export const OFFICE_EXTENSIONS = ['csv', 'docx', 'pptx', 'xlsx'] as const;
 export const SQLITE_EXTENSIONS = ['db', 'sqlite', 'sqlite3', 'db3'] as const;
+
+export const previewNames = new Set([
+  'dockerfile',
+  'readme',
+  'license',
+  'makefile',
+  '.gitignore',
+  '.editorconfig',
+]);
+export const textMimeAliases: Record<string, string> = {
+  csv: 'application/vnd.ms-excel',
+  ts: 'video/mp2t',
+  srt: 'application/x-subrip',
+};
+export const mediaKind = {
+  flac: { mime: 'audio/flac', media: 'audio' },
+  aac: { mime: 'audio/aac', media: 'audio' },
+  mov: { mime: 'video/quicktime', media: 'video' },
+  m4v: { mime: 'video/mp4', media: 'video' },
+  mp4: { mime: 'video/mp4', media: 'video' },
+  webm: { mime: 'video/webm', media: 'video' },
+  mp3: { mime: 'audio/mpeg', media: 'audio' },
+  wav: { mime: 'audio/wav', media: 'audio' },
+  m4a: { mime: 'audio/mp4', media: 'audio' },
+  ogg: { mime: 'audio/ogg', media: 'audio' },
+  oga: { mime: 'audio/ogg', media: 'audio' },
+  opus: { mime: 'audio/ogg', media: 'audio' },
+} as const;
+
+export const sourceExtensions = new Set([
+  'js',
+  'mjs',
+  'cjs',
+  'jsx',
+  'ts',
+  'tsx',
+  'sh',
+  'fish',
+  'zsh',
+  'bash',
+  'ps1',
+  'bat',
+  'cmd',
+  'vbs',
+  'py',
+  'rb',
+  'php',
+  'pl',
+  'lua',
+  'vue',
+  'svelte',
+  'dart',
+  'scala',
+  'r',
+  'toml',
+  'dockerfile',
+  'graphql',
+  'proto',
+  'properties',
+  'ini',
+  'conf',
+  'config',
+  'diff',
+  'patch',
+  'gradle',
+  'kts',
+  'csproj',
+  'fs',
+  'fsx',
+  'hxx',
+  'cc',
+  'cxx',
+]);
+export const textExtensions = new Set([
+  ...sourceExtensions,
+  'log',
+  'csv',
+  'tsv',
+  'json',
+  'jsonc',
+  'ndjson',
+  'jsonl',
+  'srt',
+  'vtt',
+  'sln',
+  'props',
+  'targets',
+  'xml',
+  'yaml',
+  'yml',
+  ...MARKDOWN_EXTENSIONS,
+  ...MERMAID_EXTENSIONS,
+  'txt',
+  'css',
+  'scss',
+  'less',
+  'cs',
+  'c',
+  'h',
+  'cpp',
+  'hpp',
+  'java',
+  'kt',
+  'rs',
+  'go',
+  'swift',
+  'sql',
+  'rst',
+  'adoc',
+]);
+
+export const documentTypes = {
+  docx: [
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/zip',
+  ],
+  pptx: [
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    'application/zip',
+  ],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
+  zip: ['application/zip', 'application/x-zip-compressed'],
+};
+
+export type ArchiveFormat = keyof typeof documentTypes;
+export const TEXT_EXTENSIONS = [...textExtensions, 'html', 'htm', 'env', 'key', 'webmanifest'];
+const mediaEntries = Object.entries(mediaKind);
+export const AUDIO_EXTENSIONS = mediaEntries
+  .filter(([, v]) => v.media === 'audio')
+  .map(([name]) => name);
+export const VIDEO_EXTENSIONS = [
+  ...mediaEntries.filter(([, v]) => v.media === 'video').map(([name]) => name),
+  'ogv',
+];

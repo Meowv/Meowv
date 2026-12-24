@@ -2,19 +2,54 @@ import { mount } from '@vue/test-utils';
 import OfficePreview from './OfficePreview.vue';
 import { expect, it } from 'vitest';
 import type { FileEntry } from '@zip.js/zip.js';
-import { readOffice, columnLabel } from './office';
+import { readOffice as parseOffice, columnLabel } from './office';
 
 function part(filename: string, xml: string) {
   const bytes = new TextEncoder().encode(xml);
   return {
     filename,
     uncompressedSize: bytes.length,
+    compressedSize: bytes.length,
     async getData(stream: WritableStream<Uint8Array>) {
       const writer = stream.getWriter();
       await writer.write(bytes);
       await writer.close();
     },
   } as unknown as FileEntry;
+}
+function readOffice(files: FileEntry[], kind: 'docx' | 'xlsx' | 'pptx', signal: AbortSignal) {
+  const [path, type] = {
+    docx: ['word/document.xml', 'wordprocessingml.document'],
+    pptx: ['ppt/presentation.xml', 'presentationml.presentation'],
+    xlsx: ['xl/workbook.xml', 'spreadsheetml.sheet'],
+  }[kind];
+  const entries = [
+    ...files,
+    part(
+      '[Content_Types].xml',
+      '<Types><Override PartName="/' +
+        path +
+        '" ContentType="application/vnd.openxmlformats-officedocument.' +
+        type +
+        '.main+xml"/></Types>',
+    ),
+    part(
+      '_rels/.rels',
+      '<Relationships><Relationship Type="urn:test/officeDocument" Target="' +
+        path +
+        '"/></Relationships>',
+    ),
+  ];
+  if (kind === 'xlsx' && !files.some((f) => f.filename === path)) {
+    entries.push(
+      part(path, '<workbook xmlns:r="urn:r"><sheets><sheet r:id="sheet"/></sheets></workbook>'),
+      part(
+        'xl/_rels/workbook.xml.rels',
+        '<Relationships><Relationship Id="sheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      ),
+    );
+  }
+  return parseOffice(entries, kind, signal);
 }
 const signal = new AbortController().signal;
 it('reads text runs in document order and ignores markup and embedded objects', async () => {
@@ -33,14 +68,12 @@ it('reads text runs in document order and ignores markup and embedded objects', 
     },
   ]);
 });
-it('orders slide parts numerically', async () => {
-  const slides = [10, 2].map((n) =>
-    part('ppt/slides/slide' + n + '.xml', '<p><t>' + n + '</t></p>'),
-  );
-  expect((await readOffice(slides, 'pptx', signal)).map((p) => p.blocks)).toEqual([
-    [{ tag: 'p', text: '2' }],
-    [{ tag: 'p', text: '10' }],
-  ]);
+it('rejects an orphan slide or document without its package manifest', async () => {
+  const slide = part('ppt/slides/slide1.xml', '<p><t>Slide</t></p>');
+  await expect(readOffice([slide], 'pptx', signal)).rejects.toThrow();
+  await expect(
+    parseOffice([part('word/document.xml', '<p><t>Hello</t></p>')], 'docx', signal),
+  ).rejects.toThrow();
 });
 it('resolves shared strings and cached spreadsheet values without evaluating formulas', async () => {
   const entries = [
@@ -164,4 +197,64 @@ it.each([-1, 1, NaN])('rejects inconsistent Office part lengths (%s)', async (de
   const file = part('word/document.xml', '<p><t>ok</t></p>');
   Object.defineProperty(file, 'uncompressedSize', { value: file.uncompressedSize + delta });
   await expect(readOffice([file], 'docx', signal)).rejects.toThrow();
+});
+
+it('formats cached spreadsheet dates and percentages without evaluating formulas', async () => {
+  const parts = await readOffice(
+    [
+      part(
+        'xl/styles.xml',
+        '<styleSheet><cellXfs><xf numFmtId="14"/><xf numFmtId="10"/><xf numFmtId="166"/></cellXfs></styleSheet>',
+      ),
+      part(
+        'xl/worksheets/sheet1.xml',
+        '<row><c><v>61</v></c><c s="1"><f>unknown()</f><v>0.127</v></c><c s="2"><v>0.12</v></c></row>',
+      ),
+    ],
+    'xlsx',
+    signal,
+  );
+  const grid = parts[0].blocks[0];
+  if (grid.tag !== 'table') throw new Error();
+  expect(Array.from(grid.rows[0].cells.values(), (v) => v.text)).toEqual([
+    '1900-03-01',
+    '12.70%',
+    '0.12',
+  ]);
+});
+it('extracts only referenced internal PNG files', async () => {
+  const bytes = Uint8Array.from(
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRZ0AAAAASUVORK5CYII=',
+      'base64',
+    ),
+  );
+  const image = {
+    filename: 'word/media/a.png',
+    compressedSize: bytes.length,
+    uncompressedSize: bytes.length,
+    async getData(stream: WritableStream<Uint8Array>) {
+      const writer = stream.getWriter();
+      await writer.write(bytes);
+      await writer.close();
+    },
+  } as unknown as FileEntry;
+  const files = [
+    part(
+      'word/document.xml',
+      '<document><p><t>content</t><drawing><blip embed="a"/></drawing></p></document>',
+    ),
+    image,
+  ];
+  const rel = (mode: string) =>
+    part(
+      'word/_rels/document.xml.rels',
+      '<Relationships><Relationship Id="a" Type="urn:test/image" Target="media/a.png" TargetMode="' +
+        mode +
+        '"/></Relationships>',
+    );
+  expect((await readOffice([...files, rel('External')], 'docx', signal))[0].images).toBeUndefined();
+  expect((await readOffice([...files, rel('Internal')], 'docx', signal))[0].images?.[0].type).toBe(
+    'image/png',
+  );
 });

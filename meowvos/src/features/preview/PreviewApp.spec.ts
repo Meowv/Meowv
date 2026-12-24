@@ -100,11 +100,17 @@ describe('read-only Preview App', () => {
     expect(wrapper.get('pre').text()).toBe('<strong>只读</strong>');
     expect(wrapper.find('pre strong').exists()).toBe(false);
     expect(item.markReady).toHaveBeenCalledOnce();
-    await wrapper.findAll('.text-tools button')[2]?.trigger('click');
+    await wrapper
+      .findAll('.text-tools button')
+      .find((b) => b.text() === '下一段')!
+      .trigger('click');
     await flushPromises();
     expect(wrapper.get('pre').text()).toBe('后段');
     expect(wrapper.text()).toContain('已达到本地预览上限');
-    await wrapper.findAll('.text-tools button')[1]?.trigger('click');
+    await wrapper
+      .findAll('.text-tools button')
+      .find((b) => b.text() === '上一段')!
+      .trigger('click');
     expect(wrapper.get('pre').text()).toContain('只读');
     expect(readNext).toHaveBeenCalledTimes(2);
   });
@@ -396,4 +402,63 @@ it('keeps successfully read segments accessible if a later segment fails', async
   await button('下一段').trigger('click');
   expect(wrapper.get('pre').text()).toBe('second');
   expect(readNext).toHaveBeenCalledTimes(3);
+});
+
+it('shows one file-drop hint across children and clears it on leave, cancellation and drop', async () => {
+  const { wrapper } = start();
+  const root = wrapper.get('.preview');
+  await root.trigger('dragenter', { dataTransfer: { types: ['text/plain'] } });
+  expect(wrapper.find('.drop-hint').exists()).toBe(false);
+  const dataTransfer = { types: ['Files'] };
+  await root.trigger('dragenter', { dataTransfer });
+  await wrapper.get('.intro').trigger('dragenter', { dataTransfer });
+  await root.trigger('dragleave');
+  expect(wrapper.findAll('.drop-hint')).toHaveLength(1);
+  await root.trigger('dragleave');
+  expect(wrapper.find('.drop-hint').exists()).toBe(false);
+  await root.trigger('dragenter', { dataTransfer });
+  await root.trigger('keydown', { key: 'Escape' });
+  expect(wrapper.find('.drop-hint').exists()).toBe(false);
+  await root.trigger('dragenter', { dataTransfer });
+  await root.trigger('drop', { dataTransfer });
+  expect(wrapper.find('.drop-hint').exists()).toBe(false);
+});
+it('keeps the active file and restores both panels after resizing', async () => {
+  let resize = () => {};
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'unsupported' });
+  const { wrapper, deliver } = start();
+  let width = 1280;
+  Object.defineProperty(wrapper.element, 'clientWidth', { get: () => width });
+  resize();
+  deliver(entry('1', 'first.bin', 'batch').item);
+  deliver(entry('2', 'second.bin', 'batch').item);
+  await flushPromises();
+  await wrapper.trigger('keydown', { key: 'i' });
+  await wrapper.trigger('keydown', { key: 'b' });
+  const modes = () =>
+    wrapper.findAll('aside').map((node) => node.attributes('data-sidebar-motion'));
+  expect(modes()).toEqual(['inline', 'inline']);
+  width = 900;
+  resize();
+  await flushPromises();
+  expect(modes()).toEqual(['drawer', 'inline']);
+  width = 640;
+  resize();
+  await flushPromises();
+  expect(modes()).toEqual(['drawer']);
+  width = 1280;
+  resize();
+  await flushPromises();
+  expect(modes()).toEqual(['inline', 'inline']);
+  expect(fixtures.inspect).toHaveBeenCalledOnce();
 });

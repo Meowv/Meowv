@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PreviewWindowFiles, RecentFileItem } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { AppIcon, UiIcon } from '@/shared/icons';
@@ -11,6 +11,15 @@ const props = defineProps<{ files: PreviewWindowFiles; foreground: boolean }>();
 const grid = useLocalPreference('preview-grid', true, (v) => typeof v === 'boolean');
 const rows = shallowRef<RecentFileItem[]>([]);
 const query = ref('');
+const initialFocus = ref<HTMLElement>();
+const pending = ref(false);
+const slow = ref(false);
+let timer: ReturnType<typeof setTimeout> | undefined;
+function stopLoading() {
+  clearTimeout(timer);
+  pending.value = false;
+  slow.value = false;
+}
 const failed = ref(false);
 const busy = ref(false);
 const date = new Intl.DateTimeFormat('zh-CN', {
@@ -28,6 +37,13 @@ async function refresh() {
   const token = ++version;
   const actions = props.files.recentFiles;
   if (!actions) return;
+  stopLoading();
+  if (!rows.value.length) {
+    pending.value = true;
+    timer = setTimeout(() => {
+      slow.value = true;
+    }, 200);
+  }
   try {
     const items = await actions.list();
     if (token !== version) return;
@@ -35,8 +51,14 @@ async function refresh() {
     failed.value = false;
   } catch {
     if (token === version) {
-      rows.value = [];
       failed.value = true;
+    }
+  } finally {
+    if (token === version) {
+      stopLoading();
+      await nextTick();
+      if (initialFocus.value && document.activeElement === initialFocus.value)
+        initialFocus.value.querySelector<HTMLElement>('.meowv-os-primary-button')?.focus();
     }
   }
 }
@@ -48,12 +70,14 @@ watch(
       query.value = '';
       failed.value = false;
     }
+    stopLoading();
     version++;
     if (active) void refresh();
   },
   { immediate: true },
 );
 onBeforeUnmount(() => {
+  stopLoading();
   disposed = true;
   version++;
 });
@@ -74,15 +98,16 @@ async function reopen(row: RecentFileItem) {
 }
 </script>
 <template>
-  <div class="home desktop-scrollbar" :class="{ populated: rows.length }">
-    <div class="intro">
-      <AppIcon name="preview" :size="rows.length ? 60 : 90" />
+  <div class="home desktop-scrollbar" tabindex="-1" ref="initialFocus">
+    <p v-if="slow" role="status">{{ t('preview.loading') }}</p>
+    <div v-else-if="!pending && !rows.length" class="intro">
+      <AppIcon name="preview" :size="80" class="welcome-icon" />
       <div>
         <h2>{{ t('preview.welcome') }}</h2>
         <p>{{ t('preview.dropHint') }}</p>
       </div>
       <button type="button" class="meowv-os-primary-button" @click="files.pick()">
-        <UiIcon name="folder" :size="16" />{{ t('preview.pick') }}
+        {{ t('preview.pick') }}
       </button>
     </div>
     <p v-if="failed" role="alert">
@@ -112,8 +137,16 @@ async function reopen(row: RecentFileItem) {
             <UiIcon :name="mode ? 'layout-grid' : 'list'" :size="17" />
           </button>
         </div>
+        <button class="meowv-os-primary-button" @click="files.pick()">
+          {{ t('preview.pick') }}
+        </button>
       </header>
-      <p v-if="!filtered.length" role="status">{{ t('preview.noResults') }}</p>
+      <p v-if="!filtered.length" role="status">
+        {{ t('preview.noResults') }}
+        <button class="meowv-os-secondary-button" @click="query = ''">
+          {{ t('preview.clearSearch') }}
+        </button>
+      </p>
       <ul :class="{ tiles: grid }" :aria-busy="busy">
         <li v-for="row in filtered" :key="row.id">
           <button type="button" :disabled="busy" @click="reopen(row)" :title="row.name">
@@ -153,16 +186,18 @@ p {
   margin: 0;
 }
 h2 {
-  font-size: 20px;
-  font-weight: 650;
+  font-size: var(--text-title-size);
+  line-height: 1.3;
+  font-weight: 600;
 }
 h3 {
-  font-size: 14px;
+  font-size: var(--text-title-size);
   font-weight: 600;
   margin-inline-end: auto;
 }
 p {
-  font-size: 13px;
+  font-size: var(--text-body-size);
+  line-height: 1.5;
   color: var(--text-secondary);
   margin-top: 6px;
 }
@@ -171,20 +206,6 @@ p {
   gap: 7px;
   align-items: center;
   padding: 8px 18px;
-}
-.populated .intro {
-  margin: 0;
-  flex-direction: row;
-  text-align: start;
-  padding: 8px 0 24px;
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-.populated .intro button {
-  margin-inline-start: auto;
-  flex: none;
-}
-.populated h2 {
-  font-size: 17px;
 }
 header,
 .modes,
@@ -195,7 +216,7 @@ label,
 }
 header {
   gap: 10px;
-  margin: 20px 0 14px;
+  margin: 0 0 16px;
   flex-wrap: wrap;
 }
 label,
@@ -211,13 +232,14 @@ label {
   height: 32px;
 }
 label:focus-within {
-  outline: 2px solid var(--meowv-os-accent);
+  background: var(--meowv-os-selected);
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
 }
 input {
   background: none;
   outline: none;
   width: 135px;
-  font-size: 13px;
+  font-size: var(--text-control-size);
   color: var(--text);
 }
 .modes button {
@@ -243,7 +265,7 @@ li button {
   align-items: center;
   text-align: start;
   gap: 12px;
-  grid-template-columns: auto minmax(0, 1fr) auto 98px 60px;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(8em, auto) minmax(5em, auto);
   padding: 9px;
   border-radius: 10px;
 }
@@ -252,11 +274,11 @@ li button:hover,
   background: var(--meowv-os-hover);
 }
 li button:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
+  background: var(--meowv-os-selected);
+  box-shadow: inset 0 0 0 2px var(--meowv-os-accent);
 }
 bdi {
-  font-size: 13px;
+  font-size: var(--text-control-size);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -266,7 +288,7 @@ bdi {
 li button > span:not(.badge),
 small,
 time {
-  font-size: 12px;
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
 }
 .tiles {
@@ -289,14 +311,6 @@ time {
   display: none;
 }
 @container (max-width:520px) {
-  .populated .intro {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-  .populated .intro button {
-    width: 100%;
-    justify-content: center;
-  }
   li button {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
@@ -310,6 +324,28 @@ time {
   }
   input {
     flex: 1;
+  }
+}
+
+@container preview (max-height:420px) {
+  .welcome-icon {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .intro {
+    padding: 0;
+  }
+}
+@media (pointer: coarse) {
+  .modes button {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  label:focus-within,
+  button:focus-visible {
+    outline: 2px solid Highlight;
   }
 }
 </style>

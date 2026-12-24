@@ -73,13 +73,53 @@ function home() {
   if (member.value) return backToArchive();
   closeBatchFiles();
   previousFocus = null;
-  void nextTick(() => root.value?.querySelector<HTMLButtonElement>('.intro button')?.focus());
+  void nextTick(() =>
+    (
+      root.value?.querySelector<HTMLElement>('.home .meowv-os-primary-button') ??
+      root.value?.querySelector<HTMLElement>('.home')
+    )?.focus(),
+  );
 }
+const suspended = ref<'batch' | 'info'>();
 const batchPanel = ref<HTMLElement>();
 const infoVisible = ref(false);
 const batchVisible = ref(false);
 const sidebarMounted = useSidebarPresence(batchVisible, batchPanel);
-const narrow = ref(false);
+const infoPanel = ref<HTMLElement>();
+const infoMounted = useSidebarPresence(infoVisible, infoPanel);
+const width = ref(0);
+const rem = ref(16);
+const panelWidth = computed(() =>
+  Math.max(11 * rem.value, Math.min(width.value / 4, 16 * rem.value)),
+);
+const minimum = computed(() =>
+  view.value?.kind === 'pdf' || view.value?.kind === 'archive' ? 560 : 480,
+);
+const narrow = computed(() => width.value - panelWidth.value < minimum.value);
+const lastPanel = ref<'info' | 'batch'>('info');
+const floating = computed(() => {
+  if (!infoVisible.value && !batchVisible.value) return;
+  if (narrow.value) return infoVisible.value ? 'info' : 'batch';
+  if (infoVisible.value && batchVisible.value && width.value - 2 * panelWidth.value < minimum.value)
+    return lastPanel.value;
+});
+// 收起时保留抽屉定位直到过渡结束，避免临时挤压正文。
+function panelMode(panel: 'info' | 'batch', visible: boolean) {
+  return (visible ? floating.value === panel : closing.value === panel) ? 'drawer' : 'inline';
+}
+const closing = ref<'info' | 'batch'>();
+const dragDepth = ref(0);
+function enter(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) dragDepth.value++;
+}
+function clearDrag() {
+  dragDepth.value = 0;
+}
+function drop(event: DragEvent) {
+  clearDrag();
+  props.files.drop(event);
+}
+
 const area = ref<HTMLElement>();
 const closeBatchButton = ref<HTMLButtonElement>();
 const closeInfoButton = ref<HTMLButtonElement>();
@@ -88,7 +128,7 @@ const invalidMedia = ref<string>();
 const foreground = computed(() => props.isForeground());
 const file = computed(() => source.value?.file);
 const name = computed(() => displayName(file.value?.name));
-const overlay = computed(() => narrow.value && (infoVisible.value || batchVisible.value));
+const overlay = computed(() => !!floating.value);
 const image = computed(() => (view.value?.kind === 'bitmap' ? view.value : undefined));
 const media = computed(() => (view.value?.kind === 'media' ? view.value : undefined));
 const needsInfo = computed(() => view.value?.kind === 'info');
@@ -117,10 +157,20 @@ function titleButton(id: string) {
   return windowCommandButton(root.value, id);
 }
 function adjust() {
-  narrow.value = !!root.value && root.value.clientWidth < 640;
-  if (!narrow.value) previousFocus = null;
-  else if (infoVisible.value && batchVisible.value) closeBatch(false);
+  width.value = root.value?.clientWidth ?? 0;
+  rem.value = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 }
+watch(narrow, (small) => {
+  if (small && infoVisible.value && batchVisible.value) {
+    suspended.value = lastPanel.value === 'info' ? 'batch' : 'info';
+    if (lastPanel.value === 'info') closeBatch(false);
+    else closeInfo(false);
+  } else if (!small && suspended.value) {
+    if (suspended.value === 'info') infoVisible.value = true;
+    else if (batch.value.length > 1) batchVisible.value = true;
+    suspended.value = undefined;
+  }
+});
 function restoreFrom(id: string) {
   const target =
     titleButton(id) ??
@@ -130,26 +180,35 @@ function restoreFrom(id: string) {
   if (foreground.value) target?.focus({ preventScroll: true });
 }
 function closeInfo(restore = true) {
+  if (floating.value === 'info') closing.value = 'info';
   infoVisible.value = false;
   if (restore) void nextTick(() => restoreFrom('view.preview-info'));
 }
 function closeBatch(restore = true) {
+  if (floating.value === 'batch') closing.value = 'batch';
   batchVisible.value = false;
   if (restore) void nextTick(() => restoreFrom('view.preview-batch'));
 }
 function toggleInfo() {
+  if (suspended.value === 'info') suspended.value = undefined;
   if (infoVisible.value) return closeInfo();
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (narrow.value) closeBatch(false);
+  if (closing.value === 'info') closing.value = undefined;
+  lastPanel.value = 'info';
   infoVisible.value = true;
-  if (narrow.value) void nextTick(() => closeInfoButton.value?.focus({ preventScroll: true }));
+  if (floating.value === 'info')
+    void nextTick(() => closeInfoButton.value?.focus({ preventScroll: true }));
 }
 function toggleBatch() {
+  if (suspended.value === 'batch') suspended.value = undefined;
   if (batchVisible.value) return closeBatch();
   previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (narrow.value) closeInfo(false);
+  if (closing.value === 'batch') closing.value = undefined;
+  lastPanel.value = 'batch';
   batchVisible.value = true;
-  if (narrow.value)
+  if (floating.value === 'batch')
     void nextTick(() =>
       (
         batchPanel.value?.querySelector<HTMLElement>('[aria-current="true"]') ??
@@ -159,12 +218,13 @@ function toggleBatch() {
 }
 function select(id: string) {
   jump(id);
-  if (narrow.value) closeBatch();
+  if (floating.value === 'batch') closeBatch();
 }
 function onKey(event: KeyboardEvent) {
   if (!foreground.value || event.defaultPrevented || event.isComposing || event.keyCode === 229)
     return;
   const key = event.key.toLowerCase();
+  if (key === 'escape') clearDrag();
   if (key !== 'escape') {
     if (
       !source.value ||
@@ -193,7 +253,11 @@ function onKey(event: KeyboardEvent) {
       batch.value.length > 1 &&
       !overlay.value &&
       window.getSelection()?.isCollapsed &&
-      !path.some((el) => el instanceof Element && el.matches('[data-window-header],.panel'))
+      !path.some(
+        (el) =>
+          el instanceof Element &&
+          el.matches('[data-window-header],.panel,.pdf,.office,nav,[role="tree"]'),
+      )
     ) {
       move(key === 'arrowleft' ? -1 : 1);
     } else return;
@@ -205,7 +269,8 @@ function onKey(event: KeyboardEvent) {
   if (!infoVisible.value && !batchVisible.value && !member.value) return;
   event.preventDefault();
   event.stopPropagation();
-  if (infoVisible.value) closeInfo();
+  if (floating.value === 'batch') closeBatch();
+  else if (infoVisible.value) closeInfo();
   else if (batchVisible.value) closeBatch();
   else backToArchive();
 }
@@ -217,6 +282,7 @@ function reportMediaFailure(entry: PreviewSource) {
 }
 
 watch(source, (item, previous) => {
+  if (!item || item.batchKey !== previous?.batchKey) suspended.value = undefined;
   invalidVisual.value = undefined;
   invalidMedia.value = undefined;
   if (batch.value.length < 2) batchVisible.value = false;
@@ -238,6 +304,8 @@ watch([source, textIndex], () => {
   if (area.value) area.value.scrollTop = 0;
 });
 onMounted(() => {
+  window.addEventListener('dragend', clearDrag);
+  window.addEventListener('blur', clearDrag);
   unsubscribe = props.files.receive(receive);
   frame = root.value?.closest('[data-window-frame]') ?? root.value ?? null;
   frame?.addEventListener('keydown', onKey);
@@ -248,6 +316,8 @@ onMounted(() => {
   adjust();
 });
 onBeforeUnmount(() => {
+  window.removeEventListener('dragend', clearDrag);
+  window.removeEventListener('blur', clearDrag);
   unsubscribe?.();
   observer?.disconnect();
   frame?.removeEventListener('keydown', onKey);
@@ -314,9 +384,14 @@ const inWindow = useWindowCommands(
     :aria-keyshortcuts="source ? (batch.length > 1 ? 'I B' : 'I') : undefined"
     :data-compact="narrow"
     @dragover="files.drop"
-    @drop="files.drop"
+    @dragenter="enter"
+    @dragleave="dragDepth = Math.max(0, dragDepth - 1)"
+    @drop="drop"
     @wheel.stop
   >
+    <div v-if="dragDepth" role="status" class="drop-hint">
+      {{ t(source ? 'preview.dropReplace' : 'preview.dropOpen') }}
+    </div>
     <PreviewHome v-if="!source || !file" class="empty" :files="files" :foreground="foreground" />
     <template v-else>
       <header v-if="!inWindow" class="toolbar">
@@ -356,12 +431,12 @@ const inWindow = useWindowCommands(
             class="backdrop"
             tabindex="-1"
             :aria-label="t('preview.closePanel')"
-            @click="infoVisible ? closeInfo() : closeBatch()"
+            @click="floating === 'info' ? closeInfo() : closeBatch()"
           />
         </Transition>
         <aside
           v-if="sidebarMounted && batch.length > 1"
-          :data-sidebar-motion="narrow ? 'drawer' : 'inline'"
+          :data-sidebar-motion="panelMode('batch', batchVisible)"
           :inert="!batchVisible || undefined"
           ref="batchPanel"
           class="panel batch"
@@ -404,6 +479,7 @@ const inWindow = useWindowCommands(
               :is="renderers.archive"
               :key="archive.id"
               :file="archive.file"
+              format-id="zip"
               :active="!member"
               @ready="markReady(archive)"
               @member="openMember"
@@ -433,6 +509,7 @@ const inWindow = useWindowCommands(
             <component
               v-else-if="view?.kind === 'archive' || view?.kind === 'pdf' || view?.kind === 'font'"
               :is="renderers[view.kind]"
+              v-bind="view.kind === 'archive' ? { formatId: view.formatId } : {}"
               :key="source.id"
               :file="file"
               @ready="markReady(source)"
@@ -511,8 +588,10 @@ const inWindow = useWindowCommands(
                 displayName(archive.file.name)
               }}</bdi>
             </button>
-            <span>{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span>
-            <span v-if="image">{{
+            <span class="metadata"
+              >{{ t('preview.localReadOnly') }} · {{ fileSize(file.size) }}</span
+            >
+            <span class="metadata" v-if="image">{{
               t('preview.pixels', { width: image.width, height: image.height })
             }}</span>
             <span v-if="image?.animated && !image.gif">{{ t('preview.firstFrame') }}</span>
@@ -548,7 +627,14 @@ const inWindow = useWindowCommands(
             </nav>
           </footer>
         </div>
-        <aside v-if="infoVisible" class="panel info" :aria-label="t('preview.fileInfo')">
+        <aside
+          v-if="infoMounted"
+          ref="infoPanel"
+          :inert="!infoVisible || undefined"
+          :data-sidebar-motion="panelMode('info', infoVisible)"
+          class="panel info"
+          :aria-label="t('preview.fileInfo')"
+        >
           <header>
             <strong>{{ t('preview.fileInfo') }}</strong>
             <button
@@ -594,6 +680,21 @@ const inWindow = useWindowCommands(
   height: 100%;
   color: var(--text);
 }
+.preview {
+  position: relative;
+  container: preview / size;
+}
+.drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--meowv-os-accent) 16%, var(--surface) 84%);
+  opacity: 0.94;
+  font-size: var(--text-body-size);
+}
 .workspace {
   position: relative;
   display: flex;
@@ -602,6 +703,7 @@ const inWindow = useWindowCommands(
 }
 .main {
   flex: 1 1 auto;
+  container-type: inline-size;
 }
 .content {
   flex: 1;
@@ -691,11 +793,11 @@ const inWindow = useWindowCommands(
   display: grid;
   gap: 3px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--text-control-size);
 }
 .file-summary small {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--text-micro-size);
   font-weight: 400;
 }
 .file-list bdi {
@@ -760,7 +862,7 @@ const inWindow = useWindowCommands(
   z-index: 1;
   background: var(--meowv-os-scrim, rgb(0 0 0 / 0.35));
 }
-.preview[data-compact='true'] .panel {
+.panel[data-sidebar-motion='drawer'] {
   position: absolute;
   z-index: 2;
   inset-block: 0;
@@ -768,15 +870,37 @@ const inWindow = useWindowCommands(
   background: var(--surface);
   box-shadow: var(--glass-shadow);
 }
-.preview[data-compact='true'] .batch {
+.batch[data-sidebar-motion='drawer'] {
   inset-inline-start: 0;
 }
-.preview[data-compact='true'] .info {
+.info[data-sidebar-motion='drawer'] {
   inset-inline-end: 0;
 }
 @media (pointer: coarse) {
   .preview button:not(.backdrop) {
     min-height: 44px;
+  }
+}
+.info[data-sidebar-motion='drawer'][inert] {
+  transform: translateX(100%);
+}
+.file-list button[aria-current]::after {
+  content: '✓';
+  color: var(--meowv-os-accent);
+}
+.status {
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:560px) {
+  .status .metadata,
+  .archive-back bdi {
+    display: none;
+  }
+  .status:not(:has(nav, button, span:not(.metadata))) {
+    display: none;
+  }
+  .batch-controls {
+    margin-inline: auto;
   }
 }
 </style>

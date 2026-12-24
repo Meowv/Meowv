@@ -1,15 +1,30 @@
 <script setup lang="ts">
+import {
+  IMAGE_EXTENSIONS,
+  VIDEO_EXTENSIONS,
+  AUDIO_EXTENSIONS,
+  sourceExtensions,
+  previewNames,
+} from '@/domain/fileFormats';
 import { computed } from 'vue';
 import { UiIcon } from '@/shared/icons';
 const props = defineProps<{ name: string; thumbnail?: string }>();
 const ext = computed(() => props.name.match(/\.([a-z0-9]{1,8})$/i)?.[1]?.toUpperCase());
 const icon = computed(() => {
   const type = ext.value ?? '';
-  if (/^(PNG|JPE?G|GIF|WEBP|AVIF|BMP|TIFF?)$/.test(type)) return 'image';
-  if (/^(MP3|WAV|OGG|OPUS|M4A)$/.test(type)) return 'music';
+  const id = type.toLowerCase();
+  if (IMAGE_EXTENSIONS.some((x) => x === id)) return 'image';
+  if (VIDEO_EXTENSIONS.some((x) => x === id)) return 'player-play';
+  if (AUDIO_EXTENSIONS.some((x) => x === id)) return 'music';
+  if (
+    sourceExtensions.has(id) ||
+    (previewNames.has(props.name.toLowerCase()) &&
+      !['readme', 'license'].includes(props.name.toLowerCase()))
+  )
+    return 'code';
   if (/^(PDF|EPUB|CBZ)$/.test(type)) return 'book-open';
   if (/^(TSV|CSV|XLSX)$/.test(type)) return 'table';
-  if (/^(JS|TS|JSON|HTML|XML|CSS|PY|VUE|SQL|SH)$/.test(type)) return 'code';
+  if (/^(JSONC?|JSONL|NDJSON|HTML|XML|CSS|SQL|PROPS|TARGETS|SLN)$/.test(type)) return 'code';
   return type === 'ZIP' ? 'folder' : 'file-text';
 });
 </script>
@@ -50,7 +65,7 @@ const icon = computed(() => {
   --ink: light-dark(#96600c, #f3bd6f);
 }
 small {
-  font-size: 9px;
+  font-size: var(--text-micro-size);
   font-weight: 700;
   line-height: 1;
   max-width: 100%;

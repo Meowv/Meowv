@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
+import type { ArchiveFormat } from '@/domain/fileFormats';
+import { nextTick, onMounted, onBeforeUnmount, shallowRef } from 'vue';
+import AppContentState from '@/shared/ui/AppContentState.vue';
 import OfficePreview from './OfficePreview.vue';
 import ZipBrowser from './ZipBrowser.vue';
 import { readOffice, type OfficePart } from './office';
 import { BlobReader, ZipReader } from '@zip.js/zip.js';
 import { defaultT as t } from '@/i18n';
 import { archiveTree, listEntries } from './archive';
-const props = defineProps<{ file: File; active?: boolean }>();
+const props = defineProps<{ file: File; formatId: ArchiveFormat; active?: boolean }>();
 const emit = defineEmits<{ ready: []; member: [file: File] }>();
 const parts = shallowRef<OfficePart[]>();
 const error = shallowRef<string>();
 const tree = shallowRef<ReturnType<typeof archiveTree>>();
 const controller = new AbortController();
-const extension = props.file.name.split('.').pop()!.toLowerCase();
+const extension = props.formatId;
 const reader = new ZipReader(
   new BlobReader(props.file),
   extension === 'zip' ? { strictness: 'strict' } : {},
@@ -31,7 +33,9 @@ onMounted(async () => {
         extension,
         controller.signal,
       );
-    if (!controller.signal.aborted) emit('ready');
+    await nextTick();
+    if (!controller.signal.aborted && (!parts.value || parts.value.some((p) => p.blocks.length)))
+      emit('ready');
   } catch (reason) {
     if (controller.signal.aborted) return;
     error.value = t(
@@ -45,19 +49,16 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <OfficePreview v-if="parts" :parts="parts" />
+  <OfficePreview v-if="parts" :parts="parts" @image-ready="emit('ready')" />
   <ZipBrowser
     v-else-if="tree"
     :tree="tree"
     :active="active !== false"
     @member="emit('member', $event)"
   />
-  <p v-else class="archive-status" :role="error ? 'alert' : 'status'">
-    {{ error || t('preview.loading') }}
-  </p>
+  <AppContentState
+    v-else
+    :kind="error ? 'error' : 'loading'"
+    :label="error || t('preview.loading')"
+  />
 </template>
-<style scoped>
-.archive-status {
-  padding: 16px;
-}
-</style>

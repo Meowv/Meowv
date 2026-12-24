@@ -4,9 +4,20 @@ import { defaultT as t } from '@/i18n';
 import PreviewToolbar from './PreviewToolbar.vue';
 import { columnLabel, type OfficePart, type OfficeText, type Paragraph } from './office';
 
+const emit = defineEmits<{ 'image-ready': [] }>();
 const props = defineProps<{ parts: OfficePart[] }>();
 const current = ref(0);
 const part = computed(() => props.parts[current.value]);
+const pictures = ref<string[]>([]);
+watch(
+  part,
+  (value, _, cleanup) => {
+    const urls = value.images?.map((blob) => URL.createObjectURL(blob)) ?? [];
+    pictures.value = urls;
+    cleanup(() => urls.forEach((url) => URL.revokeObjectURL(url)));
+  },
+  { immediate: true },
+);
 const sheet = computed(() => part.value.kind === 'xlsx');
 const slide = computed(() => part.value.kind === 'pptx');
 const zoom = ref(100);
@@ -138,7 +149,9 @@ function step(delta: number) {
       :style="{ fontSize: ((sheet ? 13 : slide ? 18 : 15) * zoom) / 100 + 'px' }"
     >
       <article :key="current" :class="part.kind">
-        <p v-if="!part.blocks.length" class="empty">{{ t('preview.noOfficeText') }}</p>
+        <p v-if="!part.blocks.length && !pictures.length" class="empty">
+          {{ t('preview.noOfficeText') }}
+        </p>
         <template v-for="(block, index) in part.blocks" :key="index">
           <component
             v-if="block.tag !== 'table'"
@@ -178,6 +191,15 @@ function step(delta: number) {
             </tbody>
           </table>
         </template>
+        <img
+          v-for="url in pictures"
+          :key="url"
+          :src="url"
+          loading="lazy"
+          @load="emit('image-ready')"
+          alt=""
+          @error="pictures = pictures.filter((item) => item !== url)"
+        />
       </article>
     </div>
     <footer>{{ t(sheet ? 'preview.partialSheet' : 'preview.partialOffice') }}</footer>
@@ -324,5 +346,11 @@ footer {
   border-top: 1px solid var(--meowv-os-divider);
   font-size: 12px;
   color: var(--text-muted);
+}
+article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1em auto;
 }
 </style>

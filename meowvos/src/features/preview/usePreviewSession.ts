@@ -219,7 +219,7 @@ export function usePreviewSession() {
       textError.value = false;
       if (!item) return;
       if (item === archive.value) {
-        view.value = { kind: 'archive' };
+        view.value = { kind: 'archive', formatId: 'zip' };
         return;
       }
       const live = () =>
@@ -229,7 +229,7 @@ export function usePreviewSession() {
         try {
           const decision = await inspectPreview(file, generation.signal);
           if (!live()) return;
-          if (decision.kind === 'archive' && /\.zip$/i.test(file.name) && item === selected.value)
+          if (decision.kind === 'archive' && decision.formatId === 'zip' && item === selected.value)
             archive.value = item;
           if (decision.kind === 'image') {
             try {

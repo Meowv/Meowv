@@ -1,3 +1,4 @@
+import { bitmapHeader, iconFrame } from './windowsImages';
 import {
   RASTER_LIMITS,
   ascii,
@@ -8,7 +9,16 @@ import {
   type ImageHeader,
 } from '../raster';
 export { displaySize, playableGif } from '../raster';
-import { imageMime, MARKDOWN_EXTENSIONS } from '@/domain/fileFormats';
+import {
+  imageMime,
+  previewNames,
+  textMimeAliases,
+  mediaKind,
+  sourceExtensions,
+  textExtensions,
+  documentTypes,
+  type ArchiveFormat,
+} from '@/domain/fileFormats';
 import { encodingOf, type TextEncoding } from '../text';
 import { jpegPhotoInfo, type PhotoInfo } from './exif';
 export type { PhotoInfo };
@@ -33,114 +43,18 @@ export type PreviewInfoReason =
   | 'limit'
   | 'read-failed';
 export type PreviewInspection =
-  | ({ kind: 'image'; mime: string; photo?: PhotoInfo } & ImageHeader)
+  | ({
+      kind: 'image';
+      mime: string;
+      photo?: PhotoInfo;
+      frame?: { offset: number; length: number };
+    } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
   | { kind: 'font' }
   | { kind: 'pdf' }
-  | { kind: 'archive' }
+  | { kind: 'archive'; formatId: ArchiveFormat }
   | { kind: 'text'; encoding: PreviewEncoding }
   | { kind: 'info'; reason: PreviewInfoReason };
-
-const mediaKind = {
-  mp4: { mime: 'video/mp4', media: 'video' },
-  webm: { mime: 'video/webm', media: 'video' },
-  mp3: { mime: 'audio/mpeg', media: 'audio' },
-  wav: { mime: 'audio/wav', media: 'audio' },
-  m4a: { mime: 'audio/mp4', media: 'audio' },
-  ogg: { mime: 'audio/ogg', media: 'audio' },
-  oga: { mime: 'audio/ogg', media: 'audio' },
-  opus: { mime: 'audio/ogg', media: 'audio' },
-} as const;
-
-const sourceExtensions = new Set([
-  'js',
-  'mjs',
-  'cjs',
-  'jsx',
-  'ts',
-  'tsx',
-  'sh',
-  'fish',
-  'zsh',
-  'bash',
-  'ps1',
-  'bat',
-  'cmd',
-  'vbs',
-  'py',
-  'rb',
-  'php',
-  'pl',
-  'lua',
-  'vue',
-  'svelte',
-  'dart',
-  'scala',
-  'r',
-  'toml',
-  'dockerfile',
-  'graphql',
-  'proto',
-  'properties',
-  'ini',
-  'conf',
-  'config',
-  'diff',
-  'patch',
-  'gradle',
-  'kts',
-  'csproj',
-  'fs',
-  'fsx',
-  'hxx',
-  'cc',
-  'cxx',
-]);
-const textExtensions = new Set([
-  ...sourceExtensions,
-  'log',
-  'csv',
-  'tsv',
-  'json',
-  'jsonc',
-  'ndjson',
-  'xml',
-  'yaml',
-  'yml',
-  ...MARKDOWN_EXTENSIONS,
-  'mmd',
-  'mermaid',
-  'txt',
-  'css',
-  'scss',
-  'less',
-  'cs',
-  'c',
-  'h',
-  'cpp',
-  'hpp',
-  'java',
-  'kt',
-  'rs',
-  'go',
-  'swift',
-  'sql',
-  'rst',
-  'adoc',
-]);
-
-const documentTypes: Record<string, string[]> = {
-  docx: [
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/zip',
-  ],
-  pptx: [
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'application/zip',
-  ],
-  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip'],
-  zip: ['application/zip', 'application/x-zip-compressed'],
-};
 
 const officeExtensions = new Set([
   'dotx',
@@ -196,7 +110,36 @@ function ownKey<T extends object>(table: T, key: string): key is keyof T & strin
   return Object.prototype.hasOwnProperty.call(table, key);
 }
 
-function matchMedia(data: Uint8Array, mime: string) {
+function matchMedia(data: Uint8Array, mime: string, size: number) {
+  if (mime === 'video/quicktime') return brands(data)[0] === 'qt  ';
+  if (mime === 'audio/flac') {
+    if (
+      data.length < 42 ||
+      ascii(data, 0, 4) !== 'fLaC' ||
+      (data[4]! & 127) !== 0 ||
+      !prefix(data, [0, 0, 34], 5)
+    )
+      return false;
+    const header = new DataView(data.buffer, data.byteOffset, data.length);
+    const min = header.getUint16(8),
+      max = header.getUint16(10);
+    return min >= 16 && max >= min && header.getUint32(18) >>> 12 > 0 && size > 42;
+  }
+  if (mime === 'audio/aac') {
+    if (
+      data.length < 7 ||
+      data[0] !== 255 ||
+      (data[1]! & 246) !== 240 ||
+      ((data[2]! >> 2) & 15) > 12
+    )
+      return false;
+    const length = ((data[3]! & 3) << 11) | (data[4]! << 3) | (data[5]! >> 5);
+    return (
+      length > (data[1]! & 1 ? 7 : 9) &&
+      length <= size &&
+      (length === size || (data[length] === 255 && (data[length + 1]! & 246) === 240))
+    );
+  }
   if (mime === 'video/mp4' || mime === 'audio/mp4') {
     const types = brands(data);
     if (
@@ -366,7 +309,7 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
       return info('read-failed');
     }
   }
-  if (Object.hasOwn(documentTypes, ext)) {
+  if (ownKey(documentTypes, ext)) {
     if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
     if (mime && mime !== 'application/octet-stream' && !documentTypes[ext]!.includes(mime))
       return info('unrecognized');
@@ -380,16 +323,23 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
     signal?.throwIfAborted();
     if (!prefix(head, [80, 75, 3, 4]) && !(ext === 'zip' && prefix(head, [80, 75, 5, 6])))
       return info('unrecognized');
-    return { kind: 'archive' };
+    return { kind: 'archive', formatId: ext };
   }
 
-  if (officeExtensions.has(ext) || officeMime.test(mime)) return info('office');
+  const alias = Object.hasOwn(textMimeAliases, ext) && textMimeAliases[ext] === mime;
+  if (officeExtensions.has(ext) || (!alias && officeMime.test(mime))) return info('office');
   const image = ownKey(imageMime, ext) ? imageMime[ext] : undefined;
   const media = ownKey(mediaKind, ext) ? mediaKind[ext] : undefined;
-  if (!image && !media && !textExtensions.has(ext)) return info('unsupported');
-  if (mime && mime !== 'application/octet-stream') {
+  if (!image && !media && !textExtensions.has(ext) && !previewNames.has(lowerName))
+    return info('unsupported');
+  if (!alias && mime && mime !== 'application/octet-stream') {
     const declared = mime
       .replace(/^image\/(?:pjpeg|jpg)$/, 'image/jpeg')
+      .replace(/^image\/vnd\.microsoft\.icon$/, 'image/x-icon')
+      .replace(/^image\/x-ms-bmp$/, 'image/bmp')
+      .replace(/^audio\/x-flac$/, 'audio/flac')
+      .replace(/^audio\/x-aac$/, 'audio/aac')
+      .replace(/^video\/x-m4v$/, 'video/mp4')
       .replace('audio/x-wav', 'audio/wav')
       .replace('audio/x-m4a', 'audio/mp4')
       .replace('audio/mp3', 'audio/mpeg')
@@ -415,15 +365,44 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   signal?.throwIfAborted();
 
   if (image) {
-    const header = rasterHeader(image, data);
+    if (image === 'image/x-icon') {
+      try {
+        const frame = await iconFrame(data, file, signal);
+        if (!frame) return info('unrecognized');
+        return {
+          kind: 'image',
+          mime: 'image/png',
+          width: frame.width,
+          height: frame.height,
+          animated: false,
+          frame,
+        };
+      } catch {
+        signal?.throwIfAborted();
+        return info('read-failed');
+      }
+    }
+    const header =
+      image === 'image/bmp' ? bitmapHeader(data, file.size) : rasterHeader(image, data);
     if (!header) return info('unrecognized');
     if (!withinImageBudget(header.width, header.height)) return info('limit');
     const photo = image === 'image/jpeg' ? jpegPhotoInfo(data) : undefined;
     return { kind: 'image', mime: image, ...header, ...(photo ? { photo } : {}) };
   }
   if (media)
-    return matchMedia(data, media.mime) ? { kind: 'media', ...media } : info('unrecognized');
+    return matchMedia(data, media.mime, file.size)
+      ? { kind: 'media', ...media }
+      : info('unrecognized');
 
+  // MPEG-TS 同步字节可能与纯文本重合，冲突时只展示信息。
+  if (
+    ext === 'ts' &&
+    [0, 4].some(
+      (start) =>
+        data[start] === 0x47 && [188, 192, 204].some((stride) => data[start + stride] === 0x47),
+    )
+  )
+    return info('unrecognized');
   const encoding = encodingOf(data);
   for (const candidate of encoding === 'utf-8' ? ([encoding, 'gb18030'] as const) : [encoding]) {
     try {
@@ -436,6 +415,8 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
         !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))
       )
         return info('unsafe');
+      if (alias && ext === 'csv' && !sample.includes(',') && !sample.includes(';'))
+        return info('unrecognized');
       return { kind: 'text', encoding: candidate };
     } catch {
       continue;

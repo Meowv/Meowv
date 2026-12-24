@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { watch, computed, ref, defineAsyncComponent } from 'vue';
+import { lazyPreview } from './lazyPreview';
+import { watch, computed, ref } from 'vue';
 import type { PreviewEncoding } from '@/core/files/preview';
 import TreeView from './TreeView.vue';
 import DataTable from './DataTable.vue';
@@ -9,7 +10,7 @@ import PreviewToolbar from './PreviewToolbar.vue';
 
 import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 
-const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue'));
+const RichTextPreview = lazyPreview(() => import('./RichTextPreview.vue'));
 const props = defineProps<{
   loadSegments?: () => Promise<string[] | undefined>;
   encoding: PreviewEncoding;
@@ -32,7 +33,9 @@ const wrap = useLocalPreference('preview-wrap', true, (v) => typeof v === 'boole
 const raw = ref(false);
 
 const structured = computed(() =>
-  props.complete ? structuredText(props.name, props.currentText) : undefined,
+  props.complete || props.textIndex === 0
+    ? structuredText(props.name, props.currentText, props.complete)
+    : undefined,
 );
 const query = ref('');
 const hit = ref(0);
@@ -40,7 +43,7 @@ const active = ref<HTMLElement>();
 const size = ref(14);
 const numbers = ref(false);
 const copied = ref('');
-const tree = ref(false);
+const tree = ref(!!structured.value?.lines);
 const plain = computed(
   () => raw.value || (!tree.value && !structured.value?.rows && !structured.value?.format),
 );
@@ -62,7 +65,7 @@ watch(
   () => props.encoding,
   () => {
     segments.value = undefined;
-    tree.value = false;
+    tree.value = !!structured.value?.lines;
     query.value = '';
   },
 );
@@ -159,7 +162,7 @@ const lines = computed(() => {
       v-if="structured"
       class="meowv-os-secondary-button"
       @click="
-        tree = false;
+        tree = !!structured.lines;
         raw = !raw;
       "
     >
@@ -177,18 +180,6 @@ const lines = computed(() => {
     </button>
     <button v-if="structured?.tree && !raw" :aria-pressed="tree" @click="tree = !tree">
       {{ t('preview.tree') }}
-    </button>
-    <button
-      v-if="plain"
-      type="button"
-      class="meowv-os-secondary-button"
-      :aria-pressed="wrap"
-      @click="
-        wrap = !wrap;
-        if (wrap) numbers = false;
-      "
-    >
-      {{ t('preview.wrap') }}
     </button>
     <button
       type="button"
@@ -237,43 +228,75 @@ const lines = computed(() => {
         ↓
       </button></template
     >
-    <select
-      :value="encoding"
-      :disabled="textLoading"
-      :aria-label="t('preview.encoding')"
-      @change="selectEncoding"
-    >
-      <option
-        v-for="enc in ['utf-8', 'utf-16le', 'utf-16be', 'gb18030', 'big5', 'shift_jis']"
-        :key="enc"
-        :value="enc"
-      >
-        {{ enc.toUpperCase() }}
-      </option>
-    </select>
-    <template v-if="plain">
-      <select v-model="size" :aria-label="t('preview.fontSize')">
-        <option v-for="n in [12, 14, 16, 18, 20, 24]" :key="n" :value="n">{{ n }} px</option>
-      </select>
+    <template #more>
       <button
-        v-if="lines <= 5000"
-        :aria-pressed="numbers"
+        v-if="plain"
+        type="button"
+        class="meowv-os-secondary-button"
+        :aria-pressed="wrap"
         @click="
-          numbers = !numbers;
-          if (numbers) wrap = false;
+          wrap = !wrap;
+          if (wrap) numbers = false;
         "
       >
-        {{ t('preview.lineNumbers') }}
+        {{ t('preview.wrap') }}
       </button>
+      <select
+        :value="encoding"
+        :disabled="textLoading"
+        :aria-label="t('preview.encoding')"
+        @change="selectEncoding"
+      >
+        <option
+          v-for="enc in ['utf-8', 'utf-16le', 'utf-16be', 'gb18030', 'big5', 'shift_jis']"
+          :key="enc"
+          :value="enc"
+        >
+          {{ enc.toUpperCase() }}
+        </option>
+      </select>
+      <template v-if="plain">
+        <select v-model="size" :aria-label="t('preview.fontSize')">
+          <option v-for="n in [12, 14, 16, 18, 20, 24]" :key="n" :value="n">{{ n }} px</option>
+        </select>
+        <button
+          v-if="lines <= 5000"
+          :aria-pressed="numbers"
+          @click="
+            numbers = !numbers;
+            if (numbers) wrap = false;
+          "
+        >
+          {{ t('preview.lineNumbers') }}
+        </button>
+      </template>
+      <button @click="copy">{{ copied || t('preview.copy') }}</button>
     </template>
-    <button @click="copy">{{ copied || t('preview.copy') }}</button>
   </PreviewToolbar>
+  <p v-if="complete && !currentText" role="status">{{ t('preview.emptyText') }}</p>
+  <p
+    v-if="pagedText && !structured && /\.(jsonc?|xml|[ct]sv|md|markdown|mmd|mermaid)$/i.test(name)"
+    role="status"
+  >
+    {{ t('preview.segmentRaw') }}
+  </p>
   <p v-if="encodingError" role="status">{{ t('preview.encodingError') }}</p>
   <p
-    v-if="complete && currentText && !structured && /\.(json|xml|[ct]sv)$/i.test(name)"
+    v-if="
+      complete &&
+      currentText &&
+      !structured &&
+      /\.(jsonc?|jsonl|ndjson|srt|vtt|xml|[ct]sv)$/i.test(name)
+    "
     role="status"
   >
     {{ t('preview.parseError') }}
+  </p>
+  <p v-if="structured?.sampled && !raw" role="status">
+    {{ t('preview.sampled', { count: structured.rows?.length ?? 0 }) }}
+  </p>
+  <p v-if="structured && !raw && /\.jsonc$/i.test(name)" role="status">
+    {{ t('preview.noComments') }}
   </p>
   <RichTextPreview
     v-if="structured?.format && !raw"
