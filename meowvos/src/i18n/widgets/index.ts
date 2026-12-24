@@ -11,12 +11,10 @@ import { weiboHot } from './weiboHot';
 import { radioWidget } from './radio';
 import { musicWidget } from './music';
 import { cameraWidget } from './camera';
-import { booksContinue } from './booksContinue';
 
 export const widgets = {
   ...host,
   ...cameraWidget,
-  ...booksContinue,
   ...clock,
   ...calendar,
   ...countdown,

@@ -16,7 +16,6 @@ internal enum WidgetType
     WeatherDaily,
     Radio,
     Music,
-    BooksContinue,
     Poetry,
     WoodenFish,
     Camera

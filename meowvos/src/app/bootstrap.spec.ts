@@ -88,7 +88,7 @@ it('uploads the guest desktop when the cloud has no layout yet', async () => {
   );
 });
 
-it('applies cloud app pins and reading widgets after the local desktop is ready', async () => {
+it('applies cloud app pins and widgets after the local desktop is ready', async () => {
   setActivePinia(createPinia());
   vi.stubGlobal('fetch', async (url: string) => {
     if (url.endsWith('/identity/users/me'))
@@ -102,15 +102,15 @@ it('applies cloud app pins and reading widgets after the local desktop is ready'
       return Response.json({
         revision: 1,
         preferences: {
-          dockPins: ['app-books', 'app-mind', 'app-whiteboard', 'app-chat'],
+          dockPins: ['app-camera', 'app-mind', 'app-whiteboard', 'app-chat'],
           appOrder: ['app-mermaid', 'app-markdown', 'app-camera', 'app-chat'],
           widgetCenter: {
             version: 1,
             items: [
               {
-                id: 'widget-center-reading',
+                id: 'widget-center-camera',
                 type: 'widget',
-                widgetType: 'booksContinue',
+                widgetType: 'camera',
                 widgetSize: 'medium',
               },
             ],
@@ -127,10 +127,10 @@ it('applies cloud app pins and reading widgets after the local desktop is ready'
   });
   try {
     await vi.waitFor(() =>
-      expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-books', 'app-chat']),
+      expect(useDesktopStore().dockPins).toEqual(['app-apps', 'app-camera', 'app-chat']),
     );
     expect(useDesktopStore().appOrder).toEqual(['app-camera', 'app-chat']);
-    expect(useWidgetCenterStore().items.map((item) => item.widgetType)).toEqual(['booksContinue']);
+    expect(useWidgetCenterStore().items.map((item) => item.widgetType)).toEqual(['camera']);
   } finally {
     boot.dispose();
   }

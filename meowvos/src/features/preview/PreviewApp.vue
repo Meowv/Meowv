@@ -31,7 +31,6 @@ import ImagePreview from './ImagePreview.vue';
 import MediaPreview from './MediaPreview.vue';
 import { usePreviewSession } from './usePreviewSession';
 
-const BookPreview = defineAsyncComponent(() => import('./BookPreview.vue'));
 const ArchivePreview = defineAsyncComponent(() => import('./ArchivePreview.vue'));
 const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue'));
 const props = defineProps<{ files: PreviewWindowFiles; isForeground: () => boolean }>();
@@ -505,8 +504,8 @@ const inWindow = useWindowCommands(
               @action="open"
             />
             <component
-              v-else-if="view?.kind === 'book' || view?.kind === 'archive'"
-              :is="view.kind === 'book' ? BookPreview : ArchivePreview"
+              v-else-if="view?.kind === 'archive'"
+              :is="ArchivePreview"
               :key="source.id"
               :file="file"
               @ready="markReady(source)"

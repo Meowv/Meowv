@@ -86,14 +86,6 @@ export const APP_REGISTRY = [
   ]),
   app('app-radio', 'radio', 'Radio', 'radio.title', 'radio', ['dianta', 'dt', 'radio', '广播']),
   app('app-music', 'music', 'Music', 'music.title', 'music', ['yinyue', 'yy', 'music', '歌曲']),
-  app('app-books', 'books', 'Books', 'books.title', 'books', [
-    'yuedu',
-    'yd',
-    '书架',
-    '电子书',
-    'PDF',
-    'EPUB',
-  ]),
   app('app-preview', 'preview', 'Preview', 'preview.title', 'preview', [
     'yulan',
     'yl',

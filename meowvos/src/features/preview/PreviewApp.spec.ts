@@ -150,11 +150,11 @@ describe('read-only Preview App', () => {
     fixtures.inspect.mockResolvedValue({ kind: 'info', reason: 'limit' });
     const { wrapper, deliver } = start();
     const open = vi.fn(async () => {});
-    deliver({ ...entry('pdf', 'report.pdf').item, dedicated: { label: '阅读', open } });
+    deliver({ ...entry('pdf', 'report.pdf').item, dedicated: { label: '应用', open } });
     await flushPromises();
     const target = wrapper
       .findAll('button')
-      .find((button) => button.text().includes('在阅读中打开'));
+      .find((button) => button.text().includes('在应用中打开'));
     expect(target).toBeDefined();
     await target?.trigger('click');
     expect(open).toHaveBeenCalledOnce();

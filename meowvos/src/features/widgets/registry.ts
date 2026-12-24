@@ -18,7 +18,6 @@ import { calculatorDefinition } from './calculator/definition';
 import { weiboHotDefinition } from './weibo-hot/definition';
 import { radioDefinition } from './radio/definition';
 import { cameraDefinition } from './camera/definition';
-import { booksContinueDefinition } from './books-continue/definition';
 import { musicDefinition } from './music/definition';
 
 /** 网格布局按列 × 行显示。 */
@@ -42,7 +41,6 @@ export const widgetDefinitions: { [T in WidgetType]: WidgetDefinition<T> } = {
   radio: radioDefinition,
   music: musicDefinition,
   camera: cameraDefinition,
-  booksContinue: booksContinueDefinition,
 };
 
 export const WIDGET_REGISTRY: readonly WidgetDefinition[] = Object.values(widgetDefinitions).sort(

@@ -15,13 +15,8 @@ export default defineConfig({
       'd3',
       'highlight.js/lib/common',
       'hls.js',
-      'pdfjs-dist',
-      'three',
       '@zumer/snapdom',
       'fflate',
-      'foliate-js/epub.js',
-      'foliate-js/fb2.js',
-      'foliate-js/mobi.js',
     ],
   },
   resolve: {
