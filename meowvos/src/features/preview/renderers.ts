@@ -12,6 +12,7 @@ export const renderers = {
   bitmap: ImagePreview,
   media: MediaPreview,
   'plain-text': TextPreview,
+  font: defineAsyncComponent(() => import('./FontPreview.vue')),
   pdf: defineAsyncComponent(() => import('./PdfPreview.vue')),
   archive: defineAsyncComponent(() => import('./ArchivePreview.vue')),
 } satisfies Record<ContentKind, Component>;

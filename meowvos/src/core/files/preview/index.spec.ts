@@ -276,3 +276,45 @@ it('requires a PDF signature, end marker, matching declaration and size budget',
   ])
     expect(await inspectPreview(f)).toEqual({ kind: 'info', reason: 'unrecognized' });
 });
+
+describe('font inspection', () => {
+  function header(ext: string, expanded = 64) {
+    const data = new DataView(new ArrayBuffer(80));
+    data.setUint32(0, { ttf: 65536, otf: 0x4f54544f, woff: 0x774f4646, woff2: 0x774f4632 }[ext]!);
+    if (ext.startsWith('woff')) {
+      data.setUint32(4, 65536);
+      data.setUint32(8, 80);
+      data.setUint16(12, 1);
+      data.setUint32(16, expanded);
+    } else data.setUint16(4, 1);
+    return data.buffer;
+  }
+  it.each(['ttf', 'otf', 'woff', 'woff2'])(
+    'checks %s signature, size and MIME before browser decoding',
+    async (ext) => {
+      const name = 'demo.' + ext.toUpperCase();
+      const bytes = header(ext);
+      await expect(
+        inspectPreview(new File([bytes], name, { type: 'font/' + ext })),
+      ).resolves.toEqual({ kind: 'font' });
+      for (const file of [
+        new File([bytes.slice(0, 9)], name),
+        new File([header(ext === 'ttf' ? 'otf' : 'ttf')], name),
+        new File([bytes], name, { type: 'image/png' }),
+      ])
+        await expect(inspectPreview(file)).resolves.toEqual({
+          kind: 'info',
+          reason: 'unrecognized',
+        });
+    },
+  );
+  it('rejects excessive expansion and leaves collections blocked', async () => {
+    await expect(
+      inspectPreview(new File([header('woff2', PREVIEW_LIMITS.fontBytes + 1)], 'demo.woff2')),
+    ).resolves.toEqual({ kind: 'info', reason: 'limit' });
+    await expect(inspectPreview(new File([header('ttf')], 'demo.ttc'))).resolves.toEqual({
+      kind: 'info',
+      reason: 'unsafe',
+    });
+  });
+});

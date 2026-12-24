@@ -15,6 +15,7 @@ export type { PhotoInfo };
 export type PreviewEncoding = TextEncoding | 'gb18030' | 'big5' | 'shift_jis';
 export const PREVIEW_LIMITS = {
   ...RASTER_LIMITS,
+  fontBytes: 32 * 1024 ** 2,
   documentBytes: 128 * 1024 ** 2,
   sniffBytes: 64 * 1024,
   textChunkBytes: 256 * 1024,
@@ -34,6 +35,7 @@ export type PreviewInfoReason =
 export type PreviewInspection =
   | ({ kind: 'image'; mime: string; photo?: PhotoInfo } & ImageHeader)
   | { kind: 'media'; mime: string; media: 'audio' | 'video' }
+  | { kind: 'font' }
   | { kind: 'pdf' }
   | { kind: 'archive' }
   | { kind: 'text'; encoding: PreviewEncoding }
@@ -172,10 +174,6 @@ const blockedExtensions = new Set([
   'jar',
   'dex',
   'apk',
-  'woff',
-  'woff2',
-  'ttf',
-  'otf',
   'ttc',
   'eot',
   'pem',
@@ -281,6 +279,54 @@ function info(reason: PreviewInfoReason): PreviewInspection {
   return { kind: 'info', reason };
 }
 
+const fontTypes = {
+  ttf: ['font/ttf', 'application/x-font-ttf', 'application/x-font-truetype'],
+  otf: ['font/otf', 'application/x-font-opentype', 'application/vnd.ms-opentype'],
+  woff: ['font/woff', 'application/font-woff', 'application/x-font-woff'],
+  woff2: ['font/woff2', 'application/font-woff2'],
+};
+async function inspectFont(
+  file: File,
+  ext: keyof typeof fontTypes,
+  mime: string,
+  signal?: AbortSignal,
+): Promise<PreviewInspection> {
+  if (file.size > PREVIEW_LIMITS.fontBytes) return info('limit');
+  if (mime && mime !== 'application/octet-stream' && !fontTypes[ext].includes(mime))
+    return info('unrecognized');
+  try {
+    const head = new DataView(await file.slice(0, 48).arrayBuffer());
+    signal?.throwIfAborted();
+    const packed = ext === 'woff' || ext === 'woff2';
+    const header = ext === 'woff2' ? 48 : packed ? 44 : 12;
+    if (head.byteLength < header) return info('unrecognized');
+    const magic = { ttf: 0x00010000, otf: 0x4f54544f, woff: 0x774f4646, woff2: 0x774f4632 };
+    const count = head.getUint16(packed ? 12 : 4);
+    if (
+      head.getUint32(0) !== magic[ext] ||
+      !count ||
+      count > 4095 ||
+      file.size < header + count * (ext === 'woff2' ? 2 : packed ? 20 : 16)
+    )
+      return info('unrecognized');
+    if (packed) {
+      if (
+        head.getUint32(8) !== file.size ||
+        head.getUint16(14) !== 0 ||
+        ![magic.ttf, magic.otf].includes(head.getUint32(4))
+      )
+        return info('unrecognized');
+      const expanded = head.getUint32(16);
+      if (expanded > PREVIEW_LIMITS.fontBytes) return info('limit');
+      if (expanded < 12 + count * 16) return info('unrecognized');
+    }
+    return { kind: 'font' };
+  } catch {
+    signal?.throwIfAborted();
+    return info('read-failed');
+  }
+}
+
 export async function inspectPreview(file: File, signal?: AbortSignal): Promise<PreviewInspection> {
   signal?.throwIfAborted();
   const lowerName = file.name.toLowerCase();
@@ -304,6 +350,7 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
   if (['docm', 'dotm', 'xlsm', 'xltm', 'pptm', 'potm', 'ppsm', 'xlsb'].includes(ext))
     return info('officeMacro');
   if (['odt', 'ods', 'odp'].includes(ext)) return info('odf');
+  if (ownKey(fontTypes, ext)) return inspectFont(file, ext, mime, signal);
   if (ext === 'pdf') {
     if (file.size > PREVIEW_LIMITS.documentBytes) return info('limit');
     if (mime && !['application/pdf', 'application/octet-stream'].includes(mime))
