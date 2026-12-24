@@ -131,6 +131,8 @@ import { dockMetrics } from '@/domain/dock';
  * 布局计算、碰撞、拖拽事务与 FLIP 位于 `engine/`，持久化位于 `stores/desktop`。
  */
 
+const props = defineProps<{ deepLinkApp?: string }>();
+
 const store = useDesktopStore();
 const centerStore = useWidgetCenterStore();
 const systemMenuBar = ref<InstanceType<typeof SystemMenuBar> | null>(null);
@@ -1223,6 +1225,17 @@ function openWidget(item: DesktopItem): void {
   widgetWindows.value?.openWidgetDetail(item);
 }
 
+/** 地址栏直达：与点击应用入口一样按窗口注册表打开，已打开时激活现有窗口。 */
+function openDeepLinkApp(windowId?: string): void {
+  if (!windowId || locked.value) return;
+  windowGateway.openFeature?.(windowId);
+}
+
+watch(
+  () => props.deepLinkApp,
+  (windowId) => openDeepLinkApp(windowId),
+);
+
 /** 小组件里的“打开应用”：先收起系统面板，再按窗口注册表打开。 */
 async function openAppFromWidget(windowId: string, payload?: string) {
   activePanel.value = undefined;
@@ -1738,6 +1751,7 @@ watch(locked, (value) => {
 onMounted(() => {
   measureViewport();
   fullscreenMenuBar.start();
+  openDeepLinkApp(props.deepLinkApp);
   window.addEventListener('resize', measureViewport);
   window.addEventListener('keydown', onSpaceLockKeydown);
   window.addEventListener('keyup', onSpaceLockKeyup);
