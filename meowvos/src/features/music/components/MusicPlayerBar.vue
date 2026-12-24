@@ -62,6 +62,19 @@ const modeLabel = computed(() =>
     props.t(repeats[props.repeat]),
   ].join(' · '),
 );
+const statusPhases: MediaPhase[] = ['resolving', 'buffering', 'retrying', 'error'];
+const copy = computed(() =>
+  props.errorCode
+    ? mediaErrorMessage('music', props.errorCode, props.t)
+    : [
+        props.item?.subtitle,
+        statusPhases.includes(props.phase)
+          ? props.t('media.status.' + props.phase)
+          : undefined,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+);
 function close(restore: boolean) {
   open.value = false;
   if (restore) anchor.value?.focus({ preventScroll: true });
@@ -88,13 +101,7 @@ function close(restore: boolean) {
       />
       <span class="media-player-copy">
         <strong :title="item?.title">{{ item?.title ?? t('music.choose') }}</strong>
-        <small role="status">{{
-          errorCode
-            ? mediaErrorMessage('music', errorCode, t)
-            : [item?.subtitle, phase === 'playing' ? undefined : t('media.status.' + phase)]
-                .filter(Boolean)
-                .join(' · ')
-        }}</small>
+        <small v-if="copy" role="status">{{ copy }}</small>
       </span>
     </button>
 
