@@ -400,7 +400,10 @@ button:focus-visible {
   background: var(--meowv-os-accent);
   color: var(--meowv-os-accent-ink);
 }
-.toggle:hover,
+.toggle:hover {
+  background-color: var(--meowv-os-accent);
+  filter: brightness(1.18);
+}
 .live button:hover {
   filter: brightness(1.18);
 }
