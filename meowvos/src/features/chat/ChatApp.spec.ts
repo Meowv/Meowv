@@ -72,8 +72,12 @@ describe('聊天窗口成员列表', () => {
     const { wrapper, frame, parentKey } = renderRoom(width);
     const trigger = wrapper.get('header button[aria-expanded]');
     await trigger.trigger('click');
-    const close = wrapper.get('aside button[aria-label="关闭成员列表"]');
-    expect(document.activeElement).toBe(close.element);
+    expect(wrapper.get('aside').attributes('data-sidebar-motion')).toBe(
+      width <= 630 ? 'drawer' : 'inline',
+    );
+    expect(wrapper.get('aside').element.nextElementSibling).toBe(wrapper.get('main').element);
+    expect(wrapper.find('aside button[aria-label="关闭成员列表"]').exists()).toBe(false);
+    expect(document.activeElement).toBe(wrapper.get('aside button[title="提及 青禾"]').element);
     expect(wrapper.get('main').element.hasAttribute('inert')).toBe(width <= 630);
     expect(trigger.attributes('aria-controls')).toBe(wrapper.get('aside').attributes('id'));
 
@@ -86,6 +90,17 @@ describe('聊天窗口成员列表', () => {
 
     expect(escape(trigger.element).defaultPrevented).toBe(false);
     expect(parentKey).toHaveBeenCalledOnce();
+  });
+
+  it('只有自己在线时焦点进入成员栏，可用顶栏按钮收起', async () => {
+    const { wrapper, room } = renderRoom(480);
+    room.people.splice(1);
+    const trigger = wrapper.get('header button[aria-expanded]');
+    await trigger.trigger('click');
+    expect(document.activeElement).toBe(wrapper.get('aside').element);
+    await trigger.trigger('click');
+    expect(wrapper.find('aside').exists()).toBe(false);
+    expect(document.activeElement).toBe(trigger.element);
   });
 
   it('先让输入区内的提及候选处理 Esc', async () => {
@@ -228,14 +243,14 @@ describe('提及和回复', () => {
 });
 
 describe('写作轨道和排版', () => {
-  it('常态用一行输入，列表语境才给续行提示；发送错误保留原稿和说明关联', async () => {
+  it('常态用一行输入，列表语境才给换行提示；发送错误保留原稿和说明关联', async () => {
     const { wrapper, room } = renderRoom(480);
     const input = wrapper.get('textarea');
     input.element.focus();
     expect(input.attributes('rows')).toBe('1');
     expect(wrapper.find('.help').exists()).toBe(false);
     await input.setValue('- 第一项');
-    expect(wrapper.get('.help').text()).toContain('Enter 续行');
+    expect(wrapper.get('.help').text()).toContain('Enter 换行');
     expect(input.attributes('aria-describedby')).toBe(wrapper.get('.help').attributes('id'));
     Object.assign(room, { failure: '发送失败，草稿已保留' });
     await flushPromises();
@@ -261,6 +276,7 @@ describe('写作轨道和排版', () => {
     const { wrapper } = renderRoom(900, [sample], new Blob([], { type: 'image/jpeg' }));
     await wrapper.get('header button[aria-expanded]').trigger('click');
     await flushPromises();
+    expect(wrapper.find('article.self .byline').exists()).toBe(false);
     expect(wrapper.get('article.self img.avatar').attributes('src')).toBe('blob:linked');
     expect(wrapper.findAll('aside img.avatar')).toHaveLength(3);
     expect(meowvOSApi.chat.avatar).toHaveBeenCalledTimes(3);
@@ -292,6 +308,8 @@ describe('写作轨道和排版', () => {
     ).toEqual(['2']);
     expect(wrapper.findAll('article button[aria-label="回复 青禾"]')).toHaveLength(4);
     expect(wrapper.findAll('article time[datetime]')).toHaveLength(5);
+    expect(wrapper.findAll('.separator')).toHaveLength(2);
+    expect(wrapper.find('article.grouped .byline').exists()).toBe(false);
   });
 });
 
@@ -307,4 +325,51 @@ it('消息加载提示可独立关闭，保留输入草稿', async () => {
   await wrapper.get('button[aria-label="关闭消息加载提示"]').trigger('click');
   expect(room.error).toBe('');
   expect(room.draft.content).toBe('本地草稿');
+});
+
+it('默认收起在线成员，宽窗提及后保持展开，断线后可重连', async () => {
+  const { wrapper, room } = renderRoom(900);
+  expect(wrapper.find('aside').exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('断开连接');
+  await wrapper.get('header button[aria-expanded]').trigger('click');
+  await wrapper.get('aside button[title="提及 青禾"]').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('textarea').element.value).toContain('@青禾');
+  expect(wrapper.find('aside').exists()).toBe(true);
+  const connect = vi.fn();
+  Object.assign(room, { phase: 'disconnected', connect });
+  await flushPromises();
+  expect(wrapper.find('aside').exists()).toBe(false);
+  await wrapper.get('button.retry').trigger('click');
+  expect(connect).toHaveBeenCalledOnce();
+});
+it('双击正文回复，复制正文与编号相互独立，跨日单独分组', async () => {
+  const message: ChatMessage = {
+    id: '1',
+    clientMessageId: 'c',
+    userId: '1234',
+    nickname: '青禾',
+    content: '今天好',
+    avatarRevision: 0,
+    createdAt: '2026-12-17T23:59:00',
+    deleted: false,
+    revision: 1,
+    reply: null,
+    mentions: [],
+  };
+  const { wrapper } = renderRoom(480, [
+    message,
+    { ...message, id: '2', createdAt: '2026-12-18T00:01:00' },
+  ]);
+  expect(wrapper.findAll('.separator')).toHaveLength(2);
+  expect(wrapper.find('article.grouped').exists()).toBe(false);
+  await wrapper.get('.text').trigger('dblclick');
+  expect(wrapper.get('.reply').text()).toContain('今天好');
+  expect(document.activeElement).toBe(wrapper.get('textarea').element);
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  cleanups.push(() => vi.unstubAllGlobals());
+  await wrapper.get('[aria-label="复制消息"]').trigger('click');
+  await wrapper.get('.message-id').trigger('click');
+  expect(writeText.mock.calls).toEqual([['今天好'], ['1']]);
 });

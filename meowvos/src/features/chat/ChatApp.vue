@@ -15,7 +15,9 @@ import { useAuthStore } from '@/features/account';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { defaultT as t } from '@/i18n';
 import AppContentState from '@/shared/ui/AppContentState.vue';
-import { AppIcon, UiIcon } from '@/shared/icons';
+import { useCollapsibleSidebar } from '@/shared/ui/desktop-window/sidebar';
+import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
+import { UiIcon } from '@/shared/icons';
 import { useWindowCommands, windowCommandButton } from '@/shared/windows/commands';
 import { useChatHost } from './host';
 import { createChat } from './session';
@@ -34,13 +36,16 @@ const mentionOpen = ref(false);
 const composer = ref<InstanceType<typeof ChatComposer>>();
 const root = ref<HTMLElement>();
 const memberToggle = ref<HTMLButtonElement>();
-const memberClose = ref<HTMLButtonElement>();
-const membersId = useId();
 const membersTitleId = useId();
-const members = ref(false);
-const narrow = ref(window.innerWidth <= 630);
-const memberDrawer = computed(() => members.value && narrow.value);
-let memberResize: ResizeObserver | undefined;
+const {
+  state: sidebar,
+  sidebarVisible: members,
+  drawerVisible: memberDrawer,
+  sidebarId: membersId,
+  closeDrawer,
+} = useCollapsibleSidebar({ app: 'chat', root, narrowWidth: 630, defaultOpen: false });
+const memberPanel = ref<HTMLElement>();
+const membersMounted = useSidebarPresence(members, memberPanel);
 let memberKeyTarget: HTMLElement | undefined;
 const highlighted = ref('');
 let highlightTimer: number | undefined;
@@ -52,7 +57,6 @@ document.addEventListener('visibilitychange', updateVisibility);
 window.addEventListener('focus', updateVisibility);
 window.addEventListener('blur', updateVisibility);
 onBeforeUnmount(() => {
-  memberResize?.disconnect();
   memberKeyTarget?.removeEventListener('keydown', dismissMembersOnEscape);
   clearTimeout(highlightTimer);
   document.removeEventListener('visibilitychange', updateVisibility);
@@ -72,7 +76,7 @@ watch(
 const foreground = computed(
   () => props.visible && !host.locked && shown.value && (props.isForeground?.() ?? true),
 );
-const MEMBER_COMMAND = 'view.toggle-members';
+const MEMBER_COMMAND = 'view.toggle-sidebar';
 const hasCommandHost = useWindowCommands(
   () =>
     auth.isVerified && chat.value?.phase === 'connected'
@@ -81,39 +85,28 @@ const hasCommandHost = useWindowCommands(
             id: MEMBER_COMMAND,
             section: 'view',
             label: t(members.value ? 'chat.closeMembers' : 'chat.showMembers'),
-            icon: 'user',
+            icon: 'layout-sidebar',
             expanded: members.value,
-            controls: members.value ? membersId : undefined,
-            placement: narrow.value ? undefined : 'trailing',
+            controls: members.value ? membersId.value : undefined,
+            placement: 'leading',
             invoke: toggleMembers,
           },
         ]
       : [],
   () => JSON.stringify([auth.userId, auth.sessionGeneration, chat.value?.phase]),
+  () =>
+    auth.isVerified && chat.value?.phase === 'connected'
+      ? t('chat.room') + ' · ' + t('chat.online', { count: chat.value.people.length })
+      : undefined,
 );
-const membersInTitle = computed(() => hasCommandHost && !narrow.value);
+
 function membersTrigger() {
-  return membersInTitle.value
-    ? windowCommandButton(memberKeyTarget, MEMBER_COMMAND)
-    : memberToggle.value;
+  return hasCommandHost ? windowCommandButton(memberKeyTarget, MEMBER_COMMAND) : memberToggle.value;
 }
-function measureMembers() {
-  const width = root.value?.clientWidth ?? 0;
-  if (!width) return;
-  const hadTriggerFocus = membersTrigger() === document.activeElement;
-  const next = width <= 630;
-  if (narrow.value === next) return;
-  narrow.value = next;
-  if (hadTriggerFocus && foreground.value)
-    void nextTick(() => {
-      if (foreground.value && document.activeElement === document.body)
-        membersTrigger()?.focus({ preventScroll: true });
-    });
-}
-function closeMembers(restoreFocus = true) {
+function closeMembers() {
   if (!members.value) return;
-  members.value = false;
-  if (restoreFocus)
+  sidebar.setSidebar(false);
+  if (!sidebar.narrow)
     void nextTick(() => {
       if (!members.value && foreground.value) membersTrigger()?.focus({ preventScroll: true });
     });
@@ -124,9 +117,12 @@ function toggleMembers() {
     closeMembers();
     return;
   }
-  members.value = true;
+  sidebar.setSidebar(true);
   void nextTick(() => {
-    if (members.value && foreground.value) memberClose.value?.focus({ preventScroll: true });
+    const panel = memberPanel.value;
+    if (!members.value || !foreground.value || !panel) return;
+    const target = panel.querySelector<HTMLButtonElement>('button:enabled') ?? panel;
+    target.focus({ preventScroll: true });
   });
 }
 function dismissMembersOnEscape(event: KeyboardEvent) {
@@ -136,6 +132,7 @@ function dismissMembersOnEscape(event: KeyboardEvent) {
     event.isComposing ||
     event.keyCode === 229 ||
     event.repeat ||
+    sidebar.narrow ||
     !members.value ||
     !foreground.value
   )
@@ -147,11 +144,6 @@ function dismissMembersOnEscape(event: KeyboardEvent) {
 onMounted(() => {
   const element = root.value;
   if (!element) return;
-  measureMembers();
-  if (typeof ResizeObserver !== 'undefined') {
-    memberResize = new ResizeObserver(measureMembers);
-    memberResize.observe(element);
-  }
   // 不监听整个页面；窗口内最深处先处理按键，如输入区 @ 候选。
   memberKeyTarget = element.closest<HTMLElement>('[data-window-frame]') ?? element;
   memberKeyTarget.addEventListener('keydown', dismissMembersOnEscape);
@@ -159,7 +151,7 @@ onMounted(() => {
 watch(
   [foreground, () => chat.value?.phase, () => auth.userId],
   ([active, phase, userId], previous) => {
-    if (!active || phase !== 'connected' || userId !== previous[2]) closeMembers(false);
+    if (!active || phase !== 'connected' || userId !== previous[2]) closeDrawer();
   },
 );
 watchEffect(() => {
@@ -220,6 +212,10 @@ async function page(direction: 'before' | 'after' | 'latest') {
   if (!el || !room) return;
   const anchor = visibleMessage(el);
   const top = anchor?.getBoundingClientRect().top;
+  if (direction === 'latest' && !room.after) {
+    bottom();
+    return;
+  }
   if (!(await room.load(direction))) return;
   await nextTick();
   if (room !== chat.value) return;
@@ -280,12 +276,12 @@ watch(
   },
   { flush: 'post' },
 );
-async function copyMessageId(id: string) {
+async function copyMessage(item: ChatMessage, idOnly = false) {
   try {
-    await navigator.clipboard.writeText(id);
-    showToast(t('chat.copiedId'));
+    await navigator.clipboard.writeText(idOnly ? item.id : item.content);
+    showToast(t(idOnly ? 'chat.copiedId' : 'chat.copied'));
   } catch {
-    showToast(t('chat.messageId', { id }));
+    showToast(idOnly ? t('chat.messageId', { id: item.id }) : t('chat.copyFailed'));
   }
 }
 function reply(item: ChatMessage) {
@@ -293,11 +289,52 @@ function reply(item: ChatMessage) {
   composer.value?.focus();
 }
 function mention(person: ChatParticipant) {
-  closeMembers(false);
+  closeDrawer();
   // Composer 在 DOM 更新后才聚焦，此时窄窗抽屉已解除输入区的 inert。
   composer.value?.mention(person);
 }
-const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRows(chat);
+function quickReply(event: MouseEvent, item: ChatMessage) {
+  if ((event.target as Element).closest('a,button,pre,code')) return;
+  window.getSelection()?.removeAllRanges();
+  reply(item);
+}
+function showActions(event: MouseEvent) {
+  if (
+    (event.target as Element).closest('a,button,pre,code') ||
+    !window.matchMedia('(pointer: coarse)').matches
+  )
+    return;
+  event.preventDefault();
+  (event.currentTarget as HTMLElement)
+    .querySelector<HTMLButtonElement>('.reply-action')
+    ?.focus({ preventScroll: true });
+}
+watch(
+  () => chat.value?.items.at(-1)?.id,
+  (id, previous) => {
+    const room = chat.value;
+    if (
+      !id ||
+      !room?.atBottom ||
+      !foreground.value ||
+      room.phase !== 'connected' ||
+      room.target ||
+      room.items.at(-2)?.id !== previous
+    )
+      return;
+    const element = find(id);
+    if (element?.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      element.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ],
+        { duration: 160, easing: 'ease-out' },
+      );
+  },
+  { flush: 'post' },
+);
+const { nameFor, author, html, avatars, messageRows, tint, duplicateNames } = useMessageRows(chat);
 </script>
 <template>
   <section ref="root" class="chat" @wheel.stop>
@@ -312,26 +349,22 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
       @action="auth.userId ? auth.refreshProfile() : login()"
     />
     <template v-else>
-      <header class="room-bar">
-        <AppIcon name="chat" size="24px" />
-        <div class="room-identity">
-          <strong>{{ t('chat.room') }}</strong><small role="status" :class="chat.phase">{{
-            t('chat.' + chat.phase)
-          }}</small>
-        </div>
-        <span v-if="chat.phase === 'connected' && membersInTitle" class="room-online">
-          {{ t('chat.online', { count: chat.people.length }) }}
-        </span>
+      <header v-if="!hasCommandHost || chat.phase !== 'connected'" class="room-bar">
+        <strong v-if="!hasCommandHost">{{ t('chat.room') }}</strong>
+        <small v-if="chat.phase !== 'connected'" role="status">{{ t('chat.' + chat.phase) }}</small>
         <button
-          v-if="chat.phase === 'connected' && !membersInTitle"
+          v-if="chat.phase === 'connected'"
           ref="memberToggle"
+          data-sidebar-action="chat"
           type="button"
           class="meowv-os-control-glow"
           :aria-expanded="members"
           :aria-controls="members ? membersId : undefined"
           @click="toggleMembers"
         >
-          <UiIcon name="user" :size="17" />{{ t('chat.online', { count: chat.people.length }) }}
+          <UiIcon name="layout-sidebar" :size="17" />{{
+            t('chat.online', { count: chat.people.length })
+          }}
         </button>
         <button
           v-if="['disconnected', 'unavailable', 'stopped'].includes(chat.phase)"
@@ -340,16 +373,56 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
         >
           {{ t('chat.retry') }}
         </button>
-        <button
-          v-else
-          class="disconnect meowv-os-control-glow"
-          :title="t('chat.live')"
-          @click="chat.stop"
-        >
-          {{ t('chat.stop') }}
-        </button>
       </header>
       <div class="body">
+        <Transition name="sidebar-scrim"
+          ><div
+            v-if="memberDrawer"
+            class="member-scrim"
+            aria-hidden="true"
+            @pointerdown.prevent
+            @click.stop="closeMembers()"
+          />
+        </Transition>
+        <aside
+          ref="memberPanel"
+          tabindex="-1"
+          class="desktop-sidebar"
+          :data-sidebar-motion="sidebar.narrow ? 'drawer' : 'inline'"
+          :inert="!members || undefined"
+          v-if="membersMounted && chat.phase === 'connected'"
+          :id="membersId"
+          :aria-labelledby="membersTitleId"
+          :class="{ 'member-drawer': sidebar.narrow }"
+        >
+          <strong :id="membersTitleId" class="members-heading"
+            >{{ t('chat.members') }} · {{ chat.people.length }}</strong
+          >
+          <button
+            v-for="person in chat.people"
+            :key="person.id"
+            :disabled="person.id === auth.userId"
+            :title="t('chat.at', { name: person.nickname })"
+            class="meowv-os-list-row"
+            @click="mention(person)"
+          >
+            <img
+              v-if="avatars.has(person.id)"
+              class="avatar"
+              :src="avatars.get(person.id)"
+              alt=""
+            />
+            <span v-else class="avatar" :style="{ background: tint(person.id) }">{{
+              Array.from(person.nickname)[0]
+            }}</span>
+            <span class="truncate">{{ person.nickname }}</span>
+            <small v-if="person.id === auth.userId">{{ t('chat.me') }}</small>
+            <small v-else-if="duplicateNames.has(person.nickname)"
+              >#{{ person.id.slice(-6) }}</small
+            >
+            <small v-else class="at" aria-hidden="true">@</small>
+          </button>
+        </aside>
         <main :inert="memberDrawer || undefined">
           <div ref="timeline" class="timeline">
             <div
@@ -377,70 +450,87 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
                 }}</strong>
                 <p v-if="chat.phase === 'connected'">{{ t('chat.first') }}</p>
               </div>
-              <article
-                v-for="{ item, grouped } in messageRows"
+              <template
+                v-for="{ item, grouped, separator, time, clockTime } in messageRows"
                 :key="item.id"
-                :data-message="item.id"
-                :class="{
-                  grouped,
-                  self: item.userId === auth.userId,
-                  highlight: highlighted === item.id,
-                }"
               >
-                <img
-                  v-if="avatars.has(item.userId)"
-                  class="avatar"
-                  :src="avatars.get(item.userId)"
-                  alt=""
-                />
-                <span v-else class="avatar" :style="{ background: tint(item.userId) }">{{
-                  Array.from(nameFor(item))[0]
-                }}</span>
-                <div class="message">
-                  <div class="byline">
-                    <b :title="author(item)">{{ author(item) }}</b><button
-                      type="button"
-                      class="message-id meowv-os-control-glow"
-                      :title="t('chat.copyId')"
-                      :aria-label="t('chat.copyId') + ' · ' + date.format(new Date(item.createdAt))"
-                      @click="copyMessageId(item.id)"
-                    >
-                      <time :datetime="item.createdAt">{{
-                        date.format(new Date(item.createdAt))
-                      }}</time>
-                    </button>
-                  </div>
-                  <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
-                  <div v-else class="message-content">
-                    <button
-                      type="button"
-                      class="reply-action meowv-os-control-glow"
-                      :aria-label="t('chat.replyTo', { name: author(item) })"
-                      :title="t('chat.reply')"
-                      @click="reply(item)"
-                    >
-                      <UiIcon name="message-reply" :size="16" />
-                    </button>
-                    <div class="bubble">
-                      <button
-                        v-if="item.reply"
-                        class="quote meowv-os-control-glow"
-                        :disabled="item.reply.unavailable"
-                        @click="locate(item.reply.id)"
-                      >
-                        {{
-                          item.reply.unavailable
-                            ? t('chat.missing')
-                            : item.reply.deleted
-                              ? t('chat.deleted')
-                              : item.reply.nickname + ' · ' + item.reply.content
-                        }}
-                      </button>
-                      <div class="text" v-html="html(item)" />
+                <div v-if="separator" class="separator">{{ separator }}</div>
+                <article
+                  :aria-label="author(item)"
+                  :data-message="item.id"
+                  :class="{
+                    grouped,
+                    self: item.userId === auth.userId,
+                    highlight: highlighted === item.id,
+                  }"
+                >
+                  <img
+                    v-if="avatars.has(item.userId)"
+                    class="avatar"
+                    :src="avatars.get(item.userId)"
+                    alt=""
+                  />
+                  <span v-else class="avatar" :style="{ background: tint(item.userId) }">{{
+                    Array.from(nameFor(item))[0]
+                  }}</span>
+                  <div class="message">
+                    <div v-if="!grouped && item.userId !== auth.userId" class="byline">
+                      <b :title="author(item)">{{ author(item) }}</b>
+                    </div>
+                    <div class="message-content" @contextmenu="showActions">
+                      <div class="actions">
+                        <button
+                          type="button"
+                          class="message-id meowv-os-control-glow"
+                          :title="time + ' · ' + t('chat.copyId')"
+                          :aria-label="t('chat.copyId') + ' · ' + time"
+                          @click="copyMessage(item, true)"
+                        >
+                          <time :datetime="item.createdAt">{{ clockTime }}</time>
+                        </button>
+                        <template v-if="!item.deleted">
+                          <button
+                            type="button"
+                            class="reply-action meowv-os-control-glow"
+                            :aria-label="t('chat.replyTo', { name: author(item) })"
+                            :title="t('chat.reply')"
+                            @click="reply(item)"
+                          >
+                            <UiIcon name="message-reply" :size="16" />
+                          </button>
+                          <button
+                            type="button"
+                            class="meowv-os-control-glow"
+                            :aria-label="t('chat.copy')"
+                            :title="t('chat.copy')"
+                            @click="copyMessage(item)"
+                          >
+                            <UiIcon name="copy" :size="16" />
+                          </button>
+                        </template>
+                      </div>
+                      <small v-if="item.deleted">{{ t('chat.deleted') }}</small>
+                      <div v-else class="bubble" @dblclick="quickReply($event, item)">
+                        <button
+                          v-if="item.reply"
+                          class="quote meowv-os-control-glow"
+                          :disabled="item.reply.unavailable"
+                          @click="locate(item.reply.id)"
+                        >
+                          {{
+                            item.reply.unavailable
+                              ? t('chat.missing')
+                              : item.reply.deleted
+                                ? t('chat.deleted')
+                                : item.reply.nickname + ' · ' + item.reply.content
+                          }}
+                        </button>
+                        <div class="text" v-html="html(item)" />
+                      </div>
                     </div>
                   </div>
-                </div>
-              </article>
+                </article>
+              </template>
               <button
                 v-if="chat.after && chat.phase === 'connected'"
                 class="more meowv-os-control-glow"
@@ -494,53 +584,6 @@ const { nameFor, author, html, avatars, date, messageRows, tint } = useMessageRo
             @mention-open="mentionOpen = $event"
           />
         </main>
-        <div
-          v-if="memberDrawer"
-          class="member-scrim"
-          aria-hidden="true"
-          @pointerdown.prevent
-          @click.stop="closeMembers()"
-        />
-        <aside
-          v-if="members && chat.phase === 'connected'"
-          :id="membersId"
-          :aria-labelledby="membersTitleId"
-          :class="{ 'member-drawer': memberDrawer }"
-        >
-          <div class="members-heading">
-            <strong :id="membersTitleId">{{ t('chat.members') }}</strong>
-            <button
-              ref="memberClose"
-              type="button"
-              class="meowv-os-control-glow"
-              :aria-label="t('chat.closeMembers')"
-              @click="closeMembers()"
-            >
-              <UiIcon name="close" :size="16" />
-            </button>
-          </div>
-          <button
-            v-for="person in chat.people"
-            :key="person.id"
-            :disabled="person.id === auth.userId"
-            :title="t('chat.at', { name: person.nickname })"
-            class="meowv-os-list-row"
-            @click="mention(person)"
-          >
-            <img
-              v-if="avatars.has(person.id)"
-              class="avatar"
-              :src="avatars.get(person.id)"
-              alt=""
-            />
-            <span v-else class="avatar" :style="{ background: tint(person.id) }">{{
-              Array.from(person.nickname)[0]
-            }}</span>
-            <span class="truncate">{{ person.nickname }}</span><small>{{
-              person.id === auth.userId ? t('chat.me') : '#' + person.id.slice(-6)
-            }}</small>
-          </button>
-        </aside>
       </div>
     </template>
   </section>
@@ -555,6 +598,7 @@ main,
   min-width: 0;
 }
 .chat {
+  --meowv-os-accent: light-dark(#007765, #63e6cc);
   --chat-track: 960px;
   --chat-gutter: var(--space-4);
   --chat-target: var(--control-size-compact);
@@ -596,50 +640,14 @@ article,
 }
 .room-bar {
   flex: none;
-  min-height: 44px;
-  padding: var(--space-1) var(--chat-gutter);
-  border-bottom: 1px solid var(--meowv-os-divider);
-}
-.room-identity {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.room-identity strong {
-  min-width: 0;
-  font-size: var(--text-body-size);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-height: 34px;
+  justify-content: center;
 }
 small,
-time {
+time,
+.separator {
   font-size: var(--text-caption-size);
   color: var(--text-muted);
-}
-.room-identity small {
-  flex: none;
-  font-weight: 500;
-  line-height: 16px;
-}
-.room-identity small::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 5px;
-  vertical-align: 1px;
-  background: currentColor;
-  border-radius: 50%;
-}
-.room-identity .connected {
-  color: var(--meowv-os-success);
-}
-.room-identity :is(.disconnected, .unavailable) {
-  color: var(--meowv-os-danger);
 }
 .room-bar button,
 .more,
@@ -654,15 +662,6 @@ time {
   padding: 0 var(--space-2);
   border-radius: var(--radius-control-compact);
   white-space: nowrap;
-}
-.room-online {
-  flex: none;
-  color: var(--text-muted);
-  font-size: var(--text-caption-size);
-  white-space: nowrap;
-}
-.room-bar .disconnect {
-  color: var(--text-muted);
 }
 .room-bar button:focus-visible:not(:disabled) {
   background: var(--meowv-os-focus);
@@ -684,9 +683,6 @@ main,
 .body {
   align-items: stretch;
   gap: 0;
-}
-main {
-  background: var(--surface);
 }
 .timeline {
   display: flex;
@@ -717,8 +713,13 @@ article {
   width: min(100%, var(--chat-track));
   align-items: flex-start;
   margin-inline: auto;
-  padding-block: 6px;
+  padding-block: 12px 6px;
   border-radius: var(--radius-card);
+}
+.separator {
+  text-align: center;
+  padding: 12px 0 2px;
+  font-variant-numeric: tabular-nums;
 }
 article.grouped {
   padding-top: 0;
@@ -729,8 +730,7 @@ article.grouped > .avatar {
 .highlight {
   background: color-mix(in srgb, var(--meowv-os-accent) 11%, var(--surface));
 }
-.self,
-.self .byline {
+.self {
   flex-direction: row-reverse;
 }
 .avatar {
@@ -738,8 +738,8 @@ article.grouped > .avatar {
   flex: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   color: white;
   font-weight: var(--font-weight-semibold);
@@ -747,7 +747,7 @@ article.grouped > .avatar {
 .message {
   display: flex;
   min-width: 0;
-  max-width: min(88%, calc(640px + var(--chat-target) + var(--space-1)));
+  max-width: min(70%, 640px, calc(100% - 102px - 2 * var(--chat-target)));
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
@@ -767,40 +767,45 @@ article.grouped > .avatar {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.byline .message-id {
-  min-height: 24px;
-  border-radius: var(--radius-control-compact);
-}
-.byline time {
-  white-space: nowrap;
-  flex: none;
-}
 .message-content {
-  display: flex;
-  flex-direction: row-reverse;
-  align-items: flex-start;
-  gap: var(--space-1);
+  position: relative;
   max-width: 100%;
-  min-width: 0;
 }
-.self .message-content {
-  flex-direction: row;
+.actions {
+  position: absolute;
+  inset-inline-start: 100%;
+  top: 0;
+  display: flex;
+  align-items: center;
+  padding: 3px 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
 }
-.reply-action {
+.self .actions {
+  inset-inline-start: auto;
+  inset-inline-end: 100%;
+  flex-direction: row-reverse;
+}
+.actions button {
   display: grid;
   place-items: center;
-  width: var(--chat-target);
+  min-width: var(--chat-target);
   height: var(--chat-target);
-  flex: none;
   color: var(--text-muted);
+  border-radius: var(--radius-control-compact);
 }
-@media (hover: hover) and (pointer: fine) {
-  .reply-action {
-    opacity: 0.72;
-  }
-  article:hover .reply-action,
-  article:focus-within .reply-action {
-    opacity: 1;
+.actions time {
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.message-content:is(:hover, :focus-within) .actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .actions {
+    transition: none;
   }
 }
 .message button:focus-visible:not(:disabled) {
@@ -808,9 +813,6 @@ article.grouped > .avatar {
   color: var(--text);
 }
 @media (forced-colors: active) {
-  .reply-action {
-    opacity: 1;
-  }
   .chat button:focus-visible:not(:disabled) {
     forced-color-adjust: none;
     background: Highlight;
@@ -828,18 +830,18 @@ article.grouped > .avatar {
 }
 .bubble {
   min-width: 0;
-  max-width: min(78cqi, 640px);
+  max-width: 100%;
   padding: var(--space-2) var(--space-3);
-  border-radius: 4px var(--radius-card) var(--radius-card);
-  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+  border-radius: 5px 17px 17px;
+  background: light-dark(rgb(255 255 255 / 86%), rgb(255 255 255 / 10%));
   user-select: text;
   overflow-wrap: anywhere;
   line-height: 22px;
   font-size: var(--text-body-size);
 }
 .self .bubble {
-  border-radius: var(--radius-card) 4px var(--radius-card) var(--radius-card);
-  background: color-mix(in srgb, var(--meowv-os-accent) 13%, var(--surface));
+  border-radius: 17px 5px 17px 17px;
+  background: light-dark(#bcf3e5, #155d54);
 }
 .quote {
   display: block;
@@ -926,23 +928,18 @@ article.grouped > .avatar {
   color: var(--meowv-os-danger);
 }
 aside {
-  width: 212px;
+  --panel-width: 212px;
+  width: var(--panel-width);
   flex: none;
   padding: var(--space-2);
-  border-inline-start: 1px solid var(--meowv-os-divider);
+  gap: 0;
 }
 .members-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  min-height: var(--control-size-compact);
   padding-inline-start: var(--space-2);
   margin-bottom: var(--space-1);
-}
-.members-heading button {
-  display: grid;
-  place-items: center;
-  width: var(--chat-target);
-  height: var(--chat-target);
 }
 aside > button {
   display: flex;
@@ -968,7 +965,7 @@ aside small {
 }
 .member-drawer {
   position: absolute;
-  inset: 0 0 0 auto;
+  inset: 0 auto 0 0;
   width: min(240px, calc(100% - var(--control-size-touch)));
   background: var(--surface);
   z-index: 3;
@@ -979,25 +976,35 @@ aside small {
     --chat-target: var(--control-size-touch);
   }
 }
+aside .at {
+  opacity: 0;
+}
+aside button:is(:hover, :focus-visible) .at {
+  opacity: 1;
+}
 @container (max-width: 630px) {
-  .room-bar,
   .body {
     --chat-gutter: var(--space-2);
   }
-  .room-bar,
-  .room-identity {
-    gap: var(--space-1);
+}
+@container (max-width: 460px) {
+  .message {
+    max-width: calc(100% - 52px - 2 * var(--chat-target));
   }
-  .room-bar {
+  .actions {
+    flex-wrap: wrap;
+    width: calc(8px + 2 * var(--chat-target));
     padding-block: 0;
   }
-  .room-identity {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
+  .actions .message-id {
+    position: absolute;
+    bottom: 100%;
+    height: 20px;
+    background: var(--surface);
+    left: 4px;
   }
-  .room-identity strong {
-    max-width: 100%;
+  .message-content:is(:hover, :focus-within) .actions {
+    z-index: 1;
   }
 }
 </style>

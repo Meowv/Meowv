@@ -788,7 +788,7 @@ function groupFromKeyboard(id: string): void {
 }
 
 /** 预览阶段的 App，在标题栏显示统一标记。 */
-const PREVIEW_STAGE_APPS = new Set(['preview', 'chat']);
+const PREVIEW_STAGE_APPS = new Set(['preview']);
 
 function featureView(instance: WindowInstance): WindowView | undefined {
   const { id, payloadId } = instance;

@@ -583,7 +583,7 @@ it('maximizes flush fullscreen to the viewport and auto-hides the Dock until res
   }
 });
 
-it('marks Preview and Chat title bars as preview builds', async () => {
+it('marks only Preview as a preview build', async () => {
   const preview = featureWindow('preview')!;
   const chat = featureWindow('chat')!;
   const previewComponent = preview.component;
@@ -606,7 +606,7 @@ it('marks Preview and Chat title bars as preview builds', async () => {
     expect(wrapper.get('[data-window-id="preview"] [data-window-title-badge]').text()).toBe(
       '预览版',
     );
-    expect(wrapper.get('[data-window-id="chat"] [data-window-title-badge]').text()).toBe('预览版');
+    expect(wrapper.find('[data-window-id="chat"] [data-window-title-badge]').exists()).toBe(false);
     expect(wrapper.find('[data-window-id="inspector"] [data-window-title-badge]').exists()).toBe(
       false,
     );

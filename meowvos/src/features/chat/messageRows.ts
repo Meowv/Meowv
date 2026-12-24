@@ -1,4 +1,4 @@
-import { computed, type Ref } from 'vue';
+import { computed, onScopeDispose, ref, type Ref } from 'vue';
 import { defaultT as t } from '@/i18n';
 import type { ChatParticipant, ChatMessage } from '@/core/api/types';
 import type { ChatSession } from './session';
@@ -50,28 +50,50 @@ export function useMessageRows(chat: Readonly<Ref<ChatSession | undefined>>) {
     hour: '2-digit',
     minute: '2-digit',
   });
+  const clock = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  const today = ref(new Date());
+  function refreshDay() {
+    const now = new Date();
+    if (now.toDateString() !== today.value.toDateString()) today.value = now;
+  }
+  const timer = window.setInterval(refreshDay, 60000);
+  onScopeDispose(() => clearInterval(timer));
+  function stamp(value: Date) {
+    const yesterday = new Date(today.value);
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (value.toDateString() === today.value.toDateString()) return clock.format(value);
+    if (value.toDateString() === yesterday.toDateString())
+      return t('chat.yesterday') + ' ' + clock.format(value);
+    return date.format(value);
+  }
   const messageRows = computed(() =>
     (chat.value?.items ?? []).map((item, i, items) => {
       const previous = items[i - 1];
       const currentDate = new Date(item.createdAt);
       const previousDate = previous ? new Date(previous.createdAt) : currentDate;
       const elapsed = +currentDate - +previousDate;
+      const separate =
+        !previous ||
+        elapsed < 0 ||
+        elapsed >= 5 * 60000 ||
+        currentDate.toDateString() !== previousDate.toDateString();
       return {
         item,
+        separator: separate ? stamp(currentDate) : '',
+        time: date.format(currentDate),
+        clockTime: clock.format(currentDate),
         grouped:
           !!previous &&
           previous.userId === item.userId &&
           !previous.deleted &&
           !item.deleted &&
           !item.reply &&
-          elapsed >= 0 &&
-          elapsed < 5 * 60000 &&
-          currentDate.toDateString() === previousDate.toDateString(),
+          !separate,
       };
     }),
   );
   function tint(seed: string) {
     return 'hsl(' + (parseInt(seed.slice(-4), 16) % 360) + ' 48% 45%)';
   }
-  return { nameFor, author, html, avatars, date, messageRows, tint };
+  return { nameFor, author, html, avatars, messageRows, tint, duplicateNames };
 }
