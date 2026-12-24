@@ -24,6 +24,7 @@
     "ical.js": "2.2.1",
     "lunar-javascript": "1.7.7",
     "markdown-it": "^14.3.3",
+    "pdfjs-dist": "6.2.108",
     "pinia": "^4.0.2",
     "vue": "^3.5.40",
     "vue-router": "4.6.4",

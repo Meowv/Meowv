@@ -1,24 +1,90 @@
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import PdfPreview from './PdfPreview.vue';
-it('exposes only a user-activated PDF blob and releases it when switching files', async () => {
-  const createObjectURL = vi.fn(() => 'blob:doc');
-  const revokeObjectURL = vi.fn();
-  vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
-  try {
-    const view = mount(PdfPreview, { props: { file: new File(['sample'], 'x.pdf') } });
-    await view.vm.$nextTick();
-    expect(view.get('a').attributes()).toMatchObject({
-      target: '_blank',
-      rel: 'noopener noreferrer',
-      href: 'blob:doc',
-    });
-    expect(createObjectURL).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'application/pdf' }),
+import { flattenOutline, drawPdfPage, printPdf } from './pdfTools';
+
+const mocks = vi.hoisted(() => ({ getDocument: vi.fn() }));
+vi.mock('pdfjs-dist', () => ({
+  getDocument: mocks.getDocument,
+  GlobalWorkerOptions: {},
+  PasswordResponses: { INCORRECT_PASSWORD: 2 },
+}));
+vi.mock('pdfjs-dist/web/pdf_viewer.mjs', () => ({}));
+
+it('prompts again without retaining a password and destroys the pending worker on close', async () => {
+  const task = {
+    promise: new Promise(() => {}),
+    destroy: vi.fn(async () => {}),
+    onPassword: vi.fn(),
+  };
+  mocks.getDocument.mockReturnValueOnce(task);
+  const view = mount(PdfPreview, { props: { file: new File(['demo'], 'locked.pdf') } });
+  await vi.waitFor(() => expect(mocks.getDocument).toHaveBeenCalled());
+  expect(mocks.getDocument.mock.calls[0][0]).toMatchObject({ enableXfa: false, useWasm: false });
+  const reply = vi.fn();
+  task.onPassword(reply, 1);
+  await view.vm.$nextTick();
+  await view.get('input').setValue('example');
+  await view.get('form').trigger('submit');
+  expect(reply).toHaveBeenCalledWith('example');
+  task.onPassword(reply, 2);
+  await view.vm.$nextTick();
+  expect(view.get('input').element.value).toBe('');
+  expect(view.text()).toContain('密码错误');
+  view.unmount();
+  expect(task.destroy).toHaveBeenCalledOnce();
+  expect(view.emitted('ready')).toBeUndefined();
+});
+it('does not record corrupt documents as ready', async () => {
+  mocks.getDocument.mockImplementationOnce(() => ({
+    promise: Promise.reject(new Error('broken')),
+    destroy: async () => {},
+  }));
+  const view = mount(PdfPreview, { props: { file: new File(['broken'], 'x.pdf') } });
+  await vi.waitFor(() => expect(view.emitted('failed')).toHaveLength(1));
+  expect(view.emitted('ready')).toBeUndefined();
+  view.unmount();
+});
+it('keeps nested internal destinations while dropping external outline URLs', () => {
+  const items = [
+    {
+      title: 'A',
+      dest: 'intro',
+      items: [{ title: 'B', url: 'https://example.org', dest: null, items: [] }],
+    },
+  ] as Awaited<ReturnType<PDFDocumentProxy['getOutline']>>;
+  expect(flattenOutline(items)).toEqual([
+    { title: 'A', dest: 'intro', depth: 0 },
+    { title: 'B', dest: null, depth: 1 },
+  ]);
+});
+it('bounds thumbnail work and cancels a pending render', async () => {
+  const ctrl = new AbortController();
+  const cancel = vi.fn();
+  const canvas = document.createElement('canvas');
+  const doc = {
+    getPage: async () => ({
+      getViewport: ({ scale }: { scale: number }) => ({ width: 400 * scale, height: 800 * scale }),
+      render: () => ({ cancel, promise: Promise.resolve().then(() => ctrl.abort()) }),
+    }),
+  } as unknown as PDFDocumentProxy;
+  await drawPdfPage(doc, 1, canvas, 160, ctrl.signal);
+  expect([canvas.width, canvas.height]).toEqual([80, 160]);
+  expect(cancel).toHaveBeenCalledOnce();
+});
+it('rejects unbounded print jobs before rendering', async () => {
+  const getPage = vi.fn();
+  const doc = { numPages: 100, getPage } as unknown as PDFDocumentProxy;
+  for (const [first, last] of [
+    [1, 33],
+    [0, 2],
+    [10, 9],
+    [100, 101],
+    [1.5, 2],
+  ])
+    await expect(printPdf(doc, first, last, new AbortController().signal)).rejects.toThrow(
+      RangeError,
     );
-    view.unmount();
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:doc');
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  expect(getPage).not.toHaveBeenCalled();
 });
