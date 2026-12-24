@@ -1,3 +1,4 @@
+import ChatProfile from './ChatProfile.vue';
 import type { FeatureApp } from '@/contracts/feature';
 import { centredRect } from '@/shared/windows/geometry';
 export { useChatHost } from './host';
@@ -19,6 +20,10 @@ export const chatFeature: FeatureApp = {
       },
       load: () => import('./ChatApp.vue'),
       context: ({ visible, isForeground, windows }) => ({
+        titleAction: {
+          component: ChatProfile,
+          props: { openProfile: () => windows.openFeature?.('settings', `profile:${Date.now()}`) },
+        },
         props: { visible, isForeground, login: () => windows.openFeature?.('auth') },
       }),
     },

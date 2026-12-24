@@ -56,10 +56,14 @@ export function windowSidebarState(app: string): SidebarState {
   return state;
 }
 
-function readPreference(stored: Record<string, unknown> | null, app: string): boolean {
+function readPreference(
+  stored: Record<string, unknown> | null,
+  app: string,
+  defaultOpen: boolean,
+): boolean {
   const value =
     stored && typeof stored === 'object' && !Array.isArray(stored) ? stored[app] : undefined;
-  return typeof value === 'boolean' ? value : true;
+  return typeof value === 'boolean' ? value : defaultOpen;
 }
 
 function persist(target: ScopedStorage, app: string, open: boolean): void {
@@ -76,7 +80,7 @@ function persist(target: ScopedStorage, app: string, open: boolean): void {
 }
 
 /** 侧栏展开状态按账号作用域持久化；窄窗口的抽屉状态不持久化。 */
-export function useWindowSidebarPreferences(state: SidebarState): void {
+export function useWindowSidebarPreferences(state: SidebarState, defaultOpen?: boolean): void {
   const boot = inject(BOOT_RESULT_KEY, undefined);
   const storage = computed(() => boot?.scopeStorage.value ?? null);
   let ready = false;
@@ -90,11 +94,12 @@ export function useWindowSidebarPreferences(state: SidebarState): void {
       });
       ready = false;
       state.userChanged = false;
+      if (defaultOpen !== undefined) state.hydrate(defaultOpen);
       const stored = target
         ? await target.getJson<Record<string, unknown>>(STORAGE_KEY).catch(() => null)
         : null;
       if (!current) return;
-      state.hydrate(readPreference(stored, state.app));
+      state.hydrate(readPreference(stored, state.app, defaultOpen ?? true));
       ready = true;
     },
     { immediate: true },
@@ -114,6 +119,7 @@ export interface CollapsibleSidebarOptions {
   app: string;
   root: MaybeRefOrGetter<HTMLElement | null | undefined>;
   narrowWidth?: number;
+  defaultOpen?: boolean;
   /** 仅应用窗口显式接入；嵌入式目录不向父窗口注册动作。 */
   menu?: Translate;
   /** 宽窗始终显示分类，折叠只在窄窗内临时生效。 */
@@ -124,7 +130,7 @@ export interface CollapsibleSidebarOptions {
 /** 桌面双栏窗口共用的侧栏折叠、窄窗抽屉和焦点恢复。 */
 export function useCollapsibleSidebar(options: CollapsibleSidebarOptions) {
   const state = windowSidebarState(options.app);
-  if (!options.drawerOnly) useWindowSidebarPreferences(state);
+  if (!options.drawerOnly) useWindowSidebarPreferences(state, options.defaultOpen);
   const enabled = options.enabled ?? (() => true);
   const root = () => toValue(options.root) ?? null;
   const sidebarVisible = computed(() => {

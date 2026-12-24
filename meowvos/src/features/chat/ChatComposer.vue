@@ -70,6 +70,9 @@ const invalid = computed(
     new TextEncoder().encode(room.draft.content).length > bytes.value ||
     room.draft.mentions.length > 10,
 );
+const sendLabel = computed(() =>
+  t(room.sending ? 'chat.sending' : room.failure ? 'chat.resend' : 'chat.send'),
+);
 const help = computed(() => {
   if (invalid.value) return t('chat.limit', { chars: max.value, bytes: bytes.value });
   if (room.failure) return room.failure;
@@ -234,17 +237,21 @@ defineExpose({ focus, mention });
           input();
         "
       />
-      <small v-if="count && !invalid" class="count" :class="{ near: count >= max * 0.8 }">
-        {{ count }} / {{ max }}
-      </small>
+      <small v-if="count >= max * 0.8 && !invalid" class="count"> {{ count }} / {{ max }} </small>
       <button
-        class="meowv-os-primary-button"
+        class="send"
+        :aria-label="sendLabel"
+        :title="sendLabel"
         :disabled="
           invalid || room.phase !== 'connected' || room.sending || !room.draft.content.trim()
         "
         @click="submit"
       >
-        {{ t(room.sending ? 'chat.sending' : room.failure ? 'chat.resend' : 'chat.send') }}
+        <UiIcon
+          :name="room.sending || room.failure ? 'refresh' : 'arrow-up'"
+          :size="20"
+          :class="{ sending: room.sending }"
+        />
       </button>
     </div>
     <small
@@ -264,10 +271,12 @@ footer {
   align-self: center;
   width: min(calc(100% - var(--chat-gutter) * 2), var(--chat-track));
   margin-bottom: var(--chat-gutter);
-  padding: var(--space-1);
+  padding: 6px;
   border: 1px solid var(--meowv-os-divider);
-  border-radius: var(--radius-card);
-  background: var(--meowv-os-input-bg);
+  border-radius: 24px;
+  background: color-mix(in srgb, light-dark(white, #2b303b) 85%, transparent);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 5%);
 }
 footer:focus-within {
   box-shadow: inset 0 0 0 1px var(--meowv-os-accent);
@@ -281,11 +290,11 @@ textarea {
   flex: 1;
   min-width: 0;
   min-height: var(--control-size-compact);
-  max-height: 72px;
+  max-height: 120px;
   align-self: center;
   field-sizing: content;
   resize: none;
-  padding: 5px var(--space-2);
+  padding: 5px 12px;
   outline: none;
   background: transparent;
   color: var(--text);
@@ -315,8 +324,8 @@ small {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding-inline-start: var(--space-2);
-  margin-bottom: var(--space-1);
+  padding: 2px 4px 2px 10px;
+  margin: 6px 8px;
   border-inline-start: 2px solid var(--meowv-os-accent);
   background: var(--meowv-os-hover);
   border-radius: var(--space-1);
@@ -337,18 +346,38 @@ small {
 }
 .count {
   flex: none;
-  margin-bottom: 13px;
+  align-self: center;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-.count.near {
+
   color: var(--meowv-os-warning);
 }
-.entry button {
-  min-width: 64px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-control-compact);
+.send {
+  display: grid;
+  place-items: center;
+  width: max(34px, var(--chat-target));
+  aspect-ratio: 1;
+  border-radius: 50%;
   flex: none;
+  color: var(--meowv-os-accent-ink);
+  background: var(--meowv-os-accent);
+}
+.send:disabled {
+  color: var(--text-muted);
+  background: var(--meowv-os-hover);
+}
+.send:hover:enabled {
+  filter: brightness(1.1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sending {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
 }
 .help {
   display: block;
