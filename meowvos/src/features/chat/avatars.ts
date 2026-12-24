@@ -19,14 +19,15 @@ export function useChatAvatars(profiles: Ref<Map<string, ChatParticipant>>) {
       for (const [id, request] of requests)
         if (people.get(id)?.avatarRevision !== request.version) remove(id);
       for (const { id, avatarRevision } of people.values()) {
-        if (!avatarRevision || requests.has(id)) continue;
+        // 版本 0 仍可能有邮箱关联头像。
+        if (requests.has(id)) continue;
         const controller = new AbortController();
         requests.set(id, { version: avatarRevision, controller });
         const { signal } = controller;
         async function load(attempt: number) {
           try {
             const blob = await meowvOSApi.chat.avatar(id, signal);
-            if (!signal.aborted && blob.type === 'image/png')
+            if (!signal.aborted && /^image\/(png|jpeg|webp|gif)$/.test(blob.type))
               urls.set(id, URL.createObjectURL(blob));
           } catch (error) {
             if (signal.aborted) return;

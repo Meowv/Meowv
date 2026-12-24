@@ -20,7 +20,7 @@ internal sealed class UserSessionAuthenticationHandler(
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!initialization.State.CanServe()) return AuthenticateResult.Fail(new UserSessionUnavailableException());
-        if (!Request.Cookies.TryGetValue(UserAuthorization.Cookie, out var token) || token.Length != 64)
+        if (!Request.Cookies.TryGetValue(UserAuthorization.CookieName(Context), out var token) || token.Length != 64)
             return AuthenticateResult.NoResult();
 
         var hash = CodeSecrets.SessionHash(token);
