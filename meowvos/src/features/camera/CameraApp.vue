@@ -1467,6 +1467,10 @@ main {
   padding: 0 0 0 3px;
   border-radius: 50%;
 }
+.preview-action.play-icon:hover:not(:disabled) {
+  background-color: var(--meowv-os-accent);
+  filter: brightness(1.18);
+}
 .video-notice {
   padding: var(--space-1) var(--space-3) 0;
   color: var(--meowv-os-warning);
