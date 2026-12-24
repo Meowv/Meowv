@@ -5,9 +5,9 @@ import type { DesktopLayout } from '@/domain/desktop';
 import { useDesktopStore } from '../stores/desktop';
 import { createDefaultLayout } from './defaultLayout';
 
-it('lays out four widgets above a mini clock, blog and GitHub links and the AI tools folder on one page', () => {
+it('lays out the first page with large weather, calendar, large music, clock, links and the wooden fish', () => {
   const { pages } = createDefaultLayout();
-  expect(pages).toHaveLength(1);
+  expect(pages).toHaveLength(2);
   const page = pages[0]!;
   expect(
     page
@@ -19,50 +19,69 @@ it('lays out four widgets above a mini clock, blog and GitHub links and the AI t
         position?.row,
       ]),
   ).toEqual([
-    ['weiboHot', 'large', 0, 0],
-    ['music', 'medium', 4, 0],
-    ['weather', 'medium', 6, 0],
-    ['calendar', 'medium', 8, 0],
+    ['weather', 'large', 0, 0],
+    ['calendar', 'medium', 4, 0],
+    ['music', 'large', 6, 0],
+    ['clock', 'small', 0, 2],
   ]);
   expect(page.find((item) => item.widgetType === 'calendar')?.widgetConfig).toEqual({
     widgetType: 'calendar',
     variant: 'date',
   });
-  expect(page[4]).toMatchObject({
-    widgetType: 'clock',
-    widgetSize: 'mini',
-    position: { col: 0, row: 2 },
-  });
-  expect(page[5]).toMatchObject({
-    type: 'link',
-    title: '阿星𝑷𝒍𝒖𝒔',
+  expect(
+    page
+      .filter((item) => item.type === 'link')
+      .map(({ id, title, position }) => [id, title, position?.col, position?.row]),
+  ).toEqual([
+    ['default-chatgpt', 'ChatGPT', 2, 2],
+    ['default-gemini', 'Gemini', 3, 2],
+    ['default-deepseek', 'DeepSeek', 4, 2],
+    ['default-claude', 'Claude', 5, 2],
+    ['default-blog', '阿星𝑷𝒍𝒖𝒔', 6, 2],
+  ]);
+  expect(page.find((item) => item.type === 'link' && item.id === 'default-blog')).toMatchObject({
     url: 'https://meowv.com/blog/',
     icon: 'https://meowv.com/favicon.png',
-    position: { col: 1, row: 2 },
   });
-  expect(page[6]).toMatchObject({
-    type: 'link',
-    title: 'GitHub',
-    url: 'https://github.com',
-    position: { col: 2, row: 2 },
+  expect(page[9]).toMatchObject({
+    type: 'widget',
+    widgetType: 'woodenFish',
+    widgetSize: 'medium',
+    position: { col: 8, row: 2 },
   });
-  const folders = page.filter((item) => item.type === 'folder');
-  expect(folders.map((item) => item.title)).toEqual(['AI 工具']);
-  expect(folders[0]?.children?.length).toBe(4);
-  expect(folders.map((item) => item.position)).toEqual([{ col: 3, row: 2 }]);
-  expect(page.filter((item) => item.type === 'link')).toHaveLength(2);
-  expect(page.some((item) => item.type === 'app')).toBe(false);
+  expect(page.some((item) => item.type === 'folder' || item.type === 'app')).toBe(false);
 });
 
-it('pins the system apps in the dock without repeating desktop widgets', () => {
+it('lays out the second page with hot topics and the poetry landscape', () => {
+  const page = createDefaultLayout().pages[1]!;
+  expect(
+    page.map(({ widgetType, widgetSize, position }) => [
+      widgetType,
+      widgetSize,
+      position?.col,
+      position?.row,
+    ]),
+  ).toEqual([
+    ['weiboHot', 'large', 0, 0],
+    ['poetry', 'large', 6, 0],
+  ]);
+  expect(page[1]?.widgetConfig).toEqual({
+    widgetType: 'poetry',
+    variant: 'plain',
+    refresh: 'period',
+  });
+});
+
+it('pins the launcher, widgets, music, notes, wallpaper and settings in the dock', () => {
   setActivePinia(createPinia());
   const desktop = useDesktopStore();
   expect(desktop.dockPins).toEqual([
     APPS_APP_ID,
-    'app-settings',
-    'app-explore',
-    'app-wallpaper',
     'app-widgets',
+    'app-music',
+    'app-notes',
+    'app-wallpaper',
+    'app-settings',
   ]);
 });
 

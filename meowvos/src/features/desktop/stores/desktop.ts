@@ -48,6 +48,9 @@ import {
 import { tidyPage } from '../engine/tidyEngine';
 import {
   APPS_APP_ID,
+  NOTES_APP,
+  SETTINGS_APP_ID,
+  WIDGETS_APP_ID,
   appShortcut,
   getSystemApp,
   isSystemApp,
@@ -73,10 +76,11 @@ const LOGICAL_KEY = 'layout';
 const DEFERRED_LAYOUT_KEY = 'layout-deferred';
 const DEFAULT_DOCK_IDS = [
   APPS_APP_ID,
-  'app-settings',
-  'app-explore',
+  WIDGETS_APP_ID,
+  'app-music',
+  NOTES_APP.id,
   'app-wallpaper',
-  'app-widgets',
+  SETTINGS_APP_ID,
 ];
 const PERSIST_DEBOUNCE_MS = 250;
 

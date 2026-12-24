@@ -12,6 +12,7 @@ import type { DesktopItem } from '@/domain/desktop';
 import type { Note, NoteAttachment, NoteCanvasState, NotesPreferences } from '@/domain/note';
 import {
   APPS_APP_ID,
+  EXPLORE_APP,
   NOTES_APP,
   SETTINGS_APP,
   SETTINGS_APP_ID,
@@ -1160,12 +1161,12 @@ it.each([false, true])(
 
 it('warns instead of displacing an existing pin when the Dock is full', async () => {
   const links = Array.from({ length: 63 }, (_, index) => link('pinned-' + index));
-  const { store, wrapper } = mountDesktop([[NOTES_APP, ...links]]);
+  const { store, wrapper } = mountDesktop([[EXPLORE_APP, ...links]]);
   for (const item of links) store.pinToDock(item.id);
   await store.flush();
   const full = store.dockPins;
   expect(full).toHaveLength(64);
-  await wrapper.get(`[data-item-id="${NOTES_APP.id}"]`).trigger('contextmenu');
+  await wrapper.get(`[data-item-id="${EXPLORE_APP.id}"]`).trigger('contextmenu');
   await wrapper
     .findAll('[role="menuitem"]')
     .find((item) => item.text() === defaultT('desktop.pinApp'))!
@@ -1951,7 +1952,14 @@ it('restores an unsaved settings draft and removes its Dock entry if the desktop
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true);
   expect(
     wrapper.findAll('[data-dock-item]').map((item) => item.attributes('data-dock-item')),
-  ).toEqual([APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets']);
+  ).toEqual([
+    APPS_APP_ID,
+    'app-widgets',
+    'app-music',
+    'app-notes',
+    'app-wallpaper',
+    'app-settings',
+  ]);
 });
 
 it('opens countdown settings by keyboard and dismisses its date picker before discarding the draft', async () => {
@@ -2133,7 +2141,14 @@ it('shows the Dock menu for the current window state and keeps the tray after th
   expect(wrapper.find('[data-window-dock]').exists()).toBe(true);
   expect(
     wrapper.findAll('[data-dock-item]').map((item) => item.attributes('data-dock-item')),
-  ).toEqual([APPS_APP_ID, 'app-settings', 'app-explore', 'app-wallpaper', 'app-widgets']);
+  ).toEqual([
+    APPS_APP_ID,
+    'app-widgets',
+    'app-music',
+    'app-notes',
+    'app-wallpaper',
+    'app-settings',
+  ]);
   expect(wrapper.find('.desktop-page-controls').exists()).toBe(true);
 });
 
