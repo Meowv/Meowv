@@ -582,3 +582,37 @@ it('maximizes flush fullscreen to the viewport and auto-hides the Dock until res
     wrapper.unmount();
   }
 });
+
+it('marks Preview and Chat title bars as preview builds', async () => {
+  const preview = featureWindow('preview')!;
+  const chat = featureWindow('chat')!;
+  const previewComponent = preview.component;
+  const chatComponent = chat.component;
+  preview.component = content as typeof preview.component;
+  chat.component = content as typeof chat.component;
+  const wrapper = mount(WindowHost, {
+    global: { plugins: [createPinia()] },
+    props: {
+      t: defaultT,
+      resolveWindow: (instance) =>
+        instance.id === 'inspector' ? { title: 'Inspector', component: content } : undefined,
+    },
+  });
+  try {
+    expect(wrapper.vm.openFeatureWindow('preview')).toBe(true);
+    expect(wrapper.vm.openFeatureWindow('chat')).toBe(true);
+    wrapper.vm.openWindow('inspector', 'Inspector', placement, undefined, { modal: false });
+    await nextTick();
+    expect(wrapper.get('[data-window-id="preview"] [data-window-title-badge]').text()).toBe(
+      '预览版',
+    );
+    expect(wrapper.get('[data-window-id="chat"] [data-window-title-badge]').text()).toBe('预览版');
+    expect(wrapper.find('[data-window-id="inspector"] [data-window-title-badge]').exists()).toBe(
+      false,
+    );
+  } finally {
+    wrapper.unmount();
+    preview.component = previewComponent;
+    chat.component = chatComponent;
+  }
+});
