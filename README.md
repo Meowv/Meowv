@@ -66,20 +66,20 @@
   <h2>MeowvOS — <strong>Your Digital Space.</strong></h2>
   <p>一个运行在浏览器中的个人桌面，让日常工具、创作与娱乐自然融为一体。</p>
   <p>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/clock" title="时钟"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/clock-256.webp" width="64" alt="时钟"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/weather" title="天气"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/weather-256.webp" width="64" alt="天气"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/calendar" title="日历"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/calendar-256.webp" width="64" alt="日历"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/notes" title="便笺"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/notes-256.webp" width="64" alt="便笺"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets/calculator" title="计算器"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/calculator-256.webp" width="64" alt="计算器"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/music" title="音乐"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/music-256.webp" width="64" alt="音乐"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/preview" title="预览"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/preview-256.webp" width="64" alt="预览"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/radio" title="电台"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/radio-256.webp" width="64" alt="电台"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/camera" title="摄像头"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/camera-256.webp" width="64" alt="摄像头"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/chat" title="聊天"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/chat-256.webp" width="64" alt="聊天"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/widgets" title="小组件"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/widgets-256.webp" width="64" alt="小组件"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/explore" title="收藏夹"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/explore-256.webp" width="64" alt="收藏夹"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/wallpaper" title="壁纸"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/wallpapers-256.webp" width="64" alt="壁纸"></a>
-    <a href="https://github.com/Meowv/Meowv/tree/main/meowvos/src/features/settings" title="设置"><img src="https://raw.githubusercontent.com/Meowv/Meowv/main/meowvos/src/shared/icons/assets/apps/settings-256.webp" width="64" alt="设置"></a>
+    <a href="https://meowv.com/clock" title="时钟"><img src="https://meowv.com/assets/clock-256-Dx1jXwGD.webp" width="64" alt="时钟"></a>
+    <a href="https://meowv.com/weather" title="天气"><img src="https://meowv.com/assets/weather-256-D7AY2Dc_.webp" width="64" alt="天气"></a>
+    <a href="https://meowv.com/calendar" title="日历"><img src="https://meowv.com/assets/calendar-256-dNa2wJA-.webp" width="64" alt="日历"></a>
+    <a href="https://meowv.com/notes" title="便笺"><img src="https://meowv.com/assets/notes-256-Akqvp36P.webp" width="64" alt="便笺"></a>
+    <a href="https://meowv.com/calculator" title="计算器"><img src="https://meowv.com/assets/calculator-256-DEBSotWy.webp" width="64" alt="计算器"></a>
+    <a href="https://meowv.com/music" title="音乐"><img src="https://meowv.com/assets/music-256-DI9xus3N.webp" width="64" alt="音乐"></a>
+    <a href="https://meowv.com/preview" title="预览"><img src="https://meowv.com/assets/preview-256-CJLAiTBt.webp" width="64" alt="预览"></a>
+    <a href="https://meowv.com/radio" title="电台"><img src="https://meowv.com/assets/radio-256-BpOJbdFu.webp" width="64" alt="电台"></a>
+    <a href="https://meowv.com/camera" title="摄像头"><img src="https://meowv.com/assets/camera-256-CPWE_hzr.webp" width="64" alt="摄像头"></a>
+    <a href="https://meowv.com/chat" title="聊天"><img src="https://meowv.com/assets/chat-256-D6rcj70h.webp" width="64" alt="聊天"></a>
+    <a href="https://meowv.com/widgets" title="小组件"><img src="https://meowv.com/assets/widgets-256-D8-J1J3C.webp" width="64" alt="小组件"></a>
+    <a href="https://meowv.com/explore" title="收藏夹"><img src="https://meowv.com/assets/explore-256-ELgqMQxW.webp" width="64" alt="收藏夹"></a>
+    <a href="https://meowv.com/wallpaper" title="壁纸"><img src="https://meowv.com/assets/wallpapers-256-CSIsuLD4.webp" width="64" alt="壁纸"></a>
+    <a href="https://meowv.com/settings" title="设置"><img src="https://meowv.com/assets/settings-256-C9_rrL1r.webp" width="64" alt="设置"></a>
   </p>
 </div><p align="center">
   <sub>Make something interesting.</sub>
