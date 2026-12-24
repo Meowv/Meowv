@@ -53,6 +53,7 @@ export const preview = {
   'preview.list': '列表视图',
   'preview.search': '搜索最近文件',
   'preview.noResults': '没有匹配的文件',
+  'preview.encodingError': '所选编码无法读取此文件，已保留原编码。',
   'preview.encoding': '文本编码',
   'preview.count': '{count} 个文件',
   'preview.unnamed': '未命名文件',

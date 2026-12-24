@@ -13,6 +13,7 @@ const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue
 const props = defineProps<{
   loadSegments?: () => Promise<string[] | undefined>;
   encoding: PreviewEncoding;
+  encodingError?: boolean;
   name: string;
   currentText: string;
   pagedText: boolean;
@@ -144,7 +145,13 @@ function selectEncoding(event: Event) {
   emit('encoding', node.value as PreviewEncoding);
   node.value = props.encoding;
 }
-const lines = computed(() => content.value.split('\n').length);
+const lines = computed(() => {
+  const text = content.value;
+  let count = 1;
+  for (let i = text.indexOf('\n'); i !== -1 && count <= 5000; i = text.indexOf('\n', i + 1))
+    count++;
+  return count;
+});
 </script>
 <template>
   <PreviewToolbar class="text-tools">
@@ -261,6 +268,7 @@ const lines = computed(() => content.value.split('\n').length);
     </template>
     <button @click="copy">{{ copied || t('preview.copy') }}</button>
   </PreviewToolbar>
+  <p v-if="encodingError" role="status">{{ t('preview.encodingError') }}</p>
   <p
     v-if="complete && currentText && !structured && /\.(json|xml|[ct]sv)$/i.test(name)"
     role="status"

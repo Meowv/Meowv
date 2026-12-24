@@ -67,6 +67,8 @@ export function usePreviewSession() {
   const textStatus = shallowRef<{ done: boolean; truncated: boolean; bytesRead: number }>();
   const textLoading = shallowRef(false);
   const textError = shallowRef(false);
+  const encodingError = shallowRef(false);
+  let textSignal: AbortSignal | undefined;
   let textReader: ReturnType<typeof createPreviewTextReader> | undefined;
   const cleanups = new Map<string, () => void>();
 
@@ -126,12 +128,14 @@ export function usePreviewSession() {
   async function changeEncoding(encoding: PreviewEncoding) {
     const item = source.value;
     if (!item || view.value?.kind !== 'plain-text' || textLoading.value) return;
-    const previous = textReader;
+    const signal = textSignal;
+    if (!signal || signal.aborted) return;
     textLoading.value = true;
+    encodingError.value = false;
     try {
-      const reader = createPreviewTextReader(item.file, encoding, item.signal);
+      const reader = createPreviewTextReader(item.file, encoding, signal);
       const result = await reader.readNext();
-      if (previous !== textReader || item.signal.aborted) return;
+      if (signal.aborted) return;
       textReader = reader;
       textPages.value = [result.text];
       textIndex.value = 0;
@@ -139,29 +143,34 @@ export function usePreviewSession() {
       textError.value = false;
       view.value = { kind: 'plain-text', encoding };
     } catch {
-      if (previous === textReader) textError.value = true;
+      if (!signal.aborted) encodingError.value = true;
     } finally {
-      if (item === source.value) textLoading.value = false;
+      if (!signal.aborted) textLoading.value = false;
     }
   }
   async function loadSegments() {
     const reader = textReader;
     if (!reader || textLoading.value || textError.value) return;
     textLoading.value = true;
+    const pages = [...textPages.value];
+    let status = textStatus.value;
     try {
-      const pages = [...textPages.value];
-      while (!textStatus.value?.done) {
+      while (!status?.done) {
         const result = await reader.readNext();
         if (reader !== textReader) return;
+        status = result;
         if (result.text) pages.push(result.text);
-        textStatus.value = result;
-        textPages.value = pages.slice();
       }
       return pages;
     } catch {
       if (reader === textReader) textError.value = true;
     } finally {
-      if (reader === textReader) textLoading.value = false;
+      // 一次提交所有成功读取的段，后续段损坏时仍能翻阅前文。
+      if (reader === textReader) {
+        textStatus.value = status;
+        textPages.value = pages;
+        textLoading.value = false;
+      }
     }
   }
   function selectSegment(index: number) {
@@ -197,10 +206,12 @@ export function usePreviewSession() {
       let bitmap: ImageBitmap | undefined;
       onCleanup(() => {
         generation.abort();
+        textReader = undefined;
+        textSignal = undefined;
         bitmap?.close();
       });
+      encodingError.value = false;
       view.value = item ? { kind: 'loading' } : undefined;
-      textReader = undefined;
       textPages.value = [];
       textIndex.value = 0;
       textStatus.value = undefined;
@@ -252,6 +263,7 @@ export function usePreviewSession() {
               if (live()) view.value = { kind: 'error', reason: 'decode-failed' };
             }
           } else if (decision.kind === 'text') {
+            textSignal = generation.signal;
             textReader = createPreviewTextReader(file, decision.encoding, generation.signal);
             await nextText();
             if (!live()) return;
@@ -295,6 +307,7 @@ export function usePreviewSession() {
     textStatus,
     textLoading,
     textError,
+    encodingError,
     canReadNext,
     nextText,
     loadSegments,

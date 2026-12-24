@@ -328,3 +328,72 @@ it('finds cross-segment hits without refetching previously read chunks', async (
   expect(wrapper.get('mark').text()).toBe('cde');
   expect(readNext).toHaveBeenCalledTimes(2);
 });
+
+it('keeps the original reader usable after an incompatible encoding', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  const readNext = vi
+    .fn()
+    .mockResolvedValueOnce({ text: 'original', done: false })
+    .mockResolvedValueOnce({ text: 'next', done: true });
+  fixtures.reader
+    .mockReturnValueOnce({ readNext })
+    .mockReturnValueOnce({ readNext: vi.fn().mockRejectedValue(new Error()) });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'first.txt').item);
+  await flushPromises();
+  await wrapper.get('.text-tools select').setValue('utf-16le');
+  await flushPromises();
+  expect(wrapper.text()).toContain('已保留原编码');
+  expect(wrapper.get('pre').text()).toBe('original');
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text() === '下一段')!
+    .trigger('click');
+  await flushPromises();
+  expect(wrapper.get('pre').text()).toBe('next');
+});
+
+it('cancels encoding reads when switching within the same batch', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  fixtures.reader.mockReturnValue({ readNext: async () => ({ text: 'start', done: true }) });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'first.txt', 'batch').item);
+  deliver(entry('2', 'second.txt', 'batch').item);
+  await flushPromises();
+  let finish!: () => void;
+  fixtures.reader.mockReturnValueOnce({
+    readNext: () =>
+      new Promise((resolve) => {
+        finish = () => resolve({ text: 'late', done: true });
+      }),
+  });
+  await wrapper.get('.text-tools select').setValue('big5');
+  const signal = fixtures.reader.mock.calls[1][2] as AbortSignal;
+  await wrapper.get('.preview').trigger('keydown', { key: 'ArrowRight' });
+  await flushPromises();
+  expect(signal.aborted).toBe(true);
+  finish();
+  await flushPromises();
+  expect(wrapper.get('pre').text()).toBe('start');
+});
+
+it('keeps successfully read segments accessible if a later segment fails', async () => {
+  fixtures.inspect.mockResolvedValue({ kind: 'text', encoding: 'utf-8' });
+  const readNext = vi
+    .fn()
+    .mockResolvedValueOnce({ text: 'first', done: false })
+    .mockResolvedValueOnce({ text: 'second', done: false })
+    .mockRejectedValueOnce(new Error());
+  fixtures.reader.mockReturnValue({ readNext });
+  const { wrapper, deliver } = start();
+  deliver(entry('1', 'partial.txt').item);
+  await flushPromises();
+  await wrapper.get('.text-tools input').setValue('second');
+  const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!;
+  await button('跨段查找').trigger('click');
+  await flushPromises();
+  expect(wrapper.text()).toContain('无法读取文件');
+  await button('下一段').trigger('click');
+  expect(wrapper.get('pre').text()).toBe('second');
+  expect(readNext).toHaveBeenCalledTimes(3);
+});

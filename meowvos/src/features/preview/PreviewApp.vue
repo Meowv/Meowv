@@ -40,6 +40,7 @@ const {
   textStatus,
   textLoading,
   textError,
+  encodingError,
   canReadNext,
   nextText,
   loadSegments,
@@ -468,6 +469,7 @@ const inWindow = useWindowCommands(
                 :key="source.id"
                 :name="name"
                 :encoding="view.encoding"
+                :encoding-error="encodingError"
                 @encoding="changeEncoding"
                 :load-segments="loadSegments"
                 @select-segment="selectSegment"
