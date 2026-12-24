@@ -4,6 +4,7 @@ import { meowvOSApi } from '@/core/api';
 import { usePreferencesStore } from '@/features/preferences';
 import type { ScopedStorage } from '@/core/storage/scopedStorage';
 import {
+  DEFAULT_WALLPAPER_CATEGORY,
   DEFAULT_WALLPAPER_COLOR,
   defaultWallpaperConfig,
   wallpaperSourceKey,
@@ -29,7 +30,7 @@ type Changes = Partial<State>;
 
 interface DailyDefault {
   date: string;
-  url: string;
+  source: WallpaperSource | null;
 }
 type DailyDefaultGetter = (signal: AbortSignal) => Promise<{ date: string; url: string }>;
 
@@ -38,7 +39,7 @@ interface State {
   favorites: WallpaperItem[];
   history: ApplicationSource[];
   historyIndex: number;
-  /** 仅在用户没有自选壁纸时生效；date 为空表示需要拉取当日图片。 */
+  /** 仅在用户没有自选壁纸时生效；date 为空或 source 为空表示需要拉取默认壁纸。 */
   daily: DailyDefault | null;
 }
 
@@ -56,6 +57,30 @@ function localDate(): string {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+function validDefaultSource(value: unknown): WallpaperSource | null {
+  if (!value || typeof value !== 'object') return null;
+  const source = value as Partial<WallpaperSource>;
+  if (source.kind === 'color') {
+    return typeof source.color === 'string' && /^#[a-f\d]{6}$/i.test(source.color)
+      ? (source as WallpaperSource)
+      : null;
+  }
+  if (source.kind !== 'remote' && source.kind !== 'catalog') return null;
+  if (source.mediaType !== 'image' && source.mediaType !== 'video') return null;
+  if (typeof source.url !== 'string') return null;
+  if (!wallpaperUrlIsAllowed(source.url, source.kind === 'catalog')) return null;
+  return source as WallpaperSource;
+}
+
+function restoreDailyDefault(value: unknown): DailyDefault | null {
+  if (!value || typeof value !== 'object') return null;
+  const stored = value as { date?: unknown; source?: unknown };
+  if (typeof stored.date !== 'string') return null;
+  // 旧版缓存只存了 Bing 每日图的 url；默认来源已改为分类壁纸，不能继续沿用。
+  const source = validDefaultSource(stored.source);
+  return source ? { date: stored.date, source } : null;
 }
 
 function copyConfig(config: WallpaperConfig): WallpaperConfig {
@@ -109,10 +134,11 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
   const previews = ref<Partial<Record<Target, Partial<WallpaperEffects>>>>({});
   const dailySource = computed<WallpaperSource | null>(() => {
     const { daily, config } = state.value;
-    if (!daily?.url || !wallpaperUrlIsAllowed(daily.url)) return null;
+    const source = validDefaultSource(daily?.source);
+    if (!source) return null;
     if (config.desktop.manager !== 'manual' || config.desktop.app.current) return null;
     if (!defaultColor(config.desktop.manual.source)) return null;
-    return { kind: 'remote', mediaType: 'image', url: daily.url };
+    return source;
   });
   const active = computed(() => {
     const { desktop } = state.value.config;
@@ -210,14 +236,13 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     const index = Number.isInteger(data?.historyIndex) ? data!.historyIndex : history.length - 1;
     const storedDaily = data?.daily;
     const daily =
-      storedDaily && typeof storedDaily.date === 'string' && typeof storedDaily.url === 'string'
-        ? { date: storedDaily.date, url: storedDaily.url }
-        : config.desktop.manager === 'manual' &&
-            defaultColor(config.desktop.manual.source) &&
-            !config.desktop.app.current &&
-            defaultColor(config.lockScreen.independent.source)
-          ? { date: '', url: '' }
-          : null;
+      restoreDailyDefault(storedDaily) ??
+      (config.desktop.manager === 'manual' &&
+      defaultColor(config.desktop.manual.source) &&
+      !config.desktop.app.current &&
+      defaultColor(config.lockScreen.independent.source)
+        ? { date: '', source: null }
+        : null);
     state.value = {
       config,
       history,
@@ -239,8 +264,8 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     automaticRequest?.abort();
     // 云端删除时恢复默认配置；最近使用和每日缓存始终留在本机。
     restore(scope, { ...state.value, config: defaultWallpaperConfig(), favorites: [] });
-    if (!dailyRequests.value && state.value.daily && !state.value.daily.url)
-      void refreshDailyDefault((signal) => meowvOSApi.wallpaper.bingDaily(signal));
+    if (!dailyRequests.value && state.value.daily && !state.value.daily.source)
+      void refreshDefaultWallpaper((signal) => meowvOSApi.wallpaper.bingDaily(signal));
   }
 
   function persist(
@@ -353,21 +378,51 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     }
   }
 
-  async function refreshDailyDefault(get: DailyDefaultGetter): Promise<boolean> {
+  async function catalogDefaultSource(signal: AbortSignal): Promise<WallpaperSource | null> {
+    const categories = await wallpaperRepository.categories('desktop', 'dynamic', signal);
+    const category =
+      categories.find(
+        (entry) => entry.parentId === null && entry.name === DEFAULT_WALLPAPER_CATEGORY,
+      ) ?? categories.find((entry) => entry.name === DEFAULT_WALLPAPER_CATEGORY);
+    if (!category) return null;
+    const page = await wallpaperRepository.query(
+      {
+        device: 'desktop',
+        content: 'dynamic',
+        categoryId: category.id,
+        keyword: null,
+        cursor: null,
+        pageSize: 1,
+      },
+      signal,
+    );
+    const item = page.items[0];
+    return item ? catalogSource(item) : null;
+  }
+
+  async function refreshDefaultWallpaper(getFallback?: DailyDefaultGetter): Promise<boolean> {
     const daily = state.value.daily;
-    if (!daily || (daily.url && daily.date === localDate())) return false;
+    if (!daily || (daily.source && daily.date === localDate())) return false;
     const version = scopeVersion.value;
     dailyRequests.value++;
     try {
-      const payload = await get(scopeRequest.signal);
+      let date = localDate();
+      let source: WallpaperSource | null = null;
+      try {
+        source = await catalogDefaultSource(scopeRequest.signal);
+      } catch {
+        if (scopeRequest.signal.aborted) return false;
+      }
+      if (!source && getFallback) {
+        const payload = await getFallback(scopeRequest.signal);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !wallpaperUrlIsAllowed(payload.url))
+          return false;
+        date = payload.date;
+        source = { kind: 'remote', mediaType: 'image', url: payload.url };
+      }
+      if (!source) return false;
       if (version !== scopeVersion.value || scopeRequest.signal.aborted) return false;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(payload.date) || !wallpaperUrlIsAllowed(payload.url))
-        return false;
-      if (!state.value.daily) return false;
-      return await persist(
-        () => ({ daily: { date: payload.date, url: payload.url } }),
-        scopeRequest.signal,
-      );
+      return await persist(() => ({ daily: { date, source } }), scopeRequest.signal);
     } catch {
       return false;
     } finally {
@@ -381,13 +436,13 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
       const saved = await persist(
         () => ({
           config: defaultWallpaperConfig(),
-          daily: { date: '', url: '' },
+          daily: { date: '', source: null },
           history: [],
           historyIndex: -1,
         }),
         scopeRequest.signal,
       );
-      if (saved) await refreshDailyDefault((signal) => meowvOSApi.wallpaper.bingDaily(signal));
+      if (saved) await refreshDefaultWallpaper((signal) => meowvOSApi.wallpaper.bingDaily(signal));
       return saved;
     } catch {
       return false;
@@ -550,7 +605,7 @@ export const useWallpaperStore = defineStore('wallpaper', () => {
     read,
     restore,
     resetScope,
-    refreshDailyDefault,
+    refreshDefaultWallpaper,
     applySyncedWallpaper,
     resetToDaily,
     setWallpaper,

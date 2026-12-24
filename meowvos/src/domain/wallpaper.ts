@@ -55,6 +55,7 @@ export interface WallpaperConfig {
 }
 
 export const DEFAULT_WALLPAPER_COLOR = '#11141b';
+export const DEFAULT_WALLPAPER_CATEGORY = '美女';
 export const DEFAULT_WALLPAPER_EFFECTS: WallpaperEffects = {
   blur: 0,
   brightness: 100,

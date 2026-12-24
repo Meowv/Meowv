@@ -168,7 +168,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Bootstr
     notes.bindScope(target.keyOf('meowv-os-desktop-notes'));
     scopeKey.value++;
     scopeReady.value = true;
-    void wallpaper.refreshDailyDefault((signal) => meowvOSApi.wallpaper.bingDaily(signal));
+    void wallpaper.refreshDefaultWallpaper((signal) => meowvOSApi.wallpaper.bingDaily(signal));
     if (userId && result.status === 'applied') {
       void settings.pullRemote();
     }
