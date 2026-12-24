@@ -45,9 +45,12 @@ export type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
 function fitAxis(position: number, size: number, available: number, preferredMinimum: number) {
   const minimum = Math.min(preferredMinimum, available);
-  const margin = Math.min(VIEWPORT_MARGIN, (available - minimum) / 2);
-  const length = Math.min(Math.max(size, minimum), available - margin * 2);
-  return { offset: Math.min(Math.max(position, margin), available - length - margin), length };
+  const length = Math.min(Math.max(size, minimum), available);
+  const free = available - length;
+  // 边距最多占剩余空间的 1/4（上限 48px），窗口越大边距越小，
+  // 保证大窗口仍有一半剩余空间可以拖动，不会被两边边距锁死。
+  const margin = Math.min(VIEWPORT_MARGIN, free / 4);
+  return { offset: Math.min(Math.max(position, margin), free - margin), length };
 }
 
 /** 在小屏幕上仍保持桌面最小值与边距，同时让浮动窗口能放下。 */

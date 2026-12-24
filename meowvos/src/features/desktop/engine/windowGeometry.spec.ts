@@ -98,10 +98,18 @@ describe('default sizes', () => {
     expect(rect.height).toBe(SETTINGS_WINDOW_SPEC.height)
   })
 
-  it('caps the settings dialog on a narrow viewport, respecting the 48px margin', () => {
+  it('caps the settings dialog on a narrow viewport with shrinking margins', () => {
     const rect = settingsWindowRect({ width: 900, height: 630 })
-    expect(rect.width).toBe(900 - VIEWPORT_MARGIN * 2)
-    expect(rect.height).toBe(630 - VIEWPORT_MARGIN * 2)
+    expect(rect).toEqual({ x: 20, y: 25, width: SETTINGS_WINDOW_SPEC.width, height: SETTINGS_WINDOW_SPEC.height })
+  })
+
+  it('keeps a large window draggable instead of pinning it between margins', () => {
+    const viewport = { width: 900, height: 630 }
+    const rect = { x: 20, y: 25, width: 860, height: 580 }
+    const left = clampWindowRect({ ...rect, x: -500, y: -500 }, viewport)
+    const right = clampWindowRect({ ...rect, x: 5000, y: 5000 }, viewport)
+    expect(left).toEqual({ x: 10, y: 12.5, width: 860, height: 580 })
+    expect(right).toEqual({ x: 30, y: 37.5, width: 860, height: 580 })
   })
 
   it('centres the auth dialog and caps its height', () => {

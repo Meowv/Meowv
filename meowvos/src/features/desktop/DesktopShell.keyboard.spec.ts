@@ -1093,7 +1093,7 @@ it.each([false, true])(
       const frame = wrapper.get(`[data-window-id="${id}"]`);
       const titlebar = frame.get('[data-window-header]');
       const maximize = frame.get<HTMLButtonElement>('[data-window-fullscreen]');
-      if (app.id === NOTES_APP.id) {
+      if (app.id === NOTES_APP.id || app.id === WIDGETS_APP.id) {
         expect(windows.get(id)?.fullscreen).toBe(false);
         if (stageEnabled) expect(frame.attributes('data-stage-view')).toBe('workspace');
         expect(maximize.element.disabled).toBe(false);
