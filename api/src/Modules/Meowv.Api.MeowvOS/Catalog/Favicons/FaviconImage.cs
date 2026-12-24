@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Xml;
 
 namespace Meowv.Api.MeowvOS.Catalog.Favicons;
 
@@ -23,7 +24,8 @@ internal static class FaviconImage
         if (data.Length >= 30 && data.StartsWith("RIFF"u8) && data.Slice(8, 4).SequenceEqual("WEBP"u8))
             return ReadWebP(bytes);
 
-        return null;
+        if (data.StartsWith("\uFEFF"u8)) data = data[3..];
+        return data.TrimStart(" \t\r\n"u8).StartsWith("<"u8) ? ReadSvg(bytes) : null;
     }
 
     private static FaviconAsset? Image(byte[] bytes, string contentType, uint width, uint height)
@@ -95,5 +97,43 @@ internal static class FaviconImage
                 (uint)BinaryPrimitives.ReadUInt16LittleEndian(data[28..]) & 0x3fff);
 
         return null;
+    }
+
+    private static FaviconAsset? ReadSvg(byte[] bytes)
+    {
+        // The original bytes are served to browsers, which may process internal entities.
+        if (bytes.AsSpan().IndexOf("<!ENTITY"u8) >= 0) return null;
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Ignore,
+                XmlResolver = null
+            });
+            // Read to EOF before accepting the image so a truncated response can fall back.
+            while (reader.Read())
+            {
+                if (reader.NodeType == XmlNodeType.ProcessingInstruction) return null;
+                if (reader.NodeType != XmlNodeType.Element) continue;
+                if (reader.Depth == 0 && (reader.LocalName != "svg" ||
+                                          reader.NamespaceURI != "http://www.w3.org/2000/svg")) return null;
+                if (reader.LocalName.Equals("script", StringComparison.OrdinalIgnoreCase) ||
+                    reader.LocalName.Equals("foreignObject", StringComparison.OrdinalIgnoreCase)) return null;
+                while (reader.MoveToNextAttribute())
+                {
+                    if (reader.LocalName.StartsWith("on", StringComparison.OrdinalIgnoreCase) ||
+                        reader.Value.Contains("javascript:", StringComparison.OrdinalIgnoreCase)) return null;
+                }
+
+                reader.MoveToElement();
+            }
+
+            return new FaviconAsset(bytes, "image/svg+xml", 0, Vector: true);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 }

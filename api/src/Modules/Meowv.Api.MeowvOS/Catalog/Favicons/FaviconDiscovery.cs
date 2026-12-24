@@ -8,7 +8,7 @@ namespace Meowv.Api.MeowvOS.Catalog.Favicons;
 internal static partial class FaviconDiscovery
 {
     public const int MaxDocumentBytes = 64 * 1024;
-    private const int MaxCandidates = 4;
+    private const int MaxCandidates = 6;
     private static readonly char[] HtmlSpace = [' ', '\t', '\r', '\n', '\f'];
 
     public static (Uri[] Icons, Uri? Manifest) ReadPage(byte[] bytes, Uri page)
@@ -38,7 +38,7 @@ internal static partial class FaviconDiscovery
                 continue;
             }
 
-            if (!Uri.TryCreate(baseUri, href, out var target) || !FaviconNetwork.Allows(target)) continue;
+            if (!Uri.TryCreate(baseUri, href, out var target) || !FaviconNetwork.AllowsSite(target)) continue;
             var rel = Attribute(attributes, "rel")?.Split(HtmlSpace, StringSplitOptions.RemoveEmptyEntries) ?? [];
             if (rel.Contains("manifest", StringComparer.OrdinalIgnoreCase)) manifest ??= target;
             if (icons.Count < MaxCandidates && rel.Any(IsIconRelation) && !icons.Contains(target))
@@ -64,7 +64,7 @@ internal static partial class FaviconDiscovery
             {
                 if (icon.ValueKind != JsonValueKind.Object || !icon.TryGetProperty("src", out var src) ||
                     src.ValueKind != JsonValueKind.String || !Uri.TryCreate(manifest, src.GetString(), out var uri) ||
-                    !FaviconNetwork.Allows(uri) || candidates.Contains(uri)) continue;
+                    !FaviconNetwork.AllowsSite(uri) || candidates.Contains(uri)) continue;
                 candidates.Add(uri);
                 if (candidates.Count == MaxCandidates) break;
             }
