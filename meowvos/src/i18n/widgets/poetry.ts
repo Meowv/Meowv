@@ -18,5 +18,4 @@ export const poetry = {
   'widget.poetry.storage': '无法保存到本机，请稍后重试。',
   'widget.poetry.source': '诗词来源',
   'widget.poetry.sourceSite': '今日诗词',
-  'widget.poetry.privacy': '推荐服务使用 IP 和本机 Token 匹配诗句。收藏仅保存在本机当前账户。',
 };
