@@ -115,6 +115,29 @@ export function usePreviewSession() {
       if (item === source.value) textLoading.value = false;
     }
   }
+  async function loadSegments() {
+    const reader = textReader;
+    if (!reader || textLoading.value || textError.value) return;
+    textLoading.value = true;
+    try {
+      const pages = [...textPages.value];
+      while (!textStatus.value?.done) {
+        const result = await reader.readNext();
+        if (reader !== textReader) return;
+        if (result.text) pages.push(result.text);
+        textStatus.value = result;
+        textPages.value = pages.slice();
+      }
+      return pages;
+    } catch {
+      if (reader === textReader) textError.value = true;
+    } finally {
+      if (reader === textReader) textLoading.value = false;
+    }
+  }
+  function selectSegment(index: number) {
+    if (index >= 0 && index < textPages.value.length) textIndex.value = index;
+  }
   async function nextText() {
     if (textIndex.value + 1 < textPages.value.length) {
       textIndex.value += 1;
@@ -235,6 +258,8 @@ export function usePreviewSession() {
     textError,
     canReadNext,
     nextText,
+    loadSegments,
+    selectSegment,
     changeEncoding,
     previousText: () => {
       if (textIndex.value > 0) textIndex.value -= 1;

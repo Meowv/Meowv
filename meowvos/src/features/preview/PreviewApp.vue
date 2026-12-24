@@ -37,6 +37,8 @@ const {
   textError,
   canReadNext,
   nextText,
+  loadSegments,
+  selectSegment,
   changeEncoding,
   previousText,
 } = usePreviewSession();
@@ -439,6 +441,8 @@ const inWindow = useWindowCommands(
                 :name="name"
                 :encoding="view.encoding"
                 @encoding="changeEncoding"
+                :load-segments="loadSegments"
+                @select-segment="selectSegment"
                 :current-text="currentText"
                 :paged-text="pagedText"
                 :text-index="textIndex"

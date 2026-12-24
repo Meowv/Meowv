@@ -65,3 +65,18 @@ it('renders fresh content after changing encoding', async () => {
   await vi.waitFor(() => expect(v.get('h1').text()).toBe('second'));
   v.unmount();
 });
+it.each([
+  ['x.json', '{"a":[1,2],"a":12345678901234567890}', '"a": 12345678901234567890'],
+  ['x.xml', '<a><b><c>hello</c></b></a>', '<c>hello</c>'],
+])('folds nested data without changing source %s', async (name, text, expected) => {
+  const view = show(name, text);
+  await view
+    .findAll('button')
+    .find((b) => b.text() === '树形')!
+    .trigger('click');
+  expect(view.findAll('details')).toHaveLength(2);
+  expect(view.text()).toContain(expected);
+  await view.get('button').trigger('click');
+  expect(view.get('pre').text()).toBe(text);
+  view.unmount();
+});

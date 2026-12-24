@@ -22,6 +22,8 @@ export const preview = {
   'preview.seekBack': '后退 10 秒',
   'preview.seekAhead': '前进 10 秒',
   'preview.outline': '目录',
+  'preview.tree': '树形',
+  'preview.allSegments': '跨段查找',
   'preview.findText': '查找当前段原文',
   'preview.findNext': '下一个匹配',
   'preview.findPrev': '上一个匹配',
