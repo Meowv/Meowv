@@ -430,7 +430,7 @@ const inWindow = useWindowCommands(
               @action="member ? backToArchive() : open()"
             />
             <component
-              v-else-if="view?.kind === 'archive' || view?.kind === 'pdf'"
+              v-else-if="view?.kind === 'archive' || view?.kind === 'pdf' || view?.kind === 'font'"
               :is="renderers[view.kind]"
               :key="source.id"
               :file="file"
