@@ -263,3 +263,16 @@ it.each([
 ])('checks file bytes before dispatching %s', async (name, data, kind) => {
   expect((await inspectPreview(new File([data], name))).kind).toBe(kind);
 });
+
+it('requires a PDF signature, end marker, matching declaration and size budget', async () => {
+  const text = '%PDF-1.7\n%stub\n%%EOF\n';
+  expect(await inspectPreview(new File([text], 'report.PDF', { type: 'application/pdf' }))).toEqual(
+    { kind: 'pdf' },
+  );
+  for (const f of [
+    new File([text], 'x.pdf', { type: 'text/plain' }),
+    new File(['not a pdf\n%%EOF'], 'x.pdf'),
+    new File(['%PDF-1.7\n'], 'x.pdf'),
+  ])
+    expect(await inspectPreview(f)).toEqual({ kind: 'info', reason: 'unrecognized' });
+});

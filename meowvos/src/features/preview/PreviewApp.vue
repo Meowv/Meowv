@@ -400,8 +400,8 @@ const inWindow = useWindowCommands(
               @action="open"
             />
             <component
-              v-else-if="view?.kind === 'archive'"
-              :is="renderers.archive"
+              v-else-if="view?.kind === 'archive' || view?.kind === 'pdf'"
+              :is="renderers[view.kind]"
               :key="source.id"
               :file="file"
               @ready="markReady(source)"
