@@ -23,8 +23,15 @@ it('loads feature window definitions and keeps only the desktop navigation', asy
   }
   expect(visibleNavigation().map((feature) => feature.id)).toEqual(['desktop']);
   expect(router.resolve('/').meta.shell).toBe('viewport');
-  expect(router.resolve('/explore').matched[0]?.redirect).toBe('/');
-  expect(router.resolve('/settings').matched[0]?.redirect).toBe('/');
+  expect(router.resolve('/explore').meta.appWindowId).toBe('explore');
+  expect(router.resolve('/settings').meta).toMatchObject({
+    shell: 'viewport',
+    navigation: false,
+    waitsForDesktop: true,
+    appWindowId: 'settings',
+    titleKey: 'desktop.settings',
+  });
+  expect(router.resolve('/settings').matched[0]?.redirect).toBeUndefined();
   expect(router.resolve('/verify-email').meta.shell).toBeUndefined();
   // 首次动态导入全部 feature 在并行跑测试时接近默认 5 秒上限。
 }, 20_000);
@@ -40,6 +47,41 @@ it('gates feature windows, routes and navigation together', async () => {
   expect(enabledFeatures().some((feature) => feature.id === 'explore')).toBe(false);
   expect(visibleNavigation().some((feature) => feature.id === 'explore')).toBe(false);
   expect(createAppRouter().resolve('/explore').matched[0]?.redirect).toBe('/');
+});
+
+it('opens every enabled system app directly from its window path', async () => {
+  const { appDeepLinks } = await import('./registry');
+  const { createAppRouter } = await import('@/router');
+  const router = createAppRouter();
+  const links = appDeepLinks();
+
+  for (const path of [
+    '/apps',
+    '/clock',
+    '/weather',
+    '/calendar',
+    '/notes',
+    '/calculator',
+    '/music',
+    '/preview',
+    '/radio',
+    '/camera',
+    '/chat',
+    '/widgets',
+    '/explore',
+    '/wallpaper',
+    '/settings',
+  ]) {
+    expect(links.map((link) => link.path)).toContain(path);
+  }
+  for (const link of links) {
+    expect(router.resolve(link.path).meta).toMatchObject({
+      shell: 'viewport',
+      waitsForDesktop: true,
+      appWindowId: link.windowId,
+    });
+    expect(router.resolve(link.path).matched[0]?.redirect).toBeUndefined();
+  }
 });
 
 it('redirects unknown routes to the desktop', async () => {

@@ -93,3 +93,12 @@ export function visibleNavigation(): Array<FeatureApp & { nav: FeatureNav }> {
 export function launcherApps() {
   return APP_REGISTRY.filter((app) => app.showInLauncher && featureWindows.has(app.windowId));
 }
+
+/** 地址栏直达入口：路径取窗口 id，仅包含当前构建已启用窗口的系统应用。 */
+export function appDeepLinks() {
+  return APP_REGISTRY.filter((app) => featureWindows.has(app.windowId)).map((app) => ({
+    path: `/${app.windowId}`,
+    windowId: app.windowId,
+    titleKey: app.titleKey,
+  }));
+}
