@@ -9,9 +9,10 @@ import {
 } from '../raster';
 export { displaySize, playableGif } from '../raster';
 import { imageMime, MARKDOWN_EXTENSIONS } from '@/domain/fileFormats';
-import { encodingOf, type TextEncoding as PreviewEncoding } from '../text';
+import { encodingOf, type TextEncoding } from '../text';
 import { jpegPhotoInfo, type PhotoInfo } from './exif';
-export type { PreviewEncoding, PhotoInfo };
+export type { PhotoInfo };
+export type PreviewEncoding = TextEncoding | 'gb18030' | 'big5' | 'shift_jis';
 export const PREVIEW_LIMITS = {
   ...RASTER_LIMITS,
   documentBytes: 128 * 1024 ** 2,
@@ -361,20 +362,23 @@ export async function inspectPreview(file: File, signal?: AbortSignal): Promise<
     return matchMedia(data, media.mime) ? { kind: 'media', ...media } : info('unrecognized');
 
   const encoding = encodingOf(data);
-  try {
-    const sample = new TextDecoder(encoding, { fatal: true }).decode(data, {
-      stream: file.size > data.length,
-    });
-    if (hasBinaryControls(sample)) return info('unrecognized');
-    if (
-      activeText.test(sample) &&
-      !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))
-    )
-      return info('unsafe');
-  } catch {
-    return info('unrecognized');
+  for (const candidate of encoding === 'utf-8' ? ([encoding, 'gb18030'] as const) : [encoding]) {
+    try {
+      const sample = new TextDecoder(candidate, { fatal: true }).decode(data, {
+        stream: file.size > data.length,
+      });
+      if (hasBinaryControls(sample)) return info('unrecognized');
+      if (
+        activeText.test(sample) &&
+        !(sourceExtensions.has(ext) && sample.trimStart().startsWith('#!'))
+      )
+        return info('unsafe');
+      return { kind: 'text', encoding: candidate };
+    } catch {
+      continue;
+    }
   }
-  return { kind: 'text', encoding };
+  return info('unrecognized');
 }
 
 export interface PreviewTextChunk {
