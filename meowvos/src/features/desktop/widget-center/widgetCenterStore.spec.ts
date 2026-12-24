@@ -22,6 +22,27 @@ function setup() {
 }
 
 describe('widget center', () => {
+  it('saves countdown size and config as one reversible layout change', async () => {
+    const { store, settings, storage } = setup();
+    const config = {
+      widgetType: 'countdown' as const,
+      targetDate: '2030-01-01T00:00:00Z',
+      eventName: '旅行',
+    };
+    const id = store.addWidget('countdown', 'mini', config)!;
+    const original = store.items;
+    const changed = { ...config, eventName: '假期' };
+    expect(store.updateConfig(id, changed, true, 'medium')).toBe(true);
+    expect(store.findItem(id)).toMatchObject({ widgetSize: 'medium', widgetConfig: changed });
+    expect(validatePageSlots(store.slots, CENTER_COLUMNS)).toBe(true);
+    expect(store.rollback()).toBe(true);
+    expect(store.items).toEqual(original);
+    expect(store.updateConfig(id, changed, true, 'small')).toBe(true);
+    await store.flush();
+    settings.restoreStorage(storage, await settings.readStorage(storage));
+    store.restoreStorage(storage, undefined);
+    expect(store.findItem(id)).toMatchObject({ widgetSize: 'small', widgetConfig: changed });
+  });
   it('keeps empty and populated layouts in their own storage scopes', async () => {
     const { adapter, storage, store, settings } = setup();
     expect(store.items.map(({ widgetType }) => widgetType)).toEqual([

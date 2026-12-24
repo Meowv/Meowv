@@ -51,6 +51,7 @@ export interface WidgetConfigSaveState {
 }
 
 export interface WidgetConfigEditorProps {
+  size?: WidgetSize;
   draft: Readonly<Record<string, unknown>>;
   language: string;
   timeZone?: string;

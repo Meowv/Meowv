@@ -197,3 +197,40 @@ it('saves a clock zone found by its city alias', async () => {
     { widgetType: 'clock', timezone: 'Asia/Shanghai' },
   ]);
 });
+
+it('saves the chosen countdown size alongside its personalized settings', async () => {
+  const wrapper = open('countdown', undefined, 'UTC');
+  await waitFor(() => wrapper.get('input[name="targetDate"]'));
+  const press = (text: string) =>
+    wrapper
+      .findAll('button')
+      .find((b) => b.text() === text)!
+      .trigger('click');
+  await wrapper.get('input[type=checkbox]').setValue(true);
+  await wrapper.get('input[name=targetDate]').setValue('2030-03-01');
+  await wrapper.get('input[name=message]').setValue('出发');
+  await press('widget.countdown.monthly');
+  await press('widget.countdown.look');
+  await press('widget.countdown.ring');
+  await press('widget.countdown.mini');
+  expect(wrapper.emitted('save')).toBeUndefined();
+  await press('✈️');
+  await wrapper.get('[aria-label="widget.countdown.ocean"]').trigger('click');
+  expect(wrapper.find('.mini .progress-ring').exists()).toBe(true);
+  expect(wrapper.get('.countdown-status').text()).toBe('出发');
+  expect(wrapper.find('.countdown-time').exists()).toBe(false);
+  await saveState.save?.();
+  expect(wrapper.emitted('save')?.[0]?.[2]).toBe('mini');
+  expect(wrapper.emitted('save')?.[0]?.[1]).toEqual({
+    widgetType: 'countdown',
+    eventName: '',
+    targetDate: '2030-03-01T00:00:00.000Z',
+    appearance: 'ring',
+    repeat: 'monthly',
+    emoji: '✈️',
+    message: '出发',
+    background: 'ocean',
+    countMode: 'calendar',
+    startedAt: expect.any(String),
+  });
+});

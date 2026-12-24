@@ -464,7 +464,7 @@ onBeforeUnmount(() => {
 
     <div
       class="min-h-0 flex-1"
-      :class="contentSized ? 'overflow-y-auto' : 'overflow-hidden'"
+      :class="contentSized ? 'meowv-os-scrollbar overflow-y-auto' : 'overflow-hidden'"
       :style="contentStyle"
     >
       <slot />
