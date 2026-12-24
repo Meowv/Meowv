@@ -21,6 +21,7 @@ import {
   type DesktopScrollDirection,
 } from '@/domain/desktop';
 import { DEFAULT_LOCALE, isLocale, translate, type Locale } from '@/i18n';
+import { mergeWoodenFish, normalizeWoodenFish } from '@/domain/woodenFish';
 import { DEFAULT_ACCENT_COLOR } from '@/shared/theme';
 import { supportedTimeZone } from '@/shared/time/timeZones';
 import { normalizeFont, normalizeTextSize, type UiFont, type UiTextSize } from './typography';
@@ -112,6 +113,7 @@ interface PreferenceValues extends Partial<DockPreferences> {
   widgetCenter?: unknown;
   controlCenter?: unknown;
   wallpaper?: unknown;
+  woodenFish?: unknown;
 }
 
 const structuredKeys = [
@@ -121,6 +123,7 @@ const structuredKeys = [
   'widgetCenter',
   'controlCenter',
   'wallpaper',
+  'woodenFish',
 ] as const;
 type StructuredKey = (typeof structuredKeys)[number];
 
@@ -197,6 +200,8 @@ function validStructured(key: StructuredKey, value: unknown): boolean {
         typeof (value as { config?: unknown }).config === 'object' &&
         objectArray(value, 'favorites', 500)
       );
+    case 'woodenFish':
+      return normalizeWoodenFish(value) !== undefined;
   }
 }
 
@@ -223,6 +228,9 @@ function pickStructured(source: object): Preferences {
     if (key === 'dockPins') {
       const pins = restoreDockPins((values.dockPins as { pins?: unknown } | undefined)?.pins);
       if (pins) result.dockPins = { pins };
+    } else if (key === 'woodenFish') {
+      const fish = normalizeWoodenFish(values.woodenFish);
+      if (fish) result.woodenFish = fish;
     } else if (key in values && validStructured(key, values[key])) result[key] = values[key];
   }
   return result;
@@ -626,9 +634,14 @@ export const usePreferencesStore = defineStore('settings', () => {
           return true;
         }
         const merge = planMerge(current, remote.preferences);
-        // 结构化偏好两端都改时保留本地并写回，不进入人工冲突选择。
+        // 结构化偏好两端都改时保留本地并写回，不进入人工冲突选择；
+        // 木鱼计数按幂等合并处理，避免一端覆盖另一端。
         for (const key of merge.conflicts) {
-          if ((structuredKeys as readonly string[]).includes(key))
+          if (key === 'woodenFish')
+            Object.assign(merge.keepLocal, {
+              [key]: mergeWoodenFish(current[key], remote.preferences[key]),
+            });
+          else if ((structuredKeys as readonly string[]).includes(key))
             Object.assign(merge.keepLocal, { [key]: current[key] });
         }
         merge.conflicts = merge.conflicts.filter(

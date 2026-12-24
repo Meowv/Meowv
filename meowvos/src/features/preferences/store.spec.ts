@@ -561,6 +561,57 @@ it('syncs structured preferences and drops invalid remote values', async () => {
   settings.stopRemote();
 });
 
+it('merges wooden fish counts when both sides changed', async () => {
+  const { settings } = setupStorage('account');
+  let cloud = { revision: 0, preferences: {} as Record<string, unknown> };
+  const save = vi.fn(async (preferences: Record<string, unknown>, revision: number) => {
+    cloud = { revision: revision + 1, preferences };
+    return cloud;
+  });
+  settings.bindRemote(
+    async () => cloud,
+    save,
+    () => true,
+  );
+
+  const first = { version: 1, total: 100, days: { '2026-12-21': 4 }, muted: [] };
+  await settings.writeExtra('woodenFish', first);
+  expect(await settings.pullRemote()).toBe(true);
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({ woodenFish: first }),
+    0,
+    expect.any(AbortSignal),
+  );
+
+  await settings.writeExtra('woodenFish', {
+    version: 1,
+    total: 120,
+    days: { '2026-12-21': 6 },
+    muted: [],
+  });
+  cloud = {
+    revision: 2,
+    preferences: {
+      woodenFish: { version: 1, total: 150, days: { '2026-12-21': 9 }, muted: ['desktop:a'] },
+    },
+  };
+  expect(await settings.pullRemote()).toBe(true);
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      woodenFish: { version: 1, total: 150, days: { '2026-12-21': 9 }, muted: ['desktop:a'] },
+    }),
+    2,
+    expect.any(AbortSignal),
+  );
+  expect(settings.readExtra('woodenFish')).toEqual({
+    version: 1,
+    total: 150,
+    days: { '2026-12-21': 9 },
+    muted: ['desktop:a'],
+  });
+  settings.stopRemote();
+});
+
 it('keeps the desktop scroll direction local and restores it across reloads', async () => {
   const { settings, target } = setupStorage();
   expect(settings.desktopScrollDirection).toBe('horizontal');
