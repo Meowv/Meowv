@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { defineAsyncComponent, reactive } from 'vue';
 import { getSystemApp } from '@/domain/systemApps';
-import type { DesktopItem } from '@/domain/desktop';
+import type { DesktopItem, WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import type { WindowGateway, WindowView, WindowViewSource } from '@/contracts/windows';
@@ -26,7 +26,7 @@ const props = defineProps<{
   t: Translate;
   findItem: (id: string) => DesktopItem | undefined;
   itemTitle: (item: DesktopItem) => string;
-  saveConfig: (id: string, config: WidgetConfig) => void;
+  saveConfig: (id: string, config: WidgetConfig, size?: WidgetSize) => boolean | void;
 }>();
 
 const DETAIL = 'widget-detail:';
@@ -127,8 +127,8 @@ function resolveWindow(window: WindowViewSource): WindowView | undefined {
       props: { ...context, saveState },
       titleAction: { component: WidgetConfigTitleAction, props: { t: props.t, saveState } },
       listeners: {
-        save: (itemId: string, config: WidgetConfig) => {
-          props.saveConfig(itemId, config);
+        save: (itemId: string, config: WidgetConfig, size?: WidgetSize) => {
+          if (props.saveConfig(itemId, config, size) === false) return;
           props.windows.closeWindow(id);
         },
       },

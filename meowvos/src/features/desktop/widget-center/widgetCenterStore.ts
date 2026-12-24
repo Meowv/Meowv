@@ -116,15 +116,17 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
     return commit(applyCenterSlots(items.value, plan.slots));
   }
 
-  function resizeWidget(id: string, size: WidgetSize) {
+  function resizeWidget(id: string, size: WidgetSize, config?: WidgetConfig, snapshot = true) {
     const widget = findItem(id);
     const current = slots.value.get(id);
     if (!widget || !current || size === widget.widgetSize || !supportsSize(widget.widgetType, size))
       return false;
+    if (config && config.widgetType !== widget.widgetType) return false;
+    const nextConfig = config ?? widget.widgetConfig;
     const resized = {
       ...widget,
       widgetSize: size,
-      widgetConfig: widget.widgetConfig && normalizeWidgetConfig(widget.widgetConfig, size),
+      widgetConfig: nextConfig && normalizeWidgetConfig(nextConfig, size),
     };
     const column = Math.min(current.col, CENTER_COLUMNS - WIDGET_SIZE_MAP[size].cols);
     const plan = planCenterPlacement(slots.value, resized, { col: column, row: current.row });
@@ -134,12 +136,14 @@ export const useWidgetCenterStore = defineStore('widget-center', () => {
         items.value.map((item) => (item === widget ? resized : item)),
         plan.slots,
       ),
+      snapshot,
     );
   }
 
-  function updateConfig(id: string, config: WidgetConfig, snapshot = true) {
+  function updateConfig(id: string, config: WidgetConfig, snapshot = true, size?: WidgetSize) {
     const widget = findItem(id);
     if (widget?.widgetType !== config.widgetType) return false;
+    if (size && size !== widget.widgetSize) return resizeWidget(id, size, config, snapshot);
     return commit(
       items.value.map((item) =>
         item === widget

@@ -32,6 +32,9 @@ it('lets content determine dialog height within the available centred rectangle'
   expect(frame.attributes('style')).toContain('max-height: 400px');
   expect(frame.attributes('style')).toContain('top: 425px');
   expect(frame.attributes('style')).toMatch(/translate: 0(?:px)? -50%/);
+  expect(frame.find('form').element.parentElement?.classList.contains('meowv-os-scrollbar')).toBe(
+    true,
+  );
   expect(frame.find('form').element.parentElement?.classList.contains('overflow-y-auto')).toBe(
     true,
   );

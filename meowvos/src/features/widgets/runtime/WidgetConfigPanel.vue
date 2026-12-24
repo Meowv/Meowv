@@ -9,7 +9,7 @@ import {
   watchEffect,
 } from 'vue';
 import { dismissToastKey, showToast } from '@/shared/composables/useToast';
-import type { DesktopItem } from '@/domain/desktop';
+import type { DesktopItem, WidgetSize } from '@/domain/desktop';
 import type { WidgetConfig } from '@/domain/widget';
 import type { Translate } from '@/i18n';
 import { getWidgetDefinition, normalizeWidgetConfig } from '../registry';
@@ -23,7 +23,7 @@ const props = defineProps<{
   t: Translate;
   saveState: WidgetConfigSaveState;
 }>();
-const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig] }>();
+const emit = defineEmits<{ save: [itemId: string, config: WidgetConfig, size?: WidgetSize] }>();
 
 const definition = computed(() => getWidgetDefinition(props.item.widgetType ?? 'clock'));
 const fields = computed(() => definition.value?.config.fields ?? []);
@@ -35,7 +35,12 @@ const draft = ref<Record<string, unknown>>({
   ...(props.item.widgetType !== 'countdown' ? definition.value?.config.default?.() : undefined),
   ...props.item.widgetConfig,
 });
-const editorStatus = ref({ canSave: !customEditor.value, validating: false });
+const selectedSize = ref<WidgetSize>();
+const editorStatus = ref<{
+  canSave: boolean;
+  validating: boolean;
+  beforeSave?: () => Promise<boolean>;
+}>({ canSave: !customEditor.value, validating: false });
 watchEffect(() => {
   props.saveState.canSave = editorStatus.value.canSave;
   props.saveState.validating = editorStatus.value.validating;
@@ -71,11 +76,14 @@ async function save(): Promise<void> {
       showToast(props.t(error.messageKey), { kind: 'warning', key: toastKey });
       return;
     }
+    if (editorStatus.value.beforeSave && !(await editorStatus.value.beforeSave())) return;
+    if (saveState.save !== save || snapshot !== draft.value || !editorStatus.value.canSave) return;
     const config = normalizeWidgetConfig(
       { ...snapshot, widgetType: entry.type } as WidgetConfig,
       props.item.widgetSize,
     );
-    emit('save', props.item.id, config);
+    if (selectedSize.value) emit('save', props.item.id, config, selectedSize.value);
+    else emit('save', props.item.id, config);
   } finally {
     saveState.saving = false;
   }
@@ -93,10 +101,12 @@ async function save(): Promise<void> {
         :is="customEditor"
         v-if="customEditor"
         :draft="draft"
+        :size="item.widgetSize"
         :language="language"
         :time-zone="timeZone"
         :t="t"
         @update-field="update"
+        @update-size="selectedSize = $event"
         @save-status="editorStatus = $event"
       />
       <template v-for="field in fields" v-else :key="field.key">

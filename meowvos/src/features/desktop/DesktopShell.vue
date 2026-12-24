@@ -202,12 +202,15 @@ function resolveWidgetHost(id: string) {
   return isCenterWidgetId(id) ? centerStore.host : widgetHost;
 }
 
-function saveWidgetConfig(id: string, config: WidgetConfig) {
-  if (isCenterWidgetId(id)) centerStore.updateConfig(id, config);
-  else {
-    store.saveSnapshot();
-    store.updateItem(id, { widgetConfig: config });
+function saveWidgetConfig(id: string, config: WidgetConfig, size?: WidgetSize) {
+  if (isCenterWidgetId(id)) {
+    const saved = centerStore.updateConfig(id, config, true, size);
+    if (!saved) showToast(t('menuBar.widgetPlacementFailed'), { kind: 'warning' });
+    return saved;
   }
+  store.saveSnapshot();
+  store.updateItem(id, { widgetConfig: config, ...(size && { widgetSize: size }) });
+  return true;
 }
 
 const t = (key: string, params?: Record<string, string | number>) => settings.t(key, params);

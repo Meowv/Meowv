@@ -26,6 +26,15 @@ export interface CountdownConfig {
   targetDate: string;
   /** 事件名称，上限为 40 个 Unicode 码点。 */
   eventName: string;
+  emoji?: string;
+  message?: string;
+  background?: string;
+  photoId?: string;
+  appearance?: 'classic' | 'minimal' | 'flip' | 'ring';
+  repeat?: 'none' | 'weekly' | 'monthly' | 'yearly';
+  countMode?: 'exact' | 'calendar';
+  clockDisplay?: 'show' | 'hide';
+  startedAt?: string;
 }
 
 interface ClockConfig {

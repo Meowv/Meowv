@@ -367,9 +367,12 @@ function contextAction(id: string) {
   }
 }
 
-function saveConfig(id: string, config: WidgetConfig) {
+function saveConfig(id: string, config: WidgetConfig, size?: WidgetSize) {
   if (id !== configId.value) return;
-  store.updateConfig(id, config);
+  if (!store.updateConfig(id, config, true, size)) {
+    showToast(props.t('menuBar.widgetPlacementFailed'), { kind: 'warning' });
+    return;
+  }
   configId.value = undefined;
 }
 
