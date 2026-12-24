@@ -110,6 +110,32 @@ it('retries read and write failures without overwriting history or repeatedly re
     stop();
   }
 });
+it('merges synced counts idempotently and pushes local strikes once', async () => {
+  const { storage } = setup();
+  let remote = {
+    version: 1 as const,
+    total: 150,
+    days: { [day]: 9 },
+    muted: ['desktop:a'],
+  };
+  const writes = vi.fn(async (value: typeof remote) => {
+    remote = value;
+    return true;
+  });
+  const stats = createCounter(storage, vi.fn(), { read: () => remote, write: writes });
+  await stats.flush();
+  expect(stats.total.value).toBe(150);
+  expect(stats.count(day)).toBe(9);
+  expect(stats.silent('desktop:a')).toBe(true);
+  expect(writes).not.toHaveBeenCalled();
+  stats.strike(day);
+  await stats.flush();
+  expect(writes).toHaveBeenCalledOnce();
+  expect(remote).toMatchObject({ total: 151, days: { [day]: 10 } });
+  await stats.refresh();
+  expect(stats.total.value).toBe(151);
+  expect(writes).toHaveBeenCalledOnce();
+});
 it('merges two writers and isolates per-card mute and per-account counts', async () => {
   const { storage, scope } = setup();
   const first = createCounter(storage, vi.fn());

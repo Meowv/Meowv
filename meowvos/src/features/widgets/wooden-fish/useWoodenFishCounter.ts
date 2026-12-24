@@ -1,8 +1,11 @@
 import { computed, inject, reactive, ref, shallowRef, watch } from 'vue';
+import { getActivePinia } from 'pinia';
 import { BOOT_RESULT_KEY } from '@/contracts/boot';
 import { MemoryStorageAdapter } from '@/core/storage/storage';
 import { ScopedStorage } from '@/core/storage/scopedStorage';
 import { withWriteLock } from '@/core/storage/writeLock';
+import { mergeWoodenFish, normalizeWoodenFish, type WoodenFishSynced } from '@/domain/woodenFish';
+import { usePreferencesStore } from '@/features/preferences';
 import { showToast } from '@/shared/composables/useToast';
 import type { WidgetCardProps } from '../contract';
 
@@ -10,6 +13,11 @@ const STATS = 'woodenFish.stats.v1';
 const PREFERENCES = 'woodenFish.preferences.v1';
 const MAX_MUTED = 256;
 type Stats = { version: 1; total: number; days: Record<string, number> };
+
+export interface CounterSync {
+  read: () => unknown;
+  write: (value: WoodenFishSynced) => Promise<boolean> | boolean;
+}
 
 export function dateReader(timeZone?: string) {
   const options: Intl.DateTimeFormatOptions = { year: 'numeric', month: '2-digit', day: '2-digit' };
@@ -57,7 +65,22 @@ export function readStats(raw: unknown, today: string): Stats {
   return stats;
 }
 
-export function createCounter(storage: ScopedStorage | undefined, report: () => void) {
+function canonicalFish(value: WoodenFishSynced): string {
+  return JSON.stringify([
+    value.version,
+    value.total,
+    Object.keys(value.days)
+      .sort()
+      .map((day) => [day, value.days[day]]),
+    [...value.muted].sort(),
+  ]);
+}
+
+export function createCounter(
+  storage: ScopedStorage | undefined,
+  report: () => void,
+  syncAdapter?: CounterSync,
+) {
   const base = shallowRef<Stats>({ version: 1, total: 0, days: {} });
   const pending = reactive(new Map<string, number>());
   const muted = shallowRef<string[]>([]);
@@ -103,6 +126,24 @@ export function createCounter(storage: ScopedStorage | undefined, report: () => 
     void sync(false, true);
   }
 
+  async function pushSynced(): Promise<void> {
+    if (!syncAdapter) return;
+    const payload: WoodenFishSynced = {
+      version: 1,
+      total: base.value.total,
+      days: { ...base.value.days },
+      muted: [...muted.value],
+    };
+    if (payload.total === 0 && !Object.keys(payload.days).length && !payload.muted.length) return;
+    const current = normalizeWoodenFish(syncAdapter.read());
+    if (current && canonicalFish(current) === canonicalFish(payload)) return;
+    try {
+      await syncAdapter.write(payload);
+    } catch {
+      // 同步失败不阻塞本地计数，下次 flush 再试。
+    }
+  }
+
   // 锁内重读并只追加本页的增量。异步写入期间的新敲击留给下一批。
   async function merge(reload: boolean, preferencesOnly: boolean) {
     if (!storage) {
@@ -111,12 +152,19 @@ export function createCounter(storage: ScopedStorage | undefined, report: () => 
     }
     reload ||= !loaded;
     const target = storage;
+    const synced = normalizeWoodenFish(syncAdapter?.read());
     await withWriteLock(target.keyOf(STATS), async () => {
       if (reload || (pending.size && !preferencesOnly)) {
-        const stats = readStats(await target.getJson(STATS), today);
+        const stored = readStats(await target.getJson(STATS), today);
+        const merged = synced ? readStats(mergeWoodenFish(stored, synced), today) : stored;
+        const stats =
+          merged.total !== stored.total ||
+          JSON.stringify(merged.days) !== JSON.stringify(stored.days)
+            ? merged
+            : stored;
         base.value = stats;
         const batch = new Map(preferencesOnly ? undefined : pending);
-        if (batch.size) {
+        if (batch.size || stats !== stored) {
           const next = { ...stats, days: { ...stats.days } };
           for (const [day, n] of batch) {
             next.total = Math.min(Number.MAX_SAFE_INTEGER, next.total + n);
@@ -135,18 +183,23 @@ export function createCounter(storage: ScopedStorage | undefined, report: () => 
       }
       if (reload || changes.size) {
         const stored = await target.getJson<{ muted?: unknown }>(PREFERENCES);
-        const next = new Set<string>(
+        const storedIds = new Set<string>(
           Array.isArray(stored?.muted)
             ? stored.muted.filter((v): v is string => typeof v === 'string').slice(-MAX_MUTED)
             : [],
         );
+        const next = new Set<string>([...storedIds, ...(synced?.muted ?? [])]);
         const edits = new Map(changes);
         for (const [id, off] of edits) {
           if (off) next.add(id);
           else next.delete(id);
         }
         const ids = [...next].slice(-MAX_MUTED);
-        if (edits.size) {
+        if (
+          edits.size ||
+          ids.length !== storedIds.size ||
+          ids.some((id) => !storedIds.has(id))
+        ) {
           await target.setJson(PREFERENCES, { version: 1, muted: ids });
         }
         muted.value = ids;
@@ -155,6 +208,7 @@ export function createCounter(storage: ScopedStorage | undefined, report: () => 
       loaded = true;
       warned = false;
     });
+    await pushSynced();
   }
   function sync(reload: boolean, preferencesOnly = false) {
     queue = queue
@@ -196,7 +250,7 @@ export function createCounter(storage: ScopedStorage | undefined, report: () => 
       void flush();
     };
   }
-  return { attach, flush, total, count, strike, silent, toggle };
+  return { attach, flush, refresh: () => sync(true), total, count, strike, silent, toggle };
 }
 
 const counters = new WeakMap<ScopedStorage, ReturnType<typeof createCounter>>();
@@ -217,17 +271,40 @@ export function useWoodenFishCounter(props: WidgetCardProps) {
   const t = props.t;
   const warn = () =>
     showToast(t('widget.woodenFish.unsaved'), { kind: 'warning', key: 'wooden-fish-save' });
+  // 仅在有 Pinia 的应用环境里接入偏好同步；单测等无 store 场景保持纯本地。
+  const settings = getActivePinia() ? usePreferencesStore() : undefined;
+  const syncAdapter: CounterSync | undefined = settings
+    ? {
+        read: () => settings.readExtra('woodenFish'),
+        write: (value) => settings.writeExtra('woodenFish', value),
+      }
+    : undefined;
   const counter = computed(() => {
     const storage =
       boot && (boot.scopeStorage.value ?? temporaryStorage(boot, boot.scopeKey.value));
     if (!storage) return createCounter(undefined, warn);
     let current = counters.get(storage);
     if (!current) {
-      current = createCounter(storage, warn);
+      current = createCounter(storage, warn, syncAdapter);
       counters.set(storage, current);
     }
     return current;
   });
+  if (settings) {
+    watch(
+      () =>
+        [
+          JSON.stringify(settings.readExtra('woodenFish')),
+          settings.preferenceSyncing,
+          settings.preferencePending,
+          settings.preferenceConflict !== null,
+        ] as const,
+      ([, syncing, pending, conflict]) => {
+        if (syncing || pending || conflict) return;
+        void counter.value.refresh();
+      },
+    );
+  }
   let storageWarning = false;
   const key = computed(() => (props.surface ?? 'desktop') + ':' + props.item.id);
   const readDay = computed(() => dateReader(props.timeZone));
