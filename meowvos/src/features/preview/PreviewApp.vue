@@ -1,17 +1,6 @@
 <script setup lang="ts">
-import PreviewToolbar from './PreviewToolbar.vue';
-import { csvParseRows, tsvParseRows } from 'd3';
-import { useLocalPreference } from '@/shared/composables/useLocalPreference';
 import { useSidebarPresence } from '@/shared/ui/desktop-window/sidebarPresence';
-import {
-  defineAsyncComponent,
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PreviewSource, PreviewWindowFiles } from '@/contracts/files';
 import { defaultT as t } from '@/i18n';
 import { UiIcon } from '@/shared/icons';
@@ -22,17 +11,14 @@ import {
   type WindowCommand,
 } from '@/shared/windows/commands';
 import { isPopupEscape } from '@/shared/windows/popupFocus';
-import { richFormat } from './richFormat';
+import { renderers } from './renderers';
 import PreviewHome from './PreviewHome.vue';
 import FileBadge from './FileBadge.vue';
 import { displayName, fileSize } from './presentation';
 import FileInfo from './FileInfo.vue';
-import ImagePreview from './ImagePreview.vue';
-import MediaPreview from './MediaPreview.vue';
+
 import { usePreviewSession } from './usePreviewSession';
 
-const ArchivePreview = defineAsyncComponent(() => import('./ArchivePreview.vue'));
-const RichTextPreview = defineAsyncComponent(() => import('./RichTextPreview.vue'));
 const props = defineProps<{ files: PreviewWindowFiles; isForeground: () => boolean }>();
 const {
   files: batch,
@@ -84,62 +70,6 @@ const infoVisible = ref(false);
 const batchVisible = ref(false);
 const sidebarMounted = useSidebarPresence(batchVisible, batchPanel);
 const narrow = ref(false);
-const wrap = useLocalPreference('preview-wrap', true, (v) => typeof v === 'boolean');
-const raw = ref(false);
-const structured = computed(() => {
-  const text = currentText.value;
-  if (
-    !text ||
-    !textStatus.value?.done ||
-    textStatus.value.truncated ||
-    pagedText.value ||
-    textError.value ||
-    text.length > 262144
-  )
-    return;
-  const format = richFormat(name.value);
-  if (format && text.length <= 65536) return { format };
-  if (/\.[ct]sv$/i.test(name.value)) {
-    const rows = /\.tsv$/i.test(name.value) ? tsvParseRows(text) : csvParseRows(text);
-    if (
-      rows.length &&
-      rows.length <= 500 &&
-      rows.every((row) => row.length <= 64) &&
-      rows.reduce((n, row) => n + row.length, 0) <= 6000
-    )
-      return { rows };
-  }
-  if (!/\.json$/i.test(name.value)) return;
-  try {
-    JSON.parse(text);
-  } catch {
-    return;
-  }
-  // 只改变字符串外的空白，避免大整数、指数和同名键被重写。
-  let depth = 0,
-    quoted = false,
-    escape = false,
-    out = '';
-  for (const char of text) {
-    if (quoted) {
-      out += char;
-      if (escape) escape = false;
-      else if (char === '\\') escape = true;
-      else if (char === '"') quoted = false;
-      continue;
-    }
-    if (char === '"') quoted = true;
-    if (char === '{' || char === '[') {
-      if (++depth > 64) return;
-      out += char + '\n' + '  '.repeat(depth);
-    } else if (char === '}' || char === ']') out += '\n' + '  '.repeat(--depth) + char;
-    else if (char === ',') out += ',\n' + '  '.repeat(depth);
-    else if (char === ':') out += ': ';
-    else if (!/\s/.test(char)) out += char;
-    if (out.length > 1024 * 1024) return;
-  }
-  return { json: out };
-});
 const area = ref<HTMLElement>();
 const closeBatchButton = ref<HTMLButtonElement>();
 const closeInfoButton = ref<HTMLButtonElement>();
@@ -276,7 +206,6 @@ function reportMediaFailure(entry: PreviewSource) {
 }
 
 watch(source, (item, previous) => {
-  raw.value = false;
   invalidVisual.value = undefined;
   invalidMedia.value = undefined;
   if (batch.value.length < 2) batchVisible.value = false;
@@ -471,13 +400,14 @@ const inWindow = useWindowCommands(
             />
             <component
               v-else-if="view?.kind === 'archive'"
-              :is="ArchivePreview"
+              :is="renderers.archive"
               :key="source.id"
               :file="file"
               @ready="markReady(source)"
               @failed="reportVisualFailure(source)"
             />
-            <ImagePreview
+            <component
+              :is="renderers.bitmap"
               v-else-if="image"
               :key="source.id"
               :bitmap="image.bitmap"
@@ -489,7 +419,8 @@ const inWindow = useWindowCommands(
               @ready="rememberImage(source, $event)"
               @failed="reportVisualFailure(source)"
             />
-            <MediaPreview
+            <component
+              :is="renderers.media"
               v-else-if="media"
               :key="source.id"
               :file="file"
@@ -501,70 +432,19 @@ const inWindow = useWindowCommands(
               @failed="reportMediaFailure(source)"
             />
             <template v-else-if="view?.kind === 'plain-text'">
-              <PreviewToolbar class="text-tools">
-                <button v-if="structured" class="meowv-os-secondary-button" @click="raw = !raw">
-                  {{
-                    t(
-                      raw
-                        ? structured.format
-                          ? 'preview.render'
-                          : structured.rows
-                            ? 'preview.table'
-                            : 'preview.pretty'
-                        : 'preview.raw',
-                    )
-                  }}
-                </button>
-                <button
-                  v-if="raw || (!structured?.rows && !structured?.format)"
-                  type="button"
-                  class="meowv-os-secondary-button"
-                  :aria-pressed="wrap"
-                  @click="wrap = !wrap"
-                >
-                  {{ t('preview.wrap') }}
-                </button>
-                <button
-                  type="button"
-                  class="meowv-os-secondary-button"
-                  v-if="pagedText"
-                  :disabled="textIndex < 1"
-                  @click="previousText"
-                >
-                  {{ t('preview.previousText') }}
-                </button>
-                <button
-                  type="button"
-                  class="meowv-os-secondary-button"
-                  v-if="pagedText"
-                  :disabled="!canReadNext || textLoading"
-                  @click="nextText"
-                >
-                  {{ t('preview.nextText') }}
-                </button>
-              </PreviewToolbar>
-              <RichTextPreview
-                v-if="structured?.format && !raw"
+              <component
+                :is="renderers['plain-text']"
                 :key="source.id"
-                :format="structured.format"
-                :text="currentText"
+                :name="name"
+                :current-text="currentText"
+                :paged-text="pagedText"
+                :text-index="textIndex"
+                :text-loading="textLoading"
+                :can-read-next="canReadNext"
+                :complete="!!textStatus?.done && !textStatus.truncated && !textError && !pagedText"
+                @previous="previousText"
+                @next="nextText"
               />
-              <table
-                v-else-if="structured?.rows && !raw"
-                class="csv"
-                :aria-label="name"
-                tabindex="0"
-              >
-                <tbody>
-                  <tr v-for="(row, i) in structured.rows" :key="i">
-                    <th scope="row">{{ i + 1 }}</th>
-                    <td v-for="(cell, j) in row" :key="j">{{ cell }}</td>
-                  </tr>
-                </tbody>
-              </table>
-              <pre v-else class="plain-text" tabindex="0" :aria-label="name" :data-wrap="wrap">{{
-                (!raw && structured?.json) || currentText
-              }}</pre>
               <AppContentState
                 v-if="textError"
                 kind="error"
@@ -781,50 +661,11 @@ const inWindow = useWindowCommands(
   gap: var(--space-2);
   padding: var(--space-2);
 }
-.text-tools {
-  position: sticky;
-  inset-block-start: 0;
-}
+
 .content[data-view='plain-text'] {
   background: var(--surface);
 }
 
-.csv {
-  border-collapse: collapse;
-  user-select: text;
-  font-size: var(--text-body-size);
-  font-variant-numeric: tabular-nums;
-}
-.csv td,
-.csv th {
-  padding: 6px 12px;
-  border: 1px solid var(--meowv-os-divider);
-  white-space: pre-wrap;
-  min-width: 5ch;
-  max-width: 48ch;
-  overflow-wrap: anywhere;
-}
-.csv th {
-  background: var(--meowv-os-tile);
-  color: var(--text-muted);
-}
-.plain-text:focus-visible {
-  outline: 2px solid var(--meowv-os-accent);
-  outline-offset: -2px;
-}
-.plain-text {
-  line-height: 1.8;
-  margin: 0;
-  padding: clamp(16px, 3cqi, 32px);
-  font-family: var(--font-mono);
-  font-size: 14px;
-  user-select: text;
-  white-space: pre;
-}
-.plain-text[data-wrap='true'] {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .status {
   border-top: 1px solid var(--meowv-os-divider);
   display: flex;
