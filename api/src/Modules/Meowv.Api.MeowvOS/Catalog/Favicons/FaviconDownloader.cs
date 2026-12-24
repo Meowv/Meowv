@@ -41,7 +41,8 @@ internal sealed class FaviconDownloader : IDisposable
     {
         if (cancellationToken.IsCancellationRequested) return null;
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        attempt.CancelAfter(TimeSpan.FromSeconds(2));
+        // Share one timeout across redirects and response body reads.
+        attempt.CancelAfter(client.Timeout);
 
         try
         {
