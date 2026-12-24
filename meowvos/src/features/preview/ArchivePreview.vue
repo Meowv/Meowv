@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
+import OfficePreview from './OfficePreview.vue';
 import { readOffice, type OfficePart } from './office';
 import { BlobReader, ZipReader, type FileEntry } from '@zip.js/zip.js';
 import { defaultT as t } from '@/i18n';
@@ -41,15 +42,9 @@ onMounted(async () => {
 });
 </script>
 <template>
-  <section class="archive">
+  <OfficePreview v-if="parts" :parts="parts" />
+  <section v-else class="archive">
     <p v-if="error" role="alert">{{ error }}</p>
-    <template v-else-if="parts">
-      <p class="note">{{ t('preview.partialOffice') }}</p>
-      <article v-for="(part, i) in parts" :key="i">
-        <h3 v-if="parts.length > 1">{{ part.name }}</h3>
-        <pre>{{ part.lines.join('\n') }}</pre>
-      </article>
-    </template>
     <p v-else role="status">
       {{
         t(
@@ -74,21 +69,6 @@ onMounted(async () => {
 .archive {
   padding: 16px;
   user-select: text;
-}
-article {
-  max-width: 80ch;
-  margin: 1em auto;
-  line-height: 1.8;
-}
-pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: inherit;
-  tab-size: 10;
-}
-.note {
-  color: var(--text-muted);
-  font-size: var(--text-caption-size, 12px);
 }
 ul {
   padding: 0;
