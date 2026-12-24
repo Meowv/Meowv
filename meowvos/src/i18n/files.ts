@@ -17,6 +17,7 @@ export const files = {
   'files.unsupported': '当前没有应用支持此文件格式。',
   'files.permission': '文件访问未获授权，请重新选择文件。',
   'files.missing': '找不到文件，请重新选择。',
+  'files.write': '写入失败，请重试或另存为。',
   'files.read': '读取文件失败，请重试。',
   'files.quota': '存储空间不足，请清理空间或另存为。',
   'files.load': '应用加载失败，请重试。',

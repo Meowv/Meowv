@@ -322,9 +322,7 @@ export function useFileCenter({ preview, storage, windows, instances, interactiv
       if (!storage) return { count: 0, undo: async () => 0 };
       // 清除时读取当前完整作用域。事务只删除这一刻读到的版本，之后打开的文件保留。
       const snapshot =
-        id === undefined || !known
-          ? new Map((await read()).map((row) => [row.id, row]))
-          : known;
+        id === undefined || !known ? new Map((await read()).map((row) => [row.id, row])) : known;
       ensure();
       let removed: RecentEntry[];
       try {

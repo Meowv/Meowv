@@ -1,5 +1,10 @@
 export const preview = {
   'preview.pdfTab': '在新标签页查看 PDF',
+  'preview.rate': '播放速度',
+  'preview.repeat': '循环',
+  'preview.checker': '透明网格',
+  'preview.seekBack': '后退 10 秒',
+  'preview.seekAhead': '前进 10 秒',
   'preview.outline': '目录',
   'preview.findText': '查找当前段原文',
   'preview.findNext': '下一个匹配',

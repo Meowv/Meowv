@@ -156,6 +156,10 @@ article :deep(pre) {
   padding: 1em;
   overflow: auto;
 }
+article :deep(pre code) {
+  background: transparent;
+  padding: 0;
+}
 article :deep(th),
 article :deep(td) {
   border: 1px solid var(--meowv-os-divider);
